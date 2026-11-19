@@ -17,12 +17,24 @@
  * the run goes back to the queue and comes back at `resumeAt`, spending none
  * of its attempts.
  */
+/**
+ * What a wait is on (#1532 design 4.4): remote work that writes a completion
+ * message (a container, an instance, a read request), which sleeps until its
+ * final check; or a local resource or retry (a refused start, a failed create,
+ * a full reading place), which comes back after `poll_interval`.
+ */
+export type WaitKind = "remote" | "local";
+
 export class StillRunning extends Error {
   /**
    * Work that cannot finish on this pickup.
    * @param resumeAt - When to ask again, in epoch milliseconds.
+   * @param kind - What the wait is on.
    */
-  constructor(readonly resumeAt: number) {
+  constructor(
+    readonly resumeAt: number,
+    readonly kind: WaitKind = "local",
+  ) {
     super("the work cannot finish on this pickup");
     this.name = "StillRunning";
   }
