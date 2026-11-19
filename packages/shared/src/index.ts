@@ -1042,6 +1042,42 @@ export {
   type MiniToolJobRequest,
 } from "@shared/upload/mini-tool-job.js";
 export { containerUsageSchema, type ContainerUsage } from "@shared/upload/container-usage.js";
+// Completion messages the ingest Worker writes and our services pull (#1532).
+export {
+  COMPLETION_KINDS,
+  COMPLETION_STATUSES,
+  SHARED_COMPLETION_OUTBOX,
+  completionAckRequestSchema,
+  completionMessageSchema,
+  completionOutboxName,
+  completionPullRequestSchema,
+  completionPullResponseSchema,
+  completionWaiterSchema,
+  storageReportSchema,
+  type AigcCostMessage,
+  type AigcResultMessage,
+  type CompletionAckRequest,
+  type CompletionKind,
+  type CompletionMessage,
+  type CompletionPullRequest,
+  type CompletionStatus,
+  type CompletionWaiter,
+  type LeasedCompletion,
+  type StorageReport,
+} from "@shared/upload/completion.js";
+export {
+  WORKFLOW_INSTANCE_PREFIXES,
+  workflowInstanceId,
+  type WorkflowInstancePrefix,
+} from "@shared/upload/workflow-instance-id.js";
+export {
+  PROVIDER_KEY_OWNERS,
+  openProviderKeys,
+  sealProviderKeys,
+  type OpenedProviderKeys,
+  type ProviderKeyEntry,
+  type ProviderKeySealRejection,
+} from "@shared/upload/provider-key-seal.js";
 // The encoding those credentials use, exported for the session token the
 // Worker signs with the same secret. `btoa` refuses anything outside latin1,
 // and a storage key's extension comes from a filename we let be any Unicode.
