@@ -69,6 +69,8 @@ export async function startUploadFinishAtIngest(
 
 /** A link pull to start: the upload ticket, the link and how to finish it. */
 export interface FetchStart {
+  /** The key the ticket names; the Worker takes it from the verified ticket. */
+  storageKey: string;
   ticket: string;
   url: string;
   deadlineAt: number;
@@ -88,7 +90,7 @@ export interface FetchStart {
  * @throws {UploadHttpError} When the Worker refused the request or the platform the create.
  */
 export async function startFetchAtIngest(baseUrl: string, secret: string, request: FetchStart): Promise<void> {
-  const { ticket, ...body } = request;
+  const { ticket, storageKey: _named, ...body } = request;
   await askWorker<unknown>(
     `${baseUrl}/workflows/ft`,
     { method: "POST", headers: { ...keyed(secret), "x-upload-ticket": ticket }, body: JSON.stringify(body) },

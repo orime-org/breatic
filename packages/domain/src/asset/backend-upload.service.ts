@@ -23,7 +23,7 @@
  * second time.
  */
 
-import { budgetDeadlineFrom, env, getStorageConfig, idleSocketDispatcher } from "@breatic/core";
+import { budgetDeadlineFrom, env, getStorageConfig, getWorkerConfig, idleSocketDispatcher } from "@breatic/core";
 import {
   fetchUrlToIngest,
   finishUploadAtIngest,
@@ -31,8 +31,13 @@ import {
   INGEST_TYPE_NOT_REPORTED,
   sendBytesToIngest,
   assertBeforeDeadline,
+  startFetchAtIngest,
+  terminateWorkflowInstanceAtIngest,
+  workflowInstanceId,
+  type CompletionWaiter,
   type StudioAssetEntity,
 } from "@breatic/shared";
+import { findGrantByKey } from "@domain/asset/upload-grant.repo.js";
 import { issueUploadGrant } from "@domain/asset/upload-grant.service.js";
 import { ingestRunFor } from "@domain/asset/asset.service.js";
 import {
@@ -448,4 +453,122 @@ export async function pullUserLink(
 
   const outcome = await applyIngestReport({ storageKey, outcome: "completed", ...measured, contentType: storedType });
   return { status: "reported", outcome };
+}
+
+/** An Agent turn's saved link once its ft_ instance is under way (#1532 design 4.6). */
+export interface UserLinkFetch {
+  storageKey: string;
+  /** The task budget the pull and its grant run to. */
+  deadlineAt: number;
+}
+
+/**
+ * Start pulling a link a user handed the Agent into storage (design 4.2, 4.6):
+ * open the grant, sign its ticket and create the ft_ instance with the turn's
+ * inbox as the waiter. The pull runs on Cloudflare; the turn waits for the
+ * `fetch_finished` message and registers it with `settleMeasuredUpload`.
+ * @param url - The link.
+ * @param who - The project and the user.
+ * @param who.projectId - The project that owns the asset.
+ * @param who.actingUserId - The user.
+ * @param waiter - The turn's inbox.
+ * @returns The storage key and the deadline.
+ * @throws {NotFoundError} When the project does not exist or is soft-deleted.
+ * @throws {UploadHttpError} When the Worker refused the request or the platform the create.
+ */
+export async function startUserLinkFetch(
+  url: string,
+  who: { projectId: string; actingUserId: string },
+  waiter: CompletionWaiter,
+): Promise<UserLinkFetch> {
+  const { upload } = getStorageConfig();
+  // The grant this opens runs out where any upload's does: two hours on.
+  const deadlineAt = budgetDeadlineFrom(Date.now());
+  const granted = await grantBackendUpload(
+    {
+      ...who,
+      assetSource: "agent",
+      taskType: "url",
+      ext: extFromUrl(url),
+      contentType: TYPE_UNKNOWN,
+      deadlineAt,
+    },
+    upload.max_upload_bytes,
+    true,
+  );
+  await startLinkFetch(granted.request, url, waiter);
+  return { storageKey: granted.storageKey, deadlineAt };
+}
+
+/**
+ * Create the ft_ instance again under the same storage key, when its final
+ * check found none before the deadline: the grant stands, so its ticket is
+ * signed again and the instance id, computed from the key, is the same.
+ * @param storageKey - The grant's key.
+ * @param url - The link.
+ * @param waiter - The turn's inbox.
+ * @param deadlineAt - The grant's deadline.
+ * @returns Nothing, once the instance exists.
+ * @throws {Error} When the grant is gone.
+ * @throws {UploadHttpError} When the Worker refused the request or the platform the create.
+ */
+export async function recreateUserLinkFetch(
+  storageKey: string,
+  url: string,
+  waiter: CompletionWaiter,
+  deadlineAt: number,
+): Promise<void> {
+  const grant = await findGrantByKey(storageKey);
+  if (grant === null) throw new Error(`no grant for ${storageKey}`);
+  const { ingest } = getStorageConfig();
+  await startLinkFetch(
+    {
+      storageKey,
+      studioId: grant.studioId,
+      userId: grant.userId,
+      declaredSize: grant.declaredSize,
+      contentType: TYPE_UNKNOWN,
+      typeFromSource: true,
+      expiresAt: Date.now() + ingest.ticket_expires_seconds * 1000,
+      deadlineAt,
+    },
+    url,
+    waiter,
+  );
+}
+
+/**
+ * Sign a link's ticket and create its ft_ instance.
+ * @param request - What the ticket is signed from.
+ * @param url - The link.
+ * @param waiter - The turn's inbox.
+ * @returns Nothing, once the instance exists.
+ */
+async function startLinkFetch(request: UploadTicketRequest, url: string, waiter: CompletionWaiter): Promise<void> {
+  const target = await signTicketFor(request);
+  await startFetchAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, {
+    storageKey: request.storageKey,
+    ticket: target.ticket,
+    url,
+    waiter,
+    retentionMs: getWorkerConfig().completion_retention_ms,
+    ...ingestRunFor(request.storageKey, request.deadlineAt),
+  });
+}
+
+/**
+ * Stop a saved link the turn no longer waits for: void the grant first, so a
+ * pull that still lands registers nothing, then terminate its ft_ instance.
+ * A grant already registered keeps its asset and its instance.
+ * @param storageKey - The grant's key.
+ * @returns Nothing; a terminate that fails leaves the voided grant deciding.
+ */
+export async function abortUserLinkFetch(storageKey: string): Promise<void> {
+  const outcome = await applyIngestReport({ storageKey, outcome: "aborted", reason: "aborted" });
+  if (outcome.status === "registered" || outcome.status === "already_registered") return;
+  await terminateWorkflowInstanceAtIngest(
+    env.INGEST_BASE_URL,
+    env.INGEST_SHARED_SECRET,
+    await workflowInstanceId("ft", storageKey),
+  ).catch(() => undefined);
 }

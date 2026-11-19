@@ -77,6 +77,8 @@ export * as uploadStatusService from "@domain/asset/upload-status.service.js";
 export * as uploadFinishService from "@domain/asset/upload-finish.service.js";
 export {
   UPLOAD_FINISH_QUEUE,
+  settleMeasuredUpload,
+  type MeasuredUpload,
   type UploadFinishJob,
   type UploadFinishResult,
 } from "@domain/asset/upload-finish.service.js";
@@ -84,6 +86,7 @@ export * as uploadTicketService from "@domain/asset/upload-ticket.service.js";
 export * as backendUploadService from "@domain/asset/backend-upload.service.js";
 export { UploadOpenFailed } from "@domain/asset/upload-open-failure.js";
 export { openContainerOutputs } from "@domain/asset/container-outputs.service.js";
+export { openAigcOutputs, type AigcOutputKind } from "@domain/asset/aigc-outputs.service.js";
 export * as mediaReadService from "@domain/asset/media-read.service.js";
 export { extFromUrl, labelForUrl, userUrlSchema, safeExt } from "@domain/asset/source-url.js";
 export { isUserLinkFault, storedTypeOf, TYPE_UNKNOWN, urlIngestFailureLevel } from "@domain/asset/user-source.js";
