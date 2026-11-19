@@ -27,8 +27,6 @@ import { budgetDeadlineFrom, env, getStorageConfig, idleSocketDispatcher } from 
 import {
   fetchUrlToIngest,
   finishUploadAtIngest,
-  INGEST_NO_ANSWER,
-  INGEST_TYPE_NOT_REPORTED,
   sendBytesToIngest,
   assertBeforeDeadline,
   startFetchAtIngest,
@@ -46,8 +44,7 @@ import {
   type UploadTicketRequest,
 } from "@domain/asset/upload-ticket.service.js";
 import { extFromUrl } from "@domain/asset/source-url.js";
-import { ingestFailureReason } from "@domain/asset/ingest-failure-reason.js";
-import { storedTypeOf, TYPE_UNKNOWN } from "@domain/asset/user-source.js";
+import { TYPE_UNKNOWN } from "@domain/asset/user-source.js";
 import {
   applyIngestReport,
   INGEST_SIDE_EFFECT_EVENTS,
@@ -299,160 +296,6 @@ export async function transferUrlToStorage(
     }),
     `the transfer of ${sourceUrl}`,
   );
-}
-
-/** Why a user's link did not land: the reason the grant was settled with. */
-export class UserUrlTransferError extends Error {
-  /**
-   * A refusal carrying the reason its grant was settled with.
-   * @param reason - The failure reason the grant was settled with, one the
-   *   Worker named or one of the ingest failure sentinels.
-   * @param reported - The type the Worker reported, when that is what was refused.
-   * @throws {never} Never.
-   */
-  constructor(
-    readonly reason: string,
-    readonly reported?: string,
-  ) {
-    super(`the link did not land: ${reason}`);
-    this.name = "UserUrlTransferError";
-  }
-}
-
-/**
- * Have the Worker pull a link somebody other than a provider handed over into
- * R2, and wait for it (inner#1315: the agent's save).
- *
- * The canvas paste takes the same link through a queue because a node waits
- * on it; the agent asks for the answer inside its turn, so this runs in the
- * request. Nobody here knows what the link holds, so the ticket lets the
- * Worker take the type off the source, and what is registered is the type it
- * judged. A transfer that does not land settles its grant before it is
- * reported, the way the queued lane settles its task.
- * @param sourceUrl - The link, already checked against `userUrlSchema`.
- * @param who - The project the bytes are charged to, and who asked.
- * @param who.projectId - The project; it decides the owner studio.
- * @param who.actingUserId - Who the asset is attributed to.
- * @param signal - Raised when nobody wants the answer any more.
- * @returns The registered asset, as the report handler filed it, with the key
- *   it was stored under for the caller's log lines.
- * @throws {NotFoundError} When the project does not exist or is soft-deleted.
- * @throws {UserUrlTransferError} When the link did not land, with the reason
- *   its grant was settled with.
- * @throws {Error} When the report filed nothing.
- */
-export async function transferUserUrlToStorage(
-  sourceUrl: string,
-  who: { projectId: string; actingUserId: string },
-  signal?: AbortSignal,
-): Promise<StoredAsset & { storageKey: string }> {
-  const { upload } = getStorageConfig();
-  // The grant this opens runs out where any upload's does: two hours on.
-  const deadlineAt = budgetDeadlineFrom(Date.now());
-  const granted = await grantBackendUpload(
-    {
-      ...who,
-      assetSource: "agent",
-      taskType: "url",
-      ext: extFromUrl(sourceUrl),
-      contentType: TYPE_UNKNOWN,
-      deadlineAt,
-    },
-    upload.max_upload_bytes,
-    true,
-  );
-
-  const target = await signTicketFor(granted.request);
-  const pulled = await pullUserLink(granted.storageKey, target, sourceUrl, deadlineAt, signal);
-  if (pulled.status === "failed") throw new UserUrlTransferError(pulled.reason, pulled.reported);
-  // A rejected report turned down what the link sent (nothing, or too much):
-  // the same link gets the same answer again.
-  if (pulled.outcome.status === "rejected") throw new UserUrlTransferError(pulled.outcome.reason);
-  const stored = landed(pulled.outcome, `the transfer of ${sourceUrl}`);
-  return { ...stored, storageKey: granted.storageKey };
-}
-
-/**
- * Settle a grant whose transfer did not land, keeping why it did not land
- * when settling fails too.
- * @param storageKey - The key the grant was opened on.
- * @param reason - Why the transfer did not land.
- * @param cause - What the transfer threw, or what it was refused over.
- * @returns What settling decided.
- * @throws {AggregateError} When settling fails, carrying the transfer's cause and the settling error.
- */
-async function settleAborted(storageKey: string, reason: string, cause: unknown): Promise<IngestReportOutcome> {
-  try {
-    return await applyIngestReport({ storageKey, outcome: "aborted", reason });
-  } catch (settleErr) {
-    throw new AggregateError([cause, settleErr], `settling the grant for ${storageKey} failed after the link did not land: ${reason}`);
-  }
-}
-
-/** How pulling a user's link ended: settled before any bytes were judged, or reported. */
-export type UserLinkPull =
-  | {
-      status: "failed";
-      /** The reason the grant was settled with. */
-      reason: string;
-      /** What settling it decided. */
-      settled: IngestReportOutcome;
-      /** What the transfer threw, when it threw. */
-      err?: unknown;
-      /** The type the Worker reported, when that is what was refused. */
-      reported?: string;
-    }
-  | { status: "reported"; outcome: IngestReportOutcome };
-
-/**
- * Have the Worker pull a user's link into the object a ticket names, and
- * file what came of it: the one flow both lanes for a user's link run (the
- * canvas paste through the worker's queue, the agent's save in its request).
- * Either way the grant ends settled; what each lane says about it is its own.
- * @param storageKey - The key the grant was opened on.
- * @param target - The signed ticket.
- * @param url - The link.
- * @param deadlineAt - When the upload's task runs out; the transfer and the
- *   wait for it end there.
- * @param signal - Raised when nobody wants the answer any more.
- * @returns How it ended.
- * @throws {AggregateError} When settling a grant whose transfer did not land
- *   fails, carrying why it did not land and the settling error.
- * @throws {Error} When filing a landed outcome fails.
- */
-export async function pullUserLink(
-  storageKey: string,
-  target: Parameters<typeof fetchUrlToIngest>[1],
-  url: string,
-  deadlineAt: number,
-  signal?: AbortSignal,
-): Promise<UserLinkPull> {
-  let measured;
-  try {
-    measured = await fetchUrlToIngest(
-      url,
-      target,
-      env.INGEST_SHARED_SECRET,
-      ingestRunFor(storageKey, deadlineAt),
-      signal,
-    );
-  } catch (err) {
-    // No answer is ours, not the link's: the Worker or the line to it going
-    // away, or the caller stopping the transfer (a cut at the deadline
-    // settles as expired).
-    const reason = ingestFailureReason(err, INGEST_NO_ANSWER);
-    const settled = await settleAborted(storageKey, reason, err);
-    return { status: "failed", reason, settled, err };
-  }
-
-  const storedType = storedTypeOf(measured.contentType);
-  if (storedType === null) {
-    const settled = await settleAborted(storageKey, INGEST_TYPE_NOT_REPORTED, `the Worker reported ${measured.contentType}`);
-    return { status: "failed", reason: INGEST_TYPE_NOT_REPORTED, settled, reported: measured.contentType };
-  }
-
-  const outcome = await applyIngestReport({ storageKey, outcome: "completed", ...measured, contentType: storedType });
-  return { status: "reported", outcome };
 }
 
 /** An Agent turn's saved link once its ft_ instance is under way (#1532 design 4.6). */

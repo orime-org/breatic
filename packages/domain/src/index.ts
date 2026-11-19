@@ -92,7 +92,7 @@ export { openContainerOutputs } from "@domain/asset/container-outputs.service.js
 export { openAigcOutputs, type AigcOutputKind } from "@domain/asset/aigc-outputs.service.js";
 export * as mediaReadService from "@domain/asset/media-read.service.js";
 export { extFromUrl, labelForUrl, userUrlSchema, safeExt } from "@domain/asset/source-url.js";
-export { isUserLinkFault, storedTypeOf, TYPE_UNKNOWN, urlIngestFailureLevel } from "@domain/asset/user-source.js";
+export { isUserLinkFault, TYPE_UNKNOWN, urlIngestFailureLevel } from "@domain/asset/user-source.js";
 export type {
   BackendUploadContext,
   StoredAsset,

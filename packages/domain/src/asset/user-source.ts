@@ -7,7 +7,6 @@
  * (inner#1315) in the request that asked for it.
  */
 
-import { canonicalMediaType, isUploadableMediaType, reduceMediaType } from "@breatic/shared";
 
 /**
  * Refusals that come from the link the user handed us: it would not answer,
@@ -56,23 +55,3 @@ export function urlIngestFailureLevel(reason: string): "warn" | "error" {
  * take the type off the source and refuse anything that is not uploadable.
  */
 export const TYPE_UNKNOWN = "application/octet-stream";
-
-/**
- * The type to register this answer under, or null when there is none.
- *
- * One test covers both ways this can go wrong, because the placeholder the
- * ticket carries is itself outside the uploadable formats: a Worker that did
- * not take the type off the source hands `application/octet-stream` back and
- * is refused by the same line that refuses a format no model reads.
- *
- * What comes back is the judged value rather than a yes, because that value is
- * the only one that may be stored: a yes would leave the caller holding a
- * spelling nothing checked, which is exactly the case this guard exists for.
- * @param contentType - What the Worker reported.
- * @returns The type to store, or null when this answer cannot be registered.
- * @throws {never} Never.
- */
-export function storedTypeOf(contentType: string): string | null {
-  const name = canonicalMediaType(reduceMediaType(contentType));
-  return isUploadableMediaType(name) ? name : null;
-}

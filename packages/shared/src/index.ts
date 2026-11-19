@@ -1012,7 +1012,6 @@ export {
   sendBytesToIngest,
   finishUploadAtIngest,
   fetchUrlToIngest,
-  readPagesAtIngest,
   readStoredMediaAtIngest,
   IngestAnswerError,
   UploadHttpError,
