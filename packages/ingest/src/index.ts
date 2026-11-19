@@ -117,10 +117,17 @@ export { LongMediaJobTestObject } from "@ingest/jobs/long-media-container.js";
 export { WebReaderContainer } from "@ingest/web-reader-container.js";
 export { WebAnimationContainer } from "@ingest/jobs/web-animation-container.js";
 export { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
-export { UploadFinishWorkflow } from "@ingest/workflows/upload-finish-workflow.js";
-export { FetchWorkflow } from "@ingest/workflows/fetch-workflow.js";
-export { PeaksWorkflow } from "@ingest/workflows/peaks-workflow.js";
-export { AigcWorkflow } from "@ingest/workflows/aigc-workflow.js";
+import { UploadFinishWorkflow as UploadFinishSteps } from "@ingest/workflows/upload-finish-workflow.js";
+import { FetchWorkflow as FetchSteps } from "@ingest/workflows/fetch-workflow.js";
+import { PeaksWorkflow as PeaksSteps } from "@ingest/workflows/peaks-workflow.js";
+import { AigcWorkflow as AigcSteps } from "@ingest/workflows/aigc-workflow.js";
+
+// A Workflow runs outside the fetch handler; this gives its steps the Sentry
+// client that noteFailure reports through.
+export const UploadFinishWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), UploadFinishSteps);
+export const FetchWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), FetchSteps);
+export const PeaksWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), PeaksSteps);
+export const AigcWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), AigcSteps);
 
 /**
  * `/uploads/{uploadId}/parts/{n}`. The part number is captured as digits so
@@ -650,9 +657,10 @@ export default Sentry.withSentry((env: Env) => monitoringOptions(env), {
    * Route one request.
    * @param request - The incoming request.
    * @param env - The bound resources and configuration.
+   * @param _ctx - The request's execution context, which no route uses.
    * @returns The response.
    */
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
     const origin = allowedOrigin(request, env);
 
     // Answered before the configuration is judged. A refused preflight is a
