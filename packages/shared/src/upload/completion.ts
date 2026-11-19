@@ -64,6 +64,7 @@ export const COMPLETION_STATUSES = [
 export type CompletionStatus = (typeof COMPLETION_STATUSES)[number];
 
 export {
+  SERVER_INBOX_PREFIX,
   SHARED_COMPLETION_OUTBOX,
   completionOutboxName,
   completionWaiterSchema,

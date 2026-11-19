@@ -7,6 +7,7 @@
  */
 import { getRedis, pingDb, pingRedis, yjsRawPg, type HealthCheck } from "@breatic/core";
 import { getChatSubscriberRedis } from "@server/agent/run-stream.js";
+import { getCompletionInbox, type InboxInfo } from "@server/modules/completion-inbox/completion-inbox.js";
 
 /**
  * The server's health checks.
@@ -24,4 +25,13 @@ export function serverHealthChecks(): HealthCheck[] {
     // (inner#1717); without it no run can be stopped or attached to.
     { name: "redis_chat_subscriber", check: () => pingRedis(getChatSubscriberRedis()) },
   ];
+}
+
+/**
+ * What `/healthz` adds beside the checks: the completion inbox's last pull
+ * success and last error, which do not turn the status unhealthy.
+ * @returns The fields.
+ */
+export function serverHealthInfo(): { completion_pull: InboxInfo } {
+  return { completion_pull: getCompletionInbox().info() };
 }

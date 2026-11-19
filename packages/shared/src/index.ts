@@ -1046,6 +1046,7 @@ export { containerUsageSchema, type ContainerUsage } from "@shared/upload/contai
 export {
   COMPLETION_KINDS,
   COMPLETION_STATUSES,
+  SERVER_INBOX_PREFIX,
   SHARED_COMPLETION_OUTBOX,
   completionAckRequestSchema,
   completionMessageSchema,
