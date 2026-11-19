@@ -27,6 +27,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@breatic/core", () => ({
   getAgentConfig: () => ({ agent_picture_long_edge: 1024, agent_picture_quality: 85, agent_picture_concurrency: 4 }),
   getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000 }),
+  getWorkerConfig: () => ({ poll_interval: 3_000, request_retention_ms: 3_600_000 }),
   budgetDeadlineFrom: (now: number): number => now + 7_200_000,
   env: { INGEST_BASE_URL: "https://ingest.example.test", INGEST_SHARED_SECRET: "unit-test-secret" },
   getStorageAdapter: async () => ({ keyFromUrl: () => null, publicUrl: (key: string): string => `https://media.example/${key}` }),
@@ -103,7 +104,7 @@ function mediaRead(wait: FakeWait, status: "done" | "failed", reason?: string): 
  * @returns The bound IO callbacks.
  */
 function callbacks(waits: { register: ReturnType<typeof vi.fn> }): BoundCallbacks {
-  picturePreparerFor({ projectId: "project-1", userId: "user-1", studioId: "studio-1", waits } as never);
+  picturePreparerFor({ projectId: "project-1", userId: "user-1", studioId: "studio-1", waits });
   if (h.callbacks === undefined) throw new Error("picture callback factory was not installed");
   return h.callbacks;
 }

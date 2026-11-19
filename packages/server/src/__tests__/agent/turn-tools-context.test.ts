@@ -28,11 +28,12 @@ const tools = {
 };
 const records = { spaceName: () => undefined } as never;
 const memory = { read: async () => [] } as never;
+const completionWaits = { register: () => { throw new Error("no wait is registered here"); } };
 
 describe("turnToolsContext", () => {
   const openDocument = { spaceId: "d1", spaceName: "Storyboard", blocks: [] };
   const readPages = async () => ({ pages: [], usage: { wallMs: 0, cpuUsec: null } });
-  const context = turnToolsContext(tools, usage, { saveToStorage, studioId: "s1", openDocument, records, memory, readPages });
+  const context = turnToolsContext(tools, usage, { saveToStorage, studioId: "s1", openDocument, records, memory, readPages, completionWaits });
 
   it("keeps the usage recorder on every tool", () => {
     for (const name of Object.keys(tools)) expect(context[name]).toMatchObject({ usage });
@@ -43,7 +44,7 @@ describe("turnToolsContext", () => {
   });
 
   it("hands media understanding the same canonical storage capability", () => {
-    expect(context.understand_media).toMatchObject({ usage, saveToStorage, studioId: "s1" });
+    expect(context.understand_media).toMatchObject({ usage, saveToStorage, studioId: "s1", completionWaits });
     expect(context.understand_media?.resolveCanonicalMediaSource).toEqual(expect.any(Function));
   });
 
@@ -77,7 +78,7 @@ describe("turnToolsContext for web_fetch (inner#1664)", () => {
   // Held in a variable, not written inline: the turn argument gains
   // `readPages` with the implementation, and an inline literal would not
   // compile against the argument as it is declared today.
-  const turn = { saveToStorage, studioId: "s1", openDocument: null, records, memory, readPages };
+  const turn = { saveToStorage, studioId: "s1", openDocument: null, records, memory, readPages, completionWaits };
   const context = turnToolsContext({ web_search: {}, web_fetch: {} }, usage, turn);
 
   it("hands web_fetch the turn's page read beside its usage recorder", () => {

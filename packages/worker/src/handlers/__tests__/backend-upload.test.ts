@@ -160,8 +160,8 @@ describe("storing bytes whose upload could not be opened", () => {
   const flags = Object.keys(INGEST_SIDE_EFFECT_EVENTS) as (keyof typeof INGEST_SIDE_EFFECT_EVENTS)[];
 
   it("T48: records each side effect settling raised, then throws the same error", async () => {
-    expect(flags).toHaveLength(5);
-    // Two of the five raised, three not.
+    expect(flags).toHaveLength(4);
+    // Two of the four raised, two not.
     const raised = flags.filter((_, i) => i === 0 || i === 3);
     const settled = {
       status: "voided" as const,

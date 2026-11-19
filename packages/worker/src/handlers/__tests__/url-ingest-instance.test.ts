@@ -29,7 +29,6 @@ const h = vi.hoisted(() => ({
   startFetchAtIngest: vi.fn(),
   readWorkflowInstanceAtIngest: vi.fn(),
   restartWorkflowInstanceAtIngest: vi.fn(),
-  pullUserLink: vi.fn(),
 }));
 
 vi.mock("@breatic/core", () => ({
@@ -54,7 +53,6 @@ vi.mock("@breatic/domain", () => ({
   uploadGrantRepo: { findGrantByKey: h.findGrantByKey },
   uploadDeadlineByKey: vi.fn(async () => DEADLINE),
   uploadTicketService: { signTicketFor: vi.fn(async () => ({ ticket: "signed-ticket", uploadId: "upload-1" })) },
-  backendUploadService: { pullUserLink: h.pullUserLink },
   TYPE_UNKNOWN: "application/octet-stream",
   urlIngestFailureLevel: () => "info",
   INGEST_SIDE_EFFECT_EVENTS: {},
@@ -71,6 +69,13 @@ const { runUrlIngest } = await import("@worker/handlers/url-ingest.js");
 
 const FT_ID = `ft_${createHash("sha256").update(KEY, "utf8").digest("hex").slice(0, 40)}`;
 
+/** What the instance is handed besides the request and the deadline. */
+const RUN = {
+  coverKey: KEY.replace(/\.png$/, "_cover.png"),
+  limits: { uprightJpegQuality: 85, uprightMaxBytes: 2_147_483_648 },
+  retentionMs: 3_600_000,
+};
+
 const DATA = {
   storageKey: KEY,
   studioId: "studio-1",
@@ -79,6 +84,7 @@ const DATA = {
   projectId: "project-1",
   spaceId: "space-1",
   nodeId: "node-1",
+  run: RUN,
 };
 
 /**
@@ -108,7 +114,6 @@ beforeEach(() => {
   h.startFetchAtIngest.mockReset().mockResolvedValue(undefined);
   h.readWorkflowInstanceAtIngest.mockReset();
   h.restartWorkflowInstanceAtIngest.mockReset().mockResolvedValue(undefined);
-  h.pullUserLink.mockReset();
 });
 
 afterEach(() => {
@@ -126,7 +131,6 @@ describe("the url-ingest job", () => {
     expect(base).toBe("https://ingest.example");
     expect(secret).toBe("secret");
     expect(request).toEqual(expect.objectContaining({ storageKey: KEY, url: URL_IN }));
-    expect(h.pullUserLink).not.toHaveBeenCalled();
     expect(queued.moveToDelayed).toHaveBeenCalledExactlyOnceWith(FINAL_CHECK, TOKEN);
     expect(settled.status === "rejected" && settled.reason).toBeInstanceOf(DelayedError);
   });

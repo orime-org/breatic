@@ -187,6 +187,8 @@ describe("running one understand task", () => {
   });
 
   it("routes one oversized canonical audio file through registered segments and one shared batch path", async () => {
+    /** The running queue job a long-media round's completion message wakes. */
+    const WAITER = { queue: "tasks", jobId: "task-1" };
     vi.mocked(assetService.resolveOwnerStudioId).mockResolvedValue("studio-1");
     vi.mocked(assetRepo.findLiveByKeyInStudio).mockResolvedValue({
       storageKey: "audio/source.wav",
@@ -224,7 +226,7 @@ describe("running one understand task", () => {
       { ...PARAMS, source_type: "audio", source_mime_type: "audio/wav" },
       recorder(),
       DEADLINE_AT,
-      { taskId: "task-1", projectId: "project-1", actorUserId: "user-1" },
+      { taskId: "task-1", projectId: "project-1", actorUserId: "user-1", waiter: WAITER },
     );
 
     expect(advanceLongMediaSegmentation).toHaveBeenCalledWith(expect.objectContaining({
@@ -232,6 +234,7 @@ describe("running one understand task", () => {
       operationId: "task-1",
       projectId: "project-1",
       actorUserId: "user-1",
+      waiter: WAITER,
     }));
     expect(understandMediaInBatches).toHaveBeenCalledWith(
       expect.objectContaining({ maxBytes: expect.any(Number), maxItems: expect.any(Number) }),

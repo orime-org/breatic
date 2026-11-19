@@ -15,9 +15,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as CoreModule from "@breatic/core";
 import type * as SharedModule from "@breatic/shared";
+import type * as CompletionInboxModule from "@server/modules/completion-inbox/completion-inbox.js";
 
 const h = vi.hoisted(() => ({
-  env: { INGEST_BASE_URL: "https://ingest.test", INGEST_SHARED_SECRET: "shared-secret" } as Record<string, string>,
+  env: { INGEST_BASE_URL: "https://ingest.test", INGEST_SHARED_SECRET: "shared-secret" },
   pull: vi.fn(async () => ({ messages: [] as unknown[] })),
   ack: vi.fn(async () => undefined),
 }));
@@ -37,7 +38,7 @@ vi.mock("@breatic/shared", async (importOriginal) => ({
  * Load the module afresh, so its process-wide inbox is new.
  * @returns The module.
  */
-async function freshModule(): Promise<typeof import("@server/modules/completion-inbox/completion-inbox.js")> {
+async function freshModule(): Promise<typeof CompletionInboxModule> {
   vi.resetModules();
   return import("@server/modules/completion-inbox/completion-inbox.js");
 }

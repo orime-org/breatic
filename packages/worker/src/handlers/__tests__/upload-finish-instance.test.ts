@@ -84,6 +84,14 @@ const REPORT = {
   contentType: "image/png",
 };
 
+/** What the instance is handed besides the request and the deadline. */
+const RUN = {
+  coverKey: KEY.replace(/\.png$/, "_cover.png"),
+  limits: { uprightJpegQuality: 85, uprightMaxBytes: 2_147_483_648 },
+  retentionMs: 3_600_000,
+  deferMediaRead: false,
+};
+
 const DATA = {
   storageKey: KEY,
   uploadId: "upload-1",
@@ -91,6 +99,7 @@ const DATA = {
   parts: [{ partNumber: 1, etag: "etag-1" }],
   assetSource: null,
   deadlineAt: DEADLINE,
+  run: RUN,
 };
 
 /** A queued finish with its own lock. */
@@ -178,7 +187,7 @@ describe("the first pickup", () => {
   });
 
   it.each([400, 409])("voids the grant when the Worker answers %i for parts or receipts that do not match", async (status) => {
-    h.startUploadFinishAtIngest.mockRejectedValue(new UploadHttpError(status, "parts_mismatch"));
+    h.startUploadFinishAtIngest.mockRejectedValue(new UploadHttpError(status, "assemble_failed"));
     const queued = job();
 
     const settled = await runAt(NOW, queued);

@@ -128,6 +128,7 @@ describe("advanceLongMediaSegmentation", () => {
       operationId: "operation-1",
       deadlineAt: Date.now() + 60_000,
       maxSourceBytes: 20_000_000,
+      waiter: { queue: "understand", jobId: "job-1" },
     });
 
     expect(progress).toEqual({
@@ -162,6 +163,7 @@ describe("createSegmentGrants", () => {
       operationId: "operation-1",
       deadlineAt: Date.now() + 60_000,
       maxSourceBytes: 20_000_000,
+      waiter: { queue: "understand", jobId: "job-1" },
     }, [
       { id: "segment-0", descriptor: { inputKind: "source_file", mediaKind: "video" } },
       { id: "segment-1", descriptor: { inputKind: "source_file", mediaKind: "video" } },
@@ -198,6 +200,7 @@ describe("createSegmentGrants", () => {
       operationId: "operation-1",
       deadlineAt: Date.now() + 60_000,
       maxSourceBytes: 20_000_000,
+      waiter: { queue: "understand", jobId: "job-1" },
     }, [
       { id: "segment-0", descriptor: { inputKind: "source_file", mediaKind: "video" } },
       { id: "segment-1", descriptor: { inputKind: "source_file", mediaKind: "video" } },

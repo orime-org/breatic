@@ -85,10 +85,8 @@ vi.mock("@domain/asset/ingest-report.service.js", async (importOriginal) => ({
   applyIngestReport,
 }));
 
-const { uploadBytesToStorage, transferUrlToStorage, transferUserUrlToStorage, UserUrlTransferError } =
-  await import("@domain/asset/backend-upload.service.js");
-const { DeadlinePassed, INGEST_NO_ANSWER, INGEST_REFUSED_UNNAMED, INGEST_TYPE_NOT_REPORTED, UploadHttpError } =
-  await import("@breatic/shared");
+const { uploadBytesToStorage, transferUrlToStorage } = await import("@domain/asset/backend-upload.service.js");
+const { DeadlinePassed, UploadHttpError } = await import("@breatic/shared");
 const { UploadOpenFailed } = await import("@domain/asset/upload-open-failure.js");
 
 /** The target the upload was opened with, as the last open saw it. */
@@ -414,7 +412,6 @@ describe("what a backend lane hands back", () => {
       "@domain/asset/ingest-report.service.js",
     );
     const flags = Object.fromEntries(Object.keys(INGEST_SIDE_EFFECT_EVENTS).map((flag) => [flag, true]));
-    expect(flags).toHaveProperty("peaksQueueFailed", true);
     applyIngestReport.mockResolvedValue({
       status: "registered",
       assetId: "a1",
@@ -486,13 +483,10 @@ describe("transferUrlToStorage — lane ③", () => {
   // upload itself; nothing here opens one beforehand.
   it("T46: opens nothing ahead of a link transfer, and still hands the Worker the ticket", async () => {
     await transferUrlToStorage("https://provider.example/tmp/out.png", CTX);
-    await transferUserUrlToStorage("https://imgs.example/cat.jpg", { projectId: "p1", actingUserId: "u1" });
 
     expect(openUploadAtIngest).not.toHaveBeenCalled();
-    expect(fetchUrlToIngest).toHaveBeenCalledTimes(2);
-    for (const call of fetchUrlToIngest.mock.calls) {
-      expect(call[1]).toMatchObject({ ticket: "signed-ticket" });
-    }
+    expect(fetchUrlToIngest).toHaveBeenCalledOnce();
+    expect(fetchUrlToIngest.mock.calls[0]?.[1]).toMatchObject({ ticket: "signed-ticket" });
   });
 
   // A generated video reaches R2 down this lane, and its cover has to come
@@ -566,132 +560,5 @@ describe("what lane ② asks the Worker for", () => {
       "secret",
       { coverKey: "image/2026-01-01/k_cover.png", ...RUN },
     );
-  });
-});
-
-// A link somebody other than a provider handed over: the agent's save
-// (inner#1315). Nobody here knows what it holds, so the Worker reads the type
-// off the source, and a refusal is the link's, settled before it is reported.
-describe("transferUserUrlToStorage — a user's link (inner#1315)", () => {
-  const LINK = "https://imgs.example/photos/cat.JPG?sig=abc";
-  const WHO = { projectId: "p1", actingUserId: "u1" };
-
-  it("opens an agent grant keyed by the link's extension and lets the Worker read the type", async () => {
-    await transferUserUrlToStorage(LINK, WHO);
-
-    expect(issueUploadGrant.mock.calls[0]?.[0]).toMatchObject({
-      projectId: "p1",
-      actingUserId: "u1",
-      declaredSize: MAX_UPLOAD,
-      taskType: "url",
-      ext: ".jpg",
-      context: { assetSource: "agent", derived: true },
-    });
-    expect(signUploadTicket.mock.calls[0]?.[0]).toMatchObject({
-      contentType: "application/octet-stream",
-      typeFromSource: true,
-    });
-  });
-
-  it("hands the stop signal to the transfer", async () => {
-    const stop = new AbortController();
-
-    await transferUserUrlToStorage(LINK, WHO, stop.signal);
-
-    expect(fetchUrlToIngest.mock.calls[0]?.[4]).toBe(stop.signal);
-  });
-
-  // The grant it opens runs out two hours on, like any upload's, and the
-  // transfer is held to that same moment.
-  it("holds the transfer to the deadline its ticket carries", async () => {
-    await transferUserUrlToStorage(LINK, WHO);
-
-    const deadlineAt = signTicketDeadline();
-    expect(deadlineAt).toBeGreaterThan(Date.now() + 7_190_000);
-    expect(fetchUrlToIngest.mock.calls[0]?.[3]).toMatchObject({ deadlineAt });
-  });
-
-  it("registers the type the Worker judged, not the placeholder it was signed with", async () => {
-    fetchUrlToIngest.mockResolvedValue({ ...MEASURED, contentType: "image/jpeg; charset=binary" });
-
-    const out = await transferUserUrlToStorage(LINK, WHO);
-
-    expect(applyIngestReport).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ outcome: "completed", contentType: "image/jpeg" }),
-    );
-    expect(out.fileUrl).toBe("https://our-bucket/k.png");
-  });
-
-  it("settles the grant and names the link's own refusal", async () => {
-    fetchUrlToIngest.mockRejectedValue(new UploadHttpError(502, "source_unreachable"));
-
-    const failed = await transferUserUrlToStorage(LINK, WHO).catch((err: unknown) => err);
-
-    expect(failed).toBeInstanceOf(UserUrlTransferError);
-    expect((failed as InstanceType<typeof UserUrlTransferError>).reason).toBe("source_unreachable");
-    expect(applyIngestReport).toHaveBeenCalledExactlyOnceWith({
-      storageKey: "image/2026-01-01/k.png",
-      outcome: "aborted",
-      reason: "source_unreachable",
-    });
-  });
-
-  it("settles the grant when nothing answered", async () => {
-    fetchUrlToIngest.mockRejectedValue(new Error("socket hang up"));
-
-    const failed = await transferUserUrlToStorage(LINK, WHO).catch((err: unknown) => err);
-
-    expect((failed as InstanceType<typeof UserUrlTransferError>).reason).toBe(INGEST_NO_ANSWER);
-    expect(applyIngestReport).toHaveBeenCalledWith(expect.objectContaining({ outcome: "aborted" }));
-  });
-
-  it("T34: settles the grant as the unnamed refusal when the Worker answered without a name", async () => {
-    fetchUrlToIngest.mockRejectedValue(new UploadHttpError(500, null));
-
-    const failed = await transferUserUrlToStorage(LINK, WHO).catch((err: unknown) => err);
-
-    expect(failed).toBeInstanceOf(UserUrlTransferError);
-    expect((failed as InstanceType<typeof UserUrlTransferError>).reason).toBe(INGEST_REFUSED_UNNAMED);
-    expect(applyIngestReport).toHaveBeenCalledExactlyOnceWith({
-      storageKey: "image/2026-01-01/k.png",
-      outcome: "aborted",
-      reason: INGEST_REFUSED_UNNAMED,
-    });
-  });
-
-  it("settles the grant when the stored type is not one we take", async () => {
-    fetchUrlToIngest.mockResolvedValue({ ...MEASURED, contentType: "application/octet-stream" });
-
-    const failed = await transferUserUrlToStorage(LINK, WHO).catch((err: unknown) => err);
-
-    expect((failed as InstanceType<typeof UserUrlTransferError>).reason).toBe(INGEST_TYPE_NOT_REPORTED);
-    expect((failed as InstanceType<typeof UserUrlTransferError>).reported).toBe("application/octet-stream");
-    expect(applyIngestReport).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ outcome: "aborted", reason: INGEST_TYPE_NOT_REPORTED }),
-    );
-  });
-
-  it("keeps why the link failed when settling its grant fails too", async () => {
-    const refused = new UploadHttpError(502, "source_unreachable");
-    const unsettled = new Error("db down");
-    fetchUrlToIngest.mockRejectedValue(refused);
-    applyIngestReport.mockRejectedValue(unsettled);
-
-    const failed = await transferUserUrlToStorage(LINK, WHO).catch((err: unknown) => err);
-
-    expect(failed).toBeInstanceOf(AggregateError);
-    expect((failed as AggregateError).errors).toEqual([refused, unsettled]);
-    expect((failed as AggregateError).message).toContain("source_unreachable");
-  });
-
-  it.each(["empty", "over_cap"])("names a %s report as the link's own refusal", async (reason) => {
-    // The report turned down what the link sent: the link is at fault, and
-    // the same link gets the same answer again.
-    applyIngestReport.mockResolvedValue({ status: "rejected", reason });
-
-    const failed = await transferUserUrlToStorage(LINK, WHO).catch((err: unknown) => err);
-
-    expect(failed).toBeInstanceOf(UserUrlTransferError);
-    expect((failed as InstanceType<typeof UserUrlTransferError>).reason).toBe(reason);
   });
 });

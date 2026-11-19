@@ -5,17 +5,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Shared from "@breatic/shared";
 import type { ChatAttachedChip } from "@breatic/shared";
 import type { AgentPicturePreparation, PrepareAgentPictures } from "@domain/agent/prepare-agent-pictures.js";
+import type { CompletionWaits } from "@domain/agent/completion-waits.js";
 
 type BoundCallbacks = Pick<AgentPicturePreparation, "resolveSource" | "readPicture">;
 
 const h = vi.hoisted(() => ({
   callbacks: undefined as BoundCallbacks | undefined,
-  keyFromUrl: vi.fn(), live: vi.fn(), save: vi.fn(), read: vi.fn(), error: vi.fn(),
+  keyFromUrl: vi.fn(), live: vi.fn(), save: vi.fn(), start: vi.fn(), read: vi.fn(), error: vi.fn(),
 }));
 
 vi.mock("@breatic/core", () => ({
   getAgentConfig: () => ({ agent_picture_long_edge: 1024, agent_picture_quality: 85, agent_picture_concurrency: 4 }),
-  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000 }),
+  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, final_check_lead_ms: 60_000 }),
+  getWorkerConfig: () => ({ poll_interval: 3_000, request_retention_ms: 3_600_000 }),
   budgetDeadlineFrom: (now: number): number => now + 7_200_000,
   env: { INGEST_BASE_URL: "https://ingest.example.test", INGEST_SHARED_SECRET: "unit-test-secret" },
   getStorageAdapter: async () => ({ keyFromUrl: h.keyFromUrl, publicUrl: (key: string): string => `https://media.example/${key}` }),
@@ -38,13 +40,17 @@ vi.mock("@breatic/domain", async () => {
 });
 vi.mock("@breatic/shared", async (importOriginal) => {
   const actual = await importOriginal<typeof Shared>();
-  return { ...actual, readStoredMediaAtIngest: h.read };
+  return { ...actual, startMediaReadAtIngest: h.start, readMediaReadResultAtIngest: h.read, cancelMediaReadAtIngest: vi.fn() };
 });
 vi.mock("@server/agent/save-to-storage.js", () => ({ saveToStorageFor: () => h.save }));
 
 import { picturePreparerFor, pictureSourcesForTurn } from "@server/agent/prepare-pictures.js";
 
-const WHO = { projectId: "project-1", userId: "user-1", studioId: "studio-1" };
+/** A process inbox on which no message arrives, so each read is checked by its request id at once. */
+const WAITS: CompletionWaits = {
+  register: (key) => ({ waiter: { inbox: "0198f0c2-1a2b-4c3d-8e4f-5a6b7c8d9e0f", key }, next: async () => null, close: () => undefined }),
+};
+const WHO = { projectId: "project-1", userId: "user-1", studioId: "studio-1", waits: WAITS };
 const SPEC = { version: 1 as const, longEdge: 1024, quality: 85 };
 
 /** Capture the real server-bound IO callbacks; the domain scheduler is tested separately. */
@@ -59,6 +65,7 @@ beforeEach(() => {
   h.keyFromUrl.mockReset().mockImplementation((url: string) => url.startsWith("https://media.example/") ? url.slice("https://media.example/".length) : null);
   h.live.mockReset().mockResolvedValue({ storageKey: "canonical/winner.png", mimeType: "image/png", kind: "image" });
   h.save.mockReset().mockResolvedValue({ url: "https://media.example/canonical/winner.png", mimeType: "image/png" });
+  h.start.mockReset().mockResolvedValue(undefined);
   h.read.mockReset().mockResolvedValue({ width: 1024, height: 768, duration: null, agentPicture: { outcome: "generated", sizeBytes: 4567, mediaType: "image/jpeg" } });
   h.error.mockReset();
 });
@@ -185,10 +192,10 @@ describe("Agent picture preparation is bound to the current Studio and canonical
     const prepared = await bound.readPicture({ storageKey: "canonical/winner.png", contentType: "image/png" }, SPEC, controller.signal);
 
     expect(prepared).toEqual({ url: "https://media.example/canonical/winner.png.agent-v1-1024-q85.jpg", sizeBytes: 4567, mediaType: "image/jpeg" });
-    expect(h.read).toHaveBeenCalledWith("https://ingest.example.test", "unit-test-secret", expect.objectContaining({
+    expect(h.start).toHaveBeenCalledWith("https://ingest.example.test", "unit-test-secret", expect.objectContaining({
       storageKey: "canonical/winner.png", contentType: "image/png", agentPicture: SPEC,
     }), controller.signal);
-    const about = h.read.mock.calls[0]![2] as { deadlineAt: number };
+    const about = h.start.mock.calls[0]![2] as { deadlineAt: number };
     expect(about.deadlineAt).toBeGreaterThanOrEqual(before + 7_200_000);
     expect(about.deadlineAt).toBeLessThanOrEqual(Date.now() + 7_200_000);
   });

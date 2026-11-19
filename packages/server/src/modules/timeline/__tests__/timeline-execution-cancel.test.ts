@@ -26,6 +26,8 @@ const h = vi.hoisted(() => ({
   getJob: vi.fn(),
   promote: vi.fn(),
   getState: vi.fn(),
+  /** Every queue name the service opened, across the file: it opens each once per process. */
+  opened: [] as string[],
   log: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
@@ -59,7 +61,10 @@ beforeEach(() => {
   h.getState.mockResolvedValue("delayed");
   h.promote.mockResolvedValue(undefined);
   h.getJob.mockResolvedValue({ id: EXECUTION_ID, getState: h.getState, promote: h.promote });
-  h.createQueue.mockReturnValue({ getJob: h.getJob, add: vi.fn() });
+  h.createQueue.mockImplementation((name: string) => {
+    h.opened.push(name);
+    return { getJob: h.getJob, add: vi.fn() };
+  });
 });
 
 describe("cancel() of a running web-animation execution", () => {
@@ -76,7 +81,7 @@ describe("cancel() of a running web-animation execution", () => {
   it("promotes the execution's sleeping timeline job, whose id is the execution id", async () => {
     await cancel("user-1", EXECUTION_ID);
 
-    expect(h.createQueue).toHaveBeenCalledWith("timeline");
+    expect(h.opened).toContain("timeline");
     expect(h.getJob).toHaveBeenCalledWith(EXECUTION_ID);
     expect(h.promote).toHaveBeenCalledTimes(1);
   });

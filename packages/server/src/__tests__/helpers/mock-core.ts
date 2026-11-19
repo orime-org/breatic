@@ -366,6 +366,12 @@ export const mocks = {
     resolveOwnerStudioId: vi
       .fn()
       .mockResolvedValue("s0000000-0000-4000-8000-000000000001"),
+    // What a queued up_ or ft_ instance is handed besides its deadline (#1532).
+    instanceRunFor: (storageKey: string) => ({
+      coverKey: `${storageKey}_cover.png`,
+      limits: { uprightJpegQuality: 85, uprightMaxBytes: 1024 },
+      retentionMs: 3_600_000,
+    }),
   },
   // Application-layer logger. Exposed on `mocks` (rather than inlined in the
   // core mock) so route tests can assert that a best-effort failure the library

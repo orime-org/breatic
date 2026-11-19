@@ -15,6 +15,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RouteDecision } from "@worker/completions/pull-loop.js";
 
 const h = vi.hoisted(() => ({
   env: { INGEST_BASE_URL: "https://ingest.example", INGEST_SHARED_SECRET: "secret" },
@@ -171,7 +172,7 @@ describe("startCompletionPullLoop", () => {
   });
 
   it("finishes and acknowledges the batch in hand before stop resolves, then pulls no more", async () => {
-    let release!: (decision: unknown) => void;
+    let release!: (decision: RouteDecision) => void;
     const client = {
       pull: vi
         .fn()
@@ -179,7 +180,7 @@ describe("startCompletionPullLoop", () => {
         .mockImplementation(hangUntilAborted),
       ack: vi.fn(async () => undefined),
     };
-    const route = vi.fn(() => new Promise((resolve) => { release = resolve; }));
+    const route = vi.fn(() => new Promise<RouteDecision>((resolve) => { release = resolve; }));
 
     const loop = startCompletionPullLoop({ client, route });
     await vi.waitFor(() => expect(route).toHaveBeenCalledOnce());

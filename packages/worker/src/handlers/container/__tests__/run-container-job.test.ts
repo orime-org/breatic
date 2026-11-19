@@ -87,6 +87,7 @@ const INPUT = {
   params: { range: { start: 0, end: 2 } },
   sourceKey: "v/src.mp4",
   deadlineAt: 1_800_000_000_000,
+  waiter: { queue: "tasks", jobId: "t1" },
 };
 const OUT = { storageKey: "video/out.mp4", contentType: "video/mp4", coverKey: "video/out.cover.jpg" };
 const USAGE = { wallMs: 10_000, cpuUsec: 4_000_000 };
@@ -143,8 +144,8 @@ describe("runContainerJob", () => {
     expect(h.markDone).toHaveBeenCalledWith("s1", { state: "done" });
   });
 
-  // Registering an output can raise flags of its own (a reclaim or a peaks
-  // job that could not be queued); this caller is their only account.
+  // Registering an output can raise flags of its own (a reclaim that could
+  // not be queued); this caller is their only account.
   it("writes down every side effect an output's registration raised", async () => {
     h.readMiniToolJob.mockResolvedValueOnce({ state: "done", outputs: [MEASURED], usage: USAGE });
     h.applyIngestReport.mockResolvedValueOnce({ ...REGISTERED, reclaimQueueFailed: true });

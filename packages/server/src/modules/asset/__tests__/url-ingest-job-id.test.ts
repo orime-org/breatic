@@ -27,6 +27,13 @@ vi.mock("@breatic/domain", () => ({
   extFromUrl: () => "png",
   labelForUrl: () => "picture.png",
   ingestReportService: { applyIngestReport: vi.fn() },
+  assetService: {
+    instanceRunFor: (key: string) => ({
+      coverKey: `${key}_cover.png`,
+      limits: { uprightJpegQuality: 85, uprightMaxBytes: 2_147_483_648 },
+      retentionMs: 3_600_000,
+    }),
+  },
 }));
 vi.mock("@server/modules/asset/upload-opening.js", () => ({
   openUpload: vi.fn(async () => ({ key: KEY, studioId: "studio-1", taskId: "row-1" })),
