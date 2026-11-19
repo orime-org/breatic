@@ -75,3 +75,24 @@ credit_charge_sweep:
   min_age_ms: 30000
   # Requests one round settles at most.
   batch_size: 100
+
+# ── Completion messages (#1532) ───────────────────
+# The ingest Worker writes a message when work it runs changes state; the
+# worker service pulls the shared outbox and each server process pulls its own
+# inbox, with fields named as in the Cloudflare Queues pull API.
+completion_pull:
+  # An empty pull is held open this long waiting for a message.
+  wait_ms: 20000
+  # Messages one pull leases at most (at most 100).
+  batch_size: 50
+  # A leased message nobody acknowledged is handed out again after this.
+  visibility_timeout_ms: 60000
+  # A wake message whose job is not asleep yet is tried again after this.
+  wake_retry_delay_ms: 2000
+  # After a failed pull, or a message that could not be processed.
+  error_backoff_ms: 5000
+# A completion message nobody acknowledged is deleted after this (7 days); one
+# deleted from the shared outbox is logged as an error.
+completion_retention_ms: 604800000
+# An Agent read request's result is kept this long after it ends.
+request_retention_ms: 3600000

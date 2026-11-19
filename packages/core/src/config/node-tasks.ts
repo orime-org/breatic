@@ -20,6 +20,10 @@ const nodeTaskConfigSchema = z.object({
   cost_wait_delay_ms: z.number().int().positive().default(30_000),
   /** How many times an unbilled cost is looked up before the task is billed on what is known. */
   cost_wait_attempts: z.number().int().positive().default(6),
+  /** How long before a task's deadline its final check of the remote work runs (#1532). */
+  final_check_lead_ms: z.number().int().positive().default(300_000),
+  /** How long past the cost window a task keeps checking an instance whose last cost lookup is still running. */
+  cost_wait_grace_ms: z.number().int().positive().default(120_000),
 });
 
 /** Validated node task configuration. */
