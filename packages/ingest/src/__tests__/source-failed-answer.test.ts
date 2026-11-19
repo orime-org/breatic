@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * How `/fetch` answers a source that broke partway through its body.
+ * How a pull (`pullIntoUpload`, the ft_ instance's `fetch` step) ends when
+ * its source broke partway through its body.
  *
  * The fetch mock cannot fail a body midway, so the transfer itself is stood in
  * for here and `write-stream-as-parts.test.ts` drives the real one against a
@@ -13,7 +14,6 @@
 
 import { fetchMock } from "cloudflare:test";
 import { describe, it, expect, beforeAll, beforeEach, vi, type MockInstance } from "vitest";
-import { INGEST_FAILURE_HEADER } from "@breatic/shared";
 import type * as StoredObject from "@ingest/stored-object.js";
 import {
   catchEnvelopes,
@@ -51,19 +51,18 @@ beforeEach(() => {
 
 describe("a source that breaks partway through its body", () => {
   it("is answered as unreachable and reported when it is a provider's result link", async () => {
-    const response = await pull();
+    const outcome = await pull();
 
-    expect(response.status).toBe(502);
-    expect(response.headers.get(INGEST_FAILURE_HEADER)).toBe("source_unreachable");
+    expect(outcome).toMatchObject({ ok: false, code: "source_unreachable", status: 502, refused: true });
     const events = sentEvents();
     expect(events).toHaveLength(1);
     expect(events[0]?.tags?.label).toBe("ingest_source_read_failed");
   });
 
   it("is answered as unreachable and only logged when the user handed us the link", async () => {
-    const response = await pull({ contentType: "application/octet-stream", typeFromSource: true });
+    const outcome = await pull({ contentType: "application/octet-stream", typeFromSource: true });
 
-    expect(response.headers.get(INGEST_FAILURE_HEADER)).toBe("source_unreachable");
+    expect(outcome).toMatchObject({ ok: false, code: "source_unreachable" });
     expect(sentEvents()).toHaveLength(0);
     expect(logged).toHaveBeenCalledWith(
       "ingest_source_read_failed",

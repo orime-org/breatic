@@ -249,10 +249,12 @@ describe("a session token sent as a ticket", () => {
     const withSecret = await ask({ "x-upload-ticket": token, "x-ingest-secret": SECRET_W }, bucket.env);
     const ctx = createExecutionContext();
     const fetched = await worker.fetch(
-      new Request("https://ingest.example.com/fetch", {
+      // The link pull takes its ticket at the ft_ creation route now that
+      // `/fetch` is gone (#1532 design 4.6, 4.11).
+      new Request("https://ingest.example.com/workflows/ft", {
         method: "POST",
         headers: { "x-ingest-secret": SECRET_W, "x-upload-ticket": token },
-        body: JSON.stringify({ url: "https://provider.test.example/out.png" }),
+        body: JSON.stringify({ url: "https://provider.test.example/out.png", deadlineAt: Date.now() + 60_000 }),
       }),
       bucket.env,
       ctx,

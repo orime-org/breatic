@@ -87,6 +87,10 @@ const stand = vi.hoisted(() => {
 });
 
 vi.mock("@cloudflare/containers", () => ({ Container: stand.Container }));
+// The job object starts a pk_ instance for an audio output through the
+// Workflows step helpers (#1532 design 4.5), which load the workerd-only
+// `cloudflare:workflows`; Node has no such module, and nothing here reaches it.
+vi.mock("cloudflare:workflows", () => ({ NonRetryableError: class NonRetryableError extends Error {} }));
 
 const { MiniToolContainerStd4 } = await import("@ingest/jobs/mini-tool-container.js");
 const { MEDIA_OBJECT_HOST, mediaObjectUrl } = await import("@ingest/media-object-route.js");

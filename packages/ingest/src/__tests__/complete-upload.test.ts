@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Finishing an upload (#186, design §6.2; #206, design §3).
+ * Finishing an upload (#186, design §6.2; #206, design §3; #1532 design 4.6).
  *
  * The Worker keeps nothing between requests, so the list of parts comes back
- * from whoever is uploading. It judges that list against the layout its own
- * token signed, has R2 assemble the object, and answers with three
+ * from whoever is uploading. The route judges that list against the layout its
+ * own token signed and creates the up_ instance; the instance's finish step
+ * (`finishUpload`) has R2 assemble the object and reports three
  * measurements over what landed: the hash the ledger keys on, the size it
  * charges for, and the type a user will be served.
  *
@@ -28,14 +29,17 @@ import {
 import { describe, it, expect, vi } from "vitest";
 import {
   signUploadTicket,
+  type IngestMeasurements,
   type UploadTicketPayload,
 } from "@breatic/shared";
 import { previewKeyFor } from "@breatic/shared";
 import worker, { type Env } from "@ingest/index.js";
+import { finishUpload, type FinishOutcome } from "@ingest/stored-finish.js";
 import { NOTHING_FOUND, type ProbeReport } from "@ingest/media-metadata.js";
 import { head, type Sample } from "./helpers/encoder-heads.js";
 import { containerAnswering } from "./helpers/stand-in-container.js";
 import { openForTest } from "./helpers/open-upload.js";
+import { workflowEnv } from "../workflows/__tests__/helpers/workflow-env.js";
 
 const PART_SIZE = 5 * 1024 * 1024;
 const FINAL_PART_SIZE = 1024;
@@ -132,22 +136,18 @@ async function uploadedThrough(
     token = landed.token;
     parts.push({ partNumber: landed.partNumber, etag: landed.etag });
   }
+  signedFor.set(session.uploadId, { storageKey, contentType: over.contentType ?? "video/mp4" });
   return { storageKey, uploadId: session.uploadId, token, parts };
 }
 
 /**
- * Ask the Worker to finish an upload, handing back the parts.
+ * Ask the Worker to finish an upload, handing back the parts, as our
+ * upload-finish task does: the route checks the list and creates the up_
+ * instance. The Workflows bindings are stand-ins, so no instance runs.
  * @param uploadId - The multipart upload.
  * @param token - The session token.
  * @param parts - The list the browser holds.
  * @param secret - The shared secret, or null to send none.
- * @param coverKey - Where a cut frame goes, when this upload asks for one.
- * @param run - What this finish gets instead of the bindings this suite
- *   declares, and the deadlines the request carries. Left out, the declared
- *   ones are used — the container binding has no image, so no run starts,
- *   which is what every case below but the container's own wants. The
- *   deadlines are separately optional, so a finish that could reach a
- *   container but names none can be told apart.
  * @returns The Worker's answer.
  */
 async function complete(
@@ -155,13 +155,6 @@ async function complete(
   token: string,
   parts: HeldPart[],
   secret: string | null = env.INGEST_SHARED_SECRET,
-  coverKey?: string,
-  run?: {
-    deadlineAt?: number;
-    media?: Env["MEDIA"];
-    bucket?: Env["BUCKET"];
-    deferMediaRead?: boolean;
-  },
 ): Promise<Response> {
   const headers = new Headers({
     "x-upload-token": token,
@@ -173,24 +166,74 @@ async function complete(
     new Request(`https://ingest.example.com/uploads/${uploadId}/complete`, {
       method: "POST",
       headers,
-      body: JSON.stringify({
-        parts,
-        ...(coverKey !== undefined && { coverKey }),
-        ...(run?.deadlineAt !== undefined && { deadlineAt: run.deadlineAt }),
-        ...(run?.deferMediaRead !== undefined && {
-          deferMediaRead: run.deferMediaRead,
-        }),
-      }),
+      body: JSON.stringify({ parts, deadlineAt: DEADLINE_AT }),
     }),
+    workflowEnv().env,
+    ctx,
+  );
+  await waitOnExecutionContext(ctx);
+  return response;
+}
+
+/** What each upload this suite opened was signed for, by upload id. */
+const signedFor = new Map<string, { storageKey: string; contentType: string }>();
+
+/**
+ * Finish an upload the way the up_ instance's `finish` step does (#1532
+ * design 4.6): assemble the parts, hash, read the type and measure.
+ * @param uploadId - The multipart upload.
+ * @param parts - The list the browser holds.
+ * @param coverKey - Where a cut frame goes, when this upload asks for one.
+ * @param run - What this finish gets instead of the bindings this suite
+ *   declares, and the deadline it carries. Left out, the declared ones are
+ *   used — the container binding has no image, so no run starts, which is
+ *   what every case below but the container's own wants. The deadline is
+ *   separately optional, so a finish that could reach a container but names
+ *   none can be told apart.
+ * @returns How the finish ended.
+ * @throws {Error} When the upload was not opened by this suite.
+ */
+async function finish(
+  uploadId: string,
+  parts: HeldPart[],
+  coverKey?: string,
+  run?: {
+    deadlineAt?: number;
+    media?: Env["MEDIA"];
+    bucket?: Env["BUCKET"];
+    deferMediaRead?: boolean;
+  },
+): Promise<FinishOutcome> {
+  const signed = signedFor.get(uploadId);
+  if (signed === undefined) throw new Error(`upload ${uploadId} was not opened here`);
+  return finishUpload(
     {
       ...env,
       ...(run?.media !== undefined && { MEDIA: run.media }),
       ...(run?.bucket !== undefined && { BUCKET: run.bucket }),
     },
-    ctx,
+    {
+      storageKey: signed.storageKey,
+      uploadId,
+      contentType: signed.contentType,
+      parts,
+      ...(coverKey !== undefined && { coverKey }),
+      deadlineAt: run?.deadlineAt ?? null,
+      limits: null,
+      ...(run?.deferMediaRead !== undefined && { deferMediaRead: run.deferMediaRead }),
+    },
   );
-  await waitOnExecutionContext(ctx);
-  return response;
+}
+
+/**
+ * What a finish measured.
+ * @param outcome - How it ended.
+ * @returns The measurements.
+ * @throws {Error} When the finish was refused.
+ */
+function measured(outcome: FinishOutcome): IngestMeasurements {
+  if (!outcome.ok) throw new Error(`finish refused: ${outcome.code}`);
+  return outcome.measurements;
 }
 
 /** SHA-256 of what is stored at `storageKey`, as lowercase hex. */
@@ -240,31 +283,43 @@ describe("who may finish an upload", () => {
 });
 
 describe("an upload whose parts all arrived", () => {
-  it("makes the object readable at the key the ticket named", async () => {
+  // The route no longer assembles: it checks the list, creates the up_
+  // instance and answers 202 (#1532 design 4.6). Nothing stands at the key
+  // until the instance's finish step runs.
+  it("is answered 202 by the route, which leaves the assembling to the instance", async () => {
     const { storageKey, uploadId, token, parts } = await uploadedThrough(2);
 
     const response = await complete(uploadId, token, parts);
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(202);
+    expect(await env.BUCKET.head(storageKey)).toBeNull();
+  });
+
+  it("makes the object readable at the key the ticket named", async () => {
+    const { storageKey, uploadId, parts } = await uploadedThrough(2);
+
+    const outcome = await finish(uploadId, parts);
+
+    expect(outcome.ok).toBe(true);
     const stored = await env.BUCKET.get(storageKey);
     expect(stored?.size).toBe(PART_SIZE + FINAL_PART_SIZE);
   });
 
   it("keeps the content type the ticket signed", async () => {
-    const { storageKey, uploadId, token, parts } = await uploadedThrough(2);
+    const { storageKey, uploadId, parts } = await uploadedThrough(2);
 
-    await complete(uploadId, token, parts);
+    await finish(uploadId, parts);
 
     const stored = await env.BUCKET.head(storageKey);
     expect(stored?.httpMetadata?.contentType).toBe("video/mp4");
   });
 
   it("answers with a hash of the stored bytes, not of what was claimed", async () => {
-    const { storageKey, uploadId, token, parts } = await uploadedThrough(2);
+    const { storageKey, uploadId, parts } = await uploadedThrough(2);
 
-    const response = await complete(uploadId, token, parts);
+    const outcome = await finish(uploadId, parts);
 
-    expect(await response.json()).toMatchObject({
+    expect(measured(outcome)).toMatchObject({
       sha256: await storedHash(storageKey),
       sizeBytes: PART_SIZE + FINAL_PART_SIZE,
       contentType: "video/mp4",
@@ -275,12 +330,12 @@ describe("an upload whose parts all arrived", () => {
   // binding in vitest.config.ts): what is exercised is the degraded case, and
   // the object standing through it is the point.
   it("stands when the media could not be read, with nothing measured", async () => {
-    const { storageKey, uploadId, token, parts } = await uploadedThrough(2);
+    const { storageKey, uploadId, parts } = await uploadedThrough(2);
 
-    const response = await complete(uploadId, token, parts);
+    const outcome = await finish(uploadId, parts);
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    expect(outcome.ok).toBe(true);
+    expect(measured(outcome)).toMatchObject({
       sha256: await storedHash(storageKey),
       width: null,
       height: null,
@@ -289,15 +344,15 @@ describe("an upload whose parts all arrived", () => {
     });
   });
 
-  // Flat, like the other two endpoints, and holding only what this Worker
-  // measured. Anything about the ledger row belongs to the caller that writes
-  // it, and the Worker has no way to know it.
+  // Flat, and holding only what this Worker measured. Anything about the
+  // ledger row belongs to the caller that writes it, and the Worker has no way
+  // to know it.
   it("answers with nothing beyond what it measured", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
 
-    const response = await complete(uploadId, token, parts);
+    const outcome = await finish(uploadId, parts);
 
-    expect(Object.keys(await response.json<Record<string, unknown>>()).sort()).toEqual([
+    expect(Object.keys(measured(outcome)).sort()).toEqual([
       "contentType",
       "cover",
       "durationSeconds",
@@ -329,7 +384,8 @@ describe("an upload missing parts", () => {
 
     const response = await complete(uploadId, token, parts);
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(202);
+    expect(measured(await finish(uploadId, parts)).sizeBytes).toBe(PART_SIZE + FINAL_PART_SIZE);
     expect((await env.BUCKET.head(storageKey))?.size).toBe(
       PART_SIZE + FINAL_PART_SIZE,
     );
@@ -381,7 +437,7 @@ function pngHeader(width: number, height: number): Uint8Array {
 // running twice and keeps a second frame out of storage (A5).
 describe("an upload whose cover already stands", () => {
   it("answers out of the standing frame, with what the first run measured", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
     const coverKey = `video/2026-09-05/${seq++}_standing_cover.png`;
     const frame = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 5, 5, 5]);
     await env.BUCKET.put(coverKey, frame, {
@@ -394,16 +450,11 @@ describe("an upload whose cover already stands", () => {
       },
     });
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      coverKey,
+    const outcome = await finish(uploadId, parts, coverKey,
     );
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    expect(outcome.ok).toBe(true);
+    expect(measured(outcome)).toMatchObject({
       width: 1280,
       height: 720,
       durationSeconds: 6.5,
@@ -420,7 +471,7 @@ describe("an upload whose cover already stands", () => {
   // recorded the first answer. A re-delivery reads it back rather than opening
   // the bytes again.
   it("reports the frame's own size out of what the first run wrote", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
     const coverKey = `video/2026-09-05/${seq++}_sized_standing_cover.png`;
     await env.BUCKET.put(coverKey, pngHeader(1280, 720), {
       httpMetadata: { contentType: "image/png" },
@@ -433,15 +484,10 @@ describe("an upload whose cover already stands", () => {
       },
     });
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      coverKey,
+    const outcome = await finish(uploadId, parts, coverKey,
     );
 
-    expect(await response.json()).toMatchObject({
+    expect(measured(outcome)).toMatchObject({
       width: 3840,
       height: 2160,
       cover: { width: 1280, height: 720 },
@@ -449,7 +495,7 @@ describe("an upload whose cover already stands", () => {
   });
 
   it("leaves the frame that stands exactly as it was", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
     const coverKey = `video/2026-09-05/${seq++}_untouched_cover.png`;
     const frame = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 9]);
     await env.BUCKET.put(coverKey, frame, {
@@ -457,7 +503,7 @@ describe("an upload whose cover already stands", () => {
       customMetadata: { width: "640", height: "360", durationSeconds: "3" },
     });
 
-    await complete(uploadId, token, parts, env.INGEST_SHARED_SECRET, coverKey);
+    await finish(uploadId, parts, coverKey);
 
     const stored = await env.BUCKET.get(coverKey);
     expect(new Uint8Array(await stored!.arrayBuffer())).toEqual(frame);
@@ -472,13 +518,13 @@ describe("a cover asked for on something that has no frame", () => {
   it("is not asked of the container, which still measures the object", async () => {
     // The gate is on the frame, not on the run: an image has a resolution to
     // read, and this is the assertion that tells the two apart.
-    const { uploadId, token, parts } = await uploadedThrough(2, {
+    const { uploadId, parts } = await uploadedThrough(2, {
       contentType: "image/png",
     });
     const coverKey = `image/2026-09-14/${seq++}_not_a_video_ask.png`;
     const run = containerAnswering(FILM, new Uint8Array([0x89, 0x50, 7, 7]));
 
-    await complete(uploadId, token, parts, env.INGEST_SHARED_SECRET, coverKey, {
+    await finish(uploadId, parts, coverKey, {
       deadlineAt: DEADLINE_AT,
       media: run.media,
     });
@@ -487,7 +533,7 @@ describe("a cover asked for on something that has no frame", () => {
   });
 
   it("is not cut, and nothing standing at that key is reported", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2, {
+    const { uploadId, parts } = await uploadedThrough(2, {
       contentType: "image/png",
     });
     const coverKey = `image/2026-09-14/${seq++}_not_a_video_cover.png`;
@@ -496,16 +542,11 @@ describe("a cover asked for on something that has no frame", () => {
       customMetadata: { width: "100", height: "100" },
     });
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      coverKey,
+    const outcome = await finish(uploadId, parts, coverKey,
     );
 
-    expect(response.status).toBe(200);
-    expect(await response.json<{ cover: unknown }>()).toMatchObject({
+    expect(outcome.ok).toBe(true);
+    expect(measured(outcome)).toMatchObject({
       cover: null,
     });
   });
@@ -531,22 +572,17 @@ const FILM: ProbeReport = {
 
 describe("an upload whose container answers", () => {
   it("stores the frame it cut and reports it beside the numbers", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
     const coverKey = `video/2026-09-05/${seq++}_cut_cover.png`;
     const frame = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4]);
     const run = containerAnswering(FILM, frame);
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      coverKey,
+    const outcome = await finish(uploadId, parts, coverKey,
       { deadlineAt: DEADLINE_AT, media: run.media },
     );
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    expect(outcome.ok).toBe(true);
+    expect(measured(outcome)).toMatchObject({
       width: 1920,
       height: 1080,
       durationSeconds: 12.25,
@@ -566,11 +602,11 @@ describe("an upload whose container answers", () => {
   // as rides here for the same reason, and for one more: the bytes alone
   // cannot tell a song in an MP4 from a film in one.
   it("writes the measured numbers and the settled type onto the frame", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
     const coverKey = `video/2026-09-05/${seq++}_numbered_cover.png`;
     const run = containerAnswering(FILM, new Uint8Array([0x89, 0x50]));
 
-    await complete(uploadId, token, parts, env.INGEST_SHARED_SECRET, coverKey, {
+    await finish(uploadId, parts, coverKey, {
       deadlineAt: DEADLINE_AT,
       media: run.media,
     });
@@ -588,14 +624,14 @@ describe("an upload whose container answers", () => {
   // one whose value is the word "null" would read back as a number nobody
   // measured.
   it("writes down only the numbers there were", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
     const coverKey = `video/2026-09-05/${seq++}_undated_cover.png`;
     const run = containerAnswering(
       { ...FILM, durationSeconds: null },
       new Uint8Array([0x89, 0x50]),
     );
 
-    await complete(uploadId, token, parts, env.INGEST_SHARED_SECRET, coverKey, {
+    await finish(uploadId, parts, coverKey, {
       deadlineAt: DEADLINE_AT,
       media: run.media,
     });
@@ -613,20 +649,15 @@ describe("an upload whose container answers", () => {
   // its own asset row and that row states these, so they travel in the answer
   // and go down on the object for a re-delivery to read.
   it("reports the frame's own size and writes it onto the frame", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
     const coverKey = `video/2026-09-05/${seq++}_sized_cover.png`;
     const run = containerAnswering(FILM, pngHeader(1280, 720));
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      coverKey,
+    const outcome = await finish(uploadId, parts, coverKey,
       { deadlineAt: DEADLINE_AT, media: run.media },
     );
 
-    expect(await response.json()).toMatchObject({
+    expect(measured(outcome)).toMatchObject({
       width: 1920,
       height: 1080,
       cover: { width: 1280, height: 720 },
@@ -642,11 +673,11 @@ describe("an upload whose container answers", () => {
   // for the one key it is about, and the deadline it is held to is the task's,
   // not one this Worker holds of its own.
   it("authorises the run for its own key alone, and passes the deadline on", async () => {
-    const { storageKey, uploadId, token, parts } = await uploadedThrough(2);
+    const { storageKey, uploadId, parts } = await uploadedThrough(2);
     const coverKey = `video/2026-09-05/${seq++}_asked_cover.png`;
     const run = containerAnswering(FILM, null);
 
-    await complete(uploadId, token, parts, env.INGEST_SHARED_SECRET, coverKey, {
+    await finish(uploadId, parts, coverKey, {
       deadlineAt: DEADLINE_AT,
       media: run.media,
     });
@@ -658,36 +689,31 @@ describe("an upload whose container answers", () => {
 
   // Turning upright is for still pictures; a video is read, not turned (A5).
   it("asks no turn for a video, and answers it with no upright copy", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
     const coverKey = `video/2026-09-05/${seq++}_unturned_cover.png`;
     const run = containerAnswering(FILM, null);
 
-    const response = await complete(uploadId, token, parts, env.INGEST_SHARED_SECRET, coverKey, {
+    const outcome = await finish(uploadId, parts, coverKey, {
       deadlineAt: DEADLINE_AT,
       media: run.media,
     });
 
     expect(run.asked?.upright).toBeUndefined();
-    expect(await response.json()).toMatchObject({ contentType: "video/mp4", upright: null });
+    expect(measured(outcome)).toMatchObject({ contentType: "video/mp4", upright: null });
   });
 
   // The three numbers are the video's own; a cover is a separate asset with a
   // separate row, and no frame is one the caller never asked for.
   it("reports the numbers with no cover when the container cut none", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
     const coverKey = `video/2026-09-05/${seq++}_nocut_cover.png`;
     const run = containerAnswering(FILM, null);
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      coverKey,
+    const outcome = await finish(uploadId, parts, coverKey,
       { deadlineAt: DEADLINE_AT, media: run.media },
     );
 
-    expect(await response.json()).toMatchObject({
+    expect(measured(outcome)).toMatchObject({
       width: 1920,
       height: 1080,
       durationSeconds: 12.25,
@@ -700,21 +726,16 @@ describe("an upload whose container answers", () => {
   // run is started at all — even with a container standing by to answer. The
   // object still stands, hashed and reported.
   it("starts no run for a finish that names no deadline", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
     const coverKey = `video/2026-09-05/${seq++}_undeadlined_cover.png`;
     const run = containerAnswering(FILM, new Uint8Array([0x89, 0x50]));
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      coverKey,
+    const outcome = await finish(uploadId, parts, coverKey,
       { media: run.media },
     );
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    expect(outcome.ok).toBe(true);
+    expect(measured(outcome)).toMatchObject({
       width: null,
       height: null,
       durationSeconds: null,
@@ -726,11 +747,11 @@ describe("an upload whose container answers", () => {
   // The only record of a skipped read: a finish that lost its deadlines is a
   // caller's mistake, and nothing else says the numbers will never come.
   it("writes down a finish that names no deadline", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
     const run = containerAnswering(FILM, null);
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    await complete(uploadId, token, parts, env.INGEST_SHARED_SECRET, undefined, {
+    await finish(uploadId, parts, undefined, {
       media: run.media,
     });
 
@@ -745,21 +766,16 @@ describe("an upload whose container answers", () => {
   // still carries its deadlines; what says "not now" is its own field, so the
   // read is skipped without being written down as a mistake.
   it("starts no run when the caller defers the read, and writes nothing down", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
     const run = containerAnswering(FILM, null);
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      undefined,
+    const outcome = await finish(uploadId, parts, undefined,
       { deadlineAt: DEADLINE_AT, media: run.media, deferMediaRead: true },
     );
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    expect(outcome.ok).toBe(true);
+    expect(measured(outcome)).toMatchObject({
       width: null,
       height: null,
       durationSeconds: null,
@@ -799,16 +815,16 @@ function bucketRefusingRangedReads(): Env["BUCKET"] {
 // has been seen, and this is the one moment anybody sees them (#240).
 describe("what the stored bytes are", () => {
   it("answers with what they are, not with what the ticket signed", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(
+    const { uploadId, parts } = await uploadedThrough(
       2,
       { contentType: "audio/mpeg" },
       "mp4",
     );
 
-    const response = await complete(uploadId, token, parts);
+    const outcome = await finish(uploadId, parts);
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ contentType: "video/mp4" });
+    expect(outcome.ok).toBe(true);
+    expect(measured(outcome)).toMatchObject({ contentType: "video/mp4" });
   });
 
   // The route around every earlier gate: a `.svg` renamed `.png` is announced
@@ -816,16 +832,15 @@ describe("what the stored bytes are", () => {
   // ticket signs it. The bytes are markup with a script in them, and this is
   // the first and only place anybody looks at them (#190, #240).
   it("refuses markup that was announced as a picture", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(
+    const { uploadId, parts } = await uploadedThrough(
       2,
       { contentType: "image/png" },
       "svg",
     );
 
-    const response = await complete(uploadId, token, parts);
+    const outcome = await finish(uploadId, parts);
 
-    expect(response.status).toBe(415);
-    expect(response.headers.get("x-ingest-failure")).toBe("unsupported_type");
+    expect(outcome).toMatchObject({ ok: false, code: "unsupported_type", status: 415 });
   });
 
   // Shorter than the window the content-aware layer reads, which is the size
@@ -833,24 +848,23 @@ describe("what the stored bytes are", () => {
   // past an object rather than refusing it, so the head comes back short and
   // the signature layer answers off the object itself.
   it("names an object shorter than the window it is read through", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(1, {
+    const { uploadId, parts } = await uploadedThrough(1, {
       contentType: "image/png",
       totalParts: 1,
     }, "png");
 
-    const response = await complete(uploadId, token, parts);
+    const outcome = await finish(uploadId, parts);
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ contentType: "image/png" });
+    expect(outcome.ok).toBe(true);
+    expect(measured(outcome)).toMatchObject({ contentType: "image/png" });
   });
 
   it("refuses bytes that are no kind we store, naming why", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2, {}, "nothing");
+    const { uploadId, parts } = await uploadedThrough(2, {}, "nothing");
 
-    const response = await complete(uploadId, token, parts);
+    const outcome = await finish(uploadId, parts);
 
-    expect(response.status).toBe(415);
-    expect(response.headers.get("x-ingest-failure")).toBe("unsupported_type");
+    expect(outcome).toMatchObject({ ok: false, code: "unsupported_type", status: 415 });
   });
 
   // A 3D model is nothing the canvas file picker offers and nothing a model
@@ -858,16 +872,16 @@ describe("what the stored bytes are", () => {
   // it through this upload. What lets it in is the ticket naming the same
   // format the bytes read as — a generator signs the type it wrote.
   it("takes a format only a generator produces when the ticket named it", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(
+    const { uploadId, parts } = await uploadedThrough(
       2,
       { contentType: "model/gltf-binary" },
       "glb",
     );
 
-    const response = await complete(uploadId, token, parts);
+    const outcome = await finish(uploadId, parts);
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    expect(outcome.ok).toBe(true);
+    expect(measured(outcome)).toMatchObject({
       contentType: "model/gltf-binary",
     });
   });
@@ -876,29 +890,28 @@ describe("what the stored bytes are", () => {
   // so a picker claiming one is a picture is claiming something no lane can
   // produce, and it is refused like any other format we do not take.
   it("refuses that same format when the ticket claimed a picture", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(
+    const { uploadId, parts } = await uploadedThrough(
       2,
       { contentType: "image/png" },
       "glb",
     );
 
-    const response = await complete(uploadId, token, parts);
+    const outcome = await finish(uploadId, parts);
 
-    expect(response.status).toBe(415);
-    expect(response.headers.get("x-ingest-failure")).toBe("unsupported_type");
+    expect(outcome).toMatchObject({ ok: false, code: "unsupported_type", status: 415 });
   });
 
   // Refusing is an answer, not an undoing: the object was assembled and hashed
   // before anything here could judge it, and this Worker deletes nothing at
   // runtime. What becomes of an object nobody registered is the ledger's.
   it("leaves what landed where it landed when it refuses", async () => {
-    const { storageKey, uploadId, token, parts } = await uploadedThrough(
+    const { storageKey, uploadId, parts } = await uploadedThrough(
       2,
       {},
       "nothing",
     );
 
-    await complete(uploadId, token, parts);
+    await finish(uploadId, parts);
 
     expect((await env.BUCKET.head(storageKey))?.size).toBe(
       PART_SIZE + FINAL_PART_SIZE,
@@ -910,12 +923,12 @@ describe("what the stored bytes are", () => {
   // caller holds says nothing about the format, so the ledger records the
   // listed spelling rather than the one that happened to arrive.
   it("records the one name a format is listed under", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2, {}, "m4a");
+    const { uploadId, parts } = await uploadedThrough(2, {}, "m4a");
 
-    const response = await complete(uploadId, token, parts);
+    const outcome = await finish(uploadId, parts);
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ contentType: "audio/mp4" });
+    expect(outcome.ok).toBe(true);
+    expect(measured(outcome)).toMatchObject({ contentType: "audio/mp4" });
   });
 
   // A read that failed says nothing about the bytes. The object above it
@@ -925,21 +938,16 @@ describe("what the stored bytes are", () => {
     // Signed as one thing and written as another, so the two answers this can
     // give are different values: a read that worked would name the bytes,
     // `video/mp4`, and only falling back names what the ticket carried.
-    const { storageKey, uploadId, token, parts } = await uploadedThrough(2, {
+    const { storageKey, uploadId, parts } = await uploadedThrough(2, {
       contentType: "audio/mpeg",
     });
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      undefined,
+    const outcome = await finish(uploadId, parts, undefined,
       { bucket: bucketRefusingRangedReads() },
     );
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    expect(outcome.ok).toBe(true);
+    expect(measured(outcome)).toMatchObject({
       contentType: "audio/mpeg",
       sha256: await storedHash(storageKey),
     });
@@ -972,20 +980,15 @@ describe("a container carrying only sound", () => {
     ["mp4AudioOnly", "audio/mp4"],
     ["webmAudioOnly", "audio/webm"],
   ] as const)("is registered as the audio it is (%s)", async (opens, expected) => {
-    const { uploadId, token, parts } = await uploadedThrough(2, {}, opens);
+    const { uploadId, parts } = await uploadedThrough(2, {}, opens);
     const run = containerAnswering(SOUND_ONLY, null);
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      undefined,
+    const outcome = await finish(uploadId, parts, undefined,
       { deadlineAt: DEADLINE_AT, media: run.media },
     );
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    expect(outcome.ok).toBe(true);
+    expect(measured(outcome)).toMatchObject({
       contentType: expected,
       durationSeconds: 3.5,
       width: null,
@@ -994,25 +997,20 @@ describe("a container carrying only sound", () => {
   });
 
   it("leaves a film in the same container alone", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
     const run = containerAnswering(FILM, null);
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      undefined,
+    const outcome = await finish(uploadId, parts, undefined,
       { deadlineAt: DEADLINE_AT, media: run.media },
     );
 
-    expect(await response.json()).toMatchObject({ contentType: "video/mp4" });
+    expect(measured(outcome)).toMatchObject({ contentType: "video/mp4" });
   });
 
   // Album art probes as a video stream 300x300, which is why the judgement is
   // on a stream that is not attached art rather than on there being one.
   it("is not fooled by the cover art a song carries", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2, {}, "mp4AudioOnly");
+    const { uploadId, parts } = await uploadedThrough(2, {}, "mp4AudioOnly");
     const run = containerAnswering(
       {
         durationSeconds: 3.5,
@@ -1031,47 +1029,37 @@ describe("a container carrying only sound", () => {
       null,
     );
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      undefined,
+    const outcome = await finish(uploadId, parts, undefined,
       { deadlineAt: DEADLINE_AT, media: run.media },
     );
 
-    expect(await response.json()).toMatchObject({ contentType: "audio/mp4" });
+    expect(measured(outcome)).toMatchObject({ contentType: "audio/mp4" });
   });
 
   // No report, no correction: what the bytes said stands. A container that
   // could not run says nothing about what is inside the file, and a probe is
   // best-effort by design — a video is a successful upload without one.
   it("keeps what the bytes said when no run was started", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2, {}, "mp4AudioOnly");
+    const { uploadId, parts } = await uploadedThrough(2, {}, "mp4AudioOnly");
 
-    const response = await complete(uploadId, token, parts);
+    const outcome = await finish(uploadId, parts);
 
-    expect(await response.json()).toMatchObject({ contentType: "video/mp4" });
+    expect(measured(outcome)).toMatchObject({ contentType: "video/mp4" });
   });
 
   // A run that started and read nothing answers with an empty report, which is
   // also what a timeout and an unparsable output answer with. Reading that as
   // "no picture in it" would turn every unreadable video into audio.
   it("keeps what the bytes said when the run read nothing", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2, {}, "mp4AudioOnly");
+    const { uploadId, parts } = await uploadedThrough(2, {}, "mp4AudioOnly");
     const run = containerAnswering(NOTHING_FOUND, null);
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      undefined,
+    const outcome = await finish(uploadId, parts, undefined,
       { deadlineAt: DEADLINE_AT, media: run.media },
     );
 
     expect(run.asked).not.toBeNull();
-    expect(await response.json()).toMatchObject({ contentType: "video/mp4" });
+    expect(measured(outcome)).toMatchObject({ contentType: "video/mp4" });
   });
 });
 
@@ -1109,35 +1097,25 @@ describe("a re-delivered finish", () => {
   // nothing standing for a second delivery to read, and it asks the container
   // again — over the same bytes, for the same report, to the same answer.
   it("gives the same account for sound, having nothing standing to read", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2, {}, "mp4AudioOnly");
+    const { uploadId, parts } = await uploadedThrough(2, {}, "mp4AudioOnly");
     const coverKey = `audio/2026-09-15/${seq++}_art_cover.png`;
     const first = containerAnswering(SOUND_WITH_ART, pngHeader(300, 300));
 
-    const opened = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      coverKey,
+    const opened = await finish(uploadId, parts, coverKey,
       { deadlineAt: DEADLINE_AT, media: first.media },
     );
 
-    expect(await opened.json()).toMatchObject({
+    expect(measured(opened)).toMatchObject({
       contentType: "audio/mp4",
       cover: null,
     });
 
     const second = containerAnswering(SOUND_WITH_ART, pngHeader(300, 300));
-    const replayed = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      coverKey,
+    const replayed = await finish(uploadId, parts, coverKey,
       { deadlineAt: DEADLINE_AT, media: second.media },
     );
 
-    expect(await replayed.json()).toMatchObject({
+    expect(measured(replayed)).toMatchObject({
       contentType: "audio/mp4",
       cover: null,
     });
@@ -1149,30 +1127,20 @@ describe("a re-delivered finish", () => {
   // is what makes the second answer differ from the first — for the same
   // upload, over the same object.
   it("gives the first run's account even when it could not read the bytes", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2, {
+    const { uploadId, parts } = await uploadedThrough(2, {
       contentType: "audio/mpeg",
     });
     const coverKey = `video/2026-09-15/${seq++}_shot_cover.png`;
     const first = containerAnswering(FILM, pngHeader(1280, 720));
 
-    const opened = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      coverKey,
+    const opened = await finish(uploadId, parts, coverKey,
       { deadlineAt: DEADLINE_AT, media: first.media },
     );
 
-    expect(await opened.json()).toMatchObject({ contentType: "video/mp4" });
+    expect(measured(opened)).toMatchObject({ contentType: "video/mp4" });
 
     const second = containerAnswering(FILM, pngHeader(1280, 720));
-    const replayed = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      coverKey,
+    const replayed = await finish(uploadId, parts, coverKey,
       {
         deadlineAt: DEADLINE_AT,
         media: second.media,
@@ -1181,7 +1149,7 @@ describe("a re-delivered finish", () => {
     );
 
     expect(second.asked).toBeNull();
-    expect(await replayed.json()).toMatchObject({ contentType: "video/mp4" });
+    expect(measured(replayed)).toMatchObject({ contentType: "video/mp4" });
   });
 });
 
@@ -1207,21 +1175,16 @@ const PREVIEW_BYTES = new Uint8Array([0x52, 0x49, 0x46, 0x46, 9, 9, 9, 9]);
 
 describe("an upload whose preview is cut", () => {
   it("stores a still picture's preview beside it", async () => {
-    const { storageKey, uploadId, token, parts } = await uploadedThrough(2, {
+    const { storageKey, uploadId, parts } = await uploadedThrough(2, {
       contentType: "image/png",
     });
     const run = containerAnswering(STILL, null, PREVIEW_BYTES);
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      undefined,
+    const outcome = await finish(uploadId, parts, undefined,
       { deadlineAt: DEADLINE_AT, media: run.media },
     );
 
-    expect(response.status).toBe(200);
+    expect(outcome.ok).toBe(true);
     expect(run.asked).toMatchObject({ wantPreview: true });
     const stored = await env.BUCKET.get(previewKeyFor(storageKey));
     expect(stored?.httpMetadata?.contentType).toBe("image/webp");
@@ -1229,11 +1192,11 @@ describe("an upload whose preview is cut", () => {
   });
 
   it("stores a video cover's preview beside the cover", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2);
+    const { uploadId, parts } = await uploadedThrough(2);
     const coverKey = `video/2026-10-08/${seq++}_previewed_cover.png`;
     const run = containerAnswering(FILM, pngHeader(1920, 1080), PREVIEW_BYTES);
 
-    await complete(uploadId, token, parts, env.INGEST_SHARED_SECRET, coverKey, {
+    await finish(uploadId, parts, coverKey, {
       deadlineAt: DEADLINE_AT,
       media: run.media,
     });
@@ -1245,12 +1208,12 @@ describe("an upload whose preview is cut", () => {
   // The window is the task's own instant (inner#1367), passed through as
   // it arrived, so the container can see what a cold start has spent of it.
   it("tells the container the task's deadline as it arrived", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2, {
+    const { uploadId, parts } = await uploadedThrough(2, {
       contentType: "image/png",
     });
     const run = containerAnswering(STILL, null, PREVIEW_BYTES);
 
-    await complete(uploadId, token, parts, env.INGEST_SHARED_SECRET, undefined, {
+    await finish(uploadId, parts, undefined, {
       deadlineAt: DEADLINE_AT,
       media: run.media,
     });
@@ -1261,12 +1224,12 @@ describe("an upload whose preview is cut", () => {
   // The preview runs on whatever the run has left (inner#1339): the request
   // names the deadline and nothing else about time.
   it("gives the preview no time limit of its own", async () => {
-    const { uploadId, token, parts } = await uploadedThrough(2, {
+    const { uploadId, parts } = await uploadedThrough(2, {
       contentType: "image/png",
     });
     const run = containerAnswering(STILL, null, PREVIEW_BYTES);
 
-    await complete(uploadId, token, parts, env.INGEST_SHARED_SECRET, undefined, {
+    await finish(uploadId, parts, undefined, {
       deadlineAt: DEADLINE_AT,
       media: run.media,
     });
@@ -1276,21 +1239,16 @@ describe("an upload whose preview is cut", () => {
   });
 
   it("answers the same numbers when no preview came back", async () => {
-    const { storageKey, uploadId, token, parts } = await uploadedThrough(2, {
+    const { storageKey, uploadId, parts } = await uploadedThrough(2, {
       contentType: "image/png",
     });
     const run = containerAnswering(STILL, null, null);
 
-    const response = await complete(
-      uploadId,
-      token,
-      parts,
-      env.INGEST_SHARED_SECRET,
-      undefined,
+    const outcome = await finish(uploadId, parts, undefined,
       { deadlineAt: DEADLINE_AT, media: run.media },
     );
 
-    expect(await response.json()).toMatchObject({ width: 1200, height: 800 });
+    expect(measured(outcome)).toMatchObject({ width: 1200, height: 800 });
     expect(await env.BUCKET.head(previewKeyFor(storageKey))).toBeNull();
   });
 });

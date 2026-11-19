@@ -19,6 +19,7 @@ const JOB = {
   params: { crossfade: 0 },
   input: { storageKey: "assets/clip-0.mp4" },
   outputs: [{ storageKey: "assets/joined.mp4", contentType: "video/mp4" }],
+  waiter: { queue: "mini-tool", jobId: "job-1" },
 };
 
 /**

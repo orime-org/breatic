@@ -28,7 +28,7 @@ describe("job transition", () => {
     const next = transition(at("running", ["out/a.mp4"]), { type: "reported", ok: true }, 9_000);
     expect(next.state?.phase).toBe("done");
     expect(next.state?.endedAt).toBe(9_000);
-    expect(next.effects).toEqual(["destroy", "cancelSchedule"]);
+    expect(next.effects).toEqual(["destroy", "cancelSchedule", "announce"]);
   });
 
   it("fails a completion report that arrives before every main output is written", () => {

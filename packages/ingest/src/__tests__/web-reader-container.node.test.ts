@@ -182,11 +182,35 @@ const READER_ID = "web-reader-object-1";
 const STARTED = "startAndWaitForPorts";
 
 /**
+ * The object state a reader is constructed with: its id, and the storage and
+ * input gate its request store (#1532 design 4.5) reads at construction.
+ * Storage is an in-memory map; nothing it holds is asserted here.
+ * @returns The stand-in state.
+ */
+function objectState(): unknown {
+  const held = new Map<string, unknown>();
+  return {
+    id: { toString: (): string => READER_ID },
+    storage: {
+      get: (key: string): Promise<unknown> => Promise.resolve(held.get(key)),
+      put: (key: string, value: unknown): Promise<void> => {
+        held.set(key, value);
+        return Promise.resolve();
+      },
+      delete: (key: string): Promise<boolean> => Promise.resolve(held.delete(key)),
+      list: (options: { prefix?: string } = {}): Promise<Map<string, unknown>> =>
+        Promise.resolve(new Map([...held].filter(([key]) => key.startsWith(options.prefix ?? "")))),
+    },
+    blockConcurrencyWhile: <T>(run: () => Promise<T>): Promise<T> => run(),
+  };
+}
+
+/**
  * A fresh reader and what its base recorded.
  * @returns Both.
  */
 function newReader(): { reader: InstanceType<typeof WebReaderContainer>; recorded: Recorded } {
-  const reader = new WebReaderContainer({ id: { toString: (): string => READER_ID } } as never, {});
+  const reader = new WebReaderContainer(objectState() as never, {} as never);
   const recorded = stand.instances.at(-1);
   if (recorded === undefined) throw new Error("the stand-in base was not constructed");
   return { reader, recorded };

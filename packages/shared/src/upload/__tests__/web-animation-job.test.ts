@@ -27,6 +27,8 @@ const request = {
   maxTokens: 32_000,
   callTimeoutMs: 300_000,
   model: "deepseek/deepseek-v4.1-flash-1017",
+  waiter: { queue: "timeline-execution", jobId: "timeline:40000000-0000-4000-8000-000000000001" },
+  sealedKeys: "sealed-keys-test-blob",
   messagesPlan: {
     model: "deepseek/deepseek-v4.1-flash-1017",
     candidates: [
@@ -70,6 +72,13 @@ describe("webAnimationJobRequestSchema", () => {
 
   it("requires every limit the ingest Worker cannot read from yaml", () => {
     for (const field of ["maxPackageBytes", "maxTokens", "callTimeoutMs", "fontSetVersion", "model"] as const) {
+      const { [field]: _dropped, ...rest } = request;
+      expect(webAnimationJobRequestSchema.safeParse(rest).success, field).toBe(false);
+    }
+  });
+
+  it("requires the waiter its messages wake and the keys it brings sealed (#1532)", () => {
+    for (const field of ["waiter", "sealedKeys"] as const) {
       const { [field]: _dropped, ...rest } = request;
       expect(webAnimationJobRequestSchema.safeParse(rest).success, field).toBe(false);
     }

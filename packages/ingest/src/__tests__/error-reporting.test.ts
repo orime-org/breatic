@@ -78,24 +78,6 @@ describe("failures on a provider's result link", () => {
     expect(events[0]?.environment).toBe("production");
   });
 
-  it("reports the referring page without its query", async () => {
-    sourceUnreachable();
-
-    await pull({}, { referer: "https://app.test/reset-password?token=R" });
-
-    expect(sentEvents()[0]?.request?.headers?.referer).toBe("https://app.test/reset-password");
-  });
-
-  it("filters the signed upload ticket out of the request it reports", async () => {
-    sourceUnreachable();
-
-    await pull();
-
-    const headers = sentEvents()[0]?.request?.headers ?? {};
-    expect(headers["x-upload-ticket"]).toBe("[Filtered]");
-    expect(headers["x-ingest-secret"]).toBe("[Filtered]");
-  });
-
   it("reports a source that answered with a failure, under its label", async () => {
     sourceGone();
 
@@ -139,9 +121,9 @@ describe("stored bytes of a kind we do not take", () => {
   it("are written to the log without being reported", async () => {
     sourceServesNothingWeTake();
 
-    const response = await pull();
+    const outcome = await pull();
 
-    expect(response.status).toBe(415);
+    expect(outcome).toMatchObject({ ok: false, code: "unsupported_type", status: 415 });
     expect(sentEvents()).toHaveLength(0);
     expect(logged).toHaveBeenCalledWith(
       "ingest_stored_type_refused",

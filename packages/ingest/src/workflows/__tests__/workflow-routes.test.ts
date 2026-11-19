@@ -287,6 +287,41 @@ describe("creating an ft_ instance for a link", () => {
     expect(await response.json()).toEqual({ instanceId });
   });
 
+  // Moved from the deleted `/fetch` route: this is now the one endpoint that
+  // makes the Worker fetch an address the caller names, and every browser
+  // holds a ticket, so a ticket alone never starts a pull.
+  it.each([
+    ["no shared secret", {}],
+    ["a secret that does not match", { "x-ingest-secret": "not-the-secret" }],
+  ])("refuses a caller with %s with 401 and creates nothing", async (_label, headers) => {
+    const wf = workflowEnv();
+
+    const { response } = await createFetch(
+      wf.env,
+      { url: "https://a.example/x.png", deadlineAt: Date.now() + 60_000 },
+      headers,
+    );
+
+    expect(response.status).toBe(401);
+    expect(wf.fetch.created).toEqual([]);
+  });
+
+  it("refuses a ticket that does not verify with 401 and creates nothing", async () => {
+    const wf = workflowEnv();
+
+    const response = await send(
+      wf.env,
+      new Request(`${ORIGIN}/workflows/ft`, {
+        method: "POST",
+        headers: { ...SECRET, "x-upload-ticket": "not.a.ticket", "content-type": "application/json" },
+        body: JSON.stringify({ url: "https://a.example/x.png", deadlineAt: Date.now() + 60_000 }),
+      }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(wf.fetch.created).toEqual([]);
+  });
+
   it("refuses a body that names no https url with 400 and creates nothing", async () => {
     const wf = workflowEnv();
 

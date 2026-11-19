@@ -76,7 +76,7 @@ describe("the agent picture request crossing the edge/container boundary", () =>
     } as unknown as MediaEnv["MEDIA"];
     const deadlineAt = Date.now() + 7_200_000;
 
-    const result = await readMediaAtEdge({ MEDIA: media, BUCKET: undefined as unknown as R2Bucket }, {
+    const result = await readMediaAtEdge({ MEDIA: media, BUCKET: undefined as unknown as R2Bucket, COMPLETIONS: undefined as unknown as MediaEnv["COMPLETIONS"] }, {
       storageKey: "image/registered.bin",
       contentType: "image/png",
       wantCover: false,

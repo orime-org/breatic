@@ -65,6 +65,15 @@ const probeReport = {
   ],
 };
 
+/** The one segment a complete plan for the job's ten-second input holds. */
+const SEGMENT = {
+  id: "source-audio-0:0:10000000",
+  mediaInputId: "source-audio-0",
+  descriptor: { inputKind: "source_file" as const, mediaKind: "audio" as const },
+  core: { startUs: "0", endUs: "10000000" },
+  decode: { startUs: "0", endUs: "10000000" },
+};
+
 /** One pulled completion message. */
 interface Pulled {
   lease_id: string;
@@ -197,13 +206,7 @@ describe("the messages a long-media job writes", () => {
     await submit(payload, waiter);
     await probe(payload.jobId);
     const stub = objectOf(payload.jobId);
-    const segment = {
-      id: "source-audio-0:0:10000000",
-      mediaInputId: "source-audio-0",
-      descriptor: { inputKind: "source_file" as const, mediaKind: "audio" as const },
-      core: { startUs: "0", endUs: "10000000" },
-      decode: { startUs: "0", endUs: "10000000" },
-    };
+    const segment = SEGMENT;
     await stub.seedSegmentPlan([segment], 0);
     await stub.transition({ type: "planAck", hasRunnableSegments: false }, Date.now());
     await stub.applySegmentEvent(segment.id, 0, { type: "run" });
@@ -221,6 +224,9 @@ describe("the messages a long-media job writes", () => {
     await submit(payload, waiter);
     await probe(payload.jobId);
     const stub = objectOf(payload.jobId);
+    // The store refuses `planAck` until a complete segment plan stands, so the
+    // job reaches running only with one seeded first.
+    await stub.seedSegmentPlan([SEGMENT], 0);
     await stub.transition({ type: "planAck", hasRunnableSegments: false }, Date.now());
     await stub.transition({ type: "containerStarted" }, Date.now());
     await stub.transition({ type: "needNode" }, Date.now());
@@ -264,11 +270,12 @@ describe("the long-media deadline", () => {
     await drain(waiter.inbox);
     await new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, payload.deadlineAt - Date.now() + 1_100)));
 
-    const ran = await runDurableObjectAlarm(objectOf(payload.jobId));
+    // Miniflare runs an alarm that has come due on its own, so it may already
+    // have run; run it here in case it has not, and judge by the end state.
+    await runDurableObjectAlarm(objectOf(payload.jobId));
     const snapshot = await objectOf(payload.jobId).report();
     const bodies = await drain(waiter.inbox);
 
-    expect(ran).toBe(true);
     expect(["stopping", "expired"]).toContain(snapshot?.phase);
     expect(bodies.at(-1)).toMatchObject({ kind: "long_media", waiter });
   });

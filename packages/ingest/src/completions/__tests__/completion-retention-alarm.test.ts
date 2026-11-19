@@ -106,10 +106,16 @@ describe("retention by alarm", () => {
     await (stub as unknown as OutboxRpc).append("src-a:1", body(1), 200);
     await sleep(400);
 
-    const ran = await runDurableObjectAlarm(stub);
+    // Miniflare runs an alarm that has come due on its own, so by now it may
+    // already have run and there is nothing left to trigger; run it here in
+    // case it has not. Either way the alarm is the only thing that deleted
+    // the message: a pull leases expired messages like any other, and nobody
+    // swept.
+    await runDurableObjectAlarm(stub);
 
-    expect(ran).toBe(true);
     await expect(pulledBodies(name)).resolves.toEqual([]);
+    const alarm = await runInDurableObject(stub, (_instance, state) => state.storage.getAlarm());
+    expect(alarm).toBeNull();
   });
 
   it("keeps a message younger than its retention and sets the alarm again for it", async () => {

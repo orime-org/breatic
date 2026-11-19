@@ -57,6 +57,9 @@ function containerThat(answer: () => Promise<Response>): MediaEnv {
         fetch: answer,
       }),
     } as unknown as MediaEnv["MEDIA"],
+    // Bound because the type says so (#1532): only an Agent read request's
+    // completion message goes there, and an edge read sends none.
+    COMPLETIONS: undefined as unknown as MediaEnv["COMPLETIONS"],
   };
 }
 

@@ -70,11 +70,15 @@ async function call(path: string, init: RequestInit, withSecret = true): Promise
   return worker.fetch(new Request(`https://ingest.example.com${path}`, { ...init, headers }), env, createExecutionContext());
 }
 
-/** Add the canonical digest to a request payload. */
+/** The queue job a submit names as the waiter its completion messages wake (#1532 design 4.2). */
+const WAITER = { queue: "understand", jobId: "operation-1" };
+
+/** Add the canonical digest to a request payload, and the waiter beside it. */
 async function requestBody(jobPayload = payload): Promise<string> {
   return JSON.stringify({
     ...jobPayload,
     requestDigest: await computeLongMediaJobRequestDigest(jobPayload),
+    waiter: WAITER,
   });
 }
 
