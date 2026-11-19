@@ -39,6 +39,7 @@ import {
   peaksOutcome,
   previewOutcome,
 } from "@ingest/stored-finish.js";
+import { PROVIDER_CALLBACK_PATH, receiveProviderCallback } from "@ingest/provider-callback.js";
 import type { UploadFinishParams } from "@ingest/workflows/upload-finish-workflow.js";
 import type { FetchParams } from "@ingest/workflows/fetch-workflow.js";
 import type { PeaksParams } from "@ingest/workflows/peaks-workflow.js";
@@ -758,6 +759,11 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
   if (request.method === "POST" && pathname === "/uploads") {
     return startUpload(request, env);
+  }
+
+  const providerCallback = PROVIDER_CALLBACK_PATH.exec(pathname);
+  if (request.method === "POST" && providerCallback) {
+    return receiveProviderCallback(env, providerCallback[1] ?? "");
   }
 
   if (request.method === "POST" && pathname === "/workflows/ft") {
