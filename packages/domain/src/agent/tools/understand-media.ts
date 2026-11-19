@@ -16,13 +16,14 @@
 
 import { tool, type Tool } from "ai";
 import { z } from "zod";
-import { budgetDeadlineFrom, getAgentConfig, getUnderstandConfig } from "@breatic/core";
+import { budgetDeadlineFrom, getAgentConfig, getNodeTaskConfig, getUnderstandConfig, getWorkerConfig } from "@breatic/core";
 import type { Cost } from "@breatic/provider";
 import { FAILURE_LINES, type FailureLine, type LongMediaSourceReference } from "@breatic/shared";
 import { isStop, stoppedByUser, toolFailed, turnedAway } from "@domain/agent/tools/failure.js";
 import { usageContextSchema } from "@domain/agent/tools/usage-context.js";
 import type { UsageContext } from "@domain/agent/tools/usage-context.js";
 import type { SaveToStorage } from "@domain/agent/tools/save-image.js";
+import { nextCheckAt, type CompletionWaits } from "@domain/agent/completion-waits.js";
 import type { RegisteredLongMediaSegment } from "@domain/understand/index.js";
 import {
   AUDIO_FORMAT_NAMES,
@@ -235,6 +236,8 @@ interface UnderstandMediaContext extends UsageContext {
   projectId?: string;
   actorUserId?: string;
   resolveCanonicalMediaSource?: (url: string) => Promise<LongMediaSourceReference | null>;
+  /** The process inbox a long-media job's messages wake this turn through (#1532). */
+  completionWaits?: CompletionWaits;
 }
 
 const understandMediaContextSchema: z.ZodType<UnderstandMediaContext> = usageContextSchema.and(z.object({
@@ -245,6 +248,10 @@ const understandMediaContextSchema: z.ZodType<UnderstandMediaContext> = usageCon
   resolveCanonicalMediaSource: z.custom<NonNullable<UnderstandMediaContext["resolveCanonicalMediaSource"]>>(
     (value) => typeof value === "function",
     "a canonical media source resolver",
+  ).optional(),
+  completionWaits: z.custom<CompletionWaits>(
+    (value) => typeof value === "object" && value !== null && typeof (value as CompletionWaits).register === "function",
+    "the process inbox",
   ).optional(),
 }));
 
@@ -483,6 +490,12 @@ async function understandLongMedia(input: {
   const deadlineAt = budgetDeadlineFrom(Date.now());
   const operationId = longMediaOperationId("agent_turn", input.context.usage.operation.operationKey, input.userActionKey);
   let segments: RegisteredLongMediaSegment[];
+  if (input.context.completionWaits === undefined) throw new Error("Long-media processing needs the process inbox.");
+  // The job's messages wake this turn through its process's inbox (#1532
+  // design 4.2); without one by the final check, the turn runs a round anyway.
+  const wait = input.context.completionWaits.register(`long-media:${operationId}`);
+  const { final_check_lead_ms: finalCheckLeadMs } = getNodeTaskConfig();
+  const { poll_interval: pollIntervalMs } = getWorkerConfig();
   try {
     while (true) {
       if (input.signal?.aborted) throw stoppedByUser();
@@ -494,6 +507,7 @@ async function understandLongMedia(input: {
         operationId,
         deadlineAt,
         maxSourceBytes: input.config.understand_media_max_bytes,
+        waiter: wait.waiter,
         ...(input.signal ? { signal: input.signal } : {}),
       });
       if (progress.kind === "ready") {
@@ -501,7 +515,7 @@ async function understandLongMedia(input: {
         break;
       }
       if (Date.now() >= deadlineAt) throw new Error("The long-media operation exceeded its configured deadline.");
-      await new Promise<void>((resolve) => setTimeout(resolve, 1_000));
+      await wait.next(nextCheckAt(Date.now(), deadlineAt, finalCheckLeadMs, pollIntervalMs), input.signal);
     }
     const durableOperation = await openLongMediaBatchOperation({
       actorUserId: input.context.actorUserId,
@@ -546,5 +560,7 @@ async function understandLongMedia(input: {
     }
     if (cleanupError !== undefined) throw cleanupError;
     throw stoppedByUser();
+  } finally {
+    wait.close();
   }
 }

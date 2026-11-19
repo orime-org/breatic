@@ -554,8 +554,15 @@ export class LongMediaContainer extends Container<LongMediaEnv> {
    * @param value - The untrusted Node plan mutation.
    * @returns The persisted revision or a replay/conflict result.
    */
-  applyLongMediaPlan(value: unknown): Promise<LongMediaPlanMutationResult> {
-    return this.jobStore.applyLongMediaPlan(value);
+  async applyLongMediaPlan(value: unknown): Promise<LongMediaPlanAnswer> {
+    const result = await this.jobStore.applyLongMediaPlan(value);
+    if (result.kind === "accepted" && isSplitPlan(value)) {
+      // A split while segments encode stops the container first (#1532 design
+      // 4.5): the stopped message wakes the waiter, which runs the job again.
+      const transition = this.jobStore.transition({ type: "needNode" }, Date.now());
+      if (transition?.effects.includes("stopContainer")) await this.destroy();
+    }
+    return withContainerState(result, this.jobStore.announcementFacts());
   }
 
   /**
@@ -1007,8 +1014,14 @@ export class LongMediaJobTestObject extends DurableObject<LongMediaEnv> {
    * @param value - The untrusted Node plan mutation.
    * @returns The persisted revision or a replay/conflict result.
    */
-  applyLongMediaPlan(value: unknown): Promise<LongMediaPlanMutationResult> {
-    return this.jobStore.applyLongMediaPlan(value);
+  async applyLongMediaPlan(value: unknown): Promise<LongMediaPlanAnswer> {
+    const result = await this.jobStore.applyLongMediaPlan(value);
+    if (result.kind === "accepted" && isSplitPlan(value)) {
+      const transition = this.jobStore.transition({ type: "needNode" }, Date.now());
+      // No platform container runs here, so the stop it asks for is at once.
+      if (transition?.effects.includes("stopContainer")) this.jobStore.transition({ type: "stopped" }, Date.now());
+    }
+    return withContainerState(result, this.jobStore.announcementFacts());
   }
 
   /**
@@ -1259,6 +1272,31 @@ export type LongMediaSegmentPlanResult =
 export type LongMediaPlanMutationResult =
   | { kind: "accepted" | "replayed"; revision: number; complete: boolean }
   | { kind: "stale" | "conflict" | "invalid" };
+
+/** A plan's answer, saying whether the job's container still runs once it is applied. */
+export type LongMediaPlanAnswer = LongMediaPlanMutationResult & { containerRunning?: boolean };
+
+/**
+ * Whether a plan replaces an oversize segment with its halves.
+ * @param value - The plan as submitted.
+ * @returns True for a split.
+ */
+function isSplitPlan(value: unknown): boolean {
+  return typeof value === "object" && value !== null && (value as { parentId?: unknown }).parentId != null;
+}
+
+/**
+ * Add whether the container runs to a plan's answer, so the planner posts
+ * /run at once when it does not and waits for the stopped message when it does.
+ * @param result - The plan's result.
+ * @param facts - The job as it stands.
+ * @returns The answer.
+ */
+function withContainerState(result: LongMediaPlanMutationResult, facts: LongMediaFacts | null): LongMediaPlanAnswer {
+  return result.kind === "accepted" || result.kind === "replayed"
+    ? { ...result, containerRunning: facts?.activeContainer ?? false }
+    : result;
+}
 
 /** Result of applying an expected-version segment lifecycle event. */
 export type LongMediaSegmentEventResult =

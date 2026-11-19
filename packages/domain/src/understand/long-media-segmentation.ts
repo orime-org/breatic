@@ -12,6 +12,7 @@ import {
   type LongMediaPlanRequest,
   type LongMediaProbeReport,
   type LongMediaSourceReference,
+  type CompletionWaiter,
 } from "@breatic/shared";
 import { applyIngestReport } from "@domain/asset/ingest-report.service.js";
 import { issueGrant, voidGrant } from "@domain/asset/upload-grant.repo.js";
@@ -52,6 +53,12 @@ export interface AdvanceLongMediaSegmentationInput {
   operationId: string;
   deadlineAt: number;
   maxSourceBytes: number;
+  /**
+   * Who the job's completion messages wake (#1532 design 4.2): the canvas
+   * task's queue job, or the Agent turn's inbox. Sent beside the digested
+   * request, so a resubmit under a new waiter replays the same job.
+   */
+  waiter: CompletionWaiter;
   signal?: AbortSignal;
 }
 
@@ -138,7 +145,7 @@ export async function advanceLongMediaSegmentation(
   const jobResponse = await httpRequest(baseUrl, {
     method: "POST",
     headers,
-    body: JSON.stringify({ ...payload, requestDigest }),
+    body: JSON.stringify({ ...payload, requestDigest, waiter: input.waiter }),
   }, { replaySafe: true, timeoutMs: 10_000 });
   const job = await jsonResponse<LongMediaJobSnapshot>(jobResponse, "submit long-media job");
   input.signal?.throwIfAborted();
@@ -190,6 +197,9 @@ export async function advanceLongMediaSegmentation(
   }
   const oversize = segments.filter((segment) => segment.status === "oversize");
   let manifestRevision = 1 + (segments.length - planned.length) / 2;
+  // A split while the container runs stops it first (#1532 design 4.5); the
+  // stopped message wakes this caller, whose next round posts /run.
+  let containerStopping = false;
   for (const parent of oversize) {
     input.signal?.throwIfAborted();
     const children = bisectSegment(parent);
@@ -211,7 +221,8 @@ export async function advanceLongMediaSegmentation(
       throw err;
     });
     if (planResponse.status !== 409) {
-      await jsonResponse<unknown>(planResponse, "write long-media split plan");
+      const answer = await jsonResponse<{ containerRunning?: boolean }>(planResponse, "write long-media split plan");
+      if (answer.containerRunning === true) containerStopping = true;
     } else {
       const latest = await readSegments(baseUrl, jobId, headers, input.signal);
       if (!latest.some((segment) => segment.id === parent.id && segment.status === "superseded")) {
@@ -221,6 +232,7 @@ export async function advanceLongMediaSegmentation(
     manifestRevision += 1;
   }
 
+  if (containerStopping) return { kind: "pending" };
   const active = segments.filter((segment) => segment.status !== "superseded");
   if (active.some((segment) => segment.status === "planned" || segment.status === "paused" || segment.status === "oversize")) {
     const runResponse = await requestAt(`${baseUrl}/${encodeURIComponent(jobId)}/run`, "POST", headers, {}, input.signal);

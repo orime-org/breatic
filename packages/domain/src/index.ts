@@ -318,3 +318,4 @@ export * as storageReclaimRepo from "@domain/asset/storage-reclaim.repo.js";
 // ── Provider (every model call goes through it, inner#1743) ──
 export { initProvider, provider } from "@domain/provider/instance.js";
 export { readProviderConfig } from "@domain/provider/provider-config-loader.js";
+export { nextCheckAt, type CompletionWait, type CompletionWaits } from "@domain/agent/completion-waits.js";
