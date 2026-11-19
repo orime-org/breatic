@@ -1,0 +1,346 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The up_ instance's body (#1532 design 4.6, F2, F10).
+ *
+ * `finish` is today's `finishUpload` turned into a function: assemble, hash,
+ * sniff, turn upright, measure. Then every message is written in two steps:
+ * `announce-id` makes a random id, `announce` writes the message whose dedupe
+ * key is instance id + message kind + that id, so a retry or a restart from
+ * `announce` writes the same key and a restart from before `announce-id`
+ * writes a new one. A refusal (type not taken, over capacity) is a
+ * `NonRetryableError` and ends as a `refused` message with its reason; other
+ * failures, once retries run out, end as `failed`. Avatars and covers
+ * (`deferMediaRead`) then read their media numbers and write a second,
+ * cumulative message; audio starts a pk_ instance. Everything after the first
+ * message is best-effort: it never turns the instance's conclusion into a
+ * failure. `run` returns the last message body, which Workflows keeps as the
+ * instance's `output`.
+ *
+ * Bytes land in real R2 through the Worker's own part route; the run is called
+ * with a stand-in `step` (helpers/fake-step.ts) and the message writer
+ * `announce` replaced, so what each step wrote can be read back.
+ */
+
+import { env } from "cloudflare:test";
+import { NonRetryableError } from "cloudflare:workflows";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { previewKeyFor } from "@breatic/shared";
+import { runUploadFinish, type UploadFinishParams } from "@ingest/workflows/upload-finish-workflow.js";
+import { announce } from "@ingest/workflows/announce.js";
+import type { ProbeReport } from "@ingest/media-metadata.js";
+import { containerAnswering } from "../../__tests__/helpers/stand-in-container.js";
+import { FakeStep, eventFor } from "./helpers/fake-step.js";
+import { expectedInstanceId } from "./helpers/fake-workflow.js";
+import { sendParts, storedHash, workflowEnv, type SentUpload } from "./helpers/workflow-env.js";
+
+vi.mock("@ingest/workflows/announce.js", () => ({ announce: vi.fn() }));
+
+const announced = vi.mocked(announce);
+
+const DEADLINE_AT = Date.now() + 7_200_000;
+
+/** A 1200x800 still picture as ffprobe reports it. */
+const STILL: ProbeReport = {
+  durationSeconds: null,
+  streams: [{ index: 0, codecType: "video", codecName: "png", width: 1200, height: 800, attachedPic: false }],
+};
+
+const PREVIEW_BYTES = new Uint8Array([0x52, 0x49, 0x46, 0x46, 9, 9, 9, 9]);
+
+/** What `announce` was handed, in order. */
+function messages(): { dedupeKey: string; body: Record<string, unknown> }[] {
+  return announced.mock.calls.map((call) => call[1] as { dedupeKey: string; body: Record<string, unknown> });
+}
+
+/**
+ * The up_ params our upload-finish task sends for an upload.
+ * @param held - The upload whose parts landed.
+ * @param over - Params to override.
+ * @returns The params.
+ */
+function paramsFor(held: SentUpload, over: Partial<UploadFinishParams> = {}): UploadFinishParams {
+  return {
+    storageKey: held.storageKey,
+    uploadId: held.uploadId,
+    contentType: held.contentType,
+    parts: held.parts,
+    deadlineAt: DEADLINE_AT,
+    limits: null,
+    deferMediaRead: false,
+    ...over,
+  } as UploadFinishParams;
+}
+
+beforeEach(() => {
+  announced.mockReset();
+  announced.mockResolvedValue(undefined);
+});
+
+describe("an upload that finishes", () => {
+  it("runs finish, announce-id, announce in that order", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "mp4", contentType: "video/mp4", ext: "mp4" });
+    const step = new FakeStep();
+
+    await runUploadFinish(wf.env, eventFor(paramsFor(held), await expectedInstanceId("up", held.storageKey)), step as never);
+
+    expect(step.names()).toEqual(["finish", "announce-id", "announce"]);
+  });
+
+  it("writes one upload_finished done message carrying the storage report of the stored bytes", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "mp4", contentType: "video/mp4", ext: "mp4" });
+    const instanceId = await expectedInstanceId("up", held.storageKey);
+
+    await runUploadFinish(wf.env, eventFor(paramsFor(held), instanceId), new FakeStep() as never);
+
+    expect(messages()).toHaveLength(1);
+    const { body } = messages()[0]!;
+    expect(body).toMatchObject({
+      kind: "upload_finished",
+      objectId: held.storageKey,
+      source: instanceId,
+      status: "done",
+      report: {
+        storageKey: held.storageKey,
+        sha256: await storedHash(held.storageKey),
+        sizeBytes: 1024,
+        contentType: "video/mp4",
+      },
+    });
+    // Direct registration: an upload's message has no waiter (design 4.2).
+    expect(body.waiter).toBeUndefined();
+  });
+
+  it("keys the message on instance id, kind and the id the announce-id step made", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "mp4", contentType: "video/mp4", ext: "mp4" });
+    const instanceId = await expectedInstanceId("up", held.storageKey);
+    const step = new FakeStep();
+
+    await runUploadFinish(wf.env, eventFor(paramsFor(held), instanceId), step as never);
+
+    const randomId = step.results.get("announce-id#1");
+    expect(typeof randomId).toBe("string");
+    expect((randomId as string).length).toBeGreaterThan(0);
+    expect(messages()[0]?.dedupeKey).toBe(`${instanceId}:upload_finished:${randomId as string}`);
+  });
+
+  it("returns the last message body, which Workflows keeps as the instance output", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "mp4", contentType: "video/mp4", ext: "mp4" });
+
+    const output = await runUploadFinish(
+      wf.env,
+      eventFor(paramsFor(held), await expectedInstanceId("up", held.storageKey)),
+      new FakeStep() as never,
+    );
+
+    expect(output).toEqual(messages().at(-1)?.body);
+  });
+
+  it("writes the same dedupe key when announce is retried within the run", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "mp4", contentType: "video/mp4", ext: "mp4" });
+    announced.mockRejectedValueOnce(new Error("outbox briefly unreachable"));
+
+    await runUploadFinish(
+      wf.env,
+      eventFor(paramsFor(held), await expectedInstanceId("up", held.storageKey)),
+      new FakeStep() as never,
+    );
+
+    expect(messages()).toHaveLength(2);
+    expect(messages()[1]?.dedupeKey).toBe(messages()[0]?.dedupeKey);
+  });
+
+  it("restarted from announce, reuses finish and announce-id and rewrites the same key", async () => {
+    // F2 / F10: an errored up_ is restarted from `announce`; the steps before
+    // it keep their cached results, so the object is not finished twice and
+    // the message keeps its key (the outbox keeps one copy).
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "mp4", contentType: "video/mp4", ext: "mp4" });
+    const instanceId = await expectedInstanceId("up", held.storageKey);
+    const first = new FakeStep();
+    announced.mockRejectedValue(new Error("outbox down"));
+    await expect(runUploadFinish(wf.env, eventFor(paramsFor(held), instanceId), first as never)).rejects.toThrow();
+    const keyBefore = messages()[0]?.dedupeKey;
+    announced.mockReset();
+    announced.mockResolvedValue(undefined);
+
+    const restarted = new FakeStep(first.cacheBefore("announce"));
+    await runUploadFinish(wf.env, eventFor(paramsFor(held), instanceId), restarted as never);
+
+    expect(restarted.call("finish")?.cached).toBe(true);
+    expect(restarted.call("announce-id")?.cached).toBe(true);
+    expect(messages()).toHaveLength(1);
+    expect(messages()[0]?.dedupeKey).toBe(keyBefore);
+    expect(messages()[0]?.body).toMatchObject({ kind: "upload_finished", status: "done" });
+  });
+});
+
+describe("an upload that cannot finish", () => {
+  it("refuses bytes of a kind we do not take with a NonRetryableError, not retried", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "nothing", contentType: "video/mp4", ext: "mp4" });
+    const step = new FakeStep();
+
+    await runUploadFinish(wf.env, eventFor(paramsFor(held), await expectedInstanceId("up", held.storageKey)), step as never);
+
+    const finish = step.call("finish");
+    expect(finish?.attempts).toBe(1);
+    expect(finish?.thrown[0]).toBeInstanceOf(NonRetryableError);
+  });
+
+  it("writes a refused message naming unsupported_type, through announce-id and announce", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "nothing", contentType: "video/mp4", ext: "mp4" });
+    const instanceId = await expectedInstanceId("up", held.storageKey);
+    const step = new FakeStep();
+
+    const output = await runUploadFinish(wf.env, eventFor(paramsFor(held), instanceId), step as never);
+
+    expect(step.names()).toEqual(["finish", "announce-id", "announce"]);
+    expect(messages()).toHaveLength(1);
+    expect(messages()[0]?.body).toMatchObject({
+      kind: "upload_finished",
+      objectId: held.storageKey,
+      source: instanceId,
+      status: "refused",
+      reason: "unsupported_type",
+    });
+    expect(output).toEqual(messages()[0]?.body);
+  });
+
+  it("writes a failed message naming assemble_failed once finish's retries run out", async () => {
+    // An upload id R2 never opened: assembling fails every time.
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "mp4", contentType: "video/mp4", ext: "mp4" });
+    const step = new FakeStep();
+
+    const output = await runUploadFinish(
+      wf.env,
+      eventFor(paramsFor(held, { uploadId: "never-opened" }), await expectedInstanceId("up", held.storageKey)),
+      step as never,
+    );
+
+    expect(step.call("finish")?.attempts).toBeGreaterThan(1);
+    expect(messages()).toHaveLength(1);
+    expect(messages()[0]?.body).toMatchObject({ status: "failed", reason: "assemble_failed" });
+    expect(output).toEqual(messages()[0]?.body);
+  });
+});
+
+describe("an avatar or cover (deferMediaRead)", () => {
+  it("reads media numbers after the first message and writes upload_media with report and numbers", async () => {
+    const run = containerAnswering(STILL, null, PREVIEW_BYTES);
+    const wf = workflowEnv({ MEDIA: run.media });
+    const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
+    const instanceId = await expectedInstanceId("up", held.storageKey);
+    const step = new FakeStep();
+
+    const output = await runUploadFinish(
+      wf.env,
+      eventFor(paramsFor(held, { deferMediaRead: true }), instanceId),
+      step as never,
+    );
+
+    expect(step.names()).toEqual(["finish", "announce-id", "announce", "media-read", "announce-id-2", "announce-2"]);
+    expect(messages().map((m) => m.body.kind)).toEqual(["upload_finished", "upload_media"]);
+    expect(messages()[1]?.body).toMatchObject({
+      kind: "upload_media",
+      objectId: held.storageKey,
+      source: instanceId,
+      status: "done",
+      report: { storageKey: held.storageKey, sha256: await storedHash(held.storageKey) },
+      media: { width: 1200, height: 800, durationSeconds: null },
+    });
+    const secondId = step.results.get("announce-id-2#1") as string;
+    expect(messages()[1]?.dedupeKey).toBe(`${instanceId}:upload_media:${secondId}`);
+    expect(output).toEqual(messages()[1]?.body);
+  });
+
+  it("cuts a picture's preview while reading its numbers, as the media-read queue did", async () => {
+    const run = containerAnswering(STILL, null, PREVIEW_BYTES);
+    const wf = workflowEnv({ MEDIA: run.media });
+    const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
+
+    await runUploadFinish(
+      wf.env,
+      eventFor(paramsFor(held, { deferMediaRead: true }), await expectedInstanceId("up", held.storageKey)),
+      new FakeStep() as never,
+    );
+
+    expect(run.asked).toMatchObject({ wantPreview: true });
+    const preview = await env.BUCKET.get(previewKeyFor(held.storageKey));
+    expect(preview).not.toBeNull();
+  });
+
+  it("ends done with the first message as output when the second message cannot be written", async () => {
+    // Best-effort after the first message (4.4): the conclusion never changes,
+    // no failed message is written and the instance does not error.
+    const run = containerAnswering(STILL, null, PREVIEW_BYTES);
+    const wf = workflowEnv({ MEDIA: run.media });
+    const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
+    announced.mockImplementation((_env, message) =>
+      (message as { body: { kind: string } }).body.kind === "upload_media"
+        ? Promise.reject(new Error("outbox down"))
+        : Promise.resolve(),
+    );
+
+    const output = await runUploadFinish(
+      wf.env,
+      eventFor(paramsFor(held, { deferMediaRead: true }), await expectedInstanceId("up", held.storageKey)),
+      new FakeStep() as never,
+    );
+
+    expect(output).toMatchObject({ kind: "upload_finished", status: "done" });
+    expect(messages().filter((m) => m.body.status === "failed")).toEqual([]);
+  });
+});
+
+describe("an audio upload", () => {
+  it("starts a pk_ instance for the audio's peaks after the first message", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "mp3", contentType: "audio/mpeg", ext: "mp3" });
+    const step = new FakeStep();
+
+    await runUploadFinish(wf.env, eventFor(paramsFor(held), await expectedInstanceId("up", held.storageKey)), step as never);
+
+    expect(step.names()).toEqual(["finish", "announce-id", "announce", "start-peaks"]);
+    expect(wf.peaks.created.map((c) => c.id)).toEqual([await expectedInstanceId("pk", held.storageKey)]);
+    expect(wf.peaks.created[0]?.params).toMatchObject({ storageKey: held.storageKey });
+  });
+
+  it("still ends done when the pk_ instance cannot be created", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "mp3", contentType: "audio/mpeg", ext: "mp3" });
+    // Every create fails, so platform retries of the step cannot rescue it.
+    (wf.peaks.binding as { createBatch: unknown; create: unknown }).createBatch = () =>
+      Promise.reject(new Error("Workflows unavailable"));
+    (wf.peaks.binding as { createBatch: unknown; create: unknown }).create = () =>
+      Promise.reject(new Error("Workflows unavailable"));
+
+    const output = await runUploadFinish(
+      wf.env,
+      eventFor(paramsFor(held), await expectedInstanceId("up", held.storageKey)),
+      new FakeStep() as never,
+    );
+
+    expect(output).toMatchObject({ kind: "upload_finished", status: "done" });
+    expect(messages()).toHaveLength(1);
+  });
+
+  it("does not start pk_ for a picture", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
+    const step = new FakeStep();
+
+    await runUploadFinish(wf.env, eventFor(paramsFor(held), await expectedInstanceId("up", held.storageKey)), step as never);
+
+    expect(step.names()).not.toContain("start-peaks");
+    expect(wf.peaks.created).toEqual([]);
+  });
+});
