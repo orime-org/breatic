@@ -39,8 +39,6 @@ describe("worker concurrency", () => {
       video_core_seconds: 60,
       max_active_leaves: 512,
       max_concurrent_encoders: 2,
-      delivery_concurrency: 2,
-      per_operation_delivery_concurrency: 1,
       operation_lease_ms: 30_000,
       container_class: "LongMediaContainerStd4",
       container_max_instances: 2,

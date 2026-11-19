@@ -79,7 +79,6 @@ export async function openLongMediaBatchOperation(
     logicalRequestId: stableUuid(`${identity}:logical`),
     userActionId: stableUuid(`${identity}:action`),
     id: longMediaOperationId(input.originKind, input.originKey, input.userActionKey),
-    dispatchState: "retired",
   };
   const operation = await openUnderstandOperation(request);
   const controller = new AbortController();

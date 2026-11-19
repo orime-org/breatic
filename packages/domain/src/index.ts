@@ -268,9 +268,7 @@ export {
 export {
   openUnderstandOperation,
   getUnderstandOperation,
-  listDueUnderstandDispatches,
   applyUnderstandOperationEvent,
-  applyUnderstandDispatchEvent,
   claimUnderstandOperationLease,
   renewUnderstandOperationLease,
   releaseUnderstandOperationLease,
@@ -280,7 +278,6 @@ export {
   saveUnderstandBatchAttemptResult,
 } from "@domain/understand/operation.repo.js";
 export type {
-  DueUnderstandDispatch,
   OpenUnderstandOperationInput,
   UnderstandOperationLease,
   UnderstandOperationLeaseMutation,

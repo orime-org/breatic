@@ -571,19 +571,12 @@ export const mediaUnderstandingOperations = pgTable(
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
     cancelRequestedAt: timestamp("cancel_requested_at", { withTimezone: true }),
     cancelAppliedAt: timestamp("cancel_applied_at", { withTimezone: true }),
-    dispatchSequence: integer("dispatch_sequence").default(1).notNull(),
-    dispatchState: varchar("dispatch_state", { length: 16 }).default("pending").notNull(),
-    dispatchDueAt: timestamp("dispatch_due_at", { withTimezone: true }).defaultNow().notNull(),
-    localAbortSequence: integer("local_abort_sequence").default(0).notNull(),
-    deliveryRevisionCursor: integer("delivery_revision_cursor").default(0).notNull(),
-    deliveryPublications: jsonb("delivery_publications").$type<Record<string, unknown>[]>().default([]).notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     uniqueIndex("media_understanding_operations_actor_action_key").on(table.actorUserId, table.userActionId, table.logicalRequestId),
     index("media_understanding_operations_recovery_group_idx").on(table.recoveryGroupId, table.createdAt),
-    index("media_understanding_operations_dispatch_idx").on(table.dispatchDueAt, table.createdAt),
   ],
 );
 
