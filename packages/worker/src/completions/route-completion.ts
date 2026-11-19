@@ -14,9 +14,10 @@
  */
 
 import { getWorkerConfig, logger } from "@breatic/core";
+import { measuredFromMessage } from "@breatic/domain";
 import { completionMessageSchema, workflowInstanceId, type CompletionMessage } from "@breatic/shared";
 
-import { measuredFromMessage, registerMeasured } from "@worker/completions/register-measured.js";
+import { registerMeasured } from "@worker/completions/register-measured.js";
 import type { RouteDecision } from "@worker/completions/pull-loop.js";
 
 /** A queue job as the router uses it. */
@@ -37,13 +38,12 @@ const REGISTERED_KINDS = new Set(["upload_finished", "fetch_finished", "upload_m
 /**
  * Register an upload's or a link's message.
  * @param message - The message.
- * @param raw - The body as it came, whose report is registered as the Worker wrote it.
  * @returns Acknowledge once registered; retry when the ledger failed.
  */
-async function register(message: CompletionMessage, raw: Record<string, unknown>): Promise<RouteDecision> {
+async function register(message: CompletionMessage): Promise<RouteDecision> {
   try {
     await registerMeasured(
-      measuredFromMessage(message, raw),
+      measuredFromMessage(message),
       { source: message.source, kind: message.kind },
     );
     return { ack: true };
@@ -107,5 +107,5 @@ export async function routeCompletion(body: unknown, jobs: JobLookup): Promise<R
     return { ack: true };
   }
   const raw = body as Record<string, unknown>;
-  return REGISTERED_KINDS.has(parsed.data.kind) ? register(parsed.data, raw) : wake(parsed.data, raw, jobs);
+  return REGISTERED_KINDS.has(parsed.data.kind) ? register(parsed.data) : wake(parsed.data, raw, jobs);
 }

@@ -15,7 +15,7 @@
 
 import { DelayedError, type Job } from "bullmq";
 import { env, getNodeTaskConfig, getWorkerConfig, logger } from "@breatic/core";
-import { uploadGrantRepo } from "@breatic/domain";
+import { measuredFromMessage, uploadGrantRepo } from "@breatic/domain";
 import {
   completionMessageSchema,
   INGEST_NO_ANSWER,
@@ -27,7 +27,7 @@ import {
   type WorkflowInstancePrefix,
 } from "@breatic/shared";
 
-import { measuredFromMessage, registerMeasured } from "@worker/completions/register-measured.js";
+import { registerMeasured } from "@worker/completions/register-measured.js";
 import { readRemoteWithRetries, resumeAtFor } from "@worker/handlers/final-check.js";
 
 /** One job's instance. */
@@ -142,7 +142,7 @@ export async function runGrantInstance(job: Job, token: string | undefined, inst
   if (reading.status === "complete") {
     const parsed = completionMessageSchema.safeParse(reading.output);
     if (parsed.success) {
-      await registerMeasured(measuredFromMessage(parsed.data, reading.output as Record<string, unknown>), { instanceId });
+      await registerMeasured(measuredFromMessage(parsed.data), { instanceId });
       return;
     }
     logger.error({ key: storageKey, instanceId }, "grant_instance_output_unreadable");

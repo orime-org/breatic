@@ -11,6 +11,7 @@
  */
 
 import {
+  INGEST_TYPE_NOT_REPORTED,
   TRANSFER_MEDIA_TYPE,
   type IngestMeasurements,
   type MediaNumbers,
@@ -20,6 +21,7 @@ import * as ingestReportService from "@domain/asset/ingest-report.service.js";
 import type { IngestReportOutcome } from "@domain/asset/ingest-report.service.js";
 import * as mediaReadService from "@domain/asset/media-read.service.js";
 import { fillMediaNumbers } from "@domain/asset/asset.repo.js";
+import { storedTypeOf } from "@domain/asset/user-source.js";
 import { instanceRunFor, type InstanceRun } from "@domain/asset/asset.service.js";
 import {
   completeTransferGrant,
@@ -157,14 +159,19 @@ export async function settleMeasuredUpload(measured: MeasuredUpload): Promise<Up
   const assetSource = (await findGrantByKey(storageKey))?.assetSource ?? null;
   if (assetSource === "transfer") return finishTransfer(storageKey, report);
 
+  // Only a type a node can hold is registered: a Worker that answered with a
+  // link ticket's placeholder, or with any other kind, is refused here.
+  const storedType = storedTypeOf(report.contentType);
+  if (storedType === null) return refuse(storageKey, INGEST_TYPE_NOT_REPORTED, { contentType: report.contentType });
+
   // The ticket named a picture; this is what the bytes that landed are. A
   // cover or an avatar that turns out to be anything else is refused the way
   // a format we do not take is, before a row is written for it.
-  if (!mediaReadService.storedTypeAccepted(assetSource, report.contentType)) {
-    return refuse(storageKey, "unsupported_type", { contentType: report.contentType });
+  if (!mediaReadService.storedTypeAccepted(assetSource, storedType)) {
+    return refuse(storageKey, "unsupported_type", { contentType: storedType });
   }
 
-  const outcome = await ingestReportService.applyIngestReport({ ...report, outcome: "completed" });
+  const outcome = await ingestReportService.applyIngestReport({ ...report, contentType: storedType, outcome: "completed" });
   if (
     measured.media !== undefined &&
     (outcome.status === "registered" || outcome.status === "already_registered") &&

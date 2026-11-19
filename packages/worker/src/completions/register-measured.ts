@@ -9,8 +9,7 @@
  */
 
 import { logger } from "@breatic/core";
-import { settleMeasuredUpload, type MeasuredUpload, type UploadFinishResult } from "@breatic/domain";
-import type { CompletionMessage } from "@breatic/shared";
+import { settleMeasuredUpload, urlIngestFailureLevel, type MeasuredUpload, type UploadFinishResult } from "@breatic/domain";
 
 import { noteSideEffects } from "@worker/handlers/side-effects.js";
 
@@ -26,7 +25,9 @@ export async function registerMeasured(measured: MeasuredUpload, ctx: Record<str
   const result = await settleMeasuredUpload(measured);
   noteSideEffects(result.outcome, { key, ...ctx });
   if (result.refused !== undefined) {
-    logger.info({ key, ...ctx, reason: result.refused.reason, contentType: result.refused.contentType }, "upload_refused");
+    // What the sender handed over is a warning; a failure on our side stays an error.
+    const { reason, contentType } = result.refused;
+    logger[urlIngestFailureLevel(reason)]({ key, ...ctx, reason, contentType }, "upload_refused");
   } else if (result.outcome.status === "rejected") {
     logger.info({ key, ...ctx, reason: result.outcome.reason }, `ingest_report_${result.outcome.reason}`);
   } else {
@@ -35,19 +36,3 @@ export async function registerMeasured(measured: MeasuredUpload, ctx: Record<str
   return result;
 }
 
-/**
- * What an upload's, a link's or a media-info message says, as registration
- * takes it.
- * @param message - The parsed message.
- * @param raw - The body as it came, whose report is registered as the Worker wrote it.
- * @returns The conclusion.
- */
-export function measuredFromMessage(message: CompletionMessage, raw: Record<string, unknown>): MeasuredUpload {
-  return {
-    storageKey: message.objectId,
-    status: message.status === "done" || message.status === "refused" ? message.status : "failed",
-    ...(raw.report !== undefined && { report: raw.report as MeasuredUpload["report"] }),
-    ...(message.reason !== undefined && { reason: message.reason }),
-    ...(raw.media !== undefined && { media: raw.media as MeasuredUpload["media"] }),
-  };
-}

@@ -17,6 +17,7 @@ import { AppError, checkRateLimit, env, getRedis, logger } from "@breatic/core";
 import {
   backendUploadService,
   isUserLinkFault,
+  measuredFromMessage,
   SaveRefused,
   settleMeasuredUpload,
   urlIngestFailureLevel,
@@ -30,7 +31,6 @@ import {
   readWorkflowInstanceAtIngest,
   restartWorkflowInstanceAtIngest,
   workflowInstanceId,
-  type CompletionMessage,
 } from "@breatic/shared";
 import { awaitRemoteWork, STILL_RUNNING, type WorkAnswer } from "@server/agent/await-remote-work.js";
 import { getRateLimit } from "@server/config/rate-limits.js";
@@ -59,21 +59,6 @@ function asRefusal(err: unknown): unknown {
 
 /** What a saved picture answers the tool. */
 type Saved = Awaited<ReturnType<SaveToStorage>>;
-
-/**
- * What a `fetch_finished` message or ft_ output says, as registration takes it.
- * @param message - The parsed message.
- * @param raw - The body as it came, whose report is registered as the Worker wrote it.
- * @returns The conclusion.
- */
-function measuredOf(message: CompletionMessage, raw: Record<string, unknown>): MeasuredUpload {
-  return {
-    storageKey: message.objectId,
-    status: message.status === "done" || message.status === "refused" ? message.status : "failed",
-    ...(raw.report !== undefined && { report: raw.report as MeasuredUpload["report"] }),
-    ...(message.reason !== undefined && { reason: message.reason }),
-  };
-}
 
 /**
  * The save one turn hands its tool: bound to the project and the user.
@@ -154,7 +139,7 @@ export function saveToStorageFor({ projectId, userId, waits }: { projectId: stri
       if (reading.status === "complete") {
         const message = completionMessageSchema.safeParse(reading.output);
         if (!message.success) throw new Error(`ft_ ${instanceId} completed with an unreadable output`);
-        return register(measuredOf(message.data, reading.output as Record<string, unknown>));
+        return register(measuredFromMessage(message.data));
       }
       if (reading.status === "errored" || reading.status === "terminated") {
         await restartWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId);
@@ -166,7 +151,7 @@ export function saveToStorageFor({ projectId, userId, waits }: { projectId: stri
       return await awaitRemoteWork<Saved>({
         wait,
         deadlineAt,
-        onMessage: async (message, raw) => (message.status === "progress" ? STILL_RUNNING : register(measuredOf(message, raw))),
+        onMessage: async (message) => (message.status === "progress" ? STILL_RUNNING : register(measuredFromMessage(message))),
         check,
         onStop: () => backendUploadService.abortUserLinkFetch(storageKey),
         ...(signal !== undefined && { signal }),

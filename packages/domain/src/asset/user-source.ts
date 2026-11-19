@@ -3,10 +3,11 @@
 
 /**
  * What every lane that fetches somebody's link into storage agrees on (#207):
- * the canvas paste through the worker's queue, and the agent's save
- * (inner#1315) in the request that asked for it.
+ * the canvas paste through the worker's queue and the agent's save
+ * (inner#1315), each through an ft_ instance (#1532).
  */
 
+import { canonicalMediaType, isUploadableMediaType, reduceMediaType } from "@breatic/shared";
 
 /**
  * Refusals that come from the link the user handed us: it would not answer,
@@ -55,3 +56,18 @@ export function urlIngestFailureLevel(reason: string): "warn" | "error" {
  * take the type off the source and refuse anything that is not uploadable.
  */
 export const TYPE_UNKNOWN = "application/octet-stream";
+
+/**
+ * The type to register a measured object under, or null when there is none.
+ *
+ * One check covers both ways this can go wrong, because the placeholder a
+ * link's ticket carries is itself outside the uploadable formats: a Worker
+ * that did not take the type off the source hands `application/octet-stream`
+ * back and is refused by the same line that refuses a format no model reads.
+ * @param contentType - What the Worker reported.
+ * @returns The type to store, or null when this answer cannot be registered.
+ */
+export function storedTypeOf(contentType: string): string | null {
+  const name = canonicalMediaType(reduceMediaType(contentType));
+  return isUploadableMediaType(name) ? name : null;
+}
