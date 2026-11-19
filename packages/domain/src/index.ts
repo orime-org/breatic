@@ -27,6 +27,7 @@ export * as creditHoldService from "@domain/credit/creditHold.service.js";
 export { sumCreditsByOperationKeys } from "@domain/credit/agentUsage.repo.js";
 export * as webAnimationSourceRepo from "@domain/timeline/web-animation-source.repo.js";
 export { timelineOperationKey } from "@domain/timeline/operation-key.js";
+export { cancelWebAnimationJob } from "@domain/timeline/web-animation-cancel.js";
 export { SMALLEST_CREDIT, toChargeCredits } from "@domain/credit/credit-math.js";
 export {
   containerCostUsd,

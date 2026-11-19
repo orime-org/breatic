@@ -6,8 +6,10 @@
  *
  * A pickup takes the row with a new attempt and fence (claim from queued, retry from running) and never moves the
  * original deadline. The container job is fixed once, in the row's steps, before its first submission, so every
- * attempt submits the same job; each pickup reads the job before deciding to submit it. While the job runs the
- * pickup goes back to the queue.
+ * attempt submits the same job; each pickup reads the job before deciding to submit it. The job is submitted naming
+ * this execution's own queue job as its waiter, with the candidates' model keys sealed for this submission only
+ * (#1532 design 4.8). While the job runs the pickup sleeps until its final check; the job's completion messages wake
+ * it sooner.
  *
  * The job carries provider's plan of where its model calls go (`messagesPlan`, inner#1743), and each call in the
  * report names the upstream that served it and the `Cost` provider's relay read. Only a terminal report settles: the
@@ -21,6 +23,7 @@
 import { DelayedError, type Job } from "bullmq";
 import {
   db,
+  env,
   getMiniToolsConfig,
   getStorageAdapter,
   getTimelineConfig,
@@ -32,6 +35,7 @@ import {
 } from "@breatic/core";
 import { costSchema, NoUpstreamAvailable, type Cost } from "@breatic/provider";
 import {
+  cancelWebAnimationJob,
   containerCostUsd,
   createUsageRecorder,
   creditLotService,
@@ -43,7 +47,7 @@ import {
   webAnimationSourceRepo,
   type AwaitedLookup,
 } from "@breatic/domain";
-import { t, type TimelineExecution } from "@breatic/shared";
+import { type TimelineExecution } from "@breatic/shared";
 import {
   TimelineExecutionInputSchema,
   WEB_ANIMATION_CONTAINER_CLASS,
@@ -53,30 +57,37 @@ import {
   webAnimationDurationFrames,
   webAnimationJobRequestSchema,
   type TimelineExecutionInput,
+  type WebAnimationJobAnswer,
   type WebAnimationJobReport,
   type WebAnimationJobRequest,
   type WebAnimationManifest,
 } from "@breatic/shared/space-content";
+import { resumeAtFor } from "@worker/handlers/final-check.js";
+import { sealCandidateKeys } from "@worker/handlers/provider-keys.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { settleChargeLogged } from "@worker/handlers/settle-charge.js";
 import { move } from "@worker/handlers/timeline/timeline-transition.js";
-import {
-  cancelWebAnimationJob,
-  readWebAnimationJob,
-  submitWebAnimationJob,
-  type IngestAnswer,
-} from "@worker/handlers/timeline/web-animation-ingest.js";
+import { readWebAnimationJob, submitWebAnimationJob } from "@worker/handlers/timeline/web-animation-ingest.js";
+
+/**
+ * The job as the row keeps it: everything but the waiter and the sealed keys, which each submission adds, so no key
+ * is ever written to the row.
+ */
+const storedRequestSchema = webAnimationJobRequestSchema.omit({ waiter: true, sealedKeys: true, retentionMs: true });
+
+/** The job as the row keeps it. */
+type StoredRequest = Omit<WebAnimationJobRequest, "waiter" | "sealedKeys" | "retentionMs">;
 
 /** The step that fixes an execution's container job, written before its first submission. */
 interface JobStep {
   kind: "container_job";
   /** The job as it is submitted; its `deadlineAt` is the execution's original deadline in epoch ms. */
-  request: WebAnimationJobRequest;
+  request: StoredRequest;
 }
 
 /** One pickup's view of the execution it holds. */
 interface Pickup {
-  job: Pick<Job<TimelineExecutionJobData>, "extendLock">;
+  job: Pick<Job<TimelineExecutionJobData>, "extendLock" | "id">;
   token: string | undefined;
   row: TimelineExecution;
   step: JobStep;
@@ -140,7 +151,7 @@ function storedStep(steps: unknown[]): JobStep | undefined {
   for (const step of steps) {
     const candidate = step as Partial<JobStep> | null;
     if (candidate?.kind !== "container_job") continue;
-    const request = webAnimationJobRequestSchema.safeParse(candidate.request);
+    const request = storedRequestSchema.safeParse(candidate.request);
     if (!request.success) return undefined;
     return { kind: "container_job", request: request.data };
   }
@@ -162,7 +173,7 @@ function newStep(row: TimelineExecution, input: TimelineExecutionInput): JobStep
   return {
     kind: "container_job",
     // Read through its schema as a stored step is, so the first submission sends the same bytes as every later one.
-    request: webAnimationJobRequestSchema.parse({
+    request: storedRequestSchema.parse({
       containerClass: WEB_ANIMATION_CONTAINER_CLASS,
       jobId: timelineOperationKey(row.id),
       deadlineAt: Date.parse(row.deadlineAt),
@@ -265,29 +276,6 @@ async function take(row: TimelineExecution): Promise<TimelineExecution | null> {
 async function featureDisabled(pickup: Pickup): Promise<void> {
   const empty: EndedReport = { state: "failed", phase: null, steps: [], calls: [], container: null, outputs: [], failureReason: "feature_disabled" };
   await settle(pickup, empty, { type: "failure", fence: pickup.row.fence, reason: "feature_disabled" });
-}
-
-/**
- * End the row as not available because the Worker holds no key for any upstream of the job's plan, logging what the
- * deployment is missing.
- * @param pickup - The pickup.
- * @param answer - The Worker's answer.
- * @param answer.model - The plan's model.
- * @param answer.envVars - The Worker variables it needs.
- * @returns Nothing.
- * @throws {Error} When a write fails.
- */
-async function notConfigured(pickup: Pickup, answer: { model: string; envVars: string[] }): Promise<void> {
-  logger.error(
-    {
-      executionId: pickup.row.id,
-      model: answer.model,
-      envVars: answer.envVars,
-      reason: t("server.model.not_configured", { model: answer.model, envVars: answer.envVars.join(", ") }),
-    },
-    "timeline_model_not_configured",
-  );
-  return featureDisabled(pickup);
 }
 
 /**
@@ -498,7 +486,27 @@ async function cancelling(pickup: Pickup): Promise<void> {
   const answer = await cancelWebAnimationJob(pickup.step.request.jobId, { deadlineAt: pickup.step.request.deadlineAt }, pickup.endsAt);
   if (answer.kind === "disabled") return featureDisabled(pickup);
   if (answer.kind === "report" && ended(answer.report)) return settle(pickup, answer.report, { type: "cancelAck" });
-  throw new StillRunning(Date.now() + getTimelineConfig().web_animation.poll_interval_ms);
+  // The Durable Object took the cancel and writes a message when the job ends.
+  throw new StillRunning(resumeAtFor("remote", pickup.endsAt, Date.now()), "remote");
+}
+
+/**
+ * The job as one submission sends it: the stored request, this execution's queue job as the waiter, and the
+ * candidates' keys sealed now.
+ * @param pickup - The pickup.
+ * @returns The request.
+ * @throws {NoUpstreamAvailable} When this process holds no key for any candidate.
+ */
+async function submission(pickup: Pickup): Promise<WebAnimationJobRequest> {
+  const { request } = pickup.step;
+  const candidates = (request.messagesPlan?.candidates ?? []).map(({ upstream, keyEnv }) => ({ upstream, keyEnv }));
+  const retentionMs = getWorkerConfig().completion_retention_ms;
+  return {
+    ...request,
+    waiter: { queue: "timeline", jobId: pickup.job.id ?? pickup.row.id },
+    sealedKeys: await sealCandidateKeys(request.model, candidates, provider().keyOf, env.PROVIDER_KEY_SEAL_SECRET),
+    ...(retentionMs !== undefined && { retentionMs }),
+  };
 }
 
 /**
@@ -510,19 +518,31 @@ async function cancelling(pickup: Pickup): Promise<void> {
  */
 async function running(pickup: Pickup): Promise<void> {
   const { step: { request }, endsAt } = pickup;
-  const poll = getTimelineConfig().web_animation.poll_interval_ms;
-  let answer: IngestAnswer = await readWebAnimationJob(request.jobId, endsAt);
+  let answer: WebAnimationJobAnswer = await readWebAnimationJob(request.jobId, endsAt);
   if (answer.kind === "missing") {
     // The Worker holds no job, so it never ran; past the deadline it is not started.
     if (Date.now() >= request.deadlineAt) {
       if (await owns(pickup)) await move(pickup.row, { type: "deadline" });
       return;
     }
-    answer = await submitWebAnimationJob(request, endsAt);
-    if (answer.kind === "unavailable") logger.warn({ executionId: pickup.row.id, jobId: request.jobId }, "web_animation_container_start_refused");
+    let sent: WebAnimationJobRequest;
+    try {
+      sent = await submission(pickup);
+    } catch (err) {
+      if (!(err instanceof NoUpstreamAvailable)) throw err;
+      // No candidate's key is held here: a deployment's configuration, not this run's. Nothing was submitted.
+      logger.error({ executionId: pickup.row.id, model: err.model, reasons: err.reasons }, "timeline_model_not_configured");
+      await move(pickup.row, { type: "failure", fence: pickup.row.fence, reason: "feature_disabled" });
+      return;
+    }
+    answer = await submitWebAnimationJob(sent, endsAt);
+    if (answer.kind === "unavailable") {
+      // The container could not start and writes no message; the next pickup submits again.
+      logger.warn({ executionId: pickup.row.id, jobId: request.jobId }, "web_animation_container_start_refused");
+      throw new StillRunning(resumeAtFor("local", endsAt, Date.now()), "local");
+    }
   }
   if (answer.kind === "disabled") return featureDisabled(pickup);
-  if (answer.kind === "unconfigured") return notConfigured(pickup, answer);
   const report = answer.kind === "report" ? answer.report : null;
   if (report !== null && ended(report)) return finish(pickup, report);
   if (Date.now() >= endsAt) {
@@ -533,7 +553,10 @@ async function running(pickup: Pickup): Promise<void> {
   } else if (report !== null) {
     await noteProgress(pickup, report);
   }
-  throw new StillRunning(Date.now() + poll);
+  // The user may have cancelled since this pickup read the row; the cancel then goes out now.
+  const current = await timelineExecutionRepo.findById(pickup.row.id);
+  if (current?.status === "cancelling") return cancelling({ ...pickup, row: current });
+  throw new StillRunning(resumeAtFor("remote", endsAt, Date.now()), "remote");
 }
 
 /**
