@@ -17,11 +17,11 @@
  */
 
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const TEMPLATE = readFileSync(
-  fileURLToPath(new URL("../../../wrangler.toml.template", import.meta.url)),
+  join(__dirname, "../../../wrangler.toml.template"),
   "utf8",
 );
 

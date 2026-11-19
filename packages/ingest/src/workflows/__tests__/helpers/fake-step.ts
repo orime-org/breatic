@@ -20,6 +20,7 @@
  * - a `NonRetryableError` is never retried.
  */
 
+import type { WorkflowEvent } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
 
 /** One `step.do` call as this stand-in saw it. */
@@ -168,6 +169,7 @@ export class FakeStep {
  * @param instanceId - The instance id.
  * @returns The event.
  */
-export function eventFor<T>(payload: T, instanceId: string): { payload: T; timestamp: Date; instanceId: string } {
-  return { payload, timestamp: new Date(), instanceId };
+export function eventFor<T>(payload: T, instanceId: string): WorkflowEvent<T> {
+  // No body under test reads the workflow name; the type requires one.
+  return { payload, timestamp: new Date(), instanceId, workflowName: "test-workflow" };
 }

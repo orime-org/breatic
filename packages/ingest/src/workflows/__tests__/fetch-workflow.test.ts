@@ -20,7 +20,7 @@
 
 import { env } from "cloudflare:test";
 import { NonRetryableError } from "cloudflare:workflows";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type { UploadTicketPayload } from "@breatic/shared";
 import { runFetch, type FetchParams } from "@ingest/workflows/fetch-workflow.js";
 import { announce } from "@ingest/workflows/announce.js";
@@ -52,7 +52,7 @@ function messages(): { dedupeKey: string; body: Record<string, unknown> }[] {
  * @param headers - Its response headers.
  * @returns The spy.
  */
-function serve(status: number, bytes: Uint8Array, headers: Record<string, string> = {}): ReturnType<typeof vi.spyOn> {
+function serve(status: number, bytes: Uint8Array, headers: Record<string, string> = {}): MockInstance<typeof fetch> {
   return vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(() => Promise.resolve(new Response(status === 204 ? null : bytes, { status, headers })));
@@ -79,14 +79,14 @@ function paramsFor(
     expiresAt: Date.now() + 300_000,
     deadlineAt: Date.now() + 7_200_000,
     ...over,
-  } as UploadTicketPayload;
+  };
   const params = {
     upload,
     url: SOURCE,
     deadlineAt: Date.now() + 7_200_000,
     limits: null,
     ...extra,
-  } as FetchParams;
+  };
   return { params, storageKey };
 }
 
@@ -158,7 +158,7 @@ describe("a link that is pulled and stored", () => {
 
     await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), new FakeStep() as never);
 
-    const init = spy.mock.calls[0]?.[1] as RequestInit | undefined;
+    const init = spy.mock.calls[0]?.[1];
     expect(new Headers(init?.headers).get("user-agent")).toBe(SOURCE_USER_AGENT);
   });
 

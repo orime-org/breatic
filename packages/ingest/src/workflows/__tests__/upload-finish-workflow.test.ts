@@ -70,7 +70,7 @@ function paramsFor(held: SentUpload, over: Partial<UploadFinishParams> = {}): Up
     limits: null,
     deferMediaRead: false,
     ...over,
-  } as UploadFinishParams;
+  };
 }
 
 beforeEach(() => {
@@ -285,7 +285,7 @@ describe("an avatar or cover (deferMediaRead)", () => {
     const wf = workflowEnv({ MEDIA: run.media });
     const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
     announced.mockImplementation((_env, message) =>
-      (message as { body: { kind: string } }).body.kind === "upload_media"
+      message.body.kind === "upload_media"
         ? Promise.reject(new Error("outbox down"))
         : Promise.resolve(),
     );
