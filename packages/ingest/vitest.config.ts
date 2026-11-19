@@ -88,6 +88,7 @@ const workers = defineWorkersProject({
             MINI_TOOL_STD4: { className: "MiniToolContainerStd4", useSQLite: true },
             LONG_MEDIA: { className: "LongMediaJobTestObject", useSQLite: true },
             WEB_READER: { className: "WebReaderContainer", useSQLite: true },
+            COMPLETIONS: { className: "CompletionOutbox", useSQLite: true },
           },
           // Values, kept apart from what any deployment holds: an assertion
           // written against a deployment's ports or domain turns every
@@ -98,6 +99,8 @@ const workers = defineWorkersProject({
             // our server mints rather than a fixture that only looks like one.
             INGEST_SHARED_SECRET: "test-ingest-secret",
             ALLOWED_ORIGINS: "https://app.test.example",
+            // Opens the provider keys a job brings sealed; tests seal with it.
+            PROVIDER_KEY_SEAL_SECRET: "test-provider-key-seal-secret",
           },
         },
       },

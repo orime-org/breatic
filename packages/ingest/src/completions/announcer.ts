@@ -1,0 +1,74 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * A source's announcement state (#1532 design 4.1 dedupe key, 4.5, state
+ * table F2): whether the latest state change of a Durable Object (or of one
+ * request it runs) still has to be written into the completion outbox.
+ *
+ * A change bumps the write sequence and writes the latest message; a write
+ * that fails stays due and schedules a retry, which rewrites under the same
+ * sequence so the outbox keeps one message for it. The sequence lives under
+ * its own storage key, apart from the record, so deleting the record never
+ * resets it.
+ */
+
+/** Where the latest change stands. */
+export interface AnnounceState {
+  phase: "none" | "due" | "announced";
+  /** The write sequence of the latest change; 0 before any. */
+  seq: number;
+}
+
+/** What happened to the source or its write. */
+export type AnnounceEvent =
+  | { type: "changed" }
+  | { type: "written"; seq: number }
+  | { type: "writeFailed"; seq: number }
+  | { type: "retryDue" };
+
+/** What the source must do next. */
+export type AnnounceEffect = { type: "write"; seq: number } | { type: "scheduleRetry" };
+
+/** The state before anything changed. */
+export const NOT_ANNOUNCED: AnnounceState = { phase: "none", seq: 0 };
+
+/**
+ * The next announcement state.
+ * @param state - Where it stands.
+ * @param event - What happened.
+ * @returns The new state and what to do.
+ */
+export function transitionAnnouncement(
+  state: AnnounceState,
+  event: AnnounceEvent,
+): { state: AnnounceState; effects: AnnounceEffect[] } {
+  switch (event.type) {
+    case "changed": {
+      const seq = state.seq + 1;
+      return { state: { phase: "due", seq }, effects: [{ type: "write", seq }] };
+    }
+    case "written":
+      return state.phase === "due" && event.seq === state.seq
+        ? { state: { phase: "announced", seq: state.seq }, effects: [] }
+        : { state, effects: [] };
+    case "writeFailed":
+      return state.phase === "due" && event.seq === state.seq
+        ? { state, effects: [{ type: "scheduleRetry" }] }
+        : { state, effects: [] };
+    case "retryDue":
+      return state.phase === "due" ? { state, effects: [{ type: "write", seq: state.seq }] } : { state, effects: [] };
+  }
+}
+
+/**
+ * The outbox dedupe key of one write: the same for every retry of it, and
+ * different for every other source or sequence.
+ * @param source - The source id (a Durable Object id, plus the request id for
+ *   a request-scoped source, or an instance id plus message kind).
+ * @param seq - The write sequence.
+ * @returns The key.
+ */
+export function completionDedupeKey(source: string, seq: number | string): string {
+  return `${seq}:${source}`;
+}

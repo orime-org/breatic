@@ -40,6 +40,7 @@ import {
 } from "@breatic/shared";
 import * as Sentry from "@sentry/cloudflare";
 import { fromOurBackend } from "@ingest/backend-secret.js";
+import { ackCompletions, pullCompletions, type CompletionsEnv } from "@ingest/completions/routes.js";
 import { readPages, type WebReaderEnv } from "@ingest/web-reader-route.js";
 import {
   JOB_PATH,
@@ -109,6 +110,7 @@ export { LongMediaContainer } from "@ingest/jobs/long-media-container.js";
 export { LongMediaJobTestObject } from "@ingest/jobs/long-media-container.js";
 export { WebReaderContainer } from "@ingest/web-reader-container.js";
 export { WebAnimationContainer } from "@ingest/jobs/web-animation-container.js";
+export { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
 
 /**
  * `/uploads/{uploadId}/parts/{n}`. The part number is captured as digits so
@@ -132,12 +134,14 @@ const ALLOWED_METHODS = "PUT, OPTIONS";
 const COMPLETE_PATH = /^\/uploads\/([^/]+)\/complete$/;
 
 /** What wrangler binds into the Worker. */
-export interface Env extends MediaEnv, MonitoringEnv, JobsEnv, LongMediaRoutesEnv, WebReaderEnv {
+export interface Env extends MediaEnv, MonitoringEnv, JobsEnv, LongMediaRoutesEnv, WebReaderEnv, CompletionsEnv {
   BUCKET: R2Bucket;
   /** Signs the ticket we verify, and authenticates what we send back. */
   INGEST_SHARED_SECRET: string;
   /** Comma-separated origins the browser may send parts from. */
   ALLOWED_ORIGINS: string;
+  /** Opens the provider keys our worker service seals for each task (#1532). */
+  PROVIDER_KEY_SEAL_SECRET: string;
 }
 
 /**
@@ -160,6 +164,8 @@ const REQUIRED_SETTINGS = [
   "MINI_TOOL_STD4",
   "LONG_MEDIA",
   "WEB_READER",
+  "COMPLETIONS",
+  "PROVIDER_KEY_SEAL_SECRET",
 ] as const;
 
 /**
@@ -1459,6 +1465,14 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 
   if (request.method === "POST" && pathname === "/fetch") {
     return fetchIntoUpload(request, env);
+  }
+
+  if (request.method === "POST" && pathname === "/completions/pull") {
+    return pullCompletions(request, env);
+  }
+
+  if (request.method === "POST" && pathname === "/completions/ack") {
+    return ackCompletions(request, env);
   }
 
   if (request.method === "POST" && pathname === "/media") {
