@@ -1,0 +1,422 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * Our services' side of the ingest Worker's keyed routes for work that ends
+ * in a completion message (#1532 design 4.1, 4.6, 4.8): creating, reading,
+ * restarting and terminating Workflows instances, pulling and acknowledging
+ * messages, and the Agent's page and media read requests. Every call carries
+ * the shared secret; none waits for the work itself.
+ */
+
+import type { AgentPictureSpec } from "@shared/upload/agent-picture-types.js";
+import { readPagesAnswerSchema, type ReadPagesAnswer, type ReadPagesRequest } from "@shared/agent/read-pages.js";
+import {
+  completionPullResponseSchema,
+  type CompletionAckRequest,
+  type CompletionPullRequest,
+  type LeasedCompletion,
+} from "@shared/upload/completion.js";
+import type { CompletionWaiter } from "@shared/upload/completion-waiter.js";
+import {
+  UploadHttpError,
+  askWorker,
+  type HeldUpload,
+  type IngestRun,
+  type StoredMediaRead,
+} from "@shared/upload/ingest-client.js";
+
+/** Headers every keyed call carries. */
+function keyed(secret: string): Record<string, string> {
+  return { "x-ingest-secret": secret, "content-type": "application/json" };
+}
+
+/**
+ * Ask the ingest Worker to finish an upload: it checks the parts and creates
+ * the up_ instance, answering at once (design 4.6).
+ * @param baseUrl - The ingest Worker's base address.
+ * @param held - The upload id, newest token and part receipts.
+ * @param secret - The shared secret.
+ * @param run - The finish parameters the instance is created with.
+ * @returns Nothing, once the instance exists.
+ * @throws {UploadHttpError} 400/409 when the parts or receipts do not match;
+ *   429/503 when the platform refused the create.
+ */
+export async function startUploadFinishAtIngest(
+  baseUrl: string,
+  held: HeldUpload,
+  secret: string,
+  run: IngestRun & { deferMediaRead?: boolean; retentionMs?: number },
+): Promise<void> {
+  await askWorker<unknown>(
+    `${baseUrl}/uploads/${held.uploadId}/complete`,
+    {
+      method: "POST",
+      headers: { ...keyed(secret), "x-upload-token": held.token },
+      body: JSON.stringify({
+        parts: held.parts,
+        coverKey: run.coverKey,
+        deadlineAt: run.deadlineAt,
+        limits: run.limits,
+        ...(run.deferMediaRead === true && { deferMediaRead: true }),
+        ...(run.retentionMs !== undefined && { retentionMs: run.retentionMs }),
+      }),
+    },
+    // The instance id comes from the storage key: a repeat meets the first one.
+    { replaySafe: true },
+  );
+}
+
+/** A link pull to start: the upload ticket, the link and how to finish it. */
+export interface FetchStart {
+  ticket: string;
+  url: string;
+  deadlineAt: number;
+  coverKey?: string;
+  limits?: unknown;
+  /** An Agent turn's inbox; absent for a canvas paste. */
+  waiter?: CompletionWaiter;
+  retentionMs?: number;
+}
+
+/**
+ * Create the ft_ instance that pulls a link (design 4.6).
+ * @param baseUrl - The ingest Worker's base address.
+ * @param secret - The shared secret.
+ * @param request - The ticket, the link and how to finish it.
+ * @returns Nothing, once the instance exists.
+ * @throws {UploadHttpError} When the Worker refused the request or the platform the create.
+ */
+export async function startFetchAtIngest(baseUrl: string, secret: string, request: FetchStart): Promise<void> {
+  const { ticket, ...body } = request;
+  await askWorker<unknown>(
+    `${baseUrl}/workflows/ft`,
+    { method: "POST", headers: { ...keyed(secret), "x-upload-ticket": ticket }, body: JSON.stringify(body) },
+    { replaySafe: true },
+  );
+}
+
+/** An AIGC run to start (design 4.7). */
+export interface AigcStart {
+  taskId: string;
+  waiter: CompletionWaiter;
+  spec: unknown;
+  sealedKeys: string;
+  grants: { storageKey: string; contentType: string; coverKey?: string }[];
+  deadlineAt: number;
+  retentionMs?: number;
+}
+
+/**
+ * Create the ai_ instance for a task.
+ * @param baseUrl - The ingest Worker's base address.
+ * @param secret - The shared secret.
+ * @param request - The run.
+ * @returns Nothing, once the instance exists.
+ * @throws {UploadHttpError} When the platform refused the create.
+ */
+export async function startAigcAtIngest(baseUrl: string, secret: string, request: AigcStart): Promise<void> {
+  await askWorker<unknown>(
+    `${baseUrl}/workflows/ai`,
+    { method: "POST", headers: keyed(secret), body: JSON.stringify(request) },
+    { replaySafe: true },
+  );
+}
+
+/** A Workflows instance's state as the status route answers it. */
+export type WorkflowInstanceReading =
+  | { found: false }
+  | {
+      found: true;
+      status: "queued" | "running" | "paused" | "waiting" | "waitingForPause" | "errored" | "terminated" | "complete" | "unknown";
+      /** The last message body, once complete. */
+      output?: unknown;
+    };
+
+/**
+ * Read an instance's state.
+ * @param baseUrl - The ingest Worker's base address.
+ * @param secret - The shared secret.
+ * @param instanceId - The instance.
+ * @returns Its state, or not found when it does not exist or is past retention.
+ * @throws {UploadHttpError} When the route failed.
+ */
+export async function readWorkflowInstanceAtIngest(
+  baseUrl: string,
+  secret: string,
+  instanceId: string,
+): Promise<WorkflowInstanceReading> {
+  try {
+    const answered = await askWorker<{ status: string; output?: unknown }>(
+      `${baseUrl}/workflows/${instanceId}`,
+      { method: "GET", headers: keyed(secret) },
+      { replaySafe: true },
+    );
+    const status = answered.status as Extract<WorkflowInstanceReading, { found: true }>["status"];
+    return { found: true, status, ...(answered.output !== undefined && { output: answered.output }) };
+  } catch (err) {
+    if (err instanceof UploadHttpError && err.status === 404) return { found: false };
+    throw err;
+  }
+}
+
+/**
+ * Restart an errored instance from its restart step. An instance in any other
+ * state is left as it is (the route answers 409), and the caller checks it
+ * again later.
+ * @param baseUrl - The ingest Worker's base address.
+ * @param secret - The shared secret.
+ * @param instanceId - The instance.
+ * @returns Whether it was restarted.
+ * @throws {UploadHttpError} When the route failed other than with 409.
+ */
+export async function restartWorkflowInstanceAtIngest(baseUrl: string, secret: string, instanceId: string): Promise<boolean> {
+  try {
+    await askWorker<unknown>(`${baseUrl}/workflows/${instanceId}/restart`, { method: "POST", headers: keyed(secret) }, { replaySafe: true });
+    return true;
+  } catch (err) {
+    if (err instanceof UploadHttpError && err.status === 409) return false;
+    throw err;
+  }
+}
+
+/**
+ * Terminate an instance; one that already ended or never existed counts as terminated.
+ * @param baseUrl - The ingest Worker's base address.
+ * @param secret - The shared secret.
+ * @param instanceId - The instance.
+ * @returns Nothing.
+ * @throws {UploadHttpError} When the route failed.
+ */
+export async function terminateWorkflowInstanceAtIngest(baseUrl: string, secret: string, instanceId: string): Promise<void> {
+  await askWorker<unknown>(`${baseUrl}/workflows/${instanceId}/terminate`, { method: "POST", headers: keyed(secret) }, { replaySafe: true });
+}
+
+/** What a pull answers. */
+export interface CompletionPullResponse {
+  messages: LeasedCompletion[];
+}
+
+/**
+ * Lease completion messages from one outbox, holding an empty pull up to `wait_ms`.
+ * @param baseUrl - The ingest Worker's base address.
+ * @param secret - The shared secret.
+ * @param request - The outbox, batch size, lease and wait.
+ * @param signal - Stops a pull a stopping loop no longer wants.
+ * @returns The leased messages.
+ * @throws {UploadHttpError} When the route failed.
+ */
+export async function pullCompletionsAtIngest(
+  baseUrl: string,
+  secret: string,
+  request: CompletionPullRequest,
+  signal?: AbortSignal,
+): Promise<CompletionPullResponse> {
+  const answered = await askWorker<unknown>(
+    `${baseUrl}/completions/pull`,
+    { method: "POST", headers: keyed(secret), body: JSON.stringify(request), ...(signal !== undefined && { signal }) },
+    // A repeat leases what the first did not; nothing is lost either way.
+    { replaySafe: true },
+  );
+  return completionPullResponseSchema.parse(answered);
+}
+
+/**
+ * Acknowledge and retry leases on one outbox.
+ * @param baseUrl - The ingest Worker's base address.
+ * @param secret - The shared secret.
+ * @param request - The outbox, the acknowledged leases and the retried ones.
+ * @returns Nothing.
+ * @throws {UploadHttpError} When the route failed.
+ */
+export async function ackCompletionsAtIngest(baseUrl: string, secret: string, request: CompletionAckRequest): Promise<void> {
+  await askWorker<unknown>(
+    `${baseUrl}/completions/ack`,
+    { method: "POST", headers: keyed(secret), body: JSON.stringify(request) },
+    { replaySafe: true },
+  );
+}
+
+/** The result route said the request is still running; the turn checks again later. */
+export class ReadRequestRunning extends Error {
+  /** Name the condition. */
+  constructor() {
+    super("The read request is still running");
+    this.name = "ReadRequestRunning";
+  }
+}
+
+/** A read request's record as its result route answers it. */
+interface ReadRecord {
+  state: string;
+  result: unknown;
+  failure: string | null;
+}
+
+/**
+ * Turn a read request's record into its result.
+ * @param record - The record.
+ * @returns The result, once done.
+ * @throws {ReadRequestRunning} When it is still running.
+ * @throws {UploadHttpError} When it failed or was cancelled; a reader that
+ *   never started answers 503 `reader_not_started`, as the old route did.
+ */
+function resultOf(record: ReadRecord): unknown {
+  if (record.state === "running") throw new ReadRequestRunning();
+  if (record.state === "done") return record.result;
+  if (record.failure === "reader_not_started") throw new UploadHttpError(503, "reader_not_started");
+  throw new UploadHttpError(502, null);
+}
+
+/**
+ * Start an Agent page read under its request id (design 4.5).
+ * @param baseUrl - The ingest Worker's base address.
+ * @param secret - The shared secret.
+ * @param request - The pages, the request id, the turn's inbox waiter and the retention.
+ * @param signal - Stops the call when the turn stops.
+ * @returns Nothing, once the read is under way.
+ * @throws {UploadHttpError} 409 when its deadline passed, or when the route failed.
+ */
+export async function startPageReadAtIngest(
+  baseUrl: string,
+  secret: string,
+  request: ReadPagesRequest & { requestId: string; waiter: CompletionWaiter; retentionMs?: number },
+  signal?: AbortSignal,
+): Promise<void> {
+  await askWorker<unknown>(
+    `${baseUrl}/page-reads`,
+    { method: "POST", headers: keyed(secret), body: JSON.stringify(request), ...(signal !== undefined && { signal }) },
+    // The request id names the reader: a repeat meets the first one.
+    { replaySafe: true },
+  );
+}
+
+/**
+ * Read a page read's result by its request id.
+ * @param baseUrl - The ingest Worker's base address.
+ * @param secret - The shared secret.
+ * @param request - The request id.
+ * @param request.requestId - Its id.
+ * @returns The pages.
+ * @throws {ReadRequestRunning} When it is still running.
+ * @throws {UploadHttpError} When it failed, was cancelled, or is gone (404).
+ */
+export async function readPageReadResultAtIngest(
+  baseUrl: string,
+  secret: string,
+  request: { requestId: string },
+): Promise<ReadPagesAnswer> {
+  const record = await askWorker<ReadRecord>(
+    `${baseUrl}/page-reads/${encodeURIComponent(request.requestId)}`,
+    { method: "GET", headers: keyed(secret) },
+    { replaySafe: true },
+  );
+  return readPagesAnswerSchema.parse(resultOf(record));
+}
+
+/**
+ * Cancel a page read.
+ * @param baseUrl - The ingest Worker's base address.
+ * @param secret - The shared secret.
+ * @param request - The request id and, for a cancel that may come first, its deadline.
+ * @param request.requestId - Its id.
+ * @param request.deadlineAt - Its deadline.
+ * @returns Nothing.
+ * @throws {UploadHttpError} When the route failed.
+ */
+export async function cancelPageReadAtIngest(
+  baseUrl: string,
+  secret: string,
+  request: { requestId: string; deadlineAt?: number },
+): Promise<void> {
+  await askWorker<unknown>(
+    `${baseUrl}/page-reads/${encodeURIComponent(request.requestId)}/cancel`,
+    {
+      method: "POST",
+      headers: keyed(secret),
+      body: JSON.stringify(request.deadlineAt === undefined ? {} : { deadlineAt: request.deadlineAt }),
+    },
+    { replaySafe: true },
+  );
+}
+
+/**
+ * Start an Agent media read under its request id (design 4.5).
+ * @param baseUrl - The ingest Worker's base address.
+ * @param secret - The shared secret.
+ * @param request - The object, the request id, the turn's inbox waiter, the deadline and what to make.
+ * @param signal - Stops the call when the turn stops.
+ * @returns Nothing, once the read is under way.
+ * @throws {UploadHttpError} 409 when its deadline passed, or when the route failed.
+ */
+export async function startMediaReadAtIngest(
+  baseUrl: string,
+  secret: string,
+  request: {
+    requestId: string;
+    waiter: CompletionWaiter;
+    storageKey: string;
+    contentType: string;
+    deadlineAt: number;
+    agentPicture?: AgentPictureSpec;
+    retentionMs?: number;
+  },
+  signal?: AbortSignal,
+): Promise<void> {
+  await askWorker<unknown>(
+    `${baseUrl}/media-reads`,
+    { method: "POST", headers: keyed(secret), body: JSON.stringify(request), ...(signal !== undefined && { signal }) },
+    { replaySafe: true },
+  );
+}
+
+/**
+ * Read a media read's result.
+ * @param baseUrl - The ingest Worker's base address.
+ * @param secret - The shared secret.
+ * @param request - The object and the request id.
+ * @param request.storageKey - The object.
+ * @param request.requestId - The request.
+ * @returns The numbers and the JPEG's facts.
+ * @throws {ReadRequestRunning} When it is still running.
+ * @throws {UploadHttpError} When it failed, was cancelled, or is gone (404).
+ */
+export async function readMediaReadResultAtIngest(
+  baseUrl: string,
+  secret: string,
+  request: { storageKey: string; requestId: string },
+): Promise<StoredMediaRead> {
+  const record = await askWorker<ReadRecord>(
+    `${baseUrl}/media-reads/${encodeURIComponent(request.requestId)}?storageKey=${encodeURIComponent(request.storageKey)}`,
+    { method: "GET", headers: keyed(secret) },
+    { replaySafe: true },
+  );
+  return resultOf(record) as StoredMediaRead;
+}
+
+/**
+ * Cancel one media read; the object keeps serving the other reads of its file.
+ * @param baseUrl - The ingest Worker's base address.
+ * @param secret - The shared secret.
+ * @param request - The object and the request id.
+ * @param request.storageKey - The object.
+ * @param request.requestId - The request.
+ * @param request.deadlineAt - Its deadline, for a cancel that may come first.
+ * @returns Nothing.
+ * @throws {UploadHttpError} When the route failed.
+ */
+export async function cancelMediaReadAtIngest(
+  baseUrl: string,
+  secret: string,
+  request: { storageKey: string; requestId: string; deadlineAt?: number },
+): Promise<void> {
+  await askWorker<unknown>(
+    `${baseUrl}/media-reads/${encodeURIComponent(request.requestId)}/cancel`,
+    {
+      method: "POST",
+      headers: keyed(secret),
+      body: JSON.stringify({ storageKey: request.storageKey, ...(request.deadlineAt !== undefined && { deadlineAt: request.deadlineAt }) }),
+    },
+    { replaySafe: true },
+  );
+}

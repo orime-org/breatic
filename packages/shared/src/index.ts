@@ -1066,6 +1066,27 @@ export {
   type StorageReport,
 } from "@shared/upload/completion.js";
 export {
+  ReadRequestRunning,
+  ackCompletionsAtIngest,
+  cancelMediaReadAtIngest,
+  cancelPageReadAtIngest,
+  pullCompletionsAtIngest,
+  readMediaReadResultAtIngest,
+  readPageReadResultAtIngest,
+  readWorkflowInstanceAtIngest,
+  restartWorkflowInstanceAtIngest,
+  startAigcAtIngest,
+  startFetchAtIngest,
+  startMediaReadAtIngest,
+  startPageReadAtIngest,
+  startUploadFinishAtIngest,
+  terminateWorkflowInstanceAtIngest,
+  type AigcStart,
+  type CompletionPullResponse,
+  type FetchStart,
+  type WorkflowInstanceReading,
+} from "@shared/upload/completion-client.js";
+export {
   WORKFLOW_INSTANCE_PREFIXES,
   workflowInstanceId,
   type WorkflowInstancePrefix,
