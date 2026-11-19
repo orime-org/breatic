@@ -19,13 +19,21 @@ import {
   ValidationError,
   announceExecutionChange,
   budgetDeadlineFrom,
+  createQueue,
   db,
   env,
   getTimelineConfig,
   logger,
+  TIMELINE_QUEUE,
   timelineExecutionRepo,
 } from "@breatic/core";
-import { SMALLEST_CREDIT, sumCreditsByOperationKeys, timelineOperationKey, webAnimationSourceRepo } from "@breatic/domain";
+import {
+  cancelWebAnimationJob,
+  SMALLEST_CREDIT,
+  sumCreditsByOperationKeys,
+  timelineOperationKey,
+  webAnimationSourceRepo,
+} from "@breatic/domain";
 import { ceilToCreditCent, extractPromptText, signPayload, t, type TimelineExecution, type TimelineExecutionRow, type TimelineWebResolution } from "@breatic/shared";
 import {
   TimelineExecutionInputSchema,
@@ -204,6 +212,35 @@ export async function resolveWebSources(
   return resolution;
 }
 
+/** The `timeline` queue, opened on the first cancel that needs it. */
+let timelineQueue: ReturnType<typeof createQueue> | undefined;
+
+/**
+ * Tell a running execution's container to stop now, and wake its sleeping job to handle the cancel (#1532 design
+ * 4.8). Either call failing leaves the cancel standing: the job sends the container the cancel again when it runs.
+ * @param row - The execution, now cancelling.
+ * @returns Nothing.
+ */
+async function stopNow(row: TimelineExecution): Promise<void> {
+  const deadlineAt = Date.parse(row.deadlineAt);
+  try {
+    await cancelWebAnimationJob(
+      timelineOperationKey(row.id),
+      { deadlineAt },
+      deadlineAt + 2 * getTimelineConfig().web_animation.poll_interval_ms,
+    );
+  } catch (err) {
+    logger.error({ err, executionId: row.id, projectId: row.projectId }, "web_animation_cancel_send_failed");
+  }
+  try {
+    timelineQueue ??= createQueue(TIMELINE_QUEUE);
+    await (await timelineQueue.getJob(row.id))?.promote();
+  } catch (err) {
+    // The job is running or already gone; a running job reads the row before it sleeps.
+    logger.warn({ err, executionId: row.id }, "timeline_job_promote_skipped");
+  }
+}
+
 /**
  * Cancel an execution: one nothing has started ends at once; a running one is asked to stop.
  * @param userId - The caller.
@@ -224,6 +261,7 @@ export async function cancel(userId: string, executionId: string): Promise<Timel
     // The cancel stands; the Timeline's open tabs read the next change, and a tab opened later reads the list.
     logger.error({ err, executionId: result.row.id, projectId: result.row.projectId, spaceId: result.row.spaceId }, "execution_change_publish_failed");
   }
+  if (result.row.status === "cancelling") await stopNow(result.row);
   return result.row;
 }
 
