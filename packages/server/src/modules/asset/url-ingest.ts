@@ -113,7 +113,9 @@ export async function startUrlIngest(request: UrlIngestRequest): Promise<OpenedU
         ...(nodeId !== undefined && { nodeId }),
         run: assetService.instanceRunFor(opened.key),
       },
-      defaultJobOpts(),
+      // The key is the job id, as the upload-finish job's is: a second add for
+      // the same link takes no second job.
+      { ...defaultJobOpts(), jobId: opened.key },
     );
   } catch (err) {
     // A node's row is already on every open canvas, and a body's block is
