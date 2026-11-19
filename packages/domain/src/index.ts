@@ -90,18 +90,6 @@ export { openAigcOutputs, type AigcOutputKind } from "@domain/asset/aigc-outputs
 export * as mediaReadService from "@domain/asset/media-read.service.js";
 export { extFromUrl, labelForUrl, userUrlSchema, safeExt } from "@domain/asset/source-url.js";
 export { isUserLinkFault, storedTypeOf, TYPE_UNKNOWN, urlIngestFailureLevel } from "@domain/asset/user-source.js";
-export {
-  MEDIA_READ_QUEUE,
-  type MediaReadJob,
-  type MediaReadResult,
-} from "@domain/asset/media-read.service.js";
-export * as audioPeaksService from "@domain/asset/audio-peaks.service.js";
-export {
-  AUDIO_PEAKS_QUEUE,
-  AudioPeaksReadFailed,
-  type AudioPeaksJob,
-  type AudioPeaksResult,
-} from "@domain/asset/audio-peaks.service.js";
 export type {
   BackendUploadContext,
   StoredAsset,

@@ -13,19 +13,13 @@ describe("worker concurrency", () => {
     expect(workerConcurrencyFor("tasks")).toBe(50);
   });
 
-  it("gives the queues that wait on the ingest Worker as many places as tasks", () => {
-    // Each waits as long as its task's two hours allow (inner#1367).
+  it("gives the queues that start work on the ingest Worker as many places as tasks", () => {
     expect(workerConcurrencyFor("upload-finish")).toBe(50);
     expect(workerConcurrencyFor("url-ingest")).toBe(50);
-    expect(workerConcurrencyFor("media-read")).toBe(50);
   });
 
   it("gives every other queue the default", () => {
     expect(workerConcurrencyFor("mail")).toBe(5);
-  });
-
-  it("limits the long-media SQL outbox scan to one worker at a time", () => {
-    expect(workerConcurrencyFor("long-media-dispatch")).toBe(1);
   });
 
   it("has no per-round wait left: an upstream is asked once per pickup", () => {
@@ -73,7 +67,7 @@ describe("credit charge sweep", () => {
 // A misspelt queue name would leave that queue at the default without a word.
 describe("assertKnownQueues", () => {
   it("accepts per-queue figures that name the queues the worker runs", () => {
-    expect(() => assertKnownQueues(["tasks", "upload-finish", "url-ingest", "media-read", "audio-peaks", "mail", "long-media-dispatch", "credit-charge-sweep"])).not.toThrow();
+    expect(() => assertKnownQueues(["tasks", "upload-finish", "url-ingest", "mail", "credit-charge-sweep"])).not.toThrow();
   });
 
   it("refuses a per-queue figure for a queue the worker does not run", () => {

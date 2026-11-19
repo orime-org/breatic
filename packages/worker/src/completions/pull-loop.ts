@@ -72,13 +72,13 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 export function startCompletionPullLoop(deps: {
   client: CompletionClient;
   route: (body: unknown) => Promise<RouteDecision>;
-  outbox?: string;
+  outbox?: CompletionPullRequest["outbox"];
 }): CompletionPullLoop {
   const reported: CompletionPullInfo = { last_success_at: null, last_error: null };
   if (env.INGEST_BASE_URL === "" || env.INGEST_BASE_URL === undefined) {
     return { stop: async () => undefined, info: () => ({ ...reported }) };
   }
-  const outbox = deps.outbox ?? SHARED_COMPLETION_OUTBOX;
+  const outbox: CompletionPullRequest["outbox"] = deps.outbox ?? SHARED_COMPLETION_OUTBOX;
   const stopping = new AbortController();
 
   /**

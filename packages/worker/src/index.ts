@@ -10,7 +10,6 @@
 
 // MUST be first: reads process.env + initCore before any env.* read.
 import "@worker/bootstrap-config.js";
-import type { Queue } from "bullmq";
 import { exitProcess, initSentry } from "@worker/sentry.js";
 import {
   env,
@@ -52,14 +51,10 @@ import { googleDataManagerSink, runAdsConversion, type AdsConversionSink } from 
 import {
   modelCatalog,
   USAGE_LOOKUP_QUEUE,
-  MEDIA_READ_QUEUE,
-  AUDIO_PEAKS_QUEUE,
   MAIL_QUEUE,
   UPLOAD_FINISH_QUEUE,
   initProvider,
-  type AudioPeaksJob,
   type MailJob,
-  type MediaReadJob,
   type UploadFinishJob,
   type UsageLookupJob,
 } from "@breatic/domain";
@@ -147,42 +142,13 @@ import { reclaimFailedJobById } from "@worker/handlers/failed-job-cleanup.js";
 import { runUrlIngest, type UrlIngestJobData } from "@worker/handlers/url-ingest.js";
 import { settleStalledIngest } from "@worker/handlers/abort-ingest.js";
 import { runUsageLookup } from "@worker/handlers/usage-lookup.js";
-import { runMediaRead } from "@worker/handlers/media-read.js";
-import { runAudioPeaks } from "@worker/handlers/audio-peaks.js";
 import { runUploadFinish } from "@worker/handlers/upload-finish.js";
 import { runMail } from "@worker/handlers/mail.js";
-import {
-  LONG_MEDIA_DISPATCH_QUEUE,
-  LONG_MEDIA_OPERATIONS_QUEUE,
-  runLongMediaDispatchSweep,
-  type LongMediaOperationJob,
-} from "@worker/handlers/long-media-dispatch.js";
+import { CREDIT_CHARGE_SWEEP_QUEUE, TIMELINE_SWEEP_QUEUE, WORKER_QUEUES, removeRetiredSchedulers } from "@worker/queues.js";
 import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
 import { sweepTimelineExecutions } from "@worker/handlers/timeline/timeline-sweep.js";
 import { reportTimelineJobFailed } from "@worker/handlers/timeline/timeline-failed-job.js";
 import { sweepCreditCharges } from "@worker/handlers/credit-charge-sweep.js";
-
-/** Queue holding the recurring sweep of Timeline executions that have not ended (inner#1711). */
-const TIMELINE_SWEEP_QUEUE = "timeline-sweep";
-
-/** Queue holding the recurring sweep of charge requests still pending (inner#1617). */
-const CREDIT_CHARGE_SWEEP_QUEUE = "credit-charge-sweep";
-
-/** Every BullMQ queue this process runs a worker for. */
-const WORKER_QUEUES: readonly string[] = [
-  "tasks",
-  "url-ingest",
-  UPLOAD_FINISH_QUEUE,
-  USAGE_LOOKUP_QUEUE,
-  MEDIA_READ_QUEUE,
-  AUDIO_PEAKS_QUEUE,
-  MAIL_QUEUE,
-  ADS_CONVERSION_QUEUE,
-  LONG_MEDIA_DISPATCH_QUEUE,
-  TIMELINE_QUEUE,
-  TIMELINE_SWEEP_QUEUE,
-  CREDIT_CHARGE_SWEEP_QUEUE,
-];
 
 /** Cap graceful shutdown so a stuck drain can't hold the process. */
 const SHUTDOWN_DEADLINE_MS = 4000;
@@ -234,22 +200,9 @@ export function startWorker(): void {
   // would leave the queue it meant at the default.
   assertKnownQueues(WORKER_QUEUES);
 
-  const longMediaOperationQueue = createQueue(LONG_MEDIA_OPERATIONS_QUEUE);
-  const longMediaDispatchQueue = createQueue(LONG_MEDIA_DISPATCH_QUEUE);
-  const longMediaDispatch = createWorker<Record<string, never>>(
-    LONG_MEDIA_DISPATCH_QUEUE,
-    () => runLongMediaDispatchSweep(longMediaOperationQueue as Queue<LongMediaOperationJob>),
-  );
-  longMediaDispatch.on("failed", (job, err) => {
-    logger.error({ err, jobId: job?.id }, "long_media_dispatch_sweep_failed");
-  });
-  const longMediaSweepJob = "long-media-dispatch-sweep";
-  void longMediaDispatchQueue.upsertJobScheduler(
-    longMediaSweepJob,
-    { every: getWorkerConfig().poll_interval },
-    { name: longMediaSweepJob, data: {}, opts: defaultJobOpts() },
-  ).catch((err: unknown) => {
-    logger.error({ err }, "long_media_dispatch_sweep_schedule_failed");
+  // Schedulers of queues no longer run, removed once (#1532 design 4.11).
+  void removeRetiredSchedulers().catch((err: unknown) => {
+    logger.error({ err }, "retired_scheduler_remove_failed");
   });
 
   const creditChargeSweepQueue = createQueue(CREDIT_CHARGE_SWEEP_QUEUE);
@@ -356,41 +309,6 @@ export function startWorker(): void {
         attemptsAllowed: job?.opts?.attempts,
       },
       "usage_lookup_attempt_failed",
-    );
-  });
-
-  // A cover's or an avatar's media numbers, read after its upload returned
-  // (#299). Its retries are the shared ones; what is left after the last is a
-  // row with no numbers, which is what a container timeout leaves too.
-  const mediaRead = createWorker<MediaReadJob>(MEDIA_READ_QUEUE, (job) => runMediaRead(job));
-
-  mediaRead.on("failed", (job, err) => {
-    logger.error(
-      {
-        err,
-        assetId: job?.data.assetId,
-        attemptsMade: job?.attemptsMade,
-        attemptsAllowed: job?.opts?.attempts,
-      },
-      "media_read_job_failed",
-    );
-  });
-
-  // An audio row's peaks, read after it registered (inner#1305 §4.4). Its
-  // retries are the shared ones; what is left after the last is an audio whose
-  // cut band, until the backfill reads it, draws the browser's own decode within
-  // the waveform ceilings (config/mini-tools.yaml) and stays plain past them.
-  const audioPeaks = createWorker<AudioPeaksJob>(AUDIO_PEAKS_QUEUE, (job) => runAudioPeaks(job));
-
-  audioPeaks.on("failed", (job, err) => {
-    logger.error(
-      {
-        err,
-        assetId: job?.data.assetId,
-        attemptsMade: job?.attemptsMade,
-        attemptsAllowed: job?.opts?.attempts,
-      },
-      "audio_peaks_job_failed",
     );
   });
 
@@ -579,8 +497,6 @@ export function startWorker(): void {
         () => urlIngest.close(),
         () => uploadFinish.close(),
         () => usageLookup.close(),
-        () => mediaRead.close(),
-        () => audioPeaks.close(),
         () => mail.close(),
         () => adsConversion.close(),
         () => flushServerAnalytics(),
