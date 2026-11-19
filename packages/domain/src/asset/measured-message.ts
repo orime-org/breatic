@@ -24,5 +24,6 @@ export function measuredFromMessage(message: CompletionMessage): MeasuredUpload 
     ...("report" in message && message.report !== undefined && { report: message.report }),
     ...(message.reason !== undefined && { reason: message.reason }),
     ...("media" in message && { media: message.media }),
+    ...(message.kind === "fetch_finished" && { fromLink: true }),
   };
 }

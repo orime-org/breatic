@@ -137,6 +137,11 @@ export interface MeasuredUpload {
   reason?: string;
   /** The numbers a deferred media read found (an avatar's or a cover's second message). */
   media?: MediaNumbers;
+  /**
+   * Whether the object was pulled from a link: its ticket carried a placeholder
+   * type, so the type the Worker reports is the only one there is.
+   */
+  fromLink?: boolean;
 }
 
 /**
@@ -159,9 +164,11 @@ export async function settleMeasuredUpload(measured: MeasuredUpload): Promise<Up
   const assetSource = (await findGrantByKey(storageKey))?.assetSource ?? null;
   if (assetSource === "transfer") return finishTransfer(storageKey, report);
 
-  // Only a type a node can hold is registered: a Worker that answered with a
-  // link ticket's placeholder, or with any other kind, is refused here.
-  const storedType = storedTypeOf(report.contentType);
+  // A link's ticket names a placeholder, so only a type a node can hold is
+  // registered for it: a Worker that answered with the placeholder, or with
+  // any other kind, is refused here. An upload's type is the one its ticket
+  // declared, which the Worker already held the stored bytes to.
+  const storedType = measured.fromLink === true ? storedTypeOf(report.contentType) : report.contentType;
   if (storedType === null) return refuse(storageKey, INGEST_TYPE_NOT_REPORTED, { contentType: report.contentType });
 
   // The ticket named a picture; this is what the bytes that landed are. A
