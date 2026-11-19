@@ -20,6 +20,11 @@
 
 import { z } from "zod";
 
+import {
+  SERVER_INBOX_PREFIX,
+  SHARED_COMPLETION_OUTBOX,
+  completionWaiterSchema,
+} from "@shared/upload/completion-waiter.js";
 import { ingestMeasurements } from "@shared/upload/ingest-client.js";
 
 /** Every source that writes a completion message, one kind each. */
@@ -58,42 +63,12 @@ export const COMPLETION_STATUSES = [
 /** One message's status. */
 export type CompletionStatus = (typeof COMPLETION_STATUSES)[number];
 
-/** The outbox the worker service pulls, shared by every worker process. */
-export const SHARED_COMPLETION_OUTBOX = "completions";
-
-/** The prefix of a server process's own inbox. */
-const SERVER_INBOX_PREFIX = `${SHARED_COMPLETION_OUTBOX}:server:`;
-
-/** A queue job waiting on the message: it is promoted when the message comes. */
-const queueWaiterSchema = z.strictObject({
-  queue: z.string().min(1).max(100),
-  jobId: z.string().min(1).max(500),
-});
-
-/**
- * A wait inside one server process: `inbox` is the process id, which names
- * the inbox Durable Object the message goes to, so it must be a uuid.
- */
-const inboxWaiterSchema = z.strictObject({
-  inbox: z.uuid(),
-  key: z.string().min(1).max(500),
-});
-
-/** Who a message is for, as the submitter named it and the source carried it back. */
-export const completionWaiterSchema = z.union([queueWaiterSchema, inboxWaiterSchema]);
-
-/** Who a message is for. */
-export type CompletionWaiter = z.infer<typeof completionWaiterSchema>;
-
-/**
- * The outbox a message goes to: a server process's own inbox for an inbox
- * waiter, otherwise the shared outbox the worker service pulls.
- * @param waiter - The waiter the message carries, if any.
- * @returns The outbox name.
- */
-export function completionOutboxName(waiter: CompletionWaiter | undefined): string {
-  return waiter !== undefined && "inbox" in waiter ? `${SERVER_INBOX_PREFIX}${waiter.inbox}` : SHARED_COMPLETION_OUTBOX;
-}
+export {
+  SHARED_COMPLETION_OUTBOX,
+  completionOutboxName,
+  completionWaiterSchema,
+  type CompletionWaiter,
+} from "@shared/upload/completion-waiter.js";
 
 /** What the Worker measured over one stored object, with the key it is stored under. */
 export const storageReportSchema = ingestMeasurements.extend({

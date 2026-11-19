@@ -64,7 +64,7 @@ export type WebAnimationJobEvent =
   | { type: "containerGone" };
 
 /** What the object does after a transition: start the container, stop it, or bound the drain of an open call. */
-export type WebAnimationJobEffect = "start" | "destroy" | "scheduleDrain";
+export type WebAnimationJobEffect = "start" | "destroy" | "scheduleDrain" | "announce";
 
 /** A transition's result. */
 export interface WebAnimationTransition {
@@ -131,7 +131,7 @@ function end(record: WebAnimationJobRecord, state: Terminal, failureReason: stri
       endedAt: now,
       calls: record.calls.map((call) => (call.outcome === null ? { ...call, outcome: "cut_off" } : call)),
     },
-    effects: ["destroy"],
+    effects: ["destroy", "announce"],
     seq: null,
     refused: false,
   };
@@ -148,7 +148,12 @@ function end(record: WebAnimationJobRecord, state: Terminal, failureReason: stri
  */
 function stop(record: WebAnimationJobRecord, state: Terminal, failureReason: string | null, now: number): WebAnimationTransition {
   if (openCall(record) === undefined) return end(record, state, failureReason, now);
-  return { record: { ...record, state: "stopping", endAs: { state, failureReason } }, effects: ["scheduleDrain"], seq: null, refused: false };
+  return {
+    record: { ...record, state: "stopping", endAs: { state, failureReason } },
+    effects: ["scheduleDrain", "announce"],
+    seq: null,
+    refused: false,
+  };
 }
 
 /**
@@ -235,8 +240,12 @@ export function transitionWebAnimationJob(
         : [...record.outputs, output];
       return stay({ ...record, outputs });
     }
-    case "progress":
-      return running ? stay({ ...record, phase: event.phase, steps: event.steps }) : stay(record);
+    case "progress": {
+      if (!running) return stay(record);
+      const next = { ...record, phase: event.phase, steps: event.steps };
+      // A new phase is a change the waiting task shows (#1532 design 4.5).
+      return event.phase === record.phase ? stay(next) : { record: next, effects: ["announce"], seq: null, refused: false };
+    }
   }
 }
 

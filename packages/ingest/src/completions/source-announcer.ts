@@ -1,0 +1,128 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * How a Durable Object writes its completion messages (#1532 design 4.5,
+ * state table F2). A state change is stored with its write sequence and its
+ * message body under one storage key, apart from the object's record, before
+ * the write is tried; a write that fails stays due and the object schedules a
+ * retry, which rewrites the latest body under the same sequence so the outbox
+ * keeps one copy.
+ */
+
+import type { CompletionsEnv } from "@ingest/completions/routes.js";
+import {
+  NOT_ANNOUNCED,
+  completionDedupeKey,
+  transitionAnnouncement,
+  type AnnounceEvent,
+  type AnnounceState,
+} from "@ingest/completions/announcer.js";
+import { noteFailure } from "@ingest/error-monitoring.js";
+import { announce, type Announcement } from "@ingest/workflows/announce.js";
+
+/** The storage an object announces from. */
+export interface AnnounceStorage {
+  get<T>(key: string): Promise<T | undefined>;
+  put(key: string, value: unknown): Promise<void>;
+}
+
+/** What one source keeps about its latest message. */
+interface StoredAnnouncement {
+  state: AnnounceState;
+  body: Announcement["body"] | null;
+  retentionMs?: number;
+}
+
+/** How long a failed write waits before it is tried again, in seconds. */
+export const ANNOUNCE_RETRY_SECONDS = 5;
+
+/**
+ * The storage key a source's announcement lives under.
+ * @param scope - Empty for a one-job object, the request id for a request of
+ *   a many-request object.
+ * @returns The key.
+ */
+function keyFor(scope: string): string {
+  return scope === "" ? "announce" : `announce:${scope}`;
+}
+
+/**
+ * Apply an event and carry out its write.
+ * @param storage - The object's storage.
+ * @param env - The bindings.
+ * @param about - The source and the stored announcement key.
+ * @param about.source - The source id the dedupe key names.
+ * @param about.scope - The request id, or empty.
+ * @param event - What happened.
+ * @param fresh - The new body and retention, for a change.
+ * @returns True when nothing is left due; false when the caller must schedule a retry.
+ */
+async function step(
+  storage: AnnounceStorage,
+  env: Pick<CompletionsEnv, "COMPLETIONS">,
+  about: { source: string; scope: string },
+  event: AnnounceEvent,
+  fresh?: { body: Announcement["body"]; retentionMs?: number },
+): Promise<boolean> {
+  const key = keyFor(about.scope);
+  const stored = (await storage.get<StoredAnnouncement>(key)) ?? { state: NOT_ANNOUNCED, body: null };
+  const next = transitionAnnouncement(stored.state, event);
+  const record: StoredAnnouncement = fresh === undefined ? { ...stored, state: next.state } : { state: next.state, ...fresh };
+  await storage.put(key, record);
+  const write = next.effects.find((effect) => effect.type === "write");
+  if (write === undefined || write.type !== "write" || record.body === null) return next.state.phase !== "due";
+  try {
+    await announce(env, {
+      dedupeKey: completionDedupeKey(about.source, write.seq),
+      body: record.body,
+      ...(record.retentionMs !== undefined && { retentionMs: record.retentionMs }),
+    });
+  } catch (err) {
+    noteFailure("ingest_completion_write_failed", { source: about.source, scope: about.scope, seq: write.seq }, err);
+    const failed = transitionAnnouncement(record.state, { type: "writeFailed", seq: write.seq });
+    await storage.put(key, { ...record, state: failed.state });
+    return false;
+  }
+  const written = transitionAnnouncement(record.state, { type: "written", seq: write.seq });
+  await storage.put(key, { ...record, state: written.state });
+  return written.state.phase !== "due";
+}
+
+/**
+ * Record a state change and write its message.
+ * @param storage - The object's storage.
+ * @param env - The bindings.
+ * @param about - The source and the scope its announcement is kept under.
+ * @param about.source - The source id.
+ * @param about.scope - The request id, or empty.
+ * @param message - The body and how long the outbox keeps it.
+ * @param message.body - The message body.
+ * @param message.retentionMs - The retention.
+ * @returns True when written; false when the caller must schedule a retry.
+ */
+export function announceChange(
+  storage: AnnounceStorage,
+  env: Pick<CompletionsEnv, "COMPLETIONS">,
+  about: { source: string; scope: string },
+  message: { body: Announcement["body"]; retentionMs?: number },
+): Promise<boolean> {
+  return step(storage, env, about, { type: "changed" }, message);
+}
+
+/**
+ * Try a due write again.
+ * @param storage - The object's storage.
+ * @param env - The bindings.
+ * @param about - The source and the scope.
+ * @param about.source - The source id.
+ * @param about.scope - The request id, or empty.
+ * @returns True when nothing is left due; false when the caller must schedule another retry.
+ */
+export function retryAnnouncement(
+  storage: AnnounceStorage,
+  env: Pick<CompletionsEnv, "COMPLETIONS">,
+  about: { source: string; scope: string },
+): Promise<boolean> {
+  return step(storage, env, about, { type: "retryDue" });
+}

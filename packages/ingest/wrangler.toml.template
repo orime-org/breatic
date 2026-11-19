@@ -442,10 +442,9 @@ class_name = "AigcWorkflow"
 default_retention = { success_retention = "1 day", error_retention = "1 day" }
 
 
-# Web-animation execution, as at the top level; uncomment to deploy it, and set
-# each model key it calls with, `HARNESS_` plus the upstream's `key_env` in
-# config/provider/upstreams.yaml, such as
-# `wrangler secret put HARNESS_OPENROUTER_API_KEY --env production`.
+# Web-animation execution, as at the top level; uncomment to deploy it. Its
+# model keys come sealed with each job and are opened with
+# PROVIDER_KEY_SEAL_SECRET.
 # Serve previews from a domain of their own (WEB_ANIMATION_PREVIEW_BASE_URL on
 # the server side), and keep the R2 `web-animation/` prefix off the public
 # asset domain.

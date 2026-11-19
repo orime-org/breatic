@@ -12,11 +12,10 @@
 # Generate one with `openssl rand -hex 32`.
 INGEST_SHARED_SECRET=
 
-# Optional: the model keys web-animation runs call the model with. Each is
-# `HARNESS_` plus an upstream's `key_env` in config/provider/upstreams.yaml;
-# a run goes to the first upstream of its model's route whose key is set
-# here. Only the Worker's model.local relay reads them; the container never
-# sees them. With none set, a web-animation submit answers 501 naming the
-# variables it needs. On a deployment:
-# `wrangler secret put HARNESS_OPENROUTER_API_KEY --env production`.
-HARNESS_OPENROUTER_API_KEY=
+# The same string as PROVIDER_KEY_SEAL_SECRET in the repo-root `.env`. Our
+# worker service seals the provider keys each AIGC run and web-animation job
+# needs with it, and this Worker opens them in memory only; no provider key is
+# configured here. On a deployment:
+# `wrangler secret put PROVIDER_KEY_SEAL_SECRET --env production`.
+# Generate one with `openssl rand -hex 32`.
+PROVIDER_KEY_SEAL_SECRET=

@@ -16,7 +16,7 @@
 
 import { Container } from "@cloudflare/containers";
 import type { OutboundHandlerContext, StopParams } from "@cloudflare/containers";
-import type { IngestMeasurements, MiniToolJobReport, MiniToolJobRequest } from "@breatic/shared";
+import { workflowInstanceId, type IngestMeasurements, type MiniToolJobReport, type MiniToolJobRequest } from "@breatic/shared";
 
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { askedKey } from "@ingest/object-url.js";
@@ -25,6 +25,10 @@ import { readContainerReport, type ContainerReportBody, type MediaOfOutput } fro
 import { RUN_PATH } from "@ingest/jobs/op-args.js";
 import { PROBE_PORT } from "@ingest/probe-answer.js";
 import { transition, type JobEvent, type JobState } from "@ingest/jobs/transition.js";
+import type { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
+import { ANNOUNCE_RETRY_SECONDS, announceChange, retryAnnouncement } from "@ingest/completions/source-announcer.js";
+import { createInstance, isAudio } from "@ingest/workflows/steps.js";
+import type { PeaksParams } from "@ingest/workflows/peaks-workflow.js";
 import { hashStoredObject, sniffStoredObject, writeStreamedObject } from "@ingest/stored-object.js";
 
 /** Where the container reports how its run went. */
@@ -41,6 +45,10 @@ export interface MiniToolEnv {
   BUCKET: R2Bucket;
   MINI_TOOL_STD1: DurableObjectNamespace<MiniToolContainerStd1>;
   MINI_TOOL_STD4: DurableObjectNamespace<MiniToolContainerStd4>;
+  /** Where a job's completion messages go (#1532). */
+  COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
+  /** Reads the waveform of an audio output. */
+  PEAKS_WORKFLOW: Workflow<PeaksParams>;
 }
 
 /** The binding each class is reached through, by class name. */
@@ -72,6 +80,8 @@ interface JobObjects {
    */
   read: string[] | string;
   writes: Record<string, string>;
+  /** The job's deadline, which an audio output's waveform read is held to. */
+  deadlineAt: number;
 }
 
 const RECORD = "job";
@@ -163,7 +173,11 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
       if (output.coverKey !== undefined) writes[output.coverKey] = "image/png";
     }
     const extra = request.extra ?? [];
-    const objects: JobObjects = { read: [request.input.storageKey, ...extra.map((input) => input.storageKey)], writes };
+    const objects: JobObjects = {
+      read: [request.input.storageKey, ...extra.map((input) => input.storageKey)],
+      writes,
+      deadlineAt: request.deadlineAt,
+    };
     try {
       await this.setOutboundByHosts({
         [MEDIA_OBJECT_HOST]: { method: JOB_OBJECTS, params: objects },
@@ -240,6 +254,15 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
    * @param payload.attemptId - That start.
    * @returns Nothing.
    */
+  /**
+   * Try a completion message whose write failed again.
+   * @returns Nothing.
+   */
+  async retryAnnounce(): Promise<void> {
+    const settled = await retryAnnouncement(this.ctx.storage, this.env, { source: this.ctx.id.toString(), scope: "" });
+    if (!settled) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
+  }
+
   async expireJob(payload: { attemptId: string }): Promise<void> {
     await this.apply({ type: "expired", attemptId: payload.attemptId });
   }
@@ -288,6 +311,7 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
       if (effect === "destroy") await this.destroy().catch(() => undefined);
       if (effect === "cancelSchedule") this.deleteSchedules("expireJob");
       if (effect === "clearOverrides") await this.setOutboundByHosts({});
+      if (effect === "announce" && record && next.state !== null) await this.announce({ ...record, state: next.state });
     }
     return next.state === null || !record ? null : { ...record, state: next.state };
   }
@@ -296,6 +320,33 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
    * The stored job.
    * @returns It, or null.
    */
+  /**
+   * Tell the job's waiter how it ended (#1532 design 4.5); a write that fails
+   * is tried again on a schedule.
+   * @param record - The ended job.
+   * @returns Nothing.
+   */
+  private async announce(record: JobRecord): Promise<void> {
+    const { state, request } = record;
+    const written = await announceChange(
+      this.ctx.storage,
+      this.env,
+      { source: this.ctx.id.toString(), scope: "" },
+      {
+        body: {
+          kind: "mini_tool",
+          waiter: request.waiter,
+          objectId: request.jobId,
+          source: this.ctx.id.toString(),
+          status: state.phase === "done" ? "done" : "failed",
+          ...(state.phase === "failed" && state.reason !== null && { reason: state.reason }),
+        },
+        ...(request.retentionMs !== undefined && { retentionMs: request.retentionMs }),
+      },
+    );
+    if (!written) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
+  }
+
   private async load(): Promise<JobRecord | null> {
     return (await this.ctx.storage.get<JobRecord>(RECORD)) ?? null;
   }
@@ -360,7 +411,25 @@ async function jobObjects(request: Request, env: MiniToolEnv, ctx: OutboundHandl
     contentType: await sniffStoredObject(env.BUCKET, key),
   };
   await jobObject(env, ctx).noteWritten(key, written);
+  if (isAudio(written.contentType)) await startPeaks(env, key, written.contentType, ctx.params.deadlineAt);
   return new Response(null, { status: 200 });
+}
+
+/**
+ * Start the waveform read of an audio output. Best effort (design 4.5): a
+ * create that fails is written down and the job goes on.
+ * @param env - The bindings.
+ * @param storageKey - The output.
+ * @param contentType - Its stored type.
+ * @param deadlineAt - The job's deadline.
+ * @returns Nothing.
+ */
+async function startPeaks(env: MiniToolEnv, storageKey: string, contentType: string, deadlineAt: number): Promise<void> {
+  try {
+    await createInstance(env.PEAKS_WORKFLOW, await workflowInstanceId("pk", storageKey), { storageKey, contentType, deadlineAt });
+  } catch (err) {
+    noteFailure("ingest_peaks_start_failed", { storageKey }, err);
+  }
 }
 
 /**

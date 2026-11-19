@@ -14,6 +14,7 @@
 import { z } from "zod";
 import type { UntilDeadline } from "@shared/http/deadline.js";
 import { containerUsageSchema, type ContainerUsage } from "@shared/upload/container-usage.js";
+import { completionWaiterSchema, type CompletionWaiter } from "@shared/upload/completion-waiter.js";
 
 import { CONTAINER_FAILURES, CONTAINER_OPS, type ContainerFailure, type ContainerOp } from "@shared/mini-tools/types.js";
 import {
@@ -47,6 +48,10 @@ export interface MiniToolJobRequest {
    */
   extra?: { storageKey: string }[];
   outputs: MiniToolJobOutput[];
+  /** The queue job its completion messages wake (#1532). */
+  waiter: CompletionWaiter;
+  /** How long the ingest Worker keeps its messages unacknowledged. */
+  retentionMs?: number;
 }
 
 /** What a job answers. */
@@ -88,6 +93,8 @@ export const miniToolJobRequestSchema = z.object({
     )
     .min(1)
     .max(MINI_TOOL_JOB_MAX_OUTPUTS),
+  waiter: completionWaiterSchema,
+  retentionMs: z.number().int().positive().optional(),
 });
 
 

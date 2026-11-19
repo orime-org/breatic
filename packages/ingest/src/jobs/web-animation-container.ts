@@ -24,7 +24,9 @@ import { noteFailure } from "@ingest/error-monitoring.js";
 import { askedKey } from "@ingest/object-url.js";
 import { MEDIA_OBJECT_HOST, mediaObjectUrl } from "@ingest/media-object-route.js";
 import { JOB_REPORT_HOST, JobStartFailed } from "@ingest/jobs/mini-tool-container.js";
-import { harnessKeyOf } from "@ingest/jobs/harness-keys.js";
+import { sealedKeyOf } from "@ingest/jobs/sealed-keys.js";
+import type { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
+import { ANNOUNCE_RETRY_SECONDS, announceChange, retryAnnouncement } from "@ingest/completions/source-announcer.js";
 import { MODEL_HOST, relayModelCall } from "@ingest/jobs/web-animation-model-relay.js";
 import {
   WEB_ANIMATION_PORT,
@@ -44,12 +46,14 @@ import {
 import { hashStoredObject, writeStreamedObject } from "@ingest/stored-object.js";
 
 /**
- * What this class needs bound; the binding is optional, and its absence turns the feature off. The model keys are
- * `HARNESS_` plus each upstream's key variable (`key_env` in `config/provider/upstreams.yaml`), read through
- * `harnessKeyOf`.
+ * What this class needs bound; the binding is optional, and its absence turns the feature off. The model keys come
+ * sealed with each job and are opened with `PROVIDER_KEY_SEAL_SECRET` (#1532).
  */
 export interface WebAnimationEnv {
   BUCKET: R2Bucket;
+  PROVIDER_KEY_SEAL_SECRET: string;
+  /** Where a job's completion messages go (#1532). */
+  COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
   WEB_ANIMATION?: DurableObjectNamespace<WebAnimationContainer>;
 }
 
@@ -78,6 +82,8 @@ interface JobObjects {
  */
 interface ModelLimits {
   plan?: MessagesPlan;
+  /** The candidates' keys, sealed by our worker service. */
+  sealedKeys?: string;
   maxTokens: number;
   callTimeoutMs: number;
 }
@@ -306,7 +312,12 @@ export class WebAnimationContainer extends Container<WebAnimationEnv> {
       packageKey: request.packageKey, manifestKey: request.manifestKey, maxPackageBytes: request.maxPackageBytes,
     };
     // The routes submit only a request with a plan; its prices are as provider's messagesPlan wrote them.
-    const limits: ModelLimits = { plan: request.messagesPlan as MessagesPlan, maxTokens: request.maxTokens, callTimeoutMs: request.callTimeoutMs };
+    const limits: ModelLimits = {
+      plan: request.messagesPlan as MessagesPlan,
+      sealedKeys: request.sealedKeys,
+      maxTokens: request.maxTokens,
+      callTimeoutMs: request.callTimeoutMs,
+    };
     const run: WebAnimationRunBody = {
       prompt: request.prompt,
       viewport: request.viewport,
@@ -369,7 +380,49 @@ export class WebAnimationContainer extends Container<WebAnimationEnv> {
       this.deleteSchedules("drainJob");
       await this.destroy().catch(() => undefined);
     }
+    if (next.effects.includes("announce") && next.record !== null) await this.announce(next.record);
     return next;
+  }
+
+  /**
+   * Try a completion message whose write failed again.
+   * @returns Nothing.
+   */
+  async retryAnnounce(): Promise<void> {
+    const settled = await retryAnnouncement(this.ctx.storage, this.env, { source: this.ctx.id.toString(), scope: "" });
+    if (!settled) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
+  }
+
+  /**
+   * Tell the job's waiter that it changed (#1532 design 4.5): a new phase or a
+   * stop under way as `progress`, an end under its state. The task reads the
+   * job's report when it wakes; a write that fails is tried again on a schedule.
+   * @param record - The job after the change.
+   * @returns Nothing.
+   */
+  private async announce(record: WebAnimationJobRecord): Promise<void> {
+    const request = record.request;
+    if (request === null) return;
+    const status = record.state === "done" || record.state === "failed" || record.state === "cancelled" || record.state === "expired"
+      ? record.state
+      : "progress";
+    const written = await announceChange(
+      this.ctx.storage,
+      this.env,
+      { source: this.ctx.id.toString(), scope: "" },
+      {
+        body: {
+          kind: "web_animation",
+          waiter: request.waiter,
+          objectId: request.jobId,
+          source: this.ctx.id.toString(),
+          status,
+          ...(record.state === "failed" && record.failureReason !== null && { reason: record.failureReason }),
+        },
+        ...(request.retentionMs !== undefined && { retentionMs: request.retentionMs }),
+      },
+    );
+    if (!written) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
   }
 
   /**
@@ -397,7 +450,7 @@ function jobObject(env: WebAnimationEnv, ctx: OutboundHandlerContext<unknown>): 
 /**
  * Relay one model call along the job's plan under its limits.
  * @param request - What the harness sent to `model.local`.
- * @param env - The bindings, holding the keys.
+ * @param env - The bindings, holding the seal secret.
  * @param ctx - The handler's context, carrying the job's plan and limits.
  * @returns The relayed answer, or 503 when the job object could not be reached or the container was started without a
  *   plan, which no call is registered for.
@@ -405,11 +458,16 @@ function jobObject(env: WebAnimationEnv, ctx: OutboundHandlerContext<unknown>): 
 async function modelCall(request: Request, env: WebAnimationEnv, ctx: OutboundHandlerContext<ModelLimits>): Promise<Response> {
   const plan = ctx.params.plan;
   if (plan === undefined) return new Response("The job was started without a model plan", { status: 503 });
+  const keyOf = ctx.params.sealedKeys === undefined ? null : await sealedKeyOf(ctx.params.sealedKeys, env.PROVIDER_KEY_SEAL_SECRET);
+  if (keyOf === null) {
+    noteFailure("ingest_web_animation_keys_unreadable", { containerId: ctx.containerId });
+    return new Response("The job's keys could not be opened", { status: 503 });
+  }
   const job = jobObject(env, ctx);
   try {
     return await relayModelCall(request, {
       plan,
-      keyOf: harnessKeyOf(env),
+      keyOf,
       maxTokens: ctx.params.maxTokens,
       callTimeoutMs: ctx.params.callTimeoutMs,
       registry: {

@@ -9,6 +9,7 @@
 import { z } from "zod";
 
 import { TimelineRateSchema } from "@shared/timeline/schema.js";
+import { completionWaiterSchema } from "@shared/upload/completion-waiter.js";
 
 /** The container class `POST /jobs` dispatches web-animation jobs to. */
 export const WEB_ANIMATION_CONTAINER_CLASS = "WebAnimationContainer";
@@ -71,6 +72,12 @@ export const webAnimationJobRequestSchema = z.object({
    * submit 501 `feature_disabled`; remove the optional once every job submitted without it is past its deadline.
    */
   messagesPlan: messagesPlan.optional(),
+  /** The queue job its completion messages wake (#1532). */
+  waiter: completionWaiterSchema,
+  /** The candidates' keys, sealed by our worker service; opened only in the job object's memory. */
+  sealedKeys: z.string().min(1),
+  /** How long the ingest Worker keeps its messages unacknowledged. */
+  retentionMs: positiveInteger.optional(),
 });
 
 /** What the worker submits. */

@@ -27,7 +27,6 @@ import {
   type MiniToolClass,
   type MiniToolEnv,
 } from "@ingest/jobs/mini-tool-container.js";
-import { harnessKeyName, harnessKeyOf } from "@ingest/jobs/harness-keys.js";
 import type { WebAnimationEnv } from "@ingest/jobs/web-animation-container.js";
 
 /** What the job endpoints read. */
@@ -94,13 +93,6 @@ async function submitWebAnimationJob(body: unknown, env: JobsEnv): Promise<Respo
   const job = parsed.data;
   const plan = job.messagesPlan;
   if (plan === undefined) return featureDisabled();
-  const keyOf = harnessKeyOf(env);
-  if (!plan.candidates.some(({ keyEnv }) => (keyOf(keyEnv) ?? "") !== "")) {
-    return Response.json(
-      { error: "not_configured", model: plan.model, envVars: plan.candidates.map(({ keyEnv }) => harnessKeyName(keyEnv)) },
-      { status: 501 },
-    );
-  }
   try {
     const answer = await namespace.get(namespace.idFromName(job.jobId)).submit(job);
     if (!("report" in answer)) return new Response("Cancelled before it was submitted", { status: 410 });
