@@ -41,6 +41,8 @@ import {
   ingestReportService,
   mediaReadService,
   studioAuthService,
+  uploadDeadlineByKey,
+  uploadFinishService,
   uploadStatusService,
   UPLOAD_FINISH_QUEUE,
   type UploadFinishJob,
@@ -592,6 +594,8 @@ assets.post(
           token: c.req.header("x-upload-token") ?? "",
           parts,
           assetSource: claim.assetSource,
+          deadlineAt: await uploadDeadlineByKey(storageKey),
+          run: uploadFinishService.uploadFinishRun(storageKey, claim.assetSource),
         } satisfies UploadFinishJob,
         { ...defaultJobOpts(), jobId: storageKey },
       );

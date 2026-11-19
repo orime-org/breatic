@@ -16,7 +16,7 @@
 import { getWorkerConfig, logger } from "@breatic/core";
 import { completionMessageSchema, workflowInstanceId, type CompletionMessage } from "@breatic/shared";
 
-import { registerMeasured } from "@worker/completions/register-measured.js";
+import { measuredFromMessage, registerMeasured } from "@worker/completions/register-measured.js";
 import type { RouteDecision } from "@worker/completions/pull-loop.js";
 
 /** A queue job as the router uses it. */
@@ -41,16 +41,9 @@ const REGISTERED_KINDS = new Set(["upload_finished", "fetch_finished", "upload_m
  * @returns Acknowledge once registered; retry when the ledger failed.
  */
 async function register(message: CompletionMessage, raw: Record<string, unknown>): Promise<RouteDecision> {
-  const status = message.status === "done" || message.status === "refused" ? message.status : "failed";
   try {
     await registerMeasured(
-      {
-        storageKey: message.objectId,
-        status,
-        ...(raw.report !== undefined && { report: raw.report as never }),
-        ...(message.reason !== undefined && { reason: message.reason }),
-        ...(raw.media !== undefined && { media: raw.media as never }),
-      },
+      measuredFromMessage(message, raw),
       { source: message.source, kind: message.kind },
     );
     return { ack: true };
