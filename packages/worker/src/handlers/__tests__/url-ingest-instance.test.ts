@@ -47,7 +47,9 @@ vi.mock("@breatic/core", () => ({
     ingest: { ticket_expires_seconds: 7_200 },
   }),
 }));
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  // The real mapping, so a message reaches registration as production reads it.
+  measuredFromMessage: (await import("@domain/asset/measured-message.js")).measuredFromMessage,
   uploadFinishService: { settleMeasuredUpload: h.settleMeasuredUpload },
   settleMeasuredUpload: h.settleMeasuredUpload,
   uploadGrantRepo: { findGrantByKey: h.findGrantByKey },
@@ -158,7 +160,13 @@ describe("the url-ingest job", () => {
     const settled = await runAt(FINAL_CHECK, job());
 
     expect(h.readWorkflowInstanceAtIngest).toHaveBeenCalledWith("https://ingest.example", "secret", FT_ID);
-    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "done", report });
+    // Registration is handed the report as the message schema reads it: what it lacks reads as none.
+    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({
+      storageKey: KEY,
+      status: "done",
+      report: { ...report, width: null, height: null, durationSeconds: null, cover: null, upright: null },
+      fromLink: true,
+    });
     expect(settled.status).toBe("fulfilled");
   });
 });

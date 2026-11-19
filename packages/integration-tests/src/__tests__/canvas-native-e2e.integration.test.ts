@@ -592,6 +592,13 @@ beforeAll(async () => {
   // 4. Start Collab task-listener on the dev task-events stream
   //    (`taskEventsStreamKey()`, `${ENV}:stream:task-events`, ENV="dev").
   coordination = createRedisClient(inject("REDIS_COLLAB_URL"), { name: "itest-e2e-coord" });
+  // Every file in this package shares one Redis. The listener's group starts
+  // at the head of the stream, so events an earlier file appended for Spaces
+  // no document here hands over (Timeline executions) would hold its slots
+  // while this file's events wait; start from an empty stream instead.
+  const streamClient = createRedisClient(REDIS_STREAM_URL, { name: "itest-e2e-stream-reset" });
+  await streamClient.del(taskEventsStreamKey());
+  await streamClient.quit();
   taskConsumer = startTaskListener({
     hocuspocus,
     streamUrl: REDIS_STREAM_URL,

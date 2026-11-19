@@ -58,7 +58,9 @@ vi.mock("@breatic/core", () => ({
     cost_wait_attempts: 6,
   }),
 }));
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  // The real mapping, so a message reaches registration as production reads it.
+  measuredFromMessage: (await import("@domain/asset/measured-message.js")).measuredFromMessage,
   uploadFinishService: { settleMeasuredUpload: h.settleMeasuredUpload },
   settleMeasuredUpload: h.settleMeasuredUpload,
   uploadGrantRepo: { findGrantByKey: h.findGrantByKey },
@@ -83,6 +85,9 @@ const REPORT = {
   sizeBytes: 1_000,
   contentType: "image/png",
 };
+
+/** REPORT as the message schema reads it, which is what registration is handed: what it lacks reads as none. */
+const PARSED_REPORT = { ...REPORT, width: null, height: null, durationSeconds: null, cover: null, upright: null };
 
 /** What the instance is handed besides the request and the deadline. */
 const RUN = {
@@ -230,7 +235,7 @@ describe("a pickup at the final check", () => {
     const settled = await runAt(FINAL_CHECK, queued);
 
     expect(h.readWorkflowInstanceAtIngest).toHaveBeenCalledWith(BASE, SECRET, UP_ID);
-    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "done", report: REPORT });
+    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "done", report: PARSED_REPORT });
     expect(settled.status).toBe("fulfilled");
     expect(queued.moveToDelayed).not.toHaveBeenCalled();
   });

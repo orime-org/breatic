@@ -39,7 +39,9 @@ vi.mock("@breatic/core", () => ({
   env: { INGEST_BASE_URL: "https://ingest.example", INGEST_SHARED_SECRET: "secret" },
   getWorkerConfig: () => ({ poll_interval: 3_000, completion_pull: PULL }),
 }));
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  // The real mapping, so a message reaches registration as production reads it.
+  measuredFromMessage: (await import("@domain/asset/measured-message.js")).measuredFromMessage,
   uploadFinishService: { settleMeasuredUpload: h.settleMeasuredUpload },
   settleMeasuredUpload: h.settleMeasuredUpload,
   INGEST_SIDE_EFFECT_EVENTS: {},
@@ -70,6 +72,9 @@ const REPORT = {
   width: 10,
   height: 20,
 };
+
+/** REPORT as the message schema reads it, which is what registration is handed: what it lacks reads as none. */
+const PARSED_REPORT = { ...REPORT, durationSeconds: null, cover: null, upright: null };
 
 const MINI_TOOL = {
   kind: "mini_tool",
@@ -242,7 +247,7 @@ describe("a direct-registration message", () => {
 
     const decision = await routeCompletion(UPLOAD_FINISHED, q);
 
-    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "done", report: REPORT });
+    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "done", report: PARSED_REPORT });
     expect(q.getJob).not.toHaveBeenCalled();
     expect(decision).toEqual({ ack: true });
   });
@@ -252,7 +257,13 @@ describe("a direct-registration message", () => {
 
     const decision = await routeCompletion(fetched, queues(undefined));
 
-    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "done", report: REPORT });
+    // A pulled link is marked as one, so registration holds it to a type a node can hold.
+    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({
+      storageKey: KEY,
+      status: "done",
+      report: PARSED_REPORT,
+      fromLink: true,
+    });
     expect(decision).toEqual({ ack: true });
   });
 
@@ -264,7 +275,7 @@ describe("a direct-registration message", () => {
     expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({
       storageKey: KEY,
       status: "done",
-      report: REPORT,
+      report: PARSED_REPORT,
       media: MEDIA,
     });
     expect(decision).toEqual({ ack: true });

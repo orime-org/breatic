@@ -34,7 +34,9 @@ vi.mock("@breatic/core", () => ({
     },
   }),
 }));
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  // The real mapping, so a message reaches registration as production reads it.
+  measuredFromMessage: (await import("@domain/asset/measured-message.js")).measuredFromMessage,
   uploadFinishService: { settleMeasuredUpload: h.settleMeasuredUpload },
   settleMeasuredUpload: h.settleMeasuredUpload,
   INGEST_SIDE_EFFECT_EVENTS: {},

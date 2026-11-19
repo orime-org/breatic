@@ -148,6 +148,50 @@ describe("settleMeasuredUpload registers what the Worker measured", () => {
   });
 });
 
+describe("settleMeasuredUpload holds a pulled link to a type a node can hold", () => {
+  it.each(["application/octet-stream", "text/html"])("refuses a link's done report of %s and registers nothing", async (contentType) => {
+    h.applyIngestReport.mockResolvedValue({ status: "voided" });
+
+    const result = await settleMeasuredUpload({
+      storageKey: KEY,
+      status: "done",
+      report: { ...REPORT, contentType },
+      fromLink: true,
+    });
+
+    expect(h.applyIngestReport).toHaveBeenCalledExactlyOnceWith({
+      storageKey: KEY,
+      outcome: "aborted",
+      reason: "type_not_reported",
+    });
+    expect(result.refused).toEqual({ reason: "type_not_reported", contentType });
+  });
+
+  it("registers a link's other spelling of an uploadable type under its canonical name", async () => {
+    h.applyIngestReport.mockResolvedValue(registered("registered"));
+
+    await settleMeasuredUpload({
+      storageKey: KEY,
+      status: "done",
+      report: { ...REPORT, contentType: "image/x-png" },
+      fromLink: true,
+    });
+
+    expect(h.applyIngestReport).toHaveBeenCalledExactlyOnceWith({ ...REPORT, contentType: "image/png", outcome: "completed" });
+  });
+});
+
+describe("settleMeasuredUpload registers an upload under the type the Worker reported", () => {
+  it.each(["model/gltf-binary", "application/octet-stream"])("registers an upload of %s as reported, refusing nothing", async (contentType) => {
+    h.applyIngestReport.mockResolvedValue(registered("registered"));
+
+    const result = await settleMeasuredUpload({ storageKey: KEY, status: "done", report: { ...REPORT, contentType } });
+
+    expect(h.applyIngestReport).toHaveBeenCalledExactlyOnceWith({ ...REPORT, contentType, outcome: "completed" });
+    expect(result.refused).toBeUndefined();
+  });
+});
+
 describe("settleMeasuredUpload voids the grant for a refusal under its reason", () => {
   it.each([
     ["refused", "unsupported_type"],

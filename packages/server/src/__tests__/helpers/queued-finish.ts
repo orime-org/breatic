@@ -11,7 +11,7 @@
  * answers stands for how the instance ended, and becomes the completion
  * message the pull loop registers through `settleMeasuredUpload`:
  *   - a 2xx JSON body is what the instance measured: `done` with that report,
- *     registered as written when the message reads, and voided with
+ *     registered as the message schema reads it, and voided with
  *     `INGEST_NO_ANSWER` when it does not, as the task's final check voids an
  *     unreadable output;
  *   - a refusal for good (a 4xx that is not 408 or 429) is what the task
@@ -24,6 +24,7 @@
 
 import { createQueue, env } from "@breatic/core";
 import {
+  measuredFromMessage,
   settleMeasuredUpload,
   UPLOAD_FINISH_QUEUE,
   type MeasuredUpload,
@@ -72,8 +73,9 @@ async function concludeInstance(job: UploadFinishJob): Promise<MeasuredUpload> {
   }
   const report = { ...(measured as object), storageKey };
   const message = { kind: "upload_finished", objectId: storageKey, source: await workflowInstanceId("up", storageKey), status: "done", report };
-  if (!completionMessageSchema.safeParse(message).success) return { storageKey, status: "failed", reason: INGEST_NO_ANSWER };
-  return { storageKey, status: "done", report: report as MeasuredUpload["report"] };
+  const parsed = completionMessageSchema.safeParse(message);
+  if (!parsed.success) return { storageKey, status: "failed", reason: INGEST_NO_ANSWER };
+  return measuredFromMessage(parsed.data);
 }
 
 /**
