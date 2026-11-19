@@ -2,19 +2,89 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Running the finish the upload route queued, the way the worker does
- * (inner#1367 §4.2a), for integration tests that drive the route.
+ * Running the finish the upload route queued, the way the worker and its up_
+ * instance do (#1532 design 4.2, 4.6), for integration tests that drive the
+ * route with the ingest Worker stood in by a stubbed `fetch`.
+ *
+ * The finish creates the up_ instance through the real client, so the stub
+ * sees the same create request the upload-finish task sends. What the stub
+ * answers stands for how the instance ended, and becomes the completion
+ * message the pull loop registers through `settleMeasuredUpload`:
+ *   - a 2xx JSON body is what the instance measured: `done` with that report,
+ *     registered as written when the message reads, and voided with
+ *     `INGEST_NO_ANSWER` when it does not, as the task's final check voids an
+ *     unreadable output;
+ *   - a refusal for good (a 4xx that is not 408 or 429) is what the task
+ *     registers when the create is refused: `refused` with the named code;
+ *   - any other non-2xx is the instance's finish step failing: `failed` with
+ *     the named code;
+ *   - no answer at all leaves no instance, so the task voids the grant at
+ *     its deadline: `failed` with `INGEST_NO_ANSWER`.
  */
 
-import { createQueue } from "@breatic/core";
+import { createQueue, env } from "@breatic/core";
 import {
-  uploadFinishService,
+  settleMeasuredUpload,
   UPLOAD_FINISH_QUEUE,
+  type MeasuredUpload,
   type UploadFinishJob,
   type UploadFinishResult,
 } from "@breatic/domain";
+import {
+  completionMessageSchema,
+  INGEST_NO_ANSWER,
+  INGEST_REFUSED_UNNAMED,
+  startUploadFinishAtIngest,
+  UploadHttpError,
+  workflowInstanceId,
+} from "@breatic/shared";
 
 let queue: ReturnType<typeof createQueue> | undefined;
+
+/**
+ * Create the up_ instance for `job` and read how the stubbed Worker says it ended.
+ * @param job - What the route queued.
+ * @returns The conclusion its completion message carries.
+ * @throws {never} Never; every failure is a conclusion.
+ */
+async function concludeInstance(job: UploadFinishJob): Promise<MeasuredUpload> {
+  const { storageKey } = job;
+  const worker = globalThis.fetch;
+  let measured: unknown;
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const res = await worker(input, init);
+    if (res.ok) measured = await res.clone().json();
+    return res;
+  };
+  try {
+    await startUploadFinishAtIngest(
+      env.INGEST_BASE_URL,
+      { uploadId: job.uploadId, token: job.token, parts: job.parts },
+      env.INGEST_SHARED_SECRET,
+      { ...job.run, deadlineAt: job.deadlineAt },
+    );
+  } catch (err) {
+    if (!(err instanceof UploadHttpError)) return { storageKey, status: "failed", reason: INGEST_NO_ANSWER };
+    const forGood = err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
+    return { storageKey, status: forGood ? "refused" : "failed", reason: err.code ?? INGEST_REFUSED_UNNAMED };
+  } finally {
+    globalThis.fetch = worker;
+  }
+  const report = { ...(measured as object), storageKey };
+  const message = { kind: "upload_finished", objectId: storageKey, source: await workflowInstanceId("up", storageKey), status: "done", report };
+  if (!completionMessageSchema.safeParse(message).success) return { storageKey, status: "failed", reason: INGEST_NO_ANSWER };
+  return { storageKey, status: "done", report: report as MeasuredUpload["report"] };
+}
+
+/**
+ * Finish one upload job: create its up_ instance and register what it concluded.
+ * @param job - What the route queued, or a test built the same way.
+ * @returns How it ended.
+ * @throws {Error} When the ledger cannot be read or written.
+ */
+export async function finishJob(job: UploadFinishJob): Promise<UploadFinishResult> {
+  return settleMeasuredUpload(await concludeInstance(job));
+}
 
 /**
  * Run the finish queued for `storageKey` and take its job off the queue, so a
@@ -28,7 +98,7 @@ export async function runQueuedFinish(storageKey: string): Promise<UploadFinishR
   const job = await queue.getJob(storageKey);
   if (job === undefined) throw new Error(`no finish queued for ${storageKey}`);
   try {
-    return await uploadFinishService.finishUpload(job.data as UploadFinishJob);
+    return await finishJob(job.data as UploadFinishJob);
   } finally {
     await job.remove();
   }

@@ -28,7 +28,6 @@ const h = vi.hoisted(() => ({
   start: vi.fn(),
   result: vi.fn(),
   cancel: vi.fn(),
-  oldRead: vi.fn(),
   log: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
@@ -43,7 +42,6 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 }));
 vi.mock("@breatic/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof SharedModule>()),
-  readPagesAtIngest: h.oldRead,
   startPageReadAtIngest: h.start,
   readPageReadResultAtIngest: h.result,
   cancelPageReadAtIngest: h.cancel,
@@ -106,7 +104,7 @@ function resultAnswers(answers: readonly (ReadPagesAnswer | "running" | Error)[]
  */
 function readWithNoMessages(): { waits: ReturnType<typeof clockedWaits>; run: () => ReturnType<typeof drive<ReadPagesAnswer>> } {
   const waits = clockedWaits(events, () => undefined);
-  return { waits, run: () => drive(readPagesFor({ userId: "u1", waits } as never)(REQUEST)) };
+  return { waits, run: () => drive(readPagesFor({ userId: "u1", waits })(REQUEST)) };
 }
 
 /**

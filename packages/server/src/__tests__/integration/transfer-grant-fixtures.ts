@@ -14,8 +14,8 @@
 import crypto from "node:crypto";
 import { vi } from "vitest";
 import type postgres from "postgres";
-import { getRedis, setSession, sessionCookieName, storageKey } from "@breatic/core";
-import { uploadGrantRepo, type UploadFinishJob } from "@breatic/domain";
+import { getNodeTaskConfig, getRedis, setSession, sessionCookieName, storageKey } from "@breatic/core";
+import { uploadFinishService, uploadGrantRepo, type UploadFinishJob } from "@breatic/domain";
 import { INGEST_FAILURE_HEADER } from "@breatic/shared";
 
 export type Sql = ReturnType<typeof postgres>;
@@ -170,6 +170,8 @@ export function transferJob(key: string, uploadId = "transfer-upload-1"): Upload
     token: "transfer-session-token",
     parts: [{ partNumber: 1, etag: "etag-1" }],
     assetSource: "transfer",
+    deadlineAt: Date.now() + getNodeTaskConfig().default_budget_ms,
+    run: uploadFinishService.uploadFinishRun(key, "transfer"),
   };
 }
 

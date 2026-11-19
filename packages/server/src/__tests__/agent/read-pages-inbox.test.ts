@@ -23,7 +23,6 @@ const h = vi.hoisted(() => ({
   start: vi.fn(),
   result: vi.fn(),
   cancel: vi.fn(),
-  oldRead: vi.fn(),
   log: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
@@ -36,7 +35,6 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 }));
 vi.mock("@breatic/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof SharedModule>()),
-  readPagesAtIngest: h.oldRead,
   startPageReadAtIngest: h.start,
   readPageReadResultAtIngest: h.result,
   cancelPageReadAtIngest: h.cancel,
@@ -129,7 +127,6 @@ describe("readPagesFor through the process inbox", () => {
     expect(base).toBe("https://ingest.test");
     expect(secret).toBe("shared-secret");
     expect(body).toMatchObject({ ...REQUEST, waiter: waits.made[0]?.waiter, requestId: expect.any(String) });
-    expect(h.oldRead).not.toHaveBeenCalled();
   });
 
   it("reads the result by the same request id once the page_read message says done, and answers it", async () => {

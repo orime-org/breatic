@@ -221,6 +221,32 @@ describe("saveToStorageFor", () => {
     expect(log.error).toHaveBeenCalledWith(expect.objectContaining({ err: boom }), "agent_save_failed");
   });
 
+  it("rethrows a pull start the turn already stopped without logging it as a failure", async () => {
+    const stop = new AbortController();
+    const aborted = new DOMException("aborted", "AbortError");
+    startUserLinkFetch.mockImplementation(async () => {
+      stop.abort(aborted);
+      throw aborted;
+    });
+
+    const err = await refusalOf(save(LINK, stop.signal));
+
+    expect(err).toBe(aborted);
+    expect(log.error).not.toHaveBeenCalled();
+  });
+
+  it("logs the type the Worker reported when it refused the link's type", async () => {
+    settleMeasuredUpload.mockResolvedValue({
+      outcome: { status: "voided" },
+      refused: { reason: "unsupported_type", contentType: "video/mp4" },
+    });
+
+    await refusalOf(save(LINK));
+
+    const logged = [...log.warn.mock.calls, ...log.error.mock.calls].find(([, msg]) => msg === "agent_save_failed");
+    expect(logged?.[0]).toMatchObject({ reason: "unsupported_type", reported: "video/mp4" });
+  });
+
   it("rethrows a stop without logging it as a failure", async () => {
     const stop = new AbortController();
     const aborted = new DOMException("aborted", "AbortError");

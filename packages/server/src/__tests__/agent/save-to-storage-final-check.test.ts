@@ -31,7 +31,6 @@ const h = vi.hoisted(() => ({
   assertAccess: vi.fn(),
   assertStorageAllowance: vi.fn(),
   noteIngestSideEffects: vi.fn(),
-  transferUserUrlToStorage: vi.fn(),
   startUserLinkFetch: vi.fn(),
   recreateUserLinkFetch: vi.fn(),
   abortUserLinkFetch: vi.fn(),
@@ -61,7 +60,6 @@ vi.mock("@breatic/domain", async (importOriginal) => {
     ...actual,
     backendUploadService: {
       ...actual.backendUploadService,
-      transferUserUrlToStorage: h.transferUserUrlToStorage,
       startUserLinkFetch: h.startUserLinkFetch,
       recreateUserLinkFetch: h.recreateUserLinkFetch,
       abortUserLinkFetch: h.abortUserLinkFetch,
@@ -154,7 +152,7 @@ function saveWithNoMessages(): { wait: () => ClockedWait | undefined; run: () =>
   const waits = clockedWaits(events, () => undefined);
   return {
     wait: () => waits.made[0],
-    run: () => drive(saveToStorageFor({ projectId: "p1", userId: "u1", waits } as never)(LINK)),
+    run: () => drive(saveToStorageFor({ projectId: "p1", userId: "u1", waits })(LINK)),
   };
 }
 

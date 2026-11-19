@@ -49,10 +49,9 @@ vi.mock("ai", () => ({
 import type * as DomainModule from "@breatic/domain";
 import fc from "fast-check";
 import { createHash } from "node:crypto";
-import { createPgClient, createQueue, env, getStreamRedis, getTimelineConfig, initCore, loadLocales, timelineExecutionRepo } from "@breatic/core";
+import { createPgClient, createQueue, env, getStreamRedis, getTimelineConfig, getWorkerConfig, initCore, loadLocales, timelineExecutionRepo } from "@breatic/core";
 import { initProvider, provider, toChargeCredits, USAGE_LOOKUP_QUEUE } from "@breatic/domain";
 import { NoUpstreamAvailable, type CostLookup } from "@breatic/provider";
-import { t } from "@breatic/shared";
 import { spaceTasksChangedChannel, timelineSpaceDocName } from "@breatic/shared";
 import { WEB_ANIMATION_CONTAINER_CLASS, webAnimationJobRequestSchema } from "@breatic/shared/space-content";
 import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
@@ -69,7 +68,6 @@ import {
   jobFor,
   json,
   manifest,
-  notConfigured,
   read,
   report,
   seedExecution,
@@ -85,7 +83,16 @@ let sql: ReturnType<typeof createPgClient>;
 let errorLogs: () => Record<string, unknown>[];
 const owned: string[] = [];
 
+/**
+ * The model key this process seals for each submit (#1532 design 4.8), and the
+ * seal secret it shares with the ingest Worker. Restored after the file, since
+ * every file in this package shares one process.
+ */
+const SEALING_ENV = { OPENROUTER_API_KEY: "integration-suite-openrouter-key", PROVIDER_KEY_SEAL_SECRET: "integration-suite-provider-key-seal-secret" };
+const envBefore = Object.fromEntries(Object.keys(SEALING_ENV).map((name) => [name, process.env[name]]));
+
 beforeAll(() => {
+  Object.assign(process.env, SEALING_ENV);
   initCore(process.env);
   loadLocales();
   initProvider();
@@ -109,6 +116,10 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  for (const [name, value] of Object.entries(envBefore)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
   await sql?.end({ timeout: 1 });
 });
 
@@ -310,6 +321,16 @@ async function expectNothingHeld(fx: ExecutionFixture): Promise<void> {
   expect(await holdsFor(sql, fx.execution.id)).toEqual([]);
 }
 
+/**
+ * A submission's body without the keys sealed for it alone.
+ * @param body - The body the Worker received.
+ * @returns The rest of it.
+ */
+function withoutSealedKeys(body: unknown): Record<string, unknown> {
+  const { sealedKeys: _sealed, ...rest } = body as Record<string, unknown>;
+  return rest;
+}
+
 describe("picking up a queued execution", () => {
   it("claims it with a new fence, records the job before submitting it, and submits the fixed job under the original deadline", async () => {
     const fx = await seed("queued");
@@ -345,6 +366,11 @@ describe("picking up a queued execution", () => {
       callTimeoutMs: config.call_timeout_ms,
       model: config.model,
       messagesPlan: provider().llm.messagesPlan(config.model),
+      // Each submission names this execution's queue job as its waiter and
+      // seals the model keys for itself (#1532 design 4.8).
+      waiter: { queue: "timeline", jobId: fx.execution.id },
+      sealedKeys: expect.stringMatching(/^v1\./),
+      retentionMs: getWorkerConfig().completion_retention_ms,
     });
     expect(submitted.messagesPlan!.candidates.length).toBeGreaterThan(0);
     expect(submitted.viewport.width * 9).toBe(submitted.viewport.height * 16);
@@ -432,7 +458,8 @@ describe("picking up a running execution again", () => {
       ["read", `timeline:${fx.execution.id}`],
       ["submit", `timeline:${fx.execution.id}`],
     ]);
-    expect(submits[1]!.body).toEqual(submits[0]!.body);
+    // The keys are sealed afresh for each submission; the job is the same.
+    expect(withoutSealedKeys(submits[1]!.body)).toEqual(withoutSealedKeys(submits[0]!.body));
   });
 
   it("submits again on the next pickup after the Worker answered 503", async () => {
@@ -446,7 +473,7 @@ describe("picking up a running execution again", () => {
     await pickUp(fx);
     const submits = ingest.calls.filter((call) => call.route === "submit");
     expect(submits.length).toBeGreaterThanOrEqual(2);
-    expect(new Set(submits.map((call) => JSON.stringify(call.body))).size).toBe(1);
+    expect(new Set(submits.map((call) => JSON.stringify(withoutSealedKeys(call.body)))).size).toBe(1);
     expect((await read(fx.execution.id)).status).toBe("running");
   });
 });
@@ -751,20 +778,6 @@ describe("an ingest Worker without web-animation execution", () => {
     ingest.read = () => featureDisabled();
     await pickUp(fx);
     await expectFeatureDisabled(fx, "failed");
-  });
-
-  it("fails the execution as feature_disabled when the submit says no upstream has a key there, logging the model and variables", async () => {
-    const fx = await seed("queued");
-    const ingest = installFakeIngest(fx);
-    const model = getTimelineConfig().web_animation.model;
-    ingest.submit = () => notConfigured(model, ["HARNESS_OPENROUTER_API_KEY"]);
-    await pickUp(fx);
-    await expectFeatureDisabled(fx, "failed");
-    expect(errorLogs()).toContainEqual(expect.objectContaining({
-      executionId: fx.execution.id,
-      reason: t("server.model.not_configured", { model, envVars: "HARNESS_OPENROUTER_API_KEY" }),
-      msg: "timeline_model_not_configured",
-    }));
   });
 
   it("fails the execution as feature_disabled without submitting when no upstream of its model takes a Messages call", async () => {
