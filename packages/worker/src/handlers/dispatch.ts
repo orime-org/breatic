@@ -15,8 +15,9 @@
 
 import { DelayedError, type Job } from "bullmq";
 import { runContainerJob } from "@worker/handlers/container/run-container-job.js";
-import { assertBeforeDeadline, DeadlinePassed } from "@breatic/shared";
+import { assertBeforeDeadline, DeadlinePassed, type CompletionWaiter } from "@breatic/shared";
 import { StillRunning } from "@worker/handlers/still-running.js";
+import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
 import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
 import { getStreamRedis, getWorkerConfig, projectActivitiesRepo, publishActivityNew, publishSpaceTasksChanged } from "@breatic/core";
@@ -567,6 +568,8 @@ async function runTaskBody(
       onMissingCost: (row) => logger.error({ row, taskId }, "agent_usage_cost_missing"),
     });
 
+  // The work this job waits on names it, so its completion message wakes it.
+  const waiter: CompletionWaiter = { queue: "tasks", jobId: job.id ?? taskId };
   // Set before any work runs, so every still-going answer below has it.
   let deadlineAt = Number.POSITIVE_INFINITY;
   // How long a still-going run goes back on the queue. A container job judges
@@ -585,6 +588,7 @@ async function runTaskBody(
         projectId,
         taskId,
         deadlineAt,
+        waiter,
         lastAttempt: isTerminalAttempt(job),
       });
     } else if (taskType === "understand") {
@@ -608,7 +612,7 @@ async function runTaskBody(
       }
       const feature = isTranscription(params) ? "canvas_transcribe" : "canvas_understand";
       const recorder = recorderFor(feature);
-      const [result, credits, servedBy] = await runUnderstand(params, recorder, deadlineAt, { taskId, projectId: projectId ?? undefined, actorUserId: userId });
+      const [result, credits, servedBy] = await runUnderstand(params, recorder, deadlineAt, { taskId, projectId: projectId ?? undefined, actorUserId: userId, waiter });
       // A call whose cost is pending wrote no usage row; the task waits on it and records it once looked up.
       const pending = recorder.awaitingLookup().map(({ lookup }) => ({ state: "pending" as const, lookup }));
       run = { result, credits, pending, recordAs: { feature, model: UNDERSTAND_PINS.model }, ...(servedBy !== undefined && { servedBy }) };
@@ -1899,6 +1903,8 @@ interface RunMiniToolOpts {
   taskId: string;
   /** The task's deadline, in epoch milliseconds. */
   deadlineAt: number;
+  /** The running queue job, which a container's completion message wakes. */
+  waiter: CompletionWaiter;
   /** Whether no retry follows this attempt. */
   lastAttempt: boolean;
 }
@@ -1915,7 +1921,7 @@ interface RunMiniToolOpts {
  * @throws {Error} When the registry holds no such server-run tool, or the run has no project or source.
  */
 export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
-  const { toolId, params, userId, projectId, taskId, deadlineAt, lastAttempt } = opts;
+  const { toolId, params, userId, projectId, taskId, deadlineAt, waiter, lastAttempt } = opts;
   const spec = miniToolById(toolId);
   if (!spec) throw new Error(`mini-tool ${toolId} is not in the registry`);
 
@@ -1948,6 +1954,7 @@ export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
       sourceKey: opts.sourceKey,
       ...(opts.extraKeys !== undefined && { extraKeys: opts.extraKeys }),
       deadlineAt,
+      waiter,
     });
     return { result, credits, pending: [] };
   }
@@ -1976,6 +1983,7 @@ export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
  * @param execution.taskId - The durable task identifier.
  * @param execution.projectId - The owning project, when the task has one.
  * @param execution.actorUserId - The user who initiated the task.
+ * @param execution.waiter - The running queue job, which a long-media round's completion message wakes.
  * @returns A `[result, credits, servedBy]` tuple: one output holding the text, the credits of what is known, unrounded
  *   (the charge rounds them once), and the upstream that billed the reading (none when nothing was billed).
  * @throws {MediaUnavailable} when the address yields no usable media.
@@ -1991,7 +1999,7 @@ export async function runUnderstand(
   params: Record<string, unknown>,
   usage: UsageRecorder,
   deadlineAt: number,
-  execution?: { taskId: string; projectId?: string; actorUserId: string },
+  execution?: { taskId: string; projectId?: string; actorUserId: string; waiter?: CompletionWaiter },
 ): Promise<[Record<string, unknown>, number, string | undefined]> {
   const sourceType = params.source_type as string;
   const cfg = getUnderstandConfig();
@@ -2042,7 +2050,7 @@ export async function runUnderstand(
     const shouldSegment = sourceAsset !== null && sourceAsset.sizeBytes > cfg.max_media_bytes &&
       (sourceAsset.mimeType.startsWith("audio/") || sourceAsset.mimeType.startsWith("video/"));
 
-    if (shouldSegment && sourceAsset !== null && execution?.projectId && execution.taskId) {
+    if (shouldSegment && sourceAsset !== null && execution?.projectId && execution.taskId && execution.waiter) {
       const progress = await advanceLongMediaSegmentation({
         source: {
           key: sourceAsset.storageKey,
@@ -2056,9 +2064,12 @@ export async function runUnderstand(
         operationId: execution.taskId,
         deadlineAt,
         maxSourceBytes: cfg.max_media_bytes,
+        waiter: execution.waiter,
       });
       if (progress.kind === "pending") {
-        throw new StillRunning(Date.now() + getWorkerConfig().poll_interval);
+        // The Durable Object writes a completion message on every segment
+        // change, stop and ending, which wakes the job sooner.
+        throw new StillRunning(resumeAtFor("remote", deadlineAt, Date.now()), "remote");
       }
       const durableOperation = await openLongMediaBatchOperation({
         actorUserId: execution.actorUserId,

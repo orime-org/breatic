@@ -27,6 +27,7 @@ import {
   untilDeadlineIfAhead,
   submitMiniToolJob,
   UploadHttpError,
+  type CompletionWaiter,
   type ContainerUsage,
   type MiniToolJobOutput,
   type MiniToolJobReport,
@@ -41,6 +42,7 @@ import { storedAsOutput } from "@worker/handlers/persisted-output.js";
 import { noteSideEffects } from "@worker/handlers/side-effects.js";
 import type { PersistedOutput } from "@worker/handlers/persisted-output.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
+import { resumeAtFor } from "@worker/handlers/final-check.js";
 
 /** A container run that ended without its outputs; the message is the row's cause code. */
 export class ContainerJobFailed extends Error {
@@ -79,6 +81,8 @@ export interface ContainerRunInput {
   extraKeys?: string[];
   /** When the task runs out: the job is opened with it. */
   deadlineAt: number;
+  /** The task's own queue job, which the job's completion message wakes. */
+  waiter: CompletionWaiter;
 }
 
 /**
@@ -142,7 +146,8 @@ async function jobFor(spec: MiniToolSpec, op: ContainerOp, input: ContainerRunIn
  * @param input - The run.
  * @param job - The job.
  * @returns The report of a job that ended.
- * @throws {StillRunning} When the job is still going.
+ * @throws {StillRunning} When the job is still going: a remote wait until the
+ *   final check, or a local one when the container refused to start.
  * @throws {DeadlinePassed} When the deadline has passed with the job still going.
  */
 async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJob): Promise<EndedReport> {
@@ -170,19 +175,23 @@ async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJo
         input: { storageKey: input.sourceKey },
         ...(input.extraKeys !== undefined && { extra: input.extraKeys.map((storageKey) => ({ storageKey })) }),
         outputs: job.outputs,
+        waiter: input.waiter,
       }, bound);
     } catch (err) {
-      // The container could not start; the next pickup submits again.
+      // The container could not start and writes no message; the next
+      // pickup submits again.
       if (!(err instanceof UploadHttpError && err.status === 503)) throw err;
       logger.warn({ taskId: input.taskId, jobId: job.jobId }, "mini_tool_container_start_refused");
+      assertBeforeDeadline(endsAt);
+      throw new StillRunning(resumeAtFor("local", endsAt, Date.now()), "local");
     }
   }
-  if (report?.state === "done" || report?.state === "failed") return report;
+  if (report.state === "done" || report.state === "failed") return report;
   // The Durable Object ends the job at its deadline; two polls leave room for
   // its report to land. A job still going after that ran out of time, which
   // settles as expired like any other task (inner#1367).
   assertBeforeDeadline(endsAt);
-  throw new StillRunning(Date.now() + poll);
+  throw new StillRunning(resumeAtFor("remote", endsAt, Date.now()), "remote");
 }
 
 /**

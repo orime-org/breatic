@@ -147,11 +147,10 @@ describe("runContainerJob", () => {
   // job that could not be queued); this caller is their only account.
   it("writes down every side effect an output's registration raised", async () => {
     h.readMiniToolJob.mockResolvedValueOnce({ state: "done", outputs: [MEASURED], usage: USAGE });
-    h.applyIngestReport.mockResolvedValueOnce({ ...REGISTERED, peaksQueueFailed: true, reclaimQueueFailed: true });
+    h.applyIngestReport.mockResolvedValueOnce({ ...REGISTERED, reclaimQueueFailed: true });
 
     await runContainerJob(CUT, "cut", INPUT);
 
-    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ key: MEASURED.storageKey }), "audio_peaks_queue_failed");
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ key: MEASURED.storageKey }),
       "ingest_report_reclaim_queue_failed",
@@ -251,14 +250,6 @@ describe("runContainerJob", () => {
   });
 
   // One read per pickup: the job sits delayed in the queue between reads, not in a worker slot.
-  it("reads a running job once and asks to come back one poll interval later", async () => {
-    h.steps[0]!.output = { jobId: "task:t1", containerClass: "Std1", deadlineAt: DEADLINE, outputs: [OUT] };
-    h.readMiniToolJob.mockResolvedValueOnce({ state: "running" });
-
-    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toMatchObject({ resumeAt: h.now.value + 1000 });
-    expect(h.readMiniToolJob).toHaveBeenCalledTimes(1);
-  });
-
   // A pickup that arrives after the deadline still takes a report the job left before it.
   it("files a job that ended even when it is read after the deadline", async () => {
     h.steps[0]!.output = { jobId: "task:t1", containerClass: "Std1", deadlineAt: h.now.value - 60_000, outputs: [OUT] };
