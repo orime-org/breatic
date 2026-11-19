@@ -107,7 +107,7 @@ export async function finishUpload(
     deferMediaRead?: boolean;
   },
 ): Promise<FinishOutcome> {
-  const { storageKey, uploadId, contentType, parts, deadlineAt } = upload;
+  const { storageKey, uploadId, parts } = upload;
 
   const assembled = await assembleObject(env.BUCKET, storageKey, uploadId, parts)
     .then((sizeBytes) => ({ sizeBytes }))
@@ -120,6 +120,38 @@ export async function finishUpload(
     return refusal("assemble_failed", "Could not assemble the object", 502);
   }
 
+  return finishStored(env, { ...upload, sizeBytes: assembled.sizeBytes });
+}
+
+/**
+ * Finish an object that already stands whole at its key: hash it, read its
+ * type off the bytes, turn a tagged picture upright, and measure it. An
+ * upload's or a pulled link's multipart object reaches this once assembled;
+ * an AIGC output once written.
+ * @param env - The Worker's bindings.
+ * @param stored - The object.
+ * @param stored.storageKey - Its key.
+ * @param stored.contentType - The type it was stored under.
+ * @param stored.sizeBytes - Its size.
+ * @param stored.coverKey - Where to write a cut frame, when wanted.
+ * @param stored.deadlineAt - The deadline every container run is held to.
+ * @param stored.limits - The upright limits.
+ * @param stored.deferMediaRead - True when the numbers are read later.
+ * @returns What was measured, or why this could not finish.
+ */
+export async function finishStored(
+  env: Env,
+  stored: {
+    storageKey: string;
+    contentType: string;
+    sizeBytes: number;
+    coverKey?: string;
+    deadlineAt: number | null;
+    limits: MediaLimits | null;
+    deferMediaRead?: boolean;
+  },
+): Promise<FinishOutcome> {
+  const { storageKey, contentType, sizeBytes, deadlineAt } = stored;
   const sha256 = await hashStoredObject(env.BUCKET, storageKey).catch(
     noted("ingest_hash_failed", { storageKey }),
   );
@@ -142,7 +174,7 @@ export async function finishUpload(
   // own. What happened is that nothing arrived, and the ledger settles that off
   // the size. So an empty object keeps the type it was opened under.
   const sniffed =
-    assembled.sizeBytes === 0
+    sizeBytes === 0
       ? null
       : await sniffStoredObject(env.BUCKET, storageKey).catch(
           noted("ingest_stored_type_unread", { storageKey, signed: contentType }),
@@ -196,9 +228,9 @@ export async function finishUpload(
   const turned = await turnUprightIfTagged(env, {
     storageKey,
     contentType: storedType,
-    sizeBytes: assembled.sizeBytes,
+    sizeBytes: sizeBytes,
     deadlineAt,
-    limits: upload.limits,
+    limits: stored.limits,
   });
   if (turned.kind === "failed") {
     return refusal("upright_failed", "Could not turn the picture upright", 502);
@@ -207,7 +239,7 @@ export async function finishUpload(
     if (turned.preview !== null) await storePreview(env, turned.copy.storageKey, turned.preview);
     return { ok: true, measurements: {
       sha256,
-      sizeBytes: assembled.sizeBytes,
+      sizeBytes: sizeBytes,
       contentType: storedType,
       width: turned.copy.width,
       height: turned.copy.height,
@@ -225,13 +257,13 @@ export async function finishUpload(
   // this step decides is whether a node shows a resolution and a poster, so
   // every way it can go wrong has the same answer, and a way added later is
   // covered without being found first.
-  const measured = upload.deferMediaRead === true
+  const measured = stored.deferMediaRead === true
     ? { media: NO_MEASUREMENT, cover: null, contentType: storedType }
     : (await measureMedia(env, {
       storageKey,
       contentType: storedType,
       deadlineAt,
-      ...(upload.coverKey !== undefined && { coverKey: upload.coverKey }),
+      ...(stored.coverKey !== undefined && { coverKey: stored.coverKey }),
     }).catch(noted("ingest_media_measure_failed", { storageKey }))) ??
     { media: NO_MEASUREMENT, cover: null, contentType: storedType };
 
@@ -240,7 +272,7 @@ export async function finishUpload(
   // its own container and remembers nothing.
   return { ok: true, measurements: {
     sha256,
-    sizeBytes: assembled.sizeBytes,
+    sizeBytes: sizeBytes,
     contentType: measured.contentType,
     ...measured.media,
     cover: measured.cover,

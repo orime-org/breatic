@@ -100,6 +100,7 @@ const workers = defineWorkersProject({
             UPLOAD_FINISH_WORKFLOW: { name: "upload-finish", className: "UploadFinishWorkflow" },
             FETCH_WORKFLOW: { name: "fetch", className: "FetchWorkflow" },
             PEAKS_WORKFLOW: { name: "peaks", className: "PeaksWorkflow" },
+            AIGC_WORKFLOW: { name: "aigc", className: "AigcWorkflow" },
           },
           bindings: {
             // The secret wrangler holds in production. Tests sign their own

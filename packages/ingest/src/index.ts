@@ -42,6 +42,7 @@ import { PROVIDER_CALLBACK_PATH, receiveProviderCallback } from "@ingest/provide
 import type { UploadFinishParams } from "@ingest/workflows/upload-finish-workflow.js";
 import type { FetchParams } from "@ingest/workflows/fetch-workflow.js";
 import type { PeaksParams } from "@ingest/workflows/peaks-workflow.js";
+import type { AigcParams } from "@ingest/workflows/aigc-workflow.js";
 import {
   WORKFLOW_ACTION_PATH,
   WORKFLOW_STATUS_PATH,
@@ -49,6 +50,7 @@ import {
   createOrFind,
   createRefused,
   readWorkflowInstance,
+  startAigcInstance,
   startFetchInstance,
 } from "@ingest/workflows/routes.js";
 import {
@@ -118,6 +120,7 @@ export { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
 export { UploadFinishWorkflow } from "@ingest/workflows/upload-finish-workflow.js";
 export { FetchWorkflow } from "@ingest/workflows/fetch-workflow.js";
 export { PeaksWorkflow } from "@ingest/workflows/peaks-workflow.js";
+export { AigcWorkflow } from "@ingest/workflows/aigc-workflow.js";
 
 /**
  * `/uploads/{uploadId}/parts/{n}`. The part number is captured as digits so
@@ -156,7 +159,13 @@ export interface Env extends MediaEnv, MonitoringEnv, JobsEnv, LongMediaRoutesEn
   /** The pk_ instances: reading an audio object's waveform. */
   PEAKS_WORKFLOW: Workflow<PeaksParams>;
   /** The ai_ instances: one AIGC run each. */
-  AIGC_WORKFLOW: Workflow<unknown>;
+  AIGC_WORKFLOW: Workflow<AigcParams>;
+  /**
+   * The public origin provider callbacks reach (#1532 design 4.8); optional,
+   * the creating request's origin stands in for it. Set by `dev.mjs` to the
+   * local tunnel.
+   */
+  PUBLIC_ORIGIN?: string;
 }
 
 /**
@@ -184,6 +193,7 @@ const REQUIRED_SETTINGS = [
   "UPLOAD_FINISH_WORKFLOW",
   "FETCH_WORKFLOW",
   "PEAKS_WORKFLOW",
+  "AIGC_WORKFLOW",
 ] as const;
 
 /**
@@ -722,6 +732,10 @@ async function route(request: Request, env: Env): Promise<Response> {
   const providerCallback = PROVIDER_CALLBACK_PATH.exec(pathname);
   if (request.method === "POST" && providerCallback) {
     return receiveProviderCallback(env, providerCallback[1] ?? "");
+  }
+
+  if (request.method === "POST" && pathname === "/workflows/ai") {
+    return startAigcInstance(request, env);
   }
 
   if (request.method === "POST" && pathname === "/workflows/ft") {

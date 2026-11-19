@@ -27,16 +27,22 @@ import type { Env } from "@ingest/index.js";
 import { fromOurBackend } from "@ingest/backend-secret.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { alreadyExists } from "@ingest/workflows/steps.js";
+import { AIGC_RESTART_STEP, type AigcParams } from "@ingest/workflows/aigc-workflow.js";
 
 /** `/workflows/{id}`. */
 export const WORKFLOW_STATUS_PATH = /^\/workflows\/((?:ai|up|ft|pk)_[0-9a-f]{40})$/;
 /** `/workflows/{id}/restart` or `/terminate`. */
 export const WORKFLOW_ACTION_PATH = /^\/workflows\/((?:ai|up|ft|pk)_[0-9a-f]{40})\/(restart|terminate)$/;
 
-/** The step each Workflow restarts an errored instance from. */
-const RESTART_FROM: Partial<Record<WorkflowInstancePrefix, string>> = {
-  up: "announce",
-  ft: "announce",
+/**
+ * The step each Workflow restarts from, and the statuses it restarts in: up_
+ * and ft_ rerun their message once errored; ai_ reruns the provider's steps
+ * once errored or complete (design 4.6).
+ */
+const RESTART: Partial<Record<WorkflowInstancePrefix, { from: string; statuses: ReadonlySet<string> }>> = {
+  up: { from: "announce", statuses: new Set(["errored"]) },
+  ft: { from: "announce", statuses: new Set(["errored"]) },
+  ai: { from: AIGC_RESTART_STEP, statuses: new Set(["errored", "complete"]) },
 };
 
 /** The statuses in which an instance has ended. */
@@ -134,9 +140,9 @@ export async function actOnWorkflowInstance(
   }
   if (instance === null) return new Response("Not found", { status: 404 });
   const { status } = await instance.status();
-  const from = RESTART_FROM[id.slice(0, 2) as WorkflowInstancePrefix];
-  if (status !== "errored" || from === undefined) return new Response(`Not restartable: ${status}`, { status: 409 });
-  await instance.restart({ from: { name: from } });
+  const restart = RESTART[id.slice(0, 2) as WorkflowInstancePrefix];
+  if (restart === undefined || !restart.statuses.has(status)) return new Response(`Not restartable: ${status}`, { status: 409 });
+  await instance.restart({ from: { name: restart.from } });
   return Response.json({ ok: true });
 }
 
@@ -229,6 +235,50 @@ export async function startFetchInstance(
     await createOrFind(env.FETCH_WORKFLOW, instanceId, params);
   } catch (err) {
     return createRefused(err, { storageKey, instanceId });
+  }
+  return Response.json({ instanceId }, { status: 202 });
+}
+
+/**
+ * `POST /workflows/ai`: create the ai_ instance for a task (design 4.7). The
+ * id is computed from the task id, so a task run again meets its first
+ * instance (10405) and never starts a second paid generation.
+ * @param request - Our worker service's request.
+ * @param env - The bindings.
+ * @returns 202 `{instanceId}`, 400 for a bad body, 401, or 429/503 when the
+ *   platform refused the create.
+ */
+export async function startAigcInstance(request: Request, env: Env): Promise<Response> {
+  if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
+  const body = (await request.json<Record<string, unknown>>().catch(() => null)) ?? {};
+  const { taskId, waiter, spec, sealedKeys, grants, deadlineAt, retentionMs } = body;
+  const readWaiter = completionWaiterSchema.safeParse(waiter);
+  if (
+    typeof taskId !== "string" ||
+    taskId === "" ||
+    !readWaiter.success ||
+    typeof sealedKeys !== "string" ||
+    !Array.isArray(grants) ||
+    typeof deadlineAt !== "number" ||
+    spec === undefined
+  ) {
+    return new Response("Not an AIGC run", { status: 400 });
+  }
+  const instanceId = await workflowInstanceId("ai", taskId);
+  const params: AigcParams = {
+    taskId,
+    waiter: readWaiter.data,
+    spec,
+    sealedKeys,
+    grants: grants as AigcParams["grants"],
+    deadlineAt,
+    requestOrigin: new URL(request.url).origin,
+    ...(typeof retentionMs === "number" && { retentionMs }),
+  };
+  try {
+    await createOrFind(env.AIGC_WORKFLOW, instanceId, params);
+  } catch (err) {
+    return createRefused(err, { taskId, instanceId });
   }
   return Response.json({ instanceId }, { status: 202 });
 }
