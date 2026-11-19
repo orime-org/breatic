@@ -1,0 +1,224 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * How a web-animation execution waits on its container job (#1532 design 4.3, 4.4, 4.8, 5.5 F4, acceptance item 2).
+ *
+ * The job is submitted naming its waiter, the execution's own `timeline` job (`{ queue: "timeline", jobId }`, the job
+ * id being the execution id), so the Durable Object's completion messages wake it. Between messages the job sleeps
+ * until its final check, `final_check_lead_ms` before the container path's deadline (`deadlineAt + 2 × poll`),
+ * instead of reading the report every five seconds. Woken, it reads the job once and writes steps and phase. Before
+ * going back to sleep it reads its row again: a row the user cancelled meanwhile runs `cancelling()` in the same
+ * pickup, which sends the Durable Object the cancel again (so a failed direct call from the server is retried here).
+ *
+ * No real Redis / DB / ingest Worker: every dependency is a mock.
+ */
+
+import { vi, describe, it, expect, beforeEach } from "vitest";
+
+const h = vi.hoisted(() => ({
+  keys: new Map<string, string>([["DEEPSEEK_API_KEY", "ds-key"]]),
+  findById: vi.fn(),
+  transition: vi.fn(),
+  recordSteps: vi.fn(),
+  move: vi.fn(),
+  messagesPlan: vi.fn(),
+  readWebAnimationJob: vi.fn(),
+  submitWebAnimationJob: vi.fn(),
+  cancelWebAnimationJob: vi.fn(),
+}));
+
+/** One poll interval, the same in every config the code may read it from. */
+const POLL = 5_000;
+const LEAD = 60_000;
+
+vi.mock("@breatic/core", () => ({
+  db: {},
+  getMiniToolsConfig: vi.fn(() => ({})),
+  getStorageAdapter: vi.fn(),
+  getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: POLL })),
+  getNodeTaskConfig: vi.fn(() => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD, cost_wait_grace_ms: 120_000 })),
+  getTimelineConfig: () => ({
+    web_animation: {
+      viewports: { "16:9": { width: 1920, height: 1080 }, "9:16": { width: 1080, height: 1920 }, "1:1": { width: 1080, height: 1080 } },
+      model: "deepseek/deepseek-v4.1-flash-1017",
+      max_tokens: 32_000,
+      call_timeout_ms: 300_000,
+      max_package_bytes: 5_000_000,
+      font_set_version: 3,
+      poll_interval_ms: POLL,
+    },
+  }),
+  timelineExecutionRepo: { findById: h.findById, transition: h.transition, recordSteps: h.recordSteps },
+  env: { PROVIDER_KEY_SEAL_SECRET: "seal-secret-at-least-32-bytes-long-xxxxx", INGEST_BASE_URL: "http://ingest.test", INGEST_SHARED_SECRET: "s" },
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+vi.mock("@breatic/domain", () => ({
+  containerCostUsd: vi.fn(),
+  createUsageRecorder: vi.fn(),
+  creditLotService: {},
+  handOffLookups: vi.fn(),
+  provider: () => ({ llm: { messagesPlan: h.messagesPlan }, keyOf: (keyEnv: string) => h.keys.get(keyEnv) }),
+  sumCreditsByOperationKeys: vi.fn(),
+  timelineOperationKey: (executionId: string) => `timeline:${executionId}`,
+  toChargeCredits: (credits: number) => credits,
+  webAnimationSourceRepo: {},
+  // Moved here from the worker (design 4.8); the worker module keeps the same mock below until it is gone.
+  cancelWebAnimationJob: h.cancelWebAnimationJob,
+}));
+vi.mock("@worker/handlers/timeline/timeline-transition.js", () => ({ move: h.move }));
+vi.mock("@worker/handlers/timeline/web-animation-ingest.js", () => ({
+  readWebAnimationJob: h.readWebAnimationJob,
+  submitWebAnimationJob: h.submitWebAnimationJob,
+  cancelWebAnimationJob: h.cancelWebAnimationJob,
+}));
+
+import type { Job } from "bullmq";
+
+import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
+
+const NOW = 1_700_000_000_000;
+const DEADLINE = NOW + 7_200_000;
+/** The container path's deadline: the job's own plus two polls for its last report. */
+const ENDS_AT = DEADLINE + 2 * POLL;
+const FINAL_CHECK = ENDS_AT - LEAD;
+const EXECUTION_ID = "0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e0f";
+const PLAN = {
+  model: "deepseek/deepseek-v4.1-flash-1017",
+  candidates: [
+    { upstream: "deepseek", kind: "anthropic", baseUrl: "https://api.deepseek.com/anthropic", vendorModel: "deepseek-v4.1-flash", keyEnv: "DEEPSEEK_API_KEY" },
+  ],
+};
+
+/** A queued execution the user just created. */
+const QUEUED = {
+  id: EXECUTION_ID,
+  projectId: "0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e01",
+  spaceId: "0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e02",
+  actorUserId: "0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e03",
+  status: "queued",
+  phase: null,
+  attempt: 0,
+  fence: 1,
+  deadlineAt: new Date(DEADLINE).toISOString(),
+  steps: [] as unknown[],
+  input: { prompt: "A red square slides in", engine: "deepseek", aspect: "16:9", durationSeconds: 4, fps: { num: 24, den: 1 } },
+};
+
+/**
+ * A report of a job that has not ended.
+ * @param over - What differs.
+ * @returns The report.
+ */
+function runningReport(over: Record<string, unknown> = {}): Record<string, unknown> {
+  return { state: "running", phase: null, steps: [], calls: [], container: null, outputs: [], failureReason: null, ...over };
+}
+
+/**
+ * The execution's job as the timeline queue hands it over.
+ * @returns The job.
+ */
+function jobOf(): Job & { moveToDelayed: ReturnType<typeof vi.fn> } {
+  return {
+    id: EXECUTION_ID,
+    data: { executionId: EXECUTION_ID },
+    moveToDelayed: vi.fn(),
+    extendLock: async () => 1,
+  } as unknown as Job & { moveToDelayed: ReturnType<typeof vi.fn> };
+}
+
+/**
+ * The job step the first pickup writes, captured from a first pickup so it holds whatever that pickup submits.
+ * @returns The stored step.
+ */
+async function firstStep(): Promise<Record<string, unknown>> {
+  h.findById.mockResolvedValue(QUEUED);
+  h.readWebAnimationJob.mockResolvedValueOnce({ kind: "missing" });
+  h.submitWebAnimationJob.mockResolvedValueOnce({ kind: "report", report: runningReport() });
+  await runTimelineExecution(jobOf(), "lock").catch(() => undefined);
+  const [{ steps }] = h.recordSteps.mock.calls[0]! as [{ steps: Array<Record<string, unknown>> }];
+  vi.clearAllMocks();
+  return steps[0]!;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(Date, "now").mockReturnValue(NOW);
+  h.move.mockImplementation(async (row: Record<string, unknown>, event: { type: string; phase?: string }) => ({
+    applied: true,
+    row: { ...row, status: event.type === "claim" ? "running" : row.status, ...(event.phase !== undefined && { phase: event.phase }) },
+  }));
+  h.recordSteps.mockResolvedValue(true);
+  h.messagesPlan.mockReturnValue(PLAN);
+});
+
+describe("a web-animation execution waiting on its job", () => {
+  it("submits the job naming the execution's own timeline job as its waiter", async () => {
+    h.findById.mockResolvedValue(QUEUED);
+    h.readWebAnimationJob.mockResolvedValueOnce({ kind: "missing" });
+    h.submitWebAnimationJob.mockResolvedValueOnce({ kind: "report", report: runningReport() });
+
+    await runTimelineExecution(jobOf(), "lock").catch(() => undefined);
+
+    expect(h.submitWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.submitWebAnimationJob.mock.calls[0]![0]).toMatchObject({ waiter: { queue: "timeline", jobId: EXECUTION_ID } });
+  });
+
+  it("sleeps an accepted job until the final check before its deadline and grace", async () => {
+    h.findById.mockResolvedValue(QUEUED);
+    h.readWebAnimationJob.mockResolvedValueOnce({ kind: "missing" });
+    h.submitWebAnimationJob.mockResolvedValueOnce({ kind: "report", report: runningReport() });
+    const job = jobOf();
+
+    await runTimelineExecution(job, "lock").catch(() => undefined);
+
+    expect(job.moveToDelayed).toHaveBeenCalledWith(FINAL_CHECK, "lock");
+  });
+
+  // A progress message wakes the job: it reads the report once, writes what changed and sleeps again.
+  it("reads a running job once when woken, writes its steps and phase, and sleeps until the final check", async () => {
+    const step = await firstStep();
+    const running = { ...QUEUED, status: "running", steps: [step] };
+    h.findById.mockResolvedValue(running);
+    h.transition.mockResolvedValue({ applied: true, row: running });
+    h.readWebAnimationJob.mockResolvedValueOnce({ kind: "report", report: runningReport({ phase: "writing", steps: [{ tool: "write" }] }) });
+    const job = jobOf();
+
+    await runTimelineExecution(job, "lock").catch(() => undefined);
+
+    expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.recordSteps).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID, steps: [step, { tool: "write" }] }));
+    expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), expect.objectContaining({ type: "progress", phase: "writing" }));
+    expect(job.moveToDelayed).toHaveBeenCalledWith(FINAL_CHECK, "lock");
+  });
+
+  // The user cancelled between this pickup's read and its sleep: the cancel goes out now, not at the final check.
+  it("re-reads its row before sleeping and, finding it cancelling, sends the cancel in the same pickup", async () => {
+    const step = await firstStep();
+    const running = { ...QUEUED, status: "running", steps: [step] };
+    h.findById.mockResolvedValueOnce(running).mockResolvedValue({ ...running, status: "cancelling" });
+    h.transition.mockResolvedValue({ applied: true, row: running });
+    h.readWebAnimationJob.mockResolvedValueOnce({ kind: "report", report: runningReport() });
+    h.cancelWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
+
+    await runTimelineExecution(jobOf(), "lock").catch(() => undefined);
+
+    expect(h.findById).toHaveBeenCalledTimes(2);
+    expect(h.cancelWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.cancelWebAnimationJob).toHaveBeenCalledWith(`timeline:${EXECUTION_ID}`, { deadlineAt: DEADLINE }, ENDS_AT);
+  });
+
+  // The Durable Object took the cancel and writes a message when the job ends; nothing is learned by asking sooner.
+  it("sleeps a cancelling execution whose job is still stopping until the final check", async () => {
+    const step = await firstStep();
+    const cancelling = { ...QUEUED, status: "cancelling", steps: [step] };
+    h.findById.mockResolvedValue(cancelling);
+    h.cancelWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
+    const job = jobOf();
+
+    await runTimelineExecution(job, "lock").catch(() => undefined);
+
+    expect(h.cancelWebAnimationJob).toHaveBeenCalledOnce();
+    expect(job.moveToDelayed).toHaveBeenCalledWith(FINAL_CHECK, "lock");
+  });
+});

@@ -1,0 +1,428 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * Exactly once for a model run on Cloudflare (#1532 design 5.5 F4, 5.8 F7; acceptance item 7), as a property over
+ * every way the completion messages and the timer can reach the task: the result and cost messages delivered late,
+ * twice, out of order (a later-written result message overwriting the cost message, as two pulling processes can),
+ * while the instance still runs, or from an older instance id; a grant store that fails once before the instance
+ * starts (a retryable failure the queue retries); and a finished job delivered again. Whatever happens, the output
+ * grant is opened once, one instance is started, only the grant's key is ever registered, the task is charged once
+ * (the known dollars plus what the lookup found, or the known part alone when the cost window and its grace ran out),
+ * the node never sees anything but a done result, and once the messages are all delivered the task always finishes.
+ *
+ * The task row, the ingest Worker's instance and the registration are fakes that keep state the way the repository's
+ * compare-and-set writes, the Workflows instance and the idempotent registration do. No real Redis / DB.
+ */
+
+import { createHash } from "node:crypto";
+
+import { vi, describe, it, expect, beforeEach } from "vitest";
+import fc from "fast-check";
+
+type Phase = "running" | "result" | "cost" | "terminated";
+
+const h = vi.hoisted(() => {
+  const state = {
+    now: 0,
+    delayedTo: 0,
+    row: null as unknown as {
+      status: string;
+      billedAt: Date | null;
+      billedCredits: number | null;
+      result: Record<string, unknown> | null;
+      durationMs: number | null;
+      createdAt: Date;
+    },
+    charges: [] as number[],
+    grantsOpened: 0,
+    failOpenOnce: false,
+    pending: false,
+    instances: new Map<string, { phase: Phase }>(),
+    instancesStarted: 0,
+    registered: new Set<string>(),
+    registeredKeys: [] as string[],
+    nodeOutcomes: [] as string[],
+    settledFailures: 0,
+    messages: { result: null as Record<string, unknown> | null, cost: null as Record<string, unknown> | null },
+  };
+  return { state };
+});
+
+vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: async () => DEADLINE }));
+vi.mock("@worker/handlers/model-task.js", () => ({
+  launchSpecFor: async () => ({ spec: { plan: "nano-banana-2@fal" }, sealedKeys: "sealed" }),
+}));
+vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
+  createAiInstance: async (params: { instanceId: string }) => {
+    // A second create under the same id is the platform's 10405: the first instance stands.
+    if (h.state.instances.has(params.instanceId)) return;
+    h.state.instances.set(params.instanceId, { phase: "running" });
+    h.state.instancesStarted += 1;
+  },
+  readAiInstance: async (instanceId: string) => {
+    const instance = h.state.instances.get(instanceId);
+    if (instance === undefined) return null;
+    if (instance.phase === "terminated") return { status: "terminated" };
+    if (instance.phase === "cost") return { status: "complete", output: h.state.messages.cost };
+    // With a pending cost the instance goes on to look it up after writing its result.
+    if (instance.phase === "result" && !h.state.pending) return { status: "complete", output: h.state.messages.result };
+    return { status: "running" };
+  },
+  restartAiInstance: async () => undefined,
+  terminateAiInstance: async (instanceId: string) => {
+    const instance = h.state.instances.get(instanceId);
+    // Terminating an instance that already ended is the platform's error, which the route answers 200: nothing changes.
+    if (instance !== undefined && instance.phase !== "cost" && !(instance.phase === "result" && !h.state.pending)) {
+      instance.phase = "terminated";
+    }
+  },
+}));
+vi.mock("@breatic/core", () => ({
+  runWithConsent: (_consent: unknown, fn: () => unknown) => fn(),
+  reportCollaboratorFirstAction: vi.fn(async () => undefined),
+  serverAnalyticsWanted: vi.fn(() => false),
+  trackServerEvent: vi.fn(),
+  projectsRepo: { findOwnerStudioId: vi.fn(async () => undefined) },
+  getStreamRedis: vi.fn(() => ({})),
+  getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: 3_000 })),
+  getAgentConfig: vi.fn(() => ({})),
+  getNodeTaskConfig: () => ({ cost_wait_delay_ms: 1_000, cost_wait_attempts: 3, final_check_lead_ms: 60_000, cost_wait_grace_ms: 120_000 }),
+  projectActivitiesRepo: { insertGenerationFailedIfAbsent: vi.fn(async () => null), upsertGenerationSucceeded: vi.fn(async () => "activity-1") },
+  publishActivityNew: vi.fn(),
+  getStorageAdapter: vi.fn(async () => ({ keyFromUrl: () => null })),
+  getUnderstandConfig: vi.fn(() => ({})),
+  env: { CREDIT_MULTIPLIER: 1 },
+  NotFoundError: class extends Error {},
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+vi.mock("@breatic/domain", async () => ({
+  failureOutcome: (await import("@domain/node-task/failure-outcome.js")).failureOutcome,
+  taskService: {
+    getByIdInternal: vi.fn(async () => ({ ...h.state.row, userId: "user-1", providerResultUrl: null })),
+    markRunning: vi.fn(async () => new Date(h.state.now - 4_000)),
+    markCompleted: vi.fn(async (_taskId: string, result: Record<string, unknown>) => {
+      if (h.state.row.billedAt !== null || (h.state.row.result !== null && "costWait" in h.state.row.result)) return false;
+      h.state.row = { ...h.state.row, status: "completed", result };
+      return true;
+    }),
+    markCompletedAndBill: vi.fn(async (_taskId: string, result: Record<string, unknown>, credits: number) => {
+      if (h.state.row.billedAt !== null) return false;
+      h.state.row = { ...h.state.row, status: "completed", result, billedAt: new Date(h.state.now), billedCredits: credits };
+      h.state.charges.push(credits);
+      return true;
+    }),
+    markBilledAndCharge: vi.fn(async (_taskId: string, credits: number) => {
+      if (h.state.row.billedAt !== null) return false;
+      h.state.row = { ...h.state.row, billedAt: new Date(h.state.now), billedCredits: credits };
+      h.state.charges.push(credits);
+      return true;
+    }),
+    markFailed: vi.fn(async (_taskId: string, _error: string, options?: { settles?: boolean }) => {
+      // As `updateTaskStatus`: only a task waiting on its cost is left alone.
+      if (h.state.row.result !== null && "costWait" in h.state.row.result) return false;
+      h.state.row = {
+        ...h.state.row,
+        status: "failed",
+        result: { ...(h.state.row.result ?? {}), ...(options?.settles === true && { settledAt: new Date(h.state.now).toISOString() }) },
+      };
+      if (options?.settles === true) h.state.settledFailures += 1;
+      return true;
+    }),
+    recordProviderResult: vi.fn(),
+  },
+  taskRepo: {
+    recordCallbackMode: vi.fn(async (_taskId: string, outputGrants: unknown[]) => {
+      h.state.row = { ...h.state.row, result: { ...(h.state.row.result ?? {}), callbackMode: true, outputGrants } };
+    }),
+    updateCostWait: vi.fn(async (_taskId: string, result: Record<string, unknown>) => {
+      if (h.state.row.billedAt !== null) return false;
+      h.state.row = { ...h.state.row, result };
+      return true;
+    }),
+    clearSending: vi.fn(),
+  },
+  upstreamStepRepo: { failOpenSteps: vi.fn() },
+  upstreamCloneRepo: { recordClone: vi.fn(), retireClone: vi.fn(), liveClonesFor: vi.fn(async () => []) },
+  assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
+  creditLotService: {
+    settleCharge: vi.fn(async () => ({ billed: true, charged: "0", shortfall: "0", studioId: "studio-1", lotIds: [] })),
+    pendingChargeRequestId: vi.fn(async () => "req-1"),
+  },
+  creditHoldService: { extendHold: vi.fn(async () => undefined), releaseHold: vi.fn(async () => undefined) },
+  creditsForUsd: (await import("@domain/credit/usage-cost.js")).creditsForUsd,
+  toChargeCredits: (await import("@domain/credit/credit-math.js")).toChargeCredits,
+  provider: () => ({
+    cost: {
+      lookup: async () => {
+        throw new Error("a callback-mode task never looks its cost up itself");
+      },
+    },
+  }),
+  modelCatalog: { getModelCatalog: () => ({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
+  nodeHistoryService: {
+    recordGenerationFailure: vi.fn(async () => ({ id: "history-f" })),
+    recordGenerationSuccess: vi.fn(async () => ({ id: "history-1" })),
+    updateGenerationCredits: vi.fn(async () => undefined),
+  },
+  settleTaskForNode: vi.fn(async (_redis: unknown, _doc: string, ending: { outcome: string }) => {
+    h.state.nodeOutcomes.push(ending.outcome);
+  }),
+  sceneTaskService: {},
+  createUsageRecorder: vi.fn(() => ({ recordLookedUpCall: vi.fn(), settle: async () => 0 })),
+  openAigcOutputs: vi.fn(async () => {
+    if (h.state.failOpenOnce) {
+      h.state.failOpenOnce = false;
+      throw new Error("grant store down");
+    }
+    h.state.grantsOpened += 1;
+    return [GRANT];
+  }),
+  settleMeasuredUpload: vi.fn(async (input: { storageKey: string }) => {
+    h.state.registeredKeys.push(input.storageKey);
+    const already = h.state.registered.has(input.storageKey);
+    h.state.registered.add(input.storageKey);
+    return {
+      outcome: {
+        status: already ? "already_registered" : "registered",
+        assetId: "asset-1",
+        fileUrl: `https://cdn.test/${input.storageKey}`,
+        kind: "image",
+        coverUrl: null,
+        ownRow: true,
+        width: 640,
+        height: 480,
+        durationSeconds: null,
+        mimeType: "image/png",
+        sizeBytes: 2048,
+      },
+    };
+  }),
+  MediaUnavailable: class MediaUnavailable extends Error {},
+  UnderstandRefused: class UnderstandRefused extends Error {},
+  UNDERSTAND_PINS: {},
+}));
+
+import { DelayedError, type Job } from "bullmq";
+
+import { toChargeCredits } from "@domain/credit/credit-math.js";
+import { creditsForUsd } from "@domain/credit/usage-cost.js";
+import { runTask } from "@worker/handlers/dispatch.js";
+
+const NOW = 1_700_000_000_000;
+const DEADLINE = NOW + 7_200_000;
+const TASK_ID = "task-1";
+const AI_ID = `ai_${createHash("sha256").update(TASK_ID, "utf8").digest("hex").slice(0, 40)}`;
+const GRANT = { storageKey: "1756555200000_out-1.png", contentType: "image/png" };
+const ATTEMPTS = 3;
+const REPORT = {
+  storageKey: GRANT.storageKey,
+  sha256: "a".repeat(64),
+  sizeBytes: 2048,
+  contentType: "image/png",
+  width: 640,
+  height: 480,
+  durationSeconds: null,
+  cover: null,
+  upright: null,
+};
+
+/** One thing that happens to the task. */
+type Op =
+  | { kind: "advance" }
+  | { kind: "timer"; after: number }
+  | { kind: "deliver"; message: "result" | "cost" | "stale" }
+  | { kind: "redeliver" };
+
+/** The job as the queue holds it between pickups. */
+interface QueuedJob {
+  data: Record<string, unknown>;
+  attemptsMade: number;
+  state: "delayed" | "waiting" | "completed" | "failed";
+}
+
+/**
+ * The job object one pickup is handed.
+ * @param queued - The queued job.
+ * @returns The job.
+ */
+function jobOf(queued: QueuedJob): Job {
+  return {
+    id: "job-1",
+    attemptsMade: queued.attemptsMade,
+    stalledCounter: 0,
+    opts: { attempts: ATTEMPTS },
+    moveToDelayed: async (until: number) => {
+      h.state.delayedTo = until;
+    },
+    updateData: async (data: Record<string, unknown>) => {
+      queued.data = data;
+    },
+    extendLock: async () => 1,
+    data: queued.data,
+  } as unknown as Job;
+}
+
+/**
+ * Pick the job up once, as a worker would, and file how the pickup ended.
+ * @param queued - The queued job.
+ */
+async function pickUp(queued: QueuedJob): Promise<void> {
+  try {
+    await runTask(jobOf(queued), "lock");
+    queued.state = "completed";
+  } catch (err) {
+    if (err instanceof DelayedError) {
+      queued.state = "delayed";
+      return;
+    }
+    queued.attemptsMade += 1;
+    queued.state = queued.attemptsMade >= ATTEMPTS ? "failed" : "waiting";
+  }
+}
+
+/**
+ * The instance moves one step on: it writes its result message, then, with a pending cost, its cost message.
+ * @param pending - Whether the run has a cost to look up.
+ * @param known - The dollars known when it finished.
+ * @param found - The dollars its lookup finds.
+ */
+function advance(pending: boolean, known: number, found: number): void {
+  const instance = h.state.instances.get(AI_ID);
+  if (instance === undefined || instance.phase === "terminated") return;
+  const result = {
+    kind: "aigc_result",
+    waiter: { queue: "tasks", jobId: "job-1" },
+    objectId: TASK_ID,
+    source: AI_ID,
+    status: "done",
+    outputs: [REPORT],
+    costs: [{ state: "known", usd: known, source: "reported" }],
+    passedOverCosts: [],
+    pending: pending ? [{ state: "pending", lookup: { upstream: "fal", requestId: "r-1" } }] : [],
+    servedBy: "fal",
+    clones: [],
+    retiredClones: [],
+    warnings: [],
+  };
+  if (instance.phase === "running") {
+    instance.phase = "result";
+    h.state.messages.result = result;
+  } else if (instance.phase === "result" && pending) {
+    instance.phase = "cost";
+    h.state.messages.cost = { ...result, kind: "aigc_cost", lookedUpCosts: [{ state: "known", usd: found, source: "billing" }] };
+  }
+}
+
+/**
+ * Hand the task a message the way the pull loop does: only to a job sleeping in the delayed set.
+ * @param queued - The queued job.
+ * @param message - The message.
+ * @returns Whether the job was woken.
+ */
+function wake(queued: QueuedJob, message: Record<string, unknown>): boolean {
+  if (queued.state !== "delayed") return false;
+  queued.data = { ...queued.data, callbackMessage: message };
+  return true;
+}
+
+const usd = fc.integer({ min: 0, max: 3_000 }).map((micro) => micro / 1_000_000);
+const op: fc.Arbitrary<Op> = fc.oneof(
+  fc.constant<Op>({ kind: "advance" }),
+  fc.integer({ min: 0, max: 200_000 }).map<Op>((after) => ({ kind: "timer", after })),
+  fc.constantFrom<"result" | "cost" | "stale">("result", "cost", "stale").map<Op>((message) => ({ kind: "deliver", message })),
+  fc.constant<Op>({ kind: "redeliver" }),
+);
+
+beforeEach(() => {
+  vi.spyOn(Date, "now").mockImplementation(() => h.state.now);
+});
+
+describe("a model run on Cloudflare, however its messages arrive", () => {
+  it("opens its grant once, starts one instance, registers only its grant, charges once and always finishes", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        usd,
+        usd,
+        fc.boolean(),
+        fc.boolean(),
+        fc.array(op, { maxLength: 14 }),
+        async (known, found, pending, failOpenOnce, ops) => {
+          h.state.now = NOW;
+          h.state.delayedTo = 0;
+          h.state.row = { status: "running", billedAt: null, billedCredits: null, result: null, durationMs: null, createdAt: new Date(NOW - 1_000) };
+          h.state.charges = [];
+          h.state.grantsOpened = 0;
+          h.state.failOpenOnce = failOpenOnce;
+          h.state.pending = pending;
+          h.state.instances = new Map();
+          h.state.instancesStarted = 0;
+          h.state.registered = new Set();
+          h.state.registeredKeys = [];
+          h.state.nodeOutcomes = [];
+          h.state.settledFailures = 0;
+          h.state.messages = { result: null, cost: null };
+          const queued: QueuedJob = {
+            data: {
+              taskId: TASK_ID,
+              taskType: "image",
+              userId: "user-1",
+              projectId: "proj-1",
+              spaceId: "space-1",
+              params: { prompt: "a cat" },
+              model: "nano-banana-2",
+              targetNodeIds: ["node-1"],
+              mode: "append",
+            },
+            attemptsMade: 0,
+            state: "waiting",
+          };
+
+          await pickUp(queued);
+          for (const step of ops) {
+            if (step.kind === "advance") {
+              advance(pending, known, found);
+            } else if (step.kind === "timer") {
+              h.state.now += step.after;
+              if ((queued.state === "delayed" && h.state.now >= h.state.delayedTo) || queued.state === "waiting") await pickUp(queued);
+            } else if (step.kind === "redeliver") {
+              await pickUp(queued);
+            } else {
+              const written = h.state.messages.result;
+              const message = step.message === "stale"
+                ? written === null ? null : { ...written, source: `ai_${"0".repeat(40)}` }
+                : h.state.messages[step.message];
+              if (message !== null && wake(queued, message)) await pickUp(queued);
+            }
+          }
+          // Drain: the instance finishes, its last message is delivered, and the timer runs out the job.
+          for (let round = 0; round < 40 && queued.state !== "completed" && queued.state !== "failed"; round += 1) {
+            advance(pending, known, found);
+            advance(pending, known, found);
+            const last = h.state.messages.cost ?? h.state.messages.result;
+            if (last !== null && wake(queued, last)) {
+              await pickUp(queued);
+              continue;
+            }
+            if (queued.state === "delayed") h.state.now = Math.max(h.state.now, h.state.delayedTo);
+            await pickUp(queued);
+          }
+
+          const knownCredits = creditsForUsd(known, 1);
+          const full = toChargeCredits(knownCredits + (pending ? creditsForUsd(found, 1) : 0));
+          const knownOnly = toChargeCredits(knownCredits);
+          expect(h.state.grantsOpened).toBe(1);
+          expect(h.state.instancesStarted).toBe(1);
+          expect(new Set(h.state.registeredKeys)).toEqual(new Set([GRANT.storageKey]));
+          expect(h.state.charges).toHaveLength(1);
+          expect([full, knownOnly]).toContain(h.state.charges[0]);
+          expect(h.state.settledFailures).toBe(0);
+          expect(h.state.nodeOutcomes.every((outcome) => outcome === "done")).toBe(true);
+          expect(queued.state).toBe("completed");
+          expect(h.state.row.status).toBe("completed");
+        },
+      ),
+      { numRuns: 200 },
+    );
+  });
+});

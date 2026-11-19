@@ -1,0 +1,313 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * What the worker service's pull loop does with one completion message
+ * (breatic#1532 design 4.2, F4, F5).
+ *
+ * A wake message names the job waiting on it (`{queue, jobId}`): the job is
+ * promoted out of the delayed set, an AIGC message is first written into the
+ * job's data as `callbackMessage`, and a job that is not delayed yet has the
+ * message retried. An upload-finished, fetch-finished or media-info message is
+ * registered directly through the domain's `settleMeasuredUpload`. A message
+ * that cannot be processed because the database or Redis failed is not
+ * acknowledged; one that names no recognisable waiter is acknowledged and
+ * logged.
+ */
+
+import { createHash } from "node:crypto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const h = vi.hoisted(() => ({
+  settleMeasuredUpload: vi.fn(),
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+}));
+
+/** The pull-loop figures `config/worker.yaml` gives (design 4.4). */
+const PULL = {
+  wait_ms: 20_000,
+  batch_size: 10,
+  visibility_timeout_ms: 60_000,
+  wake_retry_delay_ms: 1_000,
+  error_backoff_ms: 5_000,
+};
+
+vi.mock("@breatic/core", () => ({
+  logger: { info: h.info, warn: h.warn, error: h.error, debug: vi.fn() },
+  env: { INGEST_BASE_URL: "https://ingest.example", INGEST_SHARED_SECRET: "secret" },
+  getWorkerConfig: () => ({ poll_interval: 3_000, completion_pull: PULL }),
+}));
+vi.mock("@breatic/domain", () => ({
+  uploadFinishService: { settleMeasuredUpload: h.settleMeasuredUpload },
+  settleMeasuredUpload: h.settleMeasuredUpload,
+  INGEST_SIDE_EFFECT_EVENTS: {},
+  urlIngestFailureLevel: () => "info",
+}));
+
+const { routeCompletion } = await import("@worker/completions/route-completion.js");
+
+const KEY = "image/2026-11-19/1_00000000-0000-4000-8000-000000000001.png";
+const TASK = "11111111-1111-4111-8111-111111111111";
+const OTHER_TASK = "22222222-2222-4222-8222-222222222222";
+
+/**
+ * The id a Workflows instance gets from its key (design 4.8).
+ * @param prefix - The instance kind.
+ * @param key - The task id or storage key.
+ * @returns The instance id.
+ */
+function instanceId(prefix: string, key: string): string {
+  return `${prefix}_${createHash("sha256").update(key, "utf8").digest("hex").slice(0, 40)}`;
+}
+
+const REPORT = {
+  storageKey: KEY,
+  sha256: "a".repeat(64),
+  sizeBytes: 1_000,
+  contentType: "image/png",
+  width: 10,
+  height: 20,
+};
+
+const MINI_TOOL = {
+  kind: "mini_tool",
+  waiter: { queue: "tasks", jobId: "job-1" },
+  objectId: TASK,
+  source: "do-mini-tool-1",
+  status: "done",
+};
+
+const WEB_ANIMATION = {
+  kind: "web_animation",
+  waiter: { queue: "timeline", jobId: "exec-1" },
+  objectId: "exec-1",
+  source: "do-web-animation-1",
+  status: "progress",
+};
+
+const AIGC_RESULT = {
+  kind: "aigc_result",
+  waiter: { queue: "tasks", jobId: "job-2" },
+  objectId: TASK,
+  source: instanceId("ai", TASK),
+  status: "done",
+  outputs: [REPORT],
+  costs: [],
+  passedOverCosts: [],
+  pending: [],
+  servedBy: "fal",
+  clones: [],
+  retiredClones: [],
+  warnings: [],
+};
+
+const UPLOAD_FINISHED = {
+  kind: "upload_finished",
+  objectId: KEY,
+  source: instanceId("up", KEY),
+  status: "done",
+  report: REPORT,
+};
+
+const MEDIA = { width: 640, height: 480, durationSeconds: null };
+
+/** A queued job as BullMQ hands it back. */
+interface FakeJob {
+  data: Record<string, unknown>;
+  getState: ReturnType<typeof vi.fn>;
+  updateData: ReturnType<typeof vi.fn>;
+  promote: ReturnType<typeof vi.fn>;
+}
+
+/**
+ * A queued job in one state.
+ * @param state - What `getState()` answers.
+ * @returns The job.
+ */
+function job(state: string): FakeJob {
+  return {
+    data: { taskId: TASK, type: "image" },
+    getState: vi.fn(async () => state),
+    updateData: vi.fn(async () => undefined),
+    promote: vi.fn(async () => undefined),
+  };
+}
+
+/**
+ * The queues the router finds jobs in.
+ * @param found - The job every lookup answers, or undefined for none.
+ * @returns The lookup.
+ */
+function queues(found: FakeJob | undefined): { getJob: ReturnType<typeof vi.fn> } {
+  return { getJob: vi.fn(async () => found) };
+}
+
+beforeEach(() => {
+  h.settleMeasuredUpload.mockReset().mockResolvedValue({ outcome: { status: "registered" } });
+  h.info.mockReset();
+  h.warn.mockReset();
+  h.error.mockReset();
+});
+
+describe("a wake message", () => {
+  it("promotes a delayed job named by its waiter and acknowledges", async () => {
+    const waiting = job("delayed");
+    const q = queues(waiting);
+
+    const decision = await routeCompletion(MINI_TOOL, q);
+
+    expect(q.getJob).toHaveBeenCalledWith("tasks", "job-1");
+    expect(waiting.promote).toHaveBeenCalledOnce();
+    expect(waiting.updateData).not.toHaveBeenCalled();
+    expect(decision).toEqual({ ack: true });
+  });
+
+  it("looks a web-animation job up on the timeline queue", async () => {
+    const waiting = job("delayed");
+    const q = queues(waiting);
+
+    await routeCompletion(WEB_ANIMATION, q);
+
+    expect(q.getJob).toHaveBeenCalledWith("timeline", "exec-1");
+    expect(waiting.promote).toHaveBeenCalledOnce();
+  });
+
+  it("writes an AIGC message into the job's data as callbackMessage before promoting it", async () => {
+    const waiting = job("delayed");
+
+    const decision = await routeCompletion(AIGC_RESULT, queues(waiting));
+
+    expect(waiting.updateData).toHaveBeenCalledExactlyOnceWith({ ...waiting.data, callbackMessage: AIGC_RESULT });
+    expect(waiting.promote).toHaveBeenCalledOnce();
+    expect(waiting.updateData.mock.invocationCallOrder[0]!).toBeLessThan(waiting.promote.mock.invocationCallOrder[0]!);
+    expect(decision).toEqual({ ack: true });
+  });
+
+  it("acknowledges an AIGC message from an instance other than the task's own without waking", async () => {
+    const waiting = job("delayed");
+
+    const decision = await routeCompletion({ ...AIGC_RESULT, source: instanceId("ai", OTHER_TASK) }, queues(waiting));
+
+    expect(waiting.updateData).not.toHaveBeenCalled();
+    expect(waiting.promote).not.toHaveBeenCalled();
+    expect(decision).toEqual({ ack: true });
+  });
+
+  it("acknowledges a message whose job is gone", async () => {
+    expect(await routeCompletion(MINI_TOOL, queues(undefined))).toEqual({ ack: true });
+  });
+
+  it.each(["waiting", "active"])("retries a message whose job is %s, after the wake retry delay", async (state) => {
+    const running = job(state);
+
+    const decision = await routeCompletion(MINI_TOOL, queues(running));
+
+    expect(running.promote).not.toHaveBeenCalled();
+    expect(decision).toEqual({ ack: false, delayMs: PULL.wake_retry_delay_ms });
+  });
+
+  it.each(["completed", "failed"])("acknowledges a message whose job is %s without promoting it", async (state) => {
+    const ended = job(state);
+
+    const decision = await routeCompletion(MINI_TOOL, queues(ended));
+
+    expect(ended.promote).not.toHaveBeenCalled();
+    expect(decision).toEqual({ ack: true });
+  });
+
+  it("retries a message whose promote threw", async () => {
+    const racing = job("delayed");
+    racing.promote.mockRejectedValue(new Error("Job is not in the delayed state"));
+
+    const decision = await routeCompletion(MINI_TOOL, queues(racing));
+
+    expect(decision).toEqual({ ack: false, delayMs: PULL.wake_retry_delay_ms });
+  });
+
+  it("does not acknowledge when Redis cannot be read, and logs it", async () => {
+    const q = { getJob: vi.fn(async () => { throw new Error("ECONNREFUSED"); }) };
+
+    const decision = await routeCompletion(MINI_TOOL, q);
+
+    expect(decision).toEqual({ ack: false, delayMs: PULL.error_backoff_ms });
+    expect(h.error).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a direct-registration message", () => {
+  it("registers an upload-finished report through settleMeasuredUpload without waking a job", async () => {
+    const q = queues(job("delayed"));
+
+    const decision = await routeCompletion(UPLOAD_FINISHED, q);
+
+    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "done", report: REPORT });
+    expect(q.getJob).not.toHaveBeenCalled();
+    expect(decision).toEqual({ ack: true });
+  });
+
+  it("registers a fetch-finished report the same way", async () => {
+    const fetched = { ...UPLOAD_FINISHED, kind: "fetch_finished", source: instanceId("ft", KEY) };
+
+    const decision = await routeCompletion(fetched, queues(undefined));
+
+    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "done", report: REPORT });
+    expect(decision).toEqual({ ack: true });
+  });
+
+  it("registers a media-info message's report together with its numbers", async () => {
+    const media = { ...UPLOAD_FINISHED, kind: "upload_media", media: MEDIA };
+
+    const decision = await routeCompletion(media, queues(undefined));
+
+    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({
+      storageKey: KEY,
+      status: "done",
+      report: REPORT,
+      media: MEDIA,
+    });
+    expect(decision).toEqual({ ack: true });
+  });
+
+  it.each(["refused", "failed"] as const)("voids the grant for a %s upload under its reason", async (status) => {
+    const { report: _report, ...rest } = UPLOAD_FINISHED;
+    const decision = await routeCompletion({ ...rest, status, reason: "unsupported_type" }, queues(undefined));
+
+    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({
+      storageKey: KEY,
+      status,
+      reason: "unsupported_type",
+    });
+    expect(decision).toEqual({ ack: true });
+  });
+
+  it("does not acknowledge when registration fails, and logs it", async () => {
+    h.settleMeasuredUpload.mockRejectedValue(new Error("db down"));
+
+    const decision = await routeCompletion(UPLOAD_FINISHED, queues(undefined));
+
+    expect(decision).toEqual({ ack: false, delayMs: PULL.error_backoff_ms });
+    expect(h.error).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a message the router cannot read", () => {
+  it("acknowledges a body that is no completion message and logs it once", async () => {
+    const decision = await routeCompletion({ hello: "world" }, queues(job("delayed")));
+
+    expect(decision).toEqual({ ack: true });
+    expect(h.warn.mock.calls.length + h.error.mock.calls.length).toBe(1);
+    expect(h.settleMeasuredUpload).not.toHaveBeenCalled();
+  });
+
+  it("acknowledges a wake message that names no waiter", async () => {
+    const { waiter: _waiter, ...noWaiter } = MINI_TOOL;
+    const q = queues(job("delayed"));
+
+    const decision = await routeCompletion(noWaiter, q);
+
+    expect(decision).toEqual({ ack: true });
+    expect(q.getJob).not.toHaveBeenCalled();
+  });
+});
