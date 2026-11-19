@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { verifyLongMediaJobRequest, type LongMediaJobRequest } from "@breatic/shared";
+import { completionWaiterSchema, verifyLongMediaJobRequest, type LongMediaJobRequest } from "@breatic/shared";
 import type { OutboundHandlerContext } from "@cloudflare/containers";
 
 import { fromOurBackend } from "@ingest/backend-secret.js";
@@ -83,16 +83,27 @@ const LONG_MEDIA_SEGMENT_PART_SIZE = 32 * 1024 * 1024;
  */
 export async function submitLongMediaJob(request: Request, env: LongMediaRoutesEnv): Promise<Response> {
   if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
+  const body: unknown = await request.json().catch(() => null);
+  if (typeof body !== "object" || body === null) return new Response("Invalid long media job", { status: 400 });
+  // Where its messages go travels beside the digested request: the same job
+  // under another waiter replays (#1532 design 4.2).
+  const { waiter: sentWaiter, retentionMs, ...payload } = body as Record<string, unknown>;
+  const waiter = completionWaiterSchema.safeParse(sentWaiter);
+  if (!waiter.success) return new Response("Invalid long media job: no waiter", { status: 400 });
   let job: LongMediaJobRequest;
   try {
-    job = await verifyLongMediaJobRequest(await request.json());
+    job = await verifyLongMediaJobRequest(payload);
   } catch {
     return new Response("Invalid long media job", { status: 400 });
   }
+  const delivery = {
+    waiter: waiter.data,
+    ...(typeof retentionMs === "number" && Number.isInteger(retentionMs) && retentionMs > 0 && { retentionMs }),
+  };
 
   try {
     const stub = env.LONG_MEDIA.get(env.LONG_MEDIA.idFromName(job.jobId));
-    const result = await stub.submit(job);
+    const result = await stub.submit(job, delivery);
     if (result.kind === "conflict") return new Response("Long media job id conflict", { status: 409 });
     if (result.kind === "expired") return new Response("Long media job expired", { status: 410 });
     if (result.kind === "cancelled") return new Response("Long media job was cancelled before submission", { status: 410 });
