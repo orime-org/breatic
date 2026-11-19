@@ -110,7 +110,8 @@ export function saveToStorageFor({ projectId, userId, waits }: { projectId: stri
       started = await backendUploadService.startUserLinkFetch(url, { projectId, actingUserId: userId }, wait.waiter);
     } catch (err) {
       wait.close();
-      logger.error({ err, projectId, userId, url }, "agent_save_failed");
+      // A save the turn stopped is no failure.
+      if (signal?.aborted !== true) logger.error({ err, projectId, userId, url }, "agent_save_failed");
       throw err;
     }
     const { storageKey, deadlineAt } = started;
@@ -131,7 +132,11 @@ export function saveToStorageFor({ projectId, userId, waits }: { projectId: stri
       const reason = result.refused?.reason ?? (outcome.status === "rejected" ? outcome.reason : outcome.status);
       // Only a refusal of the user's own link is the link's to answer for;
       // one on our side is a fault, told to the model as one.
-      logger[urlIngestFailureLevel(reason)]({ projectId, userId, url, reason }, "agent_save_failed");
+      const reported = result.refused?.contentType;
+      logger[urlIngestFailureLevel(reason)](
+        { projectId, userId, url, reason, ...(reported !== undefined && { reported }) },
+        "agent_save_failed",
+      );
       if (isUserLinkFault(reason)) throw new SaveRefused("link", reason);
       throw new Error(`The link could not be saved: ${reason}`);
     };
