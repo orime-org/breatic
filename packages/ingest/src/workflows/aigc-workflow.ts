@@ -57,6 +57,16 @@ export interface AigcParams {
   retentionMs?: number;
 }
 
+/** A stored output's cover frame, as a step's result carries it. */
+export interface AigcStoredCover {
+  storageKey: string;
+  sha256: string;
+  sizeBytes: number;
+  contentType: string;
+  width?: number | null;
+  height?: number | null;
+}
+
 /** One stored output's report. */
 export interface AigcStoredOutput {
   storageKey: string;
@@ -66,7 +76,7 @@ export interface AigcStoredOutput {
   width?: number | null;
   height?: number | null;
   durationSeconds?: number | null;
-  cover?: unknown;
+  cover?: AigcStoredCover | null;
 }
 
 /** What the provider's generation returns (design 4.9). */

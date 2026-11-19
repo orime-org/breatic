@@ -50,7 +50,7 @@ async function storedSong(): Promise<string> {
  * @returns The params.
  */
 function paramsFor(storageKey: string): PeaksParams {
-  return { storageKey, contentType: "audio/mpeg", deadlineAt: Date.now() + 7_200_000 } as PeaksParams;
+  return { storageKey, contentType: "audio/mpeg", deadlineAt: Date.now() + 7_200_000 };
 }
 
 beforeEach(() => {

@@ -137,13 +137,6 @@ interface ProviderSeen {
 type UpstreamOutput = { bytes: Uint8Array } | { url: string };
 
 /**
- * A storage report as a step result: `AigcStoredOutput` types `cover` as
- * `unknown`, which `step.do` refuses as not serializable, while what
- * `storeOutput` puts there is a plain record or null.
- */
-type StepStoredOutput = Omit<AigcStoredOutput, "cover"> & { cover?: Record<string, string | number | null> | null };
-
-/**
  * What #1564 asks of the provider step: output i goes to grant i, and outputs
  * past the last grant are dropped.
  * @param outputs - The outputs the upstream made, in its order.
@@ -183,7 +176,7 @@ function providerAnswering(options: {
       for (const [index, [output, target]] of pairs.entries()) {
         const report = await input.step.do(
           `store-output-${index}`,
-          () => input.storeOutput(output, target) as Promise<StepStoredOutput>,
+          () => input.storeOutput(output, target),
         );
         seen.stored.push(report);
         reports.push(report);
