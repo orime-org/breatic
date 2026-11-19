@@ -254,16 +254,9 @@ export function startWorker(): void {
   // Its own queue, because `runTask` is a generation: past the dispatch it
   // records a provider result, bills the studio and writes a generation
   // activity row whatever ran, and none of those belong to a pasted link.
-  //
-  // Delivered once. `attempts` bounds retries after a throw; a worker judged
-  // to have died is counted separately, and a re-run there is a second full
-  // transfer of what may be two gigabytes, against a grant the first run may
-  // already have settled.
-  const urlIngest = createWorker<UrlIngestJobData>(
-    "url-ingest",
-    runUrlIngest,
-    { maxStalledCount: 0 },
-  );
+  // A pickup creates or reads the ft_ instance under the key and sleeps, so a
+  // pickup that runs again meets the same instance.
+  const urlIngest = createWorker<UrlIngestJobData>("url-ingest", runUrlIngest);
 
   urlIngest.on("failed", (job, err) => {
     logger.error(
@@ -275,13 +268,10 @@ export function startWorker(): void {
     settleWhenStalled(job);
   });
 
-  // Finishing a browser upload (inner#1367 §4.2a). Delivered again after a
-  // process goes away: the Worker answers a repeat of the same upload from the
-  // object it already assembled, and registration answers a registered grant
-  // as already registered.
-  const uploadFinish = createWorker<UploadFinishJob>(UPLOAD_FINISH_QUEUE, (job) =>
-    runUploadFinish(job),
-  );
+  // Finishing a browser upload (inner#1367 §4.2a, #1532 design 4.6). A pickup
+  // creates or reads the up_ instance under the key and sleeps, so a pickup
+  // that runs again meets the same instance.
+  const uploadFinish = createWorker<UploadFinishJob>(UPLOAD_FINISH_QUEUE, runUploadFinish);
 
   uploadFinish.on("failed", (job, err) => {
     logger.error(

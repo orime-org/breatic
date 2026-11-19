@@ -10,11 +10,9 @@
  * the object, which is bounded by the upload's two hours and nothing shorter.
  */
 
-import { getWorkerConfig } from "@breatic/core";
 import {
   TRANSFER_MEDIA_TYPE,
   type IngestMeasurements,
-  type IngestRun,
   type MediaNumbers,
   type PartReceipt,
 } from "@breatic/shared";
@@ -22,7 +20,7 @@ import * as ingestReportService from "@domain/asset/ingest-report.service.js";
 import type { IngestReportOutcome } from "@domain/asset/ingest-report.service.js";
 import * as mediaReadService from "@domain/asset/media-read.service.js";
 import { fillMediaNumbers } from "@domain/asset/asset.repo.js";
-import { ingestRunFor } from "@domain/asset/asset.service.js";
+import { instanceRunFor, type InstanceRun } from "@domain/asset/asset.service.js";
 import {
   completeTransferGrant,
   findGrantByKey,
@@ -48,21 +46,20 @@ export interface UploadFinishJob {
 }
 
 /** What creating the up_ instance names besides the parts and the deadline. */
-export type UploadFinishRun = Omit<IngestRun, "deadlineAt"> & { deferMediaRead?: boolean; retentionMs?: number };
+export type UploadFinishRun = InstanceRun & { deferMediaRead: boolean };
 
 /**
- * What the up_ instance of one upload is handed (#1532 design 4.6): the cover
- * key and limits every finish names, whether the media read waits for a
- * second message, and how long its completion message is kept.
+ * What the up_ instance of one upload is handed (#1532 design 4.6): the run
+ * every instance names, and whether the media read waits for a second
+ * message.
  * @param storageKey - The object's key.
  * @param assetSource - What the grant says the upload is.
  * @returns The run.
  */
 export function uploadFinishRun(storageKey: string, assetSource: GrantAssetSource | null): UploadFinishRun {
-  const { deadlineAt: _deadlineAt, ...run } = ingestRunFor(storageKey, 0);
   // A transfer has no media to read, so it is never asked whether to.
   const deferMediaRead = assetSource === "transfer" ? true : !mediaReadService.readsMediaAtFinish(assetSource);
-  return { ...run, deferMediaRead, retentionMs: getWorkerConfig().completion_retention_ms };
+  return { ...instanceRunFor(storageKey), deferMediaRead };
 }
 
 /** How one finish ended, for the job to log. */

@@ -52,6 +52,7 @@ export interface CompletionPullLoop {
 function pause(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const timer = setTimeout(done, ms);
+    /** Resolve once, from whichever comes first. */
     function done(): void {
       clearTimeout(timer);
       signal.removeEventListener("abort", done);

@@ -68,6 +68,7 @@ export * as nodeHistoryRepo from "@domain/node-history/node-history.repo.js";
 
 // ── Asset (physical asset registry: within-studio dedup + attribution + usage) ──
 export * as assetService from "@domain/asset/asset.service.js";
+export type { InstanceRun } from "@domain/asset/asset.service.js";
 export * as assetRepo from "@domain/asset/asset.repo.js";
 export * as uploadGrantRepo from "@domain/asset/upload-grant.repo.js";
 export { materialFacts, type MaterialFacts, type MaterialTable } from "@domain/asset/material-facts.js";
@@ -81,6 +82,7 @@ export {
   type MeasuredUpload,
   type UploadFinishJob,
   type UploadFinishResult,
+  type UploadFinishRun,
 } from "@domain/asset/upload-finish.service.js";
 export * as uploadTicketService from "@domain/asset/upload-ticket.service.js";
 export * as backendUploadService from "@domain/asset/backend-upload.service.js";

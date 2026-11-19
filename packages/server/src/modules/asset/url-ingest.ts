@@ -21,7 +21,7 @@ import {
   getStorageConfig,
   logger,
 } from "@breatic/core";
-import { extFromUrl, ingestReportService, labelForUrl } from "@breatic/domain";
+import { assetService, extFromUrl, ingestReportService, labelForUrl } from "@breatic/domain";
 import { INGEST_NOT_STARTED } from "@breatic/shared";
 
 import { noteIngestSideEffects } from "@server/modules/asset/ingest-side-effects.js";
@@ -111,10 +111,9 @@ export async function startUrlIngest(request: UrlIngestRequest): Promise<OpenedU
         projectId,
         spaceId,
         ...(nodeId !== undefined && { nodeId }),
+        run: assetService.instanceRunFor(opened.key),
       },
-      // One delivery: a dead address stays dead, and the failure path voids
-      // the grant, which a second run would walk straight past.
-      { ...defaultJobOpts(), attempts: 1 },
+      defaultJobOpts(),
     );
   } catch (err) {
     // A node's row is already on every open canvas, and a body's block is

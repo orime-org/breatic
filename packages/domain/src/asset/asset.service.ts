@@ -40,6 +40,7 @@
 import {
   coverKeyFor,
   getStorageConfig,
+  getWorkerConfig,
   NotFoundError,
   projectsRepo,
 } from "@breatic/core";
@@ -244,4 +245,17 @@ export function mediaLimits(): MediaLimits {
  */
 export function ingestRunFor(storageKey: string, deadlineAt: number): IngestRun {
   return { coverKey: coverKeyFor(storageKey), deadlineAt, limits: mediaLimits() };
+}
+
+/** What an ingest Workflow instance is handed besides its deadline (#1532 design 4.6). */
+export type InstanceRun = Omit<IngestRun, "deadlineAt"> & { retentionMs: number };
+
+/**
+ * What the up_ or ft_ instance of one object is handed besides its deadline:
+ * the run, and how long its completion message is kept.
+ * @param storageKey - The object's key.
+ * @returns The run.
+ */
+export function instanceRunFor(storageKey: string): InstanceRun {
+  return { coverKey: coverKeyFor(storageKey), limits: mediaLimits(), retentionMs: getWorkerConfig().completion_retention_ms };
 }

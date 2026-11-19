@@ -23,7 +23,7 @@
  * second time.
  */
 
-import { budgetDeadlineFrom, env, getStorageConfig, getWorkerConfig, idleSocketDispatcher } from "@breatic/core";
+import { budgetDeadlineFrom, env, getStorageConfig, idleSocketDispatcher } from "@breatic/core";
 import {
   fetchUrlToIngest,
   finishUploadAtIngest,
@@ -39,7 +39,7 @@ import {
 } from "@breatic/shared";
 import { findGrantByKey } from "@domain/asset/upload-grant.repo.js";
 import { issueUploadGrant } from "@domain/asset/upload-grant.service.js";
-import { ingestRunFor } from "@domain/asset/asset.service.js";
+import { ingestRunFor, instanceRunFor } from "@domain/asset/asset.service.js";
 import {
   openSignedUpload,
   signTicketFor,
@@ -551,8 +551,8 @@ async function startLinkFetch(request: UploadTicketRequest, url: string, waiter:
     ticket: target.ticket,
     url,
     waiter,
-    retentionMs: getWorkerConfig().completion_retention_ms,
-    ...ingestRunFor(request.storageKey, request.deadlineAt),
+    deadlineAt: request.deadlineAt,
+    ...instanceRunFor(request.storageKey),
   });
 }
 
