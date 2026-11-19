@@ -149,6 +149,9 @@ import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-ex
 import { sweepTimelineExecutions } from "@worker/handlers/timeline/timeline-sweep.js";
 import { reportTimelineJobFailed } from "@worker/handlers/timeline/timeline-failed-job.js";
 import { sweepCreditCharges } from "@worker/handlers/credit-charge-sweep.js";
+import { startCompletionPullLoop } from "@worker/completions/pull-loop.js";
+import { routeCompletion, type WakeableJob } from "@worker/completions/route-completion.js";
+import { ackCompletionsAtIngest, pullCompletionsAtIngest } from "@breatic/shared";
 
 /** Cap graceful shutdown so a stuck drain can't hold the process. */
 const SHUTDOWN_DEADLINE_MS = 4000;
@@ -403,6 +406,21 @@ export function startWorker(): void {
     "BullMQ workers started",
   );
 
+  // The ingest Worker's completion messages (#1532 design 4.2): one loop per
+  // process, outside the queues. A message wakes the queue job its waiter
+  // names, or registers an upload or a pulled link.
+  const wakeable: Record<string, ReturnType<typeof createQueue>> = { tasks: tasksQueue, [TIMELINE_QUEUE]: timelineQueue };
+  const completionPull = startCompletionPullLoop({
+    client: {
+      pull: (request, signal) => pullCompletionsAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, request, signal),
+      ack: (request) => ackCompletionsAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, request),
+    },
+    route: (body) =>
+      routeCompletion(body, {
+        getJob: async (queue, jobId): Promise<WakeableJob | undefined> => wakeable[queue]?.getJob(jobId),
+      }),
+  });
+
   // Health probe - a load balancer or orchestrator replaces the
   // instance after N consecutive 503s when its Redis or Postgres pool
   // has drifted; single-host docker compose does not
@@ -437,6 +455,8 @@ export function startWorker(): void {
         void exitProcess(1);
       }
     },
+    // The pull loop's last success and last error; it is not a liveness check.
+    info: () => ({ completion_pull: completionPull.info() }),
     checks: [
       {
         name: "redis_general",
@@ -479,6 +499,7 @@ export function startWorker(): void {
     await runGracefulShutdown({
       releaseListenSocket: () => {},
       drains: [
+        () => completionPull.stop(),
         () => worker.close(),
         () => timelineWorker.close(),
         () => timelineSweep.close(),
