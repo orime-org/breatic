@@ -28,6 +28,7 @@ import {
   usageContextFor,
   type OpenDocument,
   type AgentMemory,
+  type CompletionWaits,
   type ProjectRecords,
   type ReadPages,
   type SaveToStorage,
@@ -49,6 +50,7 @@ type UsageRecorder = Parameters<typeof usageContextFor>[1];
  * @param turn.records - The user's records this turn may read (inner#1469).
  * @param turn.memory - The user's memory this turn may write and read (#1363).
  * @param turn.readPages - How this turn's page reads are rate limited and sent (inner#1664).
+ * @param turn.completionWaits - The process inbox a long-media job's messages wake this turn through (#1532).
  * @returns The context, by tool name.
  * @throws {never} Never.
  */
@@ -64,6 +66,7 @@ export function turnToolsContext(
     records: ProjectRecords;
     memory: AgentMemory;
     readPages: ReadPages;
+    completionWaits: CompletionWaits;
   },
 ): Record<string, Record<string, unknown>> {
   const context: Record<string, Record<string, unknown>> = { ...usageContextFor(tools, usage) };
@@ -77,6 +80,7 @@ export function turnToolsContext(
       ...(turn.projectId ? { projectId: turn.projectId } : {}),
       ...(turn.actorUserId ? { actorUserId: turn.actorUserId } : {}),
       resolveCanonicalMediaSource: (url: string) => canonicalMediaSourceFor(url, turn.studioId),
+      completionWaits: turn.completionWaits,
     };
   }
   if (context[PROPOSE_CANVAS_ACTION]) {

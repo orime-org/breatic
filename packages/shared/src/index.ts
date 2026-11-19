@@ -1068,6 +1068,7 @@ export {
 } from "@shared/upload/completion.js";
 export {
   ReadRequestRunning,
+  readRequestFailure,
   ackCompletionsAtIngest,
   cancelMediaReadAtIngest,
   cancelPageReadAtIngest,

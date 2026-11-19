@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * How one turn's `web_fetch` reads pages: rate limited per user, then sent to
- * the ingest Worker, which reads them in a container of its own (inner#1664).
+ * How one turn's `web_fetch` reads pages: rate limited per user, then started
+ * on the ingest Worker as a read request, which reads them in a container of
+ * its own (inner#1664), and waited for on the process inbox (#1532 design 4.5).
  */
-import { checkRateLimit, env, getRedis, logger } from "@breatic/core";
-import { ReadPagesRefused, type ReadPages } from "@breatic/domain";
-import { readPagesAtIngest } from "@breatic/shared";
+import { checkRateLimit, env, getRedis, getWorkerConfig, logger } from "@breatic/core";
+import { ReadPagesRefused, type CompletionWaits, type ReadPages } from "@breatic/domain";
+import { cancelPageReadAtIngest, readPageReadResultAtIngest, startPageReadAtIngest } from "@breatic/shared";
 
 import { getRateLimit } from "@server/config/rate-limits.js";
+import { awaitReadRequest } from "@server/agent/await-remote-work.js";
 
 /** The rate limit a call counts against, in `config/rate-limits.yaml`. */
 const THROTTLE = "web-fetch";
@@ -19,12 +21,13 @@ const THROTTLE = "web-fetch";
  *
  * One call counts once however many links it names: the container it starts
  * is what costs, and one call starts one.
- * @param who - The turn's user.
+ * @param who - The turn's user and its process's waits.
  * @param who.userId - Who the calls are counted against.
+ * @param who.waits - The process inbox the read's message comes to.
  * @returns The read.
  * @throws {never} Never; the read it returns throws, after logging a failed read.
  */
-export function readPagesFor({ userId }: { userId: string }): ReadPages {
+export function readPagesFor({ userId, waits }: { userId: string; waits: CompletionWaits }): ReadPages {
   return async (request, signal) => {
     const { max, windowSeconds } = getRateLimit(THROTTLE);
     const verdict = await checkRateLimit(getRedis(), [{ key: `${THROTTLE}:${userId}`, max, windowSeconds }]);
@@ -32,8 +35,27 @@ export function readPagesFor({ userId }: { userId: string }): ReadPages {
       logger.warn({ action: THROTTLE, key: userId }, "rate_limit_hit");
       throw new ReadPagesRefused("rate_limited");
     }
+    const requestId = crypto.randomUUID();
+    const wait = waits.register(`page-read:${requestId}`);
     try {
-      return await readPagesAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, request, signal);
+      try {
+        await startPageReadAtIngest(
+          env.INGEST_BASE_URL,
+          env.INGEST_SHARED_SECRET,
+          { ...request, requestId, waiter: wait.waiter, retentionMs: getWorkerConfig().request_retention_ms },
+          signal,
+        );
+      } catch (err) {
+        wait.close();
+        throw err;
+      }
+      return await awaitReadRequest({
+        wait,
+        deadlineAt: request.deadlineAt,
+        read: () => readPageReadResultAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { requestId }),
+        cancel: () => cancelPageReadAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { requestId, deadlineAt: request.deadlineAt }),
+        ...(signal !== undefined && { signal }),
+      });
     } catch (err) {
       // web_fetch may answer with the pages it already held, so this is the
       // one place that sees why the read failed; a read the caller stopped is no failure.

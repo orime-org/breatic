@@ -26,7 +26,11 @@ import {
   type StoredMediaRead,
 } from "@shared/upload/ingest-client.js";
 
-/** Headers every keyed call carries. */
+/**
+ * Headers every keyed call carries.
+ * @param secret - The shared secret.
+ * @returns The headers.
+ */
 function keyed(secret: string): Record<string, string> {
   return { "x-ingest-secret": secret, "content-type": "application/json" };
 }
@@ -266,8 +270,18 @@ interface ReadRecord {
 function resultOf(record: ReadRecord): unknown {
   if (record.state === "running") throw new ReadRequestRunning();
   if (record.state === "done") return record.result;
-  if (record.failure === "reader_not_started") throw new UploadHttpError(503, "reader_not_started");
-  throw new UploadHttpError(502, null);
+  throw readRequestFailure(record.failure);
+}
+
+/**
+ * The error a read request that failed or was cancelled ends in, from its
+ * result route or its completion message alike.
+ * @param failure - Why it ended, when it said.
+ * @returns The error: 503 `reader_not_started` for a reader that never
+ *   started, as the old route answered, 502 for anything else.
+ */
+export function readRequestFailure(failure: string | null | undefined): UploadHttpError {
+  return failure === "reader_not_started" ? new UploadHttpError(503, "reader_not_started") : new UploadHttpError(502, null);
 }
 
 /**
@@ -346,7 +360,14 @@ export async function cancelPageReadAtIngest(
  * Start an Agent media read under its request id (design 4.5).
  * @param baseUrl - The ingest Worker's base address.
  * @param secret - The shared secret.
- * @param request - The object, the request id, the turn's inbox waiter, the deadline and what to make.
+ * @param request - The read.
+ * @param request.requestId - Names the read; a repeat meets the first.
+ * @param request.waiter - The turn's inbox.
+ * @param request.storageKey - The object to read.
+ * @param request.contentType - What the object is stored as.
+ * @param request.deadlineAt - When the read runs out, epoch ms.
+ * @param request.agentPicture - The Agent JPEG to make, when one is wanted.
+ * @param request.retentionMs - How long the Worker keeps the request's record and message.
  * @param signal - Stops the call when the turn stops.
  * @returns Nothing, once the read is under way.
  * @throws {UploadHttpError} 409 when its deadline passed, or when the route failed.

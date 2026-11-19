@@ -34,6 +34,7 @@ import { saveToStorageFor } from "@server/agent/save-to-storage.js";
 import { agentMemoryFor } from "@server/agent/agent-memory.js";
 import { projectRecordsFor } from "@server/agent/project-records.js";
 import { makePageLinks, pageLinksForTurn, type PageLinks } from "@server/agent/page-links.js";
+import { getCompletionInbox } from "@server/modules/completion-inbox/completion-inbox.js";
 import { readPagesFor } from "@server/agent/read-pages.js";
 import { openDocumentOf, turnToolsContext } from "@server/agent/turn-tools-context.js";
 import { buildTurnContext } from "@server/agent/turn-context.js";
@@ -707,7 +708,7 @@ export class MainAgent {
 
       if (preparePictures === undefined) {
         turnStudioId = await assetService.resolveOwnerStudioId(projectId);
-        preparePictures = picturePreparerFor({ projectId, userId, studioId: turnStudioId });
+        preparePictures = picturePreparerFor({ projectId, userId, studioId: turnStudioId, waits: getCompletionInbox() });
       }
 
       // One factory decides model, instructions and tools — see
@@ -1014,14 +1015,15 @@ export class MainAgent {
       const toolsContextNow = (): never => {
         toolSpace.changed = false;
         return turnToolsContext(sent!.agentConfig.tools, usage, {
-          saveToStorage: saveToStorageFor({ projectId, userId }),
+          saveToStorage: saveToStorageFor({ projectId, userId, waits: getCompletionInbox() }),
           studioId,
           projectId,
           actorUserId: userId,
           openDocument: toolSpace.openDocument,
           records: projectRecordsFor({ userId, projectId, conversationId, turnIndex, spaces: toolSpace.spaces }),
           memory: agentMemoryFor({ userId, projectId, conversationId }),
-          readPages: readPagesFor({ userId }),
+          readPages: readPagesFor({ userId, waits: getCompletionInbox() }),
+          completionWaits: getCompletionInbox(),
         }) as never;
       };
       const result = streamTextRetry({

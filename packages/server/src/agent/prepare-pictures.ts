@@ -1,11 +1,18 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { budgetDeadlineFrom, env, getAgentConfig, getStorageAdapter, logger } from "@breatic/core";
+import { budgetDeadlineFrom, env, getAgentConfig, getStorageAdapter, getWorkerConfig, logger } from "@breatic/core";
 import { assetRepo, createAgentPicturePreparer, userUrlSchema, SaveRefused } from "@breatic/domain";
-import type { AgentPictureSource, PrepareAgentPictures } from "@breatic/domain";
-import { agentPictureKeyFor, attachmentTitle, readStoredMediaAtIngest } from "@breatic/shared";
+import type { AgentPictureSource, CompletionWaits, PrepareAgentPictures } from "@breatic/domain";
+import {
+  agentPictureKeyFor,
+  attachmentTitle,
+  cancelMediaReadAtIngest,
+  readMediaReadResultAtIngest,
+  startMediaReadAtIngest,
+} from "@breatic/shared";
 import type { ChatAttachedChip } from "@breatic/shared";
+import { awaitReadRequest } from "@server/agent/await-remote-work.js";
 import { saveToStorageFor } from "@server/agent/save-to-storage.js";
 
 /** The project and Studio whose registered assets this turn may read. */
@@ -14,6 +21,8 @@ interface PictureIdentity {
   userId: string;
   studioId: string;
   allowedExternal?: ReadonlySet<string>;
+  /** The process inbox a read's message comes to. */
+  waits: CompletionWaits;
 }
 
 /**
@@ -60,9 +69,31 @@ export function picturePreparerFor(who: PictureIdentity): PrepareAgentPictures {
     readPicture: async (source, spec, signal) => {
       try {
         signal?.throwIfAborted();
-        const result = await readStoredMediaAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, {
-          ...source, agentPicture: spec, deadlineAt: budgetDeadlineFrom(Date.now()),
-        }, signal);
+        // A read request on the ingest Worker, waited for on the process inbox (#1532 design 4.5).
+        const deadlineAt = budgetDeadlineFrom(Date.now());
+        const requestId = crypto.randomUUID();
+        const wait = who.waits.register(`media-read:${requestId}`);
+        const read = { storageKey: source.storageKey, requestId };
+        try {
+          await startMediaReadAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, {
+            ...source,
+            agentPicture: spec,
+            deadlineAt,
+            requestId,
+            waiter: wait.waiter,
+            retentionMs: getWorkerConfig().request_retention_ms,
+          }, signal);
+        } catch (err) {
+          wait.close();
+          throw err;
+        }
+        const result = await awaitReadRequest({
+          wait,
+          deadlineAt,
+          read: () => readMediaReadResultAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, read),
+          cancel: () => cancelMediaReadAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { ...read, deadlineAt }),
+          ...(signal !== undefined && { signal }),
+        });
         signal?.throwIfAborted();
         const picture = result.agentPicture;
         if (picture === undefined || (picture.outcome !== "generated" && picture.outcome !== "existing")) {
