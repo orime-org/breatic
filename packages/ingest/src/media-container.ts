@@ -38,8 +38,14 @@ import { PROBE_PORT } from "@ingest/probe-answer.js";
 import {
   SERVE_OBJECT,
   type MediaEnv,
+  type MediaReader,
   type ServeOneKey,
 } from "@ingest/media-read.js";
+import type { AgentPictureSpec } from "@breatic/shared";
+import { noteFailure } from "@ingest/error-monitoring.js";
+import { ReadRequests, type ReadStart } from "@ingest/read-requests.js";
+import type { ReadRequestRecord } from "@ingest/read-request-transition.js";
+import { readForAgent } from "@ingest/stored-finish.js";
 
 /**
  * How long an idle instance is kept before it is stopped.
@@ -86,6 +92,109 @@ export class MediaContainer extends Container<MediaEnv> {
    * refuses it by the same rule as every other host.
    */
   interceptHttps = true;
+
+  /** The Agent read requests this object holds (#1532 design 4.5). */
+  private readonly reads: ReadRequests;
+
+  /**
+   * Keep the requests, and fail those a previous run left running.
+   * @param ctx - The object's state.
+   * @param env - The bindings.
+   */
+  constructor(ctx: ConstructorParameters<typeof Container<MediaEnv>>[0], env: MediaEnv) {
+    super(ctx, env);
+    // One container serves every reader of this key: cancelling one read
+    // leaves it running, and it stops itself once idle.
+    this.reads = new ReadRequests(ctx, env, "media", {
+      schedule: (when, method, payload) => this.schedule(when instanceof Date ? when : new Date(when), method as never, payload),
+      stopContainer: async () => undefined,
+    });
+    void ctx.blockConcurrencyWhile(() => this.reads.failInterrupted());
+  }
+
+  /**
+   * Start an Agent read under its request id; it runs after this returns and
+   * ends with a completion message.
+   * @param input - The request id, waiter, deadline and retention, and what to read.
+   * @returns Whether the start was refused (its deadline passed).
+   */
+  async startRequest(input: MediaReadStart): Promise<{ refused: boolean }> {
+    const next = await this.reads.start(input);
+    if (next.refused) return { refused: true };
+    if (next.effects.includes("startContainer")) this.ctx.waitUntil(this.runRead(input));
+    return { refused: false };
+  }
+
+  /**
+   * One request's record.
+   * @param requestId - The request.
+   * @returns It, or null once it is gone.
+   */
+  async requestResult(requestId: string): Promise<ReadRequestRecord | null> {
+    return this.reads.result(requestId);
+  }
+
+  /**
+   * Cancel one request; the container keeps serving the others.
+   * @param requestId - The request.
+   * @param deadlineAt - Its deadline, for a cancel that comes first.
+   * @returns Nothing.
+   */
+  async cancelRequest(requestId: string, deadlineAt?: number): Promise<void> {
+    await this.reads.cancel(requestId, deadlineAt ?? Date.now());
+  }
+
+  /**
+   * A request's deadline.
+   * @param payload - The request.
+   * @param payload.requestId - Its id.
+   * @returns Nothing.
+   */
+  async readDeadline(payload: { requestId: string }): Promise<void> {
+    await this.reads.apply(payload.requestId, { type: "deadline" });
+  }
+
+  /**
+   * The end of a request's result retention.
+   * @param payload - The request.
+   * @param payload.requestId - Its id.
+   * @returns Nothing.
+   */
+  async readRetention(payload: { requestId: string }): Promise<void> {
+    await this.reads.apply(payload.requestId, { type: "retentionEnded" });
+  }
+
+  /**
+   * Try a request's failed message write again.
+   * @param payload - The request.
+   * @param payload.requestId - Its id.
+   * @returns Nothing.
+   */
+  async readAnnounceRetry(payload: { requestId: string }): Promise<void> {
+    await this.reads.retryAnnounce(payload.requestId);
+  }
+
+  /**
+   * Run one read through this object and record how it ended.
+   * @param input - The request.
+   * @returns Nothing.
+   */
+  private async runRead(input: MediaReadStart): Promise<void> {
+    try {
+      const result = await readForAgent(this.env, this as unknown as MediaReader, input);
+      await this.reads.apply(input.requestId, { type: "read", result });
+    } catch (err) {
+      noteFailure("ingest_media_read_request_failed", { requestId: input.requestId, storageKey: input.storageKey }, err);
+      await this.reads.apply(input.requestId, { type: "readFailed", reason: "read_failed" });
+    }
+  }
+}
+
+/** An Agent media read request. */
+export interface MediaReadStart extends ReadStart {
+  storageKey: string;
+  contentType: string;
+  agentPicture?: AgentPictureSpec;
 }
 
 /**

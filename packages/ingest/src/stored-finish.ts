@@ -11,6 +11,7 @@
  */
 
 import {
+  agentPictureKeyFor,
   canonicalMediaType,
   hasCoverFrame,
   isUploadableMediaType,
@@ -20,11 +21,13 @@ import {
   type IngestFailureCode,
   type IngestMeasurements,
   type MediaLimits,
+  type AgentPictureRead,
+  type AgentPictureSpec,
   type PreviewOutcome,
 } from "@breatic/shared";
 import type { Env } from "@ingest/index.js";
 import { noted, noteFailure } from "@ingest/error-monitoring.js";
-import { readMediaAtEdge } from "@ingest/media-read.js";
+import { readMediaAtEdge, readMediaWith, type MediaReader } from "@ingest/media-read.js";
 import { turnUprightIfTagged } from "@ingest/upright-step.js";
 import {
   hasPreviewableFrame,
@@ -653,4 +656,89 @@ export async function readDeferredMedia(
   const media = mediaNumbersFor(typeCorrectedByReport(about.contentType, read.report), read.report);
   const preview = askedForPreview ? await previewOutcome(env, about.storageKey, standing, read) : null;
   return { media, preview };
+}
+
+/**
+ * Read measured facts from an existing immutable derived JPEG.
+ * @param object - R2's actual object metadata.
+ * @param outcome - Whether this request created it or found it.
+ * @returns Valid JPEG facts, or a failed preparation.
+ * @throws {never} Never.
+ */
+export function pictureFacts(object: R2Object | null, outcome: "generated" | "existing"): AgentPictureRead {
+  return object !== null && object.size > 0 && object.httpMetadata?.contentType === "image/jpeg"
+    ? { outcome, sizeBytes: object.size, mediaType: "image/jpeg" }
+    : { outcome: "failed" };
+}
+
+/**
+ * Create a JPEG once and reread the winner's facts after concurrent creation.
+ * @param env - Worker storage bindings.
+ * @param storageKey - Registered canonical source key.
+ * @param spec - Requested versioned encoding specification.
+ * @param standing - Object present before the container ran.
+ * @param read - Container result.
+ * @returns The stored object's measured facts or failure outcome.
+ * @throws {never} Storage failures are reported at this application boundary.
+ */
+export async function settleAgentPicture(
+  env: { BUCKET: R2Bucket },
+  storageKey: string,
+  spec: AgentPictureSpec,
+  standing: R2Object | null,
+  read: { agentPicture: Uint8Array | null; answered: boolean; report: ProbeReport },
+): Promise<AgentPictureRead> {
+  if (standing !== null) return pictureFacts(standing, "existing");
+  if (read.agentPicture === null) {
+    return { outcome: read.answered && !foundNothing(read.report) && !hasPreviewableFrame(read.report) ? "none" : "failed" };
+  }
+  const key = agentPictureKeyFor(storageKey, spec);
+  try {
+    const created = await env.BUCKET.put(key, read.agentPicture, {
+      onlyIf: { etagDoesNotMatch: "*" },
+      httpMetadata: { contentType: "image/jpeg" },
+    });
+    return pictureFacts(await env.BUCKET.head(key), created === null ? "existing" : "generated");
+  } catch (err) {
+    noteFailure("ingest_agent_picture_write_failed", { storageKey, err: err instanceof Error ? err.message : String(err) });
+    return { outcome: "failed" };
+  }
+}
+
+/**
+ * An Agent read of one stored object (#1532 design 4.5): its numbers, and the
+ * static JPEG a picture request asks for, created once and never overwritten.
+ * It runs inside the object's MediaContainer, through the object itself.
+ * @param env - The bucket.
+ * @param env.BUCKET - The bucket.
+ * @param reader - The media object.
+ * @param about - What to read.
+ * @param about.storageKey - Its key.
+ * @param about.contentType - The type the ledger recorded off its bytes.
+ * @param about.deadlineAt - The turn's deadline.
+ * @param about.agentPicture - The JPEG wanted, when one is.
+ * @returns The numbers and the JPEG's facts.
+ */
+export async function readForAgent(
+  env: { BUCKET: R2Bucket },
+  reader: MediaReader,
+  about: { storageKey: string; contentType: string; deadlineAt: number; agentPicture?: AgentPictureSpec },
+): Promise<MediaMetadata & { agentPicture?: AgentPictureRead }> {
+  const { storageKey, contentType, deadlineAt, agentPicture } = about;
+  const standing = agentPicture === undefined ? null : await env.BUCKET.head(agentPictureKeyFor(storageKey, agentPicture));
+  if (agentPicture !== undefined && standing !== null) {
+    return { width: null, height: null, durationSeconds: null, agentPicture: pictureFacts(standing, "existing") };
+  }
+  const read = await readMediaWith(reader, {
+    storageKey,
+    contentType,
+    wantCover: false,
+    deadlineAt,
+    ...(agentPicture !== undefined && { agentPicture }),
+  });
+  const numbers = mediaNumbersFor(typeCorrectedByReport(contentType, read.report), read.report);
+  return {
+    ...numbers,
+    ...(agentPicture !== undefined && { agentPicture: await settleAgentPicture(env, storageKey, agentPicture, standing, read) }),
+  };
 }

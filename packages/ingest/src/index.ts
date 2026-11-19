@@ -25,8 +25,6 @@ import {
   previewKeyFor,
   agentPictureKeyFor,
   agentPictureSpecSchema,
-  type AgentPictureSpec,
-  type AgentPictureRead,
   type SessionTokenPayload,
 } from "@breatic/shared";
 import * as Sentry from "@sentry/cloudflare";
@@ -35,9 +33,10 @@ import { ackCompletions, pullCompletions, type CompletionsEnv } from "@ingest/co
 import {
   deadlineOf,
   limitsOf,
-  foundNothing,
   peaksOutcome,
+  pictureFacts,
   previewOutcome,
+  settleAgentPicture,
 } from "@ingest/stored-finish.js";
 import { PROVIDER_CALLBACK_PATH, receiveProviderCallback } from "@ingest/provider-callback.js";
 import type { UploadFinishParams } from "@ingest/workflows/upload-finish-workflow.js";
@@ -52,7 +51,19 @@ import {
   readWorkflowInstance,
   startFetchInstance,
 } from "@ingest/workflows/routes.js";
-import { readPages, type WebReaderEnv } from "@ingest/web-reader-route.js";
+import {
+  MEDIA_READ_CANCEL_PATH,
+  MEDIA_READ_PATH,
+  PAGE_READ_CANCEL_PATH,
+  PAGE_READ_PATH,
+  cancelMediaRead,
+  cancelPageRead,
+  readMediaRead,
+  readPageRead,
+  startMediaRead,
+  startPageRead,
+  type WebReaderEnv,
+} from "@ingest/read-request-routes.js";
 import {
   JOB_PATH,
   WEB_ANIMATION_CANCEL_PATH,
@@ -88,9 +99,7 @@ import {
 } from "@ingest/error-monitoring.js";
 import { readMediaAtEdge, type MediaEnv } from "@ingest/media-read.js";
 import {
-  hasPreviewableFrame,
   mediaNumbersFor,
-  type ProbeReport,
 } from "@ingest/media-metadata.js";
 import { typeCorrectedByReport } from "@ingest/stored-media.js";
 import { partLayoutRefusal, partListRefusal } from "@ingest/part-layout.js";
@@ -585,54 +594,6 @@ async function readStoredMedia(request: Request, env: Env): Promise<Response> {
 }
 
 /**
- * Read measured facts from an existing immutable derived JPEG.
- * @param object - R2's actual object metadata.
- * @param outcome - Whether this request created it or found it.
- * @returns Valid JPEG facts, or a failed preparation.
- * @throws {never} Never.
- */
-function pictureFacts(object: R2Object | null, outcome: "generated" | "existing"): AgentPictureRead {
-  return object !== null && object.size > 0 && object.httpMetadata?.contentType === "image/jpeg"
-    ? { outcome, sizeBytes: object.size, mediaType: "image/jpeg" }
-    : { outcome: "failed" };
-}
-
-/**
- * Create a JPEG once and reread the winner's facts after concurrent creation.
- * @param env - Worker storage bindings.
- * @param storageKey - Registered canonical source key.
- * @param spec - Requested versioned encoding specification.
- * @param standing - Object present before the container ran.
- * @param read - Container result.
- * @returns The stored object's measured facts or failure outcome.
- * @throws {never} Storage failures are reported at this application boundary.
- */
-async function settleAgentPicture(
-  env: Env,
-  storageKey: string,
-  spec: AgentPictureSpec,
-  standing: R2Object | null,
-  read: { agentPicture: Uint8Array | null; answered: boolean; report: ProbeReport },
-): Promise<AgentPictureRead> {
-  if (standing !== null) return pictureFacts(standing, "existing");
-  if (read.agentPicture === null) {
-    return { outcome: read.answered && !foundNothing(read.report) && !hasPreviewableFrame(read.report) ? "none" : "failed" };
-  }
-  const key = agentPictureKeyFor(storageKey, spec);
-  try {
-    const created = await env.BUCKET.put(key, read.agentPicture, {
-      onlyIf: { etagDoesNotMatch: "*" },
-      httpMetadata: { contentType: "image/jpeg" },
-    });
-    return pictureFacts(await env.BUCKET.head(key), created === null ? "existing" : "generated");
-  } catch (err) {
-    noteFailure("ingest_agent_picture_write_failed", { storageKey, err: err instanceof Error ? err.message : String(err) });
-    return { outcome: "failed" };
-  }
-}
-
-
-/**
  * The origin to echo back, or null when the caller is not one we serve.
  *
  * Echoed rather than answered with `*`, because `*` and a specific origin are
@@ -679,10 +640,9 @@ export default Sentry.withSentry((env: Env) => monitoringOptions(env), {
    * Route one request.
    * @param request - The incoming request.
    * @param env - The bound resources and configuration.
-   * @param ctx - The execution context, for work that outlives the response.
    * @returns The response.
    */
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     const origin = allowedOrigin(request, env);
 
     // Answered before the configuration is judged. A refused preflight is a
@@ -715,7 +675,7 @@ export default Sentry.withSentry((env: Env) => monitoringOptions(env), {
       );
     }
 
-    return withCors(await answer(request, env, ctx), origin);
+    return withCors(await answer(request, env), origin);
   },
 } satisfies ExportedHandler<Env>);
 
@@ -728,12 +688,11 @@ export default Sentry.withSentry((env: Env) => monitoringOptions(env), {
  * this was ours to fix never arrives.
  * @param request - The incoming request.
  * @param env - The bound resources and configuration.
- * @param ctx - The execution context, for work that outlives the response.
  * @returns The endpoint's response, or a 500.
  */
-async function answer(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+async function answer(request: Request, env: Env): Promise<Response> {
   try {
-    return await route(request, env, ctx);
+    return await route(request, env);
   } catch (err) {
     // Written here because catching it is what takes it off Cloudflare's own
     // error reporting: what that shows is the exceptions nobody handled. A 500
@@ -751,10 +710,9 @@ async function answer(request: Request, env: Env, ctx: ExecutionContext): Promis
  * Match one request to its endpoint.
  * @param request - The incoming request.
  * @param env - The bound resources and configuration.
- * @param ctx - The execution context, for work that outlives the response.
  * @returns The endpoint's response.
  */
-async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+async function route(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
 
   if (request.method === "POST" && pathname === "/uploads") {
@@ -796,8 +754,32 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     return submitJob(request, env);
   }
 
-  if (request.method === "POST" && pathname === "/read-pages") {
-    return readPages(request, env, ctx);
+  if (request.method === "POST" && pathname === "/page-reads") {
+    return startPageRead(request, env);
+  }
+
+  const pageRead = PAGE_READ_PATH.exec(pathname);
+  if (request.method === "GET" && pageRead) {
+    return readPageRead(request, env, pageRead[1] ?? "");
+  }
+
+  const pageReadCancel = PAGE_READ_CANCEL_PATH.exec(pathname);
+  if (request.method === "POST" && pageReadCancel) {
+    return cancelPageRead(request, env, pageReadCancel[1] ?? "");
+  }
+
+  if (request.method === "POST" && pathname === "/media-reads") {
+    return startMediaRead(request, env);
+  }
+
+  const mediaRead = MEDIA_READ_PATH.exec(pathname);
+  if (request.method === "GET" && mediaRead) {
+    return readMediaRead(request, env, mediaRead[1] ?? "");
+  }
+
+  const mediaReadCancel = MEDIA_READ_CANCEL_PATH.exec(pathname);
+  if (request.method === "POST" && mediaReadCancel) {
+    return cancelMediaRead(request, env, mediaReadCancel[1] ?? "");
   }
 
   if (request.method === "POST" && pathname === "/long-media/jobs") {
