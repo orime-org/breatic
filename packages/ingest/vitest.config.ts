@@ -93,6 +93,14 @@ const workers = defineWorkersProject({
           // Values, kept apart from what any deployment holds: an assertion
           // written against a deployment's ports or domain turns every
           // configuration change into a red test about nothing.
+          // The four Workflows. Their routes and runs are tested against
+          // stand-in bindings (workflows/__tests__/helpers/fake-workflow.ts);
+          // these real ones make every other test's environment complete.
+          workflows: {
+            UPLOAD_FINISH_WORKFLOW: { name: "upload-finish", className: "UploadFinishWorkflow" },
+            FETCH_WORKFLOW: { name: "fetch", className: "FetchWorkflow" },
+            PEAKS_WORKFLOW: { name: "peaks", className: "PeaksWorkflow" },
+          },
           bindings: {
             // The secret wrangler holds in production. Tests sign their own
             // tickets with it, so what they hand the Worker is the same shape

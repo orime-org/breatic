@@ -49,7 +49,7 @@ interface MessageRow extends Record<string, SqlStorageValue> {
  * database: `messages(seq, dedupe_key UNIQUE, body, created_at, lease_id,
  * lease_until, attempts, expires_at)`.
  */
-export class CompletionOutbox extends DurableObject {
+export class CompletionOutbox extends DurableObject<Record<string, never>> {
   /** Pulls waiting for a message; each is woken when one is appended. */
   private readonly waiters = new Set<() => void>();
 
@@ -58,7 +58,7 @@ export class CompletionOutbox extends DurableObject {
    * @param ctx - The object's state.
    * @param env - The Worker's bindings.
    */
-  constructor(ctx: DurableObjectState, env: unknown) {
+  constructor(ctx: DurableObjectState, env: Record<string, never>) {
     super(ctx, env);
     ctx.storage.sql.exec(
       `CREATE TABLE IF NOT EXISTS messages (

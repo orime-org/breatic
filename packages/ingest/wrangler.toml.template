@@ -169,6 +169,45 @@ class_name = "WebReaderContainer"
 type = "durable-object"
 storage = "sqlite"
 
+# Completion messages (#1532): one outbox the worker service pulls and one
+# inbox per server process, each an instance of this class.
+[[durable_objects.bindings]]
+name = "COMPLETIONS"
+class_name = "CompletionOutbox"
+
+[exports.CompletionOutbox]
+type = "durable-object"
+storage = "sqlite"
+
+# The four Workflows (#1532): up_ finishes a browser upload, ft_ pulls a link,
+# pk_ reads a waveform, ai_ runs one AIGC generation. Instances are never
+# deleted during a task; each Workflow keeps finished and errored instances
+# for one day, after which the platform clears their params and step results.
+[[workflows]]
+name = "breatic-ingest-upload-finish"
+binding = "UPLOAD_FINISH_WORKFLOW"
+class_name = "UploadFinishWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[workflows]]
+name = "breatic-ingest-fetch"
+binding = "FETCH_WORKFLOW"
+class_name = "FetchWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[workflows]]
+name = "breatic-ingest-peaks"
+binding = "PEAKS_WORKFLOW"
+class_name = "PeaksWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[workflows]]
+name = "breatic-ingest-aigc"
+binding = "AIGC_WORKFLOW"
+class_name = "AigcWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+
 # Web-animation execution (inner#1711) is optional, and these blocks stay
 # commented out unless you are developing or deploying it: the image is large
 # (Node, Chromium and the DeepSeek Harness), and every `wrangler dev` with the
@@ -363,6 +402,45 @@ class_name = "WebReaderContainer"
 [env.production.exports.WebReaderContainer]
 type = "durable-object"
 storage = "sqlite"
+
+# Completion messages (#1532): one outbox the worker service pulls and one
+# inbox per server process, each an instance of this class.
+[[env.production.durable_objects.bindings]]
+name = "COMPLETIONS"
+class_name = "CompletionOutbox"
+
+[env.production.exports.CompletionOutbox]
+type = "durable-object"
+storage = "sqlite"
+
+# The four Workflows (#1532): up_ finishes a browser upload, ft_ pulls a link,
+# pk_ reads a waveform, ai_ runs one AIGC generation. Instances are never
+# deleted during a task; each Workflow keeps finished and errored instances
+# for one day, after which the platform clears their params and step results.
+[[env.production.workflows]]
+name = "breatic-ingest-upload-finish-production"
+binding = "UPLOAD_FINISH_WORKFLOW"
+class_name = "UploadFinishWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[env.production.workflows]]
+name = "breatic-ingest-fetch-production"
+binding = "FETCH_WORKFLOW"
+class_name = "FetchWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[env.production.workflows]]
+name = "breatic-ingest-peaks-production"
+binding = "PEAKS_WORKFLOW"
+class_name = "PeaksWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[env.production.workflows]]
+name = "breatic-ingest-aigc-production"
+binding = "AIGC_WORKFLOW"
+class_name = "AigcWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
 
 # Web-animation execution, as at the top level; uncomment to deploy it, and set
 # each model key it calls with, `HARNESS_` plus the upstream's `key_env` in
