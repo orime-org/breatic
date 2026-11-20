@@ -8,7 +8,8 @@
  * Data path:
  *   server / worker → Redis stream → consumer group (one round per document) →
  *   per-document lease → one direct connection per round → applyNodeTaskCounts
- *   (canvas) or applySpaceTasksVersion (the Space types in SPACE_TASKS_TYPES)
+ *   and appendFocusImage (canvas) or applySpaceTasksVersion (the Space types in
+ *   SPACE_TASKS_TYPES)
  *
  * A change version is written only into a live Space document.
  *
@@ -34,8 +35,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Hocuspocus } from "@hocuspocus/server";
 import * as Y from "yjs";
 import { ExecutionError, Redlock, ResourceLockedError } from "@sesamecare-oss/redlock";
-import type { NodeTaskCountsEvent, SpaceTasksVersionEvent } from "@breatic/shared";
-import { parseDocName, SPACE_TASKS_TYPES } from "@breatic/shared";
+import type { NodeFocusImageEvent, NodeTaskCountsEvent, SpaceTasksVersionEvent } from "@breatic/shared";
+import { appendFocusImage, parseDocName, SPACE_TASKS_TYPES } from "@breatic/shared";
 import { createLogger, type Redis } from "@breatic/core";
 import { applyNodeTaskCounts } from "@collab/services/node-task-counts.js";
 import { applySpaceTasksVersion } from "@collab/services/space-tasks-version.js";
@@ -97,8 +98,11 @@ export interface TaskListenerDeps {
 /** One parsed event and the stream entry it came from. */
 interface Item {
   entry: StreamEntry;
-  event: NodeTaskCountsEvent | SpaceTasksVersionEvent;
+  event: TaskEvent;
 }
+
+/** What the task-events stream carries into a Space document. */
+type TaskEvent = NodeTaskCountsEvent | NodeFocusImageEvent | SpaceTasksVersionEvent;
 
 /** One document's events, in stream order. */
 interface DocBatch {
@@ -165,12 +169,12 @@ async function leaseHeldElsewhere(err: unknown): Promise<boolean> {
 }
 
 /**
- * Read one entry as a task event: a node's counts for a canvas document, or a change version for a document of a
- * Space type listed in `SPACE_TASKS_TYPES`.
+ * Read one entry as a task event: a node's counts or a registered focus crop for a canvas document, or a change
+ * version for a document of a Space type listed in `SPACE_TASKS_TYPES`.
  * @param entry - The stream entry.
  * @returns The event, or why it is skipped.
  */
-function readItem(entry: StreamEntry): NodeTaskCountsEvent | SpaceTasksVersionEvent | { skip: string } {
+function readItem(entry: StreamEntry): TaskEvent | { skip: string } {
   let event: unknown;
   try {
     event = JSON.parse(entry.payload ?? "");
@@ -178,12 +182,14 @@ function readItem(entry: StreamEntry): NodeTaskCountsEvent | SpaceTasksVersionEv
     return { skip: "task_event_unparseable_skipped" };
   }
   const type = typeof event === "object" && event !== null ? (event as { type?: unknown }).type : undefined;
-  if (type !== "node-task-counts" && type !== "space-tasks-version") return { skip: "task_event_unknown_type_skipped" };
+  if (type !== "node-task-counts" && type !== "node-focus-image" && type !== "space-tasks-version") {
+    return { skip: "task_event_unknown_type_skipped" };
+  }
   const docName = (event as { docName?: unknown }).docName;
   const parsed = typeof docName === "string" ? parseDocName(docName) : null;
-  const fits = parsed !== null && (type === "node-task-counts" ? parsed.kind === "canvas" : parsed.kind !== "meta" && SPACE_TASKS_TYPES.has(parsed.kind));
+  const fits = parsed !== null && (type === "space-tasks-version" ? parsed.kind !== "meta" && SPACE_TASKS_TYPES.has(parsed.kind) : parsed.kind === "canvas");
   if (!fits) return { skip: "task_event_unknown_doc_skipped" };
-  return event as NodeTaskCountsEvent | SpaceTasksVersionEvent;
+  return event as TaskEvent;
 }
 
 /**
@@ -298,6 +304,14 @@ export function startTaskListener(deps: TaskListenerDeps): GroupConsumer {
           try {
             if (event.type === "space-tasks-version") {
               applySpaceTasksVersion(d, entry.originId ?? entry.id);
+              outcomes.set(entry.id, "done");
+              continue;
+            }
+            if (event.type === "node-focus-image") {
+              const appended = appendFocusImage(d, event.nodeId, event.image);
+              if (appended !== "added" && appended !== "already-present") {
+                logger.info({ id: entry.id, docName: batch.docName, nodeId: event.nodeId, outcome: appended }, "focus_image_not_written");
+              }
               outcomes.set(entry.id, "done");
               continue;
             }

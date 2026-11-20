@@ -420,12 +420,13 @@ export default tseslint.config(
     },
   },
   {
-    // yjs_documents is written by collab and by the server, so it gets one
-    // repo and everyone else calls it. The repo itself and the schema that
-    // defines the table are the two places the name legitimately appears.
+    // yjs_documents is written by collab and read by the server, so its
+    // queries live in collab's repo and the one shared read in core's; the
+    // repos and the schema are the places the name legitimately appears.
     files: ["packages/{collab,core,domain,integration-tests,provider,server,shared,worker}/src/**/*.{ts,tsx}"],
     ignores: [
       "packages/collab/src/services/yjs-documents.repo.ts",
+      "packages/core/src/db/yjs-documents.repo.ts",
       "packages/core/src/db/yjs-schema.ts",
       "**/__tests__/**",
       "**/*.test.{ts,tsx}",
