@@ -27,6 +27,7 @@ import {
   type StorageReport,
 } from "@breatic/shared";
 import { StillRunning } from "@worker/handlers/still-running.js";
+import { noteSideEffects } from "@worker/handlers/side-effects.js";
 import { readRemoteWithRetries, resumeAtFor } from "@worker/handlers/final-check.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
 import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
@@ -2266,9 +2267,7 @@ function failedRunMessage(message: AigcMessage): string {
  */
 async function registerOutput(taskId: string, report: StorageReport): Promise<{ output: PersistedOutput } | { refused: string }> {
   const { outcome } = await settleMeasuredUpload({ storageKey: report.storageKey, status: "done", report });
-  // What registration could not do beside the upload comes back as `…Failed` flags: each is the only account of it.
-  const failed = Object.entries(outcome).filter(([flag, set]) => flag.endsWith("Failed") && set === true).map(([flag]) => flag);
-  if (failed.length > 0) logger.error({ taskId, key: report.storageKey, failed }, "aigc_output_side_effects_failed");
+  noteSideEffects(outcome, { taskId, key: report.storageKey });
   if (outcome.status !== "registered" && outcome.status !== "already_registered") {
     logger.warn({ taskId, key: report.storageKey, status: outcome.status }, "aigc_output_refused");
     return { refused: outcome.status === "rejected" ? outcome.reason : "internal" };
