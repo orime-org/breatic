@@ -3972,6 +3972,62 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     }
   });
 
+  /**
+   * The callbacks the canvas hands `runFocusCrop`, read by name so a case can
+   * call one the canvas may not hand over.
+   * @param call - Which call to `runFocusCrop`.
+   * @returns The callbacks by name.
+   */
+  const focusDepsOf = (call = 0): Record<string, ((...args: unknown[]) => unknown) | undefined> =>
+    mockRunFocusCrop.mock.calls.at(call)?.[1] as unknown as Record<string, ((...args: unknown[]) => unknown) | undefined>;
+
+  // breatic#1532 design 4.6a: once the crop's bytes are handed over and the
+  // server told, the backend lands the crop whether this page stays or not,
+  // so closing the Space tab is no longer held back.
+  it('lets the Space go once a confirmed crop has handed over its bytes, while it is still registering', async () => {
+    mockRunFocusCrop.mockImplementationOnce(
+      (_params, deps) =>
+        new Promise<void>(() => {
+          (deps as unknown as { onHandedOver?: () => void }).onHandedOver?.();
+        }),
+    );
+    const restore = await confirmVideoCrop();
+    try {
+      expect(useSpaceOperationsStore.getState().hasOperations('s')).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it('names the panel node whose pool the crop lands in', async () => {
+    const restore = await confirmVideoCrop();
+    try {
+      expect(mockRunFocusCrop.mock.calls.at(0)?.[0]).toMatchObject({ nodeId: 'target' });
+    } finally {
+      restore();
+    }
+  });
+
+  // The page never writes the crop into the document: collab does, once the
+  // upload registers (root AGENTS.md "Deferred results are written by the backend").
+  it('writes no focus crop into the document itself when the crop is stored', async () => {
+    const write = vi.spyOn(canvasSpace, 'addNodeFocusImage');
+    const restore = await confirmVideoCrop();
+    try {
+      const deps = focusDepsOf();
+      const image = { id: 'f1', url: 'https://cdn/crop.png', name: 'Video Node 3', width: 100, height: 80 };
+      act(() => {
+        deps.onHandedOver?.();
+        deps.onStored?.(image);
+        deps.addFocusImage?.(image);
+      });
+      expect(write).not.toHaveBeenCalled();
+      expect(deps.addFocusImage).toBeUndefined();
+    } finally {
+      restore();
+    }
+  });
+
   // Every global keyboard and clipboard outlet on the canvas asks the same
   // question first: does this event belong to the space region? The seven below
   // are the ones #168 changes; the modifier-key props ReactFlow owns are scoped

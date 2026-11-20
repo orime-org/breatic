@@ -18,6 +18,7 @@ import fc from "fast-check";
 import type * as ingestReportModule from "@domain/asset/ingest-report.service.js";
 import type * as grantRepoModule from "@domain/asset/upload-grant.repo.js";
 import type * as assetRepoModule from "@domain/asset/asset.repo.js";
+import type * as coreModule from "@breatic/core";
 
 const KEY = "image/2026-11-19/1_00000000-0000-4000-8000-000000000001.png";
 
@@ -26,6 +27,8 @@ const h = vi.hoisted(() => ({
   findGrantByKey: vi.fn(),
   completeTransferGrant: vi.fn(),
   fillMediaNumbers: vi.fn(),
+  emitNodeFocusImage: vi.fn(),
+  emitNodeTaskCounts: vi.fn(),
 }));
 
 vi.mock("@domain/asset/ingest-report.service.js", async (importOriginal) => ({
@@ -40,6 +43,16 @@ vi.mock("@domain/asset/upload-grant.repo.js", async (importOriginal) => ({
 vi.mock("@domain/asset/asset.repo.js", async (importOriginal) => ({
   ...(await importOriginal<typeof assetRepoModule>()),
   fillMediaNumbers: h.fillMediaNumbers,
+}));
+// The focus crop's event (breatic#1532 design 4.6a) goes out beside the counts
+// event, through the same module; the stream client is never reached here.
+vi.mock("@domain/canvas-node/node-state-events.js", () => ({
+  emitNodeTaskCounts: h.emitNodeTaskCounts,
+  emitNodeFocusImage: h.emitNodeFocusImage,
+}));
+vi.mock("@breatic/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof coreModule>()),
+  getStreamRedis: () => ({ stream: true }),
 }));
 
 const { settleMeasuredUpload } = await import("@domain/asset/upload-finish.service.js");
@@ -103,6 +116,8 @@ beforeEach(() => {
   h.findGrantByKey.mockReset().mockResolvedValue(grant());
   h.completeTransferGrant.mockReset().mockResolvedValue(true);
   h.fillMediaNumbers.mockReset().mockResolvedValue(true);
+  h.emitNodeFocusImage.mockReset().mockResolvedValue(undefined);
+  h.emitNodeTaskCounts.mockReset().mockResolvedValue(undefined);
 });
 
 describe("settleMeasuredUpload registers what the Worker measured", () => {
@@ -311,6 +326,133 @@ describe("settleMeasuredUpload under redelivery", () => {
         },
       ),
       { numRuns: 100 },
+    );
+  });
+});
+
+// breatic#1532 design 4.6a, F12: a focus crop's grant carries where the crop
+// lands; once the grant is registered (first time, replayed, or deduplicated
+// at finish) the crop is published for collab to append to its node's pool.
+describe("settleMeasuredUpload publishes a registered focus crop", () => {
+  const PROJECT = "11111111-1111-4111-8111-111111111111";
+  const SPACE = "44444444-4444-4444-8444-444444444444";
+  const NODE = "33333333-3333-4333-8333-333333333333";
+  const FOCUS = "55555555-5555-4555-8555-555555555555";
+  const DOC = `project-${PROJECT}/canvas-${SPACE}`;
+
+  /** Where the crop lands, as the ticket stored it on the grant. */
+  const LANDING = { kind: "focus_crop", nodeId: NODE, focusId: FOCUS, name: "Image Node 26", width: 640, height: 360 };
+
+  /** The crop as collab appends it: the landing, pointed at the registered row. */
+  const IMAGE = { id: FOCUS, url: "https://cdn.example/a.png", name: "Image Node 26", width: 640, height: 360 };
+
+  /**
+   * A focus crop's grant: in a project's canvas Space, on no node.
+   * @param over - Fields to change.
+   * @returns The grant.
+   */
+  function focusGrant(over: Record<string, unknown> = {}): Record<string, unknown> {
+    return grant({ projectId: PROJECT, spaceId: SPACE, nodeId: null, derived: true, landing: LANDING, ...over });
+  }
+
+  it.each([
+    ["the first registration", registered("registered")],
+    ["a replay of a registered upload", registered("already_registered")],
+    ["a finish that found the studio already held the bytes", registered("registered", false)],
+  ])("publishes the crop to its node on %s", async (_case, outcome) => {
+    h.findGrantByKey.mockResolvedValue(focusGrant());
+    h.applyIngestReport.mockResolvedValue(outcome);
+
+    await settleMeasuredUpload({ storageKey: KEY, status: "done", report: REPORT });
+
+    expect(h.emitNodeFocusImage).toHaveBeenCalledExactlyOnceWith(expect.anything(), DOC, NODE, IMAGE);
+    expect(h.applyIngestReport.mock.invocationCallOrder[0]!).toBeLessThan(
+      h.emitNodeFocusImage.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("publishes the crop with the registered row's address, not one built from the ticket's key", async () => {
+    h.findGrantByKey.mockResolvedValue(focusGrant());
+    h.applyIngestReport.mockResolvedValue({ ...registered("registered", false), fileUrl: "https://cdn.example/held.png" });
+
+    await settleMeasuredUpload({ storageKey: KEY, status: "done", report: REPORT });
+
+    expect(h.emitNodeFocusImage).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      DOC,
+      NODE,
+      { ...IMAGE, url: "https://cdn.example/held.png" },
+    );
+  });
+
+  it("publishes nothing for a crop whose grant was voided", async () => {
+    h.findGrantByKey.mockResolvedValue(focusGrant());
+    h.applyIngestReport.mockResolvedValue({ status: "voided" });
+
+    await settleMeasuredUpload({ storageKey: KEY, status: "refused", reason: "too_large" });
+
+    expect(h.emitNodeFocusImage).not.toHaveBeenCalled();
+  });
+
+  it("publishes nothing for a crop whose stored bytes registration turned down", async () => {
+    h.findGrantByKey.mockResolvedValue(focusGrant());
+    h.applyIngestReport.mockResolvedValue({ status: "rejected", reason: "empty" });
+
+    await settleMeasuredUpload({ storageKey: KEY, status: "done", report: { ...REPORT, sizeBytes: 0 } });
+
+    expect(h.emitNodeFocusImage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an ordinary upload", grant({ landing: null })],
+    ["a project cover", grant({ assetSource: "project_cover", landing: { kind: "project_cover", projectId: PROJECT, userId: "u-1" } })],
+  ])("publishes no crop for %s", async (_case, g) => {
+    h.findGrantByKey.mockResolvedValue(g);
+    h.applyIngestReport.mockResolvedValue(registered("registered"));
+
+    await settleMeasuredUpload({ storageKey: KEY, status: "done", report: REPORT });
+
+    expect(h.emitNodeFocusImage).not.toHaveBeenCalled();
+  });
+
+  it("fails the message when the crop cannot be published, so the pull loop delivers it again", async () => {
+    h.findGrantByKey.mockResolvedValue(focusGrant());
+    h.applyIngestReport.mockResolvedValue(registered("registered"));
+    h.emitNodeFocusImage.mockRejectedValueOnce(new Error("stream down"));
+
+    await expect(settleMeasuredUpload({ storageKey: KEY, status: "done", report: REPORT })).rejects.toThrow("stream down");
+  });
+
+  it("publishes the crop on every delivery until one is acknowledged, each the same event", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.boolean(), { minLength: 1, maxLength: 8 }), async (failures) => {
+        let consumed = false;
+        h.findGrantByKey.mockReset().mockResolvedValue(focusGrant());
+        h.applyIngestReport.mockReset().mockImplementation(async () => {
+          const status = consumed ? "already_registered" : "registered";
+          consumed = true;
+          return registered(status);
+        });
+        h.emitNodeFocusImage.mockReset();
+        for (const fail of failures) {
+          if (fail) h.emitNodeFocusImage.mockRejectedValueOnce(new Error("stream down"));
+          else h.emitNodeFocusImage.mockResolvedValueOnce(undefined);
+        }
+
+        let acknowledged = false;
+        for (let i = 0; i < failures.length && !acknowledged; i++) {
+          acknowledged = await settleMeasuredUpload({ storageKey: KEY, status: "done", report: REPORT }).then(
+            () => true,
+            () => false,
+          );
+        }
+
+        for (const call of h.emitNodeFocusImage.mock.calls) {
+          expect(call.slice(1)).toEqual([DOC, NODE, IMAGE]);
+        }
+        expect(acknowledged).toBe(failures.includes(false));
+      }),
+      { numRuns: 50 },
     );
   });
 });

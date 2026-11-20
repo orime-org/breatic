@@ -28,8 +28,17 @@ vi.mock("ai", () => ({
   tool: (config: Record<string, unknown>) => config,
 }));
 
+// The server opens every upload at the ingest Worker itself before it
+// answers a ticket (inner#1595); that one call is answered by a double.
+vi.mock("@breatic/shared", async (importOriginal) =>
+  (await import("../helpers/ingest-open-double.js")).sharedWithOpenDouble(importOriginal),
+);
+
+import { randomBytes } from "node:crypto";
 import postgres from "postgres";
-import { ConflictError, ForbiddenError, initCore, loadLocales, runWithLocale } from "@breatic/core";
+import type { Hono } from "hono";
+import { ConflictError, ForbiddenError, getRedis, initCore, loadLocales, runWithLocale, sessionCookieName, setSession } from "@breatic/core";
+import { closeFinishQueue, finishThroughRoute } from "@server/__tests__/helpers/queued-finish.js";
 
 initCore(process.env);
 
@@ -38,19 +47,75 @@ import * as joinService from "@server/modules/project-join-request/projectJoinRe
 import * as recentRepo from "@server/modules/recent/recent.repo.js";
 
 let sql: ReturnType<typeof postgres>;
+let app: Hono;
 
-beforeAll(() => {
+beforeAll(async () => {
   loadLocales();
   sql = postgres(inject("DATABASE_URL"), {
     max: 4,
     prepare: false,
     connection: { application_name: "project-governance-test" },
   });
+  app = (await import("@server/app.js")).createApp();
 });
 
 afterAll(async () => {
+  await closeFinishQueue();
   await sql?.end({ timeout: 1 });
 });
+
+/** Session cookies, one per user, made on first use. */
+const cookies = new Map<string, string>();
+
+/**
+ * A session cookie for a user.
+ * @param userId - The user.
+ * @returns The cookie header value.
+ */
+async function cookieOf(userId: string): Promise<string> {
+  const held = cookies.get(userId);
+  if (held !== undefined) return held;
+  const token = randomBytes(24).toString("hex");
+  await setSession(getRedis(), token, userId);
+  const cookie = `${sessionCookieName()}=${token}`;
+  cookies.set(userId, cookie);
+  return cookie;
+}
+
+/**
+ * Ask for a project cover's ticket as a user.
+ * @param userId - Who asks.
+ * @param projectId - The project.
+ * @param over - Ticket fields to change.
+ * @returns The answer.
+ */
+async function coverTicket(userId: string, projectId: string, over: Record<string, unknown> = {}): Promise<Response> {
+  return app.request("/api/v1/assets/upload-ticket", {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: await cookieOf(userId) },
+    body: JSON.stringify({
+      filename: "cover.jpg",
+      content_type: "image/jpeg",
+      size: 4096,
+      client_hash: randomBytes(32).toString("hex"),
+      project_id: projectId,
+      purpose: "project_cover",
+      ...over,
+    }),
+  });
+}
+
+/**
+ * The project's cover and the upload it waits for.
+ * @param projectId - The project.
+ * @returns Both columns.
+ */
+async function coverStateOf(projectId: string): Promise<{ thumbnail_url: string | null; cover_pending_key: string | null }> {
+  const [row] = await sql<{ thumbnail_url: string | null; cover_pending_key: string | null }[]>`
+    SELECT thumbnail_url, cover_pending_key FROM projects WHERE id = ${projectId}
+  `;
+  return row!;
+}
 
 let seq = 0;
 
@@ -157,26 +222,56 @@ describe("rename", () => {
   });
 });
 
+// breatic#1532 design 4.6a, F13: the permission to change a cover is checked
+// when the cover's ticket is asked for; the backend points the project at the
+// picture once the upload registers through the pull loop's path.
 describe("change cover", () => {
-  it("is allowed to the studio admin who is not on the project and to the owner", async () => {
+  it("lets the studio admin who is not on the project and the owner open a cover, which lands once registered", async () => {
     const s = await seedScene();
-    const image = await insertImage(s.studioId, s.adminId);
-    await projectService.setCover(s.projectId, s.adminId, image);
-    await projectService.setCover(s.projectId, s.ownerId, image);
+    for (const who of [s.adminId, s.ownerId]) {
+      const res = await coverTicket(who, s.projectId);
+      expect(res.status).toBe(201);
+      const { data } = (await res.json()) as { data: { storageKey: string } };
+      expect(await coverStateOf(s.projectId)).toMatchObject({ cover_pending_key: data.storageKey });
+      await finishThroughRoute(app, await cookieOf(who), data.storageKey, {
+        sha256: randomBytes(32).toString("hex"), sizeBytes: 4096, contentType: "image/jpeg",
+      });
+      const [row] = await sql<{ file_url: string }[]>`
+        SELECT a.file_url FROM upload_grants g JOIN studio_assets a ON a.id = g.asset_id WHERE g.storage_key = ${data.storageKey}
+      `;
+      expect(await coverStateOf(s.projectId)).toEqual({ thumbnail_url: row!.file_url, cover_pending_key: null });
+    }
   });
 
-  it("is refused to an editor and to a viewer", async () => {
+  it("refuses an editor, a viewer and a studio member who is not on the project at the ticket", async () => {
     const s = await seedScene();
-    const image = await insertImage(s.studioId, s.adminId);
-    await expect(projectService.setCover(s.projectId, s.editorId, image)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(projectService.setCover(s.projectId, s.viewerId, image)).rejects.toBeInstanceOf(ForbiddenError);
+    for (const who of [s.editorId, s.viewerId, s.guestId]) {
+      expect((await coverTicket(who, s.projectId)).status).toBe(403);
+    }
+    expect(await coverStateOf(s.projectId)).toEqual({ thumbnail_url: null, cover_pending_key: null });
+    expect(await sql`SELECT id FROM upload_grants WHERE project_id = ${s.projectId}`).toHaveLength(0);
   });
 
-  it("is refused on an archived project", async () => {
+  it("refuses the ticket on an archived project, the studio admin included", async () => {
     const s = await seedScene();
-    const image = await insertImage(s.studioId, s.adminId);
     await projectService.archive(s.projectId, s.adminId);
-    await expect(projectService.setCover(s.projectId, s.adminId, image)).rejects.toBeInstanceOf(ConflictError);
+    expect((await coverTicket(s.adminId, s.projectId)).status).toBe(409);
+    expect((await coverTicket(s.ownerId, s.projectId)).status).toBe(409);
+    expect(await coverStateOf(s.projectId)).toEqual({ thumbnail_url: null, cover_pending_key: null });
+  });
+
+  it("refuses the same people when the studio already holds the picture, and points the project for the rest", async () => {
+    const s = await seedScene();
+    const image = await insertImage(s.studioId, s.adminId);
+    const [held] = await sql<{ content_hash: string; file_url: string }[]>`
+      SELECT content_hash, file_url FROM studio_assets WHERE id = ${image}
+    `;
+    for (const who of [s.editorId, s.viewerId, s.guestId]) {
+      expect((await coverTicket(who, s.projectId, { client_hash: held!.content_hash, size: 10 })).status).toBe(403);
+    }
+    expect((await coverStateOf(s.projectId)).thumbnail_url).toBeNull();
+    expect((await coverTicket(s.ownerId, s.projectId, { client_hash: held!.content_hash, size: 10 })).status).toBe(200);
+    expect(await coverStateOf(s.projectId)).toEqual({ thumbnail_url: held!.file_url, cover_pending_key: null });
   });
 });
 

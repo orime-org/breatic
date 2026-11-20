@@ -35,10 +35,12 @@ import {
   completionMessageSchema,
   INGEST_NO_ANSWER,
   INGEST_REFUSED_UNNAMED,
+  signSessionToken,
   startUploadFinishAtIngest,
   UploadHttpError,
   workflowInstanceId,
 } from "@breatic/shared";
+import type { Hono } from "hono";
 
 let queue: ReturnType<typeof createQueue> | undefined;
 
@@ -113,4 +115,48 @@ export async function runQueuedFinish(storageKey: string): Promise<UploadFinishR
 export async function closeFinishQueue(): Promise<void> {
   await queue?.close();
   queue = undefined;
+}
+
+/** The multipart upload id the browser hands back; the Worker double signs any. */
+const ROUTE_UPLOAD_ID = "r2-upload-id-route-finish";
+
+/**
+ * Finish an upload the way the browser and the worker do: the browser hands
+ * its parts to `POST /assets/uploads/:id/complete`, which queues the finish,
+ * and the queued finish creates the up_ instance and registers what it
+ * concluded, as the pull loop does. The ingest Worker is stood in by a
+ * stubbed `fetch` answering `answer` (see the file comment).
+ * @param app - The server app.
+ * @param cookie - The uploader's session cookie.
+ * @param storageKey - The upload's key.
+ * @param answer - What the Worker measured over the stored bytes.
+ * @param contentType - The type the ticket signed.
+ * @returns How the finish ended.
+ * @throws {Error} When the route did not queue a finish, or the finish threw.
+ */
+export async function finishThroughRoute(
+  app: Hono,
+  cookie: string,
+  storageKey: string,
+  answer: Record<string, unknown>,
+  contentType = "image/jpeg",
+): Promise<UploadFinishResult> {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (): Promise<Response> =>
+    new Response(JSON.stringify(answer), { status: 200, headers: { "content-type": "application/json" } });
+  try {
+    const token = await signSessionToken(
+      { storageKey, uploadId: ROUTE_UPLOAD_ID, contentType, expiresAt: Date.now() + 900_000, partSize: 5 * 1024 * 1024, totalParts: 1 },
+      env.INGEST_SHARED_SECRET,
+    );
+    const res = await app.request(`/api/v1/assets/uploads/${ROUTE_UPLOAD_ID}/complete`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-upload-token": token, cookie },
+      body: JSON.stringify({ parts: [{ partNumber: 1, etag: "etag-1" }] }),
+    });
+    if (res.status !== 202) throw new Error(`the finish route answered ${res.status}`);
+    return await runQueuedFinish(storageKey);
+  } finally {
+    globalThis.fetch = original;
+  }
 }

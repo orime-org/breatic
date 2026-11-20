@@ -26,12 +26,14 @@ const open = vi.fn(async () => ({
 const emit = vi.fn();
 const FAKE_TX = { uploadTransaction: true };
 const committed = vi.fn();
-const recordActivity = vi.fn(async () => undefined);
+const recordActivity = vi.fn(async (): Promise<unknown> => undefined);
+const markPendingPicture = vi.fn(async () => undefined);
 
 vi.mock("@breatic/domain", () => ({
   uploadGrantService: { issueUploadGrant },
   nodeTaskService: { open },
   emitNodeTaskCounts: emit,
+  uploadLandingService: { markPendingPicture },
 }));
 
 vi.mock("@breatic/core", () => ({
@@ -154,5 +156,78 @@ describe("explicit user admission dependency wiring", () => {
   it("does not append user activity for a transport-only upload", async () => {
     await openUpload(grantFor(), TASK);
     expect(recordActivity).not.toHaveBeenCalled();
+  });
+});
+
+// breatic#1532 design 4.6a, F13: the ticket of a cover or an avatar makes its
+// upload the one the target waits for, in the transaction that opens the
+// grant; the cover's account activity is recorded there too, because the
+// later registration runs in the worker and records none.
+describe("opening a cover's or an avatar's upload", () => {
+  const KEY = "image/2026-09-14/1_abc.png";
+  const COVER_LANDING = { kind: "project_cover" as const, projectId: PROJECT, userId: USER };
+  const AVATAR_LANDING = { kind: "studio_avatar" as const, studioId: "studio-1" };
+
+  /**
+   * A picture grant with its landing.
+   * @param landing - Where it lands.
+   * @returns The grant input.
+   */
+  function pictureGrant(landing: typeof COVER_LANDING | typeof AVATAR_LANDING): Parameters<typeof openUpload>[0] {
+    const base = grantFor({ nodeId: null, spaceId: null });
+    const target = landing.kind === "studio_avatar"
+      ? { studioId: "studio-1", projectId: undefined }
+      : { projectId: PROJECT };
+    return {
+      ...base,
+      ...target,
+      context: { ...base.context, assetSource: landing.kind, derived: landing.kind === "project_cover" ? true : null, landing },
+    } as Parameters<typeof openUpload>[0];
+  }
+
+  it("makes this upload the cover the project waits for, and records the edit, in the grant's transaction", async () => {
+    await openUpload(pictureGrant(COVER_LANDING), TASK, true);
+
+    expect(markPendingPicture).toHaveBeenCalledExactlyOnceWith(COVER_LANDING, KEY, FAKE_TX);
+    expect(recordActivity).toHaveBeenCalledWith({ userId: USER, projectId: PROJECT, kind: "project_edit" }, FAKE_TX);
+    expect(issueUploadGrant.mock.invocationCallOrder[0]!).toBeLessThan(markPendingPicture.mock.invocationCallOrder[0]!);
+    expect(markPendingPicture.mock.invocationCallOrder[0]!).toBeLessThan(committed.mock.invocationCallOrder[0]!);
+  });
+
+  it("makes this upload the avatar the studio waits for, recording no project edit", async () => {
+    await openUpload(pictureGrant(AVATAR_LANDING), TASK, true);
+
+    expect(markPendingPicture).toHaveBeenCalledExactlyOnceWith(AVATAR_LANDING, KEY, FAKE_TX);
+    expect(recordActivity).not.toHaveBeenCalledWith(expect.objectContaining({ kind: "project_edit" }), expect.anything());
+  });
+
+  it("opens nothing when the cover's edit cannot be recorded", async () => {
+    recordActivity.mockImplementation(async (input: unknown) => {
+      if ((input as { kind?: string }).kind === "project_edit") throw new Error("activity down");
+      return undefined;
+    });
+
+    try {
+      await expect(openUpload(pictureGrant(COVER_LANDING), TASK, true)).rejects.toThrow("activity down");
+
+      expect(committed).not.toHaveBeenCalled();
+    } finally {
+      recordActivity.mockReset().mockResolvedValue(undefined);
+    }
+  });
+
+  it("opens nothing when the pending key cannot be written", async () => {
+    markPendingPicture.mockRejectedValueOnce(new Error("archived"));
+
+    await expect(openUpload(pictureGrant(COVER_LANDING), TASK, true)).rejects.toThrow("archived");
+
+    expect(committed).not.toHaveBeenCalled();
+  });
+
+  it("marks nothing pending for an upload with no picture landing", async () => {
+    await openUpload(grantFor(), TASK, true);
+
+    expect(markPendingPicture).not.toHaveBeenCalled();
+    expect(recordActivity).not.toHaveBeenCalledWith(expect.objectContaining({ kind: "project_edit" }), expect.anything());
   });
 });

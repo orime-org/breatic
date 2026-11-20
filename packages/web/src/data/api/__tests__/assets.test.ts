@@ -75,6 +75,28 @@ describe('assetsApi.requestUploadTicket', () => {
     expect(sent.derived).toBe(true);
   });
 
+  // breatic#1532 design 4.6a: a crop names the node whose pool it lands in,
+  // and the Space that node is in, so the backend writes it once registered.
+  it('sends where a focus crop lands, beside its Space', async () => {
+    vi.mocked(apiPost).mockResolvedValue({ alreadyExists: true, fileUrl: 'u', kind: 'image' });
+
+    await assetsApi.requestUploadTicket({
+      filename: 'focus-Image Node 26.png',
+      contentType: 'image/png',
+      projectId: 'p1',
+      spaceId: 's1',
+      size: 10,
+      hash: 'c'.repeat(64),
+      derived: true,
+      focus: { nodeId: 'n1', id: 'f1', name: 'Image Node 26', width: 640, height: 360 },
+    });
+
+    const sent = vi.mocked(apiPost).mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(sent.focus).toEqual({ node_id: 'n1', id: 'f1', name: 'Image Node 26', width: 640, height: 360 });
+    expect(sent.space_id).toBe('s1');
+    expect(Object.keys(sent)).not.toContain('node_id');
+  });
+
   // A studio's avatar has no project; the ticket names the studio and says
   // what the picture is for.
   it('sends a studio target and a purpose, with no project', async () => {

@@ -20,7 +20,7 @@ import { ExecutionError, Redlock, type ExecutionStats } from "@sesamecare-oss/re
 
 import { createRedisClient, db, initCore, schema, type Redis } from "@breatic/core";
 import { eq } from "drizzle-orm";
-import { CANVAS_NODES_KEY, SPACE_TASKS_KEY, SPACE_TASKS_VERSION, timelineSpaceDocName, type NodeTaskCountsEvent } from "@breatic/shared";
+import { CANVAS_NODES_KEY, MAX_FOCUS_ENTRIES, SPACE_TASKS_KEY, SPACE_TASKS_VERSION, timelineSpaceDocName, type FocusImage, type NodeTaskCountsEvent } from "@breatic/shared";
 import { bodyToPlainText } from "@breatic/shared/canvas/text-body";
 import * as yjsRepo from "@collab/services/yjs-documents.repo.js";
 import {
@@ -850,6 +850,174 @@ describe("task events across two collab instances", () => {
     await untilUnloaded(c.docName);
     expect(await yjsRepo.fetchDocData(c.docName)).toBeNull();
     expect(await yjsRepo.restoreByName(c.docName)).toBe(false);
+  });
+});
+
+// breatic#1532 design 4.6a, F12: a focus crop lands in its node's pool once its
+// upload has registered, written by collab from a `node-focus-image` event.
+describe("focus crops written from the task-events stream", () => {
+  /**
+   * One crop, shaped as the event carries it.
+   * @param id - Its id.
+   * @returns The crop.
+   */
+  const crop = (id: string): FocusImage => ({
+    id,
+    url: `https://cdn.example.com/${id}.png`,
+    name: "Image Node 1",
+    width: 640,
+    height: 360,
+  });
+
+  /**
+   * A fresh case whose canvas holds one node, its pool seeded with `seeded` crops.
+   * @param nodeId - The node.
+   * @param seeded - How many crops the pool already holds.
+   * @returns The case's names.
+   */
+  async function newFocusCase(nodeId: string, seeded = 0): Promise<Case> {
+    const c = bareCase(`project-${PID}/canvas-${randomUUID()}`);
+    const doc = new Y.Doc();
+    const node = new Y.Map<unknown>();
+    const data = new Y.Map<unknown>();
+    node.set("type", "image");
+    node.set("data", data);
+    doc.getMap(CANVAS_NODES_KEY).set(nodeId, node);
+    if (seeded > 0) {
+      const pool = new Y.Array<FocusImage>();
+      pool.push(Array.from({ length: seeded }, (_, i) => crop(`seed-${i}`)));
+      data.set("focusImages", pool);
+    }
+    await yjsRepo.seedInitialState(c.docName, Y.encodeStateAsUpdate(doc));
+    return c;
+  }
+
+  /**
+   * Publish focus-crop events.
+   * @param c - The case.
+   * @param docName - The document the events name.
+   * @param events - Node and crop of each event, in order.
+   * @param extra - Extra stream fields on every entry.
+   * @returns Their stream ids.
+   */
+  async function publishFocus(
+    c: Case,
+    docName: string,
+    events: Array<{ nodeId: string; image: FocusImage }>,
+    extra: string[] = [],
+  ): Promise<string[]> {
+    const ids: string[] = [];
+    for (const e of events) {
+      const event = { type: "node-focus-image", docName, nodeId: e.nodeId, image: e.image };
+      ids.push((await stream.xadd(c.streamKey, "*", "payload", JSON.stringify(event), ...extra))!);
+    }
+    return ids;
+  }
+
+  /**
+   * A node's pool as stored and synced, or undefined for a node the document does not hold.
+   * @param docName - The document.
+   * @param nodeId - The node.
+   * @returns The raw entries.
+   */
+  async function readPool(docName: string, nodeId: string): Promise<unknown[] | undefined> {
+    const conn = await instanceA.openDirectConnection(docName, { context: { user: { id: "test" } } });
+    try {
+      const node = conn.document!.getMap(CANVAS_NODES_KEY).get(nodeId) as Y.Map<unknown> | undefined;
+      if (node === undefined) return undefined;
+      const raw = (node.get("data") as Y.Map<unknown>).get("focusImages");
+      if (raw instanceof Y.Array) return raw.toArray();
+      return Array.isArray(raw) ? raw : [];
+    } finally {
+      await conn.disconnect();
+    }
+  }
+
+  it("appends the crop to its node's pool in the canvas document", async () => {
+    const nodeId = randomUUID();
+    const c = await newFocusCase(nodeId);
+    const ids = await publishFocus(c, c.docName, [{ nodeId, image: crop("a") }]);
+    listen(c, instanceA, "a");
+    await until(() => handled(c.streamKey, ids));
+    expect(await readPool(c.docName, nodeId)).toEqual([crop("a")]);
+    expect(await stream.xlen(`${c.streamKey}:dead`)).toBe(0);
+  });
+
+  it("writes a crop delivered twice, across two instances, only once", async () => {
+    const nodeId = randomUUID();
+    const c = await newFocusCase(nodeId);
+    const [id] = await publishFocus(c, c.docName, [{ nodeId, image: crop("a") }]);
+    const [again] = await publishFocus(c, c.docName, [{ nodeId, image: crop("a") }], ["originId", id!]);
+    listen(c, instanceA, "a", { maxHeld: 1 });
+    listen(c, instanceB, "b", { maxHeld: 1 });
+    await until(() => handled(c.streamKey, [id!, again!]));
+    expect(await readPool(c.docName, nodeId)).toEqual([crop("a")]);
+  });
+
+  it("writes crops of one node arriving in one batch each once, in order", async () => {
+    const nodeId = randomUUID();
+    const c = await newFocusCase(nodeId);
+    const ids = await publishFocus(c, c.docName, [
+      { nodeId, image: crop("a") },
+      { nodeId, image: crop("b") },
+      { nodeId, image: crop("a") },
+    ]);
+    listen(c, instanceA, "a");
+    await until(() => handled(c.streamKey, ids));
+    expect(await readPool(c.docName, nodeId)).toEqual([crop("a"), crop("b")]);
+  });
+
+  it("acknowledges a crop for a node the document no longer holds and writes nothing", async () => {
+    const nodeId = randomUUID();
+    const c = await newFocusCase(nodeId);
+    const gone = randomUUID();
+    const ids = await publishFocus(c, c.docName, [{ nodeId: gone, image: crop("a") }]);
+    listen(c, instanceA, "a");
+    await until(() => handled(c.streamKey, ids));
+    expect(await readPool(c.docName, gone)).toBeUndefined();
+    expect(await readPool(c.docName, nodeId)).toEqual([]);
+    expect(await stream.xlen(`${c.streamKey}:dead`)).toBe(0);
+  });
+
+  it("acknowledges a crop for a full pool and writes nothing", async () => {
+    const nodeId = randomUUID();
+    const c = await newFocusCase(nodeId, MAX_FOCUS_ENTRIES);
+    const ids = await publishFocus(c, c.docName, [{ nodeId, image: crop("late") }]);
+    listen(c, instanceA, "a");
+    await until(() => handled(c.streamKey, ids));
+    const pool = (await readPool(c.docName, nodeId)) as FocusImage[];
+    expect(pool).toHaveLength(MAX_FOCUS_ENTRIES);
+    expect(pool.map((entry) => entry.id)).not.toContain("late");
+    expect(await stream.xlen(`${c.streamKey}:dead`)).toBe(0);
+  });
+
+  it("acknowledges and skips a crop naming a document that is not a canvas Space", async () => {
+    const c = await newSpaceTasksCase();
+    const nodeId = randomUUID();
+    const ids = await publishFocus(c, c.docName, [{ nodeId, image: crop("a") }]);
+    const meta = await publishFocus(c, `project-${PID}/meta`, [{ nodeId, image: crop("a") }]);
+    listen(c, instanceA, "a");
+    await until(() => handled(c.streamKey, [...ids, ...meta]));
+    const conn = await instanceA.openDirectConnection(c.docName, { context: { user: { id: "test" } } });
+    try {
+      expect(conn.document!.getMap(CANVAS_NODES_KEY).size).toBe(0);
+    } finally {
+      await conn.disconnect();
+    }
+    expect(await stream.xlen(`${c.streamKey}:dead`)).toBe(0);
+  });
+
+  it("writes a crop and a node's counts that share a batch", async () => {
+    const nodeId = randomUUID();
+    const c = await newFocusCase(nodeId);
+    const ids = [
+      ...(await publish(c, [{ nodeId, counts: RUNNING }])),
+      ...(await publishFocus(c, c.docName, [{ nodeId, image: crop("a") }])),
+    ];
+    listen(c, instanceA, "a");
+    await until(() => handled(c.streamKey, ids));
+    expect(await readPool(c.docName, nodeId)).toEqual([crop("a")]);
+    expect((await readNode(c, nodeId)).taskCounts).toEqual(RUNNING);
   });
 });
 
