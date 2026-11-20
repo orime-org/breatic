@@ -147,6 +147,54 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
   }, deps);
 }
 
+/** A model run to start on Cloudflare (#1532 design 4.7, 4.9). */
+export interface LaunchRequest {
+  taskId: string;
+  modality: CatalogModality;
+  model: string;
+  /** The task's params as submitted, the prompt and the route among them. */
+  params: Record<string, unknown>;
+  /** The project, whose studio keys the clone cache; none leaves the cache alone. */
+  projectId: string | undefined;
+  /** How many outputs the task writes: 1 for a canvas generation, the tool's outputs for a mini-tool. */
+  outputCount: number;
+  /** The task's deadline, in epoch milliseconds. */
+  deadlineAt: number;
+}
+
+/** What an ai_ instance is started with besides the task's grants. */
+export interface LaunchSpec {
+  /** provider's serializable launch spec; it holds no plain key. */
+  spec: unknown;
+  /** The candidate upstreams' keys, sealed for the instance. */
+  sealedKeys: string;
+}
+
+/** The run cannot be launched: provider's launch-spec entry has not shipped. */
+export class LaunchEntryUnavailable extends Error {
+  /**
+   * Name the missing entry.
+   */
+  constructor() {
+    super("provider's launch-spec entry is not available (breatic#1564)");
+    this.name = "LaunchEntryUnavailable";
+  }
+}
+
+/**
+ * The launch spec of a model run and its sealed keys (design 4.9 Node side): our params laid out to send, the
+ * sources' keys, clones and lengths, the cost window, and every candidate's key sealed.
+ * @param request - The run.
+ * @returns The spec and the sealed keys.
+ * @throws {LaunchEntryUnavailable} Always, until provider ships the entry.
+ * @throws {NoUpstreamAvailable} When no candidate upstream has its key (once provider ships the entry).
+ */
+export function launchSpecFor(request: LaunchRequest): Promise<LaunchSpec> {
+  // Temporary until breatic#1564 merges: replace with provider's launch-spec entry.
+  void request;
+  return Promise.reject(new LaunchEntryUnavailable());
+}
+
 /**
  * What a task's run cost when the task ends on a throw: what its ticket holds and a lookup for every step an upstream
  * accepted. A task holding no ticket cost nothing here.
