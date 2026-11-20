@@ -2,45 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Dispatchers for Node's `fetch` (inner#1367).
+ * The dispatcher for Node's `fetch` (inner#1367).
  *
- * Two of undici's defaults decide how a request on a task chain ends, and
- * neither is ours to keep: `headersTimeout` gives up after 300s however much
- * of the task's two hours is left, and it is also the only thing that ends a
- * send whose peer stopped reading, so with it switched off nothing notices
- * such a send. These are the two dispatchers that replace them.
+ * undici's `headersTimeout` gives up after 300s however much of the task's two
+ * hours is left; every call is bounded by its caller instead.
  */
 
-import { Agent, buildConnector, setGlobalDispatcher } from "undici";
-
-/**
- * A dispatcher whose sockets are cut once no byte has moved either way for
- * `idleMs` — an IO idle timeout, the way rclone's `--timeout` and the AWS
- * SDK's `socketTimeout` judge a stalled transfer.
- *
- * Judged on the socket because that is the only place Node can see it: a
- * streamed request body is pulled into memory whatever the socket is doing,
- * so counting what the client pulls hears nothing when the peer stops reading.
- * @param idleMs - How long the socket may go without a byte moving.
- * @returns The dispatcher, to pass as the fetch init's `dispatcher`.
- */
-export function idleSocketDispatcher(idleMs: number): Agent {
-  const connect = buildConnector({});
-  return new Agent({
-    connect(options, callback): void {
-      connect(options, (err, socket) => {
-        if (err !== null || socket === null) {
-          callback(err ?? new Error("connection failed"), null);
-          return;
-        }
-        socket.setTimeout(idleMs, () =>
-          socket.destroy(new Error(`no bytes moved for ${idleMs}ms`)),
-        );
-        callback(null, socket);
-      });
-    },
-  });
-}
+import { Agent, setGlobalDispatcher } from "undici";
 
 /**
  * Make every `fetch` in this process wait for an answer as long as its caller

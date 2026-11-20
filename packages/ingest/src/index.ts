@@ -375,8 +375,8 @@ async function uploadPart(
   const session = await authorizedSession(request, env, uploadId);
   if (session === null) return new Response("Unauthorized", { status: 401 });
 
-  // The sender is where these bytes come from (a browser, or our own backend
-  // through sendBytesToIngest), so a body that fails to arrive is the sender's
+  // The sender is where these bytes come from (a browser, through
+  // sendBytesToIngest), so a body that fails to arrive is the sender's
   // connection dropping, and the sender sees that failure itself.
   const body = await request
     .arrayBuffer()

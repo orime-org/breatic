@@ -1010,10 +1010,7 @@ export {
 export {
   openUploadAtIngest,
   sendBytesToIngest,
-  finishUploadAtIngest,
-  fetchUrlToIngest,
   readStoredMediaAtIngest,
-  IngestAnswerError,
   UploadHttpError,
   type UploadClientConfig,
   type IngestTarget,

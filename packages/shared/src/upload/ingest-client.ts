@@ -99,15 +99,7 @@ export interface IngestTarget {
  * our services open uploads, and whoever sends the bytes starts from the first
  * session token.
  */
-export type OpenedIngestTarget = Omit<IngestTarget, "ticket"> &
-  OpenedUpload & {
-    /**
-     * What Node sends the parts through, timing the socket for a part whose
-     * bytes stopped moving (core's `idleSocketDispatcher`). A page leaves it
-     * out and the transport judges the same from upload progress.
-     */
-    dispatcher?: unknown;
-  };
+export type OpenedIngestTarget = Omit<IngestTarget, "ticket"> & OpenedUpload;
 
 /**
  * What the Worker turns a picture upright under (inner#1367). It reads no
@@ -315,30 +307,6 @@ export const ingestMeasurements = z.object({
     .transform(absentAsNone),
 });
 
-/** What the Worker answered with, when it could not be read at all. */
-export class IngestAnswerError extends Error {
-  /**
-   * Build the error from the answer that could not be read.
-   * @param answered - What came back, for the log the caller writes.
-   */
-  constructor(readonly answered: unknown) {
-    super("The ingest Worker answered something this side cannot read");
-    this.name = "IngestAnswerError";
-  }
-}
-
-/**
- * Read one finish answer.
- * @param answered - What the Worker sent.
- * @returns The measurements, each unusable number read as none.
- * @throws {IngestAnswerError} When the hash, the size or the type is missing.
- */
-function readMeasurements(answered: unknown): IngestMeasurements {
-  const read = ingestMeasurements.safeParse(answered);
-  if (!read.success) throw new IngestAnswerError(answered);
-  return read.data;
-}
-
 /**
  * What bounds one upload's requests: the task's deadline (signal and time
  * left), the caller's stop signal alone, or both joined.
@@ -410,60 +378,6 @@ export async function sendBytesToIngest(
   }
 
   return { uploadId: opened.uploadId, token, parts };
-}
-
-/**
- * Ask the Worker to assemble the object and measure it.
- *
- * Bounded by the upload's task deadline and nothing else (inner#1367): the
- * Worker holds its container to `deadlineAt`, and the wait ends at the same
- * instant. A resend brings the same upload id, for which
- * R2 refuses a second complete rather than writing anything.
- *
- * The secret goes with it because a session token travels to the browser —
- * every part's answer hands it one — while finishing is the step whose
- * permission lives in our ledger. Whoever calls this has already taken it.
- * @param uploadUrl - The ingest Worker's base address.
- * @param held - The upload id, newest token and part receipts.
- * @param secret - The secret the Worker also holds.
- * @param run - The cover key, the deadline, and whether the media numbers are
- *   read after this upload returns rather than now (#299: covers and
- *   avatars).
- * @returns What the Worker measured over the stored object.
- * @throws {UploadHttpError} When the upload did not become an object.
- * @throws {DeadlinePassed} When the deadline has already come.
- * @throws {unknown} The transport's own failure when no delivery produced a
- *   response.
- */
-export async function finishUploadAtIngest(
-  uploadUrl: string,
-  held: HeldUpload,
-  secret: string,
-  run: IngestRun & { deferMediaRead?: boolean },
-): Promise<IngestMeasurements> {
-  const answered = await askWorker<unknown>(
-    `${uploadUrl}/uploads/${held.uploadId}/complete`,
-    {
-      method: "POST",
-      headers: {
-        "x-upload-token": held.token,
-        "x-ingest-secret": secret,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        parts: held.parts,
-        coverKey: run.coverKey,
-        deadlineAt: run.deadlineAt,
-        limits: run.limits,
-        ...(run.deferMediaRead === true && { deferMediaRead: true }),
-      }),
-    },
-    // The request names the upload it finishes, and a finished one is refused
-    // by R2 rather than written twice, so a repeat answers out of the object
-    // already standing on that key.
-    { replaySafe: true, bound: untilDeadline(run.deadlineAt) },
-  );
-  return readMeasurements(answered);
 }
 
 /** What the media container measured over a stored object. */
@@ -580,65 +494,6 @@ export async function readStoredMediaAtIngest(
 }
 
 /**
- * Have the Worker fetch a URL into the key this ticket names (lane ③).
- *
- * The bytes never reach the caller. A provider's link expires and the file may
- * be gigabytes; pulling it at the edge keeps it inside Cloudflare's network,
- * where the wait costs no CPU time and the egress is free.
- *
- * The shared secret goes with it because only our services may make the
- * Worker fetch an address or open an upload; tickets never leave them.
- * @param sourceUrl - Where the bytes are now.
- * @param target - The ticket our backend signed for them, and where to send it.
- * @param secret - The secret the Worker also holds.
- * @param run - The cover key, and the task deadline the Worker holds the
- *   transfer and the container to, and the wait ends at.
- * @param signal - Raised when the caller no longer wants the transfer, which
- *   a caller with a user waiting on it passes (the agent's save stops when
- *   the user stops the turn).
- * @returns What the Worker measured over the object it pulled.
- * @throws {UploadHttpError} When the Worker could not store the source.
- * @throws {DeadlinePassed} When the deadline has already come.
- * @throws {unknown} The transport's own failure when no delivery produced a
- *   response.
- */
-export async function fetchUrlToIngest(
-  sourceUrl: string,
-  target: IngestTarget,
-  secret: string,
-  run: IngestRun,
-  signal?: AbortSignal,
-): Promise<IngestMeasurements> {
-  const deadline = untilDeadline(run.deadlineAt);
-  // A caller with a user waiting also stops the transfer when the user does.
-  const bound =
-    signal === undefined ? deadline : { ...deadline, signal: AbortSignal.any([deadline.signal, signal]) };
-  const answered = await askWorker<unknown>(
-    `${target.uploadUrl}/fetch`,
-    {
-      method: "POST",
-      headers: {
-        "x-upload-ticket": target.ticket,
-        "x-ingest-secret": secret,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        url: sourceUrl,
-        coverKey: run.coverKey,
-        deadlineAt: run.deadlineAt,
-        limits: run.limits,
-      }),
-    },
-    // Sending this again is a second full transfer: the Worker opens its own
-    // multipart upload each time it runs, so a repeat re-fetches the source,
-    // writes R2 a second time, and brings an upload id the permission to
-    // finish this key was not granted to.
-    { replaySafe: false, bound },
-  );
-  return readMeasurements(answered);
-}
-
-/**
  * Send one request to the Worker and read what it answered.
  *
  * The endpoints differ in where they point, what they carry, how long one
@@ -653,8 +508,6 @@ export async function fetchUrlToIngest(
  *   has one), or, for a call no deadline reaches, a timeout alone.
  * @param options.idleTimeoutMs - How long a delivery may go without a byte
  *   moving, in a page.
- * @param options.dispatcher - What Node sends through, when the caller times
- *   the socket.
  * @param options.replaySafe - Whether sending this again produces no second
  *   side effect. The test is whether the request names the upload it writes
  *   into: a part and a completion do, and opening one does not.
@@ -668,13 +521,12 @@ export async function askWorker<T>(
     replaySafe: boolean;
     bound?: PartBound | { timeoutMs: number };
     idleTimeoutMs?: number;
-    dispatcher?: unknown;
   },
 ): Promise<T> {
-  const { replaySafe, bound, idleTimeoutMs, dispatcher } = options;
+  const { replaySafe, bound, idleTimeoutMs } = options;
   const res = await httpRequest(
     url,
-    dispatcher === undefined ? init : ({ ...init, dispatcher } as RequestInit),
+    init,
     {
       replaySafe,
       ...bound,
@@ -747,18 +599,16 @@ async function sendPart(
   return askWorker<PartReceipt & { token: string }>(
     `${target.uploadUrl}/uploads/${target.uploadId}/parts/${part}`,
     { method: "PUT", body: bytes, headers: { "x-upload-token": token } },
-    // Cut only once its bytes stop moving: in a page the transport reads
-    // upload progress, in Node the caller's dispatcher times the socket. A
-    // page holds no deadline, so it sets no total of its own; the Worker
+    // Cut only once its bytes stop moving, which the transport reads from
+    // upload progress. A page holds no deadline, so it sets no total of its
+    // own; the Worker
     // refuses a part once the upload's deadline has come. The part number is
     // in the path, so a repeat writes the same part under the same number; R2
     // keeps the later write of a part, never both.
     {
       replaySafe: true,
       bound: { timeoutMs: MAX_TIMER_MS, ...bound },
-      ...(target.dispatcher !== undefined
-        ? { dispatcher: target.dispatcher }
-        : { idleTimeoutMs: cfg.uploadIdleTimeoutMs }),
+      idleTimeoutMs: cfg.uploadIdleTimeoutMs,
     },
   );
 }
