@@ -216,7 +216,6 @@ export function ticketedPredict(runner: MediaRunner, waiting: PredictionWaiting)
     tickets,
     clones: NO_CLONES,
     sourceOf: async () => null,
-    legacy: async () => ({}),
     readingPlace: (work) => work(),
     pollIntervalMs: waiting.pollIntervalMs,
   };

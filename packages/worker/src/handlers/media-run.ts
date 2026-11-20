@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * One pickup of a media run through provider's tickets (inner#1743, design §12.2).
+ * One pickup of a media run through provider's tickets in this process (inner#1743, design §12.2), which only the
+ * voice-samples maintenance script runs now (#1532 design 4.10): canvas model runs go to Cloudflare as ai_ instances.
  *
- * The run's state is the ticket provider hands back, stored on the task row before every paid request together with
- * a mark that a send is in flight. A pickup goes on from what the row holds: a ticket running upstream is asked
- * about, a send ticket whose mark is set (a send cut by a crash) is recovered, a send ticket is sent, a task left by
- * the code before provider is turned into a ticket, and a new task is planned. Each next step is sent in the same
- * pickup until the run is running upstream, which goes back to the queue, or ends. Every clone an answer made or
- * retired is written back to the studio's cache.
+ * The run's state is the ticket provider hands back, stored in the caller's ticket store before every paid request
+ * together with a mark that a send is in flight. A pickup goes on from what the store holds: a ticket running upstream
+ * is asked about, a send ticket whose mark is set (a send cut by a crash) is recovered, a send ticket is sent, and a
+ * new run is planned. Each next step is sent in the same pickup until the run is running upstream, which goes back to
+ * the caller, or ends. Every clone an answer made or retired is written back to the clone cache.
  */
 
 import { logger } from "@breatic/core";
@@ -22,8 +22,8 @@ import {
   type Cost,
   type Route,
 } from "@breatic/provider";
-import { ticketState, type LegacyRows, type MediaAnswer, type MediaInput, type MediaOutput, type MediaRunner, type MediaTicket } from "@breatic/provider/media";
-import type { taskRepo, upstreamCloneRepo } from "@breatic/domain";
+import { ticketState, type MediaAnswer, type MediaInput, type MediaOutput, type MediaRunner, type MediaTicket } from "@breatic/provider/media";
+import type { upstreamCloneRepo } from "@breatic/domain";
 
 import { StillRunning } from "@worker/handlers/still-running.js";
 
@@ -33,12 +33,8 @@ export interface MediaRun {
   /** The studio whose clone cache the run reads and writes; null leaves the cache alone. */
   studioId: string | null;
   model: string;
-  /**
-   * Our params and prompt, laid out to send (`paramsToSend`). Built only when the run is opened, from what a task
-   * from before provider left behind: a step that already went out is not prepared again.
-   * @param legacy - What the task left behind; empty for a new task.
-   */
-  input(legacy: LegacyRows): Promise<MediaInput>;
+  /** Our params and prompt, laid out to send (`paramsToSend`). Built only when the run is opened. */
+  input(): Promise<MediaInput>;
   route: Route;
   /** What the user knows the model as, for a failure that names it. */
   displayName: string;
@@ -50,10 +46,43 @@ export interface MediaRun {
   lastAttempt: boolean;
 }
 
+/** What a run holds of its tickets. */
+export interface StoredTicket {
+  /** provider's ticket, opaque here; null before the first one. */
+  ticket: ({ version: number } & Record<string, unknown>) | null;
+  /** When a send of it began, while one is in flight. */
+  sendingAt: Date | null;
+}
+
+/** Where a run keeps its ticket and its sending mark, by run key (voice-samples keeps them in memory). */
+export interface TicketStore {
+  /**
+   * The ticket a run holds and whether a send of it is in flight.
+   * @param key - The run.
+   */
+  getProviderTicket(key: string): Promise<StoredTicket>;
+  /**
+   * Store a ticket over an older one; false when a newer one is held.
+   * @param key - The run.
+   * @param ticket - provider's ticket.
+   */
+  storeTicket(key: string, ticket: { version: number } & Record<string, unknown>): Promise<boolean>;
+  /**
+   * Mark a send of the stored ticket in flight, before the paid request goes out.
+   * @param key - The run.
+   */
+  markSending(key: string): Promise<void>;
+  /**
+   * Clear the mark of a send in flight, once its answer is stored.
+   * @param key - The run.
+   */
+  clearSending(key: string): Promise<void>;
+}
+
 /** What the run reads and writes besides provider. */
 export interface MediaRunDeps {
   runner: MediaRunner;
-  tickets: Pick<typeof taskRepo, "getProviderTicket" | "storeTicket" | "markSending" | "clearSending">;
+  tickets: TicketStore;
   clones: Pick<typeof upstreamCloneRepo, "liveClonesFor" | "recordClone" | "retireClone">;
   /**
    * The asset behind one of our storage urls: its sha256 and its length in seconds when it has one; null for a url
@@ -61,11 +90,6 @@ export interface MediaRunDeps {
    * @param url - A source url.
    */
   sourceOf(url: string): Promise<{ sha256: string; durationSeconds: number | null } | null>;
-  /**
-   * What a task from before the provider layer left behind.
-   * @param taskId - The task.
-   */
-  legacy(taskId: string): Promise<LegacyRows>;
   /**
    * Run a description inside one of this process's reading places; throws `StillRunning` when none is free.
    * @param work - The send.
@@ -165,14 +189,13 @@ function durationsOf(params: Readonly<Record<string, unknown>>, lengths: Readonl
 }
 
 /**
- * The first answer of a task with no ticket: a ticket from what an older task left, or a fresh plan.
+ * The first answer of a run with no ticket: a fresh plan.
  * @param run - The run.
  * @param deps - Its dependencies.
  * @returns provider's answer.
  */
 async function open(run: MediaRun, deps: MediaRunDeps): Promise<MediaAnswer> {
-  const legacy = await deps.legacy(run.taskId);
-  const input = await run.input(legacy);
+  const input = await run.input();
   const sourceKeys: Record<string, string> = {};
   const lengths = new Map<string, number>();
   for (const url of sourceUrls(input.params)) {
@@ -184,10 +207,7 @@ async function open(run: MediaRun, deps: MediaRunDeps): Promise<MediaAnswer> {
   const shas = [...new Set(Object.values(sourceKeys))];
   const clones = run.studioId === null ? [] : await deps.clones.liveClonesFor(run.studioId, shas);
   const options = { idempotencyKey: run.taskId, sourceKeys, clones, durations: durationsOf(input.params, lengths) };
-  const left = (legacy.providerTaskId ?? null) !== null || (legacy.steps ?? []).length > 0;
-  return left
-    ? deps.runner.ticketFromLegacy(run.model, input, run.route, options, legacy)
-    : deps.runner.plan(run.model, input, run.route, options);
+  return deps.runner.plan(run.model, input, run.route, options);
 }
 
 /**
@@ -197,7 +217,7 @@ async function open(run: MediaRun, deps: MediaRunDeps): Promise<MediaAnswer> {
  * @param held - What the task holds.
  * @returns The answer to go on from.
  */
-async function resume(run: MediaRun, deps: MediaRunDeps, held: taskRepo.StoredTicket): Promise<MediaAnswer> {
+async function resume(run: MediaRun, deps: MediaRunDeps, held: StoredTicket): Promise<MediaAnswer> {
   if (held.ticket === null) return open(run, deps);
   const ticket = held.ticket as MediaTicket;
   const state = ticketState(ticket);

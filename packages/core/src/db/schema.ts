@@ -773,23 +773,6 @@ export const tasks = pgTable(
      */
     providerResultUrl: text("provider_result_url"),
     /**
-     * Vendor task id for async (submit → ask) generation. Persisted right
-     * after submit; every later pickup of the job asks about this id instead
-     * of re-submitting (prevents duplicate vendor generation, #1628).
-     */
-    providerTaskId: text("provider_task_id"),
-    /**
-     * provider's ticket for this task's media run (inner#1743): opaque to us,
-     * stored before every paid request and handed back on every pickup.
-     * Never read by anything but the worker's dispatch, and never sent to a
-     * browser.
-     */
-    providerTicket: jsonb("provider_ticket").$type<Record<string, unknown>>(),
-    /** The stored ticket's version: a ticket is written only over an older one. */
-    providerTicketVersion: integer("provider_ticket_version"),
-    /** Set while a send of the stored ticket is in flight; a pickup that finds it set recovers instead of sending. */
-    providerSendingAt: timestamp("provider_sending_at", { withTimezone: true }),
-    /**
      * Set by the CAS that completes the task once its file is persisted.
      * Only the attempt that sets it records the task's charge request
      * (`credit_charge_requests`), in the same transaction, so BullMQ retries,

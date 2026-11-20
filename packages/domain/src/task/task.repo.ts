@@ -65,7 +65,6 @@ function toEntity(row: typeof tasks.$inferSelect): TaskEntity {
     durationMs: row.durationMs,
     source: row.source,
     providerResultUrl: row.providerResultUrl,
-    providerTaskId: row.providerTaskId,
     billedAt: row.billedAt,
     billedCredits: row.billedCredits,
     deletedAt: row.deletedAt,
@@ -331,58 +330,6 @@ export async function markCompletedAndBill(
     .where(and(eq(tasks.id, id), isNull(tasks.billedAt)))
     .returning({ id: tasks.id });
   return rows.length > 0;
-}
-
-/** What a task holds of its media run. */
-export interface StoredTicket {
-  /** provider's ticket, opaque here; null before the first one. */
-  ticket: ({ version: number } & Record<string, unknown>) | null;
-  /** When a send of it began, while one is in flight. */
-  sendingAt: Date | null;
-}
-
-/**
- * The ticket a task holds and whether a send of it is in flight.
- * @param id - The task.
- * @returns What it holds; nothing for a missing row.
- */
-export async function getProviderTicket(id: string): Promise<StoredTicket> {
-  const [row] = await db
-    .select({ ticket: tasks.providerTicket, sendingAt: tasks.providerSendingAt })
-    .from(tasks)
-    .where(eq(tasks.id, id));
-  return { ticket: (row?.ticket as StoredTicket["ticket"] | undefined) ?? null, sendingAt: row?.sendingAt ?? null };
-}
-
-/**
- * Store a ticket over an older one: a run that kept an older ticket cannot write it back over a newer one.
- * @param id - The task.
- * @param ticket - provider's ticket.
- * @returns True when it was stored.
- */
-export async function storeTicket(id: string, ticket: { version: number } & Record<string, unknown>): Promise<boolean> {
-  const rows = await db
-    .update(tasks)
-    .set({ providerTicket: ticket, providerTicketVersion: ticket.version, updatedAt: new Date() })
-    .where(and(eq(tasks.id, id), sql`coalesce(${tasks.providerTicketVersion}, -1) < ${ticket.version}`))
-    .returning({ id: tasks.id });
-  return rows.length > 0;
-}
-
-/**
- * Mark a send of the stored ticket in flight, before the paid request goes out.
- * @param id - The task.
- */
-export async function markSending(id: string): Promise<void> {
-  await db.update(tasks).set({ providerSendingAt: new Date(), updatedAt: new Date() }).where(eq(tasks.id, id));
-}
-
-/**
- * Clear the mark of a send in flight, once its answer is stored.
- * @param id - The task.
- */
-export async function clearSending(id: string): Promise<void> {
-  await db.update(tasks).set({ providerSendingAt: null, updatedAt: new Date() }).where(eq(tasks.id, id));
 }
 
 /**

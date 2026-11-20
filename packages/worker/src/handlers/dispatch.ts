@@ -715,9 +715,6 @@ async function runTaskBody(
   // a duplicate delivery and fail-fast.
   const providerUrlSentinel = unified.outputs[0]?.url ?? `buffer://${taskId}`;
   await taskService.recordProviderResult(taskId, providerUrlSentinel);
-  // The send that finished a model run kept its mark until the result was
-  // recorded (inner#1743): a crash before this line resumes the send.
-  await taskRepo.clearSending(taskId);
 
   // ─── Stage 2: Persist to permanent storage ────────────────────────
   // Any error here marks the task failed with NO CHARGE and NO RETRY.
