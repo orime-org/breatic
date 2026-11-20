@@ -15,12 +15,14 @@
  * part has landed — the Worker asks for a secret the browser does not hold.
  */
 
-import { accountActivityRepo } from "@breatic/core";
+import { accountActivityRepo, AppError, isLiveDoc } from "@breatic/core";
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { validate } from "@server/middleware/validate.js";
 import { z } from "zod";
 import {
+  canvasSpaceDocName,
+  MAX_FOCUS_NAME,
   verifySessionToken,
   reduceMediaType,
   isUploadableMediaType,
@@ -210,6 +212,21 @@ const uploadTicketFields = z.object({
     .refine((id) => miniToolById(id)?.run.kind === "browser")
     .optional(),
   derived: z.boolean().optional(),
+  /**
+   * A focus crop names the generate panel's node whose reference pool it
+   * lands in, its own id, the source node's name and its pixel size; the
+   * backend writes it into that pool once the upload registers (breatic#1532
+   * design 4.6a). It travels with `space_id` and no `node_id`.
+   */
+  focus: z
+    .object({
+      node_id: z.string().uuid(),
+      id: z.string().uuid(),
+      name: z.string().max(MAX_FOCUS_NAME),
+      width: z.number().positive().max(100_000),
+      height: z.number().positive().max(100_000),
+    })
+    .optional(),
 });
 
 /**
@@ -234,6 +251,7 @@ const uploadTicketSchema = z
       node_id: z.never().optional(),
       space_id: z.never().optional(),
       label: z.never().optional(),
+      focus: z.never().optional(),
     }),
   ])
   // The purpose selects the format gate and whether node metadata is meaningful.
@@ -245,6 +263,16 @@ const uploadTicketSchema = z
         path: ["tool_name"],
         message: "a mini-tool upload names its tool, and only a mini-tool upload does",
       });
+    }
+    // A focus crop lands in a node's pool, never on a node: it names its
+    // canvas Space and nothing else a node upload or a purpose carries.
+    if (body.focus !== undefined) {
+      if (body.space_id === undefined || body.node_id !== undefined || body.purpose !== undefined || body.source !== undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["focus"], message: "a focus crop names its Space and no node, purpose or tool", params: REQUEST_SHAPE_PARAMS });
+      }
+      if (!mediaReadService.purposeAccepts(body.content_type)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["content_type"], message: "a focus crop is a picture" });
+      }
     }
     if (body.purpose === "scene_model") {
       if (!isSceneModelMediaType(body.content_type)) {
@@ -436,6 +464,14 @@ assets.post(
       await projectService.assertAccess(body.project_id, user.id, "editor");
     } else {
       await studioAuthService.assertStudioRole(user.id, body.studio_id, "admin");
+    }
+    // A focus crop's pool is a node in this project's live canvas Space.
+    if (
+      body.focus !== undefined &&
+      (body.project_id === undefined || body.space_id === undefined ||
+        !(await isLiveDoc(canvasSpaceDocName(body.project_id, body.space_id))))
+    ) {
+      throw new AppError(400, t("server.error.validation"));
     }
     const studioId =
       body.project_id !== undefined

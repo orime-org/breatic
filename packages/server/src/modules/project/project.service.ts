@@ -17,7 +17,6 @@
  */
 
 import { projectRepo, studioRepo } from "@breatic/domain";
-import { pictureUrl } from "@server/modules/asset/picture.service.js";
 import { projectAuthService, projectAssetReferenceService } from "@breatic/core";
 import * as studioService from "@server/modules/studio/studio.service.js";
 import * as timelineGrantRepo from "@server/modules/timeline/execution-grant.repo.js";
@@ -503,7 +502,7 @@ export async function assertMayManage(projectId: string, userId: string): Promis
 }
 
 /**
- * Write name / description / cover, unless the project was archived in the
+ * Write name / description, unless the project was archived in the
  * meantime — the write itself carries the `archived_at IS NULL` condition, so
  * it serialises with the archive on the project row.
  * @param projectId - Project UUID
@@ -524,32 +523,6 @@ async function writeMeta(
     await accountActivityRepo.recordActivity({ userId, projectId, kind: "project_edit" }, tx);
     return updated;
   });
-}
-
-/**
- * Point the project's cover at an uploaded picture.
- *
- * The URL is read off the ledger row, so the cover can only name an image the
- * project's own studio stores. The picture it replaces stays in the ledger.
- * Gated like a rename (see {@link assertMayManage}); this is the only
- * place `thumbnail_url` is written besides duplicating a project.
- * @param projectId - Project UUID
- * @param userId - Authenticated user UUID
- * @param assetId - The uploaded picture's ledger row
- * @returns The updated project entity
- * @throws {NotFoundError} if the project is gone or hidden from the caller, or
- *   its studio holds no live image row with that id
- * @throws {ForbiddenError} when the caller may not manage the project
- * @throws {ConflictError} when the project is archived
- */
-export async function setCover(
-  projectId: string,
-  userId: string,
-  assetId: string,
-): Promise<ProjectEntity> {
-  const project = await assertMayManage(projectId, userId);
-  const url = await pictureUrl(project.studioId, assetId);
-  return writeMeta(projectId, userId, { thumbnailUrl: url });
 }
 
 /**

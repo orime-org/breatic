@@ -392,27 +392,6 @@ projects.patch(
   },
 );
 
-/** Body schema for `PUT /projects/:id/cover`. */
-const projectCoverSchema = z.object({ asset_id: z.string().uuid() });
-
-/**
- * `PUT /projects/:id/cover` — point the project's cover at an uploaded
- * picture. Same gate as a rename, decided in the service.
- * @returns `200` with `{ data: ProjectEntity }`; `404` when the project's
- *   studio holds no live image row with that id
- */
-projects.put(
-  "/:id/cover",
-  validate("param", z.object({ id: z.string().uuid() })),
-  validate("json", projectCoverSchema),
-  async (c) => {
-    const { id } = c.req.valid("param");
-    const { asset_id } = c.req.valid("json");
-    const updated = await projectService.setCover(id, c.get("user").id, asset_id);
-    return c.json({ data: updated });
-  },
-);
-
 /**
  * `POST /projects/:id/duplicate` — fork a project into a new one.
  *

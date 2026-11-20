@@ -15,16 +15,19 @@
  */
 
 import { accountActivityRepo } from "@breatic/core";
-import { AppError, env, getNodeTaskConfig, getStorageConfig, logger } from "@breatic/core";
+import { AppError, env, getNodeTaskConfig, getStorageConfig, getStreamRedis, logger } from "@breatic/core";
 import {
   assetService,
+  emitNodeFocusImage,
   safeExt,
   sceneTaskService,
   uploadDeadlineByKey,
   UploadOpenFailed,
+  uploadLandingService,
   uploadTicketService,
+  type UploadLanding,
 } from "@breatic/domain";
-import { TRANSFER_KEY_DIR, TRANSFER_MEDIA_TYPE, type NodeTaskAction } from "@breatic/shared";
+import { canvasSpaceDocName, TRANSFER_KEY_DIR, TRANSFER_MEDIA_TYPE, type NodeTaskAction } from "@breatic/shared";
 
 import * as assetUploadService from "@server/modules/asset/assetUpload.service.js";
 import { noteIngestSideEffects } from "@server/modules/asset/ingest-side-effects.js";
@@ -46,6 +49,27 @@ export interface TicketItem {
   purpose?: "project_cover" | "studio_avatar" | "scene_model" | undefined;
   /** The model's name, on a scene model upload. */
   label?: string | undefined;
+  /** The node pool a focus crop lands in, beside `space_id` (breatic#1532 design 4.6a). */
+  focus?: { node_id: string; id: string; name: string; width: number; height: number } | undefined;
+}
+
+/**
+ * Where a file's result lands once it registers: a focus crop's node pool, a
+ * project's cover, or a studio's avatar; nowhere for any other upload.
+ * @param scope - Where it goes and who asked.
+ * @param item - The file.
+ * @returns The landing, or null.
+ */
+function landingOf(scope: TicketScope, item: TicketItem): UploadLanding | null {
+  if (item.focus !== undefined) {
+    const { node_id, id, name, width, height } = item.focus;
+    return { kind: "focus_crop", nodeId: node_id, focusId: id, name, width, height };
+  }
+  if (item.purpose === "project_cover" && scope.projectId !== undefined) {
+    return { kind: "project_cover", projectId: scope.projectId, userId: scope.userId };
+  }
+  if (item.purpose === "studio_avatar") return { kind: "studio_avatar", studioId: scope.studioId };
+  return null;
 }
 
 /** The file name every transfer grant records. */
@@ -224,7 +248,10 @@ export async function issueTransferTicket(scope: TicketScope, size: number): Pro
  * @param item - The file.
  * @param admitStorage - Asked once this file needs room; false refuses it.
  * @returns The outcome.
- * @throws {Error} When the ingest Worker is not configured.
+ * @throws {Error} When the ingest Worker is not configured, or a focus crop
+ *   the studio already holds cannot be sent to its node.
+ * @throws {NotFoundError} When a cover's or an avatar's dedup hit is not a
+ *   live picture of the studio.
  */
 export async function issueUploadTicket(
   scope: TicketScope,
@@ -244,7 +271,10 @@ export async function issueUploadTicket(
  * @param recordUserAction - Whether this file is the batch request's first accepted file.
  * @returns The answer when the file is settled here, otherwise what opening
  *   its upload needs.
- * @throws {Error} When the ingest Worker is not configured.
+ * @throws {Error} When the ingest Worker is not configured, or a focus crop
+ *   the studio already holds cannot be sent to its node.
+ * @throws {NotFoundError} When a cover's or an avatar's dedup hit is not a
+ *   live picture of the studio.
  */
 async function prepareUpload(
   scope: TicketScope,
@@ -261,8 +291,14 @@ async function prepareUpload(
 
   // Dedup: the owner studio already holding this content skips the upload
   // entirely — no key, no grant, no ticket.
+  const landing = landingOf(scope, item);
   const dedupHit = await assetUploadService.checkUploadDedup({ studioId, contentHash: item.client_hash });
   if (dedupHit) {
+    // The hit is the user's latest choice of picture, so the target points at
+    // it now; a hit that is not a live picture of this studio is refused.
+    if (landing !== null && landing.kind !== "focus_crop") {
+      await uploadLandingService.pointAtPicture(landing, dedupHit.assetId);
+    }
     if (recordUserAction) await accountActivityRepo.recordActivity({ userId, projectId: projectId ?? null, kind: "project_action" });
     logger.info({ hash: item.client_hash, userId, studioId, projectId }, "upload_ticket_dedup_hit");
     // No bytes move, but the node now shows something it did not show before:
@@ -280,6 +316,17 @@ async function prepareUpload(
         row: uploadRowOf(item),
         nodeId: item.node_id,
         spaceId: item.space_id,
+      });
+    }
+    // A focus crop the studio already holds lands in its node's pool now, the
+    // same event its registration would send.
+    if (landing?.kind === "focus_crop" && projectId !== undefined && item.space_id !== undefined) {
+      await emitNodeFocusImage(getStreamRedis(), canvasSpaceDocName(projectId, item.space_id), landing.nodeId, {
+        id: landing.focusId,
+        url: dedupHit.fileUrl,
+        name: landing.name,
+        width: landing.width,
+        height: landing.height,
       });
     }
     // A 3D model is reused from the Space's task list, so the hit opens that
@@ -340,6 +387,7 @@ async function prepareUpload(
         derived: item.purpose === "project_cover" || item.purpose === "scene_model" ? true : (item.derived ?? null),
         filename: item.filename,
         assetSource: item.purpose === "scene_model" ? null : (item.purpose ?? null),
+        ...(landing !== null && { landing }),
       },
     },
     { budgetMs: getNodeTaskConfig().default_budget_ms, ...uploadRowOf(item) },
