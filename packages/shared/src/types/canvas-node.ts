@@ -684,6 +684,21 @@ export interface NodeTaskCountsEvent {
 /** Single union for forward-compat. */
 export type NodeEvent = NodeTaskCountsEvent;
 
+/**
+ * A focus crop's upload registered: collab appends the crop to its node's
+ * pool (breatic#1532 design 4.6a). Keyed by the crop's id, so a redelivered
+ * event lands nothing new.
+ */
+export interface NodeFocusImageEvent {
+  type: 'node-focus-image';
+  /** Yjs doc name, `project-{projectId}/canvas-{spaceId}`. */
+  docName: string;
+  /** The node whose pool the crop lands in. */
+  nodeId: string;
+  /** The crop, pointing at the registered row's address. */
+  image: FocusImage;
+}
+
 // ── Edges ──────────────────────────────────────────────────────────
 // Edges carry no shared wire data fields. `isPrimary` (the generative
 // primary-downstream marker) was removed with the generative/asset split

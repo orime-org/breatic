@@ -83,6 +83,7 @@ export type {
   NodeMediaNumbers,
   NodeTaskCountsEvent,
   NodeEvent,
+  NodeFocusImageEvent,
 } from "@shared/types/canvas-node.js";
 
 export type {

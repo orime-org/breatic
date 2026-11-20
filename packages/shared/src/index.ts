@@ -72,6 +72,7 @@ export type {
   NodeMediaNumbers,
   NodeTaskCountsEvent,
   NodeEvent,
+  NodeFocusImageEvent,
   SpaceTasksVersionEvent,
   ModelModality,
   ModelTier,
@@ -956,6 +957,14 @@ export {
   type TemplateShot,
   type TemplateTriggers,
 } from "@shared/canvas/generation-templates.js";
+export {
+  MAX_FOCUS_ENTRIES,
+  MAX_FOCUS_NAME,
+  appendFocusImage,
+  appendFocusImageCore,
+  validFocusImages,
+  type FocusAppendOutcome,
+} from "@shared/canvas/focus-images.js";
 export { RETIRED_MODELS, currentModelName, withCurrentModelNames, type NodeModelFields } from "@shared/canvas/retired-models.js";
 export { inputRefusalText, type InputLimitShape, type InputRefusalShape } from "@shared/input-refusal.js";
 export {
