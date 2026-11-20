@@ -38,7 +38,6 @@ import { PROBE_PORT } from "@ingest/probe-answer.js";
 import {
   SERVE_OBJECT,
   type MediaEnv,
-  type MediaReader,
   type ServeOneKey,
 } from "@ingest/media-read.js";
 import type { AgentPictureSpec } from "@breatic/shared";
@@ -106,7 +105,7 @@ export class MediaContainer extends Container<MediaEnv> {
     // One container serves every reader of this key: cancelling one read
     // leaves it running, and it stops itself once idle.
     this.reads = new ReadRequests(ctx, env, "media", {
-      schedule: (when, method, payload) => this.schedule(when instanceof Date ? when : new Date(when), method as never, payload),
+      schedule: (when, method, payload) => this.schedule(when instanceof Date ? when : new Date(when), method, payload),
       stopContainer: async () => undefined,
     });
     void ctx.blockConcurrencyWhile(() => this.reads.failInterrupted());
@@ -181,7 +180,7 @@ export class MediaContainer extends Container<MediaEnv> {
    */
   private async runRead(input: MediaReadStart): Promise<void> {
     try {
-      const result = await readForAgent(this.env, this as unknown as MediaReader, input);
+      const result = await readForAgent(this.env, this, input);
       await this.reads.apply(input.requestId, { type: "read", result });
     } catch (err) {
       noteFailure("ingest_media_read_request_failed", { requestId: input.requestId, storageKey: input.storageKey }, err);

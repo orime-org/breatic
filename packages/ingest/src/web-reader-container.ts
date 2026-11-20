@@ -58,7 +58,7 @@ export class WebReaderContainer extends Container<Pick<CompletionsEnv, "COMPLETI
   constructor(ctx: ConstructorParameters<typeof Container<Pick<CompletionsEnv, "COMPLETIONS">>>[0], env: Pick<CompletionsEnv, "COMPLETIONS">) {
     super(ctx, env);
     this.reads = new ReadRequests(ctx, env, "page", {
-      schedule: (when, method, payload) => this.schedule(when instanceof Date ? when : new Date(when), method as never, payload),
+      schedule: (when, method, payload) => this.schedule(when instanceof Date ? when : new Date(when), method, payload),
       // This reader runs for this one request, so cancelling it stops the container.
       stopContainer: () => this.cancelRead(),
     });

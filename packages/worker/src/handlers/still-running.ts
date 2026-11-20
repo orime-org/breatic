@@ -25,6 +25,7 @@
  */
 export type WaitKind = "remote" | "local";
 
+/** Thrown by a handler whose work goes on past this pickup; the job comes back at `resumeAt`. */
 export class StillRunning extends Error {
   /**
    * Work that cannot finish on this pickup.

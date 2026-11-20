@@ -116,7 +116,7 @@ export async function readMediaAtEdge(
     upright?: { order: UprightOrder; grant: UprightWriteGrant };
   },
 ): Promise<MediaRead> {
-  return readMediaWith(env.MEDIA.get(env.MEDIA.idFromName(about.storageKey)) as unknown as MediaReader, about);
+  return readMediaWith(env.MEDIA.get(env.MEDIA.idFromName(about.storageKey)), about);
 }
 
 /**
