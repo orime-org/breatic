@@ -28,7 +28,7 @@ import {
   type Redis,
 } from "@breatic/core";
 import * as yjsRepo from "@collab/services/yjs-documents.repo.js";
-import { insertOutboxEvent } from "@server/modules/project/lifecycle-outbox.repo.js";
+import { lifecycleOutboxRepo } from "@breatic/domain";
 import { startLifecycleRelay } from "@server/modules/project/lifecycle-relay.js";
 import { startLifecycleListener } from "@collab/services/lifecycle-listener.js";
 import { startProjectControlSync } from "@collab/services/project-control-sync.js";
@@ -128,7 +128,7 @@ describe("lifecycle outbox → relay → stream → consumer chain", () => {
     // Enqueue the archive command in a business transaction (as the server
     // archive path does), then let the real relay + consumer run.
     await coreDb.transaction(async (tx) => {
-      await insertOutboxEvent(tx, {
+      await lifecycleOutboxRepo.insertOutboxEvent(tx, {
         type: "project:archived",
         projectId: PID,
         ts: Date.now(),

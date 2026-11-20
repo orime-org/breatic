@@ -33,7 +33,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { db, ForbiddenError, initCore, projectMembersRepo } from "@breatic/core";
 import * as upgradeService from "@server/modules/role-upgrade-request/roleUpgradeRequest.service.js";
 import * as decisionService from "@server/modules/decision/decision.service.js";
-import * as projectRepo from "@server/modules/project/project.repo.js";
+import { projectRepo } from "@breatic/domain";
 import * as projectTransferService from "@server/modules/project/projectTransfer.service.js";
 import { onProjectOwnerChanged } from "@server/modules/project/projectOwnerChange.service.js";
 import * as studioMemberService from "@server/modules/studio/studioMember.service.js";

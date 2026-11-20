@@ -16,7 +16,7 @@ import postgres from "postgres";
 
 import { initCore } from "@breatic/core";
 import type { ProjectLifecycleEvent } from "@breatic/shared";
-import { forwardNextUnsent } from "@server/modules/project/lifecycle-outbox.repo.js";
+import { lifecycleOutboxRepo } from "@breatic/domain";
 
 try {
   initCore(process.env);
@@ -57,7 +57,7 @@ async function seed(count: number): Promise<string[]> {
  */
 async function drain(published: string[]): Promise<void> {
   for (;;) {
-    const result = await forwardNextUnsent(async (event) => {
+    const result = await lifecycleOutboxRepo.forwardNextUnsent(async (event) => {
       if ("projectId" in event) published.push(event.projectId);
       await new Promise((r) => setTimeout(r, 5));
     });
@@ -90,7 +90,7 @@ describe("forwardNextUnsent", () => {
 
     // The second publish reaches the stream and then fails before its commit.
     for (;;) {
-      const result = await forwardNextUnsent(async (event) => {
+      const result = await lifecycleOutboxRepo.forwardNextUnsent(async (event) => {
         if (!("projectId" in event)) return;
         published.push(event.projectId);
         if (event.projectId === second && published.filter((id) => id === second).length === 1) {
@@ -109,7 +109,7 @@ describe("forwardNextUnsent", () => {
     await drain([]);
     const [projectId] = await seed(1);
 
-    const result = await forwardNextUnsent(async () => {
+    const result = await lifecycleOutboxRepo.forwardNextUnsent(async () => {
       throw new Error("redis down");
     });
 

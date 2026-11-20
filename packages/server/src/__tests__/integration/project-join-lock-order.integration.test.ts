@@ -39,7 +39,7 @@ import * as decisionService from "@server/modules/decision/decision.service.js";
 import * as projectTransferService from "@server/modules/project/projectTransfer.service.js";
 import * as studioMemberService from "@server/modules/studio/studioMember.service.js";
 import * as roleUpgradeService from "@server/modules/role-upgrade-request/roleUpgradeRequest.service.js";
-import * as projectRepo from "@server/modules/project/project.repo.js";
+import { projectRepo } from "@breatic/domain";
 import { waitUntilBlockedOn } from "@server/__tests__/integration/lock-probe.js";
 
 try {
