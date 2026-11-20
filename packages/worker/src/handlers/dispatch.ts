@@ -2401,7 +2401,7 @@ function callbackHoldUntil(wait: CostWait, now: number): Date {
 }
 
 /**
- * Bill a model run on Cloudflare waiting on its cost (design 4.7, F7 "等花费"): on the costs its cost message found;
+ * Bill a model run on Cloudflare waiting on its cost (design 4.7, F7, waiting on costs): on the costs its cost message found;
  * woken by anything else, on what the instance's status route answers once it ended; a run still going is checked
  * again every poll interval until the window and its grace run out, when the known part is billed as missing and the
  * instance terminated. A run never delivered is delivered first.

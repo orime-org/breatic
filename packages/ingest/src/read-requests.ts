@@ -134,7 +134,7 @@ export class ReadRequests {
 
   /**
    * Fail every request a previous run of this object left running: nothing is
-   * reading for them any more (design 4.5 "DO 重启").
+   * reading for them any more (design 4.5, the object restarting).
    * @returns Nothing.
    */
   async failInterrupted(): Promise<void> {
