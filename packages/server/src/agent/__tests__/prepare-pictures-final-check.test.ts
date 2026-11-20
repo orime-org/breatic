@@ -108,7 +108,7 @@ function resultAnswers(answers: readonly (typeof RESULT | "running" | Error)[]):
  */
 function readWithNoMessages(): { waits: ReturnType<typeof clockedWaits>; run: () => ReturnType<typeof drive<unknown>> } {
   const waits = clockedWaits(events, () => undefined);
-  picturePreparerFor({ projectId: "project-1", userId: "user-1", studioId: "studio-1", waits } as never);
+  picturePreparerFor({ projectId: "project-1", userId: "user-1", studioId: "studio-1", waits });
   const callbacks = h.callbacks;
   if (callbacks === undefined) throw new Error("picture callback factory was not installed");
   return { waits, run: () => drive(callbacks.readPicture(SOURCE, SPEC)) };

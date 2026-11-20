@@ -159,7 +159,7 @@ async function round(): Promise<unknown> {
     deadlineAt: Date.now() + 600_000,
     maxSourceBytes: 20_000_000,
     waiter: WAITER,
-  } as Parameters<typeof advanceLongMediaSegmentation>[0]);
+  });
 }
 
 /**
