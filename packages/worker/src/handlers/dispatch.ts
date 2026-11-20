@@ -5,9 +5,9 @@
  * BullMQ job handlers for task execution.
  *
  * Three execution paths:
- * 1. Mini-tool → a model run through provider, or a container job
+ * 1. Mini-tool → a model run on Cloudflare (an ai_ instance), or a container job
  * 2. Understand → media analysis / ASR
- * 3. Generation → a model run through provider
+ * 3. Generation → a model run on Cloudflare (an ai_ instance)
  *
  * Anything else throws.
  */
@@ -15,16 +15,27 @@
 
 import { DelayedError, type Job } from "bullmq";
 import { runContainerJob } from "@worker/handlers/container/run-container-job.js";
-import { assertBeforeDeadline, DeadlinePassed, type CompletionWaiter } from "@breatic/shared";
+import {
+  assertBeforeDeadline,
+  completionMessageSchema,
+  DeadlinePassed,
+  workflowInstanceId,
+  type AigcCostMessage,
+  type AigcResultMessage,
+  type CompletionWaiter,
+  type MiniToolJobOutput,
+  type StorageReport,
+} from "@breatic/shared";
 import { StillRunning } from "@worker/handlers/still-running.js";
-import { resumeAtFor } from "@worker/handlers/final-check.js";
+import { readRemoteWithRetries, resumeAtFor } from "@worker/handlers/final-check.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
 import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
-import { getStreamRedis, getWorkerConfig, projectActivitiesRepo, publishActivityNew, publishSpaceTasksChanged } from "@breatic/core";
+import { getNodeTaskConfig, getStreamRedis, getWorkerConfig, projectActivitiesRepo, publishActivityNew, publishSpaceTasksChanged } from "@breatic/core";
 import { reportCollaboratorFirstAction, runWithConsent } from "@breatic/core";
 import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic/core";
-import { costsOf, type Cost } from "@breatic/provider";
-import { failureOutcome, taskRepo, taskService, upstreamStepRepo } from "@breatic/domain";
+import { costSchema, costsOf, NoUpstreamAvailable, type Cost } from "@breatic/provider";
+import { failureOutcome, taskRepo, taskService, upstreamCloneRepo, upstreamStepRepo } from "@breatic/domain";
+import { openAigcOutputs, settleMeasuredUpload, type AigcOutputKind } from "@breatic/domain";
 import { creditHoldService, creditLotService, toChargeCredits } from "@breatic/domain";
 import { modelCatalog, nodeHistoryService, sceneTaskService } from "@breatic/domain";
 import {
@@ -61,10 +72,11 @@ import {
 import type { BackendUploadContext } from "@breatic/domain";
 import { canvasSpaceDocName, NO_CONSENT, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
 import { catalogEntryOf, isModelTool, miniToolById, modelOf } from "@breatic/shared/mini-tools";
-import type { NodeTaskResult, TaskFailureReason } from "@breatic/shared";
+import type { NodeTaskResult, TaskEntity, TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";
-import { abandonedCosts, runModelTask } from "@worker/handlers/model-task.js";
-import { MediaRunFailed, type MediaRunDone } from "@worker/handlers/media-run.js";
+import { launchSpecFor, type LaunchSpec } from "@worker/handlers/model-task.js";
+import { MediaRunFailed } from "@worker/handlers/media-run.js";
+import { createAiInstance, readAiInstance, restartAiInstance, terminateAiInstance } from "@worker/handlers/aigc/ai-instance.js";
 import type { CatalogModality } from "@worker/handlers/model-params.js";
 import {
   billedCredits,
@@ -104,23 +116,6 @@ export interface RunProduce {
   /** For a reading: how its pending calls are recorded once looked up. */
   recordAs?: RecordAs;
 }
-
-/**
- * A finished model run as the completion reads it: each output as an address or as bytes to store.
- * @param taskId - The task, for the log.
- * @param model - The model it ran on.
- * @param done - What provider answered.
- * @returns The run's outputs and costs.
- */
-function produced(taskId: string, model: string, done: MediaRunDone): RunProduce {
-  const outputs: PersistedOutput[] = done.outputs.map((output) =>
-    output.kind === "url" ? { url: output.url } : { extra: { buffer: Buffer.from(output.bytes), contentType: output.contentType } },
-  );
-  // A step provider gave up is not charged; what it cost stays in the log.
-  if (done.notice) logger.warn({ taskId, notice: done.notice, passedOverCosts: done.passedOverCosts }, "optional_step_failed");
-  return { result: { outputs, model, ...(done.notice && { notice: done.notice }) }, ...pricedCosts(taskId, done.costs), servedBy: done.servedBy };
-}
-
 
 /** Job data shape from BullMQ. */
 export interface TaskJobData {
@@ -191,6 +186,11 @@ export interface TaskJobData {
    * writes them once.
    */
   retryReported?: number;
+  /**
+   * The ai_ instance's latest result or cost message, written here by the pull loop before it promotes the job
+   * (#1532 design 4.2, 4.7); cleared once the task's conclusion from it is committed.
+   */
+  callbackMessage?: unknown;
 }
 
 /**
@@ -512,12 +512,21 @@ async function runTaskBody(
     }
     return (existing.result ?? { alreadyCompleted: true });
   }
+  // A model run on Cloudflare: its output grants, once opened (#1532 design 4.7).
+  const grants = existing === null ? null : outputGrantsOf(existing.result);
   // Completed and delivered, waiting on its upstream's bill (inner#1743).
   const waiting = existing === null ? null : costWaitOf(existing.result);
   if (existing !== null && waiting !== null) {
-    return await settleCostWait({ job, token, runEnd, taskType, result: existing.result ?? {}, durationMs: existing.durationMs ?? undefined, ...waiting });
+    const pickup = { job, token, runEnd, taskType, result: existing.result ?? {}, durationMs: existing.durationMs ?? undefined, ...waiting };
+    // A model run on Cloudflare takes its costs from the instance's cost message, never looking them up itself.
+    return grants === null ? await settleCostWait(pickup) : await settleCallbackCostWait(pickup);
   }
-  if (existing?.providerResultUrl) {
+  // A failure that settled the task: only its closing effects are replayed (design 4.7 re-entry guard). A failure a
+  // retry follows writes `failed` as well, and its retry runs.
+  if (existing !== null && settledAtOf(existing.result)) {
+    return await replaySettledFailure(runEnd, existing);
+  }
+  if (grants === null && existing?.providerResultUrl) {
     logger.warn(
       { taskId, providerResultUrl: existing.providerResultUrl },
       "BullMQ redelivered task after provider call but before billing; failing per no-retry policy",
@@ -540,11 +549,14 @@ async function runTaskBody(
 
 
   // ─── Stage 1: Run the work ────────────────────────────────────────
-  // Errors here rethrow → BullMQ retries. A model run goes ticket by ticket
-  // (inner#1743): every paid send is preceded by a stored ticket and a mark,
-  // so a retry asks about what an upstream already took instead of sending it
-  // again. A run still going is not an error here: it goes back to the queue.
-  let run: RunProduce;
+  // Errors here rethrow → BullMQ retries. A model run runs as an ai_ instance
+  // on Cloudflare (#1532 design 4.7): the first pickup opens its grants and
+  // starts the instance, and every later one reads what the instance said. A
+  // run still going is not an error here: it goes back to the queue.
+  let run: RunProduce | undefined;
+  // A model run's launch and where its instance stands.
+  let launch: ModelLaunch | null = null;
+  let cloud: CloudStep | undefined;
 
   // Each paid call that may repeat writes its own duplicate-cost warning.
   const retryStarting = await reportRetryOnce(job);
@@ -578,7 +590,10 @@ async function runTaskBody(
   try {
     deadlineAt = await taskDeadline(taskId, existing?.createdAt);
     if (!containerRun) delayUntil = deadlineAt;
-    if (source === "mini_tool" && toolId) {
+    launch = modelLaunchOf(job.data);
+    if (launch !== null) {
+      cloud = await stepOnCloudflare({ job, launch, grants, waiter, deadlineAt });
+    } else if (source === "mini_tool" && toolId) {
       run = await runMiniTool({
         toolId,
         params,
@@ -616,18 +631,6 @@ async function runTaskBody(
       // A call whose cost is pending wrote no usage row; the task waits on it and records it once looked up.
       const pending = recorder.awaitingLookup().map(({ lookup }) => ({ state: "pending" as const, lookup }));
       run = { result, credits, pending, recordAs: { feature, model: UNDERSTAND_PINS.model }, ...(servedBy !== undefined && { servedBy }) };
-    } else if (MODEL_TASK_TYPES.has(taskType)) {
-      if (!model) throw new Error(`a ${taskType} task names no model`);
-      run = produced(taskId, model, await runModelTask({
-        taskId,
-        modality: taskType as CatalogModality,
-        model,
-        params,
-        projectId,
-        outputCount: 1,
-        deadlineAt,
-        lastAttempt: isTerminalAttempt(job),
-      }));
     } else {
       throw new Error(`Task type '${taskType}' has no runner`);
     }
@@ -669,7 +672,7 @@ async function runTaskBody(
     // means that call was paid for.
     const settlesNow = isTerminalAttempt(job) || verdictStands(err);
     // A failed run is not charged; what it cost upstream is logged.
-    await logFailedRunCosts(taskId, thrown, settlesNow);
+    logFailedRunCosts(taskId, thrown);
     await finishFailedRun({
       ...runEnd,
       errorMessage: errorMsg,
@@ -682,6 +685,11 @@ async function runTaskBody(
     if (!settlesNow) throw err;
     return { failed: true, reason: errorMsg };
   }
+
+  if (cloud !== undefined && launch !== null) {
+    return await concludeOnCloudflare({ job, token, runEnd, taskType, startedAt, launch, step: cloud });
+  }
+  if (run === undefined) throw new Error(`task ${taskId} ran nothing`);
 
   // ─── Normalize to unified outputs shape ──────────────────────────
   // Provider and container paths collapse here so the rest of runTask works
@@ -753,8 +761,50 @@ async function runTaskBody(
     outputs: persistedOutputs,
   };
 
-  const durationMs = Date.now() - startedAt.getTime();
+  return await finishProduced({
+    job,
+    token,
+    runEnd,
+    taskType,
+    result,
+    outputs: persistedOutputs,
+    run,
+    durationMs: Date.now() - startedAt.getTime(),
+  });
+}
 
+/** A finished run whose outputs are stored, as Stages 3 and 4 take it. */
+interface ProducedRun {
+  job: Job<TaskJobData>;
+  token: string | undefined;
+  runEnd: RunContext;
+  taskType: string;
+  /** The task's result: its outputs and whatever else the run reported. */
+  result: Record<string, unknown>;
+  outputs: PersistedOutput[];
+  run: RunProduce;
+  durationMs: number;
+  /**
+   * A model run on Cloudflare (#1532 design 4.7): its wait on the cost runs to the window's end, where the instance's
+   * cost message or status route answers, and its credits are held to the grace after it.
+   */
+  callbackMode?: boolean;
+  /** What to do once the conclusion is committed: a model run on Cloudflare clears its message. */
+  afterCommit?: () => Promise<void>;
+}
+
+/**
+ * Stages 3 and 4 of a run whose outputs are stored: complete and charge it, or, while its cost is pending, complete
+ * it and come back to bill; then deliver it.
+ * @param produced - The run.
+ * @returns The task's result, or a failure marker when this attempt lost its job lock.
+ * @throws {DelayedError} When the task waits on its cost.
+ * @throws {Error} When a delivery write fails; the job is delivered again.
+ */
+async function finishProduced(produced: ProducedRun): Promise<Record<string, unknown>> {
+  const { job, token, runEnd, taskType, result, run, durationMs } = produced;
+  const persistedOutputs = produced.outputs;
+  const { taskId, userId, projectId, model } = runEnd;
   // #1580 zombie fence: prove we still exclusively own this job BEFORE
   // touching money. A revived stalled handler reads 0 here (BullMQ already
   // re-queued or failed the job; the crash net may have reclaimed the
@@ -780,7 +830,7 @@ async function runTaskBody(
   const servedBy = run.servedBy ?? "unknown";
   const delivery: Delivery = {
     outputs: persistedOutputs,
-    reportedModel: unified.extras.model as string | undefined,
+    reportedModel: result.model as string | undefined,
     credits: creditsUsed,
     durationMs,
     notice: result.notice,
@@ -797,13 +847,15 @@ async function runTaskBody(
     const pendingCosts: WaitingCost[] = run.pending.map((cost) => ({ lookup: cost.lookup, ...(run.recordAs !== undefined && { recordAs: run.recordAs }) }));
     const waitingResult = { ...result, costWait: wait, pendingCosts };
     const wasFirst = await taskService.markCompleted(taskId, waitingResult, durationMs);
-    await creditHoldService.extendHold(taskId, holdUntil(wait, now));
+    await creditHoldService.extendHold(taskId, produced.callbackMode === true ? callbackHoldUntil(wait, now) : holdUntil(wait, now));
     if (wasFirst) await reportFirstGeneration({ taskId, taskType, userId, projectId });
     await deliver(runEnd, taskType, { ...delivery, billingPending: true });
     const delivered: CostWait = { ...wait, delivered: true };
     await taskRepo.updateCostWait(taskId, { ...waitingResult, costWait: delivered });
     logger.info({ taskId, taskType, credits: creditsUsed, pending: run.pending.length, provider: servedBy }, "task_completed_waiting_on_cost");
-    return await comeBackFor(job, token, taskId, delivered, now, waitingResult);
+    await produced.afterCommit?.();
+    const at = produced.callbackMode === true ? delivered.windowEndsAt : nextLookupAt(delivered, now);
+    return await comeBackFor(job, token, taskId, at, waitingResult);
   }
 
   // ─── Stage 3: Complete the task and record its charge, in one commit ──
@@ -841,6 +893,7 @@ async function runTaskBody(
     { taskId, taskType, creditsUsed, durationMs, billed: wasFirst },
     "task_completed",
   );
+  await produced.afterCommit?.();
   return result;
 }
 
@@ -960,26 +1013,21 @@ function logGenerationUsage(usage: {
 }
 
 /**
- * Log what a failed run cost upstream; the task is not charged for it. A run that ends here on a throw is asked what
- * its ticket held.
+ * Log what a failed run cost upstream; the task is not charged for it.
  * @param taskId - The task.
  * @param thrown - What ended the attempt.
- * @param settles - Whether this attempt ends the run.
  */
-async function logFailedRunCosts(taskId: string, thrown: unknown, settles: boolean): Promise<void> {
+function logFailedRunCosts(taskId: string, thrown: unknown): void {
   const costs = thrown instanceof MediaRunFailed ? thrown.costs : costsOf(thrown);
-  // A failed answer carries every cost of the run; any other ending leaves the ticket's own to ask for.
-  if (settles && !(thrown instanceof MediaRunFailed)) costs.push(...(await abandonedCosts(taskId)));
   if (costs.length > 0) logger.warn({ taskId, costs }, "failed_run_costs");
 }
 
 /**
- * Send a task waiting on its cost back to the queue until its next lookup.
+ * Send a task waiting on its cost back to the queue until its next look at the cost.
  * @param job - The job.
  * @param token - Its lock token; a call outside the queue has none and ends here.
  * @param taskId - The task.
- * @param wait - The wait.
- * @param now - The clock now.
+ * @param at - When to pick it up again, epoch ms.
  * @param result - The task's result.
  * @returns The result, for a call outside the queue.
  * @throws {DelayedError} Always inside the queue: the job waits in the delayed set and spends no attempt.
@@ -988,15 +1036,14 @@ async function comeBackFor(
   job: Job<TaskJobData>,
   token: string | undefined,
   taskId: string,
-  wait: CostWait,
-  now: number,
+  at: number,
   result: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   if (token === undefined) {
     logger.error({ taskId }, "cost_wait_without_job_lock");
     return result;
   }
-  await job.moveToDelayed(nextLookupAt(wait, now), token);
+  await job.moveToDelayed(at, token);
   throw new DelayedError();
 }
 
@@ -1032,7 +1079,7 @@ async function settleCostWait(pickup: CostWaitPickup): Promise<Record<string, un
     const next = { ...wait, attempts: wait.attempts + 1 };
     const updated = { ...result, costWait: next, pendingCosts: pending };
     await taskRepo.updateCostWait(taskId, updated);
-    return await comeBackFor(job, token, taskId, next, now, updated);
+    return await comeBackFor(job, token, taskId, nextLookupAt(next, now), updated);
   }
   const final = { ...result, costWait: { ...wait, attempts: wait.attempts + 1 }, pendingCosts: pending };
   await taskRepo.updateCostWait(taskId, final);
@@ -1583,7 +1630,7 @@ export async function settleRunCharge(run: RunCharge): Promise<void> {
 export async function finishFailedRun(end: FailedRunEnd): Promise<void> {
   // A task completed and waiting on its cost is not failed by a stale run:
   // its result is delivered and its own job bills it (inner#1743).
-  if (!(await taskService.markFailed(end.taskId, end.errorMessage))) {
+  if (!(await taskService.markFailed(end.taskId, end.errorMessage, { settles: end.settles }))) {
     logger.warn({ taskId: end.taskId }, "failed_run_left_a_task_waiting_on_its_cost");
     return;
   }
@@ -1888,6 +1935,611 @@ export async function persistOutputs(
   return persisted;
 }
 
+// ── A model run on Cloudflare (#1532 design 4.7, state table 5.8 F7) ──
+
+/** What a model run launches with: the model, what it writes and what the user knows it as. */
+interface ModelLaunch {
+  model: string;
+  modality: CatalogModality;
+  /** One entry per output the task writes, in output order. */
+  outputs: AigcOutputKind[];
+  /** What the user knows the model as, for a failure that names it. */
+  displayName: string;
+}
+
+/** Where a model run's instance stands, as this pickup found it. */
+type CloudStep =
+  | { kind: "message"; instanceId: string; grants: MiniToolJobOutput[]; message: AigcMessage }
+  | { kind: "expired"; instanceId: string; grants: MiniToolJobOutput[] };
+
+/** A result or cost message of an ai_ instance. */
+type AigcMessage = AigcResultMessage | AigcCostMessage;
+
+/** One clone a run made or retired, as the instance reports it. */
+interface ReportedClone {
+  upstream: string;
+  kind: "voice" | "vocal" | "element";
+  sourceKey: string;
+  upstreamId: string;
+}
+
+/**
+ * What one output is stored as, from the node type it lands on and the type its model declares.
+ * @param taskType - The node type.
+ * @param outputType - The type the model declares it returns, when it declares one.
+ * @returns The output's kind.
+ */
+function outputKindOf(taskType: string, outputType: string | undefined): AigcOutputKind {
+  return {
+    taskType,
+    ext: (outputType === undefined ? undefined : EXTENSION_OF_TYPE[outputType]) ?? OUTPUT_EXTENSIONS[taskType] ?? ".bin",
+    contentType: outputType ?? OUTPUT_CONTENT_TYPES[taskType] ?? "application/octet-stream",
+  };
+}
+
+/**
+ * The launch of a job that runs a catalog model: a generation on the job's model, or a model mini-tool on the model
+ * its registry entry pins, one output per declared output.
+ * @param data - The job's data.
+ * @returns The launch, or null for a job that runs no model.
+ * @throws {Error} When a generation names no model.
+ */
+function modelLaunchOf(data: TaskJobData): ModelLaunch | null {
+  let launch: Omit<ModelLaunch, "displayName">;
+  if (data.source === "mini_tool" && data.toolId !== undefined) {
+    const spec = miniToolById(data.toolId);
+    if (spec === undefined || !isModelTool(spec)) return null;
+    const outputType = declaredOutputType(undefined, data.toolId);
+    launch = {
+      model: spec.run.model,
+      modality: spec.outputs[0]!.modality as CatalogModality,
+      outputs: spec.outputs.map((output) => outputKindOf(output.modality, outputType)),
+    };
+  } else {
+    if (!MODEL_TASK_TYPES.has(data.taskType)) return null;
+    if (!data.model) throw new Error(`a ${data.taskType} task names no model`);
+    launch = {
+      model: data.model,
+      modality: data.taskType as CatalogModality,
+      outputs: [outputKindOf(data.taskType, declaredOutputType(data.model, undefined))],
+    };
+  }
+  const entry = catalogEntryOf(modelCatalog.getModelCatalog(), launch.model);
+  return { ...launch, displayName: entry?.display_name || launch.model };
+}
+
+/**
+ * The output grants a model run on Cloudflare recorded with `callbackMode`, or null for any other task.
+ * @param result - The task's stored result.
+ * @returns The grants, in output order.
+ */
+function outputGrantsOf(result: unknown): MiniToolJobOutput[] | null {
+  if (typeof result !== "object" || result === null) return null;
+  const { callbackMode, outputGrants } = result as { callbackMode?: unknown; outputGrants?: unknown };
+  return callbackMode === true && Array.isArray(outputGrants) ? (outputGrants as MiniToolJobOutput[]) : null;
+}
+
+/**
+ * Whether a failure settled the task (`result.settledAt`, written with `failed` by a settling `markFailed`).
+ * @param result - The task's stored result.
+ * @returns True once settled.
+ */
+function settledAtOf(result: unknown): boolean {
+  return typeof result === "object" && result !== null && typeof (result as { settledAt?: unknown }).settledAt === "string";
+}
+
+/**
+ * Replay the closing effects of a task a failure already settled, idempotently: the hold released, each node's row
+ * settled, the 3D row and the feed. The row, the history and the instance are left as they are.
+ * @param runEnd - The run.
+ * @param existing - The task row.
+ * @returns A failure marker.
+ */
+async function replaySettledFailure(runEnd: RunContext, existing: TaskEntity): Promise<Record<string, unknown>> {
+  const errorMessage = existing.errorMessage ?? ("internal" satisfies TaskFailureReason);
+  const outcome: FailedOutcome = errorMessage === new DeadlinePassed().message ? "expired" : "failed";
+  logger.info({ taskId: runEnd.taskId }, "task_already_settled_replaying_closing_effects");
+  await releaseRunHold(runEnd.taskId, runEnd.userId);
+  if (runEnd.canvasDocName) {
+    await settleFailedBestEffort(runEnd.streamRedis, runEnd.canvasDocName, runEnd.nodeIds, errorMessage, runEnd.taskId, outcome);
+  }
+  if (runEnd.sceneRowId !== undefined) {
+    await settleSceneRow(runEnd.taskId, runEnd.sceneRowId, { outcome: "failed", errorMessage });
+  }
+  if (runEnd.projectId) {
+    await recordGenerationActivity({
+      projectId: runEnd.projectId,
+      userId: runEnd.userId,
+      taskId: runEnd.taskId,
+      succeeded: false,
+      spaceId: runEnd.spaceId,
+      nodeId: runEnd.nodeIds.length === 1 ? runEnd.nodeIds[0] : null,
+      source: runEnd.source,
+      toolName: runEnd.toolId,
+      model: runEnd.model,
+      errorMessage,
+    });
+  }
+  return { failed: true, reason: errorMessage };
+}
+
+/**
+ * Remove the instance's message from the job, once what it said is committed or set aside.
+ * @param job - The job.
+ */
+async function clearMessage(job: Job<TaskJobData>): Promise<void> {
+  if (job.data.callbackMessage === undefined) return;
+  const { callbackMessage: _done, ...rest } = job.data;
+  await job.updateData(rest);
+}
+
+/**
+ * Read a message body as this task's own instance's result or cost message.
+ * @param body - The body, as the pull loop or the status route handed it over.
+ * @param taskId - The task.
+ * @param instanceId - The task's instance.
+ * @returns The message, or null for a body that is not one from this instance.
+ */
+function aigcMessageOf(body: unknown, taskId: string, instanceId: string): AigcMessage | null {
+  const parsed = completionMessageSchema.safeParse(body);
+  if (!parsed.success) return null;
+  const message = parsed.data;
+  if (message.kind !== "aigc_result" && message.kind !== "aigc_cost") return null;
+  return message.source === instanceId && message.objectId === taskId ? message : null;
+}
+
+/**
+ * The message this pickup was woken by, when it is one from the task's own instance; any other is set aside.
+ * @param job - The job.
+ * @param instanceId - The task's instance.
+ * @returns The message, or null.
+ */
+async function wokenBy(job: Job<TaskJobData>, instanceId: string): Promise<AigcMessage | null> {
+  const body = job.data.callbackMessage;
+  if (body === undefined) return null;
+  const message = aigcMessageOf(body, job.data.taskId, instanceId);
+  if (message !== null) return message;
+  // An older instance's message, or one that cannot be read: the instance's status says where the run is.
+  logger.warn({ taskId: job.data.taskId, instanceId }, "aigc_message_set_aside");
+  await clearMessage(job);
+  return null;
+}
+
+/**
+ * The launch spec of a run. A run none of whose candidates has a key fails for good, naming the variables.
+ * @param job - The job.
+ * @param launch - The run's launch.
+ * @param deadlineAt - The task's deadline.
+ * @returns The spec and the sealed keys.
+ * @throws {MediaRunFailed} When no candidate upstream can take the run.
+ */
+async function launchSpecOf(job: Job<TaskJobData>, launch: ModelLaunch, deadlineAt: number): Promise<LaunchSpec> {
+  try {
+    return await launchSpecFor({
+      taskId: job.data.taskId,
+      modality: launch.modality,
+      model: launch.model,
+      params: job.data.params,
+      projectId: job.data.projectId,
+      outputCount: launch.outputs.length,
+      deadlineAt,
+    });
+  } catch (err) {
+    if (err instanceof NoUpstreamAvailable) throw new MediaRunFailed(err, [], launch.displayName);
+    throw err;
+  }
+}
+
+/** One pickup of a model run on Cloudflare, before its conclusion. */
+interface CloudPickup {
+  job: Job<TaskJobData>;
+  launch: ModelLaunch;
+  /** The grants recorded with `callbackMode`; null before the first pickup opened them. */
+  grants: MiniToolJobOutput[] | null;
+  waiter: CompletionWaiter;
+  deadlineAt: number;
+}
+
+/**
+ * Create the task's instance and sleep until its final check; a create that fails waits locally and creates again
+ * under the same id.
+ * @param pickup - The pickup.
+ * @param instanceId - The task's instance.
+ * @param grants - The task's grants.
+ * @param now - Epoch ms.
+ * @returns Never.
+ * @throws {StillRunning} Always: until the final check, or a poll interval for a create that failed.
+ * @throws {MediaRunFailed} When no candidate upstream can take the run.
+ */
+async function startInstance(pickup: CloudPickup, instanceId: string, grants: MiniToolJobOutput[], now: number): Promise<never> {
+  const { job, deadlineAt } = pickup;
+  const { spec, sealedKeys } = await launchSpecOf(job, pickup.launch, deadlineAt);
+  try {
+    await createAiInstance({ instanceId, taskId: job.data.taskId, waiter: pickup.waiter, spec, sealedKeys, grants, deadlineAt });
+  } catch (err) {
+    logger.warn({ err, taskId: job.data.taskId, instanceId }, "ai_instance_create_failed");
+    throw new StillRunning(resumeAtFor("local", deadlineAt, now), "local");
+  }
+  throw new StillRunning(resumeAtFor("remote", deadlineAt, now), "remote");
+}
+
+/**
+ * Restart an instance that errored; a restart that fails is checked again on the next pickup.
+ * @param taskId - The task.
+ * @param instanceId - The instance.
+ */
+async function restartInstance(taskId: string, instanceId: string): Promise<void> {
+  try {
+    await restartAiInstance(instanceId);
+  } catch (err) {
+    logger.warn({ err, taskId, instanceId }, "ai_instance_restart_failed");
+  }
+}
+
+/**
+ * Terminate an instance the task ended on our side; the task's conclusion is committed already and stands either way.
+ * @param taskId - The task.
+ * @param instanceId - The instance.
+ */
+async function terminateInstance(taskId: string, instanceId: string): Promise<void> {
+  try {
+    await terminateAiInstance(instanceId);
+  } catch (err) {
+    logger.error({ err, taskId, instanceId }, "ai_instance_terminate_failed");
+  }
+}
+
+/**
+ * One pickup of a model run on Cloudflare (design 4.7, 4.4). The first opens one grant per output, records
+ * `callbackMode` with the grants in one write, creates the instance and sleeps until the final check. A later one
+ * reads the message it was woken by, or else the instance's status route: an instance still running is checked again
+ * later, an errored one restarted, a missing one created again before the deadline, and one that ran out of time ends
+ * the task as expired.
+ * @param pickup - The pickup.
+ * @returns The instance's conclusion, or the run's expiry.
+ * @throws {StillRunning} When the run goes on.
+ * @throws {MediaRunFailed} When no candidate upstream can take the run.
+ * @throws {Error} When the grants cannot be opened or recorded; the queue retries.
+ */
+async function stepOnCloudflare(pickup: CloudPickup): Promise<CloudStep> {
+  const { job, deadlineAt } = pickup;
+  const { taskId, userId, projectId } = job.data;
+  const instanceId = await workflowInstanceId("ai", taskId);
+  const now = Date.now();
+  if (pickup.grants === null) {
+    if (projectId === undefined) throw new Error(`task ${taskId} has no project to own its outputs`);
+    await clearMessage(job);
+    const grants = await openAigcOutputs({ projectId, actingUserId: userId, taskId, deadlineAt, outputs: pickup.launch.outputs });
+    // "Holds callbackMode" is "its grants are open" (design 4.7): both land in one write, before the instance starts.
+    await taskRepo.recordCallbackMode(taskId, grants);
+    return startInstance(pickup, instanceId, grants, now);
+  }
+  const grants = pickup.grants;
+  const pastDeadline = now >= deadlineAt;
+  const message = await wokenBy(job, instanceId);
+  if (message !== null) {
+    if (message.status !== "instance_error") return { kind: "message", instanceId, grants, message };
+    if (pastDeadline) return { kind: "expired", instanceId, grants };
+    await restartInstance(taskId, instanceId);
+    await clearMessage(job);
+    throw new StillRunning(now + getWorkerConfig().poll_interval, "remote");
+  }
+
+  const read = await readRemoteWithRetries(() => readAiInstance(instanceId));
+  if (!read.ok) {
+    logger.warn({ err: read.err, taskId, instanceId }, "ai_instance_read_failed");
+    if (pastDeadline) return { kind: "expired", instanceId, grants };
+    throw new StillRunning(now + getWorkerConfig().poll_interval, "remote");
+  }
+  const reading = read.value;
+  if (reading === null) {
+    if (!pastDeadline) return startInstance(pickup, instanceId, grants, now);
+    // Only after our services were down past the instance's retention.
+    logger.error({ taskId, instanceId }, "ai_instance_missing");
+    return { kind: "expired", instanceId, grants };
+  }
+  if (reading.status === "complete") {
+    const output = aigcMessageOf(reading.output, taskId, instanceId);
+    if (output !== null && output.status !== "instance_error") return { kind: "message", instanceId, grants, message: output };
+    logger.error({ taskId, instanceId }, "ai_instance_output_unreadable");
+    return { kind: "expired", instanceId, grants };
+  }
+  if (reading.status === "terminated" || pastDeadline) return { kind: "expired", instanceId, grants };
+  if (reading.status === "errored") {
+    await restartInstance(taskId, instanceId);
+    throw new StillRunning(now + getWorkerConfig().poll_interval, "remote");
+  }
+  throw new StillRunning(resumeAtFor("remote", deadlineAt, now), "remote");
+}
+
+/**
+ * Read a list of a message's costs with provider's schema; an entry that does not read is logged and left out.
+ * @param taskId - The task, for the log.
+ * @param entries - The entries.
+ * @returns The costs.
+ */
+function costsFrom(taskId: string, entries: readonly unknown[]): Cost[] {
+  const costs: Cost[] = [];
+  for (const entry of entries) {
+    const parsed = costSchema.safeParse(entry);
+    if (parsed.success) costs.push(parsed.data);
+    else logger.warn({ taskId, entry }, "cost_unreadable");
+  }
+  return costs;
+}
+
+/**
+ * What one looked-up cost found; a lookup that came back still pending, or none at all, is missing.
+ * @param taskId - The task, for the log.
+ * @param found - What the cost message carries for it.
+ * @returns The cost.
+ */
+function foundCost(taskId: string, found: unknown): Cost {
+  const [cost] = found === undefined ? [] : costsFrom(taskId, [found]);
+  return cost === undefined || cost.state === "pending" ? { state: "missing", reason: "never answered" } : cost;
+}
+
+/**
+ * Read the clones a message reports; an entry that is not one is logged and left out.
+ * @param taskId - The task, for the log.
+ * @param entries - The entries.
+ * @returns The clones.
+ */
+function clonesFrom(taskId: string, entries: readonly unknown[]): ReportedClone[] {
+  const clones: ReportedClone[] = [];
+  for (const entry of entries) {
+    const clone = entry as Partial<ReportedClone> | null;
+    if (
+      typeof clone?.upstream === "string" &&
+      (clone.kind === "voice" || clone.kind === "vocal" || clone.kind === "element") &&
+      typeof clone.sourceKey === "string" &&
+      typeof clone.upstreamId === "string"
+    ) {
+      clones.push({ upstream: clone.upstream, kind: clone.kind, sourceKey: clone.sourceKey, upstreamId: clone.upstreamId });
+    } else {
+      logger.warn({ taskId, entry }, "clone_unreadable");
+    }
+  }
+  return clones;
+}
+
+/**
+ * Write back the clones a run made and retired into the studio's cache, and log what provider asked to be logged
+ * (as the in-process run's `absorb` did).
+ * @param runEnd - The run.
+ * @param message - The instance's message.
+ */
+async function absorbMessage(runEnd: RunContext, message: AigcMessage): Promise<void> {
+  const { taskId, projectId } = runEnd;
+  for (const entry of message.warnings) {
+    const warning = entry as { code?: unknown; detail?: unknown } | null;
+    if (typeof warning?.code !== "string") continue;
+    const detail = typeof warning.detail === "object" && warning.detail !== null ? warning.detail : {};
+    logger.warn({ taskId, ...detail }, warning.code);
+  }
+  if (projectId === undefined) return;
+  const made = clonesFrom(taskId, message.clones);
+  const retired = clonesFrom(taskId, message.retiredClones);
+  if (made.length === 0 && retired.length === 0) return;
+  const studioId = await assetService.resolveOwnerStudioId(projectId);
+  for (const clone of made) await upstreamCloneRepo.recordClone(studioId, clone.upstream, clone.kind, clone.sourceKey, clone.upstreamId);
+  for (const clone of retired) await upstreamCloneRepo.retireClone(studioId, clone.upstream, clone.kind, clone.upstreamId);
+}
+
+/**
+ * What a failed run's row holds: an upstream's own words after its name, as before the move; otherwise the reason.
+ * @param message - The instance's message.
+ * @returns The stored failure.
+ */
+function failedRunMessage(message: AigcMessage): string {
+  if (message.servedBy !== undefined && message.upstreamMessage !== undefined) {
+    return `${message.servedBy} task failed: ${message.upstreamMessage}`;
+  }
+  return message.reason ?? message.upstreamMessage ?? ("internal" satisfies TaskFailureReason);
+}
+
+/**
+ * Register one stored output against its grant (design 4.2's shared registration, idempotent by key).
+ * @param taskId - The task, for the log.
+ * @param report - The Worker's report on the stored object.
+ * @returns The stored output, or the reason it was refused.
+ * @throws {Error} When the ledger cannot be read or written; the queue retries.
+ */
+async function registerOutput(taskId: string, report: StorageReport): Promise<{ output: PersistedOutput } | { refused: string }> {
+  const { outcome } = await settleMeasuredUpload({ storageKey: report.storageKey, status: "done", report });
+  // What registration could not do beside the upload comes back as `…Failed` flags: each is the only account of it.
+  const failed = Object.entries(outcome).filter(([flag, set]) => flag.endsWith("Failed") && set === true).map(([flag]) => flag);
+  if (failed.length > 0) logger.error({ taskId, key: report.storageKey, failed }, "aigc_output_side_effects_failed");
+  if (outcome.status !== "registered" && outcome.status !== "already_registered") {
+    logger.warn({ taskId, key: report.storageKey, status: outcome.status }, "aigc_output_refused");
+    return { refused: outcome.status === "rejected" ? outcome.reason : "internal" };
+  }
+  logger.info({ taskId, key: report.storageKey, status: outcome.status }, "aigc_output_registered");
+  return {
+    output: storedAsOutput({
+      fileUrl: outcome.fileUrl,
+      coverUrl: outcome.coverUrl,
+      width: outcome.width,
+      height: outcome.height,
+      durationSeconds: outcome.durationSeconds,
+      mimeType: outcome.mimeType,
+      sizeBytes: outcome.sizeBytes,
+      assetId: outcome.assetId,
+      kind: outcome.kind,
+    }),
+  };
+}
+
+/** A model run's pickup that found its instance's conclusion. */
+interface CloudConclusion {
+  job: Job<TaskJobData>;
+  token: string | undefined;
+  runEnd: RunContext;
+  taskType: string;
+  startedAt: Date;
+  launch: ModelLaunch;
+  step: CloudStep;
+}
+
+/**
+ * Conclude a model run from its instance's conclusion (design 4.7): the clones written back, then a done run's
+ * outputs registered grant by grant and the run charged on the dollars it reported, converted to credits by the
+ * deployment's multiplier, or completed to wait on its pending costs; a failed run settled without a charge; an
+ * expired one settled as expired and its instance terminated. The message is cleared once the conclusion is
+ * committed.
+ * @param conclusion - The pickup and what it found.
+ * @returns The task's result, or a failure marker.
+ * @throws {DelayedError} When the task waits on its cost.
+ * @throws {Error} When the ledger or a delivery write fails; the job is delivered again and concludes again.
+ */
+async function concludeOnCloudflare(conclusion: CloudConclusion): Promise<Record<string, unknown>> {
+  const { job, runEnd, launch, step } = conclusion;
+  const { taskId, nodeIds } = runEnd;
+  /**
+   * Settle the run as expired, the conclusion committed before the instance is terminated.
+   * @returns A failure marker.
+   */
+  const expire = async (): Promise<Record<string, unknown>> => {
+    await finishFailedRun({ ...runEnd, errorMessage: new DeadlinePassed().message, settles: true, outcome: "expired" });
+    await terminateInstance(taskId, step.instanceId);
+    await clearMessage(job);
+    return { failed: true, reason: "expired" };
+  };
+  if (step.kind === "expired") return expire();
+  const { message, grants } = step;
+  await absorbMessage(runEnd, message);
+  if (message.status === "expired") return expire();
+  if (message.status !== "done") {
+    const errorMessage = failedRunMessage(message);
+    logger.warn({ taskId, reason: message.reason, costs: message.costs, passedOverCosts: message.passedOverCosts }, "failed_run_costs");
+    await finishFailedRun({ ...runEnd, errorMessage, settles: true });
+    await clearMessage(job);
+    return { failed: true, reason: errorMessage };
+  }
+
+  // ─── Stage 2: register each output against its grant ─────────────
+  // Only the grants this task opened are registered, in output order; an
+  // output the instance stored past them was never one the task writes.
+  const outputs: PersistedOutput[] = [];
+  for (const grant of grants) {
+    const report = message.outputs.find((output) => output.storageKey === grant.storageKey);
+    if (report === undefined) continue;
+    const registered = await registerOutput(taskId, report);
+    if ("refused" in registered) {
+      await finishFailedRun({ ...runEnd, errorMessage: registered.refused, settles: true });
+      await clearMessage(job);
+      return { failed: true, reason: "persist_failed" };
+    }
+    outputs.push(registered.output);
+  }
+  if (outputs.length < grants.length || (runEnd.source === "mini_tool" && nodeIds.length > 0 && outputs.length !== nodeIds.length)) {
+    logger.error({ taskId, toolId: runEnd.toolId, outputs: outputs.length, grants: grants.length, nodes: nodeIds.length }, "aigc_output_count_mismatch");
+    await finishFailedRun({ ...runEnd, errorMessage: "no_result" satisfies TaskFailureReason, settles: true });
+    await clearMessage(job);
+    return { failed: true, reason: "output_count_mismatch" };
+  }
+
+  // A cost message carries what each pending cost's lookup found, in the order of `pending`.
+  const found = message.kind === "aigc_cost" ? message.pending.map((_, i) => foundCost(taskId, message.lookedUpCosts[i])) : [];
+  const priced = pricedCosts(taskId, [...costsFrom(taskId, message.costs), ...found]);
+  const pending = message.kind === "aigc_cost"
+    ? priced.pending
+    : [...priced.pending, ...costsFrom(taskId, message.pending).filter((cost): cost is Extract<Cost, { state: "pending" }> => cost.state === "pending")];
+  // A step provider gave up is not charged; what it cost stays in the log.
+  if (message.notice !== undefined) logger.warn({ taskId, notice: message.notice, passedOverCosts: message.passedOverCosts }, "optional_step_failed");
+  const result: Record<string, unknown> = {
+    callbackMode: true,
+    outputGrants: grants,
+    outputs,
+    model: launch.model,
+    ...(message.notice !== undefined && { notice: message.notice }),
+  };
+  return finishProduced({
+    job,
+    token: conclusion.token,
+    runEnd,
+    taskType: conclusion.taskType,
+    result,
+    outputs,
+    run: { result, credits: priced.credits, pending, ...(message.servedBy !== undefined && { servedBy: message.servedBy }) },
+    durationMs: Date.now() - conclusion.startedAt.getTime(),
+    callbackMode: true,
+    afterCommit: () => clearMessage(job),
+  });
+}
+
+/**
+ * How long a model run on Cloudflare holds its credits while it waits on its cost: past the window and its grace, by
+ * one poll interval, so the pickup that bills it finds them held.
+ * @param wait - The wait.
+ * @param now - The clock now.
+ * @returns When the hold may expire.
+ */
+function callbackHoldUntil(wait: CostWait, now: number): Date {
+  return new Date(Math.max(now, wait.windowEndsAt) + getNodeTaskConfig().cost_wait_grace_ms + getWorkerConfig().poll_interval);
+}
+
+/**
+ * Bill a model run on Cloudflare waiting on its cost (design 4.7, F7 "等花费"): on the costs its cost message found;
+ * woken by anything else, on what the instance's status route answers once it ended; a run still going is checked
+ * again every poll interval until the window and its grace run out, when the known part is billed as missing and the
+ * instance terminated. A run never delivered is delivered first.
+ * @param pickup - The task and its wait.
+ * @returns The task's result.
+ * @throws {DelayedError} When the cost is not in yet and the task checks again later.
+ */
+async function settleCallbackCostWait(pickup: CostWaitPickup): Promise<Record<string, unknown>> {
+  const { job, token, runEnd, taskType, result } = pickup;
+  const { taskId } = runEnd;
+  const now = Date.now();
+  await creditHoldService.extendHold(taskId, callbackHoldUntil(pickup.wait, now));
+  const wait = await deliverWaiting(runEnd, taskType, result, pickup.durationMs, pickup.wait);
+  if (wait.delivered === true && pickup.wait.delivered !== true) await taskRepo.updateCostWait(taskId, { ...result, costWait: wait });
+  const instanceId = await workflowInstanceId("ai", taskId);
+  const message = await wokenBy(job, instanceId);
+
+  let ended: AigcMessage | null = null;
+  let terminate = false;
+  if (message?.kind === "aigc_cost") {
+    ended = message;
+  } else if (message === null && now < wait.windowEndsAt) {
+    return await comeBackFor(job, token, taskId, wait.windowEndsAt, result);
+  } else {
+    const read = await readRemoteWithRetries(() => readAiInstance(instanceId));
+    const reading = read.ok ? read.value : undefined;
+    if (!read.ok) logger.warn({ err: read.err, taskId, instanceId }, "ai_instance_read_failed");
+    if (reading?.status === "complete") {
+      ended = aigcMessageOf(reading.output, taskId, instanceId);
+    } else if (reading !== null && reading?.status !== "terminated") {
+      // Still going (its last lookup or message not done yet), errored, or not read.
+      if (reading?.status === "errored") await restartInstance(taskId, instanceId);
+      if (now < wait.windowEndsAt + getNodeTaskConfig().cost_wait_grace_ms) {
+        await clearMessage(job);
+        return await comeBackFor(job, token, taskId, now + getWorkerConfig().poll_interval, result);
+      }
+      terminate = true;
+    }
+  }
+
+  // The looked-up costs, in the order of the pending ones; a run that ended without them bills the known part.
+  const lookedUp = ended?.kind === "aigc_cost" ? ended.lookedUpCosts : [];
+  const pending = pickup.pending.map((entry, i) =>
+    entry.cost !== undefined && entry.cost.state !== "pending" ? entry : { ...entry, cost: foundCost(taskId, lookedUp[i]) },
+  );
+  const final = { ...result, costWait: { ...wait, attempts: wait.attempts + 1 }, pendingCosts: pending };
+  await taskRepo.updateCostWait(taskId, final);
+
+  // #1580 zombie fence, as before every charge.
+  if (!(await verifyJobLockOwnership(job, token, getWorkerConfig().lock_duration_ms))) {
+    logger.error({ taskId, jobId: job.id }, "job_lock_lost_zombie_execution_aborting_before_billing");
+    return { failed: true, reason: "job_lock_lost_zombie" };
+  }
+  await billWaitingTask(runEnd, taskType, final, pickup.durationMs, wait, pending);
+  if (terminate) await terminateInstance(taskId, instanceId);
+  await clearMessage(job);
+  return final;
+}
+
 // ── Execution Path Helpers ───────────────────────────────────────────
 
 interface RunMiniToolOpts {
@@ -1903,48 +2555,33 @@ interface RunMiniToolOpts {
   taskId: string;
   /** The task's deadline, in epoch milliseconds. */
   deadlineAt: number;
-  /** The running queue job, which a container's completion message wakes. */
-  waiter: CompletionWaiter;
+  /** The running queue job, which a container's completion message wakes; a container tool needs it. */
+  waiter?: CompletionWaiter;
   /** Whether no retry follows this attempt. */
   lastAttempt: boolean;
 }
 
 /**
- * Execution path 1: run a mini-tool the way its registry entry says
- * (inner#888 §6.2). A model tool runs on its pinned model, whatever the
- * params name, through provider; a container tool runs as a container job.
+ * Execution path 1: run a container mini-tool as a container job (inner#888
+ * §6.2). A model tool runs on its pinned model as an ai_ instance, which the
+ * task starts itself (#1532 design 4.7), never through here.
  *
- * Exported for its tests: the model branch must hand provider the tool's own
- * model, modality and output count.
+ * Exported for its tests.
  * @param opts - The run.
  * @returns What the run produced and what it cost.
- * @throws {Error} When the registry holds no such server-run tool, or the run has no project or source.
+ * @throws {Error} When the registry holds no such container tool, or the run has no project, source or waiter.
  */
 export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
-  const { toolId, params, userId, projectId, taskId, deadlineAt, waiter, lastAttempt } = opts;
+  const { toolId, params, userId, projectId, taskId, deadlineAt, waiter } = opts;
   const spec = miniToolById(toolId);
   if (!spec) throw new Error(`mini-tool ${toolId} is not in the registry`);
-
-  if (isModelTool(spec)) {
-    const model = spec.run.model;
-    const done = await runModelTask({
-      taskId,
-      modality: spec.outputs[0]!.modality as CatalogModality,
-      model,
-      params,
-      projectId,
-      outputCount: spec.outputs.length,
-      deadlineAt,
-      lastAttempt,
-    });
-    return produced(taskId, model, done);
-  }
+  if (isModelTool(spec)) throw new Error(`mini-tool ${toolId} runs as an ai_ instance, never in runMiniTool`);
 
   if (spec.run.kind === "container") {
     // Its outputs are stored against the project's studio, and its source is
     // the stored object the server resolved the request's address to.
-    if (projectId === undefined || opts.sourceKey === undefined) {
-      throw new Error(`mini-tool ${toolId} ran with no project or no source key`);
+    if (projectId === undefined || opts.sourceKey === undefined || waiter === undefined) {
+      throw new Error(`mini-tool ${toolId} ran with no project, no source key or no waiter`);
     }
     const [result, credits] = await runContainerJob(spec, spec.run.op, {
       taskId,
