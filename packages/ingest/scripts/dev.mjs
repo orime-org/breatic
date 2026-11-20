@@ -18,6 +18,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 
+import { missingBindings } from "./wrangler-bindings.mjs";
+
 const HERE = process.cwd();
 const CONFIG = join(HERE, "wrangler.toml");
 
@@ -60,6 +62,25 @@ if (unnamed.length > 0) {
       "  no other copy of the repository on this machine uses:",
       '    image_vars = { DEV_COPY = "<this directory\'s name>" }',
       "  (see packages/ingest/README.md).",
+      "",
+      "  Everything else in `pnpm dev` is unaffected.",
+      "",
+    ].join("\n"),
+  );
+  process.exit(0);
+}
+
+// A copy taken before the template gained a binding starts anyway, and every
+// route that reaches the binding then answers 500.
+const missing = missingBindings(readFileSync(join(HERE, "wrangler.toml.template"), "utf8"), readFileSync(CONFIG, "utf8"));
+if (missing.length > 0) {
+  process.stdout.write(
+    [
+      "",
+      `  ingest Worker: wrangler.toml lacks ${String(missing.length)} binding(s) the template declares, so it is not starting:`,
+      ...missing.map((name) => `    ${name}`),
+      "",
+      "  Copy their blocks from wrangler.toml.template into the top level of wrangler.toml.",
       "",
       "  Everything else in `pnpm dev` is unaffected.",
       "",

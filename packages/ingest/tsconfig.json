@@ -17,6 +17,8 @@
   },
   "include": [
     "src/**/*.ts",
+    "scripts/**/*.ts",
+    "scripts/**/*.d.mts",
     "vitest.config.ts"
   ]
 }
