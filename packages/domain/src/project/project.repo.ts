@@ -629,16 +629,16 @@ export async function createProject(
 }
 
 /**
- * Update mutable project metadata (name / description / thumbnail).
+ * Update mutable project metadata (name / description).
  *
  * Only fields with a defined value are updated — `undefined` is
  * skipped so callers can PATCH a single field. `null` is a legal
- * value for `description` and `thumbnailUrl` and will clear them.
+ * value for `description` and will clear it. The cover is written only when
+ * a cover upload lands ({@link landCover}, {@link pointCover}).
  * @param id - Project UUID
  * @param patch - Fields to update
  * @param patch.name - New project name
  * @param patch.description - New description; `null` clears it
- * @param patch.thumbnailUrl - New thumbnail URL; `null` clears it
  * @param tx - The transaction to write in; the shared pool when omitted
  * The write carries `archived_at IS NULL`, so it lands only on a live project
  * and serialises with an archive on the same row.
@@ -649,14 +649,12 @@ export async function updateProjectMeta(
   patch: {
     name?: string;
     description?: string | null;
-    thumbnailUrl?: string | null;
   },
   tx?: DbTx,
 ): Promise<ProjectEntity | null> {
   const set: Record<string, unknown> = { updatedAt: new Date() };
   if (patch.name !== undefined) set.name = patch.name;
   if (patch.description !== undefined) set.description = patch.description;
-  if (patch.thumbnailUrl !== undefined) set.thumbnailUrl = patch.thumbnailUrl;
 
   const rows = await (tx ?? db)
     .update(projects)
