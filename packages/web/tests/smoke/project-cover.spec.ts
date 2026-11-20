@@ -7,9 +7,10 @@
  *
  * What it pins: a project with no cover shows the default one; the owner's ⋯
  * menu uploads a picked image as the cover through the ordinary asset upload
- * (`POST /assets/upload-ticket`, then `PUT /projects/:id/cover`); the card and
- * the Recent page both show the stored picture, which the browser can fetch;
- * uploading another one replaces it.
+ * (`POST /assets/upload-ticket`, the bytes, then the upload's `complete`); the
+ * backend points the project at the picture when the upload registers
+ * (breatic#1532), so the card and the Recent page both show the stored
+ * picture, which the browser can fetch; uploading another one replaces it.
  *
  * Needs a running dev stack (`pnpm dev`) and the smoke accounts:
  *
@@ -84,13 +85,25 @@ async function studioSlugOf(page: Page, projectId: string): Promise<string> {
 }
 
 /**
+ * The cover a project points at, read from the server.
+ * @param page - Any page on the signed-in session.
+ * @param projectId - The project.
+ * @returns The cover URL, or null when it has none.
+ */
+async function coverOf(page: Page, projectId: string): Promise<string | null> {
+  const res = await page.request.get(`/api/v1/projects/${projectId}`);
+  expect(res.status()).toBe(200);
+  return ((await res.json()) as { data: { thumbnailUrl: string | null } }).data.thumbnailUrl;
+}
+
+/**
  * Upload one picture through the card menu and return the URL the project now
- * points at.
+ * points at, once the backend has landed it.
  * @param page - The studio page, showing the project's card.
  * @param projectId - The project.
  * @param picture - The image to pick.
  * @param file - The picked file's name and type.
- * @returns The cover URL from the server's answer.
+ * @returns The cover URL the project points at afterwards.
  */
 async function uploadCover(
   page: Page,
@@ -106,11 +119,12 @@ async function uploadCover(
   await expect(page.getByTestId('image-crop-dialog')).toBeVisible({ timeout: 10_000 });
   await expect(page.getByTestId('image-crop-selection')).toBeVisible();
 
+  const before = await coverOf(page, projectId);
   const ticket = page.waitForRequest(
     (r) => r.url().includes('/assets/upload-ticket') && r.method() === 'POST',
   );
-  const pointed = page.waitForResponse(
-    (r) => r.url().includes(`/projects/${projectId}/cover`) && r.request().method() === 'PUT',
+  const completed = page.waitForResponse(
+    (r) => /\/assets\/uploads\/[^/]+\/complete$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST',
     { timeout: 60_000 },
   );
   await page.getByTestId('image-crop-confirm').click();
@@ -120,10 +134,15 @@ async function uploadCover(
   expect(sent.purpose).toBe('project_cover');
   expect(sent.content_type).toBe('image/jpeg');
 
-  const answer = await pointed;
-  expect(answer.status(), await answer.text()).toBe(200);
+  const answer = await completed;
+  expect(answer.ok(), await answer.text()).toBe(true);
   await expect(page.getByTestId('image-crop-dialog')).toBeHidden({ timeout: 15_000 });
-  return ((await answer.json()) as { data: { thumbnailUrl: string } }).data.thumbnailUrl;
+  // The project is pointed at the picture when the upload registers, which
+  // the finish queue does after `complete` answers.
+  await expect.poll(() => coverOf(page, projectId), { timeout: 60_000 }).not.toBe(before);
+  const cover = await coverOf(page, projectId);
+  expect(cover).toMatch(/^https?:\/\//);
+  return cover!;
 }
 
 /**
@@ -159,12 +178,12 @@ test('the owner uploads and replaces a project cover @needs-storage', async ({ p
   // Colours differ per run so the second upload is never a dedup of the first.
   const seed = Date.now() % 200;
   const first = await uploadCover(page, projectId, solidPng(640, 480, [seed, 90, 160]));
-  await expect(card.locator('img')).toHaveAttribute('src', first);
+  await expect(card.locator('img')).toHaveAttribute('src', first, { timeout: 15_000 });
   expect((await page.request.get(first)).status(), `GET ${first}`).toBe(200);
 
   const second = await uploadCover(page, projectId, solidPng(480, 640, [30, seed, 60]));
   expect(second).not.toBe(first);
-  await expect(card.locator('img')).toHaveAttribute('src', second);
+  await expect(card.locator('img')).toHaveAttribute('src', second, { timeout: 15_000 });
 
   await page.goto('/studio');
   const recent = page.locator(`a[href$="-${projectId}"]`).first();
