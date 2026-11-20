@@ -53,7 +53,7 @@ import { createPgClient, createQueue, env, getStreamRedis, getTimelineConfig, ge
 import { initProvider, provider, toChargeCredits, USAGE_LOOKUP_QUEUE } from "@breatic/domain";
 import { NoUpstreamAvailable, type CostLookup } from "@breatic/provider";
 import { spaceTasksChangedChannel, timelineSpaceDocName } from "@breatic/shared";
-import { WEB_ANIMATION_CONTAINER_CLASS, webAnimationJobRequestSchema } from "@breatic/shared/space-content";
+import { WEB_ANIMATION_CONTAINER_CLASS, webAnimationJobRequestSchema } from "@breatic/shared/web-animation-job";
 import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
 import {
   CALLS,

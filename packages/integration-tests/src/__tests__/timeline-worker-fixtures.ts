@@ -17,13 +17,12 @@ import { expect, vi } from "vitest";
 import { env, getStorageAdapter, getTimelineConfig, initLogger, timelineExecutionRepo } from "@breatic/core";
 import type { createPgClient } from "@breatic/core";
 import { projectMetaDocName, spaceContentDocName, type TimelineExecution } from "@breatic/shared";
+import { initializeTimelineDocument, type WebAnimationManifest } from "@breatic/shared/space-content";
 import {
   WEB_ANIMATION_CONTAINER_CLASS,
-  initializeTimelineDocument,
   type WebAnimationJobCall,
   type WebAnimationJobReport,
-  type WebAnimationManifest,
-} from "@breatic/shared/space-content";
+} from "@breatic/shared/web-animation-job";
 import * as yjsRepo from "@collab/services/yjs-documents.repo.js";
 
 type Sql = ReturnType<typeof createPgClient>;
