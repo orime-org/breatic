@@ -24,6 +24,7 @@
  * request was filed would eventually describe someone else.
  */
 
+import { projectRepo, studioRepo, decisionRepo } from "@breatic/domain";
 import { projectMembersRepo } from "@breatic/core";
 import { studioMembersRepo } from "@breatic/domain";
 import type {
@@ -42,10 +43,7 @@ import * as roleUpgradeService from "@server/modules/role-upgrade-request/roleUp
 import * as projectJoinRequestService from "@server/modules/project-join-request/projectJoinRequest.service.js";
 import * as projectTransferService from "@server/modules/project/projectTransfer.service.js";
 import * as studioTransferService from "@server/modules/studio/studioTransfer.service.js";
-import * as decisionRepo from "@server/modules/decision/decision.repo.js";
-import type { RequestDetail } from "@server/modules/decision/decision.repo.js";
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
-import * as projectRepo from "@server/modules/project/project.repo.js";
+import type { RequestDetail } from "@breatic/domain";
 import { MS_PER_DAY } from "@server/config/limits.js";
 import type { RequestFailedReason } from "@breatic/shared";
 

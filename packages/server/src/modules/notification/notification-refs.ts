@@ -22,8 +22,7 @@
  * returns the anonymised value with no special case of its own.
  */
 
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
-import * as projectRepo from "@server/modules/project/project.repo.js";
+import { projectRepo, studioRepo } from "@breatic/domain";
 import type {
   NotificationEntity,
   NotificationListView,

@@ -10,7 +10,7 @@
  * step: the studio row is pointed at that asset's URL.
  */
 
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
+import { studioRepo } from "@breatic/domain";
 import { pictureUrl } from "@server/modules/asset/picture.service.js";
 import { AppError } from "@breatic/core";
 import { t } from "@breatic/shared";

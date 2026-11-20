@@ -1,13 +1,12 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { projectRepo, studioRepo } from "@breatic/domain";
 import { ConflictError, logger, NotFoundError } from "@breatic/core";
 import { enqueueMail } from "@breatic/domain";
 import { getActiveLocale, normalizeEmail, t } from "@breatic/shared";
 import type { SignupInvitationPreview } from "@breatic/shared";
 import * as usersRepo from "@server/modules/auth/user.repo.js";
-import * as projectRepo from "@server/modules/project/project.repo.js";
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
 import { claimEmailInvitations } from "@server/modules/invitation/claim-email-invitations.js";
 export { claimEmailInvitations } from "@server/modules/invitation/claim-email-invitations.js";
 import { invitationRepo, prepareInvitation, settleSignupInvitationDelivery } from "@server/modules/invitation/invitation-lifecycle.service.js";

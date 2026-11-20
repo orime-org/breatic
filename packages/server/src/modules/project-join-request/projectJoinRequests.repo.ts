@@ -25,7 +25,7 @@ import { db, projectJoinRequests } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
 import type { DecisionGrantRole, RequestFailedReason } from "@breatic/shared";
 import { mintShareToken } from "@server/utils/share-token.js";
-import { failedReasonAtNow } from "@server/modules/decision/decision.repo.js";
+import { decisionRepo } from "@breatic/domain";
 
 /** Where a request sits in its lifecycle. */
 export type ProjectJoinStatus =
@@ -265,7 +265,7 @@ export async function failPendingFor(
     .update(projectJoinRequests)
     .set({
       status: "failed",
-      failedReason: failedReasonAtNow(projectJoinRequests.expiresAt),
+      failedReason: decisionRepo.failedReasonAtNow(projectJoinRequests.expiresAt),
     })
     .where(
       and(

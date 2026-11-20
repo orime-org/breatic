@@ -8,10 +8,10 @@
  * to the conversation repository.
  */
 
+import { projectRepo } from "@breatic/domain";
 import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 import * as projectService from "@server/modules/project/project.service.js";
-import * as projectRepo from "@server/modules/project/project.repo.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
 import { answersMismatch, readQuestionnaire, spaceRequestInputSchema, t } from "@breatic/shared";
 import { spaceAnswerMismatch } from "@server/modules/conversation/space-answer-mismatch.js";

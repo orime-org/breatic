@@ -15,8 +15,8 @@
  * is counted twice.
  */
 
+import { studioRepo } from "@breatic/domain";
 import { assetRepo } from "@breatic/domain";
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
 
 /**
  * Total live storage an account uses across all studios it controls, in bytes.

@@ -21,9 +21,9 @@ import type { SQL } from "drizzle-orm";
 import type { AnyPgColumn, PgTransaction } from "drizzle-orm/pg-core";
 import { db, projectMembersRepo } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
-import * as notificationRepo from "@server/modules/notification/notification.repo.js";
-import { insertOutboxEvent } from "@server/modules/project/lifecycle-outbox.repo.js";
-import { failedReasonAtNow } from "@server/modules/decision/decision.repo.js";
+import * as notificationRepo from "@domain/notification/notification.repo.js";
+import { insertOutboxEvent } from "@domain/project/lifecycle-outbox.repo.js";
+import { failedReasonAtNow } from "@domain/decision/decision.repo.js";
 import {
   projects,
   studios,
@@ -45,7 +45,7 @@ import type {
 import type {
   NameCollation,
   ProjectListCursor,
-} from "@server/modules/project/project-list-cursor.js";
+} from "@domain/project/project-list-cursor.js";
 
 /**
  * Map a raw `projects` table row to a `ProjectEntity` domain object.

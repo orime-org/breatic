@@ -29,10 +29,9 @@
  *   - confirm / decline: caller owns the invite (the `invited_user_id` CAS guard)
  */
 
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
+import { studioRepo, notificationRepo } from "@breatic/domain";
 import * as invitesRepo from "@server/modules/studio/studioInvitations.repo.js";
 import { createInvitation } from "@server/modules/invitation/invitation.service.js";
-import * as notificationRepo from "@server/modules/notification/notification.repo.js";
 import * as notificationService from "@server/modules/notification/notification.service.js";
 import { db, getLimitsForStudio, trackServerEvent } from "@breatic/core";
 import { ConflictError, NotFoundError } from "@breatic/core";

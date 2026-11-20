@@ -21,7 +21,7 @@ import { and, desc, eq, gt, inArray, isNull, notInArray, or, sql } from "drizzle
 import { db } from "@breatic/core";
 import { notifications } from "@breatic/core";
 import { REQUEST_NOTIFICATION_TYPES, type NotificationEntity } from "@breatic/shared";
-import type { DbTx } from "@server/modules/conversation/conversation.repo.js";
+import type { DbTx } from "@breatic/core";
 
 /**
  * Allowed notification types. Mirrors the SQL CHECK constraint on
@@ -51,7 +51,7 @@ export type NotificationType =
 
 REQUEST_NOTIFICATION_TYPES satisfies readonly NotificationType[];
 
-export type { DbTx } from "@server/modules/conversation/conversation.repo.js";
+export type { DbTx } from "@breatic/core";
 
 /**
  * Input for {@link create} — the fields a caller supplies. The repo

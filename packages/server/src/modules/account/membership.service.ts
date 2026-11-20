@@ -19,6 +19,7 @@
  * ceilings do not grant.
  */
 
+import { studioRepo } from "@breatic/domain";
 import {
   env,
   getMembershipForUser,
@@ -35,7 +36,6 @@ import {
 } from "@breatic/shared";
 
 import * as assetUsageService from "@server/modules/asset/assetUsage.service.js";
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
 import { readStoredSubscriptionSummary } from "@server/modules/subscription/subscription-panel.js";
 
 /**

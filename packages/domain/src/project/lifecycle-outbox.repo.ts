@@ -8,13 +8,13 @@
  * project duplicate / archive / restore needs on the collab side cannot run
  * inside the business transaction. Instead the business write and an
  * outbox row are committed together here (atomic "command exists ⇔
- * business write happened"); the relay ({@link ./lifecycle-relay.ts})
+ * business write happened"); the relay (server's `lifecycle-relay.ts`)
  * forwards unsent rows to the `project-lifecycle` Redis Stream, and
  * collab consumes them to perform the yjs-DB side idempotently.
  *
- * `project_lifecycle_outbox` is a business-DB table written only by the
- * server, so its repo lives in `@server` (the schema + migration stay
- * in core like every business table).
+ * `project_lifecycle_outbox` is a business-DB table written alongside the
+ * `projects` row, so its repo lives beside the project repo in `@domain` (the
+ * schema + migration stay in core like every business table).
  */
 
 import { asc, eq, isNull, sql } from "drizzle-orm";

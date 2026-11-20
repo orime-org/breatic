@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { studioRepo } from "@breatic/domain";
 import { db, env, creditGrantProfileSchema, creditGrantResultSchema } from "@breatic/core";
 import type { CreditGrantProfile, CreditGrantResult, CreditGrantWrite, DbTx } from "@breatic/core";
 import { serializeCreditMicro, parseCreditDecimal } from "@breatic/shared";
 import { creditLotService, creditLotRepo, studioMembersRepo } from "@breatic/domain";
 import * as operationRepo from "@server/modules/credit-grant/credit-grant.repo.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
 
 /** The signed original request identity and normalized intent. */
 export interface GrantRequest { userId: string; key: string; hash: string; adminId: string; body: CreditGrantWrite }

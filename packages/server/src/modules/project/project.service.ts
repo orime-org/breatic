@@ -16,9 +16,8 @@
  * owner row in one transaction.
  */
 
-import * as projectRepo from "@server/modules/project/project.repo.js";
+import { projectRepo, studioRepo } from "@breatic/domain";
 import { pictureUrl } from "@server/modules/asset/picture.service.js";
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
 import { projectAuthService, projectAssetReferenceService } from "@breatic/core";
 import * as studioService from "@server/modules/studio/studio.service.js";
 import * as timelineGrantRepo from "@server/modules/timeline/execution-grant.repo.js";
@@ -33,7 +32,7 @@ import {
   decodeProjectListCursor,
   encodeProjectListCursor,
   nameCollationFor,
-} from "@server/modules/project/project-list-cursor.js";
+} from "@breatic/domain";
 import { copyName } from "@server/modules/project/copy-name.js";
 import { mayArchive, mayManage, projectPermissions } from "@server/modules/project/projectGovernance.js";
 import type {

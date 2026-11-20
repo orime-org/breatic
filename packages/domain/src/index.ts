@@ -305,3 +305,21 @@ export * as storageReclaimRepo from "@domain/asset/storage-reclaim.repo.js";
 export { initProvider, provider } from "@domain/provider/instance.js";
 export { readProviderConfig } from "@domain/provider/provider-config-loader.js";
 export { nextCheckAt, type CompletionWait, type CompletionWaits } from "@domain/agent/completion-waits.js";
+
+// The project and studio tables and the rows a project's lifecycle writes with
+// them, written by server and, for a cover or an avatar landing, by worker
+// (breatic#1532 design 4.6a).
+export * as projectRepo from "@domain/project/project.repo.js";
+export * as studioRepo from "@domain/studio/studio.repo.js";
+export * as lifecycleOutboxRepo from "@domain/project/lifecycle-outbox.repo.js";
+export * as decisionRepo from "@domain/decision/decision.repo.js";
+export * as notificationRepo from "@domain/notification/notification.repo.js";
+export type { ArchiveOutcome, RestoreOutcome, StudioProjectRow, StudioProjectPageQuery, StudioProjectRowPage } from "@domain/project/project.repo.js";
+export type { RequestDetail, ResolvedRequest } from "@domain/decision/decision.repo.js";
+export {
+  decodeProjectListCursor,
+  encodeProjectListCursor,
+  nameCollationFor,
+  type NameCollation,
+  type ProjectListCursor,
+} from "@domain/project/project-list-cursor.js";

@@ -21,7 +21,7 @@
  */
 
 import { getStreamRedis, lifecycleStreamKey, publishToStream, logger } from "@breatic/core";
-import { forwardNextUnsent } from "@server/modules/project/lifecycle-outbox.repo.js";
+import { lifecycleOutboxRepo } from "@breatic/domain";
 
 /** How often the relay scans the outbox for unsent rows. */
 const POLL_INTERVAL_MS = 1000;
@@ -52,7 +52,7 @@ export function startLifecycleRelay(): LifecycleRelay {
     if (stopped) return;
     try {
       for (let i = 0; i < BATCH_SIZE && !stopped; i++) {
-        const forwarded = await forwardNextUnsent((event) =>
+        const forwarded = await lifecycleOutboxRepo.forwardNextUnsent((event) =>
           publishToStream(redis, lifecycleStreamKey(), event as unknown as Record<string, unknown>).then(() => undefined),
         );
         if (!forwarded) break;

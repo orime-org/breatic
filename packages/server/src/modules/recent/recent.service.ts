@@ -9,9 +9,9 @@
  * the routes stay thin translators (prohibition #1).
  */
 
+import { projectRepo } from "@breatic/domain";
 import * as recentRepo from "@server/modules/recent/recent.repo.js";
 import * as projectService from "@server/modules/project/project.service.js";
-import * as projectRepo from "@server/modules/project/project.repo.js";
 import { accountActivityRepo, db, ValidationError, serverAnalyticsWanted, trackServerEvent } from "@breatic/core";
 import { newId, t, type AccountActivityEntity, type ProjectVisitReceipt, type ProjectVisitLookup, type RecentItem } from "@breatic/shared";
 
