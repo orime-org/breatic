@@ -51,16 +51,29 @@ export interface ResolvedRequest {
  *
  * Kept as data rather than six hand-written branches: a seventh flow is a line
  * here, and "did we remember to search that table" stops being a question you
- * answer by reading code.
+ * answer by reading code. Built on first use, so importing the module reads
+ * no table.
+ * @returns The tables and their kinds.
  */
-const SOURCES = [
-  { kind: "studio_invite", table: studioInvitations },
-  { kind: "project_invite", table: projectInvitations },
-  { kind: "role_upgrade", table: roleUpgradeRequests },
-  { kind: "project_join", table: projectJoinRequests },
-  { kind: "project_transfer", table: projectTransfers },
-  { kind: "studio_transfer", table: studioTransfers },
-] as const satisfies ReadonlyArray<{ kind: DecisionKind; table: unknown }>;
+function sources(): readonly DecisionSource[] {
+  return [
+    { kind: "studio_invite", table: studioInvitations },
+    { kind: "project_invite", table: projectInvitations },
+    { kind: "role_upgrade", table: roleUpgradeRequests },
+    { kind: "project_join", table: projectJoinRequests },
+    { kind: "project_transfer", table: projectTransfers },
+    { kind: "studio_transfer", table: studioTransfers },
+  ];
+}
+
+/** One table a decision token can be in, and the kind it means. */
+type DecisionSource =
+  | { kind: "studio_invite"; table: typeof studioInvitations }
+  | { kind: "project_invite"; table: typeof projectInvitations }
+  | { kind: "role_upgrade"; table: typeof roleUpgradeRequests }
+  | { kind: "project_join"; table: typeof projectJoinRequests }
+  | { kind: "project_transfer"; table: typeof projectTransfers }
+  | { kind: "studio_transfer"; table: typeof studioTransfers };
 
 /**
  * The reason for a pending request that a sweep fails without looking at its
@@ -87,7 +100,7 @@ export async function resolveByToken(
 ): Promise<ResolvedRequest | null> {
   if (token === "") return null;
 
-  for (const source of SOURCES) {
+  for (const source of sources()) {
     const rows = await db
       .select({
         id: source.table.id,

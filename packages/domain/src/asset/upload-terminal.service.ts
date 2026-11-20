@@ -4,7 +4,8 @@
 import { assetRepo, db, NotFoundError, projectAssetReferenceService, type DbTx } from "@breatic/core";
 import { t } from "@breatic/shared";
 import * as grants from "@domain/asset/upload-grant.repo.js";
-import type { UploadGrant } from "@domain/asset/upload-grant.repo.js";
+import { isPictureLanding, type UploadGrant } from "@domain/asset/upload-grant.repo.js";
+import { landPicture, releasePendingPicture } from "@domain/asset/upload-landing.service.js";
 
 /** A registration or refusal requesting the one durable terminal. */
 export type UploadTerminalIntent = { kind: "completed"; assetId: string } | { kind: "failed"; reason: string } | { kind: "replay" };
@@ -66,8 +67,18 @@ export async function settleUploadTerminal(storageKey: string, intent: UploadTer
 
     const committed = await grants.findGrantByKey(storageKey, tx);
     if (committed === null) throw new Error("Upload grant missing before terminal commit");
-    if (committed.consumedAt !== null) return { state: "consumed", grant: committed, newlyConsumed: true };
-    if (committed.voidedAt !== null) return { state: "void", grant: committed };
+    // A cover or an avatar lands, or stops being waited for, in this same
+    // commit, so a page told the upload completed finds its target changed.
+    if (committed.consumedAt !== null) {
+      if (isPictureLanding(committed.landing) && committed.assetId !== null) {
+        await landPicture(committed, committed.assetId, tx);
+      }
+      return { state: "consumed", grant: committed, newlyConsumed: true };
+    }
+    if (committed.voidedAt !== null) {
+      if (isPictureLanding(committed.landing)) await releasePendingPicture(committed, tx);
+      return { state: "void", grant: committed };
+    }
     throw new Error("Upload grant remained pending after terminal update");
   });
 }

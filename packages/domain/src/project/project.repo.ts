@@ -754,3 +754,73 @@ export async function duplicateProject(
 // Keep this module's public surface focused on `projects` though;
 // studio CRUD lives in `studio.repo.ts`.
 export { studios };
+
+/**
+ * Make an upload the cover a live project waits for (breatic#1532 design
+ * 4.6a); a later ticket overwrites an earlier one.
+ * @param id - Project UUID.
+ * @param storageKey - The upload's key.
+ * @param tx - The ticket's transaction.
+ * @returns False when no live, unarchived project matched.
+ */
+export async function markCoverPending(id: string, storageKey: string, tx: DbTx): Promise<boolean> {
+  const rows = await tx
+    .update(projects)
+    .set({ coverPendingKey: storageKey })
+    .where(and(eq(projects.id, id), isNull(projects.deletedAt), isNull(projects.archivedAt)))
+    .returning({ id: projects.id });
+  return rows.length > 0;
+}
+
+/**
+ * Point a live project's cover at a picture while it still waits for this
+ * upload, and stop waiting.
+ * @param id - Project UUID.
+ * @param storageKey - The registering upload's key.
+ * @param url - The registered picture's address.
+ * @param tx - The registering transaction.
+ * @returns True when the cover was written.
+ */
+export async function landCover(id: string, storageKey: string, url: string, tx: DbTx): Promise<boolean> {
+  const rows = await tx
+    .update(projects)
+    .set({ thumbnailUrl: url, coverPendingKey: null, updatedAt: new Date() })
+    .where(and(
+      eq(projects.id, id),
+      eq(projects.coverPendingKey, storageKey),
+      isNull(projects.deletedAt),
+      isNull(projects.archivedAt),
+    ))
+    .returning({ id: projects.id });
+  return rows.length > 0;
+}
+
+/**
+ * Point a live project's cover at a picture and stop waiting for any upload.
+ * @param id - Project UUID.
+ * @param url - The picture's address.
+ * @param tx - The caller's transaction.
+ * @returns False when no live, unarchived project matched.
+ */
+export async function pointCover(id: string, url: string, tx: DbTx): Promise<boolean> {
+  const rows = await tx
+    .update(projects)
+    .set({ thumbnailUrl: url, coverPendingKey: null, updatedAt: new Date() })
+    .where(and(eq(projects.id, id), isNull(projects.deletedAt), isNull(projects.archivedAt)))
+    .returning({ id: projects.id });
+  return rows.length > 0;
+}
+
+/**
+ * Stop waiting for a cover upload, only while it is still the one waited for.
+ * @param id - Project UUID.
+ * @param storageKey - The voided upload's key.
+ * @param tx - The voiding transaction.
+ */
+export async function releaseCoverPending(id: string, storageKey: string, tx: DbTx): Promise<void> {
+  await tx
+    .update(projects)
+    .set({ coverPendingKey: null })
+    .where(and(eq(projects.id, id), eq(projects.coverPendingKey, storageKey)));
+}
+

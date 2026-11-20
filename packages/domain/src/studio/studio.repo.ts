@@ -411,6 +411,7 @@ export async function isSlugTaken(
  * @param patch.slug - New URL handle
  * @param patch.bio - New bio, or `null` to clear it
  * @param patch.avatarUrl - New avatar URL, or `null` to fall back to initials
+ * @param patch.avatarPendingKey - `null` to stop waiting for an avatar upload
  * @returns The updated studio, or `null` if it is missing / soft-deleted
  */
 export async function updateStudio(
@@ -420,6 +421,7 @@ export async function updateStudio(
     slug?: string;
     bio?: string | null;
     avatarUrl?: string | null;
+    avatarPendingKey?: null;
   },
 ): Promise<Studio | null> {
   const rows = await db
@@ -540,4 +542,68 @@ export async function lockPersonalForGrant(userId: string, tx: DbTx): Promise<St
     .for("no key update").limit(1);
   const row = rows[0];
   return row && row.type === "personal" && row.createdByUserId === userId ? toEntity(row) : null;
+}
+
+/**
+ * Make an upload the avatar a studio waits for (breatic#1532 design 4.6a); a
+ * later ticket overwrites an earlier one.
+ * @param id - Studio UUID.
+ * @param storageKey - The upload's key.
+ * @param tx - The ticket's transaction.
+ * @returns False when no live studio matched.
+ */
+export async function markAvatarPending(id: string, storageKey: string, tx: DbTx): Promise<boolean> {
+  const rows = await tx
+    .update(studios)
+    .set({ avatarPendingKey: storageKey })
+    .where(and(eq(studios.id, id), isNull(studios.deletedAt)))
+    .returning({ id: studios.id });
+  return rows.length > 0;
+}
+
+/**
+ * Point a studio's avatar at a picture while it still waits for this upload,
+ * and stop waiting.
+ * @param id - Studio UUID.
+ * @param storageKey - The registering upload's key.
+ * @param url - The registered picture's address.
+ * @param tx - The registering transaction.
+ * @returns True when the avatar was written.
+ */
+export async function landAvatar(id: string, storageKey: string, url: string, tx: DbTx): Promise<boolean> {
+  const rows = await tx
+    .update(studios)
+    .set({ avatarUrl: url, avatarPendingKey: null, updatedAt: sql`now()` })
+    .where(and(eq(studios.id, id), eq(studios.avatarPendingKey, storageKey), isNull(studios.deletedAt)))
+    .returning({ id: studios.id });
+  return rows.length > 0;
+}
+
+/**
+ * Point a studio's avatar at a picture and stop waiting for any upload.
+ * @param id - Studio UUID.
+ * @param url - The picture's address.
+ * @param tx - The caller's transaction.
+ * @returns The updated studio, or `null` if it is missing / soft-deleted.
+ */
+export async function pointAvatar(id: string, url: string, tx: DbTx): Promise<Studio | null> {
+  const rows = await tx
+    .update(studios)
+    .set({ avatarUrl: url, avatarPendingKey: null, updatedAt: sql`now()` })
+    .where(and(eq(studios.id, id), isNull(studios.deletedAt)))
+    .returning();
+  return rows[0] ? toEntity(rows[0]) : null;
+}
+
+/**
+ * Stop waiting for an avatar upload, only while it is still the one waited for.
+ * @param id - Studio UUID.
+ * @param storageKey - The voided upload's key.
+ * @param tx - The voiding transaction.
+ */
+export async function releaseAvatarPending(id: string, storageKey: string, tx: DbTx): Promise<void> {
+  await tx
+    .update(studios)
+    .set({ avatarPendingKey: null })
+    .where(and(eq(studios.id, id), eq(studios.avatarPendingKey, storageKey)));
 }

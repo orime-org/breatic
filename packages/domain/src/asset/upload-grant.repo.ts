@@ -31,6 +31,29 @@ import type { ConsentSnapshot, StudioAssetEntity } from "@breatic/shared";
 export type GrantAssetSource = StudioAssetEntity["source"] | "transfer";
 
 /**
+ * Where an upload's result lands once it registers (breatic#1532 design 4.6a):
+ * a focus crop goes into its node's reference pool, written by collab; a cover
+ * or an avatar is pointed at by its project or studio, written in the
+ * registering transaction. Every other upload lands nowhere beyond its row.
+ */
+export type UploadLanding =
+  | { kind: "focus_crop"; nodeId: string; focusId: string; name: string; width: number; height: number }
+  | { kind: "project_cover"; projectId: string; userId: string }
+  | { kind: "studio_avatar"; studioId: string };
+
+/** A landing on a project's cover or a studio's avatar. */
+export type PictureLanding = Extract<UploadLanding, { kind: "project_cover" | "studio_avatar" }>;
+
+/**
+ * Whether a landing points a project or a studio at a picture.
+ * @param landing - The grant's landing.
+ * @returns True for a cover or an avatar.
+ */
+export function isPictureLanding(landing: UploadLanding | null | undefined): landing is PictureLanding {
+  return landing?.kind === "project_cover" || landing?.kind === "studio_avatar";
+}
+
+/**
  * A row of the upload-grant ledger.
  *
  * The grant is the only thing that survives between signing a ticket and
@@ -77,6 +100,8 @@ export interface UploadGrant {
   generationTaskId: string | null;
   /** The uploading browser's analytics consent when the ticket was issued (inner#1442 §4.4.5). */
   analyticsConsent: ConsentSnapshot | null;
+  /** Where the result lands once registered; null for an ordinary upload. */
+  landing?: UploadLanding | null;
   createdAt: Date;
 }
 
@@ -123,6 +148,8 @@ function toEntity(row: typeof uploadGrants.$inferSelect): UploadGrant {
     assetSource: row.assetSource as GrantAssetSource | null,
     generationTaskId: row.generationTaskId,
     analyticsConsent: row.analyticsConsent,
+    // Only our own ticket code writes this column, with the shape above.
+    landing: (row.landing ?? null) as UploadLanding | null,
     createdAt: row.createdAt,
   };
 }
@@ -149,6 +176,7 @@ function toEntity(row: typeof uploadGrants.$inferSelect): UploadGrant {
  *   not an ordinary upload.
  * @param input.context.generationTaskId - The generation that produced these
  *   bytes, when one did.
+ * @param input.context.landing - Where the result lands once registered.
  * @param input.analyticsConsent - The uploading browser's analytics consent;
  *   absent reads as no consent.
  * @param tx - Optional enclosing upload admission transaction.
@@ -171,6 +199,7 @@ export async function issueGrant(input: {
     filename?: string | null;
     assetSource?: GrantAssetSource | null;
     generationTaskId?: string | null;
+    landing?: UploadLanding | null;
   };
   analyticsConsent?: ConsentSnapshot;
 }, tx?: DbTx): Promise<UploadGrant> {
@@ -192,6 +221,7 @@ export async function issueGrant(input: {
       assetSource: input.context.assetSource ?? null,
       generationTaskId: input.context.generationTaskId ?? null,
       analyticsConsent: input.analyticsConsent ?? null,
+      landing: input.context.landing ?? null,
     })
     .returning();
   return toEntity(rows[0]!);

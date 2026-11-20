@@ -20,7 +20,7 @@
  */
 
 import type Redis from "ioredis";
-import type { NodeEvent } from "@breatic/shared";
+import type { NodeEvent, NodeFocusImageEvent } from "@breatic/shared";
 import { env } from "@core/config/env.js";
 
 /** Approximate length cap of every stream we write, dead-letter streams included. */
@@ -82,7 +82,7 @@ export async function publishToStream(
  */
 export async function publishNodeEvent(
   redis: Redis,
-  event: NodeEvent,
+  event: NodeEvent | NodeFocusImageEvent,
 ): Promise<void> {
   await publishToStream(
     redis,

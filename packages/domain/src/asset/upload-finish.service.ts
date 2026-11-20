@@ -10,7 +10,9 @@
  * the object, which is bounded by the upload's two hours and nothing shorter.
  */
 
+import { getStreamRedis } from "@breatic/core";
 import {
+  canvasSpaceDocName,
   INGEST_TYPE_NOT_REPORTED,
   TRANSFER_MEDIA_TYPE,
   type IngestMeasurements,
@@ -27,7 +29,9 @@ import {
   completeTransferGrant,
   findGrantByKey,
   type GrantAssetSource,
+  type UploadGrant,
 } from "@domain/asset/upload-grant.repo.js";
+import { emitNodeFocusImage } from "@domain/canvas-node/node-state-events.js";
 
 /** The queue finishing jobs run on. */
 export const UPLOAD_FINISH_QUEUE = "upload-finish";
@@ -151,17 +155,55 @@ export interface MeasuredUpload {
  * url-ingest tasks' final checks, and an Agent turn's saved link: registering
  * is idempotent by storage key, so a message delivered twice, or read again
  * from the instance's output, registers once. A media-info message registers
- * first, then fills the numbers onto the row this upload wrote.
+ * first, then fills the numbers onto the row this upload wrote. A focus
+ * crop's registration is then sent to collab for its node's pool.
  * @param measured - The message's conclusion.
  * @returns How the upload ended.
+ * @throws {Error} When the ledger cannot be read or written, or a focus crop
+ *   cannot be sent.
  */
 export async function settleMeasuredUpload(measured: MeasuredUpload): Promise<UploadFinishResult> {
+  const grant = await findGrantByKey(measured.storageKey);
+  const result = await registerMeasured(measured, grant?.assetSource ?? null);
+  await publishFocusCrop(grant, result.outcome);
+  return result;
+}
+
+/**
+ * Send a registered focus crop to collab for its node's pool (breatic#1532
+ * design 4.6a). Every registration of the grant sends it, a replay included,
+ * since collab's append is keyed by the crop's id; a failure throws so the
+ * message is delivered again.
+ * @param grant - The upload's grant.
+ * @param outcome - What registration answered.
+ * @throws {Error} When the stream rejects the event.
+ */
+async function publishFocusCrop(grant: UploadGrant | null, outcome: IngestReportOutcome): Promise<void> {
+  const landing = grant?.landing;
+  if (landing?.kind !== "focus_crop" || grant?.projectId == null || grant.spaceId === null) return;
+  if (outcome.status !== "registered" && outcome.status !== "already_registered") return;
+  await emitNodeFocusImage(getStreamRedis(), canvasSpaceDocName(grant.projectId, grant.spaceId), landing.nodeId, {
+    id: landing.focusId,
+    url: outcome.fileUrl,
+    name: landing.name,
+    width: landing.width,
+    height: landing.height,
+  });
+}
+
+/**
+ * Register one completion message, or void the grant for why it did not.
+ * @param measured - The message's conclusion.
+ * @param assetSource - What the grant says the upload is.
+ * @returns How the upload ended.
+ * @throws {Error} When the ledger cannot be read or written.
+ */
+async function registerMeasured(measured: MeasuredUpload, assetSource: GrantAssetSource | null): Promise<UploadFinishResult> {
   const { storageKey } = measured;
   if (measured.status !== "done" || measured.report === undefined) {
     return refuse(storageKey, measured.reason ?? "aborted");
   }
   const report = measured.report;
-  const assetSource = (await findGrantByKey(storageKey))?.assetSource ?? null;
   if (assetSource === "transfer") return finishTransfer(storageKey, report);
 
   // A link's ticket names a placeholder, so only a type a node can hold is

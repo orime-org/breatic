@@ -99,7 +99,10 @@ export type {
   UploadGrant,
   FinalizeClaim,
   FinalizeRefusal,
+  PictureLanding,
+  UploadLanding,
 } from "@domain/asset/upload-grant.repo.js";
+export * as uploadLandingService from "@domain/asset/upload-landing.service.js";
 
 // ── Agent (AIGC execution kernel: model / tools / prompt extraction) ──
 export { generateTextRetry, streamTextRetry } from "@domain/agent/model-call.js";
@@ -227,7 +230,7 @@ export type {
 
 // ── Canvas node state write-back (worker finishes a generation, server
 //    finishes an upload — one shape, one place) ──
-export { emitNodeTaskCounts } from "@domain/canvas-node/node-state-events.js";
+export { emitNodeFocusImage, emitNodeTaskCounts } from "@domain/canvas-node/node-state-events.js";
 
 // ── The project activity feed's write side (asset registration appends a row,
 //    and registration runs in both our server and our worker) ──
