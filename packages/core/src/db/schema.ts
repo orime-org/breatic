@@ -239,6 +239,9 @@ export const studios = pgTable(
     // same pointer model as `name`. Set via UI upload (#1809); Google OAuth
     // never imports it.
     avatarUrl: text("avatar_url"),
+    // Storage key of the avatar upload this studio waits for (0130, #1532):
+    // its registration points `avatar_url` at it only while this still names it.
+    avatarPendingKey: text("avatar_pending_key"),
     // Self-description shown on the studio's front door (nullable = unset).
     // The API stores NULL for a cleared bio, so "no bio" has one representation.
     bio: varchar("bio", { length: 500 }),
@@ -283,6 +286,9 @@ export const projects = pgTable(
     name: varchar("name", { length: PROJECT_NAME_MAX_CHARS }).notNull(),
     description: text("description"),
     thumbnailUrl: text("thumbnail_url"),
+    // Storage key of the cover upload this project waits for (0130, #1532):
+    // its registration points `thumbnail_url` at it only while this still names it.
+    coverPendingKey: text("cover_pending_key"),
     // URL slug for /project/{slug}-{uuid}. Format-validated app-side, NOT
     // unique (same-name projects disambiguate by uuid; URL design §5.7).
     slug: varchar("slug", { length: 120 }).notNull(),
@@ -3303,6 +3309,12 @@ export const uploadGrants = pgTable(
      * reads it here, since none of them has the browser's request.
      */
     analyticsConsent: jsonb("analytics_consent").$type<ConsentSnapshot>(),
+    /**
+     * Where the upload's result lands once it registers (0130, #1532 design
+     * 4.6a): a focus crop's node pool, a project's cover or a studio's avatar.
+     * Null for every other upload. Its shape is the upload-grant repo's.
+     */
+    landing: jsonb("landing"),
     /**
      * How long the ticket itself stays usable. The same instant is signed into
      * the ticket, and the Worker checks that copy once, when the browser asks
