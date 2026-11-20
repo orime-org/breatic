@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { missingBindings } from "../wrangler-bindings.mjs";
 
-const TEMPLATE = readFileSync(fileURLToPath(new URL("../../wrangler.toml.template", import.meta.url)), "utf8");
+const TEMPLATE = readFileSync(join(__dirname, "../../wrangler.toml.template"), "utf8");
 
 /** Drops the top-level `[[...]]` block whose binding line is `line`, leaving the env part alone. */
 function withoutTopLevelBlock(text: string, header: string, line: string): string {
