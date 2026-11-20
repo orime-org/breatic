@@ -94,10 +94,7 @@ export { openAigcOutputs, type AigcOutputKind } from "@domain/asset/aigc-outputs
 export * as mediaReadService from "@domain/asset/media-read.service.js";
 export { extFromUrl, labelForUrl, userUrlSchema, safeExt } from "@domain/asset/source-url.js";
 export { isUserLinkFault, TYPE_UNKNOWN, urlIngestFailureLevel } from "@domain/asset/user-source.js";
-export type {
-  BackendUploadContext,
-  StoredAsset,
-} from "@domain/asset/backend-upload.service.js";
+export type { StoredAsset } from "@domain/asset/backend-upload.service.js";
 export type {
   UploadGrant,
   FinalizeClaim,

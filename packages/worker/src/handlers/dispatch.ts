@@ -61,7 +61,6 @@ import {
   verdictStands,
 } from "@worker/handlers/understand-failure.js";
 import { storedFailure } from "@worker/handlers/stored-failure.js";
-import { storeBytes, storeFromUrl } from "@worker/handlers/backend-upload.js";
 import { resolveRegisteredProjectMedia } from "@worker/services/project-media.service.js";
 import {
   generationMetadata,
@@ -69,7 +68,6 @@ import {
   storedAsOutput,
   type PersistedOutput,
 } from "@worker/handlers/persisted-output.js";
-import type { BackendUploadContext } from "@breatic/domain";
 import { canvasSpaceDocName, NO_CONSENT, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
 import { catalogEntryOf, isModelTool, miniToolById, modelOf } from "@breatic/shared/mini-tools";
 import type { NodeTaskResult, TaskEntity, TaskFailureReason } from "@breatic/shared";
@@ -720,14 +718,7 @@ async function runTaskBody(
   // Any error here marks the task failed with NO CHARGE and NO RETRY.
   let persistedOutputs: PersistedOutput[];
   try {
-    persistedOutputs = await persistOutputs(unified.outputs, {
-      taskType,
-      userId,
-      projectId,
-      taskId,
-      deadlineAt,
-      outputType: declaredOutputType(model, toolId),
-    });
+    persistedOutputs = await persistOutputs(unified.outputs, { projectId, taskId });
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : String(err);
     logger.error({ err, taskId, error: errorMsg }, "persist_failed_no_charge");
@@ -1819,105 +1810,37 @@ const EXTENSION_OF_TYPE: Readonly<Record<string, string>> = {
 };
 
 /**
- * Put every output of a generation into R2, through the ingest Worker.
+ * Read every output of a run as the registered media it already is (storage rule ②).
  *
- * Which lane an output takes is decided by where its bytes are (#181 §2):
- * the bytes of a file an upstream answered inline are ours to send, while an
- * upstream's temporary link is handed to the Worker to pull — the bytes behind
- * it never enter this process, because downloading and re-uploading them would
- * move every one of them twice.
- *
- * A URL that is already ours takes neither lane: a local mini-tool's output
- * has been through this once, and pulling our own object would store a second
- * copy of it.
- *
- * What comes back on each lane is the registered row's canonical URL. On a
- * within-studio dedup hit the ledger keeps an existing row whose key differs
- * from the one just written, and that one is queued for offline reclaim —
- * pinning it would 404 (storage rule ②).
- * @param outputs - Unified outputs, each possibly carrying a temp URL or raw buffer.
+ * A container mini-tool's outputs were stored through the ingest Worker and
+ * registered before they reach here, and a reading's answer is text; a model
+ * run's outputs are registered against their grants (#1532 design 4.7). So an
+ * output address is one of ours, and the ledger owns its metadata and its
+ * video cover: the output takes the registered row's canonical URL, never a
+ * freshly written key.
+ * @param outputs - Unified outputs.
  * @param opts - Persistence context.
- * @param opts.taskType - Task type, which decides the key's segment and extension.
- * @param opts.userId - User the stored assets are attributed to.
- * @param opts.projectId - Project the assets belong to, if any.
- * @param opts.taskId - Producing task id (asset cost link).
- * @param opts.deadlineAt - When the task runs out; every store is cut there.
- * @param opts.outputType - The type the run's model declares it returns, which
- *   names the key's extension and the stored type in place of the task type's.
- * @returns The outputs with temp URLs / buffers replaced by canonical storage URLs.
- * @throws {Error} When an output could not be stored or registered. Registering
- *   is not separable here: the report the Worker sends is what registers, so a
- *   refusal comes back as the upload having failed (storage rule ③).
+ * @param opts.projectId - Project the outputs belong to, if any.
+ * @param opts.taskId - The producing task, for the error.
+ * @returns The outputs, each address replaced by its registered row's.
+ * @throws {Error} When an output names an address that is not ours, or its
+ *   registered row cannot be read.
  */
 export async function persistOutputs(
   outputs: PersistedOutput[],
-  opts: { taskType: string; userId: string; projectId?: string; taskId: string; deadlineAt: number; outputType?: string | undefined },
+  opts: { projectId?: string; taskId: string },
 ): Promise<PersistedOutput[]> {
   const persisted: PersistedOutput[] = [];
   const adapter = await getStorageAdapter();
   const projectId = opts.projectId;
 
-  /**
-   * What this task's outputs are stored as.
-   * @param contentType - The type the producer declared, when it declared one.
-   * @returns The upload context for one of this task's outputs.
-   */
-  const uploadContext = (contentType?: string): BackendUploadContext => {
-    // The project decides the owner studio, so an output that needs storing
-    // and has no project has nowhere to be filed. This is only reached by an
-    // output that does need storing, so a project-less task whose outputs are
-    // already ours passes through untouched.
-    if (projectId === undefined) {
-      throw new Error(`task ${opts.taskId} has no project to own its outputs`);
-    }
-    return {
-      projectId,
-      actingUserId: opts.userId,
-      assetSource: "ai",
-      generationTaskId: opts.taskId,
-      deadlineAt: opts.deadlineAt,
-      taskType: opts.taskType,
-      ext:
-        (opts.outputType === undefined ? undefined : EXTENSION_OF_TYPE[opts.outputType]) ??
-        OUTPUT_EXTENSIONS[opts.taskType] ??
-        ".bin",
-      contentType:
-        contentType ?? opts.outputType ?? OUTPUT_CONTENT_TYPES[opts.taskType] ?? "application/octet-stream",
-    };
-  };
-
   for (const out of outputs) {
     const next: PersistedOutput = { ...out };
-    const extra = next.extra ?? {};
-
-    // Lane ②: the bytes of a file a model run answered with itself. They live
-    // in extra.buffer / extra.contentType, where `produced` put them.
-    if (Buffer.isBuffer(extra.buffer)) {
-      try {
-        const buf = extra.buffer;
-        // These bytes are already resident, so the copy a Blob makes is the
-        // one that was always going to happen.
-        const stored = await storeBytes(
-          new Blob([buf]),
-          uploadContext(extra.contentType as string | undefined),
-        );
-        Object.assign(next, storedAsOutput(stored));
-        logger.info({ size: buf.length, url: stored.fileUrl }, "Persisted inline output bytes");
-      } finally {
-        delete extra.buffer;
-        delete extra.contentType;
-      }
-    } else if (
-      typeof next.url === "string" &&
-      next.url.startsWith("http")
-    ) {
+    if (typeof next.url === "string" && next.url.startsWith("http")) {
       if (adapter.keyFromUrl(next.url) === null) {
-        // Lane ③: the ingest Worker pulls a provider's temporary link.
-        const stored = await storeFromUrl(next.url, uploadContext());
-        if (!next.extra) next.extra = {};
-        next.extra.url_original = next.url;
-        Object.assign(next, storedAsOutput(stored));
-      } else if (projectId !== undefined) {
+        throw new Error(`task ${opts.taskId} produced an output that is not stored with us`);
+      }
+      if (projectId !== undefined) {
         // Existing objects are accepted without moving their bytes. The
         // ledger owns both metadata and the optional eligible video cover.
         const stored = await resolveRegisteredProjectMedia(projectId, next.url);
@@ -1925,7 +1848,6 @@ export async function persistOutputs(
         Object.assign(next, storedAsOutput(stored));
       }
     }
-
     persisted.push(next);
   }
 

@@ -236,17 +236,6 @@ export function mediaLimits(): MediaLimits {
   };
 }
 
-/**
- * What the ingest Worker is handed for one object: where a cover would go,
- * when the task runs out, and the limits it turns a picture under.
- * @param storageKey - The object's key.
- * @param deadlineAt - When its task runs out, in epoch milliseconds.
- * @returns The run.
- */
-export function ingestRunFor(storageKey: string, deadlineAt: number): IngestRun {
-  return { coverKey: coverKeyFor(storageKey), deadlineAt, limits: mediaLimits() };
-}
-
 /** What an ingest Workflow instance is handed besides its deadline (#1532 design 4.6). */
 export type InstanceRun = Omit<IngestRun, "deadlineAt"> & { retentionMs: number };
 

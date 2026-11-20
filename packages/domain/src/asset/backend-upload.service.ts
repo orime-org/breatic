@@ -2,33 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Sending what the backend produced to R2 (#181, lanes ② and ③).
+ * A backend upload whose bytes never enter our process (#181 lane ③, #1532
+ * design 4.6): a link a user handed the Agent, pulled into R2 by an ft_
+ * instance on the ingest Worker, which hashes what actually landed. A model
+ * run's outputs are stored by its own ai_ instance against grants opened
+ * before it starts (`aigc-outputs.service.ts`).
  *
- * A generation leaves its output in one of two places: in our own process, as
- * the bytes of a file an upstream answered inline or ffmpeg wrote, or behind a
- * temporary link the provider handed back. Both end up in R2 the same way the
- * browser's files do — through the ingest Worker, which hashes what actually
- * landed — because the hash is what the ledger keys on and a second way of
- * computing it is a second answer to the same question.
- *
- * Neither lane pre-checks for a duplicate. The browser computes a hash before
- * it uploads because doing so can save the upload entirely; here the bytes are
- * already at hand or already remote, so a local hash would buy nothing and
- * dedup happens where it always does — when the asset is registered, with the
- * loser's key queued for offline reclaim.
- *
- * The grant is what carries everything the report handler will need. Neither
- * lane names a node: the worker settles its own task row and writes its own
- * history, and a grant naming a node would have the report handler do both a
- * second time.
+ * No pre-check for a duplicate: dedup happens where it always does, when the
+ * asset is registered, with the loser's key queued for offline reclaim. The
+ * grant carries everything the report handler will need and names no node.
  */
 
-import { budgetDeadlineFrom, env, getStorageConfig, idleSocketDispatcher } from "@breatic/core";
+import { budgetDeadlineFrom, env, getStorageConfig } from "@breatic/core";
 import {
-  fetchUrlToIngest,
-  finishUploadAtIngest,
-  sendBytesToIngest,
-  assertBeforeDeadline,
   startFetchAtIngest,
   terminateWorkflowInstanceAtIngest,
   workflowInstanceId,
@@ -37,20 +23,14 @@ import {
 } from "@breatic/shared";
 import { findGrantByKey } from "@domain/asset/upload-grant.repo.js";
 import { issueUploadGrant } from "@domain/asset/upload-grant.service.js";
-import { ingestRunFor, instanceRunFor } from "@domain/asset/asset.service.js";
+import { instanceRunFor } from "@domain/asset/asset.service.js";
 import {
-  openSignedUpload,
   signTicketFor,
   type UploadTicketRequest,
 } from "@domain/asset/upload-ticket.service.js";
 import { extFromUrl } from "@domain/asset/source-url.js";
 import { TYPE_UNKNOWN } from "@domain/asset/user-source.js";
-import {
-  applyIngestReport,
-  INGEST_SIDE_EFFECT_EVENTS,
-  type IngestReportOutcome,
-  type IngestSideEffects,
-} from "@domain/asset/ingest-report.service.js";
+import { applyIngestReport, type IngestSideEffects } from "@domain/asset/ingest-report.service.js";
 
 /**
  * A backend upload that reached the ledger.
@@ -86,54 +66,8 @@ export type StoredAsset = {
   sizeBytes: number | null;
 } & IngestSideEffects;
 
-/**
- * Read a registration as a stored asset, or fail the upload.
- *
- * Only the two outcomes that name a row can be one. Everything else — a
- * refusal, a void, a report that lost its race — leaves a backend lane with
- * nothing to put on a node, which is the upload having failed.
- * @param outcome - What registering these bytes decided.
- * @param what - Names the upload in the error.
- * @returns The stored row, and whatever the caller has to write down.
- * @throws {Error} When nothing was registered.
- */
-function landed(outcome: IngestReportOutcome, what: string): StoredAsset {
-  if (
-    outcome.status !== "registered" &&
-    outcome.status !== "already_registered"
-  ) {
-    throw new Error(`${what} came back with no url`);
-  }
-  return {
-    assetId: outcome.assetId,
-    fileUrl: outcome.fileUrl,
-    kind: outcome.kind,
-    coverUrl: outcome.coverUrl,
-    width: outcome.width,
-    height: outcome.height,
-    durationSeconds: outcome.durationSeconds,
-    mimeType: outcome.mimeType,
-    sizeBytes: outcome.sizeBytes,
-    ...sideEffectsOf(outcome),
-  };
-}
-
-/**
- * Every side-effect flag registration raised, read off the list that names
- * them all, so a flag added there reaches the backend callers that log it.
- * @param outcome - What registration answered.
- * @returns The flags that are set.
- */
-function sideEffectsOf(outcome: IngestSideEffects): IngestSideEffects {
-  const raised: IngestSideEffects = {};
-  for (const flag of Object.keys(INGEST_SIDE_EFFECT_EVENTS) as (keyof IngestSideEffects)[]) {
-    if (outcome[flag] === true) raised[flag] = true;
-  }
-  return raised;
-}
-
 /** What every backend upload has to say about itself. */
-export interface BackendUploadContext {
+interface BackendUploadContext {
   /** Project the output belongs to; it decides the owner studio. */
   projectId: string;
   /** Who this is attributed to. */
@@ -207,95 +141,6 @@ async function grantBackendUpload(
       deadlineAt: ctx.deadlineAt,
     },
   };
-}
-
-/**
- * Send bytes we are holding to R2 through the ingest Worker (lane ②).
- *
- * A `Blob` rather than a buffer, so a caller whose bytes are on disk can hand
- * over a file-backed one and have each part read as it is sent; callers already
- * holding the bytes wrap them at their own call site, where that copy was
- * going to happen anyway.
- * @param bytes - What to store.
- * @param ctx - What this upload is and who it belongs to.
- * @returns The registered asset, as the report handler filed it.
- * @throws {DeadlinePassed} When the task's deadline has already come.
- * @throws {NotFoundError} When the project does not exist or is soft-deleted.
- * @throws {UploadOpenFailed} When the upload could not be opened; the grant is
- *   already settled as aborted.
- * @throws {UploadHttpError} When the Worker refuses a part or the finish.
- * @throws {Error} When the report filed nothing.
- * @throws {unknown} The transport's own failure when nothing answered.
- */
-export async function uploadBytesToStorage(
-  bytes: Blob,
-  ctx: BackendUploadContext,
-): Promise<StoredAsset> {
-  assertBeforeDeadline(ctx.deadlineAt);
-  // A part is cut once its bytes stop moving for the idle window, which Node
-  // reads off the socket.
-  const uploadIdleTimeoutMs = getStorageConfig().upload.upload_idle_timeout_seconds * 1000;
-  const { storageKey, request } = await grantBackendUpload(ctx, bytes.size);
-  const opened = await openSignedUpload(request);
-  const held = await sendBytesToIngest(
-    bytes,
-    { ...opened, dispatcher: idleSocketDispatcher(uploadIdleTimeoutMs) },
-    { uploadIdleTimeoutMs },
-    undefined,
-    ctx.deadlineAt,
-  );
-  const measured = await finishUploadAtIngest(
-    opened.uploadUrl,
-    held,
-    env.INGEST_SHARED_SECRET,
-    ingestRunFor(storageKey, ctx.deadlineAt),
-  );
-  return landed(
-    await applyIngestReport({
-      storageKey,
-      outcome: "completed",
-      ...measured,
-    }),
-    `the upload for project ${ctx.projectId}`,
-  );
-}
-
-/**
- * Have the Worker pull a provider's URL into R2 (lane ③).
- *
- * The bytes never reach this process. What is declared as the size is the cap
- * an upload is allowed to reach, since a link says nothing about its length,
- * and it becomes the part ceiling the Worker holds the transfer to.
- * @param sourceUrl - The provider's temporary link.
- * @param ctx - What this upload is and who it belongs to.
- * @returns The registered asset, as the report handler filed it.
- * @throws {DeadlinePassed} When the task's deadline has already come.
- * @throws {NotFoundError} When the project does not exist or is soft-deleted.
- * @throws {UploadHttpError} When the Worker could not store the source.
- * @throws {Error} When the report filed nothing.
- * @throws {unknown} The transport's own failure when nothing answered.
- */
-export async function transferUrlToStorage(
-  sourceUrl: string,
-  ctx: BackendUploadContext,
-): Promise<StoredAsset> {
-  assertBeforeDeadline(ctx.deadlineAt);
-  const { upload } = getStorageConfig();
-  const granted = await grantBackendUpload(ctx, upload.max_upload_bytes);
-  const measured = await fetchUrlToIngest(
-    sourceUrl,
-    await signTicketFor(granted.request),
-    env.INGEST_SHARED_SECRET,
-    ingestRunFor(granted.storageKey, ctx.deadlineAt),
-  );
-  return landed(
-    await applyIngestReport({
-      storageKey: granted.storageKey,
-      outcome: "completed",
-      ...measured,
-    }),
-    `the transfer of ${sourceUrl}`,
-  );
 }
 
 /** An Agent turn's saved link once its ft_ instance is under way (#1532 design 4.6). */
