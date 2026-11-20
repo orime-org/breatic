@@ -957,14 +957,9 @@ export {
   type TemplateShot,
   type TemplateTriggers,
 } from "@shared/canvas/generation-templates.js";
-export {
-  MAX_FOCUS_ENTRIES,
-  MAX_FOCUS_NAME,
-  appendFocusImage,
-  appendFocusImageCore,
-  validFocusImages,
-  type FocusAppendOutcome,
-} from "@shared/canvas/focus-images.js";
+// The focus pool's append, which builds Yjs values, ships at
+// `@breatic/shared/canvas/focus-images` — that file says why it is not here.
+export { MAX_FOCUS_ENTRIES, MAX_FOCUS_NAME, validFocusImages } from "@shared/canvas/focus-pool.js";
 export { RETIRED_MODELS, currentModelName, withCurrentModelNames, type NodeModelFields } from "@shared/canvas/retired-models.js";
 export { inputRefusalText, type InputLimitShape, type InputRefusalShape } from "@shared/input-refusal.js";
 export {
