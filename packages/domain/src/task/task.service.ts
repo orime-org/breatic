@@ -136,10 +136,12 @@ export async function markCompleted(taskId: string, result: Record<string, unkno
  * failure must not undo a delivered result.
  * @param taskId - Task UUID
  * @param error - Error description
+ * @param options - How final the failure is.
+ * @param options.settles - Whether no retry follows: the task is marked settled (`result.settledAt`) in the same write.
  * @returns True when the row was written.
  */
-export async function markFailed(taskId: string, error: string): Promise<boolean> {
-  return taskRepo.updateTaskStatus(taskId, "failed", { error });
+export async function markFailed(taskId: string, error: string, options: { settles?: boolean } = {}): Promise<boolean> {
+  return taskRepo.updateTaskStatus(taskId, "failed", { error, ...(options.settles === true && { settles: true }) });
 }
 
 /**
