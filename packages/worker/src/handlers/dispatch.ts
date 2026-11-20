@@ -584,12 +584,13 @@ async function runTaskBody(
   // Set before any work runs, so every still-going answer below has it.
   let deadlineAt = Number.POSITIVE_INFINITY;
   // How long a still-going run goes back on the queue. A container job judges
-  // its own deadline, with a grace for its last report.
+  // its own deadline, with a grace for its last report; a model run judges its
+  // own on the next pickup, which terminates an instance that ran out of time.
   let delayUntil = Number.POSITIVE_INFINITY;
   try {
     deadlineAt = await taskDeadline(taskId, existing?.createdAt);
-    if (!containerRun) delayUntil = deadlineAt;
     launch = modelLaunchOf(job.data);
+    if (!containerRun && launch === null) delayUntil = deadlineAt;
     if (launch !== null) {
       cloud = await stepOnCloudflare({ job, launch, grants, waiter, deadlineAt });
     } else if (source === "mini_tool" && toolId) {
@@ -2118,6 +2119,7 @@ async function terminateInstance(taskId: string, instanceId: string): Promise<vo
  * @param pickup - The pickup.
  * @returns The instance's conclusion, or the run's expiry.
  * @throws {StillRunning} When the run goes on.
+ * @throws {DeadlinePassed} When the first pickup comes at or after the deadline; nothing has started.
  * @throws {MediaRunFailed} When no candidate upstream can take the run.
  * @throws {Error} When the grants cannot be opened or recorded; the queue retries.
  */
@@ -2127,6 +2129,7 @@ async function stepOnCloudflare(pickup: CloudPickup): Promise<CloudStep> {
   const instanceId = await workflowInstanceId("ai", taskId);
   const now = Date.now();
   if (pickup.grants === null) {
+    assertBeforeDeadline(deadlineAt);
     if (projectId === undefined) throw new Error(`task ${taskId} has no project to own its outputs`);
     await clearMessage(job);
     const grants = await openAigcOutputs({ projectId, actingUserId: userId, taskId, deadlineAt, outputs: pickup.launch.outputs });
@@ -2154,7 +2157,7 @@ async function stepOnCloudflare(pickup: CloudPickup): Promise<CloudStep> {
   const reading = read.value;
   if (reading === null) {
     if (!pastDeadline) return startInstance(pickup, instanceId, grants, now);
-    // Only after our services were down past the instance's retention.
+    // Its create kept failing until the deadline, or our services were down past the instance's retention.
     logger.error({ taskId, instanceId }, "ai_instance_missing");
     return { kind: "expired", instanceId, grants };
   }

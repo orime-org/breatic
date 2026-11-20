@@ -129,7 +129,9 @@ vi.mock("@breatic/domain", async () => ({
 
 import { DelayedError, type Job } from "bullmq";
 
+import { openAigcOutputs, taskRepo } from "@breatic/domain";
 import { DeadlinePassed } from "@breatic/shared";
+import { createAiInstance } from "@worker/handlers/aigc/ai-instance.js";
 import { runTask } from "@worker/handlers/dispatch.js";
 
 const DEADLINE = 1_800_000_000_000;
@@ -281,6 +283,23 @@ describe("an upstream prediction still running when a pickup ends", () => {
     expect(h.launchSpecFor.mock.calls[0]![0]).toMatchObject({ taskId: "task-1", deadlineAt: DEADLINE });
   });
 
+  // The instance is running by now: only a later pickup, which concludes it
+  // expired, terminates it (#1532).
+  it("puts a generation back on the queue when the deadline arrives after its instance started", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(DEADLINE - 120_000);
+    vi.mocked(createAiInstance).mockImplementationOnce(async () => {
+      vi.spyOn(Date, "now").mockReturnValue(DEADLINE);
+    });
+
+    await expect(runTask(jobOf({}, 0), "lock-token")).rejects.toBeInstanceOf(DelayedError);
+
+    expect(vi.mocked(createAiInstance)).toHaveBeenCalledOnce();
+    expect(h.moveToDelayed).toHaveBeenCalledOnce();
+    expect(h.markFailed).not.toHaveBeenCalled();
+    expect(h.settleTaskForNode).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
   it("puts a container job back on the queue past the task deadline: the container judges its own, with a grace", async () => {
     vi.spyOn(Date, "now").mockReturnValue(DEADLINE + 1);
 
@@ -396,6 +415,18 @@ describe("work still going at the two-hour deadline", () => {
       expect.any(String),
       expect.objectContaining({ taskId: "task-1", outcome: "expired" }),
     );
+  });
+
+  // An instance started here would run and spend on, since nothing terminates
+  // one the task never recorded a conclusion for (#1532).
+  it("settles a generation first picked up past its deadline without opening grants or starting an instance", async () => {
+    const result = await runTask(jobOf({}, 0), "lock-token");
+
+    expect(result).toMatchObject({ failed: true, reason: "expired" });
+    expect(vi.mocked(openAigcOutputs)).not.toHaveBeenCalled();
+    expect(vi.mocked(taskRepo.recordCallbackMode)).not.toHaveBeenCalled();
+    expect(h.launchSpecFor).not.toHaveBeenCalled();
+    expect(vi.mocked(createAiInstance)).not.toHaveBeenCalled();
   });
 
   it("settles a reading picked up past its deadline as expired, without reading the media", async () => {
