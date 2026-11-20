@@ -58,11 +58,6 @@ import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { Button } from '@web/components/ui/button';
 import { assetsApi, canvasApi } from '@web/data/api';
 import {
-  MAX_FOCUS_ENTRIES,
-  MAX_FOCUS_NAME,
-  validFocusImages,
-} from '@web/data/focus-images';
-import {
   getCachedReferencePoolCap,
   type NodeHistoryEntry,
 } from '@web/data/api/canvas';
@@ -99,9 +94,10 @@ import { ExpandFrameOverlay } from '@web/spaces/canvas/mini-tool/ExpandFrameOver
 import { ANNOTATION_PIN_Z, FOCUS_TARGET_Z, VIEWPORT_TOP_Z } from '@web/spaces/canvas/viewport-layers';
 import { exportExpand } from '@web/spaces/canvas/mini-tool/expand-export';
 import { focusFailureMessageKey, runFocusCrop } from '@web/spaces/canvas/focus/run-focus-crop';
+import { watchFocusCrop } from '@web/spaces/canvas/focus/focus-crop-outcome';
+import { MAX_FOCUS_ENTRIES, MAX_FOCUS_NAME, validFocusImages } from '@breatic/shared';
 import {
   addEdge,
-  addNodeFocusImage,
   addNode,
   appendNodeSlotItem,
   expandGroup,
@@ -892,7 +888,8 @@ function CanvasSpaceInner({
 
   // A confirmed focus marquee (#1782): gate the pool cap (counting the
   // in-flight placeholders so a burst of confirms cannot overshoot), park a
-  // pending rail entry, then run crop-export → upload → focusImages append.
+  // pending rail entry, then run crop-export → upload; the backend appends the
+  // crop to focusImages and the placeholder ends when the document shows it.
   // Everything reads FRESH store state — the upload outlives this closure.
   const onFocusCropConfirm = React.useCallback(
     // The overlay's own type rather than a narrower inline one (#1987): a
@@ -963,82 +960,77 @@ function CanvasSpaceInner({
         nodeId: panelNodeId,
         name: sourceName,
       });
-      trackOperation(
-        pendingId,
-        runFocusCrop(
-          {
-            sourceUrl,
-            sourceName,
-            sourceTimeSeconds: result.sourceTimeSeconds,
-            crop: result.crop,
-            projectId,
+      // The crop's id is the one its ticket names, so the placeholder can be
+      // matched to the entry collab writes into the pool.
+      const focusId = newId();
+      /** Take the placeholder down. */
+      const dropPlaceholder = (): void => {
+        sessionStore.getState().removePendingFocusUpload(pendingId);
+      };
+      let storedUrl: string | null = null;
+      const watch = watchFocusCrop({ projectId, spaceId, nodeId: panelNodeId, focusId }, (outcome) => {
+        dropPlaceholder();
+        if (outcome === 'landed' || outcome === 'dropped' || storedUrl === null) return;
+        // Stored but not written: said truthfully, and the orphan asset is
+        // reported deleted (ledger parity with the ✕ path) unless the URL
+        // survives elsewhere on the canvas.
+        toast.warning(
+          outcome === 'pool-full'
+            ? t('canvas.generatePanel.referencePoolFull', { cap: MAX_FOCUS_ENTRIES })
+            : t('canvas.generatePanel.focusCropDiscarded'),
+        );
+        const url = storedUrl;
+        if (isReportableAssetUrl(url) && !assetUrlSurvives(url, readCanvasGraph(projectId, spaceId).nodes)) {
+          void assetsApi
+            .reportDeleted({
+              projectId,
+              entries: [{ fileUrl: url, kind: 'image', nodeId: panelNodeId, spaceId }],
+            })
+            .catch(() => {
+              // Silent: audit-feed miss at worst (reportDeletedAssets parity).
+            });
+        }
+      });
+      // The Space is held open only while this page still has bytes to hand
+      // over; after that the backend lands the crop whether or not it stays.
+      useSpaceOperationsStore.getState().register(spaceId, pendingId);
+      let held = true;
+      /** Let the Space go, once. */
+      const release = (): void => {
+        if (!held) return;
+        held = false;
+        useSpaceOperationsStore.getState().unregister(spaceId, pendingId);
+      };
+      const run = runFocusCrop(
+        {
+          sourceUrl,
+          sourceName,
+          sourceTimeSeconds: result.sourceTimeSeconds,
+          crop: result.crop,
+          projectId,
+          nodeId: panelNodeId,
+        },
+        {
+          exportCrop: exportCropBlob,
+          uploadFile: (file, focus, onHandedOver) =>
+            uploadDerivedImage(file, { projectId, spaceId, focus }, onHandedOver),
+          onHandedOver: release,
+          onStored: (image) => {
+            storedUrl = image.url;
+            watch.stored();
           },
-          {
-            exportCrop: exportCropBlob,
-            uploadFile: (file, pid) => uploadDerivedImage(file, { projectId: pid, spaceId }),
-            addFocusImage: (image) => {
-              sessionStore.getState().removePendingFocusUpload(pendingId);
-              // A refused append must be SAID — the upload already succeeded,
-              // and silence here loses the crop after real side effects
-              // (round-7). Each refusal gets its TRUTHFUL message (round-8:
-              // one boolean told "pool full (200)" when the panel node was
-              // deleted mid-upload), and the just-uploaded orphan asset is
-              // reported deleted (ledger parity with the ✕ path) unless the
-              // URL survives elsewhere.
-              const outcome = addNodeFocusImage(
-                projectId,
-                spaceId,
-                panelNodeId,
-                image,
-              );
-              if (outcome === 'added') return;
-              if (outcome === 'pool-full') {
-                toast.warning(
-                  t('canvas.generatePanel.referencePoolFull', {
-                    cap: MAX_FOCUS_ENTRIES,
-                  }),
-                );
-              } else if (outcome !== 'refused') {
-                // A size-cap refusal said so itself; its crop is still an
-                // orphan to report below.
-                toast.warning(t('canvas.generatePanel.focusCropDiscarded'));
-              }
-              if (
-                isReportableAssetUrl(image.url) &&
-              !assetUrlSurvives(
-                image.url,
-                readCanvasGraph(projectId, spaceId).nodes,
-              )
-              ) {
-                void assetsApi
-                  .reportDeleted({
-                    projectId,
-                    entries: [
-                      {
-                        fileUrl: image.url,
-                        kind: 'image',
-                        nodeId: panelNodeId,
-                        spaceId,
-                      },
-                    ],
-                  })
-                  .catch(() => {
-                  // Silent: audit-feed miss at worst (reportDeletedAssets
-                  // parity).
-                  });
-              }
-            },
-            onFailure: (stage) => {
-              sessionStore.getState().removePendingFocusUpload(pendingId);
-              toast.error(t(focusFailureMessageKey(stage)));
-            },
-            makeId: newId,
+          onFailure: (stage) => {
+            watch.stop();
+            dropPlaceholder();
+            toast.error(t(focusFailureMessageKey(stage)));
           },
-        ),
+          makeId: () => focusId,
+        },
       );
+      void run.finally(release);
       return true;
     },
-    [graphStore, sessionStore, trackOperation, focusCropTargetId, projectId, spaceId, t],
+    [graphStore, sessionStore, focusCropTargetId, projectId, spaceId, t],
   );
   // Warm the reference-pool cap knob (#1782) once per canvas mount. A
   // failure leaves the soft cap off (degrade-to-uncapped by design — no

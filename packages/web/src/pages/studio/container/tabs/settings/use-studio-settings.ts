@@ -116,6 +116,27 @@ export function useStudioSettings(
   );
 
   /**
+   * A personal studio IS the user's display identity, so its name, slug and
+   * avatar are folded into the signed-in user too.
+   * @param next - The studio as the server now has it.
+   */
+  const showAsSignedInUser = React.useCallback(
+    (next: Studio): void => {
+      const store = useCurrentUserStore.getState();
+      const user = store.user;
+      if (user === null || studio.type !== 'personal') return;
+      store.setUser(
+        applyPersonalStudio(user, {
+          name: next.name,
+          slug: next.slug,
+          avatarUrl: next.avatarUrl ?? null,
+        }),
+      );
+    },
+    [studio.type],
+  );
+
+  /**
    * Fold a server-confirmed studio back into everything that displays it.
    * @param next - The studio as the server now has it.
    * @returns Settles once the mounted studio read has refetched; a save whose
@@ -141,18 +162,7 @@ export function useStudioSettings(
         { cancelRefetch: false },
       );
 
-      const store = useCurrentUserStore.getState();
-      const user = store.user;
-      if (user !== null && studio.type === 'personal') {
-        // A personal studio IS the user's display identity.
-        store.setUser(
-          applyPersonalStudio(user, {
-            name: next.name,
-            slug: next.slug,
-            avatarUrl: next.avatarUrl ?? null,
-          }),
-        );
-      }
+      showAsSignedInUser(next);
 
       // Back to Settings, not to the studio's front door. A rename happens
       // while the user is standing in Settings, and the tab is part of the
@@ -163,7 +173,7 @@ export function useStudioSettings(
       }
       return refetched;
     },
-    [navigate, queryClient, studio.slug, studio.type],
+    [navigate, queryClient, showAsSignedInUser, studio.slug],
   );
 
   const updateMutation = useMutation({
@@ -194,21 +204,28 @@ export function useStudioSettings(
   });
 
   const avatarMutation = useMutation({
-    mutationFn: async (image: Blob) => {
-      const assetId = await uploadPicture(image, {
+    mutationFn: async (image: Blob): Promise<void> => {
+      await uploadPicture(image, {
         studioId: studio.id,
         purpose: 'studio_avatar',
       });
-      return studiosApi.setAvatar(studio.slug, assetId);
     },
     // Cleared when a new attempt starts, not only when one succeeds: otherwise
     // a failure leaves the message set for good, and the next crop dialog opens
     // already showing an error about an upload the user has moved on from.
     onMutate: () => setAvatarError(null),
-    // Awaited: the crop dialog stays open and busy until the studio refetch
-    // shows the new avatar (inner#1374).
-    onSuccess: async (next) => {
-      await absorb(next);
+    // The backend pointed the studio at the picture when the upload
+    // registered (breatic#1532 design 4.6a), so the studio is read again.
+    // Awaited: the crop dialog stays open and busy until that read shows the
+    // new avatar (inner#1374).
+    onSuccess: async () => {
+      void queryClient.invalidateQueries();
+      await queryClient.refetchQueries(
+        { queryKey: ['studio', studio.slug], exact: true, type: 'active' },
+        { cancelRefetch: false },
+      );
+      const next = queryClient.getQueryData<Studio>(['studio', studio.slug]);
+      if (next !== undefined) showAsSignedInUser(next);
       toast.success(t('studio.container.settings.avatarSaved'));
     },
     // Kept in state rather than only a toast: the crop dialog stays open on

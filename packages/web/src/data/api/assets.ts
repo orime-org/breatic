@@ -100,6 +100,15 @@ export const assetsApi = {
       ...(params.derived !== undefined && { derived: params.derived }),
       ...(params.purpose !== undefined && { purpose: params.purpose }),
       ...(params.label !== undefined && { label: params.label }),
+      ...(params.focus !== undefined && {
+        focus: {
+          node_id: params.focus.nodeId,
+          id: params.focus.id,
+          name: params.focus.name,
+          width: params.focus.width,
+          height: params.focus.height,
+        },
+      }),
     }, { ...NO_CLIENT_TIMEOUT, ...(signal !== undefined && { signal }) });
   },
 

@@ -72,7 +72,21 @@ export type UploadContext = UploadTargetParams & {
   derived?: true;
   /** The name a 3D model is imported under; required with `scene_model`. */
   label?: string;
+  /**
+   * The node pool a focus crop lands in, beside `spaceId`; the backend writes
+   * the crop there once the upload registers (breatic#1532 design 4.6a).
+   */
+  focus?: FocusTicket;
 };
+
+/** Where a focus crop lands: the panel node, the crop's id, its source name and pixel size. */
+export interface FocusTicket {
+  nodeId: string;
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+}
 
 /**
  * What a browser mini-tool's export carries on its ticket, so the task row
