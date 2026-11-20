@@ -10,8 +10,11 @@
  * the loser's crop with its asset already uploaded and its ledger row
  * already reported).
  *
+ * Crops are appended by collab once their upload registers (breatic#1532),
+ * through the shared `appendFocusImage`; removals stay the browser's ✕.
+ *
  * Each scenario replays a true two-client offline divergence through the
- * REAL public write API: capture a baseline update, let client A write on
+ * REAL write functions: capture a baseline update, let client A write on
  * top of it, reset the doc registry, rebuild client B from the same
  * baseline (a fresh Y.Doc = a different clientID), let B write the
  * concurrent edit, then merge both updates in BOTH orders and assert the
@@ -21,13 +24,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import * as Y from 'yjs';
 import type { CanvasNodeFields, FocusImage } from '@breatic/shared';
+import { appendFocusImage } from '@breatic/shared/canvas/focus-images';
 
 import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
-import {
-  addNode,
-  addNodeFocusImage,
-  removeNodeFocusImage,
-} from '@web/data/yjs/canvas-space';
+import { addNode, removeNodeFocusImage } from '@web/data/yjs/canvas-space';
 
 const PID = 'p1';
 const SID = 's1';
@@ -134,18 +134,18 @@ describe('focusImages cross-client concurrency (design adversary 2026-07-17)', (
     // each create their OWN container and map-level LWW would vanish one
     // WITH its crop.
     const merged = concurrently(
-      () => expect(addNodeFocusImage(PID, SID, 'gen', crop('a'))).toBe('added'),
-      () => expect(addNodeFocusImage(PID, SID, 'gen', crop('b'))).toBe('added'),
+      () => expect(appendFocusImage(doc(), 'gen', crop('a'))).toBe('added'),
+      () => expect(appendFocusImage(doc(), 'gen', crop('b'))).toBe('added'),
     ) as unknown[];
     expect(merged).toHaveLength(2);
     expect(merged).toEqual(expect.arrayContaining([crop('a'), crop('b')]));
   });
 
   it('concurrent appends on an already-cropped node keep both new crops', () => {
-    addNodeFocusImage(PID, SID, 'gen', crop('base'));
+    appendFocusImage(doc(), 'gen', crop('base'));
     const merged = concurrently(
-      () => addNodeFocusImage(PID, SID, 'gen', crop('a')),
-      () => addNodeFocusImage(PID, SID, 'gen', crop('b')),
+      () => appendFocusImage(doc(), 'gen', crop('a')),
+      () => appendFocusImage(doc(), 'gen', crop('b')),
     ) as unknown[];
     expect(merged).toHaveLength(3);
     expect(merged[0]).toEqual(crop('base'));
@@ -155,19 +155,19 @@ describe('focusImages cross-client concurrency (design adversary 2026-07-17)', (
   });
 
   it('a removal and an append merge with BOTH effects intact', () => {
-    addNodeFocusImage(PID, SID, 'gen', crop('a'));
-    addNodeFocusImage(PID, SID, 'gen', crop('b'));
+    appendFocusImage(doc(), 'gen', crop('a'));
+    appendFocusImage(doc(), 'gen', crop('b'));
     const merged = concurrently(
       () => expect(removeNodeFocusImage(PID, SID, 'gen', 'a')).toBe(true),
-      () => addNodeFocusImage(PID, SID, 'gen', crop('c')),
+      () => appendFocusImage(doc(), 'gen', crop('c')),
     ) as unknown[];
     expect(merged).toEqual([crop('b'), crop('c')]);
   });
 
   it('concurrent removals of DIFFERENT crops both land', () => {
-    addNodeFocusImage(PID, SID, 'gen', crop('a'));
-    addNodeFocusImage(PID, SID, 'gen', crop('b'));
-    addNodeFocusImage(PID, SID, 'gen', crop('keep'));
+    appendFocusImage(doc(), 'gen', crop('a'));
+    appendFocusImage(doc(), 'gen', crop('b'));
+    appendFocusImage(doc(), 'gen', crop('keep'));
     const merged = concurrently(
       () => expect(removeNodeFocusImage(PID, SID, 'gen', 'a')).toBe(true),
       () => expect(removeNodeFocusImage(PID, SID, 'gen', 'b')).toBe(true),

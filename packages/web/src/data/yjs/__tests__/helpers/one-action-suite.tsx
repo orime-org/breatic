@@ -29,6 +29,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import type { EditorView } from '@tiptap/pm/view';
 import { Awareness } from 'y-protocols/awareness';
+import { appendFocusImage } from '@breatic/shared/canvas/focus-images';
 import {
   AUDIO_GENERATION_MODES, encodeInitialSpaceContent, documentBodyFragment,
   type CanvasNodeFields, type DocumentProposal, type FocusImage, type NodeType,
@@ -42,7 +43,7 @@ import {
   MAIN, ON, SOURCE, V2, cid, clip, seededDoc, timeline, track,
 } from '@web/data/yjs/__tests__/timeline-document-fixtures';
 import {
-  addEdge, addNode, addNodeFocusImage, getLyricsFragment, getPromptFragment, readCanvasGraph,
+  addEdge, addNode, getLyricsFragment, getPromptFragment, readCanvasGraph,
   removeEdge, removeElements, setNodeName, useCanvasSpace, _resetCanvasUndoCacheForTests,
 } from '@web/data/yjs/canvas-space';
 import { _resetCollabSocketForTests } from '@web/data/yjs/collab-socket';
@@ -414,7 +415,8 @@ async function promptBoard(editors: 'prompt' | 'three', withCrop = false): Promi
     if (shot === undefined) throw new Error('no shot');
     holders.push({ nodeId: 'v', fragment: shot });
   }
-  if (withCrop) addNodeFocusImage(PID, SID, 'v', CROP);
+  // The crop lands the way collab writes it once its upload registers.
+  if (withCrop) appendFocusImage(doc, 'v', CROP);
   const refs = holders.map(() => React.createRef<PromptEditorHandle>());
   render(
     <>

@@ -37,7 +37,6 @@ vi.mock('react-router-dom', () => ({
 vi.mock('@web/data/api/studios', () => ({
   studiosApi: {
     update: vi.fn(),
-    setAvatar: vi.fn(),
     removeAvatar: vi.fn(),
     leave: vi.fn(),
   },
@@ -277,7 +276,6 @@ describe('useStudioSettings — every other read that shows the studio', () => {
     result.current.uploadAvatar(new Blob(['x']));
 
     await expectElsewhereStale();
-    expect(studiosApi.setAvatar).not.toHaveBeenCalled();
   });
 
   it('marks them stale after the avatar is removed', async () => {
@@ -473,7 +471,6 @@ describe('useStudioSettings — a new avatar waits for the studio to show it (in
     expect(result.current.uploadingAvatar).toBe(true);
     landRefetch!();
     await waitFor(() => expect(result.current.uploadingAvatar).toBe(false));
-    expect(studiosApi.setAvatar).not.toHaveBeenCalled();
   });
 });
 
@@ -496,7 +493,6 @@ describe('useStudioSettings — the avatar is an asset', () => {
       studioId: 's1',
       purpose: 'studio_avatar',
     });
-    expect(studiosApi.setAvatar).not.toHaveBeenCalled();
     expect(result.current.avatarError).toBeNull();
   });
 
@@ -511,7 +507,6 @@ describe('useStudioSettings — the avatar is an asset', () => {
         'Storage is full. The avatar was not uploaded.',
       ),
     );
-    expect(studiosApi.setAvatar).not.toHaveBeenCalled();
   });
 });
 

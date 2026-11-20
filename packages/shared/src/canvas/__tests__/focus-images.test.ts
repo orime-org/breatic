@@ -87,10 +87,14 @@ function fillPool(doc: Y.Doc, nodeId: string): void {
 }
 
 describe('the focus pool rules live in shared', () => {
-  it('exports the sanitizer, the ceilings and both appends from the package entry', () => {
+  it('exports the sanitizer and the ceilings from the package entry, and both appends only from the subpath', () => {
+    // The appends build Yjs values, so they stay off the main entry
+    // (packages/shared/AGENTS.md#main-entry-and-subpaths).
     expect(sharedEntry.validFocusImages).toBe(validFocusImages);
-    expect(sharedEntry.appendFocusImage).toBe(appendFocusImage);
-    expect(sharedEntry.appendFocusImageCore).toBe(appendFocusImageCore);
+    expect(typeof appendFocusImage).toBe('function');
+    expect(typeof appendFocusImageCore).toBe('function');
+    expect('appendFocusImage' in sharedEntry).toBe(false);
+    expect('appendFocusImageCore' in sharedEntry).toBe(false);
     expect(sharedEntry.MAX_FOCUS_ENTRIES).toBe(200);
     expect(sharedEntry.MAX_FOCUS_NAME).toBe(300);
     expect(MAX_FOCUS_ENTRIES).toBe(200);
@@ -156,6 +160,18 @@ describe('appendFocusImage', () => {
     expect(appendFocusImage(doc, 'gen', { ...crop('a'), name: 'x'.repeat(MAX_FOCUS_NAME + 1) })).toBe('invalid-entry');
 
     expect(Y.encodeStateVector(doc)).toEqual(before);
+  });
+
+  it('appends past malformed entries a remote client left in the pool, leaving them for readers to drop', () => {
+    const doc = canvasWith('gen');
+    const arr = new Y.Array<unknown>();
+    arr.push([null, crop('a')]);
+    dataOf(doc, 'gen').set('focusImages', arr);
+
+    expect(appendFocusImage(doc, 'gen', crop('b'))).toBe('added');
+
+    expect(rawPool(doc, 'gen')).toEqual([null, crop('a'), crop('b')]);
+    expect(validFocusImages(rawPool(doc, 'gen'))).toEqual([crop('a'), crop('b')]);
   });
 
   it('heals an old plain-array pool into a Y.Array on the first append', () => {

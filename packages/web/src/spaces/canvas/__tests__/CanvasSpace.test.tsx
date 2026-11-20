@@ -4011,7 +4011,9 @@ describe('CanvasSpace (ReactFlow mount)', () => {
   // The page never writes the crop into the document: collab does, once the
   // upload registers (root AGENTS.md "Deferred results are written by the backend").
   it('writes no focus crop into the document itself when the crop is stored', async () => {
-    const write = vi.spyOn(canvasSpace, 'addNodeFocusImage');
+    const doc = getDoc(docName.canvasSpace('p', 's'));
+    const write = vi.fn();
+    doc.on('update', write);
     const restore = await confirmVideoCrop();
     try {
       const deps = focusDepsOf();
@@ -4024,6 +4026,7 @@ describe('CanvasSpace (ReactFlow mount)', () => {
       expect(write).not.toHaveBeenCalled();
       expect(deps.addFocusImage).toBeUndefined();
     } finally {
+      doc.off('update', write);
       restore();
     }
   });
