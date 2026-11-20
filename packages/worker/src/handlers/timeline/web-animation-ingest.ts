@@ -14,7 +14,7 @@ import {
   WebAnimationJobError,
   type WebAnimationJobAnswer,
   type WebAnimationJobRequest,
-} from "@breatic/shared/space-content";
+} from "@breatic/shared/web-animation-job";
 
 /**
  * Send one call and read what it answered.

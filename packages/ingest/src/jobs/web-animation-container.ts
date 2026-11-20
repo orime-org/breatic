@@ -14,11 +14,8 @@
 import { Container } from "@cloudflare/containers";
 import type { OutboundHandlerContext, StopParams } from "@cloudflare/containers";
 import type { MessagesCallEnd, MessagesPlan } from "@breatic/provider/messages";
-import {
-  WEB_ANIMATION_MANIFEST_MAX_BYTES,
-  type WebAnimationJobReport,
-  type WebAnimationJobRequest,
-} from "@breatic/shared/space-content";
+import { WEB_ANIMATION_MANIFEST_MAX_BYTES } from "@breatic/shared/space-content";
+import type { WebAnimationJobReport, WebAnimationJobRequest } from "@breatic/shared/web-animation-job";
 
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { askedKey } from "@ingest/object-url.js";

@@ -50,18 +50,20 @@ import {
 import { type TimelineExecution } from "@breatic/shared";
 import {
   TimelineExecutionInputSchema,
-  WEB_ANIMATION_CONTAINER_CLASS,
   WEB_ANIMATION_MANIFEST_MAX_BYTES,
   WebAnimationManifestSchema,
   matchWebAnimationManifest,
   webAnimationDurationFrames,
-  webAnimationJobRequestSchema,
   type TimelineExecutionInput,
+  type WebAnimationManifest,
+} from "@breatic/shared/space-content";
+import {
+  WEB_ANIMATION_CONTAINER_CLASS,
+  webAnimationJobRequestSchema,
   type WebAnimationJobAnswer,
   type WebAnimationJobReport,
   type WebAnimationJobRequest,
-  type WebAnimationManifest,
-} from "@breatic/shared/space-content";
+} from "@breatic/shared/web-animation-job";
 import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { sealCandidateKeys } from "@worker/handlers/provider-keys.js";
 import { StillRunning } from "@worker/handlers/still-running.js";

@@ -4,6 +4,11 @@
 /**
  * The web-animation container job protocol between our worker and the ingest Worker (inner#1711 design §3.7). Both
  * ends read these shapes on two runtimes, so the request, the cancel body and the report live here once.
+ *
+ * It ships as its own entry point, `@breatic/shared/web-animation-job`, because it reads both the Timeline schemas
+ * and the completion waiter: reached through another subpath as well as the main entry, the waiter would share a
+ * chunk with the Timeline document, and the main entry's completion schemas would then put Yjs into the chunk every
+ * page of web downloads.
  */
 
 import { z } from "zod";

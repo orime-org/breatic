@@ -13,7 +13,7 @@ import {
   WEB_ANIMATION_CONTAINER_CLASS,
   type WebAnimationJobAnswer,
   type WebAnimationJobCancel,
-} from "@breatic/shared/space-content";
+} from "@breatic/shared/web-animation-job";
 
 /**
  * Ask a job to stop; with no job yet, the Worker keeps a pre-submit cancel marker until `deadlineAt`.

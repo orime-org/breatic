@@ -15,10 +15,4 @@ export {
   type WebAnimationManifest, type WebAnimationExpectation, type WebAnimationManifestMismatch, type TimelineExecutionCreateInput,
   type TimelineExecutionInput,
 } from "@shared/timeline/web-animation.js";
-export {
-  WEB_ANIMATION_CONTAINER_CLASS, webAnimationJobRequestSchema, webAnimationJobCancelSchema, webAnimationJobReportSchema,
-  readWebAnimationJobAnswer, WebAnimationJobError,
-  type WebAnimationJobRequest, type WebAnimationJobCancel, type WebAnimationJobReport, type WebAnimationJobCall,
-  type WebAnimationJobAnswer,
-} from "@shared/upload/web-animation-job.js";
 export { WEB_ANIMATION_BRIDGE_SCRIPT } from "@shared/timeline/web-animation-bridge.js";

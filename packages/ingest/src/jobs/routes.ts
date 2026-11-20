@@ -17,7 +17,7 @@ import {
   WEB_ANIMATION_CONTAINER_CLASS,
   webAnimationJobCancelSchema,
   webAnimationJobRequestSchema,
-} from "@breatic/shared/space-content";
+} from "@breatic/shared/web-animation-job";
 
 import { fromOurBackend } from "@ingest/backend-secret.js";
 import { noteFailure } from "@ingest/error-monitoring.js";

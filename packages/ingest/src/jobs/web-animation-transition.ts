@@ -13,7 +13,7 @@
  */
 
 import type { MessagesCallEnd } from "@breatic/provider/messages";
-import type { WebAnimationJobCall, WebAnimationJobReport, WebAnimationJobRequest } from "@breatic/shared/space-content";
+import type { WebAnimationJobCall, WebAnimationJobReport, WebAnimationJobRequest } from "@breatic/shared/web-animation-job";
 
 /** Where a job is. */
 export type WebAnimationJobState = WebAnimationJobReport["state"];
