@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * What a task row holds for a media run provider serves (inner#1743): the
- * ticket stored before every paid request, written only over an older one;
- * the mark of a send in flight; a completion whose cost is still being looked
- * up, billed later by its own compare-and-set; and the hold kept alive while
- * it waits.
+ * What a task row holds for a run whose cost is still being looked up
+ * (inner#1743): the completion, billed later by its own compare-and-set, and
+ * the hold kept alive while it waits. The row no longer holds a provider
+ * ticket: a model run's state lives in its ai_ instance (#1532).
  *
  * Runs against the testcontainer Postgres started by @breatic/integration-tests/containers, so what
  * it reads is the schema the migration actually produced.
@@ -71,48 +70,6 @@ async function rowOf(taskId: string): Promise<{
   >`SELECT status, billed_at, billed_credits, credits_used, result, error_message FROM tasks WHERE id = ${taskId}`;
   return row!;
 }
-
-describe("the ticket a task holds", () => {
-  it("starts with none, and stores one with its version", async () => {
-    const { taskId } = await seedTask();
-    expect(await taskRepo.getProviderTicket(taskId)).toEqual({ ticket: null, sendingAt: null });
-
-    expect(await taskRepo.storeTicket(taskId, { version: 1, state: "send" })).toBe(true);
-
-    expect(await taskRepo.getProviderTicket(taskId)).toEqual({ ticket: { version: 1, state: "send" }, sendingAt: null });
-  });
-
-  it("writes a ticket only over an older one, so a stale run cannot write back an old ticket", async () => {
-    const { taskId } = await seedTask();
-    await taskRepo.storeTicket(taskId, { version: 3, state: "running" });
-
-    expect(await taskRepo.storeTicket(taskId, { version: 2, state: "send" })).toBe(false);
-    expect(await taskRepo.storeTicket(taskId, { version: 3, state: "send" })).toBe(false);
-    expect((await taskRepo.getProviderTicket(taskId)).ticket).toEqual({ version: 3, state: "running" });
-
-    expect(await taskRepo.storeTicket(taskId, { version: 4, state: "running" })).toBe(true);
-  });
-
-  it("marks a send in flight and clears the mark", async () => {
-    const { taskId } = await seedTask();
-    await taskRepo.markSending(taskId);
-    expect((await taskRepo.getProviderTicket(taskId)).sendingAt).toBeInstanceOf(Date);
-
-    await taskRepo.clearSending(taskId);
-    expect((await taskRepo.getProviderTicket(taskId)).sendingAt).toBeNull();
-  });
-
-  it("is never on the task entity a route or a browser reads", async () => {
-    const { taskId } = await seedTask();
-    await taskRepo.storeTicket(taskId, { version: 1, secret: "upstream state" });
-
-    const entity = await taskRepo.getTaskById(taskId);
-
-    expect(JSON.stringify(entity)).not.toContain("upstream state");
-    expect(entity).not.toHaveProperty("providerTicket");
-    expect(entity).not.toHaveProperty("providerSendingAt");
-  });
-});
 
 describe("a completion whose cost is still being looked up", () => {
   const WAITING = { url: "https://x/a.png", costWait: { knownCredits: 2, lookups: 0, servedBy: "fal" }, pendingCosts: [{ state: "pending" }] };

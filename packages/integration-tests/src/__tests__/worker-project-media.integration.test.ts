@@ -136,12 +136,11 @@ async function seedAsset(scope: Scope, options: AssetOptions = {}): Promise<Asse
 
 /**
  * Use the actual persistence context without creating a node or upload grant.
- * @returns The producing task's Project context and original two-hour budget.
+ * @returns The producing task's Project and its id.
  * @throws {never} Never.
  */
 function opts(scope: Scope): Parameters<typeof persistOutputs>[1] {
-  return { taskType: "video", userId: scope.ownerId, projectId: scope.projectId,
-    taskId: randomUUID(), deadlineAt: Date.now() + 2 * 60 * 60 * 1000 };
+  return { projectId: scope.projectId, taskId: randomUUID() };
 }
 
 /**

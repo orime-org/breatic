@@ -12,11 +12,8 @@
  * rotates per part, what has to be shown is that part n carries the token part
  * n-1 handed back.
  *
- * Finishing is a third step, and it belongs to whoever drives it. The browser
- * hands what it holds to our server, which finishes on its behalf; our own
- * worker finishes for itself. Both go through the same call, and both present
- * the shared secret the Worker asks for — which is what keeps a page from
- * finishing an upload behind our back.
+ * What the Worker measured over a stored object is read through one schema
+ * (`ingestMeasurements`), whichever message carries it.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -28,12 +25,9 @@ import { INGEST_FAILURE_HEADER } from '@shared/upload/ingest-failure.js';
 import {
   sendBytesToIngest,
   openUploadAtIngest,
-  finishUploadAtIngest,
-  fetchUrlToIngest,
   readStoredMediaAtIngest,
-  IngestAnswerError,
+  ingestMeasurements,
   UploadHttpError,
-  type IngestTarget,
   type UploadClientConfig,
 } from '@shared/upload/ingest-client.js';
 import * as sharedEntry from '@shared/index.js';
@@ -45,7 +39,6 @@ const mockedRequest = vi.mocked(httpRequest);
 
 const PART_SIZE = 5 * 1024 * 1024;
 const SECRET = 'shared-secret';
-const COVER_KEY = "video/2026-09-15/1_clip_cover.png";
 const WORKER_URL = 'https://ingest.example.com';
 
 const cfg: UploadClientConfig = {
@@ -54,19 +47,6 @@ const cfg: UploadClientConfig = {
   clientRetryBaseDelayMs: 500,
   uploadIdleTimeoutMs: 60_000,
 };
-
-/**
- * A ticket for a file of `totalParts` parts: what opening an upload and lane ③
- * still take.
- */
-function ticketFor(totalParts: number): IngestTarget {
-  return {
-    ticket: 'signed-ticket',
-    uploadUrl: WORKER_URL,
-    partSize: PART_SIZE,
-    totalParts,
-  };
-}
 
 /**
  * An upload our server already opened (inner#1595 test spec 0.4): the layout
@@ -150,8 +130,6 @@ const MEASURED = {
 /** When the upload's task runs out, as the caller worked it out. */
 const DEADLINE_AT = 1_800_000_000_000;
 
-/** What the Worker turns a tagged picture upright under (inner#1367). */
-const LIMITS = { uprightJpegQuality: 90, uprightMaxBytes: 2 * 1024 * 1024 * 1024 };
 
 // inner#1595: our server opens the upload with the ticket and the shared
 // secret, once per ticket. Opening carries no upload id: it mints one, and the
@@ -346,85 +324,11 @@ describe('sending bytes to the ingest Worker', () => {
   });
 });
 
-describe('finishing an upload', () => {
-  const held = {
-    uploadId: 'upload-1',
-    token: 'token-3',
-    parts: [
-      { partNumber: 1, etag: 'etag-1' },
-      { partNumber: 2, etag: 'etag-2' },
-    ],
-  };
-
-  it('asks the upload it holds to finish, with the newest token', async () => {
-    mockedRequest.mockResolvedValueOnce(answers(200, MEASURED));
-
-    await finishUploadAtIngest(WORKER_URL, held, SECRET, { coverKey: COVER_KEY, deadlineAt: DEADLINE_AT, limits: LIMITS });
-
-    expect(urlOf(0)).toBe(
-      'https://ingest.example.com/uploads/upload-1/complete',
-    );
-    expect(headersOf(0)['x-upload-token']).toBe('token-3');
-  });
-
-  // A ticket and a session token both travel to the browser. The secret is the
-  // one thing only our own servers hold, and finishing is the step whose
-  // permission lives in our ledger rather than in the token.
-  it('presents the shared secret', async () => {
-    mockedRequest.mockResolvedValueOnce(answers(200, MEASURED));
-
-    await finishUploadAtIngest(WORKER_URL, held, SECRET, { coverKey: COVER_KEY, deadlineAt: DEADLINE_AT, limits: LIMITS });
-
-    expect(headersOf(0)['x-ingest-secret']).toBe(SECRET);
-  });
-
-  it('hands back every part receipt, as JSON it says is JSON', async () => {
-    mockedRequest.mockResolvedValueOnce(answers(200, MEASURED));
-
-    await finishUploadAtIngest(WORKER_URL, held, SECRET, {
-      coverKey: COVER_KEY,
-      deadlineAt: DEADLINE_AT, limits: LIMITS,
-    });
-
-    expect(headersOf(0)['content-type']).toBe('application/json');
-    expect(JSON.parse(mockedRequest.mock.calls[0]?.[1]?.body as string)).toEqual({
-      parts: held.parts,
-      // The Worker holds the media container to the task's own deadline.
-      deadlineAt: DEADLINE_AT, limits: LIMITS,
-      // Named on every finish. Which media have a frame to lift is decided
-      // from the type, and the type is the edge's to read off the bytes — so
-      // no caller knows yet whether this key will be written to.
-      coverKey: COVER_KEY,
-    });
-  });
-
-  // A cover or an avatar is read after the upload returns (#299). The request
-  // still carries the deadline: what says "not now" is its own field.
-  it('asks for no media read when the caller defers it', async () => {
-    mockedRequest.mockResolvedValueOnce(answers(200, MEASURED));
-
-    await finishUploadAtIngest(WORKER_URL, held, SECRET, {
-      coverKey: COVER_KEY,
-      deadlineAt: DEADLINE_AT, limits: LIMITS,
-      deferMediaRead: true,
-    });
-
-    expect(JSON.parse(mockedRequest.mock.calls[0]?.[1]?.body as string)).toEqual({
-      parts: held.parts,
-      deadlineAt: DEADLINE_AT, limits: LIMITS,
-      coverKey: COVER_KEY,
-      deferMediaRead: true,
-    });
-  });
-
-  it('answers with what the Worker measured over the stored object', async () => {
-    mockedRequest.mockResolvedValueOnce(answers(200, MEASURED));
-
-    const measured = await finishUploadAtIngest(WORKER_URL, held, SECRET, { coverKey: COVER_KEY, deadlineAt: DEADLINE_AT, limits: LIMITS });
-
+describe('reading what the Worker measured', () => {
+  it('reads the stored object with every absent number as none', () => {
     // A medium with no such number and an answer that never carried the field
     // are the same fact, so both read as none and every caller has one case.
-    expect(measured).toEqual({
+    expect(ingestMeasurements.parse(MEASURED)).toEqual({
       ...MEASURED,
       width: null,
       height: null,
@@ -450,65 +354,34 @@ describe('finishing an upload', () => {
     ['a dimension past what the column holds', { width: 2_147_483_648 }],
     ['a duration of zero', { durationSeconds: 0 }],
     ['a dimension that is not a number', { width: 'wide' }],
-  ])('answers no number for %s', async (_case, odd) => {
-    mockedRequest.mockResolvedValueOnce(answers(200, { ...MEASURED, ...odd }));
-
-    const measured = await finishUploadAtIngest(
-      WORKER_URL,
-      held,
-      SECRET,
-      { coverKey: COVER_KEY, deadlineAt: DEADLINE_AT, limits: LIMITS },
-    );
+  ])('answers no number for %s', (_case, odd) => {
+    const measured = ingestMeasurements.parse({ ...MEASURED, ...odd });
 
     expect(measured).toMatchObject({ width: null, height: null, durationSeconds: null });
   });
 
-  // A cover is its own asset row, so a half-described one cannot be filed.
   // A picture with an EXIF orientation is registered as its upright copy,
   // stored beside it (inner#1367).
-  it('reads the upright copy the Worker wrote for a tagged picture', async () => {
+  it('reads the upright copy the Worker wrote for a tagged picture', () => {
     const upright = { storageKey: 'image/2026-10-10/1_x_upright.jpg', sizeBytes: 900, width: 3000, height: 4000 };
-    mockedRequest.mockResolvedValueOnce(answers(200, { ...MEASURED, upright }));
 
-    const measured = await finishUploadAtIngest(WORKER_URL, held, SECRET, {
-      coverKey: COVER_KEY,
-      deadlineAt: DEADLINE_AT,
-      limits: LIMITS,
-    });
-
-    expect(measured.upright).toEqual(upright);
+    expect(ingestMeasurements.parse({ ...MEASURED, upright }).upright).toEqual(upright);
   });
 
   // Filing the original in its place would put a sideways picture on the node,
   // so an upright copy that cannot be read makes the answer unusable.
-  it('refuses an answer whose upright copy cannot be read', async () => {
-    mockedRequest.mockResolvedValueOnce(
-      answers(200, { ...MEASURED, upright: { storageKey: '', sizeBytes: -1 } }),
-    );
+  it('refuses an answer whose upright copy cannot be read', () => {
+    const read = ingestMeasurements.safeParse({ ...MEASURED, upright: { storageKey: '', sizeBytes: -1 } });
 
-    await expect(
-      finishUploadAtIngest(WORKER_URL, held, SECRET, {
-        coverKey: COVER_KEY,
-        deadlineAt: DEADLINE_AT,
-        limits: LIMITS,
-      }),
-    ).rejects.toBeInstanceOf(IngestAnswerError);
+    expect(read.success).toBe(false);
   });
 
-  it('answers no cover when the one described is missing a field', async () => {
-    mockedRequest.mockResolvedValueOnce(
-      answers(200, {
-        ...MEASURED,
-        cover: { storageKey: 'video/k_cover.png', sizeBytes: 10 },
-      }),
-    );
-
-    const measured = await finishUploadAtIngest(
-      WORKER_URL,
-      held,
-      SECRET,
-      { coverKey: COVER_KEY, deadlineAt: DEADLINE_AT, limits: LIMITS },
-    );
+  // A cover is its own asset row, so a half-described one cannot be filed.
+  it('answers no cover when the one described is missing a field', () => {
+    const measured = ingestMeasurements.parse({
+      ...MEASURED,
+      cover: { storageKey: 'video/k_cover.png', sizeBytes: 10 },
+    });
 
     expect(measured.cover).toBeNull();
   });
@@ -516,43 +389,31 @@ describe('finishing an upload', () => {
   it.each([
     ['an ordinary running time', 12.25],
     ['the largest the column takes, which rounds just under', 999_999_999.99949],
-  ])('keeps %s', async (_case, durationSeconds) => {
-    mockedRequest.mockResolvedValueOnce(
-      answers(200, { ...MEASURED, width: 1920, height: 1080, durationSeconds }),
-    );
-
-    const measured = await finishUploadAtIngest(
-      WORKER_URL,
-      held,
-      SECRET,
-      { coverKey: COVER_KEY, deadlineAt: DEADLINE_AT, limits: LIMITS },
-    );
+  ])('keeps %s', (_case, durationSeconds) => {
+    const measured = ingestMeasurements.parse({ ...MEASURED, width: 1920, height: 1080, durationSeconds });
 
     expect(measured).toMatchObject({ width: 1920, height: 1080, durationSeconds });
   });
 
-  // These three decide whether the upload succeeded at all, so an answer
-  // missing one of them is unusable rather than degraded.
-  it('fails when the answer carries no hash', async () => {
-    mockedRequest.mockResolvedValueOnce(
-      answers(200, { sizeBytes: 1024, contentType: 'image/png' }),
-    );
+  it('reads numbers sent as text', () => {
+    const measured = ingestMeasurements.parse({
+      ...MEASURED,
+      width: '1920',
+      height: '1080',
+      durationSeconds: '12.25',
+    });
 
-    await expect(
-      finishUploadAtIngest(WORKER_URL, held, SECRET, { coverKey: COVER_KEY, deadlineAt: DEADLINE_AT, limits: LIMITS }),
-    ).rejects.toThrow();
+    expect(measured).toMatchObject({ width: 1920, height: 1080, durationSeconds: 12.25 });
   });
 
-  // 409 means parts are missing: this upload will never become the object it
-  // was opened for.
-  it('fails when the Worker says the upload never completed', async () => {
-    mockedRequest.mockResolvedValueOnce(
-      answers(409, { reason: 'only 0 of 1 parts arrived' }),
-    );
+  // These three decide whether the upload succeeded at all, so an answer
+  // missing one of them is unusable rather than degraded.
+  it('refuses an answer that carries no hash', () => {
+    expect(ingestMeasurements.safeParse({ sizeBytes: 1024, contentType: 'image/png' }).success).toBe(false);
+  });
 
-    await expect(
-      finishUploadAtIngest(WORKER_URL, held, SECRET, { coverKey: COVER_KEY, deadlineAt: DEADLINE_AT, limits: LIMITS }),
-    ).rejects.toThrow();
+  it('refuses an answer the ledger cannot be written from', () => {
+    expect(ingestMeasurements.safeParse({ sha256: 'not-a-hash' }).success).toBe(false);
   });
 });
 
@@ -614,19 +475,6 @@ describe('what the shared transport is told', () => {
     expect(optionsOf(1).timeoutMs).toBe(MAX_TIMER_MS);
   });
 
-  // Node judges the same on the socket: the caller hands in a dispatcher that
-  // times it, and the transport is given no idle window it cannot honour.
-  it('sends parts through the dispatcher a backend caller hands in', async () => {
-    wireParts(1);
-    const dispatcher = { name: 'idle-socket' };
-
-    await sendBytesToIngest(fileOf(10), opened({ dispatcher }), cfg);
-
-    const init = mockedRequest.mock.calls[0]?.[1] as RequestInit & { dispatcher?: unknown };
-    expect(init.dispatcher).toBe(dispatcher);
-    expect(optionsOf(0).idleTimeoutMs).toBeUndefined();
-  });
-
   // Every call on an upload is bounded by its task's deadline: the signal ends
   // it and its resends there, and each delivery may run until then, so the
   // transport's own default never cuts it sooner (inner#1367 §4.8c).
@@ -636,7 +484,7 @@ describe('what the shared transport is told', () => {
 
     await sendBytesToIngest(
       fileOf(PART_SIZE + 10),
-      opened({ totalParts: 2, dispatcher: {} }),
+      opened({ totalParts: 2 }),
       cfg,
       undefined,
       deadlineAt,
@@ -647,144 +495,6 @@ describe('what the shared transport is told', () => {
       expect(optionsOf(nth).timeoutMs).toBeGreaterThan(7_190_000);
       expect(optionsOf(nth).timeoutMs).toBeLessThanOrEqual(7_200_000);
     }
-  });
-
-  it('bounds finishing by its deadline, and repeats it', async () => {
-    mockedRequest.mockResolvedValueOnce(answers(200, MEASURED));
-    const deadlineAt = Date.now() + 7_200_000;
-
-    await finishUploadAtIngest(
-      WORKER_URL,
-      { uploadId: 'upload-1', token: 'token-3', parts: [] },
-      SECRET,
-      { coverKey: COVER_KEY, deadlineAt, limits: LIMITS },
-    );
-
-    expect(optionsOf(0).replaySafe).toBe(true);
-    expect(optionsOf(0).signal).toBeInstanceOf(AbortSignal);
-    expect(optionsOf(0).timeoutMs).toBeGreaterThan(7_190_000);
-  });
-
-  it('sends nothing once the deadline has come', async () => {
-    await expect(
-      finishUploadAtIngest(
-        WORKER_URL,
-        { uploadId: 'upload-1', token: 'token-3', parts: [] },
-        SECRET,
-        { coverKey: COVER_KEY, deadlineAt: Date.now() - 1, limits: LIMITS },
-      ),
-    ).rejects.toBeInstanceOf(DeadlinePassed);
-    expect(mockedRequest).not.toHaveBeenCalled();
-  });
-});
-
-// Lane 3: the bytes are at a provider's link and never reach this process. The
-// Worker fetches them where R2 already is, so what travels is the address and
-// the ticket that says where they may land.
-describe('handing the Worker a URL to fetch', () => {
-  const SOURCE = 'https://provider.example/generated/clip.mp4';
-
-  it('names the fetch endpoint and carries the ticket and the secret', async () => {
-    mockedRequest.mockResolvedValueOnce(answers(200, MEASURED));
-
-    await fetchUrlToIngest(SOURCE, ticketFor(1), SECRET, { coverKey: COVER_KEY, deadlineAt: DEADLINE_AT, limits: LIMITS });
-
-    expect(urlOf(0)).toBe(`${WORKER_URL}/fetch`);
-    expect(headersOf(0)).toMatchObject({
-      'x-upload-ticket': 'signed-ticket',
-      'x-ingest-secret': SECRET,
-    });
-  });
-
-  it('sends the address, the cover key and the container deadlines', async () => {
-    mockedRequest.mockResolvedValueOnce(answers(200, MEASURED));
-
-    await fetchUrlToIngest(
-      SOURCE,
-      ticketFor(1),
-      SECRET,
-      { coverKey: 'video/2026-09-11/1_clip_cover.png', deadlineAt: DEADLINE_AT, limits: LIMITS },
-    );
-
-    expect(JSON.parse(String(mockedRequest.mock.calls[0]?.[1]?.body))).toEqual({
-      url: SOURCE,
-      coverKey: 'video/2026-09-11/1_clip_cover.png',
-      // The Worker holds the transfer and the container to the task's own
-      // deadline.
-      deadlineAt: DEADLINE_AT, limits: LIMITS,
-    });
-  });
-
-  // Sending this again is a second full transfer: the Worker opens its own
-  // multipart upload each time it runs, so a repeat re-fetches the source and
-  // writes R2 a second time.
-  it('tells the transport that sending it again costs something', async () => {
-    mockedRequest.mockResolvedValueOnce(answers(200, MEASURED));
-
-    await fetchUrlToIngest(SOURCE, ticketFor(1), SECRET, { coverKey: COVER_KEY, deadlineAt: DEADLINE_AT, limits: LIMITS });
-
-    expect(optionsOf(0).replaySafe).toBe(false);
-  });
-
-  // A caller with a user watching (the agent's save, inner#1315) stops the
-  // transfer when the user stops the turn, besides the deadline.
-  it("stops the transfer when the caller's signal is raised", async () => {
-    mockedRequest.mockResolvedValueOnce(answers(200, MEASURED));
-    const stop = new AbortController();
-
-    await fetchUrlToIngest(
-      SOURCE,
-      ticketFor(1),
-      SECRET,
-      { coverKey: COVER_KEY, deadlineAt: Date.now() + 7_200_000, limits: LIMITS },
-      stop.signal,
-    );
-
-    expect(optionsOf(0).signal?.aborted).toBe(false);
-    stop.abort();
-    expect(optionsOf(0).signal?.aborted).toBe(true);
-  });
-
-  it('waits until the deadline and no shorter', async () => {
-    mockedRequest.mockResolvedValueOnce(answers(200, MEASURED));
-    const deadlineAt = Date.now() + 7_200_000;
-
-    await fetchUrlToIngest(SOURCE, ticketFor(1), SECRET, { coverKey: COVER_KEY, deadlineAt, limits: LIMITS });
-
-    expect(optionsOf(0).signal).toBeInstanceOf(AbortSignal);
-    expect(optionsOf(0).timeoutMs).toBeGreaterThan(7_190_000);
-  });
-
-  it('reads the same measurements a finish is read for', async () => {
-    mockedRequest.mockResolvedValueOnce(
-      answers(200, {
-        ...MEASURED,
-        width: '1920',
-        height: '1080',
-        durationSeconds: '12.25',
-      }),
-    );
-
-    const measured = await fetchUrlToIngest(
-      SOURCE,
-      ticketFor(1),
-      SECRET,
-      { coverKey: COVER_KEY, deadlineAt: DEADLINE_AT, limits: LIMITS },
-    );
-
-    expect(measured).toMatchObject({
-      width: 1920,
-      height: 1080,
-      durationSeconds: 12.25,
-    });
-  });
-
-  it('rejects an answer the ledger cannot be written from', async () => {
-    mockedRequest.mockResolvedValueOnce(answers(200, { sha256: 'not-a-hash' }));
-
-    await expect(
-      fetchUrlToIngest(SOURCE, ticketFor(1), SECRET, { coverKey: COVER_KEY, deadlineAt: DEADLINE_AT, limits: LIMITS }),
-    ).rejects.toThrow();
   });
 });
 
@@ -922,24 +632,8 @@ describe('reading a stored object', () => {
 describe('when the Worker refuses', () => {
   // "Sends no bytes when the upload cannot be opened" and "carries no reason
   // when the answer named none" moved to `openUploadAtIngest` (T21): opening
-  // is no longer a step of `sendBytesToIngest`.
-
-  // Four separate failures answer 502. Telling a node that its source was
-  // unreachable when our own storage would not take the bytes is a false
-  // statement about somebody else's service, so the reason travels with the
-  // status rather than being guessed from it.
-  it('carries the reason the Worker named', async () => {
-    mockedRequest.mockResolvedValueOnce(answers(502, {}, 'store_failed'));
-
-    await expect(
-      fetchUrlToIngest(
-        'https://provider.example/x.mp4',
-        ticketFor(1),
-        SECRET,
-        { coverKey: COVER_KEY, deadlineAt: DEADLINE_AT, limits: LIMITS },
-      ),
-    ).rejects.toMatchObject({ status: 502, code: 'store_failed' });
-  });
+  // is no longer a step of `sendBytesToIngest`; T21 also holds the named
+  // reason travelling with the status.
 
   it('stops at a refused part instead of sending the rest', async () => {
     mockedRequest.mockResolvedValueOnce(

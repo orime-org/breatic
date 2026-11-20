@@ -18,6 +18,7 @@
 import { createHash } from "node:crypto";
 
 import { vi, describe, it, expect, beforeEach } from "vitest";
+import type * as coreModule from "@breatic/core";
 import fc from "fast-check";
 
 type Phase = "running" | "result" | "cost" | "terminated";
@@ -78,7 +79,9 @@ vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
     }
   },
 }));
-vi.mock("@breatic/core", () => ({
+// Partial: the side-effect table below is read from domain source, whose modules read core when they load.
+vi.mock("@breatic/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof coreModule>()),
   runWithConsent: (_consent: unknown, fn: () => unknown) => fn(),
   reportCollaboratorFirstAction: vi.fn(async () => undefined),
   serverAnalyticsWanted: vi.fn(() => false),
@@ -178,6 +181,7 @@ vi.mock("@breatic/domain", async () => ({
     h.state.grantsOpened += 1;
     return [GRANT];
   }),
+  INGEST_SIDE_EFFECT_EVENTS: (await import("@domain/asset/ingest-report.service.js")).INGEST_SIDE_EFFECT_EVENTS,
   settleMeasuredUpload: vi.fn(async (input: { storageKey: string }) => {
     h.state.registeredKeys.push(input.storageKey);
     const already = h.state.registered.has(input.storageKey);

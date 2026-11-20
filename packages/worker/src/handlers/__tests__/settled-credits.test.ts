@@ -10,9 +10,14 @@
  * then settled. The rounding sits after the vendor has returned, so a figure
  * it cannot round passes through untouched instead of throwing: a cost that
  * is not a number, or a negative one, writes no request and charges nothing.
+ * A model generation runs as an ai_ instance (#1532 design 4.7) and is billed
+ * on the pickup its result message wakes; its costs are read through
+ * provider's cost schema, which refuses such a figure before it is priced.
  *
  * No real Redis / DB — everything is mocked.
  */
+
+import { createHash } from "node:crypto";
 
 import { vi, describe, it, expect, beforeEach } from "vitest";
 import type { StoredAsset } from "@breatic/domain";
@@ -31,7 +36,9 @@ const h = vi.hoisted(() => {
     ContainerJobFailed,
     warn: vi.fn(),
     runContainerJob: vi.fn(),
-    runModelTask: vi.fn(),
+    settleMeasuredUpload: vi.fn(),
+    /** The result message the model generation's instance wrote, for its job to carry. */
+    message: { value: {} },
     taskDeadline: vi.fn(),
     markFailed: vi.fn(),
     moveToDelayed: vi.fn(),
@@ -68,7 +75,13 @@ vi.mock("@worker/handlers/container/run-container-job.js", () => ({
   ContainerJobFailed: h.ContainerJobFailed,
   runContainerJob: h.runContainerJob,
 }));
-vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
+vi.mock("@worker/handlers/model-task.js", () => ({ launchSpecFor: vi.fn() }));
+vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
+  createAiInstance: vi.fn(),
+  readAiInstance: vi.fn(),
+  restartAiInstance: vi.fn(),
+  terminateAiInstance: vi.fn(),
+}));
 vi.mock("@worker/services/project-media.service.js", () => ({
   resolveRegisteredProjectMedia: h.resolveRegisteredProjectMedia,
 }));
@@ -87,7 +100,7 @@ vi.mock("@breatic/core", () => ({
   trackServerEvent: vi.fn(),
   projectsRepo: { findOwnerStudioId: vi.fn(async () => undefined) },
   getStreamRedis: vi.fn(() => ({})),
-  getWorkerConfig: vi.fn(() => ({})),
+  getWorkerConfig: vi.fn(() => ({ poll_interval: 3_000 })),
   getAgentConfig: vi.fn(() => ({})),
   projectActivitiesRepo: {
     insertGenerationFailedIfAbsent: vi.fn(),
@@ -98,7 +111,7 @@ vi.mock("@breatic/core", () => ({
   getRawEnvVar: vi.fn(),
   getUnderstandConfig: vi.fn(() => ({})),
   storageKey: vi.fn(),
-  env: {},
+  env: { CREDIT_MULTIPLIER: 1 },
   getNodeTaskConfig: () => ({ cost_wait_delay_ms: 1_000, cost_wait_attempts: 3 }),
   NotFoundError: class extends Error {},
   logger: { info: h.info, warn: h.warn, error: h.error, debug: vi.fn() },
@@ -116,7 +129,11 @@ vi.mock("@breatic/domain", async () => ({
     markCompletedAndBill: h.markCompletedAndBill,
     markCompleted: h.markCompleted,
   },
-  taskRepo: { clearSending: vi.fn(), updateCostWait: h.updateCostWait },
+  taskRepo: { updateCostWait: h.updateCostWait, recordCallbackMode: vi.fn() },
+  upstreamCloneRepo: { recordClone: vi.fn(), retireClone: vi.fn() },
+  openAigcOutputs: vi.fn(),
+  settleMeasuredUpload: h.settleMeasuredUpload,
+  INGEST_SIDE_EFFECT_EVENTS: {},
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: {
@@ -146,6 +163,33 @@ import { toChargeMicro } from "@domain/credit/credit-math.js";
 import { runTask } from "@worker/handlers/dispatch.js";
 
 const DEADLINE = 1_800_000_000_000;
+const GRANT = { storageKey: "image/out.png", contentType: "image/png" };
+/** `ai_` + the first 40 hex characters of SHA-256 over the task id (design 4.6). */
+const AI_ID = `ai_${createHash("sha256").update("task-1", "utf8").digest("hex").slice(0, 40)}`;
+
+/**
+ * Have the model generation's instance answer done, stored and costing what it reported.
+ * @param costs - What each billed answer of the run cost.
+ * @param servedBy - The upstream that served it.
+ */
+function modelRunCosts(costs: unknown[], servedBy: string): void {
+  h.getByIdInternal.mockResolvedValue({ status: "running", startedAt: new Date(), billedAt: null, providerResultUrl: null, result: { callbackMode: true, outputGrants: [GRANT] } });
+  h.message.value = {
+    kind: "aigc_result",
+    waiter: { queue: "tasks", jobId: "job-1" },
+    objectId: "task-1",
+    source: AI_ID,
+    status: "done",
+    outputs: [{ storageKey: GRANT.storageKey, sha256: "a".repeat(64), sizeBytes: 10, contentType: "image/png" }],
+    costs,
+    passedOverCosts: [],
+    pending: [],
+    servedBy,
+    clones: [],
+    retiredClones: [],
+    warnings: [],
+  };
+}
 
 /**
  * A job as the queue hands it over.
@@ -182,9 +226,8 @@ type Lane = { name: string; job: () => Job; costs: (credits: number) => void };
 const LANES: Lane[] = [
   {
     name: "a model generation",
-    job: () => jobOf({}),
-    costs: (credits) =>
-      h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [{ state: "known", usd: credits, source: "billing" }], servedBy: "fal" }),
+    job: () => jobOf({ callbackMessage: h.message.value }),
+    costs: (credits) => modelRunCosts([{ state: "known", usd: credits, source: "billing" }], "fal"),
   },
   {
     name: "a reading",
@@ -241,7 +284,22 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.readingLookups.value = [];
   h.markFailed.mockResolvedValue(true);
-  h.getByIdInternal.mockResolvedValue({ status: "running", startedAt: new Date(), billedAt: null, providerResultUrl: null, providerTaskId: null });
+  h.getByIdInternal.mockResolvedValue({ status: "running", startedAt: new Date(), billedAt: null, providerResultUrl: null });
+  h.settleMeasuredUpload.mockResolvedValue({
+    outcome: {
+      status: "registered",
+      assetId: "asset-image",
+      fileUrl: "https://cdn/out.png",
+      kind: "image",
+      coverUrl: null,
+      ownRow: true,
+      width: null,
+      height: null,
+      durationSeconds: null,
+      mimeType: "image/png",
+      sizeBytes: 10,
+    },
+  });
   h.markRunning.mockResolvedValue(new Date());
   h.taskDeadline.mockResolvedValue(DEADLINE);
   // The real completion writes a request only when it won the CAS and the
@@ -289,7 +347,12 @@ describe.each(LANES)("the credits $name is billed with", (lane) => {
     await billedFor(lane, 3.075);
     expect(chargeArg()).toEqual(expect.objectContaining({ actorUserId: "user-1", projectId: "proj-1", releaseHold: "task-1" }));
   });
+});
 
+// A model generation's costs arrive in its instance's message and are read
+// through provider's cost schema, which refuses a figure that is not finite or
+// is negative, so neither reaches the rounding on that lane.
+describe.each(LANES.filter((lane) => lane.name !== "a model generation"))("the credits $name is billed with, when it cannot be rounded", (lane) => {
   // The vendor has returned by now: a throw would rerun the task and pay it twice.
   it("passes a cost that is not a number through without throwing, and charges nothing", async () => {
     expect(await billedFor(lane, Number.NaN)).toBeNaN();
@@ -304,13 +367,12 @@ describe.each(LANES)("the credits $name is billed with", (lane) => {
 
 describe("who a charge names", () => {
   it("names the upstream that served a model generation, and every cost it reported, known parts added", async () => {
-    h.runModelTask.mockResolvedValue({
-      outputs: [{ kind: "url", url: "https://cdn/out.png" }],
-      costs: [{ state: "known", usd: 1, source: "billing" }, { state: "known", usd: 0.5, source: "reported" }, { state: "missing", reason: "no billing" }],
-      servedBy: "sandbase",
-    });
+    modelRunCosts(
+      [{ state: "known", usd: 1, source: "billing" }, { state: "known", usd: 0.5, source: "reported" }, { state: "missing", reason: "no billing" }],
+      "sandbase",
+    );
 
-    await runTask(jobOf({}), "lock-token");
+    await runTask(LANES[0]!.job(), "lock-token");
 
     expect(chargeArg()).toEqual(expect.objectContaining({ provider: "sandbase", amount: 1.5, model: "nano-banana-2" }));
     expect(h.warn).toHaveBeenCalledWith({ taskId: "task-1", reason: "no billing" }, "cost_unavailable");
@@ -344,18 +406,20 @@ describe("a reading whose call's cost is still pending (inner#1743)", () => {
 });
 
 describe("accepting registered media after the vendor has returned", () => {
+  // A container mini-tool's outputs are registered before they reach the
+  // worker, which accepts each into the Project; a model run registers its own
+  // against its grants (`aigc-callback.test.ts`).
   it("fails without billing or vendor replay when accepting the Project relationship fails", async () => {
-    const fileUrl = "https://cdn/out.png";
+    const fileUrl = "https://cdn/out.mp4";
     const providerFactsAtAcceptance: Array<string | null> = [];
     const row = {
       status: "running",
       startedAt: new Date(),
       billedAt: null,
       providerResultUrl: null as string | null,
-      providerTaskId: null,
     };
     h.getByIdInternal.mockResolvedValue(row);
-    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: fileUrl }], costs: [{ state: "known", usd: 3.075, source: "billing" }], servedBy: "fal" });
+    h.runContainerJob.mockResolvedValue([{ outputs: [{ url: fileUrl }], cost: 0 }, 3.075]);
     h.recordProviderResult.mockImplementation(async (_taskId: string, url: string) => {
       // The later boundary may run only after the provider fact's write resolves.
       await Promise.resolve();
@@ -366,13 +430,13 @@ describe("accepting registered media after the vendor has returned", () => {
       throw new Error("Project asset association SQL failed");
     });
 
-    await expect(runTask(jobOf({}), "lock-token")).resolves.toEqual({ failed: true, reason: "persist_failed" });
+    await expect(runTask(LANES[2]!.job(), "lock-token")).resolves.toEqual({ failed: true, reason: "persist_failed" });
 
     expect(h.recordProviderResult).toHaveBeenCalledExactlyOnceWith("task-1", fileUrl);
     expect(h.resolveRegisteredProjectMedia).toHaveBeenCalledExactlyOnceWith("proj-1", fileUrl);
     expect(providerFactsAtAcceptance).toEqual([fileUrl]);
-    expect(h.markFailed).toHaveBeenCalledExactlyOnceWith("task-1", "internal");
-    expect(h.runModelTask).toHaveBeenCalledTimes(1);
+    expect(h.markFailed).toHaveBeenCalledExactlyOnceWith("task-1", "internal", { settles: true });
+    expect(h.runContainerJob).toHaveBeenCalledTimes(1);
     expect(h.markCompletedAndBill).not.toHaveBeenCalled();
     expect(h.settleCharge).not.toHaveBeenCalled();
     expect(h.recordGenerationSuccess).not.toHaveBeenCalled();
@@ -380,16 +444,18 @@ describe("accepting registered media after the vendor has returned", () => {
     expect(row.providerResultUrl).toBe(fileUrl);
 
     // This is another real dispatcher call reading the same written fact.
-    await expect(runTask(jobOf({}, 1), "lock-token")).resolves.toEqual({ failed: true, reason: "no_retry_after_provider" });
+    const redelivered = LANES[2]!.job();
+    (redelivered as unknown as { attemptsMade: number }).attemptsMade = 1;
+    await expect(runTask(redelivered, "lock-token")).resolves.toEqual({ failed: true, reason: "no_retry_after_provider" });
 
     expect(h.getByIdInternal).toHaveBeenCalledTimes(2);
     expect(h.getByIdInternal).toHaveBeenNthCalledWith(1, "task-1");
     expect(h.getByIdInternal).toHaveBeenNthCalledWith(2, "task-1");
-    expect(h.runModelTask).toHaveBeenCalledTimes(1);
+    expect(h.runContainerJob).toHaveBeenCalledTimes(1);
     expect(h.recordProviderResult).toHaveBeenCalledTimes(1);
     expect(h.resolveRegisteredProjectMedia).toHaveBeenCalledTimes(1);
     expect(h.markFailed).toHaveBeenCalledTimes(2);
-    expect(h.markFailed).toHaveBeenNthCalledWith(2, "task-1", "internal");
+    expect(h.markFailed).toHaveBeenNthCalledWith(2, "task-1", "internal", { settles: true });
     expect(h.markCompletedAndBill).not.toHaveBeenCalled();
     expect(h.settleCharge).not.toHaveBeenCalled();
     expect(h.moveToDelayed).not.toHaveBeenCalled();

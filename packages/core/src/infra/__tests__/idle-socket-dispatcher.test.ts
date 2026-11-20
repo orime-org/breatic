@@ -2,25 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * A socket that stops moving is cut (inner#1367).
+ * The process-wide dispatcher really carries every fetch (inner#1367).
  *
- * Real sockets: a server that stops reading lets the kernel buffers fill,
- * after which nothing more moves — the shape of a stalled upload.
+ * Real sockets: a local server answers, and the request goes through whatever
+ * dispatcher is installed.
  */
 
-import { createServer, type Server, type IncomingMessage } from "node:http";
+import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { describe, it, expect, afterEach } from "vitest";
 import { getGlobalDispatcher, setGlobalDispatcher } from "undici";
 
-import {
-  idleSocketDispatcher,
-  installDeadlineBoundDispatcher,
-} from "@core/infra/idle-socket-dispatcher.js";
-
-const IDLE_MS = 400;
-const BIG = 64 * 1024 * 1024;
+import { installDeadlineBoundDispatcher } from "@core/infra/idle-socket-dispatcher.js";
 
 let running: Server | null = null;
 
@@ -34,77 +28,18 @@ afterEach(async () => {
 });
 
 /**
- * Start a server that reads each body the way it is told to.
- * @param reading - `stall` reads one chunk and stops; `slow` reads it all and
- *   then answers in small steps; `drain` reads it all and answers at once.
+ * Start a server that reads each body and answers at once.
  * @returns Its url.
  */
-async function server(reading: "stall" | "slow" | "drain"): Promise<string> {
-  const srv = createServer((req: IncomingMessage, res) => {
-    if (reading === "stall") {
-      req.once("data", () => req.pause());
-      return;
-    }
+async function server(): Promise<string> {
+  const srv = createServer((req, res) => {
     req.resume();
-    req.on("end", () => {
-      if (reading === "drain") {
-        res.end("ok");
-        return;
-      }
-      // An answer trickled out in steps, each well inside the idle window.
-      res.writeHead(200);
-      let sent = 0;
-      const step = setInterval(() => {
-        res.write("o");
-        sent += 1;
-        if (sent === 10) {
-          clearInterval(step);
-          res.end("k");
-        }
-      }, IDLE_MS / 4);
-    });
+    req.on("end", () => res.end("ok"));
   });
   running = srv;
   await new Promise<void>((resolve) => srv.listen(0, "127.0.0.1", () => resolve()));
   return `http://127.0.0.1:${(srv.address() as AddressInfo).port}/`;
 }
-
-describe("idleSocketDispatcher", () => {
-  it("cuts a send that stops moving within the idle window", async () => {
-    const url = await server("stall");
-    const dispatcher = idleSocketDispatcher(IDLE_MS);
-    const started = Date.now();
-    await expect(
-      fetch(url, { method: "PUT", body: new Uint8Array(BIG), dispatcher } as RequestInit),
-    ).rejects.toThrow();
-    expect(Date.now() - started).toBeLessThan(10_000);
-    await dispatcher.close();
-  });
-
-  it("lets a delivery whose bytes keep moving finish", async () => {
-    const url = await server("slow");
-    const dispatcher = idleSocketDispatcher(IDLE_MS);
-    const res = await fetch(url, {
-      method: "PUT",
-      body: new Uint8Array(2 * 1024 * 1024),
-      dispatcher,
-    } as RequestInit);
-    expect(await res.text()).toBe(`${"o".repeat(10)}k`);
-    await dispatcher.close();
-  });
-
-  it("names the stall as the reason the request failed", async () => {
-    const url = await server("stall");
-    const dispatcher = idleSocketDispatcher(IDLE_MS);
-    const failure = await fetch(url, {
-      method: "PUT",
-      body: new Uint8Array(BIG),
-      dispatcher,
-    } as RequestInit).catch((err: unknown) => err);
-    expect(String((failure as { cause?: unknown }).cause)).toMatch(/no bytes moved for 400ms/);
-    await dispatcher.close();
-  });
-});
 
 describe("installDeadlineBoundDispatcher", () => {
   it("becomes the dispatcher every fetch in the process goes through", async () => {
@@ -113,7 +48,7 @@ describe("installDeadlineBoundDispatcher", () => {
       const installed = installDeadlineBoundDispatcher();
       expect(getGlobalDispatcher()).toBe(installed);
 
-      const url = await server("drain");
+      const url = await server();
       const res = await fetch(url, { method: "POST", body: "x" });
       expect(await res.text()).toBe("ok");
     } finally {

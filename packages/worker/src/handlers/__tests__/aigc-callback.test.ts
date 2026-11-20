@@ -18,6 +18,7 @@
 import { createHash } from "node:crypto";
 
 import { vi, describe, it, expect, beforeEach } from "vitest";
+import type * as coreModule from "@breatic/core";
 
 const h = vi.hoisted(() => ({
   env: { CREDIT_MULTIPLIER: 1, INGEST_BASE_URL: "http://ingest.test", INGEST_SHARED_SECRET: "s", PROVIDER_KEY_SEAL_SECRET: "k" },
@@ -61,7 +62,9 @@ vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
   restartAiInstance: h.restartAiInstance,
   terminateAiInstance: h.terminateAiInstance,
 }));
-vi.mock("@breatic/core", () => ({
+// Partial: the side-effect table below is read from domain source, whose modules read core when they load.
+vi.mock("@breatic/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof coreModule>()),
   runWithConsent: (_consent: unknown, fn: () => unknown) => fn(),
   reportCollaboratorFirstAction: vi.fn(async () => undefined),
   serverAnalyticsWanted: vi.fn(() => false),
@@ -110,6 +113,7 @@ vi.mock("@breatic/domain", async () => ({
   createUsageRecorder: vi.fn(() => ({ recordLookedUpCall: vi.fn(), settle: async () => 0 })),
   openAigcOutputs: h.openAigcOutputs,
   settleMeasuredUpload: h.settleMeasuredUpload,
+  INGEST_SIDE_EFFECT_EVENTS: (await import("@domain/asset/ingest-report.service.js")).INGEST_SIDE_EFFECT_EVENTS,
   MediaUnavailable: class MediaUnavailable extends Error {},
   UnderstandRefused: class UnderstandRefused extends Error {},
   UNDERSTAND_PINS: {},

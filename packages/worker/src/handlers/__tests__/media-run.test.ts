@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * One pickup of a media run through provider's tickets (inner#1743, design §12.2): every paid request goes out with a
- * ticket naming it stored first and the sending mark set; a pickup goes on from whatever the task holds — a ticket
- * running upstream is asked about, one whose send was cut is recovered, an older task is turned into a ticket, a new
- * one is planned; clones each answer made or retired are written back; a run still going goes back to the queue.
+ * One pickup of a media run through provider's tickets (inner#1743, design §12.2), which only the voice-samples
+ * maintenance script runs now (#1532 design 4.10): every paid request goes out with a ticket naming it stored first
+ * and the sending mark set; a pickup goes on from whatever the store holds — a ticket running upstream is asked
+ * about, one whose send was cut is recovered, a new run is planned; clones each answer made or retired are written
+ * back; a run still going goes back to the caller.
  */
 
 import { describe, expect, it, vi } from "vitest";
@@ -23,7 +24,7 @@ import { logger } from "@breatic/core";
 import { MediaRunFailed, runMedia, type MediaRun, type MediaRunDeps } from "@worker/handlers/media-run.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 
-/** What the task row holds, as the fake store keeps it. */
+/** What the ticket store holds, as the fake store keeps it. */
 interface Held {
   ticket: MediaTicket | null;
   sendingAt: Date | null;
@@ -68,12 +69,11 @@ function ticketKind(t: MediaTicket): "generate" | "describe" {
 
 /**
  * A run and its dependencies over a fake runner and store.
- * @param held - What the task row holds before the pickup.
+ * @param held - What the ticket store holds before the pickup.
  * @param runner - The runner's answers.
- * @param legacy - What a task from before the provider layer left behind.
  * @returns The run, its dependencies and the store.
  */
-function setup(held: Partial<Held> = {}, runner: Partial<MediaRunner> = {}, legacy = {}): { run: MediaRun; deps: MediaRunDeps; store: Held; recorded: unknown[][]; retired: unknown[][]; slot: ReturnType<typeof vi.fn> } {
+function setup(held: Partial<Held> = {}, runner: Partial<MediaRunner> = {}): { run: MediaRun; deps: MediaRunDeps; store: Held; recorded: unknown[][]; retired: unknown[][]; slot: ReturnType<typeof vi.fn> } {
   const store: Held = { ticket: null, sendingAt: null, log: [], ...held };
   const recorded: unknown[][] = [];
   const retired: unknown[][] = [];
@@ -116,7 +116,6 @@ function setup(held: Partial<Held> = {}, runner: Partial<MediaRunner> = {}, lega
       },
     },
     sourceOf: async (url) => (url === "https://cdn/a.mp3" ? { sha256: "sha-a", durationSeconds: 12.5 } : null),
-    legacy: async () => legacy,
     readingPlace: slot as MediaRunDeps["readingPlace"],
     pollIntervalMs: 1_000,
   };
@@ -149,7 +148,7 @@ describe("a new task", () => {
 
     await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
 
-    expect(run.input).toHaveBeenCalledWith({});
+    expect(run.input).toHaveBeenCalledWith();
     expect(deps.runner.plan).toHaveBeenCalledWith("voice-model", INPUT, run.route, {
       idempotencyKey: "task-1",
       sourceKeys: { "https://cdn/a.mp3": "sha-a" },
@@ -230,17 +229,6 @@ describe("a new task", () => {
     await runMedia(run, deps);
 
     expect(store.sendingAt).not.toBeNull();
-  });
-
-  it("turns a task from before the provider layer into a ticket from what it left behind", async () => {
-    const left = { providerTaskId: "pred-1" };
-    const { run, deps } = setup({}, { ticketFromLegacy: vi.fn(async () => running(ticket(1, "running"))) }, left);
-
-    await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
-
-    expect(run.input).toHaveBeenCalledWith(left);
-    expect(deps.runner.ticketFromLegacy).toHaveBeenCalledWith("voice-model", INPUT, run.route, expect.objectContaining({ idempotencyKey: "task-1" }), left);
-    expect(deps.runner.plan).not.toHaveBeenCalled();
   });
 });
 

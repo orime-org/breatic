@@ -24,7 +24,6 @@ import type * as coreModule from "@breatic/core";
 const h = vi.hoisted(() => ({
   issueUploadGrant: vi.fn(),
   signUploadTicket: vi.fn(),
-  fetchUrlToIngest: vi.fn(),
   startFetchAtIngest: vi.fn(),
   terminateWorkflowInstanceAtIngest: vi.fn(),
   applyIngestReport: vi.fn(),
@@ -42,7 +41,6 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 vi.mock("@breatic/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof sharedModule>()),
   signUploadTicket: h.signUploadTicket,
-  fetchUrlToIngest: h.fetchUrlToIngest,
   startFetchAtIngest: h.startFetchAtIngest,
   terminateWorkflowInstanceAtIngest: h.terminateWorkflowInstanceAtIngest,
 }));
@@ -86,7 +84,7 @@ describe("startUserLinkFetch", () => {
     expect(started.deadlineAt).toBeLessThanOrEqual(Date.now() + 7_200_000);
   });
 
-  it("creates ft_ through the keyed route with the link, the storage key and the turn's waiter, and holds no fetch call", async () => {
+  it("creates ft_ through the keyed route with the link, the storage key and the turn's waiter", async () => {
     await startUserLinkFetch(LINK, { projectId: "p1", actingUserId: "u1" }, WAITER);
 
     expect(h.startFetchAtIngest).toHaveBeenCalledTimes(1);
@@ -94,7 +92,6 @@ describe("startUserLinkFetch", () => {
     expect(base).toBe("https://ingest.example");
     expect(secret).toBe("secret");
     expect(request).toMatchObject({ storageKey: KEY, url: LINK, waiter: WAITER });
-    expect(h.fetchUrlToIngest).not.toHaveBeenCalled();
   });
 });
 

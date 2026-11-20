@@ -33,7 +33,7 @@ vi.mock("@worker/handlers/container/run-container-job.js", () => ({
   ContainerJobFailed: class extends Error {},
   runContainerJob: h.runContainerJob,
 }));
-vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: vi.fn(), abandonedCosts: async () => [] }));
+vi.mock("@worker/handlers/model-task.js", () => ({ launchSpecFor: vi.fn() }));
 vi.mock("@breatic/core", () => ({
   runWithConsent: (_consent: unknown, fn: () => unknown) => fn(),
   reportCollaboratorFirstAction: vi.fn(async () => undefined),

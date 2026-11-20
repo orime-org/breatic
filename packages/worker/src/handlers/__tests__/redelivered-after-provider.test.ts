@@ -124,7 +124,7 @@ describe("a job redelivered after the provider was already called", () => {
   it("leaves the node a cause this product knows, not an operator sentence", async () => {
     await runTask(JOB);
 
-    expect(mockMarkFailed).toHaveBeenCalledWith("task-1", "internal");
+    expect(mockMarkFailed).toHaveBeenCalledWith("task-1", "internal", { settles: true });
     expect(mockRecordFailure).toHaveBeenCalledWith(
       expect.objectContaining({ errorMessage: "internal" }),
     );

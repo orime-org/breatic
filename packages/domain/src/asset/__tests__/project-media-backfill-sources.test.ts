@@ -62,7 +62,7 @@ function task(overrides: Partial<TaskEntity> = {}): TaskEntity {
   return { id: TASK, userId: "producer", projectId: PROJECT, spaceId: "space", taskType: "video", mode: "append",
     model: null, status: "completed", params: {}, result: null, errorMessage: null, arqJobId: null,
     startedAt: WHEN, completedAt: WHEN, creditsUsed: 0, durationMs: null, source: "task",
-    providerResultUrl: "https://provider.example/temporary.mp4", providerTaskId: null,
+    providerResultUrl: "https://provider.example/temporary.mp4",
     billedAt: null, billedCredits: null, deletedAt: null, createdAt: WHEN, updatedAt: WHEN, ...overrides };
 }
 

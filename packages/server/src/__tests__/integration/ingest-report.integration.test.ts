@@ -64,8 +64,9 @@ import {
   createPgClient,
 } from "@breatic/core";
 import {
-  backendUploadService,
   ingestReportService,
+  openAigcOutputs,
+  settleMeasuredUpload,
   uploadGrantService,
   uploadStatusService,
   UPLOAD_FINISH_QUEUE,
@@ -2344,73 +2345,67 @@ describe("POST /assets/uploads/:uploadId/complete", () => {
 });
 
 /**
- * A backend lane reaching the ledger (#181 lane ②, #206 design §6).
+ * A generation's output reaching the ledger (#1532 design 4.7).
  *
  * The browser's lane registers through an endpoint, so the cases above drive
- * it over HTTP. A backend lane has no endpoint: our worker calls the domain
- * service directly, in its own process. Everything below the ingest client is
- * the same code either way, and the point here is that it really is — that a
- * generation's own output lands in `studio_assets` under the hash the Worker
- * measured, against the studio the grant names.
+ * it over HTTP. A generation has no endpoint: our worker opens its output
+ * grants before its ai_ instance starts, and registers what the instance
+ * stored from the instance's result message, in its own process. The point
+ * here is that this really is the same ledger code — that a generation's own
+ * output lands in `studio_assets` under the hash the Worker measured, against
+ * the studio the grant names.
  *
- * Only the network is stood in for. The grant, the ticket, the signature the
- * Worker verifies, the registration and the ledger are all the real ones.
+ * Nothing is stood in for: the grant and the registration are the real ones,
+ * and the report is what the instance's message carries.
  */
 describe("an upload our own worker drove", () => {
   const MEASURED_SIZE = 4096;
 
-  /** Answer the three calls a backend lane makes to the Worker. */
-  function workerAnswersEveryStep(sha256: string): ReturnType<typeof vi.fn> {
-    const stub = vi.fn(async (input: unknown) => {
-      const url = String(input);
-      if (url.endsWith("/uploads")) {
-        return new Response(
-          JSON.stringify({ uploadId: "worker-upload-1", token: "token-0" }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        );
-      }
-      if (url.includes("/parts/")) {
-        return new Response(
-          JSON.stringify({ token: "token-1", partNumber: 1, etag: "etag-1" }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        );
-      }
-      return new Response(
-        JSON.stringify({
-          sha256,
-          sizeBytes: MEASURED_SIZE,
-          contentType: "image/png",
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
+  /**
+   * Open a generation's one output grant and register what its instance stored there.
+   * @param seed - The editor whose project owns the output.
+   * @param sha256 - What the Worker measured over the stored bytes.
+   * @returns The registration's outcome.
+   */
+  async function generateAndRegister(
+    seed: Awaited<ReturnType<typeof seedEditor>>,
+    sha256: string,
+  ): Promise<UploadFinishResult> {
+    const [task] = await sql<{ id: string }[]>`
+      INSERT INTO tasks (user_id, project_id, space_id, task_type, mode, status)
+      VALUES (${seed.userId}, ${seed.projectId}, ${seed.spaceId}, 'image', 'append', 'running') RETURNING id
+    `;
+    const [grant] = await openAigcOutputs({
+      projectId: seed.projectId,
+      actingUserId: seed.userId,
+      taskId: task!.id,
+      deadlineAt: Date.now() + 3_600_000,
+      outputs: [{ taskType: "image", ext: ".png", contentType: "image/png" }],
     });
-    vi.stubGlobal("fetch", stub);
-    return stub;
+    return settleMeasuredUpload({
+      storageKey: grant!.storageKey,
+      status: "done",
+      report: {
+        storageKey: grant!.storageKey,
+        sha256,
+        sizeBytes: MEASURED_SIZE,
+        contentType: "image/png",
+        width: null,
+        height: null,
+        durationSeconds: null,
+        cover: null,
+        upright: null,
+      },
+    });
   }
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
 
   it("files what a generation produced against the grant's studio", async () => {
     const seed = await seedEditor();
     const sha256 = crypto.randomBytes(32).toString("hex");
-    workerAnswersEveryStep(sha256);
 
-    const stored = await backendUploadService.uploadBytesToStorage(
-      new Blob([new Uint8Array(MEASURED_SIZE)]),
-      {
-        projectId: seed.projectId,
-        actingUserId: seed.userId,
-        assetSource: "ai",
-        taskType: "image",
-        ext: ".png",
-        contentType: "image/png",
-        deadlineAt: Date.now() + 3_600_000,
-      },
-    );
+    const { outcome } = await generateAndRegister(seed, sha256);
 
-    expect(stored.fileUrl).toBeTruthy();
+    expect(outcome.status === "registered" ? outcome.fileUrl : null).toBeTruthy();
     const rows = (await sql`
       SELECT studio_id, content_hash, size_bytes FROM studio_assets
       WHERE content_hash = ${sha256}
@@ -2427,20 +2422,8 @@ describe("an upload our own worker drove", () => {
   it("consumes the grant it opened, so a replay finds nothing to do", async () => {
     const seed = await seedEditor();
     const sha256 = crypto.randomBytes(32).toString("hex");
-    workerAnswersEveryStep(sha256);
 
-    await backendUploadService.uploadBytesToStorage(
-      new Blob([new Uint8Array(MEASURED_SIZE)]),
-      {
-        projectId: seed.projectId,
-        actingUserId: seed.userId,
-        assetSource: "ai",
-        taskType: "image",
-        ext: ".png",
-        contentType: "image/png",
-        deadlineAt: Date.now() + 3_600_000,
-      },
-    );
+    await generateAndRegister(seed, sha256);
 
     const grants = (await sql`
       SELECT g.consumed_at FROM upload_grants g
@@ -2456,20 +2439,8 @@ describe("an upload our own worker drove", () => {
   // one act twice.
   it("writes no project feed row, because the worker announces its own work", async () => {
     const seed = await seedEditor();
-    workerAnswersEveryStep(crypto.randomBytes(32).toString("hex"));
 
-    await backendUploadService.uploadBytesToStorage(
-      new Blob([new Uint8Array(MEASURED_SIZE)]),
-      {
-        projectId: seed.projectId,
-        actingUserId: seed.userId,
-        assetSource: "ai",
-        taskType: "image",
-        ext: ".png",
-        contentType: "image/png",
-        deadlineAt: Date.now() + 3_600_000,
-      },
-    );
+    await generateAndRegister(seed, crypto.randomBytes(32).toString("hex"));
 
     const feed = (await sql`
       SELECT id FROM project_activities WHERE project_id = ${seed.projectId}
