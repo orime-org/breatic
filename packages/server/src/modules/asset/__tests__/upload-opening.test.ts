@@ -26,7 +26,7 @@ const open = vi.fn(async () => ({
 const emit = vi.fn();
 const FAKE_TX = { uploadTransaction: true };
 const committed = vi.fn();
-const recordActivity = vi.fn(async (): Promise<unknown> => undefined);
+const recordActivity = vi.fn<(input: unknown) => Promise<unknown>>(async () => undefined);
 const markPendingPicture = vi.fn(async () => undefined);
 
 vi.mock("@breatic/domain", () => ({

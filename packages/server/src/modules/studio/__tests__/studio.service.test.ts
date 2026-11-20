@@ -14,16 +14,6 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("../studio.repo.js", () => ({
-  createPersonalStudio: vi.fn(),
-  getPersonalByCreator: vi.fn(),
-  getPersonalIdentitiesByCreators: vi.fn(),
-  getPersonalProfilesByCreators: vi.fn(),
-  getBySlug: vi.fn(),
-  listByUser: vi.fn(),
-  countMembersByStudioIds: vi.fn(),
-}));
-
 // db.transaction(cb) runs the callback immediately with a stub tx handle.
 // Whether this deployment sells anything decides whether the trial grant's
 // figure is read at all, so the flag is a knob here rather than whatever the
@@ -65,6 +55,15 @@ vi.mock("@breatic/domain", () => ({
   studioMembersRepo: { insertAdmin: mockInsertAdmin, getRole: vi.fn() },
   studioAuthService: { loadStudioRole: mockLoadStudioRole },
   creditLotService: { grantTrialCredits: mockGrantTrialCredits },
+  studioRepo: {
+    createPersonalStudio: vi.fn(),
+    getPersonalByCreator: vi.fn(),
+    getPersonalIdentitiesByCreators: vi.fn(),
+    getPersonalProfilesByCreators: vi.fn(),
+    getBySlug: vi.fn(),
+    listByUser: vi.fn(),
+    countMembersByStudioIds: vi.fn(),
+  },
 }));
 
 vi.mock("@breatic/shared", async (importOriginal: () => Promise<Record<string, unknown>>) => ({
@@ -72,7 +71,7 @@ vi.mock("@breatic/shared", async (importOriginal: () => Promise<Record<string, u
   t: (k: string) => k,
 }));
 
-import * as studioRepo from "../studio.repo.js";
+import { studioRepo } from "@breatic/domain";
 import {
   createPersonalStudio,
   getPersonalStudio,

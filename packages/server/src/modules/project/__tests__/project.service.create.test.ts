@@ -36,23 +36,19 @@ vi.mock("ai", () => ({
   stepCountIs: vi.fn(),
 }));
 
-vi.mock("@server/modules/project/project.repo.js", () => ({
-  createProject: vi.fn(),
-  countLiveProjectsInStudio: vi.fn(async () => 0),
-}));
-
-// The gate takes the studio's row before counting it. That row lock is the
-// studio module's; the count itself is stubbed above, in the project repo.
-vi.mock("@server/modules/studio/studio.repo.js", () => ({
-  lockStudio: vi.fn(async () => true),
-}));
-
 // studioAuthService.loadStudioRole is the create-authz source of truth.
 const { mockLoadStudioRole } = vi.hoisted(() => ({
   mockLoadStudioRole: vi.fn(),
 }));
+// The gate takes the studio's row before counting it: the row lock is the
+// studio repository's, the count the project repository's.
 vi.mock("@breatic/domain", () => ({
   studioAuthService: { loadStudioRole: mockLoadStudioRole },
+  projectRepo: {
+    createProject: vi.fn(),
+    countLiveProjectsInStudio: vi.fn(async () => 0),
+  },
+  studioRepo: { lockStudio: vi.fn(async () => true) },
 }));
 
 vi.mock("@breatic/core", async (importActual: () => Promise<Record<string, unknown>>) => {
@@ -91,7 +87,7 @@ vi.mock("@breatic/shared", async (importActual: () => Promise<Record<string, unk
   t: (k: string) => k,
 }));
 
-import * as projectRepo from "@server/modules/project/project.repo.js";
+import { projectRepo } from "@breatic/domain";
 import { create } from "@server/modules/project/project.service.js";
 
 describe("project.service.create — studio-scoped, admin/maintainer gate (spec §0.2/§8.2)", () => {
