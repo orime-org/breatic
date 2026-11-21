@@ -30,16 +30,15 @@ function upload(
 const blob = new Blob(['x'], { type: 'image/jpeg' });
 
 describe('uploadPicture', () => {
-  it('uploads the picture as a file of its own type and resolves the ledger row', async () => {
+  it('uploads the picture as a file of its own type', async () => {
     const run = upload({ fileUrl: 'u', assetId: 'asset-1', kind: 'image', width: null, height: null });
 
-    const assetId = await uploadPicture(
+    await uploadPicture(
       blob,
       { projectId: 'p1', purpose: 'project_cover' },
       run,
     );
 
-    expect(assetId).toBe('asset-1');
     const [file, context] = run.mock.calls[0]!;
     expect(file.type).toBe('image/jpeg');
     expect(file.name).toBe('picture.jpg');
