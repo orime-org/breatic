@@ -54,7 +54,6 @@ export const COMPLETION_STATUSES = [
   "failed",
   "cancelled",
   "expired",
-  "instance_error",
   "stopped",
   "refused",
   "progress",

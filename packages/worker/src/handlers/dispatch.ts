@@ -2140,13 +2140,7 @@ async function stepOnCloudflare(pickup: CloudPickup): Promise<CloudStep> {
   const grants = pickup.grants;
   const pastDeadline = now >= deadlineAt;
   const message = await wokenBy(job, instanceId);
-  if (message !== null) {
-    if (message.status !== "instance_error") return { kind: "message", instanceId, grants, message };
-    if (pastDeadline) return { kind: "expired", instanceId, grants };
-    await restartInstance(taskId, instanceId);
-    await clearMessage(job);
-    throw new StillRunning(now + getWorkerConfig().poll_interval, "remote");
-  }
+  if (message !== null) return { kind: "message", instanceId, grants, message };
 
   const read = await readRemoteWithRetries(() => readAiInstance(instanceId));
   if (!read.ok) {
@@ -2163,7 +2157,7 @@ async function stepOnCloudflare(pickup: CloudPickup): Promise<CloudStep> {
   }
   if (reading.status === "complete") {
     const output = aigcMessageOf(reading.output, taskId, instanceId);
-    if (output !== null && output.status !== "instance_error") return { kind: "message", instanceId, grants, message: output };
+    if (output !== null) return { kind: "message", instanceId, grants, message: output };
     logger.error({ taskId, instanceId }, "ai_instance_output_unreadable");
     return { kind: "expired", instanceId, grants };
   }
