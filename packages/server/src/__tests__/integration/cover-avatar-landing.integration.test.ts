@@ -17,6 +17,12 @@
  * fast-check drives any interleaving of these through the real routes and
  * the pull loop's registration (`settleMeasuredUpload`) against the real
  * database, and after every step the two columns must equal the model.
+ *
+ * A cover that registers after its project was archived does not land (the
+ * archived project keeps its cover); registration still stands, and its
+ * outcome says why the cover did not land (`pictureNotLanded: "archived"`)
+ * so the worker can write it down. A cover a later choice superseded is not
+ * reported as archived.
  */
 
 import { describe, it, expect, beforeAll, afterAll, inject, vi } from "vitest";
@@ -301,5 +307,57 @@ describe.each(["cover", "avatar"] as const)("the %s ends at the last choice", (t
 describe("the avatar after a delete", () => {
   it("stays cleared when the upload pending at the delete registers", async () => {
     await runSteps("avatar", [{ kind: "ticket" }, { kind: "deleteAvatar" }, { kind: "register", pick: 0, finishDedup: false }]);
+  });
+});
+
+describe("a cover whose project was archived before it registered", () => {
+  /**
+   * Register an opened upload as the pull loop does.
+   * @param key - The upload's key.
+   * @returns The registration's outcome.
+   */
+  async function register(key: string): Promise<Record<string, unknown>> {
+    const result = await settleMeasuredUpload({
+      storageKey: key,
+      status: "done",
+      report: { storageKey: key, sha256: crypto.randomBytes(32).toString("hex"), sizeBytes: 4096, contentType: "image/jpeg", width: null, height: null },
+    });
+    return result.outcome as unknown as Record<string, unknown>;
+  }
+
+  it("registers without landing and says the project was archived", async () => {
+    const w = await seedWorld();
+    const answer = await ticket(w, "cover", crypto.randomBytes(32).toString("hex"));
+    expect(answer.status).toBe(201);
+    const before = await columns(w, "cover");
+    const projectService = await import("@server/modules/project/project.service.js");
+    await projectService.archive(w.projectId, w.userId);
+
+    const outcome = await register(answer.key!);
+
+    expect(outcome).toMatchObject({ status: "registered", pictureNotLanded: "archived" });
+    expect((await columns(w, "cover")).pointer).toBe(before.pointer);
+  });
+
+  it("does not call a cover superseded by a later choice archived", async () => {
+    const w = await seedWorld();
+    const first = await ticket(w, "cover", crypto.randomBytes(32).toString("hex"));
+    const second = await ticket(w, "cover", crypto.randomBytes(32).toString("hex"));
+    expect([first.status, second.status]).toEqual([201, 201]);
+
+    const outcome = await register(first.key!);
+
+    expect(outcome.status).toBe("registered");
+    expect(outcome.pictureNotLanded).not.toBe("archived");
+  });
+
+  it("says nothing about a cover that landed", async () => {
+    const w = await seedWorld();
+    const answer = await ticket(w, "cover", crypto.randomBytes(32).toString("hex"));
+
+    const outcome = await register(answer.key!);
+
+    expect(outcome.status).toBe("registered");
+    expect(outcome).not.toHaveProperty("pictureNotLanded");
   });
 });

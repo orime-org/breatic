@@ -3,7 +3,11 @@
 
 /**
  * `registerMeasured` logs a refusal at the level of whose fault it is: the
- * sender's own refusal is a warning, a failure on our side an error.
+ * sender's own refusal is a warning, a failure on our side an error. A cover
+ * that registered for a project archived before it landed is written down at
+ * info level (`upload_cover_not_landed_archived`, breatic#1532 design 4.6a):
+ * the upload stands, the project keeps its old cover, and this line is the
+ * only account of why.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -48,5 +52,25 @@ describe("registerMeasured logs a refusal", () => {
     );
     expect(h.info).not.toHaveBeenCalled();
     expect(h[level === "warn" ? "error" : "warn"]).not.toHaveBeenCalled();
+  });
+});
+
+describe("registerMeasured logs a cover that did not land", () => {
+  it("at info, when its project was archived before it registered", async () => {
+    h.settleMeasuredUpload.mockResolvedValue({ outcome: { status: "registered", pictureNotLanded: "archived" } });
+
+    await registerMeasured({ storageKey: KEY, status: "done" }, { instanceId: "up_1" });
+
+    expect(h.info).toHaveBeenCalledWith(expect.objectContaining({ key: KEY, instanceId: "up_1" }), "upload_cover_not_landed_archived");
+    expect(h.warn).not.toHaveBeenCalled();
+    expect(h.error).not.toHaveBeenCalled();
+  });
+
+  it("not at all, when the cover landed", async () => {
+    h.settleMeasuredUpload.mockResolvedValue({ outcome: { status: "registered" } });
+
+    await registerMeasured({ storageKey: KEY, status: "done" }, { instanceId: "up_1" });
+
+    expect(h.info).not.toHaveBeenCalledWith(expect.anything(), "upload_cover_not_landed_archived");
   });
 });
