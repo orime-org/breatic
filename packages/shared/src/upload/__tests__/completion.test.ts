@@ -89,7 +89,6 @@ describe("COMPLETION_KINDS / COMPLETION_STATUSES", () => {
         "failed",
         "cancelled",
         "expired",
-        "instance_error",
         "stopped",
         "refused",
         "progress",

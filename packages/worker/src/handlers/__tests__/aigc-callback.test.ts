@@ -582,16 +582,6 @@ describe("a task woken by its result message", () => {
     expect(h.terminateAiInstance.mock.invocationCallOrder[0]!).toBeGreaterThan(h.markFailed.mock.invocationCallOrder[0]!);
   });
 
-  it("restarts an instance that errored and waits on it, failing nothing", async () => {
-    const job = jobOf({ callbackMessage: resultMessage({ status: "instance_error", outputs: [] }) });
-
-    await expect(runTask(job, "lock")).rejects.toBeInstanceOf(DelayedError);
-
-    expect(h.restartAiInstance).toHaveBeenCalledExactlyOnceWith(AI_ID);
-    expect(h.markFailed).not.toHaveBeenCalled();
-    expect(job.moveToDelayed).toHaveBeenCalledOnce();
-  });
-
   it("handles a cost message that arrives before its result was handled: registers once and charges once, known plus found", async () => {
     await runTask(jobOf({ callbackMessage: costMessage() }), "lock");
 
