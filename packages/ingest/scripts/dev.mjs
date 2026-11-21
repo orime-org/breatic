@@ -18,6 +18,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 
+import { missingDevVars } from "./dev-vars.mjs";
 import { missingBindings } from "./wrangler-bindings.mjs";
 
 const HERE = process.cwd();
@@ -81,6 +82,29 @@ if (missing.length > 0) {
       ...missing.map((name) => `    ${name}`),
       "",
       "  Copy their blocks from wrangler.toml.template into the top level of wrangler.toml.",
+      "",
+      "  Everything else in `pnpm dev` is unaffected.",
+      "",
+    ].join("\n"),
+  );
+  process.exit(0);
+}
+
+// The same holds for a secret the template gained after `.dev.vars` was
+// copied: the Worker answers every request with 500 naming it.
+const DEV_VARS = join(HERE, ".dev.vars");
+const unset = missingDevVars(
+  readFileSync(join(HERE, ".dev.vars.template"), "utf8"),
+  existsSync(DEV_VARS) ? readFileSync(DEV_VARS, "utf8") : null,
+);
+if (unset.length > 0) {
+  process.stdout.write(
+    [
+      "",
+      `  ingest Worker: .dev.vars leaves ${String(unset.length)} name(s) from the template unset, so it is not starting:`,
+      ...unset.map((name) => `    ${name}`),
+      "",
+      "  Set each one in .dev.vars; .dev.vars.template says what it must match.",
       "",
       "  Everything else in `pnpm dev` is unaffected.",
       "",
