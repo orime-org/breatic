@@ -1,0 +1,184 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The keyed calls whose answer nobody reads (#1532).
+ *
+ * The ingest Worker answers `POST /page-reads` and `POST /media-reads` with an
+ * empty 202, and a call whose result is discarded must not read the body as
+ * JSON: doing so threw `Unexpected end of JSON input` and failed every Agent
+ * page and picture read. Each of these calls goes through `tellWorker`, which
+ * keeps the refusal handling of `askWorker` and never parses the body.
+ */
+
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { httpRequest } from '@shared/http/request.js';
+import { INGEST_FAILURE_HEADER } from '@shared/upload/ingest-failure.js';
+import { UploadHttpError, tellWorker } from '@shared/upload/ingest-client.js';
+import {
+  ackCompletionsAtIngest,
+  cancelMediaReadAtIngest,
+  cancelPageReadAtIngest,
+  restartWorkflowInstanceAtIngest,
+  startAigcAtIngest,
+  startFetchAtIngest,
+  startMediaReadAtIngest,
+  startPageReadAtIngest,
+  startUploadFinishAtIngest,
+  terminateWorkflowInstanceAtIngest,
+} from '@shared/upload/completion-client.js';
+
+vi.mock('@shared/http/request.js', () => ({ httpRequest: vi.fn() }));
+
+const mockedRequest = vi.mocked(httpRequest);
+
+const BASE = 'https://ingest.example.com';
+const SECRET = 'shared-secret';
+const DEADLINE = 4_102_444_800_000;
+const WAITER = { inbox: '00000000-0000-4000-8000-000000000001', key: 'turn-1' };
+
+/** Each call whose answer is discarded, invoked with a minimal valid request. */
+const calls: { name: string; run: () => Promise<unknown> }[] = [
+  {
+    name: 'startUploadFinishAtIngest',
+    run: () =>
+      startUploadFinishAtIngest(BASE, { uploadId: 'up-1', token: 'tok', parts: [] }, SECRET, {
+        coverKey: 'cover/1.jpg',
+        deadlineAt: DEADLINE,
+        limits: { uprightJpegQuality: 90, uprightMaxBytes: 1_000_000 },
+      }),
+  },
+  {
+    name: 'startFetchAtIngest',
+    run: () =>
+      startFetchAtIngest(BASE, SECRET, {
+        storageKey: 'k',
+        ticket: 't',
+        url: 'https://example.com/a.png',
+        deadlineAt: DEADLINE,
+      }),
+  },
+  {
+    name: 'startAigcAtIngest',
+    run: () =>
+      startAigcAtIngest(BASE, SECRET, {
+        taskId: 'task-1',
+        waiter: WAITER,
+        spec: {},
+        sealedKeys: 'sealed',
+        grants: [],
+        deadlineAt: DEADLINE,
+      }),
+  },
+  { name: 'restartWorkflowInstanceAtIngest', run: () => restartWorkflowInstanceAtIngest(BASE, SECRET, 'up_1') },
+  { name: 'terminateWorkflowInstanceAtIngest', run: () => terminateWorkflowInstanceAtIngest(BASE, SECRET, 'up_1') },
+  {
+    name: 'ackCompletionsAtIngest',
+    run: () => ackCompletionsAtIngest(BASE, SECRET, { outbox: 'completions', acks: [{ lease_id: 'l-1' }], retries: [] }),
+  },
+  {
+    name: 'startPageReadAtIngest',
+    run: () =>
+      startPageReadAtIngest(BASE, SECRET, {
+        urls: ['https://example.com/'],
+        deadlineAt: DEADLINE,
+        pageTimeoutMs: 1000,
+        settleMs: 0,
+        concurrency: 1,
+        maxBytes: 1000,
+        requestId: 'req-1',
+        waiter: WAITER,
+      }),
+  },
+  {
+    name: 'cancelPageReadAtIngest',
+    run: () => cancelPageReadAtIngest(BASE, SECRET, { requestId: 'req-1', deadlineAt: DEADLINE }),
+  },
+  {
+    name: 'startMediaReadAtIngest',
+    run: () =>
+      startMediaReadAtIngest(BASE, SECRET, {
+        requestId: 'req-1',
+        waiter: WAITER,
+        storageKey: 'k',
+        contentType: 'image/png',
+        deadlineAt: DEADLINE,
+      }),
+  },
+  {
+    name: 'cancelMediaReadAtIngest',
+    run: () => cancelMediaReadAtIngest(BASE, SECRET, { storageKey: 'k', requestId: 'req-1' }),
+  },
+];
+
+/** A reply with no body, as the Worker sends a 202 from a read start. */
+function empty(status: number): Response {
+  return new Response(null, { status });
+}
+
+/** A refusal naming `code` in the failure header. */
+function refused(status: number, code: string): Response {
+  return new Response('refused', { status, headers: { [INGEST_FAILURE_HEADER]: code } });
+}
+
+beforeEach(() => {
+  mockedRequest.mockReset();
+});
+
+describe('a call whose answer is discarded', () => {
+  describe.each(calls)('$name', ({ run }) => {
+    it.each([202, 200])('resolves on an empty %i reply', async (status) => {
+      mockedRequest.mockResolvedValueOnce(empty(status));
+
+      await run();
+    });
+
+    it('still rejects a refusal with its status and named code', async () => {
+      mockedRequest.mockResolvedValueOnce(refused(503, 'reader_not_started'));
+
+      const failure = await run().then(
+        () => null,
+        (err: unknown) => err,
+      );
+
+      expect(failure).toBeInstanceOf(UploadHttpError);
+      expect(failure).toMatchObject({ status: 503, code: 'reader_not_started' });
+    });
+  });
+});
+
+describe('tellWorker', () => {
+  const init = { method: 'POST', headers: { 'x-ingest-secret': SECRET } };
+
+  it('resolves on an empty 202', async () => {
+    mockedRequest.mockResolvedValueOnce(empty(202));
+
+    await expect(tellWorker(`${BASE}/page-reads`, init, { replaySafe: true })).resolves.toBeUndefined();
+  });
+
+  it('resolves on a 2xx with a JSON body, ignoring it', async () => {
+    mockedRequest.mockResolvedValueOnce(Response.json({ ok: true }));
+
+    await expect(tellWorker(`${BASE}/completions/ack`, init, { replaySafe: true })).resolves.toBeUndefined();
+  });
+
+  it('rejects a refusal with its status and named code', async () => {
+    mockedRequest.mockResolvedValueOnce(refused(409, 'store_failed'));
+
+    const failure = await tellWorker(`${BASE}/page-reads`, init, { replaySafe: true }).then(
+      () => null,
+      (err: unknown) => err,
+    );
+
+    expect(failure).toBeInstanceOf(UploadHttpError);
+    expect(failure).toMatchObject({ status: 409, code: 'store_failed' });
+  });
+
+  it('hands the transport the url, the request and the replay flag unchanged', async () => {
+    mockedRequest.mockResolvedValueOnce(empty(202));
+
+    await tellWorker(`${BASE}/page-reads`, init, { replaySafe: true });
+
+    expect(mockedRequest).toHaveBeenCalledWith(`${BASE}/page-reads`, init, expect.objectContaining({ replaySafe: true }));
+  });
+});
