@@ -26,7 +26,7 @@ import {
 import type { Env } from "@ingest/index.js";
 import { fromOurBackend } from "@ingest/backend-secret.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
-import { alreadyExists } from "@ingest/workflows/steps.js";
+import { createInstance } from "@ingest/workflows/steps.js";
 import { AIGC_RESTART_STEP, type AigcParams } from "@ingest/workflows/aigc-workflow.js";
 
 /** `/workflows/{id}`. */
@@ -161,26 +161,6 @@ export function createRefused(err: unknown, ctx: Record<string, unknown>): Respo
   return new Response("Could not start the work", { status: rateLimited ? 429 : 503 });
 }
 
-/**
- * Create one instance, an existing id counting as created.
- * @param workflow - The Workflow.
- * @param id - The id.
- * @param params - The params.
- * @returns Nothing, once it exists.
- * @throws {Error} When the platform refuses for any other reason.
- */
-export async function createOrFind<P>(
-  workflow: { createBatch(batch: { id: string; params: P }[]): Promise<unknown> },
-  id: string,
-  params: P,
-): Promise<void> {
-  try {
-    await workflow.createBatch([{ id, params }]);
-  } catch (err) {
-    if (!alreadyExists(err)) throw err;
-  }
-}
-
 /** What `POST /workflows/ft` carries beside the ticket. */
 interface FetchStartBody {
   url?: unknown;
@@ -232,7 +212,7 @@ export async function startFetchInstance(
     ...(typeof body.retentionMs === "number" && { retentionMs: body.retentionMs }),
   };
   try {
-    await createOrFind(env.FETCH_WORKFLOW, instanceId, params);
+    await createInstance(env.FETCH_WORKFLOW, instanceId, params);
   } catch (err) {
     return createRefused(err, { storageKey, instanceId });
   }
@@ -276,7 +256,7 @@ export async function startAigcInstance(request: Request, env: Env): Promise<Res
     ...(typeof retentionMs === "number" && { retentionMs }),
   };
   try {
-    await createOrFind(env.AIGC_WORKFLOW, instanceId, params);
+    await createInstance(env.AIGC_WORKFLOW, instanceId, params);
   } catch (err) {
     return createRefused(err, { taskId, instanceId });
   }

@@ -30,8 +30,7 @@ import { providerCallbackUrl, signProviderCallbackToken } from "@ingest/provider
 import { SOURCE_USER_AGENT } from "@ingest/source-request.js";
 import { finishStored } from "@ingest/stored-finish.js";
 import { writeStreamedObject } from "@ingest/stored-object.js";
-import { retention } from "@ingest/workflows/upload-finish-workflow.js";
-import { announceStep, createInstance, isAudio, type MessageBody } from "@ingest/workflows/steps.js";
+import { announceStep, createInstance, isAudio, retention, type MessageBody } from "@ingest/workflows/steps.js";
 
 /**
  * The step a failed instance restarts from: the provider's submit. Everything

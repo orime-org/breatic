@@ -47,12 +47,12 @@ import {
   WORKFLOW_ACTION_PATH,
   WORKFLOW_STATUS_PATH,
   actOnWorkflowInstance,
-  createOrFind,
   createRefused,
   readWorkflowInstance,
   startAigcInstance,
   startFetchInstance,
 } from "@ingest/workflows/routes.js";
+import { createInstance } from "@ingest/workflows/steps.js";
 import {
   MEDIA_READ_CANCEL_PATH,
   MEDIA_READ_PATH,
@@ -500,7 +500,7 @@ async function completeUpload(
   };
   const instanceId = await workflowInstanceId("up", session.storageKey);
   try {
-    await createOrFind(env.UPLOAD_FINISH_WORKFLOW, instanceId, params);
+    await createInstance(env.UPLOAD_FINISH_WORKFLOW, instanceId, params);
   } catch (err) {
     return createRefused(err, { storageKey: session.storageKey, instanceId });
   }

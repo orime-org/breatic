@@ -98,6 +98,16 @@ export async function announceStep(
   });
 }
 
+/**
+ * The retention a message is written with, when the task named one.
+ * @param params - The instance's params.
+ * @param params.retentionMs - The retention.
+ * @returns The field to spread.
+ */
+export function retention(params: { retentionMs?: number }): { retentionMs?: number } {
+  return params.retentionMs === undefined ? {} : { retentionMs: params.retentionMs };
+}
+
 /** A Workflow binding as this Worker uses it. */
 interface CreatesInstances<P> {
   createBatch(batch: { id: string; params: P }[]): Promise<unknown>;

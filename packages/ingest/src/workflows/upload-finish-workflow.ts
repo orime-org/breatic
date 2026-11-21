@@ -26,6 +26,7 @@ import {
   failedError,
   isAudio,
   refusedError,
+  retention,
   startPeaksStep,
   untilDeadline,
   type MessageBody,
@@ -139,16 +140,6 @@ export async function runUploadFinish(
     });
   }
   return last;
-}
-
-/**
- * The retention a message is written with, when the task named one.
- * @param params - The instance's params.
- * @param params.retentionMs - The retention.
- * @returns The field to spread.
- */
-export function retention(params: { retentionMs?: number }): { retentionMs?: number } {
-  return params.retentionMs === undefined ? {} : { retentionMs: params.retentionMs };
 }
 
 /** The up_ Workflow class wrangler binds as `UPLOAD_FINISH_WORKFLOW`. */

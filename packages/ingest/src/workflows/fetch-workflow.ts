@@ -24,11 +24,11 @@ import {
   failedError,
   isAudio,
   refusedError,
+  retention,
   startPeaksStep,
   untilDeadline,
   type MessageBody,
 } from "@ingest/workflows/steps.js";
-import { retention } from "@ingest/workflows/upload-finish-workflow.js";
 
 /** What the creator hands the instance. */
 export interface FetchParams {
