@@ -33,6 +33,10 @@ export async function registerMeasured(measured: MeasuredUpload, ctx: Record<str
   } else {
     logger.info({ key, ...ctx, status: result.outcome.status }, "upload_finished");
   }
+  if (result.outcome.status === "registered" && result.outcome.pictureNotLanded === "archived") {
+    // The upload stands and the archived project keeps its old cover; this line is the only account of why.
+    logger.info({ key, ...ctx }, "upload_cover_not_landed_archived");
+  }
   return result;
 }
 
