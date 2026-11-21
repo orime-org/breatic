@@ -9,7 +9,8 @@
  * its final check: `final_check_lead_ms` before the container path's deadline, which includes the grace for the last
  * report (`deadlineAt + 2 × poll_interval_ms`). Woken, it reads the report once; a job still running at or after
  * the final check is rechecked every poll interval. A container that refused to start (503) sends no message, so
- * that wait is local and comes back after one poll interval.
+ * that wait is local and comes back after one poll interval. The submit carries `completion_retention_ms`, so the
+ * job's messages expire in the outbox like every other source's when nobody acknowledges them (design 4.1).
  */
 
 import type * as sharedModule from "@breatic/shared";
@@ -29,12 +30,14 @@ const h = vi.hoisted(() => ({
 /** One poll interval, the same in both config files so the case does not depend on which one the code reads. */
 const POLL = 1_000;
 const LEAD = 60_000;
+/** How long the ingest Worker keeps a completion message nobody acknowledged. */
+const RETENTION = 604_800_000;
 
 vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<typeof coreModule>()),
   env: { INGEST_BASE_URL: "https://ingest.test", INGEST_SHARED_SECRET: "s", CREDIT_MULTIPLIER: 1 },
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-  getWorkerConfig: () => ({ poll_interval: POLL, lock_duration_ms: 30_000 }),
+  getWorkerConfig: () => ({ poll_interval: POLL, lock_duration_ms: 30_000, completion_retention_ms: RETENTION }),
   getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD, cost_wait_grace_ms: 120_000 }),
   getMiniToolsConfig: () => ({
     poll_interval_ms: POLL,
@@ -108,6 +111,15 @@ describe("a container mini-tool waiting on its job", () => {
 
     expect(h.submitMiniToolJob).toHaveBeenCalledOnce();
     expect(h.submitMiniToolJob.mock.calls[0]![2]).toMatchObject({ waiter: WAITER });
+  });
+
+  it("submits the job with the completion retention, so its messages expire when nobody takes them", async () => {
+    h.readMiniToolJob.mockResolvedValueOnce(null);
+    h.submitMiniToolJob.mockResolvedValueOnce({ state: "starting" });
+
+    await runContainerJob(CUT, "cut", INPUT).catch(() => undefined);
+
+    expect(h.submitMiniToolJob.mock.calls[0]![2]).toMatchObject({ retentionMs: RETENTION });
   });
 
   it("sleeps an accepted job as a remote wait until the final check before its deadline and grace", async () => {

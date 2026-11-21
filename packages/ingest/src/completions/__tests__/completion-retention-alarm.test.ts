@@ -14,13 +14,21 @@
  * than the retention it was written with. This complements the
  * `sweepExpired` RPC case in completion-outbox.test.ts.
  *
+ * A server inbox expiring is the normal end of a process that exited. The
+ * shared outbox (`completions`) is pulled by the worker service; a message it
+ * still holds at expiry is one the worker never took, so deleting it is
+ * reported at error level through `noteFailure`
+ * (`ingest_completion_expired_unacked`, with the count), which logs it and
+ * sends it to Sentry.
+ *
  * Writes go through `append(dedupeKey, body, retentionMs)`.
  */
 
 import { env, createExecutionContext, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import worker from "@ingest/index.js";
+import { SHARED_COMPLETION_OUTBOX } from "@shared/upload/completion-waiter.js";
 
 /** The outbox RPC surface a source writes through, with the retention it passes. */
 interface OutboxRpc {
@@ -130,5 +138,46 @@ describe("retention by alarm", () => {
     const alarm = await runInDurableObject(stub, (_instance, state) => state.storage.getAlarm());
     expect(alarm).not.toBeNull();
     await expect(pulledBodies(name)).resolves.toEqual([body(2)]);
+  });
+});
+
+describe("expiry of unacknowledged messages", () => {
+  let logged: MockInstance<typeof console.error>;
+
+  beforeEach(() => {
+    logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  /**
+   * The noteFailure lines for expired, unacknowledged messages.
+   * @returns Each line's context.
+   */
+  function expiredReports(): unknown[] {
+    return logged.mock.calls.filter(([label]) => label === "ingest_completion_expired_unacked").map(([, ctx]) => ctx);
+  }
+
+  it("reports deleting messages the worker never took from the shared outbox, with their count", async () => {
+    const stub = stubFor(SHARED_COMPLETION_OUTBOX);
+    const run = crypto.randomUUID();
+    await (stub as unknown as OutboxRpc).append(`src-${run}:1`, body(1), 200);
+    await (stub as unknown as OutboxRpc).append(`src-${run}:2`, body(2), 200);
+    await sleep(400);
+
+    await runDurableObjectAlarm(stub);
+
+    const reports = expiredReports();
+    expect(reports.length).toBeGreaterThan(0);
+    const counted = reports.reduce<number>((sum, ctx) => sum + ((ctx as { count?: number }).count ?? 0), 0);
+    expect(counted).toBeGreaterThanOrEqual(2);
+  });
+
+  it("reports nothing when a server inbox's messages expire", async () => {
+    const stub = stubFor(freshInbox());
+    await (stub as unknown as OutboxRpc).append("src-a:1", body(1), 200);
+    await sleep(400);
+
+    await runDurableObjectAlarm(stub);
+
+    expect(expiredReports()).toEqual([]);
   });
 });
