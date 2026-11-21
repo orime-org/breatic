@@ -3,12 +3,13 @@
 
 /**
  * Upload a cropped picture — a project cover or a studio avatar — as an
- * ordinary asset, and hand back the ledger row it landed on.
+ * ordinary asset.
  *
  * It is the same pipeline every asset takes (hash → ticket → the ingest
  * Worker, or nothing at all on a dedup hit), so the picture counts toward
- * storage and dedups like anything else. Pointing the project or the studio at
- * the row is the caller's next call.
+ * storage and dedups like anything else. The backend points the project or the
+ * studio at the picture when the upload registers (#1532 design 4.6a), so the
+ * caller has nothing further to call.
  */
 
 import { ApiException } from '@web/data/api/types';
@@ -25,7 +26,7 @@ export type PictureFailure = Exclude<UploadFailureReason, 'transfer'>;
 
 /**
  * Reduce whatever a picture upload threw to what the person is told.
- * @param err - What the upload or the pointer call threw.
+ * @param err - What the upload threw.
  * @returns The failure to show.
  */
 export function pictureFailureOf(err: unknown): PictureFailure {
@@ -53,11 +54,11 @@ export interface PictureMessageKeys {
 /**
  * The sentence a failed cover or avatar upload shows in its crop dialog.
  *
- * A refusal the server wrote — pointing at the uploaded row was not allowed —
- * is shown as written. A full account and any other failure read in the
+ * A refusal that carries the server's own sentence is shown as written. A
+ * full account and any other failure read in the
  * caller's own sentences, since they name the picture; a refused format and an
  * unhashable file are the same sentence for both pictures.
- * @param err - What the upload or the pointer call threw.
+ * @param err - What the upload threw.
  * @param t - The translator.
  * @param keys - The caller's message keys, written out so every key in use is
  *   spelled somewhere a reader of the catalogs can find it.
@@ -81,21 +82,20 @@ const EXTENSION: Readonly<Record<string, string>> = {
 };
 
 /**
- * Upload the picture and resolve the ledger row it landed on.
+ * Upload the picture.
  * @param picture - The encoded crop.
  * @param context - Where it lands and what it is for.
  * @param upload - The upload; tests pass a stand-in.
- * @returns The asset id to point the project or the studio at.
+ * @returns Nothing, once the upload has registered.
  * @throws {UploadFailedError} When the upload fails.
  */
 export async function uploadPicture(
   picture: Blob,
   context: UploadContext,
   upload: typeof uploadMedia = uploadMedia,
-): Promise<string> {
+): Promise<void> {
   const file = new File([picture], `picture.${EXTENSION[picture.type] ?? 'png'}`, {
     type: picture.type,
   });
-  const { assetId } = await upload(file, context);
-  return assetId;
+  await upload(file, context);
 }
