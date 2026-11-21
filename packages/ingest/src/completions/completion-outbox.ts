@@ -16,12 +16,21 @@
  *
  * A message nobody will pull any more (the inbox of a server process that has
  * exited) is deleted once it is older than the retention its source wrote it
- * with; an alarm does that without anyone calling in.
+ * with; an alarm does that without anyone calling in, and reports a message
+ * the shared outbox lost that way.
  */
 
 import { DurableObject } from "cloudflare:workers";
 
 import type { LeasedCompletion } from "@shared/upload/completion.js";
+import { SHARED_COMPLETION_OUTBOX } from "@shared/upload/completion-waiter.js";
+
+import { noteFailure } from "@ingest/error-monitoring.js";
+
+/** The bindings the outbox reads: its own namespace, to recognise the shared outbox. */
+interface OutboxEnv {
+  COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
+}
 
 /** One acknowledged lease, or a lease to put back after a delay. */
 export interface CompletionAcks {
@@ -49,7 +58,7 @@ interface MessageRow extends Record<string, SqlStorageValue> {
  * database: `messages(seq, dedupe_key UNIQUE, body, created_at, lease_id,
  * lease_until, attempts, expires_at)`.
  */
-export class CompletionOutbox extends DurableObject<Record<string, never>> {
+export class CompletionOutbox extends DurableObject<OutboxEnv> {
   /** Pulls waiting for a message; each is woken when one is appended. */
   private readonly waiters = new Set<() => void>();
 
@@ -58,7 +67,7 @@ export class CompletionOutbox extends DurableObject<Record<string, never>> {
    * @param ctx - The object's state.
    * @param env - The Worker's bindings.
    */
-  constructor(ctx: DurableObjectState, env: Record<string, never>) {
+  constructor(ctx: DurableObjectState, env: OutboxEnv) {
     super(ctx, env);
     ctx.storage.sql.exec(
       `CREATE TABLE IF NOT EXISTS messages (
@@ -80,7 +89,7 @@ export class CompletionOutbox extends DurableObject<Record<string, never>> {
    * @param dedupeKey - The source and its write sequence.
    * @param body - The message body.
    * @param retentionMs - How long the message is kept if nobody acknowledges
-   *   it; without one it is kept until it is acknowledged or swept.
+   *   it; without one it is kept until it is acknowledged.
    * @returns Nothing, once the message is stored.
    */
   async append(dedupeKey: string, body: unknown, retentionMs?: number): Promise<void> {
@@ -137,23 +146,32 @@ export class CompletionOutbox extends DurableObject<Record<string, never>> {
   }
 
   /**
-   * Delete every message older than a retention.
-   * @param retentionMs - The retention.
-   * @returns How many were deleted.
-   */
-  async sweepExpired(retentionMs: number): Promise<number> {
-    return this.ctx.storage.sql.exec("DELETE FROM messages WHERE created_at <= ?", Date.now() - retentionMs)
-      .rowsWritten;
-  }
-
-  /**
    * Delete the messages past their own retention, then set the alarm for the
-   * next one.
+   * next one. A server inbox expiring is the normal end of a process that
+   * exited; the shared outbox still holding a message at expiry means the
+   * worker service never took it, which is reported.
    * @returns Nothing.
    */
   override async alarm(): Promise<void> {
-    this.ctx.storage.sql.exec("DELETE FROM messages WHERE expires_at IS NOT NULL AND expires_at <= ?", Date.now());
+    const now = Date.now();
+    const count = this.ctx.storage.sql
+      .exec<{ count: number }>("SELECT COUNT(*) AS count FROM messages WHERE expires_at IS NOT NULL AND expires_at <= ?", now)
+      .one().count;
+    if (count > 0) {
+      this.ctx.storage.sql.exec("DELETE FROM messages WHERE expires_at IS NOT NULL AND expires_at <= ?", now);
+      if (this.isSharedOutbox()) noteFailure("ingest_completion_expired_unacked", { count });
+    }
     await this.armAlarm();
+  }
+
+  /**
+   * Whether this object is the shared outbox the worker service pulls. The
+   * object's own name is not readable inside it on every runtime, so its id is
+   * compared with the shared outbox's.
+   * @returns True for the shared outbox.
+   */
+  private isSharedOutbox(): boolean {
+    return this.ctx.id.equals(this.env.COMPLETIONS.idFromName(SHARED_COMPLETION_OUTBOX));
   }
 
   /**
