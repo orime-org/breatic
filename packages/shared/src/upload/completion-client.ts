@@ -21,6 +21,7 @@ import type { CompletionWaiter } from "@shared/upload/completion-waiter.js";
 import {
   UploadHttpError,
   askWorker,
+  tellWorker,
   type HeldUpload,
   type IngestRun,
   type StoredMediaRead,
@@ -52,7 +53,7 @@ export async function startUploadFinishAtIngest(
   secret: string,
   run: IngestRun & { deferMediaRead?: boolean; retentionMs?: number },
 ): Promise<void> {
-  await askWorker<unknown>(
+  await tellWorker(
     `${baseUrl}/uploads/${held.uploadId}/complete`,
     {
       method: "POST",
@@ -95,7 +96,7 @@ export interface FetchStart {
  */
 export async function startFetchAtIngest(baseUrl: string, secret: string, request: FetchStart): Promise<void> {
   const { ticket, storageKey: _named, ...body } = request;
-  await askWorker<unknown>(
+  await tellWorker(
     `${baseUrl}/workflows/ft`,
     { method: "POST", headers: { ...keyed(secret), "x-upload-ticket": ticket }, body: JSON.stringify(body) },
     { replaySafe: true },
@@ -122,7 +123,7 @@ export interface AigcStart {
  * @throws {UploadHttpError} When the platform refused the create.
  */
 export async function startAigcAtIngest(baseUrl: string, secret: string, request: AigcStart): Promise<void> {
-  await askWorker<unknown>(
+  await tellWorker(
     `${baseUrl}/workflows/ai`,
     { method: "POST", headers: keyed(secret), body: JSON.stringify(request) },
     { replaySafe: true },
@@ -178,7 +179,7 @@ export async function readWorkflowInstanceAtIngest(
  */
 export async function restartWorkflowInstanceAtIngest(baseUrl: string, secret: string, instanceId: string): Promise<boolean> {
   try {
-    await askWorker<unknown>(`${baseUrl}/workflows/${instanceId}/restart`, { method: "POST", headers: keyed(secret) }, { replaySafe: true });
+    await tellWorker(`${baseUrl}/workflows/${instanceId}/restart`, { method: "POST", headers: keyed(secret) }, { replaySafe: true });
     return true;
   } catch (err) {
     if (err instanceof UploadHttpError && err.status === 409) return false;
@@ -195,7 +196,7 @@ export async function restartWorkflowInstanceAtIngest(baseUrl: string, secret: s
  * @throws {UploadHttpError} When the route failed.
  */
 export async function terminateWorkflowInstanceAtIngest(baseUrl: string, secret: string, instanceId: string): Promise<void> {
-  await askWorker<unknown>(`${baseUrl}/workflows/${instanceId}/terminate`, { method: "POST", headers: keyed(secret) }, { replaySafe: true });
+  await tellWorker(`${baseUrl}/workflows/${instanceId}/terminate`, { method: "POST", headers: keyed(secret) }, { replaySafe: true });
 }
 
 /** What a pull answers. */
@@ -236,7 +237,7 @@ export async function pullCompletionsAtIngest(
  * @throws {UploadHttpError} When the route failed.
  */
 export async function ackCompletionsAtIngest(baseUrl: string, secret: string, request: CompletionAckRequest): Promise<void> {
-  await askWorker<unknown>(
+  await tellWorker(
     `${baseUrl}/completions/ack`,
     { method: "POST", headers: keyed(secret), body: JSON.stringify(request) },
     { replaySafe: true },
@@ -299,7 +300,7 @@ export async function startPageReadAtIngest(
   request: ReadPagesRequest & { requestId: string; waiter: CompletionWaiter; retentionMs?: number },
   signal?: AbortSignal,
 ): Promise<void> {
-  await askWorker<unknown>(
+  await tellWorker(
     `${baseUrl}/page-reads`,
     { method: "POST", headers: keyed(secret), body: JSON.stringify(request), ...(signal !== undefined && { signal }) },
     // The request id names the reader: a repeat meets the first one.
@@ -345,7 +346,7 @@ export async function cancelPageReadAtIngest(
   secret: string,
   request: { requestId: string; deadlineAt?: number },
 ): Promise<void> {
-  await askWorker<unknown>(
+  await tellWorker(
     `${baseUrl}/page-reads/${encodeURIComponent(request.requestId)}/cancel`,
     {
       method: "POST",
@@ -386,7 +387,7 @@ export async function startMediaReadAtIngest(
   },
   signal?: AbortSignal,
 ): Promise<void> {
-  await askWorker<unknown>(
+  await tellWorker(
     `${baseUrl}/media-reads`,
     { method: "POST", headers: keyed(secret), body: JSON.stringify(request), ...(signal !== undefined && { signal }) },
     { replaySafe: true },
@@ -433,7 +434,7 @@ export async function cancelMediaReadAtIngest(
   secret: string,
   request: { storageKey: string; requestId: string; deadlineAt?: number },
 ): Promise<void> {
-  await askWorker<unknown>(
+  await tellWorker(
     `${baseUrl}/media-reads/${encodeURIComponent(request.requestId)}/cancel`,
     {
       method: "POST",

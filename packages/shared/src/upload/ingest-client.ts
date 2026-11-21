@@ -493,36 +493,37 @@ export async function readStoredMediaAtIngest(
   };
 }
 
+/** What only the caller knows about one delivery to the Worker. */
+interface WorkerDelivery {
+  /**
+   * Whether sending this again produces no second side effect. The test is
+   * whether the request names the upload it writes into: a part and a
+   * completion do, and opening one does not.
+   */
+  replaySafe: boolean;
+  /**
+   * How long the call may run: the task's deadline as a signal with the time
+   * left (joined with the caller's stop signal, when it has one), or, for a
+   * call no deadline reaches, a timeout alone.
+   */
+  bound?: PartBound | { timeoutMs: number };
+  /** How long a delivery may go without a byte moving, in a page. */
+  idleTimeoutMs?: number;
+}
+
 /**
- * Send one request to the Worker and read what it answered.
+ * Send one request to the Worker and hand back its accepted answer.
  *
  * The endpoints differ in where they point, what they carry, how long one
  * delivery may take, and whether sending it again costs anything; a non-2xx
  * being the Worker's refusal rather than weather is the same for all of them.
- * They all answer flat, so what comes back is read directly.
  * @param url - The endpoint.
  * @param init - Method, headers and body.
  * @param options - What only the caller knows about this delivery.
- * @param options.bound - How long the call may run: the task's deadline as a
- *   signal with the time left (joined with the caller's stop signal, when it
- *   has one), or, for a call no deadline reaches, a timeout alone.
- * @param options.idleTimeoutMs - How long a delivery may go without a byte
- *   moving, in a page.
- * @param options.replaySafe - Whether sending this again produces no second
- *   side effect. The test is whether the request names the upload it writes
- *   into: a part and a completion do, and opening one does not.
- * @returns The parsed answer.
+ * @returns The 2xx response, its body unread.
  * @throws {UploadHttpError} When the Worker refuses.
  */
-export async function askWorker<T>(
-  url: string,
-  init: RequestInit,
-  options: {
-    replaySafe: boolean;
-    bound?: PartBound | { timeoutMs: number };
-    idleTimeoutMs?: number;
-  },
-): Promise<T> {
+async function sendToWorker(url: string, init: RequestInit, options: WorkerDelivery): Promise<Response> {
   const { replaySafe, bound, idleTimeoutMs } = options;
   const res = await httpRequest(
     url,
@@ -539,7 +540,35 @@ export async function askWorker<T>(
       readIngestFailureCode(res.headers.get(INGEST_FAILURE_HEADER)),
     );
   }
+  return res;
+}
+
+/**
+ * Send one request to the Worker and read the JSON it answered.
+ * @param url - The endpoint.
+ * @param init - Method, headers and body.
+ * @param options - What only the caller knows about this delivery.
+ * @returns The parsed answer.
+ * @throws {UploadHttpError} When the Worker refuses.
+ */
+export async function askWorker<T>(url: string, init: RequestInit, options: WorkerDelivery): Promise<T> {
+  const res = await sendToWorker(url, init, options);
   return (await res.json()) as T;
+}
+
+/**
+ * Send one request to the Worker whose answer carries nothing to read: the
+ * starts of page and media reads answer 202 with no body, so reading one as
+ * JSON would fail the call that the Worker accepted.
+ * @param url - The endpoint.
+ * @param init - Method, headers and body.
+ * @param options - What only the caller knows about this delivery.
+ * @returns Nothing, once the Worker accepted it.
+ * @throws {UploadHttpError} When the Worker refuses.
+ */
+export async function tellWorker(url: string, init: RequestInit, options: WorkerDelivery): Promise<void> {
+  const res = await sendToWorker(url, init, options);
+  await res.body?.cancel();
 }
 
 /**
