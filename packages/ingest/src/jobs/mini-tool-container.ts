@@ -249,12 +249,6 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
   }
 
   /**
-   * The job's deadline.
-   * @param payload - Which start the deadline was set for.
-   * @param payload.attemptId - That start.
-   * @returns Nothing.
-   */
-  /**
    * Try a completion message whose write failed again.
    * @returns Nothing.
    */
@@ -263,6 +257,12 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
     if (!settled) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
   }
 
+  /**
+   * The job's deadline.
+   * @param payload - Which start the deadline was set for.
+   * @param payload.attemptId - That start.
+   * @returns Nothing.
+   */
   async expireJob(payload: { attemptId: string }): Promise<void> {
     await this.apply({ type: "expired", attemptId: payload.attemptId });
   }
@@ -317,10 +317,6 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
   }
 
   /**
-   * The stored job.
-   * @returns It, or null.
-   */
-  /**
    * Tell the job's waiter how it ended (#1532 design 4.5); a write that fails
    * is tried again on a schedule.
    * @param record - The ended job.
@@ -347,6 +343,10 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
     if (!written) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
   }
 
+  /**
+   * The stored job.
+   * @returns It, or null.
+   */
   private async load(): Promise<JobRecord | null> {
     return (await this.ctx.storage.get<JobRecord>(RECORD)) ?? null;
   }

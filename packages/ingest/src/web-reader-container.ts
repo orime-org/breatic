@@ -203,11 +203,6 @@ export class WebReaderContainer extends Container<Pick<CompletionsEnv, "COMPLETI
   }
 
   /**
-   * End the read and wait for it to wrap up: the caller has gone. With no
-   * read in progress, destroy the instance outright.
-   * @returns Nothing.
-   */
-  /**
    * End a cancelled request's read and destroy its container at once, without
    * waiting for a start still under way to settle.
    * @returns Nothing.
@@ -217,6 +212,11 @@ export class WebReaderContainer extends Container<Pick<CompletionsEnv, "COMPLETI
     await this.destroyOnce();
   }
 
+  /**
+   * End the read and wait for it to wrap up: the caller has gone. With no
+   * read in progress, destroy the instance outright.
+   * @returns Nothing.
+   */
   async stop(): Promise<void> {
     await this.endAndWrapUp(new Error("the caller stopped the read"));
   }
