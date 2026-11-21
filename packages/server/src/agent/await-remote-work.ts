@@ -6,8 +6,11 @@
  * design 4.4, 5.7 F6, 5.9 F8): a page or media read request, or a saved
  * link's ft_ instance. The turn waits on its process inbox for the work's
  * message; with none by the final check, `final_check_lead_ms` before the
+ * deadline but never more than half the time from the call's start to the
  * deadline, it checks the work itself once (a failed check is tried again
  * twice), rechecking every `poll_interval` while it runs, until the deadline.
+ * Without that cap a read whose deadline is shorter than the lead (web_fetch's
+ * 90 s) would be past its final check from the start and check every poll.
  * A stopped turn stops the work.
  */
 
@@ -68,10 +71,12 @@ export async function awaitRemoteWork<T>(opts: {
   signal?: AbortSignal;
 }): Promise<T> {
   const { wait, deadlineAt, signal } = opts;
+  const startedAt = Date.now();
   try {
     while (true) {
       const now = Date.now();
-      const finalCheck = deadlineAt - getNodeTaskConfig().final_check_lead_ms;
+      const lead = Math.min(getNodeTaskConfig().final_check_lead_ms, (deadlineAt - startedAt) / 2);
+      const finalCheck = deadlineAt - lead;
       const until = now >= finalCheck ? Math.min(deadlineAt, now + getWorkerConfig().poll_interval) : finalCheck;
       const body = await wait.next(until, signal);
       if (body !== null && body !== undefined) {
