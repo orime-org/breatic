@@ -206,6 +206,13 @@ export type IngestReportOutcome = IngestSideEffects &
        * row is read later.
        */
       ownRow: boolean;
+      /**
+       * Why a cover this upload registered did not land: its project was
+       * archived before it registered, so the project keeps its old cover.
+       * Absent when the cover landed, a later choice replaced it, or the
+       * upload is not a cover.
+       */
+      pictureNotLanded?: "archived";
     } & RegisteredMedia)
   | ({
       status: "already_registered";
@@ -678,6 +685,7 @@ async function announceUploadTerminal(terminal: UploadTerminal, sideEffects: Ing
     durationSeconds: asset.durationSeconds,
     mimeType: asset.mimeType,
     sizeBytes: asset.sizeBytes,
+    ...(terminal.pictureNotLanded !== undefined && { pictureNotLanded: terminal.pictureNotLanded }),
     ...sideEffects,
     ...scene,
     ...(countsPublishFailed && { countsPublishFailed }),

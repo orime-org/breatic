@@ -12,7 +12,13 @@ export type UploadTerminalIntent = { kind: "completed"; assetId: string } | { ki
 
 /** Only a committed terminal can authorize a corresponding node announcement. */
 export type UploadTerminal =
-  | { state: "consumed"; grant: UploadGrant; newlyConsumed: boolean }
+  | {
+      state: "consumed";
+      grant: UploadGrant;
+      newlyConsumed: boolean;
+      /** Set when this commit registered a cover its project, archived first, did not take. */
+      pictureNotLanded?: "archived";
+    }
   | { state: "void"; grant: UploadGrant };
 
 /**
@@ -70,10 +76,10 @@ export async function settleUploadTerminal(storageKey: string, intent: UploadTer
     // A cover or an avatar lands, or stops being waited for, in this same
     // commit, so a page told the upload completed finds its target changed.
     if (committed.consumedAt !== null) {
-      if (isPictureLanding(committed.landing) && committed.assetId !== null) {
-        await landPicture(committed, committed.assetId, tx);
-      }
-      return { state: "consumed", grant: committed, newlyConsumed: true };
+      const notLanded = isPictureLanding(committed.landing) && committed.assetId !== null
+        ? await landPicture(committed, committed.assetId, tx)
+        : null;
+      return { state: "consumed", grant: committed, newlyConsumed: true, ...(notLanded !== null && { pictureNotLanded: notLanded }) };
     }
     if (committed.voidedAt !== null) {
       if (isPictureLanding(committed.landing)) await releasePendingPicture(committed, tx);

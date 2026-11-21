@@ -68,24 +68,27 @@ export async function markPendingPicture(landing: PictureLanding, storageKey: st
 /**
  * Point the target at a newly registered picture while it still waits for
  * this upload, in the transaction that consumes the grant. An archived
- * project keeps its cover.
+ * project keeps its cover, and says so: the registration stands, and the
+ * caller writes down why the cover did not land (design 4.6a).
  * @param grant - The upload's grant, whose landing is a cover or an avatar.
  * @param assetId - The row the upload registered as.
  * @param tx - The registering transaction.
- * @returns True when the target was pointed at the picture.
+ * @returns `archived` when the cover did not land because its project was
+ *   archived; otherwise null, whether it landed or a later choice replaced it.
  * @throws {Error} When the database rejects the write.
  */
-export async function landPicture(grant: UploadGrant, assetId: string, tx: DbTx): Promise<boolean> {
+export async function landPicture(grant: UploadGrant, assetId: string, tx: DbTx): Promise<"archived" | null> {
   const landing = grant.landing;
-  if (landing?.kind !== "project_cover" && landing?.kind !== "studio_avatar") return false;
+  if (landing?.kind !== "project_cover" && landing?.kind !== "studio_avatar") return null;
   const asset = await assetRepo.findLiveInStudio(grant.studioId, assetId, tx);
-  if (asset === null || asset.kind !== "image") return false;
+  if (asset === null || asset.kind !== "image") return null;
   if (landing.kind === "studio_avatar") {
-    return studioRepo.landAvatar(landing.studioId, grant.storageKey, asset.fileUrl, tx);
+    await studioRepo.landAvatar(landing.studioId, grant.storageKey, asset.fileUrl, tx);
+    return null;
   }
   const landed = await projectRepo.landCover(landing.projectId, grant.storageKey, asset.fileUrl, tx);
-  if (landed) await projectEditsRepo.touchProjectEdit(landing.projectId, tx);
-  return landed;
+  if (landed === "landed") await projectEditsRepo.touchProjectEdit(landing.projectId, tx);
+  return landed === "archived" ? "archived" : null;
 }
 
 /**

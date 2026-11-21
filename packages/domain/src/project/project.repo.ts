@@ -777,9 +777,16 @@ export async function markCoverPending(id: string, storageKey: string, tx: DbTx)
  * @param storageKey - The registering upload's key.
  * @param url - The registered picture's address.
  * @param tx - The registering transaction.
- * @returns True when the cover was written.
+ * @returns `landed` when the cover was written; `archived` when the project
+ *   still waits for this upload but was archived first; `not_waiting` when a
+ *   later choice replaced the wait or the project is gone.
  */
-export async function landCover(id: string, storageKey: string, url: string, tx: DbTx): Promise<boolean> {
+export async function landCover(
+  id: string,
+  storageKey: string,
+  url: string,
+  tx: DbTx,
+): Promise<"landed" | "archived" | "not_waiting"> {
   const rows = await tx
     .update(projects)
     .set({ thumbnailUrl: url, coverPendingKey: null, updatedAt: new Date() })
@@ -790,7 +797,17 @@ export async function landCover(id: string, storageKey: string, url: string, tx:
       isNull(projects.archivedAt),
     ))
     .returning({ id: projects.id });
-  return rows.length > 0;
+  if (rows.length > 0) return "landed";
+  const [archived] = await tx
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(
+      eq(projects.id, id),
+      eq(projects.coverPendingKey, storageKey),
+      isNull(projects.deletedAt),
+      isNotNull(projects.archivedAt),
+    ));
+  return archived === undefined ? "not_waiting" : "archived";
 }
 
 /**
