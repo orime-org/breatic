@@ -38,12 +38,12 @@ export type RemoteRead<T> = { ok: true; value: T } | { ok: false; err: unknown }
  * after a short delay.
  * @param read - The read.
  * @param options - How long to wait between tries.
- * @param options.retryDelayMs - The delay, in ms.
+ * @param options.retryDelayMs - The delay, in ms; `final_check_retry_delay_ms` by default.
  * @returns The value, or the last error.
  */
 export async function readRemoteWithRetries<T>(
   read: () => Promise<T>,
-  options: { retryDelayMs: number } = { retryDelayMs: 1_000 },
+  options: { retryDelayMs: number } = { retryDelayMs: getWorkerConfig().final_check_retry_delay_ms },
 ): Promise<RemoteRead<T>> {
   let last: unknown;
   for (let attempt = 0; attempt <= READ_RETRIES; attempt += 1) {

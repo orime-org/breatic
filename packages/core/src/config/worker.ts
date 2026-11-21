@@ -50,6 +50,8 @@ const workerConfigSchema = z.object({
   completion_retention_ms: z.number().int().positive().default(7 * 24 * 3_600_000),
   /** How long the ingest Worker keeps an Agent read request's result after it ends. */
   request_retention_ms: z.number().int().positive().default(3_600_000),
+  /** How long a final check waits before trying a failed status read again. */
+  final_check_retry_delay_ms: z.number().int().nonnegative().default(1_000),
   /** The sweep that settles charge requests still pending (inner#1617). */
   credit_charge_sweep: z
     .object({
