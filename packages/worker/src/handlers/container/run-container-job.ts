@@ -12,7 +12,7 @@
  * charged for the seconds the report says it used.
  */
 
-import { env, getMiniToolsConfig, logger } from "@breatic/core";
+import { env, getMiniToolsConfig, getWorkerConfig, logger } from "@breatic/core";
 import {
   containerCostUsd,
   createUsageRecorder,
@@ -176,6 +176,7 @@ async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJo
         ...(input.extraKeys !== undefined && { extra: input.extraKeys.map((storageKey) => ({ storageKey })) }),
         outputs: job.outputs,
         waiter: input.waiter,
+        retentionMs: getWorkerConfig().completion_retention_ms,
       }, bound);
     } catch (err) {
       // The container could not start and writes no message; the next

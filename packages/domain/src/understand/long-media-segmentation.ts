@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { randomUUID } from "node:crypto";
-import { env, getStorageAdapter, getUnderstandConfig, storageKey } from "@breatic/core";
+import { env, getStorageAdapter, getUnderstandConfig, getWorkerConfig, storageKey } from "@breatic/core";
 import {
   computeLongMediaInputsDigest,
   computeLongMediaJobRequestDigest,
@@ -145,7 +145,9 @@ export async function advanceLongMediaSegmentation(
   const jobResponse = await httpRequest(baseUrl, {
     method: "POST",
     headers,
-    body: JSON.stringify({ ...payload, requestDigest, waiter: input.waiter }),
+    // The retention travels outside the digest, like the waiter: it is how long the outbox keeps the job's
+    // unacknowledged messages, not part of the job.
+    body: JSON.stringify({ ...payload, requestDigest, waiter: input.waiter, retentionMs: getWorkerConfig().completion_retention_ms }),
   }, { replaySafe: true, timeoutMs: 10_000 });
   const job = await jsonResponse<LongMediaJobSnapshot>(jobResponse, "submit long-media job");
   input.signal?.throwIfAborted();
