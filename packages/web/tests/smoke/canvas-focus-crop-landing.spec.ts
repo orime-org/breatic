@@ -19,8 +19,7 @@
  *
  *   pnpm --filter @breatic/web test:smoke:all
  */
-import { randomInt, randomUUID } from 'node:crypto';
-import { crc32, deflateSync } from 'node:zlib';
+import { randomUUID } from 'node:crypto';
 
 import { expect, type BrowserContext, type Locator, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
@@ -29,6 +28,7 @@ import { CANVAS_SPACE, YJS_MANAGER, liveModuleUrl } from '../helpers/live-module
 import { seedNode } from '../helpers/mini-tool';
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
+import { anyColour, solidPng } from '../helpers/upload';
 import { roomForUploads } from '../helpers/upload-budget';
 
 /** Where the source picture is served from, by this spec. */
@@ -46,44 +46,6 @@ let spaceId = '';
 let host = '';
 /** The image node the crop is cut out of. */
 let source = '';
-
-/**
- * A 400×300 PNG of one colour.
- * @param rgb - The colour.
- * @returns Its bytes.
- */
-function solidPng(rgb: [number, number, number]): Buffer {
-  const width = 400;
-  const height = 300;
-  /**
-   * One PNG chunk.
-   * @param type - Its four-letter type.
-   * @param data - Its body.
-   * @returns The chunk with its length and CRC.
-   */
-  const chunk = (type: string, data: Buffer): Buffer => {
-    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
-    const out = Buffer.alloc(body.length + 8);
-    out.writeUInt32BE(data.length, 0);
-    body.copy(out, 4);
-    out.writeUInt32BE(crc32(body), body.length + 4);
-    return out;
-  };
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header[8] = 8; // bit depth
-  header[9] = 2; // RGB
-  const row = Buffer.alloc(1 + width * 3);
-  for (let x = 0; x < width; x += 1) row.set(rgb, 1 + x * 3);
-  const pixels = Buffer.concat(Array.from({ length: height }, () => row));
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(pixels)),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
-}
 
 /**
  * The crops the Space document holds in the host's pool.
@@ -175,7 +137,7 @@ async function showSpaceAgain(target: Page): Promise<void> {
 
 test.beforeEach(async ({ browser }) => {
   context = await browser.newContext({ viewport: { width: 1680, height: 950 } });
-  const picture = solidPng([randomInt(256), randomInt(256), randomInt(256)]);
+  const picture = solidPng(400, 300, anyColour());
   // On the context, so a page opened again later is served it too.
   await context.route('https://smoke-focus.test/**', (route) =>
     route.fulfill({

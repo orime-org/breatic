@@ -24,15 +24,7 @@ import { join } from 'node:path';
 import { expect, type Page, type Response } from 'playwright/test';
 import { test } from '../helpers/slot';
 
-import { hueOf, storedPicture, uniquePicture } from '../helpers/upload';
-
-/** A 64x64 red PNG — square, so the crop dialog opens on a valid selection. */
-const SQUARE_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAT0lEQVR42u3QMQEAAAgDoC251a3g' +
-    'LwQgOTmzUqlUKpVKpVKpVCqVSqVSqVQqlUqlUqlUKpVKpVKpVCqVSqVSqVQqlUqlUqlUKpVKpVLp' +
-    'W1o9WQABEUvpvgAAAABJRU5ErkJggg==',
-  'base64',
-);
+import { anyColour, hueOf, solidPng, storedPicture, uniquePhoto } from '../helpers/upload';
 
 /**
  * The avatar a studio points at, read from the server.
@@ -101,12 +93,13 @@ test('an avatar reaches storage and comes back as a fetchable URL @needs-storage
   const openUpload = page.getByTestId('avatar-upload-open');
   await expect(openUpload).toBeVisible({ timeout: 15_000 });
 
-  // Bytes of this run's own, so the upload is never a dedup of an earlier
-  // run's and the studio's avatar really changes.
+  // The crop re-encodes the pixels, so only a colour of this run's own keeps
+  // the upload from being a dedup of an earlier run's; square, so the crop
+  // dialog opens on a valid selection.
   await page.getByTestId('avatar-file-input').setInputFiles({
     name: 'avatar.png',
     mimeType: 'image/png',
-    buffer: uniquePicture(SQUARE_PNG),
+    buffer: solidPng(64, 64, anyColour()),
   });
 
   await expect(page.getByTestId('image-crop-dialog')).toBeVisible({
@@ -168,8 +161,7 @@ async function uploadAvatar(page: Page, file: { name: string; mimeType: string; 
 // at its EXIF orientation the sample is red above blue; the square crop keeps
 // both.
 test('an avatar cut from a phone photo is stored upright @needs-storage', async ({ page }) => {
-  const photo = uniquePicture(readFileSync(join(__dirname, '../fixtures/exif6-red-top.jpg')));
-  const url = await uploadAvatar(page, { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: photo });
+  const url = await uploadAvatar(page, { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: await uniquePhoto(page) });
   const stored = await storedPicture(page, url);
   expect(stored.orientation).toBe(1);
   expect([hueOf(stored.top), hueOf(stored.bottom)]).toEqual(['red', 'blue']);

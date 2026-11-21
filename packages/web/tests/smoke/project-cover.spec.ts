@@ -18,54 +18,11 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { deflateSync } from 'node:zlib';
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
-import { hueOf, storedPicture, uniquePicture } from '../helpers/upload';
-
-/**
- * A solid-colour PNG, built here so each run can use bytes of its own.
- * @param width - Pixel width.
- * @param height - Pixel height.
- * @param rgb - The colour.
- * @returns The PNG file.
- */
-function solidPng(width: number, height: number, rgb: [number, number, number]): Buffer {
-  const crcTable = Array.from({ length: 256 }, (_, n) => {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    return c >>> 0;
-  });
-  const crc = (buf: Buffer): number => {
-    let c = 0xffffffff;
-    for (const b of buf) c = crcTable[(c ^ b) & 0xff]! ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
-  };
-  const chunk = (type: string, data: Buffer): Buffer => {
-    const len = Buffer.alloc(4);
-    len.writeUInt32BE(data.length);
-    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-    const sum = Buffer.alloc(4);
-    sum.writeUInt32BE(crc(body));
-    return Buffer.concat([len, body, sum]);
-  };
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8;
-  ihdr[9] = 2;
-  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3)]);
-  for (let x = 0; x < width; x++) row.set(rgb, 1 + x * 3);
-  const raw = Buffer.concat(Array.from({ length: height }, () => row));
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(raw)),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
-}
+import { anyColour, hueOf, solidPng, storedPicture, uniquePhoto } from '../helpers/upload';
 
 /**
  * The slug of the studio a project lives in.
@@ -175,13 +132,13 @@ test('the owner uploads and replaces a project cover @needs-storage', async ({ p
   const card = page.getByTestId(`project-card-${projectId}`);
   await expect(card).toBeVisible({ timeout: 15_000 });
 
-  // Colours differ per run so the second upload is never a dedup of the first.
-  const seed = Date.now() % 200;
-  const first = await uploadCover(page, projectId, solidPng(640, 480, [seed, 90, 160]));
+  // The crop re-encodes the pixels, so only a colour of this run's own keeps
+  // each upload from being a dedup of an earlier one.
+  const first = await uploadCover(page, projectId, solidPng(640, 480, anyColour()));
   await expect(card.locator('img')).toHaveAttribute('src', first, { timeout: 15_000 });
   expect((await page.request.get(first)).status(), `GET ${first}`).toBe(200);
 
-  const second = await uploadCover(page, projectId, solidPng(480, 640, [30, seed, 60]));
+  const second = await uploadCover(page, projectId, solidPng(480, 640, anyColour()));
   expect(second).not.toBe(first);
   await expect(card.locator('img')).toHaveAttribute('src', second, { timeout: 15_000 });
 
@@ -198,8 +155,7 @@ test('a cover cut from a phone photo is stored upright @needs-storage', async ({
   await page.goto(`/studio/${slug}`);
   await expect(page.getByTestId(`project-card-${projectId}`)).toBeVisible({ timeout: 15_000 });
 
-  const photo = uniquePicture(readFileSync(join(__dirname, '../fixtures/exif6-red-top.jpg')));
-  const url = await uploadCover(page, projectId, photo, { name: 'photo.jpg', mimeType: 'image/jpeg' });
+  const url = await uploadCover(page, projectId, await uniquePhoto(page), { name: 'photo.jpg', mimeType: 'image/jpeg' });
   const stored = await storedPicture(page, url);
   expect(stored.orientation).toBe(1);
   expect([hueOf(stored.top), hueOf(stored.bottom)]).toEqual(['red', 'blue']);
