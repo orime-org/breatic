@@ -10,14 +10,15 @@
  * on a local resource (a refused container start, an instance that could not
  * be created, a full reading place) sleeps `poll_interval`, because no
  * completion message will come for it. `StillRunning` carries which kind it
- * is and keeps `resumeAt`. A failed status read is retried at most twice.
+ * is and keeps `resumeAt`. A failed status read is retried at most twice,
+ * `final_check_retry_delay_ms` (`config/worker.yaml`) apart.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@breatic/core", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-  getWorkerConfig: () => ({ poll_interval: 3_000 }),
+  getWorkerConfig: () => ({ poll_interval: 3_000, final_check_retry_delay_ms: 2_500 }),
   getNodeTaskConfig: () => ({
     default_budget_ms: 7_200_000,
     final_check_lead_ms: 60_000,
@@ -84,5 +85,24 @@ describe("readRemoteWithRetries", () => {
 
     expect(answer).toEqual({ ok: false, err: last });
     expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  describe("without options", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("waits the configured final_check_retry_delay_ms between tries", async () => {
+      vi.useFakeTimers();
+      const read = vi.fn().mockRejectedValueOnce(new Error("502")).mockResolvedValueOnce({ status: "running" });
+
+      const answer = readRemoteWithRetries(read);
+      await vi.advanceTimersByTimeAsync(2_499);
+      expect(read).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(read).toHaveBeenCalledTimes(2);
+
+      await expect(answer).resolves.toEqual({ ok: true, value: { status: "running" } });
+    });
   });
 });
