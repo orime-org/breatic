@@ -7,12 +7,11 @@
  *
  * A message stays until it is acknowledged; `completion_retention_ms` only
  * clears messages nobody will pull any more, such as those in the inbox of a
- * server process that has exited. That inbox gets no pull and no sweep call
+ * server process that has exited. That inbox gets no pull and no call
  * from anyone, so the outbox must clean it on its own: the retention travels
  * with the source's write (ingest-side values come in with our requests,
  * 4.4), and an alarm the outbox sets deletes each message once it is older
- * than the retention it was written with. This complements the
- * `sweepExpired` RPC case in completion-outbox.test.ts.
+ * than the retention it was written with.
  *
  * A server inbox expiring is the normal end of a process that exited. The
  * shared outbox (`completions`) is pulled by the worker service; a message it

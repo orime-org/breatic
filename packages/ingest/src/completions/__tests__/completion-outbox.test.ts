@@ -25,7 +25,6 @@ import worker from "@ingest/index.js";
 /** The outbox RPC surface a source writes through. */
 interface OutboxRpc {
   append(dedupeKey: string, body: unknown): Promise<void>;
-  sweepExpired(retentionMs: number): Promise<number>;
 }
 
 /** One pulled message, as the pull route answers it. */
@@ -350,28 +349,7 @@ describe("appending under a dedupe key", () => {
   });
 });
 
-describe("retention", () => {
-  it("deletes messages older than the retention it is given and keeps younger ones", async () => {
-    const name = freshInbox();
-    await outbox(name).append("src-a:1", body(1));
-    // Wide margins: the pool may pause between calls, never run them faster.
-    await sleep(3_000);
-    await outbox(name).append("src-a:2", body(2));
-
-    const removed = await outbox(name).sweepExpired(1_500);
-
-    expect(removed).toBe(1);
-    expect((await pull(name)).map((message) => message.body)).toEqual([body(2)]);
-  });
-
-  it("keeps every message while all are younger than the retention", async () => {
-    const name = freshInbox();
-    await outbox(name).append("src-a:1", body(1));
-
-    await expect(outbox(name).sweepExpired(7 * 24 * 60 * 60 * 1_000)).resolves.toBe(0);
-    expect(await pull(name)).toHaveLength(1);
-  });
-
+describe("storage", () => {
   it("keeps its messages in the object's SQLite storage", async () => {
     const name = freshInbox();
     await outbox(name).append("src-a:1", body(1));
