@@ -169,8 +169,9 @@ export interface Env extends MediaEnv, MonitoringEnv, JobsEnv, LongMediaRoutesEn
   AIGC_WORKFLOW: Workflow<AigcParams>;
   /**
    * The public origin provider callbacks reach (#1532 design 4.8); optional,
-   * the creating request's origin stands in for it. Set by `dev.mjs` to the
-   * local tunnel.
+   * the creating request's origin stands in for it. A local `pnpm dev` leaves
+   * it unset, so provider callbacks cannot reach a local Worker; a local
+   * tunnel arrives with the provider callbacks themselves.
    */
   PUBLIC_ORIGIN?: string;
 }
