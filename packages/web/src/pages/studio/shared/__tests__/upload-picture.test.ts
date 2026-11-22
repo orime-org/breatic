@@ -116,6 +116,17 @@ describe('pictureErrorMessage', () => {
     expect(pictureErrorMessage(refused, t, KEYS)).toBe('Only the owner can do that.');
   });
 
+  // The ticket was refused with the server's own sentence, e.g. the Project was
+  // archived after the crop dialog opened: the user reads why, as written.
+  it('shows the server\'s sentence an upload failure carries, as written', () => {
+    const archived = new UploadFailedError('upload', 'This Project is archived');
+    expect(pictureErrorMessage(archived, t, KEYS)).toBe('This Project is archived');
+  });
+
+  it('keeps an upload failure with no server sentence to the caller\'s retry sentence', () => {
+    expect(pictureErrorMessage(new UploadFailedError('upload'), t, KEYS)).toBe('k.upload');
+  });
+
   it('keeps a transport failure to the caller\'s retry sentence, since its message is not written for a user', () => {
     const dropped = new ApiException({ status: 0, message: 'Network Error', fromServer: false });
     expect(pictureErrorMessage(dropped, t, KEYS)).toBe('k.upload');
