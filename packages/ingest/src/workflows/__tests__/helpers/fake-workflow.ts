@@ -63,6 +63,8 @@ export interface FakeWorkflow {
   instances: Map<string, FakeInstance>;
   /** When set, the next create rejects with it instead of creating. */
   failNextCreate: Error | null;
+  /** When set, every `get` rejects with it, whether or not the id exists. */
+  failGet: Error | null;
   /**
    * Put an instance in place as if it had been created earlier.
    * @param id - Its id.
@@ -100,6 +102,14 @@ export function rateLimited(): Error {
   return Object.assign(new Error("Too many requests (429)"), { code: 429 });
 }
 
+/**
+ * A `get` failure that is not "not found": the platform could not answer.
+ * @returns The error.
+ */
+export function workflowsUnavailable(): Error {
+  return new Error("internal error: Workflows is temporarily unavailable");
+}
+
 /** Statuses `terminate()` refuses. */
 const ENDED: ReadonlySet<FakeStatus> = new Set(["errored", "terminated", "complete"]);
 
@@ -115,6 +125,7 @@ export function fakeWorkflow(): FakeWorkflow {
     created,
     instances,
     failNextCreate: null,
+    failGet: null,
     seed: (id, state) => {
       const instance: FakeInstance = {
         id,
@@ -169,6 +180,7 @@ export function fakeWorkflow(): FakeWorkflow {
       }
     },
     get: (id: string): Promise<FakeInstance> => {
+      if (fake.failGet !== null) return Promise.reject(fake.failGet);
       const instance = instances.get(id);
       return instance === undefined ? Promise.reject(notFound()) : Promise.resolve(instance);
     },

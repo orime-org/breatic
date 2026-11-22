@@ -11,9 +11,10 @@
  *   callback address falls back to it when `PUBLIC_ORIGIN` is not set); 202,
  *   and 202 again on 10405, so a re-run task never starts a second paid
  *   generation; any other create failure is not 2xx, so the task waits locally.
- * - restart `POST /workflows/{ai_…}/restart`: an errored or complete ai_
- *   restarts from the step the provider declares (`AIGC_RESTART_STEP`);
- *   running, waiting, queued and terminated answer 409 with no restart.
+ * - restart `POST /workflows/{ai_…}/restart`: an errored ai_ restarts from
+ *   the step the provider declares (`AIGC_RESTART_STEP`); complete, running,
+ *   waiting, queued and terminated answer 409 with no restart, so a finished
+ *   paid generation is never run a second time.
  */
 
 import { env } from "cloudflare:test";
@@ -125,7 +126,7 @@ describe("creating an ai_ instance", () => {
 });
 
 describe("restarting an ai_ instance", () => {
-  it.each<FakeStatus>(["errored", "complete"])(
+  it.each<FakeStatus>(["errored"])(
     "restarts a %s ai_ instance from the provider's declared step",
     async (state) => {
       const wf = workflowEnv();
@@ -139,7 +140,7 @@ describe("restarting an ai_ instance", () => {
     },
   );
 
-  it.each<FakeStatus>(["running", "waiting", "queued", "terminated"])(
+  it.each<FakeStatus>(["complete", "running", "waiting", "queued", "terminated"])(
     "answers 409 and does not restart an ai_ instance that is %s",
     async (state) => {
       const wf = workflowEnv();

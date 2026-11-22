@@ -25,7 +25,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { signUploadTicket } from "@breatic/shared";
 import type { Env } from "@ingest/index.js";
-import { expectedInstanceId, type FakeStatus } from "./helpers/fake-workflow.js";
+import { expectedInstanceId, workflowsUnavailable, type FakeStatus } from "./helpers/fake-workflow.js";
 import { PART_SIZE, send, workflowEnv } from "./helpers/workflow-env.js";
 
 const ORIGIN = "https://ingest.example.com";
@@ -359,6 +359,48 @@ describe("what this change removes", () => {
     );
 
     expect(response.status).toBe(404);
+  });
+});
+
+describe("a lookup the platform could not answer", () => {
+  // Only the platform's `instance.not_found` means the instance is gone. Any
+  // other failure of `get()` says nothing about the instance, and a 404 would
+  // tell our task that its work is past retention when it may still be
+  // running. The error escapes the route, and the Worker's top-level handler
+  // answers it with 500.
+  it("answers a status read with 500, not 404, when get() fails for another reason", async () => {
+    const wf = workflowEnv();
+    const id = await freshId("up");
+    wf.upload.seed(id, { status: "running" });
+    wf.upload.failGet = workflowsUnavailable();
+
+    const response = await status(wf.env, id);
+
+    expect(response.status).toBe(500);
+  });
+
+  it("answers a restart with 500, not 404, when get() fails for another reason", async () => {
+    const wf = workflowEnv();
+    const id = await freshId("up");
+    const instance = wf.upload.seed(id, { status: "errored" });
+    wf.upload.failGet = workflowsUnavailable();
+
+    const response = await act(wf.env, id, "restart");
+
+    expect(response.status).toBe(500);
+    expect(instance.restart).not.toHaveBeenCalled();
+  });
+
+  it("answers a terminate with 500, not 200, when get() fails for another reason", async () => {
+    const wf = workflowEnv();
+    const id = await freshId("ft");
+    const instance = wf.fetch.seed(id, { status: "running" });
+    wf.fetch.failGet = workflowsUnavailable();
+
+    const response = await act(wf.env, id, "terminate");
+
+    expect(response.status).toBe(500);
+    expect(instance.terminate).not.toHaveBeenCalled();
   });
 });
 

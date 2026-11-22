@@ -37,12 +37,12 @@ export const WORKFLOW_ACTION_PATH = /^\/workflows\/((?:ai|up|ft|pk)_[0-9a-f]{40}
 /**
  * The step each Workflow restarts from, and the statuses it restarts in: up_
  * and ft_ rerun their message once errored; ai_ reruns the provider's steps
- * once errored or complete (design 4.6).
+ * once errored (design 4.6).
  */
 const RESTART: Partial<Record<WorkflowInstancePrefix, { from: string; statuses: ReadonlySet<string> }>> = {
   up: { from: "announce", statuses: new Set(["errored"]) },
   ft: { from: "announce", statuses: new Set(["errored"]) },
-  ai: { from: AIGC_RESTART_STEP, statuses: new Set(["errored", "complete"]) },
+  ai: { from: AIGC_RESTART_STEP, statuses: new Set(["errored"]) },
 };
 
 /** The statuses in which an instance has ended. */
@@ -79,17 +79,32 @@ function workflowFor(env: Env, id: string): WorkflowHandle {
 }
 
 /**
- * Look an instance up, or null when it does not exist.
+ * Look an instance up, or null when it does not exist. Any other failure of
+ * the lookup is thrown, so the caller reads it as a failed check and tries
+ * again (design 4.4).
  * @param env - The bindings.
  * @param id - The instance id.
  * @returns The instance, or null.
+ * @throws {Error} When the platform could not answer the lookup.
  */
 async function instanceOrNull(env: Env, id: string): Promise<InstanceHandle | null> {
   try {
     return await workflowFor(env, id).get(id);
-  } catch {
-    return null;
+  } catch (err) {
+    if (notFound(err)) return null;
+    throw err;
   }
+}
+
+/**
+ * Whether the platform refused a lookup because no instance has the id
+ * (`instance.not_found`).
+ * @param err - What the lookup threw.
+ * @returns True for not found.
+ */
+function notFound(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return message.includes("instance.not_found");
 }
 
 /**
