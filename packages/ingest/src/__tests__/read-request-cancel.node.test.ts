@@ -127,10 +127,10 @@ interface ReadRequestRpc {
 /**
  * Object state with in-memory storage.
  * @param id - What `ctx.id.toString()` gives.
+ * @param storage - The map the storage keeps its keys in, for a case that reads it.
  * @returns The state.
  */
-function objectState(id: string): unknown {
-  const storage = new Map<string, unknown>();
+function objectState(id: string, storage = new Map<string, unknown>()): unknown {
   return {
     id: { toString: (): string => id, name: id },
     container: { running: true },
@@ -274,5 +274,40 @@ describe("starting a read", () => {
 
     expect(started).toBe("returned");
     expect((await object.requestResult("turn-3:read-1"))?.state).toBe("running");
+  });
+});
+
+describe("the end of a read's retention", () => {
+  // Retention ends the request: its record (`read:<requestId>`) and the state
+  // of its message (`announce:<requestId>`, written by the source announcer)
+  // both go. A many-request object that kept the second would grow by one
+  // key per request it ever served.
+  it.each(["media", "page"] as const)("deletes both read:<requestId> and announce:<requestId> from a %s object", async (which) => {
+    const appended: Appended[] = [];
+    const storage = new Map<string, unknown>();
+    const deadlineAt = Date.now() + 60_000;
+    const requestId = "turn-4:read-1";
+    const object = (
+      which === "media"
+        ? new MediaContainer(objectState("media-object-retention", storage) as never, bindings(appended) as never)
+        : new WebReaderContainer(objectState("web-reader-object-retention", storage) as never, bindings(appended) as never)
+    ) as unknown as ReadRequestRpc & { readRetention(payload: { requestId: string }): Promise<void> };
+    const common = { requestId, waiter: { inbox: INBOX, key: requestId }, deadlineAt, retentionMs: RETENTION_MS };
+    await object.startRequest(
+      which === "media"
+        ? { ...common, storageKey: "image/2026-11-19/kept.png", contentType: "image/png" }
+        : { ...common, urls: ["https://example.com/a"], pageTimeoutMs: 20_000, settleMs: 8_000, concurrency: 6, maxBytes: 10_000_000 },
+    );
+    await settle();
+    await object.cancelRequest(requestId, deadlineAt);
+    await settle();
+    // Both keys stand while the result is kept.
+    expect(storage.has(`read:${requestId}`)).toBe(true);
+    expect(storage.has(`announce:${requestId}`)).toBe(true);
+
+    await object.readRetention({ requestId });
+
+    expect(storage.has(`read:${requestId}`)).toBe(false);
+    expect(storage.has(`announce:${requestId}`)).toBe(false);
   });
 });

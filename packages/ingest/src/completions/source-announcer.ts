@@ -126,3 +126,14 @@ export function retryAnnouncement(
 ): Promise<boolean> {
   return step(storage, env, about, { type: "retryDue" });
 }
+
+/**
+ * Delete what a scope keeps about its announcement, once the work it announced
+ * is itself deleted.
+ * @param storage - The object's storage.
+ * @param scope - The request id.
+ * @returns Nothing, once it is deleted.
+ */
+export async function forgetAnnouncement(storage: Pick<DurableObjectStorage, "delete">, scope: string): Promise<void> {
+  await storage.delete(keyFor(scope));
+}

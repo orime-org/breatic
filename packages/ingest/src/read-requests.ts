@@ -11,7 +11,12 @@
 
 import type { CompletionWaiter } from "@breatic/shared";
 import type { CompletionsEnv } from "@ingest/completions/routes.js";
-import { ANNOUNCE_RETRY_SECONDS, announceChange, retryAnnouncement } from "@ingest/completions/source-announcer.js";
+import {
+  ANNOUNCE_RETRY_SECONDS,
+  announceChange,
+  forgetAnnouncement,
+  retryAnnouncement,
+} from "@ingest/completions/source-announcer.js";
 import {
   transitionReadRequest,
   type ReadRequestEvent,
@@ -105,7 +110,10 @@ export class ReadRequests {
     const waiter = start?.waiter ?? stored?.waiter ?? null;
     const retentionMs = start?.retentionMs ?? stored?.retentionMs;
     if (next.record === null) {
-      if (stored !== null) await this.ctx.storage.delete(key);
+      if (stored !== null) {
+        await this.ctx.storage.delete(key);
+        await forgetAnnouncement(this.ctx.storage, requestId);
+      }
     } else {
       await this.ctx.storage.put(key, { record: next.record, waiter, ...(retentionMs !== undefined && { retentionMs }) });
     }
