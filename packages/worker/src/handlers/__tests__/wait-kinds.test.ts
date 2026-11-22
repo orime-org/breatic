@@ -10,11 +10,11 @@
  * on a local resource (a refused container start, an instance that could not
  * be created, a full reading place) sleeps `poll_interval`, because no
  * completion message will come for it. `StillRunning` carries which kind it
- * is and keeps `resumeAt`. A failed status read is retried at most twice,
- * `final_check_retry_delay_ms` (`config/worker.yaml`) apart.
+ * is and keeps `resumeAt`. The retried status read is tested beside it in
+ * `packages/domain/src/agent/__tests__/completion-waits.test.ts`.
  */
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@breatic/core", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -28,8 +28,11 @@ vi.mock("@breatic/core", () => ({
   }),
 }));
 
+// The real wake-up time, read from the config mock above.
+vi.mock("@breatic/domain", async () => await import("@domain/agent/completion-waits.js"));
+
 const { StillRunning } = await import("@worker/handlers/still-running.js");
-const { resumeAtFor, readRemoteWithRetries } = await import("@worker/handlers/final-check.js");
+const { resumeAtFor } = await import("@worker/handlers/final-check.js");
 
 const DEADLINE = 10_000_000;
 const FINAL_CHECK = DEADLINE - 60_000;
@@ -56,53 +59,8 @@ describe("resumeAtFor", () => {
     expect(resumeAtFor("remote", DEADLINE, FINAL_CHECK)).toBe(FINAL_CHECK + 3_000);
     expect(resumeAtFor("remote", DEADLINE, FINAL_CHECK + 10_000)).toBe(FINAL_CHECK + 13_000);
   });
-});
 
-describe("readRemoteWithRetries", () => {
-  it("answers the read that succeeds within two retries", async () => {
-    const read = vi
-      .fn()
-      .mockRejectedValueOnce(new Error("502"))
-      .mockRejectedValueOnce(new Error("timeout"))
-      .mockResolvedValueOnce({ status: "running" });
-
-    const answer = await readRemoteWithRetries(read, { retryDelayMs: 0 });
-
-    expect(answer).toEqual({ ok: true, value: { status: "running" } });
-    expect(read).toHaveBeenCalledTimes(3);
-  });
-
-  it("gives up after the second retry and hands back the last error", async () => {
-    const last = new Error("503");
-    const read = vi
-      .fn()
-      .mockRejectedValueOnce(new Error("502"))
-      .mockRejectedValueOnce(new Error("timeout"))
-      .mockRejectedValueOnce(last)
-      .mockResolvedValue({ status: "running" });
-
-    const answer = await readRemoteWithRetries(read, { retryDelayMs: 0 });
-
-    expect(answer).toEqual({ ok: false, err: last });
-    expect(read).toHaveBeenCalledTimes(3);
-  });
-
-  describe("without options", () => {
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it("waits the configured final_check_retry_delay_ms between tries", async () => {
-      vi.useFakeTimers();
-      const read = vi.fn().mockRejectedValueOnce(new Error("502")).mockResolvedValueOnce({ status: "running" });
-
-      const answer = readRemoteWithRetries(read);
-      await vi.advanceTimersByTimeAsync(2_499);
-      expect(read).toHaveBeenCalledTimes(1);
-      await vi.advanceTimersByTimeAsync(1);
-      expect(read).toHaveBeenCalledTimes(2);
-
-      await expect(answer).resolves.toEqual({ ok: true, value: { status: "running" } });
-    });
+  it("caps a remote re-check at the deadline", () => {
+    expect(resumeAtFor("remote", DEADLINE, DEADLINE - 1_000)).toBe(DEADLINE);
   });
 });

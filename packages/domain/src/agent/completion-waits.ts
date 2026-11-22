@@ -9,7 +9,11 @@
  * register a wait, name its waiter on the request, and wait on it.
  */
 
+import { getNodeTaskConfig, getWorkerConfig } from "@breatic/core";
 import type { CompletionWaiter } from "@breatic/shared";
+
+/** How many times a failed read is tried again before the wait rechecks later. */
+const READ_RETRIES = 2;
 
 /** One registered wait. */
 export interface CompletionWait {
@@ -38,14 +42,46 @@ export interface CompletionWaits {
 
 /**
  * When a wait for remote work wakes on its own (design 4.4): at the final
- * check before the deadline, then every poll interval until the deadline.
+ * check, `final_check_lead_ms` before the deadline but never more than half
+ * the wait's whole window, then every `poll_interval` until the deadline.
+ * Without the cap a wait shorter than the lead (web_fetch's 90 s) would be
+ * past its final check from the start and check every poll.
  * @param now - Epoch ms.
- * @param deadlineAt - The work's deadline.
- * @param finalCheckLeadMs - How long before the deadline the final check runs.
- * @param pollIntervalMs - How often it rechecks after that.
+ * @param window - The wait's window.
+ * @param window.startedAt - When the work started, epoch ms.
+ * @param window.deadlineAt - The work's deadline, epoch ms.
  * @returns The time to wait until.
  */
-export function nextCheckAt(now: number, deadlineAt: number, finalCheckLeadMs: number, pollIntervalMs: number): number {
-  const finalCheck = deadlineAt - finalCheckLeadMs;
-  return now < finalCheck ? finalCheck : Math.min(deadlineAt, now + pollIntervalMs);
+export function nextCheckAt(now: number, window: { startedAt: number; deadlineAt: number }): number {
+  const { startedAt, deadlineAt } = window;
+  const lead = Math.min(getNodeTaskConfig().final_check_lead_ms, (deadlineAt - startedAt) / 2);
+  const finalCheck = deadlineAt - lead;
+  return now < finalCheck ? finalCheck : Math.min(deadlineAt, now + getWorkerConfig().poll_interval);
+}
+
+/** A remote read's answer, or the error its last try ended with. */
+export type RemoteRead<T> = { ok: true; value: T } | { ok: false; err: unknown };
+
+/**
+ * Read remote work once, trying a failed read again twice, each after a short
+ * delay (design 4.4).
+ * @param read - The read.
+ * @param options - How long to wait between tries.
+ * @param options.retryDelayMs - The delay, in ms; `final_check_retry_delay_ms` by default.
+ * @returns The value, or the last error.
+ */
+export async function readRemoteWithRetries<T>(
+  read: () => Promise<T>,
+  options: { retryDelayMs: number } = { retryDelayMs: getWorkerConfig().final_check_retry_delay_ms },
+): Promise<RemoteRead<T>> {
+  let last: unknown;
+  for (let attempt = 0; attempt <= READ_RETRIES; attempt += 1) {
+    if (attempt > 0 && options.retryDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, options.retryDelayMs));
+    try {
+      return { ok: true, value: await read() };
+    } catch (err) {
+      last = err;
+    }
+  }
+  return { ok: false, err: last };
 }

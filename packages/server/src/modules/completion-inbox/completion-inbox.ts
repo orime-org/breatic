@@ -11,14 +11,13 @@
  * their lease runs out.
  */
 
-import { env, getWorkerConfig, logger } from "@breatic/core";
+import { env, getWorkerConfig, logger, pauseUntilStopped, type CompletionClient, type CompletionPullInfo } from "@breatic/core";
 import type { CompletionWait, CompletionWaits } from "@breatic/domain";
 import {
   ackCompletionsAtIngest,
   completionMessageSchema,
   pullCompletionsAtIngest,
   SERVER_INBOX_PREFIX,
-  type CompletionAckRequest,
   type CompletionPullRequest,
   type LeasedCompletion,
 } from "@breatic/shared";
@@ -29,18 +28,6 @@ export interface InboxSettings {
   visibility_timeout_ms: number;
   wait_ms: number;
   error_backoff_ms: number;
-}
-
-/** The ingest Worker's pull and acknowledge routes. */
-export interface InboxClient {
-  pull(request: CompletionPullRequest, signal?: AbortSignal): Promise<{ messages: LeasedCompletion[] }>;
-  ack(request: CompletionAckRequest): Promise<void>;
-}
-
-/** What `/healthz` shows about the inbox. */
-export interface InboxInfo {
-  last_success_at: number | null;
-  last_error: string | null;
 }
 
 /** One process's inbox. */
@@ -66,32 +53,13 @@ export interface CompletionInbox extends CompletionWaits {
    * The last successful pull and the last error.
    * @returns Them.
    */
-  info(): InboxInfo;
+  info(): CompletionPullInfo;
 }
 
 /** A wait's messages and the call waiting for the next one. */
 interface WaitState {
   queued: unknown[];
   deliver: ((body: unknown) => void) | null;
-}
-
-/**
- * Wait, unless stopped first.
- * @param ms - How long.
- * @param signal - The stop signal.
- * @returns Nothing, once either happens.
- */
-function pause(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(done, ms);
-    /** Resolve once, from whichever comes first. */
-    function done(): void {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", done);
-      resolve();
-    }
-    signal.addEventListener("abort", done, { once: true });
-  });
 }
 
 /**
@@ -102,11 +70,11 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
  * @param deps.enabled - Whether `start` pulls at all; false without an ingest Worker.
  * @returns The inbox.
  */
-export function createCompletionInbox(deps: { client: InboxClient; settings: InboxSettings; enabled?: boolean }): CompletionInbox {
+export function createCompletionInbox(deps: { client: CompletionClient; settings: InboxSettings; enabled?: boolean }): CompletionInbox {
   const inboxId = crypto.randomUUID();
   const outbox: CompletionPullRequest["outbox"] = `${SERVER_INBOX_PREFIX}${inboxId}`;
   const waits = new Map<string, WaitState>();
-  const reported: InboxInfo = { last_success_at: null, last_error: null };
+  const reported: CompletionPullInfo = { last_success_at: null, last_error: null };
   let stopping: AbortController | null = null;
   let loop: Promise<void> | null = null;
 
@@ -209,7 +177,7 @@ export function createCompletionInbox(deps: { client: InboxClient; settings: Inb
       loop = (async (): Promise<void> => {
         while (!controller.signal.aborted) {
           // An empty answer that came back at once still yields to the event loop before the next pull.
-          await pause((await pull(controller.signal)) ? 0 : deps.settings.error_backoff_ms, controller.signal);
+          await pauseUntilStopped((await pull(controller.signal)) ? 0 : deps.settings.error_backoff_ms, controller.signal);
         }
       })();
     },

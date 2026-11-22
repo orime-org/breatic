@@ -27,6 +27,7 @@ import {
   getMiniToolsConfig,
   getStorageAdapter,
   getTimelineConfig,
+  webAnimationEndsAt,
   getWorkerConfig,
   logger,
   timelineExecutionRepo,
@@ -93,7 +94,7 @@ interface Pickup {
   token: string | undefined;
   row: TimelineExecution;
   step: JobStep;
-  /** When the job's last report is due: two polls past the deadline. */
+  /** When the job's last report is due (`webAnimationEndsAt`). */
   endsAt: number;
 }
 
@@ -502,12 +503,11 @@ async function cancelling(pickup: Pickup): Promise<void> {
 async function submission(pickup: Pickup): Promise<WebAnimationJobRequest> {
   const { request } = pickup.step;
   const candidates = (request.messagesPlan?.candidates ?? []).map(({ upstream, keyEnv }) => ({ upstream, keyEnv }));
-  const retentionMs = getWorkerConfig().completion_retention_ms;
   return {
     ...request,
     waiter: { queue: "timeline", jobId: pickup.job.id ?? pickup.row.id },
     sealedKeys: await sealCandidateKeys(request.model, candidates, provider().keyOf, env.PROVIDER_KEY_SEAL_SECRET),
-    ...(retentionMs !== undefined && { retentionMs }),
+    retentionMs: getWorkerConfig().completion_retention_ms,
   };
 }
 
@@ -598,7 +598,7 @@ async function pickUp(job: Job<TimelineExecutionJobData>, token: string | undefi
     token,
     row,
     step,
-    endsAt: step.request.deadlineAt + 2 * getTimelineConfig().web_animation.poll_interval_ms,
+    endsAt: webAnimationEndsAt(step.request.deadlineAt),
   };
   if (row.status === "cancelling") return cancelling(pickup);
   return running(pickup);

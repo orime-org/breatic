@@ -10,23 +10,11 @@
  * or register an upload), then the batch's leases are settled in one request.
  */
 
-import { env, getWorkerConfig, logger } from "@breatic/core";
+import { env, getWorkerConfig, logger, pauseUntilStopped, type CompletionClient, type CompletionPullInfo } from "@breatic/core";
 import { SHARED_COMPLETION_OUTBOX, type CompletionAckRequest, type CompletionPullRequest, type LeasedCompletion } from "@breatic/shared";
 
 /** What the router decided about one message. */
 export type RouteDecision = { ack: true } | { ack: false; delayMs: number };
-
-/** The ingest Worker's pull and acknowledge routes. */
-export interface CompletionClient {
-  pull(request: CompletionPullRequest, signal?: AbortSignal): Promise<{ messages: LeasedCompletion[] }>;
-  ack(request: CompletionAckRequest): Promise<void>;
-}
-
-/** What `/healthz` shows about the loop. */
-export interface CompletionPullInfo {
-  last_success_at: number | null;
-  last_error: string | null;
-}
 
 /** A running loop. */
 export interface CompletionPullLoop {
@@ -41,25 +29,6 @@ export interface CompletionPullLoop {
    * @returns Them.
    */
   info(): CompletionPullInfo;
-}
-
-/**
- * Wait, unless the loop is stopped first.
- * @param ms - How long.
- * @param signal - The loop's stop signal.
- * @returns Nothing, once either happens.
- */
-function pause(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(done, ms);
-    /** Resolve once, from whichever comes first. */
-    function done(): void {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", done);
-      resolve();
-    }
-    signal.addEventListener("abort", done, { once: true });
-  });
 }
 
 /**
@@ -125,7 +94,7 @@ export function startCompletionPullLoop(deps: {
         if (stopping.signal.aborted) break;
         reported.last_error = err instanceof Error ? err.message : String(err);
         logger.warn({ err, outbox }, "completion_pull_failed");
-        await pause(pull.error_backoff_ms, stopping.signal);
+        await pauseUntilStopped(pull.error_backoff_ms, stopping.signal);
         continue;
       }
       if (messages.length > 0) await settle(messages);

@@ -49,6 +49,8 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 }));
 
 vi.mock("@breatic/domain", async () => ({
+  // The real wake-up time and retried read, driven by the config mock above.
+  ...(await import("@domain/agent/completion-waits.js")),
   // The real names, so a flag's line is the one the worker writes.
   INGEST_SIDE_EFFECT_EVENTS: (await import("@domain/asset/ingest-report.service.js")).INGEST_SIDE_EFFECT_EVENTS,
   // The billing formula itself, so the charge these cases assert is the real one.

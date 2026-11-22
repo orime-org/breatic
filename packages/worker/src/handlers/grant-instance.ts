@@ -15,7 +15,7 @@
 
 import { DelayedError, type Job } from "bullmq";
 import { env, getNodeTaskConfig, getWorkerConfig, logger } from "@breatic/core";
-import { measuredFromMessage, uploadGrantRepo } from "@breatic/domain";
+import { measuredFromMessage, readRemoteWithRetries, uploadGrantRepo } from "@breatic/domain";
 import {
   completionMessageSchema,
   INGEST_NO_ANSWER,
@@ -28,7 +28,7 @@ import {
 } from "@breatic/shared";
 
 import { registerMeasured } from "@worker/completions/register-measured.js";
-import { readRemoteWithRetries, resumeAtFor } from "@worker/handlers/final-check.js";
+import { resumeAtFor } from "@worker/handlers/final-check.js";
 
 /** One job's instance. */
 export interface GrantInstance {
@@ -149,7 +149,7 @@ export async function runGrantInstance(job: Job, token: string | undefined, inst
     return voidGrant();
   }
   if (pastDeadline) return voidGrant();
-  if (reading.status === "errored" || reading.status === "terminated") {
+  if (reading.status === "errored") {
     try {
       await restartWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId);
     } catch (err) {

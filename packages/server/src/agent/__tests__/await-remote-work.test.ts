@@ -18,12 +18,15 @@ import type { WorkAnswer } from "@server/agent/await-remote-work.js";
 
 const LEAD = 300_000;
 const POLL = 3_000;
+const RETRY_DELAY = 1_000;
 
 vi.mock("@breatic/core", () => ({
   getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD, cost_wait_grace_ms: 120_000 }),
-  getWorkerConfig: () => ({ poll_interval: POLL }),
+  getWorkerConfig: () => ({ poll_interval: POLL, final_check_retry_delay_ms: RETRY_DELAY }),
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
+// The real wake-up time and retried read, driven by the config mock above.
+vi.mock("@breatic/domain", async () => await import("@domain/agent/completion-waits.js"));
 // Any object stands for a message here; what a message says is onMessage's business.
 vi.mock("@breatic/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof Shared>()),

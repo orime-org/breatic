@@ -81,7 +81,7 @@ vi.mock("@breatic/core", () => ({
   projectsRepo: { findOwnerStudioId: vi.fn(async () => undefined) },
   getStreamRedis: vi.fn(() => ({})),
   getWorkerConfig: vi.fn(() => ({ poll_interval: 3_000 })),
-  getNodeTaskConfig: vi.fn(() => ({ final_check_lead_ms: 60_000 })),
+  getNodeTaskConfig: vi.fn(() => ({ default_budget_ms: 7_200_000, final_check_lead_ms: 60_000 })),
   getAgentConfig: vi.fn(() => ({})),
   projectActivitiesRepo: {
     insertGenerationFailedIfAbsent: vi.fn(),
@@ -97,6 +97,8 @@ vi.mock("@breatic/core", () => ({
   logger: { info: h.info, warn: h.warn, error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real wake-up time and retried read, driven by the config mock above.
+  ...(await import("@domain/agent/completion-waits.js")),
   // The real judgement: the case below is about the ending it gives.
   failureOutcome: (await import("@domain/node-task/failure-outcome.js")).failureOutcome,
   buildAgentConfig: vi.fn(),

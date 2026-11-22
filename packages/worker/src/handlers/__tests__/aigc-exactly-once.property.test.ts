@@ -90,7 +90,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   getStreamRedis: vi.fn(() => ({})),
   getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: 3_000 })),
   getAgentConfig: vi.fn(() => ({})),
-  getNodeTaskConfig: () => ({ cost_wait_delay_ms: 1_000, cost_wait_attempts: 3, final_check_lead_ms: 60_000, cost_wait_grace_ms: 120_000 }),
+  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, cost_wait_delay_ms: 1_000, cost_wait_attempts: 3, final_check_lead_ms: 60_000, cost_wait_grace_ms: 120_000 }),
   projectActivitiesRepo: { insertGenerationFailedIfAbsent: vi.fn(async () => null), upsertGenerationSucceeded: vi.fn(async () => "activity-1") },
   publishActivityNew: vi.fn(),
   getStorageAdapter: vi.fn(async () => ({ keyFromUrl: () => null })),
@@ -100,6 +100,8 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real wake-up time and retried read, driven by the config mock above.
+  ...(await import("@domain/agent/completion-waits.js")),
   failureOutcome: (await import("@domain/node-task/failure-outcome.js")).failureOutcome,
   taskService: {
     getByIdInternal: vi.fn(async () => ({ ...h.state.row, userId: "user-1", providerResultUrl: null })),

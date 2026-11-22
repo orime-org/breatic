@@ -48,6 +48,8 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 }));
 
 vi.mock("@breatic/domain", async () => ({
+  // The real wake-up time and retried read, driven by the config mock above.
+  ...(await import("@domain/agent/completion-waits.js")),
   INGEST_SIDE_EFFECT_EVENTS: (await import("@domain/asset/ingest-report.service.js")).INGEST_SIDE_EFFECT_EVENTS,
   containerCostUsd: (await import("@domain/credit/container-cost.js")).containerCostUsd,
   creditsForUsd: (usd: number) => usd,

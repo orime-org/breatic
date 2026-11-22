@@ -40,7 +40,7 @@ const webAnimationSchema = z.object({
   /** How often the worker sweeps executions that have not ended, and how many it reads per sweep. */
   sweep_interval_ms: positiveInt.default(30_000),
   sweep_batch_size: positiveInt.default(200),
-  /** How long a pickup waits before asking the container job again. */
+  /** Half the room a job's last report has past its deadline (`webAnimationEndsAt`). */
   poll_interval_ms: positiveInt.default(5_000),
   /**
    * The polling interval of web builds from before Timeline state moved into its document (#1568); the current web reads
@@ -113,4 +113,15 @@ export function getTimelineConfig(): Readonly<TimelineConfig> {
   if (cached !== undefined) return cached;
   cached = Object.freeze(timelineConfigSchema.parse(parse(readFileSync(resolve(MONOREPO_ROOT, "config/timeline.yaml"), "utf8"))));
   return cached;
+}
+
+/**
+ * The latest a web-animation job's last report can still arrive: its deadline
+ * plus twice `poll_interval_ms`. Every call about the job is bound by it.
+ * @param deadlineAt - The job's deadline, epoch ms.
+ * @returns The instant, epoch ms.
+ * @throws {Error} When the tracked YAML cannot be read or validated.
+ */
+export function webAnimationEndsAt(deadlineAt: number): number {
+  return deadlineAt + 2 * getTimelineConfig().web_animation.poll_interval_ms;
 }

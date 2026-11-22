@@ -152,8 +152,8 @@ async function jobFor(spec: MiniToolSpec, op: ContainerOp, input: ContainerRunIn
  */
 async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJob): Promise<EndedReport> {
   const { poll_interval_ms: poll } = getMiniToolsConfig();
-  // The job's own deadline and the room for its last report bound every call
-  // (inner#1367). Past it, the read that finds the ending still goes out, under
+  // The job's own deadline and the room for its last report (twice
+  // `poll_interval_ms`) bound every call (inner#1367). Past it, the read that finds the ending still goes out, under
   // the transport's own bound.
   const endsAt = job.deadlineAt + poll * 2;
   const bound = untilDeadlineIfAhead(endsAt);
@@ -188,7 +188,7 @@ async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJo
     }
   }
   if (report.state === "done" || report.state === "failed") return report;
-  // The Durable Object ends the job at its deadline; two polls leave room for
+  // The Durable Object ends the job at its deadline; twice `poll_interval_ms` leaves room for
   // its report to land. A job still going after that ran out of time, which
   // settles as expired like any other task (inner#1367).
   assertBeforeDeadline(endsAt);

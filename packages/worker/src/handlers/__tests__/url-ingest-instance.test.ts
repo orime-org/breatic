@@ -48,6 +48,8 @@ vi.mock("@breatic/core", () => ({
   }),
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real wake-up time and retried read, driven by the config mock above.
+  ...(await import("@domain/agent/completion-waits.js")),
   // The real mapping, so a message reaches registration as production reads it.
   measuredFromMessage: (await import("@domain/asset/measured-message.js")).measuredFromMessage,
   uploadFinishService: { settleMeasuredUpload: h.settleMeasuredUpload },

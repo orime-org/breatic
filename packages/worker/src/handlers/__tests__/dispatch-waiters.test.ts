@@ -55,6 +55,8 @@ vi.mock("@breatic/core", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real wake-up time and retried read, driven by the config mock above.
+  ...(await import("@domain/agent/completion-waits.js")),
   failureOutcome: (await import("@domain/node-task/failure-outcome.js")).failureOutcome,
   taskService: { markFailed: h.markFailed, markRunning: h.markRunning, getByIdInternal: h.getByIdInternal },
   upstreamStepRepo: { failOpenSteps: vi.fn() },

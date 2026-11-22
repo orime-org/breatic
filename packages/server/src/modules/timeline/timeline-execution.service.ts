@@ -23,6 +23,7 @@ import {
   db,
   env,
   getTimelineConfig,
+  webAnimationEndsAt,
   logger,
   TIMELINE_QUEUE,
   timelineExecutionRepo,
@@ -227,7 +228,7 @@ async function stopNow(row: TimelineExecution): Promise<void> {
     await cancelWebAnimationJob(
       timelineOperationKey(row.id),
       { deadlineAt },
-      deadlineAt + 2 * getTimelineConfig().web_animation.poll_interval_ms,
+      webAnimationEndsAt(deadlineAt),
     );
   } catch (err) {
     logger.error({ err, executionId: row.id, projectId: row.projectId }, "web_animation_cancel_send_failed");

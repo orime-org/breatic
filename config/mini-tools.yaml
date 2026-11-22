@@ -6,7 +6,8 @@
 # How long a run may take is the node task budget (config/node-tasks.yaml),
 # the one ceiling every task has.
 
-# How often the worker asks the ingest Worker how a job is doing.
+# A job's last report may still arrive this long times two past its deadline;
+# calls about the job are bound by that.
 poll_interval_ms: 5000
 
 # Cloudflare's published per-second prices

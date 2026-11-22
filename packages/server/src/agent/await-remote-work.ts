@@ -5,17 +5,13 @@
  * How an Agent turn waits for work it started on the ingest Worker (#1532
  * design 4.4, 5.7 F6, 5.9 F8): a page or media read request, or a saved
  * link's ft_ instance. The turn waits on its process inbox for the work's
- * message; with none by the final check, `final_check_lead_ms` before the
- * deadline but never more than half the time from the call's start to the
- * deadline, it checks the work itself once (a failed check is tried again
- * twice), rechecking every `poll_interval` while it runs, until the deadline.
- * Without that cap a read whose deadline is shorter than the lead (web_fetch's
- * 90 s) would be past its final check from the start and check every poll.
- * A stopped turn stops the work.
+ * message; with none by the final check (`nextCheckAt`), it checks the work
+ * itself once (`readRemoteWithRetries`), rechecking every `poll_interval`
+ * while it runs, until the deadline. A stopped turn stops the work.
  */
 
-import { getNodeTaskConfig, getWorkerConfig, logger } from "@breatic/core";
-import type { CompletionWait } from "@breatic/domain";
+import { logger } from "@breatic/core";
+import { nextCheckAt, readRemoteWithRetries, type CompletionWait } from "@breatic/domain";
 import {
   completionMessageSchema,
   readRequestFailure,
@@ -23,31 +19,11 @@ import {
   type CompletionMessage,
 } from "@breatic/shared";
 
-/** How many times a failed check is tried again before the turn rechecks later. */
-const CHECK_RETRIES = 2;
-
 /** The work has not ended yet. */
 export const STILL_RUNNING = Symbol("still running");
 
 /** What a message or a check found: the result, or that the work runs on. */
 export type WorkAnswer<T> = T | typeof STILL_RUNNING;
-
-/**
- * Check the work once, trying a failed check again twice.
- * @param check - The check.
- * @returns What it found, or the last error.
- */
-async function checkOnce<T>(check: () => Promise<WorkAnswer<T>>): Promise<{ found: WorkAnswer<T> } | { err: unknown }> {
-  let last: unknown;
-  for (let attempt = 0; attempt <= CHECK_RETRIES; attempt += 1) {
-    try {
-      return { found: await check() };
-    } catch (err) {
-      last = err;
-    }
-  }
-  return { err: last };
-}
 
 /**
  * Wait for the work to end and answer its result.
@@ -74,11 +50,7 @@ export async function awaitRemoteWork<T>(opts: {
   const startedAt = Date.now();
   try {
     while (true) {
-      const now = Date.now();
-      const lead = Math.min(getNodeTaskConfig().final_check_lead_ms, (deadlineAt - startedAt) / 2);
-      const finalCheck = deadlineAt - lead;
-      const until = now >= finalCheck ? Math.min(deadlineAt, now + getWorkerConfig().poll_interval) : finalCheck;
-      const body = await wait.next(until, signal);
+      const body = await wait.next(nextCheckAt(Date.now(), { startedAt, deadlineAt }), signal);
       if (body !== null && body !== undefined) {
         const message = completionMessageSchema.safeParse(body);
         if (!message.success) continue;
@@ -86,10 +58,10 @@ export async function awaitRemoteWork<T>(opts: {
         if (answer !== STILL_RUNNING) return answer;
         continue;
       }
-      const checked = await checkOnce(opts.check);
-      if ("found" in checked && checked.found !== STILL_RUNNING) return checked.found;
+      const checked = await readRemoteWithRetries(opts.check);
+      if (checked.ok && checked.value !== STILL_RUNNING) return checked.value;
       if (Date.now() >= deadlineAt) {
-        throw "err" in checked ? checked.err : new Error("The work did not finish by its deadline.");
+        throw checked.ok ? new Error("The work did not finish by its deadline.") : checked.err;
       }
     }
   } catch (err) {

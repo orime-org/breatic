@@ -64,7 +64,7 @@ export { errorMonitoringOptions, type ErrorMonitoringStart } from "@core/config/
 export { assertKnownQueues, getWorkerConfig } from "@core/config/worker.js";
 export type { WorkerConfig } from "@core/config/worker.js";
 export { getStorageConfig } from "@core/config/storage.js";
-export { getTimelineConfig, type TimelineConfig } from "@core/config/timeline.js";
+export { getTimelineConfig, webAnimationEndsAt, type TimelineConfig } from "@core/config/timeline.js";
 export { runProjectMediaBackfill } from "@core/asset/project-media-backfill.js";
 export type {
   ProjectMediaBackfillCandidate,
@@ -133,6 +133,7 @@ export {
   type HealthServerOptions,
 } from "@core/infra/health-server.js";
 export { runGracefulShutdown } from "@core/infra/graceful-shutdown.js";
+export { pauseUntilStopped, type CompletionClient, type CompletionPullInfo } from "@core/infra/completion-pull.js";
 export { installDeadlineBoundDispatcher } from "@core/infra/idle-socket-dispatcher.js";
 export type { GracefulShutdownDeps } from "@core/infra/graceful-shutdown.js";
 export { checkInfraReady } from "@core/infra/connectivity-check.js";

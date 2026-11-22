@@ -32,13 +32,8 @@ const h = vi.hoisted(() => ({
 const POLL = 5_000;
 const LEAD = 60_000;
 
-vi.mock("@breatic/core", () => ({
-  db: {},
-  getMiniToolsConfig: vi.fn(() => ({})),
-  getStorageAdapter: vi.fn(),
-  getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: POLL })),
-  getNodeTaskConfig: vi.fn(() => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD, cost_wait_grace_ms: 120_000 })),
-  getTimelineConfig: () => ({
+vi.mock("@breatic/core", () => {
+  const getTimelineConfig = () => ({
     web_animation: {
       viewports: { "16:9": { width: 1920, height: 1080 }, "9:16": { width: 1080, height: 1920 }, "1:1": { width: 1080, height: 1080 } },
       model: "deepseek/deepseek-v4.1-flash-1017",
@@ -48,12 +43,24 @@ vi.mock("@breatic/core", () => ({
       font_set_version: 3,
       poll_interval_ms: POLL,
     },
-  }),
-  timelineExecutionRepo: { findById: h.findById, transition: h.transition, recordSteps: h.recordSteps },
-  env: { PROVIDER_KEY_SEAL_SECRET: "seal-secret-at-least-32-bytes-long-xxxxx", INGEST_BASE_URL: "http://ingest.test", INGEST_SHARED_SECRET: "s" },
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}));
-vi.mock("@breatic/domain", () => ({
+  });
+  return {
+    db: {},
+    getMiniToolsConfig: vi.fn(() => ({})),
+    getStorageAdapter: vi.fn(),
+    getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: POLL })),
+    getNodeTaskConfig: vi.fn(() => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD, cost_wait_grace_ms: 120_000 })),
+    getTimelineConfig,
+    // As core: the deadline plus twice the poll_interval_ms above.
+    webAnimationEndsAt: (deadlineAt: number): number => deadlineAt + 2 * getTimelineConfig().web_animation.poll_interval_ms,
+    timelineExecutionRepo: { findById: h.findById, transition: h.transition, recordSteps: h.recordSteps },
+    env: { PROVIDER_KEY_SEAL_SECRET: "seal-secret-at-least-32-bytes-long-xxxxx", INGEST_BASE_URL: "http://ingest.test", INGEST_SHARED_SECRET: "s" },
+    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+  };
+});
+vi.mock("@breatic/domain", async () => ({
+  // The real wake-up time and retried read, driven by the config mock above.
+  ...(await import("@domain/agent/completion-waits.js")),
   containerCostUsd: vi.fn(),
   createUsageRecorder: vi.fn(),
   creditLotService: {},

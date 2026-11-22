@@ -15,6 +15,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as CoreModule from "@breatic/core";
 import type { RouteDecision } from "@worker/completions/pull-loop.js";
 
 const h = vi.hoisted(() => ({
@@ -32,10 +33,12 @@ const PULL = {
   error_backoff_ms: 60,
 };
 
-vi.mock("@breatic/core", () => ({
+vi.mock("@breatic/core", async () => ({
   logger: { info: h.info, warn: h.warn, error: h.error, debug: vi.fn() },
   env: h.env,
   getWorkerConfig: () => ({ poll_interval: 3_000, completion_pull: PULL }),
+  // The real pause, so the backoff and the stop below are timed for real.
+  pauseUntilStopped: (await vi.importActual<typeof CoreModule>("@breatic/core")).pauseUntilStopped,
 }));
 
 const { startCompletionPullLoop } = await import("@worker/completions/pull-loop.js");

@@ -16,7 +16,7 @@
 
 import { tool, type Tool } from "ai";
 import { z } from "zod";
-import { budgetDeadlineFrom, getAgentConfig, getNodeTaskConfig, getUnderstandConfig, getWorkerConfig } from "@breatic/core";
+import { budgetDeadlineFrom, getAgentConfig, getUnderstandConfig } from "@breatic/core";
 import type { Cost } from "@breatic/provider";
 import { FAILURE_LINES, type FailureLine, type LongMediaSourceReference } from "@breatic/shared";
 import { isStop, stoppedByUser, toolFailed, turnedAway } from "@domain/agent/tools/failure.js";
@@ -487,15 +487,14 @@ async function understandLongMedia(input: {
   onBilled: (cost: Cost, upstream: string) => void;
 }): Promise<Awaited<ReturnType<typeof understandMediaAt>>> {
   if (!input.context.projectId || !input.context.actorUserId) throw new Error("Long-media ownership context is missing.");
-  const deadlineAt = budgetDeadlineFrom(Date.now());
+  const startedAt = Date.now();
+  const deadlineAt = budgetDeadlineFrom(startedAt);
   const operationId = longMediaOperationId("agent_turn", input.context.usage.operation.operationKey, input.userActionKey);
   let segments: RegisteredLongMediaSegment[];
   if (input.context.completionWaits === undefined) throw new Error("Long-media processing needs the process inbox.");
   // The job's messages wake this turn through its process's inbox (#1532
   // design 4.2); without one by the final check, the turn runs a round anyway.
   const wait = input.context.completionWaits.register(`long-media:${operationId}`);
-  const { final_check_lead_ms: finalCheckLeadMs } = getNodeTaskConfig();
-  const { poll_interval: pollIntervalMs } = getWorkerConfig();
   try {
     while (true) {
       if (input.signal?.aborted) throw stoppedByUser();
@@ -515,7 +514,7 @@ async function understandLongMedia(input: {
         break;
       }
       if (Date.now() >= deadlineAt) throw new Error("The long-media operation exceeded its configured deadline.");
-      await wait.next(nextCheckAt(Date.now(), deadlineAt, finalCheckLeadMs, pollIntervalMs), input.signal);
+      await wait.next(nextCheckAt(Date.now(), { startedAt, deadlineAt }), input.signal);
     }
     const durableOperation = await openLongMediaBatchOperation({
       actorUserId: input.context.actorUserId,
