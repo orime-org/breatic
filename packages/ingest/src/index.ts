@@ -27,6 +27,7 @@ import {
   agentPictureSpecSchema,
   type SessionTokenPayload,
 } from "@breatic/shared";
+import type { DurableObject } from "cloudflare:workers";
 import * as Sentry from "@sentry/cloudflare";
 import { fromOurBackend } from "@ingest/backend-secret.js";
 import { ackCompletions, pullCompletions, type CompletionsEnv } from "@ingest/completions/routes.js";
@@ -98,6 +99,7 @@ import {
   noted,
   noteFailure,
   type MonitoringEnv,
+  type MonitoringOptions,
 } from "@ingest/error-monitoring.js";
 import { readMediaAtEdge, type MediaEnv } from "@ingest/media-read.js";
 import {
@@ -110,20 +112,45 @@ import {
 } from "@ingest/stored-object.js";
 
 export { ContainerProxy } from "@cloudflare/containers";
-export { MediaContainer } from "@ingest/media-container.js";
-export { MiniToolContainerStd1, MiniToolContainerStd4 } from "@ingest/jobs/mini-tool-container.js";
-export { LongMediaContainer } from "@ingest/jobs/long-media-container.js";
+import { MediaContainer as MediaObject } from "@ingest/media-container.js";
+import {
+  MiniToolContainerStd1 as MiniToolObjectStd1,
+  MiniToolContainerStd4 as MiniToolObjectStd4,
+} from "@ingest/jobs/mini-tool-container.js";
+import { LongMediaContainer as LongMediaObject } from "@ingest/jobs/long-media-container.js";
 export { LongMediaJobTestObject } from "@ingest/jobs/long-media-container.js";
-export { WebReaderContainer } from "@ingest/web-reader-container.js";
-export { WebAnimationContainer } from "@ingest/jobs/web-animation-container.js";
-export { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
+import { WebReaderContainer as WebReaderObject } from "@ingest/web-reader-container.js";
+import { WebAnimationContainer as WebAnimationObject } from "@ingest/jobs/web-animation-container.js";
+import { CompletionOutbox as OutboxObject } from "@ingest/completions/completion-outbox.js";
 import { UploadFinishWorkflow as UploadFinishSteps } from "@ingest/workflows/upload-finish-workflow.js";
 import { FetchWorkflow as FetchSteps } from "@ingest/workflows/fetch-workflow.js";
 import { PeaksWorkflow as PeaksSteps } from "@ingest/workflows/peaks-workflow.js";
 import { AigcWorkflow as AigcSteps } from "@ingest/workflows/aigc-workflow.js";
 
-// A Workflow runs outside the fetch handler; this gives its steps the Sentry
-// client that noteFailure reports through.
+// A Durable Object and a Workflow run outside the fetch handler; this gives
+// their code (an alarm, an RPC call, a step) the Sentry client that
+// noteFailure reports through.
+/**
+ * A Durable Object class that reports through Sentry. Every object is handed
+ * the Worker's whole env, whatever bindings its class declares. The
+ * `@cloudflare/containers` base types its state as `DurableObjectState<{}>`
+ * where Sentry's wrapper expects `DurableObjectState<unknown>`; both are the
+ * same object at runtime, so the class passes through as its own type.
+ * @param objectClass - The class.
+ * @returns The class, instrumented.
+ */
+function monitored<C extends abstract new (...args: never[]) => object>(objectClass: C): C {
+  type Plain = new (state: DurableObjectState, env: object) => DurableObject<object>;
+  const options = (env: object): MonitoringOptions => monitoringOptions(env as Env);
+  return Sentry.instrumentDurableObjectWithSentry(options, objectClass as unknown as Plain) as unknown as C;
+}
+export const MediaContainer = monitored(MediaObject);
+export const MiniToolContainerStd1 = monitored(MiniToolObjectStd1);
+export const MiniToolContainerStd4 = monitored(MiniToolObjectStd4);
+export const LongMediaContainer = monitored(LongMediaObject);
+export const WebReaderContainer = monitored(WebReaderObject);
+export const WebAnimationContainer = monitored(WebAnimationObject);
+export const CompletionOutbox = monitored(OutboxObject);
 export const UploadFinishWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), UploadFinishSteps);
 export const FetchWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), FetchSteps);
 export const PeaksWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), PeaksSteps);

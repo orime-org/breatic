@@ -108,6 +108,8 @@ export class CompletionOutbox extends DurableObject<OutboxEnv> {
 
   /**
    * Lease up to `batchSize` messages, holding an empty pull up to `waitMs`.
+   * A held pull wakes when a message is appended or when a message already
+   * stored becomes visible again (its lease or retry delay ran out).
    * @param lease - The batch size, visibility timeout and wait.
    * @returns The leased messages, oldest first.
    */
@@ -115,9 +117,10 @@ export class CompletionOutbox extends DurableObject<OutboxEnv> {
     const until = Date.now() + lease.waitMs;
     for (;;) {
       const leased = this.leaseNow(lease.batchSize, lease.visibilityTimeoutMs);
-      const left = until - Date.now();
-      if (leased.length > 0 || left <= 0) return leased;
-      await this.waitForAppend(left);
+      const now = Date.now();
+      if (leased.length > 0 || until <= now) return leased;
+      const visibleAt = this.nextVisibleAt();
+      await this.waitForAppend(Math.min(until, visibleAt ?? until) - now);
     }
   }
 
@@ -149,18 +152,22 @@ export class CompletionOutbox extends DurableObject<OutboxEnv> {
    * Delete the messages past their own retention, then set the alarm for the
    * next one. A server inbox expiring is the normal end of a process that
    * exited; the shared outbox still holding a message at expiry means the
-   * worker service never took it, which is reported.
+   * worker service never took it, which is reported with each message's kind
+   * and object.
    * @returns Nothing.
    */
   override async alarm(): Promise<void> {
     const now = Date.now();
-    const count = this.ctx.storage.sql
-      .exec<{ count: number }>("SELECT COUNT(*) AS count FROM messages WHERE expires_at IS NOT NULL AND expires_at <= ?", now)
-      .one().count;
-    if (count > 0) {
-      this.ctx.storage.sql.exec("DELETE FROM messages WHERE expires_at IS NOT NULL AND expires_at <= ?", now);
-      if (this.isSharedOutbox()) noteFailure("ingest_completion_expired_unacked", { count });
+    if (this.isSharedOutbox()) {
+      const messages = this.ctx.storage.sql
+        .exec<{ kind: string | null; objectId: string | null }>(
+          "SELECT json_extract(body, '$.kind') AS kind, json_extract(body, '$.objectId') AS objectId FROM messages WHERE expires_at IS NOT NULL AND expires_at <= ? ORDER BY seq",
+          now,
+        )
+        .toArray();
+      if (messages.length > 0) noteFailure("ingest_completion_expired_unacked", { count: messages.length, messages });
     }
+    this.ctx.storage.sql.exec("DELETE FROM messages WHERE expires_at IS NOT NULL AND expires_at <= ?", now);
     await this.armAlarm();
   }
 
@@ -221,6 +228,16 @@ export class CompletionOutbox extends DurableObject<OutboxEnv> {
         body: JSON.parse(row.body) as unknown,
       };
     });
+  }
+
+  /**
+   * When the earliest message held out of pulls becomes visible again.
+   * @returns The instant, or null when no message is held out.
+   */
+  private nextVisibleAt(): number | null {
+    return this.ctx.storage.sql
+      .exec<{ next: number | null }>("SELECT MIN(lease_until) AS next FROM messages WHERE lease_until IS NOT NULL")
+      .one().next;
   }
 
   /**

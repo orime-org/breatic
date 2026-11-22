@@ -232,6 +232,49 @@ describe("POST /completions/pull", () => {
   });
 });
 
+describe("a held pull and a message that becomes visible again", () => {
+  // A pull holding an empty outbox is woken by an append. A message that
+  // already stands becomes visible again without an append: its lease runs
+  // out, or the delay of a retry passes. The held pull must hand it back then,
+  // not when its own wait_ms ends. The pull is raced against a few seconds
+  // that are far shorter than its wait_ms, so a pull that only an append
+  // wakes loses the race and the case names what it got.
+  const HELD_MS = 30_000;
+  const WITHIN_MS = 5_000;
+
+  /**
+   * Race a held pull against a few seconds.
+   * @param waiting - The held pull.
+   * @returns The pulled bodies, or "still holding" when the time ran out first.
+   */
+  async function raced(waiting: Promise<Pulled[]>): Promise<unknown[] | "still holding"> {
+    const held = sleep(WITHIN_MS).then(() => "still holding" as const);
+    const answer = await Promise.race([waiting, held]);
+    return answer === "still holding" ? answer : answer.map((message) => message.body);
+  }
+
+  it("hands a held pull the message whose lease ran out while it waited", async () => {
+    const name = freshInbox();
+    await outbox(name).append("src-a:1", body(1));
+    expect(await pull(name, { visibilityMs: 300 })).toHaveLength(1);
+
+    const answer = await raced(pull(name, { waitMs: HELD_MS }));
+
+    expect(answer).toEqual([body(1)]);
+  });
+
+  it("hands a held pull the message whose retry delay passed while it waited", async () => {
+    const name = freshInbox();
+    await outbox(name).append("src-a:1", body(1));
+    const [leased] = await pull(name, { visibilityMs: 60_000 });
+    await ack(name, [], [{ lease_id: leased?.lease_id ?? "", delay_ms: 300 }]);
+
+    const answer = await raced(pull(name, { waitMs: HELD_MS }));
+
+    expect(answer).toEqual([body(1)]);
+  });
+});
+
 describe("POST /completions/ack", () => {
   it("refuses a caller without our secret", async () => {
     const res = await call("/completions/ack", { outbox: freshInbox(), acks: [], retries: [] }, false);

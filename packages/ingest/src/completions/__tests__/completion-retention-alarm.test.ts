@@ -17,8 +17,9 @@
  * shared outbox (`completions`) is pulled by the worker service; a message it
  * still holds at expiry is one the worker never took, so deleting it is
  * reported at error level through `noteFailure`
- * (`ingest_completion_expired_unacked`, with the count), which logs it and
- * sends it to Sentry.
+ * (`ingest_completion_expired_unacked`, with the count and each deleted
+ * message's `kind` and `objectId` as `messages`), which logs it and sends it
+ * to Sentry.
  *
  * Writes go through `append(dedupeKey, body, retentionMs)`.
  */
@@ -168,6 +169,32 @@ describe("expiry of unacknowledged messages", () => {
     expect(reports.length).toBeGreaterThan(0);
     const counted = reports.reduce<number>((sum, ctx) => sum + ((ctx as { count?: number }).count ?? 0), 0);
     expect(counted).toBeGreaterThanOrEqual(2);
+  });
+
+  it("names each deleted message's kind and objectId in the report, read from its stored body", async () => {
+    // The count alone says something was lost, not what; on-call needs the
+    // task or turn each lost message belonged to. Chosen shape:
+    // `messages: [{ kind, objectId }]`, one entry per deleted message.
+    const stub = stubFor(SHARED_COMPLETION_OUTBOX);
+    const run = crypto.randomUUID();
+    const first = { ...body(1), kind: "mini_tool", waiter: { queue: "tasks", jobId: `job-${run}` }, objectId: `task:${run}` };
+    const second = { ...body(2), objectId: `turn:${run}` };
+    await (stub as unknown as OutboxRpc).append(`src-${run}:1`, first, 200);
+    await (stub as unknown as OutboxRpc).append(`src-${run}:2`, second, 200);
+    await sleep(400);
+
+    await runDurableObjectAlarm(stub);
+
+    expect(expiredReports().length).toBeGreaterThan(0);
+    // The shared outbox is shared across this file's cases, so other cases'
+    // messages may be named beside these two.
+    const named = expiredReports().flatMap((ctx) => (ctx as { messages?: unknown[] }).messages ?? []);
+    expect(named).toEqual(
+      expect.arrayContaining([
+        { kind: "mini_tool", objectId: `task:${run}` },
+        { kind: "page_read", objectId: `turn:${run}` },
+      ]),
+    );
   });
 
   it("reports nothing when a server inbox's messages expire", async () => {
