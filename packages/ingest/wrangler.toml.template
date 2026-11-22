@@ -11,7 +11,7 @@
 # live Worker; the package's `deploy:worker` script passes that flag.
 name = "breatic-ingest-dev"
 main = "src/index.ts"
-# Pinned to what the workerd bundled with @cloudflare/vitest-pool-workers
+# Pinned to what the workerd bundled with @cloudflare/vitest-plugin
 # supports. A later date deploys under runtime flags the tests never ran
 # against — miniflare says so out loud ("Falling back to...") and then
 # tests the older behaviour anyway. Raise both together.

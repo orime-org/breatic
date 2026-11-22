@@ -20,7 +20,7 @@
  * the tests whose subject is a duration are read off Node's clock.
  */
 
-import { cloudflareTest } from "@cloudflare/vitest-pool-workers";
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 import { resolve } from "node:path";
 

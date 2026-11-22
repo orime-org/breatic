@@ -227,5 +227,5 @@ The test configuration declares its own bindings and compatibility date in
 `vitest.config.ts`, so the suite runs on a checkout that has no `wrangler.toml`.
 
 `compatibility_date` is pinned to what the workerd bundled with
-`@cloudflare/vitest-pool-workers` supports. A later date deploys under runtime
+`@cloudflare/vitest-plugin` supports. A later date deploys under runtime
 flags the tests never ran against. Raise both together.

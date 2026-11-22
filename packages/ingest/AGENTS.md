@@ -76,7 +76,7 @@ The ingest Worker on Cloudflare. The browser sends file bytes straight to it; it
 
 ## Tests
 
-**Most tests run in real workerd (`@cloudflare/vitest-pool-workers`), because R2 multipart and `crypto.DigestStream` have no Node stand-in; a mock would only encode our guess about the platform.**
+**Most tests run in real workerd (`@cloudflare/vitest-plugin`), because R2 multipart and `crypto.DigestStream` have no Node stand-in; a mock would only encode our guess about the platform.**
 
 **Tests that touch neither run on Node and end in `.node.test.ts`; `vitest.config.ts` splits the two projects by that suffix.** Check: does this test assert platform behaviour or our own logic? Platform → workerd; our logic with no R2 and no `DigestStream` on the path → Node.
 

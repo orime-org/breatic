@@ -4,8 +4,9 @@
 /**
  * A stand-in for `globalThis.fetch` that answers only what a test declared.
  *
- * It replaces the `fetchMock` that `cloudflare:test` exported before
- * `@cloudflare/vitest-pool-workers` 0.13 removed it, and keeps what these
+ * It replaces the `fetchMock` that `cloudflare:test` exported before the
+ * Workers Vitest integration removed it in 0.13 (published then as
+ * `@cloudflare/vitest-pool-workers`, now `@cloudflare/vitest-plugin`), and keeps what these
  * tests relied on: a request nothing was declared for fails the way a fetch
  * with no network does, an answer is used once unless it persists, and a test
  * can check that every answer it declared was asked for.
