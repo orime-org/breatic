@@ -249,7 +249,9 @@ async function startLinkFetch(request: UploadTicketRequest, url: string, waiter:
  * pull that still lands registers nothing, then terminate its ft_ instance.
  * A grant already registered keeps its asset and its instance.
  * @param storageKey - The grant's key.
- * @returns Nothing; a terminate that fails leaves the voided grant deciding.
+ * @returns Nothing, once the instance is terminated.
+ * @throws {Error} When the terminate fails; the voided grant still decides
+ *   what a pull that lands does.
  */
 export async function abortUserLinkFetch(storageKey: string): Promise<void> {
   const outcome = await applyIngestReport({ storageKey, outcome: "aborted", reason: "aborted" });
@@ -258,5 +260,5 @@ export async function abortUserLinkFetch(storageKey: string): Promise<void> {
     env.INGEST_BASE_URL,
     env.INGEST_SHARED_SECRET,
     await workflowInstanceId("ft", storageKey),
-  ).catch(() => undefined);
+  );
 }

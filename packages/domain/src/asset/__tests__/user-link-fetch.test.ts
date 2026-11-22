@@ -11,9 +11,11 @@
  * ft_ instance carrying the turn's waiter. It holds no call open for the fetch.
  *
  * `abortUserLinkFetch` is what a stop does: first void the grant as aborted
- * (so any message that arrives later is refused by registration), then, best
- * effort, terminate ft_ (`ft_` + the first 40 hex of SHA-256 over the storage
- * key). A failed terminate changes nothing about the outcome.
+ * (so any message that arrives later is refused by registration), then
+ * terminate ft_ (`ft_` + the first 40 hex of SHA-256 over the storage key). A
+ * failed terminate leaves the voided grant deciding the outcome, and rejects
+ * with its error: the callers log it (`remote_work_stop_failed`,
+ * `agent_save_abort_failed`), and a failure swallowed here never reaches them.
  */
 
 import { createHash } from "node:crypto";
@@ -104,10 +106,11 @@ describe("abortUserLinkFetch", () => {
     expect(h.applyIngestReport.mock.invocationCallOrder[0]).toBeLessThan(h.terminateWorkflowInstanceAtIngest.mock.invocationCallOrder[0] ?? 0);
   });
 
-  it("does not fail when terminating ft_ fails, since the voided grant already decides the outcome", async () => {
-    h.terminateWorkflowInstanceAtIngest.mockRejectedValue(new Error("ingest answered 503"));
+  it("rejects with the terminate's error when terminating ft_ fails, after voiding the grant, so its caller logs it", async () => {
+    const failed = new Error("ingest answered 503");
+    h.terminateWorkflowInstanceAtIngest.mockRejectedValue(failed);
 
-    await expect(abortUserLinkFetch(KEY)).resolves.toBeUndefined();
+    await expect(abortUserLinkFetch(KEY)).rejects.toBe(failed);
 
     expect(h.applyIngestReport).toHaveBeenCalledTimes(1);
   });
