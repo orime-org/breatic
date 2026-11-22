@@ -208,7 +208,7 @@ function refKey(key: string): string {
 }
 
 describe("T30 / S10: a successful transfer finish", () => {
-  it("completes the grant with no asset row, no media read, deferMediaRead true and status transferred", async () => {
+  it("completes the grant with no asset row, no media read, no deferMediaRead in the body and status transferred", async () => {
     const a = await seedOwner(sql);
     const key = await finishingGrant(a);
     const calls = workerAnswers({ contentType: TRANSFER_TYPE, sizeBytes: DECLARED });
@@ -217,7 +217,7 @@ describe("T30 / S10: a successful transfer finish", () => {
 
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe(`${process.env.INGEST_BASE_URL}/uploads/transfer-upload-1/complete`);
-    expect(calls[0]!.body.deferMediaRead).toBe(true);
+    expect(calls[0]!.body).not.toHaveProperty("deferMediaRead");
     expect(result.outcome.status).toBe("transferred");
     const row = await grantRow(sql, key);
     expect(row!.consumed_at).not.toBeNull();
@@ -425,7 +425,7 @@ describe("§6.1 grant transitions outside the reference read", () => {
     expect((await grantRow(sql, key))!.finalizing_upload_id).toBe("upload-s04");
     const job = await finishQueue.getJob(key);
     expect(job?.id).toBe(key);
-    expect(job?.data).toMatchObject({ storageKey: key, uploadId: "upload-s04", assetSource: "transfer" });
+    expect(job?.data).toMatchObject({ storageKey: key, uploadId: "upload-s04", run: { deferMediaRead: false } });
     await job?.remove();
   });
 
