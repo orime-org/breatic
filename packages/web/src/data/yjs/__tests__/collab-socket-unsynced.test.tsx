@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -18,9 +18,9 @@ interface ProviderSpy {
   isAttached: boolean;
   isAuthenticated: boolean;
   authorizedScope: string | undefined;
-  sendStateless: ReturnType<typeof vi.fn>;
+  sendStateless: Mock;
   emit: (event: string, data?: unknown) => void;
-  destroy: ReturnType<typeof vi.fn>;
+  destroy: Mock;
 }
 
 type BlockCondition = (args: {
@@ -233,7 +233,7 @@ afterEach(() => {
 });
 
 describe('ProjectPage refresh and browser leave entry points (inner#1641)', () => {
-  let reload: ReturnType<typeof vi.fn>;
+  let reload: Mock;
   let queryClient: QueryClient;
 
   beforeEach(async () => {

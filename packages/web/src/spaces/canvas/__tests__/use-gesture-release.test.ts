@@ -31,7 +31,7 @@ describe('useGestureRelease', () => {
     vi.useFakeTimers();
   });
 
-  // The whole web suite runs in ONE process (`singleFork`), so a fake clock
+  // The whole web suite runs in ONE process (`maxWorkers: 1`), so a fake clock
   // left standing is the clock every later file gets. React's scheduler then
   // never advances, nothing flushes, and every render in the run after this
   // file produces an empty body -- which is what CI showed: 68 files failing

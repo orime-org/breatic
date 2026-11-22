@@ -6,9 +6,10 @@ import { resolve } from "node:path";
 // that do pay for bcrypt raise theirs on measured grounds, and the
 // reasoning lives in packages/core/vitest.config.ts.
 //
-// `pool: 'forks'` + `poolOptions.forks.singleFork: true` — every package
-// sets these two options for the process count under turbo, measured in
-// packages/web/vitest.config.mts. For a local run of a single file,
+// `pool: 'forks'` + `maxWorkers: 1` + `isolate: false` — every package
+// sets these options for the process count under turbo, measured in
+// packages/web/vitest.config.mts; scripts/vitest-file-isolation.mjs resets
+// the module registry between files. For a local run of a single file,
 // `pnpm build && pnpm --filter @breatic/worker exec vitest run <file>`
 // inherits this config but only loads the requested file. The build is not
 // optional: `--filter` skips turbo's dependency graph, so without it the run
@@ -29,11 +30,9 @@ export default defineConfig({
       },
     },
     pool: "forks",
-    poolOptions: {
-      forks: {
-        singleFork: true,
-      },
-    },
+    maxWorkers: 1,
+    isolate: false,
+    setupFiles: ["../../scripts/vitest-file-isolation.mjs"],
   },
   resolve: {
     alias: {

@@ -16,7 +16,7 @@
  * nothing that arrives later is registered.
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type * as CoreModule from "@breatic/core";
 import type * as DomainModule from "@breatic/domain";
 
@@ -92,8 +92,8 @@ const REGISTERED = {
 /** A fake wait on the process inbox. */
 interface FakeWait {
   waiter: { inbox: string; key: string };
-  next: ReturnType<typeof vi.fn>;
-  close: ReturnType<typeof vi.fn>;
+  next: Mock;
+  close: Mock;
 }
 
 /**
@@ -101,7 +101,7 @@ interface FakeWait {
  * @param answer - Builds the next message for a wait.
  * @returns The waits and the ones made.
  */
-function fakeWaits(answer: (wait: FakeWait) => Promise<unknown>): { register: ReturnType<typeof vi.fn>; made: FakeWait[] } {
+function fakeWaits(answer: (wait: FakeWait) => Promise<unknown>): { register: Mock; made: FakeWait[] } {
   const made: FakeWait[] = [];
   const register = vi.fn((key: string) => {
     const wait: FakeWait = { waiter: { inbox: INBOX, key }, next: vi.fn(), close: vi.fn() };

@@ -9,7 +9,7 @@
  * fetched (`http:` and the like) is left out and counted.
  */
 
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi, type Mock } from 'vitest';
 import { NodeSelection } from '@tiptap/pm/state';
 import * as Y from 'yjs';
 
@@ -32,8 +32,8 @@ const OURS = 'https://cdn.example/';
 
 /** Where the body hands pasted media. */
 interface Sink {
-  onLeftOut: ReturnType<typeof vi.fn>;
-  start: ReturnType<typeof vi.fn>;
+  onLeftOut: Mock;
+  start: Mock;
 }
 
 /**

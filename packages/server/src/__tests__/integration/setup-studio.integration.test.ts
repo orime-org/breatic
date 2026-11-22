@@ -73,7 +73,7 @@ import * as studioService from "@server/modules/studio/studio.service.js";
 
 // @breatic/integration-tests/env injects the container URLs into process.env. Inject
 // the validated config so the repo's env-bound `db` Proxy resolves to the
-// testcontainer. Guarded because the worker process is shared (singleFork)
+// testcontainer. Guarded because the worker process is shared (one process)
 // with sibling suites that may have already inited.
 try {
   initCore(process.env);

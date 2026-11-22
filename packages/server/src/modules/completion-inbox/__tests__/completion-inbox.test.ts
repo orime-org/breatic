@@ -14,7 +14,7 @@
  * acknowledge anything; leased messages come back when their lease runs out.
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type * as CoreModule from "@breatic/core";
 
 const log = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() }));
@@ -42,8 +42,8 @@ interface Pulled {
 
 /** An in-memory transport whose pulls answer from a script. */
 interface FakeTransport {
-  pull: ReturnType<typeof vi.fn>;
-  ack: ReturnType<typeof vi.fn>;
+  pull: Mock;
+  ack: Mock;
   /** Queue one pull answer. */
   answer: (messages: Pulled[]) => void;
 }

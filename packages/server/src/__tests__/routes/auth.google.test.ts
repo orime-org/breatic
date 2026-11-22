@@ -16,7 +16,7 @@ vi.mock("ai", () => ({
 
 const verifyIdTokenMock = vi.fn();
 vi.mock("google-auth-library", () => ({
-  OAuth2Client: vi.fn().mockImplementation(() => ({ verifyIdToken: verifyIdTokenMock })),
+  OAuth2Client: vi.fn().mockImplementation(function () { return { verifyIdToken: verifyIdTokenMock }; }),
 }));
 
 vi.mock("@breatic/core", async (importOriginal) => {

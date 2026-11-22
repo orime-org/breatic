@@ -16,7 +16,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 const h = vi.hoisted(() => ({
   settleMeasuredUpload: vi.fn(),
@@ -121,9 +121,9 @@ const MEDIA = { width: 640, height: 480, durationSeconds: null };
 /** A queued job as BullMQ hands it back. */
 interface FakeJob {
   data: Record<string, unknown>;
-  getState: ReturnType<typeof vi.fn>;
-  updateData: ReturnType<typeof vi.fn>;
-  promote: ReturnType<typeof vi.fn>;
+  getState: Mock;
+  updateData: Mock;
+  promote: Mock;
 }
 
 /**
@@ -145,7 +145,7 @@ function job(state: string): FakeJob {
  * @param found - The job every lookup answers, or undefined for none.
  * @returns The lookup.
  */
-function queues(found: FakeJob | undefined): { getJob: ReturnType<typeof vi.fn> } {
+function queues(found: FakeJob | undefined): { getJob: Mock } {
   return { getJob: vi.fn(async () => found) };
 }
 

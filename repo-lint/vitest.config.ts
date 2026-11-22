@@ -8,11 +8,9 @@ export default defineConfig({
     // measurements in packages/web/vitest.config.mts, where the effect was
     // largest.
     pool: "forks",
-    poolOptions: {
-      forks: {
-        singleFork: true,
-      },
-    },
+    maxWorkers: 1,
+    isolate: false,
+    setupFiles: ["../scripts/vitest-file-isolation.mjs"],
     globals: true,
     // These checks drive real tools — the secret scanner, the documentation
     // resolver, git — so a case here costs whatever the operating system

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance, type Mock } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -133,6 +133,9 @@ const mockUseCanvasSpace = vi.mocked(canvasSpace.useCanvasSpace);
 // test that opens a pick session. File level, so no describe can be ordered
 // into a dirty start.
 beforeEach(() => {
+  // vitest 4 returns the existing spy, calls and all, when a method is spied
+  // on again; restoring first gives each case a fresh one.
+  vi.restoreAllMocks();
   canvasSessions.of('s').setState({ panelHostId: null, panelKind: null, pickSession: null });
   // The active region is a module singleton for the same reason, and the
   // canvas gates read it on every key.
@@ -145,8 +148,8 @@ vi.mock('@web/data/api/users', () => ({
 
 const mockRunFocusCrop = vi.mocked(runFocusCrop);
 
-let undoSpy: ReturnType<typeof vi.fn>;
-let redoSpy: ReturnType<typeof vi.fn>;
+let undoSpy: Mock;
+let redoSpy: Mock;
 
 /**
  * Build a full `useCanvasSpace` return, defaulting the undo controls so each

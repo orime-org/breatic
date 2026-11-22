@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, type Mock } from "vitest";
 import { getFullModelConfig, getVoiceSampleConfig } from "@breatic/domain";
 
 import { planVoiceSamples } from "@worker/voice-samples/plan.js";
@@ -120,7 +120,7 @@ describe("ticketedPredict", () => {
    * @param answers - What each call answers.
    * @returns The runner.
    */
-  function runnerOf(answers: Partial<Record<"plan" | "send" | "poll" | "recover", ReturnType<typeof vi.fn>>>): MediaRunner {
+  function runnerOf(answers: Partial<Record<"plan" | "send" | "poll" | "recover", Mock>>): MediaRunner {
     return {
       plan: answers.plan ?? vi.fn(),
       send: answers.send ?? vi.fn(),

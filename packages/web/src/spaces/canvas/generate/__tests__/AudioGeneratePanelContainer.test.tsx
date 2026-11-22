@@ -492,6 +492,9 @@ async function openPanel(
 }
 
 beforeEach(() => {
+  // vitest 4 returns the existing spy, calls and all, when a method is spied
+  // on again; restoring first gives each case a fresh one.
+  vi.restoreAllMocks();
   vi.mocked(toast.error).mockClear();
   vi.mocked(toast.warning).mockClear();
   listVoices.mockReset();

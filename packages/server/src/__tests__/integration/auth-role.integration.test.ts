@@ -57,7 +57,7 @@ import { projectMembersRepo, projectAuthService, initCore } from "@breatic/core"
 // every suite, so importing the core barrel there would pull the
 // application into every module graph. Each integration test injects the validated config — so
 // getRole's env-bound `db` Proxy resolves to the testcontainer. Guarded
-// because the worker process is shared (singleFork) with other suites
+// because the worker process is shared (one process) with other suites
 // that may have already initialised core.
 try {
   initCore(process.env);

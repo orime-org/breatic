@@ -161,6 +161,9 @@ function setup(client?: QueryClient): ReturnType<typeof render> {
 }
 
 beforeEach(() => {
+  // vitest 4 returns the existing spy, calls and all, when a method is spied
+  // on again; restoring first gives each case a fresh one.
+  vi.restoreAllMocks();
   membershipMock.mockReset();
   useCurrentUserStore.getState().clear();
   signIn('u-default');

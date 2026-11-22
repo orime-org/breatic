@@ -15,7 +15,7 @@ vi.mock("@breatic/core", async (importOriginal: () => Promise<Record<string, unk
 // Google's token check is answered here; the rest of the route runs for real.
 const google = vi.hoisted(() => ({ verifyIdToken: vi.fn() }));
 vi.mock("google-auth-library", () => ({
-  OAuth2Client: vi.fn().mockImplementation(() => ({ verifyIdToken: google.verifyIdToken })),
+  OAuth2Client: vi.fn().mockImplementation(function () { return { verifyIdToken: google.verifyIdToken }; }),
 }));
 
 vi.mock("ai", () => ({

@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, type Mock } from "vitest";
 
 import {
   readLongMediaSegmentRunRequest,
   runLongMediaSegment,
+  type LongMediaSegmentRunDeps,
   type LongMediaSegmentRunRequest,
 } from "../long-media-segment.js";
 
@@ -116,12 +117,7 @@ describe("runLongMediaSegment", () => {
 });
 
 /** Create a deterministic segment runner dependency set. */
-function dependencies(): {
-  encode: ReturnType<typeof vi.fn>;
-  write: ReturnType<typeof vi.fn>;
-  report: ReturnType<typeof vi.fn>;
-  now: ReturnType<typeof vi.fn>;
-} {
+function dependencies(): { [K in keyof LongMediaSegmentRunDeps]: Mock<LongMediaSegmentRunDeps[K]> } {
   return {
     encode: vi.fn().mockResolvedValue(Buffer.from("segment")),
     write: vi.fn().mockResolvedValue(200),

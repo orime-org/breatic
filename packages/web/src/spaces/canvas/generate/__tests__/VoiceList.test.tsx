@@ -17,7 +17,7 @@
  * asks for rather than today's English wording.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -317,8 +317,8 @@ describe('the voice list keeps one height for every state it can be in', () => {
 });
 
 describe('the voice list samples (#1960 A2)', () => {
-  let play: ReturnType<typeof vi.fn>;
-  let pause: ReturnType<typeof vi.fn>;
+  let play: Mock;
+  let pause: Mock;
 
   beforeEach(() => {
     // jsdom implements neither, and both are what this behaviour is made of.

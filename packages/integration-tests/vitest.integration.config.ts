@@ -19,14 +19,11 @@ export default defineConfig({
     globals: true,
     include: ["src/**/*.integration.test.ts"],
     globalSetup: ["@breatic/integration-tests/containers"],
-    setupFiles: ["@breatic/integration-tests/env"],
-    // Single fork: one worker process, one container set, no port conflicts.
+    setupFiles: ["../../scripts/vitest-file-isolation.mjs", "@breatic/integration-tests/env"],
+    // One worker process, one container set, no port conflicts.
     pool: "forks",
-    poolOptions: {
-      forks: {
-        singleFork: true,
-      },
-    },
+    maxWorkers: 1,
+    isolate: false,
     testTimeout: 120_000,
     hookTimeout: 120_000,
   },

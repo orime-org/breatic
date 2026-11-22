@@ -7,7 +7,7 @@
  * per-user share, the idle timer, the close codes and the log lines.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import fc from "fast-check";
 import type * as CoreModule from "@breatic/core";
 
@@ -41,8 +41,8 @@ interface FakePeer {
   remoteAddress: string;
   _hocuspocus?: { socketId: string };
   _internal: { nodeReq: object };
-  close: ReturnType<typeof vi.fn>;
-  send: ReturnType<typeof vi.fn>;
+  close: Mock;
+  send: Mock;
 }
 
 /** A crossws message as the reassembler sees it. */

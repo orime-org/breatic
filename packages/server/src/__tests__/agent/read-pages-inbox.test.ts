@@ -13,7 +13,7 @@
  * what it saw before: the error is thrown and logged as `web_fetch_read_failed`.
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type * as CoreModule from "@breatic/core";
 import type * as SharedModule from "@breatic/shared";
 import type { ReadPagesAnswer, ReadPagesRequest } from "@breatic/shared";
@@ -62,15 +62,15 @@ const ANSWER: ReadPagesAnswer = {
 /** A fake wait on the process inbox, with a scripted message stream. */
 interface FakeWait {
   waiter: { inbox: string; key: string };
-  next: ReturnType<typeof vi.fn>;
-  close: ReturnType<typeof vi.fn>;
+  next: Mock;
+  close: Mock;
 }
 
 /**
  * Fake process waits that record each registration.
  * @returns The waits and what they registered.
  */
-function fakeWaits(): { register: ReturnType<typeof vi.fn>; made: FakeWait[] } {
+function fakeWaits(): { register: Mock; made: FakeWait[] } {
   const made: FakeWait[] = [];
   const register = vi.fn((key: string) => {
     const wait: FakeWait = { waiter: { inbox: INBOX, key }, next: vi.fn(), close: vi.fn() };

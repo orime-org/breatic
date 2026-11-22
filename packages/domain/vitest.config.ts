@@ -15,13 +15,10 @@ export default defineConfig({
     // measurements in packages/web/vitest.config.mts, where the effect was
     // largest.
     pool: "forks",
-    poolOptions: {
-      forks: {
-        singleFork: true,
-      },
-    },
+    maxWorkers: 1,
+    isolate: false,
     testTimeout: 15_000,
-    setupFiles: ["./vitest.setup.ts"],
+    setupFiles: ["../../scripts/vitest-file-isolation.mjs", "./vitest.setup.ts"],
   },
   resolve: {
     alias: {

@@ -15,7 +15,7 @@
  * document.
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import * as Y from "yjs";
 import { OutgoingMessage } from "@hocuspocus/server";
 
@@ -154,7 +154,7 @@ interface FakeConn {
   readOnly: boolean;
   document: Y.Doc;
   context: { user: { id: string } };
-  webSocket: { send: ReturnType<typeof vi.fn> };
+  webSocket: { send: Mock };
 }
 
 /**
@@ -199,7 +199,7 @@ function warnedWith(tag: string, fields: Record<string, unknown> = {}): boolean 
 async function aliveWith(
   answers: SeatAnswer[],
   connections: Map<string, unknown>,
-): Promise<{ requestDemote: ReturnType<typeof vi.fn> }> {
+): Promise<{ requestDemote: Mock }> {
   const requestDemote = vi.fn(async () => undefined);
   const handler = createLivenessHandler({
     refreshSeats: vi.fn(async () => answers),

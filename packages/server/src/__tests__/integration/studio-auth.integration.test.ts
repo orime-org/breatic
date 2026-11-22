@@ -55,7 +55,7 @@ import { studioMembersRepo } from "@breatic/domain";
 // @breatic/integration-tests/env injects the container URLs into process.env. Each
 // suite injects the validated config so the repo's env-bound `db` Proxy
 // resolves to the testcontainer. Guarded because the worker process is
-// shared (singleFork) with sibling suites that may have already inited.
+// shared (one process) with sibling suites that may have already inited.
 try {
   initCore(process.env);
 } catch {

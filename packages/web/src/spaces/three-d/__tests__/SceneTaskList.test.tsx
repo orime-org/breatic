@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -65,7 +65,7 @@ function listed(...tasks: SpaceTask[]): SpaceTaskList {
  * @param entries - What this page holds.
  * @returns The store.
  */
-function store(entries: Partial<SceneUploadEntry>[] = []): SceneUploads & { retry: ReturnType<typeof vi.fn>; reconcile: ReturnType<typeof vi.fn> } {
+function store(entries: Partial<SceneUploadEntry>[] = []): SceneUploads & { retry: Mock; reconcile: Mock } {
   const byId = new Map(entries.map((entry) => [entry.taskId!, { projectId: P, spaceId: S, label: 'Lamp', file: new File(['x'], 'lamp.glb'), percent: 0, phase: 'uploading', ...entry } as SceneUploadEntry]));
   return {
     start: vi.fn(),
@@ -301,7 +301,7 @@ function generation(over: Record<string, unknown>): SpaceTask {
  * @returns The messages, in no particular order across types.
  */
 function toasts(): unknown[] {
-  return [toast.error, toast.warning, toast.info, toast.success].flatMap((fn) => (fn as ReturnType<typeof vi.fn>).mock.calls.map((call) => call[0]));
+  return [toast.error, toast.warning, toast.info, toast.success].flatMap((fn) => (fn as Mock).mock.calls.map((call) => call[0]));
 }
 
 /**

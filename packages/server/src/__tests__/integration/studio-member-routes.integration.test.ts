@@ -70,7 +70,7 @@ import type { Hono } from "hono";
 // every module graph.
 // Inject the validated config so every env-bound singleton (db / Redis) the
 // app touches resolves to the testcontainers. Guarded because the worker
-// process is shared (singleFork) with sibling suites that may have inited.
+// process is shared (one process) with sibling suites that may have inited.
 try {
   initCore(process.env);
 } catch {

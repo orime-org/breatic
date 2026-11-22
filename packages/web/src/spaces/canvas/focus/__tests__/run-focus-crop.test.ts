@@ -9,7 +9,7 @@
  * placeholder rules take over), and both failure exits stay as they were.
  */
 
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, type Mock } from 'vitest';
 
 import {
   runFocusCrop,
@@ -30,9 +30,9 @@ const PANEL = 'panel-node-1';
  * @returns The deps plus the spies for assertions.
  */
 function makeDeps(): FocusCropDeps & {
-  onStored: ReturnType<typeof vi.fn>;
-  onHandedOver: ReturnType<typeof vi.fn>;
-  onFailure: ReturnType<typeof vi.fn>;
+  onStored: Mock;
+  onHandedOver: Mock;
+  onFailure: Mock;
   } {
   return {
     exportCrop: vi.fn().mockResolvedValue(new Blob(['x'], { type: 'image/png' })),

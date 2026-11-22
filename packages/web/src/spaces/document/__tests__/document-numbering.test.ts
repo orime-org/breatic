@@ -58,7 +58,7 @@ let schema: Schema;
 
 beforeAll(() => {
   // Never mounted: the schema is assembled at creation, and the whole suite
-  // runs in one process (`singleFork`), where a mounted editor would keep its
+  // runs in one process (`maxWorkers: 1`), where a mounted editor would keep its
   // listeners and observers alive for every file after this one.
   schema = buildDocumentEditor({
     fragment: documentBodyFragment(new Y.Doc()),

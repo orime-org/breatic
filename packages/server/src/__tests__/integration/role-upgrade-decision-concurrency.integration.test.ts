@@ -51,7 +51,7 @@ import { getDecisionWindowMs } from "@server/config/limits.js";
 // suite, so importing the core barrel there would pull the application into
 // every module graph.
 // Inject the validated config so the service's env-bound `db` resolves to the
-// testcontainer. Guarded because the worker process is shared (singleFork)
+// testcontainer. Guarded because the worker process is shared (one process)
 // with sibling suites that may have already initialised core.
 try {
   initCore(process.env);

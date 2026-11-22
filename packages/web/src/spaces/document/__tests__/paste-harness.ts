@@ -6,7 +6,7 @@
  * the cases on web content with media (inner#1351 + inner#1390 design §5.4).
  */
 
-import { vi } from 'vitest';
+import { vi, type Mock } from 'vitest';
 import * as Y from 'yjs';
 import { TextSelection } from '@tiptap/pm/state';
 
@@ -30,8 +30,8 @@ export const TWO_CELLS = tableBlock({ rows: [{ cells: ['c1', 'c2'] }] });
 
 /** Where the body hands pasted media. */
 export interface Sink {
-  onLeftOut: ReturnType<typeof vi.fn>;
-  start: ReturnType<typeof vi.fn>;
+  onLeftOut: Mock;
+  start: Mock;
 }
 
 const mounted: Editor[] = [];
