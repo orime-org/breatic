@@ -376,7 +376,7 @@ importers:
         version: 16.6.1
       drizzle-orm:
         specifier: 'catalog:'
-        version: 0.45.2(@cloudflare/workers-types@5.20260830.1)(@opentelemetry/api@1.9.1)(postgres@4.1.0)
+        version: 0.45.2(@cloudflare/workers-types@5.20261121.1)(@opentelemetry/api@1.9.1)(postgres@4.1.0)
       lib0:
         specifier: 'catalog:'
         version: 0.2.117
@@ -443,7 +443,7 @@ importers:
         version: 5.81.3
       drizzle-orm:
         specifier: 'catalog:'
-        version: 0.45.2(@cloudflare/workers-types@5.20260830.1)(@opentelemetry/api@1.9.1)(postgres@4.1.0)
+        version: 0.45.2(@cloudflare/workers-types@5.20261121.1)(@opentelemetry/api@1.9.1)(postgres@4.1.0)
       google-auth-library:
         specifier: 'catalog:'
         version: 10.9.1
@@ -525,7 +525,7 @@ importers:
         version: 7.0.68(zod@4.4.3)
       drizzle-orm:
         specifier: 'catalog:'
-        version: 0.45.2(@cloudflare/workers-types@5.20260830.1)(@opentelemetry/api@1.9.1)(postgres@4.1.0)
+        version: 0.45.2(@cloudflare/workers-types@5.20261121.1)(@opentelemetry/api@1.9.1)(postgres@4.1.0)
       ipaddr.js:
         specifier: 'catalog:'
         version: 2.5.0
@@ -568,7 +568,7 @@ importers:
         version: 0.6.0
       '@sentry/cloudflare':
         specifier: 'catalog:'
-        version: 11.4.0(@cloudflare/workers-types@5.20260830.1)(wrangler@4.127.1(@cloudflare/workers-types@5.20260830.1))
+        version: 11.4.0(@cloudflare/workers-types@5.20261121.1)(wrangler@4.127.1(@cloudflare/workers-types@5.20261121.1))
       playwright-core:
         specifier: 1.62.1
         version: 1.62.1
@@ -581,10 +581,10 @@ importers:
     devDependencies:
       '@cloudflare/vitest-plugin':
         specifier: 1.6.0
-        version: 1.6.0(@cloudflare/workers-types@5.20260830.1)(@types/node@24.19.1)(vitest@4.1.12)
+        version: 1.6.0(@cloudflare/workers-types@5.20261121.1)(@types/node@24.19.1)(vitest@4.1.12)
       '@cloudflare/workers-types':
-        specifier: ^5.20260830.1
-        version: 5.20260830.1
+        specifier: ^5.20261108.1
+        version: 5.20261121.1
       '@fontsource-variable/inter':
         specifier: 5.3.0
         version: 5.3.0
@@ -620,7 +620,7 @@ importers:
         version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.19.1)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(jsdom@29.1.1(canvas@3.2.3))(vite@7.3.8(@types/node@24.19.1)(jiti@2.7.0)(less@4.8.1)(lightningcss@1.32.0)(tsx@4.23.12)(yaml@2.9.0))
       wrangler:
         specifier: ^4.127.1
-        version: 4.127.1(@cloudflare/workers-types@5.20260830.1)
+        version: 4.127.1(@cloudflare/workers-types@5.20261121.1)
 
   packages/integration-tests:
     devDependencies:
@@ -659,7 +659,7 @@ importers:
         version: 5.81.3
       drizzle-orm:
         specifier: 'catalog:'
-        version: 0.45.2(@cloudflare/workers-types@5.20260830.1)(@opentelemetry/api@1.9.1)(postgres@4.1.0)
+        version: 0.45.2(@cloudflare/workers-types@5.20261121.1)(@opentelemetry/api@1.9.1)(postgres@4.1.0)
       fast-check:
         specifier: 'catalog:'
         version: 4.9.0
@@ -765,7 +765,7 @@ importers:
         version: 16.6.1
       drizzle-orm:
         specifier: 'catalog:'
-        version: 0.45.2(@cloudflare/workers-types@5.20260830.1)(@opentelemetry/api@1.9.1)(postgres@4.1.0)
+        version: 0.45.2(@cloudflare/workers-types@5.20261121.1)(@opentelemetry/api@1.9.1)(postgres@4.1.0)
       google-auth-library:
         specifier: 'catalog:'
         version: 10.9.1
@@ -1916,8 +1916,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@cloudflare/workers-types@5.20260830.1':
-    resolution: {integrity: sha512-LBn0wg8kmCbdriUYmz6BSm4ukjFinU4iYGYuBTPaSG6malMhbIFk7Az1gcsFuvBYva2yHxUZFirCwjQY7yBN9A==}
+  '@cloudflare/workers-types@5.20261121.1':
+    resolution: {integrity: sha512-eLzyhm8/Qn+yshOObNIVsV8YJyWR9BOBCnnuqmrqY5uhsVDlLMdCmOQ34oC3eoVLkav94Dc7MWcfC+FuaxdNjA==}
 
   '@colordx/core@5.8.0':
     resolution: {integrity: sha512-cG0QJAO6VkaRUlIb0zOzX9gfJgs1pjoOL9gZ/PK1kfvBs0GCkADu5oQh6gPxXgQnZ3gV575h+lQRC0NlMDTclA==}
@@ -12021,13 +12021,13 @@ snapshots:
     optionalDependencies:
       workerd: 1.20261104.1
 
-  '@cloudflare/vitest-plugin@1.6.0(@cloudflare/workers-types@5.20260830.1)(@types/node@24.19.1)(vitest@4.1.12)':
+  '@cloudflare/vitest-plugin@1.6.0(@cloudflare/workers-types@5.20261121.1)(@types/node@24.19.1)(vitest@4.1.12)':
     dependencies:
       cjs-module-lexer: 1.2.3
       esbuild: 0.28.2
       miniflare: 5.20261104.0-beta(@types/node@24.19.1)
       vitest: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.19.1)(@vitest/coverage-v8@4.1.12)(@vitest/ui@4.1.12)(jsdom@29.1.1(canvas@3.2.3))(vite@7.3.8(@types/node@24.19.1)(jiti@2.7.0)(less@4.8.1)(lightningcss@1.32.0)(tsx@4.23.12)(yaml@2.9.0))
-      wrangler: 4.158.0(@cloudflare/workers-types@5.20260830.1)(@types/node@24.19.1)
+      wrangler: 4.158.0(@cloudflare/workers-types@5.20261121.1)(@types/node@24.19.1)
       zod: 4.6.6
     transitivePeerDependencies:
       - '@cloudflare/workers-types'
@@ -12065,7 +12065,7 @@ snapshots:
   '@cloudflare/workerd-windows-64@1.20261104.1':
     optional: true
 
-  '@cloudflare/workers-types@5.20260830.1': {}
+  '@cloudflare/workers-types@5.20261121.1': {}
 
   '@colordx/core@5.8.0': {}
 
@@ -14403,7 +14403,7 @@ snapshots:
       '@sentry/cli-win32-i686': 3.8.0
       '@sentry/cli-win32-x64': 3.8.0
 
-  '@sentry/cloudflare@11.4.0(@cloudflare/workers-types@5.20260830.1)(wrangler@4.127.1(@cloudflare/workers-types@5.20260830.1))':
+  '@sentry/cloudflare@11.4.0(@cloudflare/workers-types@5.20261121.1)(wrangler@4.127.1(@cloudflare/workers-types@5.20261121.1))':
     dependencies:
       '@opentelemetry/api': 1.9.1
       '@sentry/conventions': 0.25.0
@@ -14412,8 +14412,8 @@ snapshots:
       '@sentry/server-utils': 11.4.0
       magic-string: 0.30.21
     optionalDependencies:
-      '@cloudflare/workers-types': 5.20260830.1
-      wrangler: 4.127.1(@cloudflare/workers-types@5.20260830.1)
+      '@cloudflare/workers-types': 5.20261121.1
+      wrangler: 4.127.1(@cloudflare/workers-types@5.20261121.1)
 
   '@sentry/conventions@0.25.0': {}
 
@@ -16612,9 +16612,9 @@ snapshots:
       esbuild: 0.25.12
       tsx: 4.23.12
 
-  drizzle-orm@0.45.2(@cloudflare/workers-types@5.20260830.1)(@opentelemetry/api@1.9.1)(postgres@4.1.0):
+  drizzle-orm@0.45.2(@cloudflare/workers-types@5.20261121.1)(@opentelemetry/api@1.9.1)(postgres@4.1.0):
     optionalDependencies:
-      '@cloudflare/workers-types': 5.20260830.1
+      '@cloudflare/workers-types': 5.20261121.1
       '@opentelemetry/api': 1.9.1
       postgres: 4.1.0
 
@@ -22281,7 +22281,7 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261104.1
       '@cloudflare/workerd-windows-64': 1.20261104.1
 
-  wrangler@4.127.1(@cloudflare/workers-types@5.20260830.1):
+  wrangler@4.127.1(@cloudflare/workers-types@5.20261121.1):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.0
       '@cloudflare/unenv-preset': 2.16.1(unenv@2.0.0-rc.24)(workerd@1.20260828.1)
@@ -22292,13 +22292,13 @@ snapshots:
       unenv: 2.0.0-rc.24
       workerd: 1.20260828.1
     optionalDependencies:
-      '@cloudflare/workers-types': 5.20260830.1
+      '@cloudflare/workers-types': 5.20261121.1
       fsevents: 2.3.3
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  wrangler@4.158.0(@cloudflare/workers-types@5.20260830.1)(@types/node@24.19.1):
+  wrangler@4.158.0(@cloudflare/workers-types@5.20261121.1)(@types/node@24.19.1):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.0
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261104.1)
@@ -22310,7 +22310,7 @@ snapshots:
       unenv: 2.0.0-rc.24
       workerd: 1.20261104.1
     optionalDependencies:
-      '@cloudflare/workers-types': 5.20260830.1
+      '@cloudflare/workers-types': 5.20261121.1
       fsevents: 2.3.3
     transitivePeerDependencies:
       - '@types/node'
