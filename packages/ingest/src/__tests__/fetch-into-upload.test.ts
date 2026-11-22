@@ -20,7 +20,7 @@
  * to answer ride on each outcome beside its failure code.
  */
 
-import { env, fetchMock } from "cloudflare:test";
+import { env } from "cloudflare:test";
 import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import type { IngestFailureCode, IngestMeasurements, UploadTicketPayload } from "@breatic/shared";
 import type { Env } from "@ingest/index.js";
@@ -30,6 +30,7 @@ import { SOURCE_USER_AGENT } from "@ingest/source-request.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 import { head, type Sample } from "./helpers/encoder-heads.js";
 import { containerAnswering } from "./helpers/stand-in-container.js";
+import { answerWith, assertAllAnswered, stubFetch } from "./helpers/fetch-stub.js";
 
 const PART_SIZE = 5 * 1024 * 1024;
 const SOURCE_ORIGIN = "https://provider.test.example";
@@ -38,12 +39,11 @@ const SOURCE_PATH = "/results/out.png";
 let seq = 0;
 
 beforeAll(() => {
-  fetchMock.activate();
-  fetchMock.disableNetConnect();
+  stubFetch();
 });
 
 afterEach(() => {
-  fetchMock.assertNoPendingInterceptors();
+  assertAllAnswered();
 });
 
 /**
@@ -77,10 +77,7 @@ function expectSource(
   bytes = pattern(1024),
   headers: Record<string, string> = {},
 ): void {
-  fetchMock
-    .get(SOURCE_ORIGIN)
-    .intercept({ path: SOURCE_PATH, method: "GET" })
-    .reply(status, bytes, { headers });
+  answerWith({ origin: SOURCE_ORIGIN, path: SOURCE_PATH, method: "GET" }, status, bytes, headers);
 }
 
 /** How a pull and the finish after it ended. */
@@ -148,12 +145,13 @@ function named(outcome: Pulled): IngestFailureCode | null {
 
 describe("pulling a link — the transfer", () => {
   it("names itself to the source, which sites like Wikimedia require before they serve a file", async () => {
-    // The interceptor answers only a request carrying our User-Agent, so a
-    // request without one finds nothing to answer it and the pull fails.
-    fetchMock
-      .get(SOURCE_ORIGIN)
-      .intercept({ path: SOURCE_PATH, method: "GET", headers: { "user-agent": SOURCE_USER_AGENT } })
-      .reply(200, pattern(1024));
+    // The answer is only for a request carrying our User-Agent, so a request
+    // without one finds nothing to answer it and the pull fails.
+    answerWith(
+      { origin: SOURCE_ORIGIN, path: SOURCE_PATH, method: "GET", headers: { "user-agent": SOURCE_USER_AGENT } },
+      200,
+      pattern(1024),
+    );
 
     const { outcome } = await pull();
 

@@ -14,8 +14,7 @@
  * through `finish`, then `announce-id` and `announce`; the waiter the creator
  * gave (an Agent's inbox) travels back unchanged. Audio starts pk_.
  *
- * The source is answered by a stand-in for `globalThis.fetch` (design item
- * 11 moves this package's `fetchMock` uses to that).
+ * The source is answered by a stand-in for `globalThis.fetch`.
  */
 
 import { env } from "cloudflare:test";

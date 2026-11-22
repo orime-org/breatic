@@ -8,7 +8,7 @@
     // browser, so the DOM lib describes a runtime that is not this one.
     "lib": ["ES2023"],
     "baseUrl": ".",
-    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-pool-workers"],
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-pool-workers/types"],
     "paths": {
       "@shared/*": ["../shared/src/*"],
       "@provider/*": ["../provider/src/*"],

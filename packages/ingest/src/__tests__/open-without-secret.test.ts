@@ -15,8 +15,8 @@
  * request an isolate sees.
  */
 
-import { env, fetchMock, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
-import { describe, it, expect, beforeAll, beforeEach, vi, type MockInstance } from "vitest";
+import { env, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import { describe, it, expect, afterEach, beforeAll, beforeEach, vi, type MockInstance } from "vitest";
 import worker from "@ingest/index.js";
 import { ask, counted, mint, openForTest } from "./helpers/open-upload.js";
 import {
@@ -27,6 +27,7 @@ import {
   sentEvents,
   type SentEvent,
 } from "./helpers/reported-events.js";
+import { stubFetch } from "./helpers/fetch-stub.js";
 
 const LABEL = "ingest_open_without_secret";
 const SECRET_W = env.INGEST_SHARED_SECRET;
@@ -35,13 +36,18 @@ const SAME_LENGTH_WRONG = `${SECRET_W.slice(0, -1)}${SECRET_W.endsWith("x") ? "y
 let logged: MockInstance<typeof console.error>;
 
 beforeAll(() => {
-  fetchMock.activate();
-  fetchMock.disableNetConnect();
+  stubFetch();
 });
 
 beforeEach(() => {
   logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
   catchEnvelopes();
+});
+
+afterEach(() => {
+  // vitest 4 returns the spy already there, calls and all, when a method is
+  // spied on again, so each case restores its own.
+  logged.mockRestore();
 });
 
 /**

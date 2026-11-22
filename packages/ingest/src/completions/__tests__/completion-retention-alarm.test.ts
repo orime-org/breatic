@@ -25,7 +25,7 @@
  */
 
 import { env, createExecutionContext, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
-import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import worker from "@ingest/index.js";
 import { SHARED_COMPLETION_OUTBOX } from "@shared/upload/completion-waiter.js";
@@ -146,6 +146,12 @@ describe("expiry of unacknowledged messages", () => {
 
   beforeEach(() => {
     logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    // vitest 4 returns the spy already there, calls and all, when a method is
+    // spied on again, so each case restores its own.
+    logged.mockRestore();
   });
 
   /**

@@ -141,7 +141,7 @@ import { AigcWorkflow as AigcSteps } from "@ingest/workflows/aigc-workflow.js";
  */
 function monitored<C extends abstract new (...args: never[]) => object>(objectClass: C): C {
   type Plain = new (state: DurableObjectState, env: object) => DurableObject<object>;
-  const options = (env: object): MonitoringOptions => monitoringOptions(env as Env);
+  const options = (env: object): MonitoringOptions => monitoringOptions(env);
   return Sentry.instrumentDurableObjectWithSentry(options, objectClass as unknown as Plain) as unknown as C;
 }
 export const MediaContainer = monitored(MediaObject);

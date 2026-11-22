@@ -2,20 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * What the real Sentry SDK sent, read back off the fetch mock.
+ * What the real Sentry SDK sent, read back off the fetch stand-in.
  *
- * The DSN points at a host the fetch mock answers, so an assertion is about
+ * The DSN points at a host the fetch stand-in (`fetch-stub.ts`) answers, so an assertion is about
  * the envelope the SDK actually posted. The SDK keeps one client per isolate,
  * made from the settings of the first request it sees, so every request a
  * test file sends carries the same settings.
  */
 
-import {
-  env,
-  createExecutionContext,
-  waitOnExecutionContext,
-  fetchMock,
-} from "cloudflare:test";
+import { env, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import * as Sentry from "@sentry/cloudflare";
 import type { UploadTicketPayload } from "@breatic/shared";
 import worker, { type Env } from "@ingest/index.js";
@@ -23,6 +18,7 @@ import { monitoringOptions } from "@ingest/error-monitoring.js";
 import { pullIntoUpload, type PullOutcome } from "@ingest/fetch-into-upload.js";
 import { finishUpload, type FinishOutcome } from "@ingest/stored-finish.js";
 import { ask, mint, openForTest, type OpenAnswer } from "./open-upload.js";
+import { answer } from "./fetch-stub.js";
 
 const SENTRY_ORIGIN = "https://sentry.test.example";
 const DSN = "https://publickey@sentry.test.example/1";
@@ -60,18 +56,18 @@ let seq = 0;
 
 /**
  * Start catching what the SDK posts, forgetting what earlier tests caught.
- * Call it from `beforeEach`, after the fetch mock is active.
+ * Call it from `beforeEach`, after `stubFetch()`.
  */
 export function catchEnvelopes(): void {
   envelopes = [];
-  fetchMock
-    .get(SENTRY_ORIGIN)
-    .intercept({ path: (path) => path.startsWith("/api/1/envelope/"), method: "POST" })
-    .reply((request) => {
-      envelopes.push(String(request.body));
-      return { statusCode: 200, data: "{}" };
-    })
-    .persist();
+  answer(
+    { origin: SENTRY_ORIGIN, path: (path) => path.startsWith("/api/1/envelope/"), method: "POST" },
+    async (request) => {
+      envelopes.push(await request.text());
+      return new Response("{}", { status: 200 });
+    },
+    { persist: true },
+  );
 }
 
 /**

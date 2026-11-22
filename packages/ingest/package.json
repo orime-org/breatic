@@ -27,7 +27,7 @@
     "@fontsource-variable/noto-sans-sc": "5.3.1",
     "@fontsource-variable/noto-sans-tc": "5.3.1",
     "@fontsource-variable/noto-serif-sc": "5.3.1",
-    "@cloudflare/vitest-pool-workers": "0.12.21",
+    "@cloudflare/vitest-pool-workers": "0.23.0",
     "@cloudflare/workers-types": "^5.20260830.1",
     "fast-check": "catalog:",
     "typescript": "catalog:",

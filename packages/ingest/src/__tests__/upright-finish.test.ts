@@ -16,9 +16,8 @@ import {
   env,
   createExecutionContext,
   waitOnExecutionContext,
-  fetchMock,
 } from "cloudflare:test";
-import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, type MockInstance } from "vitest";
 import {
   previewKeyFor,
   signUploadTicket,
@@ -34,6 +33,7 @@ import { buildProbeAnswer, type ProbeRequest } from "@ingest/probe-answer.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 import { UPRIGHT_OBJECT_HOST, type UprightOutcome } from "@ingest/upright-run.js";
 import { openForTest } from "./helpers/open-upload.js";
+import { answerWith, stubFetch } from "./helpers/fetch-stub.js";
 
 let seq = 0;
 
@@ -503,20 +503,22 @@ describe("a picture shown as it is stored", () => {
 // A3: a pulled link ends in the same finishUpload (the ft_ instance's fetch
 // and finish steps), and the limits it is turned under are its own.
 describe("a picture fetched from a link", () => {
+  let fetched: MockInstance<typeof fetch>;
   beforeAll(() => {
-    fetchMock.activate();
-    fetchMock.disableNetConnect();
+    fetched = stubFetch();
   });
   afterAll(() => {
-    fetchMock.deactivate();
+    fetched.mockRestore();
   });
 
   it("is turned upright the same way, and answered as its upright copy", async () => {
     const bytes = jpeg(6);
-    fetchMock
-      .get("https://provider.test.example")
-      .intercept({ path: "/out.jpg", method: "GET" })
-      .reply(200, bytes, { headers: { "content-type": "image/jpeg" } });
+    answerWith(
+      { origin: "https://provider.test.example", path: "/out.jpg", method: "GET" },
+      200,
+      bytes,
+      { "content-type": "image/jpeg" },
+    );
     const storageKey = `image/2026-10-10/${seq++}_fetched.jpg`;
     const ticket: UploadTicketPayload = {
       storageKey,

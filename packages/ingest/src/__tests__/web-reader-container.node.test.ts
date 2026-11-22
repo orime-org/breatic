@@ -508,7 +508,7 @@ describe("WebReaderContainer's way out", () => {
 
     const response = await handler!(
       new Request("http://169.254.169.254/latest/meta-data/"),
-      {},
+      {} as never,
       { containerId: "c1", className: "WebReaderContainer", params: undefined },
     );
 

@@ -16,12 +16,13 @@
  * uninstrumented class as well.
  */
 
-import { env, fetchMock, runInDurableObject } from "cloudflare:test";
+import { env, runInDurableObject } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as entry from "@ingest/index.js";
 import { SHARED_COMPLETION_OUTBOX } from "@shared/upload/completion-waiter.js";
 import { MONITORED, catchEnvelopes, sentEvents } from "../../__tests__/helpers/reported-events.js";
+import { stubFetch } from "../../__tests__/helpers/fetch-stub.js";
 
 /** The outbox as the case drives it. */
 interface OutboxAlarm {
@@ -29,8 +30,7 @@ interface OutboxAlarm {
 }
 
 beforeAll(() => {
-  fetchMock.activate();
-  fetchMock.disableNetConnect();
+  stubFetch();
 });
 
 beforeEach(() => {

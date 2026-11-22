@@ -15,12 +15,13 @@
  * client of the first request an isolate sees and P02 reads what it sent.
  */
 
-import { env, fetchMock } from "cloudflare:test";
+import { env } from "cloudflare:test";
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import fc from "fast-check";
 import { verifySessionToken } from "@breatic/shared";
 import { ask, counted, mint, type OpenAnswer } from "./helpers/open-upload.js";
 import { catchEnvelopes, MONITORED, sentEvents } from "./helpers/reported-events.js";
+import { stubFetch } from "./helpers/fetch-stub.js";
 
 const LABEL = "ingest_open_without_secret";
 const SECRET_W = env.INGEST_SHARED_SECRET;
@@ -172,8 +173,7 @@ async function sendRound(
 }
 
 beforeAll(() => {
-  fetchMock.activate();
-  fetchMock.disableNetConnect();
+  stubFetch();
 });
 
 beforeEach(() => {

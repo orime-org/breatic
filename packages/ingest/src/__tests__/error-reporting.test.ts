@@ -4,7 +4,7 @@
 /**
  * What reaches Sentry when the Worker fails.
  *
- * The SDK is the real one, pointed at a DSN whose host the fetch mock answers,
+ * The SDK is the real one, pointed at a DSN whose host the fetch stand-in answers,
  * so what is asserted is the envelope it actually sent: whether a failure was
  * reported, under which label, and with which release and environment. A
  * failure the user caused by handing us a link we cannot take is written to
@@ -14,7 +14,6 @@
  * what the settings turn into is `error-monitoring.node.test.ts`'s subject.
  */
 
-import { fetchMock } from "cloudflare:test";
 import { describe, it, expect, beforeAll, beforeEach, vi, type MockInstance } from "vitest";
 import {
   catchEnvelopes,
@@ -26,12 +25,12 @@ import {
   SOURCE_ORIGIN,
   SOURCE_PATH,
 } from "./helpers/reported-events.js";
+import { answerWith, failWith, stubFetch } from "./helpers/fetch-stub.js";
 
 let logged: MockInstance<typeof console.error>;
 
 beforeAll(() => {
-  fetchMock.activate();
-  fetchMock.disableNetConnect();
+  stubFetch();
 });
 
 beforeEach(() => {
@@ -41,27 +40,18 @@ beforeEach(() => {
 
 /** The provider cannot be reached at all. */
 function sourceUnreachable(): void {
-  fetchMock
-    .get(SOURCE_ORIGIN)
-    .intercept({ path: SOURCE_PATH, method: "GET" })
-    .replyWithError(new Error("connection reset"));
+  failWith({ origin: SOURCE_ORIGIN, path: SOURCE_PATH, method: "GET" }, new Error("connection reset"));
 }
 
 /** The provider answers that the link is gone. */
 function sourceGone(): void {
-  fetchMock
-    .get(SOURCE_ORIGIN)
-    .intercept({ path: SOURCE_PATH, method: "GET" })
-    .reply(404, "");
+  answerWith({ origin: SOURCE_ORIGIN, path: SOURCE_PATH, method: "GET" }, 404, "");
 }
 
 /** The provider serves bytes no reader names as anything we take. */
 function sourceServesNothingWeTake(): void {
   const bytes = Uint8Array.from({ length: 1024 }, (_, i) => (i * 31 + 7) & 0xff);
-  fetchMock
-    .get(SOURCE_ORIGIN)
-    .intercept({ path: SOURCE_PATH, method: "GET" })
-    .reply(200, bytes, { headers: { "content-type": "image/png" } });
+  answerWith({ origin: SOURCE_ORIGIN, path: SOURCE_PATH, method: "GET" }, 200, bytes, { "content-type": "image/png" });
 }
 
 describe("failures on a provider's result link", () => {
