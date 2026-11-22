@@ -12,7 +12,6 @@
  * caller has nothing further to call.
  */
 
-import { ApiException } from '@web/data/api/types';
 import type { UploadContext } from '@web/data/upload/ingest-upload';
 import { UploadFailedError, uploadMedia, type UploadFailureReason } from '@web/data/upload/media-upload';
 
@@ -54,8 +53,9 @@ export interface PictureMessageKeys {
 /**
  * The sentence a failed cover or avatar upload shows in its crop dialog.
  *
- * A refusal that carries the server's own sentence is shown as written. A
- * full account and any other failure read in the
+ * A ticket our server refused with its own sentence (the Project was archived
+ * while the crop dialog was open) shows that sentence as written. A full
+ * account and any other failure read in the
  * caller's own sentences, since they name the picture; a refused format and an
  * unhashable file are the same sentence for both pictures.
  * @param err - What the upload threw.
@@ -69,7 +69,7 @@ export function pictureErrorMessage(
   t: (key: string) => string,
   keys: PictureMessageKeys,
 ): string {
-  if (err instanceof ApiException && err.fromServer) return err.message;
+  if (err instanceof UploadFailedError && err.serverMessage !== undefined) return err.serverMessage;
   const failure = pictureFailureOf(err);
   const messages: Record<PictureFailure, string> = { ...SHARED_MESSAGE, ...keys };
   return t(messages[failure]);

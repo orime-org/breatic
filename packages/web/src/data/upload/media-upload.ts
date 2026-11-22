@@ -20,6 +20,7 @@ import {
   UNSUPPORTED_TYPE_STATUS,
 } from '@web/data/upload/upload-retry';
 import { assetsApi } from '@web/data/api/assets';
+import { ApiException } from '@web/data/api/types';
 import {
   BytesNotDelivered,
   sendFileAndFinish,
@@ -110,10 +111,15 @@ export function isUploadFailureReason(
  * ticket was refused, or the upload has no node (a focus crop, a chat
  * attachment, a cover, an avatar) — no row exists, nobody on the server is
  * going to give it an ending, and the browser says so locally.
+ *
+ * `serverMessage` is present when our server refused the ticket with a
+ * sentence of its own (a cover for a Project archived since its crop dialog
+ * opened); the caller shows that sentence as written.
  */
 export interface UploadFailure {
   reason: UploadFailureReason;
   taskId?: string;
+  serverMessage?: string;
 }
 
 /** Too Many Requests (RFC 6585 §4): a per-user limit on the upload routes. */
@@ -289,7 +295,10 @@ export async function runMediaUpload(
     signal?.throwIfAborted();
   } catch (err) {
     signal?.throwIfAborted();
-    deps.onFailure({ reason: failureOf(err) });
+    deps.onFailure({
+      reason: failureOf(err),
+      ...(err instanceof ApiException && err.fromServer && { serverMessage: err.message }),
+    });
     return;
   }
 
@@ -479,8 +488,9 @@ export class UploadFailedError extends Error {
   /**
    * Name the reason the upload did not complete.
    * @param reason - The pipeline's verdict, also the message.
+   * @param serverMessage - Our server's own sentence for a refused ticket.
    */
-  constructor(readonly reason: UploadFailureReason) {
+  constructor(readonly reason: UploadFailureReason, readonly serverMessage?: string) {
     super(reason);
     this.name = 'UploadFailedError';
   }
@@ -514,7 +524,7 @@ export function uploadMedia(
       ...(onProgress !== undefined && { onProgress }),
       ...(onRegistering !== undefined && { onRegistering }),
       onSuccess: resolve,
-      onFailure: (outcome) => reject(new UploadFailedError(outcome.reason)),
+      onFailure: (outcome) => reject(new UploadFailedError(outcome.reason, outcome.serverMessage)),
     }, signal).catch(reject);
   });
 }
