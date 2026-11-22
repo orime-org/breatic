@@ -4,11 +4,12 @@
 /**
  * A stand-in for a Workflows binding (#1532 design 4.6, 4.8).
  *
- * The pool declares no Workflows binding, and what the routes do with one is
- * ours: which id they create, what they pass, how they read a status, which
- * step they restart from and what they answer when the platform refuses. So
- * the binding is replaced by this object, which keeps the platform behaviours
- * the design relies on:
+ * What the routes do with a binding is ours: which id they create, what they
+ * pass, how they read a status, which step they restart from and what they
+ * answer when the platform refuses. So the route tests replace the binding
+ * with this object, which keeps the platform behaviours the design relies on
+ * (`platform-workflow.test.ts` checks `get`, restart and terminate against a
+ * real binding in workerd):
  * - creating an id that already exists fails with code 10405
  *   ("instance.already_exists");
  * - `get` of an id that does not exist fails ("instance.not_found");
@@ -16,9 +17,10 @@
  *   (workers-api: "If it is errored, terminated or complete, an error will be
  *   thrown").
  *
- * The exact error text the production platform uses is to be confirmed by the
- * implementation; the stand-in carries both the code and the name so either
- * can be matched.
+ * Under the test pool's Workflows, `get` of an unknown id rejects with the
+ * message `instance.not_found`, and `terminate()` of an ended instance with
+ * `(instance.cannot_terminate) Cannot terminate instance since its on a finite
+ * state`; the stand-in carries the code and the name of each.
  */
 
 import { vi } from "vitest";
@@ -90,7 +92,7 @@ export function alreadyExists(): Error {
  * @returns The error.
  */
 export function notFound(): Error {
-  return new Error("instance.not_found: no instance with this id");
+  return new Error("instance.not_found");
 }
 
 /**
@@ -137,7 +139,7 @@ export function fakeWorkflow(): FakeWorkflow {
         }),
         terminate: vi.fn(() => {
           if (ENDED.has(instance.state.status)) {
-            return Promise.reject(new Error("Cannot terminate an instance in a finite state"));
+            return Promise.reject(new Error("(instance.cannot_terminate) Cannot terminate instance since its on a finite state"));
           }
           instance.state = { status: "terminated" };
           return Promise.resolve();

@@ -39,7 +39,9 @@ const NODE_TESTS = "{src,container,scripts}/**/__tests__/**/*.node.test.ts";
 const workers = defineConfig({
   plugins: [
     cloudflareTest({
-      main: "./src/index.ts",
+      // The Worker's entry plus the Workflow only the tests bind
+      // (workflows/__tests__/helpers/test-entry.ts).
+      main: "./src/workflows/__tests__/helpers/test-entry.ts",
       // Everything the Worker runs against is declared here rather than read
       // from `wrangler.toml`: that file is one developer's own copy and is
       // not committed, so a test that needed it would only run on the machine
@@ -75,12 +77,15 @@ const workers = defineConfig({
         // configuration change into a red test about nothing.
         // The four Workflows. Their routes and runs are tested against
         // stand-in bindings (workflows/__tests__/helpers/fake-workflow.ts);
-        // these real ones make every other test's environment complete.
+        // these real ones make every other test's environment complete, and
+        // with the probe they show what the platform does with the calls the
+        // routes make (workflows/__tests__/platform-workflow.test.ts).
         workflows: {
           UPLOAD_FINISH_WORKFLOW: { name: "upload-finish", className: "UploadFinishWorkflow" },
           FETCH_WORKFLOW: { name: "fetch", className: "FetchWorkflow" },
           PEAKS_WORKFLOW: { name: "peaks", className: "PeaksWorkflow" },
           AIGC_WORKFLOW: { name: "aigc", className: "AigcWorkflow" },
+          PROBE_WORKFLOW: { name: "probe", className: "ProbeWorkflow" },
         },
         bindings: {
           // The secret wrangler holds in production. Tests sign their own
