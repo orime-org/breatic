@@ -169,7 +169,6 @@ export function transferJob(key: string, uploadId = "transfer-upload-1"): Upload
     uploadId,
     token: "transfer-session-token",
     parts: [{ partNumber: 1, etag: "etag-1" }],
-    assetSource: "transfer",
     deadlineAt: Date.now() + getNodeTaskConfig().default_budget_ms,
     run: uploadFinishService.uploadFinishRun(key, "transfer"),
   };

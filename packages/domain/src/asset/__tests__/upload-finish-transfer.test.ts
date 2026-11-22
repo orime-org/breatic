@@ -4,7 +4,11 @@
 /**
  * T34 (inner#1006 §4.3): what the up_ instance of a transfer upload is
  * handed. A transfer has no media to read, so its run says `deferMediaRead:
- * true` without ever consulting `readsMediaAtFinish`; an ordinary upload
+ * false` without ever consulting `readsMediaAtFinish`. The up_ Workflow reads
+ * `true` as "send the first message, then read media and send an
+ * `upload_media` message" (#1532); a transfer's finish reads nothing (the
+ * Worker's media read answers `not_media` for its type), so no second media
+ * step and no `upload_media` message runs for it. An ordinary upload
  * (`assetSource: null`) still asks `readsMediaAtFinish` exactly once.
  *
  * That a transfer writes no asset row once the Worker has stored it is pinned
@@ -33,11 +37,11 @@ beforeEach(() => {
 });
 
 describe("T34 the run of a transfer upload's up_ instance", () => {
-  it("defers the media read without asking readsMediaAtFinish", () => {
+  it("asks for no deferred media read, and so no upload_media message, without asking readsMediaAtFinish", () => {
     const run = uploadFinishRun(KEY, "transfer");
 
     expect(readsMediaAtFinish).toHaveBeenCalledTimes(0);
-    expect(run.deferMediaRead).toBe(true);
+    expect(run.deferMediaRead).toBe(false);
     const expectedRun = instanceRunFor(KEY);
     expect(run.coverKey).toBe(expectedRun.coverKey);
     expect(run.limits).toEqual(expectedRun.limits);

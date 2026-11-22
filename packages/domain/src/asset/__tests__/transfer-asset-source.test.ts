@@ -14,7 +14,6 @@ import { describe, expect, it } from "vitest";
 
 import type { StudioAssetEntity } from "@breatic/shared";
 import type { UploadGrant } from "@domain/asset/upload-grant.repo.js";
-import type { UploadFinishJob } from "@domain/asset/upload-finish.service.js";
 
 describe("T29 transfer is a grant source, never an asset source", () => {
   it("refuses transfer as an asset row's source", () => {
@@ -23,9 +22,8 @@ describe("T29 transfer is a grant source, never an asset source", () => {
     expect(source).toBe("transfer");
   });
 
-  it("takes transfer as a grant's and a finish job's assetSource", () => {
+  it("takes transfer as a grant's assetSource", () => {
     const grant: UploadGrant["assetSource"] = "transfer";
-    const job: UploadFinishJob["assetSource"] = "transfer";
-    expect([grant, job]).toEqual(["transfer", "transfer"]);
+    expect(grant).toBe("transfer");
   });
 });

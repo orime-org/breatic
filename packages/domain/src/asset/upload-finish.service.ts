@@ -43,8 +43,6 @@ export interface UploadFinishJob {
   /** The session token, which the Worker checks again before it assembles. */
   token: string;
   parts: PartReceipt[];
-  /** What the grant says the upload is, from the permission to finish. */
-  assetSource: GrantAssetSource | null;
   /** When the upload's task runs out, in epoch ms. */
   deadlineAt: number;
   /** What the up_ instance is handed besides the deadline. */
@@ -63,8 +61,8 @@ export type UploadFinishRun = InstanceRun & { deferMediaRead: boolean };
  * @returns The run.
  */
 export function uploadFinishRun(storageKey: string, assetSource: GrantAssetSource | null): UploadFinishRun {
-  // A transfer has no media to read, so it is never asked whether to.
-  const deferMediaRead = assetSource === "transfer" ? true : !mediaReadService.readsMediaAtFinish(assetSource);
+  // A transfer has no media to read, so its finish reads nothing and nothing waits for a second message.
+  const deferMediaRead = assetSource !== "transfer" && !mediaReadService.readsMediaAtFinish(assetSource);
   return { ...instanceRunFor(storageKey), deferMediaRead };
 }
 
@@ -80,7 +78,6 @@ export interface UploadFinishResult {
     /** The type the bytes turned out to be, when that was the refusal. */
     contentType?: string;
   };
-  /** Set when the row stands but its media read could not be queued. */
 }
 
 /**
