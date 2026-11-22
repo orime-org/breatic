@@ -568,15 +568,13 @@ export async function markAvatarPending(id: string, storageKey: string, tx: DbTx
  * @param storageKey - The registering upload's key.
  * @param url - The registered picture's address.
  * @param tx - The registering transaction.
- * @returns True when the avatar was written.
+ * @returns Nothing.
  */
-export async function landAvatar(id: string, storageKey: string, url: string, tx: DbTx): Promise<boolean> {
-  const rows = await tx
+export async function landAvatar(id: string, storageKey: string, url: string, tx: DbTx): Promise<void> {
+  await tx
     .update(studios)
     .set({ avatarUrl: url, avatarPendingKey: null, updatedAt: sql`now()` })
-    .where(and(eq(studios.id, id), eq(studios.avatarPendingKey, storageKey), isNull(studios.deletedAt)))
-    .returning({ id: studios.id });
-  return rows.length > 0;
+    .where(and(eq(studios.id, id), eq(studios.avatarPendingKey, storageKey), isNull(studios.deletedAt)));
 }
 
 /**

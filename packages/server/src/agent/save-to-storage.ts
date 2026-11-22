@@ -141,7 +141,7 @@ export function saveToStorageFor({ projectId, userId, waits }: { projectId: stri
         if (!message.success) throw new Error(`ft_ ${instanceId} completed with an unreadable output`);
         return register(measuredFromMessage(message.data));
       }
-      if (reading.status === "errored" || reading.status === "terminated") {
+      if (reading.status === "errored") {
         await restartWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId);
       }
       return STILL_RUNNING;

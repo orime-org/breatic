@@ -12,12 +12,6 @@
  */
 
 /**
- * This pickup cannot finish its work yet — the upstream work is still going,
- * the question about it got no usable answer, or no reading place was free:
- * the run goes back to the queue and comes back at `resumeAt`, spending none
- * of its attempts.
- */
-/**
  * What a wait is on (#1532 design 4.4): remote work that writes a completion
  * message (a container, an instance, a read request), which sleeps until its
  * final check; or a local resource or retry (a refused start, a failed create,
@@ -25,7 +19,12 @@
  */
 export type WaitKind = "remote" | "local";
 
-/** Thrown by a handler whose work goes on past this pickup; the job comes back at `resumeAt`. */
+/**
+ * This pickup cannot finish its work yet — the upstream work is still going,
+ * the question about it got no usable answer, or no reading place was free:
+ * the run goes back to the queue and comes back at `resumeAt`, spending none
+ * of its attempts.
+ */
 export class StillRunning extends Error {
   /**
    * Work that cannot finish on this pickup.
