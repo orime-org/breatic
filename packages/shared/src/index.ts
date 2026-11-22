@@ -1054,6 +1054,7 @@ export {
   completionPullRequestSchema,
   completionPullResponseSchema,
   completionWaiterSchema,
+  COMPLETION_TEXT_LIMITS,
   storageReportSchema,
   type AigcCostMessage,
   type AigcResultMessage,

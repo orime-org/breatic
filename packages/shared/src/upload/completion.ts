@@ -87,12 +87,24 @@ const mediaNumbersSchema = z.object({
 
 const statusSchema = z.enum(COMPLETION_STATUSES);
 
+/**
+ * The longest each free-text field of a message may be. A writer cuts what it
+ * passes on from elsewhere (a provider's error) to these, or the whole message
+ * would be unreadable.
+ */
+export const COMPLETION_TEXT_LIMITS = {
+  reason: 200,
+  servedBy: 100,
+  notice: 200,
+  upstreamMessage: 4_000,
+} as const;
+
 /** The fields every message carries. */
 const common = {
   objectId: z.string().min(1).max(500),
   source: z.string().min(1).max(500),
   status: statusSchema,
-  reason: z.string().min(1).max(200).optional(),
+  reason: z.string().min(1).max(COMPLETION_TEXT_LIMITS.reason).optional(),
 };
 
 /** A message from a container Durable Object: every submission names its waiter. */
@@ -143,9 +155,9 @@ const aigcResultFields = {
   costs: z.array(z.unknown()),
   passedOverCosts: z.array(z.unknown()),
   pending: z.array(z.unknown()),
-  servedBy: z.string().min(1).max(100).optional(),
-  notice: z.string().max(200).optional(),
-  upstreamMessage: z.string().max(4_000).optional(),
+  servedBy: z.string().min(1).max(COMPLETION_TEXT_LIMITS.servedBy).optional(),
+  notice: z.string().max(COMPLETION_TEXT_LIMITS.notice).optional(),
+  upstreamMessage: z.string().max(COMPLETION_TEXT_LIMITS.upstreamMessage).optional(),
   clones: z.array(z.unknown()),
   retiredClones: z.array(z.unknown()),
   warnings: z.array(z.unknown()),

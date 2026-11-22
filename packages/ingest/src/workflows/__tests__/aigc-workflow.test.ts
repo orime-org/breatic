@@ -35,7 +35,7 @@
 
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sealProviderKeys, type CompletionWaiter, type MiniToolJobOutput, type ProviderKeyEntry } from "@breatic/shared";
+import { completionMessageSchema, sealProviderKeys, type CompletionWaiter, type MiniToolJobOutput, type ProviderKeyEntry } from "@breatic/shared";
 import {
   AIGC_RESTART_STEP,
   runAigc,
@@ -573,6 +573,60 @@ describe("the result message", () => {
     expect(seen.lookUp).toEqual([]);
     expect(messages()).toHaveLength(1);
     expect(output).toEqual(messages()[0]?.body);
+  });
+});
+
+describe("provider strings longer than the message allows", () => {
+  // The shared message schema caps servedBy at 100, notice at 200,
+  // upstreamMessage at 4000 and reason at 200 characters. An upstream's own
+  // words can run longer; a message that fails the schema is one the task can
+  // never read, so the writer cuts each to its cap.
+  const LIMITS = { servedBy: 100, notice: 200, upstreamMessage: 4_000, reason: 200 } as const;
+  const long = {
+    servedBy: `upstream-${"s".repeat(400)}`,
+    notice: `notice-${"n".repeat(800)}`,
+    upstreamMessage: `upstream said: ${"u".repeat(12_000)}`,
+    reason: `reason-${"r".repeat(800)}`,
+  };
+
+  /**
+   * Assert each long field was cut to its cap and still begins as the provider wrote it.
+   * @param body - A written message body.
+   */
+  function expectCut(body: Record<string, unknown>): void {
+    for (const field of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) {
+      const value = body[field];
+      expect(typeof value, field).toBe("string");
+      const text = value as string;
+      expect(text.length, field).toBeLessThanOrEqual(LIMITS[field]);
+      expect(text.length, field).toBeGreaterThan(0);
+      expect(long[field].startsWith(text.slice(0, LIMITS[field] - 1)), field).toBe(true);
+    }
+  }
+
+  it("cuts servedBy, notice, upstreamMessage and reason to the schema's caps, so the result message parses", async () => {
+    const wf = bindings();
+    const { params, instanceId } = await paramsFor();
+    const { provider } = providerAnswering({ outputs: [], result: { status: "failed", ...long } });
+
+    await runAigc(wf.env, eventFor(params, instanceId), new FakeStep() as never, provider);
+
+    const body = messages()[0]?.body ?? {};
+    expectCut(body);
+    expect(completionMessageSchema.safeParse(body).success).toBe(true);
+  });
+
+  it("cuts the same fields in the cost message that follows", async () => {
+    const wf = bindings();
+    const { params, instanceId } = await paramsFor();
+    const { provider } = providerAnswering({ result: { pending: [PENDING_LOOKUP], ...long }, lookedUp: [FOUND_COST] });
+
+    await runAigc(wf.env, eventFor(params, instanceId), new FakeStep() as never, provider);
+
+    const cost = messages()[1]?.body ?? {};
+    expect(cost.kind).toBe("aigc_cost");
+    expectCut(cost);
+    expect(completionMessageSchema.safeParse(cost).success).toBe(true);
   });
 });
 

@@ -18,6 +18,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloud
 import { NonRetryableError } from "cloudflare:workflows";
 
 import {
+  COMPLETION_TEXT_LIMITS,
   openProviderKeys,
   workflowInstanceId,
   type CompletionWaiter,
@@ -197,7 +198,18 @@ async function storeOutput(env: Env, output: AigcOutput, grant: MiniToolJobOutpu
 }
 
 /**
- * The result message body for what the provider returned.
+ * A provider's text cut to a message field's limit.
+ * @param text - What the provider returned.
+ * @param field - The field it goes in.
+ * @returns The text, at most the field's limit long.
+ */
+function capped(text: string, field: keyof typeof COMPLETION_TEXT_LIMITS): string {
+  return text.slice(0, COMPLETION_TEXT_LIMITS[field]);
+}
+
+/**
+ * The result message body for what the provider returned, its text fields cut
+ * to the message's limits so the message stays readable.
  * @param params - The instance's params.
  * @param instanceId - The instance.
  * @param generation - What the provider returned.
@@ -210,14 +222,14 @@ function resultBody(params: AigcParams, instanceId: string, generation: AigcGene
     objectId: params.taskId,
     source: instanceId,
     status: generation.status,
-    ...(generation.reason !== undefined && { reason: generation.reason }),
+    ...(generation.reason !== undefined && { reason: capped(generation.reason, "reason") }),
     outputs: generation.outputs,
     costs: generation.costs,
     passedOverCosts: generation.passedOverCosts,
     pending: generation.pending,
-    ...(generation.servedBy !== undefined && { servedBy: generation.servedBy }),
-    ...(generation.notice !== undefined && { notice: generation.notice }),
-    ...(generation.upstreamMessage !== undefined && { upstreamMessage: generation.upstreamMessage }),
+    ...(generation.servedBy !== undefined && { servedBy: capped(generation.servedBy, "servedBy") }),
+    ...(generation.notice !== undefined && { notice: capped(generation.notice, "notice") }),
+    ...(generation.upstreamMessage !== undefined && { upstreamMessage: capped(generation.upstreamMessage, "upstreamMessage") }),
     clones: generation.clones,
     retiredClones: generation.retiredClones,
     warnings: generation.warnings,
