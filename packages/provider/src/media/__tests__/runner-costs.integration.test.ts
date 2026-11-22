@@ -72,6 +72,8 @@ function config(): ProviderConfigInput {
         seedance: { upstreams: [bound("ws_a", 1, { prompt_field: "prompt" }), bound("ws_b", 2, { prompt_field: "prompt" })] },
         "voice-clone": { upstreams: [bound("ws_a", 1, voiceClone), bound("ws_b", 2, voiceClone)] },
         tripo: { upstreams: [bound("ws_a", 1, tripoRig), bound("ws_b", 2, tripoRig)] },
+        // The same optional rig with no param to switch it: every run asks for it.
+        "tripo-always-rigged": { upstreams: [bound("ws_a", 1, { ...tripoRig, extra_steps: [{ kind: "rig", endpoint: "tripo3d/rig", at: "after", optional: true, pricing }] })] },
       },
     },
   };
@@ -1016,6 +1018,22 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     expect(done.notice).toBe("rig_failed");
     expect(reported([...done.costs, ...done.passedOverCosts])).toEqual(["p-gen", "p-rig"]);
     expect(done.passedOverCosts).toHaveLength(1);
+    expect(submits(a.seen)).toHaveLength(0);
+  });
+
+  it("continues a worker task whose always-asked rig was refused before any prediction by delivering the generated model", async () => {
+    a.answer(tripoUpstream("refused"));
+    const legacy = {
+      steps: [
+        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", itemIndex: null, status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
+        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", itemIndex: null, status: "failed" as const, predictionId: null, output: { error: "cannot rig this model" }, inlineCostUsd: 0 },
+      ],
+    };
+    const r = runner();
+    const done = expectState(await drive(r, await r.ticketFromLegacy("tripo-always-rigged", knight({}), DEFAULT, options, legacy)), "done");
+    expect(done.outputs).toEqual([{ kind: "url", url: MODEL }]);
+    expect(done.notice).toBe("rig_failed");
+    expect(reported([...done.costs, ...done.passedOverCosts])).toEqual(["p-gen"]);
     expect(submits(a.seen)).toHaveLength(0);
   });
 

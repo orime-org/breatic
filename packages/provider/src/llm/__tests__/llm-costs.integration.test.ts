@@ -35,6 +35,20 @@ const usage: LanguageModelUsage = {
   totalTokens: 14,
 };
 
+/**
+ * The harness's configuration with OpenRouter gone: DeepSeek serves calls, Google understands, and a WaveSpeed
+ * upstream serves media.
+ * @returns The raw configuration.
+ */
+function withoutOpenRouter(): ReturnType<typeof llmConfig> {
+  const config = llmConfig(fakes);
+  delete config.upstreams.openrouter;
+  config.upstreams.wavespeed = { kind: "wavespeed", base_url: "https://api.wavespeed.example/api/v3", key_env: "WAVESPEED_API_KEY" };
+  config.llm!.routes = [{ prefix: "deepseek/", upstreams: [{ upstream: "deepseek", weight: 0 }] }];
+  config.llm!.understand_routes = [{ prefix: "google/", upstreams: [{ upstream: "google", weight: 0 }] }];
+  return config;
+}
+
 describe("costOf", () => {
   it("takes the cost OpenRouter reported", () => {
     const cost = llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm.costOf({
@@ -98,6 +112,20 @@ describe("costOf", () => {
       providerMetadata: { breatic: { upstream: "openrouter" }, openrouter: { usage: { cost: 0.001 } } },
     });
     expect(cost).toEqual({ state: "known", usd: 0.001, tokens: { input: 20, cachedInput: 8, output: 9, reasoning: 5 }, source: "reported" });
+  });
+
+  it("answers missing, with the tokens, for a finish that names no upstream", () => {
+    const cost = llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm.costOf({ model: "deepseek/deepseek-v4-pro", usage, providerMetadata: undefined });
+    expect(cost).toEqual({ state: "missing", reason: "the call names no upstream", tokens: TOKENS });
+  });
+
+  it("looks the cost up on the serving upstream when the lookup it carries names none", () => {
+    const cost = llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm.costOf({
+      model: "deepseek/deepseek-v4-pro",
+      usage,
+      providerMetadata: { breatic: { upstream: "openrouter", costRef: { generationId: "gen-9" } } },
+    });
+    expect(cost).toEqual({ state: "pending", lookup: { upstream: "openrouter", generationId: "gen-9" } });
   });
 
   it("answers missing, with the tokens, for an OpenRouter call that reported no cost and no generation", () => {
@@ -1236,6 +1264,28 @@ describe("llm.availability", () => {
   });
 });
 
+describe("a deployment without OpenRouter", () => {
+  it("has no judge upstream to offer, and a media upstream is never one", () => {
+    expect(createProvider({ config: withoutOpenRouter(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t }).llm.judgeAvailability().upstreams).toEqual([]);
+  });
+
+  it("answers no pictures and no context window, asking no upstream", async () => {
+    const policy: CapabilityPolicy = { override: "auto", timeoutMs: 2_000, ttlMs: 60_000, retryMs: 200 };
+    const llm = createProvider({ config: withoutOpenRouter(), keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t }).llm;
+    expect(await llm.capabilities("deepseek/deepseek-v4-pro", policy)).toEqual({ pictures: false });
+    expect(Object.values(fakes).flatMap((f) => f.seen)).toEqual([]);
+  });
+});
+
+describe("a deployment with a media upstream beside OpenRouter", () => {
+  it("offers only OpenRouter for a judge call", () => {
+    const config = llmConfig(fakes);
+    config.upstreams.wavespeed = { kind: "wavespeed", base_url: "https://api.wavespeed.example/api/v3", key_env: "WAVESPEED_API_KEY" };
+    const llm = createProvider({ config, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t }).llm;
+    expect(llm.judgeAvailability().upstreams.map((u) => u.upstream)).toEqual(["openrouter"]);
+  });
+});
+
 describe("judge routing (JEV)", () => {
   const request = { state: { a: 1 }, questions: { likely: { kind: "probability" } }, budgetMs: 5_000 };
 
@@ -1247,6 +1297,21 @@ describe("judge routing (JEV)", () => {
     const error = await llmProvider(fakes, {}).llm.judge(request).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(NoUpstreamAvailable);
     expect((error as NoUpstreamAvailable).reasons).toEqual([{ upstream: "openrouter", kind: "missing_key", envVar: "OPENROUTER_API_KEY" }]);
+  });
+
+  it("sends to OpenRouter when the caller names it", async () => {
+    fakes.openrouter.answer(() => ({ status: 200, body: { usage: { cost: 0.002 } } }));
+    const answer = await llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).llm.judge(request, { mode: "upstream", upstream: "openrouter" });
+    expect(answer).toMatchObject({ status: 200, upstream: "openrouter", cost: { state: "known", usd: 0.002, source: "reported" } });
+    expect(posted(fakes.openrouter)).toHaveLength(1);
+  });
+
+  it("answers NoUpstreamAvailable naming the endpoint when no upstream of the deployment serves it", async () => {
+    const llm = createProvider({ config: withoutOpenRouter(), keyOf: (name) => ({ DEEPSEEK_API_KEY: "ds" })[name], llmMaxRetries: 0, cleanText: (t) => t }).llm;
+    const error = await llm.judge(request).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NoUpstreamAvailable);
+    expect(error).toMatchObject({ model: "the decisions endpoint", reasons: [] });
+    expect(fakes.deepseek.seen).toHaveLength(0);
   });
 
   it("answers a missing cost for a body that is not JSON", async () => {

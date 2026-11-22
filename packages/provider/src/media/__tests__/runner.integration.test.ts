@@ -1379,3 +1379,137 @@ describe("the per-upstream concurrency cap", () => {
     expect(submits(a.seen)).toHaveLength(1);
   });
 });
+
+/**
+ * A runner over the fakes whose configuration also binds these models to ws_a.
+ * @param models - Each model's one binding, on ws_a at weight 1.
+ * @param keys - The environment the runner reads keys from.
+ * @returns The runner.
+ */
+function runnerWith(models: Record<string, Omit<MediaBinding, "upstream" | "weight" | "pricing">>, keys: Record<string, string> = { WS_A_KEY: "key-a", WS_B_KEY: "key-b" }): MediaRunner {
+  const raw = config();
+  for (const [name, binding] of Object.entries(models)) raw.media.models[name] = { upstreams: [{ upstream: "ws_a", weight: 1, pricing, ...binding }] };
+  const provider = createProvider({ config: raw, keyOf: (name) => keys[name], llmMaxRetries: 2, cleanText: (t) => t });
+  return createMediaRunner(provider, { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
+}
+
+describe("a step whose source the run does not carry", () => {
+  it("is refused at its send, naming the param that holds no url, and nothing is submitted", async () => {
+    const r = runner();
+    const song = { prompt: "a song", params: { lyrics: "la", vocal: 42 } };
+    const planned = expectState(await r.plan("mureka", song, DEFAULT, options()), "send");
+    await expect(r.send(stored(planned.ticket), live())).rejects.toThrow("The vocal step needs a source in 'vocal'");
+    expect(submits(a.seen)).toHaveLength(0);
+  });
+
+  it("is refused at its send when the binding names no param for it", async () => {
+    const r = runnerWith({ "vocal-unnamed": { model_id: "mureka-ai/song", prompt_field: "prompt", params: {}, extra_steps: [{ kind: "vocal", endpoint: "mureka-ai/vocal-clone", at: "before" }] } });
+    const planned = expectState(await r.plan("vocal-unnamed", { prompt: "a song", params: {} }, DEFAULT, options()), "send");
+    await expect(r.send(stored(planned.ticket), live())).rejects.toThrow("The vocal step needs a source in ''");
+    expect(submits(a.seen)).toHaveLength(0);
+  });
+});
+
+describe("a run whose steps made no output", () => {
+  it("fails a voice clone with no speech after it, still handing back the clone's prediction to bill", async () => {
+    const r = runnerWith({ "clone-only": { model_id: "minimax/voice-clone", params: { audio: { field: "audio" } }, reused_by: "audio" } });
+    a.answer(() => finishedAtOnce("p-voice", ["https://out.example/voice.json"]));
+    const planned = expectState(await r.plan("clone-only", { prompt: "", params: { audio: "https://cdn.example/a.mp3" } }, DEFAULT, options()), "send");
+    const failed = expectState(await r.send(stored(planned.ticket), live()), "failed");
+    expect(failed.reason.message).toBe("The run produced no output");
+    expect(failed.costs).toEqual([{ state: "pending", lookup: { upstream: "ws_a", predictionId: "p-voice" } }]);
+  });
+});
+
+describe("an optional step before the model's own call that fails for good", () => {
+  it("is passed over and the run goes on to the model's own call, with a warning", async () => {
+    const r = runnerWith({
+      "song-optional-reference": {
+        model_id: "mureka-ai/song",
+        prompt_field: "prompt",
+        params: { song: { field: "reference_id" } },
+        extra_steps: [{ kind: "upload_reference", endpoint: "mureka-ai/create-upload-id", at: "before", for_param: "song", optional: true }],
+      },
+    });
+    a.answer(() => ({ status: 400, body: { code: 400, message: "unreadable reference" } }));
+    const planned = expectState(await r.plan("song-optional-reference", { prompt: "a song", params: { song: "https://cdn.example/a.mp3" } }, DEFAULT, options()), "send");
+    const next = expectState(await r.send(stored(planned.ticket), live()), "send");
+    expect(next.step.kind).toBe("generate");
+    expect(next.warnings).toEqual([{ code: "optional_step_failed", detail: { upstream: "ws_a", step: "upload_reference", error: expect.stringContaining("400") } }]);
+  });
+});
+
+describe("a run resumed where the upstream's key is gone", () => {
+  it("still asks about its prediction, without a key, and throws the refusal it reads", async () => {
+    a.answer(({ method }) => (method === "POST" ? accepted("p1") : { status: 401, body: { code: 401, message: "Unauthorized" } }));
+    const planned = expectState(await runner().plan("seedance", video, DEFAULT, options()), "send");
+    const running = expectState(await runner().send(stored(planned.ticket), live()), "running");
+    const error = await runner({ WS_B_KEY: "key-b" }).poll(stored(running.ticket), live()).catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 401 });
+    const asked = a.seen.filter((s) => s.method === "GET");
+    expect(asked).toHaveLength(1);
+    expect(asked[0]!.authorization).not.toContain("key-a");
+  });
+});
+
+describe("a ticket stored before tickets carried the upstreams they left", () => {
+  it("moves on and names only the failures it saw since", async () => {
+    const MODEL_NOT_FOUND = { status: 400, body: { code: 400, message: "Model not found." } };
+    a.answer(() => MODEL_NOT_FOUND);
+    b.answer(() => MODEL_NOT_FOUND);
+    const r = runner();
+    const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
+    const { reasons: _none, ...older } = stored(planned.ticket) as MediaTicket & { reasons?: unknown };
+    const moved = expectState(await r.send(older, live()), "send");
+    const failed = expectState(await r.send(stored(moved.ticket), live()), "failed");
+    expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([
+      { upstream: "ws_a", kind: "failed", failure: "model_not_found" },
+      { upstream: "ws_b", kind: "failed", failure: "model_not_found" },
+    ]);
+  });
+});
+
+describe("ticketFromLegacy at the edges of what the worker stored", () => {
+  it("fails a legacy run of a model the deployment no longer lists, asking no one", async () => {
+    const answer = expectState(await runner().ticketFromLegacy("retired-model", video, DEFAULT, options(), { providerTaskId: "p-old" }), "failed");
+    expect(answer.reason).toBeInstanceOf(NoUpstreamAvailable);
+    expect((answer.reason as NoUpstreamAvailable).reasons).toEqual([]);
+    expect([...a.seen, ...b.seen]).toHaveLength(0);
+  });
+
+  it("fails a legacy run whose failed step stored no words, naming the step", async () => {
+    const legacy = {
+      steps: [{ position: 0, kind: "generate" as const, endpoint: "bytedance/seedance", itemIndex: null, status: "failed" as const, predictionId: "p-old", output: {}, inlineCostUsd: 0 }],
+    };
+    const answer = expectState(await runner().ticketFromLegacy("seedance", video, DEFAULT, options(), legacy), "failed");
+    expect(answer.reason).toBeInstanceOf(UpstreamTaskFailed);
+    expect(answer.reason.message).toContain("step generate failed");
+  });
+});
+
+describe("a SandBase speech that first completes without its output", () => {
+  it("keeps waiting on it while the clone before it stays done, and delivers it once the output is stored", async () => {
+    const raw = config();
+    raw.upstreams.sandbase = { kind: "sandbase", base_url: `${b.url}/v1`, key_env: "SANDBASE_API_KEY", empty_output_wait_ms: 60_000 };
+    raw.media.models["sb-voice"] = { upstreams: [{ ...voiceClone[0]!, upstream: "sandbase" }] };
+    const provider = createProvider({ config: raw, keyOf: (name) => ({ SANDBASE_API_KEY: "key-sb" })[name], llmMaxRetries: 2, cleanText: (t) => t });
+    const r = createMediaRunner(provider, { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
+    let asked = 0;
+    b.answer(({ method, path, body }) => {
+      if (path.endsWith("/cost")) return { status: 200, body: { settled: true, cost: 0.1 } };
+      if (method === "POST") {
+        return (body as { model: string }).model === "minimax/voice-clone"
+          ? { status: 200, body: { id: "s-voice", status: "completed", outputs: [{ url: "https://out.example/voice.json", custom_voice_id: "V1" }] } }
+          : { status: 200, body: { id: "s-speak", status: "running" } };
+      }
+      return ++asked === 1 ? { status: 200, body: { id: "s-speak", status: "completed", outputs: [] } } : { status: 200, body: { id: "s-speak", status: "completed", outputs: [{ url: "https://out.example/s.mp3" }] } };
+    });
+    const planned = expectState(await r.plan("sb-voice", { prompt: "hello", params: { audio: "https://cdn.example/a.mp3" } }, DEFAULT, options()), "send");
+    const toSpeak = expectState(await r.send(stored(planned.ticket), live()), "send");
+    const speaking = expectState(await r.send(stored(toSpeak.ticket), live()), "running");
+    const empty = expectState(await r.poll(stored(speaking.ticket), live()), "running");
+    const done = expectState(await r.poll(stored(empty.ticket), live()), "done");
+    expect(done.outputs).toEqual([{ kind: "url", url: "https://out.example/s.mp3" }]);
+    expect(done.costs).toEqual([expect.objectContaining({ state: "known", usd: 0.1 }), expect.objectContaining({ state: "known", usd: 0.1 })]);
+  });
+});
