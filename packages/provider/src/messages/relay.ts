@@ -151,7 +151,8 @@ export async function relayMessages(plan: MessagesPlan, asked: Record<string, un
     }
     const contentType = response.headers.get("content-type") ?? "application/json";
     if (isSuccess(response.status) && response.body !== null) return relayed(candidate, speaker, response, sentAt, contentType, options);
-    const text = await answerText(url, response, MAX_REFUSAL_BYTES, REFUSAL_IDLE_MS, bounds).catch(() => "");
+    // answerText reads a refusal's broken body as no words, and a 2xx reaches here only without a body, so it never rejects.
+    const text = await answerText(url, response, MAX_REFUSAL_BYTES, REFUSAL_IDLE_MS, bounds).catch(/* v8 ignore next -- @preserve */ () => "");
     const refusal = speaker.refusal(response.status, parsed(text));
     refused = { status: response.status, text, contentType };
     if (decide(refusal === undefined ? { kind: "http_status", status: response.status } : { kind: refusal }, "llm_before_content", 0, 0) !== "switch") break;

@@ -329,6 +329,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
          */
         const leave = (): void => {
           const at = slot.waiting.indexOf(woken);
+          // woken leaves the queue and drops this listener in one step, so a leave that fires is still queued.
+          /* v8 ignore next -- @preserve */
           if (at >= 0) slot.waiting.splice(at, 1);
           reject(new Aborted(upstream));
         };
@@ -537,7 +539,9 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @throws {Error} When the upstream does not speak the kind.
    */
   const codecOf = (ticket: Ticket, kind: StepKind): StepCodec => {
-    const codec = kind === "generate" || kind === "describe" ? undefined : adapterFor(ticket.upstream).steps[kind];
+    // Callers never ask for generate, send handles describe first, and the configuration load refuses a step the adapter does not speak.
+    const codec = kind === "generate" || kind === "describe" ? /* v8 ignore next -- @preserve */ undefined : adapterFor(ticket.upstream).steps[kind];
+    /* v8 ignore next -- @preserve */
     if (codec === undefined) throw new Error(`${ticket.upstream} has no ${kind} step`);
     return codec;
   };
@@ -930,6 +934,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     async send(raw, bounds) {
       const ticket = read(raw, "send");
       const at = current(ticket);
+      // A send ticket comes only from waiting(), which answers send only while a step is left to send.
+      /* v8 ignore next -- @preserve */
       if (at === undefined) throw new Error("The ticket has no step to send");
       if (at.step.kind === "describe") return describe(ticket, at.index, bounds);
       const body = bodyOf(ticket, at.step);
@@ -944,8 +950,9 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         if (failure === null || failure.kind === "no_answer") throw error;
         if (failure.kind === "aborted") throw cutAtDeadline(bounds) ? new DeadlinePassed(bounds.deadlineAt) : error;
         if (decide(failure, "media_submit", 0, 0) === "stop") {
-          const refusal = error instanceof HttpStatus ? { status: error.status, cause: error } : { cause: error };
-          const said = (error as Error).message + (error instanceof HttpStatus ? `: ${error.bodySnippet}` : "");
+          // decide stops a media submit only on a status or a refusal read from one, so the error is an HttpStatus here.
+          const refusal = error instanceof HttpStatus ? { status: error.status, cause: error } : /* v8 ignore next -- @preserve */ { cause: error };
+          const said = (error as Error).message + (error instanceof HttpStatus ? `: ${error.bodySnippet}` : /* v8 ignore next -- @preserve */ "");
           return endStep(ticket, at.index, bounds, new UpstreamRequestRejected(ticket.model, ticket.upstream, said, [], refusal));
         }
         const reasons: UnavailableReason[] = [...(ticket.reasons ?? []), failedReason(ticket.upstream, failure)];
@@ -970,7 +977,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         // Accepted and billed: an answer without a prediction id leaves nothing to look its cost up by.
         const accepted: Ticket = answer.predictionId === undefined
           ? { ...ticket, accepted: true, costs: [...ticket.costs, { state: "missing", reason: `${ticket.upstream} finished the ${at.step.kind} step at once with no prediction id to bill` }] }
-          : { ...ticket, accepted: true, steps: ticket.steps.map((s, i) => (i === at.index ? { ...s, predictionId: answer.predictionId!, ...(answer.handle === undefined ? {} : { handle: answer.handle }) } : s)) };
+          // No adapter finishes a submit at once with a handle: only fal hands one back, and its outputs always come later.
+          : { ...ticket, accepted: true, steps: ticket.steps.map((s, i) => (i === at.index ? { ...s, predictionId: answer.predictionId!, ...(answer.handle === undefined ? {} : /* v8 ignore next -- @preserve */ { handle: answer.handle }) } : s)) };
         let output: StepOutput;
         try {
           output = outputOf(ticket, at.step, answer.outputs, answer.predictionId);

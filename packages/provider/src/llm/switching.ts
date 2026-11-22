@@ -305,14 +305,16 @@ export class SwitchingModel implements ModelV4 {
        */
       const keep = (copy: Response): void => {
         const needed = costs !== undefined && isSuccess(copy.status);
-        if (!needed) void copy.body?.cancel().catch(() => undefined);
+        // Cancelling one branch of a fresh clone settles once the other branch ends; neither has errored yet, so it never rejects.
+        if (!needed) void copy.body?.cancel().catch(/* v8 ignore next -- @preserve */ () => undefined);
         last = { status: copy.status, copy: needed ? copy : undefined };
       };
       try {
         // The moment of the request that served the call, which its finish carries.
         const sentAt = Date.now();
         const answer = await tapAnswers(keep, async () => this.setup.modelFor(c).doGenerate(options));
-        void last?.copy?.body?.cancel().catch(() => undefined);
+        // The SDK read its branch to the end, so cancelling the kept copy settles and never rejects.
+        void last?.copy?.body?.cancel().catch(/* v8 ignore next -- @preserve */ () => undefined);
         return { answer, sentAt };
       } catch (error) {
         // A 2xx that arrived was billed, however the call then ended (its SDK refused the body, it
@@ -367,7 +369,8 @@ export class SwitchingModel implements ModelV4 {
         const part = read.value;
         this.named(c.upstream, idOf(part, this.setup.vendorFor(c.upstream).costs), opened);
         if (part.type === "error") {
-          await reader.cancel().catch(() => undefined);
+          // An AI SDK stream stays readable after an error part, so its cancel resolves.
+          await reader.cancel().catch(/* v8 ignore next -- @preserve */ () => undefined);
           throw new InBandError(part.error);
         }
         held.push(part);
