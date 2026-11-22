@@ -95,7 +95,8 @@ describe('a 507 reads as storage rather than an ordinary upload failure', () => 
         });
       },
     } as unknown as MediaUploadDeps);
-    expect(onFailure).toHaveBeenCalledExactlyOnceWith({ reason: 'upload' });
+    // A refusal with no reason of its own carries the server's sentence along.
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith({ reason: 'upload', serverMessage: 'down' });
   });
 });
 

@@ -113,8 +113,10 @@ export function isUploadFailureReason(
  * going to give it an ending, and the browser says so locally.
  *
  * `serverMessage` is present when our server refused the ticket with a
- * sentence of its own (a cover for a Project archived since its crop dialog
- * opened); the caller shows that sentence as written.
+ * sentence of its own and the refusal has no reason of its own (a cover for a
+ * Project archived since its crop dialog opened); the caller shows that
+ * sentence as written. A full account or a rate limit carries its reason
+ * alone, which the caller words itself.
  */
 export interface UploadFailure {
   reason: UploadFailureReason;
@@ -297,7 +299,7 @@ export async function runMediaUpload(
     signal?.throwIfAborted();
     deps.onFailure({
       reason: failureOf(err),
-      ...(err instanceof ApiException && err.fromServer && { serverMessage: err.message }),
+      ...(err instanceof ApiException && err.fromServer && failureOf(err) === 'upload' && { serverMessage: err.message }),
     });
     return;
   }

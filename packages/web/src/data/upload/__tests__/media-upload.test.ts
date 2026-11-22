@@ -557,6 +557,24 @@ describe('uploadMedia — a ticket refused with the server\'s own sentence', () 
     expect((failure as UploadFailedError).serverMessage).toBe('This Project is archived');
   });
 
+  // A refusal whose status names its own reason is told in the caller's
+  // sentence for that reason (a full account, uploading too often), which
+  // names the picture and what to do; the server's sentence rides along only
+  // on the catch-all, where nothing else says why.
+  it.each([
+    [507, 'storage', 'Storage is full', 'server.storage.full'],
+    [429, 'rateLimited', 'Too many uploads, try again later', 'server.rate_limited'],
+  ] as const)('rejects a %i with its own reason and no server sentence', async (status, reason, message, code) => {
+    wireRefused(serverRefusal(status, message, code));
+
+    const failure = await uploadMedia(file, { projectId: 'p1', purpose: 'project_cover' })
+      .catch((err: unknown) => err);
+
+    expect(failure).toBeInstanceOf(UploadFailedError);
+    expect((failure as UploadFailedError).reason).toBe(reason);
+    expect((failure as UploadFailedError).serverMessage).toBeUndefined();
+  });
+
   it('rejects with no server sentence when the refusal did not carry one', async () => {
     // Not a network drop: that one is retried on real timers here.
     wireRefused(new ApiException({ status: 409, message: 'Request failed with status code 409', fromServer: false }));
