@@ -26,7 +26,7 @@ import {
 import type { Env } from "@ingest/index.js";
 import { fromOurBackend } from "@ingest/backend-secret.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
-import { createInstance, notFound } from "@ingest/workflows/steps.js";
+import { createInstance, ENDED, notFound } from "@ingest/workflows/steps.js";
 import { AIGC_RESTART_STEP, type AigcParams } from "@ingest/workflows/aigc-workflow.js";
 
 /** `/workflows/{id}`. */
@@ -43,9 +43,6 @@ const RESTART_FROM: Partial<Record<WorkflowInstancePrefix, string>> = {
   ft: "announce",
   ai: AIGC_RESTART_STEP,
 };
-
-/** The statuses in which an instance has ended. */
-const ENDED = new Set(["complete", "errored", "terminated"]);
 
 /** An instance as the routes use it. */
 interface InstanceHandle {

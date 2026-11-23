@@ -14,7 +14,7 @@
 
 import { decodeBase64Utf8, encodeBase64Utf8, readSignedPayload, signPayload } from "@breatic/shared";
 import { noteFailure } from "@ingest/error-monitoring.js";
-import { notFound } from "@ingest/workflows/steps.js";
+import { ENDED, notFound } from "@ingest/workflows/steps.js";
 
 /** `/provider-callback/{token}`. */
 export const PROVIDER_CALLBACK_PATH = /^\/provider-callback\/([^/]+)$/;
@@ -110,9 +110,6 @@ interface CallbackTarget {
     status(): Promise<{ status: string }>;
   }>;
 }
-
-/** The statuses in which an instance has ended. */
-const ENDED = new Set(["complete", "errored", "terminated"]);
 
 /**
  * `POST /provider-callback/{token}`.

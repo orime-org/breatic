@@ -124,6 +124,9 @@ export function alreadyExists(err: unknown): boolean {
   return message.includes("10405") || message.includes("already_exists");
 }
 
+/** The statuses in which an instance has ended. */
+export const ENDED: ReadonlySet<string> = new Set(["complete", "errored", "terminated"]);
+
 /**
  * Whether the platform refused a lookup because no instance has the id
  * (`instance.not_found`); any other failure is the platform's and is retried.
