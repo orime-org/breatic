@@ -72,6 +72,7 @@ async function step(
   await storage.put(key, record);
   const write = next.effects.find((effect) => effect.type === "write");
   if (write === undefined || write.type !== "write" || record.body === null) return next.state.phase !== "due";
+  let outcome: "written" | "writeFailed" = "written";
   try {
     await announce(env, {
       dedupeKey: completionDedupeKey(about.source, write.seq),
@@ -80,13 +81,14 @@ async function step(
     });
   } catch (err) {
     noteFailure("ingest_completion_write_failed", { source: about.source, scope: about.scope, seq: write.seq }, err);
-    const failed = transitionAnnouncement(record.state, { type: "writeFailed", seq: write.seq });
-    await storage.put(key, { ...record, state: failed.state });
-    return false;
+    outcome = "writeFailed";
   }
-  const written = transitionAnnouncement(record.state, { type: "written", seq: write.seq });
-  await storage.put(key, { ...record, state: written.state });
-  return written.state.phase !== "due";
+  // Another change may have been stored while the outbox call was out; the
+  // outcome applies to what is stored now, whose sequence turns a stale one away.
+  const current = (await storage.get<StoredAnnouncement>(key)) ?? record;
+  const settled = transitionAnnouncement(current.state, { type: outcome, seq: write.seq });
+  await storage.put(key, { ...current, state: settled.state });
+  return settled.state.phase !== "due";
 }
 
 /**
