@@ -2627,7 +2627,7 @@ export async function runUnderstand(
         waiter: execution.waiter,
       }).catch((err: unknown) => {
         // A call to the ingest Worker that still fails was sent three times by the transport; the run settles now
-        // rather than spending the queue's attempts on it, and the user starts it again.
+        // with no queue retry, and the user starts it again.
         logger.error({ err, taskId: execution.taskId }, "long_media_advance_failed");
         throw new ContainerJobFailed("internal");
       });

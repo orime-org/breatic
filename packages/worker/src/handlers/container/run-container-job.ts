@@ -143,8 +143,8 @@ async function jobFor(spec: MiniToolSpec, op: ContainerOp, input: ContainerRunIn
 /**
  * Read the job once, submitting it when its class holds none. A read or a
  * submit that fails was sent three times by the transport already, so the run
- * fails now instead of spending the queue's attempts; a 503 to the submit is
- * an answer (the container refused to start), not a failed call.
+ * fails now and spends none of the queue's attempts; a 503 to the submit is
+ * the container's answer that it refused to start, and the run waits locally.
  * @param op - The operation.
  * @param input - The run.
  * @param job - The job.

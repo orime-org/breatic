@@ -480,8 +480,8 @@ async function noteProgress(pickup: Pickup, report: WebAnimationJobReport): Prom
 
 /**
  * Send one call to the ingest Worker about the job. A call that still fails was sent three times by the transport
- * already, so it ends the row as failed (a cancelling row as cancelled) instead of spending the queue's attempts; the
- * user starts the execution again. An answer the Worker gave (unavailable, disabled, missing) is not a failed call.
+ * already, so it ends the row as failed (a cancelling row as cancelled) with no queue retry; the user starts the
+ * execution again. An answer the Worker gave (unavailable, disabled, missing) goes back to the caller as that answer.
  * @param pickup - The pickup.
  * @param call - Which call, for the log.
  * @param send - Sends it.
