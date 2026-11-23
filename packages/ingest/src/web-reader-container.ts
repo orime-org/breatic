@@ -7,8 +7,8 @@
  *
  * The object owns its instance's life: a destroy is scheduled past the call's
  * deadline before anything starts, the read ends in a destroy whichever way it
- * goes, and `stop` ends it early when the caller has gone. The read's own
- * wrap-up is the one place a read destroys.
+ * goes, and a cancel ends it early when the caller has gone. The read's own
+ * wrap-up is where a read destroys; a cancel destroys at once.
  */
 import { Container } from "@cloudflare/containers";
 import type { OutboundHandlerContext } from "@cloudflare/containers";
@@ -150,7 +150,7 @@ export class WebReaderContainer extends Container<Pick<CompletionsEnv, "COMPLETI
    * @returns What each page produced, and what the container used.
    * @throws {Error} When the container would not start (the message starts
    *   `reader_not_started`), failed, answered something other than its answer,
-   *   or the read was ended by `stop` or `expireRead`.
+   *   or the read was ended by a cancel or by `expireRead`.
    */
   async read(request: ReadPagesRequest): Promise<ReadPagesAnswer> {
     const ended = new Promise<never>((_, reject) => {
@@ -164,7 +164,7 @@ export class WebReaderContainer extends Container<Pick<CompletionsEnv, "COMPLETI
     });
     let starting: Promise<void> | undefined;
     try {
-      // A stop while the destroy is being scheduled ends the read here, before any start.
+      // A cancel or an expiry while the destroy is being scheduled ends the read here, before any start.
       await Promise.race([this.schedule(new Date(request.deadlineAt + DESTROY_MARGIN_MS), "expireRead", {}), ended]);
       const startedAt = Date.now();
       // Waits until the service listens on `defaultPort`, so the read is not sent to a closed port.
@@ -213,35 +213,18 @@ export class WebReaderContainer extends Container<Pick<CompletionsEnv, "COMPLETI
   }
 
   /**
-   * End the read and wait for it to wrap up: the caller has gone. With no
-   * read in progress, destroy the instance outright.
-   * @returns Nothing.
-   */
-  async stop(): Promise<void> {
-    await this.endAndWrapUp(new Error("the caller stopped the read"));
-  }
-
-  /**
-   * The scheduled destroy, past the call's deadline.
+   * The scheduled destroy, past the call's deadline: end the read in progress
+   * and wait for its own wrap-up to destroy the instance; with none in
+   * progress, destroy it here.
    * @returns Nothing.
    */
   async expireRead(): Promise<void> {
-    await this.endAndWrapUp(new Error("the read ran past its deadline"));
-  }
-
-  /**
-   * End the read in progress and wait for its own wrap-up to destroy the
-   * instance; with none in progress, destroy it here.
-   * @param reason - What the read rejects with.
-   * @returns Nothing.
-   */
-  private async endAndWrapUp(reason: Error): Promise<void> {
     const reading = this.reading;
     if (reading === undefined) {
       await this.destroyOnce();
       return;
     }
-    this.endRead?.(reason);
+    this.endRead?.(new Error("the read ran past its deadline"));
     await reading;
   }
 

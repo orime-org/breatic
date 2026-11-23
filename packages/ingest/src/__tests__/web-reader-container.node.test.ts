@@ -398,28 +398,11 @@ describe("WebReaderContainer.read on failure", () => {
   });
 });
 
-describe("WebReaderContainer.stop: the caller has gone", () => {
-  it("destroys the instance, and a read in progress then rejects rather than answers", async () => {
-    // The container never answers, so only the stop can end the read.
-    stand.behaviour.answer = (): Promise<Response> => new Promise<Response>(() => undefined);
-    const { reader, recorded } = newReader();
-    const outcome = reader.read(REQUEST).then(
-      () => "resolved",
-      () => "rejected",
-    );
-    await vi.waitFor(() => expect(recorded.events).toContain("fetch"));
-
-    await reader.stop();
-
-    expect(recorded.events).toContain("destroy");
-    const stillPending = new Promise<string>((resolve) => setTimeout(() => resolve("still pending"), 1_000));
-    await expect(Promise.race([outcome, stillPending])).resolves.toBe("rejected");
-  });
-
-  it("destroys the instance and does not throw when nothing is running", async () => {
+describe("WebReaderContainer.expireRead with no read in progress", () => {
+  it("destroys the instance and does not throw", async () => {
     const { reader, recorded } = newReader();
 
-    await expect(reader.stop()).resolves.toBeUndefined();
+    await expect(reader.expireRead()).resolves.toBeUndefined();
 
     expect(recorded.events).toEqual(["destroy"]);
   });
@@ -450,10 +433,9 @@ async function settle(): Promise<void> {
 // Plan §9 row H: destroying while `start()` is still on its way leaves the
 // start to finish after the destroy and the container running with nobody to
 // destroy it. The read's own `finally` is the one place that destroys, after
-// the start has an outcome; `stop` and `expireRead` only end the read and
-// wait for it to wrap up.
+// the start has an outcome; `expireRead` only ends the read and waits for it
+// to wrap up.
 describe.each([
-  ["stop", (reader: InstanceType<typeof WebReaderContainer>): Promise<void> => reader.stop()],
   ["expireRead", (reader: InstanceType<typeof WebReaderContainer>): Promise<void> => reader.expireRead()],
 ])("WebReaderContainer.%s while the container is still starting", (_name, end) => {
   it.each([
@@ -532,47 +514,16 @@ describe("WebReaderContainer when the destroy fails", () => {
     );
   });
 
-  it("notes it when a stop destroys an idle instance, and the stop does not throw", async () => {
+  it("notes it when an expiry destroys an idle instance, and the expiry does not throw", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     stand.behaviour.destroy = (): Promise<void> => Promise.reject(new Error("destroy refused"));
     const { reader } = newReader();
 
-    await expect(reader.stop()).resolves.toBeUndefined();
+    await expect(reader.expireRead()).resolves.toBeUndefined();
 
     expect(logged).toHaveBeenCalledWith(
       "ingest_web_reader_destroy_failed",
       expect.objectContaining({ containerId: READER_ID, err: expect.stringContaining("destroy refused") as unknown }),
     );
-  });
-});
-
-// Plan §11 row 14: a stop that arrives while the deadline's destroy is still
-// being scheduled must not wait for the schedule and then start a container
-// nobody is waiting for.
-describe("WebReaderContainer.stop while the destroy is still being scheduled", () => {
-  it("never starts the container, rejects the read and destroys the instance", async () => {
-    let scheduled: () => void = () => undefined;
-    stand.behaviour.schedule = (): Promise<void> =>
-      new Promise<void>((resolve) => {
-        scheduled = resolve;
-      });
-    const { reader, recorded } = newReader();
-    const outcome = reader.read(REQUEST).then(
-      () => "resolved",
-      () => "rejected",
-    );
-    await vi.waitFor(() => expect(recorded.events).toContain("schedule"));
-
-    const stopping = reader.stop();
-    await settle();
-    // Let a reader still waiting on the schedule go on, so neither way hangs.
-    scheduled();
-    await stopping;
-
-    await expect(outcome).resolves.toBe("rejected");
-    expect(recorded.events).not.toContain("start");
-    expect(recorded.events).not.toContain(STARTED);
-    expect(recorded.events).not.toContain("fetch");
-    expect(recorded.events.filter((event) => event === "destroy")).toHaveLength(1);
   });
 });
