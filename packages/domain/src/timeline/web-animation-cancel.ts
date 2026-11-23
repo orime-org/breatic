@@ -7,13 +7,9 @@
  */
 
 import { env } from "@breatic/core";
-import { httpRequest, untilDeadlineIfAhead } from "@breatic/shared";
-import {
-  readWebAnimationJobAnswer,
-  WEB_ANIMATION_CONTAINER_CLASS,
-  type WebAnimationJobAnswer,
-  type WebAnimationJobCancel,
-} from "@breatic/shared/web-animation-job";
+import { WEB_ANIMATION_CONTAINER_CLASS, type WebAnimationJobAnswer, type WebAnimationJobCancel } from "@breatic/shared/web-animation-job";
+
+import { askWebAnimationJob } from "@domain/timeline/web-animation-ask.js";
 
 /**
  * Ask a job to stop; with no job yet, the Worker keeps a pre-submit cancel marker until `deadlineAt`.
@@ -22,16 +18,13 @@ import {
  * @param endsAt - When its last report is due; the call is bounded by it.
  * @returns The answer.
  * @throws {WebAnimationJobError} When the Worker answers anything but a report, 404, 501 or 503.
+ * @throws {unknown} The transport's own failure when no delivery produced a response.
  */
 export async function cancelWebAnimationJob(jobId: string, body: WebAnimationJobCancel, endsAt: number): Promise<WebAnimationJobAnswer> {
-  const res = await httpRequest(
+  return askWebAnimationJob(
+    "cancel",
     `${env.INGEST_BASE_URL}/jobs/${WEB_ANIMATION_CONTAINER_CLASS}/${encodeURIComponent(jobId)}/cancel`,
-    {
-      method: "POST",
-      headers: { "x-ingest-secret": env.INGEST_SHARED_SECRET, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    },
-    { replaySafe: true, ...untilDeadlineIfAhead(endsAt) },
+    { method: "POST", body: JSON.stringify(body) },
+    endsAt,
   );
-  return readWebAnimationJobAnswer(res, "cancel");
 }

@@ -19,6 +19,9 @@ vi.mock("@breatic/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof sharedModule>()),
   httpRequest: h.httpRequest,
 }));
+vi.mock("@breatic/domain", async () => ({
+  askWebAnimationJob: (await import("@domain/timeline/web-animation-ask.js")).askWebAnimationJob,
+}));
 
 const ingest = await import("@worker/handlers/timeline/web-animation-ingest.js");
 

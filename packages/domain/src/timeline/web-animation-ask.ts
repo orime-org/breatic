@@ -1,0 +1,35 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * One call to the ingest Worker's web-animation job routes (#1532 design 4.8): the worker's submit and read, and the
+ * cancel the server and the worker both send.
+ */
+
+import { env } from "@breatic/core";
+import { httpRequest, untilDeadlineIfAhead } from "@breatic/shared";
+import { readWebAnimationJobAnswer, type WebAnimationJobAnswer } from "@breatic/shared/web-animation-job";
+
+/**
+ * Send one call and read what it answered.
+ * @param route - Which call, for the error.
+ * @param url - The endpoint.
+ * @param init - Method and body.
+ * @param endsAt - When the job's last report is due; calls before it are bounded by it.
+ * @returns The answer.
+ * @throws {WebAnimationJobError} When the Worker answers anything but a report, 404, 501 or 503.
+ * @throws {unknown} The transport's own failure when no delivery produced a response.
+ */
+export async function askWebAnimationJob(
+  route: string,
+  url: string,
+  init: RequestInit,
+  endsAt: number,
+): Promise<WebAnimationJobAnswer> {
+  const res = await httpRequest(
+    url,
+    { ...init, headers: { "x-ingest-secret": env.INGEST_SHARED_SECRET, "content-type": "application/json" } },
+    { replaySafe: true, ...untilDeadlineIfAhead(endsAt) },
+  );
+  return readWebAnimationJobAnswer(res, route);
+}
