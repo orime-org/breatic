@@ -50,9 +50,10 @@ const workers = defineConfig({
       // immediately.
       miniflare: {
         compatibilityDate: "2026-03-10",
-        // The Sentry SDK needs `AsyncLocalStorage`, and `/read-pages` needs
-        // the request's signal to see its caller leave; wrangler.toml.template
-        // carries the same flags for `wrangler dev` and deploys.
+        // The Sentry SDK needs `AsyncLocalStorage`, and the web-animation
+        // model relay (`jobs/web-animation-model-relay.ts`) needs the request's
+        // signal to see its container leave; wrangler.toml.template carries
+        // the same flags for `wrangler dev` and deploys.
         compatibilityFlags: ["nodejs_compat", "enable_request_signal"],
         r2Buckets: ["BUCKET"],
         // Bound, and deliberately with no image behind it. Declaring one
@@ -72,11 +73,8 @@ const workers = defineConfig({
           WEB_READER: { className: "WebReaderContainer", useSQLite: true },
           COMPLETIONS: { className: "CompletionOutbox", useSQLite: true },
         },
-        // Values, kept apart from what any deployment holds: an assertion
-        // written against a deployment's ports or domain turns every
-        // configuration change into a red test about nothing.
-        // The four Workflows. Their routes and runs are tested against
-        // stand-in bindings (workflows/__tests__/helpers/fake-workflow.ts);
+        // Four Workflows and a test probe. The Workflows' routes and runs are
+        // tested against stand-in bindings (workflows/__tests__/helpers/fake-workflow.ts);
         // these real ones make every other test's environment complete, and
         // with the probe they show what the platform does with the calls the
         // routes make (workflows/__tests__/platform-workflow.test.ts).
@@ -87,6 +85,9 @@ const workers = defineConfig({
           AIGC_WORKFLOW: { name: "aigc", className: "AigcWorkflow" },
           PROBE_WORKFLOW: { name: "probe", className: "ProbeWorkflow" },
         },
+        // Values, kept apart from what any deployment holds: an assertion
+        // written against a deployment's ports or domain turns every
+        // configuration change into a red test about nothing.
         bindings: {
           // The secret wrangler holds in production. Tests sign their own
           // tickets with it, so what they hand the Worker is the same shape
