@@ -89,14 +89,14 @@ describe('a 507 reads as storage rather than an ordinary upload failure', () => 
       ...refusingDeps(onFailure),
       requestTicket: async () => {
         throw new ApiException({
-          status: 503,
-          message: 'down',
+          status: 409,
+          message: 'This Project is archived',
           fromServer: true,
         });
       },
     } as unknown as MediaUploadDeps);
-    // A refusal with no reason of its own carries the server's sentence along.
-    expect(onFailure).toHaveBeenCalledExactlyOnceWith({ reason: 'upload', serverMessage: 'down' });
+    // A 4xx refusal with no reason of its own carries the server's sentence along; a 5xx does not.
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith({ reason: 'upload', serverMessage: 'This Project is archived' });
   });
 });
 
