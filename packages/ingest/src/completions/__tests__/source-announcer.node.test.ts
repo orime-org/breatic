@@ -15,7 +15,7 @@
  * of the first write is held open so the test decides when it settles.
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import type { CompletionsEnv } from "@ingest/completions/routes.js";
 import type { AnnounceStorage } from "@ingest/completions/source-announcer.js";
@@ -93,8 +93,14 @@ function neverBackwards(seqs: readonly number[]): boolean {
   return seqs.every((seq, i) => i === 0 || seq >= seqs[i - 1]!);
 }
 
+let consoleError: MockInstance<typeof console.error>;
+
 beforeEach(() => {
-  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  consoleError.mockRestore();
 });
 
 describe("a retried write that settles after a newer change", () => {

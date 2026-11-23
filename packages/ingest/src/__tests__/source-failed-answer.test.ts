@@ -12,7 +12,7 @@
  * reported, since a link the user handed us is theirs to replace.
  */
 
-import { describe, it, expect, beforeAll, beforeEach, vi, type MockInstance } from "vitest";
+import { describe, it, expect, afterEach, beforeAll, beforeEach, vi, type MockInstance } from "vitest";
 import type * as StoredObject from "@ingest/stored-object.js";
 import {
   catchEnvelopes,
@@ -43,6 +43,10 @@ beforeEach(() => {
   logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
   catchEnvelopes();
   answerWith({ origin: SOURCE_ORIGIN, path: SOURCE_PATH, method: "GET" }, 200, new Uint8Array(1024), { "content-type": "image/png" });
+});
+
+afterEach(() => {
+  logged.mockRestore();
 });
 
 describe("a source that breaks partway through its body", () => {

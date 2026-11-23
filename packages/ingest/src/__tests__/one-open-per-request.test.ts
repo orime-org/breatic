@@ -16,7 +16,7 @@
  */
 
 import { env } from "cloudflare:test";
-import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import { afterEach, describe, it, expect, beforeAll, beforeEach, vi, type MockInstance } from "vitest";
 import fc from "fast-check";
 import { verifySessionToken } from "@breatic/shared";
 import { ask, counted, mint, type OpenAnswer } from "./helpers/open-upload.js";
@@ -176,9 +176,15 @@ beforeAll(() => {
   stubFetch();
 });
 
+let consoleError: MockInstance<typeof console.error>;
+
 beforeEach(() => {
-  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
   catchEnvelopes();
+});
+
+afterEach(() => {
+  consoleError.mockRestore();
 });
 
 const reqArb = (times: fc.Arbitrary<number>): fc.Arbitrary<Req> =>

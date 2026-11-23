@@ -14,7 +14,7 @@
  * what the settings turn into is `error-monitoring.node.test.ts`'s subject.
  */
 
-import { describe, it, expect, beforeAll, beforeEach, vi, type MockInstance } from "vitest";
+import { describe, it, expect, afterEach, beforeAll, beforeEach, vi, type MockInstance } from "vitest";
 import {
   catchEnvelopes,
   openUpload,
@@ -36,6 +36,10 @@ beforeAll(() => {
 beforeEach(() => {
   logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
   catchEnvelopes();
+});
+
+afterEach(() => {
+  logged.mockRestore();
 });
 
 /** The provider cannot be reached at all. */

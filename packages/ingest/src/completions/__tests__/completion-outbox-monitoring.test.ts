@@ -17,7 +17,7 @@
  */
 
 import { env, runInDurableObject } from "cloudflare:test";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import * as entry from "@ingest/index.js";
 import { SHARED_COMPLETION_OUTBOX } from "@shared/upload/completion-waiter.js";
@@ -33,9 +33,15 @@ beforeAll(() => {
   stubFetch();
 });
 
+let consoleError: MockInstance<typeof console.error>;
+
 beforeEach(() => {
-  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
   catchEnvelopes();
+});
+
+afterEach(() => {
+  consoleError.mockRestore();
 });
 
 describe("the exported CompletionOutbox", () => {
