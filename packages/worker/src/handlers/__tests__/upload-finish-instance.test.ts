@@ -7,16 +7,16 @@
  * The job asks the ingest Worker to create the up_ instance and goes to sleep
  * until its final check, holding no slot and no connection; the completion
  * message is registered by the pull loop, not by the job. Creating the
- * instance is idempotent (10405 counts as created); a creation that fails for
- * any other reason (429, a transient error) is a local wait that spends no
- * attempt, and a 400 or 409 for parts or receipts that do not match voids the
- * grant under its reason. When the job wakes it ends at once if the grant is
+ * instance is idempotent (10405 counts as created); a 400 or 409 for parts or
+ * receipts that do not match settles the grant under its reason, and a
+ * creation that fails for any other reason (429, a transient error) voids it
+ * at once, the transport having sent it three times. When the job wakes it ends at once if the grant is
  * already registered or voided; otherwise it reads the instance: complete is
  * settled from its `output`, running is checked again after `poll_interval`,
  * errored is restarted from `announce`, a missing instance before the
  * deadline is created again under the same id, and at the deadline the grant
  * is voided, with an error-level log when the instance is missing then. A
- * status read that fails is retried at most twice before the next re-check.
+ * status read or a restart that fails voids the grant at once.
  */
 
 import { createHash } from "node:crypto";
@@ -59,7 +59,7 @@ vi.mock("@breatic/core", () => ({
   }),
 }));
 vi.mock("@breatic/domain", async () => ({
-  // The real wake-up time and retried read, driven by the config mock above.
+  // The real wake-up time, driven by the config mock above.
   ...(await import("@domain/agent/completion-waits.js")),
   // The real mapping, so a message reaches registration as production reads it.
   measuredFromMessage: (await import("@domain/asset/measured-message.js")).measuredFromMessage,
@@ -181,15 +181,16 @@ describe("the first pickup", () => {
   it.each([
     ["rate limited", () => new UploadHttpError(429, null)],
     ["a transient error", () => new TypeError("fetch failed")],
-  ])("waits locally for poll_interval when creating is %s, spending no attempt", async (_label, make) => {
+  ])("voids the grant at once when creating is %s, creating once", async (_label, make) => {
     h.startUploadFinishAtIngest.mockRejectedValue(make());
     const queued = job();
 
     const settled = await runAt(NOW, queued);
 
-    expect(queued.moveToDelayed).toHaveBeenCalledExactlyOnceWith(NOW + POLL, TOKEN);
-    expect(settled.status === "rejected" && settled.reason).toBeInstanceOf(DelayedError);
-    expect(h.settleMeasuredUpload).not.toHaveBeenCalled();
+    expect(settled.status).toBe("fulfilled");
+    expect(h.startUploadFinishAtIngest).toHaveBeenCalledOnce();
+    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "failed", reason: expect.any(String) });
+    expect(queued.moveToDelayed).not.toHaveBeenCalled();
   });
 
   it.each([400, 409])("voids the grant when the Worker answers %i for parts or receipts that do not match", async (status) => {
@@ -287,19 +288,30 @@ describe("a pickup at the final check", () => {
     expect(queued.moveToDelayed).toHaveBeenCalledOnce();
   });
 
-  it("checks again when the status read fails three times, having retried it twice", async () => {
-    vi.useRealTimers();
-    vi.useFakeTimers({ toFake: ["Date"], now: FINAL_CHECK });
+  it("voids the grant at once when the status read fails, reading once", async () => {
     h.readWorkflowInstanceAtIngest.mockRejectedValue(new UploadHttpError(503, null));
     const queued = job();
 
-    const [settled] = await Promise.allSettled([runUploadFinish(queued as unknown as Job<typeof DATA>, TOKEN)]);
+    const settled = await runAt(FINAL_CHECK, queued);
 
-    expect(h.readWorkflowInstanceAtIngest).toHaveBeenCalledTimes(3);
-    expect(queued.moveToDelayed).toHaveBeenCalledExactlyOnceWith(FINAL_CHECK + POLL, TOKEN);
-    expect(settled.status === "rejected" && settled.reason).toBeInstanceOf(DelayedError);
-    expect(h.settleMeasuredUpload).not.toHaveBeenCalled();
-  }, 30_000);
+    expect(settled.status).toBe("fulfilled");
+    expect(h.readWorkflowInstanceAtIngest).toHaveBeenCalledOnce();
+    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "failed", reason: expect.any(String) });
+    expect(queued.moveToDelayed).not.toHaveBeenCalled();
+  });
+
+  it("voids the grant at once when restarting an errored instance fails", async () => {
+    h.readWorkflowInstanceAtIngest.mockResolvedValue({ found: true, status: "errored" });
+    h.restartWorkflowInstanceAtIngest.mockRejectedValue(new UploadHttpError(503, null));
+    const queued = job();
+
+    const settled = await runAt(FINAL_CHECK, queued);
+
+    expect(settled.status).toBe("fulfilled");
+    expect(h.restartWorkflowInstanceAtIngest).toHaveBeenCalledOnce();
+    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "failed", reason: expect.any(String) });
+    expect(queued.moveToDelayed).not.toHaveBeenCalled();
+  });
 });
 
 describe("a pickup at the deadline", () => {

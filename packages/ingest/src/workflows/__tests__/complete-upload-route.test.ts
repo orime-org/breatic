@@ -115,9 +115,9 @@ describe("finishing an upload creates an up_ instance", () => {
 describe("a creation the platform turns down", () => {
   it("answers a retryable status, never the 400/409 that void the grant", async () => {
     // 4.4: a create that fails other than 10405 (429, a transient Workflows
-    // error) is retried locally by the upload-finish task with the same id.
-    // 400 and 409 are what the task voids the grant on, so this must be
-    // neither.
+    // error) is a failed call to the upload-finish task, which voids the grant
+    // as unanswered. 400 and 409 are what it settles as refused, so this must
+    // be neither.
     const wf = workflowEnv();
     const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
     wf.upload.failNextCreate = rateLimited();

@@ -10,8 +10,8 @@
  * final_check_lead_ms`. With no message by then it reads the result route by
  * request id once: an answer is returned; a request still running
  * (`ReadRequestRunning`) is rechecked every `poll_interval`; a read that
- * fails is retried twice, then rechecked at `poll_interval`. At the deadline
- * the read fails as today: thrown and logged as `web_fetch_read_failed`.
+ * fails ends the read at once, as the deadline does: thrown and logged as
+ * `web_fetch_read_failed`.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -149,17 +149,16 @@ describe("readPagesFor final check", () => {
     expect(calls[2]!.until - calls[2]!.at).toBe(POLL);
   });
 
-  it("retries a failed result read twice, then rechecks at poll_interval", async () => {
-    const down = new Error("ingest answered 503");
-    resultAnswers([down, down, down, ANSWER]);
+  it("fails at once when the result read fails, reading once: thrown and logged as web_fetch_read_failed", async () => {
+    resultAnswers([new Error("ingest answered 503"), ANSWER]);
     const read = readWithNoMessages();
 
     const outcome = await read.run();
 
-    expect(outcome).toEqual({ ok: true, value: ANSWER });
-    expect(events.slice(0, 6)).toEqual(["wait", "read", "read", "read", "wait", "read"]);
-    const calls = read.waits.made[0]?.calls ?? [];
-    expect(calls[1]!.until - calls[1]!.at).toBe(POLL);
+    expect(outcome.ok).toBe(false);
+    expect(events).toEqual(["wait", "read"]);
+    expect(h.log.warn).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1" }), "web_fetch_read_failed");
+    expect(read.waits.made[0]?.close).toHaveBeenCalledTimes(1);
   });
 
   it("fails as today at the deadline: thrown and logged as web_fetch_read_failed", async () => {

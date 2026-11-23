@@ -804,6 +804,26 @@ describe("an ingest Worker without web-animation execution", () => {
   });
 });
 
+describe("a call to the ingest Worker that fails", () => {
+  // The transport already sent it as many times as it does; the row ends now and the user starts it again.
+  it("fails the execution as internal on the first failed read, reading once and charging nothing", async () => {
+    const fx = await seed("queued");
+    const ingest = installFakeIngest(fx);
+    await pickUp(fx);
+    ingest.read = () => new Response("bad request", { status: 400 });
+    const reads = ingest.calls.filter((call) => call.route === "read").length;
+
+    const job = await pickUp(fx);
+
+    const row = await read(fx.execution.id);
+    expect(row.status).toBe("failed");
+    expect(row.failureReason).toBe("internal");
+    expect(ingest.calls.filter((call) => call.route === "read").length).toBe(reads + 1);
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
+});
+
 describe("the original deadline", () => {
   it("settles a terminal report found two polls past the deadline and ends the execution expired", async () => {
     const fx = await seed("running");

@@ -141,7 +141,10 @@ async function jobFor(spec: MiniToolSpec, op: ContainerOp, input: ContainerRunIn
 }
 
 /**
- * Read the job once, submitting it when its class holds none.
+ * Read the job once, submitting it when its class holds none. A read or a
+ * submit that fails was sent three times by the transport already, so the run
+ * fails now instead of spending the queue's attempts; a 503 to the submit is
+ * an answer (the container refused to start), not a failed call.
  * @param op - The operation.
  * @param input - The run.
  * @param job - The job.
@@ -149,6 +152,7 @@ async function jobFor(spec: MiniToolSpec, op: ContainerOp, input: ContainerRunIn
  * @throws {StillRunning} When the job is still going: a remote wait until the
  *   final check, or a local one when the container refused to start.
  * @throws {DeadlinePassed} When the deadline has passed with the job still going.
+ * @throws {ContainerJobFailed} When a call to the ingest Worker failed.
  */
 async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJob): Promise<EndedReport> {
   const { poll_interval_ms: poll } = getMiniToolsConfig();
@@ -157,13 +161,13 @@ async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJo
   // the transport's own bound.
   const endsAt = job.deadlineAt + poll * 2;
   const bound = untilDeadlineIfAhead(endsAt);
-  let report = await readMiniToolJob(
-    env.INGEST_BASE_URL,
-    env.INGEST_SHARED_SECRET,
-    job.containerClass,
-    job.jobId,
-    bound,
-  );
+  let report: MiniToolJobReport | null;
+  try {
+    report = await readMiniToolJob(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, job.containerClass, job.jobId, bound);
+  } catch (err) {
+    logger.error({ err, taskId: input.taskId, jobId: job.jobId }, "mini_tool_job_read_failed");
+    throw new ContainerJobFailed("internal");
+  }
   if (report === null) {
     try {
       report = await submitMiniToolJob(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, {
@@ -179,9 +183,12 @@ async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJo
         retentionMs: getWorkerConfig().completion_retention_ms,
       }, bound);
     } catch (err) {
+      if (!(err instanceof UploadHttpError && err.status === 503)) {
+        logger.error({ err, taskId: input.taskId, jobId: job.jobId }, "mini_tool_job_submit_failed");
+        throw new ContainerJobFailed("internal");
+      }
       // The container could not start and writes no message; the next
       // pickup submits again.
-      if (!(err instanceof UploadHttpError && err.status === 503)) throw err;
       logger.warn({ taskId: input.taskId, jobId: job.jobId }, "mini_tool_container_start_refused");
       assertBeforeDeadline(endsAt);
       throw new StillRunning(resumeAtFor("local", endsAt, Date.now()));

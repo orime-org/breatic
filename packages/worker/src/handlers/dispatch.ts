@@ -14,7 +14,7 @@
 
 
 import { DelayedError, type Job } from "bullmq";
-import { runContainerJob } from "@worker/handlers/container/run-container-job.js";
+import { ContainerJobFailed, runContainerJob } from "@worker/handlers/container/run-container-job.js";
 import {
   assertBeforeDeadline,
   completionMessageSchema,
@@ -35,7 +35,7 @@ import { getNodeTaskConfig, getStreamRedis, getWorkerConfig, projectActivitiesRe
 import { reportCollaboratorFirstAction, runWithConsent } from "@breatic/core";
 import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic/core";
 import { costSchema, costsOf, NoUpstreamAvailable, type Cost } from "@breatic/provider";
-import { failureOutcome, readRemoteWithRetries, taskRepo, taskService, upstreamCloneRepo, upstreamStepRepo } from "@breatic/domain";
+import { failureOutcome, taskRepo, taskService, upstreamCloneRepo, upstreamStepRepo } from "@breatic/domain";
 import { openAigcOutputs, settleMeasuredUpload, type AigcOutputKind } from "@breatic/domain";
 import { creditHoldService, creditLotService, toChargeCredits } from "@breatic/domain";
 import { modelCatalog, nodeHistoryService, sceneTaskService } from "@breatic/domain";
@@ -1871,7 +1871,9 @@ interface ModelLaunch {
 /** Where a model run's instance stands, as this pickup found it. */
 type CloudStep =
   | { kind: "message"; instanceId: string; grants: MiniToolJobOutput[]; message: AigcMessage }
-  | { kind: "expired"; instanceId: string; grants: MiniToolJobOutput[] };
+  | { kind: "expired"; instanceId: string; grants: MiniToolJobOutput[] }
+  /** A call to the ingest Worker failed after the transport's own three sends. */
+  | { kind: "unreachable"; instanceId: string; grants: MiniToolJobOutput[] };
 
 /** A result or cost message of an ai_ instance. */
 type AigcMessage = AigcResultMessage | AigcCostMessage;
@@ -2062,39 +2064,25 @@ interface CloudPickup {
 }
 
 /**
- * Create the task's instance and sleep until its final check; a create that fails waits locally and creates again
- * under the same id.
+ * Create the task's instance and sleep until its final check; a create that fails ends the run as unreachable.
  * @param pickup - The pickup.
  * @param instanceId - The task's instance.
  * @param grants - The task's grants.
  * @param now - Epoch ms.
- * @returns Never.
- * @throws {StillRunning} Always: until the final check, or a poll interval for a create that failed.
+ * @returns The run's ending when the create failed.
+ * @throws {StillRunning} Once the instance is created: until the final check.
  * @throws {MediaRunFailed} When no candidate upstream can take the run.
  */
-async function startInstance(pickup: CloudPickup, instanceId: string, grants: MiniToolJobOutput[], now: number): Promise<never> {
+async function startInstance(pickup: CloudPickup, instanceId: string, grants: MiniToolJobOutput[], now: number): Promise<CloudStep> {
   const { job, deadlineAt } = pickup;
   const { spec, sealedKeys } = await launchSpecOf(job, pickup.launch, deadlineAt);
   try {
     await createAiInstance({ instanceId, taskId: job.data.taskId, waiter: pickup.waiter, spec, sealedKeys, grants, deadlineAt });
   } catch (err) {
-    logger.warn({ err, taskId: job.data.taskId, instanceId }, "ai_instance_create_failed");
-    throw new StillRunning(resumeAtFor("local", deadlineAt, now));
+    logger.error({ err, taskId: job.data.taskId, instanceId }, "ai_instance_create_failed");
+    return { kind: "unreachable", instanceId, grants };
   }
   throw new StillRunning(resumeAtFor("remote", deadlineAt, now));
-}
-
-/**
- * Restart an instance that errored; a restart that fails is checked again on the next pickup.
- * @param taskId - The task.
- * @param instanceId - The instance.
- */
-async function restartInstance(taskId: string, instanceId: string): Promise<void> {
-  try {
-    await restartAiInstance(instanceId);
-  } catch (err) {
-    logger.warn({ err, taskId, instanceId }, "ai_instance_restart_failed");
-  }
 }
 
 /**
@@ -2115,7 +2103,8 @@ async function terminateInstance(taskId: string, instanceId: string): Promise<vo
  * `callbackMode` with the grants in one write, creates the instance and sleeps until the final check. A later one
  * reads the message it was woken by, or else the instance's status route: an instance still running is checked again
  * later, an errored one restarted, a missing one created again before the deadline, and one that ran out of time ends
- * the task as expired.
+ * the task as expired. A create, read or restart that fails has been sent three times by the transport already, and
+ * ends the task as unreachable.
  * @param pickup - The pickup.
  * @returns The instance's conclusion, or the run's expiry.
  * @throws {StillRunning} When the run goes on.
@@ -2142,13 +2131,13 @@ async function stepOnCloudflare(pickup: CloudPickup): Promise<CloudStep> {
   const message = await wokenBy(job, instanceId);
   if (message !== null) return { kind: "message", instanceId, grants, message };
 
-  const read = await readRemoteWithRetries(() => readAiInstance(instanceId));
-  if (!read.ok) {
-    logger.warn({ err: read.err, taskId, instanceId }, "ai_instance_read_failed");
-    if (pastDeadline) return { kind: "expired", instanceId, grants };
-    throw new StillRunning(now + getWorkerConfig().poll_interval);
+  let reading: Awaited<ReturnType<typeof readAiInstance>>;
+  try {
+    reading = await readAiInstance(instanceId);
+  } catch (err) {
+    logger.error({ err, taskId, instanceId }, "ai_instance_read_failed");
+    return { kind: "unreachable", instanceId, grants };
   }
-  const reading = read.value;
   if (reading === null) {
     if (!pastDeadline) return startInstance(pickup, instanceId, grants, now);
     // Its create kept failing until the deadline, or our services were down past the instance's retention.
@@ -2163,7 +2152,12 @@ async function stepOnCloudflare(pickup: CloudPickup): Promise<CloudStep> {
   }
   if (reading.status === "terminated" || pastDeadline) return { kind: "expired", instanceId, grants };
   if (reading.status === "errored") {
-    await restartInstance(taskId, instanceId);
+    try {
+      await restartAiInstance(instanceId);
+    } catch (err) {
+      logger.error({ err, taskId, instanceId }, "ai_instance_restart_failed");
+      return { kind: "unreachable", instanceId, grants };
+    }
     throw new StillRunning(now + getWorkerConfig().poll_interval);
   }
   throw new StillRunning(resumeAtFor("remote", deadlineAt, now));
@@ -2300,8 +2294,8 @@ interface CloudConclusion {
  * Conclude a model run from its instance's conclusion (design 4.7): the clones written back, then a done run's
  * outputs registered grant by grant and the run charged on the dollars it reported, converted to credits by the
  * deployment's multiplier, or completed to wait on its pending costs; a failed run settled without a charge; an
- * expired one settled as expired and its instance terminated. The message is cleared once the conclusion is
- * committed.
+ * expired one settled as expired and its instance terminated, and an unreachable one settled as failed and its
+ * instance terminated. The message is cleared once the conclusion is committed.
  * @param conclusion - The pickup and what it found.
  * @returns The task's result, or a failure marker.
  * @throws {DelayedError} When the task waits on its cost.
@@ -2321,6 +2315,13 @@ async function concludeOnCloudflare(conclusion: CloudConclusion): Promise<Record
     return { failed: true, reason: "expired" };
   };
   if (step.kind === "expired") return expire();
+  if (step.kind === "unreachable") {
+    const errorMessage = "internal" satisfies TaskFailureReason;
+    await finishFailedRun({ ...runEnd, errorMessage, settles: true });
+    await terminateInstance(taskId, step.instanceId);
+    await clearMessage(job);
+    return { failed: true, reason: errorMessage };
+  }
   const { message, grants } = step;
   await absorbMessage(runEnd, message);
   if (message.status === "expired") return expire();
@@ -2398,7 +2399,8 @@ function callbackHoldUntil(wait: CostWait, now: number): Date {
  * Bill a model run on Cloudflare waiting on its cost (design 4.7, F7, waiting on costs): on the costs its cost message found;
  * woken by anything else, on what the instance's status route answers once it ended; a run still going is checked
  * again every poll interval until the window and its grace run out, when the known part is billed as missing and the
- * instance terminated. A run never delivered is delivered first.
+ * instance terminated. A status read that fails (the transport sent it three times) bills the known part the same way
+ * at once. A run never delivered is delivered first.
  * @param pickup - The task and its wait.
  * @returns The task's result.
  * @throws {DelayedError} When the cost is not in yet and the task checks again later.
@@ -2420,16 +2422,20 @@ async function settleCallbackCostWait(pickup: CostWaitPickup): Promise<Record<st
   } else if (message === null && now < wait.windowEndsAt) {
     return await comeBackFor(job, token, taskId, wait.windowEndsAt, result);
   } else {
-    const read = await readRemoteWithRetries(() => readAiInstance(instanceId));
-    const reading = read.ok ? read.value : undefined;
-    if (!read.ok) logger.warn({ err: read.err, taskId, instanceId }, "ai_instance_read_failed");
+    let reading: Awaited<ReturnType<typeof readAiInstance>> | undefined;
+    try {
+      reading = await readAiInstance(instanceId);
+    } catch (err) {
+      logger.error({ err, taskId, instanceId }, "ai_instance_read_failed");
+      terminate = true;
+    }
     if (reading?.status === "complete") {
       ended = aigcMessageOf(reading.output, taskId, instanceId);
     } else if (reading?.status === "errored") {
       // Only the cost message can have failed by now; a restart would rerun the paid generation (design F7).
       logger.error({ taskId, instanceId }, "ai_instance_errored_in_cost_wait");
-    } else if (reading !== null && reading?.status !== "terminated") {
-      // Still going (its last lookup or message not done yet), or not read.
+    } else if (reading !== undefined && reading !== null && reading.status !== "terminated") {
+      // Still going: its last lookup or message is not done yet.
       if (now < wait.windowEndsAt + getNodeTaskConfig().cost_wait_grace_ms) {
         await clearMessage(job);
         return await comeBackFor(job, token, taskId, now + getWorkerConfig().poll_interval, result);
@@ -2619,6 +2625,11 @@ export async function runUnderstand(
         deadlineAt,
         maxSourceBytes: cfg.max_media_bytes,
         waiter: execution.waiter,
+      }).catch((err: unknown) => {
+        // A call to the ingest Worker that still fails was sent three times by the transport; the run settles now
+        // rather than spending the queue's attempts on it, and the user starts it again.
+        logger.error({ err, taskId: execution.taskId }, "long_media_advance_failed");
+        throw new ContainerJobFailed("internal");
       });
       if (progress.kind === "pending") {
         // The Durable Object writes a completion message on every segment

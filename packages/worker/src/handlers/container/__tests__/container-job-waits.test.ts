@@ -9,7 +9,9 @@
  * its final check: `final_check_lead_ms` before the container path's deadline, which includes the grace for the last
  * report (`deadlineAt + 2 × poll_interval_ms`). Woken, it reads the report once; a job still running at or after
  * the final check is rechecked every poll interval. A container that refused to start (503) sends no message, so
- * that wait is local and comes back after one poll interval. The submit carries `completion_retention_ms`, so the
+ * that wait is local and comes back after one poll interval. A read or a submit that fails otherwise was sent three
+ * times by the transport already, so the run fails at once (`ContainerJobFailed`, which settles without a queue
+ * retry), calling once. The submit carries `completion_retention_ms`, so the
  * job's messages expire in the outbox like every other source's when nobody acknowledges them (design 4.1).
  */
 
@@ -48,7 +50,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 }));
 
 vi.mock("@breatic/domain", async () => ({
-  // The real wake-up time and retried read, driven by the config mock above.
+  // The real wake-up time, driven by the config mock above.
   ...(await import("@domain/agent/completion-waits.js")),
   INGEST_SIDE_EFFECT_EVENTS: (await import("@domain/asset/ingest-report.service.js")).INGEST_SIDE_EFFECT_EVENTS,
   containerCostUsd: (await import("@domain/credit/container-cost.js")).containerCostUsd,
@@ -68,7 +70,7 @@ vi.mock("@breatic/shared", async (importOriginal) => ({
 import { UploadHttpError } from "@breatic/shared";
 import { miniToolById, type MiniToolSpec } from "@breatic/shared/mini-tools";
 
-import { runContainerJob } from "@worker/handlers/container/run-container-job.js";
+import { ContainerJobFailed, runContainerJob } from "@worker/handlers/container/run-container-job.js";
 
 const CUT = miniToolById("video.cut") as MiniToolSpec;
 const DEADLINE = 1_800_000_000_000;
@@ -156,5 +158,21 @@ describe("a container mini-tool waiting on its job", () => {
     const now = h.now.value;
 
     await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toMatchObject({ resumeAt: now + POLL });
+  });
+
+  it("fails the run at once when the report read fails, reading once", async () => {
+    heldStep();
+    h.readMiniToolJob.mockRejectedValue(new TypeError("fetch failed"));
+
+    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toEqual(new ContainerJobFailed("internal"));
+    expect(h.readMiniToolJob).toHaveBeenCalledOnce();
+  });
+
+  it("fails the run at once when the submit fails with anything but 503, submitting once", async () => {
+    h.readMiniToolJob.mockResolvedValueOnce(null);
+    h.submitMiniToolJob.mockRejectedValue(new UploadHttpError(502, null));
+
+    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toEqual(new ContainerJobFailed("internal"));
+    expect(h.submitMiniToolJob).toHaveBeenCalledOnce();
   });
 });

@@ -7,18 +7,16 @@
  * Waiting on remote work (a container, an instance, a read request) sleeps
  * until the path's final check, `final_check_lead_ms` before its deadline,
  * and after that re-checks every `poll_interval` until the deadline. Waiting
- * on a local resource (a refused container start, an instance that could not
- * be created, a full reading place) sleeps `poll_interval`, because no
- * completion message will come for it. The kind lives only in `resumeAtFor`;
- * `StillRunning` keeps `resumeAt`. The retried status read is tested beside it in
- * `packages/domain/src/agent/__tests__/completion-waits.test.ts`.
+ * on a local resource (a refused container start, a full reading place)
+ * sleeps `poll_interval`, because no completion message will come for it. The
+ * kind lives only in `resumeAtFor`; `StillRunning` keeps `resumeAt`.
  */
 
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@breatic/core", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-  getWorkerConfig: () => ({ poll_interval: 3_000, final_check_retry_delay_ms: 2_500 }),
+  getWorkerConfig: () => ({ poll_interval: 3_000 }),
   getNodeTaskConfig: () => ({
     default_budget_ms: 7_200_000,
     final_check_lead_ms: 60_000,

@@ -12,8 +12,8 @@
  * as the message would have been; still running → recheck every
  * `poll_interval`; errored → restart through the restart route; not found
  * before the deadline → create it again under the same id. A status read that
- * fails is retried twice, then rechecked at `poll_interval`. At the deadline
- * the save fails as today: the grant is voided and nothing is registered.
+ * fails ends the save at once, as the deadline does: the grant is voided and
+ * nothing is registered.
  */
 
 import { createHash } from "node:crypto";
@@ -207,20 +207,18 @@ describe("saveToStorageFor final check on ft_", () => {
     expect(h.settleMeasuredUpload).toHaveBeenCalledTimes(1);
   });
 
-  it("retries a failed status read twice, then rechecks at poll_interval", async () => {
+  it("fails the save at once when the status read fails, reading once: the grant is voided and nothing is registered", async () => {
     const save = saveWithNoMessages();
-    const down = new Error("ingest answered 503");
-    statusAnswers(save.wait, [down, down, down, "complete"]);
+    statusAnswers(save.wait, [new Error("ingest answered 503"), "complete"]);
 
     const outcome = await save.run();
 
-    expect(outcome.ok).toBe(true);
-    // One final check made of a read and two retries, a wait of one poll, then the recheck.
-    expect(events.slice(0, 6)).toEqual(["wait", "read", "read", "read", "wait", "read"]);
-    const calls = save.wait()?.calls ?? [];
-    expect(calls[1]!.until - calls[1]!.at).toBe(POLL);
-    expect(h.readInstance).toHaveBeenCalledTimes(4);
-    expect(h.settleMeasuredUpload).toHaveBeenCalledTimes(1);
+    expect(outcome.ok).toBe(false);
+    expect(events).toEqual(["wait", "read"]);
+    expect(h.readInstance).toHaveBeenCalledTimes(1);
+    expect(h.abortUserLinkFetch).toHaveBeenCalledTimes(1);
+    expect(h.settleMeasuredUpload).not.toHaveBeenCalled();
+    expect(save.wait()?.close).toHaveBeenCalledTimes(1);
   });
 
   it("creates ft_ again under the same storage key when the status read finds none before the deadline", async () => {

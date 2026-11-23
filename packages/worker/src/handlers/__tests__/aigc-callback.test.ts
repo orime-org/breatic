@@ -83,7 +83,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   logger: { info: h.info, warn: h.warn, error: h.error, debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
-  // The real wake-up time and retried read, driven by the config mock above.
+  // The real wake-up time, driven by the config mock above.
   ...(await import("@domain/agent/completion-waits.js")),
   failureOutcome: (await import("@domain/node-task/failure-outcome.js")).failureOutcome,
   taskService: {
@@ -382,14 +382,15 @@ describe("the first pickup of a model run starts an ai_ instance and sleeps", ()
     expect(h.markCompletedAndBill).not.toHaveBeenCalled();
   });
 
-  it("waits locally when the instance cannot be started, spending no attempt and failing nothing", async () => {
+  it("settles the task as failed at once when the instance cannot be created, creating once", async () => {
     h.createAiInstance.mockRejectedValue(new Error("ingest answered 429"));
     const job = jobOf();
 
-    await expect(runTask(job, "lock")).rejects.toBeInstanceOf(DelayedError);
+    await expect(runTask(job, "lock")).resolves.toMatchObject({ failed: true });
 
-    expect(job.moveToDelayed).toHaveBeenCalledExactlyOnceWith(NOW + POLL, "lock");
-    expect(h.markFailed).not.toHaveBeenCalled();
+    expect(h.createAiInstance).toHaveBeenCalledOnce();
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(h.markFailed).toHaveBeenCalledWith(TASK_ID, "internal", { settles: true });
   });
 
   it("leaves a grant store that fails to the queue's retry, starting nothing", async () => {
@@ -657,15 +658,28 @@ describe("a task woken by its timer reads the instance status route", () => {
     expect(h.settleTaskForNode).toHaveBeenCalledWith(expect.anything(), expect.any(String), expect.objectContaining({ outcome: "expired" }));
   });
 
-  it("retries a status read that fails twice more, then checks again a poll interval later", async () => {
+  it("settles the task as failed at once when the status read fails, reading once, then terminates the instance", async () => {
     h.readAiInstance.mockRejectedValue(new Error("ingest answered 502"));
     const job = jobOf();
 
-    await expect(runTask(job, "lock")).rejects.toBeInstanceOf(DelayedError);
+    await expect(runTask(job, "lock")).resolves.toMatchObject({ failed: true });
 
-    expect(h.readAiInstance).toHaveBeenCalledTimes(3);
-    expect(job.moveToDelayed).toHaveBeenCalledExactlyOnceWith(DEADLINE - LEAD + POLL, "lock");
-    expect(h.markFailed).not.toHaveBeenCalled();
+    expect(h.readAiInstance).toHaveBeenCalledOnce();
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(h.markFailed).toHaveBeenCalledWith(TASK_ID, "internal", { settles: true });
+    expect(h.terminateAiInstance).toHaveBeenCalledExactlyOnceWith(AI_ID);
+  });
+
+  it("settles the task as failed at once when restarting an errored instance fails", async () => {
+    h.readAiInstance.mockResolvedValue({ status: "errored" });
+    h.restartAiInstance.mockRejectedValue(new Error("ingest answered 502"));
+    const job = jobOf();
+
+    await expect(runTask(job, "lock")).resolves.toMatchObject({ failed: true });
+
+    expect(h.restartAiInstance).toHaveBeenCalledOnce();
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(h.markFailed).toHaveBeenCalledWith(TASK_ID, "internal", { settles: true });
   });
 
   it("settles as expired, starting nothing and logging an error, when the instance is not there past the deadline", async () => {
@@ -801,6 +815,20 @@ describe("a callback-mode task waiting on its cost", () => {
     expect(h.lookup).not.toHaveBeenCalled();
     expect(charges()).toEqual([12.5]);
     expect(h.terminateAiInstance).not.toHaveBeenCalled();
+  });
+
+  it("bills the known part as missing at once when the status read fails, reading once, then terminates the instance", async () => {
+    h.getByIdInternal.mockResolvedValue(rowOf(costWaiting()));
+    vi.spyOn(Date, "now").mockReturnValue(NOW + WINDOW);
+    h.readAiInstance.mockRejectedValue(new Error("ingest answered 502"));
+    const job = jobOf();
+
+    await runTask(job, "lock");
+
+    expect(h.readAiInstance).toHaveBeenCalledOnce();
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(charges()).toEqual([12.5]);
+    expect(h.terminateAiInstance).toHaveBeenCalledExactlyOnceWith(AI_ID);
   });
 
   // Design F7 row costWait, column "cost window ended": an errored instance

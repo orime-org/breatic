@@ -307,13 +307,7 @@ export * as storageReclaimRepo from "@domain/asset/storage-reclaim.repo.js";
 // ── Provider (every model call goes through it, inner#1743) ──
 export { initProvider, provider } from "@domain/provider/instance.js";
 export { readProviderConfig } from "@domain/provider/provider-config-loader.js";
-export {
-  nextCheckAt,
-  readRemoteWithRetries,
-  type CompletionWait,
-  type CompletionWaits,
-  type RemoteRead,
-} from "@domain/agent/completion-waits.js";
+export { nextCheckAt, type CompletionWait, type CompletionWaits } from "@domain/agent/completion-waits.js";
 
 // The project and studio tables and the rows a project's lifecycle writes with
 // them, written by server and, for a cover or an avatar landing, by worker

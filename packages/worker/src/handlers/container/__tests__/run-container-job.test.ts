@@ -49,7 +49,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 }));
 
 vi.mock("@breatic/domain", async () => ({
-  // The real wake-up time and retried read, driven by the config mock above.
+  // The real wake-up time, driven by the config mock above.
   ...(await import("@domain/agent/completion-waits.js")),
   // The real names, so a flag's line is the one the worker writes.
   INGEST_SIDE_EFFECT_EVENTS: (await import("@domain/asset/ingest-report.service.js")).INGEST_SIDE_EFFECT_EVENTS,
@@ -337,12 +337,11 @@ describe("runContainerJob", () => {
     await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toBeInstanceOf(DeadlinePassed);
   });
 
-  it("spends an attempt when submitting fails for a reason other than the container not starting", async () => {
+  it("fails the run at once when submitting fails for a reason other than the container not starting", async () => {
     h.readMiniToolJob.mockResolvedValueOnce(null);
     h.submitMiniToolJob.mockRejectedValueOnce(new UploadHttpError(400, null));
 
     const err = await runContainerJob(CUT, "cut", INPUT).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(UploadHttpError);
-    expect(err).not.toBeInstanceOf(StillRunning);
+    expect(err).toEqual(new ContainerJobFailed("internal"));
   });
 });

@@ -12,9 +12,6 @@
 import { getNodeTaskConfig, getWorkerConfig } from "@breatic/core";
 import type { CompletionWaiter } from "@breatic/shared";
 
-/** How many times a failed read is tried again before the wait rechecks later. */
-const READ_RETRIES = 2;
-
 /** One registered wait. */
 export interface CompletionWait {
   /** The waiter to name on the request: this process's inbox and this wait's key. */
@@ -61,31 +58,4 @@ export function nextCheckAt(now: number, window: { startedAt: number; deadlineAt
   const poll = getWorkerConfig().poll_interval;
   if (now < finalCheck) return finalCheck;
   return now < deadlineAt ? Math.min(deadlineAt, now + poll) : now + poll;
-}
-
-/** A remote read's answer, or the error its last try ended with. */
-export type RemoteRead<T> = { ok: true; value: T } | { ok: false; err: unknown };
-
-/**
- * Read remote work once, trying a failed read again twice, each after a short
- * delay (design 4.4).
- * @param read - The read.
- * @param options - How long to wait between tries.
- * @param options.retryDelayMs - The delay, in ms; `final_check_retry_delay_ms` by default.
- * @returns The value, or the last error.
- */
-export async function readRemoteWithRetries<T>(
-  read: () => Promise<T>,
-  options: { retryDelayMs: number } = { retryDelayMs: getWorkerConfig().final_check_retry_delay_ms },
-): Promise<RemoteRead<T>> {
-  let last: unknown;
-  for (let attempt = 0; attempt <= READ_RETRIES; attempt += 1) {
-    if (attempt > 0 && options.retryDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, options.retryDelayMs));
-    try {
-      return { ok: true, value: await read() };
-    } catch (err) {
-      last = err;
-    }
-  }
-  return { ok: false, err: last };
 }

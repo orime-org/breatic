@@ -479,6 +479,26 @@ async function noteProgress(pickup: Pickup, report: WebAnimationJobReport): Prom
 }
 
 /**
+ * Send one call to the ingest Worker about the job. A call that still fails was sent three times by the transport
+ * already, so it ends the row as failed (a cancelling row as cancelled) instead of spending the queue's attempts; the
+ * user starts the execution again. An answer the Worker gave (unavailable, disabled, missing) is not a failed call.
+ * @param pickup - The pickup.
+ * @param call - Which call, for the log.
+ * @param send - Sends it.
+ * @returns The answer, or null once the row is ended.
+ * @throws {Error} When the row's write fails.
+ */
+async function callIngest(pickup: Pickup, call: string, send: () => Promise<WebAnimationJobAnswer>): Promise<WebAnimationJobAnswer | null> {
+  try {
+    return await send();
+  } catch (err) {
+    logger.error({ err, executionId: pickup.row.id, call }, "web_animation_call_failed");
+    if (await owns(pickup)) await move(pickup.row, { type: "failure", fence: pickup.row.fence, reason: "internal" });
+    return null;
+  }
+}
+
+/**
  * Act on a cancel's answer for a cancelling row: a terminal report settles and acknowledges the cancel.
  * @param pickup - The pickup.
  * @returns Nothing.
@@ -486,7 +506,9 @@ async function noteProgress(pickup: Pickup, report: WebAnimationJobReport): Prom
  * @throws {Error} When a write fails.
  */
 async function cancelling(pickup: Pickup): Promise<void> {
-  const answer = await cancelWebAnimationJob(pickup.step.request.jobId, { deadlineAt: pickup.step.request.deadlineAt }, pickup.endsAt);
+  const answer = await callIngest(pickup, "cancel", () =>
+    cancelWebAnimationJob(pickup.step.request.jobId, { deadlineAt: pickup.step.request.deadlineAt }, pickup.endsAt));
+  if (answer === null) return;
   if (answer.kind === "disabled") return featureDisabled(pickup);
   if (answer.kind === "report" && ended(answer.report)) return settle(pickup, answer.report, { type: "cancelAck" });
   // The Durable Object took the cancel and writes a message when the job ends.
@@ -512,15 +534,16 @@ async function submission(pickup: Pickup): Promise<WebAnimationJobRequest> {
 }
 
 /**
- * Read the job, submitting it when the Worker holds none, and settle it once it ends.
+ * Read the job, submitting it when the Worker holds none, and settle it once it ends; a call that fails ends the row.
  * @param pickup - The pickup.
  * @returns Nothing.
  * @throws {StillRunning} While the job runs.
- * @throws {Error} When a write or a call fails.
+ * @throws {Error} When a write fails.
  */
 async function running(pickup: Pickup): Promise<void> {
   const { step: { request }, endsAt } = pickup;
-  let answer: WebAnimationJobAnswer = await readWebAnimationJob(request.jobId, endsAt);
+  let answer = await callIngest(pickup, "read", () => readWebAnimationJob(request.jobId, endsAt));
+  if (answer === null) return;
   if (answer.kind === "missing") {
     // The Worker holds no job, so it never ran; past the deadline it is not started.
     if (Date.now() >= request.deadlineAt) {
@@ -537,7 +560,8 @@ async function running(pickup: Pickup): Promise<void> {
       await move(pickup.row, { type: "failure", fence: pickup.row.fence, reason: "feature_disabled" });
       return;
     }
-    answer = await submitWebAnimationJob(sent, endsAt);
+    answer = await callIngest(pickup, "submit", () => submitWebAnimationJob(sent, endsAt));
+    if (answer === null) return;
     if (answer.kind === "unavailable") {
       // The container could not start and writes no message; the next pickup submits again.
       logger.warn({ executionId: pickup.row.id, jobId: request.jobId }, "web_animation_container_start_refused");
@@ -549,7 +573,8 @@ async function running(pickup: Pickup): Promise<void> {
   if (report !== null && ended(report)) return finish(pickup, report);
   if (Date.now() >= endsAt) {
     // Out of time and still going: stop it, and read its ending on a later pickup.
-    const stopped = await cancelWebAnimationJob(request.jobId, { deadlineAt: request.deadlineAt }, endsAt);
+    const stopped = await callIngest(pickup, "cancel", () => cancelWebAnimationJob(request.jobId, { deadlineAt: request.deadlineAt }, endsAt));
+    if (stopped === null) return;
     if (stopped.kind === "disabled") return featureDisabled(pickup);
     if (stopped.kind === "report" && ended(stopped.report)) return finish(pickup, stopped.report);
   } else if (report !== null) {
@@ -567,7 +592,7 @@ async function running(pickup: Pickup): Promise<void> {
  * @param token - This attempt's lock token.
  * @returns Nothing.
  * @throws {StillRunning} While the container job runs.
- * @throws {Error} When a write or a call fails; the job's retry picks it up again.
+ * @throws {Error} When a write fails; the job's retry picks it up again.
  */
 async function pickUp(job: Job<TimelineExecutionJobData>, token: string | undefined): Promise<void> {
   const read = await timelineExecutionRepo.findById(job.data.executionId);
@@ -612,7 +637,7 @@ async function pickUp(job: Job<TimelineExecutionJobData>, token: string | undefi
  * @returns Nothing once this pickup is done.
  * @throws {DelayedError} When the job went back to the queue.
  * @throws {StillRunning} When it must wait and no token lets it move itself.
- * @throws {Error} When a write or a call fails.
+ * @throws {Error} When a write fails.
  */
 export async function runTimelineExecution(job: Job<TimelineExecutionJobData>, token?: string): Promise<void> {
   try {

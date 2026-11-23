@@ -14,8 +14,8 @@
 /**
  * What a wait is on (#1532 design 4.4): remote work that writes a completion
  * message (a container, an instance, a read request), which sleeps until its
- * final check; or a local resource or retry (a refused start, a failed create,
- * a full reading place), which comes back after `poll_interval`.
+ * final check; or a local resource (a refused container start, a full reading
+ * place), which comes back after `poll_interval`.
  */
 export type WaitKind = "remote" | "local";
 

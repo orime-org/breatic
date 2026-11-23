@@ -37,7 +37,7 @@ vi.mock("@breatic/domain", async () => {
   const { createAgentPicturePreparer } = await import("@domain/agent/prepare-agent-pictures.js");
   const { userUrlSchema } = await import("@domain/asset/source-url.js");
   return {
-    // The real wake-up time and retried read, driven by the config mock above.
+    // The real wake-up time, driven by the config mock above.
     ...(await import("@domain/agent/completion-waits.js")),
     assetRepo: { findLiveByKeyInStudio: vi.fn() },
     createAgentPicturePreparer: (callbacks: AgentPicturePreparation): PrepareAgentPictures => {

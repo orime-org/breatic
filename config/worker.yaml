@@ -90,5 +90,3 @@ completion_pull:
 completion_retention_ms: 604800000
 # An Agent read request's result is kept this long after it ends.
 request_retention_ms: 3600000
-# A final check's failed status read is tried again (at most twice) after this.
-final_check_retry_delay_ms: 1000

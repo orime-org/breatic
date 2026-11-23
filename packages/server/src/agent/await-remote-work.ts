@@ -6,14 +6,14 @@
  * design 4.4, 5.7 F6, 5.9 F8): a page or media read request, or a saved
  * link's ft_ instance. The turn waits on its process inbox for the work's
  * message; with none by the final check (`nextCheckAt`), it reads the work
- * itself (`readRemoteWithRetries`: only a read that fails is tried again) and
- * decides on what it read, rechecking every `poll_interval` while it runs,
- * until the deadline. An ending the read finds, success or failure, ends the
- * wait at once. A stopped turn stops the work.
+ * itself and decides on what it read, rechecking every `poll_interval` while
+ * it runs, until the deadline. An ending the read finds, success or failure,
+ * ends the wait at once, and so does a read that fails: the transport has
+ * sent it three times already. A stopped turn stops the work.
  */
 
 import { logger } from "@breatic/core";
-import { nextCheckAt, readRemoteWithRetries, type CompletionWait, type CompletionWaits } from "@breatic/domain";
+import { nextCheckAt, type CompletionWait, type CompletionWaits } from "@breatic/domain";
 import {
   completionMessageSchema,
   readRequestFailure,
@@ -57,12 +57,12 @@ export async function startWaiting<S>(
  * @param opts.wait - The wait registered before the work was started; closed when this returns.
  * @param opts.deadlineAt - The work's deadline, epoch ms.
  * @param opts.onMessage - Reads one of the work's messages.
- * @param opts.read - Reads where the work stands; a read that throws is tried again.
+ * @param opts.read - Reads where the work stands; what it throws ends the wait.
  * @param opts.decide - Decides on what the read found; what it throws ends the wait.
  * @param opts.onStop - Stops the work when the turn stops.
  * @param opts.signal - The turn's stop signal.
  * @returns The result.
- * @throws {Error} What a message or a decision threw, or, past the deadline, the last read's error.
+ * @throws {Error} What a message, a read or a decision threw, or that the deadline passed.
  * @throws {unknown} The stop signal's reason, once the work is stopped.
  */
 export async function awaitRemoteWork<T, R>(opts: {
@@ -86,14 +86,9 @@ export async function awaitRemoteWork<T, R>(opts: {
         if (answer !== STILL_RUNNING) return answer;
         continue;
       }
-      const read = await readRemoteWithRetries(opts.read);
-      if (read.ok) {
-        const answer = await opts.decide(read.value);
-        if (answer !== STILL_RUNNING) return answer;
-      }
-      if (Date.now() >= deadlineAt) {
-        throw read.ok ? new Error("The work did not finish by its deadline.") : read.err;
-      }
+      const answer = await opts.decide(await opts.read());
+      if (answer !== STILL_RUNNING) return answer;
+      if (Date.now() >= deadlineAt) throw new Error("The work did not finish by its deadline.");
     }
   } catch (err) {
     if (signal?.aborted === true) {

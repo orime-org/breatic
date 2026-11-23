@@ -10,12 +10,15 @@
  * already settled; at the final check it reads the instance once: complete is
  * settled from its `output`, running is checked again after `poll_interval`,
  * errored is restarted, a missing instance before the deadline is created
- * again under the same id, and at the deadline the grant is voided.
+ * again under the same id, and at the deadline the grant is voided. A call to
+ * the ingest Worker that fails (a create, a read, a restart) has been sent
+ * three times by the transport already, so it voids the grant at once; the
+ * node shows the failure and the user starts it again.
  */
 
 import { DelayedError, type Job } from "bullmq";
 import { env, getNodeTaskConfig, getWorkerConfig, logger } from "@breatic/core";
-import { measuredFromMessage, readRemoteWithRetries, uploadGrantRepo } from "@breatic/domain";
+import { measuredFromMessage, uploadGrantRepo } from "@breatic/domain";
 import {
   completionMessageSchema,
   INGEST_NO_ANSWER,
@@ -70,8 +73,18 @@ function refusedForGood(err: unknown): err is UploadHttpError {
 }
 
 /**
- * Create the instance and sleep until the next check; a refusal voids the
- * grant, any other failure waits locally.
+ * Void the grant: its instance did not finish in time, or the ingest Worker could not be reached.
+ * @param storageKey - The grant's key.
+ * @param instanceId - The instance.
+ * @returns Nothing once it is settled.
+ */
+async function voidGrant(storageKey: string, instanceId: string): Promise<void> {
+  await registerMeasured({ storageKey, status: "failed", reason: INGEST_NO_ANSWER }, { instanceId });
+}
+
+/**
+ * Create the instance and sleep until the next check; a refusal settles the
+ * grant as refused, any other failure voids it.
  * @param job - The job.
  * @param token - The job's lock token.
  * @param instance - The instance.
@@ -88,8 +101,8 @@ async function createThenSleep(job: Job, token: string | undefined, instance: Gr
       await registerMeasured({ storageKey, status: "refused", reason: err.code ?? INGEST_REFUSED_UNNAMED });
       return;
     }
-    logger.warn({ err, key: storageKey, prefix: instance.prefix }, "grant_instance_create_failed");
-    return await sleepUntil(job, resumeAtFor("local", deadlineAt, now), token);
+    logger.error({ err, key: storageKey, prefix: instance.prefix }, "grant_instance_create_failed");
+    return voidGrant(storageKey, await workflowInstanceId(instance.prefix, storageKey));
   }
   return await sleepUntil(job, resumeAtFor("remote", deadlineAt, now), token);
 }
@@ -117,27 +130,18 @@ export async function runGrantInstance(job: Job, token: string | undefined, inst
 
   const instanceId = await workflowInstanceId(prefix, storageKey);
   const pastDeadline = now >= deadlineAt;
-  /**
-   * Void the grant for an instance that did not finish in time.
-   * @returns Nothing once it is settled.
-   */
-  const voidGrant = async (): Promise<void> => {
-    await registerMeasured({ storageKey, status: "failed", reason: INGEST_NO_ANSWER }, { instanceId });
-  };
-  const read = await readRemoteWithRetries(() =>
-    readWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId),
-  );
-  if (!read.ok) {
-    logger.warn({ err: read.err, key: storageKey, instanceId }, "grant_instance_read_failed");
-    if (pastDeadline) return voidGrant();
-    return await sleepUntil(job, now + getWorkerConfig().poll_interval, token);
+  let reading: Awaited<ReturnType<typeof readWorkflowInstanceAtIngest>>;
+  try {
+    reading = await readWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId);
+  } catch (err) {
+    logger.error({ err, key: storageKey, instanceId }, "grant_instance_read_failed");
+    return voidGrant(storageKey, instanceId);
   }
-  const reading = read.value;
 
   if (!reading.found) {
     if (!pastDeadline) return createThenSleep(job, token, instance, now);
     logger.error({ key: storageKey, instanceId }, "grant_instance_missing");
-    return voidGrant();
+    return voidGrant(storageKey, instanceId);
   }
   if (reading.status === "complete") {
     const parsed = completionMessageSchema.safeParse(reading.output);
@@ -146,15 +150,15 @@ export async function runGrantInstance(job: Job, token: string | undefined, inst
       return;
     }
     logger.error({ key: storageKey, instanceId }, "grant_instance_output_unreadable");
-    return voidGrant();
+    return voidGrant(storageKey, instanceId);
   }
-  if (pastDeadline) return voidGrant();
+  if (pastDeadline) return voidGrant(storageKey, instanceId);
   if (reading.status === "errored") {
     try {
       await restartWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId);
     } catch (err) {
-      // The next check reads it again.
-      logger.warn({ err, key: storageKey, instanceId }, "grant_instance_restart_failed");
+      logger.error({ err, key: storageKey, instanceId }, "grant_instance_restart_failed");
+      return voidGrant(storageKey, instanceId);
     }
   }
   return await sleepUntil(job, now + getWorkerConfig().poll_interval, token);

@@ -3,9 +3,8 @@
 
 /**
  * The runtime figures breatic#1532 adds (design 4.4): how the completion pull
- * loops pull and back off, how far apart the final check's retries are, and
- * how long completion messages and request records are kept, in
- * `config/worker.yaml`; the final-check lead and the
+ * loops pull and back off and how long completion messages and request
+ * records are kept, in `config/worker.yaml`; the final-check lead and the
  * cost-wait grace in `config/node-tasks.yaml`.
  */
 
@@ -29,10 +28,6 @@ describe("config/worker.yaml completion figures", () => {
 
   it("keeps an unacknowledged completion message for seven days", () => {
     expect(getWorkerConfig().completion_retention_ms).toBe(7 * 24 * 3_600_000);
-  });
-
-  it("spaces the final check's retries one second apart", () => {
-    expect(getWorkerConfig().final_check_retry_delay_ms).toBe(1_000);
   });
 
   it("keeps a read request's result for a positive time", () => {

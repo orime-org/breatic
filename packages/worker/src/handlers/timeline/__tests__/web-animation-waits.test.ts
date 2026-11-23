@@ -10,6 +10,8 @@
  * instead of reading the report every five seconds. Woken, it reads the job once and writes steps and phase. Before
  * going back to sleep it reads its row again: a row the user cancelled meanwhile runs `cancelling()` in the same
  * pickup, which sends the Durable Object the cancel again (so a failed direct call from the server is retried here).
+ * A read, submit or cancel that fails (the transport already sent it three times) ends the row as failed at once,
+ * sending it once and spending no queue attempt; a cancelling row so ended becomes cancelled.
  *
  * No real Redis / DB / ingest Worker: every dependency is a mock.
  */
@@ -59,7 +61,7 @@ vi.mock("@breatic/core", () => {
   };
 });
 vi.mock("@breatic/domain", async () => ({
-  // The real wake-up time and retried read, driven by the config mock above.
+  // The real wake-up time, driven by the config mock above.
   ...(await import("@domain/agent/completion-waits.js")),
   containerCostUsd: vi.fn(),
   createUsageRecorder: vi.fn(),
@@ -245,5 +247,46 @@ describe("a web-animation execution waiting on its job", () => {
     expect(h.cancelWebAnimationJob).toHaveBeenCalledOnce();
     expect(job.moveToDelayed).toHaveBeenCalledOnce();
     expect(job.moveToDelayed.mock.calls[0]![0] as number).toBeGreaterThan(late);
+  });
+
+  it("ends the row as failed at once when the report read fails, reading once", async () => {
+    const step = await firstStep();
+    const running = { ...QUEUED, status: "running", steps: [step] };
+    h.findById.mockResolvedValue(running);
+    h.readWebAnimationJob.mockRejectedValue(new TypeError("fetch failed"));
+    const job = jobOf();
+
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
+
+    expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), { type: "failure", fence: running.fence, reason: "internal" });
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+  });
+
+  it("ends the row as failed at once when the submit fails, submitting once", async () => {
+    h.findById.mockResolvedValue(QUEUED);
+    h.readWebAnimationJob.mockResolvedValueOnce({ kind: "missing" });
+    h.submitWebAnimationJob.mockRejectedValue(new TypeError("fetch failed"));
+    const job = jobOf();
+
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
+
+    expect(h.submitWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.move).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "failure", reason: "internal" }));
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+  });
+
+  it("ends a cancelling row at once when its cancel fails, cancelling once", async () => {
+    const step = await firstStep();
+    const cancelling = { ...QUEUED, status: "cancelling", steps: [step] };
+    h.findById.mockResolvedValue(cancelling);
+    h.cancelWebAnimationJob.mockRejectedValue(new TypeError("fetch failed"));
+    const job = jobOf();
+
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
+
+    expect(h.cancelWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ status: "cancelling" }), { type: "failure", fence: cancelling.fence, reason: "internal" });
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
   });
 });
