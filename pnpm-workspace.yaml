@@ -119,8 +119,9 @@ catalog:
   "typescript": ~5.8.3
   "typescript-eslint": ^8.67.0
   "vitest": 4.1.12
-  # The coverage provider must be the same version as vitest itself.
+  # The coverage provider and the UI must be the same version as vitest itself.
   "@vitest/coverage-v8": 4.1.12
+  "@vitest/ui": 4.1.12
 
   # Everything else two or more packages share.
   "lib0": ^0.2.117
