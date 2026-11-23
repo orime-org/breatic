@@ -228,4 +228,22 @@ describe("a web-animation execution waiting on its job", () => {
     expect(h.cancelWebAnimationJob).toHaveBeenCalledOnce();
     expect(job.moveToDelayed).toHaveBeenCalledWith(FINAL_CHECK, "lock");
   });
+
+  // Past the container path's deadline the job is still stopping: the pickup
+  // must sleep, not hand BullMQ a time at or before now, which re-runs it at once.
+  it("moves a cancelling execution picked up past its deadline, whose job is still stopping, to a time later than now", async () => {
+    const step = await firstStep();
+    const cancelling = { ...QUEUED, status: "cancelling", steps: [step] };
+    h.findById.mockResolvedValue(cancelling);
+    h.cancelWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
+    const late = ENDS_AT + 10_000;
+    vi.spyOn(Date, "now").mockReturnValue(late);
+    const job = jobOf();
+
+    await runTimelineExecution(job, "lock").catch(() => undefined);
+
+    expect(h.cancelWebAnimationJob).toHaveBeenCalledOnce();
+    expect(job.moveToDelayed).toHaveBeenCalledOnce();
+    expect(job.moveToDelayed.mock.calls[0]![0] as number).toBeGreaterThan(late);
+  });
 });

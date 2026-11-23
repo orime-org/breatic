@@ -40,9 +40,23 @@ describe("nextCheckAt", () => {
     expect(nextCheckAt(FINAL_CHECK + 10_000, window)).toBe(FINAL_CHECK + 10_000 + POLL);
   });
 
-  it("caps a re-check at the deadline", () => {
+  it("caps a re-check before the deadline at the deadline", () => {
     expect(nextCheckAt(DEADLINE - 1_000, window)).toBe(DEADLINE);
-    expect(nextCheckAt(DEADLINE, window)).toBe(DEADLINE);
+    expect(nextCheckAt(DEADLINE - 1, window)).toBe(DEADLINE);
+  });
+
+  // A wait picked up at or past its deadline (a worker that was down, a
+  // stopping job) must still sleep: a moment at or before now wakes at once
+  // and turns the wait into a busy loop.
+  it("waits one poll_interval from now at or past the deadline, never at or before now", () => {
+    expect(nextCheckAt(DEADLINE, window)).toBe(DEADLINE + POLL);
+    expect(nextCheckAt(DEADLINE + 5_000, window)).toBe(DEADLINE + 5_000 + POLL);
+    expect(nextCheckAt(DEADLINE + 3_600_000, window)).toBe(DEADLINE + 3_600_000 + POLL);
+  });
+
+  it("waits one poll_interval from now past the deadline of a short window", () => {
+    const short = { startedAt: STARTED, deadlineAt: STARTED + 90_000 };
+    expect(nextCheckAt(short.deadlineAt + 1, short)).toBe(short.deadlineAt + 1 + POLL);
   });
 
   it("caps the lead at half a window shorter than twice the lead", () => {

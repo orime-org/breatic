@@ -43,7 +43,9 @@ export interface CompletionWaits {
 /**
  * When a wait for remote work wakes on its own (design 4.4): at the final
  * check, `final_check_lead_ms` before the deadline but never more than half
- * the wait's whole window, then every `poll_interval` until the deadline.
+ * the wait's whole window, then every `poll_interval`, the last recheck at
+ * the deadline. Past the deadline it is one `poll_interval` from now, so work
+ * still being stopped is asked again later and never at once.
  * Without the cap a wait shorter than the lead (web_fetch's 90 s) would be
  * past its final check from the start and check every poll.
  * @param now - Epoch ms.
@@ -56,7 +58,9 @@ export function nextCheckAt(now: number, window: { startedAt: number; deadlineAt
   const { startedAt, deadlineAt } = window;
   const lead = Math.min(getNodeTaskConfig().final_check_lead_ms, (deadlineAt - startedAt) / 2);
   const finalCheck = deadlineAt - lead;
-  return now < finalCheck ? finalCheck : Math.min(deadlineAt, now + getWorkerConfig().poll_interval);
+  const poll = getWorkerConfig().poll_interval;
+  if (now < finalCheck) return finalCheck;
+  return now < deadlineAt ? Math.min(deadlineAt, now + poll) : now + poll;
 }
 
 /** A remote read's answer, or the error its last try ended with. */
