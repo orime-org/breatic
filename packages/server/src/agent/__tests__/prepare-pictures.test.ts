@@ -42,7 +42,7 @@ vi.mock("@breatic/domain", async () => {
 });
 vi.mock("@breatic/shared", async (importOriginal) => {
   const actual = await importOriginal<typeof Shared>();
-  return { ...actual, startMediaReadAtIngest: h.start, readMediaReadResultAtIngest: h.read, cancelMediaReadAtIngest: vi.fn() };
+  return { ...actual, startMediaReadAtIngest: h.start, readMediaReadAtIngest: h.read, cancelMediaReadAtIngest: vi.fn() };
 });
 vi.mock("@server/agent/save-to-storage.js", () => ({ saveToStorageFor: () => h.save }));
 
@@ -68,7 +68,7 @@ beforeEach(() => {
   h.live.mockReset().mockResolvedValue({ storageKey: "canonical/winner.png", mimeType: "image/png", kind: "image" });
   h.save.mockReset().mockResolvedValue({ url: "https://media.example/canonical/winner.png", mimeType: "image/png" });
   h.start.mockReset().mockResolvedValue(undefined);
-  h.read.mockReset().mockResolvedValue({ width: 1024, height: 768, duration: null, agentPicture: { outcome: "generated", sizeBytes: 4567, mediaType: "image/jpeg" } });
+  h.read.mockReset().mockResolvedValue({ state: "done", failure: null, result: { width: 1024, height: 768, duration: null, agentPicture: { outcome: "generated", sizeBytes: 4567, mediaType: "image/jpeg" } } });
   h.error.mockReset();
 });
 
@@ -203,7 +203,7 @@ describe("Agent picture preparation is bound to the current Studio and canonical
   });
 
   it.each([{ outcome: "failed" }, { outcome: "none" }, undefined])("does not manufacture a sendable picture from unusable ingest facts %j", async (agentPicture) => {
-    h.read.mockResolvedValueOnce({ width: 100, height: 100, duration: null, agentPicture });
+    h.read.mockResolvedValueOnce({ state: "done", failure: null, result: { width: 100, height: 100, duration: null, agentPicture } });
     const prepared = await callbacks().readPicture({ storageKey: "canonical/winner.png", contentType: "image/png" }, SPEC);
 
     expect(prepared).toMatchObject({ status: "unavailable", reason: expect.any(String) });

@@ -18,7 +18,7 @@ import type { CompletionWaits } from "@breatic/domain";
 
 const checkRateLimit = vi.fn();
 const startPageReadAtIngest = vi.fn();
-const readPageReadResultAtIngest = vi.fn();
+const readPageReadAtIngest = vi.fn();
 const getRateLimit = vi.fn((_action: string) => ({ max: 10, windowSeconds: 60 }));
 const log = { warn: vi.fn(), error: vi.fn(), info: vi.fn() };
 const REDIS = { redis: "db0" };
@@ -33,7 +33,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 vi.mock("@breatic/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof SharedModule>()),
   startPageReadAtIngest,
-  readPageReadResultAtIngest,
+  readPageReadAtIngest,
   cancelPageReadAtIngest: vi.fn(async () => undefined),
 }));
 vi.mock("@server/config/rate-limits.js", () => ({ getRateLimit }));
@@ -101,7 +101,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   checkRateLimit.mockResolvedValue({ allowed: true });
   startPageReadAtIngest.mockResolvedValue(undefined);
-  readPageReadResultAtIngest.mockResolvedValue(ANSWER);
+  readPageReadAtIngest.mockResolvedValue({ state: "done", result: ANSWER, failure: null });
 });
 
 describe("readPagesFor", () => {

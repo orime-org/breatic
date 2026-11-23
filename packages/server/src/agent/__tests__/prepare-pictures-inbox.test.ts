@@ -54,7 +54,7 @@ vi.mock("@breatic/shared", async (importOriginal) => {
     ...actual,
     readStoredMediaAtIngest: h.syncRead,
     startMediaReadAtIngest: h.start,
-    readMediaReadResultAtIngest: h.result,
+    readMediaReadAtIngest: h.result,
     cancelMediaReadAtIngest: h.cancel,
   };
 });
@@ -122,7 +122,7 @@ function startedRequestId(): string {
 beforeEach(() => {
   h.callbacks = undefined;
   h.start.mockReset().mockResolvedValue(undefined);
-  h.result.mockReset().mockResolvedValue({ width: 1024, height: 768, duration: null, agentPicture: { outcome: "generated", sizeBytes: 4567, mediaType: "image/jpeg" } });
+  h.result.mockReset().mockResolvedValue({ state: "done", failure: null, result: { width: 1024, height: 768, duration: null, agentPicture: { outcome: "generated", sizeBytes: 4567, mediaType: "image/jpeg" } } });
   h.cancel.mockReset().mockResolvedValue(undefined);
   h.syncRead.mockReset();
   h.error.mockReset();
@@ -165,7 +165,7 @@ describe("readPicture through the process inbox", () => {
 
   it("keeps the unchanged unavailable sentence when the read produced no JPEG", async () => {
     const waits = fakeWaits(async (wait) => mediaRead(wait, "done"));
-    h.result.mockResolvedValue({ width: 1, height: 1, duration: null, agentPicture: { outcome: "failed" } });
+    h.result.mockResolvedValue({ state: "done", failure: null, result: { width: 1, height: 1, duration: null, agentPicture: { outcome: "failed" } } });
 
     await expect(callbacks(waits).readPicture(SOURCE, SPEC)).resolves.toEqual({
       status: "unavailable",

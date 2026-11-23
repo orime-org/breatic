@@ -63,13 +63,12 @@ vi.mock("@breatic/shared", async (importOriginal) => {
     ...actual,
     readStoredMediaAtIngest: h.syncRead,
     startMediaReadAtIngest: h.start,
-    readMediaReadResultAtIngest: h.result,
+    readMediaReadAtIngest: h.result,
     cancelMediaReadAtIngest: h.cancel,
   };
 });
 vi.mock("@server/agent/save-to-storage.js", () => ({ saveToStorageFor: () => vi.fn() }));
 
-const shared = await import("@breatic/shared");
 const { picturePreparerFor } = await import("@server/agent/prepare-pictures.js");
 
 const START = Date.parse("2026-11-19T00:00:00.000Z");
@@ -83,27 +82,17 @@ let events: string[];
 let readTimes: number[];
 
 /**
- * The error the result route's client throws for a request still running.
- * @returns It.
- */
-function stillRunning(): Error {
-  const Running = (shared as unknown as { ReadRequestRunning?: new () => Error }).ReadRequestRunning;
-  if (Running === undefined) throw new Error("@breatic/shared exports no ReadRequestRunning");
-  return new Running();
-}
-
-/**
  * Script the result route: each call answers the next entry; the last repeats.
- * @param answers - A result, "running", or an Error to reject with.
+ * @param answers - A result (a done record), "running" (a running record), or an Error the route rejects with.
  */
 function resultAnswers(answers: readonly (typeof RESULT | "running" | Error)[]): void {
-  h.result.mockImplementation(async () => {
+  h.result.mockImplementation(async (): Promise<Shared.ReadRequestRecord> => {
     readTimes.push(Date.now());
     events.push("read");
     const answer = answers[Math.min(h.result.mock.calls.length - 1, answers.length - 1)];
-    if (answer === "running") throw stillRunning();
+    if (answer === "running") return { state: "running", result: null, failure: null };
     if (answer instanceof Error) throw answer;
-    return answer;
+    return { state: "done", result: answer, failure: null };
   });
 }
 

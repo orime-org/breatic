@@ -8,11 +8,12 @@ import {
   agentPictureKeyFor,
   attachmentTitle,
   cancelMediaReadAtIngest,
-  readMediaReadResultAtIngest,
+  mediaReadResultOf,
+  readMediaReadAtIngest,
   startMediaReadAtIngest,
 } from "@breatic/shared";
 import type { ChatAttachedChip } from "@breatic/shared";
-import { awaitReadRequest } from "@server/agent/await-remote-work.js";
+import { awaitReadRequest, startWaiting } from "@server/agent/await-remote-work.js";
 import { saveToStorageFor } from "@server/agent/save-to-storage.js";
 
 /** The project and Studio whose registered assets this turn may read. */
@@ -72,25 +73,22 @@ export function picturePreparerFor(who: PictureIdentity): PrepareAgentPictures {
         // A read request on the ingest Worker, waited for on the process inbox (#1532 design 4.5).
         const deadlineAt = budgetDeadlineFrom(Date.now());
         const requestId = crypto.randomUUID();
-        const wait = who.waits.register(`media-read:${requestId}`);
         const read = { storageKey: source.storageKey, requestId };
-        try {
-          await startMediaReadAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, {
+        const { wait } = await startWaiting(who.waits, `media-read:${requestId}`, (waiter) =>
+          startMediaReadAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, {
             ...source,
             agentPicture: spec,
             deadlineAt,
             requestId,
-            waiter: wait.waiter,
+            waiter,
             retentionMs: getWorkerConfig().request_retention_ms,
-          }, signal);
-        } catch (err) {
-          wait.close();
-          throw err;
-        }
+          }, signal),
+        );
         const result = await awaitReadRequest({
           wait,
           deadlineAt,
-          read: () => readMediaReadResultAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, read),
+          read: () => readMediaReadAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, read),
+          resultOf: mediaReadResultOf,
           cancel: () => cancelMediaReadAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { ...read, deadlineAt }),
           ...(signal !== undefined && { signal }),
         });

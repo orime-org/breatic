@@ -21,6 +21,7 @@ import {
   SaveRefused,
   settleMeasuredUpload,
   urlIngestFailureLevel,
+  type CompletionWait,
   type CompletionWaits,
   type MeasuredUpload,
   type SaveToStorage,
@@ -31,8 +32,9 @@ import {
   readWorkflowInstanceAtIngest,
   restartWorkflowInstanceAtIngest,
   workflowInstanceId,
+  type WorkflowInstanceReading,
 } from "@breatic/shared";
-import { awaitRemoteWork, STILL_RUNNING, type WorkAnswer } from "@server/agent/await-remote-work.js";
+import { awaitRemoteWork, startWaiting, STILL_RUNNING, type WorkAnswer } from "@server/agent/await-remote-work.js";
 import { getRateLimit } from "@server/config/rate-limits.js";
 import { noteIngestSideEffects } from "@server/modules/asset/ingest-side-effects.js";
 import { assertStorageAllowance } from "@server/modules/asset/storageQuota.service.js";
@@ -89,12 +91,13 @@ export function saveToStorageFor({ projectId, userId, waits }: { projectId: stri
       throw refusal;
     }
 
-    const wait = waits.register(`link:${crypto.randomUUID()}`);
+    let wait: CompletionWait;
     let started: { storageKey: string; deadlineAt: number };
     try {
-      started = await backendUploadService.startUserLinkFetch(url, { projectId, actingUserId: userId }, wait.waiter);
+      ({ wait, started } = await startWaiting(waits, `link:${crypto.randomUUID()}`, (waiter) =>
+        backendUploadService.startUserLinkFetch(url, { projectId, actingUserId: userId }, waiter),
+      ));
     } catch (err) {
-      wait.close();
       // A save the turn stopped is no failure.
       if (signal?.aborted !== true) logger.error({ err, projectId, userId, url }, "agent_save_failed");
       throw err;
@@ -127,11 +130,13 @@ export function saveToStorageFor({ projectId, userId, waits }: { projectId: stri
     };
 
     /**
-     * Check ft_ once: a missing instance is created again, an errored one restarted.
+     * Decide on ft_'s status: a missing instance is created again, an errored
+     * one restarted, a complete one registered.
+     * @param reading - What the status route answered.
      * @returns The saved picture, or that the pull runs on.
+     * @throws {SaveRefused} When the link was refused.
      */
-    const check = async (): Promise<WorkAnswer<Saved>> => {
-      const reading = await readWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId);
+    const decide = async (reading: WorkflowInstanceReading): Promise<WorkAnswer<Saved>> => {
       if (!reading.found) {
         await backendUploadService.recreateUserLinkFetch(storageKey, url, wait.waiter, deadlineAt);
         return STILL_RUNNING;
@@ -148,11 +153,12 @@ export function saveToStorageFor({ projectId, userId, waits }: { projectId: stri
     };
 
     try {
-      return await awaitRemoteWork<Saved>({
+      return await awaitRemoteWork<Saved, WorkflowInstanceReading>({
         wait,
         deadlineAt,
         onMessage: async (message) => (message.status === "progress" ? STILL_RUNNING : register(measuredFromMessage(message))),
-        check,
+        read: () => readWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId),
+        decide,
         onStop: () => backendUploadService.abortUserLinkFetch(storageKey),
         ...(signal !== undefined && { signal }),
       });

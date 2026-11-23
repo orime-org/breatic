@@ -1074,8 +1074,10 @@ export {
   cancelMediaReadAtIngest,
   cancelPageReadAtIngest,
   pullCompletionsAtIngest,
-  readMediaReadResultAtIngest,
-  readPageReadResultAtIngest,
+  mediaReadResultOf,
+  pageReadResultOf,
+  readMediaReadAtIngest,
+  readPageReadAtIngest,
   readWorkflowInstanceAtIngest,
   restartWorkflowInstanceAtIngest,
   startAigcAtIngest,
@@ -1087,6 +1089,7 @@ export {
   type AigcStart,
   type CompletionPullResponse,
   type FetchStart,
+  type ReadRequestRecord,
   type WorkflowInstanceReading,
 } from "@shared/upload/completion-client.js";
 export {

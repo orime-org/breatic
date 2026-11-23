@@ -8,10 +8,10 @@
  */
 import { checkRateLimit, env, getRedis, getWorkerConfig, logger } from "@breatic/core";
 import { ReadPagesRefused, type CompletionWaits, type ReadPages } from "@breatic/domain";
-import { cancelPageReadAtIngest, readPageReadResultAtIngest, startPageReadAtIngest } from "@breatic/shared";
+import { cancelPageReadAtIngest, pageReadResultOf, readPageReadAtIngest, startPageReadAtIngest } from "@breatic/shared";
 
 import { getRateLimit } from "@server/config/rate-limits.js";
-import { awaitReadRequest } from "@server/agent/await-remote-work.js";
+import { awaitReadRequest, startWaiting } from "@server/agent/await-remote-work.js";
 
 /** The rate limit a call counts against, in `config/rate-limits.yaml`. */
 const THROTTLE = "web-fetch";
@@ -36,23 +36,20 @@ export function readPagesFor({ userId, waits }: { userId: string; waits: Complet
       throw new ReadPagesRefused("rate_limited");
     }
     const requestId = crypto.randomUUID();
-    const wait = waits.register(`page-read:${requestId}`);
     try {
-      try {
-        await startPageReadAtIngest(
+      const { wait } = await startWaiting(waits, `page-read:${requestId}`, (waiter) =>
+        startPageReadAtIngest(
           env.INGEST_BASE_URL,
           env.INGEST_SHARED_SECRET,
-          { ...request, requestId, waiter: wait.waiter, retentionMs: getWorkerConfig().request_retention_ms },
+          { ...request, requestId, waiter, retentionMs: getWorkerConfig().request_retention_ms },
           signal,
-        );
-      } catch (err) {
-        wait.close();
-        throw err;
-      }
+        ),
+      );
       return await awaitReadRequest({
         wait,
         deadlineAt: request.deadlineAt,
-        read: () => readPageReadResultAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { requestId }),
+        read: () => readPageReadAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { requestId }),
+        resultOf: pageReadResultOf,
         cancel: () => cancelPageReadAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { requestId, deadlineAt: request.deadlineAt }),
         ...(signal !== undefined && { signal }),
       });

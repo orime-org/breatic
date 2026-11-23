@@ -44,7 +44,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 vi.mock("@breatic/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof SharedModule>()),
   startPageReadAtIngest: h.start,
-  readPageReadResultAtIngest: h.result,
+  readPageReadAtIngest: h.result,
   cancelPageReadAtIngest: h.cancel,
 }));
 vi.mock("@server/config/rate-limits.js", () => ({ getRateLimit: () => ({ max: 10, windowSeconds: 60 }) }));
@@ -75,27 +75,17 @@ let events: string[];
 let readTimes: number[];
 
 /**
- * The error the result route's client throws for a request still running.
- * @returns It.
- */
-function stillRunning(): Error {
-  const Running = (shared as unknown as { ReadRequestRunning?: new () => Error }).ReadRequestRunning;
-  if (Running === undefined) throw new Error("@breatic/shared exports no ReadRequestRunning");
-  return new Running();
-}
-
-/**
  * Script the result route: each call answers the next entry; the last repeats.
- * @param answers - An answer, "running", or an Error to reject with.
+ * @param answers - An answer (a done record), "running" (a running record), or an Error the route rejects with.
  */
 function resultAnswers(answers: readonly (ReadPagesAnswer | "running" | Error)[]): void {
-  h.result.mockImplementation(async () => {
+  h.result.mockImplementation(async (): Promise<SharedModule.ReadRequestRecord> => {
     readTimes.push(Date.now());
     events.push("read");
     const answer = answers[Math.min(h.result.mock.calls.length - 1, answers.length - 1)];
-    if (answer === "running") throw stillRunning();
+    if (answer === "running") return { state: "running", result: null, failure: null };
     if (answer instanceof Error) throw answer;
-    return answer;
+    return { state: "done", result: answer, failure: null };
   });
 }
 
@@ -129,6 +119,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("readPagesFor final check", () => {
@@ -183,5 +174,32 @@ describe("readPagesFor final check", () => {
     for (const call of read.waits.made[0]?.calls ?? []) expect(call.until).toBeLessThanOrEqual(DEADLINE);
     expect(h.log.warn).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1" }), "web_fetch_read_failed");
     expect(read.waits.made[0]?.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends at once with the request's own failure when the final check reads a failed record: one result read, no retries, no rechecks", async () => {
+    // The real result-route client, and the real record-to-error step (`pageReadResultOf`) runs as it does in production.
+    const actual = await vi.importActual<typeof SharedModule>("@breatic/shared");
+    h.result.mockImplementation(async (...args: Parameters<typeof actual.readPageReadAtIngest>) => {
+      readTimes.push(Date.now());
+      events.push("read");
+      return await actual.readPageReadAtIngest(...args);
+    });
+    const fetchMock = vi.fn(async () => new Response(
+      JSON.stringify({ state: "failed", result: null, failure: "reader_not_started" }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+    const read = readWithNoMessages();
+
+    const outcome = await read.run();
+
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.err).toBeInstanceOf(shared.UploadHttpError);
+    expect((outcome.err as InstanceType<typeof shared.UploadHttpError>).status).toBe(503);
+    expect(h.result).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(readTimes).toEqual([DEADLINE - LEAD]);
+    expect(read.waits.made[0]?.calls).toHaveLength(1);
   });
 });

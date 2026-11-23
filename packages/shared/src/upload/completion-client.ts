@@ -254,7 +254,7 @@ export class ReadRequestRunning extends Error {
 }
 
 /** A read request's record as its result route answers it. */
-interface ReadRecord {
+export interface ReadRequestRecord {
   state: string;
   result: unknown;
   failure: string | null;
@@ -268,7 +268,7 @@ interface ReadRecord {
  * @throws {UploadHttpError} When it failed or was cancelled; a reader that
  *   never started answers 503 `reader_not_started`, as the old route did.
  */
-function resultOf(record: ReadRecord): unknown {
+function resultOf(record: ReadRequestRecord): unknown {
   if (record.state === "running") throw new ReadRequestRunning();
   if (record.state === "done") return record.result;
   throw readRequestFailure(record.failure);
@@ -309,25 +309,34 @@ export async function startPageReadAtIngest(
 }
 
 /**
- * Read a page read's result by its request id.
+ * Read a page read's record by its request id.
  * @param baseUrl - The ingest Worker's base address.
  * @param secret - The shared secret.
  * @param request - The request id.
  * @param request.requestId - Its id.
- * @returns The pages.
- * @throws {ReadRequestRunning} When it is still running.
- * @throws {UploadHttpError} When it failed, was cancelled, or is gone (404).
+ * @returns The record, however the read stands.
+ * @throws {UploadHttpError} When the route failed or the request is gone (404).
  */
-export async function readPageReadResultAtIngest(
+export async function readPageReadAtIngest(
   baseUrl: string,
   secret: string,
   request: { requestId: string },
-): Promise<ReadPagesAnswer> {
-  const record = await askWorker<ReadRecord>(
+): Promise<ReadRequestRecord> {
+  return askWorker<ReadRequestRecord>(
     `${baseUrl}/page-reads/${encodeURIComponent(request.requestId)}`,
     { method: "GET", headers: keyed(secret) },
     { replaySafe: true },
   );
+}
+
+/**
+ * The pages a page read's record holds.
+ * @param record - The record.
+ * @returns The pages, once done.
+ * @throws {ReadRequestRunning} When it is still running.
+ * @throws {UploadHttpError} When it failed or was cancelled.
+ */
+export function pageReadResultOf(record: ReadRequestRecord): ReadPagesAnswer {
   return readPagesAnswerSchema.parse(resultOf(record));
 }
 
@@ -395,26 +404,35 @@ export async function startMediaReadAtIngest(
 }
 
 /**
- * Read a media read's result.
+ * Read a media read's record.
  * @param baseUrl - The ingest Worker's base address.
  * @param secret - The shared secret.
  * @param request - The object and the request id.
  * @param request.storageKey - The object.
  * @param request.requestId - The request.
- * @returns The numbers and the JPEG's facts.
- * @throws {ReadRequestRunning} When it is still running.
- * @throws {UploadHttpError} When it failed, was cancelled, or is gone (404).
+ * @returns The record, however the read stands.
+ * @throws {UploadHttpError} When the route failed or the request is gone (404).
  */
-export async function readMediaReadResultAtIngest(
+export async function readMediaReadAtIngest(
   baseUrl: string,
   secret: string,
   request: { storageKey: string; requestId: string },
-): Promise<StoredMediaRead> {
-  const record = await askWorker<ReadRecord>(
+): Promise<ReadRequestRecord> {
+  return askWorker<ReadRequestRecord>(
     `${baseUrl}/media-reads/${encodeURIComponent(request.requestId)}?storageKey=${encodeURIComponent(request.storageKey)}`,
     { method: "GET", headers: keyed(secret) },
     { replaySafe: true },
   );
+}
+
+/**
+ * The numbers and the JPEG's facts a media read's record holds.
+ * @param record - The record.
+ * @returns Them, once done.
+ * @throws {ReadRequestRunning} When it is still running.
+ * @throws {UploadHttpError} When it failed or was cancelled.
+ */
+export function mediaReadResultOf(record: ReadRequestRecord): StoredMediaRead {
   return resultOf(record) as StoredMediaRead;
 }
 

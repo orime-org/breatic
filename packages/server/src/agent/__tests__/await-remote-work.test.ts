@@ -39,6 +39,8 @@ const { awaitRemoteWork } = remote;
 const STILL_RUNNING = remote.STILL_RUNNING as WorkAnswer<string>;
 
 const START = Date.parse("2026-11-21T00:00:00.000Z");
+/** Decides on a read that already holds the answer. */
+const decide = async (answer: WorkAnswer<string>): Promise<WorkAnswer<string>> => answer;
 const MESSAGE = { status: "done" };
 
 /**
@@ -92,7 +94,7 @@ describe("awaitRemoteWork with a deadline shorter than final_check_lead_ms", () 
       return STILL_RUNNING;
     });
 
-    await expect(awaitRemoteWork<string>({ wait, deadlineAt: DEADLINE, onMessage: async () => STILL_RUNNING, check, onStop: async () => {} }))
+    await expect(awaitRemoteWork<string, WorkAnswer<string>>({ wait, deadlineAt: DEADLINE, onMessage: async () => STILL_RUNNING, read: check, decide, onStop: async () => {} }))
       .rejects.toThrow("did not finish by its deadline");
 
     expect(checkTimes.filter((at) => at < FINAL_CHECK)).toEqual([]);
@@ -105,11 +107,12 @@ describe("awaitRemoteWork with a deadline shorter than final_check_lead_ms", () 
     const { wait } = clockedWait(START + 20_000);
     const check = vi.fn(async () => STILL_RUNNING);
 
-    const answer = await awaitRemoteWork<string>({
+    const answer = await awaitRemoteWork<string, WorkAnswer<string>>({
       wait,
       deadlineAt: DEADLINE,
       onMessage: async () => "page text",
-      check,
+      read: check,
+      decide,
       onStop: async () => {},
     });
 
@@ -124,7 +127,7 @@ describe("awaitRemoteWork with a deadline longer than twice final_check_lead_ms"
     const { wait, untils } = clockedWait();
     const check = vi.fn(async () => "result");
 
-    await expect(awaitRemoteWork<string>({ wait, deadlineAt: deadline, onMessage: async () => STILL_RUNNING, check, onStop: async () => {} }))
+    await expect(awaitRemoteWork<string, WorkAnswer<string>>({ wait, deadlineAt: deadline, onMessage: async () => STILL_RUNNING, read: check, decide, onStop: async () => {} }))
       .resolves.toBe("result");
 
     expect(untils[0]).toBe(deadline - LEAD);

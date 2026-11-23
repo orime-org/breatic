@@ -271,4 +271,36 @@ describe("saveToStorageFor final check on ft_", () => {
     expect(logged).toContain("agent_save_failed");
     expect(save.wait()?.close).toHaveBeenCalledTimes(1);
   });
+
+  it("ends the save at once with SaveRefused when the final check finds ft_ complete with a refused output, registering it once", async () => {
+    const save = saveWithNoMessages();
+    h.readInstance.mockImplementation(async () => {
+      readTimes.push(Date.now());
+      events.push("read");
+      const wait = save.wait();
+      if (wait === undefined) throw new Error("no wait was registered");
+      return {
+        found: true,
+        status: "complete",
+        output: { kind: "fetch_finished", waiter: wait.waiter, objectId: KEY, source: FT_ID, status: "refused", reason: "unsupported_type" },
+      };
+    });
+    h.settleMeasuredUpload.mockResolvedValue({
+      outcome: { status: "rejected", reason: "unsupported_type" },
+      refused: { reason: "unsupported_type", contentType: "text/html" },
+    });
+
+    const outcome = await save.run();
+
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.err).toBeInstanceOf(SaveRefused);
+    // settleMeasuredUpload is the step that applies the ingest report, so once here is once there.
+    expect(h.settleMeasuredUpload).toHaveBeenCalledTimes(1);
+    expect(h.settleMeasuredUpload).toHaveBeenCalledWith(expect.objectContaining({ storageKey: KEY, status: "refused", reason: "unsupported_type" }));
+    expect(h.noteIngestSideEffects).toHaveBeenCalledTimes(1);
+    expect(h.readInstance).toHaveBeenCalledTimes(1);
+    expect(readTimes).toEqual([FINAL_CHECK]);
+    expect(save.wait()?.calls).toHaveLength(1);
+  });
 });

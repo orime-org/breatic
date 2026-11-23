@@ -36,7 +36,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 vi.mock("@breatic/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof SharedModule>()),
   startPageReadAtIngest: h.start,
-  readPageReadResultAtIngest: h.result,
+  readPageReadAtIngest: h.result,
   cancelPageReadAtIngest: h.cancel,
 }));
 vi.mock("@server/config/rate-limits.js", () => ({ getRateLimit: () => ({ max: 10, windowSeconds: 60 }) }));
@@ -103,7 +103,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.checkRateLimit.mockResolvedValue({ allowed: true });
   h.start.mockResolvedValue(undefined);
-  h.result.mockResolvedValue(ANSWER);
+  h.result.mockResolvedValue({ state: "done", result: ANSWER, failure: null });
   h.cancel.mockResolvedValue(undefined);
 });
 
