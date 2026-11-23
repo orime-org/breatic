@@ -302,7 +302,8 @@ export async function runMediaUpload(
     signal?.throwIfAborted();
     deps.onFailure({
       reason: failureOf(err),
-      ...(err instanceof ApiException && err.fromServer && failureOf(err) === 'upload' && { serverMessage: err.message }),
+      // A 5xx sentence says only that the server broke; the caller's own sentence says to try again.
+      ...(err instanceof ApiException && err.fromServer && err.status < 500 && failureOf(err) === 'upload' && { serverMessage: err.message }),
     });
     return;
   }

@@ -471,6 +471,18 @@ describe('runMediaUpload — ask for a ticket, send the bytes, hand back the out
     });
   });
 
+  // A 5xx says only that the server broke; the caller's sentence tells the user to try again.
+  it('carries no server sentence when the ticket is refused with a 500', async () => {
+    const deps = makeUploadDeps({
+      requestTicket: vi.fn().mockRejectedValue(serverRefusal(500, 'Internal server error', 'server.internal')),
+    });
+
+    await runMediaUpload(file, context, deps);
+
+    expect(deps.onFailure).toHaveBeenCalledOnce();
+    expect(vi.mocked(deps.onFailure).mock.calls[0]![0]).not.toHaveProperty('serverMessage');
+  });
+
   it('carries no server sentence when the refusal has none of its own', async () => {
     const dropped = new ApiException({ status: 0, message: 'Network Error', fromServer: false, network: true });
     const unwritten = new ApiException({ status: 409, message: 'Request failed with status code 409', fromServer: false });
