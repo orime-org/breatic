@@ -802,6 +802,23 @@ describe("a callback-mode task waiting on its cost", () => {
     expect(charges()).toEqual([12.5]);
     expect(h.terminateAiInstance).not.toHaveBeenCalled();
   });
+
+  // Design F7 row costWait, column "cost window ended": an errored instance
+  // ended without its cost message. Restarting it would run the model again.
+  it("bills the known part as missing, without restarting, when the window ends on an errored instance, and logs it", async () => {
+    h.getByIdInternal.mockResolvedValue(rowOf(costWaiting()));
+    vi.spyOn(Date, "now").mockReturnValue(NOW + WINDOW);
+    h.readAiInstance.mockResolvedValue({ status: "errored" });
+
+    await runTask(jobOf(), "lock");
+
+    expect(h.readAiInstance).toHaveBeenCalledWith(AI_ID);
+    expect(h.restartAiInstance).not.toHaveBeenCalled();
+    expect(h.lookup).not.toHaveBeenCalled();
+    expect(charges()).toEqual([12.5]);
+    expect(h.terminateAiInstance).not.toHaveBeenCalled();
+    expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ taskId: TASK_ID, instanceId: AI_ID }), expect.any(String));
+  });
 });
 
 describe("finishFailedRun records whether the run is settled", () => {

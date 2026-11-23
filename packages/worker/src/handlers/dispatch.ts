@@ -2079,9 +2079,9 @@ async function startInstance(pickup: CloudPickup, instanceId: string, grants: Mi
     await createAiInstance({ instanceId, taskId: job.data.taskId, waiter: pickup.waiter, spec, sealedKeys, grants, deadlineAt });
   } catch (err) {
     logger.warn({ err, taskId: job.data.taskId, instanceId }, "ai_instance_create_failed");
-    throw new StillRunning(resumeAtFor("local", deadlineAt, now), "local");
+    throw new StillRunning(resumeAtFor("local", deadlineAt, now));
   }
-  throw new StillRunning(resumeAtFor("remote", deadlineAt, now), "remote");
+  throw new StillRunning(resumeAtFor("remote", deadlineAt, now));
 }
 
 /**
@@ -2146,7 +2146,7 @@ async function stepOnCloudflare(pickup: CloudPickup): Promise<CloudStep> {
   if (!read.ok) {
     logger.warn({ err: read.err, taskId, instanceId }, "ai_instance_read_failed");
     if (pastDeadline) return { kind: "expired", instanceId, grants };
-    throw new StillRunning(now + getWorkerConfig().poll_interval, "remote");
+    throw new StillRunning(now + getWorkerConfig().poll_interval);
   }
   const reading = read.value;
   if (reading === null) {
@@ -2164,9 +2164,9 @@ async function stepOnCloudflare(pickup: CloudPickup): Promise<CloudStep> {
   if (reading.status === "terminated" || pastDeadline) return { kind: "expired", instanceId, grants };
   if (reading.status === "errored") {
     await restartInstance(taskId, instanceId);
-    throw new StillRunning(now + getWorkerConfig().poll_interval, "remote");
+    throw new StillRunning(now + getWorkerConfig().poll_interval);
   }
-  throw new StillRunning(resumeAtFor("remote", deadlineAt, now), "remote");
+  throw new StillRunning(resumeAtFor("remote", deadlineAt, now));
 }
 
 /**
@@ -2425,9 +2425,11 @@ async function settleCallbackCostWait(pickup: CostWaitPickup): Promise<Record<st
     if (!read.ok) logger.warn({ err: read.err, taskId, instanceId }, "ai_instance_read_failed");
     if (reading?.status === "complete") {
       ended = aigcMessageOf(reading.output, taskId, instanceId);
+    } else if (reading?.status === "errored") {
+      // Only the cost message can have failed by now; a restart would rerun the paid generation (design F7).
+      logger.error({ taskId, instanceId }, "ai_instance_errored_in_cost_wait");
     } else if (reading !== null && reading?.status !== "terminated") {
-      // Still going (its last lookup or message not done yet), errored, or not read.
-      if (reading?.status === "errored") await restartInstance(taskId, instanceId);
+      // Still going (its last lookup or message not done yet), or not read.
       if (now < wait.windowEndsAt + getNodeTaskConfig().cost_wait_grace_ms) {
         await clearMessage(job);
         return await comeBackFor(job, token, taskId, now + getWorkerConfig().poll_interval, result);
@@ -2621,7 +2623,7 @@ export async function runUnderstand(
       if (progress.kind === "pending") {
         // The Durable Object writes a completion message on every segment
         // change, stop and ending, which wakes the job sooner.
-        throw new StillRunning(resumeAtFor("remote", deadlineAt, Date.now()), "remote");
+        throw new StillRunning(resumeAtFor("remote", deadlineAt, Date.now()));
       }
       const durableOperation = await openLongMediaBatchOperation({
         actorUserId: execution.actorUserId,
