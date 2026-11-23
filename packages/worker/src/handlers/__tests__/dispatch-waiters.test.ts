@@ -135,7 +135,7 @@ beforeEach(() => {
 
 describe("a container mini-tool's waiter", () => {
   it("hands the container job the running job as its waiter", async () => {
-    h.runContainerJob.mockRejectedValue(new StillRunning(DEADLINE - LEAD, "remote"));
+    h.runContainerJob.mockRejectedValue(new StillRunning(DEADLINE - LEAD));
     const job = jobOf({
       taskType: "video",
       source: "mini_tool",

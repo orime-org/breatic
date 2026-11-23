@@ -490,7 +490,7 @@ async function cancelling(pickup: Pickup): Promise<void> {
   if (answer.kind === "disabled") return featureDisabled(pickup);
   if (answer.kind === "report" && ended(answer.report)) return settle(pickup, answer.report, { type: "cancelAck" });
   // The Durable Object took the cancel and writes a message when the job ends.
-  throw new StillRunning(resumeAtFor("remote", pickup.endsAt, Date.now()), "remote");
+  throw new StillRunning(resumeAtFor("remote", pickup.endsAt, Date.now()));
 }
 
 /**
@@ -541,7 +541,7 @@ async function running(pickup: Pickup): Promise<void> {
     if (answer.kind === "unavailable") {
       // The container could not start and writes no message; the next pickup submits again.
       logger.warn({ executionId: pickup.row.id, jobId: request.jobId }, "web_animation_container_start_refused");
-      throw new StillRunning(resumeAtFor("local", endsAt, Date.now()), "local");
+      throw new StillRunning(resumeAtFor("local", endsAt, Date.now()));
     }
   }
   if (answer.kind === "disabled") return featureDisabled(pickup);
@@ -558,7 +558,7 @@ async function running(pickup: Pickup): Promise<void> {
   // The user may have cancelled since this pickup read the row; the cancel then goes out now.
   const current = await timelineExecutionRepo.findById(pickup.row.id);
   if (current?.status === "cancelling") return cancelling({ ...pickup, row: current });
-  throw new StillRunning(resumeAtFor("remote", endsAt, Date.now()), "remote");
+  throw new StillRunning(resumeAtFor("remote", endsAt, Date.now()));
 }
 
 /**

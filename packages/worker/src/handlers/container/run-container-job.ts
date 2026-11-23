@@ -184,7 +184,7 @@ async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJo
       if (!(err instanceof UploadHttpError && err.status === 503)) throw err;
       logger.warn({ taskId: input.taskId, jobId: job.jobId }, "mini_tool_container_start_refused");
       assertBeforeDeadline(endsAt);
-      throw new StillRunning(resumeAtFor("local", endsAt, Date.now()), "local");
+      throw new StillRunning(resumeAtFor("local", endsAt, Date.now()));
     }
   }
   if (report.state === "done" || report.state === "failed") return report;
@@ -192,7 +192,7 @@ async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJo
   // its report to land. A job still going after that ran out of time, which
   // settles as expired like any other task (inner#1367).
   assertBeforeDeadline(endsAt);
-  throw new StillRunning(resumeAtFor("remote", endsAt, Date.now()), "remote");
+  throw new StillRunning(resumeAtFor("remote", endsAt, Date.now()));
 }
 
 /**

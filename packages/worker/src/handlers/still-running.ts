@@ -28,13 +28,9 @@ export type WaitKind = "remote" | "local";
 export class StillRunning extends Error {
   /**
    * Work that cannot finish on this pickup.
-   * @param resumeAt - When to ask again, in epoch milliseconds.
-   * @param kind - What the wait is on.
+   * @param resumeAt - When to ask again, in epoch milliseconds (`resumeAtFor` for a wait on work).
    */
-  constructor(
-    readonly resumeAt: number,
-    readonly kind: WaitKind = "local",
-  ) {
+  constructor(readonly resumeAt: number) {
     super("the work cannot finish on this pickup");
     this.name = "StillRunning";
   }

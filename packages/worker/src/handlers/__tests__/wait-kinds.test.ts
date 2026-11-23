@@ -9,8 +9,8 @@
  * and after that re-checks every `poll_interval` until the deadline. Waiting
  * on a local resource (a refused container start, an instance that could not
  * be created, a full reading place) sleeps `poll_interval`, because no
- * completion message will come for it. `StillRunning` carries which kind it
- * is and keeps `resumeAt`. The retried status read is tested beside it in
+ * completion message will come for it. The kind lives only in `resumeAtFor`;
+ * `StillRunning` keeps `resumeAt`. The retried status read is tested beside it in
  * `packages/domain/src/agent/__tests__/completion-waits.test.ts`.
  */
 
@@ -38,11 +38,8 @@ const DEADLINE = 10_000_000;
 const FINAL_CHECK = DEADLINE - 60_000;
 
 describe("StillRunning", () => {
-  it.each(["remote", "local"] as const)("carries the %s kind beside resumeAt", (kind) => {
-    const wait = new StillRunning(123, kind);
-
-    expect(wait.kind).toBe(kind);
-    expect(wait.resumeAt).toBe(123);
+  it("carries resumeAt", () => {
+    expect(new StillRunning(123).resumeAt).toBe(123);
   });
 });
 
@@ -62,5 +59,11 @@ describe("resumeAtFor", () => {
 
   it("caps a remote re-check at the deadline", () => {
     expect(resumeAtFor("remote", DEADLINE, DEADLINE - 1_000)).toBe(DEADLINE);
+  });
+
+  // A pickup past the deadline (a worker that was down, a stopping job) must
+  // still wait: a time at or before now re-runs the job at once, every pickup.
+  it("re-checks a remote wait picked up past its deadline one poll_interval from now", () => {
+    expect(resumeAtFor("remote", DEADLINE, DEADLINE + 5_000)).toBe(DEADLINE + 5_000 + 3_000);
   });
 });

@@ -128,7 +128,7 @@ describe("a container mini-tool waiting on its job", () => {
     h.readMiniToolJob.mockResolvedValueOnce(null);
     h.submitMiniToolJob.mockResolvedValueOnce({ state: "starting" });
 
-    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toMatchObject({ kind: "remote", resumeAt: FINAL_CHECK });
+    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toMatchObject({ resumeAt: FINAL_CHECK });
   });
 
   // Woken early (a progress message, a retry) the task reads once and goes back to sleep, not to a 5-second poll.
@@ -136,7 +136,7 @@ describe("a container mini-tool waiting on its job", () => {
     heldStep();
     h.readMiniToolJob.mockResolvedValueOnce({ state: "running" });
 
-    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toMatchObject({ kind: "remote", resumeAt: FINAL_CHECK });
+    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toMatchObject({ resumeAt: FINAL_CHECK });
     expect(h.readMiniToolJob).toHaveBeenCalledOnce();
     expect(h.submitMiniToolJob).not.toHaveBeenCalled();
   });
@@ -146,7 +146,7 @@ describe("a container mini-tool waiting on its job", () => {
     h.now.value = FINAL_CHECK;
     h.readMiniToolJob.mockResolvedValueOnce({ state: "running" });
 
-    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toMatchObject({ kind: "remote", resumeAt: FINAL_CHECK + POLL });
+    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toMatchObject({ resumeAt: FINAL_CHECK + POLL });
   });
 
   // No message comes for a container that never started: the task tries again after one poll interval.
@@ -155,6 +155,6 @@ describe("a container mini-tool waiting on its job", () => {
     h.submitMiniToolJob.mockRejectedValueOnce(new UploadHttpError(503, null));
     const now = h.now.value;
 
-    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toMatchObject({ kind: "local", resumeAt: now + POLL });
+    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toMatchObject({ resumeAt: now + POLL });
   });
 });
