@@ -121,6 +121,7 @@ Upload and generation paths only insert objects, never delete them (dedup losers
 
 ### Graceful shutdown
 **Every service shuts down gracefully on SIGTERM, finishing in-flight work before exiting, and every critical path has alerting plus retry or a degraded fallback.**
+- **A remote call made while waiting on work (a status read, a create, a restart) relies on `httpRequest`'s three sends; if it still fails, the work is settled as failed and the user starts it again. Never add a retry loop on top, recheck a failed call until a deadline or hand it to a queue retry.** Only payment notifications need a guarantee longer than the transport's; stacked retries multiply calls against a platform that is already down. Check: count the sends every layer adds up to. More than three?
 
 ## Testing
 
