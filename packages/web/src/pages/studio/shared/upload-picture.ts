@@ -19,7 +19,8 @@ import { UploadFailedError, uploadMedia, type UploadFailureReason } from '@web/d
  * What a failed picture upload tells the person: their account is full, the
  * format is not one we take, the page could not fingerprint the file (a reload
  * fixes it, a retry on this page does not), they are uploading too often (a
- * retry after a while goes through), or something else a retry may fix.
+ * retry after a while goes through), the Project was archived before its cover
+ * landed, or something else a retry may fix.
  */
 export type PictureFailure = Exclude<UploadFailureReason, 'transfer'>;
 
@@ -40,6 +41,7 @@ const SHARED_MESSAGE: Readonly<Record<Exclude<PictureFailure, keyof PictureMessa
   hash: 'studio.container.imageError.hash_unavailable',
   rateLimited: 'studio.container.imageError.rate_limited',
   tooLarge: 'server.error.upload_too_large',
+  projectArchived: 'server.project.archived',
 };
 
 /** The caller's own sentences: the two failures that name the picture. */

@@ -30,7 +30,11 @@ export interface UploadStatusResult {
  */
 export type UploadStatus =
   | { key: string; state: "finishing" }
-  | { key: string; state: "completed"; result: UploadStatusResult }
+  /**
+   * `notApplied` says the upload registered but did not do what it was for:
+   * a cover whose Project was archived before it landed (#1532 design 4.6a).
+   */
+  | { key: string; state: "completed"; result: UploadStatusResult; notApplied?: "project_archived" }
   /** A transfer upload (inner#1006) finished: it registers no asset. */
   | { key: string; state: "transferred" }
   | { key: string; state: "failed"; reason: string }

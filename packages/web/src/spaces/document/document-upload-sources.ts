@@ -107,6 +107,7 @@ const FILE_FAILURE_REASON: Readonly<Record<UploadFailureReason, PendingFailureRe
   tooLarge: 'tooLarge',
   upload: 'failed',
   transfer: 'failed',
+  projectArchived: 'failed',
 };
 
 /**

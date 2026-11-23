@@ -69,6 +69,8 @@ export type StoredUpload = UploadStatusResult;
  * `tooLarge` — the server refused the file as over the upload cap, which the
  * browser checks first whenever it has read the cap; sending it again changes
  * nothing.
+ * `projectArchived` — a cover registered, but its Project was archived before
+ * it landed, so the Project keeps its old cover.
  * `upload` — anything else along the way: the knobs, the ticket request, or a
  * finish that failed. A retry can fix it, and the server settles the row
  * itself whenever it answered.
@@ -80,6 +82,7 @@ export const UPLOAD_FAILURE_REASONS = [
   'unsupportedType',
   'tooLarge',
   'transfer',
+  'projectArchived',
   'upload',
 ] as const;
 
@@ -390,6 +393,11 @@ async function deliverTicket(
   signal?.throwIfAborted();
   if (end.state !== 'completed') {
     sinks.onFailure({ reason: failureOfEnding(end) });
+    return;
+  }
+  // The bytes are stored, but the cover they were for did not land.
+  if (end.notApplied === 'project_archived') {
+    sinks.onFailure({ reason: 'projectArchived' });
     return;
   }
   sinks.onSuccess(end.result);

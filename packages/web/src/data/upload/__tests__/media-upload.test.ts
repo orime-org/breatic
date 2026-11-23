@@ -102,6 +102,12 @@ const COMPLETED = {
   },
 };
 
+/**
+ * What the status query hands a cover that registered but never landed,
+ * because its Project was archived first (#1532 design 4.6a).
+ */
+const COMPLETED_NOT_APPLIED = { ...COMPLETED, notApplied: 'project_archived' as const };
+
 /** Shared orchestration deps (config + hash + network spies). */
 function makeUploadDeps(
   over: Partial<Parameters<typeof runMediaUpload>[2]> = {},
@@ -204,6 +210,20 @@ describe('runMediaUpload — ask for a ticket, send the bytes, hand back the out
       width: 640,
       height: 480,
     });
+  });
+
+  // #1532 design 4.6a: the cover registered, but its Project was archived
+  // before it landed, so the dialog must not report a changed cover.
+  it('fails a cover the server registered but did not apply because its Project was archived', async () => {
+    const deps = makeUploadDeps({
+      requestTicket: vi.fn().mockResolvedValue(TICKET_NO_NODE),
+      waitForEnding: vi.fn().mockResolvedValue(COMPLETED_NOT_APPLIED),
+    });
+
+    await runMediaUpload(file, { projectId: 'p1', purpose: 'project_cover' }, deps);
+
+    expect(deps.onSuccess).not.toHaveBeenCalled();
+    expect(deps.onFailure).toHaveBeenCalledExactlyOnceWith({ reason: 'projectArchived' });
   });
 
   // A node's content arrives through Yjs, so its upload is over for the page
@@ -533,6 +553,24 @@ describe('uploadMedia — the pipeline wired to the real network, as a promise',
     expect(failure).toBeInstanceOf(UploadFailedError);
     expect((failure as UploadFailedError).reason).toBe('storage');
     expect((failure as UploadFailedError).message).toBe('storage');
+  });
+});
+
+describe('uploadMedia — a cover its archived Project never took (#1532 design 4.6a)', () => {
+  const file = new File(['x'], 'picture.jpg', { type: 'image/jpeg' });
+
+  it('rejects with the projectArchived reason', async () => {
+    vi.mocked(assetsApi.fetchUploadConfig).mockResolvedValue(CFG);
+    vi.mocked(hashFile).mockResolvedValue(HASH);
+    vi.mocked(assetsApi.requestUploadTicket).mockResolvedValue(TICKET_NO_NODE);
+    vi.mocked(sendFileAndFinish).mockResolvedValue({ storageKey: TICKET.storageKey });
+    vi.mocked(waitForUploadEnding).mockResolvedValue(COMPLETED_NOT_APPLIED);
+
+    const failure = await uploadMedia(file, { projectId: 'p1', purpose: 'project_cover' })
+      .catch((err: unknown) => err);
+
+    expect(failure).toBeInstanceOf(UploadFailedError);
+    expect((failure as UploadFailedError).reason).toBe('projectArchived');
   });
 });
 

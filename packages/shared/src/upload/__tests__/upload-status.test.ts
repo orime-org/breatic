@@ -24,4 +24,25 @@ describe("T38 UploadStatus", () => {
     const completed: UploadStatus = { key: "image/k.png", state: "completed" };
     expect(completed.state).toBe("completed");
   });
+
+  it("lets completed say its cover did not land because the project was archived (#1532 design 4.6a)", () => {
+    const notApplied: UploadStatus = {
+      key: "image/k.png",
+      state: "completed",
+      result: { assetId: "a1", fileUrl: "https://resource.example/k.png", kind: "image", width: 1, height: 1 },
+      notApplied: "project_archived",
+    };
+    expect(notApplied.state).toBe("completed");
+  });
+
+  it("names no other reason a completed upload was not applied", () => {
+    const other: UploadStatus = {
+      key: "image/k.png",
+      state: "completed",
+      result: { assetId: "a1", fileUrl: "https://resource.example/k.png", kind: "image", width: 1, height: 1 },
+      // @ts-expect-error -- only project_archived is a reason a completed upload was not applied.
+      notApplied: "studio_gone",
+    };
+    expect(other.state).toBe("completed");
+  });
 });

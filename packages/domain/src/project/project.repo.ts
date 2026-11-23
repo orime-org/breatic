@@ -811,6 +811,20 @@ export async function landCover(
 }
 
 /**
+ * Whether a project is archived and which upload its cover waits for.
+ * @param id - Project UUID.
+ * @returns Both, or null when there is no such project.
+ * @throws {Error} When the database rejects the read.
+ */
+export async function getCoverWait(id: string): Promise<{ archivedAt: Date | null; coverPendingKey: string | null } | null> {
+  const [row] = await db
+    .select({ archivedAt: projects.archivedAt, coverPendingKey: projects.coverPendingKey })
+    .from(projects)
+    .where(and(eq(projects.id, id), isNull(projects.deletedAt)));
+  return row ?? null;
+}
+
+/**
  * Point a live project's cover at a picture and stop waiting for any upload.
  * @param id - Project UUID.
  * @param url - The picture's address.

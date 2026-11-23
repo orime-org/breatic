@@ -88,6 +88,8 @@ const TOAST_KEY: Readonly<
   unsupportedType: 'canvas.upload.unsupportedType',
   // The window passes; the user retries after it.
   rateLimited: 'canvas.upload.rateLimited',
+  // An archived Project can only be viewed.
+  projectArchived: 'server.project.archived',
   // The same bytes are over the same cap the next time.
   tooLarge: 'canvas.upload.tooLarge',
   upload: 'canvas.upload.failed',

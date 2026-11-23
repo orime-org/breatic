@@ -513,6 +513,38 @@ describe("a cover lands on its project", () => {
     expect((await coverOf(projectId)).thumbnail_url).toBeNull();
   });
 
+  it("answers the upload status of a cover its archived project never took as completed with notApplied project_archived", async () => {
+    const owner = await seedUser();
+    const { projectId } = await seedStudio(owner.userId);
+    const key = await openTicket(owner.cookie, { project_id: projectId, purpose: "project_cover" });
+    await sql`UPDATE projects SET archived_at = now(), archived_by_user_id = ${owner.userId} WHERE id = ${projectId}`;
+    await finishThroughRoute(app, owner.cookie, key, measured());
+    expect((await coverOf(projectId)).cover_pending_key).toBe(key);
+
+    const res = await call(owner.cookie, "GET", `/assets/upload-status?key=${encodeURIComponent(key)}`);
+
+    expect(res.status).toBe(200);
+    const { data } = (await res.json()) as { data: { items: Record<string, unknown>[] } };
+    expect(data.items).toEqual([
+      expect.objectContaining({ key, state: "completed", result: expect.any(Object), notApplied: "project_archived" }),
+    ]);
+  });
+
+  it("answers the usual completed status for a cover that landed before its project was archived", async () => {
+    const owner = await seedUser();
+    const { projectId } = await seedStudio(owner.userId);
+    const key = await openTicket(owner.cookie, { project_id: projectId, purpose: "project_cover" });
+    await finishThroughRoute(app, owner.cookie, key, measured());
+    await sql`UPDATE projects SET archived_at = now(), archived_by_user_id = ${owner.userId} WHERE id = ${projectId}`;
+
+    const res = await call(owner.cookie, "GET", `/assets/upload-status?key=${encodeURIComponent(key)}`);
+
+    const { data } = (await res.json()) as { data: { items: Record<string, unknown>[] } };
+    expect(data.items).toHaveLength(1);
+    expect(data.items[0]).toMatchObject({ key, state: "completed" });
+    expect(data.items[0]).not.toHaveProperty("notApplied");
+  });
+
   it("refuses a cover ticket on an archived project", async () => {
     const owner = await seedUser();
     const { projectId } = await seedStudio(owner.userId);
