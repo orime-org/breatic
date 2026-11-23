@@ -22,8 +22,19 @@ import { env, createExecutionContext } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 
 import { signSessionToken, signUploadTicket } from "@breatic/shared";
+import type * as ErrorMonitoring from "@ingest/error-monitoring.js";
 import { providerCallbackUrl, signProviderCallbackToken } from "@ingest/provider-callback.js";
 import worker from "@ingest/index.js";
+import { notFound, workflowsUnavailable } from "@ingest/workflows/__tests__/helpers/fake-workflow.js";
+
+/** Every failure the route reports, still reported as the real module does. */
+const reported = vi.hoisted(() => ({ noteFailure: vi.fn() }));
+
+vi.mock("@ingest/error-monitoring.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof ErrorMonitoring>();
+  reported.noteFailure.mockImplementation(actual.noteFailure);
+  return { ...actual, noteFailure: reported.noteFailure };
+});
 
 const INSTANCE_ID = "ai_ba7816bf8f01cfea414140de5dae2223b00361a3";
 
@@ -188,6 +199,41 @@ describe("POST /provider-callback/{token} forwarding a good callback", () => {
       sendEvent: () => Promise.reject(new Error("workflows temporarily unavailable")),
     });
     expect((await callback(await goodToken(), binding)).status).toBe(503);
+  });
+});
+
+describe("POST /provider-callback/{token} when the instance cannot be looked up", () => {
+  it("answers 200 to an instance the platform does not know, a callback nobody waits for", async () => {
+    const { binding } = workflowStandIn();
+    const missing = notFound();
+    binding.get.mockRejectedValue(missing);
+    reported.noteFailure.mockClear();
+
+    expect((await callback(await goodToken(), binding)).status).toBe(200);
+    // Nobody is waiting: written down, but not an error-monitoring event.
+    expect(reported.noteFailure).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ instanceId: INSTANCE_ID }),
+      missing,
+      expect.objectContaining({ userInput: true }),
+    );
+  });
+
+  it("answers 503 and reports to error monitoring when the lookup fails for any other reason, so the provider sends again", async () => {
+    const { binding, instance } = workflowStandIn();
+    const down = workflowsUnavailable();
+    binding.get.mockRejectedValue(down);
+    reported.noteFailure.mockClear();
+
+    const res = await callback(await goodToken(), binding);
+
+    expect(res.status).toBe(503);
+    expect(instance.sendEvent).not.toHaveBeenCalled();
+    const calls = reported.noteFailure.mock.calls.filter(([, , err]) => err === down);
+    expect(calls).toHaveLength(1);
+    const [, ctx, , kind] = calls[0]!;
+    expect(ctx).toEqual(expect.objectContaining({ instanceId: INSTANCE_ID }));
+    expect((kind as ErrorMonitoring.FailureKind | undefined)?.userInput).not.toBe(true);
   });
 });
 

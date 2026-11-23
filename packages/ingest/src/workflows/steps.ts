@@ -125,6 +125,17 @@ export function alreadyExists(err: unknown): boolean {
 }
 
 /**
+ * Whether the platform refused a lookup because no instance has the id
+ * (`instance.not_found`); any other failure is the platform's and is retried.
+ * @param err - What the lookup threw.
+ * @returns True for not found.
+ */
+export function notFound(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return message.includes("instance.not_found");
+}
+
+/**
  * Create one instance; an id that already exists counts as created, because
  * the id is computed from the work it does (design 4.6).
  * @param binding - The Workflow to create it in.

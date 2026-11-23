@@ -14,6 +14,7 @@
 
 import { decodeBase64Utf8, encodeBase64Utf8, readSignedPayload, signPayload } from "@breatic/shared";
 import { noteFailure } from "@ingest/error-monitoring.js";
+import { notFound } from "@ingest/workflows/steps.js";
 
 /** `/provider-callback/{token}`. */
 export const PROVIDER_CALLBACK_PATH = /^\/provider-callback\/([^/]+)$/;
@@ -143,9 +144,14 @@ export async function receiveProviderCallback(
   try {
     instance = await workflow.get(instanceId);
   } catch (err) {
-    // An instance past its retention or never created: nobody is waiting.
-    noteFailure("ingest_provider_callback_no_instance", { instanceId }, err, { userInput: true });
-    return Response.json({ ok: true });
+    if (notFound(err)) {
+      // An instance past its retention or never created: nobody is waiting.
+      noteFailure("ingest_provider_callback_no_instance", { instanceId }, err, { userInput: true });
+      return Response.json({ ok: true });
+    }
+    // Workflows could not answer: the provider sends the callback again.
+    noteFailure("ingest_provider_callback_failed", { instanceId }, err);
+    return new Response("Try again", { status: 503 });
   }
   try {
     await instance.sendEvent({ type: "callback" });
