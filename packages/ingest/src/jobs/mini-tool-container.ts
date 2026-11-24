@@ -18,7 +18,7 @@ import { Container } from "@cloudflare/containers";
 import type { OutboundHandlerContext, StopParams } from "@cloudflare/containers";
 import { workflowInstanceId, type IngestMeasurements, type MiniToolJobReport, type MiniToolJobRequest } from "@breatic/shared";
 
-import { stubWithId } from "@ingest/durable-stub.js";
+import { callbackStubWithId } from "@ingest/durable-stub.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { askedKey } from "@ingest/object-url.js";
 import { MEDIA_OBJECT_HOST, mediaObjectUrl, serveOneObject } from "@ingest/media-object-route.js";
@@ -377,7 +377,7 @@ export class MiniToolContainerStd4 extends MiniToolContainer {}
 function jobObject(env: MiniToolEnv, ctx: OutboundHandlerContext): DurableObjectStub<MiniToolContainer> {
   const binding = CLASS_BINDINGS[ctx.className as MiniToolClass];
   const namespace = env[binding] as unknown as DurableObjectNamespace<MiniToolContainer>;
-  return stubWithId(namespace, ctx.containerId);
+  return callbackStubWithId(namespace, ctx.containerId);
 }
 
 /**

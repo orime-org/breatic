@@ -2,21 +2,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Every Durable Object stub is built with the platform's own retries off
- * (root AGENTS.md#graceful-shutdown): the runtime resends a failed call up to
- * five times by default, and our callers already have their retry layer
- * (a Workflow step's `STEP_RETRIES`, a source's announcement retries, or the
- * worker service that called the route).
+ * Every Durable Object stub has exactly one retry layer of at most three sends
+ * (root AGENTS.md#graceful-shutdown). The runtime resends a failed call up to
+ * five times by default. A stub whose caller already has its retry layer (a
+ * Workflow step's `STEP_RETRIES`, a source's announcement retries, or the
+ * worker service that called the route) turns the platform's off; a stub built
+ * in a container's outbound handler, whose caller is the container process
+ * sending once, keeps two platform resends as its one layer.
  */
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { stubNamed, stubWithId } from "@ingest/durable-stub.js";
+import { callbackStubNamed, callbackStubWithId, stubNamed, stubWithId } from "@ingest/durable-stub.js";
 
 const SRC = join(__dirname, "..");
 const HELPER = "durable-stub.ts";
+/** The files whose outbound handlers answer a container, the only callers of the callback stubs. */
+const OUTBOUND_HANDLERS = ["jobs/long-media-routes.ts", "jobs/mini-tool-container.ts", "jobs/web-animation-container.ts"];
 
 /**
  * A namespace that records how each stub was asked for.
@@ -69,6 +73,29 @@ describe("a Durable Object stub", () => {
     const { namespace, calls } = recordingNamespace();
     stubWithId(namespace, "abc123");
     expect(calls).toEqual([[{ id: "abc123" }, { retry: { maxRetries: 0 } }]]);
+  });
+
+  it("is built from a name with two platform resends for a container's callback", () => {
+    const { namespace, calls } = recordingNamespace();
+    callbackStubNamed(namespace, "job-1");
+    expect(calls).toEqual([[{ name: "job-1" }, { retry: { maxRetries: 2 } }]]);
+  });
+
+  it("is built from an id string with two platform resends for a container's callback", () => {
+    const { namespace, calls } = recordingNamespace();
+    callbackStubWithId(namespace, "abc123");
+    expect(calls).toEqual([[{ id: "abc123" }, { retry: { maxRetries: 2 } }]]);
+  });
+
+  // The container process sends each request once, so its handler's stub is the call's one retry layer.
+  it("is built for a container's callback in every outbound handler file, and only there", () => {
+    const callers = sources(SRC)
+      .filter((file) => file !== HELPER && /\bcallbackStub(?:Named|WithId)\(/.test(withoutComments(readFileSync(join(SRC, file), "utf8"))))
+      .sort();
+    expect(callers).toEqual(OUTBOUND_HANDLERS);
+    for (const file of OUTBOUND_HANDLERS.filter((f) => f !== "jobs/long-media-routes.ts")) {
+      expect(withoutComments(readFileSync(join(SRC, file), "utf8"))).not.toMatch(/\bstub(?:Named|WithId)\(/);
+    }
   });
 
   it("is never built anywhere but the helper", () => {

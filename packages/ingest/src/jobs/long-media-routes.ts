@@ -4,7 +4,7 @@
 import { completionWaiterSchema, verifyLongMediaJobRequest, type LongMediaJobRequest } from "@breatic/shared";
 import type { OutboundHandlerContext } from "@cloudflare/containers";
 
-import { stubNamed, stubWithId } from "@ingest/durable-stub.js";
+import { callbackStubNamed, callbackStubWithId, stubNamed } from "@ingest/durable-stub.js";
 import { fromOurBackend } from "@ingest/backend-secret.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { buildLongMediaProbeReport } from "@ingest/long-media-probe-report.js";
@@ -354,7 +354,7 @@ export async function acceptLongMediaProbeReport(
   } catch {
     return new Response("Invalid probe report", { status: 400 });
   }
-  const stub = stubWithId(env.LONG_MEDIA, context.containerId);
+  const stub = callbackStubWithId(env.LONG_MEDIA, context.containerId);
   if (failed) {
     noteFailure("ingest_long_media_probe_failed", { containerId: context.containerId });
     try {
@@ -432,7 +432,7 @@ export async function writeLongMediaSegment(
   } catch {
     return new Response("Invalid output key", { status: 400 });
   }
-  const stub = stubNamed(env.LONG_MEDIA, context.params.jobId);
+  const stub = callbackStubNamed(env.LONG_MEDIA, context.params.jobId);
   const permit = await stub.claimSegmentWritePermit(storageKey);
   if (permit === null) return new Response("Not this output", { status: 403 });
   return storeAuthorizedLongMediaSegment(request, env.BUCKET, stub, permit, context.params.jobId);
@@ -468,7 +468,7 @@ export async function acceptLongMediaSegmentReport(
   } catch {
     return new Response("Invalid segment report", { status: 400 });
   }
-  const stub = stubNamed(env.LONG_MEDIA, context.params.jobId);
+  const stub = callbackStubNamed(env.LONG_MEDIA, context.params.jobId);
   if (outcome === "failed") {
     noteFailure("ingest_long_media_segment_encode_failed", {
       jobId: context.params.jobId,
