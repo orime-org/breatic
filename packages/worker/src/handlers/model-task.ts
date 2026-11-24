@@ -56,7 +56,7 @@ export class LaunchEntryUnavailable extends Error {
    * Name the missing entry.
    */
   constructor() {
-    super("provider's launch-spec entry is not available (breatic#1564)");
+    super("provider's launch-spec entry is not available (inner#2059)");
     this.name = "LaunchEntryUnavailable";
   }
 }
@@ -70,7 +70,7 @@ export class LaunchEntryUnavailable extends Error {
  * @throws {NoUpstreamAvailable} When no candidate upstream has its key (once provider ships the entry).
  */
 export function launchSpecFor(request: LaunchRequest): Promise<LaunchSpec> {
-  // Temporary until breatic#1564 merges: replace with provider's launch-spec entry.
+  // Temporary until the provider work in inner#2059 ships: replace with provider's launch-spec entry.
   void request;
   return Promise.reject(new LaunchEntryUnavailable());
 }

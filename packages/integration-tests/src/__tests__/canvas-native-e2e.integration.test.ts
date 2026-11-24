@@ -127,7 +127,7 @@ async function syntheticRun(): Promise<Record<string, unknown>> {
   }
 }
 
-// The model run's two calls on Cloudflare: its launch spec (provider's entry, breatic#1564) and creating its ai_
+// The model run's two calls on Cloudflare: its launch spec (provider's entry, inner#2059) and creating its ai_
 // instance. Nothing runs remotely; the test hands the instance's result message over itself.
 vi.mock("@worker/handlers/model-task.js", () => ({
   launchSpecFor: async () => ({ spec: {}, sealedKeys: "sealed" }),

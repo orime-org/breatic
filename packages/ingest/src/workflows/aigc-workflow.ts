@@ -281,14 +281,14 @@ export async function runAigc(
  *
  * ponytail: temporary. Every ai_ run ends failed as not configured, so no paid
  * call is made and the task settles without a charge; removed when
- * breatic#1564 merges and this class runs the provider's generation steps.
+ * the provider work in inner#2059 ships and this class runs the provider's generation steps.
  */
 const providerNotShipped: AigcProvider = {
   generate: () =>
     Promise.resolve({
       status: "failed",
       reason: "model_not_configured",
-      upstreamMessage: "The provider's Workers entry has not shipped (breatic#1564)",
+      upstreamMessage: "The provider's Workers entry has not shipped (inner#2059)",
       outputs: [],
       costs: [],
       passedOverCosts: [],

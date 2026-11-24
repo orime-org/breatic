@@ -5,14 +5,14 @@
  * The ai_ instance's body, ingest's side of it (#1532 design 4.6 ai_ row, 4.7,
  * 4.8, 4.9 "ingest 侧负责", F2, F3).
  *
- * The generation steps belong to `@breatic/provider` (breatic#1564, not merged
+ * The generation steps belong to `@breatic/provider` (inner#2059, not shipped
  * yet). The body is therefore driven with a stand-in that has the shape the
- * design and #1564 name: `generate` gets the Workflows `step`, the launch spec,
+ * design and inner#2059 name: `generate` gets the Workflows `step`, the launch spec,
  * the opened keys, the callback address (or none), the deadline, the ordered
  * output grants and the storage function, and returns `{status, outputs, costs, passedOverCosts,
  * pending, servedBy, notice, upstreamMessage, clones, retiredClones,
  * warnings}`; costs the upstream's answer did not carry come back as `pending`
- * lookups, which our worker service looks up. As #1564 asks of the provider, the stand-in
+ * lookups, which our worker service looks up. As inner#2059 asks of the provider, the stand-in
  * hands output i to grant i and drops outputs past the last grant; it wraps
  * every call to the storage function in a step of its own, so what
  * `storeOutput` resolves with is that step's cached value.
@@ -132,7 +132,7 @@ interface ProviderSeen {
 type UpstreamOutput = { bytes: Uint8Array } | { url: string };
 
 /**
- * What #1564 asks of the provider step: output i goes to grant i, and outputs
+ * What inner#2059 asks of the provider step: output i goes to grant i, and outputs
  * past the last grant are dropped.
  * @param outputs - The outputs the upstream made, in its order.
  * @param grants - The grants ingest handed over, in order.
@@ -146,10 +146,10 @@ function byGrantOrder(outputs: UpstreamOutput[], grants: MiniToolJobOutput[]): [
 }
 
 /**
- * A stand-in for the provider's Cloudflare generation steps (#1564 shape).
+ * A stand-in for the provider's Cloudflare generation steps (inner#2059 shape).
  * @param options - What it does.
  * @param options.outputs - The outputs the upstream made, in its order.
- * @param options.assign - How the outputs are paired with grants; #1564's order by default.
+ * @param options.assign - How the outputs are paired with grants; inner#2059's order by default.
  * @param options.result - Fields of the result to override.
  * @returns The provider and what it saw.
  */
@@ -354,7 +354,7 @@ describe("storeOutput", () => {
 
   it("carries the storage reports in grant order when the provider kept fewer outputs than the upstream made", async () => {
     // audio.separate opens two grants; the provider step stores outputs[i]
-    // into grants[i] and drops the third (#1564), so the result message holds
+    // into grants[i] and drops the third (inner#2059), so the result message holds
     // two reports, the first grant's first.
     const wf = bindings();
     const grants = [grant(), grant()];
