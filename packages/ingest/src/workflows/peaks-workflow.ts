@@ -17,7 +17,7 @@ import type { Env } from "@ingest/index.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { readMediaAtEdge } from "@ingest/media-read.js";
 import { peaksOutcome } from "@ingest/stored-finish.js";
-import { untilDeadline } from "@ingest/workflows/steps.js";
+import { STEP_RETRIES, untilDeadline } from "@ingest/workflows/steps.js";
 
 /** The audio object to read. */
 export interface PeaksParams {
@@ -41,7 +41,7 @@ export async function runPeaks(
 ): Promise<string> {
   const { storageKey, contentType, deadlineAt } = event.payload;
   try {
-    return await step.do("peaks", { timeout: untilDeadline(deadlineAt) }, async () => {
+    return await step.do("peaks", { retries: STEP_RETRIES, timeout: untilDeadline(deadlineAt) }, async () => {
       if ((await env.BUCKET.head(peaksKeyFor(storageKey))) !== null) return "existing";
       const read = await readMediaAtEdge(env, {
         storageKey,

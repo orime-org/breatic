@@ -26,11 +26,12 @@
  *   grant's storage key and resolves with the storage report alone; an audio
  *   output starts pk_ once stored, and a pk_ that cannot be created is logged
  *   and does not fail the store;
- * - the result message (`announce-id`, `announce`) carries everything the
+ * - the result message (`announce`) carries everything the
  *   provider returned plus the task's waiter; with pending costs a cost message
  *   follows carrying the whole result plus `lookedUpCosts`; `run` returns the
  *   last message body;
- * - a restart from the provider's declared step makes a new random id.
+ * - each message is keyed on instance id and kind, so a retry of `announce`
+ *   writes the same key.
  */
 
 import { env } from "cloudflare:test";
@@ -47,6 +48,7 @@ import {
   type AigcStoredOutput,
 } from "@ingest/workflows/aigc-workflow.js";
 import { announce } from "@ingest/workflows/announce.js";
+import { STEP_RETRIES } from "@ingest/workflows/steps.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 import { head } from "../../__tests__/helpers/encoder-heads.js";
 import { containerAnswering } from "../../__tests__/helpers/stand-in-container.js";
@@ -475,7 +477,7 @@ describe("storeOutput", () => {
 });
 
 describe("the result message", () => {
-  it("writes announce-id then announce after the provider's steps, keyed on instance id, kind and the random id", async () => {
+  it("writes announce after the provider's steps, keyed on instance id and kind, tried three times in all", async () => {
     const wf = bindings();
     const { params, instanceId } = await paramsFor();
     const { provider } = providerAnswering({});
@@ -483,12 +485,11 @@ describe("the result message", () => {
 
     await runAigc(wf.env, eventFor(params, instanceId), step as never, provider);
 
-    expect(step.names().filter((name) => name.startsWith("announce"))).toEqual(["announce-id", "announce"]);
-    expect(step.names().indexOf("announce-id")).toBeGreaterThan(step.names().indexOf(AIGC_RESTART_STEP));
-    const randomId = step.results.get("announce-id#1");
-    expect(typeof randomId).toBe("string");
+    expect(step.names().filter((name) => name.startsWith("announce"))).toEqual(["announce"]);
+    expect(step.names().indexOf("announce")).toBeGreaterThan(step.names().indexOf(AIGC_RESTART_STEP));
+    expect(step.call("announce")?.config?.retries).toEqual(STEP_RETRIES);
     expect(messages()).toHaveLength(1);
-    expect(messages()[0]?.dedupeKey).toBe(`${instanceId}:aigc_result:${randomId as string}`);
+    expect(messages()[0]?.dedupeKey).toBe(`${instanceId}:aigc_result`);
   });
 
   it("carries the reports, dollar costs, pending, servedBy, notice, upstream words, clone changes, warnings and the task's waiter", async () => {
@@ -642,7 +643,7 @@ describe("the cost message", () => {
     expect(seen.lookUp[0]?.pending).toEqual([PENDING_LOOKUP]);
   });
 
-  it("writes an aigc_cost message carrying the whole result plus lookedUpCosts, under its own random id", async () => {
+  it("writes an aigc_cost message carrying the whole result plus lookedUpCosts, keyed on instance id and kind", async () => {
     const wf = bindings();
     const { params, instanceId } = await paramsFor();
     const { provider } = providerAnswering({
@@ -653,17 +654,11 @@ describe("the cost message", () => {
 
     await runAigc(wf.env, eventFor(params, instanceId), step as never, provider);
 
-    expect(step.names().filter((name) => name.startsWith("announce"))).toEqual([
-      "announce-id",
-      "announce",
-      "announce-id-2",
-      "announce-2",
-    ]);
+    expect(step.names().filter((name) => name.startsWith("announce"))).toEqual(["announce", "announce-2"]);
     expect(messages().map((m) => m.body.kind)).toEqual(["aigc_result", "aigc_cost"]);
     const { kind: _resultKind, ...result } = messages()[0]?.body ?? {};
     expect(messages()[1]?.body).toMatchObject({ ...result, kind: "aigc_cost", lookedUpCosts: [FOUND_COST] });
-    const secondId = step.results.get("announce-id-2#1") as string;
-    expect(messages()[1]?.dedupeKey).toBe(`${instanceId}:aigc_cost:${secondId}`);
+    expect(messages()[1]?.dedupeKey).toBe(`${instanceId}:aigc_cost`);
   });
 
   it("returns the cost message body, the last one written", async () => {
@@ -678,7 +673,7 @@ describe("the cost message", () => {
   });
 });
 
-describe("a restart", () => {
+describe("writing the result message again", () => {
   it("rewrites the same key when announce is retried within the run", async () => {
     const wf = bindings();
     const { params, instanceId } = await paramsFor();
@@ -689,26 +684,6 @@ describe("a restart", () => {
 
     expect(messages()).toHaveLength(2);
     expect(messages()[1]?.dedupeKey).toBe(messages()[0]?.dedupeKey);
-  });
-
-  it("restarted from the provider's declared step, writes the result under a new random id", async () => {
-    // F2 ended/errored row for ai_: the restart route restarts from the
-    // provider's step and the random id is made again, so the new message is
-    // not held back by an older one still standing in the outbox.
-    const wf = bindings();
-    const { params, instanceId } = await paramsFor();
-    const first = new FakeStep();
-    await runAigc(wf.env, eventFor(params, instanceId), first as never, providerAnswering({}).provider);
-    const keyBefore = messages()[0]?.dedupeKey;
-    announced.mockClear();
-
-    const restarted = new FakeStep(first.cacheBefore(AIGC_RESTART_STEP));
-    await runAigc(wf.env, eventFor(params, instanceId), restarted as never, providerAnswering({}).provider);
-
-    expect(restarted.call("announce-id")?.cached).toBe(false);
-    expect(messages()).toHaveLength(1);
-    expect(messages()[0]?.dedupeKey).not.toBe(keyBefore);
-    expect(messages()[0]?.dedupeKey.startsWith(`${instanceId}:aigc_result:`)).toBe(true);
   });
 
   it("errors the instance when the result message cannot be written once retries run out", async () => {

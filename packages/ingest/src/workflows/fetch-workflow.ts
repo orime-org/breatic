@@ -26,6 +26,7 @@ import {
   refusedError,
   retention,
   startPeaksStep,
+  STEP_RETRIES,
   untilDeadline,
   type MessageBody,
 } from "@ingest/workflows/steps.js";
@@ -48,9 +49,6 @@ export interface FetchParams {
   retentionMs?: number;
 }
 
-/** How many times `finish` is tried again, matching the queue's `job_attempts` of 3. */
-const FINISH_RETRIES = 2;
-
 /**
  * Run an ft_ instance.
  * @param env - The bindings.
@@ -58,7 +56,8 @@ const FINISH_RETRIES = 2;
  * @param step - The step API.
  * @returns The message body written, which Workflows keeps as the output.
  * @throws {Error} When the message cannot be written, so the instance errors
- *   and its creator restarts it from `announce`.
+ *   and its creator, reading that at its final check, settles the work as
+ *   failed.
  */
 export async function runFetch(
   env: Env,
@@ -87,7 +86,7 @@ export async function runFetch(
     );
     const report = await step.do(
       "finish",
-      { retries: { limit: FINISH_RETRIES, delay: "5 seconds", backoff: "exponential" }, timeout: untilDeadline(params.deadlineAt) },
+      { retries: STEP_RETRIES, timeout: untilDeadline(params.deadlineAt) },
       async () => {
         const outcome = await finishUpload(env, {
           storageKey,

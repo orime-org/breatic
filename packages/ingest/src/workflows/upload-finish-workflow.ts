@@ -28,6 +28,7 @@ import {
   refusedError,
   retention,
   startPeaksStep,
+  STEP_RETRIES,
   untilDeadline,
   type MessageBody,
 } from "@ingest/workflows/steps.js";
@@ -51,9 +52,6 @@ export interface UploadFinishParams {
   retentionMs?: number;
 }
 
-/** How many times `finish` is tried again, matching the queue's `job_attempts` of 3. */
-const FINISH_RETRIES = 2;
-
 /**
  * The refusals of a finish that no retry changes.
  * @param code - The finish's failure code.
@@ -70,7 +68,7 @@ function isRefusal(code: string): boolean {
  * @param step - The step API.
  * @returns The last message body written, which Workflows keeps as the output.
  * @throws {Error} When the first message cannot be written, so the instance
- *   errors and its task restarts it from `announce`.
+ *   errors and its task, reading that at its final check, voids the grant.
  */
 export async function runUploadFinish(
   env: Env,
@@ -84,7 +82,7 @@ export async function runUploadFinish(
   try {
     const report = await step.do(
       "finish",
-      { retries: { limit: FINISH_RETRIES, delay: "5 seconds", backoff: "exponential" }, timeout: untilDeadline(params.deadlineAt) },
+      { retries: STEP_RETRIES, timeout: untilDeadline(params.deadlineAt) },
       async () => {
         const outcome = await finishUpload(env, {
           storageKey: params.storageKey,
@@ -111,7 +109,7 @@ export async function runUploadFinish(
   let last = first;
   if (params.deferMediaRead) {
     try {
-      const read = await step.do("media-read", { timeout: untilDeadline(params.deadlineAt) }, async () =>
+      const read = await step.do("media-read", { retries: STEP_RETRIES, timeout: untilDeadline(params.deadlineAt) }, async () =>
         readDeferredMedia(env, {
           storageKey: params.storageKey,
           contentType: report.contentType,

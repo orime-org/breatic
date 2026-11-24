@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Steps every Workflow here shares (#1532 design 4.6): writing a message in
- * two steps, creating another instance under an id computed from its key, and
- * reading what a failed step said.
+ * Steps every Workflow here shares (#1532 design 4.6): writing a message,
+ * creating another instance under an id computed from its key, and reading
+ * what a failed step said.
  */
 
 import type { WorkflowStep } from "cloudflare:workers";
@@ -17,6 +17,14 @@ import { announce } from "@ingest/workflows/announce.js";
 
 /** A message body as a Workflow writes it. */
 export type MessageBody = { waiter?: CompletionWaiter; kind: string; status: string } & Record<string, unknown>;
+
+/**
+ * The retries of our own steps, whose R2, Durable Object and container calls
+ * resend nothing themselves: one layer, three tries in all, as the transport's
+ * three sends (root AGENTS.md#graceful-shutdown). A step that calls a vendor
+ * through provider is never retried here; provider's transport sends it.
+ */
+export const STEP_RETRIES = { limit: 2, delay: "5 seconds", backoff: "exponential" } as const;
 
 /** The prefix a step's error message carries for a refusal no retry changes. */
 const REFUSED = "refused:";
@@ -67,11 +75,9 @@ export function untilDeadline(deadlineAt: number): number {
 }
 
 /**
- * Write one message in two steps (design 4.6): `announce-id` makes a random
- * id, `announce` writes under `instanceId:kind:id`. A retry of `announce` in
- * the same run reuses the cached id, so the outbox keeps one copy; a restart
- * from before `announce-id` writes a new id, which an unacknowledged old
- * message cannot block.
+ * Write one message (design 4.6) under `instanceId:kind`. Nothing restarts an
+ * instance, so the key is the same on every retry of the step and every replay
+ * by the engine, and the outbox keeps one copy.
  * @param step - The run's step API.
  * @param env - The bindings.
  * @param message - What to write.
@@ -80,18 +86,16 @@ export function untilDeadline(deadlineAt: number): number {
  * @param message.suffix - `""` for the first message, `"-2"` for the second.
  * @param message.retentionMs - How long the outbox keeps it unacknowledged.
  * @returns Nothing, once it is written.
- * @throws {Error} When the write still fails after the platform's retries.
+ * @throws {Error} When the write still fails after three tries.
  */
 export async function announceStep(
   step: WorkflowStep,
   env: Env,
   message: { instanceId: string; body: MessageBody; suffix?: string; retentionMs?: number },
 ): Promise<void> {
-  const suffix = message.suffix ?? "";
-  const randomId = await step.do(`announce-id${suffix}`, async () => crypto.randomUUID());
-  await step.do(`announce${suffix}`, async () => {
+  await step.do(`announce${message.suffix ?? ""}`, { retries: STEP_RETRIES }, async () => {
     await announce(env, {
-      dedupeKey: `${message.instanceId}:${message.body.kind}:${randomId}`,
+      dedupeKey: `${message.instanceId}:${message.body.kind}`,
       body: message.body,
       ...(message.retentionMs !== undefined && { retentionMs: message.retentionMs }),
     });
@@ -178,7 +182,7 @@ export async function startPeaksStep(
   audio: { storageKey: string; contentType: string; deadlineAt: number },
 ): Promise<void> {
   try {
-    await step.do("start-peaks", async () => {
+    await step.do("start-peaks", { retries: STEP_RETRIES }, async () => {
       await createInstance(env.PEAKS_WORKFLOW, await workflowInstanceId("pk", audio.storageKey), audio);
     });
   } catch (err) {

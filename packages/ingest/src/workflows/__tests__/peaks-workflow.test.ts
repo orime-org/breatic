@@ -6,7 +6,8 @@
  *
  * One step, `peaks`: when a peaks file already stands beside the audio it ends
  * without starting a container; otherwise it reads the audio with
- * `readMediaAtEdge({ wantPeaks: true })` and stores the peaks beside it. It has
+ * `readMediaAtEdge({ wantPeaks: true })` and stores the peaks beside it, tried
+ * three times in all (`STEP_RETRIES`). It has
  * no waiter and never writes a completion message. It replaces the
  * audio-peaks queue (design item 16).
  */
@@ -15,6 +16,7 @@ import { env } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { peaksKeyFor } from "@breatic/shared";
 import { runPeaks, type PeaksParams } from "@ingest/workflows/peaks-workflow.js";
+import { STEP_RETRIES } from "@ingest/workflows/steps.js";
 import { announce } from "@ingest/workflows/announce.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 import { containerAnswering } from "../../__tests__/helpers/stand-in-container.js";
@@ -68,6 +70,8 @@ describe("reading an audio object's peaks", () => {
     await runPeaks(wf.env, eventFor(paramsFor(storageKey), await expectedInstanceId("pk", storageKey)), step as never);
 
     expect(step.names()).toEqual(["peaks"]);
+    expect(STEP_RETRIES).toEqual({ limit: 2, delay: "5 seconds", backoff: "exponential" });
+    expect(step.call("peaks")?.config?.retries).toEqual(STEP_RETRIES);
     expect(run.asked).toMatchObject({ wantPeaks: true });
     const stored = await env.BUCKET.get(peaksKeyFor(storageKey));
     expect(stored).not.toBeNull();

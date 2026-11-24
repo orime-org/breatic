@@ -11,8 +11,9 @@
  * the source becomes a `NonRetryableError` whose reason is the refusal code
  * (`over_cap`, `unsupported_type`, `source_unreachable`), and the instance ends
  * with a `refused` fetch_finished message naming it. A source that landed goes
- * through `finish`, then `announce-id` and `announce`; the waiter the creator
- * gave (an Agent's inbox) travels back unchanged. Audio starts pk_.
+ * through `finish`, then `announce`, keyed on instance id and kind; both have
+ * one retry layer of three tries in all (`STEP_RETRIES`). The waiter the
+ * creator gave (an Agent's inbox) travels back unchanged. Audio starts pk_.
  *
  * The source is answered by a stand-in for `globalThis.fetch`.
  */
@@ -22,6 +23,7 @@ import { NonRetryableError } from "cloudflare:workflows";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import type { UploadTicketPayload } from "@breatic/shared";
 import { runFetch, type FetchParams } from "@ingest/workflows/fetch-workflow.js";
+import { STEP_RETRIES } from "@ingest/workflows/steps.js";
 import { announce } from "@ingest/workflows/announce.js";
 import { SOURCE_USER_AGENT } from "@ingest/source-request.js";
 import { head } from "../../__tests__/helpers/encoder-heads.js";
@@ -99,7 +101,7 @@ afterEach(() => {
 });
 
 describe("a link that is pulled and stored", () => {
-  it("runs fetch, finish, announce-id, announce, with fetch never retried", async () => {
+  it("runs fetch, finish, announce, with fetch never retried and the others tried three times in all", async () => {
     serve(200, head("png"));
     const wf = workflowEnv();
     const { params, storageKey } = paramsFor();
@@ -107,8 +109,10 @@ describe("a link that is pulled and stored", () => {
 
     await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), step as never);
 
-    expect(step.names()).toEqual(["fetch", "finish", "announce-id", "announce"]);
+    expect(step.names()).toEqual(["fetch", "finish", "announce"]);
     expect(step.call("fetch")?.config?.retries?.limit).toBe(0);
+    expect(step.call("finish")?.config?.retries).toEqual(STEP_RETRIES);
+    expect(step.call("announce")?.config?.retries).toEqual(STEP_RETRIES);
   });
 
   it("bounds the fetch step by the time left to the task's deadline", async () => {
@@ -145,8 +149,7 @@ describe("a link that is pulled and stored", () => {
       status: "done",
       report: { storageKey, sha256: await storedHash(storageKey), contentType: "image/png" },
     });
-    const randomId = step.results.get("announce-id#1") as string;
-    expect(messages()[0]?.dedupeKey).toBe(`${instanceId}:fetch_finished:${randomId}`);
+    expect(messages()[0]?.dedupeKey).toBe(`${instanceId}:fetch_finished`);
     expect(output).toEqual(messages()[0]?.body);
   });
 
@@ -173,6 +176,7 @@ describe("a link that is pulled and stored", () => {
     await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), step as never);
 
     expect(step.names()).toContain("start-peaks");
+    expect(step.call("start-peaks")?.config?.retries).toEqual(STEP_RETRIES);
     expect(wf.peaks.created.map((c) => c.id)).toEqual([await expectedInstanceId("pk", storageKey)]);
   });
 });
@@ -243,7 +247,7 @@ describe("a link that cannot be stored is refused with the reason the route used
 
     await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), step as never);
 
-    expect(step.names()).toEqual(["fetch", "announce-id", "announce"]);
+    expect(step.names()).toEqual(["fetch", "announce"]);
     expect(wf.peaks.created).toEqual([]);
   });
 });
