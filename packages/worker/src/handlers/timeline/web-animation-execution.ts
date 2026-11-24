@@ -499,19 +499,55 @@ async function callIngest(pickup: Pickup, call: string, send: () => Promise<WebA
 }
 
 /**
- * Act on a cancel's answer for a cancelling row: a terminal report settles and acknowledges the cancel.
+ * Stop a job still going past its deadline with one cancel, the deadline stop; its ending is read on a later pickup.
+ * @param pickup - The pickup.
+ * @param end - Settles an ended report the cancel answered with.
+ * @returns True once this pickup is done: the row ended or the report settled.
+ * @throws {Error} When a write fails.
+ */
+async function stopOverTime(pickup: Pickup, end: (report: EndedReport) => Promise<void>): Promise<boolean> {
+  const { step: { request }, endsAt } = pickup;
+  const stopped = await callIngest(pickup, "cancel", () => cancelWebAnimationJob(request.jobId, { deadlineAt: request.deadlineAt }, endsAt));
+  if (stopped === null) return true;
+  if (stopped.kind === "disabled") {
+    await featureDisabled(pickup);
+    return true;
+  }
+  if (stopped.kind === "report" && ended(stopped.report)) {
+    await end(stopped.report);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Read a cancelling row's job and end the row as cancelled once the job ended. The server sent the cancel once; this
+ * pickup only reads, and a job the Worker never held ends the row at once. Past the deadline a job still going gets
+ * the deadline stop.
  * @param pickup - The pickup.
  * @returns Nothing.
  * @throws {StillRunning} While the job is still stopping.
  * @throws {Error} When a write fails.
  */
 async function cancelling(pickup: Pickup): Promise<void> {
-  const answer = await callIngest(pickup, "cancel", () =>
-    cancelWebAnimationJob(pickup.step.request.jobId, { deadlineAt: pickup.step.request.deadlineAt }, pickup.endsAt));
+  /**
+   * Settle an ended report and end the row as cancelled.
+   * @param report - The ended report.
+   * @returns Nothing.
+   * @throws {Error} When a write fails.
+   */
+  const settleCancelled = (report: EndedReport): Promise<void> => settle(pickup, report, { type: "cancelAck" });
+  const answer = await callIngest(pickup, "read", () => readWebAnimationJob(pickup.step.request.jobId, pickup.endsAt));
   if (answer === null) return;
   if (answer.kind === "disabled") return featureDisabled(pickup);
-  if (answer.kind === "report" && ended(answer.report)) return settle(pickup, answer.report, { type: "cancelAck" });
-  // The Durable Object took the cancel and writes a message when the job ends.
+  if (answer.kind === "missing") {
+    // The Worker holds no job, so it never ran and cost nothing.
+    if (await owns(pickup)) await move(pickup.row, { type: "cancelAck" });
+    return;
+  }
+  if (answer.kind === "report" && ended(answer.report)) return settleCancelled(answer.report);
+  if (Date.now() >= pickup.endsAt && (await stopOverTime(pickup, settleCancelled))) return;
+  // The Durable Object writes a message when the job ends.
   throw new StillRunning(resumeAtFor("remote", pickup.endsAt, Date.now()));
 }
 
@@ -573,14 +609,11 @@ async function running(pickup: Pickup): Promise<void> {
   if (report !== null && ended(report)) return finish(pickup, report);
   if (Date.now() >= endsAt) {
     // Out of time and still going: stop it, and read its ending on a later pickup.
-    const stopped = await callIngest(pickup, "cancel", () => cancelWebAnimationJob(request.jobId, { deadlineAt: request.deadlineAt }, endsAt));
-    if (stopped === null) return;
-    if (stopped.kind === "disabled") return featureDisabled(pickup);
-    if (stopped.kind === "report" && ended(stopped.report)) return finish(pickup, stopped.report);
-  } else if (report !== null) {
-    await noteProgress(pickup, report);
+    if (await stopOverTime(pickup, (stopped) => finish(pickup, stopped))) return;
+    throw new StillRunning(resumeAtFor("remote", endsAt, Date.now()));
   }
-  // The user may have cancelled since this pickup read the row; the cancel then goes out now.
+  if (report !== null) await noteProgress(pickup, report);
+  // The user may have cancelled since this pickup read the row; a cancelling row then reads its job's ending now.
   const current = await timelineExecutionRepo.findById(pickup.row.id);
   if (current?.status === "cancelling") return cancelling({ ...pickup, row: current });
   throw new StillRunning(resumeAtFor("remote", endsAt, Date.now()));
