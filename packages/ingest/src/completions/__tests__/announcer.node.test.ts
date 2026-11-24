@@ -6,11 +6,12 @@
  *
  * Every Durable Object that writes completion messages (mini-tool, web animation,
  * long media, and each request of MediaContainer / WebReader) keeps one
- * announcement state beside its record: `none`, `due` or `announced`, and a
- * write sequence kept under its own storage key. A state change bumps the
- * sequence and writes the latest message; a failed write stays due and
- * schedules a retry; a retry rewrites under the same sequence, so the outbox
- * dedupes it. The dedupe key is the source id plus that sequence.
+ * announcement state beside its record: `none`, `due`, `announced` or
+ * `abandoned`, and a write sequence kept under its own storage key. A state
+ * change bumps the sequence and writes the latest message; a failed write stays
+ * due and schedules a retry; a retry rewrites under the same sequence, so the
+ * outbox dedupes it; the third failed write of one sequence gives it up. The
+ * dedupe key is the source id plus that sequence.
  */
 
 import fc from "fast-check";
@@ -52,10 +53,34 @@ describe("transitionAnnouncement", () => {
     expect(next.state).toEqual({ phase: "due", seq: 2 });
   });
 
-  it("stays due and schedules a retry when the write fails", () => {
+  it("stays due, counts the failure and schedules a retry when the write fails", () => {
     expect(transitionAnnouncement({ phase: "due", seq: 2 }, { type: "writeFailed", seq: 2 })).toEqual({
-      state: { phase: "due", seq: 2 },
+      state: { phase: "due", seq: 2, failures: 1 },
       effects: [{ type: "scheduleRetry" }],
+    });
+    expect(transitionAnnouncement({ phase: "due", seq: 2, failures: 1 }, { type: "writeFailed", seq: 2 })).toEqual({
+      state: { phase: "due", seq: 2, failures: 2 },
+      effects: [{ type: "scheduleRetry" }],
+    });
+  });
+
+  it("gives the message up after its third failed write, and schedules nothing more", () => {
+    const abandoned = transitionAnnouncement({ phase: "due", seq: 2, failures: 2 }, { type: "writeFailed", seq: 2 });
+    expect(abandoned).toEqual({
+      state: { phase: "abandoned", seq: 2, failures: 3 },
+      effects: [{ type: "abandon" }],
+    });
+    expect(transitionAnnouncement(abandoned.state, { type: "retryDue" }).effects).toEqual([]);
+  });
+
+  it("counts a new change's writes from nothing, after one was given up", () => {
+    expect(transitionAnnouncement({ phase: "abandoned", seq: 2, failures: 3 }, { type: "changed" })).toEqual({
+      state: { phase: "due", seq: 3 },
+      effects: [{ type: "write", seq: 3 }],
+    });
+    expect(transitionAnnouncement({ phase: "due", seq: 2, failures: 2 }, { type: "changed" })).toEqual({
+      state: { phase: "due", seq: 3 },
+      effects: [{ type: "write", seq: 3 }],
     });
   });
 
@@ -89,6 +114,7 @@ describe("transitionAnnouncement", () => {
       fc.property(fc.array(event, { maxLength: 40 }), (events) => {
         let state = NONE;
         const acked = new Set<number>();
+        const failed = new Map<number, number>();
         for (const next of events) {
           const before = state.seq;
           const result = transitionAnnouncement(state, next);
@@ -101,9 +127,19 @@ describe("transitionAnnouncement", () => {
           for (const effect of result.effects) {
             if (effect.type === "write") expect(effect.seq).toBe(state.seq);
           }
-          // Announced only when the latest sequence was written; otherwise the latest change is still due.
+          // A failure counts against the sequence it names while that sequence is due.
+          if (next.type === "writeFailed" && result.effects.length > 0) {
+            failed.set(next.seq, (failed.get(next.seq) ?? 0) + 1);
+          }
+          // A sequence is written at most three times: never again once its third write failed.
+          for (const effect of result.effects) {
+            if (effect.type === "write") expect(failed.get(effect.seq) ?? 0).toBeLessThan(3);
+          }
+          // Announced only when the latest sequence was written; given up after
+          // its third failure; otherwise the latest change is still due.
           if (state.seq > 0) {
-            expect(state.phase).toBe(acked.has(state.seq) ? "announced" : "due");
+            const expected = acked.has(state.seq) ? "announced" : (failed.get(state.seq) ?? 0) >= 3 ? "abandoned" : "due";
+            expect(state.phase).toBe(expected);
           } else {
             expect(state.phase).toBe("none");
           }

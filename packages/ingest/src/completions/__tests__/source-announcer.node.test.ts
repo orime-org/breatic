@@ -29,7 +29,7 @@ const N = 3;
 
 /** What one stored announcement looks like. */
 interface Stored {
-  state: { phase: string; seq: number };
+  state: { phase: string; seq: number; failures?: number };
   body: Record<string, unknown> | null;
 }
 
@@ -133,5 +133,52 @@ describe("a retried write that settles after a newer change", () => {
 
     expect(read()).toEqual({ state: { phase: "announced", seq: N + 1 }, body: NEW_BODY });
     expect(neverBackwards(seqs)).toBe(true);
+  });
+});
+
+describe("a message whose write keeps failing", () => {
+  /**
+   * A COMPLETIONS namespace whose every `append` fails.
+   * @returns The bindings and the append spy.
+   */
+  function downOutbox(): { env: Pick<CompletionsEnv, "COMPLETIONS">; append: ReturnType<typeof vi.fn> } {
+    const append = vi.fn(async (): Promise<void> => {
+      throw new Error("outbox unreachable");
+    });
+    const namespace = { idFromName: (name: string) => name, get: () => ({ append }) };
+    return { env: { COMPLETIONS: namespace as unknown as CompletionsEnv["COMPLETIONS"] }, append };
+  }
+
+  /**
+   * The labels `noteFailure` logged.
+   * @returns Each label, in order.
+   */
+  function loggedLabels(): unknown[] {
+    return consoleError.mock.calls.map((call) => call[0]);
+  }
+
+  it("is written three times in all, then given up once and never rescheduled", async () => {
+    const { storage, read } = storageWith({ state: { phase: "announced", seq: N }, body: OLD_BODY });
+    const outbox = downOutbox();
+
+    await expect(announceChange(storage, outbox.env, ABOUT, { body: NEW_BODY })).resolves.toBe(false);
+    await expect(retryAnnouncement(storage, outbox.env, ABOUT)).resolves.toBe(false);
+    await expect(retryAnnouncement(storage, outbox.env, ABOUT)).resolves.toBe(true);
+    await expect(retryAnnouncement(storage, outbox.env, ABOUT)).resolves.toBe(true);
+
+    expect(outbox.append).toHaveBeenCalledTimes(3);
+    expect(loggedLabels().filter((label) => label === "ingest_completion_write_abandoned")).toHaveLength(1);
+    // The body stays stored for nothing but the record; the source's own report is what the task reads.
+    expect(read()).toMatchObject({ state: { phase: "abandoned", seq: N + 1 }, body: NEW_BODY });
+  });
+
+  it("starts a new count for the next change", async () => {
+    const { storage } = storageWith({ state: { phase: "abandoned", seq: N, failures: 3 }, body: OLD_BODY });
+    const outbox = downOutbox();
+
+    await expect(announceChange(storage, outbox.env, ABOUT, { body: NEW_BODY })).resolves.toBe(false);
+    await expect(retryAnnouncement(storage, outbox.env, ABOUT)).resolves.toBe(false);
+
+    expect(outbox.append).toHaveBeenCalledTimes(2);
   });
 });

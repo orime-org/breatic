@@ -8,16 +8,24 @@
  *
  * A change bumps the write sequence and writes the latest message; a write
  * that fails stays due and schedules a retry, which rewrites under the same
- * sequence so the outbox keeps one message for it. The sequence lives under
- * its own storage key, apart from the record, so deleting the record never
- * resets it.
+ * sequence so the outbox keeps one message for it. One message is written at
+ * most {@link MAX_WRITES} times, as the transport sends a request
+ * (root AGENTS.md#graceful-shutdown); after that it is given up, and the
+ * waiting task reads the source's own report when its final query runs. The
+ * sequence lives under its own storage key, apart from the record, so deleting
+ * the record never resets it.
  */
+
+/** How many times one message is written before it is given up. */
+export const MAX_WRITES = 3;
 
 /** Where the latest change stands. */
 export interface AnnounceState {
-  phase: "none" | "due" | "announced";
+  phase: "none" | "due" | "announced" | "abandoned";
   /** The write sequence of the latest change; 0 before any. */
   seq: number;
+  /** How many writes of the latest change failed; absent before the first. */
+  failures?: number;
 }
 
 /** What happened to the source or its write. */
@@ -28,7 +36,7 @@ export type AnnounceEvent =
   | { type: "retryDue" };
 
 /** What the source must do next. */
-export type AnnounceEffect = { type: "write"; seq: number } | { type: "scheduleRetry" };
+export type AnnounceEffect = { type: "write"; seq: number } | { type: "scheduleRetry" } | { type: "abandon" };
 
 /** The state before anything changed. */
 export const NOT_ANNOUNCED: AnnounceState = { phase: "none", seq: 0 };
@@ -49,13 +57,16 @@ export function transitionAnnouncement(
       return { state: { phase: "due", seq }, effects: [{ type: "write", seq }] };
     }
     case "written":
-      return state.phase === "due" && event.seq === state.seq
+      return (state.phase === "due" || state.phase === "abandoned") && event.seq === state.seq
         ? { state: { phase: "announced", seq: state.seq }, effects: [] }
         : { state, effects: [] };
-    case "writeFailed":
-      return state.phase === "due" && event.seq === state.seq
-        ? { state, effects: [{ type: "scheduleRetry" }] }
-        : { state, effects: [] };
+    case "writeFailed": {
+      if (state.phase !== "due" || event.seq !== state.seq) return { state, effects: [] };
+      const failures = (state.failures ?? 0) + 1;
+      return failures >= MAX_WRITES
+        ? { state: { phase: "abandoned", seq: state.seq, failures }, effects: [{ type: "abandon" }] }
+        : { state: { phase: "due", seq: state.seq, failures }, effects: [{ type: "scheduleRetry" }] };
+    }
     case "retryDue":
       return state.phase === "due" ? { state, effects: [{ type: "write", seq: state.seq }] } : { state, effects: [] };
   }

@@ -7,7 +7,7 @@
  * message body under one storage key, apart from the object's record, before
  * the write is tried; a write that fails stays due and the object schedules a
  * retry, which rewrites the latest body under the same sequence so the outbox
- * keeps one copy.
+ * keeps one copy. The third failed write of one message gives it up.
  */
 
 import type { CompletionsEnv } from "@ingest/completions/routes.js";
@@ -88,6 +88,9 @@ async function step(
   const current = (await storage.get<StoredAnnouncement>(key)) ?? record;
   const settled = transitionAnnouncement(current.state, { type: outcome, seq: write.seq });
   await storage.put(key, { ...current, state: settled.state });
+  if (settled.effects.some((effect) => effect.type === "abandon")) {
+    noteFailure("ingest_completion_write_abandoned", { source: about.source, scope: about.scope, seq: write.seq });
+  }
   return settled.state.phase !== "due";
 }
 
@@ -101,7 +104,7 @@ async function step(
  * @param message - The body and how long the outbox keeps it.
  * @param message.body - The message body.
  * @param message.retentionMs - The retention.
- * @returns True when written; false when the caller must schedule a retry.
+ * @returns True when written or given up; false when the caller must schedule a retry.
  */
 export function announceChange(
   storage: AnnounceStorage,
