@@ -120,7 +120,66 @@ if (/^\s*\[assets\]/m.test(topLevel)) {
   if (fonts.status !== 0) process.exit(0);
 }
 
-const child = spawn("wrangler", ["dev"], { stdio: "inherit", shell: true });
+// Wrangler's port: `[dev] port` in this copy's wrangler.toml, or wrangler's default.
+const DEV_SECTION = topLevel.split(/^\[dev\]/m)[1]?.split(/^\[/m)[0] ?? "";
+const PORT = /^\s*port\s*=\s*(\d+)/m.exec(DEV_SECTION)?.[1] ?? "8787";
+
+// How long cloudflared has to report its quick tunnel's address before the
+// Worker starts without one. A dev-script wait, not a runtime parameter.
+const TUNNEL_WAIT_MS = 20_000;
+
+/**
+ * Open a quick tunnel to the local Worker, so a provider's callback reaches it
+ * (#1532 design 4.8), and wait for the https address cloudflared reports.
+ * @returns {Promise<{ tunnel: import("node:child_process").ChildProcess, origin: string } | null>}
+ *   The tunnel process and its origin, or null when cloudflared is not
+ *   installed or reported no address within `TUNNEL_WAIT_MS`.
+ */
+function openTunnel() {
+  return new Promise((resolve) => {
+    const tunnel = spawn("cloudflared", ["tunnel", "--protocol", "http2", "--url", `http://localhost:${PORT}`], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const timer = setTimeout(() => {
+      tunnel.kill();
+      resolve(null);
+    }, TUNNEL_WAIT_MS);
+    /**
+     * Resolve with the first tunnel address cloudflared prints. Its output keeps
+     * being read after that, so the pipe never fills.
+     * @param {Buffer} chunk - What it printed.
+     * @returns {void}
+     */
+    const read = (chunk) => {
+      const origin = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(String(chunk))?.[0];
+      if (origin === undefined) return;
+      clearTimeout(timer);
+      resolve({ tunnel, origin });
+    };
+    tunnel.stdout.on("data", read);
+    tunnel.stderr.on("data", read);
+    // Missing binary (ENOENT) or a tunnel that quit before reporting an address.
+    tunnel.on("error", () => {
+      clearTimeout(timer);
+      resolve(null);
+    });
+    tunnel.on("exit", () => {
+      clearTimeout(timer);
+      resolve(null);
+    });
+  });
+}
+
+const opened = await openTunnel();
+if (opened === null) {
+  process.stdout.write(
+    `\n  ingest Worker: no public tunnel (cloudflared missing, or no address within ${String(TUNNEL_WAIT_MS / 1000)} s); provider callbacks cannot reach it, so instances check on their own.\n\n`,
+  );
+}
+const devArgs = opened === null ? ["dev"] : ["dev", "--var", `PUBLIC_ORIGIN:${opened.origin}`];
+
+const child = spawn("wrangler", devArgs, { stdio: "inherit", shell: true });
 child.on("exit", (code, signal) => {
+  opened?.tunnel.kill();
   process.exit(signal !== null ? 1 : (code ?? 0));
 });

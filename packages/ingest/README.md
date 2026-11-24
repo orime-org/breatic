@@ -174,6 +174,12 @@ watched, so a running server keeps whatever it started with.
 checkout that has not configured this Worker still gets its frontend and its
 API. Uploads are what stops working until it is configured.
 
+With `cloudflared` installed, `pnpm dev` first opens a quick tunnel to the
+`[dev] port` and starts the Worker with `PUBLIC_ORIGIN` set to its address, so
+a provider's callback reaches your local Worker. Without `cloudflared`, or when
+no address arrives in time, it says so and starts without one; model runs then
+learn their results only when they check on their own.
+
 `remote = true` on the R2 binding is what makes a local upload land in the real
 bucket. Without it `wrangler dev` simulates R2 on disk, and every object it
 stores resolves to a 404 at its public URL — which fails anything that reads an
