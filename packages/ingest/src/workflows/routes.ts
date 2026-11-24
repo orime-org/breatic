@@ -8,12 +8,12 @@
  * | Route | Does |
  * |---|---|
  * | `GET /workflows/{id}` | the instance's status, with its output once complete; 404 when it does not exist or is past retention |
- * | `POST /workflows/{id}/restart` | restart an errored instance from its restart step; 409 in any other status |
  * | `POST /workflows/{id}/terminate` | terminate it; an instance that already ended or never existed answers 200 |
  * | `POST /workflows/ft` | create the ft_ instance for a link under an upload ticket |
  *
  * The id names its Workflow by its prefix, and is computed from the work's
- * key, so the routes keep no state.
+ * key, so the routes keep no state. Nothing restarts an instance: an errored
+ * one is settled as failed by the task that waits on it (design 4.4).
  */
 
 import {
@@ -27,27 +27,16 @@ import type { Env } from "@ingest/index.js";
 import { fromOurBackend } from "@ingest/backend-secret.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { createInstance, ENDED, notFound } from "@ingest/workflows/steps.js";
-import { AIGC_RESTART_STEP, type AigcParams } from "@ingest/workflows/aigc-workflow.js";
+import type { AigcParams } from "@ingest/workflows/aigc-workflow.js";
 
 /** `/workflows/{id}`. */
 export const WORKFLOW_STATUS_PATH = /^\/workflows\/((?:ai|up|ft|pk)_[0-9a-f]{40})$/;
-/** `/workflows/{id}/restart` or `/terminate`. */
-export const WORKFLOW_ACTION_PATH = /^\/workflows\/((?:ai|up|ft|pk)_[0-9a-f]{40})\/(restart|terminate)$/;
-
-/**
- * The step each Workflow restarts from once errored: up_ and ft_ rerun their
- * message, ai_ the provider's steps (design 4.6). pk_ does not restart.
- */
-const RESTART_FROM: Partial<Record<WorkflowInstancePrefix, string>> = {
-  up: "announce",
-  ft: "announce",
-  ai: AIGC_RESTART_STEP,
-};
+/** `/workflows/{id}/terminate`. */
+export const WORKFLOW_TERMINATE_PATH = /^\/workflows\/((?:ai|up|ft|pk)_[0-9a-f]{40})\/terminate$/;
 
 /** An instance as the routes use it. */
 interface InstanceHandle {
   status(): Promise<{ status: string; output?: unknown }>;
-  restart(options?: { from: { name: string } }): Promise<void>;
   terminate(): Promise<void>;
 }
 
@@ -109,41 +98,29 @@ export async function readWorkflowInstance(request: Request, env: Env, id: strin
 }
 
 /**
- * `POST /workflows/{id}/restart` and `/terminate`.
+ * `POST /workflows/{id}/terminate`.
  * @param request - Our service's request.
  * @param env - The bindings.
  * @param id - The instance id.
- * @param action - Which.
- * @returns The answer.
+ * @returns 200 once the instance has ended, including one that already had
+ *   or never existed; 503 when the platform could not terminate it; 401.
+ * @throws {Error} When the platform could not answer the lookup.
  */
-export async function actOnWorkflowInstance(
-  request: Request,
-  env: Env,
-  id: string,
-  action: "restart" | "terminate",
-): Promise<Response> {
+export async function terminateWorkflowInstance(request: Request, env: Env, id: string): Promise<Response> {
   if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
   const instance = await instanceOrNull(env, id);
-  if (action === "terminate") {
-    if (instance === null) return Response.json({ ok: true });
-    try {
-      await instance.terminate();
-    } catch (err) {
-      // The platform refuses to terminate an instance that already ended; for
-      // the caller that is the outcome it asked for.
-      const { status } = await instance.status();
-      if (!ENDED.has(status)) {
-        noteFailure("ingest_workflow_terminate_failed", { id, status }, err);
-        return new Response("Could not terminate", { status: 503 });
-      }
+  if (instance === null) return Response.json({ ok: true });
+  try {
+    await instance.terminate();
+  } catch (err) {
+    // The platform refuses to terminate an instance that already ended; for
+    // the caller that is the outcome it asked for.
+    const { status } = await instance.status();
+    if (!ENDED.has(status)) {
+      noteFailure("ingest_workflow_terminate_failed", { id, status }, err);
+      return new Response("Could not terminate", { status: 503 });
     }
-    return Response.json({ ok: true });
   }
-  if (instance === null) return new Response("Not found", { status: 404 });
-  const { status } = await instance.status();
-  const from = RESTART_FROM[id.slice(0, 2) as WorkflowInstancePrefix];
-  if (from === undefined || status !== "errored") return new Response(`Not restartable: ${status}`, { status: 409 });
-  await instance.restart({ from: { name: from } });
   return Response.json({ ok: true });
 }
 

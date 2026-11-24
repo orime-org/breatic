@@ -53,7 +53,6 @@ vi.mock("@worker/handlers/model-task.js", () => ({ launchSpecFor: h.launchSpecFo
 vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
   createAiInstance: vi.fn(),
   readAiInstance: vi.fn(),
-  restartAiInstance: vi.fn(),
   terminateAiInstance: vi.fn(),
 }));
 vi.mock("@worker/services/project-media.service.js", () => ({ resolveRegisteredProjectMedia: h.resolveRegisteredProjectMedia }));

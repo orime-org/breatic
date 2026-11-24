@@ -33,12 +33,6 @@ import { finishStored } from "@ingest/stored-finish.js";
 import { writeStreamedObject } from "@ingest/stored-object.js";
 import { announceStep, createInstance, isAudio, retention, type MessageBody } from "@ingest/workflows/steps.js";
 
-/**
- * The step a failed instance restarts from: the provider's submit. Everything
- * before it is this Worker's setup, which a restart runs again.
- */
-export const AIGC_RESTART_STEP = "provider-submit";
-
 /** What our worker service hands the instance. */
 export interface AigcParams {
   taskId: string;

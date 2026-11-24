@@ -11,17 +11,14 @@
  *   callback address falls back to it when `PUBLIC_ORIGIN` is not set); 202,
  *   and 202 again on 10405, so a re-run task never starts a second paid
  *   generation; any other create failure is not 2xx, so the task waits locally.
- * - restart `POST /workflows/{ai_…}/restart`: an errored ai_ restarts from
- *   the step the provider declares (`AIGC_RESTART_STEP`); complete, running,
- *   waiting, queued and terminated answer 409 with no restart, so a finished
- *   paid generation is never run a second time.
+ *   Nothing restarts an ai_ instance: a restart would run the paid generation
+ *   again, so an errored one is settled as failed by its task.
  */
 
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import type { Env } from "@ingest/index.js";
-import { AIGC_RESTART_STEP } from "@ingest/workflows/aigc-workflow.js";
-import { alreadyExists, expectedInstanceId, rateLimited, type FakeStatus } from "./helpers/fake-workflow.js";
+import { alreadyExists, expectedInstanceId, rateLimited } from "./helpers/fake-workflow.js";
 import { send, workflowEnv } from "./helpers/workflow-env.js";
 
 const ORIGIN = "https://ingest.example.com";
@@ -122,41 +119,5 @@ describe("creating an ai_ instance", () => {
 
     expect(response.status).toBe(400);
     expect(wf.aigc.created).toEqual([]);
-  });
-});
-
-describe("restarting an ai_ instance", () => {
-  it.each<FakeStatus>(["errored"])(
-    "restarts a %s ai_ instance from the provider's declared step",
-    async (state) => {
-      const wf = workflowEnv();
-      const id = await expectedInstanceId("ai", `task-${crypto.randomUUID()}`);
-      const instance = wf.aigc.seed(id, { status: state });
-
-      const response = await send(wf.env, new Request(`${ORIGIN}/workflows/${id}/restart`, { method: "POST", headers: SECRET }));
-
-      expect(response.status).toBe(200);
-      expect(instance.restart).toHaveBeenCalledExactlyOnceWith({ from: { name: AIGC_RESTART_STEP } });
-    },
-  );
-
-  it.each<FakeStatus>(["complete", "running", "waiting", "queued", "terminated"])(
-    "answers 409 and does not restart an ai_ instance that is %s",
-    async (state) => {
-      const wf = workflowEnv();
-      const id = await expectedInstanceId("ai", `task-${crypto.randomUUID()}`);
-      const instance = wf.aigc.seed(id, { status: state });
-
-      const response = await send(wf.env, new Request(`${ORIGIN}/workflows/${id}/restart`, { method: "POST", headers: SECRET }));
-
-      expect(response.status).toBe(409);
-      expect(instance.restart).not.toHaveBeenCalled();
-    },
-  );
-
-  it("names a restart step that is not announce: ai_ restarts inside the provider's steps", () => {
-    expect(typeof AIGC_RESTART_STEP).toBe("string");
-    expect(AIGC_RESTART_STEP.length).toBeGreaterThan(0);
-    expect(AIGC_RESTART_STEP).not.toBe("announce");
   });
 });

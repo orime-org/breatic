@@ -63,7 +63,6 @@ vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
   readAiInstance: vi.fn(async () => {
     throw new Error("a task waiting on its cost reads no instance");
   }),
-  restartAiInstance: vi.fn(),
   terminateAiInstance: vi.fn(),
 }));
 vi.mock("@worker/services/project-media.service.js", () => ({ resolveRegisteredProjectMedia: h.resolveRegisteredProjectMedia }));

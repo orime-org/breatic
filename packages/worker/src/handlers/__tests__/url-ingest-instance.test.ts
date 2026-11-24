@@ -28,7 +28,6 @@ const h = vi.hoisted(() => ({
   findGrantByKey: vi.fn(),
   startFetchAtIngest: vi.fn(),
   readWorkflowInstanceAtIngest: vi.fn(),
-  restartWorkflowInstanceAtIngest: vi.fn(),
 }));
 
 vi.mock("@breatic/core", () => ({
@@ -65,7 +64,6 @@ vi.mock("@breatic/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof sharedModule>()),
   startFetchAtIngest: h.startFetchAtIngest,
   readWorkflowInstanceAtIngest: h.readWorkflowInstanceAtIngest,
-  restartWorkflowInstanceAtIngest: h.restartWorkflowInstanceAtIngest,
 }));
 
 const { runUrlIngest } = await import("@worker/handlers/url-ingest.js");
@@ -116,7 +114,6 @@ beforeEach(() => {
   h.findGrantByKey.mockReset().mockResolvedValue({ storageKey: KEY, consumedAt: null, voidedAt: null });
   h.startFetchAtIngest.mockReset().mockResolvedValue(undefined);
   h.readWorkflowInstanceAtIngest.mockReset();
-  h.restartWorkflowInstanceAtIngest.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -169,5 +166,16 @@ describe("the url-ingest job", () => {
       fromLink: true,
     });
     expect(settled.status).toBe("fulfilled");
+  });
+
+  it("voids an errored ft_ instance's grant at the final check, restarting nothing", async () => {
+    h.readWorkflowInstanceAtIngest.mockResolvedValue({ found: true, status: "errored" });
+    const queued = job();
+
+    const settled = await runAt(FINAL_CHECK, queued);
+
+    expect(settled.status).toBe("fulfilled");
+    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "failed", reason: expect.any(String) });
+    expect(queued.moveToDelayed).not.toHaveBeenCalled();
   });
 });

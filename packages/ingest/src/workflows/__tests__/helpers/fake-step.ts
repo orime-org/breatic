@@ -13,8 +13,8 @@
  *
  * It keeps the three platform rules the design leans on:
  * - a step's result is cached by its name and occurrence, so a run handed the
- *   cache of an earlier one (a `restart({from})`) skips every step before
- *   `from` and gets the same values back;
+ *   cache of an earlier one (the engine replaying it) skips every step that
+ *   already finished and gets the same values back;
  * - a step that throws is retried up to `config.retries.limit` times, five
  *   when no config is given (the platform default);
  * - a `NonRetryableError` is never retried.
@@ -56,7 +56,7 @@ export class FakeStep {
   private readonly seen = new Map<string, number>();
 
   /**
-   * @param cached - Results an earlier run cached, as a restart keeps them.
+   * @param cached - Results an earlier run cached, as an engine replay keeps them.
    */
   constructor(private readonly cached: Map<string, unknown> = new Map()) {}
 
@@ -103,10 +103,10 @@ export class FakeStep {
   }
 
   /**
-   * The results a `restart({ from: { name } })` keeps: every step this run
-   * finished before the first call named `from`.
-   * @param from - The step the restart starts at.
-   * @returns The cache to hand the restarted run.
+   * The results an engine replay keeps when the run stopped at `from`: every
+   * step this run finished before the first call named `from`.
+   * @param from - The step the replay runs again.
+   * @returns The cache to hand the replayed run.
    */
   cacheBefore(from: string): Map<string, unknown> {
     const kept = new Map<string, unknown>();

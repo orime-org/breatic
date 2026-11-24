@@ -67,7 +67,6 @@ vi.mock("@worker/handlers/model-task.js", () => ({ launchSpecFor: h.launchSpecFo
 vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
   createAiInstance: h.createAiInstance,
   readAiInstance: vi.fn(),
-  restartAiInstance: vi.fn(),
   terminateAiInstance: vi.fn(),
 }));
 vi.mock("@breatic/core", () => ({

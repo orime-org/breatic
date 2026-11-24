@@ -5,10 +5,10 @@
  * A stand-in for a Workflows binding (#1532 design 4.6, 4.8).
  *
  * What the routes do with a binding is ours: which id they create, what they
- * pass, how they read a status, which step they restart from and what they
- * answer when the platform refuses. So the route tests replace the binding
+ * pass, how they read a status and what they answer when the platform
+ * refuses. So the route tests replace the binding
  * with this object, which keeps the platform behaviours the design relies on
- * (`platform-workflow.test.ts` checks `get`, restart and terminate against a
+ * (`platform-workflow.test.ts` checks `get` and terminate against a
  * real binding in workerd):
  * - creating an id that already exists fails with code 10405
  *   ("instance.already_exists");
@@ -42,7 +42,6 @@ export interface FakeInstance {
   id: string;
   params: unknown;
   state: { status: FakeStatus; output?: unknown; error?: { name: string; message: string } };
-  restart: ReturnType<typeof vi.fn>;
   terminate: ReturnType<typeof vi.fn>;
   status: () => Promise<{ status: FakeStatus; output?: unknown; error?: { name: string; message: string } }>;
   sendEvent: ReturnType<typeof vi.fn>;
@@ -133,10 +132,6 @@ export function fakeWorkflow(): FakeWorkflow {
         id,
         params: undefined,
         state,
-        restart: vi.fn(() => {
-          instance.state = { status: "running" };
-          return Promise.resolve();
-        }),
         terminate: vi.fn(() => {
           if (ENDED.has(instance.state.status)) {
             return Promise.reject(new Error("(instance.cannot_terminate) Cannot terminate instance since its on a finite state"));

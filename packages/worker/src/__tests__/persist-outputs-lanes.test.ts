@@ -37,7 +37,6 @@ vi.mock("@worker/handlers/model-task.js", () => ({
 vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
   createAiInstance: vi.fn(async () => undefined),
   readAiInstance: vi.fn(),
-  restartAiInstance: vi.fn(),
   terminateAiInstance: vi.fn(),
 }));
 

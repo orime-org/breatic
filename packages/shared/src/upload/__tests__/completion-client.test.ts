@@ -15,11 +15,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { httpRequest } from '@shared/http/request.js';
 import { INGEST_FAILURE_HEADER } from '@shared/upload/ingest-failure.js';
 import { UploadHttpError, tellWorker } from '@shared/upload/ingest-client.js';
+import * as completionClient from '@shared/upload/completion-client.js';
 import {
   ackCompletionsAtIngest,
   cancelMediaReadAtIngest,
   cancelPageReadAtIngest,
-  restartWorkflowInstanceAtIngest,
   startAigcAtIngest,
   startFetchAtIngest,
   startMediaReadAtIngest,
@@ -70,7 +70,6 @@ const calls: { name: string; run: () => Promise<unknown> }[] = [
         deadlineAt: DEADLINE,
       }),
   },
-  { name: 'restartWorkflowInstanceAtIngest', run: () => restartWorkflowInstanceAtIngest(BASE, SECRET, 'up_1') },
   { name: 'terminateWorkflowInstanceAtIngest', run: () => terminateWorkflowInstanceAtIngest(BASE, SECRET, 'up_1') },
   {
     name: 'ackCompletionsAtIngest',
@@ -180,5 +179,11 @@ describe('tellWorker', () => {
     await tellWorker(`${BASE}/page-reads`, init, { replaySafe: true });
 
     expect(mockedRequest).toHaveBeenCalledWith(`${BASE}/page-reads`, init, expect.objectContaining({ replaySafe: true }));
+  });
+});
+
+describe('restarting an instance', () => {
+  it('has no call: an errored instance is settled as failed, never restarted', () => {
+    expect(completionClient).not.toHaveProperty('restartWorkflowInstanceAtIngest');
   });
 });

@@ -9,11 +9,11 @@
  * instance's completion message. A pickup ends at once when the grant is
  * already settled; at the final check it reads the instance once: complete is
  * settled from its `output`, running is checked again after `poll_interval`,
- * errored is restarted, a missing instance before the deadline is created
- * again under the same id, and at the deadline the grant is voided. A call to
- * the ingest Worker that fails (a create, a read, a restart) has been sent
- * three times by the transport already, so it voids the grant at once; the
- * node shows the failure and the user starts it again.
+ * a missing instance before the deadline is created again under the same id,
+ * and at the deadline the grant is voided. An errored instance is never
+ * restarted, and a call to the ingest Worker that fails (a create, a read) has
+ * been sent three times by the transport already: either voids the grant at
+ * once; the node shows the failure and the user starts it again.
  */
 
 import { DelayedError, type Job } from "bullmq";
@@ -24,7 +24,6 @@ import {
   INGEST_NO_ANSWER,
   INGEST_REFUSED_UNNAMED,
   readWorkflowInstanceAtIngest,
-  restartWorkflowInstanceAtIngest,
   UploadHttpError,
   workflowInstanceId,
   type WorkflowInstancePrefix,
@@ -154,12 +153,8 @@ export async function runGrantInstance(job: Job, token: string | undefined, inst
   }
   if (pastDeadline) return voidGrant(storageKey, instanceId);
   if (reading.status === "errored") {
-    try {
-      await restartWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId);
-    } catch (err) {
-      logger.error({ err, key: storageKey, instanceId }, "grant_instance_restart_failed");
-      return voidGrant(storageKey, instanceId);
-    }
+    logger.error({ key: storageKey, instanceId }, "grant_instance_errored");
+    return voidGrant(storageKey, instanceId);
   }
   return await sleepUntil(job, now + getWorkerConfig().poll_interval, token);
 }

@@ -3,15 +3,14 @@
 
 /**
  * The worker service's calls on a task's ai_ Workflows instance (#1532 design
- * 4.6, 4.7, state table 5.4 F3): create it, read its status, restart it from
- * provider's restart step, terminate it. Each is one keyed call on the ingest
- * Worker; none waits for the run.
+ * 4.6, 4.7, state table 5.4 F3): create it, read its status, terminate it.
+ * Each is one keyed call on the ingest Worker; none waits for the run. Nothing
+ * restarts an instance: a restart would run the paid generation again.
  */
 
 import { env, getWorkerConfig } from "@breatic/core";
 import {
   readWorkflowInstanceAtIngest,
-  restartWorkflowInstanceAtIngest,
   startAigcAtIngest,
   terminateWorkflowInstanceAtIngest,
   type CompletionWaiter,
@@ -62,16 +61,6 @@ export async function readAiInstance(instanceId: string): Promise<AiInstanceRead
   const reading = await readWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId);
   if (!reading.found) return null;
   return { status: reading.status, ...(reading.output !== undefined && { output: reading.output }) };
-}
-
-/**
- * Restart an errored instance from provider's restart step; any other state is left alone.
- * @param instanceId - The instance.
- * @returns Whether it was restarted.
- * @throws {UploadHttpError} When the route failed other than with 409.
- */
-export async function restartAiInstance(instanceId: string): Promise<boolean> {
-  return restartWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId);
 }
 
 /**

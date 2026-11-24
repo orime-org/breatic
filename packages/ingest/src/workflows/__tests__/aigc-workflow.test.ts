@@ -37,7 +37,6 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { completionMessageSchema, sealProviderKeys, type CompletionWaiter, type MiniToolJobOutput, type ProviderKeyEntry } from "@breatic/shared";
 import {
-  AIGC_RESTART_STEP,
   runAigc,
   type AigcGeneration,
   type AigcGenerateInput,
@@ -164,7 +163,7 @@ function providerAnswering(options: {
   const provider: AigcProvider = {
     generate: async (input) => {
       seen.generate.push(input);
-      await input.step.do(AIGC_RESTART_STEP, async () => "submitted");
+      await input.step.do("provider-submit", async () => "submitted");
       const reports: AigcStoredOutput[] = [];
       const pairs = (options.assign ?? byGrantOrder)(outputs, input.grants);
       for (const [index, [output, target]] of pairs.entries()) {
@@ -463,7 +462,7 @@ describe("the result message", () => {
     await runAigc(wf.env, eventFor(params, instanceId), step as never, provider);
 
     expect(step.names().filter((name) => name.startsWith("announce"))).toEqual(["announce"]);
-    expect(step.names().indexOf("announce")).toBeGreaterThan(step.names().indexOf(AIGC_RESTART_STEP));
+    expect(step.names().indexOf("announce")).toBeGreaterThan(step.names().indexOf("provider-submit"));
     expect(step.call("announce")?.config?.retries).toEqual(STEP_RETRIES);
     expect(messages()).toHaveLength(1);
     expect(messages()[0]?.dedupeKey).toBe(`${instanceId}:aigc_result`);

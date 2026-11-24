@@ -1076,7 +1076,6 @@ export {
   readMediaReadAtIngest,
   readPageReadAtIngest,
   readWorkflowInstanceAtIngest,
-  restartWorkflowInstanceAtIngest,
   startAigcAtIngest,
   startFetchAtIngest,
   startMediaReadAtIngest,

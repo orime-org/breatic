@@ -71,7 +71,6 @@ vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
     if (instance.phase === "result") return { status: "complete", output: h.state.messages.result };
     return { status: "running" };
   },
-  restartAiInstance: async () => undefined,
   terminateAiInstance: async (instanceId: string) => {
     const instance = h.state.instances.get(instanceId);
     // Terminating an instance that already ended is the platform's error, which the route answers 200: nothing changes.

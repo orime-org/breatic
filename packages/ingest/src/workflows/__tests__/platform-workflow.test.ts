@@ -2,28 +2,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * What the Workflows platform itself does with the three calls the keyed
+ * What the Workflows platform itself does with the two calls the keyed
  * routes (`workflows/routes.ts`) build on, read off real bindings in workerd
  * rather than the stand-in the route tests use (`helpers/fake-workflow.ts`):
  * - `get` of an id no instance has throws, and the message names
  *   `instance.not_found`, which is the text `notFound()` in the routes matches;
- * - `restart({ from: { name } })` reruns that step and the steps after it, and
- *   keeps the result of the steps before it;
  * - `terminate()` ends a running instance, and throws for one that has already
  *   ended, which the terminate route answers as done.
  *
- * Restart and terminate are watched on a probe Workflow that counts the runs
- * of each step (`helpers/probe-workflow.ts`); `get` is asked of ours.
+ * Terminate is watched on a probe Workflow that counts the runs of each step
+ * (`helpers/probe-workflow.ts`); `get` is asked of ours.
  */
 
-import { env, introspectWorkflowInstance } from "cloudflare:test";
+import { env } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 import { PROBE_STEPS, runCount, type ProbeParams } from "./helpers/probe-workflow.js";
 
-/** An instance as the routes use it, restart options included. */
+/** An instance as the routes use it. */
 interface Instance {
   status(): Promise<{ status: string }>;
-  restart(options?: { from: { name: string } }): Promise<void>;
   terminate(): Promise<void>;
 }
 
@@ -55,28 +52,6 @@ describe("get", () => {
     const id = `up_${"0".repeat(40)}`;
 
     await expect(env.UPLOAD_FINISH_WORKFLOW.get(id)).rejects.toThrow("instance.not_found");
-  });
-});
-
-describe("restart from a named step", () => {
-  it("reruns that step and the ones after it, and not the ones before", async () => {
-    const id = crypto.randomUUID();
-    const introspector = await introspectWorkflowInstance(probe, id);
-    try {
-      await probe.create({ id, params: { fail: true } });
-      await introspector.waitForStatus("errored");
-      expect(await runs(id)).toEqual({ first: 1, second: 1, third: 0 });
-
-      const instance = (await probe.get(id)) as unknown as Instance;
-      await instance.restart({ from: { name: "second" } });
-      await reaches(instance, "complete");
-
-      expect(await runs(id)).toEqual({ first: 1, second: 2, third: 1 });
-      // An instance that completed has ended: terminating it throws too.
-      await expect(instance.terminate()).rejects.toThrow();
-    } finally {
-      await introspector.dispose();
-    }
   });
 });
 

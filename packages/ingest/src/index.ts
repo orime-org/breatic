@@ -45,9 +45,9 @@ import type { FetchParams } from "@ingest/workflows/fetch-workflow.js";
 import type { PeaksParams } from "@ingest/workflows/peaks-workflow.js";
 import type { AigcParams } from "@ingest/workflows/aigc-workflow.js";
 import {
-  WORKFLOW_ACTION_PATH,
+  WORKFLOW_TERMINATE_PATH,
   WORKFLOW_STATUS_PATH,
-  actOnWorkflowInstance,
+  terminateWorkflowInstance,
   createRefused,
   readWorkflowInstance,
   startAigcInstance,
@@ -783,9 +783,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     return readWorkflowInstance(request, env, workflowStatus[1] ?? "");
   }
 
-  const workflowAction = WORKFLOW_ACTION_PATH.exec(pathname);
-  if (request.method === "POST" && workflowAction) {
-    return actOnWorkflowInstance(request, env, workflowAction[1] ?? "", workflowAction[2] as "restart" | "terminate");
+  const workflowTerminate = WORKFLOW_TERMINATE_PATH.exec(pathname);
+  if (request.method === "POST" && workflowTerminate) {
+    return terminateWorkflowInstance(request, env, workflowTerminate[1] ?? "");
   }
 
   if (request.method === "POST" && pathname === "/completions/pull") {

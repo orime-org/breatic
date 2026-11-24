@@ -10,15 +10,13 @@
  * - status `GET /workflows/{instanceId}`: Workflows `status()`, with `output`
  *   only when complete; 404 when the instance does not exist or is past
  *   retention;
- * - restart `POST /workflows/{instanceId}/restart`: up_/ft_ errored → restart
- *   from `announce`; complete, running, waiting, queued, terminated → 409;
- *   missing → 404;
  * - terminate `POST /workflows/{instanceId}/terminate`: 200, including when the
  *   platform refuses because the instance already ended or never existed;
  * - create ft_ `POST /workflows/ft`: verifies the upload ticket, creates
  *   `ft_` + SHA-256(storage key)[0..40] with the link and finish params, 202;
  *   10405 counts as created.
- * `/fetch` and its synchronous pull are gone (4.11).
+ * `/fetch` and its synchronous pull are gone (4.11), and nothing restarts an
+ * instance: an errored one is settled as failed by its task (4.4).
  */
 
 import { env } from "cloudflare:test";
@@ -36,7 +34,7 @@ let seq = 0;
 
 /**
  * A fresh instance id with this prefix.
- * @param prefix - `up` or `ft`.
+ * @param prefix - `up`, `ft` or `ai`.
  * @returns The id.
  */
 async function freshId(prefix: string): Promise<string> {
@@ -58,7 +56,7 @@ function status(e: Env, id: string, headers: Record<string, string> = SECRET): P
  * `POST /workflows/{id}/{action}` with the secret.
  * @param e - The bindings.
  * @param id - The instance id.
- * @param action - `restart` or `terminate`.
+ * @param action - `terminate`, or `restart` to check it is gone.
  * @returns The answer.
  */
 function act(e: Env, id: string, action: "restart" | "terminate"): Promise<Response> {
@@ -119,46 +117,6 @@ describe("reading an instance's status", () => {
     const response = await status(wf.env, id, {});
 
     expect(response.status).toBe(401);
-  });
-});
-
-describe("restarting an up_ or ft_ instance", () => {
-  it.each(["up", "ft"])("restarts an errored %s_ instance from announce", async (prefix) => {
-    const wf = workflowEnv();
-    const id = await freshId(prefix);
-    const instance = (prefix === "up" ? wf.upload : wf.fetch).seed(id, { status: "errored" });
-
-    const response = await act(wf.env, id, "restart");
-
-    expect(response.status).toBe(200);
-    expect(instance.restart).toHaveBeenCalledTimes(1);
-    expect(instance.restart).toHaveBeenCalledWith({ from: { name: "announce" } });
-  });
-
-  it.each<FakeStatus>(["complete", "running", "waiting", "queued", "terminated"])(
-    "answers 409 and does not restart an instance that is %s",
-    async (state) => {
-      const wf = workflowEnv();
-      const id = await freshId("up");
-      const instance = wf.upload.seed(id, { status: state });
-
-      const response = await act(wf.env, id, "restart");
-
-      expect(response.status).toBe(409);
-      expect(instance.restart).not.toHaveBeenCalled();
-    },
-  );
-
-  it("answers 404 only for the instance that does not exist", async () => {
-    const wf = workflowEnv();
-    const present = await freshId("ft");
-    wf.fetch.seed(present, { status: "complete", output: {} });
-
-    const missing = await act(wf.env, await freshId("ft"), "restart");
-    const found = await act(wf.env, present, "restart");
-
-    expect(missing.status).toBe(404);
-    expect(found.status).toBe(409);
   });
 });
 
@@ -360,6 +318,18 @@ describe("what this change removes", () => {
 
     expect(response.status).toBe(404);
   });
+
+  it.each(["up", "ft", "ai"])("answers no restart route: an errored %s_ instance is not restarted", async (prefix) => {
+    const wf = workflowEnv();
+    const id = await freshId(prefix);
+    const binding = { up: wf.upload, ft: wf.fetch, ai: wf.aigc }[prefix as "up" | "ft" | "ai"];
+    const instance = binding.seed(id, { status: "errored" });
+
+    const response = await act(wf.env, id, "restart");
+
+    expect(response.status).toBe(404);
+    expect((await instance.status()).status).toBe("errored");
+  });
 });
 
 describe("a lookup the platform could not answer", () => {
@@ -377,18 +347,6 @@ describe("a lookup the platform could not answer", () => {
     const response = await status(wf.env, id);
 
     expect(response.status).toBe(500);
-  });
-
-  it("answers a restart with 500, not 404, when get() fails for another reason", async () => {
-    const wf = workflowEnv();
-    const id = await freshId("up");
-    const instance = wf.upload.seed(id, { status: "errored" });
-    wf.upload.failGet = workflowsUnavailable();
-
-    const response = await act(wf.env, id, "restart");
-
-    expect(response.status).toBe(500);
-    expect(instance.restart).not.toHaveBeenCalled();
   });
 
   it("answers a terminate with 500, not 200, when get() fails for another reason", async () => {

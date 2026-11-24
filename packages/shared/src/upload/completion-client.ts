@@ -3,8 +3,8 @@
 
 /**
  * Our services' side of the ingest Worker's keyed routes for work that ends
- * in a completion message (#1532 design 4.1, 4.6, 4.8): creating, reading,
- * restarting and terminating Workflows instances, pulling and acknowledging
+ * in a completion message (#1532 design 4.1, 4.6, 4.8): creating, reading
+ * and terminating Workflows instances, pulling and acknowledging
  * messages, and the Agent's page and media read requests. Every call carries
  * the shared secret; none waits for the work itself.
  */
@@ -163,26 +163,6 @@ export async function readWorkflowInstanceAtIngest(
     return { found: true, status, ...(answered.output !== undefined && { output: answered.output }) };
   } catch (err) {
     if (err instanceof UploadHttpError && err.status === 404) return { found: false };
-    throw err;
-  }
-}
-
-/**
- * Restart an errored instance from its restart step. An instance in any other
- * state is left as it is (the route answers 409), and the caller checks it
- * again later.
- * @param baseUrl - The ingest Worker's base address.
- * @param secret - The shared secret.
- * @param instanceId - The instance.
- * @returns Whether it was restarted.
- * @throws {UploadHttpError} When the route failed other than with 409.
- */
-export async function restartWorkflowInstanceAtIngest(baseUrl: string, secret: string, instanceId: string): Promise<boolean> {
-  try {
-    await tellWorker(`${baseUrl}/workflows/${instanceId}/restart`, { method: "POST", headers: keyed(secret) }, { replaySafe: true });
-    return true;
-  } catch (err) {
-    if (err instanceof UploadHttpError && err.status === 409) return false;
     throw err;
   }
 }

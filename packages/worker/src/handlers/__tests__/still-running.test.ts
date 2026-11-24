@@ -59,7 +59,6 @@ vi.mock("@worker/handlers/model-task.js", () => ({ launchSpecFor: h.launchSpecFo
 vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
   createAiInstance: vi.fn(async () => undefined),
   readAiInstance: vi.fn(),
-  restartAiInstance: vi.fn(),
   terminateAiInstance: vi.fn(),
 }));
 vi.mock("@worker/services/project-media.service.js", () => ({

@@ -74,7 +74,7 @@ import type { NodeTaskResult, TaskEntity, TaskFailureReason } from "@breatic/sha
 import { logger } from "@breatic/core";
 import { launchSpecFor, type LaunchSpec } from "@worker/handlers/model-task.js";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
-import { createAiInstance, readAiInstance, restartAiInstance, terminateAiInstance } from "@worker/handlers/aigc/ai-instance.js";
+import { createAiInstance, readAiInstance, terminateAiInstance } from "@worker/handlers/aigc/ai-instance.js";
 import type { CatalogModality } from "@worker/handlers/model-params.js";
 import {
   billedCredits,
@@ -1864,8 +1864,11 @@ interface ModelLaunch {
 type CloudStep =
   | { kind: "message"; instanceId: string; grants: MiniToolJobOutput[]; message: AigcMessage }
   | { kind: "expired"; instanceId: string; grants: MiniToolJobOutput[] }
-  /** A call to the ingest Worker failed after the transport's own three sends. */
-  | { kind: "unreachable"; instanceId: string; grants: MiniToolJobOutput[] };
+  /**
+   * A call to the ingest Worker failed after the transport's own three sends, or the instance errored: the run is
+   * settled as failed and the user starts it again.
+   */
+  | { kind: "failed"; instanceId: string; grants: MiniToolJobOutput[] };
 
 /** The result message of an ai_ instance. */
 type AigcMessage = AigcResultMessage;
@@ -2056,7 +2059,7 @@ interface CloudPickup {
 }
 
 /**
- * Create the task's instance and sleep until its final check; a create that fails ends the run as unreachable.
+ * Create the task's instance and sleep until its final check; a create that fails ends the run as failed.
  * @param pickup - The pickup.
  * @param instanceId - The task's instance.
  * @param grants - The task's grants.
@@ -2072,7 +2075,7 @@ async function startInstance(pickup: CloudPickup, instanceId: string, grants: Mi
     await createAiInstance({ instanceId, taskId: job.data.taskId, waiter: pickup.waiter, spec, sealedKeys, grants, deadlineAt });
   } catch (err) {
     logger.error({ err, taskId: job.data.taskId, instanceId }, "ai_instance_create_failed");
-    return { kind: "unreachable", instanceId, grants };
+    return { kind: "failed", instanceId, grants };
   }
   throw new StillRunning(resumeAtFor("remote", deadlineAt, now));
 }
@@ -2094,9 +2097,9 @@ async function terminateInstance(taskId: string, instanceId: string): Promise<vo
  * One pickup of a model run on Cloudflare (design 4.7, 4.4). The first opens one grant per output, records
  * `callbackMode` with the grants in one write, creates the instance and sleeps until the final check. A later one
  * reads the message it was woken by, or else the instance's status route: an instance still running is checked again
- * later, an errored one restarted, a missing one created again before the deadline, and one that ran out of time ends
- * the task as expired. A create, read or restart that fails has been sent three times by the transport already, and
- * ends the task as unreachable.
+ * later, a missing one created again before the deadline, and one that ran out of time ends the task as expired. An
+ * errored instance is never restarted (a restart would run the paid generation again): it ends the task as failed, as
+ * a create or read that still fails after the transport's three sends does.
  * @param pickup - The pickup.
  * @returns The instance's conclusion, or the run's expiry.
  * @throws {StillRunning} When the run goes on.
@@ -2128,7 +2131,7 @@ async function stepOnCloudflare(pickup: CloudPickup): Promise<CloudStep> {
     reading = await readAiInstance(instanceId);
   } catch (err) {
     logger.error({ err, taskId, instanceId }, "ai_instance_read_failed");
-    return { kind: "unreachable", instanceId, grants };
+    return { kind: "failed", instanceId, grants };
   }
   if (reading === null) {
     if (!pastDeadline) return startInstance(pickup, instanceId, grants, now);
@@ -2144,13 +2147,8 @@ async function stepOnCloudflare(pickup: CloudPickup): Promise<CloudStep> {
   }
   if (reading.status === "terminated" || pastDeadline) return { kind: "expired", instanceId, grants };
   if (reading.status === "errored") {
-    try {
-      await restartAiInstance(instanceId);
-    } catch (err) {
-      logger.error({ err, taskId, instanceId }, "ai_instance_restart_failed");
-      return { kind: "unreachable", instanceId, grants };
-    }
-    throw new StillRunning(now + getWorkerConfig().poll_interval);
+    logger.error({ taskId, instanceId }, "ai_instance_errored");
+    return { kind: "failed", instanceId, grants };
   }
   throw new StillRunning(resumeAtFor("remote", deadlineAt, now));
 }
@@ -2275,7 +2273,7 @@ interface CloudConclusion {
  * Conclude a model run from its instance's conclusion (design 4.7): the clones written back, then a done run's
  * outputs registered grant by grant and the run charged on the dollars it reported, converted to credits by the
  * deployment's multiplier, or completed to wait on its pending costs; a failed run settled without a charge; an
- * expired one settled as expired and its instance terminated, and an unreachable one settled as failed and its
+ * expired one settled as expired and its instance terminated, and a failed one (errored, or out of reach) settled as failed and its
  * instance terminated. The message is cleared once the conclusion is committed.
  * @param conclusion - The pickup and what it found.
  * @returns The task's result, or a failure marker.
@@ -2296,7 +2294,7 @@ async function concludeOnCloudflare(conclusion: CloudConclusion): Promise<Record
     return { failed: true, reason: "expired" };
   };
   if (step.kind === "expired") return expire();
-  if (step.kind === "unreachable") {
+  if (step.kind === "failed") {
     const errorMessage = "internal" satisfies TaskFailureReason;
     await finishFailedRun({ ...runEnd, errorMessage, settles: true });
     await terminateInstance(taskId, step.instanceId);

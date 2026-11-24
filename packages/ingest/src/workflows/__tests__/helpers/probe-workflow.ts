@@ -2,13 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * A Workflow that exists only for the tests, so the platform's own restart
- * and terminate can be watched on a real instance (`platform-workflow.test.ts`).
+ * A Workflow that exists only for the tests, so the platform's own terminate
+ * can be watched on a real instance (`platform-workflow.test.ts`).
  *
  * Each step counts its runs in R2 under the instance id, which is how a test
- * tells which steps a restart ran again. `fail` makes `second` throw once,
- * with no retries, so the instance errors; `hold` makes the instance wait for
- * an event that never comes, so it stays running until it is terminated.
+ * tells which steps ran. `hold` makes the instance wait for an event that
+ * never comes, so it stays running until it is terminated.
  */
 
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
@@ -16,7 +15,6 @@ import type { Env } from "@ingest/index.js";
 
 /** What a test starts the probe with. */
 export interface ProbeParams {
-  fail?: boolean;
   hold?: boolean;
 }
 
@@ -52,7 +50,6 @@ export class ProbeWorkflow extends WorkflowEntrypoint<Env, ProbeParams> {
    * @param event - The params and the instance id.
    * @param step - The step API.
    * @returns The names of the steps, once all ran.
-   * @throws {Error} From `second` on its first run when `fail` is set.
    */
   async run(event: Readonly<WorkflowEvent<ProbeParams>>, step: WorkflowStep): Promise<string[]> {
     const bucket = this.env.BUCKET;
@@ -71,11 +68,7 @@ export class ProbeWorkflow extends WorkflowEntrypoint<Env, ProbeParams> {
     if (event.payload.hold === true) {
       await step.waitForEvent("hold", { type: "never-sent", timeout: "1 hour" });
     }
-    await step.do("second", { retries: { limit: 0, delay: 0 } }, async () => {
-      const runs = await count("second");
-      if (event.payload.fail === true && runs === 1) throw new Error("second fails on its first run");
-      return runs;
-    });
+    await step.do("second", async () => count("second"));
     await step.do("third", async () => count("third"));
     return [...PROBE_STEPS];
   }

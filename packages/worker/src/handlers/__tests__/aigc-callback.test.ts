@@ -25,7 +25,6 @@ const h = vi.hoisted(() => ({
   launchSpecFor: vi.fn(),
   createAiInstance: vi.fn(),
   readAiInstance: vi.fn(),
-  restartAiInstance: vi.fn(),
   terminateAiInstance: vi.fn(),
   openAigcOutputs: vi.fn(),
   settleMeasuredUpload: vi.fn(),
@@ -59,7 +58,6 @@ vi.mock("@worker/handlers/model-task.js", () => ({ launchSpecFor: h.launchSpecFo
 vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
   createAiInstance: h.createAiInstance,
   readAiInstance: h.readAiInstance,
-  restartAiInstance: h.restartAiInstance,
   terminateAiInstance: h.terminateAiInstance,
 }));
 // Partial: the side-effect table below is read from domain source, whose modules read core when they load.
@@ -275,7 +273,6 @@ beforeEach(() => {
   h.launchSpecFor.mockResolvedValue({ spec: { plan: "nano-banana-2@fal" }, sealedKeys: "sealed-keys" });
   h.createAiInstance.mockResolvedValue(undefined);
   h.readAiInstance.mockResolvedValue({ status: "running" });
-  h.restartAiInstance.mockResolvedValue(undefined);
   h.terminateAiInstance.mockResolvedValue(undefined);
   h.openAigcOutputs.mockResolvedValue([GRANT]);
   h.recordCallbackMode.mockResolvedValue(undefined);
@@ -620,13 +617,19 @@ describe("a task woken by its timer reads the instance status route", () => {
     expect(h.recordCallbackMode).not.toHaveBeenCalled();
   });
 
-  it("restarts an errored instance and checks again, failing nothing", async () => {
+  it("settles an errored instance as failed at once, telling the user, then terminates it", async () => {
+    // Nothing restarts an instance: a restart would run the paid generation again (design 4.7).
     h.readAiInstance.mockResolvedValue({ status: "errored" });
+    const job = jobOf();
 
-    await expect(runTask(jobOf(), "lock")).rejects.toBeInstanceOf(DelayedError);
+    await expect(runTask(job, "lock")).resolves.toMatchObject({ failed: true });
 
-    expect(h.restartAiInstance).toHaveBeenCalledExactlyOnceWith(AI_ID);
-    expect(h.markFailed).not.toHaveBeenCalled();
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(charges()).toEqual([]);
+    expect(h.markFailed).toHaveBeenCalledWith(TASK_ID, "internal", { settles: true });
+    expect(h.settleTaskForNode).toHaveBeenCalledWith(expect.anything(), expect.any(String), expect.objectContaining({ outcome: "failed", errorMessage: "internal" }));
+    expect(h.terminateAiInstance).toHaveBeenCalledExactlyOnceWith(AI_ID);
+    expect(h.terminateAiInstance.mock.invocationCallOrder[0]!).toBeGreaterThan(h.markFailed.mock.invocationCallOrder[0]!);
   });
 
   it("settles a terminated instance as expired", async () => {
@@ -648,18 +651,6 @@ describe("a task woken by its timer reads the instance status route", () => {
     expect(job.moveToDelayed).not.toHaveBeenCalled();
     expect(h.markFailed).toHaveBeenCalledWith(TASK_ID, "internal", { settles: true });
     expect(h.terminateAiInstance).toHaveBeenCalledExactlyOnceWith(AI_ID);
-  });
-
-  it("settles the task as failed at once when restarting an errored instance fails", async () => {
-    h.readAiInstance.mockResolvedValue({ status: "errored" });
-    h.restartAiInstance.mockRejectedValue(new Error("ingest answered 502"));
-    const job = jobOf();
-
-    await expect(runTask(job, "lock")).resolves.toMatchObject({ failed: true });
-
-    expect(h.restartAiInstance).toHaveBeenCalledOnce();
-    expect(job.moveToDelayed).not.toHaveBeenCalled();
-    expect(h.markFailed).toHaveBeenCalledWith(TASK_ID, "internal", { settles: true });
   });
 
   it("settles as expired, starting nothing and logging an error, when the instance is not there past the deadline", async () => {

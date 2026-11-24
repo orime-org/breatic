@@ -10,10 +10,10 @@
  * (`deadlineAt - final_check_lead_ms`). When that passes with no message it
  * reads the ft_ instance status once: complete → its `output` is registered
  * as the message would have been; still running → recheck every
- * `poll_interval`; errored → restart through the restart route; not found
- * before the deadline → create it again under the same id. A status read that
- * fails ends the save at once, as the deadline does: the grant is voided and
- * nothing is registered.
+ * `poll_interval`; errored → the save fails at once (nothing restarts an
+ * instance; the user asks again); not found before the deadline → create it
+ * again under the same id. A status read that fails ends the save at once, as
+ * the deadline does: the grant is voided and nothing is registered.
  */
 
 import { createHash } from "node:crypto";
@@ -37,7 +37,6 @@ const h = vi.hoisted(() => ({
   abortUserLinkFetch: vi.fn(),
   settleMeasuredUpload: vi.fn(),
   readInstance: vi.fn(),
-  restartInstance: vi.fn(),
   log: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
@@ -53,7 +52,6 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 vi.mock("@breatic/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof SharedModule>()),
   readWorkflowInstanceAtIngest: h.readInstance,
-  restartWorkflowInstanceAtIngest: h.restartInstance,
 }));
 vi.mock("@breatic/domain", async (importOriginal) => {
   const actual = await importOriginal<typeof DomainModule>();
@@ -169,7 +167,6 @@ beforeEach(() => {
   h.startUserLinkFetch.mockResolvedValue({ storageKey: KEY, deadlineAt: DEADLINE });
   h.recreateUserLinkFetch.mockResolvedValue(undefined);
   h.abortUserLinkFetch.mockResolvedValue(undefined);
-  h.restartInstance.mockResolvedValue(undefined);
   h.settleMeasuredUpload.mockResolvedValue(REGISTERED);
 });
 
@@ -238,16 +235,19 @@ describe("saveToStorageFor final check on ft_", () => {
     expect(h.settleMeasuredUpload).toHaveBeenCalledTimes(1);
   });
 
-  it("restarts an errored ft_ through the restart route and keeps checking", async () => {
+  it("fails the save at once when ft_ errored, reading once: the grant is voided and nothing is registered", async () => {
     const save = saveWithNoMessages();
     statusAnswers(save.wait, [{ found: true, status: "errored" }, "complete"]);
 
     const outcome = await save.run();
 
-    expect(outcome.ok).toBe(true);
-    expect(h.restartInstance).toHaveBeenCalledTimes(1);
-    expect(h.restartInstance).toHaveBeenCalledWith("https://ingest.test", "shared-secret", FT_ID);
-    expect(h.settleMeasuredUpload).toHaveBeenCalledTimes(1);
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.err).not.toBeInstanceOf(SaveRefused);
+    expect(h.readInstance).toHaveBeenCalledTimes(1);
+    expect(h.abortUserLinkFetch).toHaveBeenCalledTimes(1);
+    expect(h.settleMeasuredUpload).not.toHaveBeenCalled();
+    expect(save.wait()?.close).toHaveBeenCalledTimes(1);
   });
 
   it("fails the save at the deadline as today: the grant is voided and nothing is registered", async () => {

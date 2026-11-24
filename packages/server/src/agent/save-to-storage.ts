@@ -30,7 +30,6 @@ import {
 import {
   completionMessageSchema,
   readWorkflowInstanceAtIngest,
-  restartWorkflowInstanceAtIngest,
   workflowInstanceId,
   type WorkflowInstanceReading,
 } from "@breatic/shared";
@@ -130,11 +129,13 @@ export function saveToStorageFor({ projectId, userId, waits }: { projectId: stri
     };
 
     /**
-     * Decide on ft_'s status: a missing instance is created again, an errored
-     * one restarted, a complete one registered.
+     * Decide on ft_'s status: a missing instance is created again, a complete
+     * one registered, and an errored one fails the save, which is never
+     * restarted; the turn reports the failure and the user asks again.
      * @param reading - What the status route answered.
      * @returns The saved picture, or that the pull runs on.
      * @throws {SaveRefused} When the link was refused.
+     * @throws {Error} When the instance errored.
      */
     const decide = async (reading: WorkflowInstanceReading): Promise<WorkAnswer<Saved>> => {
       if (!reading.found) {
@@ -146,9 +147,7 @@ export function saveToStorageFor({ projectId, userId, waits }: { projectId: stri
         if (!message.success) throw new Error(`ft_ ${instanceId} completed with an unreadable output`);
         return register(measuredFromMessage(message.data));
       }
-      if (reading.status === "errored") {
-        await restartWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId);
-      }
+      if (reading.status === "errored") throw new Error(`ft_ ${instanceId} errored`);
       return STILL_RUNNING;
     };
 

@@ -13,10 +13,11 @@
  * at once, the transport having sent it three times. When the job wakes it ends at once if the grant is
  * already registered or voided; otherwise it reads the instance: complete is
  * settled from its `output`, running is checked again after `poll_interval`,
- * errored is restarted from `announce`, a missing instance before the
- * deadline is created again under the same id, and at the deadline the grant
- * is voided, with an error-level log when the instance is missing then. A
- * status read or a restart that fails voids the grant at once.
+ * errored voids the grant at once (nothing restarts it; the user uploads
+ * again), a missing instance before the deadline is created again under the
+ * same id, and at the deadline the grant is voided, with an error-level log
+ * when the instance is missing then. A status read that fails voids the grant
+ * at once.
  */
 
 import { createHash } from "node:crypto";
@@ -40,7 +41,6 @@ const h = vi.hoisted(() => ({
   uploadDeadlineByKey: vi.fn(),
   startUploadFinishAtIngest: vi.fn(),
   readWorkflowInstanceAtIngest: vi.fn(),
-  restartWorkflowInstanceAtIngest: vi.fn(),
   info: vi.fn(),
   warn: vi.fn(),
   error: vi.fn(),
@@ -72,7 +72,6 @@ vi.mock("@breatic/shared", async (importOriginal) => ({
   ...(await importOriginal<typeof sharedModule>()),
   startUploadFinishAtIngest: h.startUploadFinishAtIngest,
   readWorkflowInstanceAtIngest: h.readWorkflowInstanceAtIngest,
-  restartWorkflowInstanceAtIngest: h.restartWorkflowInstanceAtIngest,
 }));
 
 const { runUploadFinish } = await import("@worker/handlers/upload-finish.js");
@@ -150,7 +149,6 @@ beforeEach(() => {
   h.uploadDeadlineByKey.mockReset().mockResolvedValue(DEADLINE);
   h.startUploadFinishAtIngest.mockReset().mockResolvedValue(undefined);
   h.readWorkflowInstanceAtIngest.mockReset();
-  h.restartWorkflowInstanceAtIngest.mockReset().mockResolvedValue(undefined);
   h.info.mockReset();
   h.warn.mockReset();
   h.error.mockReset();
@@ -264,15 +262,15 @@ describe("a pickup at the final check", () => {
     expect(h.settleMeasuredUpload).not.toHaveBeenCalled();
   });
 
-  it("restarts an errored instance and keeps the grant open", async () => {
+  it("voids an errored instance's grant at once, so the node shows the upload failed", async () => {
     h.readWorkflowInstanceAtIngest.mockResolvedValue({ found: true, status: "errored" });
     const queued = job();
 
-    await runAt(FINAL_CHECK, queued);
+    const settled = await runAt(FINAL_CHECK, queued);
 
-    expect(h.restartWorkflowInstanceAtIngest).toHaveBeenCalledExactlyOnceWith(BASE, SECRET, UP_ID);
-    expect(queued.moveToDelayed).toHaveBeenCalledExactlyOnceWith(FINAL_CHECK + POLL, TOKEN);
-    expect(h.settleMeasuredUpload).not.toHaveBeenCalled();
+    expect(settled.status).toBe("fulfilled");
+    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "failed", reason: expect.any(String) });
+    expect(queued.moveToDelayed).not.toHaveBeenCalled();
   });
 
   it("creates the instance again under the same id when it is missing before the deadline", async () => {
@@ -295,19 +293,6 @@ describe("a pickup at the final check", () => {
 
     expect(settled.status).toBe("fulfilled");
     expect(h.readWorkflowInstanceAtIngest).toHaveBeenCalledOnce();
-    expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "failed", reason: expect.any(String) });
-    expect(queued.moveToDelayed).not.toHaveBeenCalled();
-  });
-
-  it("voids the grant at once when restarting an errored instance fails", async () => {
-    h.readWorkflowInstanceAtIngest.mockResolvedValue({ found: true, status: "errored" });
-    h.restartWorkflowInstanceAtIngest.mockRejectedValue(new UploadHttpError(503, null));
-    const queued = job();
-
-    const settled = await runAt(FINAL_CHECK, queued);
-
-    expect(settled.status).toBe("fulfilled");
-    expect(h.restartWorkflowInstanceAtIngest).toHaveBeenCalledOnce();
     expect(h.settleMeasuredUpload).toHaveBeenCalledExactlyOnceWith({ storageKey: KEY, status: "failed", reason: expect.any(String) });
     expect(queued.moveToDelayed).not.toHaveBeenCalled();
   });
