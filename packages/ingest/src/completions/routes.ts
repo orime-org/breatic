@@ -13,6 +13,7 @@ import {
   completionPullRequestSchema,
 } from "@shared/upload/completion.js";
 
+import { stubNamed } from "@ingest/durable-stub.js";
 import { fromOurBackend } from "@ingest/backend-secret.js";
 import type { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
 
@@ -30,7 +31,7 @@ export interface CompletionsEnv {
  * @returns Its stub.
  */
 export function outboxNamed(env: Pick<CompletionsEnv, "COMPLETIONS">, name: string): DurableObjectStub<CompletionOutbox> {
-  return env.COMPLETIONS.get(env.COMPLETIONS.idFromName(name));
+  return stubNamed(env.COMPLETIONS, name);
 }
 
 /**

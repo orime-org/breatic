@@ -19,6 +19,7 @@ import {
   webAnimationJobRequestSchema,
 } from "@breatic/shared/web-animation-job";
 
+import { stubNamed } from "@ingest/durable-stub.js";
 import { fromOurBackend } from "@ingest/backend-secret.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import {
@@ -94,7 +95,7 @@ async function submitWebAnimationJob(body: unknown, env: JobsEnv): Promise<Respo
   const plan = job.messagesPlan;
   if (plan === undefined) return featureDisabled();
   try {
-    const answer = await namespace.get(namespace.idFromName(job.jobId)).submit(job);
+    const answer = await stubNamed(namespace, job.jobId).submit(job);
     if (!("report" in answer)) return new Response("Cancelled before it was submitted", { status: 410 });
     return Response.json(answer.report);
   } catch (err) {
@@ -124,7 +125,7 @@ export async function submitJob(request: Request, env: JobsEnv): Promise<Respons
   const namespace = namespaceOf(env, job.containerClass);
   if (namespace === null) return new Response("Unknown container class", { status: 400 });
   try {
-    const report = await namespace.get(namespace.idFromName(job.jobId)).submit(job);
+    const report = await stubNamed(namespace, job.jobId).submit(job);
     return Response.json(report);
   } catch (err) {
     if (!isStartFailure(err)) throw err;
@@ -148,12 +149,12 @@ export async function readJob(request: Request, env: JobsEnv, containerClass: st
   if (className === WEB_ANIMATION_CONTAINER_CLASS) {
     const namespace = webAnimationNamespace(env);
     if (namespace === null) return featureDisabled();
-    const report = await namespace.get(namespace.idFromName(decodeURIComponent(jobId))).report();
+    const report = await stubNamed(namespace, decodeURIComponent(jobId)).report();
     return report === null ? new Response("No such job", { status: 404 }) : Response.json(report);
   }
   const namespace = namespaceOf(env, className);
   if (namespace === null) return new Response("No such job", { status: 404 });
-  const report = await namespace.get(namespace.idFromName(decodeURIComponent(jobId))).report();
+  const report = await stubNamed(namespace, decodeURIComponent(jobId)).report();
   return report === null ? new Response("No such job", { status: 404 }) : Response.json(report);
 }
 
@@ -172,6 +173,6 @@ export async function cancelWebAnimationJob(request: Request, env: JobsEnv, jobI
   if (namespace === null) return featureDisabled();
   const parsed = webAnimationJobCancelSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return new Response("Not a cancel", { status: 400 });
-  const report = await namespace.get(namespace.idFromName(decodeURIComponent(jobId))).cancel(parsed.data.deadlineAt);
+  const report = await stubNamed(namespace, decodeURIComponent(jobId)).cancel(parsed.data.deadlineAt);
   return Response.json(report);
 }

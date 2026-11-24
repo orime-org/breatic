@@ -21,6 +21,7 @@ import {
   type CompletionWaiter,
 } from "@breatic/shared";
 
+import { stubNamed } from "@ingest/durable-stub.js";
 import { fromOurBackend } from "@ingest/backend-secret.js";
 import type { MediaContainer } from "@ingest/media-container.js";
 import type { WebReaderContainer } from "@ingest/web-reader-container.js";
@@ -116,7 +117,7 @@ export async function startPageRead(request: Request, env: WebReaderEnv): Promis
   const pages = readPagesRequestSchema.safeParse(body);
   if (fields === null || !pages.success) return new Response("Not a page read", { status: 400 });
   if (fields.deadlineAt <= Date.now()) return new Response("Past its deadline", { status: 409 });
-  const reader = env.WEB_READER.get(env.WEB_READER.idFromName(fields.requestId));
+  const reader = stubNamed(env.WEB_READER, fields.requestId);
   const started = await reader.startRequest({ ...pages.data, ...fields });
   return started.refused ? new Response("Past its deadline", { status: 409 }) : new Response(null, { status: 202 });
 }
@@ -132,7 +133,7 @@ export async function readPageRead(request: Request, env: WebReaderEnv, segment:
   if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
   const requestId = idOf(segment);
   if (requestId === null) return new Response("Not found", { status: 404 });
-  const record = await env.WEB_READER.get(env.WEB_READER.idFromName(requestId)).requestResult(requestId);
+  const record = await stubNamed(env.WEB_READER, requestId).requestResult(requestId);
   return record === null ? new Response("Not found", { status: 404 }) : Response.json(record);
 }
 
@@ -149,7 +150,7 @@ export async function cancelPageRead(request: Request, env: WebReaderEnv, segmen
   if (requestId === null) return new Response("Not found", { status: 404 });
   const body = (await bodyOf(request)) as { deadlineAt?: unknown } | null;
   const deadlineAt = typeof body?.deadlineAt === "number" ? body.deadlineAt : undefined;
-  await env.WEB_READER.get(env.WEB_READER.idFromName(requestId)).cancelRequest(requestId, deadlineAt);
+  await stubNamed(env.WEB_READER, requestId).cancelRequest(requestId, deadlineAt);
   return Response.json({ ok: true });
 }
 
@@ -170,7 +171,7 @@ export async function startMediaRead(request: Request, env: MediaReadsEnv): Prom
   const start = mediaStartOf(await bodyOf(request));
   if (start === null) return new Response("Not a media read", { status: 400 });
   if (start.deadlineAt <= Date.now()) return new Response("Past its deadline", { status: 409 });
-  const object = env.MEDIA.get(env.MEDIA.idFromName(start.storageKey));
+  const object = stubNamed(env.MEDIA, start.storageKey);
   const started = await object.startRequest(start);
   return started.refused ? new Response("Past its deadline", { status: 409 }) : new Response(null, { status: 202 });
 }
@@ -188,7 +189,7 @@ export async function readMediaRead(request: Request, env: MediaReadsEnv, segmen
   const storageKey = new URL(request.url).searchParams.get("storageKey");
   if (requestId === null) return new Response("Not found", { status: 404 });
   if (storageKey === null || storageKey === "") return new Response("storageKey is required", { status: 400 });
-  const record = await env.MEDIA.get(env.MEDIA.idFromName(storageKey)).requestResult(requestId);
+  const record = await stubNamed(env.MEDIA, storageKey).requestResult(requestId);
   return record === null ? new Response("Not found", { status: 404 }) : Response.json(record);
 }
 
@@ -209,6 +210,6 @@ export async function cancelMediaRead(request: Request, env: MediaReadsEnv, segm
     return new Response("storageKey is required", { status: 400 });
   }
   const deadlineAt = typeof body.deadlineAt === "number" ? body.deadlineAt : undefined;
-  await env.MEDIA.get(env.MEDIA.idFromName(body.storageKey)).cancelRequest(requestId, deadlineAt);
+  await stubNamed(env.MEDIA, body.storageKey).cancelRequest(requestId, deadlineAt);
   return Response.json({ ok: true });
 }

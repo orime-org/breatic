@@ -17,6 +17,7 @@ import type { MessagesCallEnd, MessagesPlan } from "@breatic/provider/messages";
 import { WEB_ANIMATION_MANIFEST_MAX_BYTES } from "@breatic/shared/space-content";
 import type { WebAnimationJobReport, WebAnimationJobRequest } from "@breatic/shared/web-animation-job";
 
+import { stubWithId } from "@ingest/durable-stub.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { askedKey } from "@ingest/object-url.js";
 import { MEDIA_OBJECT_HOST, mediaObjectUrl } from "@ingest/media-object-route.js";
@@ -441,7 +442,7 @@ export class WebAnimationContainer extends Container<WebAnimationEnv> {
 function jobObject(env: WebAnimationEnv, ctx: OutboundHandlerContext<unknown>): DurableObjectStub<WebAnimationContainer> {
   const namespace = env.WEB_ANIMATION;
   if (namespace === undefined) throw new Error("WEB_ANIMATION is not bound");
-  return namespace.get(namespace.idFromString(ctx.containerId));
+  return stubWithId(namespace, ctx.containerId);
 }
 
 /**

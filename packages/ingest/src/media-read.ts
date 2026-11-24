@@ -18,6 +18,7 @@
  * container would pull that base class back in.
  */
 
+import { stubNamed } from "@ingest/durable-stub.js";
 import { mediaObjectUrl, MEDIA_OBJECT_HOST } from "@ingest/media-object-route.js";
 import type { AgentPictureSpec } from "@breatic/shared";
 import {
@@ -116,7 +117,7 @@ export async function readMediaAtEdge(
     upright?: { order: UprightOrder; grant: UprightWriteGrant };
   },
 ): Promise<MediaRead> {
-  return readMediaWith(env.MEDIA.get(env.MEDIA.idFromName(about.storageKey)), about);
+  return readMediaWith(stubNamed(env.MEDIA, about.storageKey), about);
 }
 
 /**
