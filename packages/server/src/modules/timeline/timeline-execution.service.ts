@@ -218,9 +218,12 @@ let timelineQueue: ReturnType<typeof createQueue> | undefined;
 
 /**
  * Tell a running execution's container to stop now, and wake its sleeping job to handle the cancel (#1532 design
- * 4.8). Either call failing leaves the cancel standing: the job sends the container the cancel again when it runs.
+ * 4.8). The cancel is sent once, on the transport's three sends; when it still fails it is logged and nothing sends
+ * it again, so the container stops at its own deadline and the job settles the row once its report shows the end.
+ * Either call failing leaves the cancel standing.
  * @param row - The execution, now cancelling.
  * @returns Nothing.
+ * @throws {never} Never; each failure is logged.
  */
 async function stopNow(row: TimelineExecution): Promise<void> {
   const deadlineAt = Date.parse(row.deadlineAt);

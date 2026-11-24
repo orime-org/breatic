@@ -8,8 +8,10 @@
  * `cancelWebAnimationJob` moves from the worker to `@breatic/domain`; the
  * server's `cancel()` calls it right after the row has been moved to
  * cancelling, and promotes the execution's sleeping `timeline` job (jobId =
- * executionId) so it handles the cancel now. Either call failing is logged and
- * the cancel stands: the job re-sends the DO cancel when it next runs.
+ * executionId) so it handles the cancel now. The cancel is sent once (the
+ * transport's three sends); a failure is logged at error level, nothing sends
+ * it again and the container stops at its own deadline. A failed promote is
+ * logged too. Either way the cancel stands.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -86,13 +88,14 @@ describe("cancel() of a running web-animation execution", () => {
     expect(h.promote).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the cancel and logs when telling the container fails", async () => {
+  it("keeps the cancel, logs and sends nothing again when telling the container fails", async () => {
     h.cancelJob.mockRejectedValue(new Error("ingest answered 502"));
 
     const row = await cancel("user-1", EXECUTION_ID);
 
     expect(row).toMatchObject({ id: EXECUTION_ID, status: "cancelling" });
-    expect(h.log.error).toHaveBeenCalledWith(expect.objectContaining({ executionId: EXECUTION_ID }), expect.any(String));
+    expect(h.cancelJob).toHaveBeenCalledTimes(1);
+    expect(h.log.error).toHaveBeenCalledWith(expect.objectContaining({ executionId: EXECUTION_ID }), "web_animation_cancel_send_failed");
     expect(h.promote).toHaveBeenCalledTimes(1);
   });
 

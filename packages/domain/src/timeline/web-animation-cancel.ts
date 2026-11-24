@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Asking a web-animation job to stop (#1532 design 4.8). The server calls it when the user cancels, and the worker
- * service sends it again from the execution's own pickup.
+ * Asking a web-animation job to stop (#1532 design 4.8). The server calls it once when the user cancels; the worker
+ * service calls it only to stop a job still going past its deadline.
  */
 
 import { env } from "@breatic/core";
