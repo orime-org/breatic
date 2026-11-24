@@ -9,7 +9,7 @@
  * announcement state beside its record: `none`, `due`, `announced` or
  * `abandoned`, and a write sequence kept under its own storage key. A state
  * change bumps the sequence and writes the latest message; a failed write stays
- * due and schedules a retry; a retry rewrites under the same sequence, so the
+ * due, counting the failure; a retry rewrites under the same sequence, so the
  * outbox dedupes it; the third failed write of one sequence gives it up. The
  * dedupe key is the source id plus that sequence.
  */
@@ -53,14 +53,13 @@ describe("transitionAnnouncement", () => {
     expect(next.state).toEqual({ phase: "due", seq: 2 });
   });
 
-  it("stays due, counts the failure and schedules a retry when the write fails", () => {
-    expect(transitionAnnouncement({ phase: "due", seq: 2 }, { type: "writeFailed", seq: 2 })).toEqual({
-      state: { phase: "due", seq: 2, failures: 1 },
-      effects: [{ type: "scheduleRetry" }],
-    });
-    expect(transitionAnnouncement({ phase: "due", seq: 2, failures: 1 }, { type: "writeFailed", seq: 2 })).toEqual({
-      state: { phase: "due", seq: 2, failures: 2 },
-      effects: [{ type: "scheduleRetry" }],
+  // The source reads the state: still due means it schedules the retry.
+  it("stays due and counts the failure when the write fails", () => {
+    expect(transitionAnnouncement({ phase: "due", seq: 2 }, { type: "writeFailed", seq: 2 }).state).toEqual({ phase: "due", seq: 2, failures: 1 });
+    expect(transitionAnnouncement({ phase: "due", seq: 2, failures: 1 }, { type: "writeFailed", seq: 2 }).state).toEqual({
+      phase: "due",
+      seq: 2,
+      failures: 2,
     });
   });
 
@@ -116,6 +115,7 @@ describe("transitionAnnouncement", () => {
         const acked = new Set<number>();
         const failed = new Map<number, number>();
         for (const next of events) {
+          const prior = state;
           const before = state.seq;
           const result = transitionAnnouncement(state, next);
           state = result.state;
@@ -128,7 +128,7 @@ describe("transitionAnnouncement", () => {
             if (effect.type === "write") expect(effect.seq).toBe(state.seq);
           }
           // A failure counts against the sequence it names while that sequence is due.
-          if (next.type === "writeFailed" && result.effects.length > 0) {
+          if (next.type === "writeFailed" && prior.phase === "due" && next.seq === prior.seq) {
             failed.set(next.seq, (failed.get(next.seq) ?? 0) + 1);
           }
           // A sequence is written at most three times: never again once its third write failed.

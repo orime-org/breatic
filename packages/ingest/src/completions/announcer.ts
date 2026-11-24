@@ -7,7 +7,7 @@
  * request it runs) still has to be written into the completion outbox.
  *
  * A change bumps the write sequence and writes the latest message; a write
- * that fails stays due and schedules a retry, which rewrites under the same
+ * that fails stays due, and the source's retry rewrites it under the same
  * sequence so the outbox keeps one message for it. One message is written at
  * most {@link MAX_WRITES} times, as the transport sends a request
  * (root AGENTS.md#graceful-shutdown); after that it is given up, and the
@@ -36,7 +36,7 @@ export type AnnounceEvent =
   | { type: "retryDue" };
 
 /** What the source must do next. */
-export type AnnounceEffect = { type: "write"; seq: number } | { type: "scheduleRetry" } | { type: "abandon" };
+export type AnnounceEffect = { type: "write"; seq: number } | { type: "abandon" };
 
 /** The state before anything changed. */
 export const NOT_ANNOUNCED: AnnounceState = { phase: "none", seq: 0 };
@@ -65,7 +65,7 @@ export function transitionAnnouncement(
       const failures = (state.failures ?? 0) + 1;
       return failures >= MAX_WRITES
         ? { state: { phase: "abandoned", seq: state.seq, failures }, effects: [{ type: "abandon" }] }
-        : { state: { phase: "due", seq: state.seq, failures }, effects: [{ type: "scheduleRetry" }] };
+        : { state: { phase: "due", seq: state.seq, failures }, effects: [] };
     }
     case "retryDue":
       return state.phase === "due" ? { state, effects: [{ type: "write", seq: state.seq }] } : { state, effects: [] };
