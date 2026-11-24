@@ -11,8 +11,8 @@
  * the opened keys, the callback address (or none), the deadline, the ordered
  * output grants and the storage function, and returns `{status, outputs, costs, passedOverCosts,
  * pending, servedBy, notice, upstreamMessage, clones, retiredClones,
- * warnings}`; `lookUpCosts` gets the pending lookups and returns the `Cost`
- * found for each, in dollars. As #1564 asks of the provider, the stand-in
+ * warnings}`; costs the upstream's answer did not carry come back as `pending`
+ * lookups, which our worker service looks up. As #1564 asks of the provider, the stand-in
  * hands output i to grant i and drops outputs past the last grant; it wraps
  * every call to the storage function in a step of its own, so what
  * `storeOutput` resolves with is that step's cached value.
@@ -27,9 +27,8 @@
  *   output starts pk_ once stored, and a pk_ that cannot be created is logged
  *   and does not fail the store;
  * - the result message (`announce`) carries everything the
- *   provider returned plus the task's waiter; with pending costs a cost message
- *   follows carrying the whole result plus `lookedUpCosts`; `run` returns the
- *   last message body;
+ *   provider returned plus the task's waiter, pending lookups included; it is
+ *   the only message, no cost is looked up on Cloudflare, and `run` returns it;
  * - each message is keyed on instance id and kind, so a retry of `announce`
  *   writes the same key.
  */
@@ -42,7 +41,6 @@ import {
   runAigc,
   type AigcGeneration,
   type AigcGenerateInput,
-  type AigcLookUpInput,
   type AigcParams,
   type AigcProvider,
   type AigcStoredOutput,
@@ -72,7 +70,6 @@ const SPEC = { plan: "nano-banana-2@fal", params: { prompt: "a lighthouse" } };
 
 const KNOWN_COST = { state: "known", usd: 0.039, source: "reported" } as const;
 const PENDING_LOOKUP = { state: "pending", lookup: { upstream: "fal", requestId: "req-9" } } as const;
-const FOUND_COST = { state: "known", usd: 0.041, source: "billing" } as const;
 const CLONE = { upstream: "fal", sourceSha256: "a".repeat(64), cloneId: "voice-1" };
 const RETIRED = { upstream: "fal", cloneId: "voice-0" };
 const WARNING = { code: "upstream_switched", from: "fal", to: "wavespeed" };
@@ -129,11 +126,8 @@ async function paramsFor(over: Partial<AigcParams> = {}): Promise<{ params: Aigc
 /** What the stand-in provider was handed. */
 interface ProviderSeen {
   generate: AigcGenerateInput[];
-  lookUp: AigcLookUpInput[];
   /** What each `storeOutput` call resolved with, in the order the provider made the calls. */
   stored: AigcStoredOutput[];
-  /** How many messages had been written when `lookUpCosts` was called. */
-  messagesAtLookUp: number | null;
 }
 
 type UpstreamOutput = { bytes: Uint8Array } | { url: string };
@@ -158,16 +152,14 @@ function byGrantOrder(outputs: UpstreamOutput[], grants: MiniToolJobOutput[]): [
  * @param options.outputs - The outputs the upstream made, in its order.
  * @param options.assign - How the outputs are paired with grants; #1564's order by default.
  * @param options.result - Fields of the result to override.
- * @param options.lookedUp - What the cost lookup finds, one per pending entry.
  * @returns The provider and what it saw.
  */
 function providerAnswering(options: {
   outputs?: UpstreamOutput[];
   assign?: (outputs: UpstreamOutput[], grants: MiniToolJobOutput[]) => [UpstreamOutput, MiniToolJobOutput][];
   result?: Partial<AigcGeneration>;
-  lookedUp?: unknown[];
 }): { provider: AigcProvider; seen: ProviderSeen } {
-  const seen: ProviderSeen = { generate: [], lookUp: [], stored: [], messagesAtLookUp: null };
+  const seen: ProviderSeen = { generate: [], stored: [] };
   const outputs = options.outputs ?? [{ bytes: head("png") }];
   const provider: AigcProvider = {
     generate: async (input) => {
@@ -197,11 +189,6 @@ function providerAnswering(options: {
         warnings: [],
         ...options.result,
       };
-    },
-    lookUpCosts: async (input) => {
-      seen.lookUp.push(input);
-      seen.messagesAtLookUp = announced.mock.calls.length;
-      return options.lookedUp ?? [];
     },
   };
   return { provider, seen };
@@ -249,23 +236,13 @@ describe("the provider's keys", () => {
     // the isolate's memory (acceptance 15).
     const wf = bindings();
     const { params, instanceId } = await paramsFor();
-    const { provider } = providerAnswering({ result: { pending: [PENDING_LOOKUP] }, lookedUp: [FOUND_COST] });
+    const { provider } = providerAnswering({ result: { pending: [PENDING_LOOKUP] } });
     const step = new FakeStep();
 
     await runAigc(wf.env, eventFor(params, instanceId), step as never, provider);
 
     expect(JSON.stringify([...step.results.values()])).not.toContain(PLAINTEXT_KEY);
     expect(JSON.stringify(messages())).not.toContain(PLAINTEXT_KEY);
-  });
-
-  it("hands the cost lookup the same opened keys", async () => {
-    const wf = bindings();
-    const { params, instanceId } = await paramsFor();
-    const { provider, seen } = providerAnswering({ result: { pending: [PENDING_LOOKUP] }, lookedUp: [FOUND_COST] });
-
-    await runAigc(wf.env, eventFor(params, instanceId), new FakeStep() as never, provider);
-
-    expect(seen.lookUp[0]?.keys).toEqual(KEYS);
   });
 });
 
@@ -564,15 +541,21 @@ describe("the result message", () => {
     });
   });
 
-  it("writes one message and does not look costs up when nothing is pending, returning that message body", async () => {
+  it("writes the result message alone, carrying the pending lookups, and returns it", async () => {
+    // Costs the upstream's answer did not carry are looked up by our worker
+    // service's cost wait, never on Cloudflare (design 4.7, 4.9).
     const wf = bindings();
     const { params, instanceId } = await paramsFor();
-    const { provider, seen } = providerAnswering({});
+    const { provider } = providerAnswering({ result: { costs: [KNOWN_COST], pending: [PENDING_LOOKUP] } });
+    const step = new FakeStep();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const output = await runAigc(wf.env, eventFor(params, instanceId), new FakeStep() as never, provider);
+    const output = await runAigc(wf.env, eventFor(params, instanceId), step as never, provider);
 
-    expect(seen.lookUp).toEqual([]);
+    expect(logged).not.toHaveBeenCalled();
     expect(messages()).toHaveLength(1);
+    expect(messages()[0]?.body).toMatchObject({ kind: "aigc_result", costs: [KNOWN_COST], pending: [PENDING_LOOKUP] });
+    expect(step.names().filter((name) => name.startsWith("announce"))).toEqual(["announce"]);
     expect(output).toEqual(messages()[0]?.body);
   });
 });
@@ -615,61 +598,6 @@ describe("provider strings longer than the message allows", () => {
     const body = messages()[0]?.body ?? {};
     expectCut(body);
     expect(completionMessageSchema.safeParse(body).success).toBe(true);
-  });
-
-  it("cuts the same fields in the cost message that follows", async () => {
-    const wf = bindings();
-    const { params, instanceId } = await paramsFor();
-    const { provider } = providerAnswering({ result: { pending: [PENDING_LOOKUP], ...long }, lookedUp: [FOUND_COST] });
-
-    await runAigc(wf.env, eventFor(params, instanceId), new FakeStep() as never, provider);
-
-    const cost = messages()[1]?.body ?? {};
-    expect(cost.kind).toBe("aigc_cost");
-    expectCut(cost);
-    expect(completionMessageSchema.safeParse(cost).success).toBe(true);
-  });
-});
-
-describe("the cost message", () => {
-  it("writes the result message first, then looks the pending costs up", async () => {
-    const wf = bindings();
-    const { params, instanceId } = await paramsFor();
-    const { provider, seen } = providerAnswering({ result: { pending: [PENDING_LOOKUP] }, lookedUp: [FOUND_COST] });
-
-    await runAigc(wf.env, eventFor(params, instanceId), new FakeStep() as never, provider);
-
-    expect(seen.messagesAtLookUp).toBe(1);
-    expect(seen.lookUp[0]?.pending).toEqual([PENDING_LOOKUP]);
-  });
-
-  it("writes an aigc_cost message carrying the whole result plus lookedUpCosts, keyed on instance id and kind", async () => {
-    const wf = bindings();
-    const { params, instanceId } = await paramsFor();
-    const { provider } = providerAnswering({
-      result: { pending: [PENDING_LOOKUP], clones: [CLONE], servedBy: "fal" },
-      lookedUp: [FOUND_COST],
-    });
-    const step = new FakeStep();
-
-    await runAigc(wf.env, eventFor(params, instanceId), step as never, provider);
-
-    expect(step.names().filter((name) => name.startsWith("announce"))).toEqual(["announce", "announce-2"]);
-    expect(messages().map((m) => m.body.kind)).toEqual(["aigc_result", "aigc_cost"]);
-    const { kind: _resultKind, ...result } = messages()[0]?.body ?? {};
-    expect(messages()[1]?.body).toMatchObject({ ...result, kind: "aigc_cost", lookedUpCosts: [FOUND_COST] });
-    expect(messages()[1]?.dedupeKey).toBe(`${instanceId}:aigc_cost`);
-  });
-
-  it("returns the cost message body, the last one written", async () => {
-    const wf = bindings();
-    const { params, instanceId } = await paramsFor();
-    const { provider } = providerAnswering({ result: { pending: [PENDING_LOOKUP] }, lookedUp: [FOUND_COST] });
-
-    const output = await runAigc(wf.env, eventFor(params, instanceId), new FakeStep() as never, provider);
-
-    expect(output).toEqual(messages().at(-1)?.body);
-    expect(output).toMatchObject({ kind: "aigc_cost" });
   });
 });
 

@@ -5,13 +5,13 @@
  * The ai_ instance: one AIGC run on Cloudflare (#1532 design 4.6, 4.7, 4.9).
  *
  * The generation steps (submit, wait for the callback or check, read the
- * result once, switch upstreams, look the costs up) are `@breatic/provider`'s.
- * What is this Worker's: opening the sealed keys in memory, the callback
- * address, the storage function that writes output i into grant i and
- * measures it, and the two messages: the result, and with pending costs the
- * cost message carrying the whole result plus what each lookup found. `run`
- * returns the last message body, which Workflows keeps as the output the
- * task reads when it wakes on its timer.
+ * result once, switch upstreams) are `@breatic/provider`'s. What is this
+ * Worker's: opening the sealed keys in memory, the callback address, the
+ * storage function that writes output i into grant i and measures it, and the
+ * result message. Costs are not looked up here: the message carries the costs
+ * the upstream's answer held and the `pending` lookups, which our worker
+ * service's cost wait looks up. `run` returns the message body, which
+ * Workflows keeps as the output the task reads when it wakes on its timer.
  */
 
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
@@ -113,20 +113,14 @@ export interface AigcGenerateInput {
   storeOutput(output: AigcOutput, grant: MiniToolJobOutput): Promise<AigcStoredOutput>;
 }
 
-/** What the provider's cost lookup is given. */
-export interface AigcLookUpInput {
-  step: WorkflowStep;
-  spec: unknown;
-  keys: ProviderKeyEntry[];
-  pending: unknown[];
-  deadlineAt: number;
-}
-
-/** The provider's side of an ai_ run. */
+/**
+ * The provider's side of an ai_ run. A step that calls the vendor is not
+ * retried by the platform (`retries.limit` 0): provider's transport sends each
+ * call three times, and a call that still fails comes back as a failed result
+ * (design 4.6, 4.9).
+ */
 export interface AigcProvider {
   generate(input: AigcGenerateInput): Promise<AigcGeneration>;
-  /** The `Cost` found for each pending lookup, in dollars. */
-  lookUpCosts(input: AigcLookUpInput): Promise<unknown[]>;
 }
 
 /** How large one written part is, as the mini-tool outputs write theirs. */
@@ -242,9 +236,10 @@ function resultBody(params: AigcParams, instanceId: string, generation: AigcGene
  * @param event - The instance's params and id.
  * @param step - The step API.
  * @param provider - The provider's side of the run.
- * @returns The last message body written.
+ * @returns The result message body.
  * @throws {Error} When the generation fails past the provider's retries, or a
- *   message cannot be written, so the instance errors and its task restarts it.
+ *   message cannot be written, so the instance errors and its task, reading
+ *   that, settles as failed.
  */
 export async function runAigc(
   env: Env,
@@ -273,11 +268,10 @@ export async function runAigc(
     await announceStep(step, env, { instanceId, body: failed, ...retention(params) });
     return failed;
   }
-  const keys = opened.entries;
   const generation = await provider.generate({
     step,
     spec: params.spec,
-    keys,
+    keys: opened.entries,
     callbackUrl: await callbackUrlFor(env, instanceId, params),
     deadlineAt: params.deadlineAt,
     grants: params.grants,
@@ -285,25 +279,7 @@ export async function runAigc(
   });
   const result = resultBody(params, instanceId, generation);
   await announceStep(step, env, { instanceId, body: result, ...retention(params) });
-  if (generation.pending.length === 0) return result;
-
-  let lookedUpCosts: unknown[];
-  try {
-    lookedUpCosts = await provider.lookUpCosts({
-      step,
-      spec: params.spec,
-      keys,
-      pending: generation.pending,
-      deadlineAt: params.deadlineAt,
-    });
-  } catch (err) {
-    // The task settles the known part as missing at its window's end (design 4.7).
-    noteFailure("ingest_aigc_cost_lookup_failed", { instanceId }, err);
-    return result;
-  }
-  const cost: MessageBody = { ...result, kind: "aigc_cost", lookedUpCosts };
-  await announceStep(step, env, { instanceId, body: cost, suffix: "-2", ...retention(params) });
-  return cost;
+  return result;
 }
 
 /**
@@ -327,7 +303,6 @@ const providerNotShipped: AigcProvider = {
       retiredClones: [],
       warnings: [],
     }),
-  lookUpCosts: () => Promise.resolve([]),
 };
 
 /** The ai_ Workflow class wrangler binds as `AIGC_WORKFLOW`. */
@@ -336,7 +311,7 @@ export class AigcWorkflow extends WorkflowEntrypoint<Env, AigcParams> {
    * Run one instance.
    * @param event - Its params and id.
    * @param step - The step API.
-   * @returns The last message body.
+   * @returns The result message body.
    */
   async run(event: Readonly<WorkflowEvent<AigcParams>>, step: WorkflowStep): Promise<MessageBody> {
     return runAigc(this.env, event, step, providerNotShipped);
