@@ -8,10 +8,9 @@
  * Object's completion message wakes it. Between the submit and that message the task sleeps as a remote wait until
  * its final check: `final_check_lead_ms` before the container path's deadline, which includes the grace for the last
  * report (`deadlineAt + 2 × poll_interval_ms`). Woken, it reads the report once; a job still running at or after
- * the final check is rechecked every poll interval. A container that refused to start (503) sends no message, so
- * that wait is local and comes back after one poll interval. A read or a submit that fails otherwise was sent three
- * times by the transport already, so the run fails at once (`ContainerJobFailed`, which settles without a queue
- * retry), calling once. The submit carries `completion_retention_ms`, so the
+ * the final check is rechecked every poll interval. A read or a submit that fails, or that the Worker still answers
+ * 503 to (the container refused to start), was sent three times by the transport already, so the run fails at once
+ * (`ContainerJobFailed`, which settles without a queue retry), calling once. The submit carries `completion_retention_ms`, so the
  * job's messages expire in the outbox like every other source's when nobody acknowledges them (design 4.1).
  */
 
@@ -151,13 +150,13 @@ describe("a container mini-tool waiting on its job", () => {
     await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toMatchObject({ resumeAt: FINAL_CHECK + POLL });
   });
 
-  // No message comes for a container that never started: the task tries again after one poll interval.
-  it("waits locally one poll interval when the container refused to start", async () => {
+  // The transport already resent the submit; a container that still refused to start fails the run.
+  it("fails the run at once when the container refused to start, submitting once", async () => {
     h.readMiniToolJob.mockResolvedValueOnce(null);
-    h.submitMiniToolJob.mockRejectedValueOnce(new UploadHttpError(503, null));
-    const now = h.now.value;
+    h.submitMiniToolJob.mockRejectedValue(new UploadHttpError(503, null));
 
-    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toMatchObject({ resumeAt: now + POLL });
+    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toEqual(new ContainerJobFailed("internal"));
+    expect(h.submitMiniToolJob).toHaveBeenCalledOnce();
   });
 
   it("fails the run at once when the report read fails, reading once", async () => {
@@ -168,7 +167,7 @@ describe("a container mini-tool waiting on its job", () => {
     expect(h.readMiniToolJob).toHaveBeenCalledOnce();
   });
 
-  it("fails the run at once when the submit fails with anything but 503, submitting once", async () => {
+  it("fails the run at once when the submit fails, submitting once", async () => {
     h.readMiniToolJob.mockResolvedValueOnce(null);
     h.submitMiniToolJob.mockRejectedValue(new UploadHttpError(502, null));
 

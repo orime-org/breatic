@@ -281,18 +281,13 @@ describe("runContainerJob", () => {
     expect(h.submitMiniToolJob).not.toHaveBeenCalled();
   });
 
-  it("submits again on the next pickup when the container could not start", async () => {
-    h.readMiniToolJob
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ state: "done", outputs: [MEASURED], usage: USAGE });
-    h.submitMiniToolJob.mockRejectedValueOnce(new UploadHttpError(503, null)).mockResolvedValueOnce({ state: "starting" });
+  // The transport already resent the submit three times; the run fails and the user starts it again.
+  it("fails the run when the container could not start, submitting once and never again", async () => {
+    h.readMiniToolJob.mockResolvedValueOnce(null);
+    h.submitMiniToolJob.mockRejectedValueOnce(new UploadHttpError(503, null));
 
-    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toBeInstanceOf(StillRunning);
-    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toBeInstanceOf(StillRunning);
-    await runContainerJob(CUT, "cut", INPUT);
-
-    expect(h.submitMiniToolJob).toHaveBeenCalledTimes(2);
+    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toEqual(new ContainerJobFailed("internal"));
+    expect(h.submitMiniToolJob).toHaveBeenCalledOnce();
   });
 
   it("charges nothing for a failed job, and still writes its usage row", async () => {
@@ -329,15 +324,7 @@ describe("runContainerJob", () => {
     expect(h.readMiniToolJob).toHaveBeenCalledTimes(1);
   });
 
-  it("ends as the deadline's when the container refused to start on every pickup until past the grace", async () => {
-    h.steps[0]!.output = { jobId: "task:t1", containerClass: "Std1", deadlineAt: h.now.value - 10_000, outputs: [OUT] };
-    h.readMiniToolJob.mockResolvedValueOnce(null);
-    h.submitMiniToolJob.mockRejectedValueOnce(new UploadHttpError(503, null));
-
-    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toBeInstanceOf(DeadlinePassed);
-  });
-
-  it("fails the run at once when submitting fails for a reason other than the container not starting", async () => {
+  it("fails the run at once when submitting fails for any other reason", async () => {
     h.readMiniToolJob.mockResolvedValueOnce(null);
     h.submitMiniToolJob.mockRejectedValueOnce(new UploadHttpError(400, null));
 

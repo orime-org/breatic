@@ -142,15 +142,14 @@ async function jobFor(spec: MiniToolSpec, op: ContainerOp, input: ContainerRunIn
 
 /**
  * Read the job once, submitting it when its class holds none. A read or a
- * submit that fails was sent three times by the transport already, so the run
- * fails now and spends none of the queue's attempts; a 503 to the submit is
- * the container's answer that it refused to start, and the run waits locally.
+ * submit that fails, a 503 to the submit (the container refused to start)
+ * included, was sent three times by the transport already, so the run fails
+ * now and spends none of the queue's attempts; the user starts it again.
  * @param op - The operation.
  * @param input - The run.
  * @param job - The job.
  * @returns The report of a job that ended.
- * @throws {StillRunning} When the job is still going: a remote wait until the
- *   final check, or a local one when the container refused to start.
+ * @throws {StillRunning} When the job is still going, until the final check.
  * @throws {DeadlinePassed} When the deadline has passed with the job still going.
  * @throws {ContainerJobFailed} When a call to the ingest Worker failed.
  */
@@ -183,15 +182,9 @@ async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJo
         retentionMs: getWorkerConfig().completion_retention_ms,
       }, bound);
     } catch (err) {
-      if (!(err instanceof UploadHttpError && err.status === 503)) {
-        logger.error({ err, taskId: input.taskId, jobId: job.jobId }, "mini_tool_job_submit_failed");
-        throw new ContainerJobFailed("internal");
-      }
-      // The container could not start and writes no message; the next
-      // pickup submits again.
-      logger.warn({ taskId: input.taskId, jobId: job.jobId }, "mini_tool_container_start_refused");
-      assertBeforeDeadline(endsAt);
-      throw new StillRunning(resumeAtFor("local", endsAt, Date.now()));
+      const refused = err instanceof UploadHttpError && err.status === 503;
+      logger.error({ err, taskId: input.taskId, jobId: job.jobId }, refused ? "mini_tool_container_start_refused" : "mini_tool_job_submit_failed");
+      throw new ContainerJobFailed("internal");
     }
   }
   if (report.state === "done" || report.state === "failed") return report;
