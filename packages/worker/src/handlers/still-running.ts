@@ -12,14 +12,6 @@
  */
 
 /**
- * What a wait is on (#1532 design 4.4): remote work that writes a completion
- * message (a container, an instance, a read request), which sleeps until its
- * final check; or a local resource (a refused container start, a full reading
- * place), which comes back after `poll_interval`.
- */
-export type WaitKind = "remote" | "local";
-
-/**
  * This pickup cannot finish its work yet — the upstream work is still going,
  * the question about it got no usable answer, or no reading place was free:
  * the run goes back to the queue and comes back at `resumeAt`, spending none

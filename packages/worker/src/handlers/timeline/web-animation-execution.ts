@@ -561,7 +561,7 @@ async function cancelling(pickup: Pickup): Promise<void> {
   if (answer.kind === "report" && ended(answer.report)) return settleCancelled(answer.report);
   if (Date.now() >= pickup.endsAt) return expire(pickup, answer.kind === "report" ? answer.report : null);
   // The Durable Object writes a message when the job ends.
-  throw new StillRunning(resumeAtFor("remote", pickup.endsAt, Date.now()));
+  throw new StillRunning(resumeAtFor(pickup.endsAt, Date.now()));
 }
 
 /**
@@ -621,7 +621,7 @@ async function running(pickup: Pickup): Promise<void> {
   // The user may have cancelled since this pickup read the row; a cancelling row then reads its job's ending now.
   const current = await timelineExecutionRepo.findById(pickup.row.id);
   if (current?.status === "cancelling") return cancelling({ ...pickup, row: current });
-  throw new StillRunning(resumeAtFor("remote", endsAt, Date.now()));
+  throw new StillRunning(resumeAtFor(endsAt, Date.now()));
 }
 
 /**

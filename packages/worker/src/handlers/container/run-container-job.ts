@@ -192,7 +192,7 @@ async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJo
   // its report to land. A job still going after that ran out of time, which
   // settles as expired like any other task (inner#1367).
   assertBeforeDeadline(endsAt);
-  throw new StillRunning(resumeAtFor("remote", endsAt, Date.now()));
+  throw new StillRunning(resumeAtFor(endsAt, Date.now()));
 }
 
 /**

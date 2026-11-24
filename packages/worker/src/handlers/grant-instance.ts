@@ -103,7 +103,7 @@ async function createThenSleep(job: Job, token: string | undefined, instance: Gr
     logger.error({ err, key: storageKey, prefix: instance.prefix }, "grant_instance_create_failed");
     return voidGrant(storageKey, await workflowInstanceId(instance.prefix, storageKey));
   }
-  return await sleepUntil(job, resumeAtFor("remote", deadlineAt, now), token);
+  return await sleepUntil(job, resumeAtFor(deadlineAt, now), token);
 }
 
 /**

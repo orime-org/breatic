@@ -2077,7 +2077,7 @@ async function startInstance(pickup: CloudPickup, instanceId: string, grants: Mi
     logger.error({ err, taskId: job.data.taskId, instanceId }, "ai_instance_create_failed");
     return { kind: "failed", instanceId, grants };
   }
-  throw new StillRunning(resumeAtFor("remote", deadlineAt, now));
+  throw new StillRunning(resumeAtFor(deadlineAt, now));
 }
 
 /**
@@ -2150,7 +2150,7 @@ async function stepOnCloudflare(pickup: CloudPickup): Promise<CloudStep> {
     logger.error({ taskId, instanceId }, "ai_instance_errored");
     return { kind: "failed", instanceId, grants };
   }
-  throw new StillRunning(resumeAtFor("remote", deadlineAt, now));
+  throw new StillRunning(resumeAtFor(deadlineAt, now));
 }
 
 /**
@@ -2533,7 +2533,7 @@ export async function runUnderstand(
       if (progress.kind === "pending") {
         // The Durable Object writes a completion message on every segment
         // change, stop and ending, which wakes the job sooner.
-        throw new StillRunning(resumeAtFor("remote", deadlineAt, Date.now()));
+        throw new StillRunning(resumeAtFor(deadlineAt, Date.now()));
       }
       const durableOperation = await openLongMediaBatchOperation({
         actorUserId: execution.actorUserId,
