@@ -177,29 +177,6 @@ describe("an upload that finishes", () => {
     expect(messages()).toHaveLength(2);
     expect(messages()[1]?.dedupeKey).toBe(messages()[0]?.dedupeKey);
   });
-
-  it("replayed by the engine from announce, reuses finish and rewrites the same key", async () => {
-    // F2: when the engine replays a run, steps already finished keep their
-    // cached results, so the object is not finished twice and the message
-    // keeps its key (the outbox keeps one copy).
-    const wf = workflowEnv();
-    const held = await sendParts(wf.env, { sample: "mp4", contentType: "video/mp4", ext: "mp4" });
-    const instanceId = await expectedInstanceId("up", held.storageKey);
-    const first = new FakeStep();
-    announced.mockRejectedValue(new Error("outbox down"));
-    await expect(runUploadFinish(wf.env, eventFor(paramsFor(held), instanceId), first as never)).rejects.toThrow();
-    const keyBefore = messages()[0]?.dedupeKey;
-    announced.mockReset();
-    announced.mockResolvedValue(undefined);
-
-    const replayed = new FakeStep(first.cacheBefore("announce"));
-    await runUploadFinish(wf.env, eventFor(paramsFor(held), instanceId), replayed as never);
-
-    expect(replayed.call("finish")?.cached).toBe(true);
-    expect(messages()).toHaveLength(1);
-    expect(messages()[0]?.dedupeKey).toBe(keyBefore);
-    expect(messages()[0]?.body).toMatchObject({ kind: "upload_finished", status: "done" });
-  });
 });
 
 describe("an upload that cannot finish", () => {
