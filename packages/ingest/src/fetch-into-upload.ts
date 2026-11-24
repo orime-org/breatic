@@ -13,6 +13,7 @@
  */
 
 import {
+  httpRequest,
   isUploadableMediaType,
   reduceMediaType,
   type IngestFailureCode,
@@ -75,7 +76,9 @@ export async function pullIntoUpload(env: Env, ticket: UploadTicketPayload, sour
   // failures are the user's to act on and are logged without being reported.
   const fromUser = { userInput: ticket.typeFromSource === true };
 
-  const upstream = await fetch(source, { headers: { "user-agent": SOURCE_USER_AGENT } }).catch(
+  // The transport's three sends are this read's one retry layer; the ft_ step
+  // around it is not retried.
+  const upstream = await httpRequest(source, { headers: { "user-agent": SOURCE_USER_AGENT } }, { replaySafe: true }).catch(
     noted("ingest_source_unreachable", { storageKey }, fromUser),
   );
   if (upstream === null || !upstream.ok || upstream.body === null) {

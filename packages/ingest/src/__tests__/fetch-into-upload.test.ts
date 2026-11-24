@@ -30,7 +30,7 @@ import { SOURCE_USER_AGENT } from "@ingest/source-request.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 import { head, type Sample } from "./helpers/encoder-heads.js";
 import { containerAnswering } from "./helpers/stand-in-container.js";
-import { answerWith, assertAllAnswered, stubFetch } from "./helpers/fetch-stub.js";
+import { answer, answerWith, assertAllAnswered, stubFetch } from "./helpers/fetch-stub.js";
 
 const PART_SIZE = 5 * 1024 * 1024;
 const SOURCE_ORIGIN = "https://provider.test.example";
@@ -304,6 +304,40 @@ describe("pulling a link — the transfer", () => {
 
     const { outcome, storageKey } = await pull();
 
+    expect(outcome).toMatchObject({ ok: false, code: "source_unreachable", status: 502 });
+    expect(await env.BUCKET.head(storageKey)).toBeNull();
+  });
+});
+
+// The source read has one retry layer, the transport's three sends; the
+// Workflow step around it is not retried (workflows/fetch-workflow.ts).
+describe("pulling a link — a source that answers a server error", () => {
+  it("asks again and stores what the source served the second time", async () => {
+    const served = pattern(1024);
+    expectSource(503, new Uint8Array(0));
+    expectSource(200, served);
+
+    const { outcome } = await pull();
+
+    expect(measured(outcome).sizeBytes).toBe(served.byteLength);
+  });
+
+  it("sends at most three times to a source that keeps failing, then names it unreachable", async () => {
+    // A path of its own: the answer persists, so it must not catch another case's request.
+    const path = "/results/always-busy.png";
+    let sends = 0;
+    answer(
+      { origin: SOURCE_ORIGIN, path, method: "GET" },
+      () => {
+        sends += 1;
+        return new Response(null, { status: 503 });
+      },
+      { persist: true },
+    );
+
+    const { outcome, storageKey } = await pull({}, `${SOURCE_ORIGIN}${path}`);
+
+    expect(sends).toBe(3);
     expect(outcome).toMatchObject({ ok: false, code: "source_unreachable", status: 502 });
     expect(await env.BUCKET.head(storageKey)).toBeNull();
   });

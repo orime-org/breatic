@@ -19,6 +19,7 @@ import { NonRetryableError } from "cloudflare:workflows";
 
 import {
   COMPLETION_TEXT_LIMITS,
+  httpRequest,
   openProviderKeys,
   workflowInstanceId,
   type CompletionWaiter,
@@ -103,7 +104,10 @@ export interface AigcGenerateInput {
   callbackUrl: string | null;
   deadlineAt: number;
   grants: MiniToolJobOutput[];
-  /** Write one output into one grant and return its storage report. */
+  /**
+   * Write one output into one grant and return its storage report. A link
+   * output is read with the transport's three sends.
+   */
   storeOutput(output: AigcOutput, grant: MiniToolJobOutput): Promise<AigcStoredOutput>;
 }
 
@@ -151,7 +155,7 @@ async function storeOutput(env: Env, output: AigcOutput, grant: MiniToolJobOutpu
   if ("bytes" in output) {
     body = new Response(output.bytes).body as ReadableStream<Uint8Array>;
   } else {
-    const source = await fetch(output.url, { headers: { "user-agent": SOURCE_USER_AGENT } });
+    const source = await httpRequest(output.url, { headers: { "user-agent": SOURCE_USER_AGENT } }, { replaySafe: true });
     if (!source.ok || source.body === null) throw new Error(`source_unreachable: the output link answered ${source.status}`);
     body = source.body;
   }

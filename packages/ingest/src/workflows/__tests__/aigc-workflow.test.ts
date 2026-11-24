@@ -398,6 +398,26 @@ describe("storeOutput", () => {
     expect(await env.BUCKET.head(grants[0]?.storageKey ?? "")).not.toBeNull();
   });
 
+  it("asks a link that answered a server error again and stores what it served the second time", async () => {
+    const wf = bindings();
+    const grants = [grant()];
+    const { params, instanceId } = await paramsFor({ grants });
+    const bytes = head("png");
+    const sends = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(bytes, { status: 200, headers: { "content-type": "image/png" } }));
+    const { provider, seen } = providerAnswering({ outputs: [{ url: "https://cdn.provider.test.example/out.png" }] });
+    const step = new FakeStep();
+
+    await runAigc(wf.env, eventFor(params, instanceId), step as never, provider);
+
+    expect(sends).toHaveBeenCalledTimes(2);
+    // The second send is the transport's; the step that stores the output ran once.
+    expect(step.calls.find((call) => call.name === "store-output-0")?.attempts).toBe(1);
+    expect(seen.stored[0]).toMatchObject({ storageKey: grants[0]?.storageKey, sizeBytes: bytes.byteLength });
+  });
+
   it("starts pk_ for an audio output once its bytes are stored", async () => {
     const wf = bindings(SOUND);
     const audio = grant("mp3", "audio/mpeg");
