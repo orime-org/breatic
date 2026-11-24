@@ -42,9 +42,11 @@ afterEach(() => {
   logged.mockRestore();
 });
 
-/** The provider cannot be reached at all. */
+/** The provider cannot be reached at all, on any of the transport's three sends. */
 function sourceUnreachable(): void {
-  failWith({ origin: SOURCE_ORIGIN, path: SOURCE_PATH, method: "GET" }, new Error("connection reset"));
+  for (let send = 0; send < 3; send += 1) {
+    failWith({ origin: SOURCE_ORIGIN, path: SOURCE_PATH, method: "GET" }, new Error("connection reset"));
+  }
 }
 
 /** The provider answers that the link is gone. */
