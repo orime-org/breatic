@@ -261,9 +261,53 @@ describe("a generation that finishes before its upstream billed it", () => {
     // The wait now says the result was delivered, so a later pickup does not deliver it again.
     expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ delivered: true }) }));
   });
+
+  it("writes on the wait when its first lookup is due, the time it sleeps until", async () => {
+    await expect(runTask(jobOf(0, resultMessage(known)), "lock-token")).rejects.toBeInstanceOf(DelayedError);
+
+    expect(h.updateCostWait).toHaveBeenLastCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 0, nextAt: NOW + 1_000 }) }));
+    expect(h.moveToDelayed).toHaveBeenCalledWith(NOW + 1_000, "lock-token");
+  });
 });
 
 describe("a pickup of a task waiting on its cost", () => {
+  // The pull loop hands a redelivered result message to the sleeping job and promotes it. The message changes nothing
+  // the wait knows: the job drops it and sleeps again until the lookup it was due for, spending no lookup.
+  it("sleeps again until its next lookup when a redelivered result message wakes it early, looking nothing up", async () => {
+    h.getByIdInternal.mockResolvedValue(waitingRow({ attempts: 1, nextAt: NOW + 2_000 }));
+    const job = jobOf(0, resultMessage([{ state: "known", usd: 0.125, source: "reported" }]));
+
+    await expect(runTask(job, "lock-token")).rejects.toBeInstanceOf(DelayedError);
+
+    expect(h.lookup).not.toHaveBeenCalled();
+    expect(h.updateCostWait).not.toHaveBeenCalled();
+    expect(h.markBilledAndCharge).not.toHaveBeenCalled();
+    expect(h.moveToDelayed).toHaveBeenCalledExactlyOnceWith(NOW + 2_000, "lock-token");
+    expect(job.updateData).toHaveBeenCalledWith(expect.not.objectContaining({ callbackMessage: expect.anything() }));
+  });
+
+  it("looks up a wait written before it kept its next lookup time, as before, dropping the message that woke it", async () => {
+    h.getByIdInternal.mockResolvedValue(waitingRow());
+    h.lookup.mockResolvedValue({ state: "pending", lookup: LOOKUP });
+    const job = jobOf(0, resultMessage([{ state: "known", usd: 0.125, source: "reported" }]));
+
+    await expect(runTask(job, "lock-token")).rejects.toBeInstanceOf(DelayedError);
+
+    expect(h.lookup).toHaveBeenCalledOnce();
+    expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 1 }) }));
+    expect(job.updateData).toHaveBeenCalledWith(expect.not.objectContaining({ callbackMessage: expect.anything() }));
+  });
+
+  it("looks the cost up when its next lookup is due, even when a message woke it", async () => {
+    h.getByIdInternal.mockResolvedValue(waitingRow({ attempts: 1, nextAt: NOW }));
+    h.lookup.mockResolvedValue({ state: "pending", lookup: LOOKUP });
+
+    await expect(runTask(jobOf(0, resultMessage([])), "lock-token")).rejects.toBeInstanceOf(DelayedError);
+
+    expect(h.lookup).toHaveBeenCalledOnce();
+    expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 2, nextAt: NOW + 4_000 }) }));
+  });
+
   it("comes back later when the lookup finds nothing yet, delivering and billing nothing", async () => {
     h.getByIdInternal.mockResolvedValue(waitingRow());
     h.lookup.mockResolvedValue({ state: "pending", lookup: LOOKUP });
@@ -271,7 +315,7 @@ describe("a pickup of a task waiting on its cost", () => {
     await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);
 
     expect(h.lookup).toHaveBeenCalledWith(LOOKUP, { lastAttempt: false });
-    expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 1 }) }));
+    expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 1, nextAt: NOW + 2_000 }) }));
     expect(h.moveToDelayed).toHaveBeenCalledWith(NOW + 2_000, "lock-token");
     expect(h.extendHold).toHaveBeenCalledWith("task-1", new Date(NOW + 7_000 + 4_000));
     expect(h.launchSpecFor).not.toHaveBeenCalled();

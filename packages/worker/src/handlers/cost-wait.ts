@@ -6,7 +6,7 @@
  * waits for the bill: the credits stay held, the task's own job comes back to look the cost up after the first
  * delay, then after twice the last one, the configured number of times, and the task is billed on what was found.
  * The wait is written on the task's result as `costWait` (what is known, how many lookups ran, who served the run,
- * when the window ends) beside `pendingCosts` (each lookup and what it found).
+ * when the window ends, when the next lookup is due) beside `pendingCosts` (each lookup and what it found).
  */
 
 import { env, getNodeTaskConfig, logger } from "@breatic/core";
@@ -28,6 +28,11 @@ export interface CostWait {
   windowEndsAt: number;
   /** Whether the result reached its nodes, its 3D row and the feed. */
   delivered?: boolean;
+  /**
+   * When the task's job sleeps until for its next lookup, in epoch milliseconds; a message that wakes it sooner sends
+   * it back to sleep. Absent on a wait written before it was kept.
+   */
+  nextAt?: number;
 }
 
 /** How a reading's call is recorded once its cost is looked up: the task's feature and the model it called. */
@@ -133,7 +138,7 @@ export function lastLookup(wait: CostWait, now: number): boolean {
 export function costWaitOf(result: unknown): { wait: CostWait; pending: WaitingCost[] } | null {
   if (typeof result !== "object" || result === null || !("costWait" in result)) return null;
   const { costWait, pendingCosts } = result as { costWait: Partial<CostWait> | null; pendingCosts?: unknown };
-  const { credits, attempts, servedBy, windowEndsAt, delivered } = costWait ?? {};
+  const { credits, attempts, servedBy, windowEndsAt, delivered, nextAt } = costWait ?? {};
   if (typeof credits !== "number" || typeof attempts !== "number" || typeof servedBy !== "string" || typeof windowEndsAt !== "number") {
     throw new Error("A task's costWait is not one the completion wrote");
   }
@@ -146,7 +151,15 @@ export function costWaitOf(result: unknown): { wait: CostWait; pending: WaitingC
       ...(entry.recordAs === undefined ? {} : { recordAs: entry.recordAs }),
     });
   }
-  return { wait: { credits, attempts, servedBy, windowEndsAt, ...(delivered === true && { delivered }) }, pending };
+  const wait: CostWait = {
+    credits,
+    attempts,
+    servedBy,
+    windowEndsAt,
+    ...(delivered === true && { delivered }),
+    ...(typeof nextAt === "number" && { nextAt }),
+  };
+  return { wait, pending };
 }
 
 /**

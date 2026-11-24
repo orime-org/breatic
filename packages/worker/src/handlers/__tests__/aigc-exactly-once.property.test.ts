@@ -9,7 +9,8 @@
  * finished job delivered again. Whatever happens, the output grant is opened once, one instance is started, only the
  * grant's key is ever registered, the task is charged once (the known dollars plus what the worker's own lookup
  * found, or the known part alone when the lookups ran out), the node never sees anything but a done result, and once
- * the message is delivered the task always finishes.
+ * the message is delivered the task always finishes. A result message delivered again while the task waits on its cost,
+ * before its next lookup is due, changes neither the lookups made, the wait's attempt count nor the charge.
  *
  * The task row, the ingest Worker's instance and the registration are fakes that keep state the way the repository's
  * compare-and-set writes, the Workflows instance and the idempotent registration do. No real Redis / DB.
@@ -332,6 +333,26 @@ function wake(queued: QueuedJob, message: Record<string, unknown>): boolean {
   return true;
 }
 
+/**
+ * The task's cost wait, as its row carries it.
+ * @param result - The row's result.
+ * @returns The wait, or null when the task is not waiting on its cost.
+ */
+function costWaitOf(result: Record<string, unknown> | null): { attempts: number; nextAt?: number } | null {
+  const wait = result?.costWait as { attempts: number; nextAt?: number } | undefined;
+  return wait === undefined || h.state.row.billedAt !== null ? null : wait;
+}
+
+/**
+ * What a pickup woken now must leave as it is: the task waits on its cost and its next lookup is not due yet.
+ * @returns The lookups, charges and attempts so far, or null when the pickup may look the cost up.
+ */
+function earlyInWait(): { lookups: number; charges: number; attempts: number } | null {
+  const wait = costWaitOf(h.state.row.result);
+  if (wait === null || wait.nextAt === undefined || h.state.now >= wait.nextAt) return null;
+  return { lookups: h.state.lookups, charges: h.state.charges.length, attempts: wait.attempts };
+}
+
 const usd = fc.integer({ min: 0, max: 3_000 }).map((micro) => micro / 1_000_000);
 const op: fc.Arbitrary<Op> = fc.oneof(
   fc.constant<Op>({ kind: "advance" }),
@@ -402,14 +423,25 @@ describe("a model run on Cloudflare, however its messages arrive", () => {
               const message = step.message === "stale"
                 ? written === null ? null : { ...written, source: `ai_${"0".repeat(40)}` }
                 : h.state.messages[step.message];
-              if (message !== null && wake(queued, message)) await pickUp(queued);
+              if (message !== null && wake(queued, message)) {
+                const before = earlyInWait();
+                await pickUp(queued);
+                // Woken before its next lookup: nothing about the wait or the charge moved.
+                if (before !== null) {
+                  expect(h.state.lookups).toBe(before.lookups);
+                  expect(h.state.charges).toHaveLength(before.charges);
+                  expect(costWaitOf(h.state.row.result)?.attempts).toBe(before.attempts);
+                }
+              }
             }
           }
-          // Drain: the instance finishes, its message is delivered, and the timer runs out the job.
+          // Drain: the instance finishes, its message is delivered once, and the timer runs out the job.
+          let drainDelivered = false;
           for (let round = 0; round < 40 && queued.state !== "completed" && queued.state !== "failed"; round += 1) {
             advance(pending, known);
             const last = h.state.messages.result;
-            if (last !== null && wake(queued, last)) {
+            if (!drainDelivered && last !== null && wake(queued, last)) {
+              drainDelivered = true;
               await pickUp(queued);
               continue;
             }

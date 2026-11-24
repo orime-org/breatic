@@ -515,6 +515,12 @@ async function runTaskBody(
   // Completed and delivered, waiting on its upstream's bill (inner#1743).
   const waiting = existing === null ? null : costWaitOf(existing.result);
   if (existing !== null && waiting !== null) {
+    if (job.data.callbackMessage !== undefined) {
+      await clearMessage(job);
+      // A result message delivered again woke the job before its next lookup; it changes nothing the wait knows.
+      const { nextAt } = waiting.wait;
+      if (nextAt !== undefined && Date.now() < nextAt) return await comeBackFor(job, token, taskId, nextAt, existing.result ?? {});
+    }
     const pickup = { job, token, runEnd, taskType, result: existing.result ?? {}, durationMs: existing.durationMs ?? undefined, ...waiting };
     return await settleCostWait(pickup);
   }
@@ -834,10 +840,11 @@ async function finishProduced(produced: ProducedRun): Promise<Record<string, unk
     if (wasFirst) await reportFirstGeneration({ taskId, taskType, userId, projectId });
     await deliver(runEnd, taskType, { ...delivery, billingPending: true });
     const delivered: CostWait = { ...wait, delivered: true };
-    await taskRepo.updateCostWait(taskId, { ...waitingResult, costWait: delivered });
+    const nextAt = nextLookupAt(delivered, now);
+    await taskRepo.updateCostWait(taskId, { ...waitingResult, costWait: { ...delivered, nextAt } });
     logger.info({ taskId, taskType, credits: creditsUsed, pending: run.pending.length, provider: servedBy }, "task_completed_waiting_on_cost");
     await produced.afterCommit?.();
-    return await comeBackFor(job, token, taskId, nextLookupAt(delivered, now), waitingResult);
+    return await comeBackFor(job, token, taskId, nextAt, waitingResult);
   }
 
   // ─── Stage 3: Complete the task and record its charge, in one commit ──
@@ -1058,10 +1065,11 @@ async function settleCostWait(pickup: CostWaitPickup): Promise<Record<string, un
   const last = lastLookup(wait, now);
   const pending = await lookUp(pickup.pending, last);
   if (!last && pending.some(unanswered)) {
-    const next = { ...wait, attempts: wait.attempts + 1 };
-    const updated = { ...result, costWait: next, pendingCosts: pending };
+    const attempted = { ...wait, attempts: wait.attempts + 1 };
+    const nextAt = nextLookupAt(attempted, now);
+    const updated = { ...result, costWait: { ...attempted, nextAt }, pendingCosts: pending };
     await taskRepo.updateCostWait(taskId, updated);
-    return await comeBackFor(job, token, taskId, nextLookupAt(next, now), updated);
+    return await comeBackFor(job, token, taskId, nextAt, updated);
   }
   const final = { ...result, costWait: { ...wait, attempts: wait.attempts + 1 }, pendingCosts: pending };
   await taskRepo.updateCostWait(taskId, final);
