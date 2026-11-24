@@ -47,7 +47,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   getRedis: () => ({}),
   logger: h.log,
   env: { INGEST_BASE_URL: "https://ingest.test", INGEST_SHARED_SECRET: "shared-secret" },
-  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, final_check_lead_ms: 30_000, cost_wait_grace_ms: 120_000 }),
+  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, final_check_lead_ms: 30_000 }),
   getWorkerConfig: () => ({ poll_interval: 3_000 }),
 }));
 vi.mock("@breatic/shared", async (importOriginal) => ({

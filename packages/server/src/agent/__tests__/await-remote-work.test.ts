@@ -22,7 +22,7 @@ const LEAD = 300_000;
 const POLL = 3_000;
 
 vi.mock("@breatic/core", () => ({
-  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD, cost_wait_grace_ms: 120_000 }),
+  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD }),
   getWorkerConfig: () => ({ poll_interval: POLL }),
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));

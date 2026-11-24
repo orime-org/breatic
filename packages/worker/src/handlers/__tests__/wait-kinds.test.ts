@@ -20,7 +20,6 @@ vi.mock("@breatic/core", () => ({
   getNodeTaskConfig: () => ({
     default_budget_ms: 7_200_000,
     final_check_lead_ms: 60_000,
-    cost_wait_grace_ms: 120_000,
     cost_wait_delay_ms: 30_000,
     cost_wait_attempts: 6,
   }),

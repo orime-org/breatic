@@ -4,11 +4,11 @@
 /**
  * A model run on Cloudflare (#1532 design 4.7, 5.8 F7): the worker service admits the run, opens one output grant per
  * output the task writes, records `callbackMode` and `outputGrants` in one write, starts an `ai_` Workflows instance
- * and sleeps until its final check. The instance's result and cost messages wake the task (the pull loop writes the
- * message into the job's data as `callbackMessage`), and the task registers, bills and delivers from them; a task
- * woken by its timer reads the instance status route instead. The re-entry guard reads billedAt, costWait,
- * settledAt, callbackMode and providerResultUrl in that order, and a task waiting on its cost takes the looked-up
- * costs from the cost message instead of looking them up itself.
+ * and sleeps until its final check. The instance's result message wakes the task (the pull loop writes the message
+ * into the job's data as `callbackMessage`), and the task registers, bills and delivers from it; a task woken by its
+ * timer reads the instance status route instead. The re-entry guard reads billedAt, costWait, settledAt, callbackMode
+ * and providerResultUrl in that order, and a task waiting on its cost looks the pending costs up through the worker's
+ * cost wait, as every other task does.
  *
  * No real Redis / DB / ingest Worker: every dependency is a mock. The instance client
  * (`@worker/handlers/aigc/ai-instance.js`) and the launch spec (`launchSpecFor` in `model-task.js`) are seams the
@@ -73,7 +73,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   getStreamRedis: vi.fn(() => ({})),
   getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: POLL })),
   getAgentConfig: vi.fn(() => ({})),
-  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, cost_wait_delay_ms: 1_000, cost_wait_attempts: 3, final_check_lead_ms: LEAD, cost_wait_grace_ms: GRACE }),
+  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, cost_wait_delay_ms: 1_000, cost_wait_attempts: 3, final_check_lead_ms: LEAD }),
   projectActivitiesRepo: { insertGenerationFailedIfAbsent: vi.fn(), upsertGenerationSucceeded: h.upsertGenerationSucceeded },
   publishActivityNew: vi.fn(),
   getStorageAdapter: vi.fn(async () => ({ keyFromUrl: () => null })),
@@ -130,7 +130,6 @@ const NOW = 1_700_000_000_000;
 const DEADLINE = NOW + 7_200_000;
 const LEAD = 60_000;
 const POLL = 3_000;
-const GRACE = 120_000;
 /** `cost_wait_delay_ms` 1 000 over 3 lookups: 1 000 × (2³ − 1). */
 const WINDOW = 7_000;
 const TASK_ID = "task-1";
@@ -183,19 +182,6 @@ function resultMessage(over: Record<string, unknown> = {}): Record<string, unkno
     retiredClones: [],
     warnings: [],
     ...over,
-  };
-}
-
-/**
- * The cost message: the whole result plus what each pending cost's lookup found.
- * @param found - The dollars the lookup found.
- * @returns The message body.
- */
-function costMessage(found = 0.055): Record<string, unknown> {
-  return {
-    ...resultMessage({ pending: [{ state: "pending", lookup: LOOKUP }] }),
-    kind: "aigc_cost",
-    lookedUpCosts: [{ state: "known", usd: found, source: "billing" }],
   };
 }
 
@@ -527,7 +513,7 @@ describe("a task woken by its result message", () => {
     expect(job.moveToDelayed).toHaveBeenCalledExactlyOnceWith(DEADLINE - LEAD, "lock");
   });
 
-  it("completes and delivers a run with a pending cost, writing the wait, and sleeps to the window's end", async () => {
+  it("completes and delivers a run with a pending cost, writing the wait, and sleeps to its first lookup", async () => {
     const job = jobOf({ callbackMessage: resultMessage({ pending: [{ state: "pending", lookup: LOOKUP }] }) });
 
     await expect(runTask(job, "lock")).rejects.toBeInstanceOf(DelayedError);
@@ -540,7 +526,9 @@ describe("a task woken by its result message", () => {
       pendingCosts: [{ lookup: LOOKUP }],
     });
     expect(h.recordGenerationSuccess).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ billing: "pending" }) }));
-    expect(job.moveToDelayed).toHaveBeenCalledExactlyOnceWith(NOW + WINDOW, "lock");
+    // As every task waiting on its cost: the first lookup one delay on, the credits held past the window.
+    expect(job.moveToDelayed).toHaveBeenCalledExactlyOnceWith(NOW + 1_000, "lock");
+    expect(h.extendHold).toHaveBeenCalledWith(TASK_ID, new Date(NOW + WINDOW + 4_000));
     expect(h.lookup).not.toHaveBeenCalled();
   });
 
@@ -583,14 +571,6 @@ describe("a task woken by its result message", () => {
     expect(h.settleTaskForNode).toHaveBeenCalledWith(expect.anything(), expect.any(String), expect.objectContaining({ outcome: "expired" }));
     expect(h.terminateAiInstance).toHaveBeenCalledExactlyOnceWith(AI_ID);
     expect(h.terminateAiInstance.mock.invocationCallOrder[0]!).toBeGreaterThan(h.markFailed.mock.invocationCallOrder[0]!);
-  });
-
-  it("handles a cost message that arrives before its result was handled: registers once and charges once, known plus found", async () => {
-    await runTask(jobOf({ callbackMessage: costMessage() }), "lock");
-
-    expect(h.settleMeasuredUpload).toHaveBeenCalledOnce();
-    expect(charges()).toEqual([18]);
-    expect(h.lookup).not.toHaveBeenCalled();
   });
 
   it("touches no money and keeps the message when the job lock was lost", async () => {
@@ -737,115 +717,52 @@ describe("the re-entry guard of a callback-mode task", () => {
 });
 
 describe("a callback-mode task waiting on its cost", () => {
-  it("bills on the costs the cost message carries, never looking them up itself", async () => {
+  it("looks the pending cost up and bills the known dollars plus what it found, reading no instance", async () => {
     h.getByIdInternal.mockResolvedValue(rowOf(costWaiting()));
+    h.lookup.mockResolvedValue({ state: "known", usd: 0.055, source: "billing" });
 
-    await runTask(jobOf({ callbackMessage: costMessage() }), "lock");
+    await runTask(jobOf(), "lock");
 
-    expect(h.lookup).not.toHaveBeenCalled();
+    expect(h.lookup).toHaveBeenCalledExactlyOnceWith(LOOKUP, { lastAttempt: false });
     expect(h.readAiInstance).not.toHaveBeenCalled();
     expect(h.markBilledAndCharge).toHaveBeenCalledExactlyOnceWith(TASK_ID, 18, expect.objectContaining({ amount: 18, provider: "fal", releaseHold: TASK_ID }));
     expect(h.extendHold).toHaveBeenCalled();
   });
 
+  it("comes back at its next lookup while the cost is not in, charging nothing", async () => {
+    h.getByIdInternal.mockResolvedValue(rowOf(costWaiting()));
+    h.lookup.mockResolvedValue({ state: "pending", lookup: LOOKUP });
+    const job = jobOf();
+
+    await expect(runTask(job, "lock")).rejects.toBeInstanceOf(DelayedError);
+
+    expect(charges()).toEqual([]);
+    expect(job.moveToDelayed).toHaveBeenCalledExactlyOnceWith(NOW + 2_000, "lock");
+    expect(h.readAiInstance).not.toHaveBeenCalled();
+  });
+
   it("delivers a result its run never delivered before billing it", async () => {
     h.getByIdInternal.mockResolvedValue(rowOf(costWaiting({ delivered: false })));
+    h.lookup.mockResolvedValue({ state: "known", usd: 0.055, source: "billing" });
 
-    await runTask(jobOf({ callbackMessage: costMessage() }), "lock");
+    await runTask(jobOf(), "lock");
 
     expect(h.recordGenerationSuccess).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ billing: "pending" }) }));
     expect(h.recordGenerationSuccess.mock.invocationCallOrder[0]!).toBeLessThan(h.markBilledAndCharge.mock.invocationCallOrder[0]!);
     expect(charges()).toEqual([18]);
-    expect(h.lookup).not.toHaveBeenCalled();
   });
 
-  it("reads the status route when woken by a result message, billing from a complete instance's output", async () => {
-    h.getByIdInternal.mockResolvedValue(rowOf(costWaiting()));
-    h.readAiInstance.mockResolvedValue({ status: "complete", output: costMessage() });
-
-    await runTask(jobOf({ callbackMessage: resultMessage({ pending: [{ state: "pending", lookup: LOOKUP }] }) }), "lock");
-
-    expect(h.readAiInstance).toHaveBeenCalledWith(AI_ID);
-    expect(charges()).toEqual([18]);
-    expect(h.lookup).not.toHaveBeenCalled();
-  });
-
-  it("checks again a poll interval later when woken by a result message while the instance still runs", async () => {
-    h.getByIdInternal.mockResolvedValue(rowOf(costWaiting()));
-    const job = jobOf({ callbackMessage: resultMessage({ pending: [{ state: "pending", lookup: LOOKUP }] }) });
-
-    await expect(runTask(job, "lock")).rejects.toBeInstanceOf(DelayedError);
-
-    expect(charges()).toEqual([]);
-    expect(job.moveToDelayed).toHaveBeenCalledExactlyOnceWith(NOW + POLL, "lock");
-  });
-
-  it("checks again within the grace when the window ends with the instance still running", async () => {
+  it("bills the known part once the window ends with the cost not in, terminating nothing", async () => {
     h.getByIdInternal.mockResolvedValue(rowOf(costWaiting()));
     vi.spyOn(Date, "now").mockReturnValue(NOW + WINDOW);
-    const job = jobOf();
-
-    await expect(runTask(job, "lock")).rejects.toBeInstanceOf(DelayedError);
-
-    expect(charges()).toEqual([]);
-    expect(h.lookup).not.toHaveBeenCalled();
-    expect(job.moveToDelayed).toHaveBeenCalledExactlyOnceWith(NOW + WINDOW + POLL, "lock");
-  });
-
-  it("bills the known part as missing once the grace is used up, then terminates the instance", async () => {
-    h.getByIdInternal.mockResolvedValue(rowOf(costWaiting()));
-    vi.spyOn(Date, "now").mockReturnValue(NOW + WINDOW + GRACE);
+    h.lookup.mockResolvedValue({ state: "missing", reason: "no billing record" });
 
     await runTask(jobOf(), "lock");
 
+    expect(h.lookup).toHaveBeenCalledExactlyOnceWith(LOOKUP, { lastAttempt: true });
     expect(charges()).toEqual([12.5]);
-    expect(h.lookup).not.toHaveBeenCalled();
-    expect(h.terminateAiInstance).toHaveBeenCalledExactlyOnceWith(AI_ID);
-    expect(h.terminateAiInstance.mock.invocationCallOrder[0]!).toBeGreaterThan(h.markBilledAndCharge.mock.invocationCallOrder[0]!);
-  });
-
-  it("bills the known part as missing when the window ends on an instance that ended with no costs found", async () => {
-    h.getByIdInternal.mockResolvedValue(rowOf(costWaiting()));
-    vi.spyOn(Date, "now").mockReturnValue(NOW + WINDOW);
-    h.readAiInstance.mockResolvedValue({ status: "complete", output: resultMessage({ pending: [{ state: "pending", lookup: LOOKUP }] }) });
-
-    await runTask(jobOf(), "lock");
-
-    expect(h.readAiInstance).toHaveBeenCalledWith(AI_ID);
-    expect(h.lookup).not.toHaveBeenCalled();
-    expect(charges()).toEqual([12.5]);
+    expect(h.readAiInstance).not.toHaveBeenCalled();
     expect(h.terminateAiInstance).not.toHaveBeenCalled();
-  });
-
-  it("bills the known part as missing at once when the status read fails, reading once, then terminates the instance", async () => {
-    h.getByIdInternal.mockResolvedValue(rowOf(costWaiting()));
-    vi.spyOn(Date, "now").mockReturnValue(NOW + WINDOW);
-    h.readAiInstance.mockRejectedValue(new Error("ingest answered 502"));
-    const job = jobOf();
-
-    await runTask(job, "lock");
-
-    expect(h.readAiInstance).toHaveBeenCalledOnce();
-    expect(job.moveToDelayed).not.toHaveBeenCalled();
-    expect(charges()).toEqual([12.5]);
-    expect(h.terminateAiInstance).toHaveBeenCalledExactlyOnceWith(AI_ID);
-  });
-
-  // Design F7 row costWait, column "cost window ended": an errored instance
-  // ended without its cost message. Restarting it would run the model again.
-  it("bills the known part as missing, without restarting, when the window ends on an errored instance, and logs it", async () => {
-    h.getByIdInternal.mockResolvedValue(rowOf(costWaiting()));
-    vi.spyOn(Date, "now").mockReturnValue(NOW + WINDOW);
-    h.readAiInstance.mockResolvedValue({ status: "errored" });
-
-    await runTask(jobOf(), "lock");
-
-    expect(h.readAiInstance).toHaveBeenCalledWith(AI_ID);
-    expect(h.restartAiInstance).not.toHaveBeenCalled();
-    expect(h.lookup).not.toHaveBeenCalled();
-    expect(charges()).toEqual([12.5]);
-    expect(h.terminateAiInstance).not.toHaveBeenCalled();
-    expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ taskId: TASK_ID, instanceId: AI_ID }), expect.any(String));
   });
 });
 

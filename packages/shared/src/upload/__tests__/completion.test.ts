@@ -77,7 +77,6 @@ describe("COMPLETION_KINDS / COMPLETION_STATUSES", () => {
         "upload_media",
         "fetch_finished",
         "aigc_result",
-        "aigc_cost",
       ].sort(),
     );
   });
@@ -290,18 +289,8 @@ describe("completionMessageSchema: AIGC kinds", () => {
     expect(completionMessageSchema.safeParse(body).success).toBe(false);
   });
 
-  it("reads a cost message as the whole result plus the looked-up costs", () => {
-    const looked = [{ state: "known", usd: 0.02, source: "billing" }];
-    const body = { ...aigcResult(), kind: "aigc_cost", lookedUpCosts: looked };
-    expect(completionMessageSchema.parse(body)).toMatchObject({
-      kind: "aigc_cost",
-      outputs: [{ storageKey: STORAGE_KEY }],
-      lookedUpCosts: looked,
-    });
-  });
-
-  it("rejects a cost message that carries no looked-up costs", () => {
-    const body = { ...aigcResult(), kind: "aigc_cost" };
+  it("reads no cost message: costs are looked up by the worker service, never on Cloudflare", () => {
+    const body = { ...aigcResult(), kind: "aigc_cost", lookedUpCosts: [{ state: "known", usd: 0.02, source: "billing" }] };
     expect(completionMessageSchema.safeParse(body).success).toBe(false);
   });
 });

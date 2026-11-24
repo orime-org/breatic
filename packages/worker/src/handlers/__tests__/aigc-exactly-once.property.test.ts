@@ -3,13 +3,13 @@
 
 /**
  * Exactly once for a model run on Cloudflare (#1532 design 5.5 F4, 5.8 F7; acceptance item 7), as a property over
- * every way the completion messages and the timer can reach the task: the result and cost messages delivered late,
- * twice, out of order (a later-written result message overwriting the cost message, as two pulling processes can),
- * while the instance still runs, or from an older instance id; a grant store that fails once before the instance
- * starts (a retryable failure the queue retries); and a finished job delivered again. Whatever happens, the output
- * grant is opened once, one instance is started, only the grant's key is ever registered, the task is charged once
- * (the known dollars plus what the lookup found, or the known part alone when the cost window and its grace ran out),
- * the node never sees anything but a done result, and once the messages are all delivered the task always finishes.
+ * every way the result message and the timer can reach the task: the message delivered late, twice, while the task
+ * already waits on its cost, or from an older instance id; a grant store that fails once before the instance starts
+ * (a retryable failure the queue retries); a pending cost whose lookup answers after any number of tries; and a
+ * finished job delivered again. Whatever happens, the output grant is opened once, one instance is started, only the
+ * grant's key is ever registered, the task is charged once (the known dollars plus what the worker's own lookup
+ * found, or the known part alone when the lookups ran out), the node never sees anything but a done result, and once
+ * the message is delivered the task always finishes.
  *
  * The task row, the ingest Worker's instance and the registration are fakes that keep state the way the repository's
  * compare-and-set writes, the Workflows instance and the idempotent registration do. No real Redis / DB.
@@ -21,7 +21,7 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 import type * as coreModule from "@breatic/core";
 import fc from "fast-check";
 
-type Phase = "running" | "result" | "cost" | "terminated";
+type Phase = "running" | "result" | "terminated";
 
 const h = vi.hoisted(() => {
   const state = {
@@ -39,13 +39,16 @@ const h = vi.hoisted(() => {
     grantsOpened: 0,
     failOpenOnce: false,
     pending: false,
+    found: 0,
+    answersAfter: 0,
+    lookups: 0,
     instances: new Map<string, { phase: Phase }>(),
     instancesStarted: 0,
     registered: new Set<string>(),
     registeredKeys: [] as string[],
     nodeOutcomes: [] as string[],
     settledFailures: 0,
-    messages: { result: null as Record<string, unknown> | null, cost: null as Record<string, unknown> | null },
+    messages: { result: null as Record<string, unknown> | null },
   };
   return { state };
 });
@@ -65,16 +68,14 @@ vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
     const instance = h.state.instances.get(instanceId);
     if (instance === undefined) return null;
     if (instance.phase === "terminated") return { status: "terminated" };
-    if (instance.phase === "cost") return { status: "complete", output: h.state.messages.cost };
-    // With a pending cost the instance goes on to look it up after writing its result.
-    if (instance.phase === "result" && !h.state.pending) return { status: "complete", output: h.state.messages.result };
+    if (instance.phase === "result") return { status: "complete", output: h.state.messages.result };
     return { status: "running" };
   },
   restartAiInstance: async () => undefined,
   terminateAiInstance: async (instanceId: string) => {
     const instance = h.state.instances.get(instanceId);
     // Terminating an instance that already ended is the platform's error, which the route answers 200: nothing changes.
-    if (instance !== undefined && instance.phase !== "cost" && !(instance.phase === "result" && !h.state.pending)) {
+    if (instance !== undefined && instance.phase !== "result") {
       instance.phase = "terminated";
     }
   },
@@ -90,7 +91,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   getStreamRedis: vi.fn(() => ({})),
   getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: 3_000 })),
   getAgentConfig: vi.fn(() => ({})),
-  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, cost_wait_delay_ms: 1_000, cost_wait_attempts: 3, final_check_lead_ms: 60_000, cost_wait_grace_ms: 120_000 }),
+  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, cost_wait_delay_ms: 1_000, cost_wait_attempts: 3, final_check_lead_ms: 60_000 }),
   projectActivitiesRepo: { insertGenerationFailedIfAbsent: vi.fn(async () => null), upsertGenerationSucceeded: vi.fn(async () => "activity-1") },
   publishActivityNew: vi.fn(),
   getStorageAdapter: vi.fn(async () => ({ keyFromUrl: () => null })),
@@ -159,8 +160,12 @@ vi.mock("@breatic/domain", async () => ({
   toChargeCredits: (await import("@domain/credit/credit-math.js")).toChargeCredits,
   provider: () => ({
     cost: {
-      lookup: async () => {
-        throw new Error("a callback-mode task never looks its cost up itself");
+      // The worker's own cost wait looks the pending cost up; it answers after `answersAfter` tries.
+      lookup: async (lookup: unknown) => {
+        h.state.lookups += 1;
+        return h.state.lookups > h.state.answersAfter
+          ? { state: "known", usd: h.state.found, source: "billing" }
+          : { state: "pending", lookup };
       },
     },
   }),
@@ -237,7 +242,7 @@ const REPORT = {
 type Op =
   | { kind: "advance" }
   | { kind: "timer"; after: number }
-  | { kind: "deliver"; message: "result" | "cost" | "stale" }
+  | { kind: "deliver"; message: "result" | "stale" }
   | { kind: "redeliver" };
 
 /** The job as the queue holds it between pickups. */
@@ -288,12 +293,11 @@ async function pickUp(queued: QueuedJob): Promise<void> {
 }
 
 /**
- * The instance moves one step on: it writes its result message, then, with a pending cost, its cost message.
+ * The instance moves one step on: it writes its result message, carrying a pending cost when the run has one.
  * @param pending - Whether the run has a cost to look up.
  * @param known - The dollars known when it finished.
- * @param found - The dollars its lookup finds.
  */
-function advance(pending: boolean, known: number, found: number): void {
+function advance(pending: boolean, known: number): void {
   const instance = h.state.instances.get(AI_ID);
   if (instance === undefined || instance.phase === "terminated") return;
   const result = {
@@ -314,9 +318,6 @@ function advance(pending: boolean, known: number, found: number): void {
   if (instance.phase === "running") {
     instance.phase = "result";
     h.state.messages.result = result;
-  } else if (instance.phase === "result" && pending) {
-    instance.phase = "cost";
-    h.state.messages.cost = { ...result, kind: "aigc_cost", lookedUpCosts: [{ state: "known", usd: found, source: "billing" }] };
   }
 }
 
@@ -336,7 +337,7 @@ const usd = fc.integer({ min: 0, max: 3_000 }).map((micro) => micro / 1_000_000)
 const op: fc.Arbitrary<Op> = fc.oneof(
   fc.constant<Op>({ kind: "advance" }),
   fc.integer({ min: 0, max: 200_000 }).map<Op>((after) => ({ kind: "timer", after })),
-  fc.constantFrom<"result" | "cost" | "stale">("result", "cost", "stale").map<Op>((message) => ({ kind: "deliver", message })),
+  fc.constantFrom<"result" | "stale">("result", "stale").map<Op>((message) => ({ kind: "deliver", message })),
   fc.constant<Op>({ kind: "redeliver" }),
 );
 
@@ -352,8 +353,9 @@ describe("a model run on Cloudflare, however its messages arrive", () => {
         usd,
         fc.boolean(),
         fc.boolean(),
+        fc.integer({ min: 0, max: 4 }),
         fc.array(op, { maxLength: 14 }),
-        async (known, found, pending, failOpenOnce, ops) => {
+        async (known, found, pending, failOpenOnce, answersAfter, ops) => {
           h.state.now = NOW;
           h.state.delayedTo = 0;
           h.state.row = { status: "running", billedAt: null, billedCredits: null, result: null, durationMs: null, createdAt: new Date(NOW - 1_000) };
@@ -361,13 +363,16 @@ describe("a model run on Cloudflare, however its messages arrive", () => {
           h.state.grantsOpened = 0;
           h.state.failOpenOnce = failOpenOnce;
           h.state.pending = pending;
+          h.state.found = found;
+          h.state.answersAfter = answersAfter;
+          h.state.lookups = 0;
           h.state.instances = new Map();
           h.state.instancesStarted = 0;
           h.state.registered = new Set();
           h.state.registeredKeys = [];
           h.state.nodeOutcomes = [];
           h.state.settledFailures = 0;
-          h.state.messages = { result: null, cost: null };
+          h.state.messages = { result: null };
           const queued: QueuedJob = {
             data: {
               taskId: TASK_ID,
@@ -387,7 +392,7 @@ describe("a model run on Cloudflare, however its messages arrive", () => {
           await pickUp(queued);
           for (const step of ops) {
             if (step.kind === "advance") {
-              advance(pending, known, found);
+              advance(pending, known);
             } else if (step.kind === "timer") {
               h.state.now += step.after;
               if ((queued.state === "delayed" && h.state.now >= h.state.delayedTo) || queued.state === "waiting") await pickUp(queued);
@@ -401,11 +406,10 @@ describe("a model run on Cloudflare, however its messages arrive", () => {
               if (message !== null && wake(queued, message)) await pickUp(queued);
             }
           }
-          // Drain: the instance finishes, its last message is delivered, and the timer runs out the job.
+          // Drain: the instance finishes, its message is delivered, and the timer runs out the job.
           for (let round = 0; round < 40 && queued.state !== "completed" && queued.state !== "failed"; round += 1) {
-            advance(pending, known, found);
-            advance(pending, known, found);
-            const last = h.state.messages.cost ?? h.state.messages.result;
+            advance(pending, known);
+            const last = h.state.messages.result;
             if (last !== null && wake(queued, last)) {
               await pickUp(queued);
               continue;
@@ -422,6 +426,8 @@ describe("a model run on Cloudflare, however its messages arrive", () => {
           expect(new Set(h.state.registeredKeys)).toEqual(new Set([GRANT.storageKey]));
           expect(h.state.charges).toHaveLength(1);
           expect([full, knownOnly]).toContain(h.state.charges[0]);
+          // The task's own first lookup finds a cost that answers at once.
+          if (pending && answersAfter === 0) expect(h.state.charges[0]).toBe(full);
           expect(h.state.settledFailures).toBe(0);
           expect(h.state.nodeOutcomes.every((outcome) => outcome === "done")).toBe(true);
           expect(queued.state).toBe("completed");

@@ -38,7 +38,6 @@ export const COMPLETION_KINDS = [
   "upload_media",
   "fetch_finished",
   "aigc_result",
-  "aigc_cost",
 ] as const;
 
 /** What a completion message says about its object. */
@@ -166,20 +165,12 @@ const aigcResultFields = {
 /** The result message of an ai_ run. */
 const aigcResultMessageSchema = z.object({ kind: z.literal("aigc_result"), ...aigcResultFields });
 
-/** The cost message of an ai_ run: the whole result plus what each pending cost's lookup found. */
-const aigcCostMessageSchema = z.object({
-  kind: z.literal("aigc_cost"),
-  ...aigcResultFields,
-  lookedUpCosts: z.array(z.unknown()),
-});
-
 /** Any completion message body. */
 export const completionMessageSchema = z.union([
   containerMessageSchema,
   storedMessageSchema,
   uploadMediaMessageSchema,
   aigcResultMessageSchema,
-  aigcCostMessageSchema,
 ]);
 
 /** A completion message body. */
@@ -187,9 +178,6 @@ export type CompletionMessage = z.infer<typeof completionMessageSchema>;
 
 /** The result message of an ai_ run. */
 export type AigcResultMessage = z.infer<typeof aigcResultMessageSchema>;
-
-/** The cost message of an ai_ run. */
-export type AigcCostMessage = z.infer<typeof aigcCostMessageSchema>;
 
 /** The shared outbox or one server process's inbox, and nothing else. */
 const outboxNameSchema = z.union([

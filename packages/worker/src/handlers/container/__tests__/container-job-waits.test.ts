@@ -40,7 +40,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   env: { INGEST_BASE_URL: "https://ingest.test", INGEST_SHARED_SECRET: "s", CREDIT_MULTIPLIER: 1 },
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   getWorkerConfig: () => ({ poll_interval: POLL, lock_duration_ms: 30_000, completion_retention_ms: RETENTION }),
-  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD, cost_wait_grace_ms: 120_000 }),
+  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD }),
   getMiniToolsConfig: () => ({
     poll_interval_ms: POLL,
     prices: { vcpu_second_usd: 0.00002, memory_gib_second_usd: 0.0000025, disk_gb_second_usd: 0.00000007 },

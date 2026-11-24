@@ -1056,7 +1056,6 @@ export {
   completionWaiterSchema,
   COMPLETION_TEXT_LIMITS,
   storageReportSchema,
-  type AigcCostMessage,
   type AigcResultMessage,
   type CompletionAckRequest,
   type CompletionMessage,

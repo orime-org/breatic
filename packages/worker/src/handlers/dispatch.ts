@@ -20,7 +20,6 @@ import {
   completionMessageSchema,
   DeadlinePassed,
   workflowInstanceId,
-  type AigcCostMessage,
   type AigcResultMessage,
   type CompletionWaiter,
   type MiniToolJobOutput,
@@ -31,7 +30,7 @@ import { noteSideEffects } from "@worker/handlers/side-effects.js";
 import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
 import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
-import { getNodeTaskConfig, getStreamRedis, getWorkerConfig, projectActivitiesRepo, publishActivityNew, publishSpaceTasksChanged } from "@breatic/core";
+import { getStreamRedis, getWorkerConfig, projectActivitiesRepo, publishActivityNew, publishSpaceTasksChanged } from "@breatic/core";
 import { reportCollaboratorFirstAction, runWithConsent } from "@breatic/core";
 import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic/core";
 import { costSchema, costsOf, NoUpstreamAvailable, type Cost } from "@breatic/provider";
@@ -186,7 +185,7 @@ export interface TaskJobData {
    */
   retryReported?: number;
   /**
-   * The ai_ instance's latest result or cost message, written here by the pull loop before it promotes the job
+   * The ai_ instance's result message, written here by the pull loop before it promotes the job
    * (#1532 design 4.2, 4.7); cleared once the task's conclusion from it is committed.
    */
   callbackMessage?: unknown;
@@ -517,8 +516,7 @@ async function runTaskBody(
   const waiting = existing === null ? null : costWaitOf(existing.result);
   if (existing !== null && waiting !== null) {
     const pickup = { job, token, runEnd, taskType, result: existing.result ?? {}, durationMs: existing.durationMs ?? undefined, ...waiting };
-    // A model run on Cloudflare takes its costs from the instance's cost message, never looking them up itself.
-    return grants === null ? await settleCostWait(pickup) : await settleCallbackCostWait(pickup);
+    return await settleCostWait(pickup);
   }
   // A failure that settled the task: only its closing effects are replayed (design 4.7 re-entry guard). A failure a
   // retry follows writes `failed` as well, and its retry runs.
@@ -774,11 +772,6 @@ interface ProducedRun {
   outputs: PersistedOutput[];
   run: RunProduce;
   durationMs: number;
-  /**
-   * A model run on Cloudflare (#1532 design 4.7): its wait on the cost runs to the window's end, where the instance's
-   * cost message or status route answers, and its credits are held to the grace after it.
-   */
-  callbackMode?: boolean;
   /** What to do once the conclusion is committed: a model run on Cloudflare clears its message. */
   afterCommit?: () => Promise<void>;
 }
@@ -837,15 +830,14 @@ async function finishProduced(produced: ProducedRun): Promise<Record<string, unk
     const pendingCosts: WaitingCost[] = run.pending.map((cost) => ({ lookup: cost.lookup, ...(run.recordAs !== undefined && { recordAs: run.recordAs }) }));
     const waitingResult = { ...result, costWait: wait, pendingCosts };
     const wasFirst = await taskService.markCompleted(taskId, waitingResult, durationMs);
-    await creditHoldService.extendHold(taskId, produced.callbackMode === true ? callbackHoldUntil(wait, now) : holdUntil(wait, now));
+    await creditHoldService.extendHold(taskId, holdUntil(wait, now));
     if (wasFirst) await reportFirstGeneration({ taskId, taskType, userId, projectId });
     await deliver(runEnd, taskType, { ...delivery, billingPending: true });
     const delivered: CostWait = { ...wait, delivered: true };
     await taskRepo.updateCostWait(taskId, { ...waitingResult, costWait: delivered });
     logger.info({ taskId, taskType, credits: creditsUsed, pending: run.pending.length, provider: servedBy }, "task_completed_waiting_on_cost");
     await produced.afterCommit?.();
-    const at = produced.callbackMode === true ? delivered.windowEndsAt : nextLookupAt(delivered, now);
-    return await comeBackFor(job, token, taskId, at, waitingResult);
+    return await comeBackFor(job, token, taskId, nextLookupAt(delivered, now), waitingResult);
   }
 
   // ─── Stage 3: Complete the task and record its charge, in one commit ──
@@ -1875,8 +1867,8 @@ type CloudStep =
   /** A call to the ingest Worker failed after the transport's own three sends. */
   | { kind: "unreachable"; instanceId: string; grants: MiniToolJobOutput[] };
 
-/** A result or cost message of an ai_ instance. */
-type AigcMessage = AigcResultMessage | AigcCostMessage;
+/** The result message of an ai_ instance. */
+type AigcMessage = AigcResultMessage;
 
 /** One clone a run made or retired, as the instance reports it. */
 interface ReportedClone {
@@ -1997,7 +1989,7 @@ async function clearMessage(job: Job<TaskJobData>): Promise<void> {
 }
 
 /**
- * Read a message body as this task's own instance's result or cost message.
+ * Read a message body as this task's own instance's result message.
  * @param body - The body, as the pull loop or the status route handed it over.
  * @param taskId - The task.
  * @param instanceId - The task's instance.
@@ -2007,7 +1999,7 @@ function aigcMessageOf(body: unknown, taskId: string, instanceId: string): AigcM
   const parsed = completionMessageSchema.safeParse(body);
   if (!parsed.success) return null;
   const message = parsed.data;
-  if (message.kind !== "aigc_result" && message.kind !== "aigc_cost") return null;
+  if (message.kind !== "aigc_result") return null;
   return message.source === instanceId && message.objectId === taskId ? message : null;
 }
 
@@ -2180,17 +2172,6 @@ function costsFrom(taskId: string, entries: readonly unknown[]): Cost[] {
 }
 
 /**
- * What one looked-up cost found; a lookup that came back still pending, or none at all, is missing.
- * @param taskId - The task, for the log.
- * @param found - What the cost message carries for it.
- * @returns The cost.
- */
-function foundCost(taskId: string, found: unknown): Cost {
-  const [cost] = found === undefined ? [] : costsFrom(taskId, [found]);
-  return cost === undefined || cost.state === "pending" ? { state: "missing", reason: "never answered" } : cost;
-}
-
-/**
  * Read the clones a message reports; an entry that is not one is logged and left out.
  * @param taskId - The task, for the log.
  * @param entries - The entries.
@@ -2355,12 +2336,12 @@ async function concludeOnCloudflare(conclusion: CloudConclusion): Promise<Record
     return { failed: true, reason: "output_count_mismatch" };
   }
 
-  // A cost message carries what each pending cost's lookup found, in the order of `pending`.
-  const found = message.kind === "aigc_cost" ? message.pending.map((_, i) => foundCost(taskId, message.lookedUpCosts[i])) : [];
-  const priced = pricedCosts(taskId, [...costsFrom(taskId, message.costs), ...found]);
-  const pending = message.kind === "aigc_cost"
-    ? priced.pending
-    : [...priced.pending, ...costsFrom(taskId, message.pending).filter((cost): cost is Extract<Cost, { state: "pending" }> => cost.state === "pending")];
+  // Costs the upstream's answer did not carry are looked up by the cost wait, as for every task.
+  const priced = pricedCosts(taskId, costsFrom(taskId, message.costs));
+  const pending = [
+    ...priced.pending,
+    ...costsFrom(taskId, message.pending).filter((cost): cost is Extract<Cost, { state: "pending" }> => cost.state === "pending"),
+  ];
   // A step provider gave up is not charged; what it cost stays in the log.
   if (message.notice !== undefined) logger.warn({ taskId, notice: message.notice, passedOverCosts: message.passedOverCosts }, "optional_step_failed");
   const result: Record<string, unknown> = {
@@ -2379,88 +2360,8 @@ async function concludeOnCloudflare(conclusion: CloudConclusion): Promise<Record
     outputs,
     run: { result, credits: priced.credits, pending, ...(message.servedBy !== undefined && { servedBy: message.servedBy }) },
     durationMs: Date.now() - conclusion.startedAt.getTime(),
-    callbackMode: true,
     afterCommit: () => clearMessage(job),
   });
-}
-
-/**
- * How long a model run on Cloudflare holds its credits while it waits on its cost: past the window and its grace, by
- * one poll interval, so the pickup that bills it finds them held.
- * @param wait - The wait.
- * @param now - The clock now.
- * @returns When the hold may expire.
- */
-function callbackHoldUntil(wait: CostWait, now: number): Date {
-  return new Date(Math.max(now, wait.windowEndsAt) + getNodeTaskConfig().cost_wait_grace_ms + getWorkerConfig().poll_interval);
-}
-
-/**
- * Bill a model run on Cloudflare waiting on its cost (design 4.7, F7, waiting on costs): on the costs its cost message found;
- * woken by anything else, on what the instance's status route answers once it ended; a run still going is checked
- * again every poll interval until the window and its grace run out, when the known part is billed as missing and the
- * instance terminated. A status read that fails (the transport sent it three times) bills the known part the same way
- * at once. A run never delivered is delivered first.
- * @param pickup - The task and its wait.
- * @returns The task's result.
- * @throws {DelayedError} When the cost is not in yet and the task checks again later.
- */
-async function settleCallbackCostWait(pickup: CostWaitPickup): Promise<Record<string, unknown>> {
-  const { job, token, runEnd, taskType, result } = pickup;
-  const { taskId } = runEnd;
-  const now = Date.now();
-  await creditHoldService.extendHold(taskId, callbackHoldUntil(pickup.wait, now));
-  const wait = await deliverWaiting(runEnd, taskType, result, pickup.durationMs, pickup.wait);
-  if (wait.delivered === true && pickup.wait.delivered !== true) await taskRepo.updateCostWait(taskId, { ...result, costWait: wait });
-  const instanceId = await workflowInstanceId("ai", taskId);
-  const message = await wokenBy(job, instanceId);
-
-  let ended: AigcMessage | null = null;
-  let terminate = false;
-  if (message?.kind === "aigc_cost") {
-    ended = message;
-  } else if (message === null && now < wait.windowEndsAt) {
-    return await comeBackFor(job, token, taskId, wait.windowEndsAt, result);
-  } else {
-    let reading: Awaited<ReturnType<typeof readAiInstance>> | undefined;
-    try {
-      reading = await readAiInstance(instanceId);
-    } catch (err) {
-      logger.error({ err, taskId, instanceId }, "ai_instance_read_failed");
-      terminate = true;
-    }
-    if (reading?.status === "complete") {
-      ended = aigcMessageOf(reading.output, taskId, instanceId);
-    } else if (reading?.status === "errored") {
-      // Only the cost message can have failed by now; a restart would rerun the paid generation (design F7).
-      logger.error({ taskId, instanceId }, "ai_instance_errored_in_cost_wait");
-    } else if (reading !== undefined && reading !== null && reading.status !== "terminated") {
-      // Still going: its last lookup or message is not done yet.
-      if (now < wait.windowEndsAt + getNodeTaskConfig().cost_wait_grace_ms) {
-        await clearMessage(job);
-        return await comeBackFor(job, token, taskId, now + getWorkerConfig().poll_interval, result);
-      }
-      terminate = true;
-    }
-  }
-
-  // The looked-up costs, in the order of the pending ones; a run that ended without them bills the known part.
-  const lookedUp = ended?.kind === "aigc_cost" ? ended.lookedUpCosts : [];
-  const pending = pickup.pending.map((entry, i) =>
-    entry.cost !== undefined && entry.cost.state !== "pending" ? entry : { ...entry, cost: foundCost(taskId, lookedUp[i]) },
-  );
-  const final = { ...result, costWait: { ...wait, attempts: wait.attempts + 1 }, pendingCosts: pending };
-  await taskRepo.updateCostWait(taskId, final);
-
-  // #1580 zombie fence, as before every charge.
-  if (!(await verifyJobLockOwnership(job, token, getWorkerConfig().lock_duration_ms))) {
-    logger.error({ taskId, jobId: job.id }, "job_lock_lost_zombie_execution_aborting_before_billing");
-    return { failed: true, reason: "job_lock_lost_zombie" };
-  }
-  await billWaitingTask(runEnd, taskType, final, pickup.durationMs, wait, pending);
-  if (terminate) await terminateInstance(taskId, instanceId);
-  await clearMessage(job);
-  return final;
 }
 
 // ── Execution Path Helpers ───────────────────────────────────────────

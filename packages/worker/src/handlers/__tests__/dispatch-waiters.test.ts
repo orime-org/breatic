@@ -42,7 +42,7 @@ vi.mock("@breatic/core", () => ({
   projectsRepo: { findOwnerStudioId: vi.fn(async () => undefined) },
   getStreamRedis: vi.fn(() => ({})),
   getWorkerConfig: vi.fn(() => ({ poll_interval: POLL, lock_duration_ms: 30_000 })),
-  getNodeTaskConfig: vi.fn(() => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD, cost_wait_grace_ms: 120_000 })),
+  getNodeTaskConfig: vi.fn(() => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD })),
   getAgentConfig: vi.fn(() => ({ understand_media_max_items: 20 })),
   projectActivitiesRepo: { insertGenerationFailedIfAbsent: vi.fn(), upsertGenerationSucceeded: vi.fn() },
   publishActivityNew: vi.fn(),

@@ -29,7 +29,3 @@ cost_wait_attempts: 6
 # wakes it earlier. Still running at that check, it rechecks every
 # poll_interval (config/worker.yaml) until the deadline.
 final_check_lead_ms: 300000
-
-# A task whose cost window ended while the instance's last cost lookup is still
-# running keeps checking it this much longer before billing on what is known.
-cost_wait_grace_ms: 120000

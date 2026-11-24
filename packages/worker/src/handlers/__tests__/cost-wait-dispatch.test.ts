@@ -6,9 +6,9 @@
  * part of the cost marked as still billing, the credits stay held, and the task's own job comes back to look the
  * cost up and bill it once. Each pickup below is one cell of the settlement table: completed with a pending cost,
  * a lookup that finds nothing yet, a lookup that finds everything, the last lookup, a crash before delivery, and a
- * billed task delivered again. A generation runs as an ai_ instance (#1532 design 4.7), which looks its own cost up
- * and sends it in a cost message (`aigc-callback.test.ts`); the pickups that look a cost up themselves are those of a
- * task with no instance, such as a reading, whose wait has the same shape.
+ * billed task delivered again. A generation runs as an ai_ instance (#1532 design 4.7) whose result message carries
+ * the costs still pending (`aigc-callback.test.ts`); its task then waits on them exactly as a task with no instance,
+ * such as a reading, does.
  *
  * No real Redis / DB — everything is mocked.
  */
@@ -66,7 +66,7 @@ vi.mock("@breatic/core", () => ({
   getStreamRedis: vi.fn(() => ({})),
   getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: 3_000 })),
   getAgentConfig: vi.fn(() => ({})),
-  getNodeTaskConfig: () => ({ cost_wait_delay_ms: 1_000, cost_wait_attempts: 3, cost_wait_grace_ms: 120_000 }),
+  getNodeTaskConfig: () => ({ cost_wait_delay_ms: 1_000, cost_wait_attempts: 3 }),
   projectActivitiesRepo: { insertGenerationFailedIfAbsent: vi.fn(), upsertGenerationSucceeded: h.upsertGenerationSucceeded },
   publishActivityNew: vi.fn(),
   getStorageAdapter: vi.fn(async () => ({ keyFromUrl: () => "image/out.png" })),
@@ -219,7 +219,7 @@ beforeEach(() => {
 });
 
 // A generation runs as an ai_ instance (#1532 design 4.7); its result message wakes the pickup that completes it, and
-// its instance looks the cost up and sends it in a cost message (`aigc-callback.test.ts`).
+// the task looks the pending costs up itself (`aigc-callback.test.ts`).
 describe("a generation that finishes before its upstream billed it", () => {
   const known = [{ state: "known", usd: 0.125, source: "reported" }];
 

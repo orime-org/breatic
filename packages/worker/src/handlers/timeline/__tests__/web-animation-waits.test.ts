@@ -51,7 +51,7 @@ vi.mock("@breatic/core", () => {
     getMiniToolsConfig: vi.fn(() => ({})),
     getStorageAdapter: vi.fn(),
     getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: POLL })),
-    getNodeTaskConfig: vi.fn(() => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD, cost_wait_grace_ms: 120_000 })),
+    getNodeTaskConfig: vi.fn(() => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD })),
     getTimelineConfig,
     // As core: the deadline plus twice the poll_interval_ms above.
     webAnimationEndsAt: (deadlineAt: number): number => deadlineAt + 2 * getTimelineConfig().web_animation.poll_interval_ms,

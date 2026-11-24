@@ -4,8 +4,8 @@
 /**
  * The runtime figures breatic#1532 adds (design 4.4): how the completion pull
  * loops pull and back off and how long completion messages and request
- * records are kept, in `config/worker.yaml`; the final-check lead and the
- * cost-wait grace in `config/node-tasks.yaml`.
+ * records are kept, in `config/worker.yaml`; the final-check lead in
+ * `config/node-tasks.yaml`.
  */
 
 import { describe, expect, it } from "vitest";
@@ -37,8 +37,8 @@ describe("config/worker.yaml completion figures", () => {
 });
 
 describe("config/node-tasks.yaml completion figures", () => {
-  it("waits two minutes past a cost window for the last cost lookup", () => {
-    expect(getNodeTaskConfig().cost_wait_grace_ms).toBe(120_000);
+  it("has no grace past the cost window: a task waits on its cost only by its own lookups", () => {
+    expect(getNodeTaskConfig()).not.toHaveProperty("cost_wait_grace_ms");
   });
 
   it("makes the final check inside the two-hour budget", () => {

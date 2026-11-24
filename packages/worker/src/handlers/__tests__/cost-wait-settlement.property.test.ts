@@ -9,9 +9,9 @@
  * known and what the lookups found added up and rounded to the cent once; a run that ends on its own is charged, and
  * its history rows and feed row carry the charged amount.
  *
- * The generation runs as an ai_ instance (#1532 design 4.7): its result message wakes the pickup that completes it, and
- * the instance looks the costs up and sends what they found in its cost message, which the pull loop writes into the
- * job once the result is handled (and which its status route answers with once it ended).
+ * The generation runs as an ai_ instance (#1532 design 4.7): its result message, carrying the costs still pending,
+ * wakes the pickup that completes it, and the task then looks those costs up through the worker's own cost wait, as
+ * every task does.
  *
  * A job that dies after its charge leaves its rows to the billed-redelivery net, which `failed-job-cleanup.test.ts`
  * covers; here the net runs only on a task still unbilled.
@@ -33,8 +33,6 @@ const h = vi.hoisted(() => {
     row: { status: "running", billedAt: null as Date | null, billedCredits: null as number | null, result: null as Record<string, unknown> | null, durationMs: 4_000 },
     /** The job's data, as `updateData` leaves it. */
     data: {} as Record<string, unknown>,
-    /** The instance's cost message, written into the job once its result message is cleared. */
-    costMessage: {} as Record<string, unknown>,
     charges: [] as number[],
     historyCredits: [] as number[],
     feedCredits: [] as number[],
@@ -54,6 +52,7 @@ const h = vi.hoisted(() => {
     state,
     maybeCrash,
     resolveRegisteredProjectMedia: vi.fn<(_projectId: string, url: string) => Promise<StoredAsset>>(),
+    lookup: vi.fn(),
   };
 });
 
@@ -61,8 +60,9 @@ vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: async () => 
 vi.mock("@worker/handlers/model-task.js", () => ({ launchSpecFor: vi.fn() }));
 vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
   createAiInstance: vi.fn(),
-  // An instance that sent its cost message has ended with it as its output.
-  readAiInstance: vi.fn(async () => ({ status: "complete", output: h.state.costMessage })),
+  readAiInstance: vi.fn(async () => {
+    throw new Error("a task waiting on its cost reads no instance");
+  }),
   restartAiInstance: vi.fn(),
   terminateAiInstance: vi.fn(),
 }));
@@ -76,7 +76,7 @@ vi.mock("@breatic/core", () => ({
   getStreamRedis: vi.fn(() => ({})),
   getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: 3_000 })),
   getAgentConfig: vi.fn(() => ({})),
-  getNodeTaskConfig: () => ({ cost_wait_delay_ms: 1_000, cost_wait_attempts: 3, cost_wait_grace_ms: 120_000 }),
+  getNodeTaskConfig: () => ({ cost_wait_delay_ms: 1_000, cost_wait_attempts: 3 }),
   projectActivitiesRepo: {
     insertGenerationFailedIfAbsent: vi.fn(async () => null),
     upsertGenerationSucceeded: vi.fn(async (row: { payload: { credits?: number } }) => {
@@ -139,6 +139,7 @@ vi.mock("@breatic/domain", async () => ({
   },
   creditsForUsd: (await import("@domain/credit/usage-cost.js")).creditsForUsd,
   toChargeCredits: (await import("@domain/credit/credit-math.js")).toChargeCredits,
+  provider: () => ({ cost: { lookup: h.lookup } }),
   modelCatalog: { getModelCatalog: () => ({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
   nodeHistoryService: {
     recordGenerationFailure: vi.fn(async () => ({ id: "history-f" })),
@@ -183,13 +184,11 @@ const DATA: TaskJobData = {
 };
 
 /**
- * The job at an attempt, as the queue hands it over. Once the result message is cleared, the pull loop has written
- * the instance's cost message into it.
+ * The job at an attempt, as the queue hands it over.
  * @param attemptsMade - Attempts already spent.
  * @returns The job.
  */
 function jobOf(attemptsMade: number): Job {
-  if (h.state.data.callbackMessage === undefined) h.state.data = { ...h.state.data, callbackMessage: h.state.costMessage };
   return {
     id: "job-1",
     attemptsMade,
@@ -271,16 +270,12 @@ describe("settling a generation that waited on its cost", () => {
             retiredClones: [],
             warnings: [],
           };
-          // What each lookup found by the time the instance gave up waiting; one never answered is still pending.
-          h.state.costMessage = {
-            ...result,
-            kind: "aigc_cost",
-            lookedUpCosts: answers.map((given, i) => {
-              if (given.kind === "known") return { state: "known", usd: given.usd, source: "billing" };
-              if (given.kind === "missing") return { state: "missing", reason: "no billing" };
-              return { state: "pending", lookup: lookups[i] };
-            }),
-          };
+          h.lookup.mockImplementation(async (lookup: { predictionId: string }) => {
+            const given = answers[Number(lookup.predictionId.slice(2))]!;
+            if (given.kind === "known") return { state: "known", usd: given.usd, source: "billing" };
+            if (given.kind === "missing") return { state: "missing", reason: "no billing" };
+            return { state: "pending", lookup };
+          });
           h.state.data = { ...DATA, callbackMessage: result };
 
           let attemptsMade = 0;

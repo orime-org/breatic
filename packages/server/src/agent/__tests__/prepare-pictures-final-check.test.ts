@@ -32,7 +32,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@breatic/core", () => ({
   getAgentConfig: () => ({ agent_picture_long_edge: 1024, agent_picture_quality: 85, agent_picture_concurrency: 4 }),
-  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, final_check_lead_ms: 30_000, cost_wait_grace_ms: 120_000 }),
+  getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, final_check_lead_ms: 30_000 }),
   getWorkerConfig: () => ({ poll_interval: 3_000 }),
   budgetDeadlineFrom: (now: number): number => now + 70_000,
   env: { INGEST_BASE_URL: "https://ingest.example.test", INGEST_SHARED_SECRET: "unit-test-secret" },

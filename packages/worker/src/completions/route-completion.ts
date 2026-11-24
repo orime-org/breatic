@@ -67,7 +67,7 @@ async function wake(message: CompletionMessage, raw: Record<string, unknown>, jo
     logger.warn({ kind: message.kind, source: message.source }, "completion_without_queue_waiter");
     return { ack: true };
   }
-  const aigc = message.kind === "aigc_result" || message.kind === "aigc_cost";
+  const aigc = message.kind === "aigc_result";
   // An instance of a run before a retry cannot wake the task (design 4.2).
   if (aigc && message.source !== (await workflowInstanceId("ai", message.objectId))) return { ack: true };
 
