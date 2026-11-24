@@ -25,7 +25,10 @@ const webAnimationSchema = z.object({
   }).prefault({}),
   model: z.string().min(1).default("deepseek/deepseek-v4.1-flash-1017"),
   max_tokens: positiveInt.default(32_000),
-  /** One model call's limit, and so the longest a cancel or deadline waits to drain it. */
+  /**
+   * One model call's limit. A cancel or the deadline drains the job's calls for at most twice this, so the job's last
+   * report is due that long past its deadline (`webAnimationEndsAt`).
+   */
   call_timeout_ms: positiveInt.default(300_000),
   max_package_bytes: positiveInt.default(5_000_000),
   font_set_version: positiveInt.default(3),
@@ -40,8 +43,6 @@ const webAnimationSchema = z.object({
   /** How often the worker sweeps executions that have not ended, and how many it reads per sweep. */
   sweep_interval_ms: positiveInt.default(30_000),
   sweep_batch_size: positiveInt.default(200),
-  /** Half the room a job's last report has past its deadline (`webAnimationEndsAt`). */
-  poll_interval_ms: positiveInt.default(5_000),
   /**
    * The polling interval of web builds from before Timeline state moved into its document (#1568); the current web reads
    * none. Remove, with `sourceRefreshIntervalMs` in the limits answer, in the release after #1568 ships.
@@ -116,12 +117,12 @@ export function getTimelineConfig(): Readonly<TimelineConfig> {
 }
 
 /**
- * The latest a web-animation job's last report can still arrive: its deadline
- * plus twice `poll_interval_ms`. Every call about the job is bound by it.
+ * The latest a web-animation job can still end: its Durable Object stops it at its deadline and drains its model calls
+ * for at most twice `call_timeout_ms`. Every call about the job is bound by it, and a job still going then has expired.
  * @param deadlineAt - The job's deadline, epoch ms.
  * @returns The instant, epoch ms.
  * @throws {Error} When the tracked YAML cannot be read or validated.
  */
 export function webAnimationEndsAt(deadlineAt: number): number {
-  return deadlineAt + 2 * getTimelineConfig().web_animation.poll_interval_ms;
+  return deadlineAt + 2 * getTimelineConfig().web_animation.call_timeout_ms;
 }

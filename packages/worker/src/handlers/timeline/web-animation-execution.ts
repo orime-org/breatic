@@ -9,7 +9,9 @@
  * attempt submits the same job; each pickup reads the job before deciding to submit it. The job is submitted naming
  * this execution's own queue job as its waiter, with the candidates' model keys sealed for this submission only
  * (#1532 design 4.8). While the job runs the pickup sleeps until its final check; the job's completion messages wake
- * it sooner.
+ * it sooner. The task never sends a cancel: the Durable Object stops the job itself at its deadline and drains its
+ * model calls for at most twice `call_timeout_ms`, which is where the task's own end (`webAnimationEndsAt`) lies. At
+ * or past that end a pickup reads the job once and settles the row; a job still going then ends it as expired.
  *
  * The job carries provider's plan of where its model calls go (`messagesPlan`, inner#1743), and each call in the
  * report names the upstream that served it and the `Cost` provider's relay read. Only a terminal report settles: the
@@ -30,13 +32,14 @@ import {
   webAnimationEndsAt,
   getWorkerConfig,
   logger,
+  ObjectMissing,
+  ObjectTooLarge,
   timelineExecutionRepo,
   type TimelineExecutionEvent,
   type TimelineExecutionJobData,
 } from "@breatic/core";
 import { costSchema, NoUpstreamAvailable, type Cost } from "@breatic/provider";
 import {
-  cancelWebAnimationJob,
   containerCostUsd,
   createUsageRecorder,
   creditLotService,
@@ -87,6 +90,9 @@ interface JobStep {
   /** The job as it is submitted; its `deadlineAt` is the execution's original deadline in epoch ms. */
   request: StoredRequest;
 }
+
+/** What a call to the ingest Worker may answer once a 503 has ended the row. */
+type IngestAnswer = Exclude<WebAnimationJobAnswer, { kind: "unavailable" }>;
 
 /** One pickup's view of the execution it holds. */
 interface Pickup {
@@ -285,8 +291,9 @@ async function featureDisabled(pickup: Pickup): Promise<void> {
  * Read the Manifest a done report wrote and check it, and the outputs, against the accepted job.
  * @param pickup - The pickup.
  * @param report - The done report.
- * @returns The Manifest with the package and Manifest outputs, or why they do not match.
- * @throws {Error} When storage cannot be read.
+ * @returns The Manifest with the package and Manifest outputs, or why they do not match, or `internal` when storage
+ *   could not be read.
+ * @throws {never} Never.
  */
 async function validated(pickup: Pickup, report: EndedReport): Promise<ValidResult | { reason: string }> {
   const { request } = pickup.step;
@@ -294,7 +301,16 @@ async function validated(pickup: Pickup, report: EndedReport): Promise<ValidResu
   const man = report.outputs.find((output) => output.key === request.manifestKey);
   if (pkg === undefined || man === undefined) return { reason: "output_missing" };
   if (pkg.bytes > request.maxPackageBytes) return { reason: "package_too_large" };
-  const bytes = await (await getStorageAdapter()).read(request.manifestKey, WEB_ANIMATION_MANIFEST_MAX_BYTES);
+  let bytes: Uint8Array;
+  try {
+    bytes = await (await getStorageAdapter()).read(request.manifestKey, WEB_ANIMATION_MANIFEST_MAX_BYTES);
+  } catch (err) {
+    if (err instanceof ObjectMissing) return { reason: "output_missing" };
+    if (err instanceof ObjectTooLarge) return { reason: "manifest_invalid" };
+    // The storage client already retried the read; the run settles as failed and the user runs it again.
+    logger.error({ err, executionId: pickup.row.id, key: request.manifestKey }, "web_animation_manifest_read_failed");
+    return { reason: "internal" };
+  }
   let json: unknown;
   try {
     json = JSON.parse(new TextDecoder().decode(bytes));
@@ -318,11 +334,11 @@ async function validated(pickup: Pickup, report: EndedReport): Promise<ValidResu
  * nothing; a pending cost writes no row and waits for its lookup; a call cut off by a crash is recorded at zero and
  * logged for reconciliation.
  * @param pickup - The pickup.
- * @param report - The terminal report.
+ * @param report - The terminal report, or the last one of a job still going at the container path's end.
  * @returns The lookups of the pending costs and the operation they belong to, once every row is written.
  * @throws {Error} When a write fails.
  */
-async function recordUsage(pickup: Pickup, report: EndedReport): Promise<{ lookups: readonly AwaitedLookup[]; operation: ReturnType<typeof createUsageRecorder>["operation"] }> {
+async function recordUsage(pickup: Pickup, report: WebAnimationJobReport): Promise<{ lookups: readonly AwaitedLookup[]; operation: ReturnType<typeof createUsageRecorder>["operation"] }> {
   const { row, step } = pickup;
   const recorder = createUsageRecorder({
     operationKey: timelineOperationKey(row.id),
@@ -364,11 +380,11 @@ async function recordUsage(pickup: Pickup, report: EndedReport): Promise<{ looku
  * ending. As with an Agent chat turn nothing was held, and the charge may take the balance below zero.
  * The charge names the upstream that served the run's first served call, as an Agent turn names the one that served it.
  * @param pickup - The pickup.
- * @param report - The terminal report.
+ * @param report - The terminal report, or the last one of a job still going at the container path's end.
  * @returns Nothing.
  * @throws {Error} When the `billed_at` update or the request cannot be written; neither then commits.
  */
-async function bill(pickup: Pickup, report: EndedReport): Promise<void> {
+async function bill(pickup: Pickup, report: WebAnimationJobReport): Promise<void> {
   const { row, step } = pickup;
   const sums = await sumCreditsByOperationKeys([timelineOperationKey(row.id)]);
   const amount = toChargeCredits(Number(sums.get(timelineOperationKey(row.id)) ?? 0));
@@ -402,12 +418,12 @@ async function bill(pickup: Pickup, report: EndedReport): Promise<void> {
  * Settle a terminal report and end the row: the source, the usage, the charge and the transition, each behind the
  * job lock.
  * @param pickup - The pickup.
- * @param report - The terminal report.
+ * @param report - The terminal report, or the last one of a job still going at the container path's end.
  * @param end - The terminal event, or the result to record and succeed with.
  * @returns Nothing.
  * @throws {Error} When a write fails.
  */
-async function settle(pickup: Pickup, report: EndedReport, end: RunEnd): Promise<void> {
+async function settle(pickup: Pickup, report: WebAnimationJobReport, end: RunEnd): Promise<void> {
   const { row } = pickup;
   let event: TimelineExecutionEvent;
   if (end.type !== "result") {
@@ -452,7 +468,7 @@ async function settle(pickup: Pickup, report: EndedReport, end: RunEnd): Promise
  */
 async function finish(pickup: Pickup, report: EndedReport): Promise<void> {
   const fence = pickup.row.fence;
-  // Two polls past the deadline the run is out of time, whatever its report says.
+  // At the container path's end the run is out of time, whatever its report says.
   if (Date.now() >= pickup.endsAt || report.state === "expired") return settle(pickup, report, { type: "deadline" });
   if (report.state === "done") {
     const checked = await validated(pickup, report);
@@ -479,51 +495,48 @@ async function noteProgress(pickup: Pickup, report: WebAnimationJobReport): Prom
 }
 
 /**
- * Send one call to the ingest Worker about the job. A call that still fails was sent three times by the transport
- * already, so it ends the row as failed (a cancelling row as cancelled) with no queue retry; the user starts the
- * execution again. An answer the Worker gave (unavailable, disabled, missing) goes back to the caller as that answer.
+ * Send one call to the ingest Worker about the job. A call that still fails, or that the Worker still answers 503 to
+ * (its container could not start), was sent three times by the transport already, so it ends the row as failed (a
+ * cancelling row as cancelled) with no queue retry; the user starts the execution again. Any other answer the Worker
+ * gave (disabled, missing) goes back to the caller as that answer.
  * @param pickup - The pickup.
  * @param call - Which call, for the log.
  * @param send - Sends it.
  * @returns The answer, or null once the row is ended.
  * @throws {Error} When the row's write fails.
  */
-async function callIngest(pickup: Pickup, call: string, send: () => Promise<WebAnimationJobAnswer>): Promise<WebAnimationJobAnswer | null> {
+async function callIngest(pickup: Pickup, call: string, send: () => Promise<WebAnimationJobAnswer>): Promise<IngestAnswer | null> {
+  let answer: WebAnimationJobAnswer;
   try {
-    return await send();
+    answer = await send();
   } catch (err) {
     logger.error({ err, executionId: pickup.row.id, call }, "web_animation_call_failed");
     if (await owns(pickup)) await move(pickup.row, { type: "failure", fence: pickup.row.fence, reason: "internal" });
     return null;
   }
+  if (answer.kind !== "unavailable") return answer;
+  logger.error({ executionId: pickup.row.id, call }, "web_animation_container_start_refused");
+  if (await owns(pickup)) await move(pickup.row, { type: "failure", fence: pickup.row.fence, reason: "internal" });
+  return null;
 }
 
 /**
- * Stop a job still going past its deadline with one cancel, the deadline stop; its ending is read on a later pickup.
+ * End a row whose job is still going at the container path's end: the Durable Object stopped it at its deadline and
+ * had the drain to end it, so the row settles as expired on what the report lists.
  * @param pickup - The pickup.
- * @param end - Settles an ended report the cancel answered with.
- * @returns True once this pickup is done: the row ended or the report settled.
+ * @param report - The job's report, or null when the Worker answered none.
+ * @returns Nothing.
  * @throws {Error} When a write fails.
  */
-async function stopOverTime(pickup: Pickup, end: (report: EndedReport) => Promise<void>): Promise<boolean> {
-  const { step: { request }, endsAt } = pickup;
-  const stopped = await callIngest(pickup, "cancel", () => cancelWebAnimationJob(request.jobId, { deadlineAt: request.deadlineAt }, endsAt));
-  if (stopped === null) return true;
-  if (stopped.kind === "disabled") {
-    await featureDisabled(pickup);
-    return true;
-  }
-  if (stopped.kind === "report" && ended(stopped.report)) {
-    await end(stopped.report);
-    return true;
-  }
-  return false;
+async function expire(pickup: Pickup, report: WebAnimationJobReport | null): Promise<void> {
+  if (report !== null) return settle(pickup, report, { type: "deadline" });
+  if (await owns(pickup)) await move(pickup.row, { type: "deadline" });
 }
 
 /**
  * Read a cancelling row's job and end the row as cancelled once the job ended. The server sent the cancel once; this
- * pickup only reads, and a job the Worker never held ends the row at once. Past the deadline a job still going gets
- * the deadline stop.
+ * pickup only reads, and a job the Worker never held ends the row at once. At or past the container path's end a job
+ * still stopping ends the row as expired.
  * @param pickup - The pickup.
  * @returns Nothing.
  * @throws {StillRunning} While the job is still stopping.
@@ -546,7 +559,7 @@ async function cancelling(pickup: Pickup): Promise<void> {
     return;
   }
   if (answer.kind === "report" && ended(answer.report)) return settleCancelled(answer.report);
-  if (Date.now() >= pickup.endsAt && (await stopOverTime(pickup, settleCancelled))) return;
+  if (Date.now() >= pickup.endsAt) return expire(pickup, answer.kind === "report" ? answer.report : null);
   // The Durable Object writes a message when the job ends.
   throw new StillRunning(resumeAtFor("remote", pickup.endsAt, Date.now()));
 }
@@ -598,20 +611,12 @@ async function running(pickup: Pickup): Promise<void> {
     }
     answer = await callIngest(pickup, "submit", () => submitWebAnimationJob(sent, endsAt));
     if (answer === null) return;
-    if (answer.kind === "unavailable") {
-      // The container could not start and writes no message; the next pickup submits again.
-      logger.warn({ executionId: pickup.row.id, jobId: request.jobId }, "web_animation_container_start_refused");
-      throw new StillRunning(resumeAtFor("local", endsAt, Date.now()));
-    }
   }
   if (answer.kind === "disabled") return featureDisabled(pickup);
   const report = answer.kind === "report" ? answer.report : null;
   if (report !== null && ended(report)) return finish(pickup, report);
-  if (Date.now() >= endsAt) {
-    // Out of time and still going: stop it, and read its ending on a later pickup.
-    if (await stopOverTime(pickup, (stopped) => finish(pickup, stopped))) return;
-    throw new StillRunning(resumeAtFor("remote", endsAt, Date.now()));
-  }
+  // Out of time and still going: the Durable Object stopped it at its deadline and drained its calls.
+  if (Date.now() >= endsAt) return expire(pickup, report);
   if (report !== null) await noteProgress(pickup, report);
   // The user may have cancelled since this pickup read the row; a cancelling row then reads its job's ending now.
   const current = await timelineExecutionRepo.findById(pickup.row.id);

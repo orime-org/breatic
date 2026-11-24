@@ -6,14 +6,16 @@
  *
  * The job is submitted naming its waiter, the execution's own `timeline` job (`{ queue: "timeline", jobId }`, the job
  * id being the execution id), so the Durable Object's completion messages wake it. Between messages the job sleeps
- * until its final check, `final_check_lead_ms` before the container path's deadline (`deadlineAt + 2 × poll`),
- * instead of reading the report every five seconds. Woken, it reads the job once and writes steps and phase. Before
- * going back to sleep it reads its row again: a row the user cancelled meanwhile runs `cancelling()` in the same
- * pickup. The server sends the cancel once; `cancelling()` never sends it again, it reads the job's report and settles
- * the row as cancelled once the job ended (a job the Worker never held ends the row as cancelled at once). Only past
- * the deadline does a pickup send a cancel, one per pickup, to stop an over-time job.
- * A read, submit or cancel that fails (the transport already sent it three times) ends the row as failed at once,
- * sending it once and spending no queue attempt; a cancelling row so ended becomes cancelled.
+ * until its final check, `final_check_lead_ms` before the container path's deadline (`deadlineAt + 2 × call_timeout_ms`:
+ * the Durable Object stops the job itself at `deadlineAt` and drains its model calls for at most that long), instead of
+ * reading the report every five seconds. Woken, it reads the job once and writes steps and phase. Before going back to
+ * sleep it reads its row again: a row the user cancelled meanwhile runs `cancelling()` in the same pickup. The server
+ * sends the cancel once; the task never sends one, not even past the deadline. A cancelling row reads its job's report
+ * and settles as cancelled once the job ended (a job the Worker never held ends the row as cancelled at once). At or
+ * past the container path's deadline a pickup reads once: an ended job settles as before, one still going settles the
+ * row as expired.
+ * A read or submit that fails (the transport already sent it three times), or that the Worker answers 503 to, ends the
+ * row as failed at once, sending it once and spending no queue attempt; a cancelling row so ended becomes cancelled.
  *
  * No real Redis / DB / ingest Worker: every dependency is a mock.
  */
@@ -33,6 +35,7 @@ const h = vi.hoisted(() => ({
   createUsageRecorder: vi.fn(),
   sumCreditsByOperationKeys: vi.fn(),
   handOffLookups: vi.fn(),
+  getStorageAdapter: vi.fn(),
 }));
 
 /** One poll interval, the same in every config the code may read it from. */
@@ -48,18 +51,19 @@ vi.mock("@breatic/core", () => {
       call_timeout_ms: 300_000,
       max_package_bytes: 5_000_000,
       font_set_version: 3,
-      poll_interval_ms: POLL,
     },
   });
   return {
     db: {},
     getMiniToolsConfig: vi.fn(() => ({})),
-    getStorageAdapter: vi.fn(),
+    getStorageAdapter: h.getStorageAdapter,
     getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: POLL })),
     getNodeTaskConfig: vi.fn(() => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD })),
     getTimelineConfig,
-    // As core: the deadline plus twice the poll_interval_ms above.
-    webAnimationEndsAt: (deadlineAt: number): number => deadlineAt + 2 * getTimelineConfig().web_animation.poll_interval_ms,
+    // As core: the deadline plus twice the call_timeout_ms above.
+    webAnimationEndsAt: (deadlineAt: number): number => deadlineAt + 2 * getTimelineConfig().web_animation.call_timeout_ms,
+    ObjectMissing: class ObjectMissing extends Error {},
+    ObjectTooLarge: class ObjectTooLarge extends Error {},
     timelineExecutionRepo: { findById: h.findById, transition: h.transition, recordSteps: h.recordSteps },
     env: { PROVIDER_KEY_SEAL_SECRET: "seal-secret-at-least-32-bytes-long-xxxxx", INGEST_BASE_URL: "http://ingest.test", INGEST_SHARED_SECRET: "s" },
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -93,8 +97,8 @@ import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-ex
 
 const NOW = 1_700_000_000_000;
 const DEADLINE = NOW + 7_200_000;
-/** The container path's deadline: the job's own plus two polls for its last report. */
-const ENDS_AT = DEADLINE + 2 * POLL;
+/** The container path's deadline: the job's own plus the longest drain of its model calls. */
+const ENDS_AT = DEADLINE + 2 * 300_000;
 const FINAL_CHECK = ENDS_AT - LEAD;
 const EXECUTION_ID = "0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e0f";
 const PLAN = {
@@ -279,44 +283,104 @@ describe("a web-animation execution waiting on its job", () => {
     expect(job.moveToDelayed).not.toHaveBeenCalled();
   });
 
-  // Past the container path's deadline the job is still going: the pickup sends one cancel to stop it, the deadline
-  // stop, and must then sleep, not hand BullMQ a time at or before now, which re-runs it at once.
-  it("sends one cancel to a cancelling execution's job still going past its deadline, then sleeps past now", async () => {
+  // Past the container path's deadline the Durable Object has stopped the job and drained its calls; the task sends no
+  // cancel. It reads once, settles the row as expired, and a second pickup finds the row ended and does nothing.
+  it("reads a running job still going past its deadline once and settles the row as expired, sending no cancel", async () => {
+    const step = await firstStep();
+    const running = { ...QUEUED, status: "running", steps: [step] };
+    h.findById.mockResolvedValueOnce(running).mockResolvedValue({ ...running, status: "expired" });
+    h.transition.mockResolvedValue({ applied: true, row: running });
+    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport() });
+    vi.spyOn(Date, "now").mockReturnValue(ENDS_AT + 10_000);
+    const job = jobOf();
+
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
+
+    expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.cancelWebAnimationJob).not.toHaveBeenCalled();
+    expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), { type: "deadline" });
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+  });
+
+  it("reads a cancelling execution's job still stopping past its deadline once and settles it as expired, sending no cancel", async () => {
+    const step = await firstStep();
+    const cancelling = { ...QUEUED, status: "cancelling", steps: [step] };
+    h.findById.mockResolvedValueOnce(cancelling).mockResolvedValue({ ...cancelling, status: "expired" });
+    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
+    vi.spyOn(Date, "now").mockReturnValue(ENDS_AT + 10_000);
+    const job = jobOf();
+
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
+
+    expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.cancelWebAnimationJob).not.toHaveBeenCalled();
+    expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ status: "cancelling" }), { type: "deadline" });
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+  });
+
+  it("settles a cancelling execution whose job ended by the deadline as cancelled, sending no cancel", async () => {
     const step = await firstStep();
     const cancelling = { ...QUEUED, status: "cancelling", steps: [step] };
     h.findById.mockResolvedValue(cancelling);
-    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
-    h.cancelWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
-    const late = ENDS_AT + 10_000;
-    vi.spyOn(Date, "now").mockReturnValue(late);
+    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "cancelled" }) });
+    vi.spyOn(Date, "now").mockReturnValue(ENDS_AT + 10_000);
     const job = jobOf();
 
-    await runTimelineExecution(job, "lock").catch(() => undefined);
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
 
-    expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
-    expect(h.cancelWebAnimationJob).toHaveBeenCalledOnce();
-    expect(h.cancelWebAnimationJob).toHaveBeenCalledWith(`timeline:${EXECUTION_ID}`, { deadlineAt: DEADLINE }, ENDS_AT);
-    expect(job.moveToDelayed).toHaveBeenCalledOnce();
-    expect(job.moveToDelayed.mock.calls[0]![0] as number).toBeGreaterThan(late);
+    expect(h.cancelWebAnimationJob).not.toHaveBeenCalled();
+    expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ status: "cancelling" }), { type: "cancelAck" });
   });
 
-  // A running row past its deadline gets the deadline stop; one the user cancelled meanwhile gets no second cancel.
-  it("sends one cancel to a running execution's job still going past its deadline, even if the row turned cancelling", async () => {
-    const step = await firstStep();
-    const running = { ...QUEUED, status: "running", steps: [step] };
-    h.findById.mockResolvedValueOnce(running).mockResolvedValue({ ...running, status: "cancelling" });
-    h.transition.mockResolvedValue({ applied: true, row: running });
-    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport() });
-    h.cancelWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
-    const late = ENDS_AT + 10_000;
-    vi.spyOn(Date, "now").mockReturnValue(late);
+  // The Worker answered 503 after the transport's three sends: the container could not start, so the run fails.
+  it("ends the row as failed at once when the Worker cannot start the job's container, submitting once", async () => {
+    h.findById.mockResolvedValue(QUEUED);
+    h.readWebAnimationJob.mockResolvedValueOnce({ kind: "missing" });
+    h.submitWebAnimationJob.mockResolvedValue({ kind: "unavailable" });
     const job = jobOf();
 
-    await runTimelineExecution(job, "lock").catch(() => undefined);
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
 
-    expect(h.cancelWebAnimationJob).toHaveBeenCalledOnce();
-    expect(job.moveToDelayed).toHaveBeenCalledOnce();
-    expect(job.moveToDelayed.mock.calls[0]![0] as number).toBeGreaterThan(late);
+    expect(h.submitWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.move).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "failure", reason: "internal" }));
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+  });
+
+  it("ends the row as failed at once when the report read is answered 503, reading once", async () => {
+    const step = await firstStep();
+    const running = { ...QUEUED, status: "running", steps: [step] };
+    h.findById.mockResolvedValue(running);
+    h.readWebAnimationJob.mockResolvedValue({ kind: "unavailable" });
+    const job = jobOf();
+
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
+
+    expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), { type: "failure", fence: running.fence, reason: "internal" });
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+  });
+
+  // Storage was read through its own client's retries; a read that still fails ends the run, with no queue retry that
+  // would read the job and storage again.
+  it("ends the row as failed when the done job's Manifest cannot be read, with no queue retry", async () => {
+    const step = await firstStep();
+    const running = { ...QUEUED, status: "running", steps: [step] };
+    const request = (step as { request: { packageKey: string; manifestKey: string } }).request;
+    h.findById.mockResolvedValue(running);
+    h.transition.mockResolvedValue({ applied: true, row: running });
+    const output = (key: string) => ({ key, bytes: 10, sha256: "a".repeat(64), contentType: "text/plain" });
+    h.readWebAnimationJob.mockResolvedValue({
+      kind: "report",
+      report: runningReport({ state: "done", outputs: [output(request.packageKey), output(request.manifestKey)] }),
+    });
+    h.getStorageAdapter.mockResolvedValue({ read: vi.fn(async () => Promise.reject(new Error("storage down"))) });
+    const job = jobOf();
+
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
+
+    expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), { type: "failure", fence: running.fence, reason: "internal" });
   });
 
   it("ends the row as failed at once when the report read fails, reading once", async () => {

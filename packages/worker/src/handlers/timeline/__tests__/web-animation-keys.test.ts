@@ -36,7 +36,6 @@ vi.mock("@breatic/core", () => {
       call_timeout_ms: 300_000,
       max_package_bytes: 5_000_000,
       font_set_version: 3,
-      poll_interval_ms: 5_000,
     },
   });
   return {
@@ -45,8 +44,10 @@ vi.mock("@breatic/core", () => {
     getStorageAdapter: vi.fn(),
     getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000 })),
     getTimelineConfig,
-    // As core: the deadline plus twice the poll_interval_ms above.
-    webAnimationEndsAt: (deadlineAt: number): number => deadlineAt + 2 * getTimelineConfig().web_animation.poll_interval_ms,
+    // As core: the deadline plus twice the call_timeout_ms above.
+    webAnimationEndsAt: (deadlineAt: number): number => deadlineAt + 2 * getTimelineConfig().web_animation.call_timeout_ms,
+    ObjectMissing: class ObjectMissing extends Error {},
+    ObjectTooLarge: class ObjectTooLarge extends Error {},
     timelineExecutionRepo: { findById: h.findById, transition: h.transition, recordSteps: h.recordSteps },
     env: { PROVIDER_KEY_SEAL_SECRET: h.secret },
     logger: { info: vi.fn(), warn: vi.fn(), error: h.error, debug: vi.fn() },
