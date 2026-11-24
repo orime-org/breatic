@@ -1870,16 +1870,13 @@ interface ModelLaunch {
 
 /** Where a model run's instance stands, as this pickup found it. */
 type CloudStep =
-  | { kind: "message"; instanceId: string; grants: MiniToolJobOutput[]; message: AigcMessage }
+  | { kind: "message"; instanceId: string; grants: MiniToolJobOutput[]; message: AigcResultMessage }
   | { kind: "expired"; instanceId: string; grants: MiniToolJobOutput[] }
   /**
    * A call to the ingest Worker failed after the transport's own three sends, or the instance errored: the run is
    * settled as failed and the user starts it again.
    */
   | { kind: "failed"; instanceId: string; grants: MiniToolJobOutput[] };
-
-/** The result message of an ai_ instance. */
-type AigcMessage = AigcResultMessage;
 
 /** One clone a run made or retired, as the instance reports it. */
 interface ReportedClone {
@@ -2006,7 +2003,7 @@ async function clearMessage(job: Job<TaskJobData>): Promise<void> {
  * @param instanceId - The task's instance.
  * @returns The message, or null for a body that is not one from this instance.
  */
-function aigcMessageOf(body: unknown, taskId: string, instanceId: string): AigcMessage | null {
+function aigcMessageOf(body: unknown, taskId: string, instanceId: string): AigcResultMessage | null {
   const parsed = completionMessageSchema.safeParse(body);
   if (!parsed.success) return null;
   const message = parsed.data;
@@ -2020,7 +2017,7 @@ function aigcMessageOf(body: unknown, taskId: string, instanceId: string): AigcM
  * @param instanceId - The task's instance.
  * @returns The message, or null.
  */
-async function wokenBy(job: Job<TaskJobData>, instanceId: string): Promise<AigcMessage | null> {
+async function wokenBy(job: Job<TaskJobData>, instanceId: string): Promise<AigcResultMessage | null> {
   const body = job.data.callbackMessage;
   if (body === undefined) return null;
   const message = aigcMessageOf(body, job.data.taskId, instanceId);
@@ -2207,7 +2204,7 @@ function clonesFrom(taskId: string, entries: readonly unknown[]): ReportedClone[
  * @param runEnd - The run.
  * @param message - The instance's message.
  */
-async function absorbMessage(runEnd: RunContext, message: AigcMessage): Promise<void> {
+async function absorbMessage(runEnd: RunContext, message: AigcResultMessage): Promise<void> {
   const { taskId, projectId } = runEnd;
   for (const entry of message.warnings) {
     const warning = entry as { code?: unknown; detail?: unknown } | null;
@@ -2229,7 +2226,7 @@ async function absorbMessage(runEnd: RunContext, message: AigcMessage): Promise<
  * @param message - The instance's message.
  * @returns The stored failure.
  */
-function failedRunMessage(message: AigcMessage): string {
+function failedRunMessage(message: AigcResultMessage): string {
   if (message.servedBy !== undefined && message.upstreamMessage !== undefined) {
     return `${message.servedBy} task failed: ${message.upstreamMessage}`;
   }
