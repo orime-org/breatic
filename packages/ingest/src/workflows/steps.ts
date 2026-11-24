@@ -19,10 +19,12 @@ import { announce } from "@ingest/workflows/announce.js";
 export type MessageBody = { waiter?: CompletionWaiter; kind: string; status: string } & Record<string, unknown>;
 
 /**
- * The retries of our own steps, whose R2, Durable Object and container calls
- * resend nothing themselves: one layer, three tries in all, as the transport's
- * three sends (root AGENTS.md#graceful-shutdown). A step that calls a vendor
- * through provider is never retried here; provider's transport sends it.
+ * The retries of our own steps: one layer, three tries in all, as the
+ * transport's three sends (root AGENTS.md#graceful-shutdown). R2 and container
+ * calls resend nothing themselves, and Durable Object stubs are built with the
+ * platform's retries off (`durable-stub.ts`), so this is the one layer. A step
+ * that calls a vendor through provider, or reads a link through `httpRequest`,
+ * is never retried here; the transport sends it.
  */
 export const STEP_RETRIES = { limit: 2, delay: "5 seconds", backoff: "exponential" } as const;
 
