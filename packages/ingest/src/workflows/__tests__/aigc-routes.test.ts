@@ -10,7 +10,7 @@
  *   ordered grants and deadline, plus the origin the request came in on (the
  *   callback address falls back to it when `PUBLIC_ORIGIN` is not set); 202,
  *   and 202 again on 10405, so a re-run task never starts a second paid
- *   generation; any other create failure is not 2xx, so the task waits locally.
+ *   generation; any other create failure is not 2xx, so the task settles as failed.
  *   Nothing restarts an ai_ instance: a restart would run the paid generation
  *   again, so an errored one is settled as failed by its task.
  */

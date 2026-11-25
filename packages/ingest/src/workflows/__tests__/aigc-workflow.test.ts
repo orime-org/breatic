@@ -240,7 +240,7 @@ describe("the provider's keys", () => {
 
     await runAigc(wf.env, eventFor(params, instanceId), step as never, provider);
 
-    expect(JSON.stringify([...step.results.values()])).not.toContain(PLAINTEXT_KEY);
+    expect(JSON.stringify(step.results)).not.toContain(PLAINTEXT_KEY);
     expect(JSON.stringify(messages())).not.toContain(PLAINTEXT_KEY);
   });
 });

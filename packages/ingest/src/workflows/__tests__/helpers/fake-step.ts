@@ -45,10 +45,8 @@ const DEFAULT_RETRY_LIMIT = 5;
 export class FakeStep {
   /** Every `step.do` call, in the order made. */
   readonly calls: StepCall[] = [];
-  /** Results by `name#occurrence`, filled as steps succeed: what the engine would persist. */
-  readonly results = new Map<string, unknown>();
-  /** How many times each name has been called in this run. */
-  private readonly seen = new Map<string, number>();
+  /** Every step's result, in the order the steps succeeded: what the engine would persist. */
+  readonly results: unknown[] = [];
 
   /**
    * Run one step.
@@ -67,8 +65,6 @@ export class FakeStep {
     const callback = typeof configOrCallback === "function" ? configOrCallback : maybeCallback;
     const config = typeof configOrCallback === "function" ? undefined : configOrCallback;
     if (callback === undefined) throw new Error(`step ${name} has no callback`);
-    const occurrence = (this.seen.get(name) ?? 0) + 1;
-    this.seen.set(name, occurrence);
     const call: StepCall = { name, config, attempts: 0, thrown: [] };
     this.calls.push(call);
     const limit = config?.retries?.limit ?? DEFAULT_RETRY_LIMIT;
@@ -76,7 +72,7 @@ export class FakeStep {
       call.attempts = attempt;
       try {
         const value = await callback({ attempt });
-        this.results.set(`${name}#${String(occurrence)}`, value);
+        this.results.push(value);
         return value;
       } catch (err) {
         call.thrown.push(err);
