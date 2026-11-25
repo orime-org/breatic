@@ -44,8 +44,8 @@ vi.mock("@breatic/core", () => {
     getStorageAdapter: vi.fn(),
     getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000 })),
     getTimelineConfig,
-    // As core: the deadline plus twice the call_timeout_ms above.
-    webAnimationEndsAt: (deadlineAt: number): number => deadlineAt + 2 * getTimelineConfig().web_animation.call_timeout_ms,
+    // As core: the deadline plus twice the job's own call limit plus one poll interval.
+    webAnimationEndsAt: (deadlineAt: number, callTimeoutMs: number): number => deadlineAt + 2 * callTimeoutMs + 5_000,
     ObjectMissing: class ObjectMissing extends Error {},
     ObjectTooLarge: class ObjectTooLarge extends Error {},
     timelineExecutionRepo: { findById: h.findById, transition: h.transition, recordSteps: h.recordSteps },
@@ -75,6 +75,7 @@ vi.mock("@worker/handlers/timeline/web-animation-ingest.js", () => ({
 
 import type { Job } from "bullmq";
 import { openProviderKeys } from "@breatic/shared";
+import { WebAnimationJobError } from "@breatic/shared/web-animation-job";
 
 import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
 
@@ -121,7 +122,7 @@ beforeEach(() => {
   h.recordSteps.mockResolvedValue(true);
   h.messagesPlan.mockReturnValue(PLAN);
   h.readWebAnimationJob.mockResolvedValue({ kind: "missing" });
-  h.submitWebAnimationJob.mockResolvedValue({ kind: "unavailable" });
+  h.submitWebAnimationJob.mockRejectedValue(new WebAnimationJobError(503, "submit"));
 });
 
 describe("the keys a web-animation execution carries", () => {

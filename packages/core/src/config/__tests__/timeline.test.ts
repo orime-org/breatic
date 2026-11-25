@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import { TIMELINE_PREVIEW_DEFAULTS } from "@breatic/shared";
 
-import { getTimelineConfig, timelineConfigSchema } from "@core/config/timeline.js";
+import { getTimelineConfig, timelineConfigSchema, webAnimationEndsAt } from "@core/config/timeline.js";
+import { getWorkerConfig } from "@core/config/worker.js";
 
 /**
  * Parse a Timeline config whose only web-animation setting is the duration range.
@@ -112,5 +113,14 @@ describe("defaults: a new Timeline's frame is one of the seven presets (#1502 de
 
   it("refuses 1620x1080, a 2:3 frame turned on its side, which is no preset", () => {
     expect(timelineConfigSchema.safeParse({ defaults: { width: 1620, height: 1080 } }).success).toBe(false);
+  });
+});
+
+describe("webAnimationEndsAt (#1532 design 4.8)", () => {
+  // The Durable Object drains on the submitted request's call limit, never the yaml's, so a yaml change after the
+  // submission cannot move the task's end before the drained report.
+  it("adds twice the job's own call limit and one worker poll interval to its deadline, whatever the yaml says", () => {
+    const callTimeoutMs = getTimelineConfig().web_animation.call_timeout_ms + 12_345;
+    expect(webAnimationEndsAt(1_000_000, callTimeoutMs)).toBe(1_000_000 + 2 * callTimeoutMs + getWorkerConfig().poll_interval);
   });
 });

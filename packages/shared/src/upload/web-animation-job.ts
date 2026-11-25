@@ -143,8 +143,6 @@ export type WebAnimationJobAnswer =
   | { kind: "report"; report: WebAnimationJobReport }
   /** No such job (404). */
   | { kind: "missing" }
-  /** The container could not start (503); the next pickup submits again. */
-  | { kind: "unavailable" }
   /** Web-animation execution is off on this Worker (501). */
   | { kind: "disabled" };
 
@@ -169,13 +167,12 @@ export class WebAnimationJobError extends Error {
  * @param res - The response.
  * @param route - Which call it answered, for the error.
  * @returns The answer.
- * @throws {WebAnimationJobError} When the Worker answers anything but a report, 404, 501 or 503, or a report this
- *   side cannot read.
+ * @throws {WebAnimationJobError} When the Worker answers anything but a report, 404 or 501 (503 when the container
+ *   could not start), or a report this side cannot read.
  */
 export async function readWebAnimationJobAnswer(res: Response, route: string): Promise<WebAnimationJobAnswer> {
   if (res.status === 404) return { kind: "missing" };
   if (res.status === 501) return { kind: "disabled" };
-  if (res.status === 503) return { kind: "unavailable" };
   if (!res.ok) throw new WebAnimationJobError(res.status, route);
   const report = webAnimationJobReportSchema.safeParse(await res.json());
   if (!report.success) throw new WebAnimationJobError(res.status, `${route} (unreadable report)`);

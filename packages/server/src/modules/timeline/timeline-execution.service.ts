@@ -231,7 +231,7 @@ async function stopNow(row: TimelineExecution): Promise<void> {
     await cancelWebAnimationJob(
       timelineOperationKey(row.id),
       { deadlineAt },
-      webAnimationEndsAt(deadlineAt),
+      webAnimationEndsAt(deadlineAt, getTimelineConfig().web_animation.call_timeout_ms),
     );
   } catch (err) {
     logger.error({ err, executionId: row.id, projectId: row.projectId }, "web_animation_cancel_send_failed");

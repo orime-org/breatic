@@ -7,6 +7,7 @@ import { parse } from "yaml";
 import { z } from "zod";
 import { MAX_TIMELINE_ASSET_PAGE_SIZE, TIMELINE_FRAME_PRESETS, TIMELINE_PREVIEW_DEFAULTS, timelineFramePresetOf } from "@breatic/shared";
 import { MONOREPO_ROOT } from "@core/config/env.js";
+import { getWorkerConfig } from "@core/config/worker.js";
 
 const positiveInt = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const viewport = z.object({ width: positiveInt, height: positiveInt });
@@ -26,8 +27,9 @@ const webAnimationSchema = z.object({
   model: z.string().min(1).default("deepseek/deepseek-v4.1-flash-1017"),
   max_tokens: positiveInt.default(32_000),
   /**
-   * One model call's limit. A cancel or the deadline drains the job's calls for at most twice this, so the job's last
-   * report is due that long past its deadline (`webAnimationEndsAt`).
+   * One model call's limit, fixed into each job when it is first submitted. A cancel or the deadline drains the job's
+   * calls for at most twice the job's own value, so its last report is due about that long past its deadline
+   * (`webAnimationEndsAt`).
    */
   call_timeout_ms: positiveInt.default(300_000),
   max_package_bytes: positiveInt.default(5_000_000),
@@ -117,12 +119,15 @@ export function getTimelineConfig(): Readonly<TimelineConfig> {
 }
 
 /**
- * The latest a web-animation job can still end: its Durable Object stops it at its deadline and drains its model calls
- * for at most twice `call_timeout_ms`. Every call about the job is bound by it, and a job still going then has expired.
+ * When a web-animation job's last report is due: its Durable Object stops the job no earlier than its deadline and
+ * drains its model calls for at most twice the call limit the job was submitted with, and one worker poll interval
+ * covers how late that stop's alarm may run, so the last read lands after the drained report. Every call about the job
+ * is bound by it.
  * @param deadlineAt - The job's deadline, epoch ms.
+ * @param callTimeoutMs - The job's own `callTimeoutMs`, the one its Durable Object drains on.
  * @returns The instant, epoch ms.
- * @throws {Error} When the tracked YAML cannot be read or validated.
+ * @throws {Error} When the tracked worker YAML cannot be read or validated.
  */
-export function webAnimationEndsAt(deadlineAt: number): number {
-  return deadlineAt + 2 * getTimelineConfig().web_animation.call_timeout_ms;
+export function webAnimationEndsAt(deadlineAt: number, callTimeoutMs: number): number {
+  return deadlineAt + 2 * callTimeoutMs + getWorkerConfig().poll_interval;
 }

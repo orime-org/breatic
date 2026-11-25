@@ -155,7 +155,7 @@ describe("POST /jobs for WebAnimationContainer", () => {
     expect(res.status).toBe(410);
   });
 
-  it("answers 503 when the container could not start, so the worker submits again later", async () => {
+  it("answers 503 when the container could not start, which ends the execution as failed", async () => {
     const { namespace } = standIn({
       submit: async () => {
         throw Object.assign(new Error("the container could not start"), { name: "JobStartFailed" });

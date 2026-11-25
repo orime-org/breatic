@@ -855,6 +855,21 @@ describe("the original deadline", () => {
     await expectNothingHeld(fx);
   });
 
+  // The user asked for the cancel, so a job the Durable Object is still draining then ends as the cancel it is.
+  it("settles a cancelling execution still stopping past the container path's end as cancelled, settling what it spent", async () => {
+    const fx = await seed("cancelling");
+    await sql`UPDATE timeline_executions SET deadline_at = now() - interval '1 hour' WHERE id = ${fx.execution.id}`;
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => json(report(fx, "stopping"));
+    const job = await pickUp(fx);
+    expect(ingest.calls.map((call) => call.route)).toEqual(["read"]);
+    expect((await read(fx.execution.id)).status).toBe("cancelled");
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect((await usageRows(sql, fx.execution.id)).filter((r) => r.source === "model")).toEqual(modelRows(fx.execution.id));
+    expect(await chargesFor(fx.execution.id)).toEqual([await expectedCharge(fx)]);
+    await expectNothingHeld(fx);
+  });
+
   it("leaves a running job alone within the drain past its deadline", async () => {
     const fx = await seed("running");
     await sql`UPDATE timeline_executions SET deadline_at = now() - interval '10 milliseconds' WHERE id = ${fx.execution.id}`;

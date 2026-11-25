@@ -6,14 +6,15 @@
  *
  * The job is submitted naming its waiter, the execution's own `timeline` job (`{ queue: "timeline", jobId }`, the job
  * id being the execution id), so the Durable Object's completion messages wake it. Between messages the job sleeps
- * until its final check, `final_check_lead_ms` before the container path's deadline (`deadlineAt + 2 × call_timeout_ms`:
- * the Durable Object stops the job itself at `deadlineAt` and drains its model calls for at most that long), instead of
+ * until its final check, `final_check_lead_ms` before the container path's deadline (`deadlineAt + 2 × callTimeoutMs +
+ * poll_interval`: the Durable Object stops the job itself at `deadlineAt` and drains its model calls for at most twice
+ * the job's own call limit, and one worker poll interval covers a late alarm), instead of
  * reading the report every five seconds. Woken, it reads the job once and writes steps and phase. Before going back to
  * sleep it reads its row again: a row the user cancelled meanwhile runs `cancelling()` in the same pickup. The server
  * sends the cancel once; the task never sends one, not even past the deadline. A cancelling row reads its job's report
  * and settles as cancelled once the job ended (a job the Worker never held ends the row as cancelled at once). At or
- * past the container path's deadline a pickup reads once: an ended job settles as before, one still going settles the
- * row as expired.
+ * past the container path's deadline a pickup reads once: an ended job settles as before, one still going settles a
+ * running row as expired and a cancelling row as cancelled.
  * A read or submit that fails (the transport already sent it three times), or that the Worker answers 503 to, ends the
  * row as failed at once, sending it once and spending no queue attempt; a cancelling row so ended becomes cancelled.
  *
@@ -36,9 +37,10 @@ const h = vi.hoisted(() => ({
   sumCreditsByOperationKeys: vi.fn(),
   handOffLookups: vi.fn(),
   getStorageAdapter: vi.fn(),
+  error: vi.fn(),
 }));
 
-/** One poll interval, the same in every config the code may read it from. */
+/** The worker's poll interval. */
 const POLL = 5_000;
 const LEAD = 60_000;
 
@@ -60,13 +62,13 @@ vi.mock("@breatic/core", () => {
     getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: POLL })),
     getNodeTaskConfig: vi.fn(() => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD })),
     getTimelineConfig,
-    // As core: the deadline plus twice the call_timeout_ms above.
-    webAnimationEndsAt: (deadlineAt: number): number => deadlineAt + 2 * getTimelineConfig().web_animation.call_timeout_ms,
+    // As core: the deadline plus twice the job's own call limit plus one poll interval.
+    webAnimationEndsAt: (deadlineAt: number, callTimeoutMs: number): number => deadlineAt + 2 * callTimeoutMs + POLL,
     ObjectMissing: class ObjectMissing extends Error {},
     ObjectTooLarge: class ObjectTooLarge extends Error {},
     timelineExecutionRepo: { findById: h.findById, transition: h.transition, recordSteps: h.recordSteps },
     env: { PROVIDER_KEY_SEAL_SECRET: "seal-secret-at-least-32-bytes-long-xxxxx", INGEST_BASE_URL: "http://ingest.test", INGEST_SHARED_SECRET: "s" },
-    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+    logger: { info: vi.fn(), warn: vi.fn(), error: h.error, debug: vi.fn() },
   };
 });
 vi.mock("@breatic/domain", async () => ({
@@ -81,7 +83,7 @@ vi.mock("@breatic/domain", async () => ({
   timelineOperationKey: (executionId: string) => `timeline:${executionId}`,
   toChargeCredits: (credits: number) => credits,
   webAnimationSourceRepo: {},
-  // Moved here from the worker (design 4.8); the worker module keeps the same mock below until it is gone.
+  // The server's one cancel (design 4.8); the worker never sends it, and the worker module below has none.
   cancelWebAnimationJob: h.cancelWebAnimationJob,
 }));
 vi.mock("@worker/handlers/timeline/timeline-transition.js", () => ({ move: h.move }));
@@ -92,13 +94,14 @@ vi.mock("@worker/handlers/timeline/web-animation-ingest.js", () => ({
 }));
 
 import type { Job } from "bullmq";
+import { WebAnimationJobError } from "@breatic/shared/web-animation-job";
 
 import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
 
 const NOW = 1_700_000_000_000;
 const DEADLINE = NOW + 7_200_000;
-/** The container path's deadline: the job's own plus the longest drain of its model calls. */
-const ENDS_AT = DEADLINE + 2 * 300_000;
+/** The container path's deadline: the job's own plus the longest drain of its model calls plus one poll interval. */
+const ENDS_AT = DEADLINE + 2 * 300_000 + POLL;
 const FINAL_CHECK = ENDS_AT - LEAD;
 const EXECUTION_ID = "0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e0f";
 const PLAN = {
@@ -237,6 +240,19 @@ describe("a web-animation execution waiting on its job", () => {
     expect(job.moveToDelayed).toHaveBeenCalledWith(FINAL_CHECK, "lock");
   });
 
+  // The Durable Object drains on the call limit the job was submitted with, so the task's end follows that one, not the
+  // yaml's.
+  it("bounds its calls by the stored job's own call limit, not the yaml's", async () => {
+    const step = await firstStep();
+    const stored = { ...step, request: { ...(step.request as Record<string, unknown>), callTimeoutMs: 120_000 } };
+    h.findById.mockResolvedValue({ ...QUEUED, status: "cancelling", steps: [stored] });
+    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
+
+    await runTimelineExecution(jobOf(), "lock").catch(() => undefined);
+
+    expect(h.readWebAnimationJob).toHaveBeenCalledWith(`timeline:${EXECUTION_ID}`, DEADLINE + 2 * 120_000 + POLL);
+  });
+
   // The Durable Object writes a message when the job ends; nothing is learned by asking sooner.
   it("reads a cancelling execution's report, sends no cancel and sleeps until the final check while the job stops", async () => {
     const step = await firstStep();
@@ -303,10 +319,12 @@ describe("a web-animation execution waiting on its job", () => {
     expect(job.moveToDelayed).not.toHaveBeenCalled();
   });
 
-  it("reads a cancelling execution's job still stopping past its deadline once and settles it as expired, sending no cancel", async () => {
+  // The user asked for the cancel, so a job the Durable Object is still draining at the container path's end settles
+  // the row as the cancel it is (acceptance item 2), on what its last report lists.
+  it("reads a cancelling execution's job still stopping past its deadline once and settles it as cancelled, sending no cancel", async () => {
     const step = await firstStep();
     const cancelling = { ...QUEUED, status: "cancelling", steps: [step] };
-    h.findById.mockResolvedValueOnce(cancelling).mockResolvedValue({ ...cancelling, status: "expired" });
+    h.findById.mockResolvedValueOnce(cancelling).mockResolvedValue({ ...cancelling, status: "cancelled" });
     h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
     vi.spyOn(Date, "now").mockReturnValue(ENDS_AT + 10_000);
     const job = jobOf();
@@ -316,7 +334,9 @@ describe("a web-animation execution waiting on its job", () => {
 
     expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
     expect(h.cancelWebAnimationJob).not.toHaveBeenCalled();
-    expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ status: "cancelling" }), { type: "deadline" });
+    expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ status: "cancelling" }), { type: "cancelAck" });
+    expect(h.move).not.toHaveBeenCalledWith(expect.anything(), { type: "deadline" });
+    expect(h.createUsageRecorder).toHaveBeenCalledOnce();
     expect(job.moveToDelayed).not.toHaveBeenCalled();
   });
 
@@ -338,13 +358,14 @@ describe("a web-animation execution waiting on its job", () => {
   it("ends the row as failed at once when the Worker cannot start the job's container, submitting once", async () => {
     h.findById.mockResolvedValue(QUEUED);
     h.readWebAnimationJob.mockResolvedValueOnce({ kind: "missing" });
-    h.submitWebAnimationJob.mockResolvedValue({ kind: "unavailable" });
+    h.submitWebAnimationJob.mockRejectedValue(new WebAnimationJobError(503, "submit"));
     const job = jobOf();
 
     await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
 
     expect(h.submitWebAnimationJob).toHaveBeenCalledOnce();
     expect(h.move).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "failure", reason: "internal" }));
+    expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ executionId: EXECUTION_ID, call: "submit" }), "web_animation_container_start_refused");
     expect(job.moveToDelayed).not.toHaveBeenCalled();
   });
 
@@ -352,12 +373,13 @@ describe("a web-animation execution waiting on its job", () => {
     const step = await firstStep();
     const running = { ...QUEUED, status: "running", steps: [step] };
     h.findById.mockResolvedValue(running);
-    h.readWebAnimationJob.mockResolvedValue({ kind: "unavailable" });
+    h.readWebAnimationJob.mockRejectedValue(new WebAnimationJobError(503, "read"));
     const job = jobOf();
 
     await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
 
     expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ executionId: EXECUTION_ID, call: "read" }), "web_animation_container_start_refused");
     expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), { type: "failure", fence: running.fence, reason: "internal" });
     expect(job.moveToDelayed).not.toHaveBeenCalled();
   });
@@ -394,6 +416,7 @@ describe("a web-animation execution waiting on its job", () => {
 
     expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
     expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), { type: "failure", fence: running.fence, reason: "internal" });
+    expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ executionId: EXECUTION_ID, call: "read" }), "web_animation_call_failed");
     expect(job.moveToDelayed).not.toHaveBeenCalled();
   });
 

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Asking a web-animation job to stop (#1532 design 4.8). The server calls it once when the user cancels; the worker
- * service calls it only to stop a job still going past its deadline.
+ * Asking a web-animation job to stop (#1532 design 4.8). The server calls it once when the user cancels; nothing else
+ * sends it.
  */
 
 import { env } from "@breatic/core";
@@ -17,7 +17,8 @@ import { askWebAnimationJob } from "@domain/timeline/web-animation-ask.js";
  * @param body - The cancel body.
  * @param endsAt - When its last report is due; the call is bounded by it.
  * @returns The answer.
- * @throws {WebAnimationJobError} When the Worker answers anything but a report, 404, 501 or 503.
+ * @throws {WebAnimationJobError} When the Worker answers anything but a report, 404 or 501 (503 when the container
+ *   could not start).
  * @throws {unknown} The transport's own failure when no delivery produced a response.
  */
 export async function cancelWebAnimationJob(jobId: string, body: WebAnimationJobCancel, endsAt: number): Promise<WebAnimationJobAnswer> {
