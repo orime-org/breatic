@@ -8,7 +8,7 @@ import { planVoiceSamples } from "@worker/voice-samples/plan.js";
 import { SendNotAccepted } from "@breatic/provider";
 import type { MediaAnswer, MediaRunner, MediaTicket } from "@breatic/provider/media";
 
-import { MediaRunFailed } from "@worker/handlers/media-run.js";
+import { MediaRunFailed } from "@worker/handlers/run-failed.js";
 import {
   assertUploadsReachSampleAddress,
   servedFromHead,

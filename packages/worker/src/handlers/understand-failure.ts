@@ -15,7 +15,7 @@ import { LongMediaBatchFailureError, MediaUnavailable, UnderstandRefused } from 
 import { UnderstandInterrupted } from "@breatic/provider";
 import type { RefusalKind, UnavailableKind } from "@breatic/domain";
 import { ContainerJobFailed } from "@worker/handlers/container/run-container-job.js";
-import { MediaRunFailed } from "@worker/handlers/media-run.js";
+import { MediaRunFailed } from "@worker/handlers/run-failed.js";
 import { DeadlinePassed } from "@breatic/shared";
 import {
   assetNameFromUrl,

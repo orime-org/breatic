@@ -21,7 +21,8 @@ import { BilledAnswerLost, costsOf, DeadlinePassed as ProviderDeadlinePassed, No
 import type { MediaAnswer, MediaRunner, MediaTicket } from "@breatic/provider/media";
 import { logger } from "@breatic/core";
 
-import { MediaRunFailed, runMedia, type MediaRun, type MediaRunDeps } from "@worker/handlers/media-run.js";
+import { runMedia, type MediaRun, type MediaRunDeps } from "@worker/handlers/media-run.js";
+import { MediaRunFailed } from "@worker/handlers/run-failed.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 
 /** What the ticket store holds, as the fake store keeps it. */

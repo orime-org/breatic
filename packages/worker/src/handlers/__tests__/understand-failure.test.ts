@@ -25,7 +25,7 @@ import {
 } from "@worker/handlers/understand-failure.js";
 import { storedFailure } from "@worker/handlers/stored-failure.js";
 import { UnderstandInterrupted, UpstreamTaskFailed } from "@breatic/provider";
-import { MediaRunFailed } from "@worker/handlers/media-run.js";
+import { MediaRunFailed } from "@worker/handlers/run-failed.js";
 
 describe("what an address that yielded nothing is stored as", () => {
   // Each of the five says something different about what the user does

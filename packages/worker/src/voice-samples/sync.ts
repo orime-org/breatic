@@ -10,7 +10,8 @@
 import { budgetDeadlineFrom } from "@breatic/core";
 import type { MediaRunner } from "@breatic/provider/media";
 
-import { MediaRunFailed, runMedia, type MediaRunDeps } from "@worker/handlers/media-run.js";
+import { runMedia, type MediaRunDeps } from "@worker/handlers/media-run.js";
+import { MediaRunFailed } from "@worker/handlers/run-failed.js";
 import type { VoiceSampleJob } from "@worker/voice-samples/plan.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 

@@ -73,7 +73,7 @@ import { catalogEntryOf, isModelTool, miniToolById, modelOf } from "@breatic/sha
 import type { NodeTaskResult, TaskEntity, TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";
 import { launchSpecFor, type LaunchSpec } from "@worker/handlers/model-task.js";
-import { MediaRunFailed } from "@worker/handlers/media-run.js";
+import { MediaRunFailed } from "@worker/handlers/run-failed.js";
 import { createAiInstance, readAiInstance, terminateAiInstance } from "@worker/handlers/aigc/ai-instance.js";
 import type { CatalogModality } from "@worker/handlers/model-params.js";
 import {
@@ -1006,7 +1006,7 @@ function logGenerationUsage(usage: {
  * @param thrown - What ended the attempt.
  */
 function logFailedRunCosts(taskId: string, thrown: unknown): void {
-  const costs = thrown instanceof MediaRunFailed ? thrown.costs : costsOf(thrown);
+  const costs = costsOf(thrown);
   if (costs.length > 0) logger.warn({ taskId, costs }, "failed_run_costs");
 }
 
