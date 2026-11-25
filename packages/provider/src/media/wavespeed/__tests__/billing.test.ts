@@ -35,8 +35,8 @@ describe("readBilling", () => {
     expect(read.warnings.map((w) => w.code)).toEqual(["billing_line_without_price"]);
   });
 
-  it.each([[null], [{}], [{ data: [{ price: 9.99 }] }], ["text"]])("answers none for a body it cannot read: %j", (body) => {
-    expect(readBilling(body).kind).toBe("none");
+  it.each([[null], [{}], [{ data: [{ price: 9.99 }] }], ["text"]])("answers unreadable for a body it cannot read: %j", (body) => {
+    expect(readBilling(body).kind).toBe("unreadable");
   });
 
   it.each(["constructor", "__proto__", "toString", "hasOwnProperty"])("leaves out a line of type %s, which names no sign of its own", (type) => {

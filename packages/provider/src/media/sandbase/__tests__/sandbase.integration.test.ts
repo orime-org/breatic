@@ -442,9 +442,9 @@ describe("SandBase costs", () => {
     expect(done.costs).toEqual([{ state: "known", usd, source: "billing" }]);
   });
 
-  it.each(["1.5abc", "abc1.5", "1.", ".5"])("leaves the cost %j pending, as not a decimal", async (text) => {
+  it.each(["1.5abc", "abc1.5", "1.", ".5"])("makes the cost %j missing at once, as not a decimal", async (text) => {
     const { done } = await finished(taskCost(true, text));
-    expect(done.costs).toEqual([{ state: "pending", lookup: { upstream: "sandbase", predictionId: "r9" } }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_unreadable" }]);
   });
 
   it("leaves an unsettled cost pending, and missing on the last lookup", async () => {
@@ -453,11 +453,10 @@ describe("SandBase costs", () => {
     expect((await provider.cost.lookup({ upstream: "sandbase", predictionId: "r9" }, { lastAttempt: true })).state).toBe("missing");
   });
 
-  it.each([["a cost that is not a number", { cost: "n/a" }], ["no cost", {}], ["a null cost", { cost: null }], ["an empty cost", { cost: "" }], ["a false cost", { cost: false }]])("leaves a cost pending, with a warning, when the cost answer has %s, and missing on the last lookup", async (_label, cost) => {
-    const { done, provider } = await finished({ status: 200, body: { id: "r9", status: "completed", settled: true, currency: "USD", ...cost } });
-    expect(done.costs).toEqual([{ state: "pending", lookup: { upstream: "sandbase", predictionId: "r9" } }]);
-    expect(done.warnings.map((w) => w.code)).toContain("billing_query_empty");
-    expect((await provider.cost.lookup({ upstream: "sandbase", predictionId: "r9" }, { lastAttempt: true })).state).toBe("missing");
+  it.each([["a cost that is not a number", { cost: "n/a" }], ["no cost", {}], ["a null cost", { cost: null }], ["an empty cost", { cost: "" }], ["a false cost", { cost: false }]])("makes a cost missing at once, with a warning, when the cost answer has %s", async (_label, cost) => {
+    const { done } = await finished({ status: 200, body: { id: "r9", status: "completed", settled: true, currency: "USD", ...cost } });
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_unreadable" }]);
+    expect(done.warnings.map((w) => w.code)).toContain("billing_query_unreadable");
   });
 
   it("fails a run SandBase answers failed at submit, with its words, and looks up its cost", async () => {
@@ -473,15 +472,28 @@ describe("SandBase costs", () => {
     expect(failed.costs).toEqual([{ state: "pending", lookup: { upstream: "sandbase", predictionId: "r10" } }]);
   });
 
-  it("leaves a cost pending, with a warning, when the cost endpoint answers 503", async () => {
+  it("makes a cost missing at once, with a warning, when the cost endpoint answers 503", async () => {
     const { done } = await finished({ status: 503, body: { error: "busy" } });
-    expect(done.costs).toEqual([{ state: "pending", lookup: { upstream: "sandbase", predictionId: "r9" } }]);
-    expect(done.warnings.map((w) => w.code)).toContainEqual(expect.stringMatching(/^billing_query_/));
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_rejected" }]);
+    expect(done.warnings.map((w) => w.code)).toContain("billing_query_rejected");
   });
 
-  it("leaves a cost pending while the cost endpoint does not know the run", async () => {
-    const { done } = await finished({ status: 404, body: { error: "task not found" } });
+  it("leaves a cost pending while the cost endpoint does not know the run, and missing on the last lookup", async () => {
+    const { done, provider } = await finished({ status: 404, body: { error: "task not found" } });
     expect(done.costs).toEqual([{ state: "pending", lookup: { upstream: "sandbase", predictionId: "r9" } }]);
+    expect((await provider.cost.lookup({ upstream: "sandbase", predictionId: "r9" }, { lastAttempt: true })).state).toBe("missing");
+  });
+
+  // The transport already sent the query three times; a lookup that still failed is not asked again later.
+  it.each([
+    ["the connection resets", "reset" as const, "billing_query_failed"],
+    ["the cost endpoint answers 500", { status: 500, body: { error: "boom" } }, "billing_query_rejected"],
+    ["the cost endpoint answers a body that is not JSON", { status: 200, raw: "<html>", contentType: "text/html" }, "billing_query_failed"],
+    ["the cost endpoint answers JSON that is not a cost", { status: 200, body: { settled: "yes" } }, "billing_query_unreadable"],
+  ] as const)("answers a lookup missing on a non-last attempt when %s", async (_label, reply, reason) => {
+    const { provider } = runner();
+    sb.answer(({ path }) => (path === "/v1/tasks/r9/cost" ? reply : undefined));
+    expect(await provider.cost.lookup({ upstream: "sandbase", predictionId: "r9" }, { lastAttempt: false })).toEqual({ state: "missing", reason });
   });
 });
 

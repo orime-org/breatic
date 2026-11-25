@@ -567,9 +567,17 @@ describe("cost.lookup of answers it cannot read", () => {
     });
   });
 
-  it("answers missing on the last attempt for an answer whose data is not an object", async () => {
+  it("answers missing at once, on a non-last attempt, for an answer whose data is not an object", async () => {
     fakes.openrouter.answer(() => raw('{"data":"gen-9"}'));
-    expect((await llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).cost.lookup(lookup, { lastAttempt: true })).state).toBe("missing");
+    expect(await llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).cost.lookup(lookup, { lastAttempt: false })).toEqual({
+      state: "missing",
+      reason: "the generation answer is not shaped as a generation",
+    });
+  });
+
+  it("answers missing at once, on a non-last attempt, for an answer that is not JSON", async () => {
+    fakes.openrouter.answer(() => raw("<html>"));
+    expect(await llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).cost.lookup(lookup, { lastAttempt: false })).toMatchObject({ state: "missing" });
   });
 });
 
@@ -619,6 +627,17 @@ describe("cost.lookup", () => {
     const lookup = { upstream: "openrouter", generationId: "gen-9" };
     expect((await provider.cost.lookup(lookup, { lastAttempt: false })).state).toBe("pending");
     expect((await provider.cost.lookup(lookup, { lastAttempt: true })).state).toBe("missing");
+  });
+
+  // The transport already sent the query three times; a lookup that still failed is not asked again later.
+  it.each([
+    ["the connection resets", "reset" as const],
+    ["OpenRouter answers 500", { status: 500, body: { error: { message: "boom" } } }],
+    ["OpenRouter answers 401", { status: 401, body: { error: { message: "no key" } } }],
+  ])("answers missing at once, on a non-last attempt, when %s", async (_label, reply) => {
+    fakes.openrouter.answer(() => reply);
+    const cost = await llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).cost.lookup({ upstream: "openrouter", generationId: "gen-9" }, { lastAttempt: false });
+    expect(cost).toMatchObject({ state: "missing", reason: expect.any(String) });
   });
 
   it("answers missing with the token counts when the generation on the last attempt carries tokens but no cost", async () => {

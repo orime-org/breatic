@@ -18,17 +18,19 @@ const sign = z.enum(["deduct", "refund"]);
 /** What WaveSpeed's billing search answered for one prediction. */
 export type BillingRead =
   | { kind: "total"; usd: number; warnings: MediaWarning[] }
-  | { kind: "none"; warnings: MediaWarning[] };
+  | { kind: "none"; warnings: MediaWarning[] }
+  | { kind: "unreadable"; warnings: MediaWarning[] };
 
 /**
  * Read a billing search answer: deductions less refunds, never below zero;
- * lines of any other type left out; no deduction at all is no answer yet.
+ * lines of any other type left out; no deduction at all is no answer yet; a
+ * body not shaped as a billing search is unreadable.
  * @param body - The parsed response body.
- * @returns The total, or none.
+ * @returns The total, none, or unreadable.
  */
 export function readBilling(body: unknown): BillingRead {
   const parsed = billingSchema.safeParse(body);
-  if (!parsed.success) return { kind: "none", warnings: [] };
+  if (!parsed.success) return { kind: "unreadable", warnings: [] };
   const lines = parsed.data.data.items;
   if (!lines.some((line) => line.billing_type === "deduct")) return { kind: "none", warnings: [] };
   const warnings: MediaWarning[] = [];

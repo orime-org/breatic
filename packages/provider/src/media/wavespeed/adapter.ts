@@ -114,7 +114,8 @@ async function ask(reach: Reach, predictionId: string, bounds: RequestBounds): P
  * @param reach - The upstream.
  * @param predictionId - The prediction.
  * @param bounds - The deadline and signal.
- * @param lastAttempt - Whether no later lookup follows: an answer without a total is then missing, not pending.
+ * @param lastAttempt - Whether no later lookup follows: an answer without a total is then missing, not pending. A
+ *   failed query or an answer it cannot read is missing on every attempt: the transport already sent it three times.
  * @returns The cost and anything to log.
  */
 async function billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: Cost; warnings: MediaWarning[] }> {
@@ -126,9 +127,12 @@ async function billed(reach: Reach, predictionId: string, bounds: RequestBounds,
     );
   } catch (error) {
     const code = billingFailure(error);
-    return { cost: unbilled(reach, predictionId, lastAttempt, code), warnings: [{ code, detail: { upstream: reach.name, predictionId, error: String(error) } }] };
+    return { cost: { state: "missing", reason: code }, warnings: [{ code, detail: { upstream: reach.name, predictionId, error: String(error) } }] };
   }
   const read = readBilling(body);
+  if (read.kind === "unreadable") {
+    return { cost: { state: "missing", reason: "billing_query_unreadable" }, warnings: [{ code: "billing_query_unreadable", detail: { upstream: reach.name, predictionId } }] };
+  }
   if (read.kind === "none") {
     return { cost: unbilled(reach, predictionId, lastAttempt, "billing_query_empty"), warnings: [...read.warnings, { code: "billing_query_empty", detail: { upstream: reach.name, predictionId } }] };
   }

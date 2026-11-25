@@ -909,15 +909,16 @@ describe("WaveSpeed billing", () => {
     expect(done.warnings.map((w) => w.code)).toContain("billing_line_without_price");
   });
 
-  it("answers pending with a warning when the lookup is refused", async () => {
+  it("answers missing with a warning when the lookup is refused", async () => {
     const done = await billedWith({ status: 500, body: {} });
-    expect(done.costs[0]).toMatchObject({ state: "pending" });
+    expect(done.costs[0]).toEqual({ state: "missing", reason: "billing_query_rejected" });
     expect(done.warnings.map((w) => w.code)).toContain("billing_query_rejected");
   });
 
-  it("does not read the shape it used to assume", async () => {
+  it("does not read the shape it used to assume, and makes the cost missing at once", async () => {
     const done = await billedWith({ status: 200, body: { data: [{ price: 9.99 }] } });
-    expect(done.costs[0]).toMatchObject({ state: "pending" });
+    expect(done.costs[0]).toEqual({ state: "missing", reason: "billing_query_unreadable" });
+    expect(done.warnings.map((w) => w.code)).toContain("billing_query_unreadable");
   });
 });
 
@@ -1218,6 +1219,17 @@ describe("cost.lookup on WaveSpeed (critical path)", () => {
     a.answer(({ path }) => (path === "/billings/search" ? billing([]) : undefined));
     expect(await provider().cost.lookup(lookup, { lastAttempt: false })).toEqual({ state: "pending", lookup });
     expect((await provider().cost.lookup(lookup, { lastAttempt: true })).state).toBe("missing");
+  });
+
+  // The transport already sent the query three times; a lookup that still failed is not asked again later.
+  it.each([
+    ["the connection resets", "reset" as const, "billing_query_failed"],
+    ["billing answers 404", { status: 404, body: {} }, "billing_query_rejected"],
+    ["billing answers a body that is not JSON", { status: 200, raw: "<html>", contentType: "text/html" }, "billing_query_failed"],
+    ["billing answers JSON that is not a billing search", { status: 200, body: { data: [{ price: 9.99 }] } }, "billing_query_unreadable"],
+  ] as const)("is missing on a non-last attempt when %s", async (_label, reply, reason) => {
+    a.answer(({ path }) => (path === "/billings/search" ? reply : undefined));
+    expect(await provider().cost.lookup(lookup, { lastAttempt: false })).toEqual({ state: "missing", reason });
   });
 });
 
