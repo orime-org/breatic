@@ -135,7 +135,8 @@ export const ENDED: ReadonlySet<string> = new Set(["complete", "errored", "termi
 
 /**
  * Whether the platform refused a lookup because no instance has the id
- * (`instance.not_found`); any other failure is the platform's and is retried.
+ * (`instance.not_found`); any other failure is the platform's, and the caller
+ * handles it as a failed call.
  * @param err - What the lookup threw.
  * @returns True for not found.
  */

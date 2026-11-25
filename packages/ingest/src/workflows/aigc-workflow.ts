@@ -12,6 +12,10 @@
  * the upstream's answer held and the `pending` lookups, which our worker
  * service's cost wait looks up. `run` returns the message body, which
  * Workflows keeps as the output the task reads when it wakes on its timer.
+ *
+ * Until `@breatic/provider` ships its Workers entry (inner#2059), `AigcWorkflow`
+ * runs `providerNotShipped`: every ai_ run ends failed as
+ * `model_not_configured`, with no vendor call and no cost.
  */
 
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";

@@ -64,16 +64,16 @@ export function refusal(code: IngestFailureCode, message: string, status: number
 }
 
 /**
- * Take the permission, assemble, hash and report.
+ * Assemble, hash and report.
  *
  * Both ways bytes reach R2 end here — the browser sending parts, and this
  * Worker fetching a URL — because everything after the last byte lands is the
  * same for either: what the ledger records is computed over the stored object,
  * so how it got there stops mattering.
  *
- * The permission is taken before R2 is touched, because what it stops is a
- * write: a replayed ticket opening a second multipart upload over a key the
- * ledger already describes.
+ * Whoever created the instance that calls this already checked that our
+ * backend asked for it: the shared secret on `POST /uploads/{uploadId}/complete`
+ * or `POST /workflows/ft`.
  * @param env - The Worker's bindings.
  * @param upload - What was written.
  * @param upload.storageKey - The key it was written to.
@@ -281,12 +281,13 @@ export async function finishStored(
 }
 
 /**
- * The task deadline one run is held to, or nothing when the caller named none.
+ * The task deadline one run is held to, or null when the request carried none
+ * usable.
  *
  * It travels on the request because this Worker reads no configuration of its
- * own and decides no time of its own (inner#1367). A body that names none gets
- * no container run at all: a run with no bound would hold a stored, hashed
- * upload open for as long as the container took.
+ * own and decides no time of its own (inner#1367). A request without one is
+ * refused with 400: a run with no bound would hold a stored, hashed upload open
+ * for as long as the container took.
  * @param sent - What the request carried.
  * @returns The deadline in epoch ms, or null when none usable arrived.
  */

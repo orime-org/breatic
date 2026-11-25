@@ -12,8 +12,9 @@
  * most {@link MAX_WRITES} times, as the transport sends a request
  * (root AGENTS.md#graceful-shutdown); after that it is given up, and the
  * waiting task reads the source's own report when its final query runs. The
- * sequence lives under its own storage key, apart from the record, so deleting
- * the record never resets it.
+ * sequence lives under its own storage key, apart from the record, so a
+ * one-job object deleting its record never resets it; a read request's
+ * sequence is deleted with its record once the result's retention ends.
  */
 
 /** How many times one message is written before it is given up. */

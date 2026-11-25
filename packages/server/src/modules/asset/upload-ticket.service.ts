@@ -252,6 +252,8 @@ export async function issueTransferTicket(scope: TicketScope, size: number): Pro
  *   the studio already holds cannot be sent to its node.
  * @throws {NotFoundError} When a cover's or an avatar's dedup hit is not a
  *   live picture of the studio.
+ * @throws {ConflictError} When a cover's dedup hit finds the project archived
+ *   since its check.
  */
 export async function issueUploadTicket(
   scope: TicketScope,
@@ -275,6 +277,8 @@ export async function issueUploadTicket(
  *   the studio already holds cannot be sent to its node.
  * @throws {NotFoundError} When a cover's or an avatar's dedup hit is not a
  *   live picture of the studio.
+ * @throws {ConflictError} When a cover's dedup hit finds the project archived
+ *   since its check.
  */
 async function prepareUpload(
   scope: TicketScope,

@@ -2021,7 +2021,8 @@ async function wokenBy(job: Job<TaskJobData>, instanceId: string): Promise<AigcR
   if (body === undefined) return null;
   const message = aigcMessageOf(body, job.data.taskId, instanceId);
   if (message !== null) return message;
-  // An older instance's message, or one that cannot be read: the instance's status says where the run is.
+  // A body that is not this task's own instance's result, or one that cannot be read: the instance's status says
+  // where the run is.
   logger.warn({ taskId: job.data.taskId, instanceId }, "aigc_message_set_aside");
   await clearMessage(job);
   return null;
@@ -2139,7 +2140,8 @@ async function stepOnCloudflare(pickup: CloudPickup): Promise<CloudStep> {
   }
   if (reading === null) {
     if (!pastDeadline) return startInstance(pickup, instanceId, grants, now);
-    // Its create kept failing until the deadline, or our services were down past the instance's retention.
+    // No pickup created it before the deadline after its grants were recorded, or our services were down past the
+    // instance's retention.
     logger.error({ taskId, instanceId }, "ai_instance_missing");
     return { kind: "expired", instanceId, grants };
   }

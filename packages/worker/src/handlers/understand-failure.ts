@@ -121,7 +121,8 @@ export function settlesNow(err: unknown): boolean {
   // provider answered the run failed: an upstream refused or failed it, or none can take it. A redelivery reads the
   // same answer.
   if (err instanceof MediaRunFailed) return true;
-  // A redelivery reads the same job, which has already ended.
+  // The job ended without its outputs, and a redelivery reads the same job; or a call to the ingest Worker still
+  // failed after the transport's sends, and the user starts the run again.
   if (err instanceof ContainerJobFailed) return true;
   // The task's two hours do not come back.
   if (err instanceof DeadlinePassed) return true;

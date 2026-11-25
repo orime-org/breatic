@@ -44,7 +44,7 @@ import type { PersistedOutput } from "@worker/handlers/persisted-output.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { resumeAtFor } from "@worker/handlers/final-check.js";
 
-/** A container run that ended without its outputs; the message is the row's cause code. */
+/** A container run that ended without its outputs, or whose call to the ingest Worker failed; the message is the row's cause code. */
 export class ContainerJobFailed extends Error {
   /**
    * A failed run, named by the cause code its task row shows.
@@ -236,7 +236,8 @@ async function recordUsage(input: ContainerRunInput, op: ContainerOp, containerC
  * @param input - The run.
  * @returns The stored outputs, in output order, and the credits to charge.
  * @throws {StillRunning} When the job is still going.
- * @throws {ContainerJobFailed} When the job failed or an output was refused.
+ * @throws {ContainerJobFailed} When the job failed, an output was refused, or a call to the ingest Worker failed after
+ *   the transport's sends.
  * @throws {DeadlinePassed} When the deadline and the grace for its last report have passed with the job still going.
  */
 export async function runContainerJob(

@@ -168,7 +168,7 @@ PROVIDER_KEY_SEAL_SECRET=YOUR_GENERATED_SEAL_SECRET
 
 两份密钥都必须与根目录 `.env` 中刚生成的完全相同。`.dev.vars` 不放 bucket、端口、CORS 配置，也不放任何模型 key。
 
-**升级已有的本地配置：** 从旧模板复制的 `wrangler.toml` 要在顶层和 `[env.production]` 下各补一份 `COMPLETIONS` Durable Object 绑定、`CompletionOutbox` 的 `exports` 条目和四个 `[[workflows]]` 块（`UPLOAD_FINISH_WORKFLOW`、`FETCH_WORKFLOW`、`PEAKS_WORKFLOW`、`AIGC_WORKFLOW`），照 `wrangler.toml.template` 抄；`.dev.vars` 要补 `PROVIDER_KEY_SEAL_SECRET`，并删掉其中已无人读取的 `HARNESS_` 行。补齐之前，本地 Worker 对每个请求都回 500 并写出缺的名字。每个检出目录在自己的端口上跑自己的本地 Worker，不要让两个检出目录连同一个。
+**升级已有的本地配置：** 从旧模板复制的 `wrangler.toml` 要在顶层和 `[env.production]` 下各补一份 `COMPLETIONS` Durable Object 绑定、`CompletionOutbox` 的 `exports` 条目和四个 `[[workflows]]` 块（`UPLOAD_FINISH_WORKFLOW`、`FETCH_WORKFLOW`、`PEAKS_WORKFLOW`、`AIGC_WORKFLOW`），照 `wrangler.toml.template` 抄；`.dev.vars` 要补 `PROVIDER_KEY_SEAL_SECRET`，并删掉其中已无人读取的 `HARNESS_` 行。补齐之前，`pnpm dev` 不会启动本地 Worker：它打印 `ingest Worker: wrangler.toml lacks … so it is not starting`（或 `.dev.vars leaves … unset`）并列出缺的名字，其余服务照常启动；直接用 `wrangler dev` 启动的 Worker 对每个请求都回 500 并写出缺的名字。每个检出目录在自己的端口上跑自己的本地 Worker，不要让两个检出目录连同一个。
 
 `remote = true` 表示本机 Worker 写入真实 R2。去掉它会写进本地模拟存储，而应用仍用公开 R2 地址读取，导致文件无法显示。相关机制见 [Cloudflare R2 Worker 本地运行说明](https://developers.cloudflare.com/r2/get-started/workers-api/)。
 

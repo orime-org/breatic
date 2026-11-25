@@ -13,15 +13,16 @@
  * parts.
  *
  * A URL is the third way, and it moves no bytes through the caller at all: the
- * Worker fetches it where R2 already is. Lifting all of them here is what makes
- * "every asset reaches R2 through the ingest Worker" one implementation rather
- * than a rule each caller is trusted to follow.
+ * Worker's ft_ instance fetches it where R2 already is (`startFetchAtIngest` in
+ * `completion-client.ts`, beside `startUploadFinishAtIngest`, which creates the
+ * up_ instance that finishes an upload).
  *
  * The Worker keeps nothing between requests, so what one upload has to
  * remember travels with it: the upload id and every part's receipt are held
  * here and handed back to finish. A repeated part is written under its own
- * number, and a repeated finish is refused by R2 rather than written twice —
- * which is what lets the shared transport deliver any of these again.
+ * number, and a repeated finish meets the up_ instance the first one created,
+ * since the instance id comes from the storage key — which is what lets the
+ * shared transport deliver any of these again.
  */
 
 import { z } from "zod";
@@ -425,9 +426,9 @@ const previewOutcome = z
 /**
  * Ask the Worker what an object already in storage measures (#299).
  *
- * The read a cover or an avatar skipped when it was finished, asked for by our
- * worker once the upload has returned, the audio peaks job, and the backfills
- * of previews and peaks, and the Agent's versioned JPEG preparation. It may
+ * Asked for by the backfills of previews and peaks (`scripts/backfill-previews.ts`,
+ * `scripts/backfill-peaks.ts`), for objects stored before those were read at
+ * upload. It may
  * write a preview, an audio object's peaks or a requested Agent JPEG, each at
  * a key derived from the object's own. Existing outputs are left alone, so a
  * repeat costs at most one more container

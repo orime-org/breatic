@@ -35,7 +35,7 @@ const workerConfigSchema = z.object({
     .object({
       /** How long an empty pull is held open waiting for a message. */
       wait_ms: z.number().int().nonnegative().default(20_000),
-      /** Messages one pull leases at most (Cloudflare Queues pull caps it at 100). */
+      /** Messages one pull leases at most (the outbox's pull route caps it at 100, as the Cloudflare Queues pull API it follows does). */
       batch_size: z.number().int().min(1).max(100).default(50),
       /** How long a leased message stays out of other pulls before it is handed out again. */
       visibility_timeout_ms: z.number().int().positive().default(60_000),

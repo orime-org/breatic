@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The job endpoints (inner#888 §8.1, inner#1711 §3.7). Our worker submits and reads; our server sends a
- * web-animation job's one cancel. Each takes the shared secret. A job lives in the object its class's namespace names
+ * The job endpoints (inner#888 §8.1, inner#1711 §3.7). Our worker submits and reads. A web-animation job's cancel is
+ * sent once by our server when the user cancels, and once by our worker after a call about a running job still failed
+ * and it failed the execution. Each takes the shared secret. A job lives in the object its class's namespace names
  * after the job id, so submitting the same id again reaches the same object, and reading names the class the job was
  * submitted to.
  *

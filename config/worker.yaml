@@ -49,8 +49,7 @@ lock_duration_ms: 600000
 # Remote work wakes its task with a completion message. A task whose final
 # check finds the work still going checks again after this interval until
 # the work's own end, and a reading that finds every reading place taken
-# comes back after it. A web-animation job's end also allows one interval
-# for its Durable Object's stop alarm to run late.
+# comes back after it.
 poll_interval: 3000
 
 

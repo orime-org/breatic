@@ -68,7 +68,8 @@ async function wake(message: CompletionMessage, raw: Record<string, unknown>, jo
     return { ack: true };
   }
   const aigc = message.kind === "aigc_result";
-  // An instance of a run before a retry cannot wake the task (design 4.2).
+  // A message whose source is not the ai_ instance computed from its task id is no run of ours: acknowledged, and it
+  // wakes nothing (design 4.2).
   if (aigc && message.source !== (await workflowInstanceId("ai", message.objectId))) return { ack: true };
 
   let job: WakeableJob | undefined;

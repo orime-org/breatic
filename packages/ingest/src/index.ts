@@ -205,9 +205,10 @@ export interface Env extends MediaEnv, MonitoringEnv, JobsEnv, LongMediaRoutesEn
 
 /**
  * The settings this Worker cannot run without, each filled in by hand: the
- * vars and the bucket binding from `wrangler.toml` (copied from its template),
- * the secret from `.dev.vars` locally and `wrangler secret put` on a
- * deployment.
+ * vars and the bindings (bucket, Durable Objects, Workflows) from
+ * `wrangler.toml` (copied from its template), and the two secrets
+ * (`INGEST_SHARED_SECRET`, `PROVIDER_KEY_SEAL_SECRET`) from `.dev.vars` locally
+ * and `wrangler secret put` on a deployment.
  *
  * The binding is in here for the same reason the vars are: a binding whose
  * name was typed differently in `wrangler.toml` than the code expects arrives
@@ -458,9 +459,9 @@ interface FinishBody {
   /** What a picture with an EXIF orientation is turned upright under. */
   limits?: unknown;
   /**
-   * True when the caller reads the media numbers after this upload returns
-   * (#299: covers and avatars). Its own field: a finish whose deadline is
-   * missing is a caller's mistake and is written down, this one is not.
+   * True for a cover or an avatar (#299): the up_ instance writes its first
+   * message without the media numbers, then reads them and writes them in a
+   * second `upload_media` message.
    */
   deferMediaRead?: boolean;
   /** How long the outbox keeps the instance's messages unacknowledged. */
@@ -484,7 +485,9 @@ interface FinishBody {
  *   token and the parts.
  * @param env - The Worker's bindings.
  * @param uploadId - The upload from the path.
- * @returns The outcome, or why it was refused.
+ * @returns 202 `{ instanceId }` once the up_ instance exists; 400 or 409 for a
+ *   bad part list or a missing deadline, 401 without the secret or token, 429
+ *   or 503 when the platform refused the create.
  */
 async function completeUpload(
   request: Request,

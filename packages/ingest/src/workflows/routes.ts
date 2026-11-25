@@ -10,6 +10,7 @@
  * | `GET /workflows/{id}` | the instance's status, with its output once complete; 404 when it does not exist or is past retention |
  * | `POST /workflows/{id}/terminate` | terminate it; an instance that already ended or never existed answers 200 |
  * | `POST /workflows/ft` | create the ft_ instance for a link under an upload ticket |
+ * | `POST /workflows/ai` | create the ai_ instance for a task; its id comes from the task id |
  *
  * The id names its Workflow by its prefix, and is computed from the work's
  * key, so the routes keep no state. Nothing restarts an instance: an errored
@@ -65,8 +66,8 @@ function workflowFor(env: Env, id: string): WorkflowHandle {
 
 /**
  * Look an instance up, or null when it does not exist. Any other failure of
- * the lookup is thrown, so the caller reads it as a failed check and tries
- * again (design 4.4).
+ * the lookup is thrown, so the route fails and the caller, once the
+ * transport's sends are spent, settles the work as failed (design 4.4).
  * @param env - The bindings.
  * @param id - The instance id.
  * @returns The instance, or null.

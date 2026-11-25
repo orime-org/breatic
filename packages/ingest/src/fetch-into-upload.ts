@@ -8,8 +8,9 @@
  * of their own; the bytes behind either never need to touch our servers.
  * Pulling them here keeps them inside Cloudflare's network, where the wait
  * costs no CPU time and the egress is free. The ft_ instance's `fetch` step
- * and the AIGC storage function call this; finishing what landed is
- * `finishUpload`'s.
+ * calls this; finishing what landed is `finishUpload`'s. The ai_ instance
+ * streams an AIGC output link itself (`storeOutput` in
+ * `workflows/aigc-workflow.ts`).
  */
 
 import {

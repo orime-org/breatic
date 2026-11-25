@@ -25,7 +25,7 @@ export interface ReadRequestRecord {
   result: unknown;
   /** Why it failed. */
   failure: string | null;
-  /** Whether the failure was ours (a restart, the deadline), so the turn may ask again. */
+  /** Whether the failure was ours (a restart, the deadline) rather than the read's own. */
   retryable: boolean;
 }
 
