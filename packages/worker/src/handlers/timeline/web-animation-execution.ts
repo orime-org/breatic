@@ -10,9 +10,10 @@
  * this execution's own queue job as its waiter, with the candidates' model keys sealed for this submission only
  * (#1532 design 4.8). While the job runs the pickup sleeps until its final check; the job's completion messages wake
  * it sooner. The task never sends a cancel: the Durable Object stops the job itself at its deadline and drains its
- * model calls for at most twice the job's own `callTimeoutMs`; the task's own end (`webAnimationEndsAt`) lies one worker
- * poll interval past that, so its last read lands after the drained report. At or past that end a pickup reads the job
- * once and settles the row; a job still going then ends a running row as expired and a cancelling one as cancelled.
+ * model calls for at most twice the job's own `callTimeoutMs`; the task's own end (`webAnimationEndsAt`) lies the
+ * report grace past that, so its last read lands after the drained report. A report that has ended settles the row by
+ * its own state whenever it is read; a job still going at or past that end ends a running row as expired and a
+ * cancelling one as cancelled (#1532 design 4.8 settle table).
  *
  * The job carries provider's plan of where its model calls go (`messagesPlan`, inner#1743), and each call in the
  * report names the upstream that served it and the `Cost` provider's relay read. Only a terminal report settles: the
@@ -459,7 +460,7 @@ async function settle(pickup: Pickup, report: WebAnimationJobReport, end: RunEnd
 }
 
 /**
- * Settle a terminal report found by a pickup of a running row before the container path's end.
+ * Settle a terminal report found by a pickup of a running row, before or past the container path's end.
  * @param pickup - The pickup.
  * @param report - The terminal report.
  * @returns Nothing.
@@ -515,8 +516,8 @@ async function callIngest(pickup: Pickup, call: string, send: () => Promise<WebA
 }
 
 /**
- * End a running row at the container path's end: the Durable Object stopped its job at its deadline and had the drain
- * to end it, so the row settles as expired on what the report lists, whatever state the report is in.
+ * End a running row whose job is still going at the container path's end: the Durable Object stopped it at its
+ * deadline and had the drain to end it, so the row settles as expired on what the report lists.
  * @param pickup - The pickup.
  * @param report - The job's report, or null when the Worker answered none.
  * @returns Nothing.
@@ -601,10 +602,10 @@ async function running(pickup: Pickup): Promise<void> {
   }
   if (answer.kind === "disabled") return featureDisabled(pickup);
   const report = answer.kind === "report" ? answer.report : null;
-  // At the container path's end the run is out of time, whatever its report says: the Durable Object stopped the job
-  // at its deadline and drained its calls.
-  if (Date.now() >= endsAt) return expire(pickup, report);
+  // An ended report is the job's outcome whenever it is read; one still going at the container path's end has run
+  // out of time, since the Durable Object stopped it at its deadline and drained its calls.
   if (report !== null && ended(report)) return finish(pickup, report);
+  if (Date.now() >= endsAt) return expire(pickup, report);
   if (report !== null) await noteProgress(pickup, report);
   // The user may have cancelled since this pickup read the row; a cancelling row then reads its job's ending now.
   const current = await timelineExecutionRepo.findById(pickup.row.id);

@@ -225,7 +225,11 @@ function plan(event: TimelineExecutionEvent): { where: SQL | undefined; set: PgU
     case "cancelAck":
       return { where: eq(t.status, "cancelling"), set: { status: "cancelled", fence: null } };
     case "deadline":
-      return { where: and(inArray(t.status, OPEN), lte(t.deadlineAt, sql`now()`)), set: { status: "expired", fence: null } };
+      return {
+        where: and(inArray(t.status, OPEN), lte(t.deadlineAt, sql`now()`)),
+        // The user asked for the cancel, so a cancelling row ends cancelled as `failure` and `success` end it.
+        set: { status: sql`CASE WHEN ${t.status} = 'cancelling' THEN 'cancelled' ELSE 'expired' END`, fence: null },
+      };
     case "progress":
       return { where: and(eq(t.status, "running"), event.fence === null ? sql`false` : eq(t.fence, event.fence)), set: { phase: event.phase } };
   }

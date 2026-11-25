@@ -164,7 +164,8 @@ const MATRIX: Record<Setup, readonly TimelineExecutionStatus[]> = {
   awaiting_landing: [S.Q, S.AL, S.AL, S.AL, S.AL, S.X, S.AL, S.E],
   queued: [S.Q, S.R, S.Q, S.Q, S.F, S.X, S.Q, S.E],
   running: [S.R, S.R, S.R, S.OK, S.F, S.C, S.R, S.E],
-  cancelling: [S.C, S.C, S.C, S.X, S.X, S.C, S.X, S.E],
+  // The user asked for the cancel: every terminal event the run's own attempt or deadline sends ends it cancelled.
+  cancelling: [S.C, S.C, S.C, S.X, S.X, S.C, S.X, S.X],
   succeeded: [S.OK, S.OK, S.OK, S.OK, S.OK, S.OK, S.OK, S.OK],
   failed: [S.F, S.F, S.F, S.F, S.F, S.F, S.F, S.F],
   cancelled: [S.X, S.X, S.X, S.X, S.X, S.X, S.X, S.X],
@@ -280,6 +281,13 @@ describe("timelineExecutionRepo.transition — fence, deadline and payloads", ()
     await passDeadline(row.id);
     const result = await timelineExecutionRepo.transition({ id: row.id, event: { type: "land", inputHash: row.inputHash } });
     expect(result.applied).toBe(false);
+  });
+
+  it("ends a cancelling row cancelled on its deadline, keeping no fence and no failure reason", async () => {
+    const cancelling = await reach("cancelling");
+    await passDeadline(cancelling.id);
+    const result = await timelineExecutionRepo.transition({ id: cancelling.id, event: { type: "deadline" } });
+    expect(result).toMatchObject({ applied: true, row: { status: "cancelled", fence: null, failureReason: null } });
   });
 
   it("ignores a deadline event before the original deadline", async () => {

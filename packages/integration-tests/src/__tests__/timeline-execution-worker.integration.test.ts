@@ -581,6 +581,19 @@ describe("settling a terminal report", () => {
     expect(await queuedLookup(fx)).toEqual(expect.objectContaining({ lookup: INTERRUPTED_LOOKUP }));
   });
 
+  // The Durable Object expires a job at its deadline, which is the row's own; the drain then still lies ahead.
+  it("settles an expired report on a running row within the drain and ends the execution expired, still settling what it spent", async () => {
+    const fx = await seed("running");
+    await sql`UPDATE timeline_executions SET deadline_at = now() - interval '10 milliseconds' WHERE id = ${fx.execution.id}`;
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => json(report(fx, "expired"));
+    await pickUp(fx);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "expired", fence: null, resultSourceVersionId: null });
+    expect((await usageRows(sql, fx.execution.id)).filter((r) => r.source === "model")).toEqual(modelRows(fx.execution.id));
+    expect(await chargesFor(fx.execution.id)).toEqual([await expectedCharge(fx)]);
+    await expectNothingHeld(fx);
+  });
+
   it("settles a failed report, recording a call the crash cut off at zero, and fails with the report's reason", async () => {
     const fx = await seed("running");
     const ingest = installFakeIngest(fx);
@@ -827,14 +840,77 @@ describe("a call to the ingest Worker that fails", () => {
 });
 
 describe("the original deadline", () => {
-  it("settles a terminal report found past the container path's end and ends the execution expired", async () => {
+  // An ended report is the job's outcome whenever it is read: the user gets the animation the job finished.
+  it("settles a done report found past the container path's end by its Manifest and succeeds", async () => {
     const fx = await seed("running");
     await sql`UPDATE timeline_executions SET deadline_at = now() - interval '1 hour' WHERE id = ${fx.execution.id}`;
     const ingest = installFakeIngest(fx);
     ingest.read = () => json(report(fx, "done"));
     await serveManifest(fx, manifest());
     await pickUp(fx);
-    expect((await read(fx.execution.id)).status).toBe("expired");
+    const sources = await sourceRows(sql, fx.execution.id);
+    expect(sources).toEqual([expectedSource(fx, getTimelineConfig().web_animation.font_set_version)]);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "succeeded", resultSourceVersionId: sources[0]!.id, fence: null });
+    expect((await usageRows(sql, fx.execution.id)).filter((r) => r.source === "model")).toEqual(modelRows(fx.execution.id));
+    expect(await chargesFor(fx.execution.id)).toEqual([await expectedCharge(fx)]);
+    expect(await settlesFor(fx.execution.id)).toBe(1);
+    await expectNothingHeld(fx);
+  });
+
+  it.each([
+    ["failed", "dsh_failed"],
+    ["cancelled", "container_cancelled"],
+  ] as const)("settles a %s report found past the container path's end by the report and fails as %s", async (state, reason) => {
+    const fx = await seed("running");
+    await sql`UPDATE timeline_executions SET deadline_at = now() - interval '1 hour' WHERE id = ${fx.execution.id}`;
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => json(report(fx, state));
+    await pickUp(fx);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "failed", failureReason: reason, resultSourceVersionId: null, fence: null });
+    expect(await sourceRows(sql, fx.execution.id)).toEqual([]);
+    expect((await usageRows(sql, fx.execution.id)).filter((r) => r.source === "model")).toEqual(modelRows(fx.execution.id));
+    expect(await chargesFor(fx.execution.id)).toEqual([await expectedCharge(fx)]);
+    await expectNothingHeld(fx);
+  });
+
+  it("expires a running execution whose Worker holds no job past its deadline, submitting and charging nothing", async () => {
+    const fx = await seed("running");
+    await sql`UPDATE timeline_executions SET deadline_at = now() - interval '1 hour' WHERE id = ${fx.execution.id}`;
+    const ingest = installFakeIngest(fx);
+    const job = await pickUp(fx);
+    expect(ingest.calls.map((call) => call.route)).toEqual(["read"]);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "expired", fence: null });
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await usageRows(sql, fx.execution.id)).toEqual([]);
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
+
+  it("cancels a cancelling execution whose Worker holds no job past the container path's end, charging nothing", async () => {
+    const fx = await seed("cancelling");
+    await sql`UPDATE timeline_executions SET deadline_at = now() - interval '1 hour' WHERE id = ${fx.execution.id}`;
+    const ingest = installFakeIngest(fx);
+    const job = await pickUp(fx);
+    expect(ingest.calls.map((call) => call.route)).toEqual(["read"]);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "cancelled", fence: null });
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
+
+  // The server's cancel commits between this pickup's read of the row and its terminal write: the user asked for the
+  // cancel, so the row ends cancelled, and what the job spent is still recorded and charged.
+  it("cancels a running execution the user cancels while its pickup expires it past the container path's end", async () => {
+    const fx = await seed("running");
+    await sql`UPDATE timeline_executions SET deadline_at = now() - interval '1 hour' WHERE id = ${fx.execution.id}`;
+    const ingest = installFakeIngest(fx);
+    ingest.read = async () => {
+      const cancelled = await timelineExecutionRepo.transition({ id: fx.execution.id, event: { type: "cancel" } });
+      expect(cancelled.row.status).toBe("cancelling");
+      return json(report(fx, "running"));
+    };
+    const job = await pickUp(fx);
+    expect(ingest.calls.map((call) => call.route)).toEqual(["read"]);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "cancelled", fence: null });
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
     expect((await usageRows(sql, fx.execution.id)).filter((r) => r.source === "model")).toEqual(modelRows(fx.execution.id));
     expect(await chargesFor(fx.execution.id)).toEqual([await expectedCharge(fx)]);
     await expectNothingHeld(fx);
