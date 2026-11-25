@@ -44,8 +44,8 @@ vi.mock("@breatic/core", () => {
     getStorageAdapter: vi.fn(),
     getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000 })),
     getTimelineConfig,
-    // As core: the deadline plus twice the job's own call limit plus one poll interval.
-    webAnimationEndsAt: (deadlineAt: number, callTimeoutMs: number): number => deadlineAt + 2 * callTimeoutMs + 5_000,
+    // As core: the deadline plus twice the job's own call limit plus the report grace.
+    webAnimationEndsAt: (deadlineAt: number, callTimeoutMs: number): number => deadlineAt + 2 * callTimeoutMs + 10_000,
     ObjectMissing: class ObjectMissing extends Error {},
     ObjectTooLarge: class ObjectTooLarge extends Error {},
     timelineExecutionRepo: { findById: h.findById, transition: h.transition, recordSteps: h.recordSteps },

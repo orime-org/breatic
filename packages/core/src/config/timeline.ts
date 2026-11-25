@@ -7,7 +7,6 @@ import { parse } from "yaml";
 import { z } from "zod";
 import { MAX_TIMELINE_ASSET_PAGE_SIZE, TIMELINE_FRAME_PRESETS, TIMELINE_PREVIEW_DEFAULTS, timelineFramePresetOf } from "@breatic/shared";
 import { MONOREPO_ROOT } from "@core/config/env.js";
-import { getWorkerConfig } from "@core/config/worker.js";
 
 const positiveInt = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const viewport = z.object({ width: positiveInt, height: positiveInt });
@@ -32,6 +31,8 @@ const webAnimationSchema = z.object({
    * (`webAnimationEndsAt`).
    */
   call_timeout_ms: positiveInt.default(300_000),
+  /** How long past the drain a job's last report may still arrive, covering how late its stop's alarm may run. */
+  report_grace_ms: positiveInt.default(10_000),
   max_package_bytes: positiveInt.default(5_000_000),
   font_set_version: positiveInt.default(3),
   /** How long a signed preview address stays readable. */
@@ -120,14 +121,14 @@ export function getTimelineConfig(): Readonly<TimelineConfig> {
 
 /**
  * When a web-animation job's last report is due: its Durable Object stops the job no earlier than its deadline and
- * drains its model calls for at most twice the call limit the job was submitted with, and one worker poll interval
- * covers how late that stop's alarm may run, so the last read lands after the drained report. Every call about the job
- * is bound by it.
+ * drains its model calls for at most twice the call limit the job was submitted with, and `report_grace_ms` covers how
+ * late that stop's alarm may run, so the last read lands after the drained report. Every call about the job is bound by
+ * it.
  * @param deadlineAt - The job's deadline, epoch ms.
  * @param callTimeoutMs - The job's own `callTimeoutMs`, the one its Durable Object drains on.
  * @returns The instant, epoch ms.
- * @throws {Error} When the tracked worker YAML cannot be read or validated.
+ * @throws {Error} When the tracked Timeline YAML cannot be read or validated.
  */
 export function webAnimationEndsAt(deadlineAt: number, callTimeoutMs: number): number {
-  return deadlineAt + 2 * callTimeoutMs + getWorkerConfig().poll_interval;
+  return deadlineAt + 2 * callTimeoutMs + getTimelineConfig().web_animation.report_grace_ms;
 }

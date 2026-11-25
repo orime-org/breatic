@@ -27,9 +27,11 @@ web_animation:
   model: deepseek/deepseek-v4.1-flash-1017
   max_tokens: 32000
   # One model call's limit, fixed into each job when it is first submitted. A cancel or the deadline drains the
-  # job's calls for at most twice the job's own value, so its last report is due that long (plus one worker poll
-  # interval) past its deadline; calls about the job are bound by that.
+  # job's calls for at most twice the job's own value, so its last report is due that long (plus report_grace_ms)
+  # past its deadline; calls about the job are bound by that.
   call_timeout_ms: 300000
+  # How long past the drain a job's last report may still arrive.
+  report_grace_ms: 10000
   max_package_bytes: 5000000
   font_set_version: 3
   preview_token_ttl_ms: 3600000

@@ -7,8 +7,8 @@
  * The job is submitted naming its waiter, the execution's own `timeline` job (`{ queue: "timeline", jobId }`, the job
  * id being the execution id), so the Durable Object's completion messages wake it. Between messages the job sleeps
  * until its final check, `final_check_lead_ms` before the container path's deadline (`deadlineAt + 2 × callTimeoutMs +
- * poll_interval`: the Durable Object stops the job itself at `deadlineAt` and drains its model calls for at most twice
- * the job's own call limit, and one worker poll interval covers a late alarm), instead of
+ * report_grace_ms`: the Durable Object stops the job itself at `deadlineAt` and drains its model calls for at most
+ * twice the job's own call limit, and the report grace covers a late alarm), instead of
  * reading the report every five seconds. Woken, it reads the job once and writes steps and phase. Before going back to
  * sleep it reads its row again: a row the user cancelled meanwhile runs `cancelling()` in the same pickup. The server
  * sends the cancel once; the task never sends one, not even past the deadline. A cancelling row reads its job's report
@@ -40,8 +40,8 @@ const h = vi.hoisted(() => ({
   error: vi.fn(),
 }));
 
-/** The worker's poll interval. */
-const POLL = 5_000;
+/** The web-animation report grace. */
+const GRACE = 10_000;
 const LEAD = 60_000;
 
 vi.mock("@breatic/core", () => {
@@ -59,11 +59,11 @@ vi.mock("@breatic/core", () => {
     db: {},
     getMiniToolsConfig: vi.fn(() => ({})),
     getStorageAdapter: h.getStorageAdapter,
-    getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: POLL })),
+    getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000 })),
     getNodeTaskConfig: vi.fn(() => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD })),
     getTimelineConfig,
-    // As core: the deadline plus twice the job's own call limit plus one poll interval.
-    webAnimationEndsAt: (deadlineAt: number, callTimeoutMs: number): number => deadlineAt + 2 * callTimeoutMs + POLL,
+    // As core: the deadline plus twice the job's own call limit plus the report grace.
+    webAnimationEndsAt: (deadlineAt: number, callTimeoutMs: number): number => deadlineAt + 2 * callTimeoutMs + GRACE,
     ObjectMissing: class ObjectMissing extends Error {},
     ObjectTooLarge: class ObjectTooLarge extends Error {},
     timelineExecutionRepo: { findById: h.findById, transition: h.transition, recordSteps: h.recordSteps },
@@ -100,8 +100,8 @@ import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-ex
 
 const NOW = 1_700_000_000_000;
 const DEADLINE = NOW + 7_200_000;
-/** The container path's deadline: the job's own plus the longest drain of its model calls plus one poll interval. */
-const ENDS_AT = DEADLINE + 2 * 300_000 + POLL;
+/** The container path's deadline: the job's own plus the longest drain of its model calls plus the report grace. */
+const ENDS_AT = DEADLINE + 2 * 300_000 + GRACE;
 const FINAL_CHECK = ENDS_AT - LEAD;
 const EXECUTION_ID = "0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e0f";
 const PLAN = {
@@ -250,7 +250,7 @@ describe("a web-animation execution waiting on its job", () => {
 
     await runTimelineExecution(jobOf(), "lock").catch(() => undefined);
 
-    expect(h.readWebAnimationJob).toHaveBeenCalledWith(`timeline:${EXECUTION_ID}`, DEADLINE + 2 * 120_000 + POLL);
+    expect(h.readWebAnimationJob).toHaveBeenCalledWith(`timeline:${EXECUTION_ID}`, DEADLINE + 2 * 120_000 + GRACE);
   });
 
   // The Durable Object writes a message when the job ends; nothing is learned by asking sooner.

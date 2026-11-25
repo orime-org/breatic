@@ -1,10 +1,18 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TIMELINE_PREVIEW_DEFAULTS } from "@breatic/shared";
 
+const MOCKED_POLL_INTERVAL_MS = vi.hoisted(() => 987_654);
+
+vi.mock("@core/config/worker.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof WorkerConfigModule>();
+  return { ...actual, getWorkerConfig: () => ({ ...actual.getWorkerConfig(), poll_interval: MOCKED_POLL_INTERVAL_MS }) };
+});
+
 import { getTimelineConfig, timelineConfigSchema, webAnimationEndsAt } from "@core/config/timeline.js";
+import type * as WorkerConfigModule from "@core/config/worker.js";
 import { getWorkerConfig } from "@core/config/worker.js";
 
 /**
@@ -116,11 +124,36 @@ describe("defaults: a new Timeline's frame is one of the seven presets (#1502 de
   });
 });
 
+describe("web_animation.report_grace_ms", () => {
+  it("defaults to 10000 ms", () => {
+    expect(timelineConfigSchema.parse({}).web_animation.report_grace_ms).toBe(10_000);
+  });
+
+  it("keeps a value given in the yaml and refuses one that is not a positive integer", () => {
+    expect(timelineConfigSchema.parse({ web_animation: { report_grace_ms: 25_000 } }).web_animation.report_grace_ms).toBe(25_000);
+    expect(timelineConfigSchema.safeParse({ web_animation: { report_grace_ms: 0 } }).success).toBe(false);
+    expect(timelineConfigSchema.safeParse({ web_animation: { report_grace_ms: 1.5 } }).success).toBe(false);
+  });
+
+  it("reads 10000 ms from the tracked yaml", () => {
+    expect(getTimelineConfig().web_animation.report_grace_ms).toBe(10_000);
+  });
+});
+
 describe("webAnimationEndsAt (#1532 design 4.8)", () => {
   // The Durable Object drains on the submitted request's call limit, never the yaml's, so a yaml change after the
   // submission cannot move the task's end before the drained report.
-  it("adds twice the job's own call limit and one worker poll interval to its deadline, whatever the yaml says", () => {
-    const callTimeoutMs = getTimelineConfig().web_animation.call_timeout_ms + 12_345;
-    expect(webAnimationEndsAt(1_000_000, callTimeoutMs)).toBe(1_000_000 + 2 * callTimeoutMs + getWorkerConfig().poll_interval);
+  it("adds twice the job's own call limit and the report grace to its deadline, whatever the yaml's call limit says", () => {
+    const config = getTimelineConfig().web_animation;
+    const callTimeoutMs = config.call_timeout_ms + 12_345;
+    expect(webAnimationEndsAt(1_000_000, callTimeoutMs)).toBe(1_000_000 + 2 * callTimeoutMs + config.report_grace_ms);
+  });
+
+  // The grace bounds how late the stop's report lands, not how often the worker polls: the worker config is mocked
+  // with a poll interval no grace equals.
+  it("does not move with the worker poll interval", () => {
+    expect(getWorkerConfig().poll_interval).toBe(MOCKED_POLL_INTERVAL_MS);
+    const grace = getTimelineConfig().web_animation.report_grace_ms;
+    expect(webAnimationEndsAt(1_000_000, 300_000)).toBe(1_000_000 + 600_000 + grace);
   });
 });
