@@ -19,7 +19,7 @@ const sign = z.enum(["deduct", "refund"]);
 export type BillingRead =
   | { kind: "total"; usd: number; warnings: MediaWarning[] }
   | { kind: "none"; warnings: MediaWarning[] }
-  | { kind: "unreadable"; warnings: MediaWarning[] };
+  | { kind: "unreadable" };
 
 /**
  * Read a billing search answer: deductions less refunds, never below zero;
@@ -30,7 +30,7 @@ export type BillingRead =
  */
 export function readBilling(body: unknown): BillingRead {
   const parsed = billingSchema.safeParse(body);
-  if (!parsed.success) return { kind: "unreadable", warnings: [] };
+  if (!parsed.success) return { kind: "unreadable" };
   const lines = parsed.data.data.items;
   if (!lines.some((line) => line.billing_type === "deduct")) return { kind: "none", warnings: [] };
   const warnings: MediaWarning[] = [];

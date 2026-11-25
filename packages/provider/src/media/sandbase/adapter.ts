@@ -26,6 +26,7 @@ import {
   minimaxVoiceGone,
   outputField,
   resellerVoiceClone,
+  billingMissing,
   unbilled,
   type AskContext,
   type Asked,
@@ -47,7 +48,7 @@ const runSchema = z.looseObject({
 
 /**
  * A task cost answer, as far as it is read: `cost` is a decimal string or a finite number; anything else (null, "",
- * false, a list, "n/a") fails the read and leaves the cost pending.
+ * false, a list, "n/a") fails the read and makes the cost missing at once.
  */
 const costSchema = z.looseObject({
   settled: z.boolean(),
@@ -176,11 +177,10 @@ async function billed(reach: Reach, predictionId: string, bounds: RequestBounds,
     const detail = { upstream: reach.name, predictionId, error: String(error) };
     // The cost endpoint does not know a run until it is billed.
     if (error instanceof HttpStatus && error.status === 404) return { cost: unbilled(reach, predictionId, lastAttempt, "billing_query_empty"), warnings: [{ code: "billing_query_empty", detail }] };
-    const code = billingFailure(error);
-    return { cost: { state: "missing", reason: code }, warnings: [{ code, detail }] };
+    return billingMissing(billingFailure(error), detail);
   }
   const read = costSchema.safeParse(body);
-  if (!read.success) return { cost: { state: "missing", reason: "billing_query_unreadable" }, warnings: [{ code: "billing_query_unreadable", detail: { upstream: reach.name, predictionId } }] };
+  if (!read.success) return billingMissing("billing_query_unreadable", { upstream: reach.name, predictionId });
   if (!read.data.settled) return { cost: unbilled(reach, predictionId, lastAttempt, "billing_unsettled"), warnings: [] };
   return { cost: { state: "known", usd: read.data.cost, source: "billing" }, warnings: [] };
 }

@@ -242,6 +242,17 @@ export function unbilled(reach: Reach, predictionId: string, lastAttempt: boolea
 }
 
 /**
+ * What a billing lookup answers when its query failed or its answer cannot be read: missing at once, whatever attempt
+ * it is, since the transport already sent the query three times.
+ * @param code - Why, both as the cost's reason and as the warning's code.
+ * @param detail - What the warning logs.
+ * @returns The missing cost and its warning.
+ */
+export function billingMissing(code: string, detail: Record<string, unknown>): { cost: Cost; warnings: MediaWarning[] } {
+  return { cost: { state: "missing", reason: code }, warnings: [{ code, detail }] };
+}
+
+/**
  * The warning code of a billing query that failed.
  * @param error - What the query threw.
  * @returns `billing_query_rejected` when the upstream answered a status, `billing_query_failed` otherwise.

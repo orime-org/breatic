@@ -23,6 +23,7 @@ import {
   outputField,
   outputUrls,
   submitText,
+  billingMissing,
   unbilled,
   type Asked,
   type MediaAdapter,
@@ -126,12 +127,11 @@ async function billed(reach: Reach, predictionId: string, bounds: RequestBounds,
       readOptions(bounds),
     );
   } catch (error) {
-    const code = billingFailure(error);
-    return { cost: { state: "missing", reason: code }, warnings: [{ code, detail: { upstream: reach.name, predictionId, error: String(error) } }] };
+    return billingMissing(billingFailure(error), { upstream: reach.name, predictionId, error: String(error) });
   }
   const read = readBilling(body);
   if (read.kind === "unreadable") {
-    return { cost: { state: "missing", reason: "billing_query_unreadable" }, warnings: [{ code: "billing_query_unreadable", detail: { upstream: reach.name, predictionId } }] };
+    return billingMissing("billing_query_unreadable", { upstream: reach.name, predictionId });
   }
   if (read.kind === "none") {
     return { cost: unbilled(reach, predictionId, lastAttempt, "billing_query_empty"), warnings: [...read.warnings, { code: "billing_query_empty", detail: { upstream: reach.name, predictionId } }] };

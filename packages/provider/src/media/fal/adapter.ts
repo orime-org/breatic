@@ -24,6 +24,7 @@ import {
   outputField,
   resellerVoiceClone,
   submitText,
+  billingMissing,
   unbilled,
   type AskContext,
   type Asked,
@@ -183,12 +184,11 @@ async function billed(reach: Reach, predictionId: string, bounds: RequestBounds,
     if (error instanceof HttpStatus && (error.status === 401 || error.status === 403)) {
       return { cost: { state: "missing", reason: NO_BILLING_PERMISSION }, warnings: [{ code: "billing_query_rejected", detail }] };
     }
-    const code = billingFailure(error);
-    return { cost: { state: "missing", reason: code }, warnings: [{ code, detail }] };
+    return billingMissing(billingFailure(error), detail);
   }
   const read = eventsSchema.safeParse(body);
   if (!read.success) {
-    return { cost: { state: "missing", reason: "billing_query_unreadable" }, warnings: [{ code: "billing_query_unreadable", detail: { upstream: reach.name, predictionId } }] };
+    return billingMissing("billing_query_unreadable", { upstream: reach.name, predictionId });
   }
   if (read.data.billing_events.length === 0) {
     return { cost: unbilled(reach, predictionId, lastAttempt, "billing_query_empty"), warnings: [{ code: "billing_query_empty", detail: { upstream: reach.name, predictionId } }] };
