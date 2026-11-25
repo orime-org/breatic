@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { LongMediaBatchFailureError, MediaUnavailable, UnderstandRefused } from "@breatic/domain";
+import { LongMediaBatchFailureError, MediaUnavailable, UnderstandRefused, type RefusalKind, type UnavailableKind } from "@breatic/domain";
 
 import { readTaskFailure } from "@breatic/shared";
 
@@ -21,7 +21,7 @@ import {
   StoppedPartWay,
   TranscriptionBlocked,
   understandFailureCode,
-  verdictStands,
+  settlesNow,
 } from "@worker/handlers/understand-failure.js";
 import { storedFailure } from "@worker/handlers/stored-failure.js";
 import { UnderstandInterrupted, UpstreamTaskFailed } from "@breatic/provider";
@@ -165,60 +165,46 @@ describe("what a failed run's row is given", () => {
   });
 });
 
-describe("which refusals a second attempt would only repeat", () => {
-  // Sending the same bytes to the same service asks the same question, so
-  // these five answer the same way however many times the job runs. Each
-  // repeat re-reads the media and, for the service ones, pays for the call.
-  it.each([
-    ["unsupported-type"],
-    ["too-large"],
-    ["empty"],
-  ] as const)("stands by its verdict on %s", (kind) => {
-    expect(verdictStands(new MediaUnavailable(kind, {}))).toBe(true);
+/** Every way an address can yield nothing; a kind added to the vocabulary does not compile until it is listed. */
+const UNAVAILABLE_KINDS = Object.keys({
+  unreachable: true, "unsupported-type": true, "too-large": true, slow: true, empty: true,
+} satisfies Record<UnavailableKind, true>) as UnavailableKind[];
+
+/** Every way a service can refuse, listed the same way. */
+const REFUSAL_KINDS = Object.keys({
+  "content-filter": true, media: true, unfetchable: true, deployment: true, transient: true,
+} satisfies Record<RefusalKind, true>) as RefusalKind[];
+
+describe("which failures settle without a queue retry", () => {
+  // A read or a model call relies only on the transport's own sends, and a repeat re-reads the media and, for the
+  // service ones, pays for the call again; a failure that still came back settles now, and the user starts it again.
+  it.each(UNAVAILABLE_KINDS)("settles an address that yielded nothing (%s) now", (kind) => {
+    expect(settlesNow(new MediaUnavailable(kind, {}))).toBe(true);
   });
 
-  it.each([["content-filter"], ["media"]] as const)(
-    "stands by its verdict on %s",
-    (kind) => {
-      expect(verdictStands(new UnderstandRefused(400, "no", kind))).toBe(true);
-    },
-  );
-
-  // The read and the model call rely only on the transport's own sends; a
-  // failure that still came back settles now, and the user starts it again.
-  it.each([["unreachable"], ["slow"]] as const)(
-    "settles a failed read of %s now",
-    (kind) => {
-      expect(verdictStands(new MediaUnavailable(kind, {}))).toBe(true);
-    },
-  );
-
-  it.each([["unfetchable"], ["deployment"], ["transient"]] as const)(
-    "settles a failed model call of %s now",
-    (kind) => {
-      expect(verdictStands(new UnderstandRefused(503, "later", kind))).toBe(true);
-    },
-  );
+  it.each(REFUSAL_KINDS)("settles a service's refusal (%s) now", (kind) => {
+    expect(settlesNow(new UnderstandRefused(503, "no", kind))).toBe(true);
+  });
 
   it("settles a model call that ended without an answer now", () => {
-    expect(verdictStands(new UnderstandInterrupted("gemini", [], new Error("no answer")))).toBe(true);
+    expect(settlesNow(new UnderstandInterrupted("gemini", [], new Error("no answer")))).toBe(true);
   });
 
   // A rerun after a batch was marked unknown cannot repeat that batch's request.
   it("settles a failed long-media batch now", () => {
     const failed = new LongMediaBatchFailureError([], { startUs: "0", endUs: "1000000" }, new UnderstandRefused(503, "later", "transient"));
-    expect(verdictStands(failed)).toBe(true);
+    expect(settlesNow(failed)).toBe(true);
   });
 
   // provider answered the run failed; asking again reads the same answer.
-  it("stands by a run provider answered failed", () => {
-    expect(verdictStands(new MediaRunFailed(new UpstreamTaskFailed("wavespeed", "prompt refused"), [], "Some Model"))).toBe(true);
+  it("settles a run provider answered failed", () => {
+    expect(settlesNow(new MediaRunFailed(new UpstreamTaskFailed("wavespeed", "prompt refused"), [], "Some Model"))).toBe(true);
   });
 
   // Whatever broke on our side is not a judgement about this media.
   it("leaves anything it does not recognise open", () => {
-    expect(verdictStands(new Error("boom"))).toBe(false);
-    expect(verdictStands(new AnsweredNothing())).toBe(false);
+    expect(settlesNow(new Error("boom"))).toBe(false);
+    expect(settlesNow(new AnsweredNothing())).toBe(false);
   });
 });
 
@@ -234,9 +220,9 @@ describe("what a transcription that put nothing on the node is stored as", () =>
 
   // Preserve the existing retry policy for explicit service failures.
   it("tries a block and a broken answer again, and stands by length", () => {
-    expect(verdictStands(new TranscriptionBlocked("content_filter"))).toBe(false);
-    expect(verdictStands(new StoppedPartWay("error"))).toBe(false);
-    expect(verdictStands(new CutShort())).toBe(true);
+    expect(settlesNow(new TranscriptionBlocked("content_filter"))).toBe(false);
+    expect(settlesNow(new StoppedPartWay("error"))).toBe(false);
+    expect(settlesNow(new CutShort())).toBe(true);
   });
 
   it("writes down that the truncated result was a transcription", () => {

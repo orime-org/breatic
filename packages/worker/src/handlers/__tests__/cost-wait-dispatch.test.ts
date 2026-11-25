@@ -286,6 +286,40 @@ describe("a pickup of a task waiting on its cost", () => {
     expect(job.updateData).toHaveBeenCalledWith(expect.not.objectContaining({ callbackMessage: expect.anything() }));
   });
 
+  // Any other wake (a long-media completion message promotes every job it names) changes nothing the wait knows either.
+  it("sleeps again until its next lookup when a wake with no message reaches it early, looking nothing up", async () => {
+    h.getByIdInternal.mockResolvedValue(waitingRow({ attempts: 1, nextAt: NOW + 2_000 }));
+    const job = jobOf();
+
+    await expect(runTask(job, "lock-token")).rejects.toBeInstanceOf(DelayedError);
+
+    expect(h.lookup).not.toHaveBeenCalled();
+    expect(h.updateCostWait).not.toHaveBeenCalled();
+    expect(h.markBilledAndCharge).not.toHaveBeenCalled();
+    expect(h.moveToDelayed).toHaveBeenCalledExactlyOnceWith(NOW + 2_000, "lock-token");
+  });
+
+  it("looks the cost up when its next lookup is due and no message woke it", async () => {
+    h.getByIdInternal.mockResolvedValue(waitingRow({ attempts: 1, nextAt: NOW }));
+    h.lookup.mockResolvedValue({ state: "pending", lookup: LOOKUP });
+
+    await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);
+
+    expect(h.lookup).toHaveBeenCalledOnce();
+    expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 2 }) }));
+  });
+
+  // A result its run never delivered is owed to the user now, whatever woke the job.
+  it("delivers a result its run never delivered when woken before its next lookup", async () => {
+    h.getByIdInternal.mockResolvedValue(waitingRow({ delivered: false, attempts: 1, nextAt: NOW + 2_000 }));
+    h.lookup.mockResolvedValue({ state: "pending", lookup: LOOKUP });
+
+    await expect(runTask(jobOf(0, resultMessage([])), "lock-token")).rejects.toBeInstanceOf(DelayedError);
+
+    expect(h.recordGenerationSuccess).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ billing: "pending" }) }));
+    expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ delivered: true }) }));
+  });
+
   it("looks up a wait written before it kept its next lookup time, as before, dropping the message that woke it", async () => {
     h.getByIdInternal.mockResolvedValue(waitingRow());
     h.lookup.mockResolvedValue({ state: "pending", lookup: LOOKUP });

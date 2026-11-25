@@ -58,7 +58,7 @@ import {
   CutShort,
   StoppedPartWay,
   TranscriptionBlocked,
-  verdictStands,
+  settlesNow,
 } from "@worker/handlers/understand-failure.js";
 import { storedFailure } from "@worker/handlers/stored-failure.js";
 import { resolveRegisteredProjectMedia } from "@worker/services/project-media.service.js";
@@ -515,12 +515,11 @@ async function runTaskBody(
   // Completed and delivered, waiting on its upstream's bill (inner#1743).
   const waiting = existing === null ? null : costWaitOf(existing.result);
   if (existing !== null && waiting !== null) {
-    if (job.data.callbackMessage !== undefined) {
-      await clearMessage(job);
-      // A result message delivered again woke the job before its next lookup; it changes nothing the wait knows.
-      const { nextAt } = waiting.wait;
-      if (nextAt !== undefined && Date.now() < nextAt) return await comeBackFor(job, token, taskId, nextAt, existing.result ?? {});
-    }
+    if (job.data.callbackMessage !== undefined) await clearMessage(job);
+    // Anything that woke a delivered result before its next lookup (its result message delivered again, a long-media
+    // completion promoting the job) changes nothing the wait knows.
+    const { nextAt, delivered } = waiting.wait;
+    if (delivered === true && nextAt !== undefined && Date.now() < nextAt) return await comeBackFor(job, token, taskId, nextAt, existing.result ?? {});
     const pickup = { job, token, runEnd, taskType, result: existing.result ?? {}, durationMs: existing.durationMs ?? undefined, ...waiting };
     return await settleCostWait(pickup);
   }
@@ -675,19 +674,18 @@ async function runTaskBody(
     // sends and the user starts it again. The second matters where an attempt
     // is not free — a reading re-fetches the media up to its ceiling, and a
     // refusal from the service means that call was paid for.
-    const settlesNow = isTerminalAttempt(job) || verdictStands(err);
+    const settles = isTerminalAttempt(job) || settlesNow(err);
     // A failed run is not charged; what it cost upstream is logged.
     logFailedRunCosts(taskId, thrown);
     await finishFailedRun({
       ...runEnd,
       errorMessage: errorMsg,
-      settles: settlesNow,
+      settles,
       outcome: err instanceof DeadlinePassed ? "expired" : "failed",
     });
-    // Rethrow to let BullMQ schedule a retry, unless the verdict already
-    // stands: the row is settled and the user has been told, and starts the
-    // run again if they want it.
-    if (!settlesNow) throw err;
+    // Rethrow to let BullMQ schedule a retry, unless the failure settled the
+    // row: the user has been told, and starts the run again if they want it.
+    if (!settles) throw err;
     return { failed: true, reason: errorMsg };
   }
 

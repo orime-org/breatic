@@ -117,7 +117,7 @@ export class StoppedPartWay extends Error {
  * @param err - Whatever the run threw.
  * @returns True when the run settles now.
  */
-export function verdictStands(err: unknown): boolean {
+export function settlesNow(err: unknown): boolean {
   // provider answered the run failed: an upstream refused or failed it, or none can take it. A redelivery reads the
   // same answer.
   if (err instanceof MediaRunFailed) return true;
@@ -128,10 +128,12 @@ export function verdictStands(err: unknown): boolean {
   // Every way a read or a model call fails stands: each relies only on the transport's own sends, a queue retry would
   // stack a second layer on them, and the user starts the reading again. A long-media rerun cannot repeat a batch
   // that was marked unknown either.
-  if (err instanceof MediaUnavailable) return true;
-  if (err instanceof UnderstandRefused) return true;
-  if (err instanceof UnderstandInterrupted) return true;
-  if (err instanceof LongMediaBatchFailureError) return true;
+  if (
+    err instanceof MediaUnavailable ||
+    err instanceof UnderstandRefused ||
+    err instanceof UnderstandInterrupted ||
+    err instanceof LongMediaBatchFailureError
+  ) return true;
   // The same output allowance applies on the next attempt.
   if (err instanceof CutShort) return true;
   return false;

@@ -10,7 +10,8 @@
  * grant's key is ever registered, the task is charged once (the known dollars plus what the worker's own lookup
  * found, or the known part alone when the lookups ran out), the node never sees anything but a done result, and once
  * the message is delivered the task always finishes. A result message delivered again while the task waits on its cost,
- * before its next lookup is due, changes neither the lookups made, the wait's attempt count nor the charge.
+ * before its next lookup is due, or any other wake that carries no message, changes neither the lookups made, the wait's
+ * attempt count nor the charge.
  *
  * The task row, the ingest Worker's instance and the registration are fakes that keep state the way the repository's
  * compare-and-set writes, the Workflows instance and the idempotent registration do. No real Redis / DB.
@@ -244,7 +245,9 @@ type Op =
   | { kind: "advance" }
   | { kind: "timer"; after: number }
   | { kind: "deliver"; message: "result" | "stale" }
-  | { kind: "redeliver" };
+  | { kind: "redeliver" }
+  /** Another completion message promotes the sleeping job with no message of its own. */
+  | { kind: "wake" };
 
 /** The job as the queue holds it between pickups. */
 interface QueuedJob {
@@ -339,18 +342,19 @@ function wake(queued: QueuedJob, message: Record<string, unknown>): boolean {
  * @param result - The row's result.
  * @returns The wait, or null when the task is not waiting on its cost.
  */
-function costWaitOf(result: Record<string, unknown> | null): { attempts: number; nextAt?: number } | null {
-  const wait = result?.costWait as { attempts: number; nextAt?: number } | undefined;
+function costWaitOf(result: Record<string, unknown> | null): { attempts: number; nextAt?: number; delivered?: boolean } | null {
+  const wait = result?.costWait as { attempts: number; nextAt?: number; delivered?: boolean } | undefined;
   return wait === undefined || h.state.row.billedAt !== null ? null : wait;
 }
 
 /**
- * What a pickup woken now must leave as it is: the task waits on its cost and its next lookup is not due yet.
+ * What a pickup woken now must leave as it is: the task waits on its cost, its result is delivered and its next lookup
+ * is not due yet.
  * @returns The lookups, charges and attempts so far, or null when the pickup may look the cost up.
  */
 function earlyInWait(): { lookups: number; charges: number; attempts: number } | null {
   const wait = costWaitOf(h.state.row.result);
-  if (wait === null || wait.nextAt === undefined || h.state.now >= wait.nextAt) return null;
+  if (wait === null || wait.delivered !== true || wait.nextAt === undefined || h.state.now >= wait.nextAt) return null;
   return { lookups: h.state.lookups, charges: h.state.charges.length, attempts: wait.attempts };
 }
 
@@ -360,6 +364,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
   fc.integer({ min: 0, max: 200_000 }).map<Op>((after) => ({ kind: "timer", after })),
   fc.constantFrom<"result" | "stale">("result", "stale").map<Op>((message) => ({ kind: "deliver", message })),
   fc.constant<Op>({ kind: "redeliver" }),
+  fc.constant<Op>({ kind: "wake" }),
 );
 
 beforeEach(() => {
@@ -419,6 +424,16 @@ describe("a model run on Cloudflare, however its messages arrive", () => {
               if ((queued.state === "delayed" && h.state.now >= h.state.delayedTo) || queued.state === "waiting") await pickUp(queued);
             } else if (step.kind === "redeliver") {
               await pickUp(queued);
+            } else if (step.kind === "wake") {
+              if (queued.state !== "delayed") continue;
+              const before = earlyInWait();
+              await pickUp(queued);
+              // Woken before its next lookup: nothing about the wait or the charge moved.
+              if (before !== null) {
+                expect(h.state.lookups).toBe(before.lookups);
+                expect(h.state.charges).toHaveLength(before.charges);
+                expect(costWaitOf(h.state.row.result)?.attempts).toBe(before.attempts);
+              }
             } else {
               const written = h.state.messages.result;
               const message = step.message === "stale"
