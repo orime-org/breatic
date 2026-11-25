@@ -13,8 +13,9 @@
  * job's own `callTimeoutMs`; the task's own end (`webAnimationEndsAt`) lies the report grace past that, so its last
  * read lands after the drained report. A report that has ended settles the row by its own state whenever it is read; a
  * job still going at or past that end ends a running row as expired and a cancelling one as cancelled (#1532 design
- * 4.8 settle table). The task sends a cancel only after a call about a running row still failed: the row is failed
- * first, then the job is asked once to stop, as a model run's `ai_` instance is terminated once (design 4.7).
+ * 4.8 settle table). The task sends a cancel only after a call about a running row still failed (a submit answered
+ * 503 started no container and sends none): the row is failed first, then the job is asked once to stop, as a model
+ * run's `ai_` instance is terminated once (design 4.7).
  *
  * The job carries provider's plan of where its model calls go (`messagesPlan`, inner#1743), and each call in the
  * report names the upstream that served it and the `Cost` provider's relay read. A terminal report, or the last report

@@ -3,7 +3,8 @@
 
 /**
  * Asking a web-animation job to stop (#1532 design 4.8). The server calls it once when the user cancels; the worker
- * calls it once after a call about a running job still failed and the row was failed.
+ * calls it once after a call about a running job still failed and the row was failed, except a submit answered 503,
+ * which started no container.
  */
 
 import { env } from "@breatic/core";

@@ -23,7 +23,7 @@ The ingest Worker on Cloudflare. The browser sends file bytes straight to it; it
 | `POST /completions/pull`, `POST /completions/ack` | Our worker's pull loop (the shared outbox) and each server process (its own inbox): lease and settle completion messages (`src/completions/`) |
 | `POST /provider-callback/{token}` | A model provider: wakes the `ai_` instance its signed token names, which then reads the result itself (`src/provider-callback.ts`) |
 | `POST /jobs`, `GET /jobs/{class}/{id}` | Our worker: submit and read container mini-tool and web-animation jobs (`src/jobs/`) |
-| `POST /jobs/WebAnimationContainer/{id}/cancel` | Our server, once when the user cancels; our worker, once after a call about a running job still failed and the execution was failed |
+| `POST /jobs/WebAnimationContainer/{id}/cancel` | Our server, once when the user cancels; our worker, once after a call about a running job still failed and the execution was failed, except a submit answered 503 (no container started) |
 | `/long-media/jobs*` | Our services: submit, inspect, plan, run and cancel durable long-media jobs, and acknowledge segment registration |
 | `POST /page-reads`, `GET /page-reads/{id}`, `POST /page-reads/{id}/cancel` | Our server: start, read and cancel the page reads of one Agent `web_fetch` call (`src/read-request-routes.ts`) |
 | `POST /media-reads`, `GET /media-reads/{id}?storageKey=`, `POST /media-reads/{id}/cancel` | Our server: start, read and cancel an Agent picture read of a stored object |

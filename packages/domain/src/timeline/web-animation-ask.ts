@@ -3,7 +3,8 @@
 
 /**
  * One call to the ingest Worker's web-animation job routes (#1532 design 4.8): the worker's submit and read, the
- * server's cancel when the user cancels, and the worker's one cancel after a failed call.
+ * server's cancel when the user cancels, and the worker's one cancel after a failed call (none after a submit answered
+ * 503).
  */
 
 import { env } from "@breatic/core";
