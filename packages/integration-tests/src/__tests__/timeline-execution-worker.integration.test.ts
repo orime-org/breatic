@@ -935,6 +935,45 @@ describe("a call to the ingest Worker that fails", () => {
     expect(job.moveToDelayed).not.toHaveBeenCalled();
     expect(await chargesFor(fx.execution.id)).toEqual([]);
   });
+
+  // The user cancels while the read is failing: the server sent that cancel, and the failure writes the row cancelled,
+  // so the pickup decides from what it wrote and sends no cancel of its own.
+  it("cancels a running execution the user cancels while its read fails, sending no cancel of its own", async () => {
+    const fx = await seed("running");
+    const ingest = installFakeIngest(fx);
+    ingest.read = async () => {
+      const cancelled = await timelineExecutionRepo.transition({ id: fx.execution.id, event: { type: "cancel" } });
+      expect(cancelled.row.status).toBe("cancelling");
+      return new Response("bad request", { status: 400 });
+    };
+
+    const job = await pickUp(fx);
+
+    expect((await read(fx.execution.id)).status).toBe("cancelled");
+    expect(cancels(ingest)).toEqual([]);
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
+
+  // Only the submit route answers 503 for a container that could not start; a 503 on the read is the platform's, the
+  // job may be running, so the failed row's job is asked once to stop.
+  it("fails a running execution whose read is still answered 503, then sends one cancel for its job", async () => {
+    const fx = await seed("running");
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => new Response("service unavailable", { status: 503 });
+    const seen = noteStatusAtCancel(fx, ingest, () => json(report(fx, "cancelled", { calls: [] })));
+
+    const job = await pickUp(fx);
+
+    expect(await read(fx.execution.id)).toMatchObject({ status: "failed", failureReason: "internal" });
+    expect(cancels(ingest)).toEqual([
+      expect.objectContaining({ jobId: `timeline:${fx.execution.id}`, body: { deadlineAt: Date.parse(fx.execution.deadlineAt) } }),
+    ]);
+    expect(seen).toEqual(["failed"]);
+    expect(errorLogs()).toContainEqual(expect.objectContaining({ executionId: fx.execution.id, call: "read", msg: "web_animation_call_failed" }));
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
 });
 
 describe("the original deadline", () => {

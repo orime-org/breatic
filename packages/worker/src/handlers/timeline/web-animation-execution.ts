@@ -499,8 +499,9 @@ async function noteProgress(pickup: Pickup, report: WebAnimationJobReport): Prom
  * Send one call to the ingest Worker about the job. A call that still fails, or that the Worker still answers 503 to
  * (its container could not start), was sent three times by the transport already, so it ends the row as failed (a
  * cancelling row as cancelled) with no queue retry; the user starts the execution again. A running row's job may
- * still be going after such a failure (a 503 means it never started), so once the row is failed the job is asked
- * once to stop (#1532 design 4.8); a cancelling row's cancel was sent by the server. Any answer the Worker gave
+ * still be going after such a failure (a 503 to the submit means it never started), so once the row is written
+ * failed the job is asked once to stop (#1532 design 4.8); a row written cancelled had its cancel sent by the
+ * server. Any answer the Worker gave
  * (report, disabled, missing) goes back to the caller as that answer.
  * @param pickup - The pickup.
  * @param call - Which call, for the log.
@@ -512,11 +513,12 @@ async function callIngest(pickup: Pickup, call: string, send: () => Promise<WebA
   try {
     return await send();
   } catch (err) {
-    const refused = err instanceof WebAnimationJobError && err.status === 503;
+    // Only the submit route answers 503 for a container that could not start; a 503 on a read came from the platform.
+    const refused = call === "submit" && err instanceof WebAnimationJobError && err.status === 503;
     logger.error({ err, executionId: pickup.row.id, call }, refused ? "web_animation_container_start_refused" : "web_animation_call_failed");
     if (!(await owns(pickup))) return null;
-    await move(pickup.row, { type: "failure", fence: pickup.row.fence, reason: "internal" });
-    if (!refused && pickup.row.status !== "cancelling") await stopJob(pickup);
+    const ended = await move(pickup.row, { type: "failure", fence: pickup.row.fence, reason: "internal" });
+    if (!refused && ended.applied && ended.row.status === "failed") await stopJob(pickup);
     return null;
   }
 }

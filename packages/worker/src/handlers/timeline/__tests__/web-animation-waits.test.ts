@@ -11,7 +11,8 @@
  * twice the job's own call limit, and the report grace covers a late alarm), instead of
  * reading the report every five seconds. Woken, it reads the job once and writes steps and phase. Before going back to
  * sleep it reads its row again: a row the user cancelled meanwhile runs `cancelling()` in the same pickup. The server
- * sends the cancel once; the task never sends one, not even past the deadline. A cancelling row reads its job's report
+ * sends the user's cancel once; the task sends one only after a call about a running row still failed and the row was
+ * written failed, and none at the deadline. A cancelling row reads its job's report
  * and settles as cancelled once the job ended (a job the Worker never held ends the row as cancelled at once). At or
  * past the container path's deadline a pickup reads once: an ended job settles as before, one still going settles a
  * running row as expired and a cancelling row as cancelled.
@@ -83,14 +84,14 @@ vi.mock("@breatic/domain", async () => ({
   timelineOperationKey: (executionId: string) => `timeline:${executionId}`,
   toChargeCredits: (credits: number) => credits,
   webAnimationSourceRepo: {},
-  // The server's one cancel (design 4.8); the worker never sends it, and the worker module below has none.
+  // The server sends the user's cancel once (design 4.8); the worker sends one only after a call about a running row
+  // still failed and the row was written failed, and none at the deadline.
   cancelWebAnimationJob: h.cancelWebAnimationJob,
 }));
 vi.mock("@worker/handlers/timeline/timeline-transition.js", () => ({ move: h.move }));
 vi.mock("@worker/handlers/timeline/web-animation-ingest.js", () => ({
   readWebAnimationJob: h.readWebAnimationJob,
   submitWebAnimationJob: h.submitWebAnimationJob,
-  cancelWebAnimationJob: h.cancelWebAnimationJob,
 }));
 
 import type { Job } from "bullmq";
@@ -162,12 +163,36 @@ async function firstStep(): Promise<Record<string, unknown>> {
   return steps[0]!;
 }
 
+/**
+ * The status the repository's transition writes, for the events these cases send.
+ * @param status - The row's status before.
+ * @param type - The event.
+ * @returns The status after.
+ */
+function statusAfter(status: string, type: string): string {
+  if (type === "claim") return "running";
+  // A failure on a cancelling row ends it cancelled (the repository's failure CASE).
+  if (type === "failure") return status === "cancelling" ? "cancelled" : "failed";
+  return status;
+}
+
+/**
+ * Answer the failure event with `result`, every other event as the default mock does.
+ * @param result - What the failure write returns.
+ * @returns Nothing.
+ */
+function failureWrites(result: (row: Record<string, unknown>) => { applied: boolean; row: Record<string, unknown> }): void {
+  const fallback = h.move.getMockImplementation()!;
+  h.move.mockImplementation(async (row: Record<string, unknown>, event: { type: string; phase?: string }) =>
+    event.type === "failure" ? result(row) : fallback(row, event));
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(Date, "now").mockReturnValue(NOW);
   h.move.mockImplementation(async (row: Record<string, unknown>, event: { type: string; phase?: string }) => ({
     applied: true,
-    row: { ...row, status: event.type === "claim" ? "running" : row.status, ...(event.phase !== undefined && { phase: event.phase }) },
+    row: { ...row, status: statusAfter(row.status as string, event.type), ...(event.phase !== undefined && { phase: event.phase }) },
   }));
   h.recordSteps.mockResolvedValue(true);
   h.messagesPlan.mockReturnValue(PLAN);
@@ -366,12 +391,17 @@ describe("a web-animation execution waiting on its job", () => {
     expect(h.submitWebAnimationJob).toHaveBeenCalledOnce();
     expect(h.move).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "failure", reason: "internal" }));
     expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ executionId: EXECUTION_ID, call: "submit" }), "web_animation_container_start_refused");
+    // No container started, so there is no job to stop.
+    expect(h.cancelWebAnimationJob).not.toHaveBeenCalled();
     expect(job.moveToDelayed).not.toHaveBeenCalled();
   });
 
-  it("ends the row as failed at once when the report read is answered 503, reading once", async () => {
+  // Only the submit route answers 503 for a container that could not start; on the read it is the platform's answer,
+  // and the job may be running, so the failed row's job is asked once to stop.
+  it("ends the row as failed at once when the report read is answered 503, reading once and sending one cancel", async () => {
     const step = await firstStep();
     const running = { ...QUEUED, status: "running", steps: [step] };
+    const request = (step as { request: { jobId: string; deadlineAt: number } }).request;
     h.findById.mockResolvedValue(running);
     h.readWebAnimationJob.mockRejectedValue(new WebAnimationJobError(503, "read"));
     const job = jobOf();
@@ -379,8 +409,11 @@ describe("a web-animation execution waiting on its job", () => {
     await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
 
     expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
-    expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ executionId: EXECUTION_ID, call: "read" }), "web_animation_container_start_refused");
+    expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ executionId: EXECUTION_ID, call: "read" }), "web_animation_call_failed");
+    expect(h.error).not.toHaveBeenCalledWith(expect.anything(), "web_animation_container_start_refused");
     expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), { type: "failure", fence: running.fence, reason: "internal" });
+    expect(h.cancelWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.cancelWebAnimationJob).toHaveBeenCalledWith(request.jobId, { deadlineAt: request.deadlineAt }, ENDS_AT);
     expect(job.moveToDelayed).not.toHaveBeenCalled();
   });
 
@@ -417,6 +450,38 @@ describe("a web-animation execution waiting on its job", () => {
     expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
     expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), { type: "failure", fence: running.fence, reason: "internal" });
     expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ executionId: EXECUTION_ID, call: "read" }), "web_animation_call_failed");
+    expect(h.cancelWebAnimationJob).toHaveBeenCalledOnce();
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+  });
+
+  // The user cancelled while the read was failing: the failure wrote the row cancelled, and the server sent that cancel.
+  it("sends no cancel when the failure write finds the row cancelling and writes it cancelled", async () => {
+    const step = await firstStep();
+    const running = { ...QUEUED, status: "running", steps: [step] };
+    h.findById.mockResolvedValue(running);
+    h.readWebAnimationJob.mockRejectedValue(new TypeError("fetch failed"));
+    failureWrites((row) => ({ applied: true, row: { ...row, status: "cancelled" } }));
+    const job = jobOf();
+
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
+
+    expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ status: "running" }), { type: "failure", fence: running.fence, reason: "internal" });
+    expect(h.cancelWebAnimationJob).not.toHaveBeenCalled();
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+  });
+
+  // Another writer ended the row first; this pickup wrote nothing, so it asks nothing of the job.
+  it("sends no cancel when the failure write is not applied", async () => {
+    const step = await firstStep();
+    const running = { ...QUEUED, status: "running", steps: [step] };
+    h.findById.mockResolvedValue(running);
+    h.readWebAnimationJob.mockRejectedValue(new TypeError("fetch failed"));
+    failureWrites((row) => ({ applied: false, row: { ...row, status: "failed" } }));
+    const job = jobOf();
+
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
+
+    expect(h.cancelWebAnimationJob).not.toHaveBeenCalled();
     expect(job.moveToDelayed).not.toHaveBeenCalled();
   });
 
@@ -430,6 +495,7 @@ describe("a web-animation execution waiting on its job", () => {
 
     expect(h.submitWebAnimationJob).toHaveBeenCalledOnce();
     expect(h.move).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "failure", reason: "internal" }));
+    expect(h.cancelWebAnimationJob).toHaveBeenCalledOnce();
     expect(job.moveToDelayed).not.toHaveBeenCalled();
   });
 

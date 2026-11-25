@@ -23,7 +23,6 @@ const h = vi.hoisted(() => ({
   messagesPlan: vi.fn(),
   readWebAnimationJob: vi.fn(),
   submitWebAnimationJob: vi.fn(),
-  cancelWebAnimationJob: vi.fn(),
   error: vi.fn(),
 }));
 
@@ -70,7 +69,6 @@ vi.mock("@worker/handlers/timeline/timeline-transition.js", () => ({ move: h.mov
 vi.mock("@worker/handlers/timeline/web-animation-ingest.js", () => ({
   readWebAnimationJob: h.readWebAnimationJob,
   submitWebAnimationJob: h.submitWebAnimationJob,
-  cancelWebAnimationJob: h.cancelWebAnimationJob,
 }));
 
 import type { Job } from "bullmq";
