@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * One call to the ingest Worker's web-animation job routes (#1532 design 4.8): the worker's submit and read, and the
- * server's one cancel.
+ * One call to the ingest Worker's web-animation job routes (#1532 design 4.8): the worker's submit and read, the
+ * server's cancel when the user cancels, and the worker's one cancel after a failed call.
  */
 
 import { env } from "@breatic/core";
