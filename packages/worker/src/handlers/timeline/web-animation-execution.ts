@@ -505,12 +505,12 @@ async function noteProgress(pickup: Pickup, report: WebAnimationJobReport): Prom
  * server. Any answer the Worker gave
  * (report, disabled, missing) goes back to the caller as that answer.
  * @param pickup - The pickup.
- * @param call - Which call, for the log.
+ * @param call - Which call: named in the log, and a submit's 503 means the container never started.
  * @param send - Sends it.
  * @returns The answer, or null once the row is ended.
  * @throws {Error} When the row's write fails.
  */
-async function callIngest(pickup: Pickup, call: string, send: () => Promise<WebAnimationJobAnswer>): Promise<WebAnimationJobAnswer | null> {
+async function callIngest(pickup: Pickup, call: "read" | "submit", send: () => Promise<WebAnimationJobAnswer>): Promise<WebAnimationJobAnswer | null> {
   try {
     return await send();
   } catch (err) {
