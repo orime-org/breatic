@@ -116,6 +116,7 @@ vi.mock("@breatic/domain", async () => ({
   INGEST_SIDE_EFFECT_EVENTS: (await import("@domain/asset/ingest-report.service.js")).INGEST_SIDE_EFFECT_EVENTS,
   MediaUnavailable: class MediaUnavailable extends Error {},
   UnderstandRefused: class UnderstandRefused extends Error {},
+  LongMediaBatchFailureError: class extends Error {},
   UNDERSTAND_PINS: {},
 }));
 

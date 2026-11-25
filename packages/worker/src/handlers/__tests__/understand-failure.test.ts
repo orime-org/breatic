@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { MediaUnavailable, UnderstandRefused } from "@breatic/domain";
+import { LongMediaBatchFailureError, MediaUnavailable, UnderstandRefused } from "@breatic/domain";
 
 import { readTaskFailure } from "@breatic/shared";
 
@@ -24,7 +24,7 @@ import {
   verdictStands,
 } from "@worker/handlers/understand-failure.js";
 import { storedFailure } from "@worker/handlers/stored-failure.js";
-import { UpstreamTaskFailed } from "@breatic/provider";
+import { UnderstandInterrupted, UpstreamTaskFailed } from "@breatic/provider";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 
 describe("what an address that yielded nothing is stored as", () => {
@@ -184,21 +184,31 @@ describe("which refusals a second attempt would only repeat", () => {
     },
   );
 
-  // These say the address or the moment was the trouble, which a second
-  // attempt can genuinely find different.
+  // The read and the model call rely only on the transport's own sends; a
+  // failure that still came back settles now, and the user starts it again.
   it.each([["unreachable"], ["slow"]] as const)(
-    "leaves %s open to another attempt",
+    "settles a failed read of %s now",
     (kind) => {
-      expect(verdictStands(new MediaUnavailable(kind, {}))).toBe(false);
+      expect(verdictStands(new MediaUnavailable(kind, {}))).toBe(true);
     },
   );
 
   it.each([["unfetchable"], ["deployment"], ["transient"]] as const)(
-    "leaves %s open to another attempt",
+    "settles a failed model call of %s now",
     (kind) => {
-      expect(verdictStands(new UnderstandRefused(503, "later", kind))).toBe(false);
+      expect(verdictStands(new UnderstandRefused(503, "later", kind))).toBe(true);
     },
   );
+
+  it("settles a model call that ended without an answer now", () => {
+    expect(verdictStands(new UnderstandInterrupted("gemini", [], new Error("no answer")))).toBe(true);
+  });
+
+  // A rerun after a batch was marked unknown cannot repeat that batch's request.
+  it("settles a failed long-media batch now", () => {
+    const failed = new LongMediaBatchFailureError([], { startUs: "0", endUs: "1000000" }, new UnderstandRefused(503, "later", "transient"));
+    expect(verdictStands(failed)).toBe(true);
+  });
 
   // provider answered the run failed; asking again reads the same answer.
   it("stands by a run provider answered failed", () => {

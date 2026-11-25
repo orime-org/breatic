@@ -11,7 +11,8 @@
  * vocabularies meet here and nowhere else.
  */
 
-import { MediaUnavailable, UnderstandRefused } from "@breatic/domain";
+import { LongMediaBatchFailureError, MediaUnavailable, UnderstandRefused } from "@breatic/domain";
+import { UnderstandInterrupted } from "@breatic/provider";
 import type { RefusalKind, UnavailableKind } from "@breatic/domain";
 import { ContainerJobFailed } from "@worker/handlers/container/run-container-job.js";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
@@ -106,39 +107,15 @@ export class StoppedPartWay extends Error {
 }
 
 /**
- * Kinds whose verdict a second attempt would only repeat.
+ * Whether a failed run settles now instead of going back to the queue.
  *
- * Each says something about the media or the question rather than about the
- * moment: the same bytes are the same size and the same format, and the same
- * question asked of the same service is refused the same way. The kinds left
- * out name the address, this deployment, or the draw itself — an answer that
- * came back empty is one a service sampled, and asking again genuinely
- * samples another. So {@link AnsweredNothing} is not one of these, and the
- * run's remaining attempts are spent on it.
- */
-const MEDIA_ANSWER_STANDS: Readonly<Record<UnavailableKind, boolean>> = {
-  unreachable: false,
-  "unsupported-type": true,
-  "too-large": true,
-  slow: false,
-  empty: true,
-};
-
-const REFUSAL_ANSWER_STANDS: Readonly<Record<RefusalKind, boolean>> = {
-  media: true,
-  unfetchable: false,
-  deployment: false,
-  transient: false,
-  "content-filter": true,
-};
-
-/**
- * Whether running this job again would reach the same refusal.
- *
- * Worth asking because a repeat is not free here: it re-reads the media, up
- * to the ceiling, and a refusal from the service means the call was paid for.
+ * A repeat is not free here: it re-reads the media, up to the ceiling, and a
+ * refusal from the service means the call was paid for. A failed read or
+ * model call relies only on the transport's own sends, and the user starts
+ * the reading again; an empty answer or a blocked transcription is a fresh
+ * sample that another attempt may not repeat.
  * @param err - Whatever the run threw.
- * @returns True when another attempt would land on the same answer.
+ * @returns True when the run settles now.
  */
 export function verdictStands(err: unknown): boolean {
   // provider answered the run failed: an upstream refused or failed it, or none can take it. A redelivery reads the
@@ -148,8 +125,13 @@ export function verdictStands(err: unknown): boolean {
   if (err instanceof ContainerJobFailed) return true;
   // The task's two hours do not come back.
   if (err instanceof DeadlinePassed) return true;
-  if (err instanceof MediaUnavailable) return MEDIA_ANSWER_STANDS[err.kind];
-  if (err instanceof UnderstandRefused) return REFUSAL_ANSWER_STANDS[err.kind];
+  // Every way a read or a model call fails stands: each relies only on the transport's own sends, a queue retry would
+  // stack a second layer on them, and the user starts the reading again. A long-media rerun cannot repeat a batch
+  // that was marked unknown either.
+  if (err instanceof MediaUnavailable) return true;
+  if (err instanceof UnderstandRefused) return true;
+  if (err instanceof UnderstandInterrupted) return true;
+  if (err instanceof LongMediaBatchFailureError) return true;
   // The same output allowance applies on the next attempt.
   if (err instanceof CutShort) return true;
   return false;

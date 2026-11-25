@@ -670,10 +670,11 @@ async function runTaskBody(
     // which part is what `err` carries, and the log is where it lands.
     logger.error({ err: thrown, taskId, error: errorMsg }, "provider_call_failed");
     // Two ways this is the last word on the run: the queue has no attempts
-    // left, or the failure itself says a further attempt reaches the same
-    // answer. The second matters where an attempt is not free — a reading
-    // re-fetches the media up to its ceiling, and a refusal from the service
-    // means that call was paid for.
+    // left, or the failure itself settles now — a further attempt reaches the
+    // same answer, or the failed call relies only on the transport's own
+    // sends and the user starts it again. The second matters where an attempt
+    // is not free — a reading re-fetches the media up to its ceiling, and a
+    // refusal from the service means that call was paid for.
     const settlesNow = isTerminalAttempt(job) || verdictStands(err);
     // A failed run is not charged; what it cost upstream is logged.
     logFailedRunCosts(taskId, thrown);
@@ -684,8 +685,8 @@ async function runTaskBody(
       outcome: err instanceof DeadlinePassed ? "expired" : "failed",
     });
     // Rethrow to let BullMQ schedule a retry, unless the verdict already
-    // stands: the row is settled and the user has been told, so another
-    // attempt would re-read the media and repeat the same refusal.
+    // stands: the row is settled and the user has been told, and starts the
+    // run again if they want it.
     if (!settlesNow) throw err;
     return { failed: true, reason: errorMsg };
   }
