@@ -76,6 +76,7 @@ import {
   usageRows,
   type ExecutionFixture,
   type FakeIngest,
+  type IngestCall,
   type StartState,
 } from "@integration-tests/__tests__/timeline-worker-fixtures.js";
 
@@ -474,6 +475,8 @@ describe("picking up a running execution again", () => {
     expect(row.failureReason).toBe("internal");
     expect(job.moveToDelayed).not.toHaveBeenCalled();
     expect(ingest.calls.filter((call) => call.route === "submit").length).toBeLessThanOrEqual(3);
+    // No container started, so there is no job to cancel (#1532 design 4.8).
+    expect(ingest.calls.filter((call) => call.route === "cancel")).toEqual([]);
     expect(await chargesFor(fx.execution.id)).toEqual([]);
     await expectNothingHeld(fx);
   });
@@ -834,6 +837,101 @@ describe("a call to the ingest Worker that fails", () => {
     expect(row.status).toBe("failed");
     expect(row.failureReason).toBe("internal");
     expect(ingest.calls.filter((call) => call.route === "read").length).toBe(reads + 1);
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
+
+  /**
+   * The cancels the stand-in Worker received.
+   * @param ingest - The stand-in.
+   * @returns Their calls.
+   */
+  function cancels(ingest: FakeIngest): IngestCall[] {
+    return ingest.calls.filter((call) => call.route === "cancel");
+  }
+
+  /**
+   * Answer the cancel with a report listing a completed call, noting the row's status when the cancel arrived.
+   * @param fx - The execution.
+   * @param ingest - The stand-in.
+   * @param answer - What the cancel answers after the row is read.
+   * @returns The statuses seen, one per cancel.
+   */
+  function noteStatusAtCancel(fx: ExecutionFixture, ingest: FakeIngest, answer: () => Response): string[] {
+    const seen: string[] = [];
+    ingest.cancel = async () => {
+      seen.push((await read(fx.execution.id)).status);
+      return answer();
+    };
+    return seen;
+  }
+
+  // #1532 design 4.8: the job may still be running in its container, so once the row is failed the pickup asks the
+  // Worker once to stop it, with the deadline the server's cancel sends. What the job spent is not charged.
+  it("fails a running execution whose read fails, then sends one cancel for its job, charging nothing", async () => {
+    const fx = await seed("running");
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => new Response("bad request", { status: 400 });
+    const seen = noteStatusAtCancel(fx, ingest, () => json(report(fx, "cancelled", { calls: [CALLS.completed] })));
+
+    const job = await pickUp(fx);
+
+    expect(await read(fx.execution.id)).toMatchObject({ status: "failed", failureReason: "internal" });
+    expect(cancels(ingest)).toEqual([
+      expect.objectContaining({ jobId: `timeline:${fx.execution.id}`, body: { deadlineAt: Date.parse(fx.execution.deadlineAt) } }),
+    ]);
+    // The failure committed before the cancel was sent.
+    expect(seen).toEqual(["failed"]);
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+    expect(await usageRows(sql, fx.execution.id)).toEqual([]);
+  });
+
+  // The cancel relies on the transport's sends alone; one that still fails is logged and nothing sends it again.
+  it("keeps the execution failed and logs a cancel that also fails, sending it no more", async () => {
+    const fx = await seed("running");
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => new Response("bad request", { status: 400 });
+    noteStatusAtCancel(fx, ingest, () => new Response("bad request", { status: 400 }));
+
+    const job = await pickUp(fx);
+
+    expect(await read(fx.execution.id)).toMatchObject({ status: "failed", failureReason: "internal" });
+    expect(cancels(ingest)).toHaveLength(1);
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(errorLogs()).toContainEqual(expect.objectContaining({ executionId: fx.execution.id, msg: "web_animation_cancel_send_failed" }));
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
+
+  // A refused submit that is not a 503 may still have started the job, so it is cancelled like a failed read.
+  it("fails an execution whose submit fails with other than 503, then sends one cancel for its job", async () => {
+    const fx = await seed("queued");
+    const ingest = installFakeIngest(fx);
+    ingest.submit = () => new Response("bad request", { status: 400 });
+    const seen = noteStatusAtCancel(fx, ingest, () => json(report(fx, "cancelled", { calls: [], container: null })));
+
+    const job = await pickUp(fx);
+
+    const row = await read(fx.execution.id);
+    expect(row).toMatchObject({ status: "failed", failureReason: "internal" });
+    expect(cancels(ingest)).toEqual([
+      expect.objectContaining({ jobId: `timeline:${fx.execution.id}`, body: { deadlineAt: Date.parse(row.deadlineAt) } }),
+    ]);
+    expect(seen).toEqual(["failed"]);
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
+
+  // The server already sent the cancel for a cancelling row; a failed read there ends it cancelled.
+  it("cancels a cancelling execution whose read fails, sending no cancel of its own", async () => {
+    const fx = await seed("cancelling");
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => new Response("bad request", { status: 400 });
+
+    const job = await pickUp(fx);
+
+    expect((await read(fx.execution.id)).status).toBe("cancelled");
+    expect(cancels(ingest)).toEqual([]);
     expect(job.moveToDelayed).not.toHaveBeenCalled();
     expect(await chargesFor(fx.execution.id)).toEqual([]);
   });

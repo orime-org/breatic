@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Asking a web-animation job to stop (#1532 design 4.8). The server calls it once when the user cancels; nothing else
- * sends it.
+ * Asking a web-animation job to stop (#1532 design 4.8). The server calls it once when the user cancels; the worker
+ * calls it once after a call about a running job still failed and the row was failed.
  */
 
 import { env } from "@breatic/core";

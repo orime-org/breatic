@@ -322,8 +322,8 @@ export interface FakeIngest {
   submit: (body: Record<string, unknown>) => Response;
   /** Answers a read; default: no such job. A case may first change the database, as a concurrent server write would. */
   read: (jobId: string) => Response | Promise<Response>;
-  /** Answers a cancel; default: the job is cancelled with no calls. */
-  cancel: (jobId: string, body: Record<string, unknown>) => Response;
+  /** Answers a cancel; default: the job is cancelled with no calls. A case may first read the database. */
+  cancel: (jobId: string, body: Record<string, unknown>) => Response | Promise<Response>;
 }
 
 /**
