@@ -255,7 +255,7 @@ class_name = "AigcWorkflow"
 default_retention = { success_retention = "1 day", error_retention = "1 day" }
 ```
 
-`compatibility_flags` 必须有：缺了 `nodejs_compat`，Worker 加载失败（`No such module "node:async_hooks"`）；`enable_request_signal` 让 Agent 的请求结束时网页读取跟着停下。上面每个容器类、完成消息 DO 和四个 Workflows 也都必须有：缺了 `MEDIA`、`MINI_TOOL_STD1`、`MINI_TOOL_STD4`、`LONG_MEDIA`、`WEB_READER`、`COMPLETIONS`、`UPLOAD_FINISH_WORKFLOW`、`FETCH_WORKFLOW`、`PEAKS_WORKFLOW`、`AIGC_WORKFLOW` 任何一个绑定，或缺了 `INGEST_SHARED_SECRET`、`PROVIDER_KEY_SEAL_SECRET` 任何一个密钥，Worker 对每个请求都回 500 并写出缺的名字。在加这些行之前建的配置，下次部署前要补上：升级时把 `COMPLETIONS` 绑定、`[env.production.exports.CompletionOutbox]` 条目和四个 `[[env.production.workflows]]` 块抄进已有的 `wrangler.toml`，并按下文在两边设置 `PROVIDER_KEY_SEAL_SECRET`。Workflows 的已结束实例保留一天，`default_retention` 照原样保留。`max_instances` 是每个类同时运行的实例上限，同时使用的人多就调大；`LongMediaContainer` 除外，它保持 `config/understand.yaml` 里 `container_max_instances` 的值。不需要配置错误上报；没有 `SENTRY_DSN` 时 Worker 什么都不上报。
+`compatibility_flags` 必须有：缺了 `nodejs_compat`，Worker 加载失败（`No such module "node:async_hooks"`）；`enable_request_signal` 让网页动画的容器断开请求时，那次模型调用跟着停下。上面每个容器类、完成消息 DO 和四个 Workflows 也都必须有：缺了 `MEDIA`、`MINI_TOOL_STD1`、`MINI_TOOL_STD4`、`LONG_MEDIA`、`WEB_READER`、`COMPLETIONS`、`UPLOAD_FINISH_WORKFLOW`、`FETCH_WORKFLOW`、`PEAKS_WORKFLOW`、`AIGC_WORKFLOW` 任何一个绑定，或缺了 `INGEST_SHARED_SECRET`、`PROVIDER_KEY_SEAL_SECRET` 任何一个密钥，Worker 对每个请求都回 500 并写出缺的名字。在加这些行之前建的配置，下次部署前要补上：升级时把 `COMPLETIONS` 绑定、`[env.production.exports.CompletionOutbox]` 条目和四个 `[[env.production.workflows]]` 块抄进已有的 `wrangler.toml`，并按下文在两边设置 `PROVIDER_KEY_SEAL_SECRET`。Workflows 的已结束实例保留一天，`default_retention` 照原样保留。`max_instances` 是每个类同时运行的实例上限，同时使用的人多就调大；`LongMediaContainer` 除外，它保持 `config/understand.yaml` 里 `container_max_instances` 的值。不需要配置错误上报；没有 `SENTRY_DSN` 时 Worker 什么都不上报。
 
 每套应用都要有自己的 Worker：每套的 `worker` 服务都从 Worker 唯一的共用完成消息收件箱拉取，两套共用一个 Worker 会互相拿走对方的上传和生成结果。同一 Cloudflare 账户安装多套实例时，为每套使用不同的 production `name`、Workflow `name`、bucket 和密钥；不要覆盖已有 Worker。正式配置没有 `[dev].port`、`remote=true` 或 `.dev.vars`。
 
@@ -424,7 +424,7 @@ docker compose ps -a
 | 上传跨域失败 | 更新正式 Worker 的来源并重新发布；局域网地址不能仍填写 localhost |
 | 图片 404 或裁剪失败 | 核对 R2 bucket、公开读取地址和 GET CORS；上传 CORS 无法代替读取 CORS |
 | 视频无封面 | 检查 Cloudflare 媒体容器发布、运行及日志，不要禁用容器 |
-| 上传或生成一直在跑直到超时 | 确认 Worker 发布时带了 `COMPLETIONS` 和四个 Workflows，并在 `docker compose logs worker server` 里查 `completion_pull_failed` |
+| 上传或生成一直在跑直到超时 | 确认 Worker 发布时带了 `COMPLETIONS` 和四个 Workflows，并在 `docker compose logs worker` 里查 `completion_pull_failed`，在 `docker compose logs server` 里查 `completion_inbox_pull_failed` |
 | 每次生成都立即失败 | 核对 `.env` 与 Worker 上的 `PROVIDER_KEY_SEAL_SECRET` 是否一致（不一致时 Worker 日志有 `ingest_aigc_keys_unreadable`），并检查 `.env` 里的模型供应商 key |
 | AI 报错 | 核对所选模型供应商、密钥、额度及网络；站内支付开关不解决供应商问题 |
 | 收不到邮件 | console 只写 `docker compose logs server`；真实发送需 SMTP |
