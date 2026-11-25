@@ -662,8 +662,7 @@ export interface DeferredMediaRead {
 
 /**
  * Read the numbers of an avatar or a cover finished without them (#299), and
- * cut a picture's display preview while the container is up, as the
- * media-read queue did (`media-read.service.ts`).
+ * cut a picture's display preview while the container is up.
  * @param env - The Worker's bindings.
  * @param about - The stored object.
  * @param about.storageKey - Its key.

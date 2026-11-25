@@ -196,9 +196,9 @@ export interface Env extends MediaEnv, MonitoringEnv, JobsEnv, LongMediaRoutesEn
   AIGC_WORKFLOW: Workflow<AigcParams>;
   /**
    * The public origin provider callbacks reach (#1532 design 4.8); optional,
-   * the creating request's origin stands in for it. A local `pnpm dev` leaves
-   * it unset, so provider callbacks cannot reach a local Worker; a local
-   * tunnel arrives with the provider callbacks themselves.
+   * the creating request's origin stands in for it. A local `pnpm dev` sets it
+   * to a cloudflared quick tunnel when one opens; without it an instance gets
+   * no callback address and checks its upstream on its own.
    */
   PUBLIC_ORIGIN?: string;
 }
@@ -538,7 +538,7 @@ async function completeUpload(
 
 
 
-/** What our worker hands us to read an object already in storage. */
+/** What a backfill script hands us to read an object already in storage. */
 interface MediaReadBody {
   agentPicture?: unknown;
   storageKey?: unknown;
@@ -553,8 +553,9 @@ interface MediaReadBody {
 /**
  * Read the media numbers of an object already in storage (#299).
  *
- * A project cover or a studio avatar is finished without a read, and our
- * worker asks for one once the upload has returned. The object itself is left
+ * The backfill scripts (`scripts/backfill-peaks.ts`,
+ * `scripts/backfill-previews.ts`) ask for one for objects stored before their
+ * numbers, previews or peaks were read at upload. The object itself is left
  * as it stands; requested previews, audio peaks and model-readable JPEGs are
  * written beside it, and the caller files the numbers on the ledger row.
  *

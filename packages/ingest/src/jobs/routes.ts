@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The job endpoints (inner#888 §8.1, inner#1711 §3.7). Only our worker calls them: each takes the shared secret. A
- * job lives in the object its class's namespace names after the job id, so submitting the same id again reaches the
- * same object, and reading names the class the job was submitted to.
+ * The job endpoints (inner#888 §8.1, inner#1711 §3.7). Our worker submits and reads; our server sends a
+ * web-animation job's one cancel. Each takes the shared secret. A job lives in the object its class's namespace names
+ * after the job id, so submitting the same id again reaches the same object, and reading names the class the job was
+ * submitted to.
  *
  * Web-animation execution is optional on a deployment: without the `WEB_ANIMATION` binding its submit, read and cancel
- * answer 501 `feature_disabled` before the namespace is touched, and so does a submit with no model plan; a submit
- * whose plan names no upstream with a key here answers 501 naming the model and the variables it needs. The worker
- * reads both as terminal answers, while every other job keeps working.
+ * answer 501 `feature_disabled` before the namespace is touched, and so does a submit with no model plan. The worker
+ * reads that as a terminal answer, while every other job keeps working. Model keys arrive sealed with each job.
  */
 
 import { miniToolJobRequestSchema } from "@breatic/shared";
@@ -82,8 +82,7 @@ function isStartFailure(err: unknown): boolean {
  * @param body - The parsed request body.
  * @param env - The bindings.
  * @returns 200 with its report; 400 for a body that is not a job; 410 after a cancel that came before any submit;
- *   501 when the feature is off or the job has no plan, or naming the model and its key variables when none of them
- *   is set here; 503 when the container could not start.
+ *   501 when the feature is off or the job has no plan; 503 when the container could not start.
  * @throws {unknown} What the object throws other than a start failure.
  */
 async function submitWebAnimationJob(body: unknown, env: JobsEnv): Promise<Response> {

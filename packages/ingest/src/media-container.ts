@@ -6,9 +6,9 @@
  *
  * ffmpeg is what reads an object's media numbers, and ffmpeg cannot run in a
  * Worker — so it runs in a container this Worker starts, beside the bucket,
- * while the finish request waits. Waiting is what lets the ledger row be
- * written once: by the time it is written the numbers and the cover are
- * already known, so nothing has to come back later and amend it. Starting one
+ * while an up_ instance's step waits on it. Waiting is what lets the report
+ * carry the numbers and the cover the first time, so nothing has to come back
+ * later and amend the ledger row. Starting one
  * and waiting under a deadline is the edge side, in `media-read.ts`, which is
  * also where the vocabulary the two sides share is declared.
  *

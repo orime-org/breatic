@@ -20,8 +20,8 @@ compatibility_date = "2026-03-10"
 # `AsyncLocalStorage`, which needs this flag. The SDK is imported whether or not
 # a DSN is set, so a copy of this file without the flag does not start: bundling
 # only warns, and then the runtime refuses to load the Worker with
-# `No such module "node:async_hooks"`. `/read-pages` reads the request's signal
-# to stop the page reader when its caller goes, which needs
+# `No such module "node:async_hooks"`. The web-animation model relay reads the
+# request's signal to stop the upstream call when its caller goes, which needs
 # `enable_request_signal` before the 2026-11-17 compatibility date. Flags
 # inherit into `[env.production]`.
 compatibility_flags = ["nodejs_compat", "enable_request_signal"]
@@ -47,7 +47,7 @@ remote = true
 
 # The container that reads an object's media numbers and cuts a cover frame
 # (#209, #210). ffmpeg cannot run in a Worker, so it runs here, beside the
-# bucket, while a finish request waits on it.
+# bucket, while an up_ instance's step waits on it.
 #
 # `image` is a path to the Dockerfile, so **this machine needs Docker running**
 # — wrangler builds the image locally both for `wrangler dev` and for a deploy,
@@ -212,8 +212,9 @@ default_retention = { success_retention = "1 day", error_retention = "1 day" }
 # commented out unless you are developing or deploying it: the image is large
 # (Node, Chromium and the DeepSeek Harness), and every `wrangler dev` with the
 # block enabled builds it. Without the block the web-animation job routes
-# answer 501 `feature_disabled`, and without a model key in `.dev.vars` a
-# submit answers 501 naming the variables it needs; everything else works.
+# answer 501 `feature_disabled`; model keys arrive sealed with each job, and a
+# deployment whose worker holds no key for any candidate settles the execution
+# as `feature_disabled`. Everything else works.
 #
 # To enable it, uncomment the four blocks below (the container, its binding,
 # its export and the static assets that serve the font set). `pnpm dev` lays
