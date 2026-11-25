@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { candidateOf, candidatesOf, type MediaBinding } from "@provider/config/schema.js";
+import { candidatesOf, type MediaBinding } from "@provider/config/schema.js";
 import type { Cost } from "@provider/cost.js";
 import { costsOf, DeadlinePassed, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@provider/errors.js";
 import { Aborted, HttpStatus, NoAnswer, NotSent } from "@provider/http/errors.js";
@@ -114,31 +114,12 @@ export interface PollOptions extends CallBounds {
   finalAsk?: boolean;
 }
 
-/** One `task_upstream_steps` row written before the provider layer. */
-export interface LegacyStep {
-  position: number;
-  kind: Exclude<StepKind, "describe">;
-  endpoint: string;
-  itemIndex: number | null;
-  status: "pending" | "submitted" | "done" | "failed";
-  predictionId: string | null;
-  output: Record<string, unknown>;
-  inlineCostUsd: number;
-}
-
-/** What a task in flight at deploy left behind. */
-export interface LegacyRows {
-  providerTaskId?: string | null;
-  steps?: LegacyStep[];
-}
-
 /** Media runs as tickets. */
 export interface MediaRunner {
   plan(model: string, input: MediaInput, route: Route, options: PlanOptions): Promise<MediaAnswer>;
   send(ticket: MediaTicket, bounds: SendOptions): Promise<MediaAnswer>;
   poll(ticket: MediaTicket, options: PollOptions): Promise<MediaAnswer>;
   recover(ticket: MediaTicket, bounds: CallBounds): Promise<MediaAnswer>;
-  ticketFromLegacy(model: string, input: MediaInput, route: Route, options: PlanOptions, legacy: LegacyRows): Promise<MediaAnswer>;
   /**
    * What a ticket cost when its task ends on a throw: the costs it holds and a billing lookup
    * for every prediction an upstream accepted. Sends nothing; called once, by the caller.
@@ -203,7 +184,7 @@ interface Ticket {
   /** Whether a step was accepted, which fixes the upstream. */
   accepted: boolean;
   steps: Step[];
-  /** Costs known outside billing: descriptions, inline costs of legacy steps. */
+  /** Costs known outside billing lookups: descriptions, and steps an upstream took with no id to bill them by. */
   costs: Cost[];
   /** What a passed-over step's lost answer cost, known before the run finishes. */
   passedOverCosts?: Cost[];
@@ -473,7 +454,6 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       if (typeof o.voiceId === "string") out.voiceId = o.voiceId;
       if (typeof o.index === "number" && typeof o.elementId === "string") out.elementIds[o.index] = o.elementId;
       if (Array.isArray(o.urls)) out.urls = o.urls;
-      else if (typeof o.url === "string") out.urls = [o.url];
       if (o.cached === true) out.cached.push({ kind: step.kind, id: (o.id ?? o.voiceId ?? o.elementId)! });
     }
     return out;
@@ -660,11 +640,11 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @param extra - Clones and warnings to carry.
    * @returns The done answer, or failed when the run produced no output.
    */
-  const finish = async (ticket: Ticket, bounds: RequestBounds, extra: Partial<AnswerCommon>): Promise<MediaAnswer> => {
+  const finish = async (ticket: Ticket, bounds: RequestBounds, extra: Partial<AnswerCommon> & Pick<AnswerCommon, "warnings">): Promise<MediaAnswer> => {
     const done = carried(ticket);
     if (done.urls === undefined || done.urls.length === 0) return failed(ticket, new Error("The run produced no output"), extra.warnings);
     const costs = [...ticket.costs];
-    const warnings = [...(extra.warnings ?? [])];
+    const warnings = [...extra.warnings];
     const up = reach(ticket.upstream);
     // Outside the cap, as the worker read it: a run that finished must not queue behind new submits. The reads share
     // one side request's bounds, so a hung billing endpoint holds the outputs for SIDE_REQUEST_MS at most.
@@ -1000,7 +980,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       };
       if (pollOptions.finalAsk !== true && Date.now() >= pollOptions.deadlineAt) throw new DeadlinePassed(pollOptions.deadlineAt);
       const at = current(ticket);
-      if (at === undefined) return finish(ticket, bounds, {});
+      if (at === undefined) return finish(ticket, bounds, { warnings: [] });
       let asked;
       try {
         asked = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).ask(reach(ticket.upstream), at.step.predictionId!, bounds, { binding: bindingOf(ticket), handle: at.step.handle, kind: at.step.kind }));
@@ -1038,62 +1018,6 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       const ticket = read(raw, "send");
       const at = current(ticket);
       return waiting(ticket, { warnings: [{ code: "potential_duplicate_cost", detail: { model: ticket.model, upstream: ticket.upstream, step: at?.step.kind } }] });
-    },
-
-    async ticketFromLegacy(model, input, chosen, planOptions, legacy) {
-      if (!isPresent(legacy.providerTaskId) && (legacy.steps ?? []).length === 0) return this.plan(model, input, chosen, planOptions);
-      // Runs before the provider layer all ran on WaveSpeed, which took them: the run stays on the model's WaveSpeed
-      // binding of the lowest weight whatever routing or the input checks would choose now, and never moves on.
-      const binding = (config.models[model] ?? []).filter((b) => config.upstreams[b.upstream]?.kind === "wavespeed").sort((x, y) => x.weight - y.weight)[0];
-      // Without a WaveSpeed binding no upstream can resume the run WaveSpeed took, and none has a reason of its own to name.
-      if (binding === undefined) return { state: "failed", reason: new NoUpstreamAvailable(model, []), costs: [], ...common() };
-      const candidate = candidateOf(config, binding.upstream, binding.weight, keyOf);
-      if (!candidate.configured) {
-        return { state: "failed", reason: new NoUpstreamAvailable(model, [{ upstream: candidate.upstream, kind: "missing_key", envVar: candidate.envVar }]), costs: [], ...common() };
-      }
-      const base = ticketBase(model, input, chosen, planOptions, { upstream: binding.upstream, next: [], reasons: [], accepted: true });
-      if (isPresent(legacy.providerTaskId)) {
-        const steps: Step[] = [{ kind: "generate", endpoint: binding.model_id, itemIndex: null, status: "submitted", predictionId: legacy.providerTaskId! }];
-        return waiting({ ...base, steps }, { warnings: [{ code: "async_resume_stored_provider_task", detail: { model, providerTaskId: legacy.providerTaskId } }] });
-      }
-      const steps: Step[] = [];
-      const costs: Cost[] = [];
-      for (const row of [...legacy.steps!].sort((a, b) => a.position - b.position)) {
-        const declared = binding.extra_steps?.find((s) => s.kind === row.kind && s.endpoint === row.endpoint);
-        const param = declared?.for_param;
-        const output = row.output as StepOutput;
-        // An optional step the worker passed over stays passed over, its prediction still reported.
-        if (row.status === "failed" && declared?.optional === true) {
-          steps.push({ kind: row.kind, endpoint: row.endpoint, ...(param === undefined ? {} : { param }), itemIndex: row.itemIndex,
-            status: "failed", ...(row.predictionId === null ? {} : { predictionId: row.predictionId }), output });
-          continue;
-        }
-        if (row.status === "failed") {
-          return failed({ ...base, steps, costs }, new UpstreamTaskFailed(base.upstream, typeof output.error === "string" ? output.error : `step ${row.kind} failed`));
-        }
-        if (row.inlineCostUsd > 0) costs.push({ state: "known", usd: row.inlineCostUsd, source: "reported" });
-        const step: Step = {
-          kind: row.kind,
-          endpoint: row.endpoint,
-          ...(param === undefined ? {} : { param }),
-          itemIndex: row.itemIndex,
-          status: row.status,
-          ...(row.predictionId === null ? {} : { predictionId: row.predictionId }),
-          ...(row.status === "done" ? { output } : {}),
-          ...(typeof output.description === "string" ? { description: output.description } : {}),
-        };
-        // A clone step not yet sent takes the cache as a fresh plan does (and as the worker's step runner did).
-        const cached = row.status === "pending" ? cachedOutput({ ...base, steps }, step) : undefined;
-        if (cached !== undefined) {
-          steps.push({ ...step, status: "done", output: cached });
-          continue;
-        }
-        const describes = row.kind === "element" && row.status === "pending" && step.description === undefined
-          && binding.extra_steps?.find((s) => s.kind === "element")?.describe !== undefined;
-        if (describes) steps.push({ kind: "describe", endpoint: "", ...(param === undefined ? {} : { param }), itemIndex: row.itemIndex, status: "pending" });
-        steps.push(step);
-      }
-      return waiting({ ...base, steps, costs });
     },
   };
 }

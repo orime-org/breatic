@@ -126,7 +126,6 @@ describe("ticketedPredict", () => {
       send: answers.send ?? vi.fn(),
       poll: answers.poll ?? vi.fn(),
       recover: answers.recover ?? vi.fn(),
-      ticketFromLegacy: vi.fn(),
       abandon: vi.fn(),
     };
   }

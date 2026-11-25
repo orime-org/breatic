@@ -275,26 +275,6 @@ describe("a failed prediction's words", () => {
   });
 });
 
-describe("a legacy step's inline cost", () => {
-  it("is carried as a reported cost beside the billing of the predictions", async () => {
-    a.answer(({ method, path }) => {
-      if (path === "/billings/search") return billing([{ type: "deduct", price: 0.1 }]);
-      return method === "POST" ? accepted("p-speak") : result("p-speak", "completed", ["https://out.example/s.mp3"]);
-    });
-    const legacy = {
-      steps: [
-        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", itemIndex: null, status: "done" as const, predictionId: "p-voice", output: { voiceId: "BreaticOld", prediction: "p-voice" }, inlineCostUsd: 0.12 },
-        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
-      ],
-    };
-    const r = runner();
-    const next = expectState(await r.ticketFromLegacy("voice-clone", speech, DEFAULT, options, legacy), "send");
-    const speaking = expectState(await r.send(stored(next.ticket), live()), "running");
-    const done = expectState(await r.poll(stored(speaking.ticket), live()), "done");
-    expect(done.costs).toContainEqual({ state: "known", usd: 0.12, source: "reported" });
-  });
-});
-
 describe("pacing and the deadline", () => {
   it("asks again after the caller's poll interval", async () => {
     a.answer(({ method }) => (method === "POST" ? accepted("p1") : result("p1", "processing")));
@@ -1006,37 +986,14 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     expect(r.abandon(stored(rigging.ticket)).costs).toEqual([lookupOf("p-gen"), lookupOf("p-rig")]);
   });
 
-  it("continues a worker task whose rig already failed by delivering the generated model, as the worker's step runner did", async () => {
-    a.answer(tripoUpstream("failed"));
-    const legacy = {
-      steps: [
-        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", itemIndex: null, status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
-        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", itemIndex: null, status: "failed" as const, predictionId: "p-rig", output: { error: "rig failed" }, inlineCostUsd: 0 },
-      ],
-    };
-    const r = runner();
-    const done = expectState(await drive(r, await r.ticketFromLegacy("tripo", knight({ rig_skeleton: true }), DEFAULT, options, legacy)), "done");
-    expect(done.outputs).toEqual([{ kind: "url", url: MODEL }]);
-    expect(done.notice).toBe("rig_failed");
-    expect(reported([...done.costs, ...done.passedOverCosts])).toEqual(["p-gen", "p-rig"]);
-    expect(done.passedOverCosts).toHaveLength(1);
-    expect(submits(a.seen)).toHaveLength(0);
-  });
-
-  it("continues a worker task whose always-asked rig was refused before any prediction by delivering the generated model", async () => {
+  it("delivers the generated model when an always-asked rig is refused before any prediction", async () => {
     a.answer(tripoUpstream("refused"));
-    const legacy = {
-      steps: [
-        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", itemIndex: null, status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
-        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", itemIndex: null, status: "failed" as const, predictionId: null, output: { error: "cannot rig this model" }, inlineCostUsd: 0 },
-      ],
-    };
     const r = runner();
-    const done = expectState(await drive(r, await r.ticketFromLegacy("tripo-always-rigged", knight({}), DEFAULT, options, legacy)), "done");
+    const done = expectState(await drive(r, await r.plan("tripo-always-rigged", knight({}), DEFAULT, options)), "done");
     expect(done.outputs).toEqual([{ kind: "url", url: MODEL }]);
     expect(done.notice).toBe("rig_failed");
     expect(reported([...done.costs, ...done.passedOverCosts])).toEqual(["p-gen"]);
-    expect(submits(a.seen)).toHaveLength(0);
+    expect(submits(a.seen).map((s) => s.path)).toEqual([GENERATE, RIG]);
   });
 
   describe("property (critical path): whatever the generation and the rig answer", () => {

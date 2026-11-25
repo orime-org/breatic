@@ -59,14 +59,10 @@ export interface StepOutput {
   index?: number;
   elementId?: string;
   urls?: string[];
-  /** One url, as steps stored it before lists. */
-  url?: string;
   /** Whether the id came from the caller's clone cache. */
   cached?: boolean;
   /** The prediction to bill. */
   prediction?: string;
-  /** An element's description, as legacy rows stored it. */
-  description?: string;
   error?: string;
 }
 

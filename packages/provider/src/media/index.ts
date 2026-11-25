@@ -5,8 +5,6 @@ export {
   createMediaRunner,
   ticketState,
   type CallBounds,
-  type LegacyRows,
-  type LegacyStep,
   type MediaAnswer,
   type MediaClone,
   type MediaInput,

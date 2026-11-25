@@ -85,7 +85,6 @@ function setup(held: Partial<Held> = {}, runner: Partial<MediaRunner> = {}): { r
       send: vi.fn(),
       poll: vi.fn(),
       recover: vi.fn(),
-      ticketFromLegacy: vi.fn(),
       abandon: vi.fn(() => ({ costs: [] })),
       ...runner,
     },

@@ -781,56 +781,11 @@ describe("a describe step whose understand upstreams fail in different ways", ()
   });
 });
 
-describe("ticketFromLegacy for element rows", () => {
-  const legacyOptions = { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations: {} };
-  const generate = { position: 1, kind: "generate" as const, endpoint: "kwaivgi/kling-video", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 };
-
-  it("sends the stored description with the element, describing nothing again", async () => {
-    wavespeed.answer(({ method }) => (method === "POST" ? accepted("p-el") : result("p-el", "processing")));
-    const legacy = { steps: [{ position: 0, kind: "element" as const, endpoint: "kwaivgi/kling-elements", itemIndex: 0, status: "pending" as const, predictionId: null, output: { description: "An old fox" }, inlineCostUsd: 0 }, generate] };
-    const r = runner();
-    const answer = expectState(await r.ticketFromLegacy("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, legacyOptions, legacy), "send");
-    expect(answer.step.kind).toBe("element");
-    await r.send(stored(answer.ticket), live());
-    expect((submits(wavespeed.seen)[0]?.body as { description: string }).description).toBe("An old fox");
-    expect(openrouter.seen).toHaveLength(0);
-  });
-
-  it("describes the image of a pending element from its own param", async () => {
-    const legacy = { steps: [{ position: 0, kind: "element" as const, endpoint: "kwaivgi/kling-elements", itemIndex: 0, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 }, generate] };
-    const r = runner();
-    const answer = expectState(await r.ticketFromLegacy("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, legacyOptions, legacy), "send");
-    expect(expectState(await r.send(stored(answer.ticket), live()), "send").step.kind).toBe("element");
-  });
-
-  it("goes on to the video after an element already made", async () => {
-    const legacy = { steps: [{ position: 0, kind: "element" as const, endpoint: "kwaivgi/kling-elements", itemIndex: 0, status: "done" as const, predictionId: "p-el", output: { index: 0, elementId: "el-old", prediction: "p-el" }, inlineCostUsd: 0 }, generate] };
-    const answer = expectState(await runner().ticketFromLegacy("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, legacyOptions, legacy), "send");
-    expect(answer.step.kind).toBe("generate");
-  });
-});
-
-describe("ticketFromLegacy for an element step not yet sent", () => {
-  it("describes the image first, as a fresh plan does", async () => {
-    const legacy = {
-      steps: [
-        { position: 0, kind: "element" as const, endpoint: "kwaivgi/kling-elements", itemIndex: 0, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
-        { position: 1, kind: "generate" as const, endpoint: "kwaivgi/kling-video", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
-      ],
-    };
-    const answer = expectState(
-      await runner().ticketFromLegacy("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations: {} }, legacy),
-      "send",
-    );
-    expect(answer.step.kind).toBe("describe");
-  });
-});
-
 describe("a describe step and a deployment that changed under it", () => {
-  const legacyOptions = { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations: {} };
+  const planOptions = { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations: {} };
 
   it("is refused at its send when the binding no longer describes its elements, and nothing is read or asked", async () => {
-    const planned = expectState(await runner().plan("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, legacyOptions), "send");
+    const planned = expectState(await runner().plan("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, planOptions), "send");
     expect(planned.step.kind).toBe("describe");
     const raw = config();
     delete raw.media.models["kling-elements"]!.upstreams[0]!.extra_steps![0]!.describe;
@@ -838,18 +793,12 @@ describe("a describe step and a deployment that changed under it", () => {
     expect([...openrouter.seen, ...wavespeed.seen]).toHaveLength(0);
   });
 
-  it("refuses to describe a legacy element whose binding names no param, naming the empty param", async () => {
+  it("refuses to describe an element whose binding names no param, naming the empty param", async () => {
     const raw = config();
     const { for_param: _none, per_item: _each, ...unnamed } = raw.media.models["kling-elements"]!.upstreams[0]!.extra_steps![0]!;
     raw.media.models["kling-elements"]!.upstreams[0]!.extra_steps = [unnamed];
-    const legacy = {
-      steps: [
-        { position: 0, kind: "element" as const, endpoint: "kwaivgi/kling-elements", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
-        { position: 1, kind: "generate" as const, endpoint: "kwaivgi/kling-video", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
-      ],
-    };
     const r = runner(raw);
-    const answer = expectState(await r.ticketFromLegacy("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, legacyOptions, legacy), "send");
+    const answer = expectState(await r.plan("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, planOptions), "send");
     expect(answer.step.kind).toBe("describe");
     await expect(r.send(stored(answer.ticket), live())).rejects.toThrow("The describe step needs a source in ''");
     expect([...openrouter.seen, ...wavespeed.seen]).toHaveLength(0);
