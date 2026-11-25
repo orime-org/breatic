@@ -7,7 +7,7 @@
  * The job is submitted naming its waiter, the task's own queue job (`{ queue: "tasks", jobId }`), so the Durable
  * Object's completion message wakes it. Between the submit and that message the task sleeps as a remote wait until
  * its final check: `final_check_lead_ms` before the container path's deadline, which includes the grace for the last
- * report (`deadlineAt + 2 × poll_interval_ms`). Woken, it reads the report once; a job still running at or after
+ * report (`deadlineAt + report_grace_ms`). Woken, it reads the report once; a job still running at or after
  * the final check is rechecked every poll interval. A read or a submit that fails, or that the Worker still answers
  * 503 to (the container refused to start), was sent three times by the transport already, so the run fails at once
  * (`ContainerJobFailed`, which settles without a queue retry), calling once. The submit carries `completion_retention_ms`, so the
@@ -28,8 +28,10 @@ const h = vi.hoisted(() => ({
   now: { value: 0 },
 }));
 
-/** One poll interval, the same in both config files so the case does not depend on which one the code reads. */
+/** The worker's poll interval. */
 const POLL = 1_000;
+/** How long past its deadline a job's last report may still arrive. */
+const GRACE = 2_000;
 const LEAD = 60_000;
 /** How long the ingest Worker keeps a completion message nobody acknowledged. */
 const RETENTION = 604_800_000;
@@ -41,7 +43,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   getWorkerConfig: () => ({ poll_interval: POLL, lock_duration_ms: 30_000, completion_retention_ms: RETENTION }),
   getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD }),
   getMiniToolsConfig: () => ({
-    poll_interval_ms: POLL,
+    report_grace_ms: GRACE,
     prices: { vcpu_second_usd: 0.00002, memory_gib_second_usd: 0.0000025, disk_gb_second_usd: 0.00000007 },
     classes: { Std1: { instance_type: "standard-1", vcpu: 0.5, memory_gib: 4, disk_gb: 8 } },
     ops: { cut: { container_class: "Std1", precheck_seconds: 300 } },
@@ -73,8 +75,8 @@ import { ContainerJobFailed, runContainerJob } from "@worker/handlers/container/
 
 const CUT = miniToolById("video.cut") as MiniToolSpec;
 const DEADLINE = 1_800_000_000_000;
-/** The container path's deadline: the job's own plus two polls for its last report. */
-const ENDS_AT = DEADLINE + 2 * POLL;
+/** The container path's deadline: the job's own plus the room for its last report. */
+const ENDS_AT = DEADLINE + GRACE;
 const FINAL_CHECK = ENDS_AT - LEAD;
 const WAITER = { queue: "tasks", jobId: "job-7" };
 const OUT = { storageKey: "video/out.mp4", contentType: "video/mp4", coverKey: "video/out.cover.jpg" };

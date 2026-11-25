@@ -19,7 +19,7 @@ const h = vi.hoisted(() => ({
 
 /** The class sizes and the join ceiling the run is prepared against. */
 const CONFIG = {
-  poll_interval_ms: 5000,
+  report_grace_ms: 10_000,
   prices: { vcpu_second_usd: 0.00002, memory_gib_second_usd: 0.0000025, disk_gb_second_usd: 0.00000007 },
   classes: {
     MiniToolContainerStd1: { instance_type: "standard-1", vcpu: 0.5, memory_gib: 4, disk_gb: 8 },

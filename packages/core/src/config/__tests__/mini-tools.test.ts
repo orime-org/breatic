@@ -7,6 +7,13 @@ import { MINI_TOOL_JOB_MAX_EXTRA_INPUTS } from "@breatic/shared";
 import { getMiniToolsConfig, miniToolsConfigSchema } from "@core/config/mini-tools.js";
 
 describe("getMiniToolsConfig", () => {
+  // The Durable Object ends a job at its deadline; its last report may land this long after, and calls about the job
+  // are bound by it.
+  it("reads report_grace_ms, how long past its deadline a job's last report may still arrive", () => {
+    expect(getMiniToolsConfig().report_grace_ms).toBe(10_000);
+    expect(getMiniToolsConfig()).not.toHaveProperty("poll_interval_ms");
+  });
+
   it("loads every container operation from config/mini-tools.yaml", () => {
     const config = getMiniToolsConfig();
     expect(Object.keys(config.ops).sort()).toEqual(

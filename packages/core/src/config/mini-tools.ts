@@ -31,7 +31,8 @@ const opSchema = z.strictObject({
 
 export const miniToolsConfigSchema = z
   .object({
-    poll_interval_ms: z.number().int().positive(),
+    /** How long past its deadline a job's last report may still arrive; calls about the job are bound by that. */
+    report_grace_ms: z.number().int().positive(),
     prices: z.object({
       vcpu_second_usd: z.number().nonnegative(),
       memory_gib_second_usd: z.number().nonnegative(),

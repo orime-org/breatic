@@ -38,7 +38,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   env: { INGEST_BASE_URL: "https://ingest.test", INGEST_SHARED_SECRET: "s", CREDIT_MULTIPLIER: 2 },
   logger: { warn: vi.fn(), error: vi.fn() },
   getMiniToolsConfig: () => ({
-    poll_interval_ms: 1000,
+    report_grace_ms: 2000,
     prices: { vcpu_second_usd: 0.00002, memory_gib_second_usd: 0.0000025, disk_gb_second_usd: 0.00000007 },
     classes: { Std1: { instance_type: "standard-1", vcpu: 0.5, memory_gib: 4, disk_gb: 8 } },
     ops: {
@@ -235,14 +235,14 @@ describe("runContainerJob", () => {
   });
 
   // The read and the submit wait as long as the job has, plus the room for its
-  // last report: two poll intervals past the deadline (inner#1367 §4.8c).
+  // last report: `report_grace_ms` past the deadline (inner#1367 §4.8c).
   it("bounds the read and the submit by the job's deadline and the room for its report", async () => {
     h.readMiniToolJob.mockResolvedValueOnce(null);
     h.submitMiniToolJob.mockResolvedValueOnce({ state: "starting" });
 
     await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toBeInstanceOf(StillRunning);
 
-    const left = DEADLINE + 2 * 1000 - h.now.value;
+    const left = DEADLINE + 2000 - h.now.value;
     const read = h.readMiniToolJob.mock.calls[0]![4] as { signal: AbortSignal; timeoutMs: number };
     const submit = h.submitMiniToolJob.mock.calls[0]![3] as { signal: AbortSignal; timeoutMs: number };
     for (const bound of [read, submit]) {

@@ -154,11 +154,9 @@ async function jobFor(spec: MiniToolSpec, op: ContainerOp, input: ContainerRunIn
  * @throws {ContainerJobFailed} When a call to the ingest Worker failed.
  */
 async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJob): Promise<EndedReport> {
-  const { poll_interval_ms: poll } = getMiniToolsConfig();
-  // The job's own deadline and the room for its last report (twice
-  // `poll_interval_ms`) bound every call (inner#1367). Past it, the read that finds the ending still goes out, under
-  // the transport's own bound.
-  const endsAt = job.deadlineAt + poll * 2;
+  // The job's own deadline and the room for its last report (`report_grace_ms`) bound every call (inner#1367). Past
+  // it, the read that finds the ending still goes out, under the transport's own bound.
+  const endsAt = job.deadlineAt + getMiniToolsConfig().report_grace_ms;
   const bound = untilDeadlineIfAhead(endsAt);
   let report: MiniToolJobReport | null;
   try {
@@ -188,7 +186,7 @@ async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJo
     }
   }
   if (report.state === "done" || report.state === "failed") return report;
-  // The Durable Object ends the job at its deadline; twice `poll_interval_ms` leaves room for
+  // The Durable Object ends the job at its deadline; `report_grace_ms` leaves room for
   // its report to land. A job still going after that ran out of time, which
   // settles as expired like any other task (inner#1367).
   assertBeforeDeadline(endsAt);
