@@ -1,8 +1,11 @@
 # @breatic/ingest
 
 The Worker the browser sends its file bytes to. It writes them into R2, hashes
-what actually landed, and answers with what it measured in the response to the
-finish request our services send.
+what actually landed, and runs the work that outlasts a request: finishing an
+upload, pulling a link, an AIGC run (four Workflows: `up_`, `ft_`, `pk_`,
+`ai_`) and the containers. What that work ends with goes into a completion
+message held by the `CompletionOutbox` Durable Object, which our worker service
+and each server process pull.
 
 It holds no database and asks us nothing. Everything it is allowed to do comes
 from a ticket our server signed: the storage key, the studio, the part layout
@@ -24,7 +27,7 @@ suffix, and replace the values with your own.
 | Copy this | To this | Put in it |
 |---|---|---|
 | `wrangler.toml.template` | `wrangler.toml` | Bucket name, the port it listens on, the origins allowed to send it parts, and where errors are reported |
-| `.dev.vars.template` | `.dev.vars` | The shared secret, and the optional model keys for web animation |
+| `.dev.vars.template` | `.dev.vars` | The shared secret and the provider-key seal secret |
 
 Nothing appears in both files, so nothing overrides anything: what a name means
 is decided in exactly one place.
@@ -57,6 +60,15 @@ Durable Object binding and `[exports.WebReaderContainer]`, once at the top level
 and once under `[env.production]`, plus `"enable_request_signal"` in the top-level
 `compatibility_flags`. Without the binding every request answers 500 naming
 `WEB_READER`.
+
+**A `wrangler.toml` copied before completion messages were added needs, once at
+the top level and once under `[env.production]`,** the `COMPLETIONS` Durable
+Object binding with `[exports.CompletionOutbox]` (`storage = "sqlite"`) and the
+four `[[workflows]]` blocks (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`,
+`PEAKS_WORKFLOW`, `AIGC_WORKFLOW`, each with its `default_retention`), copied
+from the template; `.dev.vars` needs `PROVIDER_KEY_SEAL_SECRET`. Delete any
+`HARNESS_` line left in `.dev.vars`: nothing reads it. Until they are there,
+every request answers 500 naming what is missing.
 
 **A `wrangler.toml` copied before error reporting was added needs
 `compatibility_flags = ["nodejs_compat"]`** at the top level, next to
@@ -108,6 +120,7 @@ environments differ only in what the values are.
 | `ALLOWED_ORIGINS` | `http://localhost:<VITE_DEV_PORT>`, from the same `.env` | The live site host |
 | `remote` on the R2 binding | `true` | Absent — a deployed Worker is already next to the bucket |
 | `compatibility_flags` | `["nodejs_compat", "enable_request_signal"]`, at the top level only | Inherited |
+| `PUBLIC_ORIGIN` | Not in the file: `pnpm dev` passes the quick tunnel's address when it has one | Optional; when absent, the origin a create request arrived on stands in |
 | `SENTRY_DSN` | Empty — nothing is reported | The ingest project's DSN, or empty to report nothing |
 | `SENTRY_ENVIRONMENT` | `development` | `production` (or `staging`) |
 
@@ -132,7 +145,8 @@ we do not take. Those are only logged.
 
 ### .dev.vars
 
-The required value is `INGEST_SHARED_SECRET`. It must be the same string as
+The required values are `INGEST_SHARED_SECRET` and `PROVIDER_KEY_SEAL_SECRET`.
+`INGEST_SHARED_SECRET` must be the same string as
 `INGEST_SHARED_SECRET` in the repo-root `.env` — the server signs upload tickets
 with it and sends it to open each upload, and this Worker checks both, so a
 mismatch rejects every upload with 401. Generate one with `openssl rand -hex 32`.
@@ -144,11 +158,14 @@ only vars and bindings, so the secret never appears there; to tell "set" from
 "never set", run `wrangler secret list --env production`, which lists it by
 name. Without it every request except a CORS preflight answers 500.
 
-The optional model keys are what web-animation runs call the model with: each is
-`HARNESS_` plus an upstream's `key_env` in `config/provider/upstreams.yaml`
-(the template sets `HARNESS_OPENROUTER_API_KEY`), and a run goes to the first
-upstream of its model's route whose key is set. Only the Worker's `model.local`
-relay reads them; the container never sees them. See [Web animation](#web-animation).
+`PROVIDER_KEY_SEAL_SECRET` must be the same string as `PROVIDER_KEY_SEAL_SECRET`
+in the repo-root `.env`. This Worker holds no model key: our worker service
+seals the key of each candidate upstream an AIGC run or a web-animation job may
+use, from its own environment, and sends it with the run; this Worker opens it
+in Durable Object or Workflows memory only, and no container sees it. Generate
+one with `openssl rand -hex 32`; on a deployment set it with
+`wrangler secret put PROVIDER_KEY_SEAL_SECRET --env production`, and change it
+on both sides together.
 
 ### If a setting is missing
 
@@ -186,18 +203,24 @@ stores resolves to a 404 at its public URL — which fails anything that reads a
 asset back — a node's image or video, and the focus crop that reads one.
 
 The Worker itself still runs on this machine, because that is the address it
-has to answer on: our own server opens and finishes the upload there, and the
-browser sends its parts there. It never calls our services in return — what it measured over
-the stored object is the answer to the finish, not a call it places — so it
-holds no address of ours at all.
+has to answer on: our own services open and finish the upload there, and the
+browser sends its parts there. It never calls our services in return — what it
+measured over the stored object goes into a completion message that our
+services pull from it — so it holds no address of ours at all. Every checkout
+that runs its own stack runs its own Worker: two stacks pulling one Worker's
+shared outbox would take each other's messages.
 
 This Worker binds container Durable Object classes: the media container
 (`MEDIA`, one instance per storage key), the two mini-tool containers
 (`MINI_TOOL_STD1`, `MINI_TOOL_STD4`, one instance per job and instance size),
 `LongMediaContainer` (`LONG_MEDIA`) for durable long-media jobs, the page
 reader (`WEB_READER`, one instance per `web_fetch` call), and, when enabled,
-`WebAnimationContainer` (`WEB_ANIMATION`, one instance per job). Keep these
-bindings and their `exports` aligned with the template in each environment.
+`WebAnimationContainer` (`WEB_ANIMATION`, one instance per job). It also binds
+the completion outbox (`COMPLETIONS`, class `CompletionOutbox`) and the four
+Workflows (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`, `PEAKS_WORKFLOW`,
+`AIGC_WORKFLOW`), which keep finished and errored instances for one day. Keep
+these bindings and their `exports` aligned with the template in each
+environment.
 The upload path itself keeps nothing between requests: an upload's id and its
 part receipts travel with the browser and come back to finish it.
 
@@ -205,10 +228,12 @@ part receipts travel with the browser and come back to finish it.
 
 Web-animation execution (`WebAnimationContainer`, `WEB_ANIMATION`) is off
 unless you enable it: its container, binding, export and `[assets]` blocks are
-commented out in the template, and `HARNESS_OPENROUTER_API_KEY` is empty.
-Without the binding the web-animation job routes answer 501 `feature_disabled`;
-without any model key a submit answers 501 naming the variables it needs;
-everything else works. To develop it, uncomment those blocks and set a key. Its image (`web-animation.Dockerfile`: Node, Chromium,
+commented out in the template. Without the binding the web-animation job
+routes answer 501 `feature_disabled`; a run none of whose model's upstreams has
+a key in the repo-root `.env` is ended by our worker as `feature_disabled`
+before anything is submitted; everything else works. To develop it, uncomment
+those blocks and set a model key (such as `OPENROUTER_API_KEY`) in the
+repo-root `.env`; the worker seals it into each job. Its image (`web-animation.Dockerfile`: Node, Chromium,
 the DeepSeek Harness, the HyperFrames runtime and the font set) is large, so
 the first `wrangler dev` builds for a while.
 
