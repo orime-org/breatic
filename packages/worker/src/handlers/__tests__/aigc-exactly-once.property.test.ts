@@ -342,19 +342,19 @@ function wake(queued: QueuedJob, message: Record<string, unknown>): boolean {
  * @param result - The row's result.
  * @returns The wait, or null when the task is not waiting on its cost.
  */
-function costWaitOf(result: Record<string, unknown> | null): { attempts: number; nextAt?: number; delivered?: boolean } | null {
-  const wait = result?.costWait as { attempts: number; nextAt?: number; delivered?: boolean } | undefined;
+function costWaitOf(result: Record<string, unknown> | null): { attempts: number; nextAt?: number } | null {
+  const wait = result?.costWait as { attempts: number; nextAt?: number } | undefined;
   return wait === undefined || h.state.row.billedAt !== null ? null : wait;
 }
 
 /**
- * What a pickup woken now must leave as it is: the task waits on its cost, its result is delivered and its next lookup
- * is not due yet.
+ * What a pickup woken now must leave as it is: the task waits on its cost and its next lookup is not due yet. Every
+ * write of a next lookup time also marks the result delivered, so the time alone decides.
  * @returns The lookups, charges and attempts so far, or null when the pickup may look the cost up.
  */
 function earlyInWait(): { lookups: number; charges: number; attempts: number } | null {
   const wait = costWaitOf(h.state.row.result);
-  if (wait === null || wait.delivered !== true || wait.nextAt === undefined || h.state.now >= wait.nextAt) return null;
+  if (wait === null || wait.nextAt === undefined || h.state.now >= wait.nextAt) return null;
   return { lookups: h.state.lookups, charges: h.state.charges.length, attempts: wait.attempts };
 }
 

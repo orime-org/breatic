@@ -518,8 +518,8 @@ async function runTaskBody(
     if (job.data.callbackMessage !== undefined) await clearMessage(job);
     // Anything that woke a delivered result before its next lookup (its result message delivered again, a long-media
     // completion promoting the job) changes nothing the wait knows.
-    const { nextAt, delivered } = waiting.wait;
-    if (delivered === true && nextAt !== undefined && Date.now() < nextAt) return await comeBackFor(job, token, taskId, nextAt, existing.result ?? {});
+    const { nextAt } = waiting.wait;
+    if (nextAt !== undefined && Date.now() < nextAt) return await comeBackFor(job, token, taskId, nextAt, existing.result ?? {});
     const pickup = { job, token, runEnd, taskType, result: existing.result ?? {}, durationMs: existing.durationMs ?? undefined, ...waiting };
     return await settleCostWait(pickup);
   }

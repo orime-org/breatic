@@ -309,17 +309,6 @@ describe("a pickup of a task waiting on its cost", () => {
     expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 2 }) }));
   });
 
-  // A result its run never delivered is owed to the user now, whatever woke the job.
-  it("delivers a result its run never delivered when woken before its next lookup", async () => {
-    h.getByIdInternal.mockResolvedValue(waitingRow({ delivered: false, attempts: 1, nextAt: NOW + 2_000 }));
-    h.lookup.mockResolvedValue({ state: "pending", lookup: LOOKUP });
-
-    await expect(runTask(jobOf(0, resultMessage([])), "lock-token")).rejects.toBeInstanceOf(DelayedError);
-
-    expect(h.recordGenerationSuccess).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ billing: "pending" }) }));
-    expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ delivered: true }) }));
-  });
-
   it("looks up a wait written before it kept its next lookup time, as before, dropping the message that woke it", async () => {
     h.getByIdInternal.mockResolvedValue(waitingRow());
     h.lookup.mockResolvedValue({ state: "pending", lookup: LOOKUP });
