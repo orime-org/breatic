@@ -6,21 +6,16 @@
  * part of the cost marked as still billing, the credits stay held, and the task's own job comes back to look the
  * cost up and bill it once. Each pickup below is one cell of the settlement table: completed with a pending cost,
  * a lookup that finds nothing yet, a lookup that finds everything, the last lookup, a crash before delivery, and a
- * billed task delivered again. A generation runs as an ai_ instance (#1532 design 4.7) whose result message carries
- * the costs still pending (`aigc-callback.test.ts`); its task then waits on them exactly as a task with no instance,
- * such as a reading, does.
+ * billed task delivered again.
  *
  * No real Redis / DB — everything is mocked.
  */
-
-import { createHash } from "node:crypto";
 
 import { vi, describe, it, expect, beforeEach } from "vitest";
 import type { StoredAsset } from "@breatic/domain";
 
 const h = vi.hoisted(() => ({
-  launchSpecFor: vi.fn(),
-  settleMeasuredUpload: vi.fn(),
+  runModelTask: vi.fn(),
   getByIdInternal: vi.fn(),
   markRunning: vi.fn(),
   markCompleted: vi.fn(),
@@ -49,12 +44,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: async () => DEADLINE }));
-vi.mock("@worker/handlers/model-task.js", () => ({ launchSpecFor: h.launchSpecFor }));
-vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
-  createAiInstance: vi.fn(),
-  readAiInstance: vi.fn(),
-  terminateAiInstance: vi.fn(),
-}));
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
 vi.mock("@worker/services/project-media.service.js", () => ({ resolveRegisteredProjectMedia: h.resolveRegisteredProjectMedia }));
 vi.mock("@breatic/core", () => ({
   runWithConsent: (_consent: unknown, fn: () => unknown) => fn(),
@@ -63,7 +53,7 @@ vi.mock("@breatic/core", () => ({
   trackServerEvent: vi.fn(),
   projectsRepo: { findOwnerStudioId: vi.fn(async () => undefined) },
   getStreamRedis: vi.fn(() => ({})),
-  getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: 3_000 })),
+  getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000 })),
   getAgentConfig: vi.fn(() => ({})),
   getNodeTaskConfig: () => ({ cost_wait_delay_ms: 1_000, cost_wait_attempts: 3 }),
   projectActivitiesRepo: { insertGenerationFailedIfAbsent: vi.fn(), upsertGenerationSucceeded: h.upsertGenerationSucceeded },
@@ -85,11 +75,7 @@ vi.mock("@breatic/domain", async () => ({
     markFailed: h.markFailed,
     recordProviderResult: h.recordProviderResult,
   },
-  taskRepo: { updateCostWait: h.updateCostWait, clearSending: h.clearSending, recordCallbackMode: vi.fn() },
-  upstreamCloneRepo: { recordClone: vi.fn(), retireClone: vi.fn() },
-  openAigcOutputs: vi.fn(),
-  settleMeasuredUpload: h.settleMeasuredUpload,
-  INGEST_SIDE_EFFECT_EVENTS: {},
+  taskRepo: { updateCostWait: h.updateCostWait, clearSending: h.clearSending },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: { settleCharge: h.settleCharge, pendingChargeRequestId: h.pendingChargeRequestId },
@@ -117,40 +103,13 @@ const DEADLINE = 1_800_000_000_000;
 const NOW = 1_700_000_000_000;
 const URL = "https://cdn/out.png";
 const LOOKUP = { upstream: "fal", predictionId: "p-1" };
-const GRANT = { storageKey: "image/out.png", contentType: "image/png" };
-/** `ai_` + the first 40 hex characters of SHA-256 over the task id (design 4.6). */
-const AI_ID = `ai_${createHash("sha256").update("task-1", "utf8").digest("hex").slice(0, 40)}`;
-
-/**
- * The result message a generation's ai_ instance writes once its output is stored.
- * @param costs - What was known when the run finished.
- * @returns The message body.
- */
-function resultMessage(costs: unknown[]): Record<string, unknown> {
-  return {
-    kind: "aigc_result",
-    waiter: { queue: "tasks", jobId: "job-1" },
-    objectId: "task-1",
-    source: AI_ID,
-    status: "done",
-    outputs: [{ storageKey: GRANT.storageKey, sha256: "a".repeat(64), sizeBytes: 10, contentType: "image/png" }],
-    costs,
-    passedOverCosts: [],
-    pending: [{ state: "pending", lookup: LOOKUP }],
-    servedBy: "fal",
-    clones: [],
-    retiredClones: [],
-    warnings: [],
-  };
-}
 
 /**
  * A canvas image generation as the queue hands it over.
  * @param attemptsMade - Attempts already spent.
- * @param message - The instance's message the pull loop wrote into the job, when one woke it.
  * @returns The job.
  */
-function jobOf(attemptsMade = 0, message?: Record<string, unknown>): Job {
+function jobOf(attemptsMade = 0): Job {
   return {
     id: "job-1",
     attemptsMade,
@@ -168,7 +127,6 @@ function jobOf(attemptsMade = 0, message?: Record<string, unknown>): Job {
       params: { prompt: "a cat" },
       model: "nano-banana-2",
       targetNodeIds: ["node-1"],
-      ...(message !== undefined && { callbackMessage: message }),
     },
   } as unknown as Job;
 }
@@ -209,25 +167,20 @@ beforeEach(() => {
   h.resolveRegisteredProjectMedia.mockImplementation(async (_projectId, fileUrl) => ({
     assetId: "asset-1", fileUrl, kind: "image", coverUrl: null, width: null, height: null, durationSeconds: null, mimeType: "image/png", sizeBytes: 10,
   }));
-  h.settleMeasuredUpload.mockResolvedValue({
-    outcome: {
-      status: "registered", assetId: "asset-1", fileUrl: URL, kind: "image", coverUrl: null, ownRow: true,
-      width: null, height: null, durationSeconds: null, mimeType: "image/png", sizeBytes: 10,
-    },
-  });
 });
 
-// A generation runs as an ai_ instance (#1532 design 4.7); its result message wakes the pickup that completes it, and
-// the task looks the pending costs up itself (`aigc-callback.test.ts`).
 describe("a generation that finishes before its upstream billed it", () => {
-  const known = [{ state: "known", usd: 0.125, source: "reported" }];
-
   beforeEach(() => {
-    h.getByIdInternal.mockResolvedValue({ status: "running", billedAt: null, providerResultUrl: null, result: { callbackMode: true, outputGrants: [GRANT] } });
+    h.getByIdInternal.mockResolvedValue({ status: "running", billedAt: null, providerResultUrl: null, result: null });
+    h.runModelTask.mockResolvedValue({
+      outputs: [{ kind: "url", url: URL }],
+      costs: [{ state: "known", usd: 0.125, source: "reported" }, { state: "pending", lookup: LOOKUP }],
+      servedBy: "fal",
+    });
   });
 
   it("completes the task unbilled, the known part and the lookups written on its result", async () => {
-    await expect(runTask(jobOf(0, resultMessage(known)), "lock-token")).rejects.toBeInstanceOf(DelayedError);
+    await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);
 
     expect(h.markCompletedAndBill).not.toHaveBeenCalled();
     const [, result] = h.markCompleted.mock.calls[0]! as [string, Record<string, unknown>];
@@ -240,17 +193,29 @@ describe("a generation that finishes before its upstream billed it", () => {
   });
 
   it("keeps the known part unrounded in the wait, so the bill is rounded once, while the delivery shows it rounded", async () => {
-    const tiny = resultMessage([{ state: "known", usd: 0.00004, source: "reported" }]);
+    h.runModelTask.mockResolvedValue({
+      outputs: [{ kind: "url", url: URL }],
+      costs: [{ state: "known", usd: 0.00004, source: "reported" }, { state: "pending", lookup: LOOKUP }],
+      servedBy: "fal",
+    });
 
-    await expect(runTask(jobOf(0, tiny), "lock-token")).rejects.toBeInstanceOf(DelayedError);
+    await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);
 
     const [, result] = h.markCompleted.mock.calls[0]! as [string, { costWait: { credits: number } }];
     expect(result.costWait.credits).toBeCloseTo(0.004, 10);
     expect(h.recordGenerationSuccess).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ credits: 0.01 }) }));
   });
 
+  it("keeps the credits held past the wait, and comes back for the first lookup", async () => {
+    await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);
+
+    expect(h.extendHold).toHaveBeenCalledWith("task-1", new Date(NOW + 7_000 + 4_000));
+    expect(h.releaseHold).not.toHaveBeenCalled();
+    expect(h.moveToDelayed).toHaveBeenCalledWith(NOW + 1_000, "lock-token");
+  });
+
   it("delivers the result with the known part marked as still billing", async () => {
-    await expect(runTask(jobOf(0, resultMessage(known)), "lock-token")).rejects.toBeInstanceOf(DelayedError);
+    await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);
 
     expect(h.recordGenerationSuccess).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ credits: 12.5, billing: "pending" }) }));
     expect(h.settleTaskForNode).toHaveBeenCalledWith(expect.anything(), expect.any(String), expect.objectContaining({ outcome: "done" }));
@@ -263,7 +228,7 @@ describe("a generation that finishes before its upstream billed it", () => {
   });
 
   it("writes on the wait when its first lookup is due, the time it sleeps until", async () => {
-    await expect(runTask(jobOf(0, resultMessage(known)), "lock-token")).rejects.toBeInstanceOf(DelayedError);
+    await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);
 
     expect(h.updateCostWait).toHaveBeenLastCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 0, nextAt: NOW + 1_000 }) }));
     expect(h.moveToDelayed).toHaveBeenCalledWith(NOW + 1_000, "lock-token");
@@ -271,27 +236,12 @@ describe("a generation that finishes before its upstream billed it", () => {
 });
 
 describe("a pickup of a task waiting on its cost", () => {
-  // The pull loop hands a redelivered result message to the sleeping job and promotes it. The message changes nothing
-  // the wait knows: the job drops it and sleeps again until the lookup it was due for, spending no lookup.
-  it("sleeps again until its next lookup when a redelivered result message wakes it early, looking nothing up", async () => {
+  // A completion message that names the job (a long-media round, a container tool) promotes it; that changes nothing
+  // the wait knows, so the job sleeps again until the lookup it was due for, spending no lookup.
+  it("sleeps again until its next lookup when a wake reaches it early, looking nothing up", async () => {
     h.getByIdInternal.mockResolvedValue(waitingRow({ attempts: 1, nextAt: NOW + 2_000 }));
-    const job = jobOf(0, resultMessage([{ state: "known", usd: 0.125, source: "reported" }]));
 
-    await expect(runTask(job, "lock-token")).rejects.toBeInstanceOf(DelayedError);
-
-    expect(h.lookup).not.toHaveBeenCalled();
-    expect(h.updateCostWait).not.toHaveBeenCalled();
-    expect(h.markBilledAndCharge).not.toHaveBeenCalled();
-    expect(h.moveToDelayed).toHaveBeenCalledExactlyOnceWith(NOW + 2_000, "lock-token");
-    expect(job.updateData).toHaveBeenCalledWith(expect.not.objectContaining({ callbackMessage: expect.anything() }));
-  });
-
-  // Any other wake (a long-media completion message promotes every job it names) changes nothing the wait knows either.
-  it("sleeps again until its next lookup when a wake with no message reaches it early, looking nothing up", async () => {
-    h.getByIdInternal.mockResolvedValue(waitingRow({ attempts: 1, nextAt: NOW + 2_000 }));
-    const job = jobOf();
-
-    await expect(runTask(job, "lock-token")).rejects.toBeInstanceOf(DelayedError);
+    await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);
 
     expect(h.lookup).not.toHaveBeenCalled();
     expect(h.updateCostWait).not.toHaveBeenCalled();
@@ -299,33 +249,11 @@ describe("a pickup of a task waiting on its cost", () => {
     expect(h.moveToDelayed).toHaveBeenCalledExactlyOnceWith(NOW + 2_000, "lock-token");
   });
 
-  it("looks the cost up when its next lookup is due and no message woke it", async () => {
+  it("looks the cost up when its next lookup is due, writing when the one after is", async () => {
     h.getByIdInternal.mockResolvedValue(waitingRow({ attempts: 1, nextAt: NOW }));
     h.lookup.mockResolvedValue({ state: "pending", lookup: LOOKUP });
 
     await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);
-
-    expect(h.lookup).toHaveBeenCalledOnce();
-    expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 2 }) }));
-  });
-
-  it("looks up a wait written before it kept its next lookup time, as before, dropping the message that woke it", async () => {
-    h.getByIdInternal.mockResolvedValue(waitingRow());
-    h.lookup.mockResolvedValue({ state: "pending", lookup: LOOKUP });
-    const job = jobOf(0, resultMessage([{ state: "known", usd: 0.125, source: "reported" }]));
-
-    await expect(runTask(job, "lock-token")).rejects.toBeInstanceOf(DelayedError);
-
-    expect(h.lookup).toHaveBeenCalledOnce();
-    expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 1 }) }));
-    expect(job.updateData).toHaveBeenCalledWith(expect.not.objectContaining({ callbackMessage: expect.anything() }));
-  });
-
-  it("looks the cost up when its next lookup is due, even when a message woke it", async () => {
-    h.getByIdInternal.mockResolvedValue(waitingRow({ attempts: 1, nextAt: NOW }));
-    h.lookup.mockResolvedValue({ state: "pending", lookup: LOOKUP });
-
-    await expect(runTask(jobOf(0, resultMessage([])), "lock-token")).rejects.toBeInstanceOf(DelayedError);
 
     expect(h.lookup).toHaveBeenCalledOnce();
     expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 2, nextAt: NOW + 4_000 }) }));
@@ -341,7 +269,7 @@ describe("a pickup of a task waiting on its cost", () => {
     expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 1, nextAt: NOW + 2_000 }) }));
     expect(h.moveToDelayed).toHaveBeenCalledWith(NOW + 2_000, "lock-token");
     expect(h.extendHold).toHaveBeenCalledWith("task-1", new Date(NOW + 7_000 + 4_000));
-    expect(h.launchSpecFor).not.toHaveBeenCalled();
+    expect(h.runModelTask).not.toHaveBeenCalled();
     expect(h.markRunning).not.toHaveBeenCalled();
     expect(h.recordGenerationSuccess).not.toHaveBeenCalled();
     expect(h.markBilledAndCharge).not.toHaveBeenCalled();

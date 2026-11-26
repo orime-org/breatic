@@ -39,18 +39,15 @@ import {
   previewOutcome,
   settleAgentPicture,
 } from "@ingest/stored-finish.js";
-import { PROVIDER_CALLBACK_PATH, receiveProviderCallback } from "@ingest/provider-callback.js";
 import type { UploadFinishParams } from "@ingest/workflows/upload-finish-workflow.js";
 import type { FetchParams } from "@ingest/workflows/fetch-workflow.js";
 import type { PeaksParams } from "@ingest/workflows/peaks-workflow.js";
-import type { AigcParams } from "@ingest/workflows/aigc-workflow.js";
 import {
   WORKFLOW_TERMINATE_PATH,
   WORKFLOW_STATUS_PATH,
   terminateWorkflowInstance,
   createRefused,
   readWorkflowInstance,
-  startAigcInstance,
   startFetchInstance,
 } from "@ingest/workflows/routes.js";
 import { createInstance } from "@ingest/workflows/steps.js";
@@ -126,7 +123,6 @@ import { CompletionOutbox as OutboxObject } from "@ingest/completions/completion
 import { UploadFinishWorkflow as UploadFinishSteps } from "@ingest/workflows/upload-finish-workflow.js";
 import { FetchWorkflow as FetchSteps } from "@ingest/workflows/fetch-workflow.js";
 import { PeaksWorkflow as PeaksSteps } from "@ingest/workflows/peaks-workflow.js";
-import { AigcWorkflow as AigcSteps } from "@ingest/workflows/aigc-workflow.js";
 
 // A Durable Object and a Workflow run outside the fetch handler; this gives
 // their code (an alarm, an RPC call, a step) the Sentry client that
@@ -156,7 +152,6 @@ export const CompletionOutbox = monitored(OutboxObject);
 export const UploadFinishWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), UploadFinishSteps);
 export const FetchWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), FetchSteps);
 export const PeaksWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), PeaksSteps);
-export const AigcWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), AigcSteps);
 
 /**
  * `/uploads/{uploadId}/parts/{n}`. The part number is captured as digits so
@@ -186,31 +181,20 @@ export interface Env extends MediaEnv, MonitoringEnv, JobsEnv, LongMediaRoutesEn
   INGEST_SHARED_SECRET: string;
   /** Comma-separated origins the browser may send parts from. */
   ALLOWED_ORIGINS: string;
-  /** Opens the provider keys our worker service seals for each task (#1532). */
-  PROVIDER_KEY_SEAL_SECRET: string;
   /** The up_ instances: finishing a browser upload. */
   UPLOAD_FINISH_WORKFLOW: Workflow<UploadFinishParams>;
   /** The ft_ instances: pulling a link into storage. */
   FETCH_WORKFLOW: Workflow<FetchParams>;
   /** The pk_ instances: reading an audio object's waveform. */
   PEAKS_WORKFLOW: Workflow<PeaksParams>;
-  /** The ai_ instances: one AIGC run each. */
-  AIGC_WORKFLOW: Workflow<AigcParams>;
-  /**
-   * The public origin provider callbacks reach (#1532 design 4.8); optional,
-   * the creating request's origin stands in for it. A local `pnpm dev` sets it
-   * to a cloudflared quick tunnel when one opens; without it an instance gets
-   * no callback address and checks its upstream on its own.
-   */
-  PUBLIC_ORIGIN?: string;
 }
 
 /**
  * The settings this Worker cannot run without, each filled in by hand: the
  * vars and the bindings (bucket, Durable Objects, Workflows) from
- * `wrangler.toml` (copied from its template), and the two secrets
- * (`INGEST_SHARED_SECRET`, `PROVIDER_KEY_SEAL_SECRET`) from `.dev.vars` locally
- * and `wrangler secret put` on a deployment.
+ * `wrangler.toml` (copied from its template), and the secret
+ * `INGEST_SHARED_SECRET` from `.dev.vars` locally and `wrangler secret put` on
+ * a deployment.
  *
  * The binding is in here for the same reason the vars are: a binding whose
  * name was typed differently in `wrangler.toml` than the code expects arrives
@@ -227,11 +211,9 @@ const REQUIRED_SETTINGS = [
   "LONG_MEDIA",
   "WEB_READER",
   "COMPLETIONS",
-  "PROVIDER_KEY_SEAL_SECRET",
   "UPLOAD_FINISH_WORKFLOW",
   "FETCH_WORKFLOW",
   "PEAKS_WORKFLOW",
-  "AIGC_WORKFLOW",
 ] as const;
 
 /**
@@ -769,15 +751,6 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (request.method === "POST" && pathname === "/uploads") {
     return startUpload(request, env);
-  }
-
-  const providerCallback = PROVIDER_CALLBACK_PATH.exec(pathname);
-  if (request.method === "POST" && providerCallback) {
-    return receiveProviderCallback(env, providerCallback[1] ?? "");
-  }
-
-  if (request.method === "POST" && pathname === "/workflows/ai") {
-    return startAigcInstance(request, env);
   }
 
   if (request.method === "POST" && pathname === "/workflows/ft") {

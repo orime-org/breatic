@@ -103,33 +103,6 @@ export async function startFetchAtIngest(baseUrl: string, secret: string, reques
   );
 }
 
-/** An AIGC run to start (design 4.7). */
-export interface AigcStart {
-  taskId: string;
-  waiter: CompletionWaiter;
-  spec: unknown;
-  sealedKeys: string;
-  grants: { storageKey: string; contentType: string; coverKey?: string }[];
-  deadlineAt: number;
-  retentionMs?: number;
-}
-
-/**
- * Create the ai_ instance for a task.
- * @param baseUrl - The ingest Worker's base address.
- * @param secret - The shared secret.
- * @param request - The run.
- * @returns Nothing, once the instance exists.
- * @throws {UploadHttpError} When the platform refused the create.
- */
-export async function startAigcAtIngest(baseUrl: string, secret: string, request: AigcStart): Promise<void> {
-  await tellWorker(
-    `${baseUrl}/workflows/ai`,
-    { method: "POST", headers: keyed(secret), body: JSON.stringify(request) },
-    { replaySafe: true },
-  );
-}
-
 /** A Workflows instance's state as the status route answers it. */
 export type WorkflowInstanceReading =
   | { found: false }

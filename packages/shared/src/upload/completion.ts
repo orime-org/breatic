@@ -10,7 +10,7 @@
  *
  * A body carries where it goes and a small conclusion only: the kind, the
  * waiter the submitter named, the object and source it is about, a status and,
- * for uploads, link fetches and AIGC runs, the storage reports the Worker
+ * for uploads and link fetches, the storage reports the Worker
  * measured. Anything larger is read back from its source by id.
  *
  * The field names of the pull and acknowledge bodies follow the Cloudflare
@@ -37,7 +37,6 @@ export const COMPLETION_KINDS = [
   "upload_finished",
   "upload_media",
   "fetch_finished",
-  "aigc_result",
 ] as const;
 
 /** What a completion message says about its object. */
@@ -86,24 +85,12 @@ const mediaNumbersSchema = z.object({
 
 const statusSchema = z.enum(COMPLETION_STATUSES);
 
-/**
- * The longest each free-text field of a message may be. A writer cuts what it
- * passes on from elsewhere (a provider's error) to these, or the whole message
- * would be unreadable.
- */
-export const COMPLETION_TEXT_LIMITS = {
-  reason: 200,
-  servedBy: 100,
-  notice: 200,
-  upstreamMessage: 4_000,
-} as const;
-
 /** The fields every message carries. */
 const common = {
   objectId: z.string().min(1).max(500),
   source: z.string().min(1).max(500),
   status: statusSchema,
-  reason: z.string().min(1).max(COMPLETION_TEXT_LIMITS.reason).optional(),
+  reason: z.string().min(1).max(200).optional(),
 };
 
 /** A message from a container Durable Object: every submission names its waiter. */
@@ -142,42 +129,15 @@ const uploadMediaMessageSchema = z.object({
   media: mediaNumbersSchema,
 });
 
-/**
- * The conclusion of an ai_ run as provider returns it (design 4.9). The cost,
- * clone and warning entries are provider's own shapes, which this package
- * cannot import; the worker reads them with provider's schemas.
- */
-const aigcResultFields = {
-  waiter: completionWaiterSchema,
-  ...common,
-  outputs: z.array(storageReportSchema),
-  costs: z.array(z.unknown()),
-  passedOverCosts: z.array(z.unknown()),
-  pending: z.array(z.unknown()),
-  servedBy: z.string().min(1).max(COMPLETION_TEXT_LIMITS.servedBy).optional(),
-  notice: z.string().max(COMPLETION_TEXT_LIMITS.notice).optional(),
-  upstreamMessage: z.string().max(COMPLETION_TEXT_LIMITS.upstreamMessage).optional(),
-  clones: z.array(z.unknown()),
-  retiredClones: z.array(z.unknown()),
-  warnings: z.array(z.unknown()),
-};
-
-/** The result message of an ai_ run. */
-const aigcResultMessageSchema = z.object({ kind: z.literal("aigc_result"), ...aigcResultFields });
-
 /** Any completion message body. */
 export const completionMessageSchema = z.union([
   containerMessageSchema,
   storedMessageSchema,
   uploadMediaMessageSchema,
-  aigcResultMessageSchema,
 ]);
 
 /** A completion message body. */
 export type CompletionMessage = z.infer<typeof completionMessageSchema>;
-
-/** The result message of an ai_ run. */
-export type AigcResultMessage = z.infer<typeof aigcResultMessageSchema>;
 
 /** The shared outbox or one server process's inbox, and nothing else. */
 const outboxNameSchema = z.union([

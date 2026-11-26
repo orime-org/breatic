@@ -5,8 +5,8 @@
  * A backend upload whose bytes never enter our process (#181 lane ③, #1532
  * design 4.6): a link a user handed the Agent, pulled into R2 by an ft_
  * instance on the ingest Worker, which hashes what actually landed. A model
- * run's outputs are stored by its own ai_ instance against grants opened
- * before it starts (`aigc-outputs.service.ts`).
+ * run's outputs are stored against grants opened once its vendor has
+ * returned (`aigc-outputs.service.ts`).
  *
  * No pre-check for a duplicate: dedup happens where it always does, when the
  * asset is registered, with the loser's key queued for offline reclaim. The

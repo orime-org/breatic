@@ -4,10 +4,10 @@
 /**
  * Finishing stored bytes (#1532 design 4.6): assemble the multipart upload,
  * hash what landed, read its type off the bytes, turn a tagged picture
- * upright, and measure it. The up_ instance's `finish` step, the ft_
- * instance's `finish` step and the AIGC storage function all end here, so
- * what the ledger records is computed the same way over the stored object
- * whichever way the bytes arrived.
+ * upright, and measure it. The up_ instance's `finish` step and the ft_
+ * instance's `finish` step both end here, so what the ledger records is
+ * computed the same way over the stored object whichever way the bytes
+ * arrived.
  */
 
 import {

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The output grants of an AIGC run on Cloudflare (#1532 design 4.7): opened
- * before the ai_ instance starts, one per output the task writes and in
- * output order, so the instance stores output i into grant i and our side
- * registers each against its grant. Filed as the task's generation and
+ * The output grants of an AIGC run (#1532 design 4.7): opened once the
+ * vendor has returned, one per output the task writes and in output order, so
+ * the ft_ or up_ instance that stores output i writes it into grant i and our
+ * side registers each against its grant. Filed as the task's generation and
  * announced by the worker, like every backend upload (`derived`).
  */
 

@@ -5,9 +5,9 @@
  * What #1532 adds to and removes from the Worker's configuration and routes
  * (design 4.8, 4.11).
  *
- * The completion outbox binding (`COMPLETIONS`) and the seal secret
- * (`PROVIDER_KEY_SEAL_SECRET`) are required settings: a deployment without
- * one answers 500 naming it, like every other required setting. `POST
+ * The completion outbox binding (`COMPLETIONS`) is a required setting: a
+ * deployment without it answers 500 naming it, like every other required
+ * setting. `POST
  * /read-pages`, the synchronous page read, is deleted: the Agent's page reads
  * go through per-request routes whose results come back as completion
  * messages.
@@ -41,12 +41,6 @@ describe("the completion settings", () => {
     const response = await askWithout("COMPLETIONS");
     expect(response.status).toBe(500);
     await expect(response.text()).resolves.toContain("COMPLETIONS");
-  });
-
-  it("names a missing seal secret", async () => {
-    const response = await askWithout("PROVIDER_KEY_SEAL_SECRET");
-    expect(response.status).toBe(500);
-    await expect(response.text()).resolves.toContain("PROVIDER_KEY_SEAL_SECRET");
   });
 });
 

@@ -18,7 +18,7 @@ function filled(names: readonly string[]): string {
 
 describe("missingDevVars", () => {
   it("reads the names the real template carries", () => {
-    expect(NAMES).toEqual(["INGEST_SHARED_SECRET", "PROVIDER_KEY_SEAL_SECRET"]);
+    expect(NAMES).toEqual(["INGEST_SHARED_SECRET", "KEY_UNSEAL_PRIVATE_KEY"]);
   });
 
   it("finds nothing missing when every template name has a value", () => {
@@ -26,18 +26,18 @@ describe("missingDevVars", () => {
   });
 
   it("names a key an old copy lacks", () => {
-    const local = filled(NAMES.filter((name) => name !== "PROVIDER_KEY_SEAL_SECRET"));
-    expect(missingDevVars(TEMPLATE, local)).toEqual(["PROVIDER_KEY_SEAL_SECRET"]);
+    const local = filled(NAMES.filter((name) => name !== "INGEST_SHARED_SECRET"));
+    expect(missingDevVars(TEMPLATE, local)).toEqual(["INGEST_SHARED_SECRET"]);
   });
 
   it("counts an empty or empty-quoted value as missing", () => {
-    const local = "INGEST_SHARED_SECRET=\nPROVIDER_KEY_SEAL_SECRET=\"\"\n";
-    expect(missingDevVars(TEMPLATE, local)).toEqual(["INGEST_SHARED_SECRET", "PROVIDER_KEY_SEAL_SECRET"]);
+    const local = "INGEST_SHARED_SECRET=\nKEY_UNSEAL_PRIVATE_KEY=\"\"\n";
+    expect(missingDevVars(TEMPLATE, local)).toEqual(["INGEST_SHARED_SECRET", "KEY_UNSEAL_PRIVATE_KEY"]);
   });
 
   it("counts a commented-out line as missing", () => {
-    const local = "INGEST_SHARED_SECRET=dummy\n# PROVIDER_KEY_SEAL_SECRET=dummy\n";
-    expect(missingDevVars(TEMPLATE, local)).toEqual(["PROVIDER_KEY_SEAL_SECRET"]);
+    const local = "KEY_UNSEAL_PRIVATE_KEY=dummy\n# INGEST_SHARED_SECRET=dummy\n";
+    expect(missingDevVars(TEMPLATE, local)).toEqual(["INGEST_SHARED_SECRET"]);
   });
 
   it("names every template key, in order, when the local file does not exist", () => {

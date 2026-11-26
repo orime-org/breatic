@@ -6,8 +6,7 @@
  * (breatic#1532 design 4.2, F4, F5).
  *
  * A wake message names the job waiting on it (`{queue, jobId}`): the job is
- * promoted out of the delayed set, an AIGC message is first written into the
- * job's data as `callbackMessage`, and a job that is not delayed yet has the
+ * promoted out of the delayed set, and a job that is not delayed yet has the
  * message retried. An upload-finished, fetch-finished or media-info message is
  * registered directly through the domain's `settleMeasuredUpload`. A message
  * that cannot be processed because the database or Redis failed is not
@@ -52,12 +51,11 @@ const { routeCompletion } = await import("@worker/completions/route-completion.j
 
 const KEY = "image/2026-11-19/1_00000000-0000-4000-8000-000000000001.png";
 const TASK = "11111111-1111-4111-8111-111111111111";
-const OTHER_TASK = "22222222-2222-4222-8222-222222222222";
 
 /**
  * The id a Workflows instance gets from its key (design 4.8).
  * @param prefix - The instance kind.
- * @param key - The task id or storage key.
+ * @param key - The storage key.
  * @returns The instance id.
  */
 function instanceId(prefix: string, key: string): string {
@@ -92,22 +90,6 @@ const WEB_ANIMATION = {
   status: "progress",
 };
 
-const AIGC_RESULT = {
-  kind: "aigc_result",
-  waiter: { queue: "tasks", jobId: "job-2" },
-  objectId: TASK,
-  source: instanceId("ai", TASK),
-  status: "done",
-  outputs: [REPORT],
-  costs: [],
-  passedOverCosts: [],
-  pending: [],
-  servedBy: "fal",
-  clones: [],
-  retiredClones: [],
-  warnings: [],
-};
-
 const UPLOAD_FINISHED = {
   kind: "upload_finished",
   objectId: KEY,
@@ -120,9 +102,7 @@ const MEDIA = { width: 640, height: 480, durationSeconds: null };
 
 /** A queued job as BullMQ hands it back. */
 interface FakeJob {
-  data: Record<string, unknown>;
   getState: Mock;
-  updateData: Mock;
   promote: Mock;
 }
 
@@ -133,9 +113,7 @@ interface FakeJob {
  */
 function job(state: string): FakeJob {
   return {
-    data: { taskId: TASK, type: "image" },
     getState: vi.fn(async () => state),
-    updateData: vi.fn(async () => undefined),
     promote: vi.fn(async () => undefined),
   };
 }
@@ -165,7 +143,6 @@ describe("a wake message", () => {
 
     expect(q.getJob).toHaveBeenCalledWith("tasks", "job-1");
     expect(waiting.promote).toHaveBeenCalledOnce();
-    expect(waiting.updateData).not.toHaveBeenCalled();
     expect(decision).toEqual({ ack: true });
   });
 
@@ -177,27 +154,6 @@ describe("a wake message", () => {
 
     expect(q.getJob).toHaveBeenCalledWith("timeline", "exec-1");
     expect(waiting.promote).toHaveBeenCalledOnce();
-  });
-
-  it("writes an AIGC message into the job's data as callbackMessage before promoting it", async () => {
-    const waiting = job("delayed");
-
-    const decision = await routeCompletion(AIGC_RESULT, queues(waiting));
-
-    expect(waiting.updateData).toHaveBeenCalledExactlyOnceWith({ ...waiting.data, callbackMessage: AIGC_RESULT });
-    expect(waiting.promote).toHaveBeenCalledOnce();
-    expect(waiting.updateData.mock.invocationCallOrder[0]!).toBeLessThan(waiting.promote.mock.invocationCallOrder[0]!);
-    expect(decision).toEqual({ ack: true });
-  });
-
-  it("acknowledges an AIGC message from an instance other than the task's own without waking", async () => {
-    const waiting = job("delayed");
-
-    const decision = await routeCompletion({ ...AIGC_RESULT, source: instanceId("ai", OTHER_TASK) }, queues(waiting));
-
-    expect(waiting.updateData).not.toHaveBeenCalled();
-    expect(waiting.promote).not.toHaveBeenCalled();
-    expect(decision).toEqual({ ack: true });
   });
 
   it("acknowledges a message whose job is gone", async () => {

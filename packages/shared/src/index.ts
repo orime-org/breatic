@@ -1107,9 +1107,7 @@ export {
   completionPullRequestSchema,
   completionPullResponseSchema,
   completionWaiterSchema,
-  COMPLETION_TEXT_LIMITS,
   storageReportSchema,
-  type AigcResultMessage,
   type CompletionAckRequest,
   type CompletionMessage,
   type CompletionPullRequest,
@@ -1129,13 +1127,11 @@ export {
   readMediaReadAtIngest,
   readPageReadAtIngest,
   readWorkflowInstanceAtIngest,
-  startAigcAtIngest,
   startFetchAtIngest,
   startMediaReadAtIngest,
   startPageReadAtIngest,
   startUploadFinishAtIngest,
   terminateWorkflowInstanceAtIngest,
-  type AigcStart,
   type CompletionPullResponse,
   type FetchStart,
   type ReadRequestRecord,
@@ -1146,14 +1142,6 @@ export {
   workflowInstanceId,
   type WorkflowInstancePrefix,
 } from "@shared/upload/workflow-instance-id.js";
-export {
-  PROVIDER_KEY_OWNERS,
-  openProviderKeys,
-  sealProviderKeys,
-  type OpenedProviderKeys,
-  type ProviderKeyEntry,
-  type ProviderKeySealRejection,
-} from "@shared/upload/provider-key-seal.js";
 // The encoding those credentials use, exported for the session token the
 // Worker signs with the same secret. `btoa` refuses anything outside latin1,
 // and a storage key's extension comes from a filename we let be any Unicode.

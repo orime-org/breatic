@@ -17,7 +17,6 @@
 | pnpm | **9.15.0**，与根目录 `packageManager` 一致；不要直接使用其他全局版本 |
 | Docker | Docker Engine / Docker Desktop，并带 Compose v2；必须已启动 |
 | FFmpeg | 宿主机的 `ffmpeg`、`ffprobe` 用于媒体验证和语音样本开发工具；应用中的媒体处理在 Ingest 容器运行 |
-| cloudflared（选装） | 只在本地 Ingest 时用：`pnpm dev` 开一条 quick tunnel，让模型服务商的回调能到本机 Worker。没装时 Worker 照常启动，每次生成由实例自己去问服务商 |
 | Cloudflare | 开通 R2，准备一个专用于本地试用的 bucket 和该 bucket 的读写凭据 |
 | AI 供应商 | 文本聊天可配置 OpenRouter；图片、视频等需要所选模型对应供应商的密钥 |
 
@@ -111,24 +110,23 @@ R2_S3_ENDPOINT=https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com
 UPLOAD_BASE_URL=https://pub-YOUR_PUBLIC_BUCKET_ID.r2.dev
 INGEST_BASE_URL=http://localhost:8787
 INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
-PROVIDER_KEY_SEAL_SECRET=YOUR_GENERATED_SEAL_SECRET
 ```
 
 上述 `YOUR_...` 都要替换。`R2_S3_ENDPOINT` 使用控制台提供的 S3 endpoint，`UPLOAD_BASE_URL` 使用公开读取地址，不能互换；两个地址均不带末尾 `/`。
 
-运行两次下面的命令，生成两份不同的密钥：
+生成一次上传共享密钥：
 
 ```bash
 node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))'
 ```
 
-第一份填入 `.env` 的 `INGEST_SHARED_SECRET`（上传共享密钥），第二份填入 `PROVIDER_KEY_SEAL_SECRET`（`worker` 服务用它封装模型 key 交给上传服务，上传服务自己不保存模型 key），两份都保留用于下一节。不要把密钥提交到 Git。
+把输出填入 `.env` 的 `INGEST_SHARED_SECRET`，并保留用于下一节。不要把密钥提交到 Git。
 
 Cloudflare 官方操作说明：[R2 公开访问](https://developers.cloudflare.com/r2/buckets/public-buckets/)、[R2 CORS](https://developers.cloudflare.com/r2/buckets/cors/)。
 
 ## 4. 选择上传服务
 
-如果不修改上传服务，可以按 [使用部署指南](LOCAL-CN.md#cloudflare) 正式部署它，将根目录 `.env` 的 `INGEST_BASE_URL` 指向其 HTTPS 地址，两份密钥保持一致，并将 `http://localhost:8000` 加入正式 Worker 与 R2 的 CORS。这个 Worker 只能给这一套开发环境用：每套环境的 `worker` 服务都从所连 Worker 唯一的共用完成消息收件箱拉取，两套环境（另一个检出目录，或你的局域网部署）共用一个 Worker 会互相拿走对方的上传和生成结果。不要创建本机 `wrangler.toml`，这样 `pnpm dev` 会略过本地 Ingest；这种情况下略过是预期行为，按实际 HTTPS 地址验收上传。
+如果不修改上传服务，可以按 [使用部署指南](LOCAL-CN.md#cloudflare) 正式部署它，将根目录 `.env` 的 `INGEST_BASE_URL` 指向其 HTTPS 地址，共享密钥保持一致，并将 `http://localhost:8000` 加入正式 Worker 与 R2 的 CORS。这个 Worker 只能给这一套开发环境用：每套环境的 `worker` 服务都从所连 Worker 唯一的共用完成消息收件箱拉取，两套环境（另一个检出目录，或你的局域网部署）共用一个 Worker 会互相拿走对方的上传和生成结果。不要创建本机 `wrangler.toml`，这样 `pnpm dev` 会略过本地 Ingest；这种情况下略过是预期行为，按实际 HTTPS 地址验收上传。
 
 只有要修改、调试 Ingest 时，继续下面的本地步骤，使用 `8787`。
 
@@ -163,12 +161,11 @@ pnpm --filter @breatic/ingest exec wrangler whoami
 
 ```dotenv
 INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
-PROVIDER_KEY_SEAL_SECRET=YOUR_GENERATED_SEAL_SECRET
 ```
 
-两份密钥都必须与根目录 `.env` 中刚生成的完全相同。`.dev.vars` 不放 bucket、端口、CORS 配置，也不放任何模型 key。
+必须与根目录 `.env` 中刚生成的密钥完全相同。`.dev.vars` 不放 bucket、端口、CORS 配置，也不放任何模型 key。
 
-**升级已有的本地配置：** 从旧模板复制的 `wrangler.toml` 要在顶层和 `[env.production]` 下各补一份 `COMPLETIONS` Durable Object 绑定、`CompletionOutbox` 的 `exports` 条目和四个 `[[workflows]]` 块（`UPLOAD_FINISH_WORKFLOW`、`FETCH_WORKFLOW`、`PEAKS_WORKFLOW`、`AIGC_WORKFLOW`），照 `wrangler.toml.template` 抄；`.dev.vars` 要补 `PROVIDER_KEY_SEAL_SECRET`，并删掉其中已无人读取的 `HARNESS_` 行。补齐之前，`pnpm dev` 不会启动本地 Worker：它打印 `ingest Worker: wrangler.toml lacks … so it is not starting`（或 `.dev.vars leaves … unset`）并列出缺的名字，其余服务照常启动；直接用 `wrangler dev` 启动的 Worker 对每个请求都回 500 并写出缺的名字。每个检出目录在自己的端口上跑自己的本地 Worker，不要让两个检出目录连同一个。
+**升级已有的本地配置：** 从旧模板复制的 `wrangler.toml` 要在顶层和 `[env.production]` 下各补一份 `COMPLETIONS` Durable Object 绑定、`CompletionOutbox` 的 `exports` 条目和三个 `[[workflows]]` 块（`UPLOAD_FINISH_WORKFLOW`、`FETCH_WORKFLOW`、`PEAKS_WORKFLOW`），照 `wrangler.toml.template` 抄；`.dev.vars` 里已无人读取的 `HARNESS_` 行删掉。补齐之前，`pnpm dev` 不会启动本地 Worker：它打印 `ingest Worker: wrangler.toml lacks … so it is not starting`（或 `.dev.vars leaves … unset`）并列出缺的名字，其余服务照常启动；直接用 `wrangler dev` 启动的 Worker 对每个请求都回 500 并写出缺的名字。每个检出目录在自己的端口上跑自己的本地 Worker，不要让两个检出目录连同一个。
 
 `remote = true` 表示本机 Worker 写入真实 R2。去掉它会写进本地模拟存储，而应用仍用公开 R2 地址读取，导致文件无法显示。相关机制见 [Cloudflare R2 Worker 本地运行说明](https://developers.cloudflare.com/r2/get-started/workers-api/)。
 
@@ -225,7 +222,7 @@ pnpm dev
 
 这个命令持续运行，请保持终端打开。它会先构建依赖包，再启动前端、API、后台 Worker、协作服务和 Ingest Worker。Ingest 首次启动需要下载基础镜像并构建媒体容器，耗时取决于网络和机器性能。
 
-如果使用第 4 节的本地 Ingest 模式却看到 `ingest Worker: no wrangler.toml here`，返回第 4 节补齐配置。装了 `cloudflared` 时，本地 Ingest 先开一条 quick tunnel，把地址作为 `PUBLIC_ORIGIN` 交给 Worker；没装、或限定时间内拿不到地址时，`pnpm dev` 打印 `ingest Worker: no public tunnel` 并照常启动 Worker。使用已部署 Ingest 的开发者则无需启动本地 Worker。不要使用 `--enable-containers=false`，否则无法验收视频媒体信息和封面。
+如果使用第 4 节的本地 Ingest 模式却看到 `ingest Worker: no wrangler.toml here`，返回第 4 节补齐配置；使用已部署 Ingest 的开发者则无需启动本地 Worker。不要使用 `--enable-containers=false`，否则无法验收视频媒体信息和封面。
 
 打开 **http://localhost:8000**，全程使用 `localhost`，不要混用 `127.0.0.1`，否则 cookie 和 CORS 来源会不同。注册自己的账号，完成个人 Studio / 标识设置，然后创建项目。没有预设的通用管理员账号，也没有免登录模式。
 

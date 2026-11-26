@@ -17,7 +17,6 @@ This guide is for changing source code, debugging and contributing. To install a
 | pnpm | **9.15.0**, as specified by the root `packageManager`; do not use an arbitrary global version |
 | Docker | Running Engine/Desktop with Compose v2 |
 | FFmpeg | Host `ffmpeg` and `ffprobe` are used by media verification and voice-sample development tools; application media processing runs in Ingest containers |
-| cloudflared (optional) | Only with local Ingest: `pnpm dev` opens a quick tunnel so model providers' callbacks reach the local Worker. Without it the Worker starts all the same and each generation run checks its provider on its own |
 | Cloudflare | R2 enabled, with a dedicated development bucket and read/write credentials |
 | AI providers | A text provider such as OpenRouter, plus credentials for media models you need |
 
@@ -111,24 +110,23 @@ R2_S3_ENDPOINT=https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com
 UPLOAD_BASE_URL=https://pub-YOUR_PUBLIC_BUCKET_ID.r2.dev
 INGEST_BASE_URL=http://localhost:8787
 INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
-PROVIDER_KEY_SEAL_SECRET=YOUR_GENERATED_SEAL_SECRET
 ```
 
 Replace all `YOUR_...` values. Use the S3 endpoint for `R2_S3_ENDPOINT` and the public read URL for `UPLOAD_BASE_URL`; do not interchange them. Omit trailing slashes.
 
-Generate two different secrets by running this twice:
+Generate a shared upload secret:
 
 ```bash
 node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))'
 ```
 
-Put the first in `.env` as `INGEST_SHARED_SECRET` (the shared upload secret) and the second as `PROVIDER_KEY_SEAL_SECRET` (the `worker` service seals model keys with it for the upload service, which holds no model key of its own), and retain both for the next step. Do not commit secrets.
+Put it in `.env` as `INGEST_SHARED_SECRET` and retain it for the next step. Do not commit secrets.
 
 Official references: [Public buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/) and [R2 CORS](https://developers.cloudflare.com/r2/buckets/cors/).
 
 ## 4. Choose the upload service
 
-If you are not modifying Ingest, you can [deploy it normally](LOCAL.md#cloudflare), set `INGEST_BASE_URL` to its HTTPS URL, use the same two secrets, and add `http://localhost:8000` to the deployed Worker's and R2's origins. That Worker must serve this development stack alone: every stack's `worker` service pulls its Worker's one shared completion outbox, so two stacks on one Worker (another checkout, or your LAN deployment) take each other's upload and generation results. Do not create a local `wrangler.toml` in this development checkout; `pnpm dev` will then skip local Ingest, which is expected for this option. Verify uploads against the actual deployed URL.
+If you are not modifying Ingest, you can [deploy it normally](LOCAL.md#cloudflare), set `INGEST_BASE_URL` to its HTTPS URL, use the same shared secret, and add `http://localhost:8000` to the deployed Worker's and R2's origins. That Worker must serve this development stack alone: every stack's `worker` service pulls its Worker's one shared completion outbox, so two stacks on one Worker (another checkout, or your LAN deployment) take each other's upload and generation results. Do not create a local `wrangler.toml` in this development checkout; `pnpm dev` will then skip local Ingest, which is expected for this option. Verify uploads against the actual deployed URL.
 
 Only follow the local steps below, using `8787`, when you need to change or debug Ingest.
 
@@ -163,12 +161,11 @@ Edit `packages/ingest/.dev.vars`:
 
 ```dotenv
 INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
-PROVIDER_KEY_SEAL_SECRET=YOUR_GENERATED_SEAL_SECRET
 ```
 
-Both secrets must exactly match the root `.env`. Do not put bucket, port or CORS settings, or any model key, in `.dev.vars`.
+The secret must exactly match the root `.env`. Do not put bucket, port or CORS settings, or any model key, in `.dev.vars`.
 
-**Upgrading an existing local configuration:** a `wrangler.toml` copied from an older template needs, at the top level and again under `[env.production]`, the `COMPLETIONS` Durable Object binding, the `CompletionOutbox` `exports` entry and the four `[[workflows]]` blocks (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`, `PEAKS_WORKFLOW`, `AIGC_WORKFLOW`) copied from `wrangler.toml.template`, and `.dev.vars` needs `PROVIDER_KEY_SEAL_SECRET`; delete any `HARNESS_` line there, which nothing reads. Until then `pnpm dev` does not start the local Worker: it prints `ingest Worker: wrangler.toml lacks … so it is not starting` (or `.dev.vars leaves … unset`) with the missing names, and the rest of the stack starts as usual; a Worker started directly with `wrangler dev` answers every request with 500 naming what is missing. Each checkout runs its own local Worker on its own port; never point two checkouts at one.
+**Upgrading an existing local configuration:** a `wrangler.toml` copied from an older template needs, at the top level and again under `[env.production]`, the `COMPLETIONS` Durable Object binding, the `CompletionOutbox` `exports` entry and the three `[[workflows]]` blocks (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`, `PEAKS_WORKFLOW`) copied from `wrangler.toml.template`; delete any `HARNESS_` line in `.dev.vars`, which nothing reads. Until then `pnpm dev` does not start the local Worker: it prints `ingest Worker: wrangler.toml lacks … so it is not starting` (or `.dev.vars leaves … unset`) with the missing names, and the rest of the stack starts as usual; a Worker started directly with `wrangler dev` answers every request with 500 naming what is missing. Each checkout runs its own local Worker on its own port; never point two checkouts at one.
 
 `remote = true` makes the local Worker write to real R2. Without it, files land in simulated local storage while the application still reads from public R2 URLs, resulting in missing assets. See [R2 Worker local development](https://developers.cloudflare.com/r2/get-started/workers-api/).
 
@@ -225,7 +222,7 @@ pnpm dev
 
 Leave the terminal open. The command builds dependencies and starts web, API, background jobs, collaboration and, when configured, local Ingest. The first local Ingest start downloads base images and builds the media container; duration depends on connectivity and hardware.
 
-If you chose local Ingest but see `ingest Worker: no wrangler.toml here`, complete section 4. With `cloudflared` installed, local Ingest first opens a quick tunnel and passes its address to the Worker as `PUBLIC_ORIGIN`; without it, or when no address arrives in time, `pnpm dev` prints `ingest Worker: no public tunnel` and starts the Worker anyway. Developers using deployed Ingest need no local Worker. Do not use `--enable-containers=false` when validating video metadata and covers.
+If you chose local Ingest but see `ingest Worker: no wrangler.toml here`, complete section 4. Developers using deployed Ingest need no local Worker. Do not use `--enable-containers=false` when validating video metadata and covers.
 
 Open **http://localhost:8000**. Do not mix `localhost` and `127.0.0.1`; cookies and CORS origins differ. Register your own account, complete your personal Studio/handle setup and create a project. There is no shared default administrator account or login bypass.
 

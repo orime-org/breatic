@@ -12,8 +12,8 @@
  *   - In-process Hocuspocus: DirectConnection for Yjs doc pre-population + assertion
  *   - Mocked provider boundary: runContainerJob (synthetic), reached through the registry's container tool,
  *     answering with outputs registered in the ledger the way a real container's are
- *   - Mocked ai_ instance boundary: launchSpecFor and createAiInstance; a model run's result message is
- *     routed into its job by the pull loop's own router, and registered by the real ledger
+ *   - Mocked model-run boundary: runModelTask answers a vendor's output link; storing it is the worker's own
+ *     output storage (#1532 design 4.7)
  *   - Mocked media-reading boundary: understandMediaAt supplies model text and reported cost
  *
  * What this catches that unit tests can't:
@@ -70,9 +70,8 @@ vi.mock("ai", () => ({
 //   2. Mock runContainerJob → return values from a per-test controller object;
 //      its outputs are registered media, as a real container's are once its
 //      ingest report is filed (`registeredOutput` below)
-//   3. A model run (#1532 design 4.7) starts no real ai_ instance: launchSpecFor
-//      and createAiInstance are stood in for, and the test hands the instance's
-//      result message to the pull loop's router
+//   3. A model run (#1532 design 4.7) calls no vendor: runModelTask answers the
+//      link `modelCtrl.url`, which the worker's output storage stores
 //   4. Everything else (DB, Redis, BullMQ, the ledger) is real
 //
 // runTask, taskService, publishNodeEvent, and the Collab consumer all run for real.
@@ -127,15 +126,11 @@ async function syntheticRun(): Promise<Record<string, unknown>> {
   }
 }
 
-// The model run's two calls on Cloudflare: its launch spec (provider's entry, inner#2059) and creating its ai_
-// instance. Nothing runs remotely; the test hands the instance's result message over itself.
+// The vendor's answer to a model run: one output link, nothing billed.
+const modelCtrl = { url: "https://vendor.example/result.png" };
 vi.mock("@worker/handlers/model-task.js", () => ({
-  launchSpecFor: async () => ({ spec: {}, sealedKeys: "sealed" }),
-}));
-vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
-  createAiInstance: async () => undefined,
-  readAiInstance: async () => ({ status: "running" }),
-  terminateAiInstance: async () => undefined,
+  runModelTask: async () => ({ outputs: [{ kind: "url", url: modelCtrl.url }], costs: [], servedBy: "fal", passedOverCosts: [] }),
+  abandonedCosts: async () => [],
 }));
 
 // Storage: the stub keeps a key→url map so `publicUrl(key)` answers with the
@@ -203,13 +198,12 @@ import type * as coreModule from "@breatic/core";
 import type * as domain from "@breatic/domain";
 import { runTask } from "@worker/handlers/dispatch.js";
 import type { TaskJobData } from "@worker/handlers/dispatch.js";
-import { routeCompletion } from "@worker/completions/route-completion.js";
 import { initCore, db as serviceDb, schema, createTestDb, createRedisClient, taskEventsStreamKey, type Redis } from "@breatic/core";
 import { assetService, creditLotService, taskService } from "@breatic/domain";
 import { startTaskListener } from "@collab/services/task-listener.js";
 import type { GroupConsumer } from "@collab/services/stream-group-consumer.js";
 import { holdRowedRun, openGenerationTasks, startRowedRun } from "@server/modules/task/generation-task.js";
-import { canvasSpaceDocName, workflowInstanceId } from "@breatic/shared";
+import { canvasSpaceDocName } from "@breatic/shared";
 import { bodyToPlainText } from "@breatic/shared/canvas/text-body";
 import { eq } from "drizzle-orm";
 import crypto from "node:crypto";
@@ -1176,16 +1170,13 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
   });
 
   /**
-   * Run one image generation as an ai_ instance (#1532 design 4.7): the first
-   * pickup opens its output grant and starts the instance, then sleeps; the
-   * instance's result message, reporting what the Worker measured over the
-   * bytes it stored under the grant, wakes the job through the pull loop's own
-   * router. The worker then registers the output against its grant.
+   * Run one image generation whose vendor answers `url`; the worker stores the
+   * output and registers it (#1532 design 4.7).
    * @param nodeId - Target canvas node id.
-   * @param sha256 - What the Worker measured over the stored bytes.
-   * @returns The task's id and the storage key its grant named.
+   * @param url - The vendor's output link.
+   * @returns The task's id.
    */
-  async function runModelGeneration(nodeId: string, sha256: string): Promise<{ taskId: string; storageKey: string }> {
+  async function runModelGeneration(nodeId: string, url: string): Promise<string> {
     const docName = canvasSpaceDocName(FIXTURE_PROJECT_ID, FIXTURE_SPACE_ID);
     await seedNode(hocuspocus, docName, nodeId, { name: "Gen Node", attachments: [] });
     const [taskRow] = await db
@@ -1210,7 +1201,8 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
       action: "generate",
       label: "nano-banana-2",
     });
-    const job = await tasksQueue.add(
+    modelCtrl.url = url;
+    await tasksQueue.add(
       "run-task",
       {
         taskId,
@@ -1225,44 +1217,18 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
       },
       { attempts: 1 },
     );
-    await waitForCondition(
-      async () => (await job.getState()) === "delayed",
-      30_000,
-      `task ${taskId} asleep on its ai_ instance`,
-    );
-    const started = await taskService.getByIdInternal(taskId);
-    const [grant] = (started!.result as { outputGrants: { storageKey: string }[] }).outputGrants;
-    const decision = await routeCompletion(
-      {
-        kind: "aigc_result",
-        waiter: { queue: "tasks", jobId: job.id! },
-        objectId: taskId,
-        source: await workflowInstanceId("ai", taskId),
-        status: "done",
-        outputs: [{ storageKey: grant!.storageKey, sha256, sizeBytes: 2048, contentType: "image/png" }],
-        costs: [],
-        passedOverCosts: [],
-        pending: [],
-        servedBy: "fal",
-        clones: [],
-        retiredClones: [],
-        warnings: [],
-      },
-      { getJob: async (_queue, jobId) => tasksQueue.getJob(jobId) },
-    );
-    expect(decision).toEqual({ ack: true });
-    return { taskId, storageKey: grant!.storageKey };
+    return taskId;
   }
 
   it("Test 5 (asset #1): a within-studio dedup hit collapses to one registry row AND reconciles the node to that row's canonical (§0 rule 2)", async () => {
     const docName = canvasSpaceDocName(FIXTURE_PROJECT_ID, FIXTURE_SPACE_ID);
-    // Both generations' stored bytes hash the same (a genuine dedup).
-    const sha256 = crypto.createHash("sha256").update("asset-1-dedup-content").digest("hex");
+    // Two vendor links serving the same bytes: the stored objects hash the
+    // same (a genuine dedup).
     const nodeA = crypto.randomUUID();
     const nodeB = crypto.randomUUID();
+    const urlB = "https://vendor.example/dedup-second-t5.png";
 
-    const first = await runModelGeneration(nodeA, sha256);
-    const taskA = first.taskId;
+    const taskA = await runModelGeneration(nodeA, "https://vendor.example/dedup-first-t5.png");
     await waitForCondition(
       async () => (await taskService.getByIdInternal(taskA))?.status === "completed",
       30_000,
@@ -1283,13 +1249,12 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
     const urlA = rowA!.fileUrl;
     expect(firstData["content"]).toBe(urlA);
 
-    // Second gen: same content hash, its OWN grant's key → the registry
+    // Second gen: same content hash, its OWN storage key → the registry
     // dedups to the FIRST row (usage counted once) and the second upload's own
     // key becomes an orphan with no live row. The node must therefore be
     // RECONCILED to the winning row's canonical (§0 rule 2 / §4.4) — pinning
     // its own key would 404 once the offline GC (§7) reclaims it.
-    const second = await runModelGeneration(nodeB, sha256);
-    const taskB = second.taskId;
+    const taskB = await runModelGeneration(nodeB, urlB);
     await waitForCondition(
       async () => (await taskService.getByIdInternal(taskB))?.status === "completed",
       30_000,
@@ -1307,14 +1272,14 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
     const secondData = await readNodeData(hocuspocus, docName, nodeB);
     // RECONCILED to the surviving row's object — NOT its own orphaned upload.
     expect(secondData!["content"]).toBe(urlA);
-    expect(secondData!["content"]).not.toContain(second.storageKey);
+    expect(secondData!["content"]).not.toBe(urlB);
     // Registry collapsed to exactly one row for the shared content hash.
     const rows = await db
       .select()
       .from(schema.studioAssets)
       .where(eq(schema.studioAssets.studioId, FIXTURE_STUDIO_ID));
     expect(rows.filter((r) => r.fileUrl === urlA).length).toBe(1);
-    expect(rows.some((r) => r.storageKey === second.storageKey)).toBe(false);
+    expect(rows.filter((r) => r.generationTaskId === taskB).length).toBe(0);
   });
 
   it("Test 6 (asset #2): a node-bound generation whose registration FAILS is fail-closed (no charge, no orphan node key)", async () => {

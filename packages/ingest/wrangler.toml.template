@@ -179,8 +179,8 @@ class_name = "CompletionOutbox"
 type = "durable-object"
 storage = "sqlite"
 
-# The four Workflows (#1532): up_ finishes a browser upload, ft_ pulls a link,
-# pk_ reads a waveform, ai_ runs one AIGC generation. Instances are never
+# The three Workflows (#1532): up_ finishes a browser upload, ft_ pulls a link,
+# pk_ reads a waveform. Instances are never
 # deleted during a task; each Workflow keeps finished and errored instances
 # for one day, after which the platform clears their params and step results.
 [[workflows]]
@@ -199,12 +199,6 @@ default_retention = { success_retention = "1 day", error_retention = "1 day" }
 name = "breatic-ingest-peaks"
 binding = "PEAKS_WORKFLOW"
 class_name = "PeaksWorkflow"
-default_retention = { success_retention = "1 day", error_retention = "1 day" }
-
-[[workflows]]
-name = "breatic-ingest-aigc"
-binding = "AIGC_WORKFLOW"
-class_name = "AigcWorkflow"
 default_retention = { success_retention = "1 day", error_retention = "1 day" }
 
 
@@ -436,8 +430,8 @@ class_name = "CompletionOutbox"
 type = "durable-object"
 storage = "sqlite"
 
-# The four Workflows (#1532): up_ finishes a browser upload, ft_ pulls a link,
-# pk_ reads a waveform, ai_ runs one AIGC generation. Instances are never
+# The three Workflows (#1532): up_ finishes a browser upload, ft_ pulls a link,
+# pk_ reads a waveform. Instances are never
 # deleted during a task; each Workflow keeps finished and errored instances
 # for one day, after which the platform clears their params and step results.
 [[env.production.workflows]]
@@ -456,12 +450,6 @@ default_retention = { success_retention = "1 day", error_retention = "1 day" }
 name = "breatic-ingest-peaks-production"
 binding = "PEAKS_WORKFLOW"
 class_name = "PeaksWorkflow"
-default_retention = { success_retention = "1 day", error_retention = "1 day" }
-
-[[env.production.workflows]]
-name = "breatic-ingest-aigc-production"
-binding = "AIGC_WORKFLOW"
-class_name = "AigcWorkflow"
 default_retention = { success_retention = "1 day", error_retention = "1 day" }
 
 

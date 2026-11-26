@@ -8,23 +8,20 @@
  * An upload's, a pulled link's or a media-info message is registered here
  * and wakes nobody: the upload-finish and url-ingest tasks sleep until their
  * final check and find the grant settled. Every other message wakes the queue
- * job its waiter names: a delayed job is promoted (an AIGC message is first
- * written into the job's data as `callbackMessage`); a job not asleep yet is
+ * job its waiter names: a delayed job is promoted; a job not asleep yet is
  * tried again shortly; a job gone or ended takes nothing more.
  */
 
 import { getWorkerConfig, logger } from "@breatic/core";
 import { measuredFromMessage } from "@breatic/domain";
-import { completionMessageSchema, workflowInstanceId, type CompletionMessage } from "@breatic/shared";
+import { completionMessageSchema, type CompletionMessage } from "@breatic/shared";
 
 import { registerMeasured } from "@worker/completions/register-measured.js";
 import type { RouteDecision } from "@worker/completions/pull-loop.js";
 
 /** A queue job as the router uses it. */
 export interface WakeableJob {
-  data: unknown;
   getState(): Promise<string>;
-  updateData(data: unknown): Promise<void>;
   promote(): Promise<void>;
 }
 
@@ -56,22 +53,16 @@ async function register(message: CompletionMessage): Promise<RouteDecision> {
 /**
  * Wake the queue job a message names.
  * @param message - The message.
- * @param raw - The body as it came.
  * @param jobs - Where the job is looked up.
  * @returns The decision.
  */
-async function wake(message: CompletionMessage, raw: Record<string, unknown>, jobs: JobLookup): Promise<RouteDecision> {
+async function wake(message: CompletionMessage, jobs: JobLookup): Promise<RouteDecision> {
   const { completion_pull: pull } = getWorkerConfig();
   const waiter = message.waiter;
   if (waiter === undefined || !("queue" in waiter)) {
     logger.warn({ kind: message.kind, source: message.source }, "completion_without_queue_waiter");
     return { ack: true };
   }
-  const aigc = message.kind === "aigc_result";
-  // A message whose source is not the ai_ instance computed from its task id is no run of ours: acknowledged, and it
-  // wakes nothing (design 4.2).
-  if (aigc && message.source !== (await workflowInstanceId("ai", message.objectId))) return { ack: true };
-
   let job: WakeableJob | undefined;
   let state: string;
   try {
@@ -85,7 +76,6 @@ async function wake(message: CompletionMessage, raw: Record<string, unknown>, jo
   if (state === "completed" || state === "failed") return { ack: true };
   if (state !== "delayed") return { ack: false, delayMs: pull.wake_retry_delay_ms };
   try {
-    if (aigc) await job.updateData({ ...(job.data as Record<string, unknown>), callbackMessage: raw });
     await job.promote();
     return { ack: true };
   } catch (err) {
@@ -107,6 +97,5 @@ export async function routeCompletion(body: unknown, jobs: JobLookup): Promise<R
     logger.warn({ issues: parsed.error.issues.slice(0, 3) }, "completion_unreadable");
     return { ack: true };
   }
-  const raw = body as Record<string, unknown>;
-  return REGISTERED_KINDS.has(parsed.data.kind) ? register(parsed.data) : wake(parsed.data, raw, jobs);
+  return REGISTERED_KINDS.has(parsed.data.kind) ? register(parsed.data) : wake(parsed.data, jobs);
 }

@@ -3,15 +3,14 @@
 
 /**
  * Workflows instance ids (#1532 design 4.6, 4.8). Every instance's id is
- * computed from the key it works on, so neither side stores it: `ai_` from the
- * task id, `up_`, `ft_` and `pk_` from the storage key. Each is the prefix and
- * the first 40 hex characters of the key's SHA-256, which keeps it inside the
- * 100 characters Workflows accepts and makes a second create of the same work
- * meet the first instance (10405).
+ * computed from the storage key it works on, so neither side stores it. Each
+ * is the prefix and the first 40 hex characters of the key's SHA-256, which
+ * keeps it inside the 100 characters Workflows accepts and makes a second
+ * create of the same work meet the first instance (10405).
  */
 
-/** The four Workflows this Worker runs: AIGC, upload finish, link fetch, waveform. */
-export const WORKFLOW_INSTANCE_PREFIXES = ["ai", "up", "ft", "pk"] as const;
+/** The three Workflows this Worker runs: upload finish, link fetch, waveform. */
+export const WORKFLOW_INSTANCE_PREFIXES = ["up", "ft", "pk"] as const;
 
 /** One Workflow's id prefix. */
 export type WorkflowInstancePrefix = (typeof WORKFLOW_INSTANCE_PREFIXES)[number];
@@ -22,7 +21,7 @@ const HASH_HEX_CHARS = 40;
 /**
  * The instance id for one piece of work.
  * @param prefix - Which Workflow runs it.
- * @param key - The task id (`ai`) or the storage key (`up`, `ft`, `pk`).
+ * @param key - The storage key.
  * @returns `<prefix>_<first 40 hex chars of SHA-256(key)>`.
  */
 export async function workflowInstanceId(prefix: WorkflowInstancePrefix, key: string): Promise<string> {

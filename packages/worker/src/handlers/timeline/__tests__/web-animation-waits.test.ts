@@ -25,7 +25,7 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
 
 const h = vi.hoisted(() => ({
-  keys: new Map<string, string>([["DEEPSEEK_API_KEY", "ds-key"]]),
+  keys: new Map<string, string>([["deepseek", "ds-key"]]),
   findById: vi.fn(),
   transition: vi.fn(),
   recordSteps: vi.fn(),
@@ -67,8 +67,7 @@ vi.mock("@breatic/core", () => {
     webAnimationEndsAt: (deadlineAt: number, callTimeoutMs: number): number => deadlineAt + 2 * callTimeoutMs + GRACE,
     ObjectMissing: class ObjectMissing extends Error {},
     ObjectTooLarge: class ObjectTooLarge extends Error {},
-    timelineExecutionRepo: { findById: h.findById, transition: h.transition, recordSteps: h.recordSteps },
-    env: { PROVIDER_KEY_SEAL_SECRET: "seal-secret-at-least-32-bytes-long-xxxxx", INGEST_BASE_URL: "http://ingest.test", INGEST_SHARED_SECRET: "s" },
+    env: { INGEST_BASE_URL: "http://ingest.test", INGEST_SHARED_SECRET: "s", INGEST_KEY_SEAL_PUBLIC_KEY: "test-public-key" },
     logger: { info: vi.fn(), warn: vi.fn(), error: h.error, debug: vi.fn() },
   };
 });
@@ -79,7 +78,23 @@ vi.mock("@breatic/domain", async () => ({
   createUsageRecorder: h.createUsageRecorder,
   creditLotService: {},
   handOffLookups: h.handOffLookups,
-  provider: () => ({ llm: { messagesPlan: h.messagesPlan }, keyOf: (keyEnv: string) => h.keys.get(keyEnv) }),
+  // Our keys, read per upstream; the execution has no key row of the account's own.
+  provider: () => ({ llm: { messagesPlan: h.messagesPlan }, deploymentKeys: { keyOf: (upstream: string) => h.keys.get(upstream) } }),
+  keysById: vi.fn(),
+  // A queued row starts at once: a running slot is free (inner#1968).
+  runningSlotService: {
+    claimWithinLimit: vi.fn(async (id: string) => ({
+      outcome: "started",
+      started: { ...(await h.findById(id)), status: "running" },
+      publishFailures: [],
+    })),
+  },
+  timelineExecutionRepo: {
+    findById: h.findById,
+    transition: h.transition,
+    recordSteps: h.recordSteps,
+    llmKeyIdOf: vi.fn(async () => null),
+  },
   sumCreditsByOperationKeys: h.sumCreditsByOperationKeys,
   timelineOperationKey: (executionId: string) => `timeline:${executionId}`,
   toChargeCredits: (credits: number) => credits,
@@ -89,6 +104,11 @@ vi.mock("@breatic/domain", async () => ({
   cancelWebAnimationJob: h.cancelWebAnimationJob,
 }));
 vi.mock("@worker/handlers/timeline/timeline-transition.js", () => ({ move: h.move }));
+// Sealing to the ingest Worker's public key is the shared module's own concern, tested there.
+vi.mock("@breatic/shared/space-content", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  sealModelKeys: vi.fn(async () => "sealed-keys"),
+}));
 vi.mock("@worker/handlers/timeline/web-animation-ingest.js", () => ({
   readWebAnimationJob: h.readWebAnimationJob,
   submitWebAnimationJob: h.submitWebAnimationJob,
@@ -118,6 +138,7 @@ const QUEUED = {
   projectId: "0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e01",
   spaceId: "0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e02",
   actorUserId: "0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e03",
+  kind: "web_animation_create",
   status: "queued",
   phase: null,
   attempt: 0,

@@ -20,7 +20,6 @@ import {
   ackCompletionsAtIngest,
   cancelMediaReadAtIngest,
   cancelPageReadAtIngest,
-  startAigcAtIngest,
   startFetchAtIngest,
   startMediaReadAtIngest,
   startPageReadAtIngest,
@@ -55,18 +54,6 @@ const calls: { name: string; run: () => Promise<unknown> }[] = [
         storageKey: 'k',
         ticket: 't',
         url: 'https://example.com/a.png',
-        deadlineAt: DEADLINE,
-      }),
-  },
-  {
-    name: 'startAigcAtIngest',
-    run: () =>
-      startAigcAtIngest(BASE, SECRET, {
-        taskId: 'task-1',
-        waiter: WAITER,
-        spec: {},
-        sealedKeys: 'sealed',
-        grants: [],
         deadlineAt: DEADLINE,
       }),
   },

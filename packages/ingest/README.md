@@ -2,8 +2,8 @@
 
 The Worker the browser sends its file bytes to. It writes them into R2, hashes
 what actually landed, and runs the work that outlasts a request: finishing an
-upload, pulling a link, an AIGC run (four Workflows: `up_`, `ft_`, `pk_`,
-`ai_`) and the containers. What that work ends with goes into a completion
+upload, pulling a link (three Workflows: `up_`, `ft_`, `pk_`) and the
+containers. What that work ends with goes into a completion
 message held by the `CompletionOutbox` Durable Object, which our worker service
 and each server process pull.
 
@@ -27,7 +27,7 @@ suffix, and replace the values with your own.
 | Copy this | To this | Put in it |
 |---|---|---|
 | `wrangler.toml.template` | `wrangler.toml` | Bucket name, the port it listens on, the origins allowed to send it parts, and where errors are reported |
-| `.dev.vars.template` | `.dev.vars` | The shared secret and the provider-key seal secret |
+| `.dev.vars.template` | `.dev.vars` | The shared secret, and the optional key web-animation runs open their model keys with |
 
 Nothing appears in both files, so nothing overrides anything: what a name means
 is decided in exactly one place.
@@ -65,9 +65,9 @@ and once under `[env.production]`, plus `"enable_request_signal"` in the top-lev
 **A `wrangler.toml` copied before completion messages were added needs, once at
 the top level and once under `[env.production]`,** the `COMPLETIONS` Durable
 Object binding with `[exports.CompletionOutbox]` (`storage = "sqlite"`) and the
-four `[[workflows]]` blocks (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`,
-`PEAKS_WORKFLOW`, `AIGC_WORKFLOW`, each with its `default_retention`), copied
-from the template; `.dev.vars` needs `PROVIDER_KEY_SEAL_SECRET`. Delete any
+three `[[workflows]]` blocks (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`,
+`PEAKS_WORKFLOW`, each with its `default_retention`), copied from the
+template. Delete any
 `HARNESS_` line left in `.dev.vars`: nothing reads it. Until they are there,
 every request answers 500 naming what is missing.
 
@@ -121,7 +121,6 @@ environments differ only in what the values are.
 | `ALLOWED_ORIGINS` | `http://localhost:<VITE_DEV_PORT>`, from the same `.env` | The live site host |
 | `remote` on the R2 binding | `true` | Absent — a deployed Worker is already next to the bucket |
 | `compatibility_flags` | `["nodejs_compat", "enable_request_signal"]`, at the top level only | Inherited |
-| `PUBLIC_ORIGIN` | Not in the file: `pnpm dev` passes the quick tunnel's address when it has one | Optional; when absent, the origin a create request arrived on stands in |
 | `SENTRY_DSN` | Empty — nothing is reported | The ingest project's DSN, or empty to report nothing |
 | `SENTRY_ENVIRONMENT` | `development` | `production` (or `staging`) |
 
@@ -146,8 +145,7 @@ we do not take. Those are only logged.
 
 ### .dev.vars
 
-The required values are `INGEST_SHARED_SECRET` and `PROVIDER_KEY_SEAL_SECRET`.
-`INGEST_SHARED_SECRET` must be the same string as
+The required value is `INGEST_SHARED_SECRET`. It must be the same string as
 `INGEST_SHARED_SECRET` in the repo-root `.env` — the server signs upload tickets
 with it and sends it to open each upload, and this Worker checks both, so a
 mismatch rejects every upload with 401. Generate one with `openssl rand -hex 32`.
@@ -158,14 +156,6 @@ Cloudflare rather than in any file. The binding table a deploy prints lists
 only vars and bindings, so the secret never appears there; to tell "set" from
 "never set", run `wrangler secret list --env production`, which lists it by
 name. Without it every request except a CORS preflight answers 500.
-
-`PROVIDER_KEY_SEAL_SECRET` must be the same string as `PROVIDER_KEY_SEAL_SECRET`
-in the repo-root `.env`. This Worker holds no model key: our worker service
-seals the key of each candidate upstream an AIGC run may use, from its own
-environment, and sends it with the run; this Worker opens it in Workflows
-memory only. Generate one with `openssl rand -hex 32`; on a deployment set it
-with `wrangler secret put PROVIDER_KEY_SEAL_SECRET --env production`, and change
-it on both sides together.
 
 The optional `KEY_UNSEAL_PRIVATE_KEY` is what web-animation runs need. The
 Worker holds no model key of its own: our worker reads the keys a run uses
@@ -202,12 +192,6 @@ watched, so a running server keeps whatever it started with.
 checkout that has not configured this Worker still gets its frontend and its
 API. Uploads are what stops working until it is configured.
 
-With `cloudflared` installed, `pnpm dev` first opens a quick tunnel to the
-`[dev] port` and starts the Worker with `PUBLIC_ORIGIN` set to its address, so
-a provider's callback reaches your local Worker. Without `cloudflared`, or when
-no address arrives in time, it says so and starts without one; model runs then
-learn their results only when they check on their own.
-
 `remote = true` on the R2 binding is what makes a local upload land in the real
 bucket. Without it `wrangler dev` simulates R2 on disk, and every object it
 stores resolves to a 404 at its public URL — which fails anything that reads an
@@ -229,9 +213,9 @@ reader (`WEB_READER`, one instance per `web_fetch` call), and, when enabled,
 `WebAnimationContainer` (`WEB_ANIMATION`, one instance per creation or
 modification job) and `WebAnimationRenderContainer` (`WEB_ANIMATION_RENDER`,
 one instance per export). It also binds
-the completion outbox (`COMPLETIONS`, class `CompletionOutbox`) and the four
-Workflows (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`, `PEAKS_WORKFLOW`,
-`AIGC_WORKFLOW`), which keep finished and errored instances for one day. Keep
+the completion outbox (`COMPLETIONS`, class `CompletionOutbox`) and the three
+Workflows (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`, `PEAKS_WORKFLOW`), which
+keep finished and errored instances for one day. Keep
 these bindings and their `exports` aligned with the template in each
 environment.
 The upload path itself keeps nothing between requests: an upload's id and its

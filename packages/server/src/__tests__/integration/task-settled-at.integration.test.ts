@@ -10,7 +10,7 @@
  * cannot read "settled" from the status. `taskService.markFailed(taskId,
  * error, { settles })` writes `result.settledAt` alongside `failed` only when
  * the failure settles, merging it into the existing `tasks.result` so what
- * the run recorded there (`callbackMode`, `outputGrants`, the model) stays.
+ * the run recorded there (the model) stays.
  */
 
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
@@ -26,8 +26,6 @@ const RUN = crypto.randomUUID().slice(0, 8);
 
 const RECORDED = {
   model: "fal-ai/flux/schnell",
-  callbackMode: true,
-  outputGrants: [{ grantId: "grant-1", storageKey: "image/out-1.png" }],
 };
 
 /** The settling-aware form of `markFailed` the design gives the service. */

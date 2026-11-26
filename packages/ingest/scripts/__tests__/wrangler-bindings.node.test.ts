@@ -25,10 +25,9 @@ const NEW_BINDINGS: ReadonlyArray<readonly [string, string]> = [
   ["[[workflows]]", 'binding = "UPLOAD_FINISH_WORKFLOW"'],
   ["[[workflows]]", 'binding = "FETCH_WORKFLOW"'],
   ["[[workflows]]", 'binding = "PEAKS_WORKFLOW"'],
-  ["[[workflows]]", 'binding = "AIGC_WORKFLOW"'],
 ];
 
-/** The template as a copy made before the completion outbox and the four Workflows existed. */
+/** The template as a copy made before the completion outbox and the three Workflows existed. */
 function preWorkflowCopy(): string {
   return NEW_BINDINGS.reduce((text, [header, line]) => withoutTopLevelBlock(text, header, line), TEMPLATE);
 }
@@ -44,7 +43,6 @@ describe("missingBindings", () => {
       "UPLOAD_FINISH_WORKFLOW",
       "FETCH_WORKFLOW",
       "PEAKS_WORKFLOW",
-      "AIGC_WORKFLOW",
     ]);
   });
 

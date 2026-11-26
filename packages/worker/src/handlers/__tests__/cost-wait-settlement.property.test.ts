@@ -9,17 +9,11 @@
  * known and what the lookups found added up and rounded to the cent once; a run that ends on its own is charged, and
  * its history rows and feed row carry the charged amount.
  *
- * The generation runs as an ai_ instance (#1532 design 4.7): its result message, carrying the costs still pending,
- * wakes the pickup that completes it, and the task then looks those costs up through the worker's own cost wait, as
- * every task does.
- *
  * A job that dies after its charge leaves its rows to the billed-redelivery net, which `failed-job-cleanup.test.ts`
  * covers; here the net runs only on a task still unbilled.
  *
  * The task row is a fake that keeps state the way the repository's compare-and-set writes do. No real Redis / DB.
  */
-
-import { createHash } from "node:crypto";
 
 import { vi, describe, it, expect, beforeEach } from "vitest";
 import fc from "fast-check";
@@ -31,8 +25,6 @@ type CrashPoint = "updateCostWait" | "extendHold" | "recordGenerationSuccess" | 
 const h = vi.hoisted(() => {
   const state = {
     row: { status: "running", billedAt: null as Date | null, billedCredits: null as number | null, result: null as Record<string, unknown> | null, durationMs: 4_000 },
-    /** The job's data, as `updateData` leaves it. */
-    data: {} as Record<string, unknown>,
     charges: [] as number[],
     historyCredits: [] as number[],
     feedCredits: [] as number[],
@@ -51,20 +43,14 @@ const h = vi.hoisted(() => {
   return {
     state,
     maybeCrash,
-    resolveRegisteredProjectMedia: vi.fn<(_projectId: string, url: string) => Promise<StoredAsset>>(),
+    runModelTask: vi.fn(),
     lookup: vi.fn(),
+    resolveRegisteredProjectMedia: vi.fn<(_projectId: string, url: string) => Promise<StoredAsset>>(),
   };
 });
 
 vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: async () => 1_800_000_000_000 }));
-vi.mock("@worker/handlers/model-task.js", () => ({ launchSpecFor: vi.fn() }));
-vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
-  createAiInstance: vi.fn(),
-  readAiInstance: vi.fn(async () => {
-    throw new Error("a task waiting on its cost reads no instance");
-  }),
-  terminateAiInstance: vi.fn(),
-}));
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
 vi.mock("@worker/services/project-media.service.js", () => ({ resolveRegisteredProjectMedia: h.resolveRegisteredProjectMedia }));
 vi.mock("@breatic/core", () => ({
   runWithConsent: (_consent: unknown, fn: () => unknown) => fn(),
@@ -73,7 +59,7 @@ vi.mock("@breatic/core", () => ({
   trackServerEvent: vi.fn(),
   projectsRepo: { findOwnerStudioId: vi.fn(async () => undefined) },
   getStreamRedis: vi.fn(() => ({})),
-  getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: 3_000 })),
+  getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000 })),
   getAgentConfig: vi.fn(() => ({})),
   getNodeTaskConfig: () => ({ cost_wait_delay_ms: 1_000, cost_wait_attempts: 3 }),
   projectActivitiesRepo: {
@@ -118,17 +104,8 @@ vi.mock("@breatic/domain", async () => ({
       h.maybeCrash("updateCostWait");
       if (h.state.row.billedAt === null) h.state.row = { ...h.state.row, result };
     }),
-    recordCallbackMode: vi.fn(),
+    clearSending: vi.fn(),
   },
-  upstreamCloneRepo: { recordClone: vi.fn(), retireClone: vi.fn() },
-  openAigcOutputs: vi.fn(),
-  settleMeasuredUpload: vi.fn(async (input: { storageKey: string }) => ({
-    outcome: {
-      status: "registered", assetId: "asset-1", fileUrl: `https://cdn/${input.storageKey}`, kind: "image", coverUrl: null, ownRow: true,
-      width: null, height: null, durationSeconds: null, mimeType: "image/png", sizeBytes: 10,
-    },
-  })),
-  INGEST_SIDE_EFFECT_EVENTS: {},
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: { settleCharge: vi.fn(async () => ({ billed: true, charged: "0", shortfall: "0", studioId: "studio-1", lotIds: [] })), pendingChargeRequestId: vi.fn(async () => "req-1") },
@@ -166,9 +143,7 @@ import { runTask, type TaskJobData } from "@worker/handlers/dispatch.js";
 import { cleanupFailedJobNodes } from "@worker/handlers/failed-job-cleanup.js";
 
 const NOW = 1_700_000_000_000;
-const GRANT = { storageKey: "out.png", contentType: "image/png" };
-/** `ai_` + the first 40 hex characters of SHA-256 over the task id (design 4.6). */
-const AI_ID = `ai_${createHash("sha256").update("task-1", "utf8").digest("hex").slice(0, 40)}`;
+const URL = "https://cdn/out.png";
 const ATTEMPTS = 3;
 const DATA: TaskJobData = {
   taskId: "task-1",
@@ -196,11 +171,9 @@ function jobOf(attemptsMade: number): Job {
     moveToDelayed: async (until: number) => {
       h.state.delayedTo = until;
     },
-    updateData: async (data: Record<string, unknown>) => {
-      h.state.data = data;
-    },
+    updateData: vi.fn(),
     extendLock: async () => 1,
-    data: h.state.data,
+    data: DATA,
   } as unknown as Job;
 }
 
@@ -247,35 +220,28 @@ describe("settling a generation that waited on its cost", () => {
         fc.subarray([...CRASH_POINTS], { maxLength: 2 }),
         fc.option(fc.integer({ min: 0, max: 6 }), { nil: undefined }),
         async (known, answers, crashes, diesAt) => {
-          h.state.row = { status: "running", billedAt: null, billedCredits: null, result: { callbackMode: true, outputGrants: [GRANT] }, durationMs: 4_000 };
+          h.state.row = { status: "running", billedAt: null, billedCredits: null, result: null, durationMs: 4_000 };
           h.state.charges = [];
           h.state.historyCredits = [];
           h.state.feedCredits = [];
           h.state.crashes = new Set(crashes);
           h.state.now = NOW;
           const lookups = answers.map((_, i) => ({ upstream: "fal", predictionId: `p-${i}` }));
-          const result = {
-            kind: "aigc_result",
-            waiter: { queue: "tasks", jobId: "job-1" },
-            objectId: "task-1",
-            source: AI_ID,
-            status: "done",
-            outputs: [{ storageKey: GRANT.storageKey, sha256: "a".repeat(64), sizeBytes: 10, contentType: "image/png" }],
-            costs: known.map((value) => ({ state: "known", usd: value, source: "reported" })),
-            passedOverCosts: [],
-            pending: lookups.map((lookup) => ({ state: "pending", lookup })),
+          h.runModelTask.mockResolvedValue({
+            outputs: [{ kind: "url", url: URL }],
+            costs: [
+              ...known.map((value) => ({ state: "known", usd: value, source: "reported" })),
+              ...lookups.map((lookup) => ({ state: "pending", lookup })),
+            ],
             servedBy: "fal",
-            clones: [],
-            retiredClones: [],
-            warnings: [],
-          };
+            passedOverCosts: [],
+          });
           h.lookup.mockImplementation(async (lookup: { predictionId: string }) => {
             const given = answers[Number(lookup.predictionId.slice(2))]!;
             if (given.kind === "known") return { state: "known", usd: given.usd, source: "billing" };
             if (given.kind === "missing") return { state: "missing", reason: "no billing" };
             return { state: "pending", lookup };
           });
-          h.state.data = { ...DATA, callbackMessage: result };
 
           let attemptsMade = 0;
           let ended: "finished" | "died" = "died";

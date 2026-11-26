@@ -5,9 +5,9 @@
  * Bindings for the #1532 Workflows suites, and an upload whose parts have
  * landed.
  *
- * The four Workflows bindings (design 4.6, 4.11) are stand-ins: up_
- * `UPLOAD_FINISH_WORKFLOW`, ft_ `FETCH_WORKFLOW`, pk_ `PEAKS_WORKFLOW`, ai_
- * `AIGC_WORKFLOW`. Every other binding is the one `vitest.config.ts` declares.
+ * The three Workflows bindings (design 4.6, 4.11) are stand-ins: up_
+ * `UPLOAD_FINISH_WORKFLOW`, ft_ `FETCH_WORKFLOW`, pk_ `PEAKS_WORKFLOW`. Every
+ * other binding is the one `vitest.config.ts` declares.
  */
 
 import { env, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
@@ -20,17 +20,16 @@ import { fakeWorkflow, type FakeWorkflow } from "./fake-workflow.js";
 export const PART_SIZE = 5 * 1024 * 1024;
 const FINAL_PART_SIZE = 1024;
 
-/** Bindings with the four stand-in Workflows and what reached each. */
+/** Bindings with the three stand-in Workflows and what reached each. */
 export interface WorkflowEnv {
   env: Env;
   upload: FakeWorkflow;
   fetch: FakeWorkflow;
   peaks: FakeWorkflow;
-  aigc: FakeWorkflow;
 }
 
 /**
- * The suite's bindings plus four fresh stand-in Workflows.
+ * The suite's bindings plus three fresh stand-in Workflows.
  * @param over - Bindings to replace on top.
  * @returns The bindings and the stand-ins.
  */
@@ -38,16 +37,14 @@ export function workflowEnv(over: Partial<Record<string, unknown>> = {}): Workfl
   const upload = fakeWorkflow();
   const fetch = fakeWorkflow();
   const peaks = fakeWorkflow();
-  const aigc = fakeWorkflow();
   const bound = {
     ...env,
     UPLOAD_FINISH_WORKFLOW: upload.binding,
     FETCH_WORKFLOW: fetch.binding,
     PEAKS_WORKFLOW: peaks.binding,
-    AIGC_WORKFLOW: aigc.binding,
     ...over,
   } as unknown as Env;
-  return { env: bound, upload, fetch, peaks, aigc };
+  return { env: bound, upload, fetch, peaks };
 }
 
 /** One part as the browser hands it back. */

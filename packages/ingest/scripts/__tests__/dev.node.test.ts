@@ -12,8 +12,7 @@
  * A stand-in `wrangler` on `PATH` prints what it was given, so the script runs
  * for real against a minimal `wrangler.toml` in a throwaway directory. The
  * directory also holds the two templates the script checks the local copies
- * against, and a stand-in `cloudflared` that quits at once, so the script
- * starts wrangler without a tunnel on any machine.
+ * against.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -35,9 +34,6 @@ beforeEach(() => {
   writeFileSync(join(dir, ".dev.vars.template"), "INGEST_SHARED_SECRET=\n");
   writeFileSync(join(dir, ".dev.vars"), "INGEST_SHARED_SECRET=test-secret\n");
   mkdirSync(join(dir, "bin"));
-  const cloudflared = join(dir, "bin", "cloudflared");
-  writeFileSync(cloudflared, "#!/bin/sh\nexit 1\n");
-  chmodSync(cloudflared, 0o755);
   const wrangler = join(dir, "bin", "wrangler");
   writeFileSync(wrangler, '#!/bin/sh\necho "X_LOCAL_OBSERVABILITY=${X_LOCAL_OBSERVABILITY-unset}"\nexit 0\n');
   chmodSync(wrangler, 0o755);
@@ -51,7 +47,7 @@ afterEach(() => {
  * Run the dev script in the temp directory and return the switch wrangler saw.
  *
  * @param callerValue - What the caller's environment sets, or undefined for nothing.
- * @returns The line the stand-in wrangler printed, the last one on stdout.
+ * @returns The line the stand-in wrangler printed.
  */
 function switchWranglerSees(callerValue: string | undefined): string {
   const env: NodeJS.ProcessEnv = { ...process.env };
@@ -60,7 +56,7 @@ function switchWranglerSees(callerValue: string | undefined): string {
   env.PATH = [join(dir, "bin"), process.env.PATH ?? ""].join(delimiter);
   const run = spawnSync(process.execPath, [DEV_SCRIPT], { cwd: dir, env, encoding: "utf8" });
   expect(run.status).toBe(0);
-  return run.stdout.trim().split("\n").at(-1) ?? "";
+  return run.stdout.trim();
 }
 
 describe("the tracing switch the ingest dev script passes to wrangler", () => {

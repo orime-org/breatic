@@ -27,7 +27,6 @@ import {
 const INBOX = "0198f0c2-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
 const STORAGE_KEY = "1756555200000_0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e0f.png";
 const TASK_ID = "0198f0c2-aaaa-7c3d-8e4f-5a6b7c8d9e01";
-const AI_SOURCE = "ai_ba7816bf8f01cfea414140de5dae2223b00361a3";
 
 const report = {
   storageKey: STORAGE_KEY,
@@ -43,27 +42,6 @@ const report = {
 
 const queueWaiter = { queue: "tasks", jobId: "42" };
 
-/** An AIGC result body as the ai_ instance writes it (design 4.1, 4.9). */
-function aigcResult(): Record<string, unknown> {
-  return {
-    kind: "aigc_result",
-    waiter: queueWaiter,
-    objectId: TASK_ID,
-    source: AI_SOURCE,
-    status: "done",
-    outputs: [report],
-    costs: [{ state: "known", usd: 0.04, source: "reported" }],
-    passedOverCosts: [],
-    pending: [{ state: "pending", lookup: { upstream: "fal", requestId: "r1" } }],
-    servedBy: "fal",
-    notice: "rig_failed",
-    upstreamMessage: "ok",
-    clones: [{ upstream: "fal", voiceId: "v1" }],
-    retiredClones: [{ upstream: "fal", voiceId: "v0" }],
-    warnings: ["trimmed extra outputs"],
-  };
-}
-
 describe("COMPLETION_KINDS / COMPLETION_STATUSES", () => {
   it("names one kind per source that writes a completion message", () => {
     expect([...COMPLETION_KINDS].sort()).toEqual(
@@ -76,7 +54,6 @@ describe("COMPLETION_KINDS / COMPLETION_STATUSES", () => {
         "upload_finished",
         "upload_media",
         "fetch_finished",
-        "aigc_result",
       ].sort(),
     );
   });
@@ -267,34 +244,6 @@ describe("completionMessageSchema: upload and fetch kinds", () => {
   });
 });
 
-describe("completionMessageSchema: AIGC kinds", () => {
-  it("carries every provider field of a result message through unchanged", () => {
-    const body = aigcResult();
-    expect(completionMessageSchema.parse(body)).toMatchObject({
-      outputs: [{ storageKey: STORAGE_KEY }],
-      costs: body.costs,
-      passedOverCosts: [],
-      pending: body.pending,
-      servedBy: "fal",
-      notice: "rig_failed",
-      upstreamMessage: "ok",
-      clones: body.clones,
-      retiredClones: body.retiredClones,
-      warnings: body.warnings,
-    });
-  });
-
-  it("rejects a result message with no waiter, since every AIGC task waits on its queue job", () => {
-    const { waiter: _dropped, ...body } = aigcResult();
-    expect(completionMessageSchema.safeParse(body).success).toBe(false);
-  });
-
-  it("reads no cost message: costs are looked up by the worker service, never on Cloudflare", () => {
-    const body = { ...aigcResult(), kind: "aigc_cost", lookedUpCosts: [{ state: "known", usd: 0.02, source: "billing" }] };
-    expect(completionMessageSchema.safeParse(body).success).toBe(false);
-  });
-});
-
 describe("completionPullRequestSchema", () => {
   const pull = { outbox: "completions", batch_size: 10, visibility_timeout_ms: 60_000, wait_ms: 20_000 };
 
@@ -331,7 +280,7 @@ describe("completionPullResponseSchema", () => {
   it("reads leased messages with their lease id and attempts", () => {
     const answer = {
       messages: [
-        { lease_id: "l-1", id: "7", timestamp_ms: 1_763_500_000_000, attempts: 2, body: aigcResult() },
+        { lease_id: "l-1", id: "7", timestamp_ms: 1_763_500_000_000, attempts: 2, body: { kind: "mini_tool", waiter: queueWaiter, objectId: TASK_ID, source: "do:abc", status: "done" } },
       ],
     };
     expect(completionPullResponseSchema.parse(answer)).toEqual(answer);

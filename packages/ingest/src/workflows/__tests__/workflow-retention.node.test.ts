@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The four Workflows and their retention in `wrangler.toml.template` (#1532
+ * The three Workflows and their retention in `wrangler.toml.template` (#1532
  * design 4.1, 4.6, 4.11, item 11).
  *
  * Instances are never deleted during a task: each Workflow's
  * `default_retention` keeps successful (and terminated) and errored instances
  * for one day, far past the two-hour task cap, so within a task the same id
- * always gets 10405 and the platform clears the params (the sealed key among
- * them) after a day. Wrangler does not inherit `[[workflows]]` into
+ * always gets 10405 and the platform clears the params after a day. Wrangler does not inherit `[[workflows]]` into
  * `[env.production]`, so each one is written there again.
  *
  * The template is committed, unlike `wrangler.toml`; it is what every local
@@ -25,12 +24,11 @@ const TEMPLATE = readFileSync(
   "utf8",
 );
 
-/** The four bindings and the class each runs (design 4.6, 4.9). */
+/** The three bindings and the class each runs (design 4.6). */
 const WORKFLOWS: Record<string, string> = {
   UPLOAD_FINISH_WORKFLOW: "UploadFinishWorkflow",
   FETCH_WORKFLOW: "FetchWorkflow",
   PEAKS_WORKFLOW: "PeaksWorkflow",
-  AIGC_WORKFLOW: "AigcWorkflow",
 };
 
 /** One `[[workflows]]` entry as written. */
@@ -92,14 +90,14 @@ function isOneDay(value: string | undefined): boolean {
 }
 
 describe.each(["workflows", "env.production.workflows"])("[[%s]] in wrangler.toml.template", (scope) => {
-  it("binds the four Workflows to their classes", () => {
+  it("binds the three Workflows to their classes", () => {
     const bound = Object.fromEntries(entries(scope).map((e) => [e.binding, e.class_name]));
     expect(bound).toEqual(WORKFLOWS);
   });
 
   it("keeps successful and errored instances for one day", () => {
     const kept = entries(scope);
-    expect(kept).toHaveLength(4);
+    expect(kept).toHaveLength(3);
     for (const entry of kept) {
       expect(isOneDay(entry.success_retention), `${entry.binding} success_retention`).toBe(true);
       expect(isOneDay(entry.error_retention), `${entry.binding} error_retention`).toBe(true);

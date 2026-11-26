@@ -367,10 +367,6 @@ export const coreConfigSchema = z.object({
   // through `wrangler secret put` (`.dev.vars` locally); both sides
   // read it from their own runtime's injection point.
   INGEST_SHARED_SECRET: z.string().default(""),
-  // The key the worker service seals a run's model keys with before handing
-  // them to the ingest Worker (#1532), which holds the same value through
-  // `wrangler secret put PROVIDER_KEY_SEAL_SECRET` (`.dev.vars` locally).
-  PROVIDER_KEY_SEAL_SECRET: z.string().default(""),
   // Where a Timeline web-animation preview is read (inner#1711): the ingest
   // Worker's signed `/web-animation/<token>/index.html` route, on a host of its
   // own in production so the sandboxed page shares no origin with the app.

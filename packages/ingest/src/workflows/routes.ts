@@ -10,7 +10,6 @@
  * | `GET /workflows/{id}` | the instance's status, with its output once complete; 404 when it does not exist or is past retention |
  * | `POST /workflows/{id}/terminate` | terminate it; an instance that already ended or never existed answers 200 |
  * | `POST /workflows/ft` | create the ft_ instance for a link under an upload ticket |
- * | `POST /workflows/ai` | create the ai_ instance for a task; its id comes from the task id |
  *
  * The id names its Workflow by its prefix, and is computed from the work's
  * key, so the routes keep no state. Nothing restarts an instance: an errored
@@ -28,12 +27,11 @@ import type { Env } from "@ingest/index.js";
 import { fromOurBackend } from "@ingest/backend-secret.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { createInstance, ENDED, notFound } from "@ingest/workflows/steps.js";
-import type { AigcParams } from "@ingest/workflows/aigc-workflow.js";
 
 /** `/workflows/{id}`. */
-export const WORKFLOW_STATUS_PATH = /^\/workflows\/((?:ai|up|ft|pk)_[0-9a-f]{40})$/;
+export const WORKFLOW_STATUS_PATH = /^\/workflows\/((?:up|ft|pk)_[0-9a-f]{40})$/;
 /** `/workflows/{id}/terminate`. */
-export const WORKFLOW_TERMINATE_PATH = /^\/workflows\/((?:ai|up|ft|pk)_[0-9a-f]{40})\/terminate$/;
+export const WORKFLOW_TERMINATE_PATH = /^\/workflows\/((?:up|ft|pk)_[0-9a-f]{40})\/terminate$/;
 
 /** An instance as the routes use it. */
 interface InstanceHandle {
@@ -59,7 +57,6 @@ function workflowFor(env: Env, id: string): WorkflowHandle {
     up: env.UPLOAD_FINISH_WORKFLOW,
     ft: env.FETCH_WORKFLOW,
     pk: env.PEAKS_WORKFLOW,
-    ai: env.AIGC_WORKFLOW,
   };
   return bindings[prefix] as WorkflowHandle;
 }
@@ -194,50 +191,6 @@ export async function startFetchInstance(
     await createInstance(env.FETCH_WORKFLOW, instanceId, params);
   } catch (err) {
     return createRefused(err, { storageKey, instanceId });
-  }
-  return Response.json({ instanceId }, { status: 202 });
-}
-
-/**
- * `POST /workflows/ai`: create the ai_ instance for a task (design 4.7). The
- * id is computed from the task id, so a task run again meets its first
- * instance (10405) and never starts a second paid generation.
- * @param request - Our worker service's request.
- * @param env - The bindings.
- * @returns 202 `{instanceId}`, 400 for a bad body, 401, or 429/503 when the
- *   platform refused the create.
- */
-export async function startAigcInstance(request: Request, env: Env): Promise<Response> {
-  if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
-  const body = (await request.json<Record<string, unknown>>().catch(() => null)) ?? {};
-  const { taskId, waiter, spec, sealedKeys, grants, deadlineAt, retentionMs } = body;
-  const readWaiter = completionWaiterSchema.safeParse(waiter);
-  if (
-    typeof taskId !== "string" ||
-    taskId === "" ||
-    !readWaiter.success ||
-    typeof sealedKeys !== "string" ||
-    !Array.isArray(grants) ||
-    typeof deadlineAt !== "number" ||
-    spec === undefined
-  ) {
-    return new Response("Not an AIGC run", { status: 400 });
-  }
-  const instanceId = await workflowInstanceId("ai", taskId);
-  const params: AigcParams = {
-    taskId,
-    waiter: readWaiter.data,
-    spec,
-    sealedKeys,
-    grants: grants as AigcParams["grants"],
-    deadlineAt,
-    requestOrigin: new URL(request.url).origin,
-    ...(typeof retentionMs === "number" && { retentionMs }),
-  };
-  try {
-    await createInstance(env.AIGC_WORKFLOW, instanceId, params);
-  } catch (err) {
-    return createRefused(err, { taskId, instanceId });
   }
   return Response.json({ instanceId }, { status: 202 });
 }

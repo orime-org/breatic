@@ -6,7 +6,7 @@
  * F9, F10).
  *
  * All take the shared secret. The instance id names its Workflow by its
- * prefix (`up_`, `ft_`, `pk_`, `ai_`), so one set of routes serves the four:
+ * prefix (`up_`, `ft_`, `pk_`), so one set of routes serves the three:
  * - status `GET /workflows/{instanceId}`: Workflows `status()`, with `output`
  *   only when complete; 404 when the instance does not exist or is past
  *   retention;
@@ -34,7 +34,7 @@ let seq = 0;
 
 /**
  * A fresh instance id with this prefix.
- * @param prefix - `up`, `ft` or `ai`.
+ * @param prefix - `up`, `ft` or `pk`.
  * @returns The id.
  */
 async function freshId(prefix: string): Promise<string> {
@@ -319,10 +319,10 @@ describe("what this change removes", () => {
     expect(response.status).toBe(404);
   });
 
-  it.each(["up", "ft", "ai"])("answers no restart route: an errored %s_ instance is not restarted", async (prefix) => {
+  it.each(["up", "ft", "pk"])("answers no restart route: an errored %s_ instance is not restarted", async (prefix) => {
     const wf = workflowEnv();
     const id = await freshId(prefix);
-    const binding = { up: wf.upload, ft: wf.fetch, ai: wf.aigc }[prefix as "up" | "ft" | "ai"];
+    const binding = { up: wf.upload, ft: wf.fetch, pk: wf.peaks }[prefix as "up" | "ft" | "pk"];
     const instance = binding.seed(id, { status: "errored" });
 
     const response = await act(wf.env, id, "restart");
@@ -363,7 +363,7 @@ describe("a lookup the platform could not answer", () => {
 });
 
 describe("required configuration", () => {
-  it.each(["UPLOAD_FINISH_WORKFLOW", "FETCH_WORKFLOW", "PEAKS_WORKFLOW", "AIGC_WORKFLOW"])(
+  it.each(["UPLOAD_FINISH_WORKFLOW", "FETCH_WORKFLOW", "PEAKS_WORKFLOW"])(
     "answers 500 naming %s when its binding is missing",
     async (name) => {
       const wf = workflowEnv({ [name]: undefined });

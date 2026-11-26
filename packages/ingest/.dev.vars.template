@@ -12,14 +12,6 @@
 # Generate one with `openssl rand -hex 32`.
 INGEST_SHARED_SECRET=
 
-# The same string as PROVIDER_KEY_SEAL_SECRET in the repo-root `.env`. Our
-# worker service seals the provider keys each AIGC run needs with it, and this
-# Worker opens them in memory only; no provider key is configured here. On a
-# deployment:
-# `wrangler secret put PROVIDER_KEY_SEAL_SECRET --env production`.
-# Generate one with `openssl rand -hex 32`.
-PROVIDER_KEY_SEAL_SECRET=
-
 # Optional: the private half (PKCS#8 PEM) of the key pair web-animation runs
 # need. The Worker holds no model key: our worker sends each run's keys sealed
 # to the public half (INGEST_KEY_SEAL_PUBLIC_KEY in the repo-root `.env`), and

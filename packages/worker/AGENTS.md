@@ -6,7 +6,7 @@ Before changing any step of how a task runs in `handlers/dispatch.ts`, read the 
 
 ### No throw after the vendor has returned
 
-**Once the "vendor has returned" fact is written for a task, any later failure marks the task failed and returns; it never throws.** A throw makes BullMQ rerun the whole task, which calls the vendor again and pays for the same result twice. Before that fact is written, a thrown error is the retry path, and a rerun submits nothing twice: a container job resubmits under the id kept on its `container_job` step. A model run never writes that fact and never reruns its vendor calls: its `ai_` instance id is computed from the task id, the task row records only `callbackMode` and the output grants (`taskRepo.recordCallbackMode`) before the instance starts, and every later pickup reads that instance's result message or status; an errored instance is settled as failed, never restarted.
+**Once the "vendor has returned" fact is written for a task, any later failure marks the task failed and returns; it never throws.** A throw makes BullMQ rerun the whole task, which calls the vendor again and pays for the same result twice. Before that fact is written, a thrown error is the retry path and a rerun resumes from the provider ticket stored on the task row (a task from before provider, from `task_upstream_steps`) without resubmitting.
 
 Check: does this failure fall before or after the vendor-returned fact is written?
 
@@ -24,4 +24,4 @@ Check: does this failure fall before or after the vendor-returned fact is writte
 
 ### Model runs go through provider
 
-**Every model run (a canvas generation or a model mini-tool) is one `ai_` Workflows instance on the ingest Worker, started from provider's launch spec with each candidate upstream's key sealed (`handlers/model-task.ts`, `handlers/aigc/ai-instance.ts`, `handlers/provider-keys.ts`); the worker sends our params by our names, and only each upstream's binding in `config/provider/media/` names its fields.** A second mapping in the worker would drift from the bindings, and a call the worker made itself would bypass provider's routing and cost readers. `handlers/media-run.ts` runs provider's tickets in this process only for the `voice-samples.ts` maintenance entry.
+**Every model run is a `@breatic/provider` ticket the worker stores on the task row and hands back on each pickup (`handlers/media-run.ts`); the worker sends our params by our names, and only each upstream's binding in `config/provider/media/` names its fields.** A second mapping in the worker would drift from the bindings, and a call the worker made itself would bypass provider's routing and cost readers. Once the vendor-returned fact is written, a run's outputs are stored by `ft_` (a link) and `up_` (bytes) instances on the ingest Worker, and the task sleeps until their completion messages arrive.

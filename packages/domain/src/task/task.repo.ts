@@ -220,7 +220,7 @@ export async function updateTaskStatus(
     completedAt: now,
   };
   if (options?.result !== undefined) updates.result = options.result;
-  // Merged, so what the run recorded on the result (outputGrants, the model) stays.
+  // Merged, so what the run recorded on the result (the model) stays.
   else if (options?.settles === true) {
     updates.result = sql`coalesce(${tasks.result}, '{}'::jsonb) || jsonb_build_object('settledAt', ${now.toISOString()}::text)`;
   }
@@ -230,23 +230,6 @@ export async function updateTaskStatus(
 
   const rows = await db.update(tasks).set(updates).where(and(eq(tasks.id, id), notWaitingOnCost())).returning({ id: tasks.id });
   return rows.length > 0;
-}
-
-/**
- * Record that a model run went to Cloudflare (#1532 design 4.7): `callbackMode` and the output grants it opened, in
- * one write merged into the task's result, before its ai_ instance starts. "Holds callbackMode" is "its grants are
- * open".
- * @param id - The task.
- * @param outputGrants - One grant per output, in output order.
- */
-export async function recordCallbackMode(id: string, outputGrants: readonly unknown[]): Promise<void> {
-  await db
-    .update(tasks)
-    .set({
-      result: sql`coalesce(${tasks.result}, '{}'::jsonb) || ${JSON.stringify({ callbackMode: true, outputGrants })}::jsonb`,
-      updatedAt: new Date(),
-    })
-    .where(eq(tasks.id, id));
 }
 
 /**

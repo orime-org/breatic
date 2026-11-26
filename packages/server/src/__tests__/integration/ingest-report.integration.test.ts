@@ -2629,8 +2629,8 @@ describe("POST /assets/uploads/:uploadId/complete", () => {
  *
  * The browser's lane registers through an endpoint, so the cases above drive
  * it over HTTP. A generation has no endpoint: our worker opens its output
- * grants before its ai_ instance starts, and registers what the instance
- * stored from the instance's result message, in its own process. The point
+ * grants once the vendor has returned, and registers what was stored from the
+ * storing instance's completion message, in its own process. The point
  * here is that this really is the same ledger code — that a generation's own
  * output lands in `studio_assets` under the hash the Worker measured, against
  * the studio the grant names.
