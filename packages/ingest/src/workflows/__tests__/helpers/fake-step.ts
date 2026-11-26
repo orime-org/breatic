@@ -11,10 +11,13 @@
  * names, in which order, what each returns and what it writes — so the body is
  * called with this object in place of the platform's.
  *
- * It keeps the two platform rules the design leans on:
+ * It keeps the platform rules the design leans on:
  * - a step that throws is retried up to `config.retries.limit` times, five
  *   when no config is given (the platform default);
- * - a `NonRetryableError` is never retried.
+ * - a `NonRetryableError` is never retried;
+ * - on a replay, a step that already succeeded hands back its stored result
+ *   without running again (`new FakeStep(earlier.succeeded(...))`), while code
+ *   outside steps runs again.
  */
 
 import type { WorkflowEvent } from "cloudflare:workers";
@@ -47,6 +50,27 @@ export class FakeStep {
   readonly calls: StepCall[] = [];
   /** Every step's result, in the order the steps succeeded: what the engine would persist. */
   readonly results: unknown[] = [];
+  /** Each succeeded step's result by name. */
+  private readonly byName = new Map<string, unknown>();
+
+  /**
+   * A step API, replaying a run whose given steps already succeeded.
+   * @param stored - The results the engine persisted, by step name.
+   */
+  constructor(private readonly stored: ReadonlyMap<string, unknown> = new Map()) {}
+
+  /**
+   * The stored results of the named steps, for a replay of this run.
+   * @param names - The steps that succeeded before the replay.
+   * @returns Their results, by name.
+   * @throws {Error} When a named step never succeeded.
+   */
+  succeeded(...names: string[]): Map<string, unknown> {
+    return new Map(names.map((name) => {
+      if (!this.byName.has(name)) throw new Error(`step ${name} never succeeded`);
+      return [name, this.byName.get(name)];
+    }));
+  }
 
   /**
    * Run one step.
@@ -65,6 +89,7 @@ export class FakeStep {
     const callback = typeof configOrCallback === "function" ? configOrCallback : maybeCallback;
     const config = typeof configOrCallback === "function" ? undefined : configOrCallback;
     if (callback === undefined) throw new Error(`step ${name} has no callback`);
+    if (this.stored.has(name)) return this.stored.get(name) as T;
     const call: StepCall = { name, config, attempts: 0, thrown: [] };
     this.calls.push(call);
     const limit = config?.retries?.limit ?? DEFAULT_RETRY_LIMIT;
@@ -73,6 +98,7 @@ export class FakeStep {
       try {
         const value = await callback({ attempt });
         this.results.push(value);
+        this.byName.set(name, value);
         return value;
       } catch (err) {
         call.thrown.push(err);

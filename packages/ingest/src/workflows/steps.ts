@@ -68,6 +68,20 @@ export function conclusionOf(err: unknown, fallback: string): { status: "refused
 }
 
 /**
+ * A deadline the given budget from now, fixed in a step of its own. Code
+ * outside a step runs again on every replay, where the clock has moved on, so
+ * a deadline read there would move out with each replay; the engine stores
+ * this step's result and a replay reads it back.
+ * @param step - The run's step API.
+ * @param name - The step's name.
+ * @param budgetMs - The budget, in ms.
+ * @returns The deadline, in epoch ms.
+ */
+export function deadlineStep(step: WorkflowStep, name: string, budgetMs: number): Promise<number> {
+  return step.do(name, async () => Date.now() + budgetMs);
+}
+
+/**
  * How long a step may run: what is left until the deadline it serves.
  * @param deadlineAt - The deadline, in epoch ms.
  * @returns The timeout in ms, at least one second.

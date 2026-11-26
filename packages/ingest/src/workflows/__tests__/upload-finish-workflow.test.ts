@@ -257,7 +257,7 @@ describe("an avatar or cover (deferMediaRead)", () => {
       step as never,
     );
 
-    expect(step.names()).toEqual(["finish", "announce", "media-read", "announce-2"]);
+    expect(step.names()).toEqual(["finish", "announce", "media-read-deadline", "media-read", "announce-2"]);
     expect(messages().map((m) => m.body.kind)).toEqual(["upload_finished", "upload_media"]);
     expect(messages()[1]?.body).toMatchObject({
       kind: "upload_media",
@@ -336,6 +336,31 @@ describe("the deferred media read's deadline", () => {
     expect(step.names()).toContain("media-read");
     expect(run.asked?.deadlineAt).toBeGreaterThanOrEqual(before + BUDGET_MS - SLACK_MS);
     expect(step.call("media-read")?.config?.timeout).toBeGreaterThanOrEqual(BUDGET_MS - SLACK_MS);
+  });
+
+  // Code outside a step runs again on every replay, so a deadline read off the clock there would move out each time.
+  it("keeps the first run's media-read deadline when the engine replays the instance before the read finished", async () => {
+    const wf = workflowEnv({ MEDIA: containerAnswering(STILL, null, PREVIEW_BYTES).media });
+    const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
+    const params: UploadFinishParams = { ...paramsFor(held, { deferMediaRead: true }), budgetMs: BUDGET_MS };
+    const instanceId = await expectedInstanceId("up", held.storageKey);
+    const started = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(started);
+    try {
+      const first = new FakeStep();
+      await runUploadFinish(wf.env, eventFor(params, instanceId), first as never);
+
+      // An hour later the engine replays it: everything before the read is stored, the read runs again.
+      clock.mockReturnValue(started + 3_600_000);
+      const run = containerAnswering(STILL, null, PREVIEW_BYTES);
+      const replay = new FakeStep(first.succeeded(...first.names().slice(0, first.names().indexOf("media-read"))));
+      await runUploadFinish(workflowEnv({ MEDIA: run.media }).env, eventFor(params, instanceId), replay as never);
+
+      expect(run.asked?.deadlineAt).toBe(started + BUDGET_MS);
+      expect(replay.call("media-read")?.config?.timeout).toBe(BUDGET_MS - 3_600_000);
+    } finally {
+      clock.mockRestore();
+    }
   });
 });
 

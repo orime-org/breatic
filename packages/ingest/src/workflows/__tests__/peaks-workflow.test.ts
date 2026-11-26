@@ -10,7 +10,8 @@
  * (`STEP_RETRIES`). No task row stands behind it, so it is held to its own
  * deadline: the moment the step starts plus the two-hour budget (inner#1367,
  * main's `budgetDeadlineFrom` in the audio-peaks handler), not the deadline of
- * whoever started it. Then step `announce` writes a "peaks ready" message
+ * whoever started it, fixed in step `deadline` so a replay keeps it. Then
+ * step `announce` writes a "peaks ready" message
  * with no waiter under instance id + kind, for both new and standing peaks; a
  * read that still fails after its tries writes nothing. It replaces the
  * audio-peaks queue (design item 16).
@@ -73,7 +74,7 @@ describe("reading an audio object's peaks", () => {
 
     await runPeaks(wf.env, eventFor(paramsFor(storageKey), await expectedInstanceId("pk", storageKey)), step as never);
 
-    expect(step.names()).toEqual(["peaks", "announce"]);
+    expect(step.names()).toEqual(["deadline", "peaks", "announce"]);
     expect(STEP_RETRIES).toEqual({ limit: 2, delay: "5 seconds", backoff: "exponential" });
     expect(step.call("peaks")?.config?.retries).toEqual(STEP_RETRIES);
     expect(run.asked).toMatchObject({ wantPeaks: true });
@@ -128,7 +129,7 @@ describe("announcing the peaks", () => {
 
     await runPeaks(wf.env, eventFor(paramsFor(storageKey), instanceId), step as never);
 
-    expect(step.names()).toEqual(["peaks", "announce"]);
+    expect(step.names()).toEqual(["deadline", "peaks", "announce"]);
     expect(step.call("announce")?.config?.retries).toEqual(STEP_RETRIES);
     expect(messages()).toHaveLength(1);
     expect(messages()[0]?.dedupeKey).toBe(`${instanceId}:peaks_ready`);
@@ -151,7 +152,7 @@ describe("announcing the peaks", () => {
     await runPeaks(wf.env, eventFor(paramsFor(storageKey), instanceId), step as never);
 
     expect(run.asked).toBeNull();
-    expect(step.names()).toEqual(["peaks", "announce"]);
+    expect(step.names()).toEqual(["deadline", "peaks", "announce"]);
     expect(messages().map((m) => m.body)).toEqual([
       { kind: "peaks_ready", objectId: storageKey, source: instanceId, status: "done" },
     ]);
@@ -191,5 +192,30 @@ describe("the peaks step's deadline", () => {
 
     expect(run.asked?.deadlineAt).toBeGreaterThanOrEqual(before + BUDGET_MS - SLACK_MS);
     expect(step.call("peaks")?.config?.timeout).toBeGreaterThanOrEqual(BUDGET_MS - SLACK_MS);
+  });
+
+  // Code outside a step runs again on every replay, so a deadline read off the clock there would move out each time.
+  it("keeps the first run's deadline when the engine replays the instance before the read finished", async () => {
+    const storageKey = await storedSong();
+    const params = { ...paramsFor(storageKey), budgetMs: BUDGET_MS };
+    const instanceId = await expectedInstanceId("pk", storageKey);
+    const started = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(started);
+    try {
+      const first = new FakeStep();
+      await runPeaks(workflowEnv({ MEDIA: containerAnswering(SONG, null, null, PEAKS_BYTES).media }).env, eventFor(params, instanceId), first as never);
+      await env.BUCKET.delete(peaksKeyFor(storageKey));
+
+      // An hour later the engine replays it: everything before the read is stored, the read runs again.
+      clock.mockReturnValue(started + 3_600_000);
+      const run = containerAnswering(SONG, null, null, PEAKS_BYTES);
+      const replay = new FakeStep(first.succeeded(...first.names().slice(0, first.names().indexOf("peaks"))));
+      await runPeaks(workflowEnv({ MEDIA: run.media }).env, eventFor(params, instanceId), replay as never);
+
+      expect(run.asked?.deadlineAt).toBe(started + BUDGET_MS);
+      expect(replay.call("peaks")?.config?.timeout).toBe(BUDGET_MS - 3_600_000);
+    } finally {
+      clock.mockRestore();
+    }
   });
 });

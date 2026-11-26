@@ -24,6 +24,7 @@ import type { RecordedPart } from "@ingest/stored-object.js";
 import {
   announceStep,
   conclusionOf,
+  deadlineStep,
   failedError,
   isAudio,
   refusedError,
@@ -119,7 +120,7 @@ export async function runUploadFinish(
   let last = first;
   if (params.deferMediaRead) {
     try {
-      const deadlineAt = Date.now() + params.budgetMs;
+      const deadlineAt = await deadlineStep(step, "media-read-deadline", params.budgetMs);
       const read = await step.do("media-read", { retries: STEP_RETRIES, timeout: untilDeadline(deadlineAt) }, async () =>
         readDeferredMedia(env, { storageKey: params.storageKey, contentType: report.contentType, deadlineAt }),
       );
