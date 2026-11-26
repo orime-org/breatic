@@ -692,7 +692,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     const done = carried(ticket);
     if (done.urls === undefined || done.urls.length === 0) return failed(ticket, new Error("The run produced no output"), extra.warnings);
     const costs = [...ticket.costs];
-    const warnings = [...(extra.warnings ?? [])];
+    // Every caller of finish hands its warnings, an empty list when it has none.
+    const warnings = [.../* v8 ignore next -- @preserve */ (extra.warnings ?? [])];
     const up = reach(ticket.upstream, bounds.keys);
     // Outside the cap, as the worker read it: a run that finished must not queue behind new submits. The reads share
     // one side request's bounds, so a hung billing endpoint holds the outputs for SIDE_REQUEST_MS at most.
@@ -1046,7 +1047,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         // Accepted and billed: an answer without a prediction id leaves nothing to look its cost up by.
         const accepted: Ticket = answer.predictionId === undefined
           ? { ...ticket, accepted: true, costs: [...ticket.costs, paidInRun(ticket, "media")({ state: "missing", reason: `${ticket.upstream} finished the ${at.step.kind} step at once with no prediction id to bill` })] }
-          : { ...ticket, accepted: true, steps: ticket.steps.map((s, i) => (i === at.index ? { ...s, predictionId: answer.predictionId!, ...(answer.handle === undefined ? {} : { handle: answer.handle }) } : s)) };
+          // No adapter finishes a submit at once with a handle: only fal hands one back, and its outputs always come later.
+          : { ...ticket, accepted: true, steps: ticket.steps.map((s, i) => (i === at.index ? { ...s, predictionId: answer.predictionId!, ...(answer.handle === undefined ? {} : /* v8 ignore next -- @preserve */ { handle: answer.handle }) } : s)) };
         let output: StepOutput;
         try {
           output = outputOf(ticket, at.step, answer.outputs, answer.predictionId);
