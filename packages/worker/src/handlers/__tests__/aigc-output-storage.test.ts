@@ -373,8 +373,8 @@ const ingest = {
   ft: "ok" as "ok" | "unavailable",
   open: "ok" as "ok" | "hang",
   parts: "ok" as "ok" | "unavailable",
-  /** What the status route answers for an instance that was created. */
-  status: "running" as "running" | "errored",
+  /** What the status route answers for an instance that was created; a complete one answers its message. */
+  status: "running" as "running" | "errored" | "complete",
 };
 
 /**
@@ -435,7 +435,8 @@ async function ingestDouble(input: string | URL | Request, init: RequestInit = {
   const instance = /^\/workflows\/((?:ft|up)_[0-9a-f]+)$/.exec(url.pathname);
   if (method === "GET" && instance !== null) {
     for (const [key, made] of ingest.created) {
-      if ((await workflowInstanceId(made.prefix, key)) === instance[1]) return json({ status: ingest.status });
+      if ((await workflowInstanceId(made.prefix, key)) !== instance[1]) continue;
+      return json({ status: ingest.status, ...(ingest.status === "complete" && { output: await messageOf(key) }) });
     }
     return new Response("not found", { status: 404 });
   }
@@ -491,15 +492,15 @@ async function pickup(job: Job = jobOf()): Promise<Pickup> {
 }
 
 /**
- * Route the message an output's instance writes, as the pull loop does.
+ * The message an output's instance writes.
  * @param storageKey - The grant the instance stored into.
  * @param outcome - Stored, or refused with a reason.
- * @returns The router's decision.
+ * @returns The message.
  */
-async function messageFor(storageKey: string, outcome: "done" | "refused" = "done"): Promise<unknown> {
+async function messageOf(storageKey: string, outcome: "done" | "refused" = "done"): Promise<Record<string, unknown>> {
   const made = ingest.created.get(storageKey);
   if (made === undefined) throw new Error(`no instance was created for ${storageKey}`);
-  const message = {
+  return {
     kind: made.prefix === "ft" ? "fetch_finished" : "upload_finished",
     objectId: storageKey,
     source: await workflowInstanceId(made.prefix, storageKey),
@@ -511,6 +512,16 @@ async function messageFor(storageKey: string, outcome: "done" | "refused" = "don
         }
       : { status: "refused", reason: "unsupported_type" }),
   };
+}
+
+/**
+ * Route the message an output's instance writes, as the pull loop does.
+ * @param storageKey - The grant the instance stored into.
+ * @param outcome - Stored, or refused with a reason.
+ * @returns The router's decision.
+ */
+async function messageFor(storageKey: string, outcome: "done" | "refused" = "done"): Promise<unknown> {
+  const message = await messageOf(storageKey, outcome);
   return routeCompletion(message, { getJob: async () => ({ getState: async () => "delayed", promote: h.promote }) });
 }
 
@@ -823,9 +834,11 @@ describe("each pickup after the outputs were handed over", () => {
     expect(h.runModelTask).toHaveBeenCalledOnce();
   });
 
-  it("creates the ft_ instance again under the same key on a pickup that finds its grant unregistered, and sleeps again", async () => {
+  // Design F9: a later pickup reads the instance first; one the Worker no longer holds is created again.
+  it("creates the ft_ instance again under the same key on a pickup whose read finds none, and sleeps again", async () => {
     await pickup();
     const [key] = grantKeys();
+    ingest.created.clear();
 
     const result = await pickup();
 
@@ -836,6 +849,68 @@ describe("each pickup after the outputs were handed over", () => {
     expect(result).toEqual({ slept: DEADLINE - LEAD });
     expect(h.runModelTask).toHaveBeenCalledOnce();
     expect(h.world.log).not.toContain("markCompletedAndBill");
+  });
+
+  // Design F9: a running instance is the output on its way; creating it again could only fail, and a failure after
+  // the transport's three sends would void a healthy output.
+  it("reads a running ft_ instance on a later pickup and keeps waiting, creating nothing however the create would answer", async () => {
+    await pickup();
+    const [key] = grantKeys();
+    ingest.ft = "unavailable";
+
+    const result = await pickup();
+
+    expect(ingest.asked.filter((a) => a.method === "POST" && a.path === "/workflows/ft")).toHaveLength(1);
+    expect(h.world.grants.get(key!)!.voidedAt).toBeNull();
+    expect(h.world.row.status).toBe("running");
+    expect(result).toEqual({ slept: DEADLINE - LEAD });
+  });
+
+  it("voids the grant when the ft_ instance the read found missing cannot be created again", async () => {
+    await pickup();
+    const [key] = grantKeys();
+    ingest.created.clear();
+    ingest.ft = "unavailable";
+
+    const result = await pickup();
+
+    expect("returned" in result && result.returned).toMatchObject({ failed: true });
+    expect(h.world.grants.get(key!)!.voidedAt).not.toBeNull();
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+  });
+
+  // Design F3: the instance finished but its message was not registered yet; reading it at the deadline registers it.
+  it("registers an output whose instance completed when read at the deadline, then bills and delivers", async () => {
+    await pickup();
+    const [key] = grantKeys();
+    ingest.status = "complete";
+    vi.spyOn(Date, "now").mockReturnValue(DEADLINE);
+
+    const result = await pickup();
+
+    expect("returned" in result && result.returned).not.toMatchObject({ failed: true });
+    expect(h.world.grants.get(key!)!.consumedAt).not.toBeNull();
+    expect(h.world.log.filter((entry) => entry === "markCompletedAndBill")).toHaveLength(1);
+    expect(h.world.requests).toEqual([{ id: "req-1", amount: 2, settled: true }]);
+    expect(h.settleTaskForNode).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      expect.objectContaining({ outcome: "done", result: expect.objectContaining({ content: `${OURS}${key}` }) }),
+    );
+    expect(ingest.asked.filter((a) => a.method === "POST" && a.path === "/workflows/ft")).toHaveLength(1);
+  });
+
+  it("voids an output whose instance still runs at the deadline, failing the task with no charge", async () => {
+    await pickup();
+    const [key] = grantKeys();
+    vi.spyOn(Date, "now").mockReturnValue(DEADLINE);
+
+    const result = await pickup();
+
+    expect("returned" in result && result.returned).toMatchObject({ failed: true });
+    expect(h.world.grants.get(key!)!.voidedAt).not.toBeNull();
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+    expect(ingest.asked.filter((a) => a.method === "POST" && a.path === "/workflows/ft")).toHaveLength(1);
   });
 
   // Design 4.7 and F9: at the final check an unregistered grant's instance is read, and one that errored is never

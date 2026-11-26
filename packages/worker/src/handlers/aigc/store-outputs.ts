@@ -6,15 +6,16 @@
  *
  * Once the vendor has returned, each output the task writes gets an upload grant (`result.outputGrants`, in output
  * order): a link output is pulled by an ft_ instance, inline bytes are written into the grant and finished by an up_
- * instance, both naming the generation job as their waiter; an output already in our storage needs no grant. Every
- * pickup reads the grants: all registered → the outputs are stored; one voided → the task fails in Stage 2; any still
- * pending → an unregistered link's ft_ is created again under the same key, inline bytes whose up_ was never created
- * are lost with the process and their grant is voided, and the job sleeps until its final check. At the final check
- * each pending grant's instance is read: errored voids it, complete registers it. At the deadline every pending grant
- * is voided.
+ * instance, both naming the generation job as their waiter; an output already in our storage needs no grant. The
+ * pickup that opens the grants creates the instances. Every later pickup reads the grants: all registered → the
+ * outputs are stored; one voided → the task fails in Stage 2; a pending one has its instance read first, as
+ * `runGrantInstance` does: complete registers it, running waits, errored voids it, and one the Worker does not hold is
+ * created again under the same key before the deadline (inline bytes whose up_ was never created are lost with the
+ * process, so their grant is voided). While any is pending the job sleeps until its final check; at or past the
+ * deadline a pending grant whose instance is not complete is voided.
  */
 
-import { env, getNodeTaskConfig, getStorageAdapter, logger } from "@breatic/core";
+import { env, getStorageAdapter, logger } from "@breatic/core";
 import {
   aigcOutputState,
   measuredFromMessage,
@@ -117,15 +118,14 @@ function failureReason(err: unknown): string {
 }
 
 /**
- * Read a pending grant's instance: errored voids it, complete registers its output, and inline bytes whose up_ was
- * never created void it (design F9).
+ * Read a pending grant's instance: errored or unreadable voids it, complete registers its output (design F9).
  * @param store - The outputs.
  * @param output - This output.
  * @param grant - Its grant.
- * @returns Voided, waiting, or registered (the caller reads the grant again).
+ * @returns Voided, waiting while it runs, registered (the caller reads the grant again), or missing.
  * @throws {Error} When the ledger cannot be written.
  */
-async function readInstance(store: OutputsToStore, output: FactOutput, grant: NonNullable<OutputGrant>): Promise<OutputStanding | "registered"> {
+async function readInstance(store: OutputsToStore, output: FactOutput, grant: NonNullable<OutputGrant>): Promise<OutputStanding | "registered" | "missing"> {
   const instanceId = await workflowInstanceId("url" in output ? "ft" : "up", grant.storageKey);
   let reading: Awaited<ReturnType<typeof readWorkflowInstanceAtIngest>>;
   try {
@@ -134,12 +134,7 @@ async function readInstance(store: OutputsToStore, output: FactOutput, grant: No
     logger.error({ err, taskId: store.taskId, key: grant.storageKey, instanceId }, "aigc_output_instance_read_failed");
     return voided(grant.storageKey, INGEST_NO_ANSWER);
   }
-  if (!reading.found) {
-    // A link's instance is created again below; inline bytes left with the process that held them.
-    if ("url" in output) return { state: "waiting" };
-    logger.error({ taskId: store.taskId, key: grant.storageKey, instanceId }, "aigc_output_bytes_lost");
-    return voided(grant.storageKey, INGEST_NO_ANSWER);
-  }
+  if (!reading.found) return "missing";
   if (reading.status === "errored") {
     logger.error({ taskId: store.taskId, key: grant.storageKey, instanceId }, "aigc_output_instance_errored");
     return voided(grant.storageKey, INGEST_NO_ANSWER);
@@ -154,22 +149,15 @@ async function readInstance(store: OutputsToStore, output: FactOutput, grant: No
 }
 
 /**
- * Hand a pending output to storage, or find where it stands.
+ * Create an output's instance: an ft_ pulling its link, or its bytes written into the grant and an up_ finishing
+ * them. A create under the same key meets the first instance; one that still fails voids the grant.
  * @param store - The outputs.
- * @param index - Its place in output order.
+ * @param output - This output.
  * @param grant - Its grant.
- * @param now - Epoch ms.
- * @returns Waiting, voided, or registered (read again by the caller).
+ * @param bytes - Its inline bytes, held by this pickup.
+ * @returns Waiting, or voided.
  */
-async function handOver(store: OutputsToStore, index: number, grant: NonNullable<OutputGrant>, now: number): Promise<OutputStanding | "registered"> {
-  const output = store.outputs[index]!;
-  if (now >= store.deadlineAt) return voided(grant.storageKey, INGEST_NO_ANSWER);
-  const bytes = store.inline?.[index];
-  // Inline bytes not held here were handed over by the pickup that held them, or lost with it.
-  if (bytes === undefined && (!("url" in output) || now >= store.deadlineAt - getNodeTaskConfig().final_check_lead_ms)) {
-    const read = await readInstance(store, output, grant);
-    if (read === "registered" || read.state === "voided" || !("url" in output)) return read;
-  }
+async function create(store: OutputsToStore, output: FactOutput, grant: NonNullable<OutputGrant>, bytes: Blob | undefined): Promise<OutputStanding> {
   const to: AigcOutputStore = { storageKey: grant.storageKey, contentType: grant.contentType, waiter: store.waiter, deadlineAt: store.deadlineAt };
   try {
     if ("url" in output) await startAigcOutputFetch(to, output.url);
@@ -182,15 +170,44 @@ async function handOver(store: OutputsToStore, index: number, grant: NonNullable
 }
 
 /**
+ * Hand a pending output to storage, or find where it stands (as `runGrantInstance` does for a grant's job). The
+ * pickup that just opened the grant creates its instance. A later one reads it first: complete registers it, running
+ * waits, errored voids it, and one the Worker does not hold is created again before the deadline; inline bytes not
+ * held here left with the pickup that held them. At or past the deadline only a complete instance is registered.
+ * @param store - The outputs.
+ * @param index - Its place in output order.
+ * @param grant - Its grant.
+ * @param now - Epoch ms.
+ * @param opened - Whether this pickup opened the grants.
+ * @returns Waiting, voided, or registered (read again by the caller).
+ */
+async function handOver(store: OutputsToStore, index: number, grant: NonNullable<OutputGrant>, now: number, opened: boolean): Promise<OutputStanding | "registered"> {
+  const output = store.outputs[index]!;
+  const bytes = store.inline?.[index];
+  const creatable = "url" in output || bytes !== undefined;
+  if (opened && creatable) return create(store, output, grant, bytes);
+  const read = await readInstance(store, output, grant);
+  const pastDeadline = now >= store.deadlineAt;
+  if (read === "missing") {
+    if (creatable && !pastDeadline) return create(store, output, grant, bytes);
+    logger.error({ taskId: store.taskId, key: grant.storageKey }, creatable ? "aigc_output_instance_missing" : "aigc_output_bytes_lost");
+    return voided(grant.storageKey, INGEST_NO_ANSWER);
+  }
+  if (read !== "registered" && read.state === "waiting" && pastDeadline) return voided(grant.storageKey, INGEST_NO_ANSWER);
+  return read;
+}
+
+/**
  * Where one output stands, handing it to storage while its grant is pending.
  * @param store - The outputs.
  * @param index - Its place in output order.
  * @param grant - Its grant, or null for an output already in our storage.
  * @param now - Epoch ms.
+ * @param opened - Whether this pickup opened the grants.
  * @returns Stored with its row, waiting, or voided.
  * @throws {Error} When an output of ours cannot be accepted into the project, or the ledger cannot be read.
  */
-async function standingOf(store: OutputsToStore, index: number, grant: OutputGrant, now: number): Promise<OutputStanding> {
+async function standingOf(store: OutputsToStore, index: number, grant: OutputGrant, now: number, opened: boolean): Promise<OutputStanding> {
   const output = store.outputs[index]!;
   if (grant === null) {
     const url = (output as { url: string }).url;
@@ -199,7 +216,7 @@ async function standingOf(store: OutputsToStore, index: number, grant: OutputGra
   }
   let read = await aigcOutputState(grant.storageKey);
   if (read.state === "pending") {
-    const handed = await handOver(store, index, grant, now);
+    const handed = await handOver(store, index, grant, now, opened);
     if (handed !== "registered") return handed;
     read = await aigcOutputState(grant.storageKey);
   }
@@ -227,16 +244,17 @@ function outputOf(stored: StoredAsset, output: FactOutput): PersistedOutput {
  */
 export async function storeOutputsAtIngest(store: OutputsToStore): Promise<OutputsStanding> {
   let grants = store.grants;
+  const opened = grants === undefined;
   if (grants === undefined) {
-    const opened = await openGrants(store);
-    await store.recordGrants(opened);
-    grants = opened;
+    const fresh = await openGrants(store);
+    await store.recordGrants(fresh);
+    grants = fresh;
   }
   const now = Date.now();
   const outputs: PersistedOutput[] = [];
   let waiting = false;
   for (const [index, grant] of grants.entries()) {
-    const standing = await standingOf(store, index, grant, now);
+    const standing = await standingOf(store, index, grant, now, opened);
     if (standing.state === "voided") return { state: "failed" };
     if (standing.state === "waiting") waiting = true;
     else outputs.push(standing.output);
