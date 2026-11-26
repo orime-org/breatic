@@ -6,11 +6,10 @@
  *
  * The panels' tool rows are made of the same two things: a toggle that
  * enters a canvas pick, and a slot that holds a picked source. They differ
- * only in WHICH tools they show — reference and focus are on the image and
- * video rows, the video and audio panels add the source slots their mode
- * needs, and the image and video panels add the style area for a model that
- * takes style images — so the tools themselves live here and each panel's row
- * just arranges them.
+ * only in WHICH tools they show — reference is on every row, the video and
+ * audio panels add the source slots their mode needs, and the image and video
+ * panels add the style area for a model that takes style images — so the
+ * tools themselves live here and each panel's row just arranges them.
  */
 
 import { Plus, X, type LucideIcon } from 'lucide-react';
@@ -94,7 +93,7 @@ interface ToggleToolProps {
 }
 
 /**
- * A live toggle tool button (Reference, Focus): enters a canvas pick mode and
+ * A live toggle tool button (Reference): enters a canvas pick mode and
  * highlights (white fill) while its pick runs, so it reads as a toggle.
  *
  * It takes no disabled flag, and that is a decision about ENTRIES rather than

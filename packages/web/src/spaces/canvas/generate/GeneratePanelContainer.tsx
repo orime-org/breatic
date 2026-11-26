@@ -673,7 +673,7 @@ function GeneratePanelBody({
     ],
   );
 
-  // The first image the model is sent: the picks in rail order, crops after node rows.
+  // The first image the model is sent: the first `@`-mentioned picture, in rail order.
   const subjectImageUrl = mentionedUrls.image[0];
 
   return (

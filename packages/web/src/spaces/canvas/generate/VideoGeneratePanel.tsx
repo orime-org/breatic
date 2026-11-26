@@ -81,10 +81,7 @@ interface VideoGeneratePanelProps {
   onAddReference: () => void;
   /** Whether the reference pick is running. */
   referencePicking: boolean;
-  /**
-   * Remove one rail row: an edge row cuts the edge, a crop row deletes the
-   * stored crop and reports the asset (#1978).
-   */
+  /** Remove one rail row: cuts its edge. */
   onRemoveReference: (item: ReferenceRailItem) => void;
   /** Insert one reference as an `@` chip in the prompt. */
   onInsertReference: (item: ReferenceRailItem) => void;

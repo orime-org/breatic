@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Crop-marquee geometry for the focus tool (#1782) — pure functions only.
+ * Crop-marquee geometry for the crop box (the crop mini-tool and the 3D
+ * viewfinder) — pure functions only.
  *
  * All rects live in DISPLAY pixel space of the node's rendered image (the
  * overlay feeds raw pointer coordinates in); {@link toNaturalCrop} maps the
