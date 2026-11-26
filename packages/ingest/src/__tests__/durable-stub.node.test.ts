@@ -20,7 +20,7 @@ import { callbackStubNamed, callbackStubWithId, stubNamed, stubWithId } from "@i
 const SRC = join(__dirname, "..");
 const HELPER = "durable-stub.ts";
 /** The files whose outbound handlers answer a container, the only callers of the callback stubs. */
-const OUTBOUND_HANDLERS = ["jobs/long-media-routes.ts", "jobs/mini-tool-container.ts", "jobs/web-animation-container.ts"];
+const OUTBOUND_HANDLERS = ["jobs/long-media-routes.ts", "jobs/mini-tool-container.ts", "jobs/web-animation-container.ts", "jobs/web-animation-render-container.ts"];
 
 /**
  * A namespace that records how each stub was asked for.

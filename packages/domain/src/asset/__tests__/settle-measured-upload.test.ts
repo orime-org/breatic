@@ -28,6 +28,7 @@ const h = vi.hoisted(() => ({
   completeTransferGrant: vi.fn(),
   fillMediaNumbers: vi.fn(),
   emitNodeTaskCounts: vi.fn(),
+  publishUploadEnded: vi.fn(),
 }));
 
 vi.mock("@domain/asset/ingest-report.service.js", async (importOriginal) => ({
@@ -51,6 +52,7 @@ vi.mock("@domain/canvas-node/node-state-events.js", () => ({
 vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<typeof coreModule>()),
   getStreamRedis: () => ({ stream: true }),
+  publishUploadEnded: h.publishUploadEnded,
 }));
 
 const { settleMeasuredUpload } = await import("@domain/asset/upload-finish.service.js");
@@ -115,6 +117,7 @@ beforeEach(() => {
   h.completeTransferGrant.mockReset().mockResolvedValue(true);
   h.fillMediaNumbers.mockReset().mockResolvedValue(true);
   h.emitNodeTaskCounts.mockReset().mockResolvedValue(undefined);
+  h.publishUploadEnded.mockReset().mockResolvedValue(undefined);
 });
 
 describe("settleMeasuredUpload registers what the Worker measured", () => {
@@ -146,7 +149,7 @@ describe("settleMeasuredUpload registers what the Worker measured", () => {
   });
 
   it("settles a transfer upload without writing an asset row", async () => {
-    h.findGrantByKey.mockResolvedValue(grant({ assetSource: "transfer" }));
+    h.findGrantByKey.mockResolvedValue(grant({ assetSource: "transfer", userId: "user-1" }));
 
     const result = await settleMeasuredUpload({
       storageKey: KEY,
@@ -156,6 +159,8 @@ describe("settleMeasuredUpload registers what the Worker measured", () => {
 
     expect(h.completeTransferGrant).toHaveBeenCalledExactlyOnceWith(KEY);
     expect(h.applyIngestReport).not.toHaveBeenCalled();
+    expect(h.publishUploadEnded).toHaveBeenCalledOnce();
+    expect(h.publishUploadEnded.mock.calls[0]?.[0]).toBe("user-1");
     expect(result).toEqual({ outcome: { status: "transferred" } });
   });
 });

@@ -2,15 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Container job submissions carry their waiter and their sealed keys
- * (#1532 design 4.1, 4.5, 4.8, 4.11; acceptance 1, 2, 15).
+ * Container job submissions carry their waiter (#1532 design 4.1, 4.5, 4.8;
+ * acceptance 1, 2, 15).
  *
  * Every submission names who waits for its completion message, `{queue,
  * jobId}` for our worker's jobs, and the job object writes its messages to
- * that waiter; a submission without one is refused. A web-animation job brings
- * its model keys sealed in the request, so the Worker no longer checks keys of
- * its own (`HARNESS_*`) before taking the job: the missing-key check moved to
- * our worker, where it seals them.
+ * that waiter; a submission without one is refused. A web-animation job object
+ * is handed its waiter with the job (`web-animation-routes.test.ts`).
  *
  * The pool has no container runtime, so each namespace is a stand-in that
  * records what the route handed the job object.
@@ -127,16 +125,5 @@ describe("POST /jobs for a web-animation job", () => {
 
     expect(res.status).toBe(400);
     expect(submit).not.toHaveBeenCalled();
-  });
-
-  it("takes a job whose plan's keys this Worker does not hold, since the job brings them sealed", async () => {
-    const { namespace, submit } = standIn(running);
-    const res = await submitJob(
-      { ...env, WEB_ANIMATION: namespace },
-      { ...WEB_ANIMATION_JOB, waiter: WAITER, sealedKeys: SEALED },
-    );
-
-    expect(res.status).toBe(200);
-    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ waiter: WAITER, sealedKeys: SEALED }));
   });
 });

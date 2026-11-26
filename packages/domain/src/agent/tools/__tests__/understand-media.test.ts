@@ -24,7 +24,7 @@ import { FAILURE_LINES, toolFailureOf } from "@breatic/shared";
 import type * as coreModule from "@breatic/core";
 import type * as understandModule from "@domain/understand/index.js";
 import type { UsageRecorder } from "@domain/credit/usage-recorder.js";
-import type { CompletionWaits } from "@domain/agent/completion-waits.js";
+import { idleWaits } from "@domain/agent/__tests__/helpers/idle-waits.js";
 
 const understandMediaAtMock = vi.fn();
 
@@ -129,21 +129,6 @@ async function failureOf(call: Promise<unknown>): Promise<{
     };
   }
   throw new Error("the call did not fail");
-}
-
-/**
- * A process inbox on which no message ever arrives, so each wait ends at the
- * time it was given; the long-media path needs one to start a job.
- * @returns The waits.
- */
-function idleWaits(): CompletionWaits {
-  return {
-    register: (key) => ({
-      waiter: { inbox: "00000000-0000-4000-8000-000000000001", key },
-      next: async () => null,
-      close: () => undefined,
-    }),
-  };
 }
 
 beforeEach(() => {

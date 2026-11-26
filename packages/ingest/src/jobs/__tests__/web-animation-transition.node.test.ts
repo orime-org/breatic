@@ -388,10 +388,10 @@ describe("the end of a job", () => {
 describe("a key failure (inner#1953)", () => {
   const refused: WebAnimationJobEvent = { type: "keyFailed", reason: "account_key_missing", upstream: "openrouter" };
 
-  it("fails a running job with no call in flight at once, with the refusal's reason, and stops the container", () => {
+  it("fails a running job with no call in flight at once, with the refusal's reason, stops the container and writes its message", () => {
     const [failed] = run(after([begin, started(1), ended(1)]), [refused]);
 
-    expect(failed!.effects).toEqual(["destroy"]);
+    expect(failed!.effects).toEqual(["destroy", "announce"]);
     expect(report(failed!.record)).toMatchObject({ state: "failed", failureReason: "account_key_missing", failureUpstream: "openrouter" });
   });
 

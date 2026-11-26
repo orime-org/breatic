@@ -15,6 +15,7 @@ import { Container } from "@cloudflare/containers";
 import type { OutboundHandlerContext, StopParams } from "@cloudflare/containers";
 import type { WebAnimationRenderJobReport, WebAnimationRenderJobRequest } from "@breatic/shared/web-animation-job";
 
+import { callbackStubWithId } from "@ingest/durable-stub.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { askedKey } from "@ingest/object-url.js";
 import { MEDIA_OBJECT_HOST, mediaObjectUrl } from "@ingest/media-object-route.js";
@@ -403,7 +404,7 @@ export class WebAnimationRenderContainer extends Container<WebAnimationRenderEnv
 function jobObject(env: WebAnimationRenderEnv, ctx: OutboundHandlerContext<unknown>): DurableObjectStub<WebAnimationRenderContainer> {
   const namespace = env.WEB_ANIMATION_RENDER;
   if (namespace === undefined) throw new Error("WEB_ANIMATION_RENDER is not bound");
-  return namespace.get(namespace.idFromString(ctx.containerId));
+  return callbackStubWithId(namespace, ctx.containerId);
 }
 
 /**

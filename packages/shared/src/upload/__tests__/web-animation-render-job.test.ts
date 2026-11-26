@@ -32,6 +32,7 @@ const createJob = {
   maxTokens: 64_000,
   callTimeoutMs: 600_000,
   model: "deepseek/deepseek-v4.1-flash-1017",
+  waiter: { queue: "timeline-execution", jobId: "timeline:00000000-0000-4000-8000-000000000001" },
 };
 
 const renderJob = {
