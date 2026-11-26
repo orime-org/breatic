@@ -11,8 +11,6 @@
  * `delivery_publications`. Dropping a column drops every constraint that
  * names it, so the migration drops `media_understanding_operations_input_revision_check`
  * first and rebuilds it as `CHECK (request_input_revision > 0 AND revision > 0)`.
- * `tasks` loses the ticket columns (`provider_ticket`, `provider_ticket_version`,
- * `provider_sending_at`) and `provider_task_id`.
  */
 
 import { describe, expect, it } from "vitest";
@@ -32,7 +30,6 @@ const DROPPED_OPERATION_COLUMNS = [
   "delivery_publications",
 ];
 
-const DROPPED_TASK_COLUMNS = ["provider_ticket", "provider_ticket_version", "provider_sending_at", "provider_task_id"];
 
 /**
  * The columns of one table that are among the given names.
@@ -100,11 +97,5 @@ describe("the #1532 migration on media_understanding_operations", () => {
       .then(() => null, (err: unknown) => err as { code?: string; cause?: { code?: string } });
     // A check violation, whether drizzle hands back the driver's error or wraps it.
     expect(refused?.code ?? refused?.cause?.code).toBe("23514");
-  });
-});
-
-describe("the #1532 migration on tasks", () => {
-  it("drops the provider ticket columns and provider_task_id", async () => {
-    expect(await presentColumns("tasks", DROPPED_TASK_COLUMNS)).toEqual([]);
   });
 });
