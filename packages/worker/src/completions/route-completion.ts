@@ -5,12 +5,16 @@
  * What the pull loop does with one completion message (#1532 design 4.2,
  * state table F5).
  *
- * An upload's, a pulled link's or a media-info message is registered here
- * and wakes nobody: the upload-finish and url-ingest tasks sleep until their
- * final check and find the grant settled. A peaks-ready message tells the
- * Projects using the audio and wakes nobody. Every other message wakes the queue
- * job its waiter names: a delayed job is promoted; a job not asleep yet is
- * tried again shortly; a job gone or ended takes nothing more.
+ * An upload's, a pulled link's or a media-info message is registered here.
+ * A browser upload's or a pasted link's names no waiter and wakes nobody: the
+ * upload-finish and url-ingest tasks sleep until their final check and find
+ * the grant settled. A model run's output names its generation job, which is
+ * woken once the message is registered (design 4.7); a registration that
+ * fails wakes nobody and leaves the message to be tried again. A peaks-ready
+ * message tells the Projects using the audio and wakes nobody. Every other
+ * message wakes the queue job its waiter names: a delayed job is promoted; a
+ * job not asleep yet is tried again shortly; a job gone or ended takes nothing
+ * more.
  */
 
 import { assetRepo, getStorageAdapter, getWorkerConfig, logger, publishAssetPeaksReady } from "@breatic/core";
@@ -34,21 +38,22 @@ export interface JobLookup {
 const REGISTERED_KINDS = new Set(["upload_finished", "fetch_finished", "upload_media"]);
 
 /**
- * Register an upload's or a link's message.
+ * Register an upload's or a link's message, then wake the queue job it names.
  * @param message - The message.
- * @returns Acknowledge once registered; retry when the ledger failed.
+ * @param jobs - Where a waiter's job is looked up.
+ * @returns Acknowledge once registered and its job woken; retry when the ledger failed or the job could not be woken.
  */
-async function register(message: CompletionMessage): Promise<RouteDecision> {
+async function register(message: CompletionMessage, jobs: JobLookup): Promise<RouteDecision> {
   try {
     await registerMeasured(
       measuredFromMessage(message),
       { source: message.source, kind: message.kind },
     );
-    return { ack: true };
   } catch (err) {
     logger.error({ err, key: message.objectId, kind: message.kind }, "completion_register_failed");
     return { ack: false, delayMs: getWorkerConfig().completion_pull.error_backoff_ms };
   }
+  return message.waiter !== undefined && "queue" in message.waiter ? wake(message, jobs) : { ack: true };
 }
 
 /**
@@ -99,7 +104,7 @@ export async function routeCompletion(body: unknown, jobs: JobLookup): Promise<R
     return { ack: true };
   }
   if (parsed.data.kind === "peaks_ready") return announcePeaks(parsed.data.objectId);
-  return REGISTERED_KINDS.has(parsed.data.kind) ? register(parsed.data) : wake(parsed.data, jobs);
+  return REGISTERED_KINDS.has(parsed.data.kind) ? register(parsed.data, jobs) : wake(parsed.data, jobs);
 }
 
 /**
