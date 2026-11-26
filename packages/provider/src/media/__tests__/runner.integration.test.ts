@@ -1308,6 +1308,29 @@ describe("the per-upstream concurrency cap", () => {
     expect(submits(a.seen)).toHaveLength(2);
   });
 
+  it("keeps counting the requests still in flight when one of several returns, so the cap holds", async () => {
+    const held = JSON.stringify({ code: 200, data: { id: "p-held", status: "created", outputs: [] } });
+    let n = 0;
+    a.answer(() => (++n === 2 || n > 3 ? accepted(`p${n}`) : { status: 200, raw: held, contentType: "application/json", hold: true }));
+    const raw = config();
+    raw.upstreams["ws_a"]!.concurrency = 2;
+    const r = createMediaRunner(createProvider({ config: raw, keyOf: (name) => ({ WS_A_KEY: "key-a", WS_B_KEY: "key-b" })[name], llmMaxRetries: 2, cleanText: (t) => t }), { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
+    const plan = async (key: string): Promise<MediaTicket> => expectState(await r.plan("seedance", video, DEFAULT, { ...options(), idempotencyKey: key }), "send").ticket;
+    const [first, second, third, fourth] = await Promise.all([plan("task-1"), plan("task-2"), plan("task-3"), plan("task-4")]);
+    const sending = [r.send(stored(first), live())];
+    await new Promise((done) => setTimeout(done, 100));
+    // The second takes the other slot and returns at once, leaving the first in flight.
+    expectState(await r.send(stored(second), live()), "running");
+    sending.push(r.send(stored(third), live()));
+    await new Promise((done) => setTimeout(done, 100));
+    sending.push(r.send(stored(fourth), live()));
+    await new Promise((done) => setTimeout(done, 200));
+    expect(submits(a.seen)).toHaveLength(3);
+    a.release();
+    await Promise.all(sending);
+    expect(submits(a.seen)).toHaveLength(4);
+  });
+
   it("counts a payer's own key in slots of its own, so a call held on ours does not hold it (inner#1953)", async () => {
     const held = JSON.stringify({ code: 200, data: { id: "p1", status: "created", outputs: [] } });
     let n = 0;
