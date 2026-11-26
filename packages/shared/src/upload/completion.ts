@@ -37,6 +37,7 @@ export const COMPLETION_KINDS = [
   "upload_finished",
   "upload_media",
   "fetch_finished",
+  "peaks_ready",
 ] as const;
 
 /** What a completion message says about its object. */
@@ -129,11 +130,23 @@ const uploadMediaMessageSchema = z.object({
   media: mediaNumbersSchema,
 });
 
+/**
+ * The message of a pk_ instance once an audio object's waveform stands beside
+ * it: nobody waits on it, and the pull loop finds the asset rows by the key.
+ */
+const peaksReadyMessageSchema = z.object({
+  kind: z.literal("peaks_ready"),
+  waiter: completionWaiterSchema.optional(),
+  ...common,
+  status: z.literal("done"),
+});
+
 /** Any completion message body. */
 export const completionMessageSchema = z.union([
   containerMessageSchema,
   storedMessageSchema,
   uploadMediaMessageSchema,
+  peaksReadyMessageSchema,
 ]);
 
 /** A completion message body. */
