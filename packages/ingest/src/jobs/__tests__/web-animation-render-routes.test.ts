@@ -32,7 +32,7 @@ const JOB: WebAnimationRenderJobRequest = {
   coverKey: "generated/2026/11/15/v_cover.png",
   // Every render job names the export's timeline job its completion messages wake (#1532 design 4.8).
   waiter: { queue: "timeline", jobId: "50000000-0000-4000-8000-000000000001" },
-} as WebAnimationRenderJobRequest;
+};
 
 const JOB_PATH = `/jobs/WebAnimationRenderContainer/${encodeURIComponent(JOB.jobId)}`;
 

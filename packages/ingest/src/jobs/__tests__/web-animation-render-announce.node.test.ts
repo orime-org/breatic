@@ -89,7 +89,7 @@ const { WebAnimationRenderContainer } = await import("@ingest/jobs/web-animation
 /** An export's own timeline job, named by its execution id. */
 const WAITER = { queue: "timeline", jobId: "50000000-0000-4000-8000-000000000001" };
 
-const REQUEST = {
+const REQUEST: WebAnimationRenderJobRequest = {
   containerClass: "WebAnimationRenderContainer",
   jobId: "timeline:50000000-0000-4000-8000-000000000001",
   deadlineAt: Date.now() + 7_200_000,
@@ -103,7 +103,7 @@ const REQUEST = {
   videoKey: "generated/2026/11/15/v.mp4",
   coverKey: "generated/2026/11/15/v_cover.png",
   waiter: WAITER,
-} as unknown as WebAnimationRenderJobRequest;
+};
 
 /** One message the outbox holds. */
 interface Held {

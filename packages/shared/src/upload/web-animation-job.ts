@@ -131,6 +131,10 @@ export const webAnimationRenderJobRequestSchema = z.object({
   quality: z.string().min(1).max(32),
   videoKey: outputKey,
   coverKey: outputKey,
+  /** The export's own queue job, which its completion messages wake (#1532 design 4.8). */
+  waiter: completionWaiterSchema,
+  /** How long the ingest Worker keeps its messages unacknowledged. */
+  retentionMs: positiveInteger.optional(),
 }).strict();
 
 /** What the worker submits for an export. */
