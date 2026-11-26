@@ -116,6 +116,17 @@ describe("an upload that finishes", () => {
     expect(body.waiter).toBeUndefined();
   });
 
+  // Design 4.7: a model run's inline output wakes the generation job its params name.
+  it("writes the waiter its params name into the message", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "mp4", contentType: "video/mp4", ext: "mp4" });
+    const waiter = { queue: "tasks", jobId: "job-1" };
+
+    await runUploadFinish(wf.env, eventFor(paramsFor(held, { waiter }), await expectedInstanceId("up", held.storageKey)), new FakeStep() as never);
+
+    expect(messages()[0]?.body).toMatchObject({ kind: "upload_finished", status: "done", waiter });
+  });
+
   it("keys the message on instance id and kind", async () => {
     const wf = workflowEnv();
     const held = await sendParts(wf.env, { sample: "mp4", contentType: "video/mp4", ext: "mp4" });

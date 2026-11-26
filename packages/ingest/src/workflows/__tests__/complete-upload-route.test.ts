@@ -100,6 +100,19 @@ describe("finishing an upload creates an up_ instance", () => {
     });
   });
 
+  // Design 4.7: a model run's inline output names the generation job its messages wake.
+  it("passes the waiter a model run's output names, and refuses one that does not read as a waiter", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
+    const waiter = { queue: "tasks", jobId: "job-1" };
+
+    expect((await complete(wf.env, held, held.parts, { deadlineAt: DEADLINE_AT, waiter: { queue: 7 } })).status).toBe(400);
+    await complete(wf.env, held, held.parts, { deadlineAt: DEADLINE_AT, waiter });
+
+    expect(wf.upload.created).toHaveLength(1);
+    expect(wf.upload.created[0]?.params).toMatchObject({ waiter });
+  });
+
   it("treats an id that already exists (10405) as created and still answers 202", async () => {
     const wf = workflowEnv();
     const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });

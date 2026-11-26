@@ -171,6 +171,24 @@ describe('tellWorker', () => {
   });
 });
 
+// #1532 design 4.7: a model run's inline output finishes in an up_ instance whose messages wake the generation job.
+describe('startUploadFinishAtIngest', () => {
+  it('names the waiter its instance writes into each message', async () => {
+    mockedRequest.mockResolvedValueOnce(empty(202));
+    const waiter = { queue: 'tasks', jobId: 'job-1' };
+
+    await startUploadFinishAtIngest(BASE, { uploadId: 'up-1', token: 'tok', parts: [] }, SECRET, {
+      coverKey: 'cover/1.jpg',
+      deadlineAt: DEADLINE,
+      limits: { uprightJpegQuality: 90, uprightMaxBytes: 1_000_000 },
+      waiter,
+    });
+
+    const init = mockedRequest.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toMatchObject({ waiter });
+  });
+});
+
 describe('restarting an instance', () => {
   it('has no call: an errored instance is settled as failed, never restarted', () => {
     expect(completionClient).not.toHaveProperty('restartWorkflowInstanceAtIngest');

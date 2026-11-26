@@ -7,7 +7,8 @@
  * Our upload-finish task creates it through `POST /uploads/{uploadId}/complete`
  * and sleeps; the instance assembles, hashes and measures the object, and
  * writes the `upload_finished` message the worker service's pull loop
- * registers. Everything after that first message (the deferred media read of
+ * registers. A model run's inline output is finished here too, its messages
+ * naming the generation job as their waiter (design 4.7). Everything after that first message (the deferred media read of
  * an avatar or a cover, the waveform of an audio object) is best effort: it
  * never changes the conclusion, so the instance always ends done once the
  * first message is written.
@@ -15,7 +16,7 @@
 
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 
-import type { MediaLimits } from "@breatic/shared";
+import type { CompletionWaiter, MediaLimits } from "@breatic/shared";
 import type { Env } from "@ingest/index.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { finishUpload, readDeferredMedia } from "@ingest/stored-finish.js";
@@ -56,6 +57,8 @@ export interface UploadFinishParams {
   deferMediaRead: boolean;
   /** How long the outbox keeps its messages unacknowledged. */
   retentionMs?: number;
+  /** The queue job a model run's output wakes; absent for a browser upload, which nobody waits on. */
+  waiter?: CompletionWaiter;
 }
 
 /**
@@ -83,7 +86,8 @@ export async function runUploadFinish(
 ): Promise<MessageBody> {
   const params = event.payload;
   const instanceId = event.instanceId;
-  const about = { kind: "upload_finished", objectId: params.storageKey, source: instanceId };
+  const named = params.waiter === undefined ? {} : { waiter: params.waiter };
+  const about = { kind: "upload_finished", objectId: params.storageKey, source: instanceId, ...named };
   let first: MessageBody;
   try {
     const report = await step.do(
@@ -123,6 +127,7 @@ export async function runUploadFinish(
         kind: "upload_media",
         objectId: params.storageKey,
         source: instanceId,
+        ...named,
         status: "done",
         report: first.report,
         media: read.media,

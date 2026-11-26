@@ -42,7 +42,8 @@ function keyed(secret: string): Record<string, string> {
  * @param baseUrl - The ingest Worker's base address.
  * @param held - The upload id, newest token and part receipts.
  * @param secret - The shared secret.
- * @param run - The finish parameters the instance is created with.
+ * @param run - The finish parameters the instance is created with, and, for a
+ *   model run's output, the queue job its messages wake (design 4.7).
  * @returns Nothing, once the instance exists.
  * @throws {UploadHttpError} 400/409 when the parts or receipts do not match;
  *   429/503 when the platform refused the create.
@@ -51,7 +52,7 @@ export async function startUploadFinishAtIngest(
   baseUrl: string,
   held: HeldUpload,
   secret: string,
-  run: IngestRun & { budgetMs: number; deferMediaRead?: boolean; retentionMs?: number },
+  run: IngestRun & { budgetMs: number; deferMediaRead?: boolean; retentionMs?: number; waiter?: CompletionWaiter },
 ): Promise<void> {
   await tellWorker(
     `${baseUrl}/uploads/${held.uploadId}/complete`,
@@ -66,6 +67,7 @@ export async function startUploadFinishAtIngest(
         limits: run.limits,
         ...(run.deferMediaRead === true && { deferMediaRead: true }),
         ...(run.retentionMs !== undefined && { retentionMs: run.retentionMs }),
+        ...(run.waiter !== undefined && { waiter: run.waiter }),
       }),
     },
     // The instance id comes from the storage key: a repeat meets the first one.

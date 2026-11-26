@@ -25,6 +25,7 @@ import {
   previewKeyFor,
   agentPictureKeyFor,
   agentPictureSpecSchema,
+  completionWaiterSchema,
   type SessionTokenPayload,
 } from "@breatic/shared";
 import type { DurableObject } from "cloudflare:workers";
@@ -453,6 +454,8 @@ interface FinishBody {
   deferMediaRead?: boolean;
   /** How long the outbox keeps the instance's messages unacknowledged. */
   retentionMs?: number;
+  /** The queue job a model run's output wakes (#1532 design 4.7); absent for a browser upload. */
+  waiter?: unknown;
 }
 
 /**
@@ -505,6 +508,8 @@ async function completeUpload(
   const deadlineAt = deadlineOf(body.deadlineAt);
   if (deadlineAt === null) return new Response("deadlineAt is required", { status: 400 });
   if (!isBudget(body.budgetMs)) return new Response("budgetMs is required", { status: 400 });
+  const waiter = body.waiter === undefined ? undefined : completionWaiterSchema.safeParse(body.waiter);
+  if (waiter !== undefined && !waiter.success) return new Response("Bad waiter", { status: 400 });
   const params: UploadFinishParams = {
     storageKey: session.storageKey,
     uploadId,
@@ -516,6 +521,7 @@ async function completeUpload(
     deferMediaRead: body.deferMediaRead === true,
     ...(typeof body.coverKey === "string" && { coverKey: body.coverKey }),
     ...(typeof body.retentionMs === "number" && { retentionMs: body.retentionMs }),
+    ...(waiter?.success === true && { waiter: waiter.data }),
   };
   const instanceId = await workflowInstanceId("up", session.storageKey);
   try {
