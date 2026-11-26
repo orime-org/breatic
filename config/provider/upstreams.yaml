@@ -8,6 +8,9 @@
 # display_name, group (official: the model vendor's own API; reseller: one
 # that resells many vendors' models) and key_url are how the bring-your-own-key
 # settings list an upstream a user can add a key for.
+# top_up_fee is the fee buying the upstream's credits adds to what it charges
+# our keys (OpenRouter's Standard plan: 5.5%); a deployment on another plan sets
+# its own, and a user's own key never carries it.
 
 upstreams:
   wavespeed:
@@ -43,6 +46,7 @@ upstreams:
     key_url: https://openrouter.ai/settings/keys
     base_url: https://openrouter.ai/api/v1
     key_env: OPENROUTER_API_KEY
+    top_up_fee: 0.055
   anthropic:
     kind: anthropic
     base_url: https://api.anthropic.com/v1

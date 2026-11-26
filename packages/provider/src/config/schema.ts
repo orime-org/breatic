@@ -40,6 +40,8 @@ const upstreamSchema = z.strictObject({
   group: z.enum(["official", "reseller"]).optional(),
   /** Where the upstream hands out keys (inner#1953). */
   key_url: z.url().optional(),
+  /** The fee buying this upstream's credits adds to every amount it charges our keys, as a fraction (0.055 for 5.5%). */
+  top_up_fee: z.number().min(0).lt(1).optional(),
 });
 
 /** How a written value is converted after its spelling: to a string, a number, or a one-item list. */
