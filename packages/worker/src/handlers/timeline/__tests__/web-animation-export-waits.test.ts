@@ -383,6 +383,22 @@ describe("a web-animation export waiting on its render job", () => {
     expect(job.moveToDelayed).not.toHaveBeenCalled();
   });
 
+  // The render Durable Object's alarm fires up to a second early, so its expired report can be read before the
+  // deadline: the report ends the attempt it belongs to, with no clock check (design 4.8 settlement table).
+  it("settles a running export as expired on the render's expired report read before the deadline, by its fence", async () => {
+    const step = await firstStep();
+    const running = { ...QUEUED, status: "running", steps: [step] };
+    h.findById.mockResolvedValue(running);
+    ingest.read = () => answer(200, renderReport({ state: "expired" }));
+    vi.spyOn(Date, "now").mockReturnValue(DEADLINE - 500);
+    const job = jobOf();
+
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
+
+    expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), { type: "deadline", fence: running.fence });
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+  });
+
   // The end is the deadline plus the report grace, not a creation job's drain: a millisecond before it the job sleeps.
   it("keeps waiting on a render still going a millisecond before its deadline plus the report grace", async () => {
     const step = await firstStep();

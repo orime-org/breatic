@@ -366,6 +366,23 @@ describe("a web-animation execution waiting on its job", () => {
     expect(job.moveToDelayed).not.toHaveBeenCalled();
   });
 
+  // The Durable Object's alarm fires up to a second early, so its expired report can be read before the deadline: the
+  // report itself ends the attempt it belongs to, with no clock check (design 4.8 settlement table).
+  it("settles a running row as expired on the job's expired report read before the deadline, by its fence", async () => {
+    const step = await firstStep();
+    const running = { ...QUEUED, status: "running", steps: [step] };
+    h.findById.mockResolvedValue(running);
+    h.transition.mockResolvedValue({ applied: true, row: running });
+    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "expired" }) });
+    vi.spyOn(Date, "now").mockReturnValue(DEADLINE - 500);
+    const job = jobOf();
+
+    await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
+
+    expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), { type: "deadline", fence: running.fence });
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+  });
+
   // The user asked for the cancel, so a job the Durable Object is still draining at the container path's end settles
   // the row as the cancel it is (acceptance item 2), on what its last report lists.
   it("reads a cancelling execution's job still stopping past its deadline once and settles it as cancelled, sending no cancel", async () => {

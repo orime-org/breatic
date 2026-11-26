@@ -338,6 +338,24 @@ describe("timelineExecutionRepo.transition — fence, deadline and payloads", ()
     expect((await read(running.id)).status).toBe("running");
   });
 
+  // The Durable Object's alarm fires up to a second before the deadline, so the job's own expired report can be read
+  // while the database clock is still short of it (design 4.8 settlement table, acceptance item 2).
+  it("ends a running row expired on its attempt's expired report before the stored deadline, once", async () => {
+    const running = await reach("running");
+    const first = await timelineExecutionRepo.transition({ id: running.id, event: { type: "deadline", fence: running.fence } });
+    expect(first).toMatchObject({ applied: true, row: { status: "expired", fence: null } });
+    const again = await timelineExecutionRepo.transition({ id: running.id, event: { type: "deadline", fence: running.fence } });
+    expect(again.applied).toBe(false);
+  });
+
+  it("ignores an expired report from an attempt that no longer holds the row", async () => {
+    const running = await reach("running");
+    await timelineExecutionRepo.transition({ id: running.id, event: { type: "retry" } });
+    const stale = await timelineExecutionRepo.transition({ id: running.id, event: { type: "deadline", fence: running.fence } });
+    expect(stale.applied).toBe(false);
+    expect((await read(running.id)).status).toBe("running");
+  });
+
   it("records the phase a running attempt reports, only for the current fence", async () => {
     const running = await reach("running");
     const reported = await timelineExecutionRepo.transition({ id: running.id, event: { type: "progress", fence: running.fence, phase: "validating" } });

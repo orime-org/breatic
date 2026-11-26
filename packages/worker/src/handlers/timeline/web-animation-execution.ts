@@ -426,7 +426,7 @@ async function settle(pickup: Pickup, report: WebAnimationJobReport, end: RunEnd
  */
 async function finish(pickup: Pickup, report: EndedReport): Promise<void> {
   const fence = pickup.row.fence;
-  if (report.state === "expired") return settle(pickup, report, { type: "deadline" });
+  if (report.state === "expired") return settle(pickup, report, { type: "deadline", fence });
   if (report.state === "done") {
     const checked = await validated(pickup, report);
     return settle(pickup, report, "manifest" in checked ? { type: "result", ...checked } : { type: "failure", fence, reason: checked.reason });

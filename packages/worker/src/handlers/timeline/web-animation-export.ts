@@ -189,7 +189,7 @@ async function register(pickup: RenderPickup, report: EndedRender): Promise<Time
  */
 async function finish(pickup: RenderPickup, report: EndedRender): Promise<void> {
   const fence = pickup.row.fence;
-  if (report.state === "expired") return settle(pickup, report, { type: "deadline" });
+  if (report.state === "expired") return settle(pickup, report, { type: "deadline", fence });
   if (report.state === "done") return settle(pickup, report, await register(pickup, report));
   const reason = report.state === "failed" ? (report.failureReason ?? "render_failed") : "container_cancelled";
   return settle(pickup, report, { type: "failure", fence, reason });
