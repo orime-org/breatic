@@ -182,8 +182,9 @@ async function registerMeasured(measured: MeasuredUpload, assetSource: GrantAsse
   // A link's ticket names a placeholder, so only a type a node can hold is
   // registered for it: a Worker that answered with the placeholder, or with
   // any other kind, is refused here. An upload's type is the one its ticket
-  // declared, which the Worker already held the stored bytes to.
-  const storedType = measured.fromLink === true ? storedTypeOf(report.contentType) : report.contentType;
+  // declared, which the Worker already held the stored bytes to; so is a model
+  // run's pulled output, whose ticket declared its type (design 4.7).
+  const storedType = measured.fromLink === true && assetSource !== "ai" ? storedTypeOf(report.contentType) : report.contentType;
   if (storedType === null) return refuse(storageKey, INGEST_TYPE_NOT_REPORTED, { contentType: report.contentType });
 
   // The ticket named a picture; this is what the bytes that landed are. A

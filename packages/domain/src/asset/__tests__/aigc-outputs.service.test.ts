@@ -8,28 +8,85 @@
  * announced by the worker), lives until the task's deadline as a container job's do (`container-outputs.service.ts`),
  * and takes the key segment, extension and served type the worker hands it (the upload context that used to be built
  * inside `persistOutputs`). A video output also gets its cover key.
+ *
+ * A link output is handed to an ft_ instance under a ticket declaring the output's type; inline bytes are written into
+ * their grant through the ingest upload and finished in an up_ instance; both name the generation job as their
+ * waiter. Where a grant stands is read without side effects.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const issueUploadGrant = vi.hoisted(() => vi.fn());
+const IDLE = vi.hoisted(() => ({ name: "idle-socket" }));
+const HELD = vi.hoisted(() => ({ uploadId: "upl-1", token: "tok-2", parts: [{ partNumber: 1, etag: "e1" }] }));
+const h = vi.hoisted(() => ({
+  issueUploadGrant: vi.fn(),
+  findGrantByKey: vi.fn(),
+  findLiveInStudio: vi.fn(),
+  findCoverOf: vi.fn(),
+  signTicketFor: vi.fn(),
+  openSignedUpload: vi.fn(),
+  idleSocketDispatcher: vi.fn(),
+  sendBytesToIngest: vi.fn(),
+  startFetchAtIngest: vi.fn(),
+  startUploadFinishAtIngest: vi.fn(),
+}));
 
 vi.mock("@breatic/core", () => ({
   coverKeyFor: (key: string) => `${key}.cover.png`,
-  getStorageConfig: () => ({ upload: { max_upload_bytes: 2_147_483_648 } }),
+  env: { INGEST_BASE_URL: "https://ingest.test", INGEST_SHARED_SECRET: "secret" },
+  getStorageConfig: () => ({
+    upload: { max_upload_bytes: 2_147_483_648, upload_idle_timeout_seconds: 60 },
+    ingest: { ticket_expires_seconds: 3_600 },
+  }),
+  idleSocketDispatcher: h.idleSocketDispatcher,
 }));
-vi.mock("@domain/asset/upload-grant.service.js", () => ({ issueUploadGrant }));
+vi.mock("@breatic/shared", () => ({
+  sendBytesToIngest: h.sendBytesToIngest,
+  startFetchAtIngest: h.startFetchAtIngest,
+  startUploadFinishAtIngest: h.startUploadFinishAtIngest,
+}));
+vi.mock("@domain/asset/upload-grant.service.js", () => ({ issueUploadGrant: h.issueUploadGrant }));
+vi.mock("@domain/asset/upload-grant.repo.js", () => ({ findGrantByKey: h.findGrantByKey }));
+vi.mock("@domain/asset/asset.repo.js", () => ({ findLiveInStudio: h.findLiveInStudio, findCoverOf: h.findCoverOf }));
+vi.mock("@domain/asset/asset.service.js", () => ({
+  instanceRunFor: (key: string) => ({ coverKey: `${key}.cover.png`, limits: { uprightJpegQuality: 90, uprightMaxBytes: 1 }, retentionMs: 86_400_000 }),
+}));
+vi.mock("@domain/asset/upload-ticket.service.js", () => ({
+  signTicketFor: h.signTicketFor,
+  openSignedUpload: h.openSignedUpload,
+}));
 
-import { openAigcOutputs } from "@domain/asset/aigc-outputs.service.js";
+import {
+  aigcOutputState,
+  openAigcOutputs,
+  startAigcOutputFetch,
+  startAigcOutputUpload,
+} from "@domain/asset/aigc-outputs.service.js";
 
 const RUN = { projectId: "p1", actingUserId: "u1", taskId: "t1", deadlineAt: 1_900_000_000_000 };
+const GRANT = { storageKey: "out/1.png", studioId: "s1", userId: "u1", consumedAt: null, voidedAt: null, assetId: null };
+const VIDEO_ROW = {
+  id: "a-winner",
+  fileUrl: "https://cdn/winner.mp4",
+  kind: "video",
+  width: 1920,
+  height: 1080,
+  durationSeconds: 12.5,
+  mimeType: "video/mp4",
+  sizeBytes: 2048,
+};
 
 beforeEach(() => {
+  vi.resetAllMocks();
   let n = 0;
-  issueUploadGrant.mockReset().mockImplementation(async ({ ext }: { ext: string }) => {
+  h.issueUploadGrant.mockImplementation(async ({ ext }: { ext: string }) => {
     n += 1;
     return { key: `out/${n}${ext}`, studioId: "s1" };
   });
+  h.signTicketFor.mockResolvedValue({ ticket: "signed", uploadUrl: "https://ingest.test", partSize: 8, totalParts: 1 });
+  h.openSignedUpload.mockResolvedValue({ uploadUrl: "https://ingest.test", uploadId: "upl-1", token: "tok-1", partSize: 8, totalParts: 2 });
+  h.idleSocketDispatcher.mockReturnValue(IDLE);
+  h.sendBytesToIngest.mockResolvedValue(HELD);
 });
 
 describe("openAigcOutputs", () => {
@@ -51,7 +108,7 @@ describe("openAigcOutputs", () => {
   it("files each grant as this task's generation, announced by the worker, valid until the task's deadline", async () => {
     await openAigcOutputs({ ...RUN, outputs: [{ taskType: "image", ext: ".png", contentType: "image/png" }] });
 
-    expect(issueUploadGrant).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    expect(h.issueUploadGrant).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       projectId: "p1",
       actingUserId: "u1",
       declaredSize: 2_147_483_648,
@@ -66,5 +123,99 @@ describe("openAigcOutputs", () => {
     const opened = await openAigcOutputs({ ...RUN, outputs: [{ taskType: "video", ext: ".mp4", contentType: "video/mp4" }] });
 
     expect(opened).toEqual([{ storageKey: "out/1.mp4", contentType: "video/mp4", coverKey: "out/1.mp4.cover.png" }]);
+  });
+});
+
+describe("aigcOutputState", () => {
+  it("reads a grant nothing registered yet as pending, and a voided or missing one as voided", async () => {
+    h.findGrantByKey.mockResolvedValueOnce(GRANT);
+    expect(await aigcOutputState("out/1.png")).toEqual({ state: "pending" });
+    h.findGrantByKey.mockResolvedValueOnce({ ...GRANT, voidedAt: new Date() });
+    expect(await aigcOutputState("out/1.png")).toEqual({ state: "voided" });
+    h.findGrantByKey.mockResolvedValueOnce(null);
+    expect(await aigcOutputState("out/1.png")).toEqual({ state: "voided" });
+  });
+
+  it("reads a registered grant as the row it registered as, a video's cover and numbers included", async () => {
+    h.findGrantByKey.mockResolvedValueOnce({ ...GRANT, consumedAt: new Date(), assetId: "a-winner" });
+    h.findLiveInStudio.mockResolvedValueOnce(VIDEO_ROW);
+    h.findCoverOf.mockResolvedValueOnce({ fileUrl: "https://cdn/cover.jpg" });
+
+    const read = await aigcOutputState("out/1.mp4");
+
+    // A dedup hit names the row the studio already held, which is what the node points at.
+    expect(h.findLiveInStudio).toHaveBeenCalledExactlyOnceWith("s1", "a-winner");
+    expect(read).toEqual({
+      state: "registered",
+      stored: {
+        assetId: "a-winner",
+        fileUrl: "https://cdn/winner.mp4",
+        kind: "video",
+        coverUrl: "https://cdn/cover.jpg",
+        width: 1920,
+        height: 1080,
+        durationSeconds: 12.5,
+        mimeType: "video/mp4",
+        sizeBytes: 2048,
+      },
+    });
+  });
+
+  it("reads a registered grant whose row is gone as voided", async () => {
+    h.findGrantByKey.mockResolvedValueOnce({ ...GRANT, consumedAt: new Date(), assetId: "a-gone" });
+    h.findLiveInStudio.mockResolvedValueOnce(null);
+
+    expect(await aigcOutputState("out/1.png")).toEqual({ state: "voided" });
+  });
+});
+
+describe("handing an output to storage", () => {
+  const STORE = { storageKey: "out/1.png", contentType: "image/png", waiter: { queue: "tasks", jobId: "job-1" }, deadlineAt: RUN.deadlineAt };
+
+  beforeEach(() => {
+    h.findGrantByKey.mockResolvedValue(GRANT);
+  });
+
+  it("creates the ft_ for a link under a ticket declaring the output's type, naming the job as its waiter", async () => {
+    await startAigcOutputFetch(STORE, "https://vendor.example/out.png");
+
+    expect(h.signTicketFor).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      storageKey: "out/1.png",
+      studioId: "s1",
+      userId: "u1",
+      declaredSize: 2_147_483_648,
+      contentType: "image/png",
+      deadlineAt: RUN.deadlineAt,
+    }));
+    expect(h.signTicketFor.mock.calls[0]![0]).not.toHaveProperty("typeFromSource");
+    expect(h.startFetchAtIngest).toHaveBeenCalledExactlyOnceWith("https://ingest.test", "secret", expect.objectContaining({
+      storageKey: "out/1.png",
+      ticket: "signed",
+      url: "https://vendor.example/out.png",
+      waiter: STORE.waiter,
+      deadlineAt: RUN.deadlineAt,
+      coverKey: "out/1.png.cover.png",
+    }));
+  });
+
+  it("writes inline bytes through an upload opened for their size, cutting a stalled part on the socket, then finishes them in an up_ naming the job", async () => {
+    const bytes = new Blob([new Uint8Array(10)]);
+
+    await startAigcOutputUpload(STORE, bytes);
+
+    expect(h.openSignedUpload).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ storageKey: "out/1.png", declaredSize: 10, contentType: "image/png" }));
+    expect(h.idleSocketDispatcher).toHaveBeenCalledExactlyOnceWith(60_000);
+    expect(h.sendBytesToIngest).toHaveBeenCalledExactlyOnceWith(
+      bytes,
+      expect.objectContaining({ uploadId: "upl-1", dispatcher: IDLE }),
+      { uploadIdleTimeoutMs: 60_000 },
+      undefined,
+      RUN.deadlineAt,
+    );
+    expect(h.startUploadFinishAtIngest).toHaveBeenCalledExactlyOnceWith("https://ingest.test", HELD, "secret", expect.objectContaining({
+      deadlineAt: RUN.deadlineAt,
+      waiter: STORE.waiter,
+      coverKey: "out/1.png.cover.png",
+    }));
   });
 });

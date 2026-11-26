@@ -430,6 +430,22 @@ export async function updateCostWait(id: string, result: Record<string, unknown>
 }
 
 /**
+ * Merge fields into a task's result, keeping every field it already holds: a model run's vendor-returned fact and
+ * its output grants (#1532 design F7).
+ * @param id - The task.
+ * @param fields - The fields to set.
+ * @returns True when the row was written.
+ */
+export async function mergeResult(id: string, fields: Record<string, unknown>): Promise<boolean> {
+  const rows = await db
+    .update(tasks)
+    .set({ result: sql`coalesce(${tasks.result}, '{}'::jsonb) || ${JSON.stringify(fields)}::jsonb`, updatedAt: new Date() })
+    .where(eq(tasks.id, id))
+    .returning({ id: tasks.id });
+  return rows.length > 0;
+}
+
+/**
  * CAS: bill a task completed earlier, setting the guard only the first call sets.
  * @param id - The task.
  * @param credits - What the run consumed.
