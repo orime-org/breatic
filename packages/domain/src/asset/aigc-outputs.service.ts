@@ -14,66 +14,22 @@
  * as their waiter, so the pull loop registers the message and wakes the job.
  */
 
-import { coverKeyFor, env, getStorageConfig, idleSocketDispatcher } from "@breatic/core";
+import { env, getStorageConfig, idleSocketDispatcher } from "@breatic/core";
 import {
   sendBytesToIngest,
   startFetchAtIngest,
   startUploadFinishAtIngest,
   type CompletionWaiter,
-  type MiniToolJobOutput,
 } from "@breatic/shared";
 
 import { findCoverOf, findLiveInStudio } from "@domain/asset/asset.repo.js";
 import { instanceRunFor } from "@domain/asset/asset.service.js";
 import type { StoredAsset } from "@domain/asset/backend-upload.service.js";
 import { findGrantByKey } from "@domain/asset/upload-grant.repo.js";
-import { issueUploadGrant } from "@domain/asset/upload-grant.service.js";
 import { openSignedUpload, signTicketFor, type UploadTicketRequest } from "@domain/asset/upload-ticket.service.js";
 
-/** One output a run writes: the node type it lands on and what it is stored as. */
-export interface AigcOutputKind {
-  taskType: string;
-  ext: string;
-  contentType: string;
-}
-
-/**
- * Open the grants of one AIGC run.
- * @param params - The run.
- * @param params.projectId - The project that owns the outputs.
- * @param params.actingUserId - Who started the run.
- * @param params.taskId - The task, which the grants are filed under.
- * @param params.deadlineAt - The task's deadline, which the grants last until.
- * @param params.outputs - One entry per output, in output order.
- * @returns One grant per output, in the same order; a video's names its cover key.
- */
-export async function openAigcOutputs(params: {
-  projectId: string;
-  actingUserId: string;
-  taskId: string;
-  deadlineAt: number;
-  outputs: readonly AigcOutputKind[];
-}): Promise<MiniToolJobOutput[]> {
-  const { upload } = getStorageConfig();
-  const opened: MiniToolJobOutput[] = [];
-  for (const output of params.outputs) {
-    const { key } = await issueUploadGrant({
-      projectId: params.projectId,
-      actingUserId: params.actingUserId,
-      declaredSize: upload.max_upload_bytes,
-      taskType: output.taskType,
-      ext: output.ext,
-      expiresAt: new Date(params.deadlineAt),
-      context: { assetSource: "ai", generationTaskId: params.taskId, derived: true },
-    });
-    opened.push({
-      storageKey: key,
-      contentType: output.contentType,
-      ...(output.taskType === "video" && { coverKey: coverKeyFor(key) }),
-    });
-  }
-  return opened;
-}
+// The one loop that opens a run's grants, shared with the container jobs.
+export { openAigcOutputs, type AigcOutputKind } from "@domain/asset/container-outputs.service.js";
 
 /** Where one output grant stands. */
 export type AigcOutputState = { state: "pending" } | { state: "voided" } | { state: "registered"; stored: StoredAsset };
