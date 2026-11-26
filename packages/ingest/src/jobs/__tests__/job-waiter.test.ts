@@ -25,6 +25,7 @@ const MINI_TOOL_JOB = {
   jobId: "task:t1",
   containerClass: "MiniToolContainerStd1",
   deadlineAt: Date.now() + 60_000,
+  budgetMs: 7_200_000,
   op: "cut",
   params: { range: { start: 0, end: 1 } },
   input: { storageKey: "video/in.mp4" },

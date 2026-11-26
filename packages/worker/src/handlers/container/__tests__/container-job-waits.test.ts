@@ -127,6 +127,15 @@ describe("a container mini-tool waiting on its job", () => {
     expect(h.submitMiniToolJob.mock.calls[0]![2]).toMatchObject({ retentionMs: RETENTION });
   });
 
+  it("submits the job with the task budget, which an audio output's waveform read takes from its own start", async () => {
+    h.readMiniToolJob.mockResolvedValueOnce(null);
+    h.submitMiniToolJob.mockResolvedValueOnce({ state: "starting" });
+
+    await runContainerJob(CUT, "cut", INPUT).catch(() => undefined);
+
+    expect(h.submitMiniToolJob.mock.calls[0]![2]).toMatchObject({ budgetMs: 7_200_000 });
+  });
+
   it("sleeps an accepted job as a remote wait until the final check before its deadline and grace", async () => {
     h.readMiniToolJob.mockResolvedValueOnce(null);
     h.submitMiniToolJob.mockResolvedValueOnce({ state: "starting" });

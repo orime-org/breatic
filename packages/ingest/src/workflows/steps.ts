@@ -176,13 +176,13 @@ export function isAudio(contentType: string): boolean {
  * @param audio - The stored audio object.
  * @param audio.storageKey - Its key.
  * @param audio.contentType - Its type.
- * @param audio.deadlineAt - The deadline its read is held to.
+ * @param audio.budgetMs - The budget its read is held to from its own start.
  * @returns Nothing.
  */
 export async function startPeaksStep(
   step: WorkflowStep,
   env: Env,
-  audio: { storageKey: string; contentType: string; deadlineAt: number },
+  audio: { storageKey: string; contentType: string; budgetMs: number },
 ): Promise<void> {
   try {
     await step.do("start-peaks", { retries: STEP_RETRIES }, async () => {

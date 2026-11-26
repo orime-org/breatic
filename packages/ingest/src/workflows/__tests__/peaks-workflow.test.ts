@@ -56,7 +56,7 @@ async function storedSong(): Promise<string> {
  * @returns The params.
  */
 function paramsFor(storageKey: string): PeaksParams {
-  return { storageKey, contentType: "audio/mpeg", deadlineAt: Date.now() + 7_200_000 };
+  return { storageKey, contentType: "audio/mpeg", budgetMs: 7_200_000 };
 }
 
 beforeEach(() => {
@@ -73,7 +73,7 @@ describe("reading an audio object's peaks", () => {
 
     await runPeaks(wf.env, eventFor(paramsFor(storageKey), await expectedInstanceId("pk", storageKey)), step as never);
 
-    expect(step.names()).toEqual(["peaks"]);
+    expect(step.names()).toEqual(["peaks", "announce"]);
     expect(STEP_RETRIES).toEqual({ limit: 2, delay: "5 seconds", backoff: "exponential" });
     expect(step.call("peaks")?.config?.retries).toEqual(STEP_RETRIES);
     expect(run.asked).toMatchObject({ wantPeaks: true });

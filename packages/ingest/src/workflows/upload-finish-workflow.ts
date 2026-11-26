@@ -44,6 +44,12 @@ export interface UploadFinishParams {
   coverKey?: string;
   /** When the upload's task runs out, in epoch ms. */
   deadlineAt: number;
+  /**
+   * The task budget (`default_budget_ms`, inner#1367). The work after the
+   * first message has no task row behind it, so the deferred media read and
+   * the waveform read are each held to their own start plus this.
+   */
+  budgetMs: number;
   /** What a picture with an EXIF orientation is turned upright under. */
   limits: MediaLimits | null;
   /** An avatar or a cover: its numbers are read after the first message. */
@@ -109,12 +115,9 @@ export async function runUploadFinish(
   let last = first;
   if (params.deferMediaRead) {
     try {
-      const read = await step.do("media-read", { retries: STEP_RETRIES, timeout: untilDeadline(params.deadlineAt) }, async () =>
-        readDeferredMedia(env, {
-          storageKey: params.storageKey,
-          contentType: report.contentType,
-          deadlineAt: params.deadlineAt,
-        }),
+      const deadlineAt = Date.now() + params.budgetMs;
+      const read = await step.do("media-read", { retries: STEP_RETRIES, timeout: untilDeadline(deadlineAt) }, async () =>
+        readDeferredMedia(env, { storageKey: params.storageKey, contentType: report.contentType, deadlineAt }),
       );
       const second: MessageBody = {
         kind: "upload_media",
@@ -134,7 +137,7 @@ export async function runUploadFinish(
     await startPeaksStep(step, env, {
       storageKey: params.storageKey,
       contentType: report.contentType,
-      deadlineAt: params.deadlineAt,
+      budgetMs: params.budgetMs,
     });
   }
   return last;

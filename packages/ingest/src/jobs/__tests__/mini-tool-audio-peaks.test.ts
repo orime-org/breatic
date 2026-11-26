@@ -80,7 +80,7 @@ async function write(
   return handler(
     new Request(mediaObjectUrl(key), { method: "PUT", body: bytes }),
     { ...env, MINI_TOOL_STD1: job.namespace, PEAKS_WORKFLOW: peaks.binding },
-    { params: { read: [SOURCE], writes: { [key]: contentType } }, className: "MiniToolContainerStd1", containerId: CONTAINER_ID },
+    { params: { read: [SOURCE], writes: { [key]: contentType }, budgetMs: 7_200_000 }, className: "MiniToolContainerStd1", containerId: CONTAINER_ID },
   );
 }
 
@@ -107,7 +107,7 @@ describe("a mini-tool audio output", () => {
 
     expect(response.status).toBe(200);
     expect(peaks.created.map((c) => c.id)).toEqual([await expectedInstanceId("pk", key)]);
-    expect(peaks.created[0]?.params).toMatchObject({ storageKey: key });
+    expect(peaks.created[0]?.params).toMatchObject({ storageKey: key, budgetMs: 7_200_000 });
   });
 
   it("logs a pk_ that cannot be created at error level, and still acknowledges the write and records the output", async () => {

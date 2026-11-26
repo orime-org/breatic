@@ -68,6 +68,7 @@ function paramsFor(held: SentUpload, over: Partial<UploadFinishParams> = {}): Up
     contentType: held.contentType,
     parts: held.parts,
     deadlineAt: DEADLINE_AT,
+    budgetMs: 7_200_000,
     limits: null,
     deferMediaRead: false,
     ...over,
@@ -312,10 +313,10 @@ describe("the deferred media read's deadline", () => {
     const run = containerAnswering(STILL, null, PREVIEW_BYTES);
     const wf = workflowEnv({ MEDIA: run.media });
     const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
-    const params = {
+    const params: UploadFinishParams = {
       ...paramsFor(held, { deferMediaRead: true, deadlineAt: Date.now() + 60_000 }),
       budgetMs: BUDGET_MS,
-    } as UploadFinishParams;
+    };
     const step = new FakeStep();
     const before = Date.now();
 
@@ -338,7 +339,7 @@ describe("an audio upload", () => {
     expect(step.names()).toEqual(["finish", "announce", "start-peaks"]);
     expect(step.call("start-peaks")?.config?.retries).toEqual(STEP_RETRIES);
     expect(wf.peaks.created.map((c) => c.id)).toEqual([await expectedInstanceId("pk", held.storageKey)]);
-    expect(wf.peaks.created[0]?.params).toMatchObject({ storageKey: held.storageKey });
+    expect(wf.peaks.created[0]?.params).toMatchObject({ storageKey: held.storageKey, budgetMs: 7_200_000 });
   });
 
   it("still ends done when the pk_ instance cannot be created", async () => {

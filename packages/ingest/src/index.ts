@@ -47,6 +47,7 @@ import {
   WORKFLOW_STATUS_PATH,
   terminateWorkflowInstance,
   createRefused,
+  isBudget,
   readWorkflowInstance,
   startFetchInstance,
 } from "@ingest/workflows/routes.js";
@@ -440,6 +441,8 @@ interface FinishBody {
   coverKey?: string;
   /** When the upload's task runs out, in epoch ms (inner#1367). */
   deadlineAt?: number;
+  /** The task budget the reads after the first message are held to from their own start (inner#1367). */
+  budgetMs?: unknown;
   /** What a picture with an EXIF orientation is turned upright under. */
   limits?: unknown;
   /**
@@ -470,7 +473,7 @@ interface FinishBody {
  * @param env - The Worker's bindings.
  * @param uploadId - The upload from the path.
  * @returns 202 `{ instanceId }` once the up_ instance exists; 400 or 409 for a
- *   bad part list or a missing deadline, 401 without the secret or token, 429
+ *   bad part list or a missing deadline or budget, 401 without the secret or token, 429
  *   or 503 when the platform refused the create.
  */
 async function completeUpload(
@@ -501,12 +504,14 @@ async function completeUpload(
 
   const deadlineAt = deadlineOf(body.deadlineAt);
   if (deadlineAt === null) return new Response("deadlineAt is required", { status: 400 });
+  if (!isBudget(body.budgetMs)) return new Response("budgetMs is required", { status: 400 });
   const params: UploadFinishParams = {
     storageKey: session.storageKey,
     uploadId,
     contentType: session.contentType,
     parts,
     deadlineAt,
+    budgetMs: body.budgetMs,
     limits: limitsOf(body.limits),
     deferMediaRead: body.deferMediaRead === true,
     ...(typeof body.coverKey === "string" && { coverKey: body.coverKey }),

@@ -85,6 +85,7 @@ function paramsFor(
     upload,
     url: SOURCE,
     deadlineAt: Date.now() + 7_200_000,
+    budgetMs: 7_200_000,
     limits: null,
     ...extra,
   };
@@ -178,6 +179,7 @@ describe("a link that is pulled and stored", () => {
     expect(step.names()).toContain("start-peaks");
     expect(step.call("start-peaks")?.config?.retries).toEqual(STEP_RETRIES);
     expect(wf.peaks.created.map((c) => c.id)).toEqual([await expectedInstanceId("pk", storageKey)]);
+    expect(wf.peaks.created[0]?.params).toMatchObject({ storageKey, budgetMs: 7_200_000 });
   });
 });
 

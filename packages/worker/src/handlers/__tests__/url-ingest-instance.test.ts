@@ -75,6 +75,7 @@ const RUN = {
   coverKey: KEY.replace(/\.png$/, "_cover.png"),
   limits: { uprightJpegQuality: 85, uprightMaxBytes: 2_147_483_648 },
   retentionMs: 3_600_000,
+  budgetMs: 7_200_000,
 };
 
 const DATA = {

@@ -12,7 +12,7 @@
  * charged for the seconds the report says it used.
  */
 
-import { env, getMiniToolsConfig, getWorkerConfig, logger } from "@breatic/core";
+import { env, getMiniToolsConfig, getNodeTaskConfig, getWorkerConfig, logger } from "@breatic/core";
 import {
   containerCostUsd,
   createUsageRecorder,
@@ -171,6 +171,7 @@ async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJo
         jobId: job.jobId,
         containerClass: job.containerClass,
         deadlineAt: job.deadlineAt,
+        budgetMs: getNodeTaskConfig().default_budget_ms,
         op,
         params: input.params,
         input: { storageKey: input.sourceKey },

@@ -44,6 +44,7 @@ const calls: { name: string; run: () => Promise<unknown> }[] = [
       startUploadFinishAtIngest(BASE, { uploadId: 'up-1', token: 'tok', parts: [] }, SECRET, {
         coverKey: 'cover/1.jpg',
         deadlineAt: DEADLINE,
+        budgetMs: 7_200_000,
         limits: { uprightJpegQuality: 90, uprightMaxBytes: 1_000_000 },
       }),
   },
@@ -55,6 +56,7 @@ const calls: { name: string; run: () => Promise<unknown> }[] = [
         ticket: 't',
         url: 'https://example.com/a.png',
         deadlineAt: DEADLINE,
+        budgetMs: 7_200_000,
       }),
   },
   { name: 'terminateWorkflowInstanceAtIngest', run: () => terminateWorkflowInstanceAtIngest(BASE, SECRET, 'up_1') },

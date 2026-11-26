@@ -39,6 +39,8 @@ export interface FetchParams {
   url: string;
   /** When the task this pull serves runs out, in epoch ms. */
   deadlineAt: number;
+  /** The task budget (`default_budget_ms`) the waveform read it starts is held to from its own start. */
+  budgetMs: number;
   /** Where a cut frame goes, when the caller wants one. */
   coverKey?: string;
   /** What a picture with an EXIF orientation is turned upright under. */
@@ -108,7 +110,7 @@ export async function runFetch(
   await announceStep(step, env, { instanceId, body, ...retention(params) });
   const report = body.report as { contentType: string } | undefined;
   if (body.status === "done" && report !== undefined && isAudio(report.contentType)) {
-    await startPeaksStep(step, env, { storageKey, contentType: report.contentType, deadlineAt: params.deadlineAt });
+    await startPeaksStep(step, env, { storageKey, contentType: report.contentType, budgetMs: params.budgetMs });
   }
   return body;
 }

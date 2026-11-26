@@ -38,6 +38,11 @@ export interface MiniToolJobRequest {
   containerClass: string;
   /** Epoch ms; the job fails when it is reached. */
   deadlineAt: number;
+  /**
+   * The two-hour budget (`default_budget_ms`, inner#1367) an audio output's
+   * waveform read is held to from its own start, not the job's deadline.
+   */
+  budgetMs: number;
   op: ContainerOp;
   params: Record<string, unknown>;
   input: { storageKey: string };
@@ -79,6 +84,7 @@ export const miniToolJobRequestSchema = z.object({
   jobId: z.string().min(1).max(200),
   containerClass: z.string().min(1).max(100),
   deadlineAt: z.number().int().positive(),
+  budgetMs: z.number().int().positive(),
   op: z.enum(CONTAINER_OPS),
   params: z.record(z.string(), z.unknown()),
   input: z.object({ storageKey: z.string().min(1).max(500) }),

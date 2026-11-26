@@ -166,7 +166,7 @@ async function complete(
     new Request(`https://ingest.example.com/uploads/${uploadId}/complete`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ parts, deadlineAt: DEADLINE_AT }),
+      body: JSON.stringify({ parts, deadlineAt: DEADLINE_AT, budgetMs: 7_200_000 }),
     }),
     workflowEnv().env,
     ctx,

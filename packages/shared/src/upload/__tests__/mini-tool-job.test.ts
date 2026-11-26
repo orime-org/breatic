@@ -15,6 +15,7 @@ const JOB = {
   jobId: "job-1",
   containerClass: "MiniToolContainerStd4",
   deadlineAt: 1_900_000_000_000,
+  budgetMs: 7_200_000,
   op: "join",
   params: { crossfade: 0 },
   input: { storageKey: "assets/clip-0.mp4" },

@@ -51,7 +51,7 @@ export async function startUploadFinishAtIngest(
   baseUrl: string,
   held: HeldUpload,
   secret: string,
-  run: IngestRun & { deferMediaRead?: boolean; retentionMs?: number },
+  run: IngestRun & { budgetMs: number; deferMediaRead?: boolean; retentionMs?: number },
 ): Promise<void> {
   await tellWorker(
     `${baseUrl}/uploads/${held.uploadId}/complete`,
@@ -62,6 +62,7 @@ export async function startUploadFinishAtIngest(
         parts: held.parts,
         coverKey: run.coverKey,
         deadlineAt: run.deadlineAt,
+        budgetMs: run.budgetMs,
         limits: run.limits,
         ...(run.deferMediaRead === true && { deferMediaRead: true }),
         ...(run.retentionMs !== undefined && { retentionMs: run.retentionMs }),
@@ -79,6 +80,11 @@ export interface FetchStart {
   ticket: string;
   url: string;
   deadlineAt: number;
+  /**
+   * The two-hour budget (`default_budget_ms`, inner#1367) the instance's own
+   * later work, the waveform read it starts, is held to from its own start.
+   */
+  budgetMs: number;
   coverKey?: string;
   limits?: unknown;
   /** An Agent turn's inbox; absent for a canvas paste. */

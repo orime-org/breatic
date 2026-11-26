@@ -39,6 +39,7 @@
 
 import {
   coverKeyFor,
+  getNodeTaskConfig,
   getStorageConfig,
   getWorkerConfig,
   NotFoundError,
@@ -237,14 +238,21 @@ export function mediaLimits(): MediaLimits {
 }
 
 /** What an ingest Workflow instance is handed besides its deadline (#1532 design 4.6). */
-export type InstanceRun = Omit<IngestRun, "deadlineAt"> & { retentionMs: number };
+export type InstanceRun = Omit<IngestRun, "deadlineAt"> & { retentionMs: number; budgetMs: number };
 
 /**
  * What the up_ or ft_ instance of one object is handed besides its deadline:
- * the run, and how long its completion message is kept.
+ * the run, how long its completion message is kept, and the task budget the
+ * reads after its first message (deferred media, waveform) are each held to
+ * from their own start, since the Worker reads no configuration (inner#1367).
  * @param storageKey - The object's key.
  * @returns The run.
  */
 export function instanceRunFor(storageKey: string): InstanceRun {
-  return { coverKey: coverKeyFor(storageKey), limits: mediaLimits(), retentionMs: getWorkerConfig().completion_retention_ms };
+  return {
+    coverKey: coverKeyFor(storageKey),
+    limits: mediaLimits(),
+    retentionMs: getWorkerConfig().completion_retention_ms,
+    budgetMs: getNodeTaskConfig().default_budget_ms,
+  };
 }

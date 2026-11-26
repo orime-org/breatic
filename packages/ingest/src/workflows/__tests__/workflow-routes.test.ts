@@ -187,7 +187,7 @@ describe("creating an ft_ instance for a link", () => {
       new Request(`${ORIGIN}/workflows/ft`, {
         method: "POST",
         headers: { ...headers, "x-upload-ticket": ticket, "content-type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ budgetMs: 7_200_000, ...body }),
       }),
     );
     return { response, storageKey };
@@ -221,6 +221,7 @@ describe("creating an ft_ instance for a link", () => {
       upload: { storageKey, contentType: "image/png", totalParts: 4, partSize: PART_SIZE },
       url: "https://a.example/x.png",
       deadlineAt,
+      budgetMs: 7_200_000,
       coverKey: "cover/x.jpg",
       waiter,
     });
@@ -284,6 +285,19 @@ describe("creating an ft_ instance for a link", () => {
     const wf = workflowEnv();
 
     const { response } = await createFetch(wf.env, { url: "http://a.example/x.png", deadlineAt: Date.now() + 60_000 });
+
+    expect(response.status).toBe(400);
+    expect(wf.fetch.created).toEqual([]);
+  });
+
+  it("refuses a body that names no task budget with 400, since the Worker reads no configuration", async () => {
+    const wf = workflowEnv();
+
+    const { response } = await createFetch(wf.env, {
+      url: "https://a.example/x.png",
+      deadlineAt: Date.now() + 60_000,
+      budgetMs: null,
+    });
 
     expect(response.status).toBe(400);
     expect(wf.fetch.created).toEqual([]);

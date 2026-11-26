@@ -137,10 +137,22 @@ export function createRefused(err: unknown, ctx: Record<string, unknown>): Respo
   return new Response("Could not start the work", { status: rateLimited ? 429 : 503 });
 }
 
+/**
+ * Whether a request carried a usable task budget. This Worker reads no
+ * configuration of its own, so the waveform and deferred media reads take
+ * their two hours from the request (inner#1367).
+ * @param sent - What the request carried.
+ * @returns True for a positive whole number of ms.
+ */
+export function isBudget(sent: unknown): sent is number {
+  return typeof sent === "number" && Number.isSafeInteger(sent) && sent > 0;
+}
+
 /** What `POST /workflows/ft` carries beside the ticket. */
 interface FetchStartBody {
   url?: unknown;
   deadlineAt?: unknown;
+  budgetMs?: unknown;
   coverKey?: unknown;
   limits?: unknown;
   waiter?: unknown;
@@ -173,6 +185,7 @@ export async function startFetchInstance(
   if (typeof body.deadlineAt !== "number" || !Number.isFinite(body.deadlineAt)) {
     return new Response("deadlineAt is required", { status: 400 });
   }
+  if (!isBudget(body.budgetMs)) return new Response("budgetMs is required", { status: 400 });
   const waiter = body.waiter === undefined ? undefined : completionWaiterSchema.safeParse(body.waiter);
   if (waiter !== undefined && !waiter.success) return new Response("Bad waiter", { status: 400 });
 
@@ -182,6 +195,7 @@ export async function startFetchInstance(
     upload: verified.payload,
     url: body.url,
     deadlineAt: body.deadlineAt,
+    budgetMs: body.budgetMs,
     limits: limitsOf(body.limits),
     ...(typeof body.coverKey === "string" && { coverKey: body.coverKey }),
     ...(waiter?.success === true && { waiter: waiter.data }),

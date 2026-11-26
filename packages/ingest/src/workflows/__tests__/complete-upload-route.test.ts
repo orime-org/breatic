@@ -46,7 +46,7 @@ async function complete(
         "x-ingest-secret": env.INGEST_SHARED_SECRET,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ parts, ...body }),
+      body: JSON.stringify({ parts, budgetMs: 7_200_000, ...body }),
     }),
   );
 }
@@ -94,6 +94,7 @@ describe("finishing an upload creates an up_ instance", () => {
       parts: held.parts,
       coverKey,
       deadlineAt: DEADLINE_AT,
+      budgetMs: 7_200_000,
       limits: LIMITS,
       deferMediaRead: true,
     });
@@ -109,6 +110,16 @@ describe("finishing an upload creates an up_ instance", () => {
 
     expect(response.status).toBe(202);
     expect(await response.json()).toEqual({ instanceId });
+  });
+
+  it("refuses a finish that names no task budget with 400 and creates nothing", async () => {
+    const wf = workflowEnv();
+    const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
+
+    const response = await complete(wf.env, held, held.parts, { deadlineAt: DEADLINE_AT, budgetMs: null });
+
+    expect(response.status).toBe(400);
+    expect(wf.upload.created).toEqual([]);
   });
 });
 

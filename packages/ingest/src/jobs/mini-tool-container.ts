@@ -81,8 +81,8 @@ interface JobObjects {
    */
   read: string[] | string;
   writes: Record<string, string>;
-  /** The job's deadline, which an audio output's waveform read is held to. */
-  deadlineAt: number;
+  /** The budget an audio output's waveform read is held to from its own start. */
+  budgetMs: number;
 }
 
 const RECORD = "job";
@@ -177,7 +177,7 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
     const objects: JobObjects = {
       read: [request.input.storageKey, ...extra.map((input) => input.storageKey)],
       writes,
-      deadlineAt: request.deadlineAt,
+      budgetMs: request.budgetMs,
     };
     try {
       await this.setOutboundByHosts({
@@ -412,7 +412,7 @@ async function jobObjects(request: Request, env: MiniToolEnv, ctx: OutboundHandl
     contentType: await sniffStoredObject(env.BUCKET, key),
   };
   await jobObject(env, ctx).noteWritten(key, written);
-  if (isAudio(written.contentType)) await startPeaks(env, key, written.contentType, ctx.params.deadlineAt);
+  if (isAudio(written.contentType)) await startPeaks(env, key, written.contentType, ctx.params.budgetMs);
   return new Response(null, { status: 200 });
 }
 
@@ -422,12 +422,12 @@ async function jobObjects(request: Request, env: MiniToolEnv, ctx: OutboundHandl
  * @param env - The bindings.
  * @param storageKey - The output.
  * @param contentType - Its stored type.
- * @param deadlineAt - The job's deadline.
+ * @param budgetMs - The budget the read is held to from its own start.
  * @returns Nothing.
  */
-async function startPeaks(env: MiniToolEnv, storageKey: string, contentType: string, deadlineAt: number): Promise<void> {
+async function startPeaks(env: MiniToolEnv, storageKey: string, contentType: string, budgetMs: number): Promise<void> {
   try {
-    await createInstance(env.PEAKS_WORKFLOW, await workflowInstanceId("pk", storageKey), { storageKey, contentType, deadlineAt });
+    await createInstance(env.PEAKS_WORKFLOW, await workflowInstanceId("pk", storageKey), { storageKey, contentType, budgetMs });
   } catch (err) {
     noteFailure("ingest_peaks_start_failed", { storageKey }, err);
   }
