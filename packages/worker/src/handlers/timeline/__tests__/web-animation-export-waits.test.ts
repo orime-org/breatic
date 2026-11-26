@@ -29,7 +29,7 @@ const h = vi.hoisted(() => ({
   transition: vi.fn(),
   recordSteps: vi.fn(),
   move: vi.fn(),
-  httpRequest: vi.fn(),
+  httpRequest: vi.fn<(url: string, init: RequestInit) => Promise<Response>>(),
   createUsageRecorder: vi.fn(),
   sumCreditsByOperationKeys: vi.fn(),
   applyIngestReport: vi.fn(),
