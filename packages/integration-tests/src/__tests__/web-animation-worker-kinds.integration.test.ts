@@ -31,7 +31,7 @@ vi.mock("ai", () => ({
 
 import type * as DomainModule from "@breatic/domain";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
-import { coverKeyFor, createPgClient, getTimelineConfig, initCore, loadLocales } from "@breatic/core";
+import { coverKeyFor, createPgClient, getTimelineConfig, getWorkerConfig, initCore, loadLocales } from "@breatic/core";
 import { createUsageRecorder, initProvider, timelineOperationKey, toChargeCredits, uploadGrantService, webAnimationSourceRepo, timelineExecutionRepo } from "@breatic/domain";
 import { durationToFrames } from "@breatic/shared";
 import { openModelKeys } from "@breatic/shared/space-content";
@@ -203,6 +203,8 @@ describe("an export", () => {
       coverKey: coverKeyFor(videoKey),
       // The export's own timeline job, whose completion messages wake it (#1532 design 4.8).
       waiter: { queue: "timeline", jobId: fx.execution.id },
+      // How long the ingest Worker keeps its messages, as every job submit names it (#1532 design 4.4).
+      retentionMs: getWorkerConfig().completion_retention_ms,
     });
     expect(await read(fx.execution.id)).toMatchObject({ status: "running" });
   });

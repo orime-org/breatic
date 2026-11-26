@@ -77,7 +77,6 @@ import {
 } from "@breatic/shared/space-content";
 import {
   WEB_ANIMATION_CONTAINER_CLASS,
-  WebAnimationJobError,
   webAnimationJobRequestSchema,
   type WebAnimationJobAnswer,
   type WebAnimationJobReport,
@@ -87,7 +86,7 @@ import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { move } from "@worker/handlers/timeline/timeline-transition.js";
 import { runExport } from "@worker/handlers/timeline/web-animation-export.js";
-import { chargeExecution, ended, owns, storedStep, take, type Ended, type Held } from "@worker/handlers/timeline/web-animation-pickup.js";
+import { callJobRoute, chargeExecution, ended, owns, storedStep, take, timelineWaiter, type Ended, type Held } from "@worker/handlers/timeline/web-animation-pickup.js";
 import { readWebAnimationJob, submitWebAnimationJob } from "@worker/handlers/timeline/web-animation-ingest.js";
 
 /**
@@ -108,8 +107,6 @@ interface JobStep {
 
 /** One pickup's view of the execution it holds. */
 interface Pickup extends Held {
-  /** The queue job, whose id the job's completion messages wake. */
-  job: Pick<Job<TimelineExecutionJobData>, "extendLock" | "id">;
   step: JobStep;
   /** When the job's last report is due (`webAnimationEndsAt`, from the stored job's own deadline and call limit). */
   endsAt: number;
@@ -458,46 +455,17 @@ async function noteProgress(pickup: Pickup, report: WebAnimationJobReport): Prom
 }
 
 /**
- * Send one call to the ingest Worker about the job. A call that still fails, or that the Worker still answers 503 to
- * (its container could not start), was sent three times by the transport already, so it ends the row as failed (a
- * cancelling row as cancelled) with no queue retry; the user starts the execution again. A running row's job may
- * still be going after such a failure (a 503 to the submit means it never started), so once the row is written
- * failed the job is asked once to stop (#1532 design 4.8); a row written cancelled had its cancel sent by the
- * server. Any answer the Worker gave (report, disabled, missing) goes back to the caller as that answer.
+ * Send one call about the job, ending the row on a call that still fails (`callJobRoute`); the one cancel goes to the
+ * creation container class.
  * @param pickup - The pickup.
- * @param call - Which call: named in the log, and a submit's 503 means the container never started.
+ * @param call - Which call.
  * @param send - Sends it.
  * @returns The answer, or null once the row is ended.
  * @throws {Error} When the row's write fails.
  */
-async function callIngest(pickup: Pickup, call: "read" | "submit", send: () => Promise<WebAnimationJobAnswer>): Promise<WebAnimationJobAnswer | null> {
-  try {
-    return await send();
-  } catch (err) {
-    // Only the submit route answers 503 for a container that could not start; a 503 on a read came from the platform.
-    const refused = call === "submit" && err instanceof WebAnimationJobError && err.status === 503;
-    logger.error({ err, executionId: pickup.row.id, call }, refused ? "web_animation_container_start_refused" : "web_animation_call_failed");
-    if (!(await owns(pickup))) return null;
-    const written = await move(pickup.row, { type: "failure", fence: pickup.row.fence, reason: "internal" });
-    if (!refused && written.applied && written.row.status === "failed") await stopJob(pickup);
-    return null;
-  }
-}
-
-/**
- * Ask the job of a row this pickup just failed to stop, once, on the transport's sends; the row's failure stands
- * either way.
- * @param pickup - The pickup.
- * @returns Nothing.
- * @throws {never} Never; a failure is logged.
- */
-async function stopJob(pickup: Pickup): Promise<void> {
+function callIngest(pickup: Pickup, call: "read" | "submit", send: () => Promise<WebAnimationJobAnswer>): Promise<WebAnimationJobAnswer | null> {
   const { jobId, deadlineAt } = pickup.step.request;
-  try {
-    await cancelWebAnimationJob(jobId, { deadlineAt }, pickup.endsAt);
-  } catch (err) {
-    logger.error({ err, executionId: pickup.row.id }, "web_animation_cancel_send_failed");
-  }
+  return callJobRoute(pickup, call, send, () => cancelWebAnimationJob(jobId, { deadlineAt }, pickup.endsAt));
 }
 
 /**
@@ -607,7 +575,7 @@ async function sealedKeys(pickup: Pickup, request: StoredRequest): Promise<strin
 function submission(pickup: Pickup, sealed: string): WebAnimationJobRequest {
   return {
     ...pickup.step.request,
-    waiter: { queue: "timeline", jobId: pickup.job.id ?? pickup.row.id },
+    waiter: timelineWaiter(pickup),
     sealedKeys: sealed,
     retentionMs: getWorkerConfig().completion_retention_ms,
   };

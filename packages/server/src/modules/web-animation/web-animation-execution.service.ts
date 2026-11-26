@@ -621,13 +621,16 @@ export async function resolveWebSources(
  */
 async function stopNow(row: TimelineExecution): Promise<void> {
   const deadlineAt = Date.parse(row.deadlineAt);
-  const containerClass = row.kind === "web_animation_export" ? WEB_ANIMATION_RENDER_CONTAINER_CLASS : WEB_ANIMATION_CONTAINER_CLASS;
+  const { call_timeout_ms: callTimeoutMs, report_grace_ms: reportGraceMs } = getTimelineConfig().web_animation;
+  const exporting = row.kind === "web_animation_export";
+  // Bounded by the end the row's own task waits for: an export calls no model, so it has no drain.
+  const endsAt = exporting ? deadlineAt + reportGraceMs : webAnimationEndsAt(deadlineAt, callTimeoutMs);
   try {
     await cancelWebAnimationJob(
       timelineOperationKey(row.id),
       { deadlineAt },
-      webAnimationEndsAt(deadlineAt, getTimelineConfig().web_animation.call_timeout_ms),
-      containerClass,
+      endsAt,
+      exporting ? WEB_ANIMATION_RENDER_CONTAINER_CLASS : WEB_ANIMATION_CONTAINER_CLASS,
     );
   } catch (err) {
     logger.error({ err, executionId: row.id, projectId: row.projectId }, "web_animation_cancel_send_failed");

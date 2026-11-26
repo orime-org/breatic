@@ -14,6 +14,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as CoreModule from "@breatic/core";
+import { getTimelineConfig } from "@breatic/core";
 
 const h = vi.hoisted(() => ({
   findById: vi.fn(),
@@ -102,6 +103,8 @@ describe("cancel() of a running web-animation execution", () => {
 
     expect(h.cancelJob).toHaveBeenCalledTimes(1);
     expect((h.cancelJob.mock.calls[0] as unknown[])[3]).toBe("WebAnimationRenderContainer");
+    // Bounded by the export's own end: its deadline plus the report grace, with no model-call drain (#1532 design 4.8).
+    expect((h.cancelJob.mock.calls[0] as unknown[])[2]).toBe(Date.parse(DEADLINE) + getTimelineConfig().web_animation.report_grace_ms);
   });
 
   it("promotes the execution's sleeping timeline job, whose id is the execution id", async () => {

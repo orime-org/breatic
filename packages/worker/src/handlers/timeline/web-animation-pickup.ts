@@ -8,16 +8,18 @@
  */
 
 import type { Job } from "bullmq";
-import { db, getWorkerConfig, logger, timelineReportGraceMs } from "@breatic/core";
+import { db, getWorkerConfig, logger } from "@breatic/core";
 import { creditLotService, runningSlotService, sumCreditsByOperationKeys, timelineOperationKey, toChargeCredits, timelineExecutionRepo, type TimelineExecutionJobData } from "@breatic/domain";
-import type { TimelineExecution } from "@breatic/shared";
+import type { CompletionWaiter, TimelineExecution } from "@breatic/shared";
+import { WebAnimationJobError } from "@breatic/shared/web-animation-job";
 import { settleChargeLogged } from "@worker/handlers/settle-charge.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { move } from "@worker/handlers/timeline/timeline-transition.js";
 
 /** A pickup's hold on its execution. */
 export interface Held {
-  job: Pick<Job<TimelineExecutionJobData>, "extendLock">;
+  /** The queue job, whose id the job's completion messages wake. */
+  job: Pick<Job<TimelineExecutionJobData>, "extendLock" | "id">;
   token: string | undefined;
   row: TimelineExecution;
 }
@@ -68,13 +70,46 @@ export function storedStep<K extends string, R>(
 }
 
 /**
- * When a job's last report is due: the report grace past its deadline, the same grace the running-task count holds it.
- * @param deadlineAt - The job's deadline, epoch ms.
- * @returns The time, epoch ms.
- * @throws {Error} When the Timeline configuration cannot be read.
+ * The waiter a submit names: this execution's own `timeline` job, whose id is the execution id (#1532 design 4.8).
+ * @param held - The pickup.
+ * @returns The waiter.
+ * @throws {never} Never.
  */
-export function endsAtOf(deadlineAt: number): number {
-  return deadlineAt + timelineReportGraceMs();
+export function timelineWaiter(held: Held): CompletionWaiter {
+  return { queue: "timeline", jobId: held.job.id ?? held.row.id };
+}
+
+/**
+ * Send one call to the ingest Worker about the job. A call that still fails, or that the Worker still answers 503 to
+ * (its container could not start), was sent three times by the transport already, so it ends the row as failed (a
+ * cancelling row as cancelled) with no queue retry; the user starts the execution again. A running row's job may
+ * still be going after such a failure (a 503 to the submit means it never started), so once the row is written
+ * failed the job is asked once to stop (#1532 design 4.8); a row written cancelled had its cancel sent by the
+ * server. Any answer the Worker gave goes back to the caller as that answer.
+ * @param held - The pickup.
+ * @param call - Which call: named in the log, and a submit's 503 means the container never started.
+ * @param send - Sends it.
+ * @param stop - Sends the one cancel, on the transport's sends; its failure is logged and the row stays failed.
+ * @returns The answer, or null once the row is ended.
+ * @throws {Error} When the row's write fails.
+ */
+export async function callJobRoute<A>(held: Held, call: "read" | "submit", send: () => Promise<A>, stop: () => Promise<void>): Promise<A | null> {
+  try {
+    return await send();
+  } catch (err) {
+    // Only the submit route answers 503 for a container that could not start; a 503 on a read came from the platform.
+    const refused = call === "submit" && err instanceof WebAnimationJobError && err.status === 503;
+    logger.error({ err, executionId: held.row.id, call }, refused ? "web_animation_container_start_refused" : "web_animation_call_failed");
+    if (!(await owns(held))) return null;
+    const written = await move(held.row, { type: "failure", fence: held.row.fence, reason: "internal" });
+    if (refused || !written.applied || written.row.status !== "failed") return null;
+    try {
+      await stop();
+    } catch (stopErr) {
+      logger.error({ err: stopErr, executionId: held.row.id }, "web_animation_cancel_send_failed");
+    }
+    return null;
+  }
 }
 
 /**

@@ -36,7 +36,7 @@ export {
 } from "@domain/timeline/timeline-queue.js";
 export { timelineOperationKey } from "@domain/timeline/operation-key.js";
 export { cancelWebAnimationJob } from "@domain/timeline/web-animation-cancel.js";
-export { askWebAnimationJob } from "@domain/timeline/web-animation-ask.js";
+export { askWebAnimationJob, sendWebAnimationJobCall } from "@domain/timeline/web-animation-ask.js";
 export { SMALLEST_CREDIT, toChargeCredits } from "@domain/credit/credit-math.js";
 export {
   containerCostUsd,
