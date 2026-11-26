@@ -25,7 +25,7 @@ export default defineConfig({
     pool: "forks",
     maxWorkers: 1,
     isolate: false,
-    setupFiles: ["../../scripts/vitest-file-isolation.mjs"],
+    setupFiles: ["../../scripts/vitest-file-isolation.mjs", "@breatic/integration-tests/loopback-listen"],
     testTimeout: 15_000,
     // Integration suites are excluded here and run via
     // vitest.integration.config.ts. They hold a real server open for real

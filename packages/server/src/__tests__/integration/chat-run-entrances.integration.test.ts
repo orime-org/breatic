@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * How each way into a run opens it, on a real Redis and database (inner#1717).
@@ -137,6 +137,12 @@ vi.mock("@server/modules", async (importOriginal) => {
       const n = gate.creditCalls++;
       await gate.credits?.(n);
       return actual.precheckCredits(...args);
+    },
+    // A send's own balance check, counted with the others.
+    precheckAgentTurn: async (...args: Parameters<typeof actual.precheckAgentTurn>) => {
+      const n = gate.creditCalls++;
+      await gate.credits?.(n);
+      return actual.precheckAgentTurn(...args);
     },
   };
 });
@@ -1080,5 +1086,22 @@ describe("a shutdown during a card's opening", () => {
     await untilIdle(who.conversationId);
     expect((await rowsOf(who.conversationId)).filter((r) => r.id === m2)).toHaveLength(1);
     expect((await rowsOf(who.conversationId)).filter((r) => r.role === "assistant")).toHaveLength(1);
+  });
+});
+
+// Spec R-06 (inner#1968): a message is sent with no Idempotency-Key and
+// answered with no Idempotency-Status.
+describe("a message sent without an Idempotency-Key", () => {
+  it("R-06 is queued as usual and answered with no Idempotency-Status", async () => {
+    const who = await seedOwner(sql, app);
+    const enqueue = vi.spyOn(chatQueue(), "enqueue");
+
+    const res = await send(app, who, { message: "hello" });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Idempotency-Status")).toBeNull();
+    expect(((await res.json()) as { data: { status: string } }).data.status).toBe("start");
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    await untilIdle(who.conversationId);
   });
 });

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * How long `updateShape` takes on delete sets built to make a naive walk slow
@@ -381,4 +381,3 @@ describe("updateShape on deep nesting (spec 14b.1, design 4.1 per-type conclusio
     expect(Buffer.from(Y.encodeStateAsUpdate(d.server)).equals(Buffer.from(before))).toBe(true);
   });
 });
-

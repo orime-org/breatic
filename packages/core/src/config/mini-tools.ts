@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Container mini-tool loader (inner#888 §8, §9).
@@ -47,9 +47,6 @@ export const miniToolsConfigSchema = z
     // these: the length bounds what the tab holds, the size what it downloads.
     waveform_max_seconds: z.number().positive().default(600),
     waveform_max_bytes: z.number().int().positive().default(200_000_000),
-    // How often, and for how long, a band past those reads peaks not yet written.
-    waveform_peaks_retry_ms: z.number().int().positive().default(5000),
-    waveform_peaks_retry_max_ms: z.number().int().positive().default(600_000),
     // The most clips one join takes, source included (inner#1825 §6.3); the
     // job contract carries the source plus MINI_TOOL_JOB_MAX_EXTRA_INPUTS.
     join_max_clips: z
@@ -87,4 +84,17 @@ export function getMiniToolsConfig(): Readonly<MiniToolsConfig> {
   const raw = readFileSync(resolve(MONOREPO_ROOT, "config/mini-tools.yaml"), "utf-8");
   _cached = Object.freeze(miniToolsConfigSchema.parse(parse(raw) as unknown));
   return _cached;
+}
+
+/**
+ * How long past a task's deadline its last report may still land
+ * (`report_grace_ms`). The worker waits this long before settling a container
+ * job as expired, and the running-task count uses the same room (inner#1968),
+ * so both agree on when a task is over.
+ * @returns The grace in milliseconds.
+ * @throws {z.ZodError} if the config file is malformed (first read only)
+ * @throws {Error} if `config/mini-tools.yaml` cannot be read (first read only)
+ */
+export function reportGraceMs(): number {
+  return getMiniToolsConfig().report_grace_ms;
 }

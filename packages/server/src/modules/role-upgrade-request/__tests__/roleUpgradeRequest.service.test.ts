@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * roleUpgradeRequest.service unit tests — the gates, and what each one leaves
@@ -78,7 +78,8 @@ vi.mock("@breatic/core", async (importOriginal) => {
 // outcome notification's project label is read from the project repository
 // with the transaction's own handle — reading it through the service would
 // reach for a second pooled connection while the first is still held.
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async () => ({
+  ...(await import("../../../../../domain/src/mail/mail-shell.js")),
   enqueueMail: vi.fn(async () => {}),
   notificationRepo: {
     create: vi.fn(),
@@ -136,10 +137,9 @@ import * as notificationService from "../../notification/notification.service.js
 import * as studioService from "../../studio/studio.service.js";
 import * as requestsRepo from "../roleUpgradeRequests.repo.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
-import { projectMembersRepo } from "@breatic/core";
+import { projectMembersRepo, NotFoundError, ForbiddenError, ConflictError } from "@breatic/core";
 import { enqueueMail, notificationRepo, projectRepo } from "@breatic/domain";
 import * as roleUpgradeRequestService from "../roleUpgradeRequest.service.js";
-import { NotFoundError, ForbiddenError, ConflictError } from "@breatic/core";
 
 // The mocked core above keeps only what this file uses, so the catalogs the
 // email templates read are loaded from the real one.

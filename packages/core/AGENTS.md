@@ -61,7 +61,7 @@ Check: render the fragment with `new PgDialect().sqlToQuery(...)`; any `$1` mean
 
 ### Membership limits
 
-**Configured tiers use `config/membership.yaml`; active enterprise membership uses the account's saved negotiated limits.** Count ceilings are non-negative integers checked as `count >= limit`, so zero means zero and large values remain ordinary limits. Effective enterprise storage retains its exemption even when a negotiated storage value is recorded.
+**Configured tiers use `config/membership.yaml`; active enterprise membership uses the account's saved negotiated limits.** Count ceilings are non-negative integers checked as `count >= limit`, so zero means zero and large values remain ordinary limits; `running_tasks_per_user` is at least 1 (1–30 in an agreement). An active agreement's `storage_bytes` caps storage like any tier; only an enterprise account without a saved agreement keeps uncapped storage. The running-task limit comes only from `runningTasksPerUserOf`, which gives an account without an agreement the constant 10 instead of the limits lookup's error.
 
 **Read effective tiers, limits, storage and subscription-settlement protection through `auth/membership.repo.ts`, which derives them from one membership snapshot.** Studio entitlement belongs to its current admin; missing legacy enterprise information remains explicit. Read [membership entitlements](../../docs/ARCHITECTURE.md#membership-entitlements) before changing expiry, origin protection, presentation or management writes.
 
@@ -79,7 +79,7 @@ Check: can this state change? Then it cannot come from an immutable field.
 
 ### Redis databases and keys
 
-**Redis is split by database: DB0 sessions, locks and rate limits (`getRedis`); DB1 BullMQ (`getQueueRedis`); DB2 cross-service streams (`getStreamRedis`); DB3 collab instance coordination (`getCollabRedis`).** Keys start with `{env}:` and then their kind (`{env}:session:{token}`, `{env}:stream:task-events`), every key has a TTL except the Agent chat queue's `queue`, `taken` and `awaiting` (`packages/server/src/modules/chat-queue/chat-queue.service.ts`), which hold what the user sent and the card waiting for their answer until they are answered, withdrawn, refused or the conversation is deleted, and streams are trimmed to `STREAM_MAXLEN` in `infra/event-stream.ts`.
+**Redis is split by database: DB0 sessions, locks and rate limits (`getRedis`); DB1 BullMQ (`getQueueRedis`); DB2 cross-service streams (`getStreamRedis`); DB3 collab instance coordination (`getCollabRedis`).** Keys start with `{env}:` and then their kind (`{env}:session:{token}`, `{env}:stream:task-events`), every key has a TTL except the Agent chat queue's `queue`, `taken` and `awaiting` (`packages/server/src/modules/chat-queue/chat-queue.service.ts`), which hold what the user sent and the card waiting for their answer until they are answered, withdrawn, refused or the conversation is deleted, and the deadline sweep's watermark (`packages/worker/src/handlers/deadline-sweep.ts`), one key per deployment that must outlive any stop of the sweep so the next round covers everything due since, and streams are trimmed to `STREAM_MAXLEN` in `infra/event-stream.ts`.
 
 **Pub/sub channels and the session cookie are separated between deployments on one host only by `REDIS_KEY_PREFIX`.** `SUBSCRIBE` ignores the DB number and a browser shares cookies across ports of one host; the cookie name is built only by `sessionCookieName()` in `infra/session-store.ts`.
 

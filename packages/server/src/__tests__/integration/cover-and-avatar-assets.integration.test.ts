@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Project covers and studio avatars as ledgered assets (#21, #294).
@@ -521,11 +521,11 @@ describe("a cover lands on its project", () => {
     await finishThroughRoute(app, owner.cookie, key, measured());
     expect((await coverOf(projectId)).cover_pending_key).toBe(key);
 
-    const res = await call(owner.cookie, "GET", `/assets/upload-status?key=${encodeURIComponent(key)}`);
+    const res = await call(owner.cookie, "GET", `/studio-page/poll?uploads=${encodeURIComponent(key)}`);
 
     expect(res.status).toBe(200);
-    const { data } = (await res.json()) as { data: { items: Record<string, unknown>[] } };
-    expect(data.items).toEqual([
+    const { data } = (await res.json()) as { data: { uploads: Record<string, unknown>[] } };
+    expect(data.uploads).toEqual([
       expect.objectContaining({ key, state: "completed", result: expect.any(Object), notApplied: "project_archived" }),
     ]);
   });
@@ -537,12 +537,12 @@ describe("a cover lands on its project", () => {
     await finishThroughRoute(app, owner.cookie, key, measured());
     await sql`UPDATE projects SET archived_at = now(), archived_by_user_id = ${owner.userId} WHERE id = ${projectId}`;
 
-    const res = await call(owner.cookie, "GET", `/assets/upload-status?key=${encodeURIComponent(key)}`);
+    const res = await call(owner.cookie, "GET", `/studio-page/poll?uploads=${encodeURIComponent(key)}`);
 
-    const { data } = (await res.json()) as { data: { items: Record<string, unknown>[] } };
-    expect(data.items).toHaveLength(1);
-    expect(data.items[0]).toMatchObject({ key, state: "completed" });
-    expect(data.items[0]).not.toHaveProperty("notApplied");
+    const { data } = (await res.json()) as { data: { uploads: Record<string, unknown>[] } };
+    expect(data.uploads).toHaveLength(1);
+    expect(data.uploads[0]).toMatchObject({ key, state: "completed" });
+    expect(data.uploads[0]).not.toHaveProperty("notApplied");
   });
 
   it("refuses a cover ticket on an archived project", async () => {

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -12,6 +12,8 @@ import { createProvider } from "../../provider.js";
 import { costsOf, DeadlinePassed, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed } from "../../errors.js";
 import { createMediaRunner, type MediaAnswer, type MediaClone, type MediaRunner, type MediaTicket } from "../runner.js";
 import { accepted, billing, driven, fakeUpstream, result, submits, type FakeUpstream, type Reply } from "./fake-upstream.js";
+import { accountKeys } from "../../__tests__/keys-harness.js";
+
 
 // The loopback image server stands in for a public host; 10.0.0.5 is private.
 vi.mock("../../http/private-address.js", () => ({
@@ -781,11 +783,56 @@ describe("a describe step whose understand upstreams fail in different ways", ()
   });
 });
 
+describe("ticketFromLegacy for element rows", () => {
+  const legacyOptions = { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations: {} };
+  const generate = { position: 1, kind: "generate" as const, endpoint: "kwaivgi/kling-video", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 };
+
+  it("sends the stored description with the element, describing nothing again", async () => {
+    wavespeed.answer(({ method }) => (method === "POST" ? accepted("p-el") : result("p-el", "processing")));
+    const legacy = { steps: [{ position: 0, kind: "element" as const, endpoint: "kwaivgi/kling-elements", itemIndex: 0, status: "pending" as const, predictionId: null, output: { description: "An old fox" }, inlineCostUsd: 0 }, generate] };
+    const r = runner();
+    const answer = expectState(await r.ticketFromLegacy("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, legacyOptions, legacy), "send");
+    expect(answer.step.kind).toBe("element");
+    await r.send(stored(answer.ticket), live());
+    expect((submits(wavespeed.seen)[0]?.body as { description: string }).description).toBe("An old fox");
+    expect(openrouter.seen).toHaveLength(0);
+  });
+
+  it("describes the image of a pending element from its own param", async () => {
+    const legacy = { steps: [{ position: 0, kind: "element" as const, endpoint: "kwaivgi/kling-elements", itemIndex: 0, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 }, generate] };
+    const r = runner();
+    const answer = expectState(await r.ticketFromLegacy("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, legacyOptions, legacy), "send");
+    expect(expectState(await r.send(stored(answer.ticket), live()), "send").step.kind).toBe("element");
+  });
+
+  it("goes on to the video after an element already made", async () => {
+    const legacy = { steps: [{ position: 0, kind: "element" as const, endpoint: "kwaivgi/kling-elements", itemIndex: 0, status: "done" as const, predictionId: "p-el", output: { index: 0, elementId: "el-old", prediction: "p-el" }, inlineCostUsd: 0 }, generate] };
+    const answer = expectState(await runner().ticketFromLegacy("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, legacyOptions, legacy), "send");
+    expect(answer.step.kind).toBe("generate");
+  });
+});
+
+describe("ticketFromLegacy for an element step not yet sent", () => {
+  it("describes the image first, as a fresh plan does", async () => {
+    const legacy = {
+      steps: [
+        { position: 0, kind: "element" as const, endpoint: "kwaivgi/kling-elements", itemIndex: 0, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+        { position: 1, kind: "generate" as const, endpoint: "kwaivgi/kling-video", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+      ],
+    };
+    const answer = expectState(
+      await runner().ticketFromLegacy("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations: {} }, legacy),
+      "send",
+    );
+    expect(answer.step.kind).toBe("describe");
+  });
+});
+
 describe("a describe step and a deployment that changed under it", () => {
-  const planOptions = { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations: {} };
+  const legacyOptions = { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations: {} };
 
   it("is refused at its send when the binding no longer describes its elements, and nothing is read or asked", async () => {
-    const planned = expectState(await runner().plan("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, planOptions), "send");
+    const planned = expectState(await runner().plan("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, legacyOptions), "send");
     expect(planned.step.kind).toBe("describe");
     const raw = config();
     delete raw.media.models["kling-elements"]!.upstreams[0]!.extra_steps![0]!.describe;
@@ -793,12 +840,18 @@ describe("a describe step and a deployment that changed under it", () => {
     expect([...openrouter.seen, ...wavespeed.seen]).toHaveLength(0);
   });
 
-  it("refuses to describe an element whose binding names no param, naming the empty param", async () => {
+  it("refuses to describe a legacy element whose binding names no param, naming the empty param", async () => {
     const raw = config();
     const { for_param: _none, per_item: _each, ...unnamed } = raw.media.models["kling-elements"]!.upstreams[0]!.extra_steps![0]!;
     raw.media.models["kling-elements"]!.upstreams[0]!.extra_steps = [unnamed];
+    const legacy = {
+      steps: [
+        { position: 0, kind: "element" as const, endpoint: "kwaivgi/kling-elements", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+        { position: 1, kind: "generate" as const, endpoint: "kwaivgi/kling-video", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+      ],
+    };
     const r = runner(raw);
-    const answer = expectState(await r.plan("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, planOptions), "send");
+    const answer = expectState(await r.ticketFromLegacy("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, legacyOptions, legacy), "send");
     expect(answer.step.kind).toBe("describe");
     await expect(r.send(stored(answer.ticket), live())).rejects.toThrow("The describe step needs a source in ''");
     expect([...openrouter.seen, ...wavespeed.seen]).toHaveLength(0);
@@ -825,9 +878,11 @@ describe("a run with describe steps: every billed answer reaches the caller once
   const DESCRIBES = Object.keys(describeAnswers(0));
   const SUBMITS = ["accept", "busy", "refused"] as const;
 
-  it("property: whatever the describe, element and generate calls answer, and whether the deadline cuts a send", async () => {
+  it("property: whatever the describe, element and generate calls answer, on whoever's keys, and whether the deadline cuts a send", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(fc.constantFrom(...DESCRIBES), { maxLength: 5 }), fc.array(fc.constantFrom(...SUBMITS), { maxLength: 5 }), fc.integer({ min: 1, max: 2 }), async (describeScript, submitScript, images) => {
+      fc.asyncProperty(fc.array(fc.constantFrom(...DESCRIBES), { maxLength: 5 }), fc.array(fc.constantFrom(...SUBMITS), { maxLength: 5 }), fc.integer({ min: 1, max: 2 }), fc.boolean(), async (describeScript, submitScript, images, onAccount) => {
+        // On the payer's keys (inner#1953) a passing failure is retried on the same key and a lasting one ends the run.
+        const sets = onAccount ? { keys: accountKeys({ wavespeed: "acct-ws" }), llmKeys: accountKeys({ openrouter: "acct-or" }) } : {};
         vi.spyOn(Math, "random").mockReturnValue(0);
         let d = 0;
         let billed = 0;
@@ -853,16 +908,16 @@ describe("a run with describe steps: every billed answer reaches the caller once
         const provider = createProvider({ config: config(), keyOf: (name) => ({ WAVESPEED_API_KEY: "ws-key", OPENROUTER_API_KEY: "or-key" })[name], llmMaxRetries: 1, cleanText: (t) => t });
         const r = createMediaRunner(provider, { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
         const reached: Cost[] = [];
-        let answer: MediaAnswer = await r.plan("kling-elements", { prompt: "go", params: { elements: Array.from({ length: images }, () => imageUrl) } }, { mode: "default" }, { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations: {} });
+        let answer: MediaAnswer = await r.plan("kling-elements", { prompt: "go", params: { elements: Array.from({ length: images }, () => imageUrl) } }, { mode: "default" }, { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations: {}, ...sets });
         let ended = false;
         for (let turn = 0; turn < 24 && !ended && (answer.state === "send" || answer.state === "running"); turn++) {
           const ticket = stored((answer as { ticket: MediaTicket }).ticket);
           if (answer.state === "running") {
-            answer = await r.poll(ticket, live());
+            answer = await r.poll(ticket, { ...live(), ...sets });
             continue;
           }
           try {
-            answer = await r.send(ticket, { deadlineAt: Date.now() + 600 });
+            answer = await r.send(ticket, { deadlineAt: Date.now() + 600, ...sets });
           } catch (error) {
             // SendNotAccepted leaves the ticket to send again; any other throw ends the task.
             reached.push(...costsOf(error));

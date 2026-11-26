@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Every press in an editable body goes through one entry first (inner#1127
@@ -135,7 +135,7 @@ export function pressTargetOf(view: EditorView, event: MouseEvent): PressTarget 
  * @param event - The press.
  * @returns True for such a press.
  */
-function contextPress(event: MouseEvent): boolean {
+export function contextPress(event: MouseEvent): boolean {
   return event.button === 2 || (event.button === 0 && event.ctrlKey && isMac());
 }
 

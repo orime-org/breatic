@@ -6,12 +6,16 @@
 # ── Concurrency ───────────────────────────────────
 # Jobs one worker process runs at once, per queue.
 #
-# A task waiting on work at the ingest Worker (an ai_ instance, a container
-# job) sleeps until that work's completion message wakes it or its final
-# check is due, so waiting holds no slot: a tasks job holds one while it
-# works — starts an instance or a job, reads its result once, runs a reading,
+# A task waiting on an upstream goes back to the queue between two questions
+# about it, and one waiting on work at the ingest Worker (a container job)
+# sleeps until that work's completion message wakes it or its final check is
+# due, so waiting holds no slot: a tasks job holds one while it works —
+# submits, asks once, runs a reading, rewrites or describes before a submit,
 # stores outputs, settles. The figure for tasks bounds how many of those run
-# at once.
+# at once. WaveSpeed queues a prediction past an account's concurrency
+# instead of refusing it; its per-minute submit limit answers 429, which the
+# transport replays with backoff, and a submit still refused after that is an
+# ordinary submit failure that spends an attempt.
 concurrency:
   default: 5
   per_queue:
@@ -23,17 +27,21 @@ concurrency:
     url-ingest: 50
     # One charge sweep round runs at a time; settlements lock their own rows.
     credit-charge-sweep: 1
+    # One lot-mirror resend runs at a time; each lot is locked in turn.
+    commerce-lot-mirror: 1
 
 # ── BullMQ Job Retry ──────────────────────────────
 # Max attempts per job. BullMQ schedules retries with exponential
 # backoff when the handler throws. Waiting on remote work is not a retry:
 # a task still going goes back to the queue without spending an attempt.
-# A remote call that still fails after the transport's own sends settles
-# the task as failed with no retry. A retried model run never calls a vendor
-# twice: its ai_ instance id comes from the task id, so a rerun finds the
-# same instance; a container job resubmits under the id on its step. A
-# retried reading calls the model again, logged as
-# provider_reinvoked_on_retry_potential_duplicate_cost.
+# Duplicate-provider-call protection on retries (#1628): a SUCCESSFUL
+# provider call sets provider_result_url (re-entry guard: never invoked
+# again); ASYNC providers persist the vendor task id at submit, so a later
+# pickup asks about it instead of re-submitting; SYNC providers ARE
+# re-invoked on retry (accepted policy: UX over the narrow
+# duplicate-external-cost window, which is monitored via
+# provider_reinvoked_on_retry_potential_duplicate_cost, once per retry).
+# A container job resubmits under the id on its step.
 job_attempts: 3
 
 # Base backoff delay (ms) for BullMQ retries: delay = base * 2^attempt.
@@ -42,15 +50,38 @@ job_backoff_delay_ms: 2000
 # BullMQ lock duration (ms). Worker must renew within this window
 # or the job is reclaimed as "stalled". 10 minutes covers our
 # slowest single step, a reading's model call. Waiting on remote work
-# holds no lock: the job sleeps on the queue until it is woken.
+# holds no lock: the job is back on the queue between questions to an
+# upstream, or sleeps on it until a completion message wakes it.
 lock_duration_ms: 600000
 
-# ── Rechecks ─────────────────────────────────────
-# Remote work wakes its task with a completion message. A task whose final
-# check finds the work still going checks again after this interval until
-# the work's own end, and a reading that finds every reading place taken
-# comes back after it.
+# ── Polling and rechecks ─────────────────────────
+# An async vendor task is "submit, get an id, then keep asking whether it
+# is done". Each pickup of the job asks once; a task still going goes back
+# to the queue and is picked up again after this interval, without spending
+# an attempt, until the task's two-hour budget (config/node-tasks.yaml).
+# Work at the ingest Worker wakes its task with a completion message; a task
+# whose final check finds that work still going checks again after this
+# interval until the work's own end, and a reading that finds every reading
+# place taken comes back after it.
 poll_interval: 3000
+
+# ── Running-task gate (inner#1968) ────────────────
+# A person's task past their tier's running_tasks_per_user waits, and is
+# judged again after a poll interval scaled by its place in line.
+# A waiting task not judged for this long no longer holds its place in line.
+slot_wait_stale_ms: 120000
+# The longest a waiting task is put off before it is judged again. This
+# value plus a third of slot_wait_stale_ms must stay below slot_wait_stale_ms,
+# or a waiter still in line reads as stale; the loader refuses it otherwise.
+slot_wait_max_delay_ms: 30000
+# How often the sweep for tasks still waiting runs.
+slot_wait_sweep_interval_ms: 60000
+# How many stale waiters one round of that sweep looks at.
+slot_wait_sweep_batch_size: 200
+# How long a pickup tries for the person's gate lock, held only for the
+# milliseconds another pickup of theirs counts, before it goes back to the
+# queue for one poll interval without writing anything.
+slot_lock_wait_ms: 200
 
 
 # ── Credit charge sweep (inner#1617) ──────────────
@@ -87,3 +118,11 @@ completion_pull:
 completion_retention_ms: 604800000
 # An Agent read request's result is kept this long after it ends.
 request_retention_ms: 3600000
+
+# ── Deadline sweep (#1580) ───────────────────────
+# Notifications and credit holds that expire, Project transfers that time out
+# and 3D rows past their budget change nothing in the database on their own;
+# the sweep finds what came due since its last round and tells the pages, so a
+# due item stays on an open page for at most this long.
+deadline_sweep:
+  interval_ms: 30000

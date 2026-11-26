@@ -1,24 +1,29 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * The job endpoints (inner#888 §8.1, inner#1711 §3.7). Our worker submits and reads. A web-animation job's cancel is
  * sent once by our server when the user cancels, and once by our worker after a call about a running job still failed
  * and it failed the execution. Each takes the shared secret. A job lives in the object its class's namespace names
  * after the job id, so submitting the same id again reaches the same object, and reading names the class the job was
- * submitted to.
+ * submitted to. A web-animation submit carries the waiter the job's completion messages go to.
  *
  * Web-animation execution is optional on a deployment: without the `WEB_ANIMATION` binding its submit, read and cancel
- * answer 501 `feature_disabled` before the namespace is touched, and so does a submit with no model plan. The worker
- * reads that as a terminal answer, while every other job keeps working. Model keys arrive sealed with each job.
+ * answer 501 `feature_disabled` before the namespace is touched, and so does a submit with no model plan, without
+ * `KEY_UNSEAL_PRIVATE_KEY`, or whose sealed keys are absent or do not open. The Worker holds no model key of its own
+ * (inner#1953): a submit's keys are opened here and handed to the job object beside the job, which holds them in memory
+ * only. The worker reads 501 as a terminal answer, while every other job keeps working.
  */
 
 import { miniToolJobRequestSchema } from "@breatic/shared";
 import {
   WEB_ANIMATION_CONTAINER_CLASS,
+  WEB_ANIMATION_RENDER_CONTAINER_CLASS,
   webAnimationJobCancelSchema,
   webAnimationJobRequestSchema,
+  webAnimationRenderJobRequestSchema,
 } from "@breatic/shared/web-animation-job";
+import { ModelKeysUnreadable, openModelKeys } from "@breatic/shared/space-content";
 
 import { stubNamed } from "@ingest/durable-stub.js";
 import { fromOurBackend } from "@ingest/backend-secret.js";
@@ -29,16 +34,17 @@ import {
   type MiniToolClass,
   type MiniToolEnv,
 } from "@ingest/jobs/mini-tool-container.js";
-import type { WebAnimationEnv } from "@ingest/jobs/web-animation-container.js";
+import type { WebAnimationContainer, WebAnimationEnv } from "@ingest/jobs/web-animation-container.js";
+import type { WebAnimationRenderContainer, WebAnimationRenderEnv } from "@ingest/jobs/web-animation-render-container.js";
 
 /** What the job endpoints read. */
-export type JobsEnv = MiniToolEnv & WebAnimationEnv & { INGEST_SHARED_SECRET: string };
+export type JobsEnv = MiniToolEnv & WebAnimationEnv & WebAnimationRenderEnv & { INGEST_SHARED_SECRET: string };
 
 /** `/jobs/<class>/<id>`. */
 export const JOB_PATH = /^\/jobs\/([^/]+)\/([^/]+)$/;
 
-/** `/jobs/WebAnimationContainer/<id>/cancel`. */
-export const WEB_ANIMATION_CANCEL_PATH = new RegExp(`^/jobs/${WEB_ANIMATION_CONTAINER_CLASS}/([^/]+)/cancel$`);
+/** `/jobs/WebAnimationContainer/<id>/cancel` and `/jobs/WebAnimationRenderContainer/<id>/cancel`. */
+export const WEB_ANIMATION_CANCEL_PATH = new RegExp(`^/jobs/(${WEB_ANIMATION_CONTAINER_CLASS}|${WEB_ANIMATION_RENDER_CONTAINER_CLASS})/([^/]+)/cancel$`);
 
 /**
  * The namespace a mini-tool class is bound under.
@@ -52,13 +58,56 @@ function namespaceOf(env: JobsEnv, containerClass: string): MiniToolEnv["MINI_TO
   return env[CLASS_BINDINGS[containerClass as MiniToolClass]];
 }
 
+/** The binding each web-animation class runs under. */
+const WEB_ANIMATION_BINDINGS = {
+  [WEB_ANIMATION_CONTAINER_CLASS]: "WEB_ANIMATION",
+  [WEB_ANIMATION_RENDER_CONTAINER_CLASS]: "WEB_ANIMATION_RENDER",
+} as const;
+
+/** A web-animation container class. */
+type WebAnimationClass = keyof typeof WEB_ANIMATION_BINDINGS;
+
+/** The namespace a web-animation class runs under. */
+type WebAnimationNamespace<C extends WebAnimationClass> = NonNullable<JobsEnv[(typeof WEB_ANIMATION_BINDINGS)[C]]>;
+
 /**
- * The web-animation namespace, when the feature is configured.
+ * Whether a class a job names is one of the web-animation classes.
+ * @param containerClass - The class.
+ * @returns True for the creation and the render class.
+ */
+function isWebAnimationClass(containerClass: string): containerClass is WebAnimationClass {
+  return Object.hasOwn(WEB_ANIMATION_BINDINGS, containerClass);
+}
+
+/**
+ * The namespace a web-animation class runs under, when the deployment binds it.
  * @param env - The bindings.
+ * @param containerClass - The class.
  * @returns The namespace, or null when the binding is missing.
  */
-function webAnimationNamespace(env: JobsEnv): NonNullable<WebAnimationEnv["WEB_ANIMATION"]> | null {
-  return env.WEB_ANIMATION ?? null;
+function webAnimationNamespace<C extends WebAnimationClass>(env: JobsEnv, containerClass: C): WebAnimationNamespace<C> | null {
+  return env[WEB_ANIMATION_BINDINGS[containerClass]] ?? null;
+}
+
+/**
+ * The stub of a web-animation job's object, when the deployment binds its class.
+ * @param env - The bindings.
+ * @param containerClass - The class the job runs on.
+ * @param jobId - The job id.
+ * @returns The stub, or null when the binding is missing.
+ */
+function webAnimationStub(
+  env: JobsEnv,
+  containerClass: WebAnimationClass,
+  jobId: string,
+): DurableObjectStub<WebAnimationContainer> | DurableObjectStub<WebAnimationRenderContainer> | null {
+  // One branch per class: stubNamed cannot infer its object type from a union of the two namespaces.
+  if (containerClass === WEB_ANIMATION_CONTAINER_CLASS) {
+    const namespace = webAnimationNamespace(env, containerClass);
+    return namespace === null ? null : stubNamed(namespace, jobId);
+  }
+  const namespace = webAnimationNamespace(env, containerClass);
+  return namespace === null ? null : stubNamed(namespace, jobId);
 }
 
 /**
@@ -79,30 +128,74 @@ function isStartFailure(err: unknown): boolean {
 }
 
 /**
- * Start a web-animation job, or answer the one already holding its id.
- * @param body - The parsed request body.
- * @param env - The bindings.
- * @returns 200 with its report; 400 for a body that is not a job; 410 after a cancel that came before any submit;
- *   501 when the feature is off or the job has no plan; 503 when the container could not start.
+ * Answer a web-animation submit: the job's report, or why it has none.
+ * @param start - Submit the job to its object.
+ * @param failure - The event a container that could not start is noted under.
+ * @param jobId - The job.
+ * @returns 200 with its report; 410 after a cancel that came before any submit; 503 when the container could not start.
  * @throws {unknown} What the object throws other than a start failure.
  */
-async function submitWebAnimationJob(body: unknown, env: JobsEnv): Promise<Response> {
-  const namespace = webAnimationNamespace(env);
-  if (namespace === null) return featureDisabled();
-  const parsed = webAnimationJobRequestSchema.safeParse(body);
-  if (!parsed.success) return new Response("Not a job", { status: 400 });
-  const job = parsed.data;
-  const plan = job.messagesPlan;
-  if (plan === undefined) return featureDisabled();
+async function submittedAnswer(start: () => Promise<object>, failure: string, jobId: string): Promise<Response> {
   try {
-    const answer = await stubNamed(namespace, job.jobId).submit(job);
+    const answer = await start();
     if (!("report" in answer)) return new Response("Cancelled before it was submitted", { status: 410 });
     return Response.json(answer.report);
   } catch (err) {
     if (!isStartFailure(err)) throw err;
-    noteFailure("ingest_web_animation_start_failed", { jobId: job.jobId }, err);
+    noteFailure(failure, { jobId }, err);
     return new Response("The container could not start", { status: 503 });
   }
+}
+
+/**
+ * Start a web-animation job, or answer the one already holding its id.
+ * @param body - The parsed request body.
+ * @param env - The bindings.
+ * @returns 200 with its report; 400 for a body that is not a job; 410 after a cancel that came before any submit;
+ *   501 when the feature is off, the job has no plan, or its keys are absent or do not open here; 503 when the
+ *   container could not start.
+ * @throws {unknown} What the object throws other than a start failure.
+ */
+async function submitWebAnimationJob(body: unknown, env: JobsEnv): Promise<Response> {
+  const namespace = webAnimationNamespace(env, WEB_ANIMATION_CONTAINER_CLASS);
+  if (namespace === null) return featureDisabled();
+  const parsed = webAnimationJobRequestSchema.safeParse(body);
+  if (!parsed.success) return new Response("Not a job", { status: 400 });
+  const { sealedKeys, ...job } = parsed.data;
+  const privateKey = env.KEY_UNSEAL_PRIVATE_KEY ?? "";
+  if (privateKey === "") {
+    // The binding is here and the secret is not: the deployment's configuration, told in the log by name.
+    noteFailure("ingest_web_animation_unseal_key_unset", { jobId: job.jobId, secret: "KEY_UNSEAL_PRIVATE_KEY" });
+    return featureDisabled();
+  }
+  if (job.messagesPlan === undefined || sealedKeys === undefined) return featureDisabled();
+  let keys: Record<string, string>;
+  try {
+    keys = await openModelKeys(sealedKeys, privateKey);
+  } catch (err) {
+    if (!(err instanceof ModelKeysUnreadable)) throw err;
+    // The worker sealed to a public key that is not this Worker's: a deployment's configuration, not this run's.
+    noteFailure("ingest_web_animation_keys_unreadable", { jobId: job.jobId });
+    return featureDisabled();
+  }
+  return submittedAnswer(() => stubNamed(namespace, job.jobId).submit(job, keys), "ingest_web_animation_start_failed", job.jobId);
+}
+
+/**
+ * Start an export's render job, or answer the one already holding its id.
+ * @param body - The parsed request body.
+ * @param env - The bindings.
+ * @returns 200 with its report; 400 for a body that is not a render job; 410 after a cancel that came before any
+ *   submit; 501 when exports are off; 503 when the container could not start.
+ * @throws {unknown} What the object throws other than a start failure.
+ */
+async function submitRenderJob(body: unknown, env: JobsEnv): Promise<Response> {
+  const namespace = webAnimationNamespace(env, WEB_ANIMATION_RENDER_CONTAINER_CLASS);
+  if (namespace === null) return featureDisabled();
+  const parsed = webAnimationRenderJobRequestSchema.safeParse(body);
+  if (!parsed.success) return new Response("Not a render job", { status: 400 });
+  const job = parsed.data;
+  return submittedAnswer(() => stubNamed(namespace, job.jobId).submit(job), "ingest_web_animation_render_start_failed", job.jobId);
 }
 
 /**
@@ -116,9 +209,9 @@ async function submitWebAnimationJob(body: unknown, env: JobsEnv): Promise<Respo
 export async function submitJob(request: Request, env: JobsEnv): Promise<Response> {
   if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
   const body: unknown = await request.json().catch(() => null);
-  if (typeof body === "object" && body !== null && (body as { containerClass?: unknown }).containerClass === WEB_ANIMATION_CONTAINER_CLASS) {
-    return submitWebAnimationJob(body, env);
-  }
+  const containerClass = typeof body === "object" && body !== null ? (body as { containerClass?: unknown }).containerClass : undefined;
+  if (containerClass === WEB_ANIMATION_CONTAINER_CLASS) return submitWebAnimationJob(body, env);
+  if (containerClass === WEB_ANIMATION_RENDER_CONTAINER_CLASS) return submitRenderJob(body, env);
   const parsed = miniToolJobRequestSchema.safeParse(body);
   if (!parsed.success) return new Response("Not a job", { status: 400 });
   const job = parsed.data;
@@ -146,10 +239,10 @@ export async function submitJob(request: Request, env: JobsEnv): Promise<Respons
 export async function readJob(request: Request, env: JobsEnv, containerClass: string, jobId: string): Promise<Response> {
   if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
   const className = decodeURIComponent(containerClass);
-  if (className === WEB_ANIMATION_CONTAINER_CLASS) {
-    const namespace = webAnimationNamespace(env);
-    if (namespace === null) return featureDisabled();
-    const report = await stubNamed(namespace, decodeURIComponent(jobId)).report();
+  if (isWebAnimationClass(className)) {
+    const stub = webAnimationStub(env, className, decodeURIComponent(jobId));
+    if (stub === null) return featureDisabled();
+    const report = await stub.report();
     return report === null ? new Response("No such job", { status: 404 }) : Response.json(report);
   }
   const namespace = namespaceOf(env, className);
@@ -159,20 +252,21 @@ export async function readJob(request: Request, env: JobsEnv, containerClass: st
 }
 
 /**
- * `POST /jobs/WebAnimationContainer/<id>/cancel` — stop a job; with none yet, refuse its submit until the body's
- * deadline.
+ * `POST /jobs/<WebAnimationContainer|WebAnimationRenderContainer>/<id>/cancel` — stop a job; with none yet, refuse
+ * its submit until the body's deadline.
  * @param request - The request, carrying `{deadlineAt}`.
  * @param env - The bindings.
+ * @param containerClass - Which of the two classes the job runs on.
  * @param jobId - The URL-encoded job id.
  * @returns 200 with the report after the cancel; 400 for a body that is not a cancel; 401 without the secret; 501
- *   while the feature is off.
+ *   while the class is not bound.
  */
-export async function cancelWebAnimationJob(request: Request, env: JobsEnv, jobId: string): Promise<Response> {
+export async function cancelWebAnimationJob(request: Request, env: JobsEnv, containerClass: string, jobId: string): Promise<Response> {
   if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
-  const namespace = webAnimationNamespace(env);
-  if (namespace === null) return featureDisabled();
+  // The route's path admits only the two web-animation classes.
+  const stub = isWebAnimationClass(containerClass) ? webAnimationStub(env, containerClass, decodeURIComponent(jobId)) : null;
+  if (stub === null) return featureDisabled();
   const parsed = webAnimationJobCancelSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return new Response("Not a cancel", { status: 400 });
-  const report = await stubNamed(namespace, decodeURIComponent(jobId)).cancel(parsed.data.deadlineAt);
-  return Response.json(report);
+  return Response.json(await stub.cancel(parsed.data.deadlineAt));
 }

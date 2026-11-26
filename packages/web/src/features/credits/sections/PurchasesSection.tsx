@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { creditSourceLabelKey } from '@web/features/credits/credit-source-label';
+import { creditSourceText } from '@web/features/credits/credit-source-label';
 
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -31,12 +31,12 @@ import { formatLocalDay } from '@web/lib/format-day';
 import { toast } from '@web/lib/toast';
 import { paymentHistoryKey } from '@web/features/credits/account-reads';
 
-/** Whose purchases, and whether billing is on at all. */
+/** Whose credit history, and whether credits are charged here. */
 interface PurchasesSectionProps {
   /** The signed-in account, for the query key. */
   userId: string | null;
-  /** Whether this deployment charges for generation at all. */
-  billing: boolean;
+  /** Whether this deployment records and deducts credits; the list exists only then. */
+  charging: boolean;
 }
 
 /**
@@ -46,14 +46,18 @@ interface PurchasesSectionProps {
  * abandoned are both here — those are what somebody comes to this screen to
  * ask about. Neither has credits behind it, so the figures that come from a
  * lot are absent on those rows rather than shown as zero.
- * @param props - The account and whether billing is on.
+ *
+ * It follows `charging`: a deployment that charges but sells nothing still
+ * holds trial grants, gifts and receipts carried over from before, and the
+ * server answers those without a billing service.
+ * @param props - The account and whether credits are charged here.
  * @param props.userId - The signed-in account, for the query key.
- * @param props.billing - Whether this deployment charges at all.
+ * @param props.charging - Whether this deployment records and deducts credits at all.
  * @returns The section.
  */
 export function PurchasesSection({
   userId,
-  billing,
+  charging,
 }: PurchasesSectionProps): React.JSX.Element {
   const t = useTranslation();
   const read = React.useCallback(
@@ -66,7 +70,7 @@ export function PurchasesSection({
     // and ids the refund action cannot use.
     queryKey: paymentHistoryKey(userId),
     read,
-    enabled: billing && userId !== null,
+    enabled: charging && userId !== null,
   });
 
   return (
@@ -74,12 +78,8 @@ export function PurchasesSection({
       scrolls={false}
       title={t('credits.section.lots')}
     >
-      {!billing ? (
-        <Notice
-          title={t('credits.billingOff.title')}
-          body={t('credits.billingOff.body')}
-          tone='info'
-        />
+      {!charging ? (
+        <Notice title={t('credits.billingOff.title')} body={t('credits.billingOff.body')} tone='info' />
       ) : paging.isPending ? (
         <SectionSkeleton />
       ) : paging.isError ? (
@@ -161,8 +161,8 @@ const PurchaseLine = React.memo(function PurchaseLine({
   // figure from the moment the buyer typed their address. Carrying one says
   // nothing about whether the money moved, which is why `over` is asked first.
   const charged = purchase.totalCents;
-  // A row nobody paid for has no state a payment can be in, so neither the
-  // "ended without a charge" question nor the badge applies to it.
+  // Online payment status controls the ended-charge check and badge.
+  // Grants and enterprise purchases have no online payment status.
   const over = purchase.status !== null && OVER.has(purchase.status);
   const statusKey =
     purchase.status === null ? undefined : STATUS_LABEL[purchase.status];
@@ -201,11 +201,10 @@ const PurchaseLine = React.memo(function PurchaseLine({
                 the figure a buyer matches against a statement; or, before
                 Stripe has one, the pre-tax price said plainly, which tells
                 them more than nothing does. */}
-          {/* Credits nobody paid for have no price to print, so the cell
-                says where they came from instead — the one thing about the
-                row a user cannot work out from the rest of it. */}
+          {/* Without an online listed price, the source label identifies
+                grant or enterprise funding in the amount cell. */}
           {purchase.amountCents === null
-            ? t(creditSourceLabelKey(purchase))
+            ? creditSourceText(purchase, t)
             : over
               ? t('credits.purchase.notCharged')
               : charged !== null

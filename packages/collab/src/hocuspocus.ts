@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Hocuspocus server configuration.
@@ -60,6 +60,7 @@ import * as Y from "yjs";
 import {
   parseDocName,
   SpaceRpcRequestSchema,
+  confirmsSync,
   SyncConfirmRequestSchema,
   DocSizeSeenSchema,
   type ProjectRole,
@@ -123,6 +124,11 @@ export interface CollabServerInfra {
    * `redisKeyPrefix` below.
    */
   port: number;
+  /**
+   * Address to listen on; every address when omitted, as a deployment needs.
+   * A test passes the address it connects to (#1478).
+   */
+  address?: string;
   /**
    * Namespace for the Hocuspocus pub/sub channels (`REDIS_KEY_PREFIX`,
    * which resolves to `ENV` when unset). Two deployments sharing a Redis
@@ -327,6 +333,7 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
 
   const wsServer = new Server({
     port: infra.port,
+    address: infra.address,
     quiet: cfg.quiet,
     websocketOptions: { maxPayload: limits.frameMaxBytes },
     // Every whole message then passes the size cap's inbound filter
@@ -781,7 +788,7 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
           return;
         }
       }
-      if (parsed.kind === "canvas" || parsed.kind === "document") {
+      if (confirmsSync(parsed.kind)) {
         const request = SyncConfirmRequestSchema.safeParse(json);
         if (!request.success) return;
         try {

@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import * as Y from 'yjs';
 import type { CanvasNodeFields, NodeType } from '@breatic/shared';
 
 import { validFocusImages } from '@breatic/shared';
+import { appendFocusImageCore } from '@breatic/shared/space-content';
 import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import {
   addEdge,
@@ -696,6 +697,10 @@ describe('canvas-space Yjs binding — wire alignment with the backend', () => {
     expect(undo.undoStack.length).toBe(depth);
   });
 
+  it('removeNodeFocusImage discriminates a missing node (round-8)', () => {
+    expect(removeNodeFocusImage(PID, SID, 'ghost', 'f1')).toBe(false);
+  });
+
   it('removeNodeFocusImage never throws on malformed remote entries — readers sanitize them (adversarial 2026-07-16)', () => {
     // Any client can push any shape into the sequence; a null entry used
     // to make the ✕ click throw on `f.id`. Removal deletes ONLY the target
@@ -718,10 +723,9 @@ describe('canvas-space Yjs binding — wire alignment with the backend', () => {
     expect(validFocusImages(focusJson('gen'))).toEqual([crop2]);
   });
 
-  it('a removal from a LEGACY plain-array value converts it into the CRDT sequence', () => {
+  it('a removal onto a LEGACY plain-array value converts it into the CRDT sequence', () => {
     // A pre-encoding doc (or forged wire data) can hold a plain array
-    // under the key — the first removal converts it, sanitized. The append
-    // side is collab's and its shared tests pin the same conversion.
+    // under the key — the removal converts it, sanitized.
     addNode(PID, SID, sampleFields('image', {}, { id: 'gen' }));
     const data = (doc().getMap('nodesMap').get('gen') as Y.Map<unknown>).get(
       'data',
@@ -730,6 +734,19 @@ describe('canvas-space Yjs binding — wire alignment with the backend', () => {
     expect(removeNodeFocusImage(PID, SID, 'gen', 'f1')).toBe(true);
     expect(data.get('focusImages')).toBeInstanceOf(Y.Array);
     expect(focusJson('gen')).toEqual([crop2]);
+  });
+
+  it('D-31 a crop collab added stays when the user undoes', () => {
+    addNode(PID, SID, sampleFields('image', {}, { id: 'gen' }));
+    const undo = createCanvasUndoManager(doc());
+    setNodeName(PID, SID, 'gen', 'Renamed');
+    const peer = new Y.Doc();
+    Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc()));
+    const data = (peer.getMap('nodesMap').get('gen') as Y.Map<unknown>).get('data') as Y.Map<unknown>;
+    peer.transact(() => appendFocusImageCore(data, crop1));
+    Y.applyUpdate(doc(), Y.encodeStateAsUpdate(peer, Y.encodeStateVector(doc())), 'collab');
+    undo.undo();
+    expect(focusJson('gen')).toEqual([crop1]);
   });
 
   it('focus REMOVE is NOT undo-tracked either — crops live outside canvas undo (round-11)', () => {

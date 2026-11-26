@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, type Mock } from "vitest";
 import { getFullModelConfig, getVoiceSampleConfig } from "@breatic/domain";
@@ -8,7 +8,7 @@ import { planVoiceSamples } from "@worker/voice-samples/plan.js";
 import { SendNotAccepted } from "@breatic/provider";
 import type { MediaAnswer, MediaRunner, MediaTicket } from "@breatic/provider/media";
 
-import { MediaRunFailed } from "@worker/handlers/run-failed.js";
+import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import {
   assertUploadsReachSampleAddress,
   servedFromHead,
@@ -126,6 +126,7 @@ describe("ticketedPredict", () => {
       send: answers.send ?? vi.fn(),
       poll: answers.poll ?? vi.fn(),
       recover: answers.recover ?? vi.fn(),
+      ticketFromLegacy: vi.fn(),
       abandon: vi.fn(),
     };
   }

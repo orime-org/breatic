@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 import type { Check, CheckContext, Finding } from "#repo-lint/check";
 import { APPLICATION_SOURCE, TEST_FILE } from "#repo-lint/file-kinds";
 import { spelledOutKeys } from "#repo-lint/message-keys";
@@ -11,7 +11,7 @@ import { spelledOutKeys } from "#repo-lint/message-keys";
  * translation is invisible to any check that reads the source catalog — and
  * the shape this one is about would be just as broken there.
  */
-const CATALOG = /^locales\/[^/]+\.json$/;
+const CATALOG = /^locales\/(template-styles\/)?[^/]+\.json$/;
 
 /**
  * Every message id lives in a namespace — where it is defined, and where it

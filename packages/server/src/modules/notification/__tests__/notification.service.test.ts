@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * notification.service unit tests — typed constructors + list / mark
@@ -13,8 +13,10 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type * as DomainModule from "@breatic/domain";
 
-vi.mock("@breatic/domain", () => ({
+vi.mock("@breatic/domain", async (importOriginal) => ({
+  ...(await importOriginal<typeof DomainModule>()),
   notificationRepo: {
     create: vi.fn(),
     listUnreadByUser: vi.fn(),

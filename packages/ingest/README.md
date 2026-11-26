@@ -50,8 +50,9 @@ media numbers and no cover, and the Agent cannot read pages.
 `image_build_context = "../.."` in every `[[containers]]` and
 `[[env.production.containers]]` block. The configured classes are `MediaContainer`,
 `MiniToolContainerStd1`, `MiniToolContainerStd4`, `LongMediaContainer` and
-`WebReaderContainer`, plus `WebAnimationContainer`, whose blocks stay commented
-out until web animation is enabled. Each block needs its own context because
+`WebReaderContainer`, plus `WebAnimationContainer` and
+`WebAnimationRenderContainer`, whose blocks stay commented out until web
+animation is enabled. Each block needs its own context because
 `containers` does not inherit into an environment.
 
 **A `wrangler.toml` copied before the page reader was added needs seven additions
@@ -160,12 +161,22 @@ name. Without it every request except a CORS preflight answers 500.
 
 `PROVIDER_KEY_SEAL_SECRET` must be the same string as `PROVIDER_KEY_SEAL_SECRET`
 in the repo-root `.env`. This Worker holds no model key: our worker service
-seals the key of each candidate upstream an AIGC run or a web-animation job may
-use, from its own environment, and sends it with the run; this Worker opens it
-in Durable Object or Workflows memory only, and no container sees it. Generate
-one with `openssl rand -hex 32`; on a deployment set it with
-`wrangler secret put PROVIDER_KEY_SEAL_SECRET --env production`, and change it
-on both sides together.
+seals the key of each candidate upstream an AIGC run may use, from its own
+environment, and sends it with the run; this Worker opens it in Workflows
+memory only. Generate one with `openssl rand -hex 32`; on a deployment set it
+with `wrangler secret put PROVIDER_KEY_SEAL_SECRET --env production`, and change
+it on both sides together.
+
+The optional `KEY_UNSEAL_PRIVATE_KEY` is what web-animation runs need. The
+Worker holds no model key of its own: our worker reads the keys a run uses
+(ours, or the paying account's own) and sends them with each submit, sealed to
+the Worker's public key (our worker's `INGEST_KEY_SEAL_PUBLIC_KEY`). This
+secret is the private half (PKCS#8 PEM); it opens them into the job object's
+memory only, and the Worker's `model.local` relay sends each call with them;
+the container never sees them. Store the whole PEM file by piping it in:
+`wrangler secret put KEY_UNSEAL_PRIVATE_KEY --env production < unseal.pem`
+(the one-line form with `\n` for each line break, as `.dev.vars` holds it,
+reads the same). See [Web animation](#web-animation).
 
 ### If a setting is missing
 
@@ -215,7 +226,9 @@ This Worker binds container Durable Object classes: the media container
 (`MINI_TOOL_STD1`, `MINI_TOOL_STD4`, one instance per job and instance size),
 `LongMediaContainer` (`LONG_MEDIA`) for durable long-media jobs, the page
 reader (`WEB_READER`, one instance per `web_fetch` call), and, when enabled,
-`WebAnimationContainer` (`WEB_ANIMATION`, one instance per job). It also binds
+`WebAnimationContainer` (`WEB_ANIMATION`, one instance per creation or
+modification job) and `WebAnimationRenderContainer` (`WEB_ANIMATION_RENDER`,
+one instance per export). It also binds
 the completion outbox (`COMPLETIONS`, class `CompletionOutbox`) and the four
 Workflows (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`, `PEAKS_WORKFLOW`,
 `AIGC_WORKFLOW`), which keep finished and errored instances for one day. Keep
@@ -226,21 +239,27 @@ part receipts travel with the browser and come back to finish it.
 
 ### Web animation
 
-Web-animation execution (`WebAnimationContainer`, `WEB_ANIMATION`) is off
-unless you enable it: its container, binding, export and `[assets]` blocks are
-commented out in the template. Without the binding the web-animation job
-routes answer 501 `feature_disabled`; a run none of whose model's upstreams has
-a key in the repo-root `.env` is ended by our worker as `feature_disabled`
-before anything is submitted; everything else works. To develop it, uncomment
-those blocks and set a model key (such as `OPENROUTER_API_KEY`) in the
-repo-root `.env`; the worker seals it into each job. Its image (`web-animation.Dockerfile`: Node, Chromium,
+Web-animation execution (`WebAnimationContainer`, `WEB_ANIMATION`) and its
+export (`WebAnimationRenderContainer`, `WEB_ANIMATION_RENDER`) are off unless
+you enable them: their container, binding, export and `[assets]` blocks are
+commented out in the template, and `KEY_UNSEAL_PRIVATE_KEY` is unset.
+Without a binding its job routes, cancel
+(`POST /jobs/{WebAnimationContainer|WebAnimationRenderContainer}/{id}/cancel`)
+included, answer 501 `feature_disabled`, and so does a creation submit without
+that secret; an export's render job carries no keys. Everything else works. To
+develop it, uncomment those blocks, make a key pair (`.env.dev` shows how), put
+the private half in `.dev.vars` as `KEY_UNSEAL_PRIVATE_KEY` and the public half
+in the repo-root `.env` as `INGEST_KEY_SEAL_PUBLIC_KEY`, and give our worker the
+model key (for example `OPENROUTER_API_KEY`). A job object that restarts mid-run
+loses the keys it held, and the run fails as `key_lost_on_restart`. Its image (`web-animation.Dockerfile`: Node, Chromium,
 the DeepSeek Harness, the HyperFrames runtime and the font set) is large, so
 the first `wrangler dev` builds for a while.
 
 The font set is served as static assets from `assets/web-animation/fonts`,
 laid out from the pinned `@fontsource-variable/*` devDependencies by
-`scripts/web-animation-fonts.mjs`; `pnpm dev` runs it when `[assets]` is
-enabled and `deploy:worker` always does. The image runs the same script on the
+`scripts/web-animation-fonts.mjs`, every released version beside the current
+one, because a stored package names the set it was packed with; `pnpm dev`
+runs it when `[assets]` is enabled and `deploy:worker` always does. The image runs the same script on the
 same versions, so the stylesheet a package embeds and the files the preview
 loads always match.
 

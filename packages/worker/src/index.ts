@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * BullMQ Worker entry point.
@@ -10,6 +10,7 @@
 
 // MUST be first: reads process.env + initCore before any env.* read.
 import "@worker/bootstrap-config.js";
+import type { Worker } from "bullmq";
 import { exitProcess, initSentry } from "@worker/sentry.js";
 import {
   env,
@@ -33,8 +34,6 @@ import {
   getAgentConfig,
   getWorkerConfig,
   getTimelineConfig,
-  TIMELINE_QUEUE,
-  type TimelineExecutionJobData,
   assertKnownQueues,
   installDeadlineBoundDispatcher,
   flushServerAnalytics,
@@ -45,6 +44,7 @@ import {
   unscheduleAdsUploadSweep,
   adsConversionConfig,
   type AdsConversionJob,
+  getCommerceConfig,
 } from "@breatic/core";
 import { onDatabaseWaitTimeout } from "@breatic/core";
 import { googleDataManagerSink, runAdsConversion, type AdsConversionSink } from "@worker/handlers/ads-conversion.js";
@@ -57,6 +57,8 @@ import {
   type MailJob,
   type UploadFinishJob,
   type UsageLookupJob,
+  TIMELINE_QUEUE,
+  type TimelineExecutionJobData,
 } from "@breatic/domain";
 
 // Error monitoring starts before the first log line, so error logs from the
@@ -144,14 +146,24 @@ import { settleStalledIngest } from "@worker/handlers/abort-ingest.js";
 import { runUsageLookup } from "@worker/handlers/usage-lookup.js";
 import { runUploadFinish } from "@worker/handlers/upload-finish.js";
 import { runMail } from "@worker/handlers/mail.js";
-import { CREDIT_CHARGE_SWEEP_QUEUE, TIMELINE_SWEEP_QUEUE, WORKER_QUEUES, removeRetiredSchedulers } from "@worker/queues.js";
+import {
+  COMMERCE_LOT_MIRROR_QUEUE,
+  CREDIT_CHARGE_SWEEP_QUEUE,
+  SLOT_WAIT_SWEEP_QUEUE,
+  TIMELINE_SWEEP_QUEUE,
+  WORKER_QUEUES,
+  removeRetiredSchedulers,
+} from "@worker/queues.js";
 import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
 import { sweepTimelineExecutions } from "@worker/handlers/timeline/timeline-sweep.js";
+import { DEADLINE_SWEEP_QUEUE, sweepDeadlines } from "@worker/handlers/deadline-sweep.js";
 import { reportTimelineJobFailed } from "@worker/handlers/timeline/timeline-failed-job.js";
 import { sweepCreditCharges } from "@worker/handlers/credit-charge-sweep.js";
 import { startCompletionPullLoop } from "@worker/completions/pull-loop.js";
 import { routeCompletion, type WakeableJob } from "@worker/completions/route-completion.js";
 import { ackCompletionsAtIngest, pullCompletionsAtIngest } from "@breatic/shared";
+import { reconcileLotMirror } from "@worker/handlers/commerce-lot-mirror.js";
+import { sweepSlotWaiters } from "@worker/handlers/slot-wait-sweep.js";
 
 /** Cap graceful shutdown so a stuck drain can't hold the process. */
 const SHUTDOWN_DEADLINE_MS = 4000;
@@ -222,7 +234,45 @@ export function startWorker(): void {
     logger.error({ err }, "credit_charge_sweep_schedule_failed");
   });
 
+  // The daily lot-mirror reconcile exists only where something is sold; a
+  // deployment that sells nothing has no billing service to mirror into and
+  // never reads config/commerce.yaml.
+  let lotMirror: Worker<Record<string, never>> | null = null;
+  if (env.SELLING) {
+    const lotMirrorQueue = createQueue(COMMERCE_LOT_MIRROR_QUEUE);
+    lotMirror = createWorker<Record<string, never>>(COMMERCE_LOT_MIRROR_QUEUE, () => reconcileLotMirror());
+    lotMirror.on("failed", (job, err) => {
+      logger.error({ err, jobId: job?.id }, "commerce_lot_mirror_failed");
+    });
+    const lotMirrorJob = "commerce-lot-mirror";
+    void lotMirrorQueue.upsertJobScheduler(
+      lotMirrorJob,
+      { pattern: getCommerceConfig().lot_mirror_reconcile_cron, tz: "UTC" },
+      { name: lotMirrorJob, data: {}, opts: defaultJobOpts() },
+    ).catch((err: unknown) => {
+      logger.error({ err }, "commerce_lot_mirror_schedule_failed");
+    });
+  }
+
   const worker = createWorker<TaskJobData>("tasks", runTask);
+
+  // The read side of the tasks queue: the stale-waiter sweep below and the
+  // failed-job cleanup further down look jobs up through it.
+  const tasksQueue = createQueue("tasks");
+
+  // Tasks waiting for a running slot whose job was lost end as failed (inner#1968).
+  const slotWaitSweepQueue = createQueue(SLOT_WAIT_SWEEP_QUEUE);
+  const slotWaitSweep = createWorker<Record<string, never>>(SLOT_WAIT_SWEEP_QUEUE, () => sweepSlotWaiters(tasksQueue));
+  slotWaitSweep.on("failed", (job, err) => {
+    logger.error({ err, jobId: job?.id }, "slot_wait_sweep_failed");
+  });
+  void slotWaitSweepQueue.upsertJobScheduler(
+    SLOT_WAIT_SWEEP_QUEUE,
+    { every: getWorkerConfig().slot_wait_sweep_interval_ms },
+    { name: SLOT_WAIT_SWEEP_QUEUE, data: {}, opts: defaultJobOpts() },
+  ).catch((err: unknown) => {
+    logger.error({ err }, "slot_wait_sweep_schedule_failed");
+  });
 
   // Timeline web-animation executions (inner#1711). A job waiting on its container goes back to the queue as
   // delayed; one that used up its retries is only logged, and the sweep adds it again under the original deadline.
@@ -252,6 +302,22 @@ export function startWorker(): void {
     { name: timelineSweepJob, data: {}, opts: defaultJobOpts() },
   ).catch((err: unknown) => {
     logger.error({ err }, "timeline_sweep_schedule_failed");
+  });
+
+  // What came due behind open pages (#1580): notifications, credit holds,
+  // Project transfers and 3D rows, told on the same channels as the writes.
+  const deadlineSweepQueue = createQueue(DEADLINE_SWEEP_QUEUE);
+  const deadlineSweep = createWorker<Record<string, never>>(DEADLINE_SWEEP_QUEUE, () => sweepDeadlines());
+  deadlineSweep.on("failed", (job, err) => {
+    logger.error({ err, jobId: job?.id }, "deadline_sweep_failed");
+  });
+  const deadlineSweepJob = "deadline-sweep";
+  void deadlineSweepQueue.upsertJobScheduler(
+    deadlineSweepJob,
+    { every: getWorkerConfig().deadline_sweep.interval_ms },
+    { name: deadlineSweepJob, data: {}, opts: defaultJobOpts() },
+  ).catch((err: unknown) => {
+    logger.error({ err }, "deadline_sweep_schedule_failed");
   });
 
   // Its own queue, because `runTask` is a generation: past the dispatch it
@@ -378,7 +444,6 @@ export function startWorker(): void {
   // re-fetch the job (retained by `removeOnFail` age) via a read-side Queue
   // for its data + terminal `finishedOn`. Runs once per instance (idempotent
   // #1580 #7); past that, the row waits to be judged against its budget.
-  const tasksQueue = createQueue("tasks");
   const queueEvents = createQueueEvents("tasks");
   queueEvents.on("failed", ({ jobId, failedReason }) => {
     void reclaimFailedJobById(tasksQueue, getStreamRedis(), jobId, failedReason)
@@ -399,9 +464,11 @@ export function startWorker(): void {
   });
 
 
+  // The lot-mirror worker runs only where the deployment sells (above).
+  const runningQueues = env.SELLING ? WORKER_QUEUES : WORKER_QUEUES.filter((q) => q !== COMMERCE_LOT_MIRROR_QUEUE);
   logger.info(
     {
-      queues: WORKER_QUEUES,
+      queues: runningQueues,
     },
     "BullMQ workers started",
   );
@@ -503,7 +570,10 @@ export function startWorker(): void {
         () => worker.close(),
         () => timelineWorker.close(),
         () => timelineSweep.close(),
+        () => deadlineSweep.close(),
         () => creditChargeSweep.close(),
+        () => lotMirror?.close() ?? Promise.resolve(),
+        () => slotWaitSweep.close(),
         () => timelineEvents.close(),
         () => urlIngest.close(),
         () => uploadFinish.close(),

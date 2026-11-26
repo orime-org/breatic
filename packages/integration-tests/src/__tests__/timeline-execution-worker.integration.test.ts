@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * The worker's Timeline execution job (inner#1711 design §3.5, §5.2, §5.3, §6; acceptance V2, V4).
@@ -25,6 +25,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, i
 
 const settle = vi.hoisted(() => vi.fn(async (_requestId: string): Promise<Record<string, unknown> | null> => null));
 const release = vi.hoisted(() => vi.fn(async (_referenceId: string): Promise<void> => {}));
+// Runs just before the running-task gate judges an execution: a case puts another pickup's claim here.
+const beforeClaim = vi.hoisted(() => ({ run: async (_executionId: string): Promise<void> => {} }));
 
 vi.mock("@breatic/domain", async (importOriginal) => {
   const actual = await importOriginal<typeof DomainModule>();
@@ -32,6 +34,13 @@ vi.mock("@breatic/domain", async (importOriginal) => {
     ...actual,
     creditLotService: { ...actual.creditLotService, settleCharge: settle },
     creditHoldService: { ...actual.creditHoldService, releaseHold: release },
+    runningSlotService: {
+      ...actual.runningSlotService,
+      claimWithinLimit: async (executionId: string) => {
+        await beforeClaim.run(executionId);
+        return actual.runningSlotService.claimWithinLimit(executionId);
+      },
+    },
   };
 });
 
@@ -48,11 +57,13 @@ vi.mock("ai", () => ({
 
 import type * as DomainModule from "@breatic/domain";
 import fc from "fast-check";
-import { createHash } from "node:crypto";
-import { createPgClient, createQueue, env, getStreamRedis, getTimelineConfig, getWorkerConfig, initCore, loadLocales, timelineExecutionRepo } from "@breatic/core";
-import { initProvider, provider, toChargeCredits, USAGE_LOOKUP_QUEUE } from "@breatic/domain";
+import { createHash, generateKeyPairSync } from "node:crypto";
+import { createPgClient, createQueue, env, getStreamRedis, getTimelineConfig, getWorkerConfig, initCore, loadLocales } from "@breatic/core";
+import { initProvider, provider, toChargeCredits, USAGE_LOOKUP_QUEUE, timelineExecutionRepo } from "@breatic/domain";
 import { NoUpstreamAvailable, type CostLookup } from "@breatic/provider";
-import { spaceTasksChangedChannel, timelineSpaceDocName } from "@breatic/shared";
+import { t } from "@breatic/shared";
+import { webAnimationSpaceDocName } from "@breatic/shared";
+import { openModelKeys } from "@breatic/shared/space-content";
 import { WEB_ANIMATION_CONTAINER_CLASS, webAnimationJobRequestSchema } from "@breatic/shared/web-animation-job";
 import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
 import {
@@ -84,17 +95,19 @@ let sql: ReturnType<typeof createPgClient>;
 let errorLogs: () => Record<string, unknown>[];
 const owned: string[] = [];
 
-/**
- * The model key this process seals for each submit (#1532 design 4.8), and the
- * seal secret it shares with the ingest Worker. Restored after the file, since
- * every file in this package shares one process.
- */
-const SEALING_ENV = { OPENROUTER_API_KEY: "integration-suite-openrouter-key", PROVIDER_KEY_SEAL_SECRET: "integration-suite-provider-key-seal-secret" };
-const envBefore = Object.fromEntries(Object.keys(SEALING_ENV).map((name) => [name, process.env[name]]));
+/** The ingest Worker's key pair: every submit seals the run's keys to the public half (inner#1953). */
+const PAIR = generateKeyPairSync("rsa", {
+  modulusLength: 2048,
+  publicKeyEncoding: { type: "spki", format: "pem" },
+  privateKeyEncoding: { type: "pkcs8", format: "pem" },
+});
+/** Our OpenRouter key on this deployment, the only key of ours the suite sets. */
+const DEPLOYMENT_KEY = "sk-or-deployment-timeline-suite";
+/** This suite's environment: our key and the Worker's public key. */
+const ENV = { ...process.env, OPENROUTER_API_KEY: DEPLOYMENT_KEY, INGEST_KEY_SEAL_PUBLIC_KEY: PAIR.publicKey };
 
 beforeAll(() => {
-  Object.assign(process.env, SEALING_ENV);
-  initCore(process.env);
+  initCore(ENV);
   loadLocales();
   initProvider();
   errorLogs = captureErrorLogs("timeline-worker");
@@ -117,10 +130,6 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
-  for (const [name, value] of Object.entries(envBefore)) {
-    if (value === undefined) delete process.env[name];
-    else process.env[name] = value;
-  }
   await sql?.end({ timeout: 1 });
 });
 
@@ -273,8 +282,8 @@ interface Spies {
 }
 
 /**
- * How many changes a spied stream append sent for the execution's Timeline Space, and how many Space task-list
- * signals a spied publish sent for its Project.
+ * How many execution changes a spied stream append sent for the execution's Motion Space, and how many Space
+ * task-list signals a spied publish sent for its Project.
  * @param spies - The spies on the stream Redis client's append and publish.
  * @param spies.xadd - The append spy.
  * @param spies.publish - The publish spy.
@@ -282,9 +291,10 @@ interface Spies {
  * @returns Both counts.
  */
 function signalsFor(spies: Spies, fx: ExecutionFixture): { doc: number; meta: number } {
-  const docName = timelineSpaceDocName(fx.projectId, fx.spaceId);
+  const docName = webAnimationSpaceDocName(fx.projectId, fx.spaceId);
   const doc = spies.xadd.mock.calls.filter((call) => call.some((arg) => typeof arg === "string" && arg.includes(`"docName":"${docName}"`) && arg.includes("space-tasks-version"))).length;
-  const channel = spaceTasksChangedChannel(env.REDIS_KEY_PREFIX, fx.projectId);
+  // The old Project channel, written out because its builder is gone; nothing may send on it.
+  const channel = `${env.REDIS_KEY_PREFIX}:project:${fx.projectId}:space-tasks:changed`;
   return { doc, meta: spies.publish.mock.calls.filter(([published]) => published === channel).length };
 }
 
@@ -367,12 +377,16 @@ describe("picking up a queued execution", () => {
       callTimeoutMs: config.call_timeout_ms,
       model: config.model,
       messagesPlan: provider().llm.messagesPlan(config.model),
-      // Each submission names this execution's queue job as its waiter and
-      // seals the model keys for itself (#1532 design 4.8).
+      // Each submission names this execution's queue job as its waiter (#1532 design 4.8) and carries the keys
+      // sealed for itself (inner#1953).
       waiter: { queue: "timeline", jobId: fx.execution.id },
-      sealedKeys: expect.stringMatching(/^v1\./),
+      sealedKeys: expect.any(String),
       retentionMs: getWorkerConfig().completion_retention_ms,
     });
+    // Our key for the plan's upstreams travels sealed with the submit, never in the stored step (inner#1953).
+    expect(await openModelKeys(submitted.sealedKeys!, PAIR.privateKey)).toEqual({ openrouter: DEPLOYMENT_KEY });
+    expect(JSON.stringify(row.steps)).not.toContain(DEPLOYMENT_KEY);
+    expect(JSON.stringify(row.steps)).not.toContain("sealedKeys");
     expect(submitted.messagesPlan!.candidates.length).toBeGreaterThan(0);
     expect(submitted.viewport.width * 9).toBe(submitted.viewport.height * 16);
     expect(await chargesFor(fx.execution.id)).toEqual([]);
@@ -384,6 +398,61 @@ describe("picking up a queued execution", () => {
     installFakeIngest(fx);
     const job = jobFor(fx.execution.id);
     await expect(runTimelineExecution(asJob(job), TOKEN)).rejects.toSatisfy(isWaiting);
+  });
+});
+
+// Two pickups of one execution can meet (a stalled worker, a redelivered
+// job). One that read the row as queued while another claimed it must not run
+// under that claim: the gate answers ended, and this pickup reads the row
+// again and retries it under a fence of its own (inner#1968).
+describe("a pickup that finds the execution claimed by another meanwhile", () => {
+  afterEach(() => {
+    beforeClaim.run = async () => {};
+  });
+
+  it("retries it with a new attempt and fence of its own", async () => {
+    const fx = await seed("queued");
+    const ingest = installFakeIngest(fx);
+    let other: { attempt: number; fence: string | null } | undefined;
+    beforeClaim.run = async (executionId) => {
+      beforeClaim.run = async () => {};
+      const claimed = await timelineExecutionRepo.transition({ id: executionId, event: { type: "claim" } });
+      if (!claimed.applied) throw new Error("the other pickup's claim did not apply");
+      other = { attempt: claimed.row.attempt, fence: claimed.row.fence };
+    };
+    await pickUp(fx);
+    const row = await read(fx.execution.id);
+    expect(other).toEqual({ attempt: 1, fence: expect.any(String) });
+    expect(row).toMatchObject({ status: "running", attempt: 2 });
+    expect(row.fence).not.toBeNull();
+    expect(row.fence).not.toBe(other!.fence);
+    // The other claim submitted nothing here, so this pickup finds no job and submits it once.
+    expect(ingest.calls.map((call) => call.route)).toEqual(["read", "submit"]);
+  });
+});
+
+// An execution is admitted once, at its acceptance, on a balance above zero,
+// and holds nothing; like a generation, one that then waits for a running
+// slot starts when its turn comes, and a spend limit reached or a balance gone
+// meanwhile only lets it run past them (inner#1968 design 3.10).
+describe("a queued execution that waited for a running slot", () => {
+  const PAID = { ...ENV, PAYMENT_ENABLED: "true", STRIPE_SECRET_KEY: "sk_test_unused_by_this_suite", STRIPE_WEBHOOK_SECRET: "whsec_unused_by_this_suite" };
+  beforeAll(() => {
+    initCore(PAID);
+  });
+  afterAll(() => {
+    initCore(ENV);
+  });
+
+  it.each(["a spend limit of 0", "no credits left"])("starts when its turn comes with %s", async (situation) => {
+    const fx = await seed("queued");
+    await sql`update timeline_executions set slot_wait_since = now() - interval '1 minute', slot_checked_at = now(), slot_wait_limit = 2 where id = ${fx.execution.id}`;
+    if (situation === "a spend limit of 0") {
+      await sql`insert into studio_spend_limits(studio_id, member_default_credits, studio_monthly_credits, updated_by_user_id) values (${fx.studioId}, 0, null, ${fx.userId})`;
+    }
+    installFakeIngest(fx);
+    await pickUp(fx);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "running", attempt: 1 });
   });
 });
 
@@ -796,6 +865,41 @@ describe("an ingest Worker without web-animation execution", () => {
     ingest.read = () => featureDisabled();
     await pickUp(fx);
     await expectFeatureDisabled(fx, "failed");
+  });
+
+  it("fails the execution as feature_disabled without submitting when this deployment holds no key for its plan, logging the model and variables", async () => {
+    initCore(process.env);
+    try {
+      const fx = await seed("queued");
+      const ingest = installFakeIngest(fx);
+      const model = getTimelineConfig().web_animation.model;
+      await pickUp(fx);
+      await expectFeatureDisabled(fx, "failed");
+      expect(ingest.calls.filter((call) => call.route === "submit")).toEqual([]);
+      const envVars = provider().llm.messagesPlan(model).candidates.map(({ keyEnv }) => keyEnv);
+      expect(errorLogs()).toContainEqual(expect.objectContaining({
+        executionId: fx.execution.id,
+        envVars,
+        reason: t("server.model.not_configured", { model, envVars: envVars.join(", ") }),
+        msg: "timeline_model_not_configured",
+      }));
+    } finally {
+      initCore(ENV);
+    }
+  });
+
+  it("fails the execution as feature_disabled without submitting when this deployment has no public key to seal with", async () => {
+    initCore({ ...ENV, INGEST_KEY_SEAL_PUBLIC_KEY: "" });
+    try {
+      const fx = await seed("queued");
+      const ingest = installFakeIngest(fx);
+      await pickUp(fx);
+      await expectFeatureDisabled(fx, "failed");
+      expect(ingest.calls.filter((call) => call.route === "submit")).toEqual([]);
+      expect(errorLogs()).toContainEqual(expect.objectContaining({ executionId: fx.execution.id, msg: "timeline_key_seal_public_key_unset" }));
+    } finally {
+      initCore(ENV);
+    }
   });
 
   it("fails the execution as feature_disabled without submitting when no upstream of its model takes a Messages call", async () => {

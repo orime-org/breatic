@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Project cover upload E2E (#21) — the owner's card menu, the 16:9 crop, the
@@ -22,7 +22,7 @@ import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
-import { anyColour, hueOf, solidPng, storedPicture, uniquePhoto } from '../helpers/upload';
+import { anyColour, hueOf, recordRequests, solidPng, storedPicture, uniquePhoto } from '../helpers/upload';
 
 /**
  * The slug of the studio a project lives in.
@@ -131,6 +131,7 @@ test('the owner uploads and replaces a project cover @needs-storage', async ({ p
   await page.goto(`/studio/${slug}`);
   const card = page.getByTestId(`project-card-${projectId}`);
   await expect(card).toBeVisible({ timeout: 15_000 });
+  const sent = recordRequests(page);
 
   // The crop re-encodes the pixels, so only a colour of this run's own keeps
   // each upload from being a dedup of an earlier one.
@@ -141,6 +142,10 @@ test('the owner uploads and replaces a project cover @needs-storage', async ({ p
   const second = await uploadCover(page, projectId, solidPng(480, 640, anyColour()));
   expect(second).not.toBe(first);
   await expect(card.locator('img')).toHaveAttribute('src', second, { timeout: 15_000 });
+  // #1580 N-06: the Studio page's one poll carried the uploads it waited for; nothing asked for an upload's status.
+  const paths = sent.map((r) => new URL(r.url));
+  expect(paths.some((u) => u.pathname === '/api/v1/studio-page/poll' && (u.searchParams.get('uploads') ?? '') !== '')).toBe(true);
+  expect(paths.filter((u) => u.pathname.includes('upload-status'))).toEqual([]);
 
   await page.goto('/studio');
   const recent = page.locator(`a[href$="-${projectId}"]`).first();

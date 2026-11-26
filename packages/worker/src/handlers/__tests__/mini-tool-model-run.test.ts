@@ -1,83 +1,73 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A model mini-tool runs on the model its registry entry pins (inner#888 A11), as an ai_ instance (#1532 design
- * 4.7): the launch names the tool's own model, the modality and the number of outputs it writes, whatever the request
- * names. What the run hands on once its instance answers is `aigc-callback.test.ts`'s.
+ * A model mini-tool runs on the model its registry entry pins (inner#888 A11), as a model run through provider
+ * (inner#1743): the tool's own model, the modality and the number of outputs it writes, whatever the request names.
+ * How the run's prompt and params are made ready is `model-task.test.ts`'s.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DelayedError, type Job } from "bullmq";
-import type * as coreModule from "@breatic/core";
-import type * as domainModule from "@breatic/domain";
 
-const h = vi.hoisted(() => ({ launchSpecFor: vi.fn() }));
+const h = vi.hoisted(() => ({ runModelTask: vi.fn() }));
 
-vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: async () => DEADLINE }));
-vi.mock("@worker/handlers/model-task.js", () => ({ launchSpecFor: h.launchSpecFor }));
-vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
-  createAiInstance: vi.fn(async () => undefined),
-  readAiInstance: vi.fn(),
-  terminateAiInstance: vi.fn(),
-}));
-vi.mock("@breatic/core", async (importOriginal) => ({
-  ...(await importOriginal<typeof coreModule>()),
+vi.mock("@breatic/core", () => ({
   env: {},
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   getStreamRedis: vi.fn(),
-  getWorkerConfig: () => ({ poll_interval: 3_000, lock_duration_ms: 30_000 }),
-  getNodeTaskConfig: () => ({ final_check_lead_ms: 60_000 }),
+  getWorkerConfig: vi.fn(),
+  getAgentConfig: vi.fn(),
+  projectActivitiesRepo: {},
+  publishActivityNew: vi.fn(),
+  getStorageAdapter: vi.fn(),
+  NotFoundError: class NotFoundError extends Error {},
 }));
-vi.mock("@breatic/domain", async (importOriginal) => ({
-  ...(await importOriginal<typeof domainModule>()),
-  modelCatalog: { getModelCatalog: () => ({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
-  taskService: { getByIdInternal: vi.fn(async () => null), markRunning: vi.fn(async () => new Date()), markFailed: vi.fn() },
-  taskRepo: { recordCallbackMode: vi.fn(async () => undefined) },
-  openAigcOutputs: vi.fn(async () => [{ storageKey: "k.mp4", contentType: "video/mp4" }]),
+vi.mock("@breatic/domain", () => ({
+  taskService: {},
+  nodeHistoryService: {},
+  settleTaskForNode: vi.fn(),
+  creditsForUsd: (usd: number) => usd * 100,
 }));
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
 
-import { runTask } from "@worker/handlers/dispatch.js";
+import { runMiniTool } from "@worker/handlers/dispatch.js";
 
-const DEADLINE = 1_800_000_000_000;
-
-/**
- * A mini-tool job on its first pickup.
- * @param toolId - The tool.
- * @param params - What the request named.
- * @returns The job.
- */
-function toolJob(toolId: string, params: Record<string, unknown>): Job {
-  return {
-    id: "job-1",
-    attemptsMade: 0,
-    stalledCounter: 0,
-    opts: { attempts: 3 },
-    moveToDelayed: vi.fn(),
-    updateData: vi.fn(),
-    data: { taskId: "task-1", taskType: "video", userId: "u1", projectId: "p1", source: "mini_tool", toolId, params },
-  } as unknown as Job;
-}
+const RUN = { userId: "u1", projectId: "p1", taskId: "task-1", deadlineAt: 1_800_000_000_000, lastAttempt: true };
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  h.launchSpecFor.mockResolvedValue({ spec: {}, sealedKeys: "sealed" });
+  h.runModelTask.mockReset();
+  h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.mp4" }], costs: [], servedBy: "wavespeed", passedOverCosts: [] });
 });
 
 describe("a model mini-tool", () => {
   it("runs on the pinned model, under the tool's modality, writing the tool's outputs", async () => {
     const params = { prompt: "keep going", model: "some-other-model", video: "https://cdn/x.mp4" };
 
-    await expect(runTask(toolJob("video.extend", params), "lock")).rejects.toBeInstanceOf(DelayedError);
+    await runMiniTool({ toolId: "video.extend", params, ...RUN });
 
-    expect(h.launchSpecFor).toHaveBeenCalledExactlyOnceWith({
+    expect(h.runModelTask).toHaveBeenCalledExactlyOnceWith({
       taskId: "task-1",
       modality: "video",
       model: "seedance-2.5-video-extend",
       params,
       projectId: "p1",
       outputCount: 1,
-      deadlineAt: DEADLINE,
+      deadlineAt: RUN.deadlineAt,
+      lastAttempt: true,
+      actorUserId: RUN.userId,
+      feature: "mini_tool",
     });
+  });
+
+  it("hands on what the run produced, the model it ran on and who served it", async () => {
+    const run = await runMiniTool({ toolId: "image.remove-bg", params: {}, ...RUN });
+
+    expect(run).toEqual({ result: { outputs: [{ url: "https://cdn/out.mp4" }], model: "bria-remove-background" }, credits: 0, pending: [], servedBy: "wavespeed" });
+  });
+
+  it("records a run on the payer's own key as mini-tool usage (inner#1953)", async () => {
+    const run = await runMiniTool({ toolId: "image.remove-bg", params: {}, ...RUN, keyId: "media-row" });
+
+    expect(run.recordAs).toMatchObject({ feature: "mini_tool", model: "bria-remove-background", keyId: "media-row" });
   });
 });

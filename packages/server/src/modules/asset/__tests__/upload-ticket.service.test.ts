@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * The server's upload tickets: `issueTransferTicket` (inner#1006 design
@@ -77,7 +77,7 @@ const noteIngestSideEffects = vi.fn();
 const assertStudioStorageAllowance = vi.fn();
 const openDone = vi.fn();
 const publishSpaceTasksQuietly = vi.fn();
-const emitNodeFocusImage = vi.fn();
+const emitSceneLookPicture = vi.fn();
 const pointAtPicture = vi.fn();
 
 vi.mock("@breatic/core", () => ({
@@ -105,9 +105,9 @@ vi.mock("@breatic/domain", () => ({
   safeExt: (filename: string) => filename.slice(filename.lastIndexOf(".")),
   uploadDeadlineByKey,
   sceneTaskService: { openDone },
+  emitSceneLookPicture,
   uploadTicketService: { openSignedUpload },
   UploadOpenFailed: h.UploadOpenFailed,
-  emitNodeFocusImage,
   uploadLandingService: { pointAtPicture },
 }));
 
@@ -192,7 +192,7 @@ beforeEach(() => {
   uploadDeadlineByKey.mockReset().mockImplementation(async () => Date.now() + 7_200_000);
   noteIngestSideEffects.mockReset();
   assertStudioStorageAllowance.mockReset().mockResolvedValue(undefined);
-  emitNodeFocusImage.mockReset().mockResolvedValue(undefined);
+  emitSceneLookPicture.mockReset().mockResolvedValue(undefined);
   pointAtPicture.mockReset().mockResolvedValue("https://cdn.test.invalid/held.png");
 });
 
@@ -448,7 +448,7 @@ describe("scene model upload provenance", () => {
       taskType: "file", ext: filename.slice(filename.lastIndexOf(".")), expiresAt: expect.any(Date),
       context: {
         nodeId: null, spaceId: SCENE_SPACE, source: null, toolName: null,
-        derived: true, filename, assetSource: null,
+        derived: true, filename, assetSource: null, sceneLook: null,
       },
     }, { budgetMs: 7200000, action: "scene_import", label: "Lamp" }, true);
     expect(openSignedUpload.mock.calls[0]?.[0]).toMatchObject({
@@ -498,6 +498,48 @@ describe("scene model upload provenance", () => {
       assetSource: purpose, nodeId: null, spaceId: null,
       derived: purpose === "project_cover" ? true : null,
     });
+  });
+});
+
+describe("a picture uploaded for a 3D part (inner#1693 design 6.3)", () => {
+  const OBJECT = "77777777-7777-4777-8777-777777777777";
+  const START = "88888888-8888-4888-8888-888888888888";
+  const PICTURE = {
+    filename: "wood.png", content_type: "image/png", size: 4096, client_hash: "a".repeat(64),
+    purpose: "scene_look" as const, space_id: SCENE_SPACE, object_id: OBJECT, part: "3", start_map: START,
+  };
+
+  it("records on the grant the part it is for and the picture the part held at the start", async () => {
+    openUpload.mockResolvedValue({ key: K, studioId: SCOPE.studioId, taskId: undefined });
+
+    await issueUploadTicket(SCOPE, PICTURE, async () => true);
+
+    expect(openUpload.mock.calls[0]?.[0].context).toMatchObject({
+      nodeId: null, spaceId: SCENE_SPACE, assetSource: null,
+      sceneLook: { objectId: OBJECT, part: "3", startMap: START },
+    });
+    expect(emitSceneLookPicture).not.toHaveBeenCalled();
+  });
+
+  it("announces a picture the studio already holds at once, for collab to put on the part", async () => {
+    const assetId = "55555555-5555-4555-8555-555555555555";
+    checkUploadDedup.mockResolvedValue({ assetId, fileUrl: "https://assets.example.test/wood.png", kind: "image", width: 8, height: 8 });
+
+    const outcome = await issueUploadTicket(SCOPE, { ...PICTURE, start_map: null }, async () => true);
+
+    expect(outcome).toMatchObject({ kind: "alreadyExists", assetId });
+    expect(openUpload).not.toHaveBeenCalled();
+    expect(emitSceneLookPicture).toHaveBeenCalledWith({
+      projectId: SCOPE.projectId, spaceId: SCENE_SPACE, target: { objectId: OBJECT, part: "3", startMap: null },
+      picture: assetId, userId: SCOPE.userId, uploadKey: expect.stringMatching(/^[0-9a-f-]{36}$/u),
+    });
+  });
+
+  it("fails the request when the announcement cannot be published, since nothing else would make it", async () => {
+    checkUploadDedup.mockResolvedValue({ assetId: "55555555-5555-4555-8555-555555555555", fileUrl: "u", kind: "image", width: 8, height: 8 });
+    emitSceneLookPicture.mockRejectedValue(new Error("redis down"));
+
+    await expect(issueUploadTicket(SCOPE, PICTURE, async () => true)).rejects.toThrow("redis down");
   });
 });
 
@@ -657,85 +699,6 @@ describe("inner#1595: issueUploadTicketBatch", () => {
   });
 });
 
-// breatic#1532 design 4.6a: a focus crop's ticket says which node's pool the
-// crop lands in, and the grant keeps it so the backend lands the crop once it
-// registers. The grant itself stays node-free: no task row, no node history.
-describe("a focus crop's ticket", () => {
-  const SPACE = "44444444-4444-4444-8444-444444444444";
-  const PANEL = "33333333-3333-4333-8333-333333333333";
-  const FOCUS_ID = "55555555-5555-4555-8555-555555555555";
-  const CROP = {
-    filename: "focus-Image Node 26.png",
-    content_type: "image/png",
-    size: 4096,
-    client_hash: "c".repeat(64),
-    space_id: SPACE,
-    derived: true,
-    focus: { node_id: PANEL, id: FOCUS_ID, name: "Image Node 26", width: 640, height: 360 },
-  };
-
-  it("stores where the crop lands on a grant that names no node", async () => {
-    openUpload.mockResolvedValue({ key: K, studioId: SCOPE.studioId, taskId: undefined });
-
-    const outcome = await issueUploadTicket(SCOPE, CROP, async () => true);
-
-    expect(outcome).toMatchObject({ kind: "ticket", taskId: undefined });
-    expect(openUpload.mock.calls[0]?.[0].context).toMatchObject({
-      nodeId: null,
-      spaceId: SPACE,
-      derived: true,
-      assetSource: null,
-      landing: { kind: "focus_crop", nodeId: PANEL, focusId: FOCUS_ID, name: "Image Node 26", width: 640, height: 360 },
-    });
-  });
-
-  it("publishes the crop to its node when the studio already holds the bytes", async () => {
-    checkUploadDedup.mockResolvedValue({
-      assetId: "asset-1",
-      fileUrl: "https://cdn.test.invalid/held.png",
-      kind: "image",
-      width: 640,
-      height: 360,
-    });
-
-    const outcome = await issueUploadTicket(SCOPE, CROP, async () => true);
-
-    expect(outcome).toMatchObject({ kind: "alreadyExists", fileUrl: "https://cdn.test.invalid/held.png" });
-    expect(emitNodeFocusImage).toHaveBeenCalledExactlyOnceWith(
-      expect.anything(),
-      `project-${SCOPE.projectId}/canvas-${SPACE}`,
-      PANEL,
-      { id: FOCUS_ID, url: "https://cdn.test.invalid/held.png", name: "Image Node 26", width: 640, height: 360 },
-    );
-    expect(openUpload).not.toHaveBeenCalled();
-    // The hit opens no row and writes no history on any node.
-    expect(settleDedupHit.mock.calls[0]?.[0]).toMatchObject({ nodeId: undefined });
-  });
-
-  it("fails the ticket when the crop of a dedup hit cannot be published", async () => {
-    checkUploadDedup.mockResolvedValue({
-      assetId: "asset-1",
-      fileUrl: "https://cdn.test.invalid/held.png",
-      kind: "image",
-      width: 640,
-      height: 360,
-    });
-    emitNodeFocusImage.mockRejectedValueOnce(new Error("stream down"));
-
-    await expect(issueUploadTicket(SCOPE, CROP, async () => true)).rejects.toThrow("stream down");
-  });
-
-  it("publishes no crop for a dedup hit of an ordinary upload", async () => {
-    checkUploadDedup.mockResolvedValue({ assetId: "asset-1", fileUrl: "u", kind: "image", width: 1, height: 1 });
-
-    await issueUploadTicket(SCOPE, ITEM, async () => true);
-
-    expect(emitNodeFocusImage).not.toHaveBeenCalled();
-  });
-});
-
-// breatic#1532 design 4.6a, F13: a cover's or an avatar's ticket says which
-// target it lands on, and a dedup hit lands at once, in its own transaction.
 describe("a cover's or an avatar's ticket", () => {
   const COVER = { filename: "cover.png", content_type: "image/png", size: 4096, client_hash: "d".repeat(64), purpose: "project_cover" as const };
   const AVATAR = { ...COVER, filename: "avatar.png", purpose: "studio_avatar" as const };

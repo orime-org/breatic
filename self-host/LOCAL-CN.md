@@ -2,9 +2,9 @@
 
 [English](LOCAL.md) | **简体中文**
 
-适用：自己使用，或分享给家庭、私密小组、同一组织内的同事。主站安装在一台电脑上，其他人通过浏览器访问这台电脑。**使用发布镜像，不启动源码开发服务器。** 修改源码请看 [开发环境](DEVELOPMENT-CN.md)。
+适用：自己使用，或分享给家庭、非商业的私密小组、同一组织内的同事。主站安装在一台电脑上，其他人通过浏览器访问这台电脑。**使用发布镜像，不启动源码开发服务器。** 修改源码请看 [开发环境](DEVELOPMENT-CN.md)。
 
-Breatic 采用 [GNU Affero General Public License v3.0](../LICENSE)。如果你修改了 Breatic，并让其他人通过网络使用修改后的版本，就必须按同一许可证向他们提供完整源代码。Breatic 名称和标识的使用规则见 [TRADEMARKS.md](../TRADEMARKS.md)。
+Breatic 采用 [Breatic Source-Available License 2.0](../LICENSE)。你可以自部署给自己、非商业的私人小组或本组织使用，不需要支付软件许可费。没有 Orime, Inc. 的书面授权，实例只能运行在自部署模式，`PAYMENT_ENABLED` 保持 `false`；把它作为商业平台提供给他人使用需要另行书面授权（LICENSE 第 10、11 条）。界面上保留 Breatic 名称和 Logo，见 [TRADEMARKS.md](../TRADEMARKS.md)。
 
 ## 1. 部署完成后是什么样
 
@@ -61,12 +61,12 @@ WEB_BIND_ADDRESS=127.0.0.1
 ENV=dev
 COOKIE_DOMAIN=
 ALLOWED_ORIGINS=http://localhost
-PAYMENT_ENABLED=false
+CHARGING_ENABLED=false
 EMAIL_BACKEND=console
 REDIS_KEY_PREFIX=personal
 ```
 
-这里的 `ENV=dev` 是现有代码中允许 HTTP 会话 cookie 的运行配置，**不表示启动开发服务器**；容器仍运行编译产物。切换 HTTPS 后使用 `ENV=prod`。支付关闭不会免除外部模型费用；`console` 邮件只输出日志，不投递真实邮件。真实邮件、Google 登录、Stripe 和搜索可按模板另行配置。
+这里的 `ENV=dev` 是现有代码中允许 HTTP 会话 cookie 的运行配置，**不表示启动开发服务器**；容器仍运行编译产物。切换 HTTPS 后使用 `ENV=prod`。积分扣费关闭不会免除外部模型费用；`console` 邮件只输出日志，不投递真实邮件。真实邮件、Google 登录和搜索可按模板另行配置。没有 Orime, Inc. 的书面授权，实例只能运行在自部署模式，`COMMERCE_API_URL` 留空、不出售积分或会员（LICENSE 第 10、11 条）。
 
 保留容器内部连接地址：
 
@@ -85,6 +85,8 @@ REDIS_COLLAB_URL=redis://redis:6379/3
 
 供应商密钥必须替换为自己的有效值；不使用的密钥留空。配置 `OPENROUTER_API_KEY` 可以为未配置厂商直连密钥的文本模型提供调用入口，具体仍受模型可用性和账户额度限制。每家上游读的环境变量名写在 `config/provider/upstreams.yaml` 的 `key_env`；图像、视频等生成模型至少要配上它在 `config/provider/media/<类型>.yaml` 里列出的一家上游的密钥，例如 `WAVESPEED_API_KEY` 或 `FAL_KEY`。
 
+要让用户填自己的上游 key（账号菜单里的 BYOK 设置），按 `.env.docker` 的说明设置 `BYOK_ENABLED=true`，并配置 `PROVIDER_KEY_SECRET_ID` 和 `PROVIDER_KEY_SECRETS`；用户保存的 key 用主密钥加密后存储，设置了 `BYOK_ENABLED=true` 却没配主密钥时服务拒绝启动。用某个主密钥加密的 key 还在库里时，这个主密钥要一直留在列表里，否则那些 key 无法再解开。`BYOK_ENABLED` 不是 `true` 时，账号菜单里没有 BYOK 设置，所有调用都用上面配置的密钥；用户已保存的 key 保留，重新开启后照常使用。
+
 <a id="cloudflare"></a>
 ## 4. 正式部署 Cloudflare 上传服务
 
@@ -100,7 +102,7 @@ REDIS_COLLAB_URL=redis://redis:6379/3
 
 一次请求装不下的大段文字（很长的粘贴文本节点、它的历史快照、带大附件的 Agent 消息、长 Document 的快照）会作为临时传输文件上传到 `transfer/` 前缀下，由服务端用 S3 凭据读回。在 bucket 上加一条 R2 生命周期规则：前缀 `transfer/` 的对象 1 天后删除。使用自己的资产域名时，再加一条 Cloudflare WAF 自定义规则，拦掉路径以 `/transfer/` 开头的请求；`r2.dev` 地址配不了这条规则。参考 [对象生命周期](https://developers.cloudflare.com/r2/buckets/object-lifecycles/)。
 
-Timeline 网页动画是可选功能，默认关闭，开启方法见 [packages/ingest/README.md](../packages/ingest/README.md#web-animation)。它的源包存放在私有的 `web-animation/` 前缀下，只能经 Worker 的签名预览路由读取。在自己的资产域名上开启时，再加一条 Cloudflare WAF 自定义规则，拦掉路径以 `/web-animation/` 开头的请求；`r2.dev` 地址配不了这条规则。
+网页动画（Motion Space 及其在 Timeline 上的副本）是可选功能，默认关闭，开启方法见 [packages/ingest/README.md](../packages/ingest/README.md#web-animation)。它的源包存放在私有的 `web-animation/` 前缀下，只能经 Worker 的签名预览路由读取。在自己的资产域名上开启时，再加一条 Cloudflare WAF 自定义规则，拦掉路径以 `/web-animation/` 开头的请求；`r2.dev` 地址配不了这条规则。
 
 在 bucket 的 CORS 设置中保存：
 
@@ -247,33 +249,24 @@ name = "creator-ingest-personal-peaks"
 binding = "PEAKS_WORKFLOW"
 class_name = "PeaksWorkflow"
 default_retention = { success_retention = "1 day", error_retention = "1 day" }
-
-[[env.production.workflows]]
-name = "creator-ingest-personal-aigc"
-binding = "AIGC_WORKFLOW"
-class_name = "AigcWorkflow"
-default_retention = { success_retention = "1 day", error_retention = "1 day" }
 ```
 
-`compatibility_flags` 必须有：缺了 `nodejs_compat`，Worker 加载失败（`No such module "node:async_hooks"`）；`enable_request_signal` 让网页动画的容器断开请求时，那次模型调用跟着停下。上面每个容器类、完成消息 DO 和四个 Workflows 也都必须有：缺了 `MEDIA`、`MINI_TOOL_STD1`、`MINI_TOOL_STD4`、`LONG_MEDIA`、`WEB_READER`、`COMPLETIONS`、`UPLOAD_FINISH_WORKFLOW`、`FETCH_WORKFLOW`、`PEAKS_WORKFLOW`、`AIGC_WORKFLOW` 任何一个绑定，或缺了 `INGEST_SHARED_SECRET`、`PROVIDER_KEY_SEAL_SECRET` 任何一个密钥，Worker 对每个请求都回 500 并写出缺的名字。在加这些行之前建的配置，下次部署前要补上：升级时把 `COMPLETIONS` 绑定、`[env.production.exports.CompletionOutbox]` 条目和四个 `[[env.production.workflows]]` 块抄进已有的 `wrangler.toml`，并按下文在两边设置 `PROVIDER_KEY_SEAL_SECRET`。Workflows 的已结束实例保留一天，`default_retention` 照原样保留。`max_instances` 是每个类同时运行的实例上限，同时使用的人多就调大；`LongMediaContainer` 除外，它保持 `config/understand.yaml` 里 `container_max_instances` 的值。不需要配置错误上报；没有 `SENTRY_DSN` 时 Worker 什么都不上报。
+`compatibility_flags` 必须有：缺了 `nodejs_compat`，Worker 加载失败（`No such module "node:async_hooks"`）；`enable_request_signal` 让网页动画的容器断开请求时，那次模型调用跟着停下。上面每个容器类、完成消息 DO 和三个 Workflows 也都必须有：缺了 `MEDIA`、`MINI_TOOL_STD1`、`MINI_TOOL_STD4`、`LONG_MEDIA`、`WEB_READER`、`COMPLETIONS`、`UPLOAD_FINISH_WORKFLOW`、`FETCH_WORKFLOW`、`PEAKS_WORKFLOW` 任何一个绑定，或缺了 `INGEST_SHARED_SECRET` 密钥，Worker 对每个请求都回 500 并写出缺的名字。在加这些行之前建的配置，下次部署前要补上：升级时把 `COMPLETIONS` 绑定、`[env.production.exports.CompletionOutbox]` 条目和三个 `[[env.production.workflows]]` 块抄进已有的 `wrangler.toml`。Workflows 的已结束实例保留一天，`default_retention` 照原样保留。`max_instances` 是每个类同时运行的实例上限，同时使用的人多就调大；`LongMediaContainer` 除外，它保持 `config/understand.yaml` 里 `container_max_instances` 的值。不需要配置错误上报；没有 `SENTRY_DSN` 时 Worker 什么都不上报。
 
 每套应用都要有自己的 Worker：每套的 `worker` 服务都从 Worker 唯一的共用完成消息收件箱拉取，两套共用一个 Worker 会互相拿走对方的上传和生成结果。同一 Cloudflare 账户安装多套实例时，为每套使用不同的 production `name`、Workflow `name`、bucket 和密钥；不要覆盖已有 Worker。正式配置没有 `[dev].port`、`remote=true` 或 `.dev.vars`。
 
-运行两次下面的命令，生成两份不同的随机密钥（共享密钥和服务商 key 封装密钥）并安全保存：
+生成一份随机共享密钥并安全保存：
 
 ```bash
 node -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))'
 ```
 
-设置到 Cloudflare，命令提示时粘贴对应的值：
+设置到 Cloudflare，命令提示时粘贴刚生成的值：
 
 ```bash
 pnpm --filter @breatic/ingest exec wrangler secret put INGEST_SHARED_SECRET --env production
-pnpm --filter @breatic/ingest exec wrangler secret put PROVIDER_KEY_SEAL_SECRET --env production
 pnpm --filter @breatic/ingest deploy:worker
 ```
-
-封装密钥让 Worker 能打开 `worker` 服务随每个生成或网页动画任务封装好带过来的模型 key；Worker 自己不保存任何模型 key。
 
 首次设置 secret 若询问是否创建尚不存在的 Worker，确认名称是你本次的新实例后创建。首次发布会构建并上传媒体容器和网页读取容器，最后输出 Worker HTTPS 地址。使用输出的实际地址，例如 `https://creator-ingest-personal.YOUR_SUBDOMAIN.workers.dev`，不要猜账户子域名。有关发布行为见 [Cloudflare Containers 部署说明](https://developers.cloudflare.com/containers/guides/deploy/)。
 
@@ -292,12 +285,11 @@ R2_S3_ENDPOINT=https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com
 UPLOAD_BASE_URL=https://pub-YOUR_PUBLIC_BUCKET_ID.r2.dev
 INGEST_BASE_URL=https://creator-ingest-personal.YOUR_SUBDOMAIN.workers.dev
 INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
-PROVIDER_KEY_SEAL_SECRET=YOUR_GENERATED_SEAL_SECRET
 ```
 
-替换全部 `YOUR_...`。两份密钥都必须与刚设置到 Cloudflare 的同名密钥完全相同，bucket 必须一致；公开读取地址和 S3 endpoint 不能互换，URL 不带末尾 `/`。不要把密钥提交到仓库。
+替换全部 `YOUR_...`。共享密钥必须与刚设置到 Cloudflare 的完全相同，bucket 必须一致；公开读取地址和 S3 endpoint 不能互换，URL 不带末尾 `/`。不要把密钥提交到仓库。
 
-开启网页动画时，再把 `WEB_ANIMATION_PREVIEW_BASE_URL` 设为提供 Worker 预览路由的 HTTPS 地址，最好是单独的域名。
+开启网页动画时，再把 `WEB_ANIMATION_PREVIEW_BASE_URL` 设为提供 Worker 预览路由的 HTTPS 地址，最好是单独的域名；生成一对密钥，公钥填 `INGEST_KEY_SEAL_PUBLIC_KEY`，私钥用 `wrangler secret put KEY_UNSEAL_PRIVATE_KEY --env production` 放进 Worker（生成方法见 `.env.docker`）。Worker 不存任何模型 key：每次运行用的 key 加密后随任务带过去，所以模型 key（如 `OPENROUTER_API_KEY`）只配在应用的 `.env` 里，由 worker 每次提交时读取，不配进 Worker。
 
 Cloudflare Worker 不需要回调你的本机主站：上传收尾、拉取链接、生成的结果都存成完成消息，由 `server` 和 `worker` 服务从 Worker 拉取。因此个人使用不需要端口映射、内网穿透或公网主站域名。
 
@@ -424,9 +416,8 @@ docker compose ps -a
 | 上传跨域失败 | 更新正式 Worker 的来源并重新发布；局域网地址不能仍填写 localhost |
 | 图片 404 或裁剪失败 | 核对 R2 bucket、公开读取地址和 GET CORS；上传 CORS 无法代替读取 CORS |
 | 视频无封面 | 检查 Cloudflare 媒体容器发布、运行及日志，不要禁用容器 |
-| 上传或生成一直在跑直到超时 | 确认 Worker 发布时带了 `COMPLETIONS` 和四个 Workflows，并在 `docker compose logs worker` 里查 `completion_pull_failed`，在 `docker compose logs server` 里查 `completion_inbox_pull_failed` |
-| 每次生成都立即失败 | 核对 `.env` 与 Worker 上的 `PROVIDER_KEY_SEAL_SECRET` 是否一致（不一致时 Worker 日志有 `ingest_aigc_keys_unreadable`），并检查 `.env` 里的模型供应商 key |
-| AI 报错 | 核对所选模型供应商、密钥、额度及网络；站内支付开关不解决供应商问题 |
+| 上传或生成一直在跑直到超时 | 确认 Worker 发布时带了 `COMPLETIONS` 和三个 Workflows，并在 `docker compose logs worker` 里查 `completion_pull_failed`，在 `docker compose logs server` 里查 `completion_inbox_pull_failed` |
+| AI 报错 | 核对所选模型供应商、密钥、额度及网络；积分扣费开关（`CHARGING_ENABLED`）不解决供应商问题 |
 | 收不到邮件 | console 只写 `docker compose logs server`；真实发送需 SMTP |
 
 Cloudflare 日志可在发布机器运行 `pnpm --filter @breatic/ingest exec wrangler tail --env production` 查看。分享日志前删除密钥、cookie 和签名令牌。

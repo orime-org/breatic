@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import {
   Background,
@@ -58,13 +58,18 @@ import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { Button } from '@web/components/ui/button';
 import { assetsApi, canvasApi } from '@web/data/api';
 import {
+  MAX_FOCUS_ENTRIES,
+  MAX_FOCUS_NAME,
+  validFocusImages,
+} from '@breatic/shared';
+import {
   getCachedReferencePoolCap,
   type NodeHistoryEntry,
 } from '@web/data/api/canvas';
 import { referencePoolCount } from '@web/spaces/canvas/generate/reference-pool-cap';
 import { fillSlot } from '@web/spaces/canvas/generate/slot-write';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { modelCatalogQuery } from '@web/spaces/canvas/generate/model-catalog-query';
+import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { historyKey } from '@web/spaces/canvas/history/use-node-history';
 import { usePrefetchModelCatalog } from '@web/spaces/canvas/generate/use-prefetch-model-catalog';
 import {
@@ -94,8 +99,6 @@ import { ExpandFrameOverlay } from '@web/spaces/canvas/mini-tool/ExpandFrameOver
 import { ANNOTATION_PIN_Z, FOCUS_TARGET_Z, VIEWPORT_TOP_Z } from '@web/spaces/canvas/viewport-layers';
 import { exportExpand } from '@web/spaces/canvas/mini-tool/expand-export';
 import { focusFailureMessageKey, runFocusCrop } from '@web/spaces/canvas/focus/run-focus-crop';
-import { watchFocusCrop } from '@web/spaces/canvas/focus/focus-crop-outcome';
-import { MAX_FOCUS_ENTRIES, MAX_FOCUS_NAME, validFocusImages } from '@breatic/shared';
 import {
   addEdge,
   addNode,
@@ -119,7 +122,6 @@ import {
   type CanvasEdge,
   type CanvasNodeView,
   type CanvasUndoStep,
-  readCanvasGraph,
   readTextBodies,
   readEdges,
   readNodePlacements,
@@ -152,7 +154,8 @@ import {
 } from '@web/spaces/canvas/mini-tool/drawing-history';
 import { BRUSH_SIZE } from '@web/stores/drawing-draft';
 import { steppedMarkSize } from '@web/stores/mark-draft';
-import { uploadDerivedImage } from '@web/spaces/canvas/upload-derived-image';
+import { uploadDerivedImage, uploadFocusCrop } from '@web/spaces/canvas/upload-derived-image';
+import { uploadingFocusOf } from '@web/spaces/canvas/focus/focus-uploading';
 import { failUploadIntoNode, startUploadIntoNode } from '@web/spaces/canvas/upload-into-node';
 import { useCanvasRevealReceiver } from '@web/spaces/canvas/use-canvas-reveal-receiver';
 import {
@@ -164,8 +167,6 @@ import {
   fillNodesFromFiles,
   computeDeletedAssetEntries,
   type UploadNodeSpec,
-  assetUrlSurvives,
-  isReportableAssetUrl,
   TEXT_REFUSAL_MARK,
 } from '@web/spaces/canvas/canvas-upload';
 import { checkAdd, checkWrite, type SpaceRefusal } from '@web/data/yjs/space-write';
@@ -217,6 +218,8 @@ import {
   NODE_GATE_TOAST_KEY,
 } from '@web/spaces/canvas/node-gate';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
+import { sourceAnimationOf } from '@web/spaces/canvas/source-animation';
+import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { downloadableAsset } from '@web/spaces/canvas/node-download';
 import { keepSnapshot } from '@web/spaces/canvas/keep-snapshot';
 import {
@@ -888,8 +891,7 @@ function CanvasSpaceInner({
 
   // A confirmed focus marquee (#1782): gate the pool cap (counting the
   // in-flight placeholders so a burst of confirms cannot overshoot), park a
-  // pending rail entry, then run crop-export → upload; the backend appends the
-  // crop to focusImages and the placeholder ends when the document shows it.
+  // pending rail entry, then run crop-export → upload → focusImages append.
   // Everything reads FRESH store state — the upload outlives this closure.
   const onFocusCropConfirm = React.useCallback(
     // The overlay's own type rather than a narrower inline one (#1987): a
@@ -930,7 +932,7 @@ function CanvasSpaceInner({
         ?.data as { focusImages?: unknown } | undefined;
       if (
         validFocusImages(panelData?.focusImages).length +
-          pendingFocusCount(sessionStore, panelNodeId) >=
+          pendingFocusCount(sessionStore, graph.flowNodes, panelNodeId) >=
         MAX_FOCUS_ENTRIES
       ) {
         toast.warning(
@@ -943,7 +945,7 @@ function CanvasSpaceInner({
       if (
         cap !== null &&
         referencePoolCount(graph.flowEdges, graph.flowNodes, panelNodeId) +
-          pendingFocusCount(sessionStore, panelNodeId) >=
+          pendingFocusCount(sessionStore, graph.flowNodes, panelNodeId) >=
           cap
       ) {
         // Rejection keeps the marquee (the overlay clears only on true) —
@@ -954,83 +956,38 @@ function CanvasSpaceInner({
       // The crop is uploaded before it is written, so the Space is asked
       // first: one that cannot take an add uploads nothing (inner#1790).
       if (!checkAdd(docName.canvasSpace(projectId, spaceId)).ok) return false;
-      const pendingId = newId();
+      // One id names the crop from here on: its local entry, its ticket, the node's uploading entry and the image
+      // collab adds to the pool. The local entry lasts until the bytes are sent; the node's shows the rest.
+      const cropId = newId();
       store.addPendingFocusUpload({
-        id: pendingId,
+        id: cropId,
         nodeId: panelNodeId,
         name: sourceName,
       });
-      // The crop's id is the one its ticket names, so the placeholder can be
-      // matched to the entry collab writes into the pool.
-      const focusId = newId();
-      /** Take the placeholder down. */
-      const dropPlaceholder = (): void => {
-        sessionStore.getState().removePendingFocusUpload(pendingId);
-      };
-      let storedUrl: string | null = null;
-      const watch = watchFocusCrop({ projectId, spaceId, nodeId: panelNodeId, focusId }, (outcome) => {
-        dropPlaceholder();
-        if (outcome === 'landed' || outcome === 'dropped' || storedUrl === null) return;
-        // Stored but not written: said truthfully, and the orphan asset is
-        // reported deleted (ledger parity with the ✕ path) unless the URL
-        // survives elsewhere on the canvas.
-        toast.warning(
-          outcome === 'pool-full'
-            ? t('canvas.generatePanel.referencePoolFull', { cap: MAX_FOCUS_ENTRIES })
-            : t('canvas.generatePanel.focusCropDiscarded'),
-        );
-        const url = storedUrl;
-        if (isReportableAssetUrl(url) && !assetUrlSurvives(url, readCanvasGraph(projectId, spaceId).nodes)) {
-          void assetsApi
-            .reportDeleted({
-              projectId,
-              entries: [{ fileUrl: url, kind: 'image', nodeId: panelNodeId, spaceId }],
-            })
-            .catch(() => {
-              // Silent: audit-feed miss at worst (reportDeletedAssets parity).
-            });
-        }
-      });
-      // The Space is held open only while this page still has bytes to hand
-      // over; after that the backend lands the crop whether or not it stays.
-      useSpaceOperationsStore.getState().register(spaceId, pendingId);
-      let held = true;
-      /** Let the Space go, once. */
-      const release = (): void => {
-        if (!held) return;
-        held = false;
-        useSpaceOperationsStore.getState().unregister(spaceId, pendingId);
-      };
-      const run = runFocusCrop(
-        {
-          sourceUrl,
-          sourceName,
-          sourceTimeSeconds: result.sourceTimeSeconds,
-          crop: result.crop,
-          projectId,
-          nodeId: panelNodeId,
-        },
-        {
-          exportCrop: exportCropBlob,
-          uploadFile: (file, focus, onHandedOver) =>
-            uploadDerivedImage(file, { projectId, spaceId, focus }, onHandedOver),
-          onHandedOver: release,
-          onStored: (image) => {
-            storedUrl = image.url;
-            watch.stored();
+      trackOperation(
+        cropId,
+        runFocusCrop(
+          {
+            id: cropId,
+            sourceUrl,
+            sourceName,
+            sourceTimeSeconds: result.sourceTimeSeconds,
+            crop: result.crop,
+            projectId,
           },
-          onFailure: (stage) => {
-            watch.stop();
-            dropPlaceholder();
-            toast.error(t(focusFailureMessageKey(stage)));
+          {
+            exportCrop: exportCropBlob,
+            uploadFile: (file, pid, image, onSent) => uploadFocusCrop(file, { projectId: pid, spaceId, nodeId: panelNodeId }, image, onSent),
+            onFailure: (stage) => {
+              sessionStore.getState().removePendingFocusUpload(cropId);
+              toast.error(t(focusFailureMessageKey(stage)));
+            },
           },
-          makeId: () => focusId,
-        },
+        ).then(() => sessionStore.getState().removePendingFocusUpload(cropId)),
       );
-      void run.finally(release);
       return true;
     },
-    [graphStore, sessionStore, focusCropTargetId, projectId, spaceId, t],
+    [graphStore, sessionStore, trackOperation, focusCropTargetId, projectId, spaceId, t],
   );
   // Warm the reference-pool cap knob (#1782) once per canvas mount. A
   // failure leaves the soft cap off (degrade-to-uncapped by design — no
@@ -1895,7 +1852,7 @@ function CanvasSpaceInner({
           flowNodes,
           connection.target,
         ) +
-          pendingFocusCount(sessionStore, connection.target) >=
+          pendingFocusCount(sessionStore, flowNodes, connection.target) >=
           cap
       ) {
         toast.warning(t('canvas.generatePanel.referencePoolFull', { cap }));
@@ -2072,7 +2029,7 @@ function CanvasSpaceInner({
           graphStore.getState().flowNodes,
           target,
         ) +
-          pendingFocusCount(sessionStore, target) >=
+          pendingFocusCount(sessionStore, graphStore.getState().flowNodes, target) >=
           cap
       ) {
         toast.warning(t('canvas.generatePanel.referencePoolFull', { cap }));
@@ -3901,6 +3858,18 @@ function CanvasSpaceInner({
     openHistoryPanel(nodeId);
     selectOnlyNode(nodeId);
   }, [nodeMenu.nodeId, openHistoryPanel, selectOnlyNode]);
+  // A video still showing what a Motion Space exported opens that result (#1490 design §9.3).
+  const menuSourceAnimation = React.useMemo(() => {
+    const node = nodes.find((n) => n.id === nodeMenu.nodeId);
+    return node === undefined ? null : sourceAnimationOf(node);
+  }, [nodes, nodeMenu.nodeId]);
+  const openSourceAnimationFromMenu = React.useCallback((): void => {
+    if (menuSourceAnimation === null) return;
+    useSpaceOpenRequestStore.getState().dispatch({
+      type: 'request',
+      request: { type: 'web_animation', spaceId: menuSourceAnimation.spaceId, select: menuSourceAnimation.executionId },
+    });
+  }, [menuSourceAnimation]);
   // Node menu "download": the asset the menu's node is showing, or null when
   // it shows none — which is also what decides whether the item is offered at
   // all, so the item and its target come from one answer (#2108).
@@ -5158,6 +5127,7 @@ function CanvasSpaceInner({
               menuDownloadUrl === null ? undefined : understandFromMenu
             }
             understanding={understandingMenuNode}
+            onOpenSourceAnimation={menuSourceAnimation === null ? undefined : openSourceAnimationFromMenu}
             // Transcribe hears speech, which only audio and video carry; it
             // greys on the same answer the two above read.
             transcribeOffered={nodeMenu.type === 'audio' || nodeMenu.type === 'video'}
@@ -5212,18 +5182,21 @@ function CanvasSpaceInner({
 }
 
 /**
- * In-flight focus uploads for a node — counted by every pool-cap gate so a
- * pending crop occupies its slot BEFORE its Yjs write lands (adversarial
- * 2026-07-16: the edge gates ignoring pending let a same-client burst
- * overshoot the cap the confirm gate guards).
+ * Focus crops uploading on a node, counted by every pool-cap gate so an uploading crop holds its slot before it lands
+ * in the pool (adversarial 2026-07-16: the edge gates ignoring pending let a same-client burst overshoot the cap the
+ * confirm gate guards): this page's own until sent and the node's `focusUploads` (#1580), each once.
  * @param session - The canvas's session store.
+ * @param nodes - The canvas nodes, the node's data read from them.
  * @param nodeId - The pool's target node.
- * @returns The number of in-flight focus uploads for that node.
+ * @returns How many crops are uploading on that node.
  */
-function pendingFocusCount(session: CanvasSessionStore, nodeId: string): number {
-  return session
-    .getState()
-    .pendingFocusUploads.filter((p) => p.nodeId === nodeId).length;
+function pendingFocusCount(
+  session: CanvasSessionStore,
+  nodes: ReadonlyArray<{ id: string; data?: unknown }>,
+  nodeId: string,
+): number {
+  const data = nodes.find((n) => n.id === nodeId)?.data;
+  return uploadingFocusOf(session.getState().pendingFocusUploads, nodeId, typeof data === 'object' && data !== null ? data : undefined, Date.now()).length;
 }
 
 /**

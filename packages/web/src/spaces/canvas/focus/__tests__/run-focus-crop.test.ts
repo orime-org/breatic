@@ -1,12 +1,9 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Focus-crop orchestration tests (#1782, breatic#1532 design 4.6a): export →
- * wrap as File → upload naming where the crop lands → the backend writes the
- * pool. The page writes no Yjs: it hears when its bytes are handed over (the
- * Space's operation is released then) and when the upload is stored (the
- * placeholder rules take over), and both failure exits stay as they were.
+ * Focus-crop orchestration tests (#1782, #1580): export → wrap as File →
+ * upload naming the image it becomes, with both failure exits.
  */
 
 import { describe, it, expect, vi, type Mock } from 'vitest';
@@ -20,135 +17,67 @@ import {
 
 const CROP = { x: 10, y: 20, width: 640, height: 360 };
 
-/** The generate panel's node, whose pool the crop lands in. */
-const PANEL = 'panel-node-1';
-
 /**
  * Build a full happy-path dependency set; individual tests override the
- * failing piece. The upload hands its bytes over, then resolves with the
- * stored address.
+ * failing piece.
  * @returns The deps plus the spies for assertions.
  */
 function makeDeps(): FocusCropDeps & {
-  onStored: Mock;
-  onHandedOver: Mock;
-  onFailure: Mock;
+  onFailure: Mock<FocusCropDeps['onFailure']>;
   } {
   return {
     exportCrop: vi.fn().mockResolvedValue(new Blob(['x'], { type: 'image/png' })),
-    uploadFile: vi.fn(async (_file: File, _focus: unknown, onHandedOver: () => void) => {
-      onHandedOver();
-      return 'https://cdn/crop-final.png';
-    }),
-    onHandedOver: vi.fn(),
-    onStored: vi.fn(),
-    onFailure: vi.fn(),
-    makeId: () => 'focus-uuid-1',
-  };
-}
-
-/**
- * The params of one confirmed marquee.
- * @param over - Fields to change.
- * @returns The params.
- */
-function params(over: Partial<Parameters<typeof runFocusCrop>[0]> = {}): Parameters<typeof runFocusCrop>[0] {
-  return {
-    sourceUrl: 'https://cdn/source.png',
-    sourceName: 'Image Node 26',
-    sourceTimeSeconds: null,
-    crop: CROP,
-    projectId: 'p1',
-    nodeId: PANEL,
-    ...over,
+    uploadFile: vi.fn().mockResolvedValue(undefined),
+    onFailure: vi.fn<FocusCropDeps['onFailure']>(),
   };
 }
 
 describe('runFocusCrop', () => {
-  it('happy path: exports, uploads naming where the crop lands, then says it is stored', async () => {
+  it('happy path: exports, then uploads naming the image the crop becomes', async () => {
     const deps = makeDeps();
-    await runFocusCrop(params(), deps);
+    await runFocusCrop(
+      {
+        id: 'crop-1',
+        sourceUrl: 'https://cdn/source.png',
+        sourceName: 'Image Node 26',
+        sourceTimeSeconds: null,
+        crop: CROP,
+        projectId: 'p1',
+      },
+      deps,
+    );
     // Exact, deliberately (#1987 §7.2): this is the boundary that used to
     // drop a field silently, so it names the whole source descriptor.
     expect(deps.exportCrop).toHaveBeenCalledWith(
       { url: 'https://cdn/source.png', timeSeconds: null },
       CROP,
     );
-    // The uploaded file is a PNG named from the source snapshot, and the
-    // ticket names the panel node's pool and the crop's own id and size.
+    // The uploaded file is a PNG named from the source snapshot.
     const uploadCall = vi.mocked(deps.uploadFile).mock.calls[0]!;
     const file = uploadCall[0];
     expect(file.name).toBe(focusCropFilename('Image Node 26'));
     expect(file.type).toBe('image/png');
-    expect(uploadCall[1]).toEqual({
-      nodeId: PANEL,
-      id: 'focus-uuid-1',
-      name: 'Image Node 26',
-      width: 640,
-      height: 360,
-    });
-    expect(deps.onStored).toHaveBeenCalledWith({
-      id: 'focus-uuid-1',
-      url: 'https://cdn/crop-final.png',
-      name: 'Image Node 26',
-      width: 640,
-      height: 360,
-    });
+    expect(uploadCall[1]).toBe('p1');
+    expect(uploadCall[2]).toEqual({ id: 'crop-1', name: 'Image Node 26', width: 640, height: 360 });
     expect(deps.onFailure).not.toHaveBeenCalled();
   });
 
-  // The Space's operation registry holds a tab open only while the browser
-  // still has bytes to hand over; after that the backend lands the crop
-  // whether or not this page stays.
-  it('says the bytes are handed over as soon as the upload does, before it is stored', async () => {
-    const deps = makeDeps();
-    let store: (url: string) => void = () => {};
-    deps.uploadFile = vi.fn(
-      (_file: File, _focus: unknown, onHandedOver: () => void) =>
-        new Promise<string>((resolve) => {
-          onHandedOver();
-          store = resolve;
-        }),
-    );
-
-    const run = runFocusCrop(params(), deps);
-    await vi.waitFor(() => expect(deps.onHandedOver).toHaveBeenCalledTimes(1));
-    expect(deps.onStored).not.toHaveBeenCalled();
-
-    store('https://cdn/crop-final.png');
-    await run;
-    expect(deps.onStored).toHaveBeenCalledTimes(1);
-    expect(deps.onHandedOver).toHaveBeenCalledTimes(1);
-  });
-
-  it('says nothing was handed over when the upload fails before its bytes go out', async () => {
-    const deps = makeDeps();
-    deps.uploadFile = vi.fn(async () => {
-      throw new Error('hash');
-    });
-
-    await runFocusCrop(params(), deps);
-
-    expect(deps.onHandedOver).not.toHaveBeenCalled();
-    expect(deps.onFailure).toHaveBeenCalledWith('hash');
-  });
-
-  it('says a crop the studio already held is stored, with nothing handed over', async () => {
-    const deps = makeDeps();
-    deps.uploadFile = vi.fn(async () => 'https://cdn/held.png');
-
-    await runFocusCrop(params(), deps);
-
-    expect(deps.onStored).toHaveBeenCalledWith(expect.objectContaining({ id: 'focus-uuid-1', url: 'https://cdn/held.png' }));
-  });
-
-  it('export failure: reports "export", never uploads or says anything is stored', async () => {
+  it('export failure: reports "export", never uploads', async () => {
     const deps = makeDeps();
     vi.mocked(deps.exportCrop).mockRejectedValue(new Error('taint'));
-    await runFocusCrop(params({ sourceUrl: 'u', sourceName: 'n' }), deps);
+    await runFocusCrop(
+      {
+        id: 'crop-1',
+        sourceUrl: 'u',
+        sourceName: 'n',
+        sourceTimeSeconds: null,
+        crop: CROP,
+        projectId: 'p1',
+      },
+      deps,
+    );
     expect(deps.onFailure).toHaveBeenCalledWith('export');
     expect(deps.uploadFile).not.toHaveBeenCalled();
-    expect(deps.onStored).not.toHaveBeenCalled();
   });
 
   // Every refusal the upload pipeline can tell apart has its own remedy, and
@@ -163,18 +92,37 @@ describe('runFocusCrop', () => {
         throw new Error(reason);
       });
 
-      await runFocusCrop(params(), deps);
+      await runFocusCrop(
+        {
+          id: 'crop-1',
+          sourceUrl: 'https://cdn/source.png',
+          sourceName: 'Image Node 26',
+          sourceTimeSeconds: null,
+          crop: CROP,
+          projectId: 'p1',
+        },
+        deps,
+      );
 
       expect(deps.onFailure).toHaveBeenCalledWith(reason);
     },
   );
 
-  it('upload failure: reports "upload", says nothing is stored', async () => {
+  it('upload failure: reports "upload"', async () => {
     const deps = makeDeps();
     vi.mocked(deps.uploadFile).mockRejectedValue(new Error('net'));
-    await runFocusCrop(params({ sourceUrl: 'u', sourceName: 'n' }), deps);
+    await runFocusCrop(
+      {
+        id: 'crop-1',
+        sourceUrl: 'u',
+        sourceName: 'n',
+        sourceTimeSeconds: null,
+        crop: CROP,
+        projectId: 'p1',
+      },
+      deps,
+    );
     expect(deps.onFailure).toHaveBeenCalledWith('upload');
-    expect(deps.onStored).not.toHaveBeenCalled();
   });
 
   it('storage refusal: reports "storage", not the retryable wording', async () => {
@@ -183,21 +131,33 @@ describe('runFocusCrop', () => {
     // 要的那点空间没有人会在这几秒里腾出来。
     const deps = makeDeps();
     vi.mocked(deps.uploadFile).mockRejectedValue(new Error('storage'));
-    await runFocusCrop(params({ sourceUrl: 'u', sourceName: 'n' }), deps);
+    await runFocusCrop(
+      {
+        id: 'crop-1',
+        sourceUrl: 'u',
+        sourceName: 'n',
+        sourceTimeSeconds: null,
+        crop: CROP,
+        projectId: 'p1',
+      },
+      deps,
+    );
     expect(deps.onFailure).toHaveBeenCalledWith('storage');
-    expect(deps.onStored).not.toHaveBeenCalled();
   });
 
   it('视频源：时间点原样传给取源那一步，一位小数都不改（#1987 A9）', async () => {
     const deps = makeDeps();
     await runFocusCrop(
-      params({
+      {
+        id: 'crop-1',
         sourceUrl: 'https://cdn/clip.mp4',
         sourceName: 'Video Node 3',
         // A frame the user parked on by dragging — not a round number, on
         // purpose: rounding to whole seconds is a different frame.
         sourceTimeSeconds: 4.375,
-      }),
+        crop: CROP,
+        projectId: 'p1',
+      },
       deps,
     );
     expect(deps.exportCrop).toHaveBeenCalledWith(

@@ -1,29 +1,32 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * One pickup of a media run through provider's tickets in this process (inner#1743, design §12.2), which only the
- * voice-samples maintenance script runs now (#1532 design 4.10): canvas model runs go to Cloudflare as ai_ instances.
+ * One pickup of a media run through provider's tickets (inner#1743, design §12.2).
  *
- * The run's state is the ticket provider hands back, stored in the caller's ticket store before every paid request
- * together with a mark that a send is in flight. A pickup goes on from what the store holds: a ticket running upstream
- * is asked about, a send ticket whose mark is set (a send cut by a crash) is recovered, a send ticket is sent, and a
- * new run is planned. Each next step is sent in the same pickup until the run is running upstream, which goes back to
- * the caller, or ends. Every clone an answer made or retired is written back to the clone cache.
+ * The run's state is the ticket provider hands back, stored on the task row before every paid request together with
+ * a mark that a send is in flight. A pickup goes on from what the row holds: a ticket running upstream is asked
+ * about, a send ticket whose mark is set (a send cut by a crash) is recovered, a send ticket is sent, a task left by
+ * the code before provider is turned into a ticket, and a new task is planned. Each next step is sent in the same
+ * pickup until the run is running upstream, which goes back to the queue, or ends. Every clone an answer made or
+ * retired is written back to the studio's cache.
  */
 
 import { logger } from "@breatic/core";
-import { assertBeforeDeadline, DeadlinePassed } from "@breatic/shared";
+import { assertBeforeDeadline, DeadlinePassed, encodeTaskFailure } from "@breatic/shared";
 import {
+  accountKeyFailureIn,
   DeadlinePassed as ProviderDeadlinePassed,
+  NoUpstreamAvailable,
   SendNotAccepted,
+  UpstreamTaskFailed,
   type Cost,
+  type KeySet,
   type Route,
 } from "@breatic/provider";
-import { ticketState, type MediaAnswer, type MediaInput, type MediaOutput, type MediaRunner, type MediaTicket } from "@breatic/provider/media";
-import type { upstreamCloneRepo } from "@breatic/domain";
+import { ticketState, type LegacyRows, type MediaAnswer, type MediaInput, type MediaOutput, type MediaRunner, type MediaTicket } from "@breatic/provider/media";
+import type { taskRepo, upstreamCloneRepo } from "@breatic/domain";
 
-import { MediaRunFailed } from "@worker/handlers/run-failed.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 
 /** The run a task asks for. */
@@ -32,8 +35,12 @@ export interface MediaRun {
   /** The studio whose clone cache the run reads and writes; null leaves the cache alone. */
   studioId: string | null;
   model: string;
-  /** Our params and prompt, laid out to send (`paramsToSend`). Built only when the run is opened. */
-  input(): Promise<MediaInput>;
+  /**
+   * Our params and prompt, laid out to send (`paramsToSend`). Built only when the run is opened, from what a task
+   * from before provider left behind: a step that already went out is not prepared again.
+   * @param legacy - What the task left behind; empty for a new task.
+   */
+  input(legacy: LegacyRows): Promise<MediaInput>;
   route: Route;
   /** What the user knows the model as, for a failure that names it. */
   displayName: string;
@@ -43,45 +50,18 @@ export interface MediaRun {
   outputCount: number;
   /** Whether this pickup is the queue's last try, so provider gives an optional step up on any failure. */
   lastAttempt: boolean;
-}
-
-/** What a run holds of its tickets. */
-export interface StoredTicket {
-  /** provider's ticket, opaque here; null before the first one. */
-  ticket: ({ version: number } & Record<string, unknown>) | null;
-  /** When a send of it began, while one is in flight. */
-  sendingAt: Date | null;
-}
-
-/** Where a run keeps its ticket and its sending mark, by run key (voice-samples keeps them in memory). */
-export interface TicketStore {
-  /**
-   * The ticket a run holds and whether a send of it is in flight.
-   * @param key - The run.
-   */
-  getProviderTicket(key: string): Promise<StoredTicket>;
-  /**
-   * Store a ticket over an older one; false when a newer one is held.
-   * @param key - The run.
-   * @param ticket - provider's ticket.
-   */
-  storeTicket(key: string, ticket: { version: number } & Record<string, unknown>): Promise<boolean>;
-  /**
-   * Mark a send of the stored ticket in flight, before the paid request goes out.
-   * @param key - The run.
-   */
-  markSending(key: string): Promise<void>;
-  /**
-   * Clear the mark of a send in flight, once its answer is stored.
-   * @param key - The run.
-   */
-  clearSending(key: string): Promise<void>;
+  /** The account's keys the media steps run on (inner#1953); absent on our keys. */
+  keys?: KeySet;
+  /** The account's keys a language-model step inside the run runs on; absent on our keys. */
+  llmKeys?: KeySet;
+  /** Whose keys make and reuse the run's clones: the account key row the media goes out on, or `deployment` for ours. */
+  cloneOwner: upstreamCloneRepo.CloneKeyOwner;
 }
 
 /** What the run reads and writes besides provider. */
 export interface MediaRunDeps {
   runner: MediaRunner;
-  tickets: TicketStore;
+  tickets: Pick<typeof taskRepo, "getProviderTicket" | "storeTicket" | "markSending" | "clearSending">;
   clones: Pick<typeof upstreamCloneRepo, "liveClonesFor" | "recordClone" | "retireClone">;
   /**
    * The asset behind one of our storage urls: its sha256 and its length in seconds when it has one; null for a url
@@ -89,6 +69,11 @@ export interface MediaRunDeps {
    * @param url - A source url.
    */
   sourceOf(url: string): Promise<{ sha256: string; durationSeconds: number | null } | null>;
+  /**
+   * What a task from before the provider layer left behind.
+   * @param taskId - The task.
+   */
+  legacy(taskId: string): Promise<LegacyRows>;
   /**
    * Run a description inside one of this process's reading places; throws `StillRunning` when none is free.
    * @param work - The send.
@@ -112,6 +97,63 @@ export interface MediaRunDone {
   notice?: "rig_failed";
 }
 
+/**
+ * What the task row and the node hold about a failed run: an upstream's failure as it read before provider, its own
+ * words after the upstream's name; a model none of whose upstreams has its key, or a run every upstream here with its
+ * key refused for its input (#1521), or a run an account's own key failed (inner#1953), as a code each viewer reads in
+ * their own language, naming the model and the variables, the limit or the key's upstream; anything else in provider's
+ * words.
+ * @param reason - provider's reason.
+ * @param displayName - What the user knows the model as.
+ * @returns What the row stores.
+ */
+function failureMessage(reason: Error, displayName: string): string {
+  // An account's own key failed or is gone (inner#1953): the row names the key's code, the model, the upstream and why.
+  const keyFailure = accountKeyFailureIn(reason);
+  if (keyFailure !== undefined) return keyFailureStored(keyFailure, { model: displayName });
+  if (reason instanceof UpstreamTaskFailed) return `${reason.upstream} task failed: ${reason.upstreamError}`;
+  if (reason instanceof NoUpstreamAvailable && reason.reasons.length > 0 && reason.reasons.every((r) => r.kind === "missing_key")) {
+    const envVars = reason.reasons.map((r) => (r.kind === "missing_key" ? r.envVar : ""));
+    return encodeTaskFailure("model_not_configured", { model: displayName, envVars });
+  }
+  if (reason instanceof NoUpstreamAvailable && reason.reasons.every((r) => r.kind !== "failed")) {
+    const refused = reason.reasons.find((r) => r.kind === "unsupported_input");
+    if (refused !== undefined) {
+      const limit = "limit" in refused ? refused.limit : undefined;
+      return encodeTaskFailure("input_refused", { model: displayName, ...(limit === undefined ? {} : { limit }) });
+    }
+  }
+  return reason.message;
+}
+
+/**
+ * What a row holds for a failure of an account's own key (inner#1953): the key's code, the upstream and why, beside what
+ * the caller knows (the model, the reading, whose key it was).
+ * @param keyFailure - The failure, as accountKeyFailureIn reads it.
+ * @param about - The rest the row names.
+ * @returns What the row stores.
+ */
+export function keyFailureStored(keyFailure: NonNullable<ReturnType<typeof accountKeyFailureIn>>, about: Parameters<typeof encodeTaskFailure>[1] = {}): string {
+  return encodeTaskFailure(keyFailure.kind, { ...about, upstream: keyFailure.upstream, keyReason: keyFailure.reason });
+}
+
+/** A run provider answered failed: an upstream refused or failed it, or no upstream can take it. */
+export class MediaRunFailed extends Error {
+  /**
+   * Record why, and what the run cost before it failed.
+   * @param reason - provider's reason.
+   * @param costs - What the billed answers cost.
+   * @param displayName - What the user knows the model as.
+   */
+  constructor(
+    readonly reason: Error,
+    readonly costs: Cost[],
+    readonly displayName: string,
+  ) {
+    super(failureMessage(reason, displayName), { cause: reason });
+    this.name = "MediaRunFailed";
+  }
+}
 
 /**
  * Every url a run's params carry, for the clone cache's keys.
@@ -146,13 +188,23 @@ function durationsOf(params: Readonly<Record<string, unknown>>, lengths: Readonl
 }
 
 /**
- * The first answer of a run with no ticket: a fresh plan.
+ * The account key sets a run hands every call to provider, each left out on our keys.
+ * @param run - The run.
+ * @returns The fields.
+ */
+function keyBounds(run: MediaRun): { keys?: KeySet; llmKeys?: KeySet } {
+  return { ...(run.keys !== undefined && { keys: run.keys }), ...(run.llmKeys !== undefined && { llmKeys: run.llmKeys }) };
+}
+
+/**
+ * The first answer of a task with no ticket: a ticket from what an older task left, or a fresh plan.
  * @param run - The run.
  * @param deps - Its dependencies.
  * @returns provider's answer.
  */
 async function open(run: MediaRun, deps: MediaRunDeps): Promise<MediaAnswer> {
-  const input = await run.input();
+  const legacy = await deps.legacy(run.taskId);
+  const input = await run.input(legacy);
   const sourceKeys: Record<string, string> = {};
   const lengths = new Map<string, number>();
   for (const url of sourceUrls(input.params)) {
@@ -162,9 +214,12 @@ async function open(run: MediaRun, deps: MediaRunDeps): Promise<MediaAnswer> {
     if (source.durationSeconds !== null) lengths.set(url, source.durationSeconds);
   }
   const shas = [...new Set(Object.values(sourceKeys))];
-  const clones = run.studioId === null ? [] : await deps.clones.liveClonesFor(run.studioId, shas);
-  const options = { idempotencyKey: run.taskId, sourceKeys, clones, durations: durationsOf(input.params, lengths) };
-  return deps.runner.plan(run.model, input, run.route, options);
+  const clones = run.studioId === null ? [] : await deps.clones.liveClonesFor(run.studioId, shas, run.cloneOwner);
+  const options = { idempotencyKey: run.taskId, sourceKeys, clones, durations: durationsOf(input.params, lengths), ...keyBounds(run) };
+  const left = (legacy.providerTaskId ?? null) !== null || (legacy.steps ?? []).length > 0;
+  return left
+    ? deps.runner.ticketFromLegacy(run.model, input, run.route, options, legacy)
+    : deps.runner.plan(run.model, input, run.route, options);
 }
 
 /**
@@ -174,12 +229,12 @@ async function open(run: MediaRun, deps: MediaRunDeps): Promise<MediaAnswer> {
  * @param held - What the task holds.
  * @returns The answer to go on from.
  */
-async function resume(run: MediaRun, deps: MediaRunDeps, held: StoredTicket): Promise<MediaAnswer> {
+async function resume(run: MediaRun, deps: MediaRunDeps, held: taskRepo.StoredTicket): Promise<MediaAnswer> {
   if (held.ticket === null) return open(run, deps);
   const ticket = held.ticket as MediaTicket;
   const state = ticketState(ticket);
-  if (state.phase === "running") return deps.runner.poll(ticket, { deadlineAt: run.deadlineAt, finalAsk: Date.now() >= run.deadlineAt });
-  if (held.sendingAt !== null) return deps.runner.recover(ticket, { deadlineAt: run.deadlineAt });
+  if (state.phase === "running") return deps.runner.poll(ticket, { deadlineAt: run.deadlineAt, finalAsk: Date.now() >= run.deadlineAt, ...keyBounds(run) });
+  if (held.sendingAt !== null) return deps.runner.recover(ticket, { deadlineAt: run.deadlineAt, ...keyBounds(run) });
   return { state: "send", ticket, step: { kind: state.step }, clones: [], retiredClones: [], warnings: [] };
 }
 
@@ -192,8 +247,8 @@ async function resume(run: MediaRun, deps: MediaRunDeps, held: StoredTicket): Pr
 async function absorb(run: MediaRun, deps: MediaRunDeps, answer: MediaAnswer): Promise<void> {
   for (const warning of answer.warnings) logger.warn({ taskId: run.taskId, ...warning.detail }, warning.code);
   if (run.studioId === null) return;
-  for (const clone of answer.clones) await deps.clones.recordClone(run.studioId, clone.upstream, clone.kind, clone.sourceKey, clone.upstreamId);
-  for (const clone of answer.retiredClones) await deps.clones.retireClone(run.studioId, clone.upstream, clone.kind, clone.upstreamId);
+  for (const clone of answer.clones) await deps.clones.recordClone(run.studioId, clone.upstream, clone.kind, clone.sourceKey, clone.upstreamId, run.cloneOwner);
+  for (const clone of answer.retiredClones) await deps.clones.retireClone(run.studioId, clone.upstream, clone.kind, clone.upstreamId, run.cloneOwner);
 }
 
 /**
@@ -221,7 +276,7 @@ async function store(run: MediaRun, deps: MediaRunDeps, ticket: MediaTicket, sto
  */
 async function sendOnce(run: MediaRun, deps: MediaRunDeps, ticket: MediaTicket): Promise<MediaAnswer> {
   await deps.tickets.markSending(run.taskId);
-  return deps.runner.send(ticket, { deadlineAt: run.deadlineAt, final: run.lastAttempt });
+  return deps.runner.send(ticket, { deadlineAt: run.deadlineAt, final: run.lastAttempt, ...keyBounds(run) });
 }
 
 /**

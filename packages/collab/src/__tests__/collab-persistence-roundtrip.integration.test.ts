@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * E2E smoke — the real collab persistence extension + lazy-seed round-trip
@@ -102,6 +102,7 @@ beforeAll(async () => {
   const storeGate: { current?: ReturnType<typeof createUnloadGate> } = {};
   wsServer = new Server({
     port: 0,
+    address: "127.0.0.1",
     quiet: true,
     stopOnSignals: false,
     debounce: 50,

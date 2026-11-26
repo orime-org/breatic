@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /** Registered owned-URL reuse in the real Worker persistence path (inner#1707). */
 
@@ -136,11 +136,12 @@ async function seedAsset(scope: Scope, options: AssetOptions = {}): Promise<Asse
 
 /**
  * Use the actual persistence context without creating a node or upload grant.
- * @returns The producing task's Project and its id.
+ * @returns The producing task's Project context and original two-hour budget.
  * @throws {never} Never.
  */
 function opts(scope: Scope): Parameters<typeof persistOutputs>[1] {
-  return { projectId: scope.projectId, taskId: randomUUID() };
+  return { taskType: "video", userId: scope.ownerId, projectId: scope.projectId,
+    taskId: randomUUID(), deadlineAt: Date.now() + 2 * 60 * 60 * 1000 };
 }
 
 /**

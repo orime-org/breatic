@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * One call to the ingest Worker's web-animation job routes (#1532 design 4.8): the worker's submit and read, the
@@ -10,6 +10,22 @@
 import { env } from "@breatic/core";
 import { httpRequest, untilDeadlineIfAhead } from "@breatic/shared";
 import { readWebAnimationJobAnswer, type WebAnimationJobAnswer } from "@breatic/shared/web-animation-job";
+
+/**
+ * Send one call, on the transport's three sends.
+ * @param url - The endpoint.
+ * @param init - Method and body.
+ * @param endsAt - When the job's last report is due; calls before it are bounded by it.
+ * @returns What the Worker answered.
+ * @throws {unknown} The transport's own failure when no delivery produced a response.
+ */
+export async function sendWebAnimationJobCall(url: string, init: RequestInit, endsAt: number): Promise<Response> {
+  return httpRequest(
+    url,
+    { ...init, headers: { "x-ingest-secret": env.INGEST_SHARED_SECRET, "content-type": "application/json" } },
+    { replaySafe: true, ...untilDeadlineIfAhead(endsAt) },
+  );
+}
 
 /**
  * Send one call and read what it answered.
@@ -28,10 +44,5 @@ export async function askWebAnimationJob(
   init: RequestInit,
   endsAt: number,
 ): Promise<WebAnimationJobAnswer> {
-  const res = await httpRequest(
-    url,
-    { ...init, headers: { "x-ingest-secret": env.INGEST_SHARED_SECRET, "content-type": "application/json" } },
-    { replaySafe: true, ...untilDeadlineIfAhead(endsAt) },
-  );
-  return readWebAnimationJobAnswer(res, route);
+  return readWebAnimationJobAnswer(await sendWebAnimationJobCall(url, init, endsAt), route);
 }

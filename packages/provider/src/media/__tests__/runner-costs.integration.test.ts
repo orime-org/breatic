@@ -1,17 +1,18 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 import type { Cost } from "../../cost.js";
 import type { MediaBinding, ProviderConfigInput } from "../../config/schema.js";
-import { costsOf, DeadlinePassed, SendNotAccepted, UpstreamTaskFailed } from "../../errors.js";
+import { AccountKeyFailure, costsOf, DeadlinePassed, SendNotAccepted, UpstreamTaskFailed } from "../../errors.js";
 import { Aborted, NoAnswer } from "../../http/errors.js";
 import { SIDE_REQUEST_MS } from "../../http/request.js";
 import { createProvider, type Provider } from "../../provider.js";
 import type { Route } from "../../routing/route.js";
 import { createMediaRunner, type MediaAnswer, type MediaRunner, type MediaTicket } from "../runner.js";
 import { accepted, billedIds, billing, fakeUpstream, finishedAtOnce, result, submits, type FakeUpstream, type Reply } from "./fake-upstream.js";
+import { accountKeys } from "../../__tests__/keys-harness.js";
 
 // Every billed answer reaches the caller once, whatever way the run ends.
 
@@ -275,6 +276,26 @@ describe("a failed prediction's words", () => {
   });
 });
 
+describe("a legacy step's inline cost", () => {
+  it("is carried as a reported cost beside the billing of the predictions", async () => {
+    a.answer(({ method, path }) => {
+      if (path === "/billings/search") return billing([{ type: "deduct", price: 0.1 }]);
+      return method === "POST" ? accepted("p-speak") : result("p-speak", "completed", ["https://out.example/s.mp3"]);
+    });
+    const legacy = {
+      steps: [
+        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", itemIndex: null, status: "done" as const, predictionId: "p-voice", output: { voiceId: "BreaticOld", prediction: "p-voice" }, inlineCostUsd: 0.12 },
+        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+      ],
+    };
+    const r = runner();
+    const next = expectState(await r.ticketFromLegacy("voice-clone", speech, DEFAULT, options, legacy), "send");
+    const speaking = expectState(await r.send(stored(next.ticket), live()), "running");
+    const done = expectState(await r.poll(stored(speaking.ticket), live()), "done");
+    expect(done.costs).toContainEqual({ state: "known", usd: 0.12, source: "reported" });
+  });
+});
+
 describe("pacing and the deadline", () => {
   it("asks again after the caller's poll interval", async () => {
     a.answer(({ method }) => (method === "POST" ? accepted("p1") : result("p1", "processing")));
@@ -372,7 +393,9 @@ describe("a run's billed predictions reach the caller once, however it ends (cri
 
   it("property: whatever the submits and polls answer", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(fc.constantFrom(...SUBMITS), { maxLength: 6 }), fc.array(fc.constantFrom(...POLLS), { maxLength: 6 }), async (submitScript, pollScript) => {
+      fc.asyncProperty(fc.array(fc.constantFrom(...SUBMITS), { maxLength: 6 }), fc.array(fc.constantFrom(...POLLS), { maxLength: 6 }), fc.boolean(), async (submitScript, pollScript, onAccount) => {
+        // On the payer's own WaveSpeed key (inner#1953) the run is held to that upstream and its failures are the key's.
+        const keys = onAccount ? { keys: accountKeys({ ws_a: "acct-ws" }) } : {};
         vi.spyOn(Math, "random").mockReturnValue(0);
         let s = 0;
         let p = 0;
@@ -400,26 +423,31 @@ describe("a run's billed predictions reach the caller once, however it ends (cri
         b.answer(fake);
         const r = runner();
         const reached: Cost[] = [];
-        let answer: MediaAnswer = await r.plan("voice-clone", speech, DEFAULT, options);
-        for (let turn = 0; turn < 16 && (answer.state === "send" || answer.state === "running"); turn++) {
+        let answer: MediaAnswer = await r.plan("voice-clone", speech, DEFAULT, { ...options, ...keys });
+        let ended = false;
+        for (let turn = 0; turn < 16 && !ended && (answer.state === "send" || answer.state === "running"); turn++) {
           const ticket = stored((answer as { ticket: MediaTicket }).ticket);
           if (answer.state === "running") {
-            answer = await r.poll(ticket, live());
+            answer = await r.poll(ticket, { ...live(), ...keys });
             continue;
           }
           try {
-            answer = await r.send(ticket, live());
+            answer = await r.send(ticket, { ...live(), ...keys });
           } catch (error) {
             reached.push(...costsOf(error));
-            if (error instanceof NoAnswer) answer = await r.recover(ticket, live());
+            if (error instanceof NoAnswer) answer = await r.recover(ticket, { ...live(), ...keys });
+            // A failure of the payer's key ends the run; what it was billed rides on the error.
+            else if (error instanceof AccountKeyFailure) ended = true;
             else if (!(error instanceof SendNotAccepted)) throw error;
           }
         }
-        if (answer.state === "done" || answer.state === "failed") reached.push(...answer.costs);
+        if (ended) reached.push(...r.abandon(stored((answer as { ticket: MediaTicket }).ticket)).costs);
+        else if (answer.state === "done" || answer.state === "failed") reached.push(...answer.costs);
         else reached.push(...r.abandon(stored((answer as { ticket: MediaTicket }).ticket)).costs);
         const billingEntries = reached.filter((c) => (c.state === "known" && c.source === "billing") || (c.state === "pending" && typeof c.lookup.predictionId === "string")).length;
         expect(billingEntries).toBe(acceptedCount);
         expect(reached.filter((c) => c.state === "missing")).toHaveLength(unreadable);
+        if (onAccount) expect(reached.map((cost) => cost.payer)).toEqual(reached.map(() => "account"));
       }),
       { numRuns: 40 },
     );
@@ -986,14 +1014,37 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     expect(r.abandon(stored(rigging.ticket)).costs).toEqual([lookupOf("p-gen"), lookupOf("p-rig")]);
   });
 
-  it("delivers the generated model when an always-asked rig is refused before any prediction", async () => {
-    a.answer(tripoUpstream("refused"));
+  it("continues a worker task whose rig already failed by delivering the generated model, as the worker's step runner did", async () => {
+    a.answer(tripoUpstream("failed"));
+    const legacy = {
+      steps: [
+        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", itemIndex: null, status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
+        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", itemIndex: null, status: "failed" as const, predictionId: "p-rig", output: { error: "rig failed" }, inlineCostUsd: 0 },
+      ],
+    };
     const r = runner();
-    const done = expectState(await drive(r, await r.plan("tripo-always-rigged", knight({}), DEFAULT, options)), "done");
+    const done = expectState(await drive(r, await r.ticketFromLegacy("tripo", knight({ rig_skeleton: true }), DEFAULT, options, legacy)), "done");
+    expect(done.outputs).toEqual([{ kind: "url", url: MODEL }]);
+    expect(done.notice).toBe("rig_failed");
+    expect(reported([...done.costs, ...done.passedOverCosts])).toEqual(["p-gen", "p-rig"]);
+    expect(done.passedOverCosts).toHaveLength(1);
+    expect(submits(a.seen)).toHaveLength(0);
+  });
+
+  it("continues a worker task whose always-asked rig was refused before any prediction by delivering the generated model", async () => {
+    a.answer(tripoUpstream("refused"));
+    const legacy = {
+      steps: [
+        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", itemIndex: null, status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
+        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", itemIndex: null, status: "failed" as const, predictionId: null, output: { error: "cannot rig this model" }, inlineCostUsd: 0 },
+      ],
+    };
+    const r = runner();
+    const done = expectState(await drive(r, await r.ticketFromLegacy("tripo-always-rigged", knight({}), DEFAULT, options, legacy)), "done");
     expect(done.outputs).toEqual([{ kind: "url", url: MODEL }]);
     expect(done.notice).toBe("rig_failed");
     expect(reported([...done.costs, ...done.passedOverCosts])).toEqual(["p-gen"]);
-    expect(submits(a.seen).map((s) => s.path)).toEqual([GENERATE, RIG]);
+    expect(submits(a.seen)).toHaveLength(0);
   });
 
   describe("property (critical path): whatever the generation and the rig answer", () => {

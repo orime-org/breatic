@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * inner#1619 T2: the insert menu in a cell is the body's, with the table entry
@@ -126,6 +126,20 @@ describe('the insert menu in a cell', () => {
     fireEvent.click(screen.getByTestId('doc-block-plus'));
 
     expect(tableGreyed()).toBe(false);
+  });
+});
+
+describe('the insert menu on a line with blocks under it', () => {
+  it('greys the table entry on the plus, since the table would take their place', () => {
+    openInBody([
+      { type: 'paragraph', children: [{ type: 'paragraph', content: 'child' }] },
+      { type: 'paragraph', content: 'after' },
+    ]);
+    render(<DocumentBlockHandle />);
+
+    fireEvent.click(screen.getByTestId('doc-block-plus'));
+
+    expect(tableGreyed()).toBe(true);
   });
 });
 

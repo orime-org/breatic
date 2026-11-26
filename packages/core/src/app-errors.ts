@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Application error hierarchy.
@@ -8,20 +8,46 @@
  * middleware converts them to structured JSON responses.
  */
 
+import { formatCredits, getActiveLocale, t } from "@breatic/shared";
+
 /** Base application error with an HTTP status code. */
 export class AppError extends Error {
   /** HTTP status code to return. */
   public readonly statusCode: number;
+  /** A code the client branches on, sent as `error.reason`; absent when it shows the message alone. */
+  public readonly reason?: string;
 
   /**
    * Build an application error carrying an HTTP status and message.
    * @param statusCode - HTTP status code
    * @param message - Human-readable error message
+   * @param reason - The code the client branches on, if any
    */
-  constructor(statusCode: number, message: string) {
+  constructor(statusCode: number, message: string, reason?: string) {
     super(message);
     this.name = "AppError";
     this.statusCode = statusCode;
+    if (reason !== undefined) this.reason = reason;
+  }
+}
+
+/**
+ * A service this one forwards to is out of reach (503). `reason` names which,
+ * so the browser can tell it apart from other failures.
+ */
+export class UnavailableError extends AppError {
+  /** Which service is unavailable, sent as `error.reason`. */
+  public readonly reason: string;
+
+  /**
+   * Construct a 503 error.
+   * @param message - What to tell the user, already in their language.
+   * @param reason - Which service is unavailable.
+   */
+  constructor(message: string, reason: string) {
+    super(503, message);
+    this.name = "UnavailableError";
+    this.reason = reason;
   }
 }
 
@@ -100,5 +126,44 @@ export class TooManyRequestsError extends AppError {
     super(429, message);
     this.name = "TooManyRequestsError";
     this.retryAfterSeconds = Math.ceil(retryAfterSeconds);
+  }
+}
+
+/** A monthly spend limit work would pass: whose, how much, and when the month resets. */
+export interface SpendCapLimit {
+  /** The person's own limit, or the Studio's total. */
+  scope: "member" | "studio";
+  /** The limit, as a decimal string. */
+  limit: string;
+  /** The first instant of the next UTC month, as ISO text. */
+  resetsAt: string;
+}
+
+/** Work refused by a Studio's monthly spend limit (402, inner#1968). */
+export class SpendCapReachedError extends AppError {
+  /** What the web client tells this refusal apart by, as `error.reason`. */
+  public readonly reason = "spend_cap_reached";
+  /** The person's own limit, or the Studio's total. */
+  public readonly scope: SpendCapLimit["scope"];
+  /** The limit, as a decimal string. */
+  public readonly limit: string;
+  /** When the month resets, as ISO text. */
+  public readonly resetsAt: string;
+
+  /**
+   * Build the refusal, in the caller's language.
+   * @param cap - The limit the work would pass.
+   */
+  constructor(cap: SpendCapLimit) {
+    super(
+      402,
+      cap.scope === "member"
+        ? t("server.spend_cap.member", { limit: formatCredits(cap.limit, getActiveLocale()) })
+        : t("server.spend_cap.studio"),
+    );
+    this.name = "SpendCapReachedError";
+    this.scope = cap.scope;
+    this.limit = cap.limit;
+    this.resetsAt = cap.resetsAt;
   }
 }

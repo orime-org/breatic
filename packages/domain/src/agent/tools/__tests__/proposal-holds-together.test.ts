@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * What a proposal has to hold together before it reaches a user (#229).
@@ -23,7 +23,7 @@
  * against the panel's own registries.
  */
 
-import { describe, it, expect, beforeEach, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import {
   canConnect,
   GENERATION_NODE_MODES,
@@ -310,7 +310,7 @@ function markTextOf(proposal: CanvasProposal): string {
   return (generate?.prompt ?? []).map((s) => (s.slot ? markText(s.slot) : "")).join("");
 }
 
-beforeEach(() => {
+beforeAll(() => {
   useFullCatalog();
 });
 

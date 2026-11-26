@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * project.service.create unit test (3-role studio-scoped create).
@@ -68,7 +68,7 @@ vi.mock("@breatic/core", async (importActual: () => Promise<Record<string, unkno
         cb({ TX: true }),
       ),
     },
-    // A tier with room. The six ceilings are read as one object, so the whole
+    // A tier with room. The seven ceilings are read as one object, so the whole
     // shape is returned rather than the single field under test — a partial
     // stub would pass here and break the moment another ceiling is read.
     getLimitsForStudio: vi.fn(async () => ({

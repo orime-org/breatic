@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * The ingest Worker: where the browser's bytes go (#173, design §4).
@@ -121,6 +121,7 @@ import { LongMediaContainer as LongMediaObject } from "@ingest/jobs/long-media-c
 export { LongMediaJobTestObject } from "@ingest/jobs/long-media-container.js";
 import { WebReaderContainer as WebReaderObject } from "@ingest/web-reader-container.js";
 import { WebAnimationContainer as WebAnimationObject } from "@ingest/jobs/web-animation-container.js";
+import { WebAnimationRenderContainer as WebAnimationRenderObject } from "@ingest/jobs/web-animation-render-container.js";
 import { CompletionOutbox as OutboxObject } from "@ingest/completions/completion-outbox.js";
 import { UploadFinishWorkflow as UploadFinishSteps } from "@ingest/workflows/upload-finish-workflow.js";
 import { FetchWorkflow as FetchSteps } from "@ingest/workflows/fetch-workflow.js";
@@ -150,6 +151,7 @@ export const MiniToolContainerStd4 = monitored(MiniToolObjectStd4);
 export const LongMediaContainer = monitored(LongMediaObject);
 export const WebReaderContainer = monitored(WebReaderObject);
 export const WebAnimationContainer = monitored(WebAnimationObject);
+export const WebAnimationRenderContainer = monitored(WebAnimationRenderObject);
 export const CompletionOutbox = monitored(OutboxObject);
 export const UploadFinishWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), UploadFinishSteps);
 export const FetchWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), FetchSteps);
@@ -884,7 +886,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   const webAnimationCancel = WEB_ANIMATION_CANCEL_PATH.exec(pathname);
   if (request.method === "POST" && webAnimationCancel) {
-    return cancelWebAnimationJob(request, env, webAnimationCancel[1] ?? "");
+    return cancelWebAnimationJob(request, env, webAnimationCancel[1] ?? "", webAnimationCancel[2] ?? "");
   }
 
   const preview = WEB_ANIMATION_PREVIEW_PATH.exec(pathname);

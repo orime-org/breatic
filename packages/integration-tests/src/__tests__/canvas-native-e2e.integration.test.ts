@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Integration test: BullMQ → worker.runTask → task-counts event → Collab task-listener → Yjs
@@ -208,7 +208,7 @@ import { initCore, db as serviceDb, schema, createTestDb, createRedisClient, tas
 import { assetService, creditLotService, taskService } from "@breatic/domain";
 import { startTaskListener } from "@collab/services/task-listener.js";
 import type { GroupConsumer } from "@collab/services/stream-group-consumer.js";
-import { openGenerationTasks, startRowedRun } from "@server/modules/task/generation-task.js";
+import { holdRowedRun, openGenerationTasks, startRowedRun } from "@server/modules/task/generation-task.js";
 import { canvasSpaceDocName, workflowInstanceId } from "@breatic/shared";
 import { bodyToPlainText } from "@breatic/shared/canvas/text-body";
 import { eq } from "drizzle-orm";
@@ -501,6 +501,13 @@ beforeAll(async () => {
     name: "Integration Test Studio",
   }).onConflictDoNothing();
 
+  // Every studio has its admin; the running-task gate reads the limit from them.
+  await db.insert(schema.studioMembers).values({
+    studioId: FIXTURE_STUDIO_ID,
+    userId: FIXTURE_USER_ID,
+    role: "admin",
+  }).onConflictDoNothing();
+
   await db.insert(schema.projects).values({
     id: FIXTURE_PROJECT_ID,
     studioId: FIXTURE_STUDIO_ID,
@@ -521,6 +528,7 @@ beforeAll(async () => {
   //    WebSocket port (port:0 = ephemeral, but we never connect via WebSocket).
   wsServer = new Server({
     port: 0,
+    address: "127.0.0.1",
     quiet: true,
     extensions: [],
   });
@@ -570,6 +578,8 @@ beforeAll(async () => {
       handoffPollMs: 20,
       handoffWaitMs: 200,
     },
+    // A canvas run: no 3D part picture is refused here.
+    settleSceneLook: async () => undefined,
   });
 
 
@@ -697,6 +707,7 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
     // The counts are what the node holds about tasks, and this run finished.
     expect(data!["taskCounts"]).toEqual({
       running: 0,
+      waiting: 0,
       done: 1,
       failed: 0,
       expired: 0,
@@ -862,6 +873,7 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
     expect(data).not.toBeNull();
     expect(data!["taskCounts"]).toEqual({
       running: 0,
+      waiting: 0,
       done: 0,
       failed: 1,
       expired: 0,
@@ -962,6 +974,7 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
     // anything, or the retry would have had nothing left to land on.
     expect(data!["taskCounts"]).toEqual({
       running: 0,
+      waiting: 0,
       done: 1,
       failed: 0,
       expired: 0,
@@ -1052,6 +1065,7 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
       expect(data).not.toBeNull();
       expect(data!["taskCounts"]).toEqual({
         running: 0,
+        waiting: 0,
         done: 1,
         failed: 0,
         expired: 0,
@@ -1428,8 +1442,6 @@ describe("transcription results and usage cross the real settlement and collabor
       ...process.env,
       PAYMENT_ENABLED: "true",
       CREDIT_MULTIPLIER: "1",
-      STRIPE_SECRET_KEY: "sk_test_unused_by_transcription_suite",
-      STRIPE_WEBHOOK_SECRET: "whsec_unused_by_transcription_suite",
     });
     const granted = await serviceDb.transaction((tx) => creditLotService.grantTrialCredits({
       userId: FIXTURE_USER_ID,
@@ -1507,6 +1519,13 @@ describe("transcription results and usage cross the real settlement and collabor
           targetNodeIds: [nodeId],
           params,
         };
+        await holdRowedRun({
+          taskId,
+          projectId: FIXTURE_PROJECT_ID,
+          userId: FIXTURE_USER_ID,
+          credits: async () => 2,
+          create: async () => undefined,
+        });
         const admitted = await startRowedRun({
           taskId,
           projectId: FIXTURE_PROJECT_ID,
@@ -1515,7 +1534,6 @@ describe("transcription results and usage cross the real settlement and collabor
           userId: FIXTURE_USER_ID,
           action: "transcribe",
           label: MODEL,
-          credits: async () => 2,
           enqueue: async () => tasksQueue.add("run-task", jobData, { attempts: 1 }),
           logTag: "transcribe_integration",
         });
@@ -1537,7 +1555,7 @@ describe("transcription results and usage cross the real settlement and collabor
           (data) => settled(data) && data["bodyText"] === text,
           10_000, `transcription ${taskId} content and counts reached Yjs`);
         expect(node["bodyText"]).toBe(text);
-        expect(node["taskCounts"]).toEqual({ running: 0, done: 1, failed: 0, expired: 0 });
+        expect(node["taskCounts"]).toEqual({ running: 0, waiting: 0, done: 1, failed: 0, expired: 0 });
         expect(readingCtrl.requests).toHaveLength(1);
         expect(readingCtrl.requests[0]).toMatchObject({
           model: MODEL,

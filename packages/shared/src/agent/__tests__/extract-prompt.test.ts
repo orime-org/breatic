@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * What the shared AIGC prompt sanitizer keeps and what it removes.
@@ -174,4 +174,3 @@ describe("extractPromptText — time in proportion to the text", () => {
     expect(extractPromptText("a <!-- one --> b <!-- two")).toBe("a b <!-- two");
   });
 });
-

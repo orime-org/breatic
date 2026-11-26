@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Reading a failed understand run as something the node's row can hold
@@ -15,7 +15,8 @@ import { LongMediaBatchFailureError, MediaUnavailable, UnderstandRefused } from 
 import { UnderstandInterrupted } from "@breatic/provider";
 import type { RefusalKind, UnavailableKind } from "@breatic/domain";
 import { ContainerJobFailed } from "@worker/handlers/container/run-container-job.js";
-import { MediaRunFailed } from "@worker/handlers/run-failed.js";
+import { MediaRunFailed } from "@worker/handlers/media-run.js";
+import { accountKeyFailureIn } from "@breatic/provider";
 import { DeadlinePassed } from "@breatic/shared";
 import {
   assetNameFromUrl,
@@ -115,12 +116,19 @@ export class StoppedPartWay extends Error {
  * the reading again; an empty answer or a blocked transcription is a fresh
  * sample that another attempt may not repeat.
  * @param err - Whatever the run threw.
+ * @param reading - Whether the task is an understanding or a transcription, rather than a model run.
  * @returns True when the run settles now.
  */
-export function settlesNow(err: unknown): boolean {
+export function settlesNow(err: unknown, reading: boolean): boolean {
   // provider answered the run failed: an upstream refused or failed it, or none can take it. A redelivery reads the
   // same answer.
   if (err instanceof MediaRunFailed) return true;
+  // An account's key failed, or its row is gone (inner#1953): our key is never tried instead. A reading or a
+  // transcription settles now whatever the failure, relying only on the transport's own sends (#1532 design 4.13);
+  // a model run settles a lasting failure and leaves a passing one (a 429, the upstream unreachable or a 5xx) to
+  // another attempt (inner#2177).
+  const keyFailure = accountKeyFailureIn(err);
+  if (keyFailure !== undefined) return reading || keyFailure.lasting;
   // The job ended without its outputs, and a redelivery reads the same job; or a call to the ingest Worker still
   // failed after the transport's sends, and the user starts the run again.
   if (err instanceof ContainerJobFailed) return true;
@@ -146,6 +154,8 @@ export function settlesNow(err: unknown): boolean {
  * @returns The stored code, which the user is told in their own language.
  */
 export function understandFailureCode(err: unknown): TaskFailureReason {
+  const keyFailure = accountKeyFailureIn(err);
+  if (keyFailure !== undefined) return keyFailure.kind;
   if (err instanceof MediaUnavailable) return UNAVAILABLE_AS[err.kind];
   if (err instanceof UnderstandRefused) return REFUSAL_AS[err.kind];
   if (err instanceof CutShort) return "cut_short";
@@ -171,6 +181,7 @@ const SAYS_SOMETHING_ABOUT_THE_FILE: Readonly<
   understand_unsupported_type: true,
   understand_over_cap: true,
   aborted: false,
+  cancelled: false,
   over_cap: false,
   expired: false,
   no_result: false,
@@ -188,6 +199,10 @@ const SAYS_SOMETHING_ABOUT_THE_FILE: Readonly<
   cut_short: false,
   input_refused: false,
   model_not_configured: false,
+  // About the account's key or its upstream, never the file (inner#1953).
+  account_key_failed: false,
+  account_key_missing: false,
+  upstream_unavailable: false,
 };
 
 /**

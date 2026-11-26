@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * canvasApi tests — the session-cached canvas limits knob (#1782).
@@ -98,7 +98,7 @@ describe('canvasApi.listNodeHistory — paginated node history (#1619)', () => {
   });
 });
 
-describe('canvasApi node tasks — the rows behind a node\'s four counts (#186)', () => {
+describe('canvasApi node tasks — the rows behind a node\'s task counts (#186)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });

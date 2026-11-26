@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * studio.service unit tests — personal-studio creation + lookup.
@@ -15,11 +15,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // db.transaction(cb) runs the callback immediately with a stub tx handle.
-// Whether this deployment sells anything decides whether the trial grant's
+// Whether this deployment charges credits decides whether the trial grant's
 // figure is read at all, so the flag is a knob here rather than whatever the
 // developer's own .env happens to say.
 const { envRef, mockTrialGrantCredits } = vi.hoisted(() => ({
-  envRef: { PAYMENT_ENABLED: true },
+  envRef: { CHARGING_ENABLED: true, PAYMENT_ENABLED: true },
   mockTrialGrantCredits: vi.fn(() => 100),
 }));
 vi.mock("@breatic/core", async (importOriginal: () => Promise<Record<string, unknown>>) => {
@@ -35,10 +35,10 @@ vi.mock("@breatic/core", async (importOriginal: () => Promise<Record<string, unk
   };
 });
 
-// The price file is a deployment's own and git does not track it, so a test
+// The credits file is a deployment's own and git does not track it, so a test
 // that opened the real one would pass or fail on whether the machine running
-// it happens to sell anything.
-vi.mock("@server/config/pricing.js", () => ({
+// it happens to grant anything.
+vi.mock("@server/config/credits.js", () => ({
   getTrialGrantCredits: mockTrialGrantCredits,
 }));
 
@@ -110,6 +110,7 @@ const TEAM_STUDIO: Studio = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  envRef.CHARGING_ENABLED = true;
   envRef.PAYMENT_ENABLED = true;
   mockTrialGrantCredits.mockReturnValue(100);
 });
@@ -140,12 +141,12 @@ describe("createPersonalStudio", () => {
     );
   });
 
-  it("never opens the price file when this deployment sells nothing", async () => {
-    // The grant discards the figure with payments off, and the file it comes
+  it("never opens the trial grant file when this deployment charges nothing", async () => {
+    // The grant discards the figure with charging off, and the file it comes
     // from belongs to a deployment that charges. Reading it anyway would fail
     // every registration on a self-hosted install over a number about to be
     // thrown away.
-    envRef.PAYMENT_ENABLED = false;
+    envRef.CHARGING_ENABLED = false;
     vi.mocked(studioRepo.createPersonalStudio).mockResolvedValueOnce(STUDIO);
 
     await createPersonalStudio("user-1", "alice-handle");

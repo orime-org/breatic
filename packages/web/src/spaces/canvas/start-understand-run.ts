@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * One press of Understand or Transcribe, from the menu item to the request
@@ -25,6 +25,7 @@ import {
   getCachedUnderstandMaxBytes,
 } from '@web/data/api/canvas';
 import { ApiException } from '@web/data/api/types';
+import { ourSentence } from '@web/data/api/server-message';
 import { addEdge, addNode, runCanvasUndoBatch } from '@web/data/yjs/canvas-space';
 import { formatBytes } from '@web/lib/format-bytes';
 import { toast } from '@web/lib/toast';
@@ -304,7 +305,7 @@ function buildReadingRun(
     user_locale: getLocale(),
     // Under the pre-#1378 name too, for a server of the previous release
     // still answering while a deploy rolls out. Carries the old name until
-    // #1387 removes it, in the release that also runs the rename migration
+    // inner#2130 removes it, in the release that also runs the rename migration
     // again.
     reader_locale: getLocale(),
   };
@@ -334,7 +335,8 @@ async function reportReadingFailure(reading: Reading, err: unknown): Promise<voi
 }
 
 /**
- * The sentence for {@link reportReadingFailure}: the server's own when it
+ * The sentence for {@link reportReadingFailure}: a spend-limit refusal's own
+ * (inner#1968); the server's own when it
  * wrote one; why, when a proxy refused the request as too large without one
  * (inner#1006); otherwise the reading's short line.
  * @param reading - Which reading it was.
@@ -342,7 +344,8 @@ async function reportReadingFailure(reading: Reading, err: unknown): Promise<voi
  * @returns The sentence, in the user's language.
  */
 async function readingFailureSentence(reading: Reading, err: unknown): Promise<string> {
-  if (err instanceof ApiException && err.fromServer && err.message) return err.message;
+  const ours = ourSentence(err);
+  if (ours !== null) return ours;
   if (err instanceof ApiException && err.status === 413) {
     const { key, params } = await tooLargeMessage();
     return t(key, params);

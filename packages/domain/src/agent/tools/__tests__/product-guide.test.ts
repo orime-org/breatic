@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * The product guide answers how the user operates our product.
@@ -179,6 +179,13 @@ describe("what the guide says", () => {
     );
   });
 
+  it("says the Space type row scrolls with the wheel and its arrow buttons, and names no arrow-key route", () => {
+    expect(webSource("spaces/SpaceKindPicker.tsx")).not.toMatch(/ArrowLeft|ArrowRight/);
+    const row = renderProductGuide().split("scrolls sideways")[1]?.split("Hovering them")[0] ?? "";
+    expect(row).toMatch(/faded edge with an arrow button.*mouse wheel scrolls the row/s);
+    expect(row).not.toMatch(/arrow keys/);
+  });
+
   it("says a reference is wired, then chosen from the prompt's list", () => {
     // Three halves, each of which has been the whole sentence at some point and
     // read as complete: the edge that offers the node, the @ that opens the
@@ -243,7 +250,7 @@ describe("what the guide says", () => {
   });
 
   it("says the reminder shows only where a placed proposal carries a mark to fill", () => {
-    expect(section("Proposal cards")).toMatch(/When a placed proposal carries a ✏️ mark \(in a prompt box or a text node's words\), the message/);
+    expect(section("Proposal cards")).toMatch(/When a template applied from the panel or a placed proposal carries a ✏️ mark \(in a prompt box or a text node's words\), the message/);
   });
 
   it("says material wired into the pool arrives @'d in the prompt, or in the shot on a multi-shot node", () => {
@@ -669,8 +676,17 @@ describe("what the guide says", () => {
 
   it("says a template from the panel and a proposal @ the nodes they wire into the reference list, and nothing in a slot", () => {
     const cards = section("Proposal cards");
-    expect(cards).toMatch(/A template applied from the panel and a proposal both arrive this way: their prompt or shot carries ✏️ marks and notes, and every node they wire into the reference list is @'d\./);
+    expect(cards).toMatch(/A template applied from the panel and a proposal both arrive this way: notes where something comes first, and every node they wire into the reference list @'d\./);
+    // A proposal's blanks are written wherever a generation sends them; a text node @'d nowhere keeps its own (inner#1824).
+    expect(cards).toMatch(/a proposal arrives with its prompts, and the words of every text node it @s in a prompt or a lyrics box, already written, so only a text node @'d nowhere may carry ✏️ marks left for the user\./);
     expect(cards).not.toMatch(/a 📎 mark is left only where/);
+  });
+
+  it("says a template may place a text node of written words, @'d where it is used and left as it is when applied again (inner#1824)", () => {
+    const guide = section("Generating");
+    expect(guide).toMatch(/A template may also place a text node to the left holding words already written, such as a script, with ✏️ marks where the user fills something in/);
+    expect(guide).toMatch(/one connected to a song model's lyrics box is @'d there instead, its words being the lyrics\./);
+    expect(guide).toMatch(/Applying the template again where that text node is already connected leaves its words as they are\./);
   });
 
   it("says how to indent and outdent in a document", () => {
@@ -678,6 +694,71 @@ describe("what the guide says", () => {
     expect(webSource("spaces/document/document-tab.ts")).toContain("'Shift-Tab':");
     expect(doc).toMatch(/Tab indents the block under the one above/);
     expect(doc).toMatch(/Shift\+Tab moves it back out/);
+  });
+
+  it("says the slash menu reads the whole block, with its Shift+Enter lines, to place the pick", () => {
+    expect(webSource("spaces/document/DocumentSlashMenu.tsx")).toContain("bare: $from.parent.content.size === typed.length");
+    const lines = section("Document spaces").split("\n");
+    const slash = lines.find((line) => line.startsWith("- Typing a slash")) ?? "";
+    const greying = lines.find((line) => line.startsWith("- The insert menus (the plus menu, the slash menu and")) ?? "";
+    for (const sentence of [slash, greying]) {
+      expect(sentence).toMatch(/a block holding nothing but the slash and the letters after it/u);
+      expect(sentence).not.toMatch(/a line holding nothing but the slash/u);
+    }
+    expect(slash).toMatch(/lines made with Shift\+Enter count with the rest of the block/u);
+    expect(slash).toMatch(/crossing a Shift\+Enter line break/u);
+  });
+
+  it("names the slash menu's triggers by character and its place by the slash it hangs from", () => {
+    const slash = section("Document spaces").split("\n").find((line) => line.startsWith("- Typing a slash")) ?? "";
+    const triggers = /SLASH_TRIGGERS[^=]*= \[([^\]]*)\]/u.exec(webSource("spaces/document/document-slash-trigger.ts"))?.[1] ?? "";
+    const chars = [...triggers.matchAll(/'([^']*)'/gu)].map((m) => JSON.parse(`"${m[1] ?? ""}"`) as string);
+    expect(chars).toHaveLength(3);
+    for (const char of chars) expect(slash).toContain(char);
+    expect(slash).not.toMatch(/slash key|input method/u);
+    const menu = webSource("spaces/document/DocumentSlashMenu.tsx");
+    expect(menu).toContain("placement: 'bottom-start'");
+    expect(menu).toContain("flip({ padding: EDGE })");
+    expect(slash).toMatch(/opens, under the slash or, with no room under it, over the line,/u);
+  });
+
+  it("says the slash menu opens with nothing selected, as the trigger reads only a caret", () => {
+    const slash = section("Document spaces").split("\n").find((line) => line.startsWith("- Typing a slash")) ?? "";
+    expect(webSource("spaces/document/document-slash-trigger.ts")).toContain("tr.selection.$cursor");
+    expect(slash).toMatch(/^- Typing a slash \(\/\) with nothing selected at the start of a line or after a space opens,/u);
+  });
+
+  it("names the plus only on an empty paragraph, the one line it shows on", () => {
+    expect(webSource("spaces/document/document-insert-row.ts")).toContain("row?.type === 'paragraph' &&");
+    const doc = `${section("Document spaces")}\n${section("Document columns")}`;
+    expect(doc).not.toMatch(/plus on an? (?!empty paragraph)[\w ]*?\bline\b/);
+    expect(doc).not.toMatch(/\bline with the plus\b/);
+    expect(doc).not.toMatch(/where the plus puts it/);
+    expect(doc).toMatch(/from the plus on an empty paragraph/);
+    expect(doc).toMatch(/behind the plus on an empty paragraph/);
+    expect(doc).toMatch(/an empty paragraph with the plus/);
+  });
+
+  it("names in one sentence every entry the insert menus can grey", () => {
+    const entries = webSource("spaces/document/document-insert-entries.ts");
+    const reach = entries.split("export function insertReach")[1]?.split("\n}\n")[0] ?? "";
+    const greyed = [...reach.matchAll(/out\.add\(([\w']+)\)/g)].map((m) => m[1] ?? "");
+    expect(greyed.length).toBeGreaterThan(0);
+    // An entry's name: the other entries' own table, else its block type row.
+    const blockTypes = webSource("spaces/document/document-block-type.ts");
+    const keyOf = (added: string): string => {
+      const id = added.replaceAll("'", "");
+      const own = new RegExp(`^\\s*(?:\\[${id}\\]|${id}): \\{ Icon: \\w+, labelKey: '([\\w.]+)'`, "m").exec(entries);
+      if (own?.[1] !== undefined) return own[1];
+      const row = new RegExp(`id: '${id}',\\s*labelKey: '([\\w.]+)'`).exec(blockTypes);
+      if (row?.[1] === undefined) throw new Error(`no name for ${added}`);
+      return row[1];
+    };
+    const doc = section("Document spaces");
+    const opening = "- The insert menus (the plus menu, the slash menu and";
+    const sentences = doc.split("\n").filter((line) => line.startsWith(opening));
+    expect(sentences).toHaveLength(1);
+    for (const added of greyed) expect(sentences[0]).toContain(`"${t(keyOf(added))}"`);
   });
 
   it("lists the block menu rows in the order the menu shows them", () => {
@@ -938,12 +1019,14 @@ describe("what the guide says about each surface", () => {
   it("says what the read-only notice counts and what the leave prompt covers", () => {
     const wrong = section("When something is wrong");
     expect(wrong).toMatch(/every browser tab that has the space open counts, the user's own included/);
-    expect(wrong).toMatch(/local Canvas or Document edits have not synced/);
+    expect(wrong).toMatch(/local Canvas, Document or Motion edits \(such as an annotation\) have not synced/);
     expect(wrong).toMatch(/background Space tabs of the current Project/);
     expect(wrong).toMatch(/connection banner's refresh button asks/);
     expect(wrong).toMatch(/browser's own refresh or tab close uses its native confirmation/);
     expect(wrong).toMatch(/With a document open, "[^"]+" also shows for a moment; nothing typed after it is saved/);
     expect(wrong).toMatch(/until they upgrade/);
+    // inner#1968: an active enterprise agreement caps storage too, and only a change to the agreement raises it.
+    expect(wrong).toMatch(/an admin on an enterprise agreement contacts us to change the agreement/);
     expect(wrong).toMatch(/press Cmd\/Ctrl\+A twice, then Cmd\/Ctrl\+C, to copy it out before signing in again or reloading/);
     expect(wrong).toMatch(/as many open editing connections as the plan of the studio's admin allows \(only their upgrade raises it\)/);
   });
@@ -1097,5 +1180,58 @@ describe("product guide: full screen", () => {
     expect(text).toMatch(/row of icons over a picture or video holds only full screen/);
     expect(text).not.toMatch(/full-screen controls/);
     expect(text).not.toMatch(/play, seek and fullscreen/);
+  });
+});
+
+describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
+  /**
+   * A message as the guide quotes it.
+   * @param key - The catalog key.
+   * @returns It between double quotes.
+   */
+  const q = (key: string): string => `"${t(key)}"`;
+
+  it("describes the Motion Space with its three entry buttons and what each opens", () => {
+    const motion = section("Motion spaces");
+    for (const key of ["spaces.webAnimation.executions", "spaces.webAnimation.annotations", "spaces.webAnimation.new"]) {
+      expect(t(key), key).not.toBe(key);
+      expect(motion, key).toContain(q(key));
+    }
+  });
+
+  it("says how a result is modified, exported to video and put on a canvas", () => {
+    const motion = section("Motion spaces");
+    for (const key of ["spaces.webAnimation.modify", "spaces.webAnimation.export", "spaces.webAnimation.viewVideo", "spaces.webAnimation.placeOnCanvas"]) {
+      expect(t(key), key).not.toBe(key);
+      expect(motion, key).toContain(q(key));
+    }
+  });
+
+  it("says how an annotation is added at the playhead and found again", () => {
+    const motion = section("Motion spaces");
+    expect(t("spaces.webAnimation.addAnnotation")).not.toBe("spaces.webAnimation.addAnnotation");
+    expect(motion).toContain(q("spaces.webAnimation.addAnnotation"));
+  });
+
+  it("has the Timeline add web animations from the Project's results and send making them to Motion", () => {
+    const timeline = section("Timeline spaces");
+    expect(timeline).toContain(q("timeline.webAnimation.add"));
+    expect(timeline).toContain(q("timeline.webAnimation.goMake"));
+    expect(timeline).not.toContain(q("timeline.webAnimation.dialog.execute"));
+    expect(timeline).not.toContain(q("spaces.webAnimation.executions"));
+  });
+
+  it("names every Space type whose content the chat chip cannot read, as the chip decides it", () => {
+    expect(webSource("pages/project/space-type.ts")).toContain("return type === 'canvas' || type === 'document';");
+    expect(renderProductGuide()).toContain("A Timeline's, a Motion Space's or a 3D Space's content cannot be read");
+  });
+
+  it("offers a Viewer Open in Motion only where the Timeline shows it: when the Project has a Motion Space", () => {
+    expect(webSource("spaces/timeline/TimelineSpace.tsx")).toContain("const canOpenInMotion = !readOnly || hasMotionSpace;");
+    expect(section("Timeline spaces")).toContain(`and see ${q("timeline.webAnimation.openInMotion")} only when the Project already has a Motion Space`);
+  });
+
+  it("names the canvas menu item that opens a video's source animation", () => {
+    expect(renderProductGuide()).toContain(q("canvas.nodeMenu.openSourceAnimation"));
   });
 });

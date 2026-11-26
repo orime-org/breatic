@@ -1,18 +1,21 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as React from 'react';
-import { t } from '@breatic/shared';
+import { setLocale, t } from '@breatic/shared';
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { ApiException } from '@web/data/api/types';
+import { spendCapMessage } from '@web/lib/spend-cap-message';
 import { toast } from '@web/lib/toast';
 import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
+import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { SceneGenerateDialog } from '@web/spaces/three-d/SceneGenerateDialog';
+import { toastsShown } from '@web/test-utils/shown-toasts';
 import { I23D, MODE_LABEL, MULTIVIEW, PROJECT, RAW_CATALOG, SPACE, T23D, projectImage, valueLabel } from '@web/spaces/three-d/__tests__/scene-generate-fixtures';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
@@ -572,6 +575,25 @@ async function startFrontUpload(user: ReturnType<typeof userEvent.setup>): Promi
 describe('SceneGenerateDialog view slot uploads (inner#1691 design 7.1)', () => {
   beforeEach(() => { upload.run.mockReset(); });
 
+  it('holds the Space busy while a view picture uploads, so closing the tab or leaving the page asks first', async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    await ready();
+    const busy = (): boolean => useSpaceOperationsStore.getState().hasOperations(SPACE);
+    const sinks = await startFrontUpload(user);
+    expect(busy()).toBe(true);
+    sinks.onSuccess({ assetId: 'up1', fileUrl: 'https://cdn.test/up1.png', kind: 'image', width: 512, height: 512 });
+    await waitFor(() => expect(busy()).toBe(false));
+    // A dialog closed mid-upload drops the upload and lets the Space go.
+    await user.click(screen.getByTestId('scene-generate-view-1-add'));
+    await user.click(await screen.findByTestId('scene-generate-view-upload'));
+    await user.upload(screen.getByTestId('scene-generate-view-file-input'), new File(['png'], 'back.png', { type: 'image/png' }));
+    await waitFor(() => expect(upload.run).toHaveBeenCalledTimes(2));
+    expect(busy()).toBe(true);
+    cleanup();
+    expect(busy()).toBe(false);
+  });
+
   it('shows the upload progress in its slot and keeps Generate unavailable until it lands', async () => {
     const user = userEvent.setup();
     renderDialog();
@@ -624,5 +646,42 @@ describe('SceneGenerateDialog view slot uploads (inner#1691 design 7.1)', () => 
     await waitFor(() => expect(screen.getByTestId('scene-generate-view-0-error')).toBeInTheDocument());
     expect(slotImage(1)).toBe('https://cdn.test/left.png');
     expect(screen.getByTestId('scene-generate-run')).toBeDisabled();
+  });
+});
+
+// inner#1968 D-22: a 3D generation refused at a spend limit says the limit's
+// own sentence.
+describe('SceneGenerateDialog refused at a spend limit', () => {
+  beforeEach(() => {
+    setLocale('zh-CN');
+    vi.mocked(toast.error).mockClear();
+    vi.mocked(toast.warning).mockClear();
+  });
+
+  afterEach(() => {
+    setLocale('en');
+  });
+
+  /**
+   * Submit a text-to-3D press that the server refuses with `err`.
+   * @param err - The refusal.
+   */
+  async function refusedWith(err: ApiException): Promise<void> {
+    const user = userEvent.setup();
+    api.post.mockRejectedValue(err);
+    renderDialog();
+    await ready();
+    await user.type(screen.getByTestId('scene-generate-prompt'), 'A lamp');
+    await user.click(screen.getByTestId('scene-generate-run'));
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(toastsShown(toast.error, toast.warning).length).toBeGreaterThan(0));
+  }
+
+  it('says the spend limit in the toast', async () => {
+    const resetsAt = '2026-12-01T00:00:00.000Z';
+    await refusedWith(new ApiException({ status: 402, message: 'cap reached', reason: 'spend_cap_reached', fromServer: true, details: { scope: 'member', limit: '10', resetsAt } }));
+    expect(toastsShown(toast.error, toast.warning).map((shown) => shown.message)).toEqual([
+      spendCapMessage('member', '10', resetsAt),
+    ]);
   });
 });

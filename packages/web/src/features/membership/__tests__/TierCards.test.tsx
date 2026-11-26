@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * What each card offers, driven through the component rather than the rule.
@@ -48,6 +48,7 @@ function limits(over: Partial<MembershipLimits> = {}): MembershipLimits {
     project_members: 12,
     concurrent_editors: 6,
     storage_bytes: 200 * GIB,
+    running_tasks_per_user: 5,
     ...over,
   };
 }

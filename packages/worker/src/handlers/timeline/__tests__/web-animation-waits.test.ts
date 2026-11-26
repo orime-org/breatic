@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * How a web-animation execution waits on its container job (#1532 design 4.3, 4.4, 4.8, 5.5 F4, acceptance item 2).

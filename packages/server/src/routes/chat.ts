@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Chat routes — conversational AI with SSE streaming.
@@ -9,14 +9,11 @@
  * which replays the run's resumable stream (inner#1717).
  */
 
-import { accountActivityRepo } from "@breatic/core";
-import { reportCollaboratorFirstAction } from "@breatic/core";
+import { accountActivityRepo, reportCollaboratorFirstAction, holdsOnlyStorableText, validate, AppError, getRedis, logger, getAgentConfig, NotFoundError, SpendCapReachedError, ValidationError } from "@breatic/core";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { randomUUID } from "node:crypto";
 import { runAfterReply } from "@server/utils/after-reply.js";
-import { holdsOnlyStorableText } from "@server/utils/storable-text.js";
-import { validate } from "@server/middleware/validate.js";
 import { runOnce } from "@server/middleware/run-once.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
 
@@ -46,15 +43,16 @@ import { attachmentService } from "@server/modules";
 import { agentInstructionsService } from "@server/modules";
 import { runningTurnsService } from "@server/modules";
 import { projectService } from "@server/modules";
-import { precheckCredits } from "@server/modules";
+import { precheckAgentTurn, precheckCredits } from "@server/modules";
 import { SMALLEST_CREDIT } from "@breatic/domain";
+import { turnKeysOf } from "@server/agent/turn-keys.js";
+import type { KeySet } from "@breatic/provider";
 import { startRun, stopChannel } from "@server/agent/chat-run.js";
 import { runStreams } from "@server/agent/run-stream.js";
 import { isShuttingDown } from "@server/agent/shutdown-flag.js";
 import { takenMessageOf, userMessageData } from "@server/agent/taken-message.js";
 import { chatQueue, type QueueItem } from "@server/modules/chat-queue/chat-queue.service.js";
 import { toUiMessages } from "@server/modules/conversation/message-part-mapping.js";
-import { AppError, getRedis, logger, getAgentConfig, NotFoundError, ValidationError } from "@breatic/core";
 import { attachmentSection, getActiveLocale, messageLength, referenceCount, t } from "@breatic/shared";
 import type { ChatAttachedChip, ChatPendingItem, ChatSpaceContext, SpaceRequestAnswer } from "@breatic/shared";
 import { assertLlmServable } from "@server/modules/task/model-servable.js";
@@ -245,15 +243,6 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
     throw new ValidationError(t("server.error.validation"));
   }
 
-  // A turn needs a balance above zero to start (#296). Payments off: no check.
-  // Checked before an answer is taken, so a refused answer leaves the card
-  // waiting.
-  await precheckCredits(body.project_id, user.id, SMALLEST_CREDIT);
-
-  // A message in the project's Agent chat is a collaboration action (inner#1442
-  // §4.8). Reported alongside the turn; it never rejects.
-  void reportCollaboratorFirstAction({ projectId: body.project_id, userId: user.id, action: "agent" });
-
   // An answer to a card resumes the turn that asked: a questionnaire's
   // (inner#1542) or a request to read Spaces (inner#1552). Both are taken,
   // refused and resumed alike; only how the answer is held to the call differs.
@@ -262,13 +251,31 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
   // refuse a request after the card's answer is already gone (#1363). A
   // resumed turn runs on the model it started on.
   const resumed = answer?.toolCallId ?? sharedSpaces?.toolCallId;
-  const { modelId, upstream } =
+  const { modelId, upstream, keyId } =
     resumed === undefined
-      ? { modelId: await conversationService.modelForMessage(conversation, user.id, body.model), upstream: undefined }
+      ? { modelId: await conversationService.modelForMessage(conversation, user.id, body.model), upstream: undefined, keyId: undefined }
       : await conversationService.modelForResume(conversation, user.id, resumed);
+  // inner#1953: a new turn runs on the keys of whoever pays for the Studio; a resumed one on the key row its paused
+  // segment ran on, read back by id. Null when they cannot be read: the run then ends failed on its own stream, saying
+  // so, without asking a model.
+  const turnKeys = await turnKeysOf(body.project_id, resumed === undefined ? undefined : { keyId });
+  if ("failed" in turnKeys) logger.warn({ err: turnKeys.failed, userId: user.id, conversationId: conversation.id, keyId }, "chat_turn_keys_unreadable");
+  const keys: KeySet | undefined | null = "failed" in turnKeys ? null : turnKeys.keys;
+  // The account whose key that is, so a refusal says whether it is the caller's own or the Studio Admin's.
+  const { keyOwner } = turnKeys;
+  // A turn needs a balance above zero to start (#296), on the payer's own key too (inner#1953). Payments off: no
+  // check. Checked before an answer is taken, so a refused answer leaves the card waiting.
+  await precheckAgentTurn(body.project_id, user.id, keys === undefined ? undefined : keyOwner);
+
+  // A message in the project's Agent chat is a collaboration action (inner#1442
+  // §4.8). Reported alongside the turn; it never rejects.
+  void reportCollaboratorFirstAction({ projectId: body.project_id, userId: user.id, action: "agent" });
+
   // A deployment with no upstream for the model, or none for the upstream a resumed turn stays on, refuses before
   // the card's answer is taken, saying what it is missing.
-  assertLlmServable(modelId, "call", upstream === undefined ? undefined : { mode: "upstream", upstream });
+  const stayOn = upstream === undefined ? undefined : { mode: "upstream" as const, upstream };
+  if (keys === undefined) assertLlmServable(modelId, "call", stayOn);
+  else if (keys !== null) assertLlmServable(modelId, "call", stayOn, keys);
   const card =
     answer !== undefined
       ? { toolCallId: answer.toolCallId, take: () => conversationService.answerAsk(conversation.id, answer, { userId: user.id, projectId: body.project_id }) }
@@ -324,6 +331,7 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
           space: body,
           ...(modelId === undefined ? {} : { modelId }),
           ...(upstream === undefined ? {} : { upstream }),
+          ...(keyId === undefined ? {} : { keyId }),
           locale: getActiveLocale(),
         },
       }).opened;
@@ -392,9 +400,19 @@ chat.post(
         await precheckCredits(projectId, user.id, SMALLEST_CREDIT);
       } catch (err) {
         if (!(err instanceof AppError) || err.statusCode !== 402) throw err;
-        return c.json({
-          data: { pending: pendingOf(await queue.pending(conversation.id)), running: false, awaiting: false, blocked: "credits", next_sync_ms },
-        });
+        const pending = pendingOf(await queue.pending(conversation.id));
+        // A spend limit is lifted by the Studio's admin, not by adding credits (inner#1968).
+        if (err instanceof SpendCapReachedError) {
+          return c.json({
+            data: { pending, running: false, awaiting: false, blocked: "spend_cap", scope: err.scope, limit: err.limit, resetsAt: err.resetsAt, next_sync_ms },
+          });
+        }
+        // On the payer's own OpenRouter key the page says the Agent's paid tools are what need credits (inner#1953).
+        const turnKeys = await turnKeysOf(projectId);
+        if ("failed" in turnKeys) logger.warn({ err: turnKeys.failed, userId: user.id, conversationId: conversation.id }, "chat_turn_keys_unreadable");
+        const { keyOwner } = turnKeys;
+        const ownKey = keyOwner === undefined ? undefined : keyOwner === user.id ? "self" : "admin";
+        return c.json({ data: { pending, running: false, awaiting: false, blocked: "credits", ...(ownKey === undefined ? {} : { own_key: ownKey }), next_sync_ms } });
       }
       const claimed = await queue.claim(conversation.id);
       if (claimed.status === "start") {

@@ -1,18 +1,17 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, expectTypeOf, vi, beforeEach, afterEach } from 'vitest';
 
 // The api layer already unwraps the `{ data }` envelope, so these mocks
 // resolve directly to the inner object a caller sees.
 vi.mock('@web/data/api/request', () => ({
   apiGet: vi.fn(),
   apiPost: vi.fn(),
-  request: { get: vi.fn() },
 }));
 
-import { apiGet, apiPost, request } from '@web/data/api/request';
-import { assetsApi } from '@web/data/api/assets';
+import { apiGet, apiPost } from '@web/data/api/request';
+import { assetsApi, type UploadConfig } from '@web/data/api/assets';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -75,28 +74,6 @@ describe('assetsApi.requestUploadTicket', () => {
     expect(sent.derived).toBe(true);
   });
 
-  // breatic#1532 design 4.6a: a crop names the node whose pool it lands in,
-  // and the Space that node is in, so the backend writes it once registered.
-  it('sends where a focus crop lands, beside its Space', async () => {
-    vi.mocked(apiPost).mockResolvedValue({ alreadyExists: true, fileUrl: 'u', kind: 'image' });
-
-    await assetsApi.requestUploadTicket({
-      filename: 'focus-Image Node 26.png',
-      contentType: 'image/png',
-      projectId: 'p1',
-      spaceId: 's1',
-      size: 10,
-      hash: 'c'.repeat(64),
-      derived: true,
-      focus: { nodeId: 'n1', id: 'f1', name: 'Image Node 26', width: 640, height: 360 },
-    });
-
-    const sent = vi.mocked(apiPost).mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(sent.focus).toEqual({ node_id: 'n1', id: 'f1', name: 'Image Node 26', width: 640, height: 360 });
-    expect(sent.space_id).toBe('s1');
-    expect(Object.keys(sent)).not.toContain('node_id');
-  });
-
   // A studio's avatar has no project; the ticket names the studio and says
   // what the picture is for.
   it('sends a studio target and a purpose, with no project', async () => {
@@ -119,6 +96,20 @@ describe('assetsApi.requestUploadTicket', () => {
       client_hash: 'c'.repeat(64),
       purpose: 'studio_avatar',
     }, expect.objectContaining({ timeout: 0 }));
+  });
+
+  it('sends the 3D part a picture is for and the picture it held at the start (inner#1693)', async () => {
+    vi.mocked(apiPost).mockResolvedValue({ alreadyExists: true, assetId: 'a1', fileUrl: 'u', kind: 'image' });
+
+    await assetsApi.requestUploadTicket({
+      filename: 'wood.png', contentType: 'image/png', projectId: 'p1', size: 10, hash: 'h',
+      spaceId: 's1', purpose: 'scene_look', objectId: 'o1', part: '3', startMap: null,
+    });
+
+    expect(vi.mocked(apiPost).mock.calls[0]?.[1]).toEqual({
+      filename: 'wood.png', content_type: 'image/png', project_id: 'p1', size: 10, client_hash: 'h',
+      space_id: 's1', purpose: 'scene_look', object_id: 'o1', part: '3', start_map: null,
+    });
   });
 
   it('hands back a dedup hit as it came', async () => {
@@ -216,41 +207,12 @@ describe('assetsApi.reportDeleted — batch chunking (adversarial round-4)', () 
 });
 
 
-// inner#1367 §4.2a: the status query answers how each upload ended, and says
-// when to ask again in its Retry-After header.
-describe('assetsApi.fetchUploadStatus', () => {
-  it('reads each upload and the server\'s Retry-After', async () => {
-    vi.mocked(request.get).mockResolvedValue({
-      status: 200,
-      headers: { 'retry-after': '2' },
-      data: { data: { items: [{ key: 'k', state: 'finishing' }] } },
-    });
-
-    await expect(assetsApi.fetchUploadStatus(['k'])).resolves.toEqual({
-      items: [{ key: 'k', state: 'finishing' }],
-      retryAfterSeconds: 2,
-    });
-  });
-
-  // Rate-limited, the server answers 429 with when to come back in the header
-  // only. The page has to wait that long; asking again at its own pace keeps
-  // every request counted and refused.
-  it('takes a 429 as an answer that says when to ask again', async () => {
-    vi.mocked(request.get).mockResolvedValue({
-      status: 429,
-      headers: { 'retry-after': '60' },
-      data: { error: { code: 429, message: 'Too many requests' } },
-    });
-
-    await expect(assetsApi.fetchUploadStatus(['k'])).resolves.toEqual({
-      items: [],
-      retryAfterSeconds: 60,
-    });
-    const options = vi.mocked(request.get).mock.calls[0]?.[1] as { validateStatus?: (status: number) => boolean };
-    expect(options.validateStatus?.(429)).toBe(true);
-    expect(options.validateStatus?.(200)).toBe(true);
-    expect(options.validateStatus?.(500)).toBe(false);
-    expect(options.validateStatus?.(401)).toBe(false);
+// #1580 L-05: a page learns how its upload ended from the `upload:ended` message
+// (Project) or the Studio page poll; the status query and its interval are gone.
+describe('the upload status query (removed)', () => {
+  it('L-05 has no client call and no interval in the upload knobs', () => {
+    expect(Object.keys(assetsApi)).not.toContain('fetchUploadStatus');
+    expectTypeOf<UploadConfig>().not.toHaveProperty('uploadStatusPollSeconds');
   });
 });
 

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * The waiting area above the composer (inner#1717): the messages the server
@@ -33,7 +33,7 @@ function setup(props: Partial<Parameters<typeof PendingTray>[0]> = {}): ReturnTy
   const onTakeBack = vi.fn();
   render(
     <TooltipProvider>
-      <PendingTray items={ITEMS} awaiting={false} blocked={false} busy={{}} onTakeBack={onTakeBack} {...props} />
+      <PendingTray items={ITEMS} awaiting={false} blocked={false} capNote={null} busy={{}} onTakeBack={onTakeBack} {...props} />
     </TooltipProvider>,
   );
   return onTakeBack;
@@ -48,6 +48,11 @@ describe('the waiting area', () => {
     expect(rows[0]).toHaveTextContent('make it blue');
     expect(within(rows[0]!).getByText('notes.txt')).toBeInTheDocument();
     expect(rows[1]).toHaveTextContent('and bigger');
+  });
+
+  it('says the spend limit that stopped the run, over the blocked and awaiting notes (inner#1968 H-33)', () => {
+    setup({ blocked: true, awaiting: true, capNote: 'You have reached your monthly spend limit in this Studio.' });
+    expect(screen.getByTestId('chat-waiting-note').textContent).toBe('You have reached your monthly spend limit in this Studio.');
   });
 
   it('takes a message back into the box, or deletes it (WB-20, WB-21)', () => {
@@ -81,6 +86,15 @@ describe('the waiting area', () => {
     expect(screen.getByTestId('chat-waiting-tray')).toHaveTextContent(t('chat.waiting.blocked'));
     expect(screen.getAllByTestId('chat-waiting-retract')).toHaveLength(2);
     expect(screen.getAllByTestId('chat-waiting-delete')).toHaveLength(2);
+  });
+
+  it.each([
+    ['self', 'Your own OpenRouter key'],
+    ['admin', 'The Studio Admin\'s OpenRouter key'],
+  ] as const)('says the paid tools need credits, and whose key pays for the model, when it is the %s payer\'s own key (inner#1953)', (ownKey, whose) => {
+    setup({ blocked: true, ownKey });
+    expect(screen.getByTestId('chat-waiting-tray')).toHaveTextContent('web search, image search and page reading run on our services and are paid in credits');
+    expect(screen.getByTestId('chat-waiting-tray')).toHaveTextContent(whose);
   });
 
   it.each([

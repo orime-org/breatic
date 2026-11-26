@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * The waiter a `tasks` job hands the work it waits on (#1532 design 4.2, 4.3, 4.4, acceptance items 1, 13, 13b).

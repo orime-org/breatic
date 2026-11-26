@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * The AI output dialog on screen (inner#1860 A1, A4, A5, A7, A8, design §5.3,
@@ -27,6 +27,8 @@ vi.mock('@web/data/api/text-tools', async (importOriginal) => ({
   textToolsApi: { stream, config },
 }));
 
+import { StreamRefusedError } from '@web/data/stream/sse';
+import { spendCapMessage } from '@web/lib/spend-cap-message';
 import { toast } from '@web/lib/toast';
 import { BODY_SURFACE_CLASS } from '@web/spaces/document/build-document-editor';
 import {
@@ -422,6 +424,17 @@ describe('a failure', () => {
     expect(screen.getByTestId('doc-ai-dialog')).toBeInTheDocument();
   });
 
+  it('toasts a spend-limit refusal with its amount and reset day, not the server\'s bare sentence (inner#1968 H-37)', async () => {
+    const { call } = await polishing();
+    const cap = { reason: 'spend_cap_reached', scope: 'member', limit: '10', resetsAt: '2026-12-01T00:00:00.000Z' };
+
+    await act(async () => {
+      call.fail(new StreamRefusedError(402, 'cap reached', true, cap.reason, { code: 402, message: 'cap reached', ...cap }));
+    });
+
+    expect(toastError).toHaveBeenCalledExactlyOnceWith(spendCapMessage('member', '10', cap.resetsAt));
+  });
+
   it('from an error event fails the same way', async () => {
     const { call } = await polishing();
 
@@ -431,6 +444,16 @@ describe('a failure', () => {
 
     expect(toastError).toHaveBeenCalledTimes(1);
     expect(shownButtons()).toEqual(['doc-ai-close', 'doc-ai-retry']);
+  });
+
+  it('names the key and the upstream when the run failed on the payer\'s own key (inner#1953)', async () => {
+    const { call } = await polishing();
+
+    await act(async () => {
+      call.emit({ type: 'error', message: 'The text tool failed.', keyFailure: { reason: 'account_key_failed', upstream: 'openrouter' } });
+    });
+
+    expect(toastError).toHaveBeenCalledWith('The openrouter key failed. Check it in BYOK settings.');
   });
 
   it('retry sends the request again, as a new one', async () => {

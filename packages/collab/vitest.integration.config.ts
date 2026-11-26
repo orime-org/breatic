@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * The suites that hold a real server open for real seconds.
@@ -31,7 +31,7 @@ export default defineConfig({
     projects: undefined,
     include: ["src/**/*.integration.test.ts"],
     globalSetup: ["@breatic/integration-tests/containers"],
-    setupFiles: ["../../scripts/vitest-file-isolation.mjs", "@breatic/integration-tests/env"],
+    setupFiles: ["../../scripts/vitest-file-isolation.mjs", "@breatic/integration-tests/env", "@breatic/integration-tests/loopback-listen"],
     exclude: [],
     // Everything else — the path alias, one process for the whole package —
     // comes from the base, so an alias added there reaches both suites.

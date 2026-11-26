@@ -1,80 +1,64 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The internal API's request authentication (inner#1410 §4.2): the signature
- * checks in `internal-signature.ts`, then the nonce, which needs Redis. Any
- * failed step is 401 `{ code: "unauthorized" }`; Redis unavailable is 503,
- * never let through.
+ * The product internal listener's authentication: core's signature and nonce
+ * checks, nonces in the product's Redis, its events logged here. The billing
+ * service signs as `commerce` with `COMMERCE_API_SECRET` and reaches only
+ * `/internal/v1/commerce/`; a request signed as `product` is never accepted
+ * here; every other signer is a back office admin checked against
+ * `INTERNAL_API_SECRET` and kept out of that prefix (inner#1993 §3.1).
  */
 
-import type { MiddlewareHandler } from "hono";
-import { env, getRedis, logger } from "@breatic/core";
-import { WINDOW_SECONDS, verifyInternalRequest } from "@server/middleware/internal-signature.js";
+import { COMMERCE_SIGNERS, createInternalAuth, env, getRedis, logger, type InternalAuthEvent, type SignerSecrets } from "@breatic/core";
+
+/** The paths only the billing service may reach. */
+export const COMMERCE_PREFIX = "/internal/v1/commerce/";
 
 /**
- * How long a nonce is remembered. The window compares whole seconds and
- * includes both ends, so a timestamp `ts` is accepted from `ts - 300` until
- * just before `ts + 301` (the floor adds that last second); counting from the
- * first acceptance, that is at most 601 seconds, kept one more for margin.
+ * The secrets a signer's requests are checked against on this listener.
+ * @param signer - The signer named in `x-internal-admin`.
+ * @returns The current and previous secrets, or null when this listener accepts nothing from the signer.
  */
-const NONCE_TTL_SECONDS = 2 * WINDOW_SECONDS + 2;
+export function signerSecrets(signer: string): SignerSecrets | null {
+  if (signer === COMMERCE_SIGNERS.product) return null;
+  if (signer === COMMERCE_SIGNERS.commerce) {
+    return { current: env.COMMERCE_API_SECRET, previous: env.COMMERCE_API_SECRET_PREVIOUS };
+  }
+  return { current: env.INTERNAL_API_SECRET, previous: env.INTERNAL_API_SECRET_PREVIOUS };
+}
 
-declare module "hono" {
-  interface ContextVariableMap {
-    /** The back office admin an internal API request acts for. */
-    internalAdmin: string;
-    /** The operator's reason a write request gave, for its log line. */
-    internalReason: string;
+/**
+ * Whether a signer may reach a path on this listener.
+ * @param signer - The verified signer.
+ * @param path - The request path.
+ * @returns True for the billing service inside the commerce prefix and for everyone else outside it.
+ */
+export function signerMayAccess(signer: string, path: string): boolean {
+  return (signer === COMMERCE_SIGNERS.commerce) === path.startsWith(COMMERCE_PREFIX);
+}
+
+/**
+ * Log one authentication event.
+ * @param event - What the authentication saw.
+ */
+function report(event: InternalAuthEvent): void {
+  switch (event.kind) {
+    case "rejected":
+      logger.warn({ step: event.step, path: event.path }, "internal_auth_rejected");
+      return;
+    case "forbidden":
+      logger.warn({ signer: event.signer, path: event.path }, "internal_auth_forbidden");
+      return;
+    case "nonce_unavailable":
+      logger.error({ err: event.err }, "internal_nonce_unavailable");
   }
 }
 
-/**
- * Refuse any request that is not signed by the back office, or that repeats
- * a nonce. Sets `internalAdmin` for the handlers.
- * @returns The middleware.
- */
-export function internalAuth(): MiddlewareHandler {
-  return async (c, next) => {
-    const url = new URL(c.req.url);
-    const verdict = verifyInternalRequest(
-      {
-        method: c.req.method,
-        pathWithQuery: `${url.pathname}${url.search}`,
-        headers: {
-          "x-internal-admin": c.req.header("x-internal-admin"),
-          "x-internal-timestamp": c.req.header("x-internal-timestamp"),
-          "x-internal-nonce": c.req.header("x-internal-nonce"),
-          "x-internal-signature": c.req.header("x-internal-signature"),
-          "idempotency-key": c.req.header("idempotency-key"),
-        },
-        body: await c.req.text(),
-      },
-      { current: env.INTERNAL_API_SECRET, previous: env.INTERNAL_API_SECRET_PREVIOUS },
-      Math.floor(Date.now() / 1000),
-    );
-    if (!verdict.ok) {
-      logger.warn({ step: verdict.step, path: c.req.path }, "internal_auth_rejected");
-      return c.json({ code: "unauthorized" }, 401);
-    }
-    let fresh: string | null;
-    try {
-      fresh = await getRedis().set(
-        `${env.ENV}:server:internal-nonce:${verdict.nonce}`,
-        "1",
-        "EX",
-        NONCE_TTL_SECONDS,
-        "NX",
-      );
-    } catch (err) {
-      logger.error({ err }, "internal_nonce_unavailable");
-      return c.json({ code: "unavailable" }, 503);
-    }
-    if (fresh === null) {
-      logger.warn({ step: "nonce", path: c.req.path }, "internal_auth_rejected");
-      return c.json({ code: "unauthorized" }, 401);
-    }
-    c.set("internalAdmin", verdict.adminId);
-    await next();
-  };
-}
+export const internalAuth = createInternalAuth({
+  secretsFor: signerSecrets,
+  mayAccess: signerMayAccess,
+  redis: getRedis,
+  keyPrefix: () => env.ENV,
+  report,
+});

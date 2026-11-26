@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Fixture generation templates for the domain tests of the template framework
@@ -12,15 +12,13 @@
  * lays these strings over them; `loadLocales` alone puts the real ones back.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
-import { loadLocales, MONOREPO_ROOT } from "@breatic/core";
+import { loadLocales } from "@breatic/core";
 import {
   markedSegments,
-  setLocaleMessages,
+  mergeLocaleMessages,
   t,
   templateMarkTargets,
+  templateNodeWords,
   templateSkeleton,
   type GenerationTemplate,
   type PromptSegment,
@@ -203,6 +201,53 @@ export const CAST: GenerationTemplate = {
   triggers: { asks: ["a fixture"], offerWhen: ["a fixture is wanted"] },
 };
 
+/** A song model with a lyrics box. */
+export const SONG_MODEL = "mureka-v9.5-generate-song";
+
+/**
+ * A fixture with a text node (inner#1824, CAP-3): the `script` goes into the
+ * pool of both scenes, the anchor and `scene-2` downstream of it, which also
+ * takes the anchor's video into its pool.
+ */
+export const SCRIPTED: GenerationTemplate = {
+  id: "fixture-scripted",
+  anchor: "result",
+  nodes: [
+    { key: "result", role: "generate", type: "video", mode: "t2v", model: "seedance-2.5-text-to-video", params: { aspect_ratio: "9:16", duration: 15, generate_audio: true } },
+    { key: "script", role: "written", type: "text" },
+    { key: "scene-2", role: "generate", type: "video", mode: "t2v", model: "seedance-2.5-text-to-video", params: { aspect_ratio: "9:16", duration: 15, generate_audio: true } },
+  ],
+  edges: [
+    { from: "script", to: "result", into: "pool" },
+    { from: "script", to: "scene-2", into: "pool" },
+    { from: "result", to: "scene-2", into: "pool" },
+  ],
+  inputs: [],
+  steps: [],
+  agentNote: "a fixture two-scene episode played from one script",
+  goal: "cinematic",
+  triggers: { asks: ["a fixture"], offerWhen: ["a fixture is wanted"] },
+};
+
+/** A fixture whose text node goes into a song model's lyrics box (inner#1824, CAP-3). */
+export const SUNG: GenerationTemplate = {
+  id: "fixture-sung",
+  anchor: "result",
+  nodes: [
+    { key: "result", role: "generate", type: "audio", mode: "t2m", model: SONG_MODEL, params: {} },
+    { key: "words", role: "written", type: "text" },
+  ],
+  edges: [{ from: "words", to: "result", into: "lyrics" }],
+  inputs: [],
+  steps: [],
+  agentNote: "a fixture song sung from its lyrics",
+  goal: "sound",
+  triggers: { asks: ["a fixture"], offerWhen: ["a fixture is wanted"] },
+};
+
+/** The fixtures with text nodes (inner#1824, CAP-3), as a registry. */
+export const TEXT_FIXTURES: readonly GenerationTemplate[] = [SCRIPTED, SUNG];
+
 /** The fixtures with the new places a template node or input can stand (inner#1825) and an optional input of a multi-shot anchor (inner#1811), as a registry. */
 export const PLACED_FIXTURES: readonly GenerationTemplate[] = [...FIXTURES, SLOTTED, DOWNSTREAM, STANDALONE, CAST];
 
@@ -264,6 +309,19 @@ const STRINGS: Record<string, Record<string, unknown>> = {
       name: "Fixture standalone",
       prompt: "An opening picture of a harbour.",
       node: { outro: { name: "Outro", prompt: "A closing picture of the same harbour at night." } },
+    },
+    "fixture-scripted": {
+      name: "Scene 1",
+      prompt: "Play only scene 1 of [📎 Script].",
+      node: {
+        script: { name: "Script", text: "Who: {✏️ the lead, e.g. a tired nurse}\nScene 1: {✏️ what happens first}\nScene 2: {✏️ what happens next}" },
+        "scene-2": { name: "Scene 2", prompt: "(💡 Generate Scene 1 first)Play only scene 2 of [📎 Script], going on from where [📎 Scene 1] ends." },
+      },
+    },
+    "fixture-sung": {
+      name: "Song",
+      prompt: "A slow piano ballad.",
+      node: { words: { name: "Lyrics", text: "[Verse]\n{✏️ the first verse}" } },
     },
   },
   ja: {
@@ -330,18 +388,13 @@ const STRINGS: Record<string, Record<string, unknown>> = {
 export const FIXTURE_LOCALES = Object.keys(STRINGS);
 
 /**
- * Load the real catalogs and lay the fixtures' strings over `canvas.template`
- * in each locale that has them. `loadLocales()` alone restores the catalogs.
+ * Load the real catalogs, the template style words with them, and lay the
+ * fixtures' strings over `canvas.template` in each locale that has them.
+ * `loadLocales()` alone restores the catalogs.
  */
 export function loadFixtureLocales(): void {
   loadLocales();
-  for (const [locale, strings] of Object.entries(STRINGS)) {
-    const messages = JSON.parse(readFileSync(resolve(MONOREPO_ROOT, "locales", `${locale}.json`), "utf-8")) as {
-      canvas: { template: Record<string, unknown> };
-    };
-    messages.canvas.template = { ...messages.canvas.template, ...strings };
-    setLocaleMessages(locale, messages);
-  }
+  for (const [locale, strings] of Object.entries(STRINGS)) mergeLocaleMessages(locale, { canvas: { template: strings } });
 }
 
 /** Where each identity sits in a proposal: `node:<key>`, `input:<key>` or `guide`. */
@@ -370,12 +423,12 @@ export interface AgentShape {
  * a node with dialogue lines sends them the same way from its `line.<n>` words.
  * No guide node.
  * @param template - The template.
- * @param options - `anchorKey`: write the anchor's key; `tagInputs`: tag each input node with `{ id, input }`, which an optional input's node carries always; `material`: input key to the address its node holds.
+ * @param options - `anchorKey`: write the anchor's key; `tagInputs`: tag each input node with `{ id, input }`, which an optional input's node carries always; `material`: input key to the address its node holds; `style`: the picked style, whose paragraph each node taking style words sends after its own words, as get_generation_template gives it (inner#1817).
  * @returns The proposal and where each identity sits.
  */
 export function agentShape(
   template: GenerationTemplate,
-  options: { anchorKey?: boolean; tagInputs?: boolean; material?: ReadonlyMap<string, string> } = {},
+  options: { anchorKey?: boolean; tagInputs?: boolean; material?: ReadonlyMap<string, string>; style?: string } = {},
 ): AgentShape {
   const skeleton = templateSkeleton(template);
   const base = `canvas.template.${template.id}`;
@@ -430,6 +483,12 @@ export function agentShape(
         : [],
     ),
   ];
+  // A text node sends its words, every blank written (inner#1824, CAP-3).
+  for (const node of template.nodes) {
+    if (node.role !== "written") continue;
+    const at_ = index(`node:${node.key}`);
+    nodes[at_] = { ...(nodes[at_] as SentNode), prompt: markedSegments(t(`${base}.node.${node.key}.text`)).map((segment) => sentSegment(segment, new Map())) };
+  }
   for (const node of template.nodes) {
     if (node.role !== "generate") continue;
     const key = node.key;
@@ -460,10 +519,12 @@ export function agentShape(
       };
       continue;
     }
+    const words = templateNodeWords(template, key, options.style);
+    const styled = "styleKey" in words && words.styleKey !== undefined ? [{ text: `\n${t(words.styleKey)}` }] : [];
     // A node with shots sends them in place of the prompt, the notes on top of the first shot.
     nodes[at_] =
       node.shots === undefined
-        ? { ...(nodes[at_] as SentNode), ...filled, prompt: [...notes, ...sent(t(`${head}.prompt`))] }
+        ? { ...(nodes[at_] as SentNode), ...filled, prompt: [...notes, ...sent(t(`${head}.prompt`)), ...styled] }
         : {
             ...(nodes[at_] as SentNode),
             ...filled,

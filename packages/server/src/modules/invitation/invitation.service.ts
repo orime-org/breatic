@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { projectRepo, studioRepo } from "@breatic/domain";
-import { ConflictError, logger, NotFoundError } from "@breatic/core";
+import { ConflictError, logger, NotFoundError, frontendOrigin } from "@breatic/core";
 import { enqueueMail } from "@breatic/domain";
 import { getActiveLocale, normalizeEmail, t } from "@breatic/shared";
 import type { SignupInvitationPreview } from "@breatic/shared";
@@ -12,7 +12,6 @@ export { claimEmailInvitations } from "@server/modules/invitation/claim-email-in
 import { invitationRepo, prepareInvitation, settleSignupInvitationDelivery } from "@server/modules/invitation/invitation-lifecycle.service.js";
 import type { InvitationKind, InvitationRole } from "@server/modules/invitation/invitation.types.js";
 import { isUniqueViolation } from "@server/utils/pg-error.js";
-import { frontendOrigin } from "@server/utils/frontend-origin.js";
 import { decisionLink } from "@server/utils/decision-link.js";
 import { sendBestEffortMail } from "@server/utils/send-best-effort-mail.js";
 import {

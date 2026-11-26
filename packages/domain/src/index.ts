@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * `@breatic/domain` — AIGC business kernel shared by server + worker.
@@ -24,8 +24,16 @@ export * as creditSourceRepo from "@domain/credit/creditSource.repo.js";
 export * as creditLotService from "@domain/credit/creditLot.service.js";
 export * as creditLotRepo from "@domain/credit/creditLot.repo.js";
 export * as creditHoldService from "@domain/credit/creditHold.service.js";
+export * as spendLimitRepo from "@domain/credit/spendLimit.repo.js";
 export { sumCreditsByOperationKeys } from "@domain/credit/agentUsage.repo.js";
 export * as webAnimationSourceRepo from "@domain/timeline/web-animation-source.repo.js";
+export * as timelineExecutionRepo from "@domain/timeline/timeline-execution.repo.js";
+export type { TimelineExecutionEvent, TimelineExecutionTransition } from "@domain/timeline/timeline-execution.repo.js";
+export {
+  TIMELINE_QUEUE,
+  addTimelineExecutionJob,
+  type TimelineExecutionJobData,
+} from "@domain/timeline/timeline-queue.js";
 export { timelineOperationKey } from "@domain/timeline/operation-key.js";
 export { cancelWebAnimationJob } from "@domain/timeline/web-animation-cancel.js";
 export { askWebAnimationJob } from "@domain/timeline/web-animation-ask.js";
@@ -52,6 +60,7 @@ export {
   handOffLookups,
   type UsageLookupJob,
 } from "@domain/credit/generation-lookup.js";
+export { watchModelCalls, type ModelCallEnd, type ModelCallWatch } from "@domain/credit/model-call-watch.js";
 export type { LotContext, PayerLedgerRow } from "@domain/credit/creditLot.repo.js";
 
 // ── Studio auth (loadStudioRole + studio_members repo; server+worker) ──
@@ -61,6 +70,7 @@ export * as studioMembersRepo from "@domain/auth/studioMembers.repo.js";
 // ── Task (+ markCompletedAndBill: completion and charge request in one commit) ─
 export * as taskService from "@domain/task/task.service.js";
 export * as taskRepo from "@domain/task/task.repo.js";
+export * as runningSlotService from "@domain/task/running-slot.service.js";
 export * as upstreamStepRepo from "@domain/task/upstreamStep.repo.js";
 export * as upstreamCloneRepo from "@domain/task/upstreamClone.repo.js";
 
@@ -98,6 +108,8 @@ export { isUserLinkFault, TYPE_UNKNOWN, urlIngestFailureLevel } from "@domain/as
 export type { StoredAsset } from "@domain/asset/backend-upload.service.js";
 export type {
   UploadGrant,
+  GrantFocusImage,
+  SceneLookTarget,
   FinalizeClaim,
   FinalizeRefusal,
   PictureLanding,
@@ -115,6 +127,8 @@ export {
   AWAITS_USER,
   REQUEST_SPACE_CONTENT,
   PROPOSE_CANVAS_ACTION,
+  LIST_GENERATION_MODELS,
+  GET_GENERATION_TEMPLATE,
   PROPOSE_DOCUMENT_EDIT,
   PROPOSE_SCENE_GENERATION,
   SAVE_IMAGE,
@@ -208,9 +222,10 @@ export { typeFromAddress } from "@domain/understand/fetch-media.js";
 export type { VoiceSampleConfig } from "@domain/model-catalog/voice-sample-config.js";
 export type { Voice, VoicePage, VoiceQuery } from "@domain/model-catalog/voice-catalog.js";
 
-// ── Node tasks (one row per task on a node; the four counts the node shows) ──
+// ── Node tasks (one row per task on a node; the counts the node shows) ──
 export * as nodeTaskService from "@domain/node-task/node-task.service.js";
 export * as sceneTaskService from "@domain/node-task/scene-task.service.js";
+export { emitSceneLookPicture } from "@domain/asset/scene-look-picture.js";
 export type { SceneTaskRow } from "@domain/node-task/node-task.repo.js";
 export { resolveProjectImageInputs, type ProjectImageInput } from "@domain/asset/project-image-inputs.js";
 export {
@@ -231,7 +246,7 @@ export type {
 
 // ── Canvas node state write-back (worker finishes a generation, server
 //    finishes an upload — one shape, one place) ──
-export { emitNodeFocusImage, emitNodeTaskCounts } from "@domain/canvas-node/node-state-events.js";
+export { emitNodeTaskCounts } from "@domain/canvas-node/node-state-events.js";
 
 // ── The project activity feed's write side (asset registration appends a row,
 //    and registration runs in both our server and our worker) ──
@@ -244,6 +259,8 @@ export {
 //    upload, our worker finishes its own — one function, one place) ──
 export * as ingestReportService from "@domain/asset/ingest-report.service.js";
 export { uploadDeadlineByKey } from "@domain/asset/upload-deadline.js";
+export { announceDocumentUploadAsset, announceDocumentUploadProcessing, documentTargetOf } from "@domain/asset/document-upload-events.js";
+export { announceFocusImage, announceFocusImageUploading } from "@domain/asset/focus-image-events.js";
 export type {
   IngestReport,
   IngestReportOutcome,
@@ -302,8 +319,15 @@ export type {
 
 // ── Mail (notification mail sent by the worker) ──
 export { MAIL_QUEUE, enqueueMail, type MailJob } from "@domain/mail/mail-queue.js";
+export { escapeHtml, renderMail, type MailMessage, type MailSpec, type RenderedMail } from "@domain/mail/mail-shell.js";
 
 export * as storageReclaimRepo from "@domain/asset/storage-reclaim.repo.js";
+export * as notificationRepo from "@domain/notification/notification.repo.js";
+export * as projectTransfersRepo from "@domain/project/projectTransfers.repo.js";
+export * as transferExpiryService from "@domain/project/transfer-expiry.service.js";
+export * as deadlineSweepService from "@domain/sweep/deadline-sweep.service.js";
+export { readDatabaseClock } from "@domain/sweep/database-clock.repo.js";
+export { mintShareToken } from "@domain/request/share-token.js";
 
 // ── Provider (every model call goes through it, inner#1743) ──
 export { initProvider, provider } from "@domain/provider/instance.js";
@@ -317,7 +341,6 @@ export * as projectRepo from "@domain/project/project.repo.js";
 export * as studioRepo from "@domain/studio/studio.repo.js";
 export * as lifecycleOutboxRepo from "@domain/project/lifecycle-outbox.repo.js";
 export * as decisionRepo from "@domain/decision/decision.repo.js";
-export * as notificationRepo from "@domain/notification/notification.repo.js";
 export type { ArchiveOutcome, RestoreOutcome, StudioProjectRow, StudioProjectPageQuery, StudioProjectRowPage } from "@domain/project/project.repo.js";
 export type { RequestDetail, ResolvedRequest } from "@domain/decision/decision.repo.js";
 export {
@@ -327,3 +350,9 @@ export {
   type NameCollation,
   type ProjectListCursor,
 } from "@domain/project/project-list-cursor.js";
+
+// ── Which keys a model call runs on (inner#1953) ──
+export { resolveKeys, payerKeyPlan, keyOwnerOf, keysById, runCallsLlm, runDescribesInput, type KeyPayer, type ResolvedKeys } from "@domain/provider/provider-keys.js";
+export { PROMPT_REWRITTEN_MODELS } from "@domain/provider/prompt-rewritten-models.js";
+export { choiceHolds, studioKeyPlan, type KeyPurpose, type StudioKeyPlan } from "@domain/provider/account-keys.service.js";
+export { accountKeyFailureIn, type AccountKeyFailureFacts } from "@domain/provider/key-failure.js";

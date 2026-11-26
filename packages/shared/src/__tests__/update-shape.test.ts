@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * `updateShape` read against a real yjs struct store, the one function collab's
@@ -498,4 +498,3 @@ describe("updateShape on random nesting (spec 14b.1 R7-05)", () => {
     );
   }, 120_000);
 });
-

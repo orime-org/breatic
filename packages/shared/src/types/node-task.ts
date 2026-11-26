@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * What a node task was doing (inner#888 §7.7). The row's first line names it,
@@ -36,6 +36,10 @@ export interface NodeTaskEntry {
   startedAt: string;
   /** Server time it reached its end state, ISO 8601; `null` while it runs. */
   settledAt: string | null;
+  /** Since when its task waits for a free running slot, ISO 8601; `null` once it runs (inner#1968). Absent from an older server. */
+  waitingSince?: string | null;
+  /** The running-task limit its task waits under (inner#1968); null when it does not wait. */
+  slotWaitLimit?: number | null;
   /** The conservative allowance this task was given, in ms. */
   budgetMs: number;
   /** The file name or address for an upload, the model id for a run, the tool id for a mini-tool. */

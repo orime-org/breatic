@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Exactly once for a model run on Cloudflare (#1532 design 5.5 F4, 5.8 F7; acceptance item 7), as a property over

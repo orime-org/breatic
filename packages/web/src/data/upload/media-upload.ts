@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import {
   isAlreadyStored,
@@ -113,7 +113,9 @@ export function isUploadFailureReason(
  * that row and only keeps the File for a retry, keyed by it. Absent — the
  * ticket was refused, or the upload has no node (a focus crop, a chat
  * attachment, a cover, an avatar) — no row exists, nobody on the server is
- * going to give it an ending, and the browser says so locally.
+ * going to give it an ending, and the browser says so locally. `storageKey`
+ * names such an upload's grant when its bytes never reached the edge, so the
+ * caller that can end it on the server (a focus crop) can say which.
  *
  * `serverMessage` is present when our server refused the ticket with a
  * sentence of its own and the refusal has no reason of its own (a cover for a
@@ -123,6 +125,7 @@ export function isUploadFailureReason(
  */
 export interface UploadFailure {
   reason: UploadFailureReason;
+  storageKey?: string;
   taskId?: string;
   serverMessage?: string;
 }
@@ -163,10 +166,10 @@ function failureOf(err: unknown): UploadFailureReason {
 }
 
 /**
- * The failure a finish that did not register ended in. The status query names
+ * The failure a finish that did not register ended in. The ending names
  * the reason the server recorded; only a format the edge refused has a
  * failure of its own, since re-sending the same bytes meets the same refusal.
- * @param ending - What the status query answered.
+ * @param ending - The ending handed in (`upload:ended`, or the Studio page's poll).
  * @returns The failure reason to report.
  */
 function failureOfEnding(ending: Exclude<UploadEnding, { state: 'completed' }>): UploadFailureReason {
@@ -210,6 +213,11 @@ export interface MediaUploadDeps {
   /** Told the share of the file that has landed, from 0 to 1, after each part. */
   onProgress?: (fraction: number) => void;
   /**
+   * A Document body block's upload is over for the page once the server has it (a dedup hit, or a queued finish):
+   * the server announces the ending and collab writes the block (breatic#1574).
+   */
+  onHandedOff?: () => void;
+  /**
    * The server answered: an opened upload or one it could not open, either of
    * which opened the upload's task row, or a copy the studio already holds.
    * Told once, before any bytes move, with the row the answer names (a 3D
@@ -222,8 +230,8 @@ export interface MediaUploadDeps {
    * What the server filed the content as. A node ignores
    * it: the server writes the node's content through Yjs, and pinning anything
    * here would be a second writer for the one field that has one (design
-   * §6.6). An upload with no node behind it has no other channel and this is
-   * what it reads.
+   * §6.6). An upload with no node and no Document block behind it has no other
+   * channel and this is what it reads.
    */
   onSuccess: (stored: StoredUpload) => void;
   /**
@@ -254,8 +262,11 @@ export interface MediaUploadDeps {
  * Finishing runs on the server as a job (inner#1367 §4.2a). An upload with a
  * node behind it is over for the page once that job is queued: the server
  * writes the node through Yjs, and only a finish that did not register comes
- * back here, through `onFailure`, when the status query has its ending. An
- * upload with no node waits for that ending and reads its result from it.
+ * back here, through `onFailure`, when its ending is handed in (`upload:ended`, or the Studio page's poll). A
+ * Document body block (`onHandedOff`) is over for the page once the server has
+ * the bytes or already holds them: the server announces the ending and collab
+ * writes the block (breatic#1574). Any other upload with no node waits for that
+ * ending and reads its result from it.
  * @param file - The media file to upload.
  * @param context - Where it lands and what it is for.
  * @param deps - Injected config / hash / network / result callbacks.
@@ -312,7 +323,7 @@ export async function runMediaUpload(
 }
 
 /** Where one file's outcome goes. */
-type UploadSinks = Pick<MediaUploadDeps, 'onProgress' | 'onAnswered' | 'onRegistering' | 'onRegistered' | 'onSuccess' | 'onFailure'>;
+type UploadSinks = Pick<MediaUploadDeps, 'onProgress' | 'onAnswered' | 'onRegistering' | 'onRegistered' | 'onHandedOff' | 'onSuccess' | 'onFailure'>;
 
 /** What the delivery half calls out to. */
 type DeliveryDeps = Pick<MediaUploadDeps, 'sendToIngest' | 'waitForEnding'>;
@@ -320,7 +331,8 @@ type DeliveryDeps = Pick<MediaUploadDeps, 'sendToIngest' | 'waitForEnding'>;
 /**
  * The half after the ticket: settle a dedup hit or an open our server could
  * not make, or send the bytes, have the finish queued and, for an upload with
- * no node, wait for its ending.
+ * no node, wait for its ending; a Document body block (`onHandedOff`) ends at
+ * the queued finish, its ending written into the block by collab.
  * @param file - The file.
  * @param answer - What the ticket request answered for it.
  * @param cfg - The upload knobs.
@@ -340,6 +352,11 @@ async function deliverTicket(
   signal?.throwIfAborted();
   sinks.onAnswered?.(answer.taskId);
   signal?.throwIfAborted();
+  if (isAlreadyStored(answer) && sinks.onHandedOff !== undefined) {
+    // The server announced the hit to the block's Document.
+    sinks.onHandedOff();
+    return;
+  }
   if (isAlreadyStored(answer)) {
     // Nothing moves. When a node is behind this upload, the server has already
     // written its history and published what ends its handling; an upload with
@@ -363,31 +380,53 @@ async function deliverTicket(
     return;
   }
 
-  let queued: QueuedFinish;
+  // The ending is waited for under the ticket's key before any byte moves: the finish job may end before the finish
+  // request returns (#1580). A Document body block's upload is over once the server has the bytes, so it waits for
+  // nothing. A failed send or a stop takes the wait back.
+  const handedOff = sinks.onHandedOff !== undefined;
+  const waitForEnding = deps.waitForEnding ?? waitForUploadEnding;
+  const waitStop = new AbortController();
+  /**
+   * Take the wait back.
+   * @returns Nothing.
+   */
+  const stopWait = (): void => waitStop.abort();
+  signal?.addEventListener('abort', stopWait, { once: true });
+  const ending = handedOff ? null : waitForEnding(answer.storageKey, waitStop.signal);
+  void ending?.catch(() => undefined);
+
   try {
+    signal?.throwIfAborted();
     const { onProgress } = sinks;
-    queued = await deps.sendToIngest(file, answer, cfg, onProgress && ((landed) => {
+    await deps.sendToIngest(file, answer, cfg, onProgress && ((landed) => {
       if (!signal?.aborted) onProgress(landed / file.size);
     }), signal);
     signal?.throwIfAborted();
   } catch (err) {
+    stopWait();
+    signal?.removeEventListener('abort', stopWait);
     signal?.throwIfAborted();
+    const reason = failureOf(err);
     sinks.onFailure({
-      reason: failureOf(err),
+      reason,
       ...(taskId !== undefined && { taskId }),
+      ...(taskId === undefined && reason === 'transfer' && { storageKey: answer.storageKey }),
     });
     return;
   }
 
+  if (ending === null) {
+    signal?.removeEventListener('abort', stopWait);
+    sinks.onHandedOff?.();
+    return;
+  }
   sinks.onRegistering?.();
   signal?.throwIfAborted();
-  const waitForEnding = deps.waitForEnding ?? waitForUploadEnding;
-  const ending = waitForEnding(queued.storageKey, signal);
   if (taskId !== undefined) {
     void ending.then((end) => {
       if (end.state !== 'completed') sinks.onFailure({ reason: failureOfEnding(end), taskId });
       else sinks.onRegistered?.();
-    });
+    }, () => undefined);
     return;
   }
   const end = await ending;
@@ -500,8 +539,9 @@ export class UploadFailedError extends Error {
    * Name the reason the upload did not complete.
    * @param reason - The pipeline's verdict, also the message.
    * @param serverMessage - Our server's own sentence for a refused ticket.
+   * @param storageKey - The grant of an upload with no row whose bytes never reached the edge.
    */
-  constructor(readonly reason: UploadFailureReason, readonly serverMessage?: string) {
+  constructor(readonly reason: UploadFailureReason, readonly serverMessage?: string, readonly storageKey?: string) {
     super(reason);
     this.name = 'UploadFailedError';
   }
@@ -535,7 +575,38 @@ export function uploadMedia(
       ...(onProgress !== undefined && { onProgress }),
       ...(onRegistering !== undefined && { onRegistering }),
       onSuccess: resolve,
-      onFailure: (outcome) => reject(new UploadFailedError(outcome.reason, outcome.serverMessage)),
+      onFailure: (outcome) => reject(new UploadFailedError(outcome.reason, outcome.serverMessage, outcome.storageKey)),
     }, signal).catch(reject);
+  });
+}
+
+/**
+ * Run the pipeline against the real network for a Document body block, whose
+ * result the server writes into the block (breatic#1574): it ends once the
+ * server has the bytes, or holds them already.
+ * @param file - The file to upload.
+ * @param context - Where it lands, naming the block's `uploadId`.
+ * @param onProgress - Told the share of the file that has landed, after each part.
+ * @returns Once the server has it.
+ * @throws {UploadFailedError} When the server could not be handed the upload.
+ */
+export function handOffDocumentMedia(
+  file: File,
+  context: UploadContext & { uploadId: string },
+  onProgress?: (fraction: number) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    void runMediaUpload(file, context, {
+      getUploadConfig: assetsApi.fetchUploadConfig,
+      hashFile,
+      requestTicket: assetsApi.requestUploadTicket,
+      sendToIngest: sendFileAndFinish,
+      ...(onProgress !== undefined && { onProgress }),
+      onHandedOff: resolve,
+      onSuccess: () => {
+        resolve();
+      },
+      onFailure: (outcome) => reject(new UploadFailedError(outcome.reason)),
+    }).catch(reject);
   });
 }

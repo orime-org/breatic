@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Canvas routes — task management.
@@ -9,11 +9,21 @@
  * via Yjs document sync through the Hocuspocus collab server.
  */
 
+import { randomUUID } from "node:crypto";
 import { tasksQueue } from "@server/modules/task/tasks-queue.js";
 import { admitGeneration } from "@server/modules/task/admit-generation.service.js";
-import { currentConsent } from "@breatic/core";
+import {
+  currentConsent,
+  validate,
+  defaultJobOpts,
+  getMiniToolsConfig,
+  ConflictError,
+  ValidationError,
+  NotFoundError,
+  getUnderstandConfig,
+  logger,
+} from "@breatic/core";
 import { Hono } from "hono";
-import { validate } from "@server/middleware/validate.js";
 import { runOnce } from "@server/middleware/run-once.js";
 
 import { z } from "zod";
@@ -30,13 +40,12 @@ import { requireAuth } from "@server/middleware/auth.js";
 import { acceptTransferBody } from "@server/middleware/transfer-body.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
-import { userUrlSchema, voiceSampleUrl } from "@breatic/domain";
+import { userUrlSchema, voiceSampleUrl, nodeHistoryService, nodeTaskService, runningSlotService, UNDERSTAND_PINS } from "@breatic/domain";
 import {
   getCanvasReferencePoolCap,
   getNodeHistoryPageSize,
 } from "@server/config/limits.js";
 import {
-  creditHoldService,
   taskService,
   estimateTaskCredits,
   sendsUntakenPrompt,
@@ -45,30 +54,26 @@ import {
   modelCatalog,
   violatesTextLengthForModel,
 } from "@breatic/domain";
-import { nodeHistoryService } from "@breatic/domain";
 import { assertLlmServable, assertServable, assertTakesInput } from "@server/modules/task/model-servable.js";
+import { accountKeys, creditsToHold, mediaRunKeys, runRoute, taskKeyRows } from "@server/modules/task/run-keys.js";
 import { catalogEntryOf } from "@breatic/shared/mini-tools";
-import { nodeTaskService } from "@breatic/domain";
 import {
+  holdRowedRun,
   holdRun,
+  failOpenedTasks,
   openGenerationTasks,
+  settleUnqueuedRun,
+  type OpenedTaskRow,
   startRowedRun,
 } from "@server/modules/task/generation-task.js";
 import { startUrlIngest } from "@server/modules/asset/url-ingest.js";
 import { publishCountsQuietly } from "@server/modules/task/publish-counts.js";
-import { UNDERSTAND_PINS } from "@breatic/domain";
+import { resolveKeys } from "@breatic/domain";
 import {
   assertStorageAllowance,
   pasteAssetsService,
   projectService,
 } from "@server/modules";
-import { defaultJobOpts, getMiniToolsConfig } from "@breatic/core";
-import {
-  ValidationError,
-  NotFoundError,
-  getUnderstandConfig,
-  logger,
-} from "@breatic/core";
 import { t, GENERATION_TEMPLATES, extractPromptText } from "@breatic/shared";
 import { canvasSpaceDocName } from "@breatic/shared";
 import type { UnderstandInput } from "@breatic/shared";
@@ -102,9 +107,8 @@ canvas.use("*", requireAuth);
  *
  * `waveformMaxSeconds` / `waveformMaxBytes`: the longest and largest audio the
  * cut band decodes in the browser while its peaks file is missing; past either
- * the band stays plain. `waveformPeaksRetryMs` / `waveformPeaksRetryMaxMs`: how
- * often, and for how long, an open band re-reads a missing peaks file
- * (inner#1305).
+ * the band stays plain; a band past either reads its peaks again when the
+ * server announces them (#1580).
  * `joinMaxClips`: the most clips one join takes, its source included; the
  * join panel's add tile and slot pick stop there (inner#1825 §6.3).
  * @param c - Hono context (auth required, no params)
@@ -119,8 +123,6 @@ canvas.get("/limits", (c) => {
       understandLongMediaMaxBytes: getUnderstandConfig().long_media.max_source_bytes,
       waveformMaxSeconds: getMiniToolsConfig().waveform_max_seconds,
       waveformMaxBytes: getMiniToolsConfig().waveform_max_bytes,
-      waveformPeaksRetryMs: getMiniToolsConfig().waveform_peaks_retry_ms,
-      waveformPeaksRetryMaxMs: getMiniToolsConfig().waveform_peaks_retry_max_ms,
       joinMaxClips: getMiniToolsConfig().join_max_clips,
     },
   });
@@ -238,10 +240,10 @@ canvas.post(
   // releases the hold; once queued, the worker charges or releases it.
   // The run as it is priced, and asked about before anything is held.
   const estimateInput = { params: body.params, prompt: extractPromptText(body.params.prompt ?? body.params.text) };
-  const { taskId } = await holdRun({
+  const { taskId, checked: { runKeys: keys, route } } = await holdRun({
     projectId,
     userId: user.id,
-    check: () => {
+    check: async () => {
       // #1675 execute gate (cross-modality): a model whose modes all need a source
       // input (image / video / audio) must not be submitted without it (e.g. Nano
       // Banana Edit needs an image; a video-edit needs a video). Reject BEFORE
@@ -301,7 +303,11 @@ canvas.post(
       // A model no upstream here can serve, or a route through one it is not offered on, is refused before
       // anything is held or queued.
       const entry = body.model === undefined ? undefined : catalogEntryOf(modelCatalog.getModelCatalog(), body.model);
-      if (entry !== undefined) assertServable(entry.name, entry.display_name, body.route);
+      // inner#1953: the keys of whoever pays for the Studio, settled once here; the task records their rows.
+      const runKeys = entry === undefined ? null : await mediaRunKeys(projectId, entry.name, body.params);
+      const route = runKeys === null ? body.route : runRoute(runKeys, body.route);
+      const onAccount = runKeys === null ? undefined : accountKeys(runKeys.media);
+      if (entry !== undefined) assertServable(entry.name, entry.display_name, route, onAccount);
       // inner#1825 text-length gate: a setting the model needs written, emptied.
       const short = violatesTextLengthForModel(body.model, body.params);
       if (short) {
@@ -309,15 +315,17 @@ canvas.post(
         throw new ValidationError(t("server.canvas.param_too_short", { name: t(`canvas.generatePanel.param.${short.param}`) }));
       }
       // #1521: a run no upstream here takes (too long a text, too many lines) is refused naming the limit.
-      return entry === undefined
-        ? Promise.resolve()
-        : assertTakesInput(entry.name, entry.display_name, estimateInput, body.route, { userId: user.id, projectId });
+      if (entry !== undefined) {
+        await assertTakesInput(entry.name, entry.display_name, estimateInput, route, { userId: user.id, projectId }, onAccount);
+      }
+      return { runKeys, route };
     },
-    credits: () => estimateTaskCredits(body.model, estimateInput, body.route),
+    credits: ({ runKeys, route }) => creditsToHold(runKeys, projectId, user.id, () => estimateTaskCredits(body.model, estimateInput, route)),
   });
 
   let task: Awaited<ReturnType<typeof taskService.create>>;
   let job: Awaited<ReturnType<ReturnType<typeof tasksQueue>["add"]>>;
+  let rows: OpenedTaskRow[] = [];
   try {
     // #89: storage gate, the other soft pre-check. AFTER credits, because
     // refusing for storage tells the studio's admin about it — and a request
@@ -326,7 +334,7 @@ canvas.post(
     await assertStorageAllowance(projectId, "generate");
 
     // The run is held, priced and served on one route: the task row and the job both carry the one the estimate used.
-    const runParams = body.route === undefined ? body.params : { ...body.params, route: body.route };
+    const runParams = route === undefined ? body.params : { ...body.params, route };
     task = await admitGeneration(
       user.id,
       projectId,
@@ -337,6 +345,7 @@ canvas.post(
       body.model,
       body.source,
       taskId,
+      keys === null ? undefined : taskKeyRows(keys),
     );
 
     // A node carries several tasks at once (#186), so an overwrite claims
@@ -358,7 +367,7 @@ canvas.post(
     // bill the user for a result nothing can deliver. An append-mode run names
     // no node: its result lands on one the browser creates, so there is no
     // corner to count in yet.
-    await openGenerationTasks({
+    rows = await openGenerationTasks({
       projectId,
       spaceId,
       nodeIds: targetNodeId ? [targetNodeId] : [],
@@ -393,9 +402,9 @@ canvas.post(
       defaultJobOpts(),
     );
   } catch (err) {
-    await creditHoldService.releaseHold(taskId).catch((releaseErr: unknown) =>
-      logger.error({ err: releaseErr, taskId, projectId }, "credit_hold_release_failed"),
-    );
+    // The hold, the task row and any node row opened end here together, as
+    // every other rowed entry ends them (inner#1968, design 3.10 L5).
+    await settleUnqueuedRun(taskId, projectId, "internal", () => failOpenedTasks(projectId, spaceId, rows, "internal"), "canvas_task");
     throw err;
   }
 
@@ -494,8 +503,10 @@ async function startReading(
 
   // Cross-tenant guard — see /canvas/tasks rationale.
   await projectService.assertAccess(body.project_id, userId, "editor");
+  // inner#1953: a reading runs on the OpenRouter key of whoever pays for the Studio when there is one, settled here.
+  const keys = await resolveKeys({ projectId: body.project_id }, { kind: "llm" });
   // A deployment with no understanding upstream refuses before the row opens, saying what it is missing.
-  assertLlmServable(model, "understand");
+  assertLlmServable(model, "understand", undefined, accountKeys(keys));
 
   const params: Record<string, unknown> = {
     source_type: body.source_type,
@@ -509,31 +520,40 @@ async function startReading(
     user_locale: body.user_locale ?? body.reader_locale,
     // Under the pre-#1378 name too, for a worker of the previous release
     // still running while a deploy rolls out. Carries the old name until
-    // #1387 removes it, in the release that also runs the rename migration
+    // inner#2130 removes it, in the release that also runs the rename migration
     // again.
     reader_locale: body.user_locale ?? body.reader_locale,
     ...reading,
   };
 
+  const taskId = randomUUID();
   // Understand tasks transcribe / analyze a media URL into a result node;
   // they always produce a new node ('append'), no overwrite semantics.
-  const task = await admitGeneration(
+  // Its estimate is held before its task row is written, so a refusal by
+  // credits or a spend limit leaves nothing on the node (inner#1968).
+  const task = await holdRowedRun({
+    taskId,
+    projectId: body.project_id,
     userId,
-    body.project_id,
-    body.space_id,
-    "understand",
-    "append",
-    params,
-    model,
-    // The column every lane names itself in. Left unsaid it falls to the
-    // column's own default, which predates this vocabulary — these rows
-    // would then be the only ones it cannot account for.
-    "understand",
-  );
+    // What the payer's own key pays for is not held (inner#1953).
+    credits: () => (keys.keyId === null ? estimateTaskCredits(model, { params }) : Promise.resolve(null)),
+    create: () => admitGeneration(
+      userId,
+      body.project_id,
+      body.space_id,
+      "understand",
+      "append",
+      params,
+      model,
+      // The column every lane names itself in. Left unsaid it falls to the
+      // column's own default, which predates this vocabulary — these rows
+      // would then be the only ones it cannot account for.
+      "understand",
+      taskId,
+      { keyId: null, llmKeyId: keys.keyId },
+    ),
+  });
 
-  // The node this run writes to is already on the canvas — the browser built
-  // it before the request went out — so its row opens before the credit
-  // gate, and a refusal is said where the node can show it.
   const status = await startRowedRun({
     taskId: task.id,
     projectId: body.project_id,
@@ -542,7 +562,6 @@ async function startReading(
     userId,
     action,
     label: model,
-    credits: () => estimateTaskCredits(model, { params }),
     enqueue: () =>
       tasksQueue().add(
         "execute-task",
@@ -683,15 +702,15 @@ canvas.get(
 );
 
 /**
- * `GET /canvas/nodes/:nodeId/tasks` — the rows behind a node's four counts.
+ * `GET /canvas/nodes/:nodeId/tasks` — the rows behind a node's task counts.
  *
- * The canvas document carries four numbers (#186 design §3.3); the detail
+ * The canvas document carries only the counts (#186 design §3.3); the detail
  * comes from here, and only when the user opens the panel. Same cross-tenant
  * guard as the history endpoint above: the rows name who started each task
  * and why one failed.
  *
  * Opening the list also republishes the node's counts (design §4.6.7). The
- * four numbers on the node and the rows in this table are not kept in lock
+ * counts on the node and the rows in this table are not kept in lock
  * step — a dropped `node-task:counts` leaves the node showing a number the
  * table no longer holds, and a node that still reads as running cannot be
  * deleted. This is the way back: the user who noticed asks for the truth,
@@ -803,6 +822,47 @@ canvas.delete(
     );
 
     return c.json({ data: result });
+  },
+);
+
+/**
+ * `POST /canvas/tasks/:taskId/cancel` — cancel a task that waits for a free
+ * running slot and has not started (inner#1968, design 3.9). The id is the
+ * task's, or that of one of its rows in a node or 3D task list.
+ *
+ * Who may cancel is who may clear the task's row: a project editor, the
+ * project read from the task row. The task and its credit hold end in one
+ * commit under its person's running-slot lock; its rows on the
+ * canvas end failed with the reason `cancelled`, and their counts go out.
+ * @param c - Hono context; the task id in the path.
+ * @returns `{ data: { cancelled: true, counts } }`; `counts` is the node's whose row was named, null when the task's
+ *   own id was named or for a 3D Space's own row.
+ * @throws {NotFoundError} When there is no such task in a project.
+ * @throws {AppError} 403 when the caller may not write that project.
+ * @throws {ConflictError} When the task has started or ended already.
+ */
+canvas.post(
+  "/tasks/:taskId/cancel",
+  validate("param", z.object({ taskId: z.string().uuid() })),
+  async (c) => {
+    const user = c.get("user");
+    const { taskId: named } = c.req.valid("param");
+    // The task lists name their rows, so a row of the node task list stands
+    // for the task it runs as (inner#1968).
+    const direct = await taskService.getByIdInternal(named);
+    const namedRow = direct === null ? await nodeTaskService.findById(named) : null;
+    const rowTaskId = namedRow?.taskId ?? null;
+    const task = direct ?? (rowTaskId === null ? null : await taskService.getByIdInternal(rowTaskId));
+    if (task === null || task.projectId === null) throw new NotFoundError(t("server.error.not_found"));
+    const taskId = task.id;
+    await projectService.assertAccess(task.projectId, user.id, "editor");
+    const result = await runningSlotService.cancelQueued(taskId);
+    for (const err of result.publishFailures) logger.error({ err, taskId }, "running_slot_publish_failed");
+    if (!result.cancelled) throw new ConflictError(t("canvas.task.alreadyStarted"));
+    logger.info({ taskId, projectId: task.projectId, userId: user.id }, "queued_task_cancelled");
+    // One run can fill several nodes; the list that asked shows the named row's node.
+    const nodeId = namedRow?.nodeId ?? null;
+    return c.json({ data: { cancelled: true, counts: nodeId === null ? null : (result.counts.get(nodeId) ?? null) } });
   },
 );
 

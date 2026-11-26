@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * A run whose upstream work is still going when a pickup ends (inner#888
@@ -30,7 +30,7 @@ const h = vi.hoisted(() => {
     ContainerJobFailed,
     warn: vi.fn(),
     runContainerJob: vi.fn(),
-    launchSpecFor: vi.fn(),
+    runModelTask: vi.fn(),
     taskDeadline: vi.fn(),
     markFailed: vi.fn(),
     moveToDelayed: vi.fn(),
@@ -54,13 +54,7 @@ vi.mock("@worker/handlers/container/run-container-job.js", () => ({
   ContainerJobFailed: h.ContainerJobFailed,
   runContainerJob: h.runContainerJob,
 }));
-vi.mock("@worker/handlers/model-task.js", () => ({ launchSpecFor: h.launchSpecFor }));
-// A model run is an ai_ instance (#1532 design 4.7): created on its first pickup, which then sleeps to its final check.
-vi.mock("@worker/handlers/aigc/ai-instance.js", () => ({
-  createAiInstance: vi.fn(async () => undefined),
-  readAiInstance: vi.fn(),
-  terminateAiInstance: vi.fn(),
-}));
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
 vi.mock("@worker/services/project-media.service.js", () => ({
   resolveRegisteredProjectMedia: h.resolveRegisteredProjectMedia,
 }));
@@ -79,7 +73,7 @@ vi.mock("@breatic/core", () => ({
   trackServerEvent: vi.fn(),
   projectsRepo: { findOwnerStudioId: vi.fn(async () => undefined) },
   getStreamRedis: vi.fn(() => ({})),
-  getWorkerConfig: vi.fn(() => ({ poll_interval: 3_000 })),
+  getWorkerConfig: vi.fn(() => ({})),
   getNodeTaskConfig: vi.fn(() => ({ default_budget_ms: 7_200_000, final_check_lead_ms: 60_000 })),
   getAgentConfig: vi.fn(() => ({})),
   projectActivitiesRepo: {
@@ -109,9 +103,7 @@ vi.mock("@breatic/domain", async () => ({
     recordProviderResult: vi.fn(),
     markCompletedAndBill: h.markCompletedAndBill,
   },
-  taskRepo: { recordCallbackMode: vi.fn(async () => undefined) },
-  openAigcOutputs: vi.fn(async () => [{ storageKey: "image/out.png", contentType: "image/png" }]),
-  modelCatalog: { getModelCatalog: () => ({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
+  taskRepo: { clearSending: vi.fn() },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: {},
@@ -138,9 +130,8 @@ vi.mock("@breatic/domain", async () => ({
 
 import { DelayedError, type Job } from "bullmq";
 
-import { LongMediaBatchFailureError, openAigcOutputs, taskRepo, UnderstandRefused } from "@breatic/domain";
+import { LongMediaBatchFailureError, UnderstandRefused } from "@breatic/domain";
 import { DeadlinePassed } from "@breatic/shared";
-import { createAiInstance } from "@worker/handlers/aigc/ai-instance.js";
 import { runTask } from "@worker/handlers/dispatch.js";
 
 const DEADLINE = 1_800_000_000_000;
@@ -192,10 +183,13 @@ beforeEach(() => {
   vi.restoreAllMocks();
   h.markFailed.mockResolvedValue(true);
   h.slotFull.value = false;
+  // A task these pickups come back to is already running: the running-task gate is behind it.
   h.getByIdInternal.mockResolvedValue({
+    status: "running",
     createdAt: CREATED,
     billedAt: null,
     providerResultUrl: null,
+    providerTaskId: null,
   });
   h.markRunning.mockResolvedValue(new Date());
   h.taskDeadline.mockResolvedValue(DEADLINE);
@@ -211,7 +205,7 @@ beforeEach(() => {
     sizeBytes: 10,
   }));
   h.runContainerJob.mockRejectedValue(new h.StillRunning(DEADLINE - 60_000));
-  h.launchSpecFor.mockResolvedValue({ spec: {}, sealedKeys: "sealed" });
+  h.runModelTask.mockRejectedValue(new h.StillRunning(DEADLINE - 60_000));
 });
 
 describe("a container job still running when a pickup ends", () => {
@@ -237,7 +231,7 @@ describe("a container job still running when a pickup ends", () => {
   // A run picked up many times is one run: its duration starts at the first pickup.
   it("records the duration from the start markRunning keeps, not from the last pickup", async () => {
     h.markRunning.mockResolvedValue(new Date(Date.now() - 600_000));
-    h.getByIdInternal.mockResolvedValue({ status: "running", startedAt: new Date(), billedAt: null, providerResultUrl: null });
+    h.getByIdInternal.mockResolvedValue({ status: "running", startedAt: new Date(), billedAt: null, providerResultUrl: null, providerTaskId: null });
     h.runContainerJob.mockResolvedValue([{ outputs: [{ url: "https://cdn/out.mp4" }], cost: 0 }, 1]);
 
     await runTask(containerJob(), "lock-token").catch(() => undefined);
@@ -255,11 +249,15 @@ describe("an upstream prediction still running when a pickup ends", () => {
     expect(h.markFailed).not.toHaveBeenCalled();
   });
 
+  // The deadline counts from the start the row keeps, not from its creation:
+  // time spent waiting for a running slot does not count (inner#1968 design 3.9).
   it("hands the task's deadline to the steps of a canvas generation", async () => {
+    const started = new Date(CREATED.getTime() + 60_000);
+    h.markRunning.mockResolvedValueOnce(started);
     await runTask(jobOf({}), "lock-token").catch(() => undefined);
 
-    expect(h.taskDeadline).toHaveBeenCalledWith("task-1", CREATED);
-    expect(h.launchSpecFor.mock.calls[0]![0]).toMatchObject({ taskId: "task-1", deadlineAt: DEADLINE });
+    expect(h.taskDeadline).toHaveBeenCalledWith("task-1", started);
+    expect(h.runModelTask.mock.calls[0]![0]).toMatchObject({ taskId: "task-1", deadlineAt: DEADLINE });
   });
 
   it("hands the task's deadline to a container job", async () => {
@@ -289,24 +287,7 @@ describe("an upstream prediction still running when a pickup ends", () => {
       () => undefined,
     );
 
-    expect(h.launchSpecFor.mock.calls[0]![0]).toMatchObject({ taskId: "task-1", deadlineAt: DEADLINE });
-  });
-
-  // The instance is running by now: only a later pickup, which concludes it
-  // expired, terminates it (#1532).
-  it("puts a generation back on the queue when the deadline arrives after its instance started", async () => {
-    vi.spyOn(Date, "now").mockReturnValue(DEADLINE - 120_000);
-    vi.mocked(createAiInstance).mockImplementationOnce(async () => {
-      vi.spyOn(Date, "now").mockReturnValue(DEADLINE);
-    });
-
-    await expect(runTask(jobOf({}, 0), "lock-token")).rejects.toBeInstanceOf(DelayedError);
-
-    expect(vi.mocked(createAiInstance)).toHaveBeenCalledOnce();
-    expect(h.moveToDelayed).toHaveBeenCalledOnce();
-    expect(h.markFailed).not.toHaveBeenCalled();
-    expect(h.settleTaskForNode).not.toHaveBeenCalled();
-    vi.restoreAllMocks();
+    expect(h.runModelTask.mock.calls[0]![0]).toMatchObject({ taskId: "task-1", deadlineAt: DEADLINE });
   });
 
   it("puts a container job back on the queue past the task deadline: the container judges its own, with a grace", async () => {
@@ -321,7 +302,7 @@ describe("an upstream prediction still running when a pickup ends", () => {
 
     await runTask(jobOf({}, 2), "lock-token").catch(() => undefined);
 
-    expect(h.launchSpecFor).not.toHaveBeenCalled();
+    expect(h.runModelTask).not.toHaveBeenCalled();
     expect(h.moveToDelayed).not.toHaveBeenCalled();
     expect(h.markFailed).toHaveBeenCalled();
   });
@@ -329,7 +310,7 @@ describe("an upstream prediction still running when a pickup ends", () => {
 
 describe("a run past its two-hour deadline", () => {
   beforeEach(() => {
-    h.launchSpecFor.mockRejectedValue(new DeadlinePassed());
+    h.runModelTask.mockRejectedValue(new DeadlinePassed());
   });
 
   it("settles on the first attempt that finds it, with attempts still left", async () => {
@@ -363,7 +344,7 @@ describe("a run past its two-hour deadline", () => {
   // failure that ends it there is whatever the cut call threw. The ending is
   // the deadline's all the same.
   it("settles a failure that arrives once the deadline has come as expired", async () => {
-    h.launchSpecFor.mockImplementation(async () => {
+    h.runModelTask.mockImplementation(async () => {
       vi.spyOn(Date, "now").mockReturnValue(DEADLINE);
       throw new Error("http request to https://vendor/ was cancelled by its caller");
     });
@@ -397,7 +378,7 @@ describe("a run past its two-hour deadline", () => {
   });
 
   it("settles any other failure as failed", async () => {
-    h.launchSpecFor.mockRejectedValue(new Error("boom"));
+    h.runModelTask.mockRejectedValue(new Error("boom"));
 
     await runTask(jobOf({}, 2), "lock-token").catch(() => undefined);
 
@@ -424,18 +405,6 @@ describe("work still going at the two-hour deadline", () => {
       expect.any(String),
       expect.objectContaining({ taskId: "task-1", outcome: "expired" }),
     );
-  });
-
-  // An instance started here would run and spend on, since nothing terminates
-  // one the task never recorded a conclusion for (#1532).
-  it("settles a generation first picked up past its deadline without opening grants or starting an instance", async () => {
-    const result = await runTask(jobOf({}, 0), "lock-token");
-
-    expect(result).toMatchObject({ failed: true, reason: "expired" });
-    expect(vi.mocked(openAigcOutputs)).not.toHaveBeenCalled();
-    expect(vi.mocked(taskRepo.recordCallbackMode)).not.toHaveBeenCalled();
-    expect(h.launchSpecFor).not.toHaveBeenCalled();
-    expect(vi.mocked(createAiInstance)).not.toHaveBeenCalled();
   });
 
   it("settles a reading picked up past its deadline as expired, without reading the media", async () => {
@@ -594,8 +563,8 @@ describe("the retry log lines", () => {
     expect(h.warn).not.toHaveBeenCalledWith(expect.anything(), "provider_reinvoked_on_retry_potential_duplicate_cost");
   });
 
-  // A model run's instance is keyed by its task (#1532 design 4.6): a retry meets the same instance instead of
-  // starting the run again, so it raises no duplicate-cost warning.
+  // A model run's sends are guarded by its ticket and its sending mark: a retry asks about what an upstream took
+  // instead of sending it again, so it raises no duplicate-cost warning.
   it("raises no duplicate-cost warning on a generation's retry", async () => {
     await runTask(retried(), "lock-token").catch(() => undefined);
 
@@ -606,6 +575,6 @@ describe("the retry log lines", () => {
   it("runs a 3D generation as a three_d model run", async () => {
     await runTask(jobOf({ taskType: "three_d", model: "tripo-h3.1-t23d" }, 1), "lock-token").catch(() => undefined);
 
-    expect(h.launchSpecFor.mock.calls[0]![0]).toMatchObject({ modality: "three_d", model: "tripo-h3.1-t23d", outputCount: 1 });
+    expect(h.runModelTask.mock.calls[0]![0]).toMatchObject({ modality: "three_d", model: "tripo-h3.1-t23d", outputCount: 1 });
   });
 });

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Three projects: two split by which runtime a test needs, and the page
@@ -126,7 +126,9 @@ const node = defineConfig({
   test: {
     name: "node",
     include: [NODE_TESTS],
-    // Node's own clock decides these, so the default 5s is head-room enough.
+    // CI runs these beside the other packages' suites, as it does the workers
+    // project above.
+    testTimeout: 30_000,
   },
   resolve: { alias },
 });

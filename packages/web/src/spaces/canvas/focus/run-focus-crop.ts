@@ -1,28 +1,25 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Focus-crop orchestration (#1782, breatic#1532 design 4.6a): a confirmed
- * marquee becomes a standalone uploaded asset that the backend appends to the
- * panel node's `focusImages`.
+ * Focus-crop orchestration (#1782, #1580): a confirmed marquee becomes a
+ * standalone uploaded asset in the panel node's `focusImages`.
  *
  * Pipeline: export the crop (offscreen canvas, natural pixels) → wrap the
  * blob as a PNG File named from the source-node snapshot → run it through
- * the standard media-upload pipeline, its ticket naming the pool the crop
- * lands in (hash → ticket dedup → parts to the ingest Worker → finish). The
- * page writes nothing into Yjs: once the upload registers, collab appends
- * the crop, whether or not this page is still open. The caller hears when the
- * bytes are handed over and when the upload is stored, and a failure at
- * either stage through `onFailure`.
+ * the standard media-upload pipeline (hash → ticket dedup → parts to the
+ * ingest Worker), the ticket naming the image the crop becomes. Once the
+ * bytes are registered, collab adds that image to the node's pool; the page
+ * writes nothing. The pending rail entry, under the same id, is the caller's
+ * local state: it goes once the bytes are sent (the node's `focusUploads`,
+ * written by collab, shows the crop from then until it lands), or through
+ * `onFailure`.
  */
-
-import type { FocusImage } from '@breatic/shared';
 
 import {
   isUploadFailureReason,
   type UploadFailureReason,
 } from '@web/data/upload/media-upload';
-import type { FocusTicket } from '@web/data/upload/ingest-upload';
 import type { CropRect } from '@web/lib/crop-math';
 import type { CropSource } from '@web/spaces/canvas/focus/crop-export';
 import { uploadFailureMessageKey } from '@web/spaces/canvas/upload-failure';
@@ -32,16 +29,12 @@ export interface FocusCropDeps {
   /** Export the natural-pixel crop of the source as a PNG blob. */
   exportCrop: (source: CropSource, crop: CropRect) => Promise<Blob>;
   /**
-   * Upload the file with its ticket naming where the crop lands, telling
-   * `onHandedOver` once its bytes are handed over and the server told, and
-   * resolve the stored address (throws on failure). A crop the studio already
-   * holds resolves with nothing handed over.
+   * Upload the file as the named focus image, resolving once the upload ended
+   * well (throws on failure) — production binds the standard media upload
+   * with the panel node's Space and node. `onSent` is called once the bytes are
+   * sent and only the server's registration is left.
    */
-  uploadFile: (file: File, focus: FocusTicket, onHandedOver: () => void) => Promise<string>;
-  /** The bytes are handed over: the backend lands the crop from here on. */
-  onHandedOver: () => void;
-  /** The upload is stored; the crop as the backend writes it into the pool. */
-  onStored: (image: FocusImage) => void;
+  uploadFile: (file: File, projectId: string, focusImage: FocusCropImage, onSent: () => void) => Promise<unknown>;
   /**
    * Failure sink, discriminated by stage (for the toast wording). Two of these
    * are not retryable and must not share the retryable wording: `hash` means
@@ -51,12 +44,20 @@ export interface FocusCropDeps {
    * verdict out rather than folding everything but `hash` into `upload`.
    */
   onFailure: (stage: 'export' | UploadFailureReason) => void;
-  /** Id factory (uuid v4 in production; fixed in tests). */
-  makeId: () => string;
+}
+
+/** The image a crop becomes, as its upload names it; its address comes from the registered asset. */
+export interface FocusCropImage {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
 }
 
 /** What one confirmed marquee carries into the pipeline. */
 export interface FocusCropParams {
+  /** The crop's id: its pending entry's, and the image's once it lands. */
+  id: string;
   /** The source node's asset URL (the content being cropped). */
   sourceUrl: string;
   /** The source node's display name, snapshotted at crop time. */
@@ -74,8 +75,6 @@ export interface FocusCropParams {
   crop: CropRect;
   /** Owning project (authorizes the ticket). */
   projectId: string;
-  /** The generate panel's node, whose reference pool the crop lands in. */
-  nodeId: string;
 }
 
 /**
@@ -93,45 +92,51 @@ export function focusCropFilename(sourceName: string): string {
 }
 
 /**
- * Run one confirmed focus crop end to end. Never throws — both failure
- * stages route through `deps.onFailure` so the caller clears its pending
- * entry and toasts.
- * @param params - The confirmed crop (source URL / name, natural rect, project, panel node).
- * @param deps - Injected export / upload / outcome sinks.
+ * Run one confirmed focus crop. The returned promise settles once the browser's
+ * half is over: the bytes are sent, a dedup hit answered, or it failed. Collab
+ * adds the image, so the page may leave from then on (the Space's leave guard
+ * waits on this). The wait for the upload's ending goes on and reports a
+ * failure through `deps.onFailure`. Never throws.
+ * @param params - The confirmed crop (id, source URL / name, natural rect, project).
+ * @param deps - Injected export / upload / failure sinks.
+ * @returns Once the browser's half is over.
  */
-export async function runFocusCrop(
+export function runFocusCrop(
   params: FocusCropParams,
   deps: FocusCropDeps,
 ): Promise<void> {
-  let blob: Blob;
-  try {
-    blob = await deps.exportCrop(
-      { url: params.sourceUrl, timeSeconds: params.sourceTimeSeconds },
-      params.crop,
-    );
-  } catch {
-    deps.onFailure('export');
-    return;
-  }
-  const focus: FocusTicket = {
-    nodeId: params.nodeId,
-    id: deps.makeId(),
-    name: params.sourceName,
-    width: params.crop.width,
-    height: params.crop.height,
-  };
-  try {
-    const file = new File([blob], focusCropFilename(params.sourceName), {
-      type: 'image/png',
-    });
-    const url = await deps.uploadFile(file, focus, deps.onHandedOver);
-    deps.onStored({ id: focus.id, url, name: focus.name, width: focus.width, height: focus.height });
-  } catch (err) {
-    // The upload pipeline tags every refusal it can tell apart, so the caller
-    // can offer the right remedy. Anything it did not tag is transient.
-    const tagged = err instanceof Error ? err.message : '';
-    deps.onFailure(isUploadFailureReason(tagged) ? tagged : 'upload');
-  }
+  return new Promise((sent) => {
+    void (async (): Promise<void> => {
+      let blob: Blob;
+      try {
+        blob = await deps.exportCrop(
+          { url: params.sourceUrl, timeSeconds: params.sourceTimeSeconds },
+          params.crop,
+        );
+      } catch {
+        deps.onFailure('export');
+        sent();
+        return;
+      }
+      try {
+        const file = new File([blob], focusCropFilename(params.sourceName), {
+          type: 'image/png',
+        });
+        await deps.uploadFile(file, params.projectId, {
+          id: params.id,
+          name: params.sourceName,
+          width: params.crop.width,
+          height: params.crop.height,
+        }, () => sent());
+      } catch (err) {
+        // The upload pipeline tags every refusal it can tell apart, so the caller
+        // can offer the right remedy. Anything it did not tag is transient.
+        const tagged = err instanceof Error ? err.message : '';
+        deps.onFailure(isUploadFailureReason(tagged) ? tagged : 'upload');
+      }
+      sent();
+    })();
+  });
 }
 
 /**

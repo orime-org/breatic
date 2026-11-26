@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Worker YAML configuration loader.
@@ -14,7 +14,7 @@ import { parse } from "yaml";
 import { z } from "zod";
 import { MONOREPO_ROOT } from "@core/config/env.js";
 
-const workerConfigSchema = z.object({
+export const workerConfigSchema = z.object({
   /** Jobs one worker process runs at once: per queue, with a default for the rest. */
   concurrency: z
     .object({
@@ -50,6 +50,16 @@ const workerConfigSchema = z.object({
   completion_retention_ms: z.number().int().positive().default(7 * 24 * 3_600_000),
   /** How long the ingest Worker keeps an Agent read request's result after it ends. */
   request_retention_ms: z.number().int().positive().default(3_600_000),
+  /** A waiting task not judged by the running-task gate for this long no longer holds its place in line (inner#1968). */
+  slot_wait_stale_ms: z.number().int().positive().default(120_000),
+  /** The longest a task waiting for a running-task slot is put off before it is judged again. */
+  slot_wait_max_delay_ms: z.number().int().positive().default(30_000),
+  /** How often the sweep runs that ends as failed the stale slot waiters whose job will not pick them up again. */
+  slot_wait_sweep_interval_ms: z.number().int().positive().default(60_000),
+  /** How many stale waiters one round of that sweep looks at. */
+  slot_wait_sweep_batch_size: z.number().int().positive().default(200),
+  /** How long a pickup tries for the person's running-task gate lock before going back to the queue. */
+  slot_lock_wait_ms: z.number().int().nonnegative().default(200),
   /** The sweep that settles charge requests still pending (inner#1617). */
   credit_charge_sweep: z
     .object({
@@ -59,7 +69,20 @@ const workerConfigSchema = z.object({
     })
     .strict()
     .prefault({}),
-});
+  /** The sweep that tells pages what came due (#1580): notifications, holds, Project transfers, 3D rows. */
+  deadline_sweep: z
+    .object({
+      interval_ms: z.number().int().positive().default(30_000),
+    })
+    .strict()
+    .prefault({}),
+}).refine(
+  // A waiter is judged at most every slot_wait_max_delay_ms and its check time
+  // is rewritten only once older than a third of slot_wait_stale_ms; past this
+  // a waiter still in line reads as stale and later tasks start ahead of it.
+  (config) => config.slot_wait_max_delay_ms + config.slot_wait_stale_ms / 3 < config.slot_wait_stale_ms,
+  { message: "slot_wait_max_delay_ms plus a third of slot_wait_stale_ms must stay below slot_wait_stale_ms", path: ["slot_wait_max_delay_ms"] },
+);
 
 /** Validated worker configuration type. */
 export type WorkerConfig = z.infer<typeof workerConfigSchema>;

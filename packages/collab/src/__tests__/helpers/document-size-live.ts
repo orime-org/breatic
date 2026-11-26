@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Live-instance helpers for the document size cap integration suites
@@ -377,7 +377,7 @@ export type Instance = Awaited<ReturnType<typeof createCollabServer>>;
  * @returns The instance.
  */
 export async function startInstance(create: typeof createCollabServer, redisUrl: string, redisKeyPrefix: string = `document-size-${randomUUID()}`): Promise<Instance> {
-  const instance = await create({ port: 0, collabRedisUrl: redisUrl, redisKeyPrefix, shutdownDeadline: () => undefined });
+  const instance = await create({ port: 0, address: "127.0.0.1", collabRedisUrl: redisUrl, redisKeyPrefix, shutdownDeadline: () => undefined });
   await instance.server.listen();
   return instance;
 }

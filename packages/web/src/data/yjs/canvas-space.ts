@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
 import { withDestroyListenerCleanup } from '@web/data/yjs/undo-manager-cleanup';
@@ -13,9 +13,9 @@ import type {
 import {
   AUDIO_GENERATION_MODES,
   CANVAS_NODES_KEY,
-  validFocusImages,
   GENERATION_NODE_MODES,
   canGenerate,
+  validFocusImages,
 } from '@breatic/shared';
 
 import { docName, getDoc } from '@web/data/yjs/manager';
@@ -625,10 +625,9 @@ export function useCanvasSpace(
  * undoing the creation takes the container along instead of orphaning it.
  *
  * `focusImages` — a `Y.Array` CRDT sequence on EVERY node (concurrent-add
- * safe), seeded from a provided wire value else empty; collab appends a
- * registered crop (shared `appendFocusImage`) and the ✕ removes one
- * ({@link removeNodeFocusImage}); `toJSON()` serializes both encodings
- * identically.
+ * safe: collab adds a registered crop with `appendFocusImageCore`, #1580),
+ * seeded from a provided wire value else empty; the page only removes from it,
+ * and `toJSON()` serializes both encodings identically.
  *
  * `body` — a text node's shared fragment, what its editor binds to (#1774).
  * Seeded non-empty, because the editor's schema wants at least one block.

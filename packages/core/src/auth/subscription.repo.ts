@@ -1,30 +1,37 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * The `subscriptions` table's one home (task #106, design §5.2).
  *
- * In core rather than in server, although only server talks to Stripe: the
+ * In core rather than in server, although only server writes it: the
  * ceilings a tier carries are read here (`membership.repo.ts`), and a stored
  * subscription whose paid period ran out long ago says the tier on the account
  * is stale. That check has to reach the rows, and collab reaches the ceilings.
  *
- * Writing is one action, not several. A webhook, a redelivery of that same
- * webhook, an event that arrived out of order, and Stripe's answer to one of
- * our own calls all say the same thing — here is what
- * this subscription looks like now — so they all take the same path and it
- * converges on one row per Stripe subscription.
+ * Writing is one action, not several. Every delivery of the billing
+ * service's subscription facts, a redelivery or one that arrived out of
+ * order included, says the same thing — here is what this subscription looks
+ * like now — so they all take the same path and it converges on one row per
+ * Stripe subscription.
  */
 
-import { and, desc, eq, inArray, isNotNull, isNull, lte, sql, type SQL } from "drizzle-orm";
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { and, desc, eq, isNull, lte, sql, type SQL } from "drizzle-orm";
+import type { AnyPgColumn, PgDatabase } from "drizzle-orm/pg-core";
+import type { PostgresJsQueryResultHKT } from "drizzle-orm/postgres-js";
 import type { BillingPeriod, MembershipTier } from "@breatic/shared";
-import { db, type DbTx } from "@core/db/client.js";
+import type { DbTx } from "@core/db/client.js";
 import { subscriptions } from "@core/db/schema.js";
 import type {
   StripeSubscriptionStatus,
   SubscriptionRecord,
 } from "@core/auth/subscription-state.js";
+
+/**
+ * The database a caller reads and writes subscriptions through: the product
+ * hands its projection's client or transaction, the private service its own.
+ */
+export type SubscriptionConn = PgDatabase<PostgresJsQueryResultHKT, Record<string, unknown>>;
 
 /** One stored subscription, whole. */
 export interface StoredSubscription extends SubscriptionRecord {
@@ -148,15 +155,15 @@ function toStored(row: SubscriptionRow): StoredSubscription {
  * than a rule anybody depends on: `subscriptionSituation` chooses among live
  * rows by its own total order (paid before unpaid, then tier, then period,
  * then id) precisely so that no reading rests on the order rows arrive in.
+ * @param conn - The database to read, or a transaction on it.
  * @param userId - The account to read.
- * @param tx - Transaction handle, when the caller is inside one.
  * @returns Its subscriptions, newest first; empty when it has never had one.
  */
 export async function listSubscriptions(
+  conn: SubscriptionConn,
   userId: string,
-  tx?: DbTx,
 ): Promise<StoredSubscription[]> {
-  const rows = await (tx ?? db)
+  const rows = await conn
     .select()
     .from(subscriptions)
     .where(
@@ -174,21 +181,21 @@ export async function listSubscriptions(
 /**
  * Writes what Stripe currently says about one subscription.
  *
- * Keyed on the Stripe id, so every path that learns the current state — the
- * webhook, a redelivery of it, an out-of-order event, our own calls —
- * converges on the same row rather than adding one.
+ * Keyed on the Stripe id, so every delivery of the current state — a
+ * redelivery or an out-of-order one included — converges on the same row
+ * rather than adding one.
  *
  * Every field is overwritten, including the ones being cleared. Leaving a
  * stale `payable_invoice_url` behind would put "finish paying" in front of
  * somebody who is already up to date.
+ * @param conn - The database to write, or a transaction on it.
  * @param write - What Stripe says about the subscription now.
- * @param tx - Transaction handle, when the caller is inside one.
  * @returns The stored subscription after the write.
  * @throws {Error} if the write left no row, which the database cannot do here.
  */
 export async function upsertSubscription(
+  conn: SubscriptionConn,
   write: SubscriptionWrite,
-  tx?: DbTx,
 ): Promise<StoredSubscription> {
   const values = {
     userId: write.userId,
@@ -206,14 +213,14 @@ export async function upsertSubscription(
     observedAt: write.observedAt,
   };
 
-  const rows = await insertOrUpdate(values, tx);
+  const rows = await insertOrUpdate(conn, values);
   if (rows[0]) return toStored(rows[0]);
 
   // No row came back because the stored one was taken from a newer view of
   // Stripe than this one, so the write was skipped. That is an ordinary
   // outcome, not a failure — and the caller still wants to know what the
   // subscription looks like, which is the row that won.
-  const current = await readOne(write.stripeSubscriptionId, tx);
+  const current = await readOne(conn, write.stripeSubscriptionId);
   if (!current) {
     // Not reachable: something is there, or the insert would have happened.
     throw new Error(
@@ -224,56 +231,33 @@ export async function upsertSubscription(
 }
 
 /**
- * Stamp a subscription's first activation, once: the write that does it is
- * the one a subscription start is reported for (inner#1442 design §4.8).
- * Called after the snapshot is stored, so the status checked is the one the
- * row holds, not one an out-of-order snapshot carried.
+ * Record when a subscription was first paid for, once: the first non-null
+ * moment sticks (`coalesce`). Runs whether or not the snapshot itself was
+ * stored, since an older snapshot can still be the one that first learns of
+ * the activation (inner#1993 §4.3).
  * @param stripeSubscriptionId - Stripe's id for it.
+ * @param firstActiveAt - When it was first paid for, or null while it never was.
  * @param tx - The transaction the snapshot was stored in.
- * @returns True when this call stamped it.
  */
-export async function markFirstActive(stripeSubscriptionId: string, tx: DbTx): Promise<boolean> {
-  const rows = await tx
+export async function recordFirstActive(stripeSubscriptionId: string, firstActiveAt: Date | null, tx: DbTx): Promise<void> {
+  if (firstActiveAt === null) return;
+  await tx
     .update(subscriptions)
-    .set({ firstActiveAt: new Date() })
-    .where(
-      and(
-        eq(subscriptions.stripeSubscriptionId, stripeSubscriptionId),
-        isNull(subscriptions.firstActiveAt),
-        inArray(subscriptions.status, ["active", "trialing"]),
-      ),
-    )
-    .returning({ id: subscriptions.id });
-  return rows.length > 0;
-}
-
-/**
- * Whether an account has ever paid for a membership: one of its subscriptions
- * reached its first activation. Referral codes bind and discount only before.
- * @param userId - The account.
- * @param tx - The caller's transaction, when the answer must hold under its locks.
- * @returns True once any subscription carries `first_active_at`.
- */
-export async function hasPaidMembership(userId: string, tx?: DbTx): Promise<boolean> {
-  const rows = await (tx ?? db)
-    .select({ id: subscriptions.id })
-    .from(subscriptions)
-    .where(and(eq(subscriptions.userId, userId), isNull(subscriptions.deletedAt), isNotNull(subscriptions.firstActiveAt)))
-    .limit(1);
-  return rows.length > 0;
+    .set({ firstActiveAt })
+    .where(and(eq(subscriptions.stripeSubscriptionId, stripeSubscriptionId), isNull(subscriptions.firstActiveAt)));
 }
 
 /**
  * Reads one subscription by its Stripe id.
+ * @param conn - The database to read, or a transaction on it.
  * @param stripeSubscriptionId - Stripe's id for it.
- * @param tx - Transaction handle, when the caller is inside one.
  * @returns The stored subscription, or null.
  */
 async function readOne(
+  conn: SubscriptionConn,
   stripeSubscriptionId: string,
-  tx: DbTx | undefined,
 ): Promise<StoredSubscription | null> {
-  const rows = await (tx ?? db)
+  const rows = await conn
     .select()
     .from(subscriptions)
     .where(eq(subscriptions.stripeSubscriptionId, stripeSubscriptionId))
@@ -318,14 +302,14 @@ type SubscriptionValues = Required<
  * go from there. Which of two live rows governs the account is decided when
  * they are read (`subscription-state.ts`), where two live rows are a state to
  * describe rather than an error to raise.
+ * @param conn - The database to write, or a transaction on it.
  * @param values - The row to write.
- * @param tx - Transaction handle, when the caller is inside one.
  * @returns The written row in an array of one, or an empty array when a newer
  *   view of this subscription is already stored.
  */
 async function insertOrUpdate(
+  conn: SubscriptionConn,
   values: SubscriptionValues,
-  tx: DbTx | undefined,
 ): Promise<SubscriptionRow[]> {
   // Everything this write carries, minus the two columns that say WHICH row
   // it is. Derived rather than listed a second time: a hand-written set
@@ -336,7 +320,7 @@ async function insertOrUpdate(
   // row went on saying monthly.
   const { userId: _userId, stripeSubscriptionId: _id, ...overwritten } = values;
 
-  return await (tx ?? db)
+  return await conn
     .insert(subscriptions)
     .values(values)
     .onConflictDoUpdate({

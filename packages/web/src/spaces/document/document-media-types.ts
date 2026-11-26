@@ -1,13 +1,15 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * The blocks that show a picture, a video or a sound (inner#1127), named once
  * for every place in the body that treats them apart from text.
  */
 
+import { DOCUMENT_MEDIA_BLOCK_TYPES } from '@breatic/shared';
+
 /** The media block types. */
-export const MEDIA_BLOCK_TYPES = ['image', 'video', 'audio'] as const;
+export const MEDIA_BLOCK_TYPES = DOCUMENT_MEDIA_BLOCK_TYPES;
 
 /** The HTML elements that carry a picture, a video or a sound. */
 export const HTML_MEDIA_ELEMENTS = ['img', 'video', 'audio'] as const;

@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Space document size cap (inner#1790 web spec 21.1, design 5.6, W9; round 7
@@ -29,7 +29,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import type { EditorView } from '@tiptap/pm/view';
 import { Awareness } from 'y-protocols/awareness';
-import { appendFocusImage } from '@breatic/shared/canvas/focus-images';
 import {
   AUDIO_GENERATION_MODES, encodeInitialSpaceContent, documentBodyFragment,
   type CanvasNodeFields, type DocumentProposal, type FocusImage, type NodeType,
@@ -46,6 +45,7 @@ import {
   addEdge, addNode, getLyricsFragment, getPromptFragment, readCanvasGraph,
   removeEdge, removeElements, setNodeName, useCanvasSpace, _resetCanvasUndoCacheForTests,
 } from '@web/data/yjs/canvas-space';
+import { landFocusImage } from '@web/data/yjs/__tests__/helpers/focus-pool';
 import { _resetCollabSocketForTests } from '@web/data/yjs/collab-socket';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
@@ -415,8 +415,7 @@ async function promptBoard(editors: 'prompt' | 'three', withCrop = false): Promi
     if (shot === undefined) throw new Error('no shot');
     holders.push({ nodeId: 'v', fragment: shot });
   }
-  // The crop lands the way collab writes it once its upload registers.
-  if (withCrop) appendFocusImage(doc, 'v', CROP);
+  if (withCrop) landFocusImage(PID, SID, 'v', CROP);
   const refs = holders.map(() => React.createRef<PromptEditorHandle>());
   render(
     <>

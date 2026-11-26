@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Upload-grant repository (#1826, design §2.2 / §3.2) — the anti-spoof
@@ -21,7 +21,8 @@
 
 import { and, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, uploadGrants, type DbTx } from "@breatic/core";
-import type { ConsentSnapshot, StudioAssetEntity } from "@breatic/shared";
+import { focusImageTicketSchema, type ConsentSnapshot, type FocusImageTicket, type StudioAssetEntity } from "@breatic/shared";
+import { z } from "zod";
 
 /**
  * What a grant says its upload is: an asset source, or `"transfer"` for a
@@ -30,14 +31,20 @@ import type { ConsentSnapshot, StudioAssetEntity } from "@breatic/shared";
  */
 export type GrantAssetSource = StudioAssetEntity["source"] | "transfer";
 
+/** The 3D object part a picture upload is for (inner#1693 design 6.3). */
+export interface SceneLookTarget {
+  objectId: string;
+  part: string;
+  /** The part's `map` when the upload started, or null for none. */
+  startMap: string | null;
+}
+
 /**
  * Where an upload's result lands once it registers (breatic#1532 design 4.6a):
- * a focus crop goes into its node's reference pool, written by collab; a cover
- * or an avatar is pointed at by its project or studio, written in the
+ * a cover or an avatar is pointed at by its project or studio, written in the
  * registering transaction. Every other upload lands nowhere beyond its row.
  */
 export type UploadLanding =
-  | { kind: "focus_crop"; nodeId: string; focusId: string; name: string; width: number; height: number }
   | { kind: "project_cover"; projectId: string; userId: string }
   | { kind: "studio_avatar"; studioId: string };
 
@@ -82,8 +89,12 @@ export interface UploadGrant {
   failureReason: string | null;
   /** How long the browser has to start the upload. */
   expiresAt: Date;
-  /** Node these bytes land on. Null for a focus crop, which has no node. */
+  /** Node these bytes land on. Null for an upload with no node: a focus crop, or a Document body block (`documentUploadId`). */
   nodeId: string | null;
+  /** The Document body block these bytes land in, by its `uploadId`. */
+  documentUploadId: string | null;
+  /** The focus image these bytes become, in the pool of the node it names (#1580). */
+  focusImage: GrantFocusImage | null;
   projectId: string | null;
   spaceId: string | null;
   source: string | null;
@@ -98,6 +109,8 @@ export interface UploadGrant {
   assetSource: GrantAssetSource | null;
   /** The generation whose output these bytes are, when they are one. */
   generationTaskId: string | null;
+  /** The 3D object part a picture upload is for, and the picture it held at the start (inner#1693). */
+  sceneLook: SceneLookTarget | null;
   /** The uploading browser's analytics consent when the ticket was issued (inner#1442 §4.4.5). */
   analyticsConsent: ConsentSnapshot | null;
   /** Where the result lands once registered; null for an ordinary upload. */
@@ -119,6 +132,22 @@ export async function scanConsumedMediaGrants(cursor: string | null, limit: numb
   return rows.map(toEntity);
 }
 
+/** A focus crop's target as its grant records it: the canvas Space, and what the ticket named. */
+export type GrantFocusImage = FocusImageTicket & { spaceId: string };
+
+const grantFocusImageSchema = focusImageTicketSchema.extend({ spaceId: z.string().uuid() });
+
+/**
+ * Read the stored focus image; only our ticket writes it, so anything else reads as none.
+ * @param raw - The column value.
+ * @returns The target, or null.
+ */
+function readFocusImage(raw: unknown): GrantFocusImage | null {
+  if (raw === null) return null;
+  const parsed = grantFocusImageSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
+
 /**
  * Map a Drizzle row to an {@link UploadGrant}.
  * @param row - Raw row selected from `upload_grants`.
@@ -137,6 +166,8 @@ function toEntity(row: typeof uploadGrants.$inferSelect): UploadGrant {
     failureReason: row.failureReason,
     expiresAt: row.expiresAt,
     nodeId: row.nodeId,
+    documentUploadId: row.documentUploadId,
+    focusImage: readFocusImage(row.focusImage),
     projectId: row.projectId,
     spaceId: row.spaceId,
     source: row.source,
@@ -147,6 +178,9 @@ function toEntity(row: typeof uploadGrants.$inferSelect): UploadGrant {
     // this column, and it writes what `register` accepts.
     assetSource: row.assetSource as GrantAssetSource | null,
     generationTaskId: row.generationTaskId,
+    sceneLook: row.sceneObjectId !== null && row.scenePart !== null
+      ? { objectId: row.sceneObjectId, part: row.scenePart, startMap: row.sceneStartMap }
+      : null,
     analyticsConsent: row.analyticsConsent,
     // Only our own ticket code writes this column, with the shape above.
     landing: (row.landing ?? null) as UploadLanding | null,
@@ -166,8 +200,10 @@ function toEntity(row: typeof uploadGrants.$inferSelect): UploadGrant {
  * @param input.expiresAt - When the ticket stops being usable.
  * @param input.context - Where these bytes are going and what started them.
  * @param input.context.nodeId - Node the bytes land on, when there is one.
+ * @param input.context.documentUploadId - The Document body block the bytes land in, when there is one.
+ * @param input.context.focusImage - The focus image the bytes become, when they are a focus crop.
  * @param input.context.projectId - Project that node belongs to.
- * @param input.context.spaceId - Canvas space holding that node.
+ * @param input.context.spaceId - The Space holding that node, or the Document holding the block `documentUploadId` names.
  * @param input.context.source - What started this upload.
  * @param input.context.toolName - Mini-tool that produced the bytes, if any.
  * @param input.context.derived - True when the bytes came out of another asset.
@@ -176,6 +212,7 @@ function toEntity(row: typeof uploadGrants.$inferSelect): UploadGrant {
  *   not an ordinary upload.
  * @param input.context.generationTaskId - The generation that produced these
  *   bytes, when one did.
+ * @param input.context.sceneLook - The 3D object part a picture upload is for.
  * @param input.context.landing - Where the result lands once registered.
  * @param input.analyticsConsent - The uploading browser's analytics consent;
  *   absent reads as no consent.
@@ -191,6 +228,8 @@ export async function issueGrant(input: {
   expiresAt: Date;
   context: {
     nodeId?: string | null;
+    documentUploadId?: string | null;
+    focusImage?: GrantFocusImage | null;
     projectId?: string | null;
     spaceId?: string | null;
     source?: string | null;
@@ -199,6 +238,7 @@ export async function issueGrant(input: {
     filename?: string | null;
     assetSource?: GrantAssetSource | null;
     generationTaskId?: string | null;
+    sceneLook?: SceneLookTarget | null;
     landing?: UploadLanding | null;
   };
   analyticsConsent?: ConsentSnapshot;
@@ -212,6 +252,8 @@ export async function issueGrant(input: {
       declaredSize: input.declaredSize,
       expiresAt: input.expiresAt,
       nodeId: input.context.nodeId ?? null,
+      documentUploadId: input.context.documentUploadId ?? null,
+      focusImage: input.context.focusImage ?? null,
       projectId: input.context.projectId ?? null,
       spaceId: input.context.spaceId ?? null,
       source: input.context.source ?? null,
@@ -220,6 +262,9 @@ export async function issueGrant(input: {
       filename: input.context.filename ?? null,
       assetSource: input.context.assetSource ?? null,
       generationTaskId: input.context.generationTaskId ?? null,
+      sceneObjectId: input.context.sceneLook?.objectId ?? null,
+      scenePart: input.context.sceneLook?.part ?? null,
+      sceneStartMap: input.context.sceneLook?.startMap ?? null,
       analyticsConsent: input.analyticsConsent ?? null,
       landing: input.context.landing ?? null,
     })
@@ -237,7 +282,7 @@ export type FinalizeRefusal = "no_grant" | "in_flight" | "already_registered";
  * finish that follows decides off it whether to read the media now (#299).
  */
 export type FinalizeClaim =
-  | { granted: true; assetSource: GrantAssetSource | null }
+  | ({ granted: true; assetSource: GrantAssetSource | null } & Pick<UploadGrant, "projectId" | "spaceId" | "documentUploadId">)
   | { granted: false; reason: FinalizeRefusal };
 
 /**
@@ -288,11 +333,20 @@ export async function claimFinalize(params: {
         ),
       ),
     )
-    .returning({ assetSource: uploadGrants.assetSource });
+    .returning({
+      assetSource: uploadGrants.assetSource,
+      projectId: uploadGrants.projectId,
+      spaceId: uploadGrants.spaceId,
+      documentUploadId: uploadGrants.documentUploadId,
+    });
   if (won.length === 1) {
+    const row = won[0]!;
     return {
       granted: true,
-      assetSource: (won[0]!.assetSource ?? null) as GrantAssetSource | null,
+      assetSource: (row.assetSource ?? null) as GrantAssetSource | null,
+      projectId: row.projectId,
+      spaceId: row.spaceId,
+      documentUploadId: row.documentUploadId,
     };
   }
 

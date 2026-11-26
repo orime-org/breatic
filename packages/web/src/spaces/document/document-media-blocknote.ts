@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * The image, video and audio blocks, as this Space draws them (inner#1127).
@@ -108,6 +108,10 @@ function propsOf(node: PMNode): MediaBlockProps {
     name: typeof attrs['name'] === 'string' ? attrs['name'] : '',
     caption: typeof attrs['caption'] === 'string' ? attrs['caption'] : '',
     uploadId: typeof attrs['uploadId'] === 'string' ? attrs['uploadId'] : '',
+    ...(typeof attrs['uploadHome'] === 'string' && attrs['uploadHome'] !== '' && { uploadHome: attrs['uploadHome'] }),
+    ...(typeof attrs['uploadState'] === 'string' && attrs['uploadState'] !== '' && { uploadState: attrs['uploadState'] }),
+    ...(typeof attrs['uploadFailure'] === 'string' && attrs['uploadFailure'] !== '' && { uploadFailure: attrs['uploadFailure'] }),
+    ...(typeof attrs['uploadRetryable'] === 'boolean' && { uploadRetryable: attrs['uploadRetryable'] }),
     ...(typeof attrs['previewWidth'] === 'number' && { previewWidth: attrs['previewWidth'] }),
     ...(typeof attrs['mediaWidth'] === 'number' && { mediaWidth: attrs['mediaWidth'] }),
     ...(typeof attrs['mediaHeight'] === 'number' && { mediaHeight: attrs['mediaHeight'] }),

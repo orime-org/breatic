@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * A document's snapshots follow its Space through deletion and restore
@@ -36,6 +36,7 @@ beforeAll(async () => {
   // One collab instance wired as production wires it, as the collab suites do.
   server = new Server({
     port: 0,
+    address: "127.0.0.1",
     quiet: true,
     stopOnSignals: false,
     debounce: 50,

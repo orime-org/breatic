@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Project routes — CRUD, duplicate, and membership-aware reads.
@@ -17,8 +17,7 @@
 import { projectVisitRequestSchema, creditAmountFormatQuerySchema } from "@breatic/shared";
 
 import { Hono } from "hono";
-import { frontendOrigin } from "@server/utils/frontend-origin.js";
-import { validate } from "@server/middleware/validate.js";
+import { frontendOrigin, validate, getSceneConfig, projectAuthService, AppError, logger, NotFoundError } from "@breatic/core";
 import { runOnce } from "@server/middleware/run-once.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import { z } from "zod";
@@ -34,8 +33,6 @@ import {
   sceneAssetService,
 } from "@server/modules";
 import * as projectTransferService from "@server/modules/project/projectTransfer.service.js";
-import { getSceneConfig, projectAuthService } from "@breatic/core";
-import { AppError, logger, NotFoundError } from "@breatic/core";
 import { projectNameSchema, t } from "@breatic/shared";
 import type { ProjectDetail, SceneControlsConfig } from "@breatic/shared";
 
@@ -65,6 +62,7 @@ projects.get(
         decoderWorkerLimit: limits.decoder_worker_limit,
         maxTextureEdge: limits.max_texture_edge,
         maxTextureBytes: limits.max_texture_bytes,
+        maxPictureHeaderBytes: limits.max_picture_header_bytes,
       },
       progressPublishMs: limits.progress_publish_ms,
       capture: {
@@ -90,8 +88,8 @@ projects.get(
 );
 
 /**
- * `GET /projects/:id/three-d/assets/:assetId` — resolve a registered scene model.
- * @returns The registered model URL, MIME type and registered size in the standard data envelope.
+ * `GET /projects/:id/three-d/assets/:assetId` — resolve a registered scene model or part picture.
+ * @returns The registered asset URL, MIME type and registered size in the standard data envelope.
  */
 projects.get(
   "/:id/three-d/assets/:assetId",

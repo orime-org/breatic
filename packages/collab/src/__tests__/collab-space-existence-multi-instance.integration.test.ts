@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Two collab instances, one Redis, one Postgres — the topology production
@@ -83,6 +83,7 @@ async function startInstance(name: string): Promise<Hocuspocus> {
   }
   const wsServer = new Server({
     port: 0,
+    address: "127.0.0.1",
     quiet: true,
     stopOnSignals: false,
     debounce: 50,

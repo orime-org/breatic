@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Start the ingest Worker, or step aside when this checkout has not configured
@@ -91,12 +91,14 @@ if (missing.length > 0) {
 }
 
 // The same holds for a secret the template gained after `.dev.vars` was
-// copied: the Worker answers every request with 500 naming it.
+// copied: the Worker answers every request with 500 naming it. An optional
+// secret is left out: without it only its feature answers 501.
+const OPTIONAL_DEV_VARS = new Set(["KEY_UNSEAL_PRIVATE_KEY"]);
 const DEV_VARS = join(HERE, ".dev.vars");
 const unset = missingDevVars(
   readFileSync(join(HERE, ".dev.vars.template"), "utf8"),
   existsSync(DEV_VARS) ? readFileSync(DEV_VARS, "utf8") : null,
-);
+).filter((name) => !OPTIONAL_DEV_VARS.has(name));
 if (unset.length > 0) {
   process.stdout.write(
     [
@@ -178,7 +180,15 @@ if (opened === null) {
 }
 const devArgs = opened === null ? ["dev"] : ["dev", "--var", `PUBLIC_ORIGIN:${opened.origin}`];
 
-const child = spawn("wrangler", devArgs, { stdio: "inherit", shell: true });
+// miniflare records every span and log line of a local run in
+// .wrangler/state/v3/observability and never deletes any of it (its only
+// clear() has no caller), so a long session fills the disk. Off unless the
+// developer turns it on.
+const child = spawn("wrangler", devArgs, {
+  stdio: "inherit",
+  shell: true,
+  env: { ...process.env, X_LOCAL_OBSERVABILITY: process.env.X_LOCAL_OBSERVABILITY ?? "false" },
+});
 child.on("exit", (code, signal) => {
   opened?.tunnel.kill();
   process.exit(signal !== null ? 1 : (code ?? 0));

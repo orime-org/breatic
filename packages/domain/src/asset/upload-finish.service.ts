@@ -1,18 +1,18 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Finishing a browser upload (inner#1367 §4.2a).
  *
  * The route takes the permission to finish and queues this; the browser hears
- * 202 and learns the ending from the upload status query. Finishing runs as a
+ * 202 and learns the ending from the `upload:ended` message collab relays to
+ * the uploader (the Studio page from its one poll). Finishing runs as a
  * job because it lasts as long as the Worker takes to assemble, hash and read
  * the object, which is bounded by the upload's two hours and nothing shorter.
  */
 
-import { getStreamRedis } from "@breatic/core";
+import { publishUploadEnded } from "@breatic/core";
 import {
-  canvasSpaceDocName,
   INGEST_TYPE_NOT_REPORTED,
   TRANSFER_MEDIA_TYPE,
   type IngestMeasurements,
@@ -25,13 +25,12 @@ import * as mediaReadService from "@domain/asset/media-read.service.js";
 import { fillMediaNumbers } from "@domain/asset/asset.repo.js";
 import { storedTypeOf } from "@domain/asset/user-source.js";
 import { instanceRunFor, type InstanceRun } from "@domain/asset/asset.service.js";
+import { settledUploadStatus } from "@domain/asset/upload-status.service.js";
 import {
   completeTransferGrant,
   findGrantByKey,
   type GrantAssetSource,
-  type UploadGrant,
 } from "@domain/asset/upload-grant.repo.js";
-import { emitNodeFocusImage } from "@domain/canvas-node/node-state-events.js";
 
 /** The queue finishing jobs run on. */
 export const UPLOAD_FINISH_QUEUE = "upload-finish";
@@ -107,11 +106,12 @@ async function refuse(
 /**
  * Settle a transfer upload (inner#1006) once the Worker has stored it: no
  * asset row, no media read, no activity. The grant is marked complete so the
- * request it carries may be referenced once.
+ * request it carries may be referenced once, and its uploader is told how it
+ * ended (#1580).
  * @param storageKey - The transfer's key.
  * @param answered - What the Worker measured over the stored object.
  * @returns How it ended.
- * @throws {Error} When the ledger cannot be read or written.
+ * @throws {Error} When the ledger cannot be read or written, or the uploader cannot be told.
  */
 async function finishTransfer(
   storageKey: string,
@@ -126,6 +126,8 @@ async function finishTransfer(
   if (answered.sizeBytes > declared) return refuse(storageKey, "too_large");
   // False only for a grant voided first, whose ending stands.
   const completed = await completeTransferGrant(storageKey);
+  const grant = await findGrantByKey(storageKey);
+  if (grant !== null) await publishUploadEnded(grant.userId, settledUploadStatus(grant, null));
   return { outcome: { status: completed ? "transferred" : "stale" } };
 }
 
@@ -152,40 +154,14 @@ export interface MeasuredUpload {
  * url-ingest tasks' final checks, and an Agent turn's saved link: registering
  * is idempotent by storage key, so a message delivered twice, or read again
  * from the instance's output, registers once. A media-info message registers
- * first, then fills the numbers onto the row this upload wrote. A focus
- * crop's registration is then sent to collab for its node's pool.
+ * first, then fills the numbers onto the row this upload wrote.
  * @param measured - The message's conclusion.
  * @returns How the upload ended.
- * @throws {Error} When the ledger cannot be read or written, or a focus crop
- *   cannot be sent.
+ * @throws {Error} When the ledger cannot be read or written.
  */
 export async function settleMeasuredUpload(measured: MeasuredUpload): Promise<UploadFinishResult> {
   const grant = await findGrantByKey(measured.storageKey);
-  const result = await registerMeasured(measured, grant?.assetSource ?? null);
-  await publishFocusCrop(grant, result.outcome);
-  return result;
-}
-
-/**
- * Send a registered focus crop to collab for its node's pool (breatic#1532
- * design 4.6a). Every registration of the grant sends it, a replay included,
- * since collab's append is keyed by the crop's id; a failure throws so the
- * message is delivered again.
- * @param grant - The upload's grant.
- * @param outcome - What registration answered.
- * @throws {Error} When the stream rejects the event.
- */
-async function publishFocusCrop(grant: UploadGrant | null, outcome: IngestReportOutcome): Promise<void> {
-  const landing = grant?.landing;
-  if (landing?.kind !== "focus_crop" || grant?.projectId == null || grant.spaceId === null) return;
-  if (outcome.status !== "registered" && outcome.status !== "already_registered") return;
-  await emitNodeFocusImage(getStreamRedis(), canvasSpaceDocName(grant.projectId, grant.spaceId), landing.nodeId, {
-    id: landing.focusId,
-    url: outcome.fileUrl,
-    name: landing.name,
-    width: landing.width,
-    height: landing.height,
-  });
+  return registerMeasured(measured, grant?.assetSource ?? null);
 }
 
 /**

@@ -12,7 +12,7 @@ Check: does this failure fall before or after the vendor-returned fact is writte
 
 ### Waiting on upstream throws StillRunning
 
-**A handler that must wait for an upstream result throws `StillRunning` (`handlers/still-running.ts`); it never polls or sleeps.** The single catch in `dispatch.ts` moves the job back to the delayed queue with `moveToDelayed` until the error's `resumeAt`, which frees the slot and consumes no retry; work on the ingest Worker names the job as its waiter, and the completion pull loop (`completions/pull-loop.ts`) promotes the job when that work's message arrives.
+**A handler that must wait for an upstream result throws `StillRunning` (`handlers/still-running.ts`); it never polls or sleeps.** The running-task gate throws the same class; `dispatch.ts`, and `runTimelineExecution` (`handlers/timeline/web-animation-execution.ts`) for a web-animation execution (create, modify or export), answer either by moving the job back to the delayed queue with `moveToDelayed` until the error's `resumeAt`, which frees the slot and consumes no retry; work on the ingest Worker names the job as its waiter, and the completion pull loop (`completions/pull-loop.ts`) promotes the job when that work's message arrives.
 
 ### No local media processing
 

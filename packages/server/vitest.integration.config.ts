@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Vitest configuration for integration tests.
@@ -30,16 +30,16 @@ export default defineConfig({
     // summary's skip count says what this green did not cover. A sub-gate is
     // run on purpose with `-t @needs-<service>`, which replaces this pattern.
     testNamePattern: /^(?!.*@needs-)/,
-    // globalSetup lays down the payment configs only this package's suites
+    // globalSetup lays down the deployment config only this package's suites
     // read — first, because it is cheap and a fixture that cannot be copied
     // fails the run before a minute goes into pulling images — then starts
     // the testcontainers BEFORE any test module is imported.
     globalSetup: [
-      "./src/__tests__/integration/payment-configs.ts",
+      "./src/__tests__/integration/credits-config.ts",
       "@breatic/integration-tests/containers",
     ],
     // setupFiles runs inside the worker process. Re-applies env vars from globalSetup.
-    setupFiles: ["@breatic/integration-tests/env"],
+    setupFiles: ["@breatic/integration-tests/env", "@breatic/integration-tests/loopback-listen"],
     // One file at a time, each in a fresh fork, all against the one container
     // set globalSetup started. A single fork for every file runs out of heap:
     // every file re-evaluates the server's source, and the copies stay

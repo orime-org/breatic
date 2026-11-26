@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Orime, Inc.
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
  * Space document size cap v2 (inner#1790 v2 web test spec, sections 3 and 4
@@ -345,9 +345,6 @@ describe('section 3: add writes', () => {
       },
     });
   });
-
-  // E-06, the focus crop append, is no longer a browser write: collab lands
-  // a registered crop in the pool (breatic#1532).
 
   describe('E-07', () => {
     kindRows({
