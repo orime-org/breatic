@@ -201,6 +201,8 @@ describe("an export", () => {
       quality: getTimelineConfig().web_animation.render_quality,
       videoKey,
       coverKey: coverKeyFor(videoKey),
+      // The export's own timeline job, whose completion messages wake it (#1532 design 4.8).
+      waiter: { queue: "timeline", jobId: fx.execution.id },
     });
     expect(await read(fx.execution.id)).toMatchObject({ status: "running" });
   });
@@ -297,13 +299,15 @@ describe("an export", () => {
     expect(await read(fx.execution.id)).toMatchObject({ status: "failed", failureReason: "save_failed", resultAssetId: null });
   });
 
-  it("sends a cancel to the render container class", async () => {
+  // The server sent the user's cancel once (#1532 design 4.8); the task only reads the render's report.
+  it("reads a cancelling export's render report, sends no cancel, and ends it cancelled once the render ended", async () => {
     const { fx } = await seedExport("running");
     await timelineExecutionRepo.transition({ id: fx.execution.id, event: { type: "cancel" } });
     const ingest = installFakeIngest(fx);
-    ingest.read = () => json(renderReport("running"));
-    ingest.cancel = () => json(renderReport("cancelled", { container: null }));
+    ingest.read = () => json(renderReport("cancelled", { container: null }));
     await pickUp(fx);
-    expect(ingest.calls.filter((call) => call.route === "cancel").map((call) => call.containerClass)).toEqual([WEB_ANIMATION_RENDER_CONTAINER_CLASS]);
+    expect(ingest.calls.filter((call) => call.route === "read").map((call) => call.containerClass)).toEqual([WEB_ANIMATION_RENDER_CONTAINER_CLASS]);
+    expect(ingest.calls.filter((call) => call.route === "cancel")).toEqual([]);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "cancelled" });
   });
 });

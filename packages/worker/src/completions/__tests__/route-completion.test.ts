@@ -259,6 +259,54 @@ describe("a direct-registration message", () => {
   });
 });
 
+// #1532 design 4.7: a model run's outputs are stored by ft_ (a link) and up_ (inline bytes) instances that name the
+// generation's queue job as their waiter. The pull loop registers the message as every storage message is registered
+// and then promotes that job, which finds its grant registered and goes on to bill and deliver.
+describe("a storage message of a model run's output", () => {
+  const TASK_WAITER = { queue: "tasks", jobId: "job-1" };
+
+  it.each([
+    ["fetch_finished", "ft"],
+    ["upload_finished", "up"],
+  ] as const)("registers a %s message, then promotes the generation job its waiter names", async (kind, prefix) => {
+    const order: string[] = [];
+    h.settleMeasuredUpload.mockImplementation(async () => {
+      order.push("register");
+      return { outcome: { status: "registered" } };
+    });
+    const waiting = job("delayed");
+    waiting.promote.mockImplementation(async () => void order.push("promote"));
+    const q = queues(waiting);
+
+    const decision = await routeCompletion({ ...UPLOAD_FINISHED, kind, source: instanceId(prefix, KEY), waiter: TASK_WAITER }, q);
+
+    expect(h.settleMeasuredUpload).toHaveBeenCalledOnce();
+    expect(q.getJob).toHaveBeenCalledWith("tasks", "job-1");
+    expect(order).toEqual(["register", "promote"]);
+    expect(decision).toEqual({ ack: true });
+  });
+
+  it("promotes the generation job for a refused output too, so it settles the failure", async () => {
+    const { report: _report, ...rest } = UPLOAD_FINISHED;
+    const waiting = job("delayed");
+
+    await routeCompletion({ ...rest, kind: "fetch_finished", status: "refused", reason: "unsupported_type", waiter: TASK_WAITER }, queues(waiting));
+
+    expect(h.settleMeasuredUpload).toHaveBeenCalledOnce();
+    expect(waiting.promote).toHaveBeenCalledOnce();
+  });
+
+  it("wakes nobody and leaves the message unacknowledged when registration fails", async () => {
+    h.settleMeasuredUpload.mockRejectedValue(new Error("db down"));
+    const waiting = job("delayed");
+
+    const decision = await routeCompletion({ ...UPLOAD_FINISHED, kind: "fetch_finished", source: instanceId("ft", KEY), waiter: TASK_WAITER }, queues(waiting));
+
+    expect(decision).toEqual({ ack: false, delayMs: PULL.error_backoff_ms });
+    expect(waiting.promote).not.toHaveBeenCalled();
+  });
+});
+
 describe("a message the router cannot read", () => {
   it("acknowledges a body that is no completion message and logs it once", async () => {
     const decision = await routeCompletion({ hello: "world" }, queues(job("delayed")));

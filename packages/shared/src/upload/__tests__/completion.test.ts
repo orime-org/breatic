@@ -54,6 +54,7 @@ describe("COMPLETION_KINDS / COMPLETION_STATUSES", () => {
         "upload_finished",
         "upload_media",
         "fetch_finished",
+        "peaks_ready",
       ].sort(),
     );
   });
@@ -187,6 +188,25 @@ describe("completionMessageSchema: container kinds", () => {
     const body = { kind: "mini_tool", waiter: queueWaiter, objectId: "x", source: "s", status: "maybe" };
     expect(completionMessageSchema.safeParse(body).success).toBe(false);
   });
+});
+
+describe("completionMessageSchema: peaks ready", () => {
+  // A pk_ instance writes it once the waveform stands beside the audio (design
+  // 4.1, 4.6, item 16): nobody waits on it, and the pull loop finds the asset
+  // rows by the storage key it carries.
+  const AUDIO_KEY = "audio/2026-11-19/1_0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e0f.mp3";
+  const PEAKS_READY = {
+    kind: "peaks_ready",
+    objectId: AUDIO_KEY,
+    source: "pk_0123456789abcdef0123456789abcdef01234567",
+    status: "done",
+  };
+
+  it("reads a peaks-ready message with no waiter, keeping the audio's storage key", () => {
+    // toEqual: no waiter is added, so it goes to the shared outbox.
+    expect(completionMessageSchema.parse(PEAKS_READY)).toEqual(PEAKS_READY);
+  });
+
 });
 
 describe("completionMessageSchema: upload and fetch kinds", () => {

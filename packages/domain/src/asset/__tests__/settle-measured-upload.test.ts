@@ -198,6 +198,29 @@ describe("settleMeasuredUpload holds a pulled link to a type a node can hold", (
   });
 });
 
+// #1532 design 4.7: a model run's link output is pulled by an ft_ instance whose ticket declares the output's type
+// (OUTPUT_CONTENT_TYPES, a 3D model's `model/gltf-binary`) and does not take it off the source, so its
+// `fetch_finished` message registers under that declared type, as main's `transferUrlToStorage` did; the user-link
+// check `storedTypeOf` belongs to links nobody here has seen into.
+describe("settleMeasuredUpload registers a model run's pulled output under the type its ticket declared", () => {
+  it("registers an AI grant's fetched 3D model as reported, not refusing it as a type a user link may not be", async () => {
+    const contentType = "model/gltf-binary";
+    h.findGrantByKey.mockResolvedValue(grant({ assetSource: "ai", generationTaskId: "task-1" }));
+    h.applyIngestReport.mockResolvedValue(registered("registered"));
+
+    const result = await settleMeasuredUpload({
+      storageKey: KEY,
+      status: "done",
+      report: { ...REPORT, contentType },
+      // What `measuredFromMessage` marks every `fetch_finished` message with.
+      fromLink: true,
+    });
+
+    expect(h.applyIngestReport).toHaveBeenCalledExactlyOnceWith({ ...REPORT, contentType, outcome: "completed" });
+    expect(result.refused).toBeUndefined();
+  });
+});
+
 describe("settleMeasuredUpload registers an upload under the type the Worker reported", () => {
   it.each(["model/gltf-binary", "application/octet-stream"])("registers an upload of %s as reported, refusing nothing", async (contentType) => {
     h.applyIngestReport.mockResolvedValue(registered("registered"));

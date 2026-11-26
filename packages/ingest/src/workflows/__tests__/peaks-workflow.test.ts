@@ -2,13 +2,17 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The pk_ instance's body (#1532 design 4.6, 4.10, F10).
+ * The pk_ instance's body (#1532 design 4.6, 4.10, F10, item 16).
  *
- * One step, `peaks`: when a peaks file already stands beside the audio it ends
- * without starting a container; otherwise it reads the audio with
- * `readMediaAtEdge({ wantPeaks: true })` and stores the peaks beside it, tried
- * three times in all (`STEP_RETRIES`). It has
- * no waiter and never writes a completion message. It replaces the
+ * Step `peaks`: when a peaks file already stands beside the audio it reads
+ * nothing; otherwise it reads the audio with `readMediaAtEdge({ wantPeaks:
+ * true })` and stores the peaks beside it, tried three times in all
+ * (`STEP_RETRIES`). No task row stands behind it, so it is held to its own
+ * deadline: the moment the step starts plus the two-hour budget (inner#1367,
+ * main's `budgetDeadlineFrom` in the audio-peaks handler), not the deadline of
+ * whoever started it. Then step `announce` writes a "peaks ready" message
+ * with no waiter under instance id + kind, for both new and standing peaks; a
+ * read that still fails after its tries writes nothing. It replaces the
  * audio-peaks queue (design item 16).
  */
 
@@ -89,13 +93,103 @@ describe("reading an audio object's peaks", () => {
     expect(run.asked).toBeNull();
   });
 
-  it("never writes a completion message", async () => {
+  it("writes no message when the read still fails after three tries", async () => {
+    // The container answers without peaks for audio that has a length: a failed read.
+    const run = containerAnswering(SONG, null, null, null);
+    const wf = workflowEnv({ MEDIA: run.media });
+    const storageKey = await storedSong();
+    const step = new FakeStep();
+
+    const outcome = await runPeaks(
+      wf.env,
+      eventFor(paramsFor(storageKey), await expectedInstanceId("pk", storageKey)),
+      step as never,
+    );
+
+    expect(step.call("peaks")?.attempts).toBe(3);
+    expect(outcome).toBe("failed");
+    expect(step.names()).not.toContain("announce");
+    expect(announced).not.toHaveBeenCalled();
+  });
+});
+
+describe("announcing the peaks", () => {
+  /** What `announce` was handed, in order. */
+  function messages(): { dedupeKey: string; body: Record<string, unknown> }[] {
+    return announced.mock.calls.map((call) => call[1] as { dedupeKey: string; body: Record<string, unknown> });
+  }
+
+  it("writes one peaks_ready message with no waiter, keyed on instance id and kind, after storing new peaks", async () => {
     const run = containerAnswering(SONG, null, null, PEAKS_BYTES);
     const wf = workflowEnv({ MEDIA: run.media });
     const storageKey = await storedSong();
+    const instanceId = await expectedInstanceId("pk", storageKey);
+    const step = new FakeStep();
 
-    await runPeaks(wf.env, eventFor(paramsFor(storageKey), await expectedInstanceId("pk", storageKey)), new FakeStep() as never);
+    await runPeaks(wf.env, eventFor(paramsFor(storageKey), instanceId), step as never);
 
-    expect(announced).not.toHaveBeenCalled();
+    expect(step.names()).toEqual(["peaks", "announce"]);
+    expect(step.call("announce")?.config?.retries).toEqual(STEP_RETRIES);
+    expect(messages()).toHaveLength(1);
+    expect(messages()[0]?.dedupeKey).toBe(`${instanceId}:peaks_ready`);
+    expect(messages()[0]?.body).toEqual({
+      kind: "peaks_ready",
+      objectId: storageKey,
+      source: instanceId,
+      status: "done",
+    });
+  });
+
+  it("writes the same message when the peaks already stood beside the audio, without reading", async () => {
+    const run = containerAnswering(SONG, null, null, PEAKS_BYTES);
+    const wf = workflowEnv({ MEDIA: run.media });
+    const storageKey = await storedSong();
+    await env.BUCKET.put(peaksKeyFor(storageKey), PEAKS_BYTES, { httpMetadata: { contentType: "application/json" } });
+    const instanceId = await expectedInstanceId("pk", storageKey);
+    const step = new FakeStep();
+
+    await runPeaks(wf.env, eventFor(paramsFor(storageKey), instanceId), step as never);
+
+    expect(run.asked).toBeNull();
+    expect(step.names()).toEqual(["peaks", "announce"]);
+    expect(messages().map((m) => m.body)).toEqual([
+      { kind: "peaks_ready", objectId: storageKey, source: instanceId, status: "done" },
+    ]);
+  });
+
+  it("errors the instance when the message still cannot be written after three tries (F10)", async () => {
+    const run = containerAnswering(SONG, null, null, PEAKS_BYTES);
+    const wf = workflowEnv({ MEDIA: run.media });
+    const storageKey = await storedSong();
+    announced.mockRejectedValue(new Error("outbox down"));
+    const step = new FakeStep();
+
+    await expect(
+      runPeaks(wf.env, eventFor(paramsFor(storageKey), await expectedInstanceId("pk", storageKey)), step as never),
+    ).rejects.toThrow();
+    expect(step.call("announce")?.attempts).toBe(3);
+  });
+});
+
+describe("the peaks step's deadline", () => {
+  /** The two-hour budget of config/node-tasks.yaml `default_budget_ms` (inner#1367). */
+  const BUDGET_MS = 7_200_000;
+  /** Slack for the time between reading the clock here and in the step. */
+  const SLACK_MS = 60_000;
+
+  it("holds the read to the step's start plus the budget, not the deadline of whoever started it", async () => {
+    // Started one second before its starter's task ran out (design round-27
+    // finding 5): the read must still get its own two hours.
+    const run = containerAnswering(SONG, null, null, PEAKS_BYTES);
+    const wf = workflowEnv({ MEDIA: run.media });
+    const storageKey = await storedSong();
+    const params = { ...paramsFor(storageKey), deadlineAt: Date.now() + 1_000, budgetMs: BUDGET_MS } as PeaksParams;
+    const step = new FakeStep();
+    const before = Date.now();
+
+    await runPeaks(wf.env, eventFor(params, await expectedInstanceId("pk", storageKey)), step as never);
+
+    expect(run.asked?.deadlineAt).toBeGreaterThanOrEqual(before + BUDGET_MS - SLACK_MS);
+    expect(step.call("peaks")?.config?.timeout).toBeGreaterThanOrEqual(BUDGET_MS - SLACK_MS);
   });
 });

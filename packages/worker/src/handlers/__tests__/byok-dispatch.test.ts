@@ -59,6 +59,7 @@ const h = vi.hoisted(() => {
     keyOwnerOf: vi.fn(async (id: string | null) => (id === null ? undefined : "payer-account")),
     recordModelCall: vi.fn(),
     createUsageRecorder: vi.fn(),
+    recordAttemptError: vi.fn(async () => true),
   };
 });
 
@@ -118,9 +119,11 @@ vi.mock("@breatic/domain", async () => ({
     markCompletedAndBill: h.markCompletedAndBill,
     markCompleted: h.markCompleted,
   },
-  taskRepo: { clearSending: vi.fn(), updateCostWait: h.updateCostWait },
+  taskRepo: { clearSending: vi.fn(), updateCostWait: h.updateCostWait, recordAttemptError: h.recordAttemptError },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
+  // No source is a stored long media file here.
+  assetRepo: { findLiveByKeyInStudio: vi.fn(async () => null) },
   creditLotService: {
     settleCharge: h.settleCharge,
     pendingChargeRequestId: h.pendingChargeRequestId,
@@ -137,6 +140,7 @@ vi.mock("@breatic/domain", async () => ({
   readingLimitsUntil: (await import("@domain/understand/limits-until.js")).readingLimitsUntil,
   MediaUnavailable: class extends Error {},
   UnderstandRefused: class extends Error {},
+  LongMediaBatchFailureError: class extends Error {},
   createUsageRecorder: h.createUsageRecorder,
   keysById: h.keysById,
   keyOwnerOf: h.keyOwnerOf,
@@ -279,6 +283,44 @@ describe("a model generation on an account's key", () => {
     const stored = h.markFailed.mock.calls.at(-1)![1] as string;
     expect(stored).toContain(kind);
     expect(readTaskFailure(stored).keyOwner).toBe("payer-account");
+    expect(h.markCompletedAndBill).not.toHaveBeenCalled();
+  });
+});
+
+// #1532 design 4.13: one call point judges a failure of the payer's own key for every lane. A reading or a
+// transcription relies only on the transport's own sends and settles at once whatever the failure; a generation and
+// a model mini-tool keep main's `keyFailure.lasting`, a passing one (a 429, a 5xx, the upstream unreachable) going
+// back to the queue on the same key (inner#2177).
+describe("a passing failure of the payer's own key", () => {
+  const PASSING = (): Error =>
+    new Error("the call failed", { cause: Object.assign(new Error("account_key_failed"), { kind: "account_key_failed", reason: "rate_limited", upstream: "openrouter", lasting: false }) });
+
+  it.each([
+    ["a reading", { source_type: "image", source_url: "https://a/cat.png" }],
+    ["a transcription", { source_type: "audio", source_url: "https://a/talk.mp3", reading: "transcribe" }],
+  ])("settles %s at once with the key's own code, on a first attempt, and runs no retry", async (_lane, params) => {
+    h.understandMediaAt.mockRejectedValue(PASSING());
+
+    await expect(runTask(jobOf({ taskType: "understand", model: undefined, params }, 0), "lock-token")).resolves.toMatchObject({ failed: true });
+
+    expect(h.understandMediaAt).toHaveBeenCalledOnce();
+    const stored = h.markFailed.mock.calls.at(-1)![1] as string;
+    expect(stored).toContain("account_key_failed");
+    expect(h.markFailed.mock.calls.at(-1)![2]).toEqual({ settles: true });
+    expect(h.recordAttemptError).not.toHaveBeenCalled();
+    expect(h.moveToDelayed).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a generation", {}],
+    ["a model mini-tool", { source: "mini_tool", toolId: "image.remove-bg", model: undefined }],
+  ])("leaves %s to the queue's next attempt on the same key, settling nothing", async (_lane, data) => {
+    h.runModelTask.mockRejectedValue(PASSING());
+
+    await expect(runTask(jobOf(data, 0), "lock-token")).rejects.toThrow("the call failed");
+
+    expect(h.recordAttemptError).toHaveBeenCalledWith("task-1", expect.stringContaining("account_key_failed"));
+    expect(h.markFailed).not.toHaveBeenCalled();
     expect(h.markCompletedAndBill).not.toHaveBeenCalled();
   });
 });

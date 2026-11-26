@@ -60,6 +60,24 @@ const WEB_ANIMATION_JOB = {
   },
 };
 
+const RENDER_JOB = {
+  containerClass: "WebAnimationRenderContainer",
+  jobId: "timeline:50000000-0000-4000-8000-000000000001",
+  deadlineAt: Date.now() + 7_200_000,
+  packageKey: "web-animation/p1/40000000-0000-4000-8000-000000000001/index.html",
+  fontSetVersion: 1,
+  width: 1080,
+  height: 1920,
+  fps: { num: 24, den: 1 },
+  durationFrames: 144,
+  quality: "standard",
+  videoKey: "generated/2026/11/15/v.mp4",
+  coverKey: "generated/2026/11/15/v_cover.png",
+};
+
+/** An export's own timeline job, named by its execution id (#1532 design 4.8). */
+const TIMELINE_WAITER = { queue: "timeline", jobId: "50000000-0000-4000-8000-000000000001" };
+
 const SEALED = "c2VhbGVkLWtleXMtc3RhbmQtaW4";
 
 /**
@@ -125,5 +143,25 @@ describe("POST /jobs for a web-animation job", () => {
 
     expect(res.status).toBe(400);
     expect(submit).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /jobs for a web-animation render job", () => {
+  const running = { kind: "report", report: { state: "running", phase: null, progress: null, container: null, video: null, failureReason: null } };
+
+  it("refuses a render job that names no waiter, before the job object is reached", async () => {
+    const { namespace, submit } = standIn(running);
+    const res = await submitJob({ ...env, WEB_ANIMATION_RENDER: namespace }, RENDER_JOB);
+
+    expect(res.status).toBe(400);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("hands the job object the waiter it names", async () => {
+    const { namespace, submit } = standIn(running);
+    const res = await submitJob({ ...env, WEB_ANIMATION_RENDER: namespace }, { ...RENDER_JOB, waiter: TIMELINE_WAITER });
+
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ waiter: TIMELINE_WAITER }));
   });
 });

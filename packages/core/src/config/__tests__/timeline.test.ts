@@ -11,7 +11,7 @@ vi.mock("@core/config/worker.js", async (importOriginal) => {
   return { ...actual, getWorkerConfig: () => ({ ...actual.getWorkerConfig(), poll_interval: MOCKED_POLL_INTERVAL_MS }) };
 });
 
-import { getTimelineConfig, timelineConfigSchema, webAnimationEndsAt } from "@core/config/timeline.js";
+import { getTimelineConfig, timelineConfigSchema, timelineReportGraceMs, webAnimationEndsAt } from "@core/config/timeline.js";
 import type * as WorkerConfigModule from "@core/config/worker.js";
 
 /**
@@ -147,5 +147,15 @@ describe("webAnimationEndsAt (#1532 design 4.8)", () => {
     const config = getTimelineConfig().web_animation;
     const callTimeoutMs = config.call_timeout_ms + 12_345;
     expect(webAnimationEndsAt(1_000_000, callTimeoutMs)).toBe(1_000_000 + 2 * callTimeoutMs + config.report_grace_ms);
+  });
+});
+
+describe("timelineReportGraceMs (#1532 design 4.8, running slots)", () => {
+  // The running-task count holds a running or cancelling execution past its deadline as long as its last report may
+  // still come: the Durable Object's drain of a creation job's model calls plus the report grace, the same end a
+  // creation task waits for. No poll interval enters it.
+  it("is twice the call limit plus the report grace", () => {
+    const config = getTimelineConfig().web_animation;
+    expect(timelineReportGraceMs()).toBe(2 * config.call_timeout_ms + config.report_grace_ms);
   });
 });

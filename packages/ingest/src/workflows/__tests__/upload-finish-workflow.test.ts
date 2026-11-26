@@ -300,6 +300,33 @@ describe("an avatar or cover (deferMediaRead)", () => {
   });
 });
 
+describe("the deferred media read's deadline", () => {
+  /** The two-hour budget of config/node-tasks.yaml `default_budget_ms` (inner#1367). */
+  const BUDGET_MS = 7_200_000;
+  /** Slack for the time between reading the clock here and in the step. */
+  const SLACK_MS = 60_000;
+
+  it("holds media-read to its own start plus the budget, not the upload task's deadline", async () => {
+    // After the first message no task row stands behind the read (design 4.6
+    // "步骤配置"), so a task close to its end must not cut it short.
+    const run = containerAnswering(STILL, null, PREVIEW_BYTES);
+    const wf = workflowEnv({ MEDIA: run.media });
+    const held = await sendParts(wf.env, { sample: "png", contentType: "image/png", ext: "png" });
+    const params = {
+      ...paramsFor(held, { deferMediaRead: true, deadlineAt: Date.now() + 60_000 }),
+      budgetMs: BUDGET_MS,
+    } as UploadFinishParams;
+    const step = new FakeStep();
+    const before = Date.now();
+
+    await runUploadFinish(wf.env, eventFor(params, await expectedInstanceId("up", held.storageKey)), step as never);
+
+    expect(step.names()).toContain("media-read");
+    expect(run.asked?.deadlineAt).toBeGreaterThanOrEqual(before + BUDGET_MS - SLACK_MS);
+    expect(step.call("media-read")?.config?.timeout).toBeGreaterThanOrEqual(BUDGET_MS - SLACK_MS);
+  });
+});
+
 describe("an audio upload", () => {
   it("starts a pk_ instance for the audio's peaks after the first message", async () => {
     const wf = workflowEnv();

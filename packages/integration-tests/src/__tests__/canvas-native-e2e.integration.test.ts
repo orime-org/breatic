@@ -13,7 +13,9 @@
  *   - Mocked provider boundary: runContainerJob (synthetic), reached through the registry's container tool,
  *     answering with outputs registered in the ledger the way a real container's are
  *   - Mocked model-run boundary: runModelTask answers a vendor's output link; storing it is the worker's own
- *     output storage (#1532 design 4.7)
+ *     output storage (#1532 design 4.7), driven for real against an ingest Worker double answered over `fetch`
+ *     (Test 5): the ft_ create is checked against its ticket, and the instance's message is routed by the real
+ *     pull-loop router
  *   - Mocked media-reading boundary: understandMediaAt supplies model text and reported cost
  *
  * What this catches that unit tests can't:
@@ -203,7 +205,8 @@ import { assetService, creditLotService, taskService } from "@breatic/domain";
 import { startTaskListener } from "@collab/services/task-listener.js";
 import type { GroupConsumer } from "@collab/services/stream-group-consumer.js";
 import { holdRowedRun, openGenerationTasks, startRowedRun } from "@server/modules/task/generation-task.js";
-import { canvasSpaceDocName } from "@breatic/shared";
+import { canvasSpaceDocName, verifyUploadTicket, workflowInstanceId } from "@breatic/shared";
+import { routeCompletion } from "@worker/completions/route-completion.js";
 import { bodyToPlainText } from "@breatic/shared/canvas/text-body";
 import { eq } from "drizzle-orm";
 import crypto from "node:crypto";
@@ -1220,66 +1223,153 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
     return taskId;
   }
 
+  /**
+   * Answer the ingest Worker's ft_ route in this process (#1532 design 4.7), as
+   * `url-ingest-worker.integration.test.ts` doubles it: each create is checked
+   * against its signed ticket and remembered with the waiter it names, and
+   * nothing is written; the test plays the instance's completion message.
+   * @returns The instances created, by the storage key their ticket names.
+   */
+  function stubIngestFetch(): Map<string, { waiter: unknown; contentType: string; url: unknown }> {
+    const created = new Map<string, { waiter: unknown; contentType: string; url: unknown }>();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init: RequestInit = {}) => {
+        const path = new URL(String(input)).pathname;
+        if ((init.method ?? "GET") === "POST" && path === "/workflows/ft") {
+          const ticket = new Headers(init.headers).get("x-upload-ticket") ?? "";
+          const read = await verifyUploadTicket(ticket, process.env.INGEST_SHARED_SECRET ?? "", Date.now());
+          if (!read.ok) return new Response("bad ticket", { status: 401 });
+          const body = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>;
+          created.set(read.payload.storageKey, { waiter: body.waiter, contentType: read.payload.contentType, url: body.url });
+          return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+        }
+        return new Response(`no route ${path}`, { status: 404 });
+      }),
+    );
+    return created;
+  }
+
+  /**
+   * Route the `fetch_finished` message an ft_ instance writes once its object
+   * landed, as the worker's pull loop does, until the router acknowledges it:
+   * it registers the object and promotes the generation job the waiter names.
+   * @param storageKey - The grant the instance stored into.
+   * @param made - What the create named.
+   * @param made.waiter - The job waiting on it.
+   * @param made.contentType - The type its ticket declared.
+   * @param sha256 - The hash of the bytes that landed.
+   */
+  async function deliverFetched(storageKey: string, made: { waiter: unknown; contentType: string }, sha256: string): Promise<void> {
+    const message = {
+      kind: "fetch_finished",
+      objectId: storageKey,
+      source: await workflowInstanceId("ft", storageKey),
+      waiter: made.waiter,
+      status: "done",
+      report: { storageKey, sha256, sizeBytes: 2048, contentType: made.contentType, width: 64, height: 64 },
+    };
+    const jobs = { getJob: async (_queue: string, jobId: string) => tasksQueue.getJob(jobId) };
+    await waitForCondition(async () => (await routeCompletion(message, jobs)).ack, 30_000, `message for ${storageKey} acknowledged`);
+  }
+
+  /**
+   * Wait for the one ft_ instance a generation creates for its output, after
+   * the vendor answered and its grant was opened.
+   * @param created - The instances created so far.
+   * @param before - The keys created before this generation.
+   * @returns Its storage key and what the create named.
+   */
+  async function createdFor(
+    created: Map<string, { waiter: unknown; contentType: string; url: unknown }>,
+    before: ReadonlySet<string>,
+  ): Promise<[string, { waiter: unknown; contentType: string; url: unknown }]> {
+    await waitForCondition(async () => [...created.keys()].some((key) => !before.has(key)), 30_000, "the output's ft_ instance created");
+    return [...created.entries()].find(([key]) => !before.has(key))!;
+  }
+
   it("Test 5 (asset #1): a within-studio dedup hit collapses to one registry row AND reconciles the node to that row's canonical (§0 rule 2)", async () => {
     const docName = canvasSpaceDocName(FIXTURE_PROJECT_ID, FIXTURE_SPACE_ID);
-    // Two vendor links serving the same bytes: the stored objects hash the
-    // same (a genuine dedup).
+    // Two vendor links serving the same bytes: the objects their ft_ instances
+    // store hash the same (a genuine dedup).
     const nodeA = crypto.randomUUID();
     const nodeB = crypto.randomUUID();
+    const urlA = "https://vendor.example/dedup-first-t5.png";
     const urlB = "https://vendor.example/dedup-second-t5.png";
+    const sha256 = crypto.randomBytes(32).toString("hex");
+    const created = stubIngestFetch();
+    try {
+      // First gen: the worker writes the vendor-returned fact, opens the
+      // output's grant, creates its ft_ instance naming the job as waiter and
+      // sleeps; the instance's message registers the object and wakes the job,
+      // which bills and delivers.
+      const taskA = await runModelGeneration(nodeA, urlA);
+      const [keyA, madeA] = await createdFor(created, new Set());
+      expect(madeA).toMatchObject({ url: urlA, contentType: "image/png", waiter: { queue: "tasks" } });
+      expect((await taskService.getByIdInternal(taskA))?.status).toBe("running");
+      await deliverFetched(keyA, madeA, sha256);
+      await waitForCondition(
+        async () => (await taskService.getByIdInternal(taskA))?.status === "completed",
+        30_000,
+        `task ${taskA} (first dedup gen) completed`,
+      );
+      const firstData = await waitForNodeData(
+        hocuspocus,
+        docName,
+        nodeA,
+        settled,
+        10_000,
+        "first dedup node idle",
+      );
+      const [rowA] = await db
+        .select()
+        .from(schema.studioAssets)
+        .where(eq(schema.studioAssets.generationTaskId, taskA));
+      const canonical = rowA!.fileUrl;
+      expect(rowA!.storageKey).toBe(keyA);
+      expect(firstData["content"]).toBe(canonical);
 
-    const taskA = await runModelGeneration(nodeA, "https://vendor.example/dedup-first-t5.png");
-    await waitForCondition(
-      async () => (await taskService.getByIdInternal(taskA))?.status === "completed",
-      30_000,
-      `task ${taskA} (first dedup gen) completed`,
-    );
-    const firstData = await waitForNodeData(
-      hocuspocus,
-      docName,
-      nodeA,
-      settled,
-      10_000,
-      "first dedup node idle",
-    );
-    const [rowA] = await db
-      .select()
-      .from(schema.studioAssets)
-      .where(eq(schema.studioAssets.generationTaskId, taskA));
-    const urlA = rowA!.fileUrl;
-    expect(firstData["content"]).toBe(urlA);
+      // Second gen: same content hash, its OWN storage key → the registry
+      // dedups to the FIRST row (usage counted once) and the second upload's own
+      // key becomes an orphan with no live row. The node must therefore be
+      // RECONCILED to the winning row's canonical (§0 rule 2 / §4.4) — pinning
+      // its own key would 404 once the offline GC (§7) reclaims it.
+      const taskB = await runModelGeneration(nodeB, urlB);
+      const [keyB, madeB] = await createdFor(created, new Set([keyA]));
+      expect(keyB).not.toBe(keyA);
+      await deliverFetched(keyB, madeB, sha256);
+      await waitForCondition(
+        async () => (await taskService.getByIdInternal(taskB))?.status === "completed",
+        30_000,
+        `task ${taskB} (second dedup gen) completed`,
+      );
+      await waitForCondition(
+        async () => {
+          const d = await readNodeData(hocuspocus, docName, nodeB);
+          return d != null && settled(d) && typeof d["content"] === "string";
+        },
+        5_000,
+        "second dedup node idle with content",
+      );
 
-    // Second gen: same content hash, its OWN storage key → the registry
-    // dedups to the FIRST row (usage counted once) and the second upload's own
-    // key becomes an orphan with no live row. The node must therefore be
-    // RECONCILED to the winning row's canonical (§0 rule 2 / §4.4) — pinning
-    // its own key would 404 once the offline GC (§7) reclaims it.
-    const taskB = await runModelGeneration(nodeB, urlB);
-    await waitForCondition(
-      async () => (await taskService.getByIdInternal(taskB))?.status === "completed",
-      30_000,
-      `task ${taskB} (second dedup gen) completed`,
-    );
-    await waitForCondition(
-      async () => {
-        const d = await readNodeData(hocuspocus, docName, nodeB);
-        return d != null && settled(d) && typeof d["content"] === "string";
-      },
-      5_000,
-      "second dedup node idle with content",
-    );
-
-    const secondData = await readNodeData(hocuspocus, docName, nodeB);
-    // RECONCILED to the surviving row's object — NOT its own orphaned upload.
-    expect(secondData!["content"]).toBe(urlA);
-    expect(secondData!["content"]).not.toBe(urlB);
-    // Registry collapsed to exactly one row for the shared content hash.
-    const rows = await db
-      .select()
-      .from(schema.studioAssets)
-      .where(eq(schema.studioAssets.studioId, FIXTURE_STUDIO_ID));
-    expect(rows.filter((r) => r.fileUrl === urlA).length).toBe(1);
-    expect(rows.filter((r) => r.generationTaskId === taskB).length).toBe(0);
+      const secondData = await readNodeData(hocuspocus, docName, nodeB);
+      // RECONCILED to the surviving row's object — NOT its own orphaned upload.
+      expect(secondData!["content"]).toBe(canonical);
+      // Registry collapsed to exactly one row for the shared content hash.
+      const rows = await db
+        .select()
+        .from(schema.studioAssets)
+        .where(eq(schema.studioAssets.studioId, FIXTURE_STUDIO_ID));
+      expect(rows.filter((r) => r.fileUrl === canonical).length).toBe(1);
+      expect(rows.filter((r) => r.generationTaskId === taskB).length).toBe(0);
+      // Each generation charged once, from its fact, after its output registered.
+      const [billedA] = await db.select().from(schema.tasks).where(eq(schema.tasks.id, taskA));
+      const [billedB] = await db.select().from(schema.tasks).where(eq(schema.tasks.id, taskB));
+      expect(billedA!.billedAt).not.toBeNull();
+      expect(billedB!.billedAt).not.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("Test 6 (asset #2): a node-bound generation whose registration FAILS is fail-closed (no charge, no orphan node key)", async () => {
