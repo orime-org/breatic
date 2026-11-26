@@ -475,6 +475,19 @@ describe('what the shared transport is told', () => {
     expect(optionsOf(1).timeoutMs).toBe(MAX_TIMER_MS);
   });
 
+  // Node judges the same on the socket: the caller hands in a dispatcher that
+  // times it, and the transport is given no idle window it cannot honour.
+  it('sends parts through the dispatcher a backend caller hands in', async () => {
+    wireParts(1);
+    const dispatcher = { name: 'idle-socket' };
+
+    await sendBytesToIngest(fileOf(10), opened({ dispatcher }), cfg);
+
+    const init = mockedRequest.mock.calls[0]?.[1] as RequestInit & { dispatcher?: unknown };
+    expect(init.dispatcher).toBe(dispatcher);
+    expect(optionsOf(0).idleTimeoutMs).toBeUndefined();
+  });
+
   // Every call on an upload is bounded by its task's deadline: the signal ends
   // it and its resends there, and each delivery may run until then, so the
   // transport's own default never cuts it sooner (inner#1367 §4.8c).

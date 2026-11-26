@@ -153,9 +153,11 @@ export interface HttpRequestOptions {
    *
    * Pages only, and only for a body given as bytes (`Blob`, `ArrayBuffer` or a
    * view): progress is read from `XMLHttpRequest`, since `fetch` reports none
-   * for a request body (WHATWG fetch#577). Naming this option for a bytes
-   * body where there is no `XMLHttpRequest` is refused. For any other body it
-   * has no effect.
+   * for a request body (WHATWG fetch#577). Node pulls a streamed body into
+   * memory whatever the socket is doing, so a stall there is judged on the
+   * socket instead — core's `idleSocketDispatcher`, passed as the init's
+   * `dispatcher` — and naming this option for a bytes body where there is no
+   * `XMLHttpRequest` is refused. For any other body it has no effect.
    */
   idleTimeoutMs?: number;
 }

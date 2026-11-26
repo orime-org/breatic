@@ -100,7 +100,15 @@ export interface IngestTarget {
  * our services open uploads, and whoever sends the bytes starts from the first
  * session token.
  */
-export type OpenedIngestTarget = Omit<IngestTarget, "ticket"> & OpenedUpload;
+export type OpenedIngestTarget = Omit<IngestTarget, "ticket"> &
+  OpenedUpload & {
+    /**
+     * What Node sends the parts through, timing the socket for a part whose
+     * bytes stopped moving (core's `idleSocketDispatcher`). A page leaves it
+     * out and the transport judges the same from upload progress.
+     */
+    dispatcher?: unknown;
+  };
 
 /**
  * What the Worker turns a picture upright under (inner#1367). It reads no
@@ -510,6 +518,8 @@ interface WorkerDelivery {
   bound?: PartBound | { timeoutMs: number };
   /** How long a delivery may go without a byte moving, in a page. */
   idleTimeoutMs?: number;
+  /** What Node sends through, when the caller times the socket. */
+  dispatcher?: unknown;
 }
 
 /**
@@ -525,10 +535,10 @@ interface WorkerDelivery {
  * @throws {UploadHttpError} When the Worker refuses.
  */
 async function sendToWorker(url: string, init: RequestInit, options: WorkerDelivery): Promise<Response> {
-  const { replaySafe, bound, idleTimeoutMs } = options;
+  const { replaySafe, bound, idleTimeoutMs, dispatcher } = options;
   const res = await httpRequest(
     url,
-    init,
+    dispatcher === undefined ? init : ({ ...init, dispatcher } as RequestInit),
     {
       replaySafe,
       ...bound,
@@ -629,16 +639,18 @@ async function sendPart(
   return askWorker<PartReceipt & { token: string }>(
     `${target.uploadUrl}/uploads/${target.uploadId}/parts/${part}`,
     { method: "PUT", body: bytes, headers: { "x-upload-token": token } },
-    // Cut only once its bytes stop moving, which the transport reads from
-    // upload progress. A page holds no deadline, so it sets no total of its
-    // own; the Worker
+    // Cut only once its bytes stop moving: in a page the transport reads
+    // upload progress, in Node the caller's dispatcher times the socket. A
+    // page holds no deadline, so it sets no total of its own; the Worker
     // refuses a part once the upload's deadline has come. The part number is
     // in the path, so a repeat writes the same part under the same number; R2
     // keeps the later write of a part, never both.
     {
       replaySafe: true,
       bound: { timeoutMs: MAX_TIMER_MS, ...bound },
-      idleTimeoutMs: cfg.uploadIdleTimeoutMs,
+      ...(target.dispatcher !== undefined
+        ? { dispatcher: target.dispatcher }
+        : { idleTimeoutMs: cfg.uploadIdleTimeoutMs }),
     },
   );
 }
