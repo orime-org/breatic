@@ -255,6 +255,21 @@ export async function findLiveByStorageKey(storageKey: string, tx?: DbTx): Promi
 }
 
 /**
+ * Every live asset row stored under a key, from any studio: studios that
+ * uploaded the same bytes each hold a row over the one object.
+ * @param storageKey - The object's storage key.
+ * @returns The rows, empty when none is live.
+ * @throws {Error} When the database query fails.
+ */
+export async function listLiveByStorageKey(storageKey: string): Promise<StudioAssetEntity[]> {
+  const rows = await db
+    .select()
+    .from(studioAssets)
+    .where(and(eq(studioAssets.storageKey, storageKey), isNull(studioAssets.deletedAt)));
+  return rows.map(toEntity);
+}
+
+/**
  * Register a physical asset with WITHIN-STUDIO dedup. If the studio
  * already has a live asset with this content hash, nothing new is stored
  * and the existing row is returned (`deduped: true`); otherwise the new

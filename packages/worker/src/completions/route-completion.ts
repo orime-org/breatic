@@ -7,12 +7,13 @@
  *
  * An upload's, a pulled link's or a media-info message is registered here
  * and wakes nobody: the upload-finish and url-ingest tasks sleep until their
- * final check and find the grant settled. Every other message wakes the queue
+ * final check and find the grant settled. A peaks-ready message tells the
+ * Projects using the audio and wakes nobody. Every other message wakes the queue
  * job its waiter names: a delayed job is promoted; a job not asleep yet is
  * tried again shortly; a job gone or ended takes nothing more.
  */
 
-import { getWorkerConfig, logger } from "@breatic/core";
+import { assetRepo, getStorageAdapter, getWorkerConfig, logger, publishAssetPeaksReady } from "@breatic/core";
 import { measuredFromMessage } from "@breatic/domain";
 import { completionMessageSchema, type CompletionMessage } from "@breatic/shared";
 
@@ -97,5 +98,29 @@ export async function routeCompletion(body: unknown, jobs: JobLookup): Promise<R
     logger.warn({ issues: parsed.error.issues.slice(0, 3) }, "completion_unreadable");
     return { ack: true };
   }
+  if (parsed.data.kind === "peaks_ready") return announcePeaks(parsed.data.objectId);
   return REGISTERED_KINDS.has(parsed.data.kind) ? register(parsed.data) : wake(parsed.data, jobs);
+}
+
+/**
+ * Tell every live Project using an audio object that its peaks are there, so
+ * a page drawing it reads them (#1580). One key may stand under several asset
+ * rows; each row is announced to the Projects referencing it, as main's
+ * audio-peaks handler did per row. A repeated message announces again.
+ * @param storageKey - The audio's key.
+ * @returns Acknowledge once every Project was told; retry when any failed.
+ */
+async function announcePeaks(storageKey: string): Promise<RouteDecision> {
+  try {
+    const url = (await getStorageAdapter()).publicUrl(storageKey);
+    for (const asset of await assetRepo.listLiveByStorageKey(storageKey)) {
+      for (const projectId of await assetRepo.listProjectsReferencingAsset(asset.id)) {
+        await publishAssetPeaksReady(projectId, asset.id, url);
+      }
+    }
+    return { ack: true };
+  } catch (err) {
+    logger.error({ err, key: storageKey }, "completion_peaks_announce_failed");
+    return { ack: false, delayMs: getWorkerConfig().completion_pull.error_backoff_ms };
+  }
 }
