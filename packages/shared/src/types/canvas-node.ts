@@ -22,6 +22,13 @@
 export const CANVAS_NODES_KEY = 'nodesMap';
 
 /**
+ * Node-data keys of a retired feature that old documents still hold: the focus
+ * crop's crops (`focusImages`) and its uploads in flight (`focusUploads`). They
+ * stay in the stored data but are never shown, copied or sent to a model.
+ */
+export const RETIRED_NODE_FIELDS = ['focusImages', 'focusUploads'] as const;
+
+/**
  * Node modality — semantic names (replaced the legacy numeric codes
  * `'1001'..'1004'` on 2026-06-15). The 6 content modalities (text / image /
  * audio / video / 3d / web) own a renderable payload; `annotation` is a

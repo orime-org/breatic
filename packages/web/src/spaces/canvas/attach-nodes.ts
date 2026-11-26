@@ -6,6 +6,7 @@ import {
   dialogueSpeakers,
   dialogueText,
   isGenerationNodeType,
+  RETIRED_NODE_FIELDS,
   writtenMark,
   type ChatAttachedChip,
   type ModelCatalog,
@@ -230,6 +231,8 @@ export function snapshotOfPick(
       ...(stored ? (plain(stored) as Record<string, unknown>) : {}),
       ...(stored?.has('prompts') === true ? { prompts: promptsOf(node, stored, readers.catalog) } : {}),
     });
+    // A retired feature's fields stay in old documents but are never sent to a model.
+    for (const key of RETIRED_NODE_FIELDS) delete data[key];
     const current = isGenerationNodeType(node.type)
       ? currentGeneration(
         node.type,

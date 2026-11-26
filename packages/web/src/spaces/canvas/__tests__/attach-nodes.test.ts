@@ -267,6 +267,20 @@ describe('a piece of the canvas handed to the agent', () => {
     expect(speech?.current).toMatchObject({ mode: 'tts', model: 'speech', params: { voice_id: 'first' } });
   });
 
+  // The retired focus crop (acceptance 3b): an old node still holds its crops and uploads, which are no longer sent
+  // to a model, the Agent included.
+  it('leaves out the retired focus crop fields, read from the view or from the stored data', () => {
+    const crop = { id: 'f1', url: 'https://cdn.example/crop.png', name: 'Img', width: 10, height: 10 };
+    const old = node('o1', 'image', { name: 'Old', focusImages: [crop] });
+    const stored = ymap({ focusImages: Y.Array.from([ymap(crop)]), focusUploads: ymap({ u1: ymap({ url: crop.url }) }) });
+    const item = itemForPick({ nodes: [old], edges: [] }, ['o1'], { ...readers, dataOf: (id) => (id === 'o1' ? stored : null) });
+    const [entry] = (item?.chip?.data_snapshot as { nodes: Array<{ data: Record<string, unknown> }> }).nodes;
+
+    expect(entry?.data).toMatchObject({ name: 'Old' });
+    expect(entry?.data).not.toHaveProperty('focusImages');
+    expect(entry?.data).not.toHaveProperty('focusUploads');
+  });
+
   it('gives no current generation to a node that does not generate', () => {
     expect(snapshot(['t1']).nodes[0]).not.toHaveProperty('current');
   });

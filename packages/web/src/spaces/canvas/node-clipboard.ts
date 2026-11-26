@@ -12,7 +12,7 @@
  */
 
 import type { CanvasNodeFields } from '@breatic/shared';
-import { NODE_MEDIA_KEYS, newId } from '@breatic/shared';
+import { NODE_MEDIA_KEYS, RETIRED_NODE_FIELDS, newId } from '@breatic/shared';
 import type { CanvasEdge, SnapshotNode } from '@web/data/yjs/canvas-space';
 import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import { MENTION_LABEL_ATTR } from '@web/spaces/canvas/generate/reference-mention';
@@ -273,8 +273,11 @@ export function canvasTakesPaste(target: EventTarget | null, text: string): bool
   return target === document.body || regionOf(target) !== null;
 }
 
-/** Fields that are a node's state or its running work, not its content (2026-10-09). */
-const NOT_COPIED = ['locked', 'taskCounts', 'taskResultEventId', 'errorMessage'] as const;
+/**
+ * Fields that are a node's state or its running work, not its content
+ * (2026-10-09), and the retired fields old documents still hold.
+ */
+const NOT_COPIED = ['locked', 'taskCounts', 'taskResultEventId', 'errorMessage', ...RETIRED_NODE_FIELDS] as const;
 
 /** What {@link cloneForPaste} produces. */
 export interface PastedClones {

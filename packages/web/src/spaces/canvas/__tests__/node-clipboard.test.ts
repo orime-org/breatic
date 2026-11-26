@@ -17,6 +17,7 @@ import {
   type ClipboardNode,
   type ClipboardPayload,
 } from '@web/spaces/canvas/node-clipboard';
+import { collectAddresses } from '@web/spaces/canvas/paste-addresses';
 
 /** Where the captured nodes are copied from. */
 const SOURCE = { projectId: 'p-a', spaceId: 'space-a' };
@@ -262,6 +263,24 @@ describe('cloneForPaste', () => {
       expect(clone.data).not.toHaveProperty('taskResultEventId');
       expect(clone.data).not.toHaveProperty('errorMessage');
     }
+  });
+
+  // The retired focus crop (acceptance 3b): an old node still holds its crops and uploads, which no copy carries, so
+  // a paste never registers their addresses into the target Studio either.
+  it('leaves out the retired focus crop fields, so their addresses are not pasted', () => {
+    const crop = 'https://cdn.example.com/image/2026-10-01/4_0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e0f.png';
+    const p = payload([
+      node('a', 'image', { x: 0, y: 0 }, {
+        name: 'Hero',
+        focusImages: { $y: 'array', items: [{ id: 'f1', url: crop, name: 'Img', width: 10, height: 10 }] },
+        focusUploads: { $y: 'map', entries: { u1: { url: crop } } },
+      }),
+    ]);
+    const { nodes } = cloneForPaste(p, 'u-1', { dx: 0, dy: 0 });
+    expect(nodes[0]?.data).toMatchObject({ name: 'COPY-Hero' });
+    expect(nodes[0]?.data).not.toHaveProperty('focusImages');
+    expect(nodes[0]?.data).not.toHaveProperty('focusUploads');
+    expect(collectAddresses(nodes).urls).not.toContain(crop);
   });
 
   it('skips stickies on the canvas', () => {
