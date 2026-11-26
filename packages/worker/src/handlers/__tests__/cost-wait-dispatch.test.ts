@@ -75,7 +75,7 @@ vi.mock("@breatic/domain", async () => ({
     markFailed: h.markFailed,
     recordProviderResult: h.recordProviderResult,
   },
-  taskRepo: { updateCostWait: h.updateCostWait, clearSending: h.clearSending },
+  taskRepo: { updateCostWait: h.updateCostWait, clearSending: h.clearSending, mergeResult: vi.fn() },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: { settleCharge: h.settleCharge, pendingChargeRequestId: h.pendingChargeRequestId },

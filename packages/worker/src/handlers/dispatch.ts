@@ -42,7 +42,7 @@ import {
   UnderstandRefused,
   UNDERSTAND_PINS,
 } from "@breatic/domain";
-import type { UsageRecorder } from "@breatic/domain";
+import type { AigcOutputKind, UsageRecorder } from "@breatic/domain";
 import {
   AnsweredNothing,
   CutShort,
@@ -51,7 +51,12 @@ import {
   settlesNow,
 } from "@worker/handlers/understand-failure.js";
 import { storedFailure } from "@worker/handlers/stored-failure.js";
-import { storeOutputsAtIngest, type AigcOutputContext } from "@worker/handlers/aigc/store-outputs.js";
+import {
+  storeOutputsAtIngest,
+  type FactOutput,
+  type OutputGrant,
+  type OutputsStanding,
+} from "@worker/handlers/aigc/store-outputs.js";
 import { resolveRegisteredProjectMedia } from "@worker/services/project-media.service.js";
 import {
   generationMetadata,
@@ -109,12 +114,33 @@ export interface RunProduce {
   recordAs?: RecordAs;
   /** A model run's costs, each saying who paid it, for its usage rows (inner#1953). */
   costs?: Cost[];
+  /** A model run's vendor-returned fact and the bytes it answered inline, which only this pickup holds. */
+  fact?: { runDone: RunDone; inline: (Blob | undefined)[] };
 }
 
 /**
- * A finished model run as the completion reads it: each output as an address or as bytes to store. Only what our keys
- * paid is charged. A run on an account's key row (inner#1953) also carries its costs, so each is recorded as usage, an
- * account's at 0 credits under its key row; a run wholly on our keys is logged as before.
+ * What the vendor answered a model run, written on the task row before anything else happens to it (`result.runDone`,
+ * #1532 design 4.7, F7): the outputs the task writes (links, or markers for bytes answered inline), what it cost and
+ * who served it. Once written, the run is never asked of the vendor again; it is billed from this.
+ */
+export interface RunDone {
+  outputs: FactOutput[];
+  model: string;
+  notice?: string;
+  servedBy: string;
+  credits: number;
+  pending: Extract<Cost, { state: "pending" }>[];
+  /** What the optional steps provider gave up cost; never charged. */
+  passedOverCosts: Cost[];
+  costs?: Cost[];
+  recordAs?: RecordAs;
+}
+
+/**
+ * A finished model run as the completion reads it: each output as an address or as bytes to store, and the
+ * vendor-returned fact of the outputs the task writes. Only what our keys paid is charged. A run on an account's key
+ * row (inner#1953) also carries its costs, so each is recorded as usage, an account's at 0 credits under its key row;
+ * a run wholly on our keys is logged as before.
  * @param taskId - The task, for the log.
  * @param model - The model it ran on.
  * @param done - What provider answered.
@@ -123,16 +149,24 @@ export interface RunProduce {
  * @param rows.keyId - The media's row.
  * @param rows.llmKeyId - The language-model step's row.
  * @param feature - What its usage rows say spent the account's key: a canvas generation or a mini-tool.
- * @returns The run's outputs and costs.
+ * @param outputCount - How many outputs the task writes; the rest are not stored.
+ * @returns The run's outputs, costs and fact.
  */
-function produced(taskId: string, model: string, done: MediaRunDone, rows: { keyId: string | null; llmKeyId: string | null }, feature: ModelTask["feature"]): RunProduce {
+function produced(
+  taskId: string,
+  model: string,
+  done: MediaRunDone,
+  rows: { keyId: string | null; llmKeyId: string | null },
+  feature: ModelTask["feature"],
+  outputCount: number,
+): RunProduce {
   const { keyId, llmKeyId } = rows;
   const outputs: PersistedOutput[] = done.outputs.map((output) =>
     output.kind === "url" ? { url: output.url } : { extra: { buffer: Buffer.from(output.bytes), contentType: output.contentType } },
   );
   // A step provider gave up is not charged; what it cost stays in the log.
   if (done.notice) logger.warn({ taskId, notice: done.notice, passedOverCosts: done.passedOverCosts }, "optional_step_failed");
-  return {
+  const produce: RunProduce = {
     result: { outputs, model, ...(done.notice && { notice: done.notice }) },
     ...pricedCosts(taskId, done.costs),
     servedBy: done.servedBy,
@@ -141,6 +175,32 @@ function produced(taskId: string, model: string, done: MediaRunDone, rows: { key
       recordAs: { feature, model, ...(keyId !== null && { keyId }), ...(llmKeyId !== null && { llmKeyId }) },
     }),
   };
+  const written = done.outputs.slice(0, outputCount);
+  const { result: _result, fact: _fact, ...priced } = produce;
+  return {
+    ...produce,
+    fact: {
+      runDone: {
+        ...priced,
+        servedBy: done.servedBy,
+        outputs: written.map((output) => (output.kind === "url" ? { url: output.url } : { inline: true, contentType: output.contentType })),
+        model,
+        ...(done.notice && { notice: done.notice }),
+        passedOverCosts: done.passedOverCosts,
+      },
+      inline: written.map((output) => (output.kind === "bytes" ? new Blob([Buffer.from(output.bytes)]) : undefined)),
+    },
+  };
+}
+
+/**
+ * The run a vendor-returned fact stands for, as the completion bills it.
+ * @param runDone - The fact.
+ * @returns The run.
+ */
+function produceOf(runDone: RunDone): RunProduce {
+  const { outputs: _outputs, model, notice, passedOverCosts: _passed, ...priced } = runDone;
+  return { ...priced, result: { outputs: [], model, ...(notice !== undefined && { notice }) } };
 }
 
 
@@ -337,16 +397,17 @@ function resolveCanvasDocName(
  *   1. The user is charged **only** when the file is successfully
  *      persisted to permanent storage (OSS / S3 / local).
  *   2. Provider invocation may be retried (network blips, 429, etc.).
- *   3. Once the provider has returned a result, retries are forbidden
- *      — if BullMQ redelivers this job after `providerResultUrl` was
- *      recorded, we mark the task failed immediately and return.
+ *   3. Once the provider has returned a result, it is never asked again —
+ *      a model run's redelivery after `result.runDone` was written goes on
+ *      storing its outputs (#1532 design 4.7); any other run's redelivery
+ *      after `providerResultUrl` was recorded fails the task at once.
  *   4. Each successful completion charges exactly once: the `tasks.billed_at`
  *      CAS and the task's charge request commit together in
  *      `markCompletedAndBill`, and the request is settled once (inner#1617).
  *
  * Execution stages:
- *   [re-entry guard] → [provider call] → [record providerResultUrl]
- *   → [persist to storage] → [complete + request charge] → [settle charge]
+ *   [re-entry guard] → [provider call] → [record runDone / providerResultUrl]
+ *   → [persist to storage, a model run's through ft_ / up_ instances] → [complete + request charge] → [settle charge]
  *
  * Errors before the provider result is recorded cause BullMQ to retry
  * the job. Errors after (persist failure, markCompleted failure) cause
@@ -552,6 +613,21 @@ async function runTaskBody(
   if (existing !== null && settledAtOf(existing.result)) {
     return await replaySettledFailure(runEnd, existing);
   }
+  // A model run the vendor already answered: its outputs are being stored, and it is never run again (design 4.7).
+  const runDone = existing === null ? null : runDoneOf(existing.result);
+  if (existing !== null && runDone !== null) {
+    const startedAt = existing.startedAt ?? (await taskService.markRunning(taskId, job.id ?? "", new Date()));
+    return await storeAndComplete({
+      job,
+      token,
+      runEnd,
+      taskType,
+      startedAt,
+      deadlineAt: await taskDeadline(taskId, startedAt),
+      runDone,
+      grants: (existing.result as { outputGrants?: OutputGrant[] }).outputGrants,
+    });
+  }
   if (existing?.providerResultUrl) {
     logger.warn(
       { taskId, providerResultUrl: existing.providerResultUrl },
@@ -704,7 +780,7 @@ async function runTaskBody(
         feature: "canvas_generation",
         ...(keyId !== null && { keyId }),
         ...(llmKeyId !== null && { llmKeyId }),
-      }), { keyId, llmKeyId }, "canvas_generation");
+      }), { keyId, llmKeyId }, "canvas_generation", 1);
     } else {
       throw new Error(`Task type '${taskType}' has no runner`);
     }
@@ -781,11 +857,27 @@ async function runTaskBody(
   }
 
   // ─── Point of no return: record that the provider has returned ───
-  // From here on, any failure must NOT re-run the provider. We write
-  // provider_result_url (or a sentinel if the run returned raw bytes with
-  // no upstream URL) so the re-entry guard at the top of runTask can detect
-  // a duplicate delivery and fail-fast.
+  // From here on, any failure must NOT re-run the provider. A model run writes
+  // the vendor-returned fact first (design 4.7): a pickup that finds it goes on
+  // storing the outputs, and the run is billed from it. Any other run writes
+  // provider_result_url (or a sentinel if it returned raw bytes with no
+  // upstream URL) so the re-entry guard at the top of runTask can detect a
+  // duplicate delivery and fail-fast.
   const providerUrlSentinel = unified.outputs[0]?.url ?? `buffer://${taskId}`;
+  if (run.fact !== undefined) {
+    await taskRepo.mergeResult(taskId, { runDone: run.fact.runDone });
+    return await storeAndComplete({
+      job,
+      token,
+      runEnd,
+      taskType,
+      startedAt,
+      deadlineAt,
+      runDone: run.fact.runDone,
+      grants: undefined,
+      fresh: { providerUrl: providerUrlSentinel, inline: run.fact.inline },
+    });
+  }
   await taskService.recordProviderResult(taskId, providerUrlSentinel);
   // The send that finished a model run kept its mark until the result was
   // recorded (inner#1743): a crash before this line resumes the send.
@@ -795,45 +887,147 @@ async function runTaskBody(
   // Any error here marks the task failed with NO CHARGE and NO RETRY.
   let persistedOutputs: PersistedOutput[];
   try {
-    persistedOutputs = await persistOutputs(unified.outputs, {
-      taskType,
-      userId,
-      projectId,
+    persistedOutputs = await persistOutputs(unified.outputs, { projectId });
+  } catch (err) {
+    return await failStorage(runEnd, deadlineAt, err);
+  }
+  return await completeRun({ job, token, runEnd, taskType, startedAt, run, extras: unified.extras, outputs: persistedOutputs });
+}
+
+/** A model run whose vendor has returned, on the pickup that stores its outputs. */
+interface StoringRun {
+  job: Job<TaskJobData>;
+  token: string | undefined;
+  runEnd: RunContext;
+  taskType: string;
+  startedAt: Date;
+  deadlineAt: number;
+  runDone: RunDone;
+  /** The output grants already opened (`result.outputGrants`), or undefined when none were. */
+  grants: OutputGrant[] | undefined;
+  /** The pickup the vendor answered in: the provider result it records and the inline bytes only it holds. */
+  fresh?: { providerUrl: string; inline: (Blob | undefined)[] };
+}
+
+/**
+ * Store a model run's outputs through the ingest Worker, then bill and deliver once every one is registered
+ * (design 4.7, F3). The vendor-returned fact is already written, so a failure here settles the task as a Stage 2
+ * failure with no charge and never goes back to the queue; a pickup still waiting on an output sleeps until its next
+ * check.
+ * @param storing - The run.
+ * @returns The result, or a failure marker.
+ * @throws {DelayedError} When an output is still being stored: the job sleeps, spending no attempt.
+ * @throws {Error} When billing or delivery fails after every output was stored; the queue delivers the job again.
+ */
+async function storeAndComplete(storing: StoringRun): Promise<Record<string, unknown>> {
+  const { job, token, runEnd, taskType, deadlineAt, runDone, fresh } = storing;
+  const { taskId } = runEnd;
+  let standing: OutputsStanding;
+  try {
+    if (fresh !== undefined) {
+      await taskService.recordProviderResult(taskId, fresh.providerUrl);
+      // The send that finished the run kept its mark until the result was recorded (inner#1743).
+      await taskRepo.clearSending(taskId);
+    }
+    const outputType = declaredOutputType(runEnd.model, runEnd.toolId);
+    standing = await storeOutputsAtIngest({
       taskId,
+      projectId: runEnd.projectId,
+      userId: runEnd.userId,
       deadlineAt,
-      outputType: declaredOutputType(model, toolId),
+      waiter: { queue: "tasks", jobId: job.id ?? taskId },
+      outputs: runDone.outputs,
+      kinds: runDone.outputs.map((output) => outputKindOf(taskType, outputType, "inline" in output ? output.contentType : undefined)),
+      grants: storing.grants,
+      recordGrants: (outputGrants) => taskRepo.mergeResult(taskId, { outputGrants }),
+      ...(fresh !== undefined && { inline: fresh.inline }),
     });
   } catch (err) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
-    logger.error({ err, taskId, error: errorMsg }, "persist_failed_no_charge");
-    // Storing is bounded by the same deadline as the run, so a store cut
-    // there ends the task the way the deadline ends it.
-    const expired = failureOutcome(deadlineAt) === "expired";
-    await finishFailedRun({
-      ...runEnd,
-      // Storing what broke would put one English sentence on a row read in
-      // whatever language its user set. Which part of storing it failed is
-      // the log's to say — it says it right above — and the user's next
-      // move is to run it again, which is what this code says to them.
-      errorMessage: expired
-        ? new DeadlinePassed().message
-        : ("internal" satisfies TaskFailureReason),
-      settles: true,
-      outcome: expired ? "expired" : "failed",
-    });
-    // Return normally (don't throw) — we don't want BullMQ to retry
-    // something we've explicitly decided not to charge for.
-    return { failed: true, reason: "persist_failed" };
+    return await failStorage(runEnd, deadlineAt, err);
   }
+  if (standing.state === "failed") return await failStorage(runEnd, deadlineAt, undefined);
+  if (standing.state === "waiting") return await comeBackFor(job, token, taskId, standing.resumeAt, {});
+  return await completeRun({
+    job,
+    token,
+    runEnd,
+    taskType,
+    startedAt: storing.startedAt,
+    run: produceOf(runDone),
+    extras: { model: runDone.model, ...(runDone.notice !== undefined && { notice: runDone.notice }) },
+    outputs: standing.outputs,
+  });
+}
 
+/**
+ * The vendor-returned fact a task's result holds, if any.
+ * @param result - The task's stored result.
+ * @returns The fact, or null.
+ */
+function runDoneOf(result: unknown): RunDone | null {
+  const runDone = typeof result === "object" && result !== null ? (result as { runDone?: unknown }).runDone : undefined;
+  return typeof runDone === "object" && runDone !== null ? (runDone as RunDone) : null;
+}
+
+/**
+ * Settle a run whose outputs could not be stored (Stage 2): failed with no charge and no retry; expired when the
+ * store was cut at the deadline.
+ * @param runEnd - The run.
+ * @param deadlineAt - Its deadline.
+ * @param err - What broke, when something threw.
+ * @returns The failure marker.
+ */
+async function failStorage(runEnd: RunContext, deadlineAt: number, err: unknown): Promise<Record<string, unknown>> {
+  logger.error({ err, taskId: runEnd.taskId }, "persist_failed_no_charge");
+  const expired = failureOutcome(deadlineAt) === "expired";
+  await finishFailedRun({
+    ...runEnd,
+    // Storing what broke would put one English sentence on a row read in
+    // whatever language its user set. Which part of storing it failed is
+    // the log's to say — it says it right above — and the user's next
+    // move is to run it again, which is what this code says to them.
+    errorMessage: expired
+      ? new DeadlinePassed().message
+      : ("internal" satisfies TaskFailureReason),
+    settles: true,
+    outcome: expired ? "expired" : "failed",
+  });
+  // Returned, not thrown: the queue must not retry what is never charged.
+  return { failed: true, reason: "persist_failed" };
+}
+
+/** A run whose outputs are stored, on the pickup that bills and delivers it. */
+interface StoredRun {
+  job: Job<TaskJobData>;
+  token: string | undefined;
+  runEnd: RunContext;
+  taskType: string;
+  startedAt: Date;
+  run: RunProduce;
+  /** What the run reported beside its outputs: its model, its notice. */
+  extras: Record<string, unknown>;
+  outputs: PersistedOutput[];
+}
+
+/**
+ * Bill a run whose outputs are stored and deliver it (Stages 3 and 4), charging once.
+ * @param stored - The run.
+ * @returns The result, or a failure marker when the job's lock was lost.
+ * @throws {DelayedError} When the run waits on its cost.
+ * @throws {Error} When the billing commit or the delivery fails; the queue delivers the job again.
+ */
+async function completeRun(stored: StoredRun): Promise<Record<string, unknown>> {
+  const { job, token, runEnd, taskType, run, extras } = stored;
+  const { taskId, userId, projectId } = runEnd;
+  const persistedOutputs = stored.outputs;
   // Canonical result dict stored on the task row — mirrors the unified
   // outputs schema so downstream consumers (history, audits) see one shape.
   const result: Record<string, unknown> = {
-    ...unified.extras,
+    ...extras,
     outputs: persistedOutputs,
   };
 
-  const durationMs = Date.now() - startedAt.getTime();
+  const durationMs = Date.now() - stored.startedAt.getTime();
 
   // #1580 zombie fence: prove we still exclusively own this job BEFORE
   // touching money. A revived stalled handler reads 0 here (BullMQ already
@@ -856,11 +1050,11 @@ async function runTaskBody(
   // Rounded once, here, so the task row, the node's history, the activity
   // feed and the charge all carry the same whole-cent figure (inner#1666).
   const creditsUsed = toChargeCredits(run.credits);
-  const usedModel = (result.model as string | undefined) ?? model;
+  const usedModel = (result.model as string | undefined) ?? runEnd.model;
   const servedBy = run.servedBy ?? "unknown";
   const delivery: Delivery = {
     outputs: persistedOutputs,
-    reportedModel: unified.extras.model as string | undefined,
+    reportedModel: extras.model as string | undefined,
     credits: creditsUsed,
     durationMs,
     notice: result.notice,
@@ -1969,119 +2163,58 @@ const EXTENSION_OF_TYPE: Readonly<Record<string, string>> = {
   "audio/webm": ".webm",
 };
 
+
 /**
- * Put every output of a generation into R2, through the ingest Worker.
+ * What one of a task's outputs is stored as: the key's segment and extension, and the type its ticket declares. A
+ * model that declares what it returns (inner#1305 §7.4) names both; inline bytes keep the type they were answered
+ * as.
+ * @param taskType - The task type, which decides the key's segment and, failing a declared type, its extension.
+ * @param outputType - The type the run's model declares it returns.
+ * @param contentType - The type inline bytes were answered as.
+ * @returns The output's kind.
+ */
+export function outputKindOf(taskType: string, outputType: string | undefined, contentType?: string): AigcOutputKind {
+  return {
+    taskType,
+    ext: (outputType === undefined ? undefined : EXTENSION_OF_TYPE[outputType]) ?? OUTPUT_EXTENSIONS[taskType] ?? ".bin",
+    contentType: contentType ?? outputType ?? OUTPUT_CONTENT_TYPES[taskType] ?? "application/octet-stream",
+  };
+}
+
+/**
+ * Accept the outputs of a run that is not a model run: a container tool's outputs are already registered objects of
+ * ours, and a reading's are text. A model run's outputs are stored by `storeOutputsAtIngest` instead.
  *
- * Which lane an output takes is decided by where its bytes are (#181 §2):
- * the bytes of a file an upstream answered inline are ours to send, while an
- * upstream's temporary link is handed to the Worker to pull — the bytes behind
- * it never enter this process, because downloading and re-uploading them would
- * move every one of them twice.
- *
- * A URL that is already ours takes neither lane: a local mini-tool's output
- * has been through this once, and pulling our own object would store a second
- * copy of it.
- *
- * What comes back on each lane is the registered row's canonical URL. On a
- * within-studio dedup hit the ledger keeps an existing row whose key differs
- * from the one just written, and that one is queued for offline reclaim —
- * pinning it would 404 (storage rule ②).
- * @param outputs - Unified outputs, each possibly carrying a temp URL or raw buffer.
+ * An existing object is accepted into the project without moving its bytes; the ledger owns both its numbers and the
+ * eligible video cover.
+ * @param outputs - Unified outputs.
  * @param opts - Persistence context.
- * @param opts.taskType - Task type, which decides the key's segment and extension.
- * @param opts.userId - User the stored assets are attributed to.
  * @param opts.projectId - Project the assets belong to, if any.
- * @param opts.taskId - Producing task id (asset cost link).
- * @param opts.deadlineAt - When the task runs out; every store is cut there.
- * @param opts.outputType - The type the run's model declares it returns, which
- *   names the key's extension and the stored type in place of the task type's.
- * @returns The outputs with temp URLs / buffers replaced by canonical storage URLs.
- * @throws {Error} When an output could not be stored or registered. Registering
- *   is not separable here: the report the Worker sends is what registers, so a
- *   refusal comes back as the upload having failed (storage rule ③).
+ * @returns The outputs, each object of ours pinned to its registered row.
+ * @throws {Error} When an output is bytes or a link not in our storage, or accepting an object fails.
  */
 export async function persistOutputs(
   outputs: PersistedOutput[],
-  opts: { taskType: string; userId: string; projectId?: string; taskId: string; deadlineAt: number; outputType?: string | undefined },
+  opts: { projectId?: string },
 ): Promise<PersistedOutput[]> {
-  const persisted: PersistedOutput[] = [];
   const adapter = await getStorageAdapter();
-  const projectId = opts.projectId;
-
-  /**
-   * What this task's outputs are stored as.
-   * @param contentType - The type the producer declared, when it declared one.
-   * @returns The upload context for one of this task's outputs.
-   */
-  const uploadContext = (contentType?: string): AigcOutputContext => {
-    // The project decides the owner studio, so an output that needs storing
-    // and has no project has nowhere to be filed. This is only reached by an
-    // output that does need storing, so a project-less task whose outputs are
-    // already ours passes through untouched.
-    if (projectId === undefined) {
-      throw new Error(`task ${opts.taskId} has no project to own its outputs`);
-    }
-    return {
-      projectId,
-      actingUserId: opts.userId,
-      assetSource: "ai",
-      generationTaskId: opts.taskId,
-      deadlineAt: opts.deadlineAt,
-      taskType: opts.taskType,
-      ext:
-        (opts.outputType === undefined ? undefined : EXTENSION_OF_TYPE[opts.outputType]) ??
-        OUTPUT_EXTENSIONS[opts.taskType] ??
-        ".bin",
-      contentType:
-        contentType ?? opts.outputType ?? OUTPUT_CONTENT_TYPES[opts.taskType] ?? "application/octet-stream",
-    };
-  };
-
+  const persisted: PersistedOutput[] = [];
   for (const out of outputs) {
     const next: PersistedOutput = { ...out };
-    const extra = next.extra ?? {};
-
-    // Lane ②: the bytes of a file a model run answered with itself. They live
-    // in extra.buffer / extra.contentType, where `produced` put them.
-    if (Buffer.isBuffer(extra.buffer)) {
-      try {
-        const buf = extra.buffer;
-        // These bytes are already resident, so the copy a Blob makes is the
-        // one that was always going to happen.
-        const stored = await storeOutputsAtIngest(
-          { kind: "bytes", bytes: new Blob([buf]) },
-          uploadContext(extra.contentType as string | undefined),
-        );
-        Object.assign(next, storedAsOutput(stored));
-        logger.info({ size: buf.length, url: stored.fileUrl }, "Persisted inline output bytes");
-      } finally {
-        delete extra.buffer;
-        delete extra.contentType;
-      }
-    } else if (
-      typeof next.url === "string" &&
-      next.url.startsWith("http")
-    ) {
-      if (adapter.keyFromUrl(next.url) === null) {
-        // Lane ③: the ingest Worker pulls a provider's temporary link.
-        const stored = await storeOutputsAtIngest({ kind: "url", url: next.url }, uploadContext());
-        if (!next.extra) next.extra = {};
-        next.extra.url_original = next.url;
-        Object.assign(next, storedAsOutput(stored));
-      } else if (projectId !== undefined) {
-        // Existing objects are accepted without moving their bytes. The
-        // ledger owns both metadata and the optional eligible video cover.
-        const stored = await resolveRegisteredProjectMedia(projectId, next.url);
+    if (Buffer.isBuffer(next.extra?.buffer)) throw new Error("an output answered as bytes reached the store of objects of ours");
+    if (typeof next.url === "string" && next.url.startsWith("http")) {
+      if (adapter.keyFromUrl(next.url) === null) throw new Error(`an output not in our storage: ${next.url}`);
+      if (opts.projectId !== undefined) {
+        const stored = await resolveRegisteredProjectMedia(opts.projectId, next.url);
         delete next.cover_url;
         Object.assign(next, storedAsOutput(stored));
       }
     }
-
     persisted.push(next);
   }
-
   return persisted;
 }
+
 
 // ── Execution Path Helpers ───────────────────────────────────────────
 
@@ -2140,7 +2273,7 @@ export async function runMiniTool(opts: RunMiniToolOpts): Promise<RunProduce> {
       ...(opts.keyId != null && { keyId: opts.keyId }),
       ...(opts.llmKeyId != null && { llmKeyId: opts.llmKeyId }),
     });
-    return produced(taskId, model, done, { keyId: opts.keyId ?? null, llmKeyId: opts.llmKeyId ?? null }, "mini_tool");
+    return produced(taskId, model, done, { keyId: opts.keyId ?? null, llmKeyId: opts.llmKeyId ?? null }, "mini_tool", spec.outputs.length);
   }
 
   if (spec.run.kind === "container") {

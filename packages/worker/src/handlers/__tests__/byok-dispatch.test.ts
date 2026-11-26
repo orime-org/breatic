@@ -119,7 +119,7 @@ vi.mock("@breatic/domain", async () => ({
     markCompletedAndBill: h.markCompletedAndBill,
     markCompleted: h.markCompleted,
   },
-  taskRepo: { clearSending: vi.fn(), updateCostWait: h.updateCostWait, recordAttemptError: h.recordAttemptError },
+  taskRepo: { clearSending: vi.fn(), updateCostWait: h.updateCostWait, recordAttemptError: h.recordAttemptError, mergeResult: vi.fn() },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   // No source is a stored long media file here.

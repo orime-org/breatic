@@ -373,6 +373,8 @@ const ingest = {
   ft: "ok" as "ok" | "unavailable",
   open: "ok" as "ok" | "hang",
   parts: "ok" as "ok" | "unavailable",
+  /** What the status route answers for an instance that was created. */
+  status: "running" as "running" | "errored",
 };
 
 /**
@@ -433,7 +435,7 @@ async function ingestDouble(input: string | URL | Request, init: RequestInit = {
   const instance = /^\/workflows\/((?:ft|up)_[0-9a-f]+)$/.exec(url.pathname);
   if (method === "GET" && instance !== null) {
     for (const [key, made] of ingest.created) {
-      if ((await workflowInstanceId(made.prefix, key)) === instance[1]) return json({ status: "running" });
+      if ((await workflowInstanceId(made.prefix, key)) === instance[1]) return json({ status: ingest.status });
     }
     return new Response("not found", { status: 404 });
   }
@@ -553,6 +555,7 @@ beforeEach(() => {
   ingest.ft = "ok";
   ingest.open = "ok";
   ingest.parts = "ok";
+  ingest.status = "running";
   vi.stubGlobal("fetch", vi.fn(ingestDouble));
   h.runModelTask.mockResolvedValue(DONE);
   h.issueUploadGrant.mockImplementation(async (params: { taskType: string; ext: string; expiresAt: Date; declaredSize: number; context: Record<string, unknown> }) => {
@@ -835,6 +838,25 @@ describe("each pickup after the outputs were handed over", () => {
     expect(h.world.log).not.toContain("markCompletedAndBill");
   });
 
+  // Design 4.7 and F9: at the final check an unregistered grant's instance is read, and one that errored is never
+  // restarted.
+  it("voids an unregistered grant whose instance reads errored at the final check, failing the task in Stage 2 with no charge", async () => {
+    await pickup();
+    const [key] = grantKeys();
+    ingest.status = "errored";
+    vi.spyOn(Date, "now").mockReturnValue(DEADLINE - LEAD);
+
+    const result = await pickup();
+
+    expect("returned" in result && result.returned).toMatchObject({ failed: true, reason: "persist_failed" });
+    expect(h.world.grants.get(key!)!.voidedAt).not.toBeNull();
+    expect(h.world.row.status).toBe("failed");
+    expect(typeof h.world.row.result?.settledAt).toBe("string");
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+    expect(h.world.requests).toEqual([]);
+    expect(h.runModelTask).toHaveBeenCalledOnce();
+  });
+
   it("voids an inline output's grant and fails the task when its up_ was never created, the bytes having been lost with the process", async () => {
     ingest.open = "hang";
     h.runModelTask.mockResolvedValue({ ...DONE, outputs: [{ kind: "bytes", bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }], servedBy: "sandbase" });
@@ -853,7 +875,7 @@ describe("each pickup after the outputs were handed over", () => {
 
   it("opens the grants a crash left unopened after the fact was written, then hands the output to storage", async () => {
     // The first pickup's process stops while it opens the grant: it never comes back.
-    h.issueUploadGrant.mockImplementationOnce(() => new Promise(() => undefined));
+    h.issueUploadGrant.mockImplementationOnce(() => (h.world.log.push("issueUploadGrant"), new Promise(() => undefined)));
     void pickup();
     await vi.waitFor(() => expect(h.world.log).toContain("issueUploadGrant"));
     expect(h.world.row.result?.runDone).toBeDefined();

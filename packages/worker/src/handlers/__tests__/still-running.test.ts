@@ -103,7 +103,7 @@ vi.mock("@breatic/domain", async () => ({
     recordProviderResult: vi.fn(),
     markCompletedAndBill: h.markCompletedAndBill,
   },
-  taskRepo: { clearSending: vi.fn() },
+  taskRepo: { clearSending: vi.fn(), mergeResult: vi.fn() },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: {},

@@ -60,7 +60,7 @@ vi.mock("@breatic/domain", async () => ({
   failureOutcome: (await import("@domain/node-task/failure-outcome.js")).failureOutcome,
   taskService: { markFailed: h.markFailed, markRunning: h.markRunning, getByIdInternal: h.getByIdInternal },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
-  taskRepo: { clearSending: vi.fn() },
+  taskRepo: { clearSending: vi.fn(), mergeResult: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   assetRepo: { findLiveByKeyInStudio: h.findLiveByKeyInStudio },
   advanceLongMediaSegmentation: h.advanceLongMediaSegmentation,

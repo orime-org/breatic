@@ -62,7 +62,24 @@ describe("a model mini-tool", () => {
   it("hands on what the run produced, the model it ran on and who served it", async () => {
     const run = await runMiniTool({ toolId: "image.remove-bg", params: {}, ...RUN });
 
-    expect(run).toEqual({ result: { outputs: [{ url: "https://cdn/out.mp4" }], model: "bria-remove-background" }, credits: 0, pending: [], servedBy: "wavespeed" });
+    // The vendor-returned fact the task row is given before its outputs are stored (#1532 design 4.7).
+    expect(run).toEqual({
+      result: { outputs: [{ url: "https://cdn/out.mp4" }], model: "bria-remove-background" },
+      credits: 0,
+      pending: [],
+      servedBy: "wavespeed",
+      fact: {
+        runDone: {
+          outputs: [{ url: "https://cdn/out.mp4" }],
+          model: "bria-remove-background",
+          credits: 0,
+          pending: [],
+          servedBy: "wavespeed",
+          passedOverCosts: [],
+        },
+        inline: [undefined],
+      },
+    });
   });
 
   it("records a run on the payer's own key as mini-tool usage (inner#1953)", async () => {
