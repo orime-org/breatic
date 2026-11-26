@@ -79,6 +79,7 @@ vi.mock("@breatic/shared", async (importOriginal) => ({
 vi.mock("@breatic/domain", async () => ({
   // The real wake-up time and the real ingest job calls, driven by the mocks above.
   ...(await import("@domain/agent/completion-waits.js")),
+  ...(await import("@domain/timeline/timeline-queue.js")),
   ...(await import("@domain/timeline/web-animation-ask.js")),
   ...(await import("@domain/timeline/web-animation-cancel.js")),
   containerCostUsd: vi.fn(() => 0.01),

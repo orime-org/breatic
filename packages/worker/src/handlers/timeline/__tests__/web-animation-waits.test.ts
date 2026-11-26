@@ -74,6 +74,7 @@ vi.mock("@breatic/core", () => {
 vi.mock("@breatic/domain", async () => ({
   // The real wake-up time, driven by the config mock above.
   ...(await import("@domain/agent/completion-waits.js")),
+  ...(await import("@domain/timeline/timeline-queue.js")),
   containerCostUsd: vi.fn(),
   createUsageRecorder: h.createUsageRecorder,
   creditLotService: {},

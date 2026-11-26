@@ -9,7 +9,7 @@
 
 import type { Job } from "bullmq";
 import { db, getWorkerConfig, logger } from "@breatic/core";
-import { creditLotService, runningSlotService, sumCreditsByOperationKeys, timelineOperationKey, toChargeCredits, timelineExecutionRepo, type TimelineExecutionJobData } from "@breatic/domain";
+import { TIMELINE_QUEUE, creditLotService, runningSlotService, sumCreditsByOperationKeys, timelineOperationKey, toChargeCredits, timelineExecutionRepo, type TimelineExecutionJobData } from "@breatic/domain";
 import type { CompletionWaiter, TimelineExecution } from "@breatic/shared";
 import { WebAnimationJobError } from "@breatic/shared/web-animation-job";
 import { settleChargeLogged } from "@worker/handlers/settle-charge.js";
@@ -76,7 +76,7 @@ export function storedStep<K extends string, R>(
  * @throws {never} Never.
  */
 export function timelineWaiter(held: Held): CompletionWaiter {
-  return { queue: "timeline", jobId: held.job.id ?? held.row.id };
+  return { queue: TIMELINE_QUEUE, jobId: held.job.id ?? held.row.id };
 }
 
 /**
