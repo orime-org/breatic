@@ -180,6 +180,7 @@ describe('startUploadFinishAtIngest', () => {
     await startUploadFinishAtIngest(BASE, { uploadId: 'up-1', token: 'tok', parts: [] }, SECRET, {
       coverKey: 'cover/1.jpg',
       deadlineAt: DEADLINE,
+      budgetMs: 7_200_000,
       limits: { uprightJpegQuality: 90, uprightMaxBytes: 1_000_000 },
       waiter,
     });
