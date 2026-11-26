@@ -42,7 +42,6 @@ web_animation:
   preview_idle_instances_max: 8
   sweep_interval_ms: 30000
   sweep_batch_size: 200
-  poll_interval_ms: 5000
   # The instance a run is billed for, at the prices in mini-tools.yaml.
   container:
     vcpu: 1

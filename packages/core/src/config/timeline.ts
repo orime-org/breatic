@@ -46,8 +46,6 @@ const webAnimationSchema = z.object({
   /** How often the worker sweeps executions that have not ended, and how many it reads per batch; a sweep reads them all. */
   sweep_interval_ms: positiveInt.default(30_000),
   sweep_batch_size: positiveInt.default(200),
-  /** How long a pickup waits before asking the container job again. */
-  poll_interval_ms: positiveInt.default(5_000),
   /** The container instance the cost of a run is computed for, priced by `config/mini-tools.yaml`. */
   container: z.object({
     vcpu: z.number().positive().default(1),
@@ -141,12 +139,13 @@ export function webAnimationEndsAt(deadlineAt: number, callTimeoutMs: number): n
 }
 
 /**
- * How long past a Timeline execution's deadline its last report may still
- * land: two of its poll intervals (main's export task polls; the change to completion messages replaces this). The execution settles at its deadline plus
- * this, and the running-task count holds it that long too (inner#1968).
+ * How long past a Timeline execution's deadline the running-task count still holds it (inner#1968; #1532 design 4.8):
+ * a creation job's drain of its model calls plus the report grace, the same end its task waits for
+ * (`webAnimationEndsAt` with the configured call limit). Every kind is held that long, an export included.
  * @returns The grace in milliseconds.
  * @throws {Error} When the tracked YAML cannot be read or validated.
  */
 export function timelineReportGraceMs(): number {
-  return 2 * getTimelineConfig().web_animation.poll_interval_ms;
+  const { call_timeout_ms: callTimeoutMs, report_grace_ms: reportGraceMs } = getTimelineConfig().web_animation;
+  return 2 * callTimeoutMs + reportGraceMs;
 }
