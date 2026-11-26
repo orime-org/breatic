@@ -4,6 +4,7 @@
 import type { ProviderConfigInput } from "../../config/schema.js";
 import { createProvider, type Provider } from "../../provider.js";
 import { fakeUpstream, type FakeUpstream, type Reply, type Route } from "../../media/__tests__/fake-upstream.js";
+import { withFees, type Fees } from "../../__tests__/rated-harness.js";
 
 /** A chat completion carrying the cost fields OpenRouter adds. */
 export const CHAT_REPLY = {
@@ -94,20 +95,21 @@ export async function stopFakes(fakes: LlmFakes): Promise<void> {
  * its `/api/v1` so the decisions endpoint sits beside it.
  * @param fakes - The fakes.
  * @param understandOpenRouterFirst - Put OpenRouter before Google in the understand route, for cases about OpenRouter's answers.
+ * @param fees - The top-up fee each upstream's credits carry; none by default.
  * @returns The raw configuration.
  */
-export function llmConfig(fakes: LlmFakes, understandOpenRouterFirst = false): ProviderConfigInput {
+export function llmConfig(fakes: LlmFakes, understandOpenRouterFirst = false, fees: Fees = {}): ProviderConfigInput {
   const understand = understandOpenRouterFirst
     ? [{ upstream: "openrouter", weight: 0 }, { upstream: "google", weight: 1 }]
     : [{ upstream: "google", weight: 0 }, { upstream: "openrouter", weight: 1 }];
   return {
-    upstreams: {
+    upstreams: withFees({
       anthropic: { kind: "anthropic", base_url: fakes.anthropic.url, key_env: "ANTHROPIC_API_KEY" },
       deepseek: { kind: "deepseek", base_url: fakes.deepseek.url, key_env: "DEEPSEEK_API_KEY" },
       google: { kind: "google", base_url: fakes.google.url, key_env: "GOOGLE_API_KEY" },
       openai: { kind: "openai", base_url: fakes.openai.url, key_env: "OPENAI_API_KEY" },
       openrouter: { kind: "openrouter", base_url: `${fakes.openrouter.url}/api/v1`, key_env: "OPENROUTER_API_KEY" },
-    },
+    }, fees),
     media: { models: {} },
     llm: {
       routes: [
@@ -138,10 +140,10 @@ export function llmConfig(fakes: LlmFakes, understandOpenRouterFirst = false): P
 export function llmProvider(
   fakes: LlmFakes,
   keys: Record<string, string>,
-  extra: { llmMaxRetries?: number; cleanText?: (t: string) => string; understandOpenRouterFirst?: boolean } = {},
+  extra: { llmMaxRetries?: number; cleanText?: (t: string) => string; understandOpenRouterFirst?: boolean; fees?: Fees } = {},
 ): Provider {
   return createProvider({
-    config: llmConfig(fakes, extra.understandOpenRouterFirst),
+    config: llmConfig(fakes, extra.understandOpenRouterFirst, extra.fees),
     keyOf: (name) => keys[name],
     llmMaxRetries: extra.llmMaxRetries ?? 2,
     cleanText: extra.cleanText ?? ((t) => t),

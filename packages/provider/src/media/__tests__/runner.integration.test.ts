@@ -266,7 +266,7 @@ describe("send", () => {
     const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
     const answer = expectState(await r.send(stored(planned.ticket), live()), "done");
     expect(answer.outputs).toEqual([{ kind: "url", url: "https://out.example/v.mp4" }]);
-    expect(answer.costs).toEqual([{ state: "known", usd: 0.2, source: "billing" }]);
+    expect(answer.costs).toEqual([{ state: "known", usd: 0.2, source: "billing", upstream: "ws_a" }]);
     expect(answer.servedBy).toBe("ws_a");
   });
 
@@ -1210,7 +1210,7 @@ describe("cost.lookup on WaveSpeed (critical path)", () => {
 
   it("reads the prediction's billing lines", async () => {
     a.answer(({ path }) => (path === "/billings/search" ? billing([{ type: "deduct", price: 0.1 }]) : undefined));
-    expect(await provider().cost.lookup(lookup, { lastAttempt: false })).toEqual({ state: "known", usd: 0.1, source: "billing" });
+    expect(await provider().cost.lookup(lookup, { lastAttempt: false })).toEqual({ state: "known", usd: 0.1, source: "billing", upstream: "ws_a" });
     expect(billedIds(a.seen)).toEqual(["p1"]);
     expect(a.seen[0]?.authorization).toBe("Bearer key-a");
   });

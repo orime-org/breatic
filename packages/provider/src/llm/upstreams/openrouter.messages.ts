@@ -3,6 +3,7 @@
 
 /** OpenRouter's Anthropic-compatible Messages endpoint, and its refusal forms, which its chat endpoint shares. */
 
+import { charge } from "@provider/cost.js";
 import { errorOf, messageOf, messagesTokens, type MessagesSpeaker, type Refusal } from "@provider/llm/upstreams/common.js";
 
 /**
@@ -44,10 +45,10 @@ export const openRouterMessages: MessagesSpeaker = {
     const reported = call.usage?.["cost"];
     if (call.usage !== undefined && typeof reported === "number" && Number.isFinite(reported) && reported >= 0) {
       const { written: _written, ...tokens } = messagesTokens(call.usage);
-      return { state: "known", usd: reported, source: "reported", tokens };
+      return charge.known(reported, "reported", tokens);
     }
     // Its message id is the generation its cost is looked up by.
-    if (call.messageId?.startsWith("gen-") === true) return { state: "pending", lookup: { upstream: call.upstream, generationId: call.messageId } };
-    return { state: "missing", reason: `${call.upstream} reported no cost and no generation for the call` };
+    if (call.messageId?.startsWith("gen-") === true) return charge.pending({ upstream: call.upstream, generationId: call.messageId });
+    return charge.missing(`${call.upstream} reported no cost and no generation for the call`);
   },
 };

@@ -116,7 +116,7 @@ describe("SandBase runs", () => {
     expect(submit.body).toEqual({ model: "bfl/flux-2/flash", prompt: "a fox", aspect_ratio: "16:9", mode: "async" });
     const done = expectState(await run.poll(stored(running.ticket), live()), "done");
     expect(done.outputs).toEqual([{ kind: "url", url: "https://media.example/r1/0.png" }]);
-    expect(done.costs).toEqual([{ state: "known", usd: 0.025, source: "billing" }]);
+    expect(done.costs).toEqual([{ state: "known", usd: 0.025, source: "billing", upstream: "sandbase" }]);
   });
 
   it("finishes at once when the submit answers a completed run", async () => {
@@ -300,7 +300,7 @@ describe("SandBase runs", () => {
       });
       const running = expectState(await sent(run), "running");
       const done = expectState(await run.poll(stored(running.ticket), live()), "done");
-      expect(done.costs).toEqual([{ state: "known", usd: 0.03, source: "billing" }]);
+      expect(done.costs).toEqual([{ state: "known", usd: 0.03, source: "billing", upstream: "sandbase" }]);
       expect(submits(sb.seen)).toHaveLength(1);
     });
 
@@ -439,7 +439,7 @@ describe("SandBase costs", () => {
 
   it.each([["12.5", 12.5], ["2", 2], [" 1.5 ", 1.5], ["0.025000", 0.025]])("reads the cost %j SandBase writes as a decimal string", async (text, usd) => {
     const { done } = await finished(taskCost(true, text));
-    expect(done.costs).toEqual([{ state: "known", usd, source: "billing" }]);
+    expect(done.costs).toEqual([{ state: "known", usd, source: "billing", upstream: "sandbase" }]);
   });
 
   it.each(["1.5abc", "abc1.5", "1.", ".5"])("leaves the cost %j pending, as not a decimal", async (text) => {

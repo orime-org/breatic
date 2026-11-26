@@ -13,6 +13,7 @@ import { costsOf, DeadlinePassed, NoUpstreamAvailable, SendNotAccepted, Upstream
 import { createMediaRunner, type MediaAnswer, type MediaClone, type MediaRunner, type MediaTicket } from "../runner.js";
 import { accepted, billing, driven, fakeUpstream, result, submits, type FakeUpstream, type Reply } from "./fake-upstream.js";
 import { accountKeys } from "../../__tests__/keys-harness.js";
+import { feeArb, rawCharged, withFees } from "../../__tests__/rated-harness.js";
 
 
 // The loopback image server stands in for a public host; 10.0.0.5 is private.
@@ -195,7 +196,7 @@ describe("the element step's description", () => {
     expect(submits(wavespeed.seen)[1]?.body).toEqual({ prompt: "Element 1 walks", elements: [{ element_id: "el-1" }] });
 
     const done = expectState(await r.poll(stored(generating.ticket), live()), "done");
-    expect(done.costs).toContainEqual({ state: "known", usd: 0.0004, tokens: { input: 10, cachedInput: 0, output: 40, reasoning: 0 }, source: "reported" });
+    expect(done.costs).toContainEqual({ state: "known", usd: 0.0004, tokens: { input: 10, cachedInput: 0, output: 40, reasoning: 0 }, source: "reported", upstream: "openrouter" });
   });
 
   it("answers failed with MediaRefused for an image at a private address, asking no model", async () => {
@@ -434,7 +435,7 @@ describe("a describe step followed by a switch", () => {
       const element = expectState(await r.send(stored(planned.ticket), live()), "send");
       const moved = expectState(await r.send(stored(element.ticket), live()), "send");
       expect(moved.ticket.upstream).toBe("wavespeed_b");
-      expect(moved.ticket.costs).toEqual([{ state: "known", usd: 0.0004, tokens: { input: 10, cachedInput: 0, output: 40, reasoning: 0 }, source: "reported" }]);
+      expect(moved.ticket.costs).toEqual([{ state: "known", usd: 0.0004, tokens: { input: 10, cachedInput: 0, output: 40, reasoning: 0 }, source: "reported", upstream: "openrouter" }]);
     } finally {
       await second.close();
     }
@@ -829,6 +830,9 @@ describe("ticketFromLegacy for an element step not yet sent", () => {
 });
 
 describe("a run with describe steps: every billed answer reaches the caller once (critical path)", () => {
+  /** What a description reports, and what WaveSpeed bills a prediction: powers of two, so every product is exact. */
+  const DESCRIBED_USD = 2 ** -11;
+  const PREDICTION_USD = 2 ** -4;
   /**
    * The understand answers a describe step may get on its n-th request, and whether each was billed.
    * @param n - The request's place in the run.
@@ -837,9 +841,9 @@ describe("a run with describe steps: every billed answer reaches the caller once
   const describeAnswers = (n: number): Record<string, { reply: Reply; billed: boolean }> => {
     const choice = (content: string, extra: Record<string, unknown> = {}): unknown => ({ index: 0, message: { role: "assistant", content }, finish_reason: "stop", ...extra });
     return {
-      costed: { reply: { status: 200, body: { id: `gen-${n}`, object: "chat.completion", created: 1, model: "m", choices: [choice(LONG_DESCRIPTION)], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2, cost: 0.0004 } } }, billed: true },
+      costed: { reply: { status: 200, body: { id: `gen-${n}`, object: "chat.completion", created: 1, model: "m", choices: [choice(LONG_DESCRIPTION)], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2, cost: DESCRIBED_USD } } }, billed: true },
       uncosted: { reply: { status: 200, body: { id: `gen-${n}`, object: "chat.completion", created: 1, model: "m", choices: [choice(LONG_DESCRIPTION)], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } } }, billed: true },
-      passingInChoice: { reply: { status: 200, body: { id: `gen-${n}`, usage: { cost: 0.0007 }, choices: [choice("", { finish_reason: "error", error: { code: 502, message: "Upstream died" } })] } }, billed: true },
+      passingInChoice: { reply: { status: 200, body: { id: `gen-${n}`, usage: { cost: DESCRIBED_USD }, choices: [choice("", { finish_reason: "error", error: { code: 502, message: "Upstream died" } })] } }, billed: true },
       held: { reply: { status: 200, raw: `{"id":"gen-${n}",`, contentType: "application/json", hold: true }, billed: true },
       busy: { reply: { status: 503, body: {} }, billed: false },
       refused: { reply: { status: 400, body: { error: { message: "bad" } } }, billed: false },
@@ -850,7 +854,7 @@ describe("a run with describe steps: every billed answer reaches the caller once
 
   it("property: whatever the describe, element and generate calls answer, on whoever's keys, and whether the deadline cuts a send", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(fc.constantFrom(...DESCRIBES), { maxLength: 5 }), fc.array(fc.constantFrom(...SUBMITS), { maxLength: 5 }), fc.integer({ min: 1, max: 2 }), fc.boolean(), async (describeScript, submitScript, images, onAccount) => {
+      fc.asyncProperty(fc.array(fc.constantFrom(...DESCRIBES), { maxLength: 5 }), fc.array(fc.constantFrom(...SUBMITS), { maxLength: 5 }), fc.integer({ min: 1, max: 2 }), fc.boolean(), fc.record({ openrouter: feeArb, wavespeed: feeArb }), async (describeScript, submitScript, images, onAccount, fees) => {
         // On the payer's keys (inner#1953) a passing failure is retried on the same key and a lasting one ends the run.
         const sets = onAccount ? { keys: accountKeys({ wavespeed: "acct-ws" }), llmKeys: accountKeys({ openrouter: "acct-or" }) } : {};
         vi.spyOn(Math, "random").mockReturnValue(0);
@@ -865,7 +869,7 @@ describe("a run with describe steps: every billed answer reaches the caller once
         });
         let s = 0;
         wavespeed.answer(({ method, path }) => {
-          if (path === "/billings/search") return billing([{ type: "deduct", price: 0.1 }]);
+          if (path === "/billings/search") return billing([{ type: "deduct", price: PREDICTION_USD }]);
           const id = path.split("/")[2] ?? "";
           if (method !== "POST") return id.startsWith("p-el-") ? result(id, "completed", [{ element_id: `el-${id}` }]) : result(id, "completed", ["https://out.example/v.mp4"]);
           const next = submitScript[s++] ?? "accept";
@@ -875,7 +879,8 @@ describe("a run with describe steps: every billed answer reaches the caller once
           }
           return next === "busy" ? { status: 503, body: {} } : { status: 400, body: { message: "bad" } };
         });
-        const provider = createProvider({ config: config(), keyOf: (name) => ({ WAVESPEED_API_KEY: "ws-key", OPENROUTER_API_KEY: "or-key" })[name], llmMaxRetries: 1, cleanText: (t) => t });
+        const raw = config();
+        const provider = createProvider({ config: { ...raw, upstreams: withFees(raw.upstreams, fees) }, keyOf: (name) => ({ WAVESPEED_API_KEY: "ws-key", OPENROUTER_API_KEY: "or-key" })[name], llmMaxRetries: 1, cleanText: (t) => t });
         const r = createMediaRunner(provider, { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
         const reached: Cost[] = [];
         let answer: MediaAnswer = await r.plan("kling-elements", { prompt: "go", params: { elements: Array.from({ length: images }, () => imageUrl) } }, { mode: "default" }, { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations: {}, ...sets });
@@ -903,6 +908,11 @@ describe("a run with describe steps: every billed answer reaches the caller once
           else reached.push(...r.abandon(stored((answer as { ticket: MediaTicket }).ticket)).costs);
         }
         expect(reached).toHaveLength(billed);
+        for (const cost of reached) {
+          const charged = rawCharged(cost, fees);
+          if (charged !== undefined && cost.state === "known") expect(charged).toBe(cost.upstream === "openrouter" ? DESCRIBED_USD : PREDICTION_USD);
+          if (onAccount) expect(cost.payer).toBe("account");
+        }
       }),
       { numRuns: 30 },
     );

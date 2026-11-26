@@ -124,6 +124,16 @@ describe("webAnimationJobRequestSchema", () => {
     }));
   });
 
+  it("keeps a candidate's top-up fee, which the relay rates that upstream's charges with", () => {
+    const plan = { ...request.messagesPlan, candidates: [{ ...request.messagesPlan.candidates[0]!, fee: 0.055 }] };
+    expect(webAnimationJobRequestSchema.parse({ ...request, messagesPlan: plan }).messagesPlan!.candidates[0]!.fee).toBe(0.055);
+  });
+
+  it("refuses a negative top-up fee", () => {
+    const plan = { ...request.messagesPlan, candidates: [{ ...request.messagesPlan.candidates[0]!, fee: -0.1 }] };
+    expect(webAnimationJobRequestSchema.safeParse({ ...request, messagesPlan: plan }).success).toBe(false);
+  });
+
   it("refuses a plan with no candidate or a candidate missing its key variable", () => {
     expect(webAnimationJobRequestSchema.safeParse({ ...request, messagesPlan: { ...request.messagesPlan, candidates: [] } }).success).toBe(false);
     const { keyEnv: _key, ...keyless } = request.messagesPlan.candidates[0]!;

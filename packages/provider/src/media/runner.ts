@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { candidateOf, candidatesOf, type MediaBinding } from "@provider/config/schema.js";
-import type { Cost } from "@provider/cost.js";
+import { termsOf } from "@provider/config/fee.js";
+import { charge, rate, type Cost } from "@provider/cost.js";
 import { AccountKeyFailure, costsOf, DeadlinePassed, markCostsOf, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@provider/errors.js";
 import { Aborted, HttpStatus, NoAnswer, NotSent } from "@provider/http/errors.js";
 import { fetchMedia, MediaRefused } from "@provider/http/fetch-media.js";
 import { boundSignal, sideBounds } from "@provider/http/request.js";
-import { outputUrls, type MediaAdapter, type Reach, type RequestBounds, type StepCodec, type StepContext, type StepOutput } from "@provider/media/adapter.js";
+import { billedCost, outputUrls, type MediaAdapter, type Reach, type RequestBounds, type StepCodec, type StepContext, type StepOutput } from "@provider/media/adapter.js";
 import { assertAccountReaches, keyFailureOf, keyFor, keyScope, paidInRun, recordedKeys, ticketOwners, triedOn, type KeySet, type TicketOwners } from "@provider/keys.js";
 import { adapterOf } from "@provider/media/adapters.js";
 import { buildBody } from "@provider/media/body.js";
@@ -702,7 +703,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
      * @param into - Where its cost goes.
      */
     const lookUp = async (prediction: string, into: Cost[]): Promise<void> => {
-      const read = await adapterFor(ticket.upstream).billed(up, prediction, side, false);
+      const read = await billedCost(adapterFor(ticket.upstream), up, prediction, side, false);
       into.push(paidInRun(ticket, "media")(read.cost));
       warnings.push(...read.warnings);
     };
@@ -1143,7 +1144,10 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         if (row.status === "failed") {
           return failed({ ...base, steps, costs }, new UpstreamTaskFailed(base.upstream, typeof output.error === "string" ? output.error : `step ${row.kind} failed`));
         }
-        if (row.inlineCostUsd > 0) costs.push(paidInRun(base, "media")({ state: "known", usd: row.inlineCostUsd, source: "reported" }));
+        if (row.inlineCostUsd > 0) {
+          const inline = rate(charge.known(row.inlineCostUsd, "reported"), termsOf(base.upstream, config.upstreams[base.upstream], base.keysOwner ?? "deployment"));
+          costs.push(paidInRun(base, "media")(inline));
+        }
         const step: Step = {
           kind: row.kind,
           endpoint: row.endpoint,

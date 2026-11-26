@@ -9,7 +9,7 @@
 
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { z } from "zod";
-import { numberLeaf, type Cost, type TokenBuckets } from "@provider/cost.js";
+import { charge, numberLeaf, type TokenBuckets, type UpstreamCharge } from "@provider/cost.js";
 import { aiSdkFetch, fetchJson, sideBounds, SIDE_REQUEST_MS } from "@provider/http/request.js";
 import { entryAt } from "@provider/llm/prices.js";
 import { costedOf } from "@provider/llm/understand/openrouter.js";
@@ -77,9 +77,10 @@ const costs: ReportedCosts = {
     /**
      * The answer when the upstream did not say: pending, or missing on the last attempt.
      * @param reason - Why.
-     * @returns The cost.
+     * @param tokens - The call's token buckets, when the answer stated them.
+     * @returns The charge.
      */
-    const unanswered = (reason: string): Cost => (lastAttempt ? { state: "missing", reason } : { state: "pending", lookup });
+    const unanswered = (reason: string, tokens?: TokenBuckets): UpstreamCharge => (lastAttempt ? charge.missing(reason, tokens) : charge.pending(lookup));
     try {
       const body = await fetchJson(
         { url: `${decl.base_url}/generation?id=${encodeURIComponent(generationId)}`, method: "GET", headers: { authorization: `Bearer ${key}` } },
@@ -95,11 +96,8 @@ const costs: ReportedCosts = {
         reasoning: data.native_tokens_reasoning ?? 0,
       };
       const cost = data.total_cost;
-      if (cost === undefined) {
-        const reason = "the generation carries no cost yet";
-        return lastAttempt ? { state: "missing", reason, tokens } : { state: "pending", lookup };
-      }
-      return { state: "known", usd: cost, tokens, source: "billing" };
+      if (cost === undefined) return unanswered("the generation carries no cost yet", tokens);
+      return charge.known(cost, "billing", tokens);
     } catch (error) {
       // fetchJson throws only Error instances.
       return unanswered((error as Error).message);

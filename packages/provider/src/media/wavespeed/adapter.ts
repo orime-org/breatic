@@ -11,7 +11,7 @@
  */
 
 import { z } from "zod";
-import type { Cost } from "@provider/cost.js";
+import { charge, type UpstreamCharge } from "@provider/cost.js";
 import { BilledAnswerLost } from "@provider/errors.js";
 import { NoAnswer, type HttpStatus } from "@provider/http/errors.js";
 import { fetchJson, parsed } from "@provider/http/request.js";
@@ -121,7 +121,7 @@ async function ask(reach: Reach, predictionId: string, bounds: RequestBounds): P
  * @param lastAttempt - Whether no later lookup follows: an answer without a total is then missing, not pending.
  * @returns The cost and anything to log.
  */
-async function billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: Cost; warnings: MediaWarning[] }> {
+async function billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: UpstreamCharge; warnings: MediaWarning[] }> {
   let body: unknown;
   try {
     body = await fetchJson(
@@ -136,7 +136,7 @@ async function billed(reach: Reach, predictionId: string, bounds: RequestBounds,
   if (read.kind === "none") {
     return { cost: unbilled(reach, predictionId, lastAttempt, "billing_query_empty"), warnings: [...read.warnings, { code: "billing_query_empty", detail: { upstream: reach.name, predictionId } }] };
   }
-  return { cost: { state: "known", usd: read.usd, source: "billing" }, warnings: read.warnings };
+  return { cost: charge.known(read.usd, "billing"), warnings: read.warnings };
 }
 
 /** WaveSpeed's message for a model id it does not serve (measured 2026-10-26, a 400). */

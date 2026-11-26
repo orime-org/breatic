@@ -320,9 +320,9 @@ describe("every cost says who paid it", () => {
     for (const cost of done.costs) expect((cost as { payer?: unknown }).payer).toMatch(/^(deployment|account)$/);
     const paidBy = (payer: string): Cost[] => done.costs.filter((c) => (c as { payer?: unknown }).payer === payer);
     // The description is the deployment's OpenRouter call; the element and the generation are the account's WaveSpeed bills.
-    expect(paidBy("deployment")).toEqual([{ state: "known", usd: 0.0004, tokens: { input: 10, cachedInput: 0, output: 40, reasoning: 0 }, source: "reported", payer: "deployment" }]);
+    expect(paidBy("deployment")).toEqual([{ state: "known", usd: 0.0004, tokens: { input: 10, cachedInput: 0, output: 40, reasoning: 0 }, source: "reported", payer: "deployment", upstream: "openrouter" }]);
     expect(paidBy("account").length).toBeGreaterThan(0);
-    for (const cost of paidBy("account")) expect(cost).toMatchObject({ state: "known", usd: 0.1, source: "billing" });
+    for (const cost of paidBy("account")) expect(cost).toMatchObject({ state: "known", usd: 0.1, source: "billing", upstream: "wavespeed" });
     expect(new Set(auths(ws))).toEqual(new Set(["Bearer acct-ws"]));
     expect(auths(or)).toEqual(["Bearer dep-or"]);
     // Only the deployment's OpenRouter key was read.
@@ -358,7 +358,8 @@ describe("an account-paid description names its upstream", () => {
     const done = expectState(answer, "done");
     const described = done.costs.filter((c) => (c as { upstream?: unknown }).upstream === "openrouter");
     expect(described).toEqual([expect.objectContaining({ state: "known", usd: 0.0004, payer: "account", upstream: "openrouter" })]);
-    for (const cost of done.costs.filter((c) => !described.includes(c))) expect((cost as { upstream?: unknown }).upstream).toBeUndefined();
+    // Every other cost is the media steps': it names the upstream that billed it, WaveSpeed, never the description's.
+    for (const cost of done.costs.filter((c) => !described.includes(c))) expect((cost as { upstream?: unknown }).upstream).toBe("wavespeed");
   });
 });
 

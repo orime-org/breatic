@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { NoUpstreamAvailable, UpstreamRequestRejected } from "../../errors.js";
 import { createProvider } from "../../provider.js";
 import { llmConfig, llmProvider, startFakes, stopFakes, type LlmFakes } from "./llm-harness.js";
+import { accountKeys } from "../../__tests__/keys-harness.js";
 
 let fakes: LlmFakes;
 
@@ -34,6 +35,14 @@ describe("messagesPlan: where a web-animation call may go, planned on Node for t
       ["deepseek", [{ input_cache_hit_per_mtok: 0.044, input_cache_miss_per_mtok: 1.32, output_per_mtok: 3.96 }]],
       ["openrouter", undefined],
     ]);
+  });
+
+  it("carries each upstream's top-up fee on our keys, so the Worker rates its charges with it, and none on an account's own", () => {
+    const fees = { openrouter: 0.055 };
+    const ours = llmProvider(fakes, {}, { fees }).llm.messagesPlan("deepseek/deepseek-v4-pro");
+    expect(ours.candidates.map((c) => [c.upstream, c.fee])).toEqual([["deepseek", undefined], ["openrouter", 0.055]]);
+    const theirs = llmProvider(fakes, {}, { fees }).llm.messagesPlan("deepseek/deepseek-v4-pro", undefined, accountKeys({ openrouter: "acct-or" }));
+    expect(theirs.candidates.map((c) => [c.upstream, c.fee])).toEqual([["openrouter", undefined]]);
   });
 
   it("leaves out an upstream that takes no Messages request", () => {

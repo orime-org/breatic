@@ -279,10 +279,19 @@ export function payerMark(keys: KeySet): { payer?: Payer } {
 }
 
 /**
+ * Whose keys a finished call ran on, by the payer its `breatic` metadata names.
+ * @param breatic - The finish's `providerMetadata.breatic`.
+ * @returns `account` when it names one, else the deployment.
+ */
+export function ownerMarked(breatic: unknown): Payer {
+  return (breatic as { payer?: unknown } | undefined)?.payer === "account" ? "account" : "deployment";
+}
+
+/**
  * The marking of a finished call's cost, by the payer its `breatic` metadata names.
  * @param breatic - The finish's `providerMetadata.breatic`.
  * @returns The marking.
  */
 export function paidAsMarked(breatic: unknown): (cost: Cost) => Cost {
-  return paidBy((breatic as { payer?: unknown } | undefined)?.payer === "account" ? "account" : undefined);
+  return paidBy(ownerMarked(breatic) === "account" ? "account" : undefined);
 }

@@ -149,7 +149,7 @@ describe("fal submit and queue", () => {
     expect(submit.body).toEqual({ prompt: "a fox", duration: "5", task: "extension" });
     const done = expectState(await run.poll(stored(running.ticket), live()), "done");
     expect(done.outputs).toEqual([{ kind: "url", url: "https://v.fal.media/out.mp4" }]);
-    expect(done.costs).toEqual([{ state: "known", usd: 0.25, source: "billing" }]);
+    expect(done.costs).toEqual([{ state: "known", usd: 0.25, source: "billing", upstream: "fal" }]);
     const billing = fal.seen.find((s) => s.path === "/v1/models/billing-events")!;
     expect(new URLSearchParams(billing.query).get("request_id")).toBe("r1");
     expect(Date.parse(new URLSearchParams(billing.query).get("start")!)).toBeLessThan(Date.now() - 29 * 24 * 3600 * 1000);
@@ -226,7 +226,7 @@ describe("fal submit and queue", () => {
     const again = expectState(await run.poll(stored(running.ticket), live()), "running");
     expect(again.warnings.map((w) => w.code)).toContain("poll_request_failed");
     const done = expectState(await run.poll(stored(again.ticket), live()), "done");
-    expect(done.costs).toEqual([{ state: "known", usd: 0.1, source: "billing" }]);
+    expect(done.costs).toEqual([{ state: "known", usd: 0.1, source: "billing", upstream: "fal" }]);
   });
 
   it("fails the run when the result answers 422, the model's own refusal", async () => {

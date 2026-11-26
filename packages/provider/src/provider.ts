@@ -12,12 +12,14 @@ import {
   type ProviderConfigInput,
 } from "@provider/config/schema.js";
 import { checkKey, type KeyCheck } from "@provider/check-key.js";
-import type { Cost, CostLookup } from "@provider/cost.js";
+import { termsOf } from "@provider/config/fee.js";
+import { rate, type Cost, type CostLookup } from "@provider/cost.js";
 import { sideBounds } from "@provider/http/request.js";
 import type { LlmApi } from "@provider/llm/api.js";
 import { createLlm } from "@provider/llm/llm.js";
 import { hasLlmAdapter, vendorOf } from "@provider/llm/vendors.js";
 import { deploymentKeySet, keyFor, lookupOwner, paidOn, recordedKeys, type KeySet } from "@provider/keys.js";
+import { billedCost } from "@provider/media/adapter.js";
 import { mediaAdapter } from "@provider/media/adapters.js";
 import {
   estimateCost,
@@ -200,9 +202,9 @@ async function lookupCost(config: ProviderConfig, keys: KeySet, lookup: CostLook
   const key = keyFor(keys, lookup.upstream);
   const media = mediaAdapter(decl.kind);
   if (media !== undefined && typeof lookup.predictionId === "string") {
-    return (await media.billed({ name: lookup.upstream, decl, key, owner: keys.owner }, lookup.predictionId, sideBounds(), lastAttempt)).cost;
+    return (await billedCost(media, { name: lookup.upstream, decl, key, owner: keys.owner }, lookup.predictionId, sideBounds(), lastAttempt)).cost;
   }
   const costs = hasLlmAdapter(decl.kind) ? vendorOf(decl.kind).costs : undefined;
   if (costs === undefined || typeof lookup.generationId !== "string") return { state: "missing", reason: "the lookup names nothing to ask" };
-  return costs.lookup(decl, key, lookup.generationId, lookup, lastAttempt);
+  return rate(await costs.lookup(decl, key, lookup.generationId, lookup, lastAttempt), termsOf(lookup.upstream, decl, keys.owner));
 }

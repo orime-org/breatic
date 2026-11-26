@@ -14,7 +14,7 @@
  */
 
 import { z } from "zod";
-import type { Cost } from "@provider/cost.js";
+import { charge, type UpstreamCharge } from "@provider/cost.js";
 import { BilledAnswerLost } from "@provider/errors.js";
 import { BodyTooLarge, HttpStatus, NoAnswer } from "@provider/http/errors.js";
 import { answerText, fetchJson, isSuccess, parsed, send } from "@provider/http/request.js";
@@ -164,7 +164,7 @@ async function ask(reach: Reach, predictionId: string, bounds: RequestBounds, co
  * @param lastAttempt - Whether no later lookup follows: an unsettled cost is then missing, not pending.
  * @returns The cost and anything to log.
  */
-async function billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: Cost; warnings: MediaWarning[] }> {
+async function billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: UpstreamCharge; warnings: MediaWarning[] }> {
   let body: unknown;
   try {
     body = await fetchJson(
@@ -181,7 +181,7 @@ async function billed(reach: Reach, predictionId: string, bounds: RequestBounds,
   const read = costSchema.safeParse(body);
   if (!read.success) return { cost: unbilled(reach, predictionId, lastAttempt, "billing_query_empty"), warnings: [{ code: "billing_query_empty", detail: { upstream: reach.name, predictionId } }] };
   if (!read.data.settled) return { cost: unbilled(reach, predictionId, lastAttempt, "billing_unsettled"), warnings: [] };
-  return { cost: { state: "known", usd: read.data.cost, source: "billing" }, warnings: [] };
+  return { cost: charge.known(read.data.cost, "billing"), warnings: [] };
 }
 
 /** SandBase's answer for a model it does not serve (a 404). */

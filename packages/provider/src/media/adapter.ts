@@ -8,7 +8,8 @@
  */
 
 import type { MediaBinding, UpstreamDecl } from "@provider/config/schema.js";
-import type { Cost, Payer } from "@provider/cost.js";
+import { termsOf } from "@provider/config/fee.js";
+import { charge, rate, type Cost, type Payer, type UpstreamCharge } from "@provider/cost.js";
 import { BilledAnswerLost } from "@provider/errors.js";
 import { HttpStatus, NoAnswer } from "@provider/http/errors.js";
 import { answerText, isSuccess, send, type ReadOptions } from "@provider/http/request.js";
@@ -125,8 +126,11 @@ export interface MediaAdapter {
   submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds, kind: StepKind): Promise<Submitted>;
   /** Ask once about a prediction. */
   ask(reach: Reach, predictionId: string, bounds: RequestBounds, context: AskContext): Promise<Asked>;
-  /** What a prediction cost: pending when billing has not said yet, missing on the last attempt. */
-  billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: Cost; warnings: MediaWarning[] }>;
+  /**
+   * What a prediction was charged, before it is rated (read it through `billedCost`): pending when billing has not said
+   * yet, missing on the last attempt.
+   */
+  billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: UpstreamCharge; warnings: MediaWarning[] }>;
   /** What a refused submit says, read this upstream's way. */
   refusal(error: HttpStatus): Refusal;
   /** Whether the upstream's failure words say a cached clone is gone. */
@@ -235,8 +239,23 @@ export function outputUrls(outputs: readonly unknown[]): string[] {
  * @param reason - Why the upstream did not say.
  * @returns Missing on the last attempt, otherwise a lookup to ask again with.
  */
-export function unbilled(reach: Reach, predictionId: string, lastAttempt: boolean, reason: string): Cost {
-  return lastAttempt ? { state: "missing", reason } : { state: "pending", lookup: { upstream: reach.name, predictionId } };
+export function unbilled(reach: Reach, predictionId: string, lastAttempt: boolean, reason: string): UpstreamCharge {
+  return lastAttempt ? charge.missing(reason) : charge.pending({ upstream: reach.name, predictionId });
+}
+
+/**
+ * What a prediction cost: the upstream's billing read, rated on the keys that reached it. The one way a media charge
+ * becomes a Cost, for the runner's finish and a later lookup alike.
+ * @param adapter - The upstream's adapter.
+ * @param reach - The upstream, its declaration and whose key reached it.
+ * @param predictionId - The prediction.
+ * @param bounds - The read's bounds.
+ * @param lastAttempt - Whether no later lookup follows.
+ * @returns The cost and anything to log.
+ */
+export async function billedCost(adapter: MediaAdapter, reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: Cost; warnings: MediaWarning[] }> {
+  const read = await adapter.billed(reach, predictionId, bounds, lastAttempt);
+  return { cost: rate(read.cost, termsOf(reach.name, reach.decl, reach.owner)), warnings: read.warnings };
 }
 
 /**
