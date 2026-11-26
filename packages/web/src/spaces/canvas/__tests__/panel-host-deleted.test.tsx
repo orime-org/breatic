@@ -19,7 +19,7 @@ import {
   mockSpace,
   renderSpace,
   type Nodes,
-} from '@web/spaces/canvas/__tests__/focus-harness';
+} from '@web/spaces/canvas/__tests__/canvas-harness';
 import { canvasSessions } from '@web/stores/canvas-session';
 
 vi.mock('@web/data/yjs/canvas-space', async (importOriginal) => {

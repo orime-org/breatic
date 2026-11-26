@@ -74,7 +74,7 @@ const REFUSALS: ReadonlySet<UploadFailure['reason']> = new Set([
  *
  * `transfer` is absent, and the compiler holds it out: with a task row it
  * leaves through the reporting arm below, which carries no sentence; where it
- * does need one (no task row, a document placeholder, the focus crop),
+ * does need one (no task row, a document placeholder),
  * `uploadFailureMessageKey` reads it as the catch-all.
  */
 const TOAST_KEY: Readonly<

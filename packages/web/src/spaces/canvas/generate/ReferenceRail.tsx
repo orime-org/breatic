@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { Crop, Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import * as React from 'react';
 
 import { Button } from '@web/components/ui/button';
@@ -49,13 +49,7 @@ function previewKindOf(kind: NodeType): 'image' | 'text' | 'audio' | 'video' {
 interface ReferenceRailProps {
   /** The node's derived reference rows (from `deriveReferences`). */
   references: ReferenceRailItem[];
-  /**
-   * Remove a row — the caller routes by the ROW's identity (`focus: true`
-   * → crop removal, else edge deletion). Routing by row, never by parsing
-   * the id string: edge ids are untrusted collaborative data, and a
-   * crafted edge id starting with `focus:` must not misroute the ✕
-   * (adversarial round-2 2026-07-16).
-   */
+  /** Remove a row: the caller deletes its backing edge. */
   onRemove: (item: ReferenceRailItem) => void;
   /** Insert this reference's @-mention into the prompt at the cursor (chip click). */
   onInsert: (item: ReferenceRailItem) => void;
@@ -87,12 +81,6 @@ interface ReferenceRailProps {
    * pre-#1966 rail.
    */
   modelTakesPrompt?: boolean;
-  /**
-   * Focus crops whose upload is still in flight (#1782) — rendered as
-   * disabled placeholder rows after the real entries; each disappears when
-   * its upload lands (a real focus row replaces it) or fails (toast).
-   */
-  pendingFocus?: ReadonlyArray<{ id: string; name: string }>;
 }
 
 /**
@@ -106,7 +94,6 @@ interface ReferenceRailProps {
  * @param root0.onInsert - Insert a reference's @-mention into the prompt.
  * @param root0.referenceKinds - The kinds the active model's pool takes.
  * @param root0.modelTakesPrompt - Whether the active model consumes the prompt.
- * @param root0.pendingFocus - Focus crops whose upload is still in flight.
  * @returns The reference rail, or null when empty.
  */
 export const ReferenceRail = React.memo(function ReferenceRail({
@@ -115,7 +102,6 @@ export const ReferenceRail = React.memo(function ReferenceRail({
   onInsert,
   referenceKinds,
   modelTakesPrompt = true,
-  pendingFocus = [],
 }: ReferenceRailProps): React.JSX.Element | null {
   const t = useTranslation();
   const usabilityCtx: ReferenceUsabilityContext = React.useMemo(
@@ -126,9 +112,7 @@ export const ReferenceRail = React.memo(function ReferenceRail({
     [referenceKinds, modelTakesPrompt],
   );
   // Three refusal reasons, three messages, one each — they all belong to
-  // insert now. Removal asks nothing since #1952, so there is no second family
-  // and no crop variant (that one existed only because a focus crop has no
-  // edge to delete, which mattered when removal could be refused).
+  // insert now. Removal asks nothing since #1952, so there is no second family.
   //
   // Each message names only the cause, not the way out: the mode selector is
   // in this same panel and every dimmed row is visibly dark, and UI copy states
@@ -148,7 +132,7 @@ export const ReferenceRail = React.memo(function ReferenceRail({
     },
     [t],
   );
-  if (references.length === 0 && pendingFocus.length === 0) return null;
+  if (references.length === 0) return null;
   return (
     <div
       className='flex flex-wrap gap-1.5'
@@ -231,23 +215,18 @@ export const ReferenceRail = React.memo(function ReferenceRail({
                 variant={null}
                 size={null}
                 data-testid={`generate-ref-insert-${ref.refId}`}
-                // The accessible name must carry the ROW identity + the crop
-                // tag (adversarial round-2): aria-label overrides
+                // The accessible name must carry the ROW identity
+                // (adversarial round-2): aria-label overrides
                 // name-from-content, so a bare action label made every row
                 // announce identically — and an sr-only span inside the
                 // button is dead for the same reason. ICU messages so each
                 // locale owns order and punctuation (round-3); the empty
                 // name falls back like the chip and the @-list do.
-                aria-label={t(
-                  ref.focus
-                    ? 'canvas.generatePanel.insertFocusCropNamed'
-                    : 'canvas.generatePanel.insertReferenceNamed',
-                  {
-                    name:
-                      ref.sourceNodeName ||
-                      t('canvas.generatePanel.reference'),
-                  },
-                )}
+                aria-label={t('canvas.generatePanel.insertReferenceNamed', {
+                  name:
+                    ref.sourceNodeName ||
+                    t('canvas.generatePanel.reference'),
+                })}
                 // preventDefault on mousedown keeps the prompt editor focused, so
                 // the mention lands at the caret (not appended to the end).
                 onMouseDown={(e) => e.preventDefault()}
@@ -283,29 +262,6 @@ export const ReferenceRail = React.memo(function ReferenceRail({
                     <NodeIcon className='h-3.5 w-3.5' aria-hidden='true' />
                   </span>
                 )}
-                {ref.focus ? (
-                  // Focus badge (F, user 2026-07-16): a crop glyph tells a
-                  // standalone focus copy apart from a live node reference.
-                  // Order: thumbnail → crop glyph → name (user 2026-07-17) so
-                  // the badge reads as a prefix marker, consistent across the
-                  // rail, the prompt chip, and the @-suggestion list.
-                  // The SR counterpart lives in the button's aria-label
-                  // above — content inside a labelled button never reaches
-                  // the accessible name (adversarial round-2).
-                  <Crop
-                    data-testid={`generate-ref-focus-badge-${ref.refId}`}
-                    // Same colour as the name it prefixes (text-foreground, the
-                    // name span below), not the muted grey — the crop glyph is
-                    // part of the row's identity, so it reads at full strength
-                    // with the name rather than as a de-emphasised adornment
-                    // (user 2026-07-19). The pending row keeps both glyph + name
-                    // muted together (a placeholder), and the prompt chip already
-                    // inherits text-foreground for both — so all three stay
-                    // internally consistent (glyph matches its own name).
-                    className='h-3 w-3 shrink-0 text-foreground'
-                    aria-hidden='true'
-                  />
-                ) : null}
                 <span className='max-w-[7rem] truncate text-xs text-foreground'>
                   {ref.sourceNodeName}
                 </span>
@@ -319,15 +275,10 @@ export const ReferenceRail = React.memo(function ReferenceRail({
               // Same identity-carrying label as insert (round-3): the
               // destructive ✕ must not announce identically across
               // same-named rows either.
-              aria-label={t(
-                ref.focus
-                  ? 'canvas.generatePanel.removeFocusCropNamed'
-                  : 'canvas.generatePanel.removeReferenceNamed',
-                {
-                  name:
-                    ref.sourceNodeName || t('canvas.generatePanel.reference'),
-                },
-              )}
+              aria-label={t('canvas.generatePanel.removeReferenceNamed', {
+                name:
+                  ref.sourceNodeName || t('canvas.generatePanel.reference'),
+              })}
               // Always usable, whatever the mode says about the content
               // (user 2026-08-19): a row you cannot use is exactly a row you
               // may want to clear, and the earlier "you might delete it by
@@ -344,28 +295,6 @@ export const ReferenceRail = React.memo(function ReferenceRail({
           </div>
         );
       })}
-      {pendingFocus.map((p) => (
-        <div
-          key={p.id}
-          role='listitem'
-          data-testid={`generate-focus-pending-${p.id}`}
-          className='flex items-center gap-1.5 rounded-overlay border border-dashed border-border bg-background/60 py-1 pl-1 pr-1.5 opacity-70'
-        >
-          <span className='flex h-6 w-6 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground'>
-            <Loader2 className='h-3.5 w-3.5 animate-spin' aria-hidden='true' />
-          </span>
-          <Crop
-            className='h-3 w-3 shrink-0 text-muted-foreground'
-            aria-hidden='true'
-          />
-          <span className='sr-only'>
-            {t('canvas.generatePanel.focusCropTag')}
-          </span>
-          <span className='max-w-[7rem] truncate text-xs text-muted-foreground'>
-            {p.name}
-          </span>
-        </div>
-      ))}
     </div>
   );
 });

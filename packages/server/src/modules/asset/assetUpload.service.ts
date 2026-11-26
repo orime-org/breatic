@@ -188,8 +188,8 @@ export async function settleDedupHit(params: {
     }
   }
 
-  // A focus crop asks with no node. It reads its result from this request's
-  // own answer, so there is nothing to announce and nowhere to announce it.
+  // An upload with no node reads its result from this request's own answer,
+  // so there is nothing to announce and nowhere to announce it.
   if (params.nodeId === undefined || params.spaceId === undefined) return;
 
   // A hit is an upload that finished before it started, so it gets the same

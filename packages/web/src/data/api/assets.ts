@@ -72,7 +72,6 @@ export const assetsApi = {
    * @param params.toolName - The mini-tool's name when `source` says so.
    * @param params.derived - True for a byproduct, which is registered without
    *   an activity-feed row of its own.
-   * @param params.focusImage - For a focus crop, the image it becomes and the node whose pool takes it.
    * @param params.purpose - Upload use context; models retain the ordinary upload source.
    * @param params.label - The name a 3D model is imported under.
    * @param params.objectId - The 3D object a part picture is for.
@@ -97,24 +96,12 @@ export const assetsApi = {
       ...(params.source !== undefined && { source: params.source }),
       ...(params.toolName !== undefined && { tool_name: params.toolName }),
       ...(params.derived !== undefined && { derived: params.derived }),
-      ...(params.focusImage !== undefined && { focusImage: params.focusImage }),
       ...(params.purpose !== undefined && { purpose: params.purpose }),
       ...(params.label !== undefined && { label: params.label }),
       ...(params.objectId !== undefined && { object_id: params.objectId }),
       ...(params.part !== undefined && { part: params.part }),
       ...(params.startMap !== undefined && { start_map: params.startMap }),
     }, { ...NO_CLIENT_TIMEOUT, ...(signal !== undefined && { signal }) });
-  },
-
-  /**
-   * Tell the server a focus crop's bytes never reached the edge (#1580), as a node's upload reports its row, so the
-   * crop stops showing as uploading in its node.
-   * @param storageKey - The key the crop's grant was opened on.
-   * @returns Nothing, once the server ended it.
-   * @throws {ApiException} When the request fails.
-   */
-  async reportFocusUploadFailure(storageKey: string): Promise<void> {
-    await apiPost('/assets/focus-uploads/failure', { storageKey, reason: 'aborted' });
   },
 
   /**

@@ -21,5 +21,4 @@ export {
   type WebAnimationListGroup, type WebAnimationListScope, type WebAnimationListPage,
 } from "@shared/timeline/web-animation.js";
 export { WEB_ANIMATION_BRIDGE_SCRIPT } from "@shared/timeline/web-animation-bridge.js";
-export { appendFocusImageCore, applyFocusImageUpload } from "@shared/canvas/focus-image-append.js";
 export { ModelKeysUnreadable, sealModelKeys, openModelKeys } from "@shared/upload/model-keys.js";

@@ -108,7 +108,6 @@ export { isUserLinkFault, TYPE_UNKNOWN, urlIngestFailureLevel } from "@domain/as
 export type { StoredAsset } from "@domain/asset/backend-upload.service.js";
 export type {
   UploadGrant,
-  GrantFocusImage,
   SceneLookTarget,
   FinalizeClaim,
   FinalizeRefusal,
@@ -260,7 +259,6 @@ export {
 export * as ingestReportService from "@domain/asset/ingest-report.service.js";
 export { uploadDeadlineByKey } from "@domain/asset/upload-deadline.js";
 export { announceDocumentUploadAsset, announceDocumentUploadProcessing, documentTargetOf } from "@domain/asset/document-upload-events.js";
-export { announceFocusImage, announceFocusImageUploading } from "@domain/asset/focus-image-events.js";
 export type {
   IngestReport,
   IngestReportOutcome,

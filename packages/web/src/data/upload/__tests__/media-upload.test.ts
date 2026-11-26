@@ -437,8 +437,8 @@ describe('runMediaUpload — ask for a ticket, send the bytes, hand back the out
     });
   });
 
-  // With no row to report against, the key the grant was opened on is the one thing the uploader can name it by.
-  it('names the key of a transfer that never landed when no task row stands for the upload', async () => {
+  // With no row to report against, a transfer that never landed is told to the caller alone.
+  it('fails a transfer that never landed with no task row standing for the upload', async () => {
     const deps = makeUploadDeps({
       requestTicket: vi.fn().mockResolvedValue(TICKET_NO_NODE),
       sendToIngest: vi.fn().mockRejectedValue(new BytesNotDelivered(new TypeError('Failed to fetch'))),
@@ -446,7 +446,7 @@ describe('runMediaUpload — ask for a ticket, send the bytes, hand back the out
 
     await runMediaUpload(file, { projectId: 'p1', spaceId: 's1' }, deps);
 
-    expect(deps.onFailure).toHaveBeenCalledExactlyOnceWith({ reason: 'transfer', storageKey: TICKET.storageKey });
+    expect(deps.onFailure).toHaveBeenCalledExactlyOnceWith({ reason: 'transfer' });
   });
 
   // The edge read the stored bytes and turned them down. Nothing about sending

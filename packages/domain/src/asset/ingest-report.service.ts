@@ -53,7 +53,6 @@ import type { NodeTaskResult, StudioAssetEntity, UprightCopy } from "@breatic/sh
 import { appendProjectActivity } from "@domain/activity/project-activity.service.js";
 import * as uploadGrantRepo from "@domain/asset/upload-grant.repo.js";
 import { announceDocumentUploadAsset, announceDocumentUploadFailure, documentTargetOf } from "@domain/asset/document-upload-events.js";
-import { announceFocusImage, announceFocusImageFailed, focusImageTargetOf } from "@domain/asset/focus-image-events.js";
 import { referenceUploadAsset, settleUploadTerminal, type UploadTerminal } from "@domain/asset/upload-terminal.service.js";
 import { settledUploadStatus } from "@domain/asset/upload-status.service.js";
 import type {
@@ -242,9 +241,10 @@ export type IngestReportOutcome = IngestSideEffects &
 /**
  * A grant whose upload has a node behind it.
  *
- * A focus crop (design §9) has no node: its `nodeId` and `spaceId` are null.
- * All three columns are nullable, and all three are judged together so that
- * `canvasSpaceDocName(projectId, spaceId)` gets non-null arguments.
+ * An upload with no node (a Document body block, a cover) has null `nodeId`
+ * and `spaceId`. All three columns are nullable, and all three are judged
+ * together so that `canvasSpaceDocName(projectId, spaceId)` gets non-null
+ * arguments.
  */
 type GrantWithNode = UploadGrant & {
   projectId: string;
@@ -419,8 +419,8 @@ function filedObject(
  *
  * The report names a storage key, which is how this gets from what the Worker
  * said back to the row the ticket opened. An upload with no task behind it —
- * one that predates this table, or a focus crop, which has no node to count
- * on — leaves nothing to settle and nothing to publish.
+ * one that predates this table, or one with no node to count on — leaves
+ * nothing to settle and nothing to publish.
  * @param grant - The grant, which names the node and the key.
  * @param outcome - Where the row lands, and what rides along.
  * @param outcome.outcome - `done` or `failed`.
@@ -665,12 +665,10 @@ async function recordRegisteredUploadHistory(
 async function announceUploadTerminal(terminal: UploadTerminal, sideEffects: IngestSideEffects = {}): Promise<IngestReportOutcome> {
   const { grant } = terminal;
   const documentTarget = documentTargetOf(grant);
-  const focusTarget = focusImageTargetOf(grant);
   if (terminal.state === "void") {
     await publishUploadEnded(grant.userId, settledUploadStatus(grant, null));
     const reason = grant.failureReason ?? "aborted";
     if (documentTarget !== null) await announceDocumentUploadFailure(documentTarget, reason);
-    if (focusTarget !== null) await announceFocusImageFailed(focusTarget);
     const countsPublishFailed = await announceFailure(grant, reason);
     const scene = await settleSceneUpload(grant, { outcome: "failed", errorMessage: reason });
     const refusal: IngestReportOutcome = reason === "empty" || reason === "over_cap"
@@ -680,12 +678,8 @@ async function announceUploadTerminal(terminal: UploadTerminal, sideEffects: Ing
   }
   const asset = grant.assetId === null ? null : await assetRepo.findLiveInStudio(grant.studioId, grant.assetId);
   await publishUploadEnded(grant.userId, settledUploadStatus(grant, asset));
-  if (asset === null) {
-    if (focusTarget !== null) await announceFocusImageFailed(focusTarget);
-    return { status: "stale", ...sideEffects };
-  }
+  if (asset === null) return { status: "stale", ...sideEffects };
   if (documentTarget !== null) await announceDocumentUploadAsset(documentTarget, asset);
-  if (focusTarget !== null) await announceFocusImage(focusTarget, asset);
   const cover = asset.kind === "video" ? await assetRepo.findCoverOf(asset.id) : null;
   const coverUrl = cover?.fileUrl ?? null;
   const history = await recordRegisteredUploadHistory(grant, asset, coverUrl);
@@ -828,7 +822,7 @@ export async function applyIngestReport(
   });
   const historyIsNew = history.inserted;
 
-  // The project feed. A byproduct — today a focus crop — is in the ledger for
+  // The project feed. A byproduct (`derived`) is in the ledger for
   // attribution and dedup, and is not an event anyone watching the project
   // wants announced.
   let activityAppendFailed = false;
@@ -866,22 +860,4 @@ export async function applyIngestReport(
     ...(activityAppendFailed && { activityAppendFailed }),
     ...((cover.failed || settled?.failed === true) && { coverRegisterFailed: true }),
   });
-}
-
-/**
- * End a focus crop whose bytes never reached the edge, on its uploader's word, as a node's upload row is ended
- * (`POST /canvas/node-tasks/:taskId/failure`): the finish needs an upload id only a completed transfer hands back, so
- * nothing else would end it before its deadline. Only the uploader's own crop still open is taken.
- * @param userId - Who reports.
- * @param storageKey - The key the crop's grant was opened on.
- * @returns What was decided.
- * @throws {NotFoundError} When the key names no open focus crop of this user's, one answer for every case.
- * @throws {Error} When the grant cannot be ended or its ending published.
- */
-export async function reportFocusTransferFailed(userId: string, storageKey: string): Promise<IngestReportOutcome> {
-  const grant = await findGrantByKey(storageKey);
-  if (grant === null || grant.userId !== userId || grant.focusImage === null || grant.consumedAt !== null || grant.voidedAt !== null) {
-    throw new NotFoundError(t("server.error.not_found"));
-  }
-  return applyIngestReport({ storageKey, outcome: "aborted", reason: "aborted" });
 }

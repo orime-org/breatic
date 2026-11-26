@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Browser-side crop export for the focus tool (#1782, video sources #1987) —
+ * Browser-side crop export for the mini-tools —
  * loads the source CORS-clean and draws the natural-pixel crop to an offscreen
  * canvas. Pure browser API; the raster half is covered by the real-browser
  * smoke (jsdom has no image decode / canvas raster), the source-preparation
@@ -11,7 +11,7 @@
 
 import { corsUrl } from '@web/lib/cors-url';
 import type { CropRect } from '@web/lib/crop-math';
-import { intrinsicSize } from '@web/spaces/canvas/focus/crop-source';
+import { intrinsicSize } from '@web/spaces/canvas/crop/crop-source';
 
 /**
  * A hair past 0, still inside frame 0 for any real frame rate (shorter than

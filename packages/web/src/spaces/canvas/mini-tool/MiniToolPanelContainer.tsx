@@ -25,7 +25,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { formatBytes } from '@web/lib/format-bytes';
 import { toast } from '@web/lib/toast';
 import { NodePanelMount } from '@web/spaces/canvas/_shared/NodePanelMount';
-import { cropSourceSelector, intrinsicSize, isCropSource } from '@web/spaces/canvas/focus/crop-source';
+import { cropSourceSelector, intrinsicSize, isCropSource } from '@web/spaces/canvas/crop/crop-source';
 import { canvasRootOf, useCanvasContext, useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import { controlsForKeys } from '@web/spaces/canvas/generate/model-controls';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';

@@ -69,7 +69,7 @@ import { TooltipProvider } from '@web/components/ui/tooltip';
 import { ProposalCard } from '@web/pages/project/chat/ProposalCard';
 import { CanvasSpace } from '@web/spaces/canvas/CanvasSpace';
 import { useNodeCreation } from '@web/spaces/canvas/use-node-creation';
-import { mockSpace } from '@web/spaces/canvas/__tests__/focus-harness';
+import { mockSpace } from '@web/spaces/canvas/__tests__/canvas-harness';
 import { useCanvasStore } from '@web/stores';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import {

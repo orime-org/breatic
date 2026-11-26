@@ -47,7 +47,6 @@ export {
 } from "@core/db/yjs-bootstrap.js";
 export type { SpaceEntryInit, SpaceKind } from "@core/db/yjs-bootstrap.js";
 export { loadInitialSpaceType } from "@core/db/project-seed.repo.js";
-export { isLiveDoc } from "@core/db/yjs-documents.repo.js";
 // Table values + Drizzle row types, also re-exported by name so server
 // modules can `import { projects } from "@breatic/core"`. `schema` (the
 // namespace, above) stays the canonical form for bulk access.
@@ -139,7 +138,6 @@ export { getMailLayout, type MailLayout } from "@core/config/mail.js";
 export type { MailLogCtx, MailLogLine, SendMailOptions, SendMailResult } from "@core/infra/mailer.js";
 export {
   publishDocumentUploadEvent,
-  publishFocusImageUploadEvent,
   publishNodeEvent,
   publishToStream,
   STREAM_MAXLEN,

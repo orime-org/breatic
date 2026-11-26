@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What the two crop overlays share: how a node's croppable element is found
- * and measured, and where the eight handles sit. The focus crop and the
- * mini-tool crop both draw over that element (inner#888 §7.4).
+ * What the crop overlays share: how a node's croppable element is found and
+ * measured, and where the eight handles sit. The mini-tool crop and the expand
+ * frame draw over that element (inner#888 §7.4).
  */
 
 import { originalUrlFor } from '@breatic/shared';

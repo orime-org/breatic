@@ -981,6 +981,13 @@
       "when": 1795672937898,
       "tag": "0139_deferred_picture_landing",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1795675669863,
+      "tag": "0140_drop_upload_grant_focus_image",
+      "breakpoints": true
     }
   ]
 }

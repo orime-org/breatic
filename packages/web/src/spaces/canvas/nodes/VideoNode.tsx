@@ -12,7 +12,6 @@ import { MediaPlayer, type MediaPlayerHandle } from '@web/spaces/canvas/nodes/_s
 import { useMediaFullscreen } from '@web/spaces/canvas/nodes/_shared/use-media-fullscreen';
 import { useZoomedPastPreview } from '@web/spaces/canvas/nodes/_shared/preview-zoom';
 import { useNodeResolution } from '@web/spaces/canvas/nodes/_shared/use-node-resolution';
-import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 
 interface VideoNodeProps {
   data: VideoNodeView;
@@ -44,11 +43,6 @@ export const VideoNode = React.memo(function VideoNode({
   const hasContent = Boolean(data.content);
   const { resolution, setResolution } = useNodeResolution(data.content, data.width, data.height);
   const fullPoster = useZoomedPastPreview(data.coverUrl);
-  // Subscribe to the BOOLEAN, not the session object: this node re-renders
-  // only when the answer flips, not on every change to an unrelated pick.
-  const focusPicking = useCanvasSession(
-    (s) => s.pickSession?.purpose === 'focus',
-  );
   const player = React.useRef<MediaPlayerHandle>(null);
   const fullscreen = useMediaFullscreen({ name: data.name ?? '', currentSrc: data.content, player });
   const size =
@@ -85,7 +79,6 @@ export const VideoNode = React.memo(function VideoNode({
               size={size}
               duration={data.duration}
               onDimensions={setResolution}
-              controlsHidden={focusPicking}
             />
             {fullscreen.layer}
           </NodeMediaInset>

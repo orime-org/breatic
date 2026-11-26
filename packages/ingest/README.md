@@ -195,7 +195,7 @@ API. Uploads are what stops working until it is configured.
 `remote = true` on the R2 binding is what makes a local upload land in the real
 bucket. Without it `wrangler dev` simulates R2 on disk, and every object it
 stores resolves to a 404 at its public URL — which fails anything that reads an
-asset back — a node's image or video, and the focus crop that reads one.
+asset back, such as a node's image or video.
 
 The Worker itself still runs on this machine, because that is the address it
 has to answer on: our own services open and finish the upload there, and the

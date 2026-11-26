@@ -243,7 +243,7 @@ describe('cloneForPaste', () => {
     expect(nodes[0]?.data).toMatchObject({ content: 'clip.mp4', ...media });
   });
 
-  it('copies content only: no lock, task counts, result version, failure message or uploading crops (R2-F)', () => {
+  it('copies content only: no lock, task counts, result version or failure message (R2-F)', () => {
     const p = payload([
       node('g', 'group', { x: 0, y: 0 }, { locked: true, width: 100, height: 100 }),
       node(
@@ -252,7 +252,6 @@ describe('cloneForPaste', () => {
         { x: 10, y: 10 },
         {
           locked: true, taskCounts: { done: 1 }, taskResultEventId: '1700-3', errorMessage: 'boom',
-          focusUploads: [{ id: 'crop', name: 'Crop', width: 4, height: 3 }],
         },
         { parentId: 'g' },
       ),
@@ -260,7 +259,6 @@ describe('cloneForPaste', () => {
     for (const clone of cloneForPaste(p, 'u-1', { dx: 0, dy: 0 }).nodes) {
       expect(clone.data.locked).toBe(false);
       expect(clone.data).not.toHaveProperty('taskCounts');
-      expect(clone.data).not.toHaveProperty('focusUploads');
       expect(clone.data).not.toHaveProperty('taskResultEventId');
       expect(clone.data).not.toHaveProperty('errorMessage');
     }
@@ -396,10 +394,7 @@ describe('cloneForPaste — mentions in prompts (design 5.6)', () => {
     ]);
   });
 
-  it('keeps a focus mention and a kept upstream mention', () => {
-    const p = payload([node('b', 'image', { x: 0, y: 0 }, { prompts: prompts('focus:c1') })]);
-    const kept = cloneForPaste(p, 'u', { dx: 0, dy: 0 });
-    expect(JSON.stringify(kept.nodes[0]?.data)).toContain('focus:c1');
+  it('keeps a kept upstream mention', () => {
     const up = payload([node('b', 'image', { x: 0, y: 0 }, { prompts: prompts('u') })], {
       edges: [{ id: 'u->b', source: 'u', target: 'b', createdAt: 1 }],
     });

@@ -35,7 +35,6 @@
 import type {
   AnnotationReply,
   CanvasNodeFields,
-  FocusImage,
   NodeTaskCounts,
   NodeType,
 } from '@breatic/shared';
@@ -183,15 +182,6 @@ interface ContentNodeViewBase extends NodeViewCommon {
   soundVideo?: { url: string; cover?: string };
   /** The picture music takes its mood from (#2156, wire `data.moodImageUrl`) — sent as `params.image`. */
   moodImageUrl?: string;
-  /**
-   * Focus crops (#1782, wire `data.focusImages`) — standalone copies cropped
-   * out of source nodes, zero upstream relationship. The panel renders them
-   * as the reference rail's focus entries and offers them in the @ mention
-   * pool; only @-mentioned crops reach the execute payload.
-   */
-  focusImages?: FocusImage[];
-  /** Focus crops still uploading (#1580, wire `data.focusUploads`), written by collab; shown as running in the rail. */
-  focusUploads?: unknown;
 }
 
 // No body here, on purpose (#1774). The text is a shared fragment on the
@@ -391,8 +381,6 @@ export function toNodeView(fields: CanvasNodeFields): TypedNodeView | null {
     musicVocal: data.musicVocal,
     soundVideo: data.soundVideo,
     moodImageUrl: data.moodImageUrl,
-    focusImages: data.focusImages,
-    focusUploads: data.focusUploads,
     templateNode: data.templateNode,
   };
   switch (type) {

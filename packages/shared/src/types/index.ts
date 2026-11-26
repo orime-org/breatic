@@ -75,8 +75,6 @@ export type { SpaceTasksVersionEvent } from "@shared/types/space-tasks.js";
 export type {
   NodeType,
   AttachRef,
-  FocusImage,
-  FocusUpload,
   AnnotationReply,
   CanvasNodeFields,
   NodeTaskCounts,

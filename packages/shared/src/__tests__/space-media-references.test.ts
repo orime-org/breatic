@@ -52,7 +52,6 @@ function canvasNode(doc: Y.Doc, id: string, type: string, fields: Readonly<Recor
   data.set("createdBy", "60000000-0000-4000-8000-000000000001");
   data.set("locked", false);
   data.set("attachments", []);
-  data.set("focusImages", new Y.Array<unknown>());
   for (const [key, value] of Object.entries(fields)) data.set(key, value);
   return data;
 }
@@ -163,16 +162,6 @@ describe("semantic Space media references", () => {
     });
   });
 
-  it("reads focus crop URLs in current Y.Array and retained plain-array encodings", () => {
-    const doc = trackedDoc();
-    const data = canvasNode(doc, "current", "image", {});
-    const crops = data.get("focusImages");
-    if (!(crops instanceof Y.Array)) throw new Error("The fixture crop container is missing");
-    crops.push([{ id: "crop-a", url: "https://cdn.example/crop-a.png", name: "A", width: 20, height: 20 }]);
-    canvasNode(doc, "retained", "video", { focusImages: [{ id: "crop-b", url: "https://cdn.example/crop-b.png", name: "B", width: 20, height: 20 }] });
-    expect(readSpaceMediaReferences("canvas", doc)).toEqual({ assetIds: [], urls: ["https://cdn.example/crop-a.png", "https://cdn.example/crop-b.png"] });
-  });
-
   it("reads uploaded attachments in both documented pool encodings", () => {
     const doc = trackedDoc();
     canvasNode(doc, "plain", "text", { attachments: [{ id: "file-a", url: "https://cdn.example/file-a.pdf", name: "A", mimeType: "application/pdf", size: 20, uploadedAt: "2026-10-24T00:00:00Z" }] });
@@ -206,7 +195,7 @@ describe("semantic Space media references", () => {
     const doc = trackedDoc();
     canvasNode(doc, "valid", "image", { content: "https://cdn.example/kept.png" });
     canvasNode(doc, "future", "unknown-node", { content: "https://cdn.example/future.png" });
-    canvasNode(doc, "partial", "video", { content: null, coverUrl: 17, focusImages: [null, { name: "No URL" }] });
+    canvasNode(doc, "partial", "video", { content: null, coverUrl: 17, attachments: [null, { name: "No URL" }] });
     doc.getMap(CANVAS_NODES_KEY).set("unknown-value", "https://cdn.example/not-a-node.png");
     const before = Y.encodeStateAsUpdate(doc);
     expect(readSpaceMediaReferences("canvas", doc)).toEqual({ assetIds: [], urls: ["https://cdn.example/kept.png"] });

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect } from 'vitest';
-import type { FocusImage, ModelEntry, NodeType } from '@breatic/shared';
+import type { ModelEntry, NodeType } from '@breatic/shared';
 
 import { resolveModeSwitch } from '@web/spaces/canvas/generate/mode-selection';
 import {
@@ -334,81 +334,18 @@ describe('buildGeneratePanelViewModel', () => {
     expect(vm.referenceUrls.image).toEqual([]);
   });
 
-  // ── Focus images (#1782) — standalone crop copies on the node ──
-  it('reads sanitized focus images off the node (i2i pool entries)', () => {
-    const crop = {
-      id: 'f1',
-      url: 'https://cdn/crop.png',
-      name: 'Img 26',
-      width: 640,
-      height: 360,
-    };
-    const nodes = [node('n1', 'image', imageView({ focusImages: [crop] }))];
-    const vm = buildVm({ nodeId: 'n1', nodes, edges: [], models });
-    expect(vm.focusImages).toEqual([crop]);
-  });
-
-  it('drops malformed focus entries and non-array focusImages (untrusted Yjs)', () => {
-    const good = {
-      id: 'f2',
-      url: 'https://cdn/ok.png',
-      name: 'Img',
-      width: 10,
-      height: 10,
-    };
+  // The focus crop was removed (#1532): documents written before then still
+  // hold `data.focusImages` and prompts that @-mention its `focus:<id>` pool
+  // ids. Nothing reads that key now, so such a node builds and sends only the
+  // edge references it mentions.
+  it('an old document with focusImages still generates, sending no crop', () => {
+    const legacy = {
+      mode: 'i2i',
+      model: 'mj-i2i',
+      focusImages: [{ id: 'f1', url: 'https://cdn/crop.png', name: 'Img', width: 10, height: 10 }],
+    } as unknown as Partial<ImageNodeView>;
     const nodes = [
-      node(
-        'n1', 'image',
-        imageView({
-          focusImages: [
-            good,
-            { id: '', url: 'https://cdn/bad.png', name: 'x', width: 1, height: 1 },
-            { id: 'f3', url: 7, name: 'x', width: 1, height: 1 },
-            'junk',
-          ] as unknown as FocusImage[],
-        }),
-      ),
-    ];
-    const vm = buildVm({ nodeId: 'n1', nodes, edges: [], models });
-    expect(vm.focusImages).toEqual([good]);
-    const nodes2 = [
-      node('n1', 'image', imageView({ focusImages: 'nope' as unknown as FocusImage[] })),
-    ];
-    const vm2 = buildVm({ nodeId: 'n1', nodes: nodes2, edges: [], models });
-    expect(vm2.focusImages).toEqual([]);
-  });
-
-  it('caps the entry COUNT — a hostile mega-array cannot ride every keystroke (round-6)', () => {
-    const many = Array.from({ length: 250 }, (_, i) => ({
-      id: `k${i}`,
-      url: 'https://cdn/x.png',
-      name: 'x',
-      width: 1,
-      height: 1,
-    }));
-    const nodes = [node('n1', 'image', imageView({ focusImages: many }))];
-    const vm = buildVm({ nodeId: 'n1', nodes, edges: [], models });
-    expect(vm.focusImages).toHaveLength(200);
-  });
-
-  it('dedupes duplicate-id focus entries — first occurrence wins (round-3)', () => {
-    const a = { id: 'k', url: 'https://cdn/a.png', name: 'a', width: 1, height: 1 };
-    const b = { id: 'k', url: 'https://cdn/b.png', name: 'b', width: 1, height: 1 };
-    const nodes = [node('n1', 'image', imageView({ focusImages: [a, b] }))];
-    const vm = buildVm({ nodeId: 'n1', nodes, edges: [], models });
-    expect(vm.focusImages).toEqual([a]);
-  });
-
-  it('adds @-mentioned focus crop URLs to the i2i payload after node refs (#1782)', () => {
-    const crop = {
-      id: 'f1',
-      url: 'https://cdn/crop.png',
-      name: 'Img',
-      width: 10,
-      height: 10,
-    };
-    const nodes = [
-      node('n1', 'image', imageView({ mode: 'i2i', model: 'mj-i2i', focusImages: [crop] })),
+      node('n1', 'image', imageView(legacy)),
       node('src', 'image', imageView({ content: 'https://cdn/source.png' })),
     ];
     const edges = [{ id: 'src->n1', source: 'src', target: 'n1' }];
@@ -416,43 +353,12 @@ describe('buildGeneratePanelViewModel', () => {
       nodeId: 'n1',
       nodes,
       edges,
-      // 目录必须真有 i2i 模型，否则 i2i 这一档在这个部署里不成立、当前档
-      // 会被解析回 t2i（#1951）—— 而这条测的是 i2i 下的载荷。
       models: i2iModels,
       atMentionedSourceIds: new Set(['src', 'focus:f1']),
     });
-    expect(vm.referenceUrls.image).toEqual([
-      'https://cdn/source.png',
-      'https://cdn/crop.png',
-    ]);
-    // Un-mentioned crops stay out (A, user 2026-07-16: @ is the only gate).
-    const vmNone = buildVm({
-      nodeId: 'n1',
-      nodes,
-      edges,
-      models: i2iModels,
-      atMentionedSourceIds: new Set(['src']),
-    });
-    expect(vmNone.referenceUrls.image).toEqual(['https://cdn/source.png']);
-  });
-
-  it('t2i sends no focus URLs even when @-mentioned (#1782 — same i2i pool rule)', () => {
-    const crop = {
-      id: 'f1',
-      url: 'https://cdn/crop.png',
-      name: 'Img',
-      width: 10,
-      height: 10,
-    };
-    const nodes = [node('n1', 'image', imageView({ mode: 't2i', focusImages: [crop] }))];
-    const vm = buildVm({
-      nodeId: 'n1',
-      nodes,
-      edges: [],
-      models,
-      atMentionedSourceIds: new Set(['focus:f1']),
-    });
-    expect(vm.referenceUrls.image).toEqual([]);
+    expect(vm.nodeExists).toBe(true);
+    expect(vm.referenceUrls).toEqual({ image: ['https://cdn/source.png'], video: [], audio: [] });
+    expect(vm.references.map((r) => r.sourceNodeId)).toEqual(['src']);
   });
 
   // Malformed-catalog robustness (a malformed pricing contract, non-array model

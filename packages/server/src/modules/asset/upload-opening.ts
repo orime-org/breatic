@@ -90,8 +90,8 @@ export async function openUpload(
 /**
  * Open the grant, then the row on whatever node the grant named.
  *
- * An upload with no node behind it — a focus crop, a project cover, a studio
- * avatar — opens the grant alone: the counts live in a node's corner, and
+ * An upload with no node behind it — a project cover, a studio avatar —
+ * opens the grant alone: the counts live in a node's corner, and
  * there is no corner. Both halves of where
  * a row would go have to be present, because the space is what names the
  * document the counts are published on.

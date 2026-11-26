@@ -3,7 +3,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { intrinsicSize, originalSrc, whenDecoded } from '@web/spaces/canvas/focus/crop-source';
+import { intrinsicSize, originalSrc, whenDecoded } from '@web/spaces/canvas/crop/crop-source';
 
 const STORED = 'https://resource-dev.breatic.cc/image/2026-09-30/1_18f58aed-b802-4243-a8ea-02d377de9679.png';
 

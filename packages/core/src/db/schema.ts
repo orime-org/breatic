@@ -3154,7 +3154,7 @@ export const uploadGrants = pgTable(
     analyticsConsent: jsonb("analytics_consent").$type<ConsentSnapshot>(),
     /**
      * Where the upload's result lands once it registers (0139, #1532 design
-     * 4.6a): a focus crop's node pool, a project's cover or a studio's avatar.
+     * 4.6a): a project's cover or a studio's avatar.
      * Null for every other upload. Its shape is the upload-grant repo's.
      */
     landing: jsonb("landing"),
@@ -3178,12 +3178,10 @@ export const uploadGrants = pgTable(
      * this would reopen the key to the very write it exists to stop.
      */
     finalizingUploadId: text("finalizing_upload_id"),
-    /** Node these bytes land on. Absent for an upload with no node: a focus crop, or a Document body block (`documentUploadId`). */
+    /** Node these bytes land on. Absent for an upload with no node, such as a Document body block (`documentUploadId`). */
     nodeId: uuid("node_id"),
     /** The Document body block these bytes land in, by its `uploadId` (breatic#1574). */
     documentUploadId: text("document_upload_id"),
-    /** A focus crop's place in its node's pool: the Space, the node and the image but for its address (#1580). */
-    focusImage: jsonb("focus_image"),
     /**
      * Project the node belongs to, checked against the user's access at ticket
      * time. Null for a studio's avatar, which belongs to no project.

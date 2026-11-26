@@ -68,19 +68,6 @@ interface MediaPlayerProps {
    * resolution badge without a data-model field.
    */
   onDimensions?: (resolution: NodeResolution) => void;
-  /**
-   * Slide the control bar away and take it out of reach (video only —
-   * #1987 A5). Set for
-   * the whole of a focus pick session: while the user is picking a video to
-   * crop, a click on the play button would both toggle playback and count as
-   * picking that node, and the frame to crop is chosen on the crop overlay's
-   * own timeline instead.
-   *
-   * The bar stays mounted — `inert` rather than unmounting, so the slide-out
-   * has an element to animate while keyboard, screen readers and the pointer
-   * all lose it.
-   */
-  controlsHidden?: boolean;
   /** Optional document-owned physical control surface. */
   videoControls?: VideoControlsTarget;
 }
@@ -141,7 +128,6 @@ function useOriginalCover(url: string | undefined): CoverOutcome {
  * @param root0.duration - The running time the ledger measured, if any.
  * @param root0.variant - `'full'` (default) or `'preview'` (hover preview: no volume).
  * @param root0.onDimensions - Reports the video's intrinsic pixel size on metadata load (video only).
- * @param root0.controlsHidden - Slide the control bar out and make it unreachable (video only, #1987).
  * @param root0.videoControls - The document-owned control destination and interaction callbacks.
  * @returns The media player element.
  */
@@ -156,7 +142,6 @@ export function MediaPlayer({
   duration,
   onDimensions,
   variant = 'full',
-  controlsHidden = false,
   videoControls,
 }: MediaPlayerProps): React.JSX.Element {
   const ref = React.useRef<HTMLMediaElement>(null);
@@ -176,9 +161,6 @@ export function MediaPlayer({
   }), []);
   const isVideo = modality === 'video';
   const pointer = useSeekPointer(p.seekFraction, videoControls);
-  React.useLayoutEffect(() => {
-    if (controlsHidden) pointer.capture.current?.release();
-  }, [controlsHidden, pointer.capture]);
   const [inlineControls, setInlineControls] = React.useState<HTMLDivElement | null>(null);
   const themedControls = videoControls?.surface === 'popover';
   // Zoomed past the cover preview, the original cover is loaded off-screen (a
@@ -292,13 +274,12 @@ export function MediaPlayer({
     <div
       data-testid='controls'
       data-media-playback=''
-      inert={controlsHidden}
       data-controls-surface={themedControls ? 'popover' : 'video'}
       onFocusCapture={() => { if (!pointer.migrating.current) videoControls?.onFocusChange?.(true, null); }}
       onBlurCapture={(event) => {
         if (!pointer.migrating.current && !event.currentTarget.contains(event.relatedTarget)) videoControls?.onFocusChange?.(false, event.relatedTarget);
       }}
-      className={themedControls ? 'nodrag flex w-full items-center gap-2 px-2 py-1 text-popover-foreground' : `nodrag absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6 text-white transition-transform ${controlsHidden ? 'translate-y-full' : ''}`}
+      className={themedControls ? 'nodrag flex w-full items-center gap-2 px-2 py-1 text-popover-foreground' : 'nodrag absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/70 to-transparent px-2 pb-1.5 pt-6 text-white'}
     >
       {playButton}
       <span
@@ -372,7 +353,7 @@ export function MediaPlayer({
           <>
             <div ref={setInlineControls} className='absolute inset-x-0 bottom-0' />
             <MediaControlsPortal
-              destination={controlsHidden ? null : videoControls.destination === 'inline' ? inlineControls : videoControls.destination}
+              destination={videoControls.destination === 'inline' ? inlineControls : videoControls.destination}
               capture={pointer.capture}
               migrating={pointer.migrating}
               preserveFocus={videoControls.preserveFocus}

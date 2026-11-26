@@ -16,7 +16,6 @@ import {
   refusedFormatParams,
   fillNodeFromFile,
   computeDeletedAssetEntries,
-  assetUrlSurvives,
 } from '@web/spaces/canvas/canvas-upload';
 import type { SlotSpec } from '@web/spaces/canvas/generate/slots';
 import { useUploadMarksStore } from '@web/stores/upload-marks';
@@ -355,51 +354,16 @@ describe('computeDeletedAssetEntries — asset-delete report accounting', () => 
     expect(entries.every((e) => e.nodeId === 'v1' && e.spaceId === 'sp-1')).toBe(true);
   });
 
-  // ── Focus crops (#1782, adversarial R2): crops are uploaded assets too ──
-  const crop = (id: string, u: string) => ({
-    id,
-    url: u,
-    name: 'src',
-    width: 10,
-    height: 10,
-  });
-
-  it('reports a deleted node\'s focus crops (kind image) alongside its content', () => {
-    const deleted = [
-      {
-        id: 'g1',
-        type: 'image',
-        data: { content: url('gen'), focusImages: [crop('f1', url('crop1'))] },
-      },
-    ];
-    const entries = computeDeletedAssetEntries(deleted, deleted, 'sp-1');
-    expect(entries.map((e) => e.fileUrl).sort()).toEqual(
-      [url('crop1'), url('gen')].sort(),
-    );
-    expect(entries.every((e) => e.kind === 'image')).toBe(true);
-  });
-
-  it('a crop URL held by a SURVIVING node keeps the asset alive (both directions)', () => {
-    const shared = url('shared-crop');
-    // Deleted node's crop survives via another node's crop (dedup-shared URL).
-    const deleted = [
-      { id: 'a', type: 'image', data: { focusImages: [crop('f1', shared)] } },
-    ];
-    const all = [
-      ...deleted,
-      { id: 'b', type: 'image', data: { focusImages: [crop('f2', shared)] } },
-    ];
-    expect(computeDeletedAssetEntries(deleted, all, 'sp-1')).toEqual([]);
-    // And a deleted CONTENT url survives via a survivor's crop.
-    const deleted2 = [
-      { id: 'c', type: 'image', data: { content: shared } },
-    ];
-    const all2 = [
-      ...deleted2,
-      { id: 'd', type: 'image', data: { focusImages: [crop('f3', shared)] } },
-    ];
-    expect(computeDeletedAssetEntries(deleted2, all2, 'sp-1')).toEqual([]);
-  });
+  /**
+   * Whether a URL is still held by `nodes` once a node whose content it is goes.
+   * @param held - The asset URL.
+   * @param nodes - The surviving nodes.
+   * @returns True when deleting that node reports nothing.
+   */
+  const survives = (held: string, nodes: ReadonlyArray<{ data?: object }>): boolean => {
+    const gone = { id: 'gone', type: 'image', data: { content: held } };
+    return computeDeletedAssetEntries([gone], [gone, ...nodes.map((n, i) => ({ id: `n${String(i)}`, ...n }))], 'sp-1').length === 0;
+  };
 
   it('isReportableAssetUrl mirrors the server parse contract (round-3)', () => {
     expect(isReportableAssetUrl('https://cdn/x.png')).toBe(true);
@@ -413,41 +377,31 @@ describe('computeDeletedAssetEntries — asset-delete report accounting', () => 
     expect(isReportableAssetUrl('https://x/' + 'a'.repeat(2048))).toBe(false);
   });
 
-  it('assetUrlSurvives sees content and focus crops (round-12)', () => {
-    const nodes = [
-      { id: 'a', data: { content: url('c') } },
-      { id: 'b', data: { focusImages: [crop('f1', url('f'))] } },
-    ];
-    expect(assetUrlSurvives(url('c'), nodes)).toBe(true);
-    expect(assetUrlSurvives(url('f'), nodes)).toBe(true);
-    expect(assetUrlSurvives(url('ghost'), nodes)).toBe(false);
-  });
-
-  it('assetUrlSurvives sees the first-frame slot too (#1896 slice 2)', () => {
+  it('a held first-frame slot keeps the asset alive (#1896 slice 2)', () => {
     // The video panel's first frame is a pick-time COPY held on the node —
     // and the survival set is a hand-kept list,
     // so a new slot does NOT get counted just by looking like an existing one.
     // Missing here, deleting the node the frame was picked FROM reports an
     // asset that is still in use.
     const nodes = [{ id: 'v', data: { firstFrameUrl: url('ff') } }];
-    expect(assetUrlSurvives(url('ff'), nodes)).toBe(true);
+    expect(survives(url('ff'), nodes)).toBe(true);
   });
 
-  it('assetUrlSurvives sees the end-frame slot too (#1904)', () => {
+  it('a held end-frame slot keeps the asset alive (#1904)', () => {
     // Second slot, same hand-kept list: resembling the first frame counts for
     // nothing here, so the end frame needs its own line or deleting the image
     // it was picked from reports an asset that is still in use.
     const nodes = [{ id: 'v', data: { endFrameUrl: url('ef') } }];
-    expect(assetUrlSurvives(url('ef'), nodes)).toBe(true);
+    expect(survives(url('ef'), nodes)).toBe(true);
   });
 
-  it('assetUrlSurvives sees every image in the style slot (inner#826)', () => {
+  it('every image in the style slot keeps its asset alive (inner#826)', () => {
     // Style images are copies held in one list; any of them still in use
     // keeps its asset alive when the node it was picked from is deleted.
     const nodes = [{ id: 'g', data: { styleImageUrls: [url('s1'), url('s2')] } }];
-    expect(assetUrlSurvives(url('s1'), nodes)).toBe(true);
-    expect(assetUrlSurvives(url('s2'), nodes)).toBe(true);
-    expect(assetUrlSurvives(url('s3'), nodes)).toBe(false);
+    expect(survives(url('s1'), nodes)).toBe(true);
+    expect(survives(url('s2'), nodes)).toBe(true);
+    expect(survives(url('s3'), nodes)).toBe(false);
   });
 
   it('sees every slot the video registry declares, not a list kept by hand (#1918)', () => {
@@ -463,14 +417,14 @@ describe('computeDeletedAssetEntries — asset-delete report accounting', () => 
       const stored = spec.storesCover ? { url: held } : held;
       const nodes = [{ data: { [spec.field]: stored } }];
       expect(
-        assetUrlSurvives(held, nodes),
+        survives(held, nodes),
         `${slot} does not keep its asset alive`,
       ).toBe(true);
       if (spec.storesCover) {
         // The poster is a second uploaded asset held by the same pick.
         const poster = url(`poster-of-${slot}`);
         expect(
-          assetUrlSurvives(poster, [
+          survives(poster, [
             { data: { [spec.field]: { url: held, cover: poster } } },
           ]),
           `${slot} does not keep its poster alive`,

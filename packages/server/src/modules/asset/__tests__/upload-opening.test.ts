@@ -123,7 +123,7 @@ describe("opening an upload that lands on a node", () => {
 });
 
 describe("opening an upload that lands on no node", () => {
-  // A focus crop. The counts live in a node's corner and there is no corner,
+  // A cover or an avatar. The counts live in a node's corner and there is no corner,
   // so settlement has nothing to settle and opens nothing to be settled.
   it("opens the grant alone, with no row and no counts", async () => {
     const opened = await openUpload(grantFor({ nodeId: null, spaceId: null }), TASK);
