@@ -6,7 +6,7 @@ Before changing any step of how a task runs in `handlers/dispatch.ts`, read the 
 
 ### No throw after the vendor has returned
 
-**Once the "vendor has returned" fact is written for a task, any later failure marks the task failed and returns; it never throws.** A throw makes BullMQ rerun the whole task, which calls the vendor again and pays for the same result twice. Before that fact is written, a thrown error is the retry path and a rerun resumes from the provider ticket stored on the task row (a task from before provider, from `task_upstream_steps`) without resubmitting.
+**Once the "vendor has returned" fact is written for a task, any later failure marks the task failed and returns; it never throws.** A throw makes BullMQ rerun the whole task, which calls the vendor again and pays for the same result twice. Before that fact is written, a thrown error is the retry path and a rerun resumes from the provider ticket stored on the task row (a task from before provider, from `task_upstream_steps`) without resubmitting. For a model run the fact is `result.runDone` (`handlers/dispatch.ts`): after it is written the run's outputs are stored through `result.outputGrants` by ft_ and up_ instances (`handlers/aigc/store-outputs.ts`), the task sleeps until their completion messages wake it, and it is billed from `runDone`; a pickup that finds `runDone` never calls the runner again.
 
 Check: does this failure fall before or after the vendor-returned fact is written?
 
