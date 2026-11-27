@@ -10,9 +10,12 @@ import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useTranslation } from '@web/i18n/use-translation';
 import { compositionEnd, keyBelongsToInputMethod } from '@web/lib/composition-end';
+import { isEditableTarget } from '@web/lib/is-editable-target';
 import { KEEPS_DIALOG_OPEN } from '@web/lib/keeps-dialog-open';
 import { takeStray } from '@web/lib/stray-file-drop';
 import { cn } from '@web/lib/utils';
+import { matchHistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut';
+import { useCanvasStore } from '@web/stores/canvas';
 
 /** Props for {@link TextFullscreen}. */
 interface TextFullscreenProps {
@@ -37,6 +40,12 @@ interface TextFullscreenProps {
   bodyClassName?: string;
   /** What tests reach for the layer by. */
   testId?: string;
+  /**
+   * Hands an undo or redo pressed outside the text to the canvas's history
+   * (inner#2196): the prompt's full screen holds style thumbnails whose
+   * change and removal are canvas steps.
+   */
+  forwardHistoryShortcuts?: boolean;
 }
 
 /**
@@ -87,6 +96,7 @@ function withinKeptPopup(event: Event): boolean {
  * @param root0.onCloseAutoFocus - Where the focus goes as it closes.
  * @param root0.bodyClassName - Classes for the text's own rules.
  * @param root0.testId - The test id.
+ * @param root0.forwardHistoryShortcuts - Hands an undo or redo pressed outside the text to the canvas.
  * @returns The layer.
  */
 export function TextFullscreen({
@@ -99,6 +109,7 @@ export function TextFullscreen({
   onCloseAutoFocus,
   bodyClassName,
   testId = 'text-fullscreen',
+  forwardHistoryShortcuts = false,
 }: TextFullscreenProps): React.JSX.Element {
   const t = useTranslation();
   const exitLabel = t('canvas.textFullscreen.exit');
@@ -108,6 +119,18 @@ export function TextFullscreen({
     window.addEventListener('compositionend', ended.mark, true);
     return () => window.removeEventListener('compositionend', ended.mark, true);
   }, [ended]);
+  const onKeyDown = React.useCallback(
+    (event: React.KeyboardEvent): void => {
+      event.stopPropagation();
+      if (!forwardHistoryShortcuts || isEditableTarget(event.target as Element | null)) return;
+      // The canvas answers a history key outside a field (CanvasSpace); the layer stops keys from reaching it, so it asks directly.
+      const action = matchHistoryShortcut(event);
+      if (action === null) return;
+      event.preventDefault();
+      useCanvasStore.getState().requestHistoryCommand(action);
+    },
+    [forwardHistoryShortcuts],
+  );
   const keepOutside = React.useCallback((event: Event): void => {
     if (withinKeptPopup(event)) event.preventDefault();
   }, []);
@@ -120,7 +143,7 @@ export function TextFullscreen({
       onClick={stop}
       onDoubleClick={stop}
       onContextMenu={stop}
-      onKeyDown={stop}
+      onKeyDown={onKeyDown}
       onDragEnter={stop}
       onDragOver={stopDrop}
       onDrop={stopDrop}

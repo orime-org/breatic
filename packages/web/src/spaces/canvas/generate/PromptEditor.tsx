@@ -1061,6 +1061,7 @@ export const PromptEditor = React.forwardRef<PromptEditorHandle, PromptEditorOut
       </div>
       <TextFullscreen
         title={fullscreenLayer.title}
+        forwardHistoryShortcuts
         onClose={close}
         onEscapeWithin={() => inner.current?.closeMentionList() ?? false}
         onOpenFocus={() => inner.current?.focus()}

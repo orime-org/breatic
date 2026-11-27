@@ -18,6 +18,7 @@ import * as Y from 'yjs';
 import type { CanvasEdge, CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { clipAttachmentName, hashOf } from '@web/lib/attachment-naming';
 import type { ContentNodeView } from '@web/data/yjs/node-view';
+import { readTemplateStyle, TEMPLATE_STYLE_ATTR, type TemplateStyleRecord } from '@web/spaces/canvas/generate/template-style-record';
 import { toAbsolutePosition } from '@web/spaces/canvas/group-geometry';
 import { currentGeneration } from '@web/spaces/canvas/generate/current-generation';
 import { PROMPT_NOTE_LABEL_ATTR, PROMPT_NOTE_NODE } from '@web/features/prompt-note/prompt-note';
@@ -81,6 +82,30 @@ function dialogueWords(fragment: Y.XmlFragment, speakers: readonly { speaker: st
     lines.push({ speaker: Number.isInteger(speaker) ? speaker : null, text });
   });
   return [...notes, dialogueText(lines, speakers)].join('\n');
+}
+
+/**
+ * Each mode's template style, read off its prompt's style paragraph
+ * (inner#2196): a key of its own, so the prompts stay their words and a
+ * canvas cut down by level of detail still hands the style over.
+ * @param stored - The node's stored data.
+ * @returns `templateStyles` by mode, or nothing for a node with no style paragraph.
+ */
+function templateStylesEntry(stored: Y.Map<unknown> | null | undefined): { templateStyles?: Record<string, TemplateStyleRecord> } {
+  const prompts = stored?.get('prompts');
+  if (!(prompts instanceof Y.Map)) return {};
+  const styles: Record<string, TemplateStyleRecord> = {};
+  prompts.forEach((fragment, mode) => {
+    if (!(fragment instanceof Y.XmlFragment)) return;
+    for (const block of fragment.toArray()) {
+      const style = block instanceof Y.XmlElement ? readTemplateStyle(block.getAttribute(TEMPLATE_STYLE_ATTR)) : null;
+      if (style !== null) {
+        styles[mode] = style;
+        return;
+      }
+    }
+  });
+  return Object.keys(styles).length === 0 ? {} : { templateStyles: styles };
 }
 
 /**
@@ -229,6 +254,7 @@ export function snapshotOfPick(
       ...(node.data as unknown as Record<string, unknown>),
       ...(stored ? (plain(stored) as Record<string, unknown>) : {}),
       ...(stored?.has('prompts') === true ? { prompts: promptsOf(node, stored, readers.catalog) } : {}),
+      ...templateStylesEntry(stored),
     });
     const current = isGenerationNodeType(node.type)
       ? currentGeneration(

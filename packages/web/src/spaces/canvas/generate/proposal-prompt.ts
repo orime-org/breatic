@@ -20,12 +20,13 @@
 
 import * as Y from 'yjs';
 
-import { promptLines, type CanvasProposal, type NodeType, type PromptSegment } from '@breatic/shared';
+import { promptLines, type CanvasProposal, type NodeType, type PromptSegment, type TemplateStyleIdentity } from '@breatic/shared';
 
 import { PROMPT_NOTE_LABEL_ATTR, PROMPT_NOTE_NODE } from '@web/features/prompt-note/prompt-note';
 import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import { SPEAKER_ATTR } from '@web/spaces/canvas/generate/dialogue-line';
 import { MENTION_OPTIONAL_ATTR } from '@web/spaces/canvas/generate/optional-paragraph';
+import { TEMPLATE_STYLE_ATTR } from '@web/spaces/canvas/generate/template-style-record';
 import {
   MENTION_KIND_ATTR,
   MENTION_LABEL_ATTR,
@@ -89,9 +90,15 @@ type Part = string | ProposalMention;
  * @returns The notes in order, and the parts of each line.
  * @throws {never} Never.
  */
-function layOut(segments: readonly PromptSegment[], mentionOf: MentionOf): { notes: string[]; lines: Part[][] } {
+function layOut(
+  segments: readonly PromptSegment[],
+  mentionOf: MentionOf,
+): { notes: string[]; lines: Part[][]; styles: (TemplateStyleIdentity | undefined)[] } {
   const notes = segments.flatMap((segment) => (segment.slot?.kind === 'note' ? [segment.slot.label] : []));
-  const lines = promptLines(segments).map((line) => {
+  const laid = promptLines(segments);
+  // A style is a line of its own (shared `promptLines`), its one segment carrying which style it is.
+  const styles = laid.map((line) => line[0]?.style);
+  const lines = laid.map((line) => {
     const parts: Part[] = [];
     for (const segment of line) {
       if (segment.ref !== undefined) {
@@ -107,7 +114,7 @@ function layOut(segments: readonly PromptSegment[], mentionOf: MentionOf): { not
     }
     return parts;
   });
-  return { notes, lines };
+  return { notes, lines, styles };
 }
 
 /**
@@ -196,8 +203,16 @@ export function writeProposalPrompt(
   segments: readonly PromptSegment[],
   mentionOf: MentionOf = () => undefined,
 ): void {
-  const { notes, lines } = layOut(segments, mentionOf);
-  const blocks = [...notes.map(noteBlock), ...lines.map(lineBlock)];
+  const { notes, lines, styles } = layOut(segments, mentionOf);
+  const blocks = [
+    ...notes.map(noteBlock),
+    ...lines.map((parts, at) => {
+      const block = lineBlock(parts);
+      const style = styles[at];
+      if (style !== undefined) block.setAttribute(TEMPLATE_STYLE_ATTR, { ...style, edited: false } as unknown as string);
+      return block;
+    }),
+  ];
   /**
    * Swap the fragment's whole content for the new blocks.
    */
