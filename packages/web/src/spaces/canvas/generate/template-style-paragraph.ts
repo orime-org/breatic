@@ -166,38 +166,45 @@ function settle(tr: Transaction, edited: readonly number[]): Transaction {
 }
 
 /**
- * The thumbnail widgets of a document: one at the head of each paragraph
- * holding a valid record.
+ * The thumbnail widgets of a document: the paragraphs holding one template's
+ * record are its style paragraph together (a split in the middle leaves two),
+ * tinted each, with one thumbnail at the head of the first.
  * @param doc - The document.
  * @param hosts - Where each widget's host is registered.
  * @returns The decorations.
  */
 function thumbnails(doc: PmNode, hosts: StyleThumbHostRegistry): DecorationSet {
+  const headed = new Set<string>();
   return DecorationSet.create(
     doc,
-    styleParagraphs(doc).flatMap(({ pos, node, record }) => [
+    styleParagraphs(doc).flatMap(({ pos, node, record }) => {
       // The style paragraph is tinted, with a line on its left (the approved demo's second option).
-      Decoration.node(pos, pos + node.nodeSize, { class: 'rounded-chrome-sm border-l border-status-info-border bg-status-info-bg px-1' }),
-      Decoration.widget(
-        pos + 1,
-        () => {
-          const element = document.createElement('span');
-          element.contentEditable = 'false';
-          element.className = 'template-style-thumb-host';
-          hosts.add({ element, record });
-          return element;
-        },
-        {
-          side: -1,
-          key: `template-style:${record.template}:${record.set}:${record.style}:${record.part}:${String(record.edited)}`,
-          // Every event on the thumbnail is its own and the canvas's: the
-          // editor neither takes an undo pressed there nor reads its selection.
-          stopEvent: () => true,
-          ignoreSelection: true,
-          destroy: (node) => hosts.remove(node as HTMLElement),
-        },
-      ),
-    ]),
+      const tint = Decoration.node(pos, pos + node.nodeSize, { class: 'rounded-chrome-sm border-l border-status-info-border bg-status-info-bg px-1' });
+      if (headed.has(record.template)) return [tint];
+      headed.add(record.template);
+      return [
+        tint,
+        Decoration.widget(
+          pos + 1,
+          () => {
+            const element = document.createElement('span');
+            element.contentEditable = 'false';
+            element.className = 'template-style-thumb-host';
+            hosts.add({ element, record });
+            return element;
+          },
+          {
+            side: -1,
+            key: `template-style:${record.template}:${record.set}:${record.style}:${record.part}:${String(record.edited)}`,
+            // Every event on the thumbnail is its own and the canvas's: the
+            // editor neither takes an undo pressed there nor reads its selection.
+            stopEvent: () => true,
+            ignoreSelection: true,
+            destroy: (node) => hosts.remove(node as HTMLElement),
+          },
+        ),
+      ];
+    }),
   );
 }
 
@@ -249,7 +256,8 @@ export const TemplateStyleParagraphs = Extension.create<TemplateStyleOptions>({
                 if (view.isDestroyed || view.composing) return;
                 const held = KEY.getState(view.state) ?? [];
                 if (held.length === 0) return;
-                view.dispatch(settle(view.state.tr, held).setMeta(KEY, 'clear').setMeta('addToHistory', false));
+                // Part of the composition's undo step, so one undo takes the words and the mark back together.
+                view.dispatch(settle(view.state.tr, held).setMeta(KEY, 'clear'));
               }, 0);
               return false;
             },

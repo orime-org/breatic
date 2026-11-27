@@ -323,6 +323,9 @@ describe('splitting and joining a style paragraph', () => {
       { text: 'Thick oil', templateStyle: { ...STILL, edited: true } },
       { text: ' paint.', templateStyle: { ...STILL, edited: true } },
     ]);
+    // Both halves are one style paragraph, headed by one thumbnail (design 4.1, 4.2).
+    await waitFor(() => expect(thumbs()).toHaveLength(1));
+    expect(thumbs()[0]?.closest('p')?.textContent).toContain('Thick oil');
   });
 
   it('drops the style when its paragraph is joined into the one before', async () => {
@@ -433,6 +436,24 @@ describe('what marks a style edited', () => {
       view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '油' }));
     });
     await waitFor(() => expect(paragraphs(editor)[1]).toEqual({ text: 'Thick oil paint.油', templateStyle: { ...STILL, edited: true } }));
+  });
+
+  it('is taken back with the composed words by one undo, as typed words are', async () => {
+    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
+    const { editor } = await mount(fragment);
+    const view = editor.view as unknown as { input: { composing: boolean }; dom: HTMLElement };
+    caretAt(editor, span(editor, 1).to);
+    view.input.composing = true;
+    typeKeys(editor, '油');
+    view.input.composing = false;
+    act(() => {
+      view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '油' }));
+    });
+    await waitFor(() => expect(paragraphs(editor)[1]).toEqual({ text: 'Thick oil paint.油', templateStyle: { ...STILL, edited: true } }));
+    act(() => {
+      editor.commands.undo();
+    });
+    expect(paragraphs(editor)[1]).toEqual({ text: 'Thick oil paint.', templateStyle: STILL });
   });
 
   it('shows on hover as the name marked edited', async () => {
@@ -586,7 +607,8 @@ describe('the style words the thumbnail reads', () => {
     vi.mocked(ensureTemplateStyleMessages).mockImplementationOnce(() => new Promise<boolean>((resolve) => { arrive = resolve; }));
     await mount(styledPrompt());
     const shown = await thumb();
-    expect(shown.getAttribute('aria-label')).toBe(templateStyleKey('film-styles', 'impasto-oil', 'name'));
+    // Until they arrive the name stays empty (design 4.2), never the message key.
+    expect(shown.getAttribute('aria-label')).toBe('');
     await act(async () => {
       mergeLocaleMessages('en', stylesEn as Record<string, unknown>);
       arrive(true);
