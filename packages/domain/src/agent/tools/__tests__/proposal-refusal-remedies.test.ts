@@ -561,6 +561,33 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     states: ['"Gen" still holds the blanks "Ava\'s first line".'],
     fix: group([DIALOGUE]),
   }],
+  "style-outside-prompt": [{
+    meets: group([{ role: "generate", type: "video", name: "Clip", template: { id: "impact-frame-hit" }, mode: "multi_shot", model: "kling-v3.0-4k-text-to-video", shots: [{ prompt: [{ text: "A wide shot." }, { style: "white-flash", text: "A white flash." }], duration: 5 }] }]),
+    states: ['"Clip" writes a style segment in a shot. A style segment goes only in the node\'s prompt, as its last paragraph.'],
+  }],
+  "style-untemplated": [{
+    meets: group([{ role: "generate", type: "audio", name: "Loose", mode: "t2m", model: "lyria-3-pro-music", prompt: [{ text: "A bed." }, { style: "impasto-oil", text: "Strings." }] }]),
+    states: ['"Loose" writes a style segment and names no template. Only a node of a template that picks a style takes one.'],
+  }, {
+    meets: group([{ role: "generate", type: "audio", name: "Bed", template: { id: "ambience-sfx-bed" }, prompt: [{ text: "A bed." }, { style: "impasto-oil", text: "Strings." }] }]),
+    states: ['"Bed" is template "ambience-sfx-bed"\'s "result", which picks no style, and writes a style segment.'],
+  }],
+  "style-repeated": [{
+    meets: group([{ role: "generate", type: "audio", name: "Bed", template: { id: "style-sound-bed" }, prompt: [{ text: "A bed." }, { style: "impasto-oil", text: "Strings." }, { style: "rubber-hose", text: "A band." }] }]),
+    states: ['"Bed" writes 2 style segments. A prompt takes one style, once.'],
+  }],
+  "style-not-last": [{
+    meets: group([{ role: "generate", type: "audio", name: "Bed", template: { id: "style-sound-bed" }, prompt: [{ text: "A bed." }, { style: "impasto-oil", text: "Strings." }, { text: " More." }] }]),
+    states: ['"Bed" writes words after its style segment. The style segment is the prompt\'s last paragraph.'],
+  }],
+  "style-line-break": [{
+    meets: group([{ role: "generate", type: "audio", name: "Bed", template: { id: "style-sound-bed" }, prompt: [{ text: "A bed." }, { style: "impasto-oil", text: "Strings.\nHorns." }] }]),
+    states: ['"Bed"\'s style segment holds a line break. A style is one paragraph, with no line break in its words.'],
+  }],
+  "style-not-in-set": [{
+    meets: group([{ role: "generate", type: "audio", name: "Bed", template: { id: "style-sound-bed" }, prompt: [{ text: "A bed." }, { style: "white-flash", text: "A flash." }] }]),
+    states: ['"Bed" names style "white-flash", which set "film-styles" of template "style-sound-bed" does not hold.'],
+  }],
   "sources-no-taker": [{
     meets: group([EMPTY_PIC, DRAW]),
     states: ["This group places 1 image source node(s), and nothing in it takes image material."],
@@ -1163,7 +1190,7 @@ function doubledMarks(sent: Sent): Sent {
   // Typed marks are found by the check's own reading, so a mark typed across
   // segments is written twice by writing the words twice.
   const twice = (segments: NonNullable<Sent["nodes"][number]["prompt"]>): NonNullable<Sent["nodes"][number]["prompt"]> =>
-    !markTypedAsWords({ role: "written", type: "text", name: "", prompt: segments }).ok
+    !markTypedAsWords({ role: "written", type: "text", name: "", prompt: segments as NonNullable<ProposalNode["prompt"]> }).ok
       ? [...segments, ...segments]
       : segments.flatMap((s): typeof segments => ("ref" in s || ("slot" in s && s.slot.kind === "note") ? [s, s] : [s]));
   return {

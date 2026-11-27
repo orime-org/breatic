@@ -218,6 +218,20 @@ exports[`every refusal states its fault, its rule and its facts > sources-over-r
 
 exports[`every refusal states its fault, its rule and its facts > speakers-missing (0): is met and says what is wrong 1`] = `""gemini-3.8-flash-text-to-speech" reads a dialogue between 2 speakers, each named and voiced in params speakers, and this proposal completes 1 of them."`;
 
+exports[`every refusal states its fault, its rule and its facts > style-line-break (0): is met and says what is wrong 1`] = `""Bed"'s style segment holds a line break. A style is one paragraph, with no line break in its words."`;
+
+exports[`every refusal states its fault, its rule and its facts > style-not-in-set (0): is met and says what is wrong 1`] = `""Bed" names style "white-flash", which set "film-styles" of template "style-sound-bed" does not hold."`;
+
+exports[`every refusal states its fault, its rule and its facts > style-not-last (0): is met and says what is wrong 1`] = `""Bed" writes words after its style segment. The style segment is the prompt's last paragraph."`;
+
+exports[`every refusal states its fault, its rule and its facts > style-outside-prompt (0): is met and says what is wrong 1`] = `""Clip" writes a style segment in a shot. A style segment goes only in the node's prompt, as its last paragraph."`;
+
+exports[`every refusal states its fault, its rule and its facts > style-repeated (0): is met and says what is wrong 1`] = `""Bed" writes 2 style segments. A prompt takes one style, once."`;
+
+exports[`every refusal states its fault, its rule and its facts > style-untemplated (0): is met and says what is wrong 1`] = `""Loose" writes a style segment and names no template. Only a node of a template that picks a style takes one."`;
+
+exports[`every refusal states its fault, its rule and its facts > style-untemplated (1): is met and says what is wrong 1`] = `""Bed" is template "ambience-sfx-bed"'s "result", which picks no style, and writes a style segment."`;
+
 exports[`every refusal states its fault, its rule and its facts > template-edge-into (0): is met and says what is wrong, and its one fix clears it 1`] = `"Template "fixture-sheet" anchored at node 0 ("Sheet") sends its "sketch" node into "sheet" by "style_images", and the edge from node 1 ("Sketch") says into "pool". On node 0 ("Sheet"), change the edge from node 1 ("Sketch") so it goes into it by an edge with into: "style_images" and a note saying to pick it there and no ref."`;
 
 exports[`every refusal states its fault, its rule and its facts > template-edge-into (1): is met and says what is wrong, and its one fix clears it 1`] = `"Template "fixture-sheet" anchored at node 0 ("Sheet") sends its "sketch" node into "sheet" by "style_images", and the edge from node 1 ("Sketch") says into "pool". On node 0 ("Sheet"), change the edge from node 1 ("Sketch") so it goes into it by an edge with into: "style_images" and a note saying to pick it there and no ref."`;
