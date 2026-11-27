@@ -9,6 +9,8 @@ import { SIDE_REQUEST_MS } from "../../http/request.js";
 import { costsOf, NoUpstreamAvailable, UpstreamRequestRejected } from "../../errors.js";
 import { generateText, streamText, type FinishReason, type LanguageModelUsage } from "ai";
 import { createProvider } from "../../provider.js";
+import type { KeySet } from "../../keys.js";
+import { accountKeys } from "../../__tests__/keys-harness.js";
 import type { CapabilityPolicy, UnderstandAnswer } from "../api.js";
 import type { Reply } from "../../media/__tests__/fake-upstream.js";
 import { yaml } from "../../config/__tests__/shipped.js";
@@ -1215,6 +1217,30 @@ describe("cheapest mode for LLM calls", () => {
   it("keeps the weight order between equal unit prices", async () => {
     const direct = llmConfig(fakes).llm!.prices!["deepseek/deepseek-v4-pro"]![0];
     expect(await cheapestOn({ input_cache_miss_per_mtok: direct.input_cache_miss_per_mtok, output_per_mtok: direct.output_per_mtok })).toBe("deepseek");
+  });
+
+  it("compares OpenRouter's unit price with its top-up fee on our keys, and without it on an account's", async () => {
+    const direct = llmConfig(fakes).llm!.prices!["deepseek/deepseek-v4-pro"]![0];
+    const config = llmConfig(fakes, false, { openrouter: 0.5 });
+    // 0.8 of the direct price on OpenRouter is 1.2 of it after a 50% fee.
+    config.llm!.openrouter_prices = { "deepseek/deepseek-v4-pro": { input_cache_miss_per_mtok: direct.input_cache_miss_per_mtok * 0.8, output_per_mtok: direct.output_per_mtok * 0.8 } };
+    const provider = createProvider({ config, keyOf: (name) => ({ DEEPSEEK_API_KEY: "ds", OPENROUTER_API_KEY: "or" })[name], llmMaxRetries: 0, cleanText: (t) => t });
+    const account = accountKeys({ deepseek: "acct-ds", openrouter: "acct-or" });
+    /**
+     * The upstream a cheapest call reaches on a key set.
+     * @param keys - The key set; ours when absent.
+     * @returns The upstream that answered.
+     */
+    const served = async (keys?: KeySet): Promise<unknown> => {
+      const prepared = provider.llm.prepare("deepseek/deepseek-v4-pro", { thinking: false, cache: false }, { mode: "cheapest" }, keys);
+      const result = await generateText({ model: prepared.model, prompt: "hi", ...prepared.options });
+      return result.providerMetadata?.breatic?.upstream;
+    };
+    expect(await served()).toBe("deepseek");
+    expect(await served(account)).toBe("openrouter");
+    const order = (keys?: KeySet): string[] => provider.llm.messagesPlan("deepseek/deepseek-v4-pro", { mode: "cheapest" }, keys).candidates.map((c) => c.upstream);
+    expect(order()).toEqual(["deepseek", "openrouter"]);
+    expect(order(account)).toEqual(["openrouter", "deepseek"]);
   });
 
   it("keeps the weight order for a model without a direct price", async () => {

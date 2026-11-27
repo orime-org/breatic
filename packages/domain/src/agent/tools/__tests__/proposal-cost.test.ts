@@ -75,14 +75,15 @@ function placed(): ProposalAnswer {
 }
 
 /**
- * Each generate node's estimate at the params it was sent with.
+ * Each generate node's estimate at the params and prompt it was sent with: the default route takes the cheapest
+ * upstream for the run (inner#2160), which its prompt can decide.
  * @returns The credits of each, in node order.
  * @throws {Error} When the catalog does not price one.
  */
 async function sentPrices(): Promise<number[]> {
   return Promise.all(
     TAKES.nodes.map(async (node) => {
-      const price = await estimateModelCredits(node.model, { params: node.params });
+      const price = await estimateModelCredits(node.model, { params: node.params, prompt: node.prompt.map((part) => part.text).join("") });
       if (price === undefined) throw new Error(`${node.model} has no price`);
       return price.credits;
     }),

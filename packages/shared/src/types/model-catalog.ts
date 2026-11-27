@@ -208,10 +208,11 @@ export interface ParamDescriptor {
 
 /**
  * Which of a model's upstreams this deployment can reach, in effective weight order: one with `configured` false
- * names the environment variable its key is missing from.
+ * names the environment variable its key is missing from, and `fee` is the top-up fee (a fraction) our keys pay on an
+ * upstream's credits, which the browser's estimate adds as the server's does; absent when the keys pay none.
  */
 export interface ModelAvailability {
-  upstreams: { upstream: string; weight: number; configured: boolean; envVar: string }[];
+  upstreams: { upstream: string; weight: number; configured: boolean; envVar: string; fee?: number }[];
 }
 
 /** A kind of node a source slot takes. */
@@ -571,7 +572,7 @@ const SAFE_DESCRIPTOR: z.infer<typeof paramDescriptorSchema> = {
 };
 
 const modelAvailabilitySchema = z.object({
-  upstreams: z.array(z.object({ upstream: z.string(), weight: z.number(), configured: z.boolean(), envVar: z.string() })),
+  upstreams: z.array(z.object({ upstream: z.string(), weight: z.number(), configured: z.boolean(), envVar: z.string(), fee: z.number().nonnegative().optional() })),
 });
 
 const modelEntrySchema = z.object({

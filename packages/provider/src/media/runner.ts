@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { candidateOf, candidatesOf, type MediaBinding } from "@provider/config/schema.js";
-import { termsOf } from "@provider/config/fee.js";
+import { feeOf, termsOf } from "@provider/config/fee.js";
 import { charge, rate, type Cost } from "@provider/cost.js";
 import { AccountKeyFailure, costsOf, DeadlinePassed, markCostsOf, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@provider/errors.js";
 import { Aborted, HttpStatus, NoAnswer, NotSent } from "@provider/http/errors.js";
@@ -12,7 +12,7 @@ import { billedCost, outputUrls, type MediaAdapter, type Reach, type RequestBoun
 import { assertAccountReaches, keyFailureOf, keyFor, keyScope, paidInRun, recordedKeys, ticketOwners, triedOn, type KeySet, type TicketOwners } from "@provider/keys.js";
 import { adapterOf } from "@provider/media/adapters.js";
 import { buildBody } from "@provider/media/body.js";
-import { assess, cloneKeyOf, heldClone, isPresent, stepCalls, stepSource, type CloneKind, type HeldClone } from "@provider/pricing/estimate.js";
+import { assess, cloneKeyOf, heldClone, isPresent, stepCalls, stepSource, withFee, type CloneKind, type HeldClone } from "@provider/pricing/estimate.js";
 import type { Provider } from "@provider/provider.js";
 import { accountFailureOf, decide, passingStatus, type Failure } from "@provider/routing/decide.js";
 import { planRoute, type Candidate, type Route, type RoutePlan } from "@provider/routing/route.js";
@@ -90,8 +90,8 @@ export interface PlanOptions {
   clones: MediaClone[];
   /**
    * Clip lengths in seconds of the sources whose lengths are known, by our param name. Every mode reads them: each
-   * upstream's input limits (`rejects`) and its price, which decide whether it can take the run and, in cheapest mode,
-   * the order. Pass every source whose length is known; a source left out passes every length limit, and an upstream
+   * upstream's input limits (`rejects`) and its price, which decide whether it can take the run and, in default and
+   * cheapest mode, the order. Pass every source whose length is known; a source left out passes every length limit, and an upstream
    * that bills by its length ranks after every upstream with a known price.
    */
   durations: Record<string, number[]>;
@@ -224,6 +224,9 @@ interface Ticket extends TicketOwners {
 
 /** The bounds of one request inside a call, and the key set the call runs on. */
 type Run = RequestBounds & { keys: KeySet };
+
+/** The route a media run's default plans by: the cheapest upstream after fees, equal prices by weight. */
+const CHEAPEST: Route = { mode: "cheapest" };
 
 /** What a passed-over optional step tells the caller, by its kind. */
 const NOTICES: Readonly<Partial<Record<StepKind, MediaNotice>>> = { rig: "rig_failed" };
@@ -809,9 +812,13 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       // The rules come from the same configuration as the candidates, so every candidate has one; undefined is for the type.
       /* v8 ignore next -- @preserve */
       if (read === undefined) return c;
-      return "rejected" in read ? { ...c, unsupported: read.rejected } : { ...c, estimate: { usd: read.estimate.usd, atLeast: read.estimate.bound === "at_least" } };
+      if ("rejected" in read) return { ...c, unsupported: read.rejected };
+      // Ranked by what the run costs these keys there, the upstream's top-up fee in it, as every estimate is.
+      const priced = withFee(read.estimate, feeOf(config, c.upstream, keys.owner));
+      return { ...c, estimate: { usd: priced.usd, atLeast: priced.bound === "at_least" } };
     }));
-    return planRoute(model, chosen, candidates);
+    // A media run's default route goes where it is cheapest (inner#2160); the ticket keeps the caller's route as given.
+    return planRoute(model, chosen.mode === "default" ? CHEAPEST : chosen, candidates);
   };
 
   /**

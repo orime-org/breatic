@@ -6,7 +6,10 @@ import { z } from "zod";
 import { dialogueSchema, dialogueTurns } from "@provider/pricing/dialogue.js";
 import { evaluationMessage, holds, priceUsd, type PriceContract } from "@provider/pricing/evaluate.js";
 
-/** How the caller wants its upstream chosen. */
+/**
+ * How the caller wants its upstream chosen: `default` is by weight for a language model and by price for a media run
+ * (inner#2160), `cheapest` by price, `upstream` only the one named.
+ */
 export type Route =
   | { mode: "default" }
   | { mode: "upstream"; upstream: string }
@@ -153,9 +156,24 @@ export interface Estimate {
   upstream: string;
 }
 
-/** Which of a model's upstreams this deployment can reach, in effective weight order. */
+/**
+ * Which of a model's upstreams this deployment can reach, in effective weight order. `fee` is the top-up fee buying an
+ * upstream's credits adds to what the keys counted here pay it, as a fraction; absent when they pay none (an account's
+ * own keys, or an upstream that declares none).
+ */
 export interface Availability {
-  upstreams: { upstream: string; weight: number; configured: boolean; envVar: string }[];
+  upstreams: { upstream: string; weight: number; configured: boolean; envVar: string; fee?: number }[];
+}
+
+/**
+ * What a run on one upstream costs the keys that pay it: the upstream's estimate times one plus its top-up fee, the
+ * way the actual cost is rated. Every estimate and every price choice reads an upstream's price through this.
+ * @param estimate - The upstream's own estimate.
+ * @param fee - Its top-up fee on these keys; none when absent.
+ * @returns The estimate with the fee in it.
+ */
+export function withFee(estimate: Estimate, fee: number | undefined): Estimate {
+  return fee === undefined || fee <= 0 ? estimate : { ...estimate, usd: estimate.usd * (1 + fee) };
 }
 
 /** A model's pricing on each of its upstreams; opaque to the caller, sent to the browser with the model list. */
@@ -548,8 +566,8 @@ export function byPrice(a: { usd: number; atLeast: boolean; weight: number }, b:
 }
 
 /**
- * Every configured upstream's estimate for a run, cheapest first and equal prices by weight; an estimate that is
- * only a lower bound (`at_least`) after every one with a known price.
+ * Every configured upstream's estimate for a run, its top-up fee in it, cheapest first and equal prices by weight; an
+ * estimate that is only a lower bound (`at_least`) after every one with a known price.
  * @param rules - The model's pricing rules.
  * @param availability - Which upstreams are configured.
  * @param input - The prepared run.
@@ -557,16 +575,16 @@ export function byPrice(a: { usd: number; atLeast: boolean; weight: number }, b:
  */
 export async function orderByPrice(rules: PricingRules, availability: Availability, input: EstimateInput): Promise<(Estimate & { weight: number })[]> {
   const out: (Estimate & { weight: number })[] = [];
-  for (const { upstream, weight, configured } of availability.upstreams) {
+  for (const { upstream, weight, configured, fee } of availability.upstreams) {
     if (!configured) continue;
     const read = await assess(rules, upstream, input);
-    if (read !== undefined && "estimate" in read) out.push({ ...read.estimate, weight });
+    if (read !== undefined && "estimate" in read) out.push({ ...withFee(read.estimate, fee), weight });
   }
   return out.sort((a, b) => byPrice({ ...a, atLeast: a.bound === "at_least" }, { ...b, atLeast: b.bound === "at_least" }));
 }
 
 /**
- * The upstreams a route tries, in the order it tries them: the configured ones by weight, or only the one it names.
+ * The upstreams a route tries, in the order refusals are read: the configured ones by weight, or only the one it names.
  * @param availability - Which upstreams are configured.
  * @param route - The caller's mode.
  * @returns The upstreams in order.
@@ -577,29 +595,30 @@ function routePool(availability: Availability, route: Route): Availability["upst
 }
 
 /**
- * The estimate of the upstream the route would choose.
+ * The estimate of the upstream the route would choose, its top-up fee in it: a media run's default route goes where
+ * the cheapest one does (inner#2160), the cheapest after each upstream's fee and equal prices by weight.
  * @param rules - The model's pricing rules.
- * @param availability - Which upstreams are configured.
+ * @param availability - Which upstreams are configured, and the fee each carries.
  * @param input - The prepared run.
  * @param route - The caller's mode.
  * @returns The estimate, or null when the route reaches no configured upstream that can take the run and price it.
  */
 export async function estimateCost(rules: PricingRules, availability: Availability, input: EstimateInput, route: Route): Promise<Estimate | null> {
-  if (route.mode === "cheapest") {
+  if (route.mode !== "upstream") {
     const [head] = await orderByPrice(rules, availability, input);
     return head === undefined ? null : { usd: head.usd, bound: head.bound, upstream: head.upstream };
   }
-  const pool = routePool(availability, route);
-  for (const { upstream } of pool) {
+  for (const { upstream, fee } of routePool(availability, route)) {
     const read = await assess(rules, upstream, input);
-    if (read !== undefined && "estimate" in read) return read.estimate;
+    if (read !== undefined && "estimate" in read) return withFee(read.estimate, fee);
   }
   return null;
 }
 
 /**
- * Why no configured upstream the route may use takes a run: the refusal of the first of them in the order the route
- * tries them (weight order; every configured upstream on the cheapest route), the one whose limit the user meets first.
+ * Why no configured upstream the route may use takes a run: the refusal of the first of them in weight order (every
+ * configured upstream on the default and cheapest routes, which try the same ones by price; only the named one on an
+ * upstream route), the one whose limit the user meets first. A refusal reads no price, so no fee enters it.
  * @param rules - The model's pricing rules.
  * @param availability - Which upstreams are configured.
  * @param input - The prepared run.

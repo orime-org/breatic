@@ -176,18 +176,20 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
     const candidates = candidatesOn(route, keys);
     assertAccountReaches(modelId, keys, candidates);
     const plan = planRoute(modelId, chosen.mode === "cheapest" ? DEFAULT_ROUTE : chosen, candidates);
-    const order = chosen.mode === "cheapest" ? byUnitPrice(modelId, plan.order) : plan.order;
+    const order = chosen.mode === "cheapest" ? byUnitPrice(modelId, plan.order, keys.owner) : plan.order;
     return { ...plan, order: triedOn(keys, order), ...(keys.owner === "account" ? { heldToOne: true as const } : {}) };
   };
 
   /**
    * Upstreams cheapest first by unit price: input first, then output, then weight; an upstream without a price goes
-   * last. One moment for the whole ranking: the direct price in effect now.
+   * last. A price is what the keys pay, the upstream's top-up fee on them in it (OpenRouter's on ours). One moment for
+   * the whole ranking: the direct price in effect now.
    * @param modelId - Our model id.
    * @param upstreams - The upstreams, each with its weight.
+   * @param owner - Whose keys the call runs on.
    * @returns Them in price order.
    */
-  const byUnitPrice = <T extends { upstream: string; weight: number }>(modelId: string, upstreams: readonly T[]): T[] => {
+  const byUnitPrice = <T extends { upstream: string; weight: number }>(modelId: string, upstreams: readonly T[], owner: Payer): T[] => {
     const at = Date.now();
     const direct = priceAt(config.llm.prices[modelId], at);
     /**
@@ -198,7 +200,8 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
     const price = (c: T): [number, number] => {
       const listed = vendorOf(kindOf(c.upstream)).listedPrice;
       const p = listed === undefined ? direct : listed(config.llm, modelId, at);
-      return p === undefined ? [Infinity, Infinity] : [p.input_cache_miss_per_mtok, p.output_per_mtok];
+      const paid = 1 + feeOf(config, c.upstream, owner);
+      return p === undefined ? [Infinity, Infinity] : [p.input_cache_miss_per_mtok * paid, p.output_per_mtok * paid];
     };
     return [...upstreams].sort((a, b) => {
       const [pa, pb] = [price(a), price(b)];
@@ -649,7 +652,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
       }
       const picked = chosen.mode === "upstream"
         ? speaking.filter(({ upstream }) => upstream === chosen.upstream)
-        : chosen.mode === "cheapest" ? byUnitPrice(modelId, speaking) : speaking;
+        : chosen.mode === "cheapest" ? byUnitPrice(modelId, speaking, onAccount ? "account" : "deployment") : speaking;
       if (picked.length === 0) {
         throw new NoUpstreamAvailable(modelId, route.upstreams.map(({ upstream }) => ({ upstream, kind: "failed", failure: "takes no Messages request" })));
       }

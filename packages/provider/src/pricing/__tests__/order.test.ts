@@ -59,19 +59,19 @@ describe("orderByPrice and estimateCost", () => {
     }));
   });
 
-  it("property: cheapest is the head of the order, default the configured one of smallest weight", async () => {
+  it("property: cheapest is the head of the order, and a media run's default is the cheapest too", async () => {
     await fc.assert(fc.asyncProperty(pricesArb, configuredArb, async (prices, configured) => {
       const p = priced(prices, configured);
       const order = await orderByPrice(p.pricingRules("m"), p.availability("m"), input);
       const cheapest = await estimateCost(p.pricingRules("m"), p.availability("m"), input, { mode: "cheapest" });
-      const byWeight = await estimateCost(p.pricingRules("m"), p.availability("m"), input, { mode: "default" });
+      const byDefault = await estimateCost(p.pricingRules("m"), p.availability("m"), input, { mode: "default" });
       if (order.length === 0) {
         expect(cheapest).toBeNull();
-        expect(byWeight).toBeNull();
+        expect(byDefault).toBeNull();
         return;
       }
       expect(cheapest?.upstream).toBe(order[0]!.upstream);
-      expect(byWeight?.upstream).toBe(NAMES.find((_, i) => configured[i]));
+      expect(byDefault).toEqual(cheapest);
     }));
   });
 
@@ -139,10 +139,12 @@ describe("the order of estimates at its edges", () => {
     }
   });
 
-  it("estimates the configured upstream of smallest weight by default, whatever order the availability lists them in", async () => {
-    const p = priced([300_000, 100_000, 200_000]);
-    const availability = { ...p.availability("m"), upstreams: [...p.availability("m").upstreams].reverse() };
-    expect(await estimateCost(p.pricingRules("m"), availability, input, { mode: "default" })).toMatchObject({ upstream: "up_a" });
+  it("estimates the cheapest configured upstream by default, equal prices by weight, whatever order the availability lists them in", async () => {
+    for (const [prices, first] of [[[300_000, 100_000, 200_000], "up_b"], [[5, 5, 5], "up_a"]] as const) {
+      const p = priced(prices);
+      const availability = { ...p.availability("m"), upstreams: [...p.availability("m").upstreams].reverse() };
+      expect(await estimateCost(p.pricingRules("m"), availability, input, { mode: "default" })).toMatchObject({ upstream: first });
+    }
   });
 
   it("is exact for a run of a model that clones nothing, though the caller does not know its clones", async () => {

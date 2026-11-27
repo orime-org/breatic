@@ -12,7 +12,7 @@ import {
   type ProviderConfigInput,
 } from "@provider/config/schema.js";
 import { checkKey, type KeyCheck } from "@provider/check-key.js";
-import { termsOf } from "@provider/config/fee.js";
+import { feeOf, termsOf } from "@provider/config/fee.js";
 import { rate, type Cost, type CostLookup } from "@provider/cost.js";
 import { sideBounds } from "@provider/http/request.js";
 import type { LlmApi } from "@provider/llm/api.js";
@@ -51,7 +51,10 @@ export interface Provider {
   readonly config: ProviderConfig;
   /** The deployment's key set, which a call handed no key set runs on. */
   readonly deploymentKeys: KeySet;
-  /** A model's upstreams in effective weight order, each saying whether the key set (the deployment's by default) holds its key. */
+  /**
+   * A model's upstreams in effective weight order, each saying whether the key set (the deployment's by default) holds
+   * its key, and the top-up fee those keys pay on it when they pay one (only ours ever do).
+   */
   availability(model: string, keys?: KeySet): Availability;
   /**
    * Check this instance's bindings against our catalog.
@@ -97,14 +100,20 @@ export function createProvider(options: ProviderOptions): Provider {
   const config = parseProviderConfig(options.config);
   const deploymentKeys = deploymentKeySet(config, options.keyOf);
   /**
-   * A model's upstreams in effective weight order, each with its key state.
+   * A model's upstreams in effective weight order, each with its key state and the fee the key set pays on it.
    * @param model - Our model id.
    * @param keys - The key set; the deployment's when absent.
    * @returns The availability.
    */
-  const availability = (model: string, keys?: KeySet): Availability => ({
-    upstreams: candidatesOf(config, model, keys ?? deploymentKeys).map(({ upstream, weight, configured, envVar }) => ({ upstream, weight, configured, envVar })),
-  });
+  const availability = (model: string, keys?: KeySet): Availability => {
+    const used = keys ?? deploymentKeys;
+    return {
+      upstreams: candidatesOf(config, model, used).map(({ upstream, weight, configured, envVar }) => {
+        const fee = feeOf(config, upstream, used.owner);
+        return { upstream, weight, configured, envVar, ...(fee > 0 ? { fee } : {}) };
+      }),
+    };
+  };
   /**
    * A model's pricing on each upstream.
    * @param model - Our model id.

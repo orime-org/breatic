@@ -247,7 +247,9 @@ describe("list_generation_models priced at the params a step will use (breatic#1
     if (!answer.available) throw new Error("t2i has models");
     let differs = 0;
     for (const model of answer.models) {
-      const atParams = await estimateModelCredits(model.name, { params: PARAMS });
+      // A value the model does not take is left out (`rejected`), and the run is priced without it.
+      const taken = Object.fromEntries(Object.entries(PARAMS).filter(([name]) => !(model.rejected ?? []).includes(name)));
+      const atParams = await estimateModelCredits(model.name, { params: taken });
       const atDefaults = await estimateModelCredits(model.name, { params: {} });
       if (atParams?.credits !== atDefaults?.credits) differs += 1;
       expect(model.price, model.name).toEqual(atParams);
