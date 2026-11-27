@@ -94,6 +94,7 @@ import { createChangeTrackingExtension } from "@collab/services/change-tracking.
 import { getCollabConfig, getConnectionTimings, getReassemblyLimits } from "@collab/config.js";
 import { convertStoredTablesOnLoad } from "@collab/services/legacy-table-conversion.js";
 import { convertRetiredModelsOnLoad } from "@collab/services/retired-model-conversion.js";
+import { upgradeTemplateStylesOnLoad } from "@collab/services/template-style-upgrade.js";
 import { convertStoredTimelineTransformsOnLoad } from "@collab/services/legacy-timeline-transform-conversion.js";
 import {
   acknowledge,
@@ -538,6 +539,22 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
           }
         } catch (err) {
           logger.error({ err, documentName, reason: "retired_model_migrate_failed" }, "retired_model_migrate_failed");
+        }
+        // A prompt's style paragraph written before it carried its record, or
+        // edited on a page that drops it, gets the record back (inner#2196).
+        try {
+          const upgraded = await upgradeTemplateStylesOnLoad({
+            documentName,
+            document,
+            takeLock: async (key) =>
+              (await getCollabRedis().set(key, instanceId, "PX", getCollabConfig().template_style_upgrade_lock_ms, "NX")) === "OK",
+            readStored: () => fetchDocData(documentName),
+          });
+          if (upgraded > 0) {
+            logger.info({ documentName, upgraded, reason: "template_style_upgraded" }, "template_style_upgraded");
+          }
+        } catch (err) {
+          logger.error({ err, documentName, reason: "template_style_upgrade_failed" }, "template_style_upgrade_failed");
         }
       }
 

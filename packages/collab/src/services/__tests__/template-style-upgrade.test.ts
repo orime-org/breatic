@@ -272,7 +272,7 @@ describe("upgradeTemplateStylesOnLoad", () => {
 
   it("takes a lock of its own for the document, apart from the retired-model conversion's", async () => {
     const doc = canvasDoc({ a: { type: "image", prompts: { i2i: [{ text: STILL }] } } });
-    const takeLock = vi.fn(async () => true);
+    const takeLock = vi.fn(async (_key: string) => true);
     await upgradeTemplateStylesOnLoad({ documentName: NAME, document: doc, takeLock, readStored: async () => null });
     expect(takeLock).toHaveBeenCalledTimes(1);
     const key = takeLock.mock.calls[0]?.[0] as unknown as string;
