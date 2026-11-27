@@ -244,6 +244,22 @@ describe("upgradeTemplateStylesOnLoad", () => {
     expect(blocksOf(doc, "lone", "i2i").at(-1)?.style).toEqual(STILL_ID);
   });
 
+  it("reads style words on a node another template marks as the anchor's they are, which a template applied there leaves marked", async () => {
+    const doc = canvasDoc({
+      scene: { type: "image", templateNode: { template: "anime-scene", key: "scene" }, prompts: { i2i: [{ text: "Redraw it." }, { text: STILL }] } },
+    });
+    expect(await upgrade(doc)).toBe(1);
+    expect(blocksOf(doc, "scene", "i2i").at(-1)?.style).toEqual(STILL_ID);
+  });
+
+  it("upgrades a mode whose only attribute names no style a template node takes, as the editor reads it", async () => {
+    const doc = canvasDoc({
+      a: { type: "image", prompts: { i2i: [{ text: "Redraw it.", attrs: { [ATTR]: { ...STILL_ID, style: "no-such-style" } } }, { text: STILL }] } },
+    });
+    expect(await upgrade(doc)).toBe(1);
+    expect(blocksOf(doc, "a", "i2i").at(-1)?.style).toEqual(STILL_ID);
+  });
+
   it("leaves a mode's prompt alone once it holds an attributed paragraph, even one marked edited", async () => {
     const edited = { ...STILL_ID, edited: true };
     const doc = canvasDoc({

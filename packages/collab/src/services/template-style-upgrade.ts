@@ -16,15 +16,12 @@
 import * as Y from "yjs";
 
 import { env } from "@breatic/core";
-import { CANVAS_NODES_KEY, matchTemplateStyle, type TemplateNodePlace, type TemplateStyleIdentity } from "@breatic/shared";
+import { CANVAS_NODES_KEY, matchTemplateStyle, readTemplateStyle, styleRecord, TEMPLATE_STYLE_ATTR, type TemplateNodePlace, type TemplateStyleIdentity } from "@breatic/shared";
 
 import type { ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
 
 /** The transaction origin of the upgrade. */
 export const TEMPLATE_STYLE_UPGRADE_ORIGIN = "template-style-upgrade";
-
-/** The paragraph attribute the prompt editor keeps a style's record in. */
-const STYLE_ATTR = "templateStyle";
 
 /**
  * The lock key for one document's upgrade.
@@ -83,10 +80,12 @@ function unrecorded(doc: Y.Doc): { element: Y.XmlElement; style: TemplateStyleId
     prompts.forEach((fragment) => {
       if (!(fragment instanceof Y.XmlFragment)) return;
       const paragraphs = fragment.toArray().filter((block): block is Y.XmlElement => block instanceof Y.XmlElement && block.nodeName === "paragraph");
-      if (paragraphs.some((paragraph) => paragraph.getAttribute(STYLE_ATTR) !== undefined)) return;
+      if (paragraphs.some((paragraph) => readTemplateStyle(paragraph.getAttribute(TEMPLATE_STYLE_ATTR)) !== null)) return;
       for (const paragraph of [...paragraphs].reverse()) {
         const words = plainWords(paragraph);
-        const style = words === undefined ? null : matchTemplateStyle(words, place);
+        // A node keeps the mark of the template that made it when another is applied on it, so its own
+        // template is tried first and then every styled template's anchor (design 4.4).
+        const style = words === undefined ? null : ((place === undefined ? null : matchTemplateStyle(words, place)) ?? matchTemplateStyle(words));
         if (style !== null) {
           out.push({ element: paragraph, style });
           return;
@@ -111,7 +110,7 @@ export async function upgradeTemplateStylesOnLoad(load: ConversionOnLoad): Promi
   const found = unrecorded(load.document);
   if (found.length === 0) return 0;
   load.document.transact(() => {
-    for (const { element, style } of found) element.setAttribute(STYLE_ATTR, { ...style, edited: false } as unknown as string);
+    for (const { element, style } of found) element.setAttribute(TEMPLATE_STYLE_ATTR, styleRecord(style) as unknown as string);
   }, TEMPLATE_STYLE_UPGRADE_ORIGIN);
   return found.length;
 }
