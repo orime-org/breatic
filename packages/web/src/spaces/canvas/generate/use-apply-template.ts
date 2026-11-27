@@ -5,23 +5,26 @@ import * as React from 'react';
 import * as Y from 'yjs';
 
 import {
-  GENERATION_TEMPLATES,
-  TEMPLATE_GUIDE_KEY,
+  type CanvasNodeFields,
+  type CanvasProposal,
   expandTemplate,
+  GENERATION_TEMPLATES,
+  type GenerationTemplate,
   getLocale,
   matchTemplateInstance,
+  type ModelEntry,
   proposalMarkSegments,
+  type ProposalNode,
+  readTemplateStyle,
+  styleRecord,
   t,
+  TEMPLATE_GUIDE_KEY,
+  TEMPLATE_STYLE_ATTR,
+  type TemplateGraphNode,
+  type TemplateNodeKey,
   templateSkeleton,
   templateStyleKey,
   templateStylesOf,
-  type CanvasNodeFields,
-  type CanvasProposal,
-  type GenerationTemplate,
-  type ModelEntry,
-  type ProposalNode,
-  type TemplateGraphNode,
-  type TemplateNodeKey,
 } from '@breatic/shared';
 
 import { getPromptFragments, isNodeLocked, readCanvasGraph, runCanvasUndoBatch, type CanvasNodeView } from '@web/data/yjs/canvas-space';
@@ -34,7 +37,6 @@ import type { ProposalMention } from '@web/spaces/canvas/generate/proposal-promp
 import { slotForParam } from '@web/spaces/canvas/generate/proposal-fills';
 import { readSlotPick } from '@web/spaces/canvas/generate/slots';
 import { ensureTemplateStyleMessages } from '@web/spaces/canvas/generate/template-style-messages';
-import { readTemplateStyle, TEMPLATE_STYLE_ATTR } from '@web/spaces/canvas/generate/template-style-record';
 import type { TemplateStyleActions } from '@web/spaces/canvas/generate/TemplateStyleThumb';
 import { templateParams, templateServed } from '@web/spaces/canvas/generate/template-writes';
 import type { SpaceRefusal } from '@web/data/yjs/space-write';
@@ -451,7 +453,7 @@ async function rewriteTemplateStyle(projectId: string, spaceId: string, nodeId: 
         if (style === undefined) continue;
         const paragraph = new Y.XmlElement('paragraph');
         paragraph.insert(0, [new Y.XmlText(t(templateStyleKey(set.id, style, first.part)))]);
-        paragraph.setAttribute(TEMPLATE_STYLE_ATTR, { template: templateId, set: set.id, style, part: first.part, edited: false } as unknown as string);
+        paragraph.setAttribute(TEMPLATE_STYLE_ATTR, styleRecord({ template: templateId, set: set.id, style, part: first.part }) as unknown as string);
         fragment.insert(first.at, [paragraph]);
       }
     }

@@ -19,9 +19,10 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/p
 import { Mapping } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
+import { readTemplateStyle, TEMPLATE_STYLE_ATTR, type TemplateStyleRecord } from '@breatic/shared';
+
 import { ySyncPluginKey } from '@web/features/collab-editor/collab-plugin-keys';
 import { MACHINE_EDIT_META } from '@web/features/reference-mention/reference-mention-local-input';
-import { readTemplateStyle, TEMPLATE_STYLE_ATTR, type TemplateStyleRecord } from '@web/spaces/canvas/generate/template-style-record';
 
 /** One thumbnail host on screen and the record it shows. */
 export interface StyleThumbHost {

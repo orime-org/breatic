@@ -20,13 +20,12 @@
 
 import * as Y from 'yjs';
 
-import { promptLines, type CanvasProposal, type NodeType, type PromptSegment, type TemplateStyleIdentity } from '@breatic/shared';
+import { type CanvasProposal, type NodeType, promptLines, type PromptSegment, styleRecord, TEMPLATE_STYLE_ATTR, type TemplateStyleIdentity } from '@breatic/shared';
 
 import { PROMPT_NOTE_LABEL_ATTR, PROMPT_NOTE_NODE } from '@web/features/prompt-note/prompt-note';
 import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import { SPEAKER_ATTR } from '@web/spaces/canvas/generate/dialogue-line';
 import { MENTION_OPTIONAL_ATTR } from '@web/spaces/canvas/generate/optional-paragraph';
-import { TEMPLATE_STYLE_ATTR } from '@web/spaces/canvas/generate/template-style-record';
 import {
   MENTION_KIND_ATTR,
   MENTION_LABEL_ATTR,
@@ -209,7 +208,7 @@ export function writeProposalPrompt(
     ...lines.map((parts, at) => {
       const block = lineBlock(parts);
       const style = styles[at];
-      if (style !== undefined) block.setAttribute(TEMPLATE_STYLE_ATTR, { ...style, edited: false } as unknown as string);
+      if (style !== undefined) block.setAttribute(TEMPLATE_STYLE_ATTR, styleRecord(style) as unknown as string);
       return block;
     }),
   ];

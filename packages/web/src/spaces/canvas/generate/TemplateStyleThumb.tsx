@@ -11,7 +11,7 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
-import { getLocale, GENERATION_TEMPLATES, templateStyleKey, templateStylesOf } from '@breatic/shared';
+import { GENERATION_TEMPLATES, getLocale, templateStyleKey, type TemplateStyleRecord, templateStylesOf } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
@@ -22,7 +22,6 @@ import { suppressTooltipFocusOpen } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 import { ensureTemplateStyleMessages } from '@web/spaces/canvas/generate/template-style-messages';
 import type { StyleThumbHost, StyleThumbHosts } from '@web/spaces/canvas/generate/template-style-paragraph';
-import type { TemplateStyleRecord } from '@web/spaces/canvas/generate/template-style-record';
 import { TemplateStyleChoices, type StyleWordsState } from '@web/spaces/canvas/generate/TemplateMenu';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 

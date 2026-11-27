@@ -2,14 +2,17 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import {
+  type ChatAttachedChip,
   dialogueSideOf,
   dialogueSpeakers,
   dialogueText,
   isGenerationNodeType,
-  writtenMark,
-  type ChatAttachedChip,
   type ModelCatalog,
+  readTemplateStyle,
+  TEMPLATE_STYLE_ATTR,
+  type TemplateStyleRecord,
   withCurrentModelNames,
+  writtenMark,
 } from '@breatic/shared';
 import { bodyToPlainText } from '@breatic/shared/canvas/text-body';
 import { catalogEntryOf } from '@breatic/shared/mini-tools';
@@ -18,7 +21,6 @@ import * as Y from 'yjs';
 import type { CanvasEdge, CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { clipAttachmentName, hashOf } from '@web/lib/attachment-naming';
 import type { ContentNodeView } from '@web/data/yjs/node-view';
-import { readTemplateStyle, TEMPLATE_STYLE_ATTR, type TemplateStyleRecord } from '@web/spaces/canvas/generate/template-style-record';
 import { toAbsolutePosition } from '@web/spaces/canvas/group-geometry';
 import { currentGeneration } from '@web/spaces/canvas/generate/current-generation';
 import { PROMPT_NOTE_LABEL_ATTR, PROMPT_NOTE_NODE } from '@web/features/prompt-note/prompt-note';
