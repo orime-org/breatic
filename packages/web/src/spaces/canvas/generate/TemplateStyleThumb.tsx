@@ -62,6 +62,8 @@ interface ThumbProps {
   record: TemplateStyleRecord;
   hosts: StyleThumbHosts;
   actions: TemplateStyleActions | undefined;
+  /** How many times style words have arrived: the merge tells no one, and a new count draws the thumbnail again with its name. */
+  arrivals: number;
 }
 
 /**
@@ -79,9 +81,9 @@ const Thumb = React.memo(function Thumb({ record, hosts, actions }: ThumbProps):
   const button = React.useRef<HTMLButtonElement>(null);
   const template = GENERATION_TEMPLATES.find((one) => one.id === record.template);
   const set = template === undefined ? undefined : templateStylesOf(template);
+  const locale = getLocale();
   const name = t(templateStyleKey(record.set, record.style, 'name'));
   const hint = record.edited ? t('canvas.template.styleEdited', { name }) : name;
-  const locale = getLocale();
   const [words, setWords] = React.useState<Readonly<Record<string, boolean>>>({});
   React.useEffect(() => {
     if (!open) return undefined;
@@ -175,7 +177,7 @@ export function TemplateStyleThumbs({ hosts, actions }: { hosts: StyleThumbHosts
   const shown = React.useSyncExternalStore(hosts.subscribe, hosts.current, hosts.current);
   const locale = getLocale();
   const styled = shown.length > 0;
-  const [, loaded] = React.useReducer((n: number) => n + 1, 0);
+  const [arrivals, loaded] = React.useReducer((n: number) => n + 1, 0);
   React.useEffect(() => {
     // The names come from the style words, which arrive on demand.
     if (!styled) return;
@@ -183,7 +185,7 @@ export function TemplateStyleThumbs({ hosts, actions }: { hosts: StyleThumbHosts
   }, [styled, locale]);
   return (
     <>
-      {shown.map((host: StyleThumbHost) => createPortal(<Thumb record={host.record} hosts={hosts} actions={actions} />, host.element, keyOf(host)))}
+      {shown.map((host: StyleThumbHost) => createPortal(<Thumb record={host.record} hosts={hosts} actions={actions} arrivals={arrivals} />, host.element, keyOf(host)))}
     </>
   );
 }

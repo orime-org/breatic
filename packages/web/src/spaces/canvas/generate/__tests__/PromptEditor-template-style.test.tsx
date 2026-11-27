@@ -578,6 +578,22 @@ describe('the style words the thumbnail reads', () => {
     await waitFor(() => expect(vi.mocked(ensureTemplateStyleMessages)).toHaveBeenCalledWith(getLocale()));
   });
 
+  it('name the thumbnail once they arrive after it is drawn', async () => {
+    // A page that never opened the template menu has no style words until the thumbnail asks for them.
+    setLocaleMessages('en', en as Record<string, unknown>);
+    let arrive: (ok: boolean) => void = () => undefined;
+    vi.mocked(ensureTemplateStyleMessages).mockImplementationOnce(() => new Promise<boolean>((resolve) => { arrive = resolve; }));
+    await mount(styledPrompt());
+    const shown = await thumb();
+    expect(shown.getAttribute('aria-label')).toBe(templateStyleKey('film-styles', 'impasto-oil', 'name'));
+    await act(async () => {
+      mergeLocaleMessages('en', stylesEn as Record<string, unknown>);
+      arrive(true);
+      await Promise.resolve();
+    });
+    await waitFor(() => expect((thumbs()[0] as HTMLElement).getAttribute('aria-label')).toBe(nameOf('film-styles', 'impasto-oil')));
+  });
+
   it('are fetched again for a newly picked locale', async () => {
     await mount(styledPrompt());
     await waitFor(() => expect(vi.mocked(ensureTemplateStyleMessages)).toHaveBeenCalledWith('en'));
