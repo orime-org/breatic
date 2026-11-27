@@ -343,8 +343,8 @@ export function tInEveryLocale(
 }
 
 /**
- * A key's message in every locale whose full catalog is loaded, the active
- * one first, unformatted. Like {@link tInEveryLocale} it reads back words that
+ * A key's message in every locale whose full catalog is loaded,
+ * unformatted. Like {@link tInEveryLocale} it reads back words that
  * may have been written in another language, but for any key, and only from
  * full catalogs: a node service loads all five, while the web app holds only
  * English and the user's own, so no every-locale bundle grows for it.
@@ -352,13 +352,10 @@ export function tInEveryLocale(
  * @returns Each distinct message found, possibly none.
  */
 export function messageInLoadedLocales(key: string): string[] {
-  const active = activeLocale();
-  const found = [...new Set([active, ..._locales.keys()])].flatMap((locale) => {
-    const full = _locales.get(locale);
-    const message = full ? resolveKey(full, key) : undefined;
+  return [...new Set([..._locales.values()].flatMap((full) => {
+    const message = resolveKey(full, key);
     return message === undefined ? [] : [message];
-  });
-  return [...new Set(found)];
+  }))];
 }
 
 /** Reset loaded locales (for testing). */

@@ -8,8 +8,7 @@ import {
   dialogueText,
   isGenerationNodeType,
   type ModelCatalog,
-  readTemplateStyle,
-  TEMPLATE_STYLE_ATTR,
+  templateStyleOf,
   type TemplateStyleRecord,
   withCurrentModelNames,
   writtenMark,
@@ -100,7 +99,7 @@ function templateStylesEntry(stored: Y.Map<unknown> | null | undefined): { templ
   prompts.forEach((fragment, mode) => {
     if (!(fragment instanceof Y.XmlFragment)) return;
     for (const block of fragment.toArray()) {
-      const style = block instanceof Y.XmlElement ? readTemplateStyle(block.getAttribute(TEMPLATE_STYLE_ATTR)) : null;
+      const style = templateStyleOf(block);
       if (style !== null) {
         styles[mode] = style;
         return;

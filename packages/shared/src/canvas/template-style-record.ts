@@ -39,6 +39,30 @@ export function readTemplateStyle(value: unknown): TemplateStyleRecord | null {
 }
 
 /**
+ * The record a stored block holds: a Yjs element's attribute read as a record.
+ * @param block - A child of a prompt fragment.
+ * @returns The record, or null for a block that holds none or not one element.
+ * @throws {never} Never.
+ */
+export function templateStyleOf(block: unknown): TemplateStyleRecord | null {
+  const element = block as { getAttribute?: unknown } | null;
+  return typeof element?.getAttribute === "function" ? readTemplateStyle((element as { getAttribute: (name: string) => unknown }).getAttribute(TEMPLATE_STYLE_ATTR)) : null;
+}
+
+/**
+ * Writes a picked style's record on a stored paragraph, unedited. The
+ * attribute holds the record as an object, which Yjs's string-typed attribute
+ * signature does not name.
+ * @param element - A Yjs paragraph element.
+ * @param element.setAttribute - Its attribute writer.
+ * @param identity - The style's identity.
+ * @throws {never} Never.
+ */
+export function setTemplateStyle(element: { setAttribute: (name: string, value: string) => void }, identity: TemplateStyleIdentity): void {
+  element.setAttribute(TEMPLATE_STYLE_ATTR, styleRecord(identity) as unknown as string);
+}
+
+/**
  * The record a picked style is written with: its identity, its words untouched.
  * @param identity - The style's identity.
  * @returns The record.

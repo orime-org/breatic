@@ -15,11 +15,10 @@ import {
   type ModelEntry,
   proposalMarkSegments,
   type ProposalNode,
-  readTemplateStyle,
-  styleRecord,
+  setTemplateStyle,
   t,
   TEMPLATE_GUIDE_KEY,
-  TEMPLATE_STYLE_ATTR,
+  templateStyleOf,
   type TemplateGraphNode,
   type TemplateNodeKey,
   templateSkeleton,
@@ -433,7 +432,7 @@ function styledInstance(template: GenerationTemplate, graph: Board, nodeId: stri
  */
 function heldStyles(fragment: Y.XmlFragment, templateId: string): { at: number; part: string }[] {
   return fragment.toArray().flatMap((block, at) => {
-    const record = block instanceof Y.XmlElement ? readTemplateStyle(block.getAttribute(TEMPLATE_STYLE_ATTR)) : null;
+    const record = templateStyleOf(block);
     return record?.template === templateId ? [{ at, part: record.part }] : [];
   });
 }
@@ -475,7 +474,7 @@ export async function writeTemplateStyle(projectId: string, spaceId: string, nod
         if (style === undefined) continue;
         const paragraph = new Y.XmlElement('paragraph');
         paragraph.insert(0, [new Y.XmlText(t(templateStyleKey(set.id, style, first.part)))]);
-        paragraph.setAttribute(TEMPLATE_STYLE_ATTR, styleRecord({ template: templateId, set: set.id, style, part: first.part }) as unknown as string);
+        setTemplateStyle(paragraph, { template: templateId, set: set.id, style, part: first.part });
         fragment.insert(first.at, [paragraph]);
       }
     }

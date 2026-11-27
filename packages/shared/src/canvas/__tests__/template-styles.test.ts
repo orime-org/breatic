@@ -129,15 +129,13 @@ describe('template style sets', () => {
 });
 
 describe('templateNodeWords with a style', () => {
-  it('adds the absolute key and the identity of the part a node takes, and nothing without a style or a part', () => {
+  it('adds the identity of the part a node takes, and nothing without a style or a part', () => {
     expect(templateNodeWords(STYLED, 'still', STYLE)).toEqual({
       prompt: 'node.still.prompt',
-      styleKey: templateStyleKey('film-styles', STYLE, 'still'),
       style: { template: STYLED.id, set: 'film-styles', style: STYLE, part: 'still' },
     });
     expect(templateNodeWords(STYLED, 'shot', STYLE)).toEqual({
       prompt: 'prompt',
-      styleKey: templateStyleKey('film-styles', STYLE, 'shot'),
       style: { template: STYLED.id, set: 'film-styles', style: STYLE, part: 'shot' },
     });
     expect(templateNodeWords(STYLED, 'still')).toEqual({ prompt: 'node.still.prompt' });

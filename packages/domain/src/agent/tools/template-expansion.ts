@@ -22,6 +22,7 @@ import {
   templateMarkTargets,
   templateNodeDefaults,
   templateNodeWords,
+  templateStyleKey,
   templateStylePart,
   type GenerationTemplate,
   type ProposalNode,
@@ -111,7 +112,7 @@ export function templateSegmentsText(template: GenerationTemplate, key: Template
   if ("prompt" in words) {
     const own = segments(words.prompt);
     // The style is written as the segment the agent sends back (inner#2196), its id and its words with no line break.
-    return words.style === undefined || words.styleKey === undefined ? own : `${own.slice(0, -1)}, ${JSON.stringify({ style: words.style.style, text: t(words.styleKey) })}]`;
+    return words.style === undefined ? own : `${own.slice(0, -1)}, ${JSON.stringify({ style: words.style.style, text: t(templateStyleKey(words.style.set, words.style.style, words.style.part)) })}]`;
   }
   if ("lines" in words) return `lines: [${words.lines.map((line) => `{"speaker": ${String(line.speaker)}, "prompt": ${segments(line.key)}}`).join(", ")}]`;
   return `shots: [${words.shots.map((shot) => `{"duration": ${String(shot.seconds)}, "prompt": ${segments(shot.key)}}`).join(", ")}]`;

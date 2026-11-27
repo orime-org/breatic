@@ -27,7 +27,7 @@
  * this module holds the shape and the registry they are collected into.
  */
 
-import { templateStyleKey, templateStylesOf, type TemplateStyleIdentity, type TemplateStyleSet, type TemplateStyleSetId } from "@shared/canvas/template-styles.js";
+import { templateStylesOf, type TemplateStyleIdentity, type TemplateStyleSet, type TemplateStyleSetId } from "@shared/canvas/template-styles.js";
 import { THREE_D_CARTOON_SHORT } from "@shared/canvas/templates/3d-cartoon-short.js";
 import { AMBIENCE_SFX_BED } from "@shared/canvas/templates/ambience-sfx-bed.js";
 import { ANIME_ACTION_CLIMAX } from "@shared/canvas/templates/anime-action-climax.js";
@@ -420,7 +420,7 @@ export function templateAnchor(template: GenerationTemplate): TemplateGenerateNo
 
 /** Where a template's generate or text node keeps its words: keys under the template's `canvas.template.<id>.` entry. */
 export type TemplateNodeWords =
-  | { prompt: string; styleKey?: string; style?: TemplateStyleIdentity }
+  | { prompt: string; style?: TemplateStyleIdentity }
   | { shots: ReadonlyArray<{ seconds: number; key: string }> }
   | { lines: ReadonlyArray<{ speaker: number; key: string }> };
 
@@ -429,12 +429,11 @@ export type TemplateNodeWords =
  * for a node with a shot list or dialogue lines, one key per shot or line in
  * place of a prompt; a text node keeps them in its text, read as a prompt.
  * A prompt node that takes a part of the template's style also gets the
- * absolute key of the picked style's words for it, written after its own,
- * and that style's identity.
+ * picked style's identity, whose words are written after its own.
  * @param template - The template.
  * @param key - The node's key.
  * @param style - The picked style, if any.
- * @returns The keys under the template's locale entry, and the style's absolute key and identity.
+ * @returns The keys under the template's locale entry, and the style's identity.
  * @throws {never} Never.
  */
 export function templateNodeWords(template: GenerationTemplate, key: TemplateNodeKey, style?: string): TemplateNodeWords {
@@ -448,7 +447,7 @@ export function templateNodeWords(template: GenerationTemplate, key: TemplateNod
     const takes = templateStylePart(template, key);
     if (takes === undefined || style === undefined || !takes.set.styles.some((one) => one.id === style)) return { prompt: `${own}prompt` };
     const { set, part } = takes;
-    return { prompt: `${own}prompt`, styleKey: templateStyleKey(set.id, style, part), style: { template: template.id, set: set.id, style, part } };
+    return { prompt: `${own}prompt`, style: { template: template.id, set: set.id, style, part } };
   }
   return { shots: shots.map((shot, i) => ({ seconds: shot.seconds, key: `${own}shot.${String(i + 1)}` })) };
 }

@@ -16,7 +16,7 @@
 import * as Y from "yjs";
 
 import { env } from "@breatic/core";
-import { CANVAS_NODES_KEY, matchTemplateStyle, readTemplateStyle, styleRecord, TEMPLATE_STYLE_ATTR, type TemplateNodePlace, type TemplateStyleIdentity } from "@breatic/shared";
+import { CANVAS_NODES_KEY, matchTemplateStyle, setTemplateStyle, templateStyleOf, type TemplateNodePlace, type TemplateStyleIdentity } from "@breatic/shared";
 
 import type { ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
 
@@ -80,7 +80,7 @@ function unrecorded(doc: Y.Doc): { element: Y.XmlElement; style: TemplateStyleId
     prompts.forEach((fragment) => {
       if (!(fragment instanceof Y.XmlFragment)) return;
       const paragraphs = fragment.toArray().filter((block): block is Y.XmlElement => block instanceof Y.XmlElement && block.nodeName === "paragraph");
-      if (paragraphs.some((paragraph) => readTemplateStyle(paragraph.getAttribute(TEMPLATE_STYLE_ATTR)) !== null)) return;
+      if (paragraphs.some((paragraph) => templateStyleOf(paragraph) !== null)) return;
       for (const paragraph of [...paragraphs].reverse()) {
         const words = plainWords(paragraph);
         // A node keeps the mark of the template that made it when another is applied on it, so its own
@@ -110,7 +110,7 @@ export async function upgradeTemplateStylesOnLoad(load: ConversionOnLoad): Promi
   const found = unrecorded(load.document);
   if (found.length === 0) return 0;
   load.document.transact(() => {
-    for (const { element, style } of found) element.setAttribute(TEMPLATE_STYLE_ATTR, styleRecord(style) as unknown as string);
+    for (const { element, style } of found) setTemplateStyle(element, style);
   }, TEMPLATE_STYLE_UPGRADE_ORIGIN);
   return found.length;
 }
