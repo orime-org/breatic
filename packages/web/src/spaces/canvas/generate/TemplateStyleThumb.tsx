@@ -11,7 +11,7 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
-import { GENERATION_TEMPLATES, getLocale, templateStyleKey, type TemplateStyleRecord, templateStylesOf } from '@breatic/shared';
+import { GENERATION_TEMPLATES, templateStyleKey, type TemplateStyleRecord, templateStylesOf } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
@@ -20,22 +20,22 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { KEEPS_DIALOG_OPEN } from '@web/lib/keeps-dialog-open';
 import { suppressTooltipFocusOpen } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
-import { ensureTemplateStyleMessages } from '@web/spaces/canvas/generate/template-style-messages';
 import type { StyleThumbHost, StyleThumbHosts } from '@web/spaces/canvas/generate/template-style-paragraph';
-import { TemplateStyleChoices, type StyleWordsState } from '@web/spaces/canvas/generate/TemplateMenu';
+import { TemplateStyleChoices } from '@web/spaces/canvas/generate/TemplateMenu';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
+import { useTemplateStyleWords, type StyleWordsState } from '@web/spaces/canvas/generate/use-template-style-words';
 
 /** What a panel lets its thumbnails do; a prompt editor with none shows them only. */
 export interface TemplateStyleActions {
   /** Whether the panel's node is locked now, read on each press: the thumbnail then opens nothing. */
   isLocked: () => boolean;
-  /** Changes a template instance's style. */
-  change: (template: string, style: string) => Promise<void>;
-  /** Takes a template instance's style out. */
-  remove: (template: string) => Promise<void>;
+  /** Changes a template instance's style; answers whether it wrote. */
+  change: (template: string, style: string) => Promise<boolean>;
+  /** Takes a template instance's style out; answers whether it wrote. */
+  remove: (template: string) => Promise<boolean>;
 }
 
-/** What a thumbnail is found by, for focus to come back to it. */
+/** What a thumbnail is found by, holding its template's id, for focus to come back to it. */
 const THUMB_ATTR = 'data-style-thumb';
 
 /**
@@ -54,66 +54,63 @@ function afterRemoval(from: Element): HTMLElement | null {
   return null;
 }
 
-/** The template whose new thumbnail takes focus once a change lands, per editor. */
-const focusNext = new WeakMap<StyleThumbHosts, string>();
+/**
+ * Puts focus back once a change or a removal is done (design 4.2): on the
+ * template's thumbnail in this editor, a new one after a change and the same
+ * one when nothing was written, else where a removal leaves it. The thumbnail
+ * a write brings is drawn after the write's own task, so it is looked for then.
+ * @param from - The thumbnail pressed, still in the page.
+ * @param template - Its template.
+ * @param write - Starts the change or removal, which may take the thumbnail out of the page at once.
+ */
+function focusWhenDone(from: HTMLElement, template: string, write: () => Promise<boolean>): void {
+  const editor = from.closest('.ProseMirror');
+  const fallback = afterRemoval(from);
+  void write().then(() => {
+    setTimeout(() => {
+      const thumb = editor?.querySelector<HTMLElement>(`[${THUMB_ATTR}="${CSS.escape(template)}"]`);
+      (thumb ?? fallback)?.focus();
+    }, 0);
+  });
+}
 
 interface ThumbProps {
   record: TemplateStyleRecord;
-  hosts: StyleThumbHosts;
   actions: TemplateStyleActions | undefined;
-  /** How many times style words have arrived: the merge tells no one, and a new count draws the thumbnail again with its name. */
-  arrivals: number;
+  /** Whether the style words are in; the merge tells no one, so a change of state draws the name again. */
+  words: StyleWordsState;
 }
 
 /**
  * One thumbnail and the style list it opens.
  * @param root0 - Component props.
  * @param root0.record - The paragraph's style record.
- * @param root0.hosts - The editor's hosts, for focus to find the new thumbnail.
  * @param root0.actions - What the panel lets it do.
+ * @param root0.words - Whether the style words are in.
  * @returns The thumbnail.
  */
-const Thumb = React.memo(function Thumb({ record, hosts, actions }: ThumbProps): React.JSX.Element {
+const Thumb = React.memo(function Thumb({ record, actions, words }: ThumbProps): React.JSX.Element {
   const t = useTranslation();
   const [open, setOpen] = React.useState(false);
   useFollowCanvasViewport(open);
   const button = React.useRef<HTMLButtonElement>(null);
   const template = GENERATION_TEMPLATES.find((one) => one.id === record.template);
   const set = template === undefined ? undefined : templateStylesOf(template);
-  const locale = getLocale();
-  const name = t(templateStyleKey(record.set, record.style, 'name'));
-  const hint = record.edited ? t('canvas.template.styleEdited', { name }) : name;
-  const [words, setWords] = React.useState<Readonly<Record<string, boolean>>>({});
-  React.useEffect(() => {
-    if (!open) return undefined;
-    let live = true;
-    void ensureTemplateStyleMessages(locale).then((ok) => {
-      if (live) setWords((prev) => ({ ...prev, [locale]: ok }));
-    });
-    return () => {
-      live = false;
-    };
-  }, [open, locale]);
-  const known = words[locale];
-  const state: StyleWordsState = known === undefined ? 'loading' : known ? 'ready' : 'failed';
-  React.useEffect(() => {
-    // The paragraph a change wrote comes with a new thumbnail, which takes the focus.
-    if (focusNext.get(hosts) !== record.template) return;
-    focusNext.delete(hosts);
-    button.current?.focus();
-  }, [hosts, record.template]);
+  // Until the style words are in, `t` answers with the key, and the name stays empty (design 4.2).
+  const key = templateStyleKey(record.set, record.style, 'name');
+  const found = t(key);
+  const name = found === key ? '' : found;
+  const hint = name === '' ? '' : record.edited ? t('canvas.template.styleEdited', { name }) : name;
   const pick = React.useCallback(
     (_template: unknown, style?: string): void => {
-      if (actions === undefined || style === undefined) return;
-      focusNext.set(hosts, record.template);
-      void actions.change(record.template, style);
+      if (actions === undefined || style === undefined || button.current === null) return;
+      focusWhenDone(button.current, record.template, () => actions.change(record.template, style));
     },
-    [actions, hosts, record.template],
+    [actions, record.template],
   );
   const remove = React.useCallback((): void => {
-    if (actions === undefined) return;
-    const target = button.current === null ? null : afterRemoval(button.current);
-    void actions.remove(record.template).then(() => target?.focus());
+    if (actions === undefined || button.current === null) return;
+    focusWhenDone(button.current, record.template, () => actions.remove(record.template));
   }, [actions, record.template]);
   const face = set?.thumbnails === true ? (
     <img src={`/template-styles/${record.set}/${record.style}.webp`} alt='' className='h-full w-full object-cover' />
@@ -130,7 +127,7 @@ const Thumb = React.memo(function Thumb({ record, hosts, actions }: ThumbProps):
               type='button'
               variant={null}
               size={null}
-              {...{ [THUMB_ATTR]: '' }}
+              {...{ [THUMB_ATTR]: record.template }}
               aria-label={hint}
               onFocusCapture={suppressTooltipFocusOpen}
               className={cn(
@@ -143,7 +140,7 @@ const Thumb = React.memo(function Thumb({ record, hosts, actions }: ThumbProps):
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent side='top'>{hint}</TooltipContent>
+        {hint !== '' && <TooltipContent side='top'>{hint}</TooltipContent>}
       </Tooltip>
       {template !== undefined && set !== undefined && (
         <DropdownMenuContent
@@ -158,7 +155,7 @@ const Thumb = React.memo(function Thumb({ record, hosts, actions }: ThumbProps):
             {t('canvas.template.styleRemove')}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <TemplateStyleChoices template={template} set={set} state={state} onPick={pick} current={record.style} />
+          <TemplateStyleChoices template={template} set={set} state={words} onPick={pick} current={record.style} />
         </DropdownMenuContent>
       )}
     </DropdownMenu>
@@ -174,17 +171,11 @@ const Thumb = React.memo(function Thumb({ record, hosts, actions }: ThumbProps):
  */
 export function TemplateStyleThumbs({ hosts, actions }: { hosts: StyleThumbHosts; actions: TemplateStyleActions | undefined }): React.JSX.Element {
   const shown = React.useSyncExternalStore(hosts.subscribe, hosts.current, hosts.current);
-  const locale = getLocale();
-  const styled = shown.length > 0;
-  const [arrivals, loaded] = React.useReducer((n: number) => n + 1, 0);
-  React.useEffect(() => {
-    // The names come from the style words, which arrive on demand.
-    if (!styled) return;
-    void ensureTemplateStyleMessages(locale).then(() => loaded());
-  }, [styled, locale]);
+  // The names come from the style words, which arrive on demand.
+  const words = useTemplateStyleWords(shown.length > 0);
   return (
     <>
-      {shown.map((host: StyleThumbHost) => createPortal(<Thumb record={host.record} hosts={hosts} actions={actions} arrivals={arrivals} />, host.element, keyOf(host)))}
+      {shown.map((host: StyleThumbHost) => createPortal(<Thumb record={host.record} actions={actions} words={words} />, host.element, keyOf(host)))}
     </>
   );
 }

@@ -11,6 +11,7 @@
  * node's thumbnail opens nothing.
  */
 
+import type { Editor } from '@tiptap/core';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactFlow } from '@xyflow/react';
@@ -38,7 +39,7 @@ vi.mock('@web/data/yjs/use-socket', () => ({
 vi.mock('@web/spaces/canvas/generate/template-style-messages', () => ({ ensureTemplateStyleMessages: vi.fn(() => Promise.resolve(true)) }));
 
 import { modelsApi } from '@web/data/api';
-import { addNode, getPromptFragment } from '@web/data/yjs/canvas-space';
+import { addNode, getPromptFragment, setNodeLocked } from '@web/data/yjs/canvas-space';
 import { _resetForTests } from '@web/data/yjs/manager';
 import { KEEPS_DIALOG_OPEN } from '@web/lib/keeps-dialog-open';
 import { CanvasContext, type CanvasContextValue } from '@web/spaces/canvas/canvas-context';
@@ -224,6 +225,28 @@ describe('picking from the style list in the panel', () => {
       expect(active?.matches('[data-style-thumb]')).toBe(true);
       expect(active?.querySelector('img')?.getAttribute('src')).toBe('/template-styles/film-styles/expressionist-woodcut.webp');
     });
+  });
+
+  it('keeps focus on the thumbnail when a change writes nothing, and typing in the style paragraph afterwards stays in the text', async () => {
+    seedStyledNode();
+    await openPanel();
+    const list = await openList();
+    // The node is locked once the list is open, so the change is refused with the lock's warning.
+    setNodeLocked('p', 's', 'target', true);
+    fireEvent.click(within(list).getByTestId('generate-template-style-expressionist-woodcut'));
+    await waitFor(() => expect((document.activeElement as HTMLElement | null)?.matches('[data-style-thumb]')).toBe(true));
+    expect(stored()[1]?.templateStyle).toEqual(STILL);
+    setNodeLocked('p', 's', 'target', false);
+    const root = screen.getByTestId('generate-prompt-editor').querySelector('.ProseMirror') as HTMLElement & { editor: Editor };
+    act(() => {
+      root.editor.commands.focus();
+      const end = root.editor.state.doc.content.size - 1;
+      root.editor.view.dispatch(root.editor.state.tr.insertText(' Faster.', end));
+    });
+    await waitFor(() => expect(stored()[1]?.templateStyle).toEqual({ ...STILL, edited: true }));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(root.contains(document.activeElement)).toBe(true);
+    expect((document.activeElement as HTMLElement | null)?.matches('[data-style-thumb]')).toBe(false);
   });
 
   it('removes the style and puts focus on the template button', async () => {

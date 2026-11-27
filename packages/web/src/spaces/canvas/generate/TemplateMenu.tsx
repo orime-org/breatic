@@ -5,7 +5,6 @@ import { LayoutTemplate } from 'lucide-react';
 import * as React from 'react';
 
 import {
-  getLocale,
   templateGoalsFor,
   templateStyleKey,
   templateStylesOf,
@@ -31,9 +30,9 @@ import { cn } from '@web/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useTranslation } from '@web/i18n/use-translation';
 import { suppressTooltipFocusOpen } from '@web/lib/overlay-focus';
-import { ensureTemplateStyleMessages } from '@web/spaces/canvas/generate/template-style-messages';
 import { templateServed } from '@web/spaces/canvas/generate/template-writes';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
+import { useTemplateStyleWords, type StyleWordsState } from '@web/spaces/canvas/generate/use-template-style-words';
 
 interface TemplateMenuProps {
   /** The panel's node type: it lists only that type's templates. */
@@ -44,8 +43,6 @@ interface TemplateMenuProps {
   onPick: (template: GenerationTemplate, style?: string) => void;
 }
 
-/** Where the style words of the menu's locale stand. */
-export type StyleWordsState = 'loading' | 'ready' | 'failed';
 
 export interface TemplateStyleChoicesProps {
   template: GenerationTemplate;
@@ -164,20 +161,7 @@ export const TemplateMenu = React.memo(function TemplateMenu({
   const served = React.useMemo(() => new Set(models.map((m) => m.name)), [models]);
   const styled = goals.some(({ templates }) => templates.some((template) => templateStylesOf(template) !== undefined));
   // The style words of the menu's locale download the first time it opens (inner#1817).
-  const locale = getLocale();
-  const [styleWords, setStyleWords] = React.useState<Readonly<Record<string, boolean>>>({});
-  React.useEffect(() => {
-    if (!open || !styled) return undefined;
-    let live = true;
-    void ensureTemplateStyleMessages(locale).then((ok) => {
-      if (live) setStyleWords((prev) => ({ ...prev, [locale]: ok }));
-    });
-    return () => {
-      live = false;
-    };
-  }, [open, styled, locale]);
-  const known = styleWords[locale];
-  const styleState: StyleWordsState = known === undefined ? 'loading' : known ? 'ready' : 'failed';
+  const styleState = useTemplateStyleWords(open && styled);
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <Tooltip>
