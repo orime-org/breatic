@@ -410,9 +410,11 @@ function resolveCanvasDocName(
  *   → [persist to storage, a model run's through ft_ / up_ instances] → [complete + request charge] → [settle charge]
  *
  * Errors before the provider result is recorded cause BullMQ to retry
- * the job. Errors after (persist failure, markCompleted failure) cause
- * the task to be marked failed with **no charge** — the user can re-run
- * from scratch if they want the result.
+ * the job. A storage failure after it marks the task failed with **no
+ * charge**; the user can re-run from scratch if they want the result. A
+ * billing or delivery failure goes back to the queue: a model run's
+ * redelivery finds `result.runDone` and stores and bills its outputs, any
+ * other run's redelivery finds `providerResultUrl` and fails with no charge.
  * @param job - BullMQ job with TaskJobData payload
  * @returns Result dict on success, or a failure status marker
  */

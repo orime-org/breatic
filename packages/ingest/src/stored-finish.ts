@@ -610,7 +610,7 @@ export function foundNothing(report: ProbeReport): boolean {
  * @returns What became of them: `none` for an object read as not audio with
  *   a length (no sound, a picture of its own, or no length), `failed` for audio
  *   with a length that came back without peaks and for a read that found
- *   nothing, so the job tries again.
+ *   nothing, which the pk_ instance's step tries again.
  */
 export async function peaksOutcome(
   env: Env,

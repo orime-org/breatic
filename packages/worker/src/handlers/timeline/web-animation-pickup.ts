@@ -3,8 +3,9 @@
 
 /**
  * What every pickup of a web-animation execution does, whatever container job it runs (inner#1711 design §5.3; #1490
- * design §6): take the row with a new attempt, read back the job its steps fixed, wait for its report until the report
- * grace past the deadline, settle only an ended report, re-check the job lock before each write, and charge actual use once.
+ * design §6): take the row with a new attempt, read back the job its steps fixed, wait for its report until its last
+ * report is due (`webAnimationEndsAt` for a creation job, the report grace past the deadline for an export), settle only
+ * an ended report, re-check the job lock before each write, and charge actual use once.
  */
 
 import type { Job } from "bullmq";

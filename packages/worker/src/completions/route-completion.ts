@@ -110,8 +110,8 @@ export async function routeCompletion(body: unknown, jobs: JobLookup): Promise<R
 /**
  * Tell every live Project using an audio object that its peaks are there, so
  * a page drawing it reads them (#1580). One key may stand under several asset
- * rows; each row is announced to the Projects referencing it, as main's
- * audio-peaks handler did per row. A repeated message announces again.
+ * rows; each row is announced to the Projects referencing it. A repeated
+ * message announces again.
  * @param storageKey - The audio's key.
  * @returns Acknowledge once every Project was told; retry when any failed.
  */

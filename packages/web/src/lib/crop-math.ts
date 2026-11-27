@@ -384,13 +384,6 @@ export const MIN_NATURAL_CROP_PX = 8;
  * Relative slack on the natural-pixel minimum, absorbing float noise in the
  * scaling that reaches it.
  *
- * A display-px floor solved out of this gauge and handed to
- * `applyRatioPreset` is multiplied by the ratio and divided back — and that
- * pass can land a last bit below the floor it started from. On a 64×64
- * source in a 201.6px box the floor is 25.2, which measures exactly 8 natural
- * px; after the ratio pass at 4:3 the height is 25.199999999999996, which
- * measures 7.999999999999999.
- *
  * The value is PEP 485's default `rel_tol` for `math.isclose`, chosen there as
  * about half the precision a double carries; the error it forgives here is near
  * 1e-16, and a rect a thousandth of a pixel short is 1e-4 off and still
