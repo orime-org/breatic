@@ -391,9 +391,11 @@ function mentionOf(id: string, view: CanvasNodeView, rails: ReadonlyMap<string, 
 /**
  * The nodes of a template instance a style change or removal writes
  * (inner#2196 design 4.2): its anchor and every node the board's match finds
- * for it, found from the anchor, which carries no template mark, or from one
- * of its other nodes through the anchor its mark records or the edges it
- * sits on; the node alone when no instance is found around it.
+ * for it, found from the node itself, the anchor its mark records, or the
+ * nodes on its edges; a node this template marks as one of its other nodes
+ * is never the anchor, while a mark another template left (a template applied
+ * on a node another one made keeps it) says nothing. The node alone when no
+ * instance is found around it.
  * @param template - The template whose style is changed.
  * @param graph - The board.
  * @param nodeId - The node the user changed it on.
@@ -403,9 +405,8 @@ function styledInstance(template: GenerationTemplate, graph: Board, nodeId: stri
   const views = new Map(graph.nodes.map((n) => [n.id, n]));
   const tag = templateTagOf(views.get(nodeId));
   const near = graph.edges.flatMap((edge) => (edge.source === nodeId ? [edge.target] : edge.target === nodeId ? [edge.source] : []));
-  const candidates = tag === undefined ? [nodeId] : [tag.anchor, ...near];
-  for (const anchor of candidates) {
-    if (anchor === undefined || !views.has(anchor) || templateTagOf(views.get(anchor)) !== undefined) continue;
+  for (const anchor of [nodeId, tag?.anchor, ...near]) {
+    if (anchor === undefined || !views.has(anchor) || templateTagOf(views.get(anchor))?.template === template.id) continue;
     const { match } = boardMatch(template, graph, anchor);
     const ids = [anchor, ...[...match.keys.values()].flatMap((found) => (found.kind === 'one' ? [found.node] : found.kind === 'many' ? [...found.nodes] : []))];
     if (ids.includes(nodeId)) return [...new Set(ids)];
@@ -424,22 +425,23 @@ function styledInstance(template: GenerationTemplate, graph: Board, nodeId: stri
  * @param spaceId - Canvas space containing the node.
  * @param nodeId - The node the user changed it on.
  * @param templateId - The template whose style it is.
- * @param style - The style to write, or undefined to remove it.
+ * @param style - The style to change to, or undefined to remove it.
+ * @returns Whether it wrote: false when it was refused or its words failed to load.
  */
-async function rewriteTemplateStyle(projectId: string, spaceId: string, nodeId: string, templateId: string, style: string | undefined): Promise<void> {
+export async function writeTemplateStyle(projectId: string, spaceId: string, nodeId: string, templateId: string, style?: string): Promise<boolean> {
   const template = GENERATION_TEMPLATES.find((one) => one.id === templateId);
   const set = template === undefined ? undefined : templateStylesOf(template);
-  if (template === undefined || set === undefined) return;
+  if (template === undefined || set === undefined) return false;
   // The new style's words arrive on demand, as for applying a template.
   if (style !== undefined && !(await ensureTemplateStyleMessages(getLocale()))) {
     toast.error(t('canvas.template.styleLoadFailed'));
-    return;
+    return false;
   }
   const graph = readCanvasGraph(projectId, spaceId);
   const views = new Map(graph.nodes.map((n) => [n.id, n]));
   const ids = styledInstance(template, graph, nodeId);
-  if (!ids.every((id) => { const view = views.get(id); return view !== undefined && writable(view); })) return;
-  runCanvasUndoBatch(projectId, spaceId, { kind: style === undefined ? 'delete' : 'edit' }, () => {
+  if (!ids.every((id) => { const view = views.get(id); return view !== undefined && writable(view); })) return false;
+  const written = runCanvasUndoBatch(projectId, spaceId, { kind: style === undefined ? 'delete' : 'edit' }, () => {
     for (const id of ids) {
       for (const fragment of getPromptFragments(projectId, spaceId, id)) {
         const blocks = fragment.toArray();
@@ -458,31 +460,7 @@ async function rewriteTemplateStyle(projectId: string, spaceId: string, nodeId: 
       }
     }
   });
-}
-
-/**
- * Changes a template instance's style to another of its set (inner#2196).
- * @param projectId - Project the canvas space belongs to.
- * @param spaceId - Canvas space containing the node.
- * @param nodeId - The node the user changed it on.
- * @param templateId - The template whose style it is.
- * @param style - The picked style.
- * @returns Once written, or refused.
- */
-export function changeTemplateStyle(projectId: string, spaceId: string, nodeId: string, templateId: string, style: string): Promise<void> {
-  return rewriteTemplateStyle(projectId, spaceId, nodeId, templateId, style);
-}
-
-/**
- * Takes a template instance's style paragraphs out (inner#2196).
- * @param projectId - Project the canvas space belongs to.
- * @param spaceId - Canvas space containing the node.
- * @param nodeId - The node the user removed it on.
- * @param templateId - The template whose style it is.
- * @returns Once written, or refused.
- */
-export function removeTemplateStyle(projectId: string, spaceId: string, nodeId: string, templateId: string): Promise<void> {
-  return rewriteTemplateStyle(projectId, spaceId, nodeId, templateId, undefined);
+  return written.ok;
 }
 
 /**
@@ -496,8 +474,8 @@ export function useTemplateStyleActions(projectId: string, spaceId: string, node
   return React.useMemo(
     () => ({
       isLocked: () => isNodeLocked(projectId, spaceId, nodeId),
-      change: (template: string, style: string) => changeTemplateStyle(projectId, spaceId, nodeId, template, style),
-      remove: (template: string) => removeTemplateStyle(projectId, spaceId, nodeId, template),
+      change: (template: string, style: string) => writeTemplateStyle(projectId, spaceId, nodeId, template, style),
+      remove: (template: string) => writeTemplateStyle(projectId, spaceId, nodeId, template),
     }),
     [projectId, spaceId, nodeId],
   );

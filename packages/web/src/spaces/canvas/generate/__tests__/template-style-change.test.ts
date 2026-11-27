@@ -10,9 +10,9 @@
  *
  * These cases run on a real canvas-space document. The functions under test
  * are named here by this test (design 4.2 names none):
- * `changeTemplateStyle(projectId, spaceId, nodeId, template, style)` and
- * `removeTemplateStyle(projectId, spaceId, nodeId, template)`, exported from
- * `use-apply-template.ts` beside the apply they follow.
+ * `writeTemplateStyle(projectId, spaceId, nodeId, template, style?)`, which
+ * changes the style to the one given or, given none, removes it, exported from
+ * `use-apply-template.ts` beside the apply it follows.
  */
 
 import fc from 'fast-check';
@@ -40,10 +40,11 @@ import {
   getPromptFragment,
   runCanvasUndoBatch,
   setNodeLocked,
+  setNodeTemplateNode,
 } from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
-import { changeTemplateStyle, removeTemplateStyle } from '@web/spaces/canvas/generate/use-apply-template';
+import { writeTemplateStyle } from '@web/spaces/canvas/generate/use-apply-template';
 
 /** A style attribute as the prompt editor stores it. */
 interface Identity {
@@ -203,7 +204,7 @@ const WOODCUT_STILL: Identity = { ...STILL_OIL, style: 'expressionist-woodcut' }
 describe('changing a template style', () => {
   it('rewrites every styled node of the instance in the mode its style sat in, in its own part, edited false', async () => {
     seedShotInstance();
-    await changeTemplateStyle('p', 's', 'result', 'film-style-shot', 'expressionist-woodcut');
+    await writeTemplateStyle('p', 's', 'result', 'film-style-shot', 'expressionist-woodcut');
     expect(blocks('result', 'i2v')).toEqual([
       { text: 'The still moves.', templateStyle: null },
       { text: words('film-styles', 'expressionist-woodcut', 'shot'), templateStyle: WOODCUT_SHOT },
@@ -218,14 +219,14 @@ describe('changing a template style', () => {
   it('leaves another template\'s style and the modes without a style as they were', async () => {
     seedShotInstance();
     const before = everyPrompt();
-    await changeTemplateStyle('p', 's', 'result', 'film-style-shot', 'expressionist-woodcut');
+    await writeTemplateStyle('p', 's', 'result', 'film-style-shot', 'expressionist-woodcut');
     expect(blocks('result', 't2v')).toEqual(before['result.t2v']);
     expect(blocks('still', 't2i')).toEqual(before['still.t2i']);
   });
 
   it('finds the whole instance from the still node too', async () => {
     seedShotInstance();
-    await changeTemplateStyle('p', 's', 'still', 'film-style-shot', 'expressionist-woodcut');
+    await writeTemplateStyle('p', 's', 'still', 'film-style-shot', 'expressionist-woodcut');
     expect(blocks('result', 'i2v')[1]).toEqual({ text: words('film-styles', 'expressionist-woodcut', 'shot'), templateStyle: WOODCUT_SHOT });
     expect(blocks('still', 'i2i')[1]).toEqual({ text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: WOODCUT_STILL });
   });
@@ -233,7 +234,7 @@ describe('changing a template style', () => {
   it('changes only the clicked template\'s paragraphs on a node that holds two templates\' styles', async () => {
     seedShotInstance();
     const before = everyPrompt();
-    await changeTemplateStyle('p', 's', 'result', 'impact-frame-hit', 'black-flash');
+    await writeTemplateStyle('p', 's', 'result', 'impact-frame-hit', 'black-flash');
     expect(blocks('result', 't2v')).toEqual([
       { text: 'Two fighters.', templateStyle: null },
       { text: words('impact-accents', 'black-flash', 'accent'), templateStyle: { ...ACCENT, style: 'black-flash' } },
@@ -246,7 +247,7 @@ describe('changing a template style', () => {
     seed('solo', 'image', { mode: 'i2i' });
     const edited = { ...STILL_OIL, template: 'film-style-still', edited: true };
     fill('solo', 'i2i', [{ text: 'Redraw.' }, { text: 'Thick oil', style: edited }, { text: 'paint, mine.', style: edited }, { text: 'After.' }]);
-    await changeTemplateStyle('p', 's', 'solo', 'film-style-still', 'expressionist-woodcut');
+    await writeTemplateStyle('p', 's', 'solo', 'film-style-still', 'expressionist-woodcut');
     expect(blocks('solo', 'i2i')).toEqual([
       { text: 'Redraw.', templateStyle: null },
       { text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: { ...WOODCUT_STILL, template: 'film-style-still' } },
@@ -259,15 +260,27 @@ describe('changing a template style', () => {
     seed('loose', 'image', { mode: 'i2i', templateNode: { template: 'film-style-shot', key: 'still', anchor: 'gone' } });
     fill('loose', 'i2i', [{ text: words('film-styles', 'impasto-oil', 'still'), style: STILL_OIL }]);
     const before = everyPrompt();
-    await changeTemplateStyle('p', 's', 'loose', 'film-style-shot', 'expressionist-woodcut');
+    await writeTemplateStyle('p', 's', 'loose', 'film-style-shot', 'expressionist-woodcut');
     expect(blocks('loose', 'i2i')).toEqual([{ text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: WOODCUT_STILL }]);
     expect(everyPrompt()).toEqual(before);
+  });
+
+  it('finds the whole instance when the anchor keeps the mark of another template it was made by', async () => {
+    // A template applied on a node another template made leaves that node's mark as it was.
+    seedShotInstance();
+    setNodeTemplateNode('p', 's', 'result', { template: 'mv-full', key: 'section-2' });
+    for (const from of ['result', 'still'] as const) {
+      const style = from === 'result' ? 'expressionist-woodcut' : 'impasto-oil';
+      expect(await writeTemplateStyle('p', 's', from, 'film-style-shot', style)).toBe(true);
+      expect(blocks('result', 'i2v')[1]).toEqual({ text: words('film-styles', style, 'shot'), templateStyle: { ...SHOT_OIL, style } });
+      expect(blocks('still', 'i2i')[1]).toEqual({ text: words('film-styles', style, 'still'), templateStyle: { ...STILL_OIL, style } });
+    }
   });
 
   it('writes the whole instance in one canvas undo batch of kind edit', async () => {
     seedShotInstance();
     vi.mocked(runCanvasUndoBatch).mockClear();
-    await changeTemplateStyle('p', 's', 'result', 'film-style-shot', 'expressionist-woodcut');
+    await writeTemplateStyle('p', 's', 'result', 'film-style-shot', 'expressionist-woodcut');
     expect(vi.mocked(runCanvasUndoBatch)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(runCanvasUndoBatch).mock.calls[0]?.slice(0, 3)).toEqual(['p', 's', expect.objectContaining({ kind: 'edit' })]);
   });
@@ -277,18 +290,18 @@ describe('changing a template style', () => {
     fill('result', 'i2v', [{ text: 'Typed before the change.' }]);
     const before = everyPrompt();
     const steps = undoManager().undoStack.length;
-    await changeTemplateStyle('p', 's', 'result', 'film-style-shot', 'expressionist-woodcut');
+    await writeTemplateStyle('p', 's', 'result', 'film-style-shot', 'expressionist-woodcut');
     expect(undoManager().undoStack.length).toBe(steps + 1);
     undoManager().undo();
     expect(everyPrompt()).toEqual(before);
     expect(blocks('result', 'i2v').at(-1)).toEqual({ text: 'Typed before the change.', templateStyle: null });
   });
 
-  it('changes nothing and warns once when any node of the instance is locked', async () => {
+  it('changes nothing, warns once and answers that it wrote nothing when any node of the instance is locked', async () => {
     seedShotInstance();
     setNodeLocked('p', 's', 'still', true);
     const before = everyPrompt();
-    await changeTemplateStyle('p', 's', 'result', 'film-style-shot', 'expressionist-woodcut');
+    expect(await writeTemplateStyle('p', 's', 'result', 'film-style-shot', 'expressionist-woodcut')).toBe(false);
     expect(everyPrompt()).toEqual(before);
     expect(vi.mocked(warnNodeGate)).toHaveBeenCalledTimes(1);
   });
@@ -298,7 +311,7 @@ describe('removing a template style', () => {
   it('deletes the clicked template\'s style paragraphs from every node of the instance and keeps everything else', async () => {
     seedShotInstance();
     const before = everyPrompt();
-    await removeTemplateStyle('p', 's', 'result', 'film-style-shot');
+    await writeTemplateStyle('p', 's', 'result', 'film-style-shot');
     expect(blocks('result', 'i2v')).toEqual([
       { text: 'The still moves.', templateStyle: null },
       { text: 'Then rain.', templateStyle: null },
@@ -313,7 +326,7 @@ describe('removing a template style', () => {
     const before = everyPrompt();
     const steps = undoManager().undoStack.length;
     vi.mocked(runCanvasUndoBatch).mockClear();
-    await removeTemplateStyle('p', 's', 'still', 'film-style-shot');
+    await writeTemplateStyle('p', 's', 'still', 'film-style-shot');
     expect(vi.mocked(runCanvasUndoBatch)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(runCanvasUndoBatch).mock.calls[0]?.slice(0, 3)).toEqual(['p', 's', expect.objectContaining({ kind: 'delete' })]);
     expect(undoManager().undoStack.length).toBe(steps + 1);
@@ -325,7 +338,7 @@ describe('removing a template style', () => {
     seedShotInstance();
     setNodeLocked('p', 's', 'result', true);
     const before = everyPrompt();
-    await removeTemplateStyle('p', 's', 'still', 'film-style-shot');
+    await writeTemplateStyle('p', 's', 'still', 'film-style-shot');
     expect(everyPrompt()).toEqual(before);
     expect(vi.mocked(warnNodeGate)).toHaveBeenCalledTimes(1);
   });
@@ -354,7 +367,7 @@ describe('a style change seen by a collaborator', () => {
     // The collaborator types into the plain paragraph while the change is made here.
     const first = peerPrompt(peer, 'result', 'i2v').get(0) as Y.XmlElement;
     (first.get(0) as Y.XmlText).insert(0, 'Slowly, ');
-    await changeTemplateStyle('p', 's', 'result', 'film-style-shot', 'expressionist-woodcut');
+    await writeTemplateStyle('p', 's', 'result', 'film-style-shot', 'expressionist-woodcut');
     Y.applyUpdate(peer, Y.encodeStateAsUpdate(local, Y.encodeStateVector(peer)));
     Y.applyUpdate(local, Y.encodeStateAsUpdate(peer, Y.encodeStateVector(local)));
     const expected = [
@@ -385,8 +398,8 @@ describe('the paragraphs a change or a removal never touches', () => {
         const untouched = (list: Block[]): Block[] =>
           list.filter((block) => (block.templateStyle as Identity | null)?.template !== 'film-style-shot');
         const before = untouched(blocks('solo', 'i2v'));
-        if (remove) await removeTemplateStyle('p', 's', 'solo', 'film-style-shot');
-        else await changeTemplateStyle('p', 's', 'solo', 'film-style-shot', 'expressionist-woodcut');
+        if (remove) await writeTemplateStyle('p', 's', 'solo', 'film-style-shot');
+        else await writeTemplateStyle('p', 's', 'solo', 'film-style-shot', 'expressionist-woodcut');
         const after = blocks('solo', 'i2v');
         expect(untouched(after)).toEqual(before);
         expect(after.filter((block) => (block.templateStyle as Identity | null)?.template === 'film-style-shot')).toHaveLength(remove ? 0 : 1);
