@@ -1036,9 +1036,11 @@ export function renderProductGuide(): string {
       `star before ${quoted(t("canvas.generatePanel.alsoCredits"))}, and hovering it reads ` +
       `${quoted(t("canvas.generatePanel.usesOwnKeyDescribing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyDescribing"))}.`,
     `Bringing your own keys: where the deployment has it on, ${quoted(t("byok.heading"))} in the account menu on the studio pages opens a ` +
-      "dialog where an account adds its own keys for upstreams (one OpenRouter key runs every language model; " +
-      "keys for other upstreams run picture, video, sound and 3D models) and picks, model by model, which upstream " +
-      "with a key runs it. A studio's runs use the keys of whoever pays for it: the owner's own on a personal " +
+      "dialog where an account adds its own keys, one per upstream. The upstreams are listed side by side, each " +
+      "saying what its key runs: the OpenRouter key runs every language model and the picture, video and sound models " +
+      "OpenRouter serves; the key of each other upstream runs the picture, video, sound and 3D models it serves. An " +
+      "OpenRouter key also shows what is left on it and how much it has spent, in all and this month. The dialog's " +
+      "other tab picks, model by model, which upstream holding a key runs it, OpenRouter included. A studio's runs use the keys of whoever pays for it: the owner's own on a personal " +
       "studio, the Studio Admin's on a team studio. A run on such a key takes no credits for its model calls, but an " +
       "Agent message or a web animation run still needs credits above zero, since web search, image search and page " +
       "reading, and a web animation's rendering, are paid in credits; with none the message or run is turned away " +

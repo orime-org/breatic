@@ -108,9 +108,17 @@ export function rate(raw: UpstreamCharge, terms: ChargeTerms): Cost {
  * media steps' costs when each part ran on another of the account's keys.
  */
 export type Cost =
-  | { state: "known"; usd: number; tokens?: TokenBuckets; source: CostSource; payer?: Payer; upstream?: string; upstreamUsd?: number }
-  | { state: "pending"; lookup: CostLookup; payer?: Payer }
-  | { state: "missing"; reason: string; tokens?: TokenBuckets; payer?: Payer; upstream?: string };
+  | { state: "known"; usd: number; tokens?: TokenBuckets; source: CostSource; payer?: Payer; upstream?: string; upstreamUsd?: number; part?: RunPart }
+  | { state: "pending"; lookup: CostLookup; payer?: Payer; part?: RunPart }
+  | { state: "missing"; reason: string; tokens?: TokenBuckets; payer?: Payer; upstream?: string; part?: RunPart };
+
+/**
+ * Which part of a media run a cost paid for: its media steps or its description step (inner#2160). A run on an account's
+ * keys marks every cost with it (a pending one in its lookup too), so the caller asks and records it with that part's key
+ * even when both parts ran on one upstream; a cost without it (one written before, or a run wholly on ours) is told by
+ * its upstream.
+ */
+export type RunPart = "media" | "llm";
 
 /**
  * A cost a call could not hand over in a finish: a lookup, which names its upstream, or a missing cost with the
@@ -122,6 +130,7 @@ export type PendingCost = Extract<Cost, { state: "pending" }> | (Extract<Cost, {
 const tokenCount = z.number().int().nonnegative();
 const payer = z.enum(["deployment", "account"]).optional();
 const upstream = z.string().min(1).optional();
+const part = z.enum(["media", "llm"]).optional();
 
 /** The token buckets of a Cost, as JSON carries them. */
 const tokenBucketsSchema = z.strictObject({ input: tokenCount, cachedInput: tokenCount, output: tokenCount, reasoning: tokenCount });
@@ -131,9 +140,9 @@ const tokenBucketsSchema = z.strictObject({ input: tokenCount, cachedInput: toke
  * back with this rather than trusting its shape.
  */
 export const costSchema: z.ZodType<Cost> = z.discriminatedUnion("state", [
-  z.strictObject({ state: z.literal("known"), usd: z.number().finite().nonnegative(), tokens: tokenBucketsSchema.optional(), source: z.enum(["reported", "billing", "price_table"]), payer, upstream, upstreamUsd: z.number().finite().nonnegative().optional() }),
-  z.strictObject({ state: z.literal("pending"), lookup: z.looseObject({ upstream: z.string().min(1) }), payer }),
-  z.strictObject({ state: z.literal("missing"), reason: z.string(), tokens: tokenBucketsSchema.optional(), payer, upstream }),
+  z.strictObject({ state: z.literal("known"), usd: z.number().finite().nonnegative(), tokens: tokenBucketsSchema.optional(), source: z.enum(["reported", "billing", "price_table"]), payer, upstream, upstreamUsd: z.number().finite().nonnegative().optional(), part }),
+  z.strictObject({ state: z.literal("pending"), lookup: z.looseObject({ upstream: z.string().min(1) }), payer, part }),
+  z.strictObject({ state: z.literal("missing"), reason: z.string(), tokens: tokenBucketsSchema.optional(), payer, upstream, part }),
 ]);
 
 /**

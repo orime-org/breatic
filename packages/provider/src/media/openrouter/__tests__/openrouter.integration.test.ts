@@ -294,7 +294,7 @@ describe("an OpenRouter image, made in the one request", () => {
     or.answer(() => images([{ url: "https://storage.example/i.png" }], 0.04));
     const done = expectState(await sent(run, "image", {}, { openrouter: "acct-or" }), "done");
     expect(submits(or.seen)[0]!.authorization).toBe("Bearer acct-or");
-    expect(done.costs).toEqual([{ state: "known", usd: 0.04, source: "reported", upstream: "openrouter", payer: "account" }]);
+    expect(done.costs).toEqual([{ state: "known", usd: 0.04, source: "reported", upstream: "openrouter", payer: "account", part: "media" }]);
   });
 
   it("an image OpenRouter could not link comes back inline, as its bytes", async () => {

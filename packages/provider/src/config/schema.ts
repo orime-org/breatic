@@ -36,8 +36,6 @@ const upstreamSchema = z.strictObject({
   empty_output_wait_ms: z.number().int().positive().default(EMPTY_OUTPUT_WAIT_MS),
   /** The name a user knows the upstream by, where they add their own key for it (inner#1953). */
   display_name: z.string().min(1).optional(),
-  /** Whether it is a model vendor's own API or a reseller of many vendors' models, for listing it to a user. */
-  group: z.enum(["official", "reseller"]).optional(),
   /** Where the upstream hands out keys (inner#1953). */
   key_url: z.url().optional(),
   /** The fee buying this upstream's credits adds to every amount it charges our keys, as a fraction (0.055 for 5.5%). */

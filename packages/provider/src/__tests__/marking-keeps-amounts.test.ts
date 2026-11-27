@@ -73,3 +73,29 @@ describe("marking whose keys paid never touches an amount (critical path)", () =
     );
   });
 });
+
+describe("a run's costs on an account's keys name the part of the run they paid for (inner#2160)", () => {
+  const known = rate(charge.known(1, "reported"), { upstream: "openrouter", owner: "account", fee: 0.055 });
+  const pending = rate(charge.pending({ upstream: "openrouter", generationId: "gen-1" }), { upstream: "openrouter", owner: "account", fee: 0.055 });
+
+  it("marks the media steps' costs media and the description's llm, a pending cost's lookup as well", () => {
+    expect(paidInRun({ keysOwner: "account" }, "media")(known)).toMatchObject({ payer: "account", part: "media" });
+    expect(paidInRun({ keysOwner: "account" }, "llm")(known)).toMatchObject({ payer: "deployment", part: "llm" });
+    expect(paidInRun({ keysOwner: "account", llmKeysOwner: "account" }, "media")(pending)).toMatchObject({
+      payer: "account",
+      part: "media",
+      lookup: { upstream: "openrouter", generationId: "gen-1", payer: "account", part: "media" },
+    });
+  });
+
+  it("leaves a run wholly on the deployment's keys unmarked", () => {
+    expect(paidInRun({}, "media")(known)).toEqual(known);
+  });
+
+  it("carries the part across processes, and still reads a cost written before it had one", () => {
+    const marked = paidInRun({ keysOwner: "account" }, "media")(pending);
+    expect(costSchema.parse(JSON.parse(JSON.stringify(marked)))).toEqual(marked);
+    expect(costSchema.parse({ state: "known", usd: 1, source: "reported", payer: "account", upstream: "openrouter" })).not.toHaveProperty("part");
+    expect(() => costSchema.parse({ state: "known", usd: 1, source: "reported", part: "video" })).toThrow();
+  });
+});

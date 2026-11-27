@@ -33,6 +33,7 @@ export async function insertUsageRecord(row: UsageRow): Promise<void> {
       reasoningTokens: row.reasoningTokens,
       requestCount: row.requestCount,
       costUsd: String(row.costUsd),
+      upstreamCostUsd: String(row.upstreamCostUsd),
       costSource: row.costSource,
       credits: String(row.credits),
       costIdentity: row.costIdentity,
