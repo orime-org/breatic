@@ -234,6 +234,21 @@ describe("a style segment the check refuses", () => {
     expect(reason).toContain("film-styles");
   });
 
+  it("on a template's input node, naming the node, the template and the input, not that it names no template", () => {
+    const sent = inputSchema.parse({
+      nodes: [
+        { role: "generate", type: "image", name: "Subject", mode: "t2i", model: "nano-banana", template: { id: "film-style-still", input: "subject" }, prompt: [{ text: "A girl." }, { style: "impasto-oil", text: "Oil." }] },
+      ],
+      edges: [],
+      rationale: "r",
+    });
+    const reason = refusalOf(sent);
+    expect(reason).toContain('"Subject"');
+    expect(reason).toContain('"film-style-still"');
+    expect(reason).toContain('"subject"');
+    expect(reason).not.toContain("names no template");
+  });
+
   it("on a node naming no template, naming the node and that only a styled template's node takes one", () => {
     const sent = inputSchema.parse({
       nodes: [{ role: "generate", type: "audio", name: "Loose", mode: "t2m", model: SOUND_MODEL, prompt: [{ text: OWN }, { style: "impasto-oil", text: "Strings." }] }],

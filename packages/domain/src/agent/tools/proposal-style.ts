@@ -94,6 +94,9 @@ export function settleStyle(node: SentPlainNode, place: TemplatePlace | undefine
   if (styles.length === 0) {
     return { ok: true, node: own === undefined || node.prompt === undefined ? rest : { ...rest, prompt: plainStyleRead(node.prompt as PromptSegment[], own) } };
   }
+  if (place !== undefined && "input" in place) {
+    return refuse("style-untemplated", `${named} is template "${place.template.id}"'s input "${place.input}", which picks no style, and writes a style segment.`);
+  }
   if (own === undefined) {
     return refuse("style-untemplated", `${named} writes a style segment and names no template. Only a node of a template that picks a style takes one.`);
   }
