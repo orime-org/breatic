@@ -29,7 +29,7 @@ describe("T38 UploadStatus", () => {
     const notApplied: UploadStatus = {
       key: "image/k.png",
       state: "completed",
-      result: { assetId: "a1", fileUrl: "https://resource.example/k.png", kind: "image", width: 1, height: 1 },
+      result: { assetId: "a1", fileUrl: "https://resource.example/k.png", kind: "image", width: 1, height: 1, coverUrl: null, durationSeconds: null, mimeType: "image/png", sizeBytes: 1 },
       notApplied: "project_archived",
     };
     expect(notApplied.state).toBe("completed");
@@ -39,7 +39,7 @@ describe("T38 UploadStatus", () => {
     const other: UploadStatus = {
       key: "image/k.png",
       state: "completed",
-      result: { assetId: "a1", fileUrl: "https://resource.example/k.png", kind: "image", width: 1, height: 1 },
+      result: { assetId: "a1", fileUrl: "https://resource.example/k.png", kind: "image", width: 1, height: 1, coverUrl: null, durationSeconds: null, mimeType: "image/png", sizeBytes: 1 },
       // @ts-expect-error -- only project_archived is a reason a completed upload was not applied.
       notApplied: "studio_gone",
     };

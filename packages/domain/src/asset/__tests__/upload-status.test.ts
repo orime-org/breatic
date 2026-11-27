@@ -25,7 +25,7 @@ const referenceUploadAsset = vi.fn();
 const getCoverWait = vi.fn();
 
 vi.mock("@domain/asset/upload-grant.repo.js", () => ({ findOwnGrants }));
-vi.mock("@domain/asset/asset.repo.js", () => ({ findLiveInStudio }));
+vi.mock("@domain/asset/asset.repo.js", () => ({ findLiveInStudio, findCoverUrlOf: vi.fn().mockResolvedValue(null) }));
 vi.mock("@domain/asset/upload-terminal.service.js", () => ({ referenceUploadAsset }));
 vi.mock("@domain/asset/upload-deadline.js", () => ({ uploadDeadline: vi.fn() }));
 vi.mock("@domain/project/project.repo.js", async (importOriginal) => ({
@@ -56,10 +56,23 @@ const ASSET = {
   kind: "image",
   width: 1200,
   height: 630,
+  durationSeconds: null,
+  mimeType: "image/jpeg",
+  sizeBytes: 2048,
   deletedAt: null,
 };
 
-const RESULT = { assetId: "asset-1", fileUrl: ASSET.fileUrl, kind: "image", width: 1200, height: 630 };
+const RESULT = {
+  assetId: "asset-1",
+  fileUrl: ASSET.fileUrl,
+  kind: "image",
+  width: 1200,
+  height: 630,
+  coverUrl: null,
+  durationSeconds: null,
+  mimeType: "image/jpeg",
+  sizeBytes: 2048,
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
