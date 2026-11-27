@@ -5,65 +5,27 @@
  * The ingest Worker's web-animation job routes, as the worker calls them (inner#1711 design §3.7, §6; #1490 design
  * §6.1; #1532 design 4.8).
  *
- * A create or a modification runs on the creation container: its submit and read go through `askWebAnimationJob` in
- * `@breatic/domain`, where the cancel the server and this worker send lives too. Every answer but a report, 404 or 501
- * throws, a 503 to a submit included (the container could not start), and the run settles as failed on it. The Worker
- * holds no model key: each submit carries the keys sealed (inner#1953).
- *
- * An export's render jobs keep their own submit and read below, each answering a report or why there is none: no such
- * job (404) or web-animation execution is not configured on this Worker (501, a terminal answer). Every other answer
- * throws, a 503 to a submit included (the render container could not start), and the export settles as failed on it;
- * the one cancel the server or the export sends goes through `cancelWebAnimationJob` in `@breatic/domain`.
+ * A create or a modification runs on the creation container, an export on the render container; each class's submit and
+ * read below answers a report or why there is none: no such job (404) or web-animation execution is not configured on
+ * this Worker (501, a terminal answer). Every other answer throws, a 503 to a submit included (the container could not
+ * start), and the run settles as failed on it; the one cancel the server or the run sends goes through
+ * `cancelWebAnimationJob` in `@breatic/domain`. The Worker holds no model key: each submit carries the keys sealed
+ * (inner#1953).
  */
 
 import { env } from "@breatic/core";
-import { askWebAnimationJob, sendWebAnimationJobCall } from "@breatic/domain";
+import { sendWebAnimationJobCall } from "@breatic/domain";
 import {
   WEB_ANIMATION_CONTAINER_CLASS,
   WEB_ANIMATION_RENDER_CONTAINER_CLASS,
   WebAnimationJobError,
+  webAnimationJobReportSchema,
   webAnimationRenderJobReportSchema,
-  type WebAnimationJobAnswer,
+  type WebAnimationJobReport,
   type WebAnimationJobRequest,
   type WebAnimationRenderJobReport,
   type WebAnimationRenderJobRequest,
 } from "@breatic/shared/web-animation-job";
-
-/**
- * Submit a job; submitting the same id again answers the job that holds it. A job cancelled before any submit
- * answers 410, read here as that cancel's report.
- * @param request - The job.
- * @param endsAt - When its last report is due.
- * @returns The answer.
- * @throws {WebAnimationJobError} On any other refusal.
- */
-export async function submitWebAnimationJob(request: WebAnimationJobRequest, endsAt: number): Promise<WebAnimationJobAnswer> {
-  try {
-    return await askWebAnimationJob("submit", `${env.INGEST_BASE_URL}/jobs`, { method: "POST", body: JSON.stringify(request) }, endsAt);
-  } catch (err) {
-    if (!(err instanceof WebAnimationJobError && err.status === 410)) throw err;
-    return {
-      kind: "report",
-      report: { state: "cancelled_before_submit", phase: null, steps: [], calls: [], container: null, outputs: [], failureReason: null },
-    };
-  }
-}
-
-/**
- * Read a job's report.
- * @param jobId - The job.
- * @param endsAt - When its last report is due.
- * @returns The answer.
- * @throws {WebAnimationJobError} On any other refusal.
- */
-export async function readWebAnimationJob(jobId: string, endsAt: number): Promise<WebAnimationJobAnswer> {
-  return askWebAnimationJob(
-    "read",
-    `${env.INGEST_BASE_URL}/jobs/${WEB_ANIMATION_CONTAINER_CLASS}/${encodeURIComponent(jobId)}`,
-    { method: "GET" },
-    endsAt,
-  );
-}
 
 /** What the Worker answered, with the report of the job's own kind. */
 export type IngestAnswer<R> = { kind: "report"; report: R } | { kind: "missing" } | { kind: "disabled" };
@@ -130,6 +92,13 @@ function jobCalls<Q, R>(containerClass: string, reportSchema: ReportReader<R>, c
     read: (jobId, endsAt) => ask(`read ${containerClass}`, jobUrl(jobId), { method: "GET" }, endsAt, reportSchema),
   };
 }
+
+/** The creation container's jobs: a create or a modification. */
+export const creationJobs = jobCalls<WebAnimationJobRequest, WebAnimationJobReport>(
+  WEB_ANIMATION_CONTAINER_CLASS,
+  webAnimationJobReportSchema,
+  { state: "cancelled_before_submit", phase: null, steps: [], calls: [], container: null, outputs: [], failureReason: null },
+);
 
 /** An export's render jobs. */
 export const renderJobs = jobCalls<WebAnimationRenderJobRequest, WebAnimationRenderJobReport>(

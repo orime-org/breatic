@@ -31,8 +31,8 @@ const h = vi.hoisted(() => ({
   recordSteps: vi.fn(),
   move: vi.fn(),
   messagesPlan: vi.fn(),
-  readWebAnimationJob: vi.fn(),
-  submitWebAnimationJob: vi.fn(),
+  readCreationJob: vi.fn(),
+  submitCreationJob: vi.fn(),
   cancelWebAnimationJob: vi.fn(),
   createUsageRecorder: vi.fn(),
   sumCreditsByOperationKeys: vi.fn(),
@@ -111,8 +111,7 @@ vi.mock("@breatic/shared/space-content", async (importOriginal) => ({
   sealModelKeys: vi.fn(async () => "sealed-keys"),
 }));
 vi.mock("@worker/handlers/timeline/web-animation-ingest.js", () => ({
-  readWebAnimationJob: h.readWebAnimationJob,
-  submitWebAnimationJob: h.submitWebAnimationJob,
+  creationJobs: { read: h.readCreationJob, submit: h.submitCreationJob },
 }));
 
 import type { Job } from "bullmq";
@@ -177,8 +176,8 @@ function jobOf(): Job & { moveToDelayed: ReturnType<typeof vi.fn> } {
  */
 async function firstStep(): Promise<Record<string, unknown>> {
   h.findById.mockResolvedValue(QUEUED);
-  h.readWebAnimationJob.mockResolvedValueOnce({ kind: "missing" });
-  h.submitWebAnimationJob.mockResolvedValueOnce({ kind: "report", report: runningReport() });
+  h.readCreationJob.mockResolvedValueOnce({ kind: "missing" });
+  h.submitCreationJob.mockResolvedValueOnce({ kind: "report", report: runningReport() });
   await runTimelineExecution(jobOf(), "lock").catch(() => undefined);
   const [{ steps }] = h.recordSteps.mock.calls[0]! as [{ steps: Array<Record<string, unknown>> }];
   vi.clearAllMocks();
@@ -232,19 +231,19 @@ beforeEach(() => {
 describe("a web-animation execution waiting on its job", () => {
   it("submits the job naming the execution's own timeline job as its waiter", async () => {
     h.findById.mockResolvedValue(QUEUED);
-    h.readWebAnimationJob.mockResolvedValueOnce({ kind: "missing" });
-    h.submitWebAnimationJob.mockResolvedValueOnce({ kind: "report", report: runningReport() });
+    h.readCreationJob.mockResolvedValueOnce({ kind: "missing" });
+    h.submitCreationJob.mockResolvedValueOnce({ kind: "report", report: runningReport() });
 
     await runTimelineExecution(jobOf(), "lock").catch(() => undefined);
 
-    expect(h.submitWebAnimationJob).toHaveBeenCalledOnce();
-    expect(h.submitWebAnimationJob.mock.calls[0]![0]).toMatchObject({ waiter: { queue: "timeline", jobId: EXECUTION_ID } });
+    expect(h.submitCreationJob).toHaveBeenCalledOnce();
+    expect(h.submitCreationJob.mock.calls[0]![0]).toMatchObject({ waiter: { queue: "timeline", jobId: EXECUTION_ID } });
   });
 
   it("sleeps an accepted job until the final check before its deadline and grace", async () => {
     h.findById.mockResolvedValue(QUEUED);
-    h.readWebAnimationJob.mockResolvedValueOnce({ kind: "missing" });
-    h.submitWebAnimationJob.mockResolvedValueOnce({ kind: "report", report: runningReport() });
+    h.readCreationJob.mockResolvedValueOnce({ kind: "missing" });
+    h.submitCreationJob.mockResolvedValueOnce({ kind: "report", report: runningReport() });
     const job = jobOf();
 
     await runTimelineExecution(job, "lock").catch(() => undefined);
@@ -258,12 +257,12 @@ describe("a web-animation execution waiting on its job", () => {
     const running = { ...QUEUED, status: "running", steps: [step] };
     h.findById.mockResolvedValue(running);
     h.transition.mockResolvedValue({ applied: true, row: running });
-    h.readWebAnimationJob.mockResolvedValueOnce({ kind: "report", report: runningReport({ phase: "writing", steps: [{ tool: "write" }] }) });
+    h.readCreationJob.mockResolvedValueOnce({ kind: "report", report: runningReport({ phase: "writing", steps: [{ tool: "write" }] }) });
     const job = jobOf();
 
     await runTimelineExecution(job, "lock").catch(() => undefined);
 
-    expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.readCreationJob).toHaveBeenCalledOnce();
     expect(h.recordSteps).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID, steps: [step, { tool: "write" }] }));
     expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), expect.objectContaining({ type: "progress", phase: "writing" }));
     expect(job.moveToDelayed).toHaveBeenCalledWith(FINAL_CHECK, "lock");
@@ -276,13 +275,13 @@ describe("a web-animation execution waiting on its job", () => {
     const running = { ...QUEUED, status: "running", steps: [step] };
     h.findById.mockResolvedValueOnce(running).mockResolvedValue({ ...running, status: "cancelling" });
     h.transition.mockResolvedValue({ applied: true, row: running });
-    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
+    h.readCreationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
     const job = jobOf();
 
     await runTimelineExecution(job, "lock").catch(() => undefined);
 
     expect(h.findById).toHaveBeenCalledTimes(2);
-    expect(h.readWebAnimationJob).toHaveBeenCalledTimes(2);
+    expect(h.readCreationJob).toHaveBeenCalledTimes(2);
     expect(h.cancelWebAnimationJob).not.toHaveBeenCalled();
     expect(job.moveToDelayed).toHaveBeenCalledWith(FINAL_CHECK, "lock");
   });
@@ -293,11 +292,11 @@ describe("a web-animation execution waiting on its job", () => {
     const step = await firstStep();
     const stored = { ...step, request: { ...(step.request as Record<string, unknown>), callTimeoutMs: 120_000 } };
     h.findById.mockResolvedValue({ ...QUEUED, status: "cancelling", steps: [stored] });
-    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
+    h.readCreationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
 
     await runTimelineExecution(jobOf(), "lock").catch(() => undefined);
 
-    expect(h.readWebAnimationJob).toHaveBeenCalledWith(`timeline:${EXECUTION_ID}`, DEADLINE + 2 * 120_000 + GRACE);
+    expect(h.readCreationJob).toHaveBeenCalledWith(`timeline:${EXECUTION_ID}`, DEADLINE + 2 * 120_000 + GRACE);
   });
 
   // The Durable Object writes a message when the job ends; nothing is learned by asking sooner.
@@ -305,13 +304,13 @@ describe("a web-animation execution waiting on its job", () => {
     const step = await firstStep();
     const cancelling = { ...QUEUED, status: "cancelling", steps: [step] };
     h.findById.mockResolvedValue(cancelling);
-    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
+    h.readCreationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
     const job = jobOf();
 
     await runTimelineExecution(job, "lock").catch(() => undefined);
 
-    expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
-    expect(h.readWebAnimationJob).toHaveBeenCalledWith(`timeline:${EXECUTION_ID}`, ENDS_AT);
+    expect(h.readCreationJob).toHaveBeenCalledOnce();
+    expect(h.readCreationJob).toHaveBeenCalledWith(`timeline:${EXECUTION_ID}`, ENDS_AT);
     expect(h.cancelWebAnimationJob).not.toHaveBeenCalled();
     expect(job.moveToDelayed).toHaveBeenCalledWith(FINAL_CHECK, "lock");
   });
@@ -320,7 +319,7 @@ describe("a web-animation execution waiting on its job", () => {
     const step = await firstStep();
     const cancelling = { ...QUEUED, status: "cancelling", steps: [step] };
     h.findById.mockResolvedValue(cancelling);
-    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "cancelled" }) });
+    h.readCreationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "cancelled" }) });
     const job = jobOf();
 
     await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
@@ -335,13 +334,13 @@ describe("a web-animation execution waiting on its job", () => {
     const step = await firstStep();
     const cancelling = { ...QUEUED, status: "cancelling", steps: [step] };
     h.findById.mockResolvedValue(cancelling);
-    h.readWebAnimationJob.mockResolvedValue({ kind: "missing" });
+    h.readCreationJob.mockResolvedValue({ kind: "missing" });
     const job = jobOf();
 
     await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
 
     expect(h.cancelWebAnimationJob).not.toHaveBeenCalled();
-    expect(h.submitWebAnimationJob).not.toHaveBeenCalled();
+    expect(h.submitCreationJob).not.toHaveBeenCalled();
     expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ status: "cancelling" }), { type: "cancelAck" });
     expect(job.moveToDelayed).not.toHaveBeenCalled();
   });
@@ -353,14 +352,14 @@ describe("a web-animation execution waiting on its job", () => {
     const running = { ...QUEUED, status: "running", steps: [step] };
     h.findById.mockResolvedValueOnce(running).mockResolvedValue({ ...running, status: "expired" });
     h.transition.mockResolvedValue({ applied: true, row: running });
-    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport() });
+    h.readCreationJob.mockResolvedValue({ kind: "report", report: runningReport() });
     vi.spyOn(Date, "now").mockReturnValue(ENDS_AT + 10_000);
     const job = jobOf();
 
     await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
     await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
 
-    expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.readCreationJob).toHaveBeenCalledOnce();
     expect(h.cancelWebAnimationJob).not.toHaveBeenCalled();
     expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), { type: "deadline" });
     expect(job.moveToDelayed).not.toHaveBeenCalled();
@@ -373,7 +372,7 @@ describe("a web-animation execution waiting on its job", () => {
     const running = { ...QUEUED, status: "running", steps: [step] };
     h.findById.mockResolvedValue(running);
     h.transition.mockResolvedValue({ applied: true, row: running });
-    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "expired" }) });
+    h.readCreationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "expired" }) });
     vi.spyOn(Date, "now").mockReturnValue(DEADLINE - 500);
     const job = jobOf();
 
@@ -389,14 +388,14 @@ describe("a web-animation execution waiting on its job", () => {
     const step = await firstStep();
     const cancelling = { ...QUEUED, status: "cancelling", steps: [step] };
     h.findById.mockResolvedValueOnce(cancelling).mockResolvedValue({ ...cancelling, status: "cancelled" });
-    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
+    h.readCreationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "stopping" }) });
     vi.spyOn(Date, "now").mockReturnValue(ENDS_AT + 10_000);
     const job = jobOf();
 
     await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
     await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
 
-    expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.readCreationJob).toHaveBeenCalledOnce();
     expect(h.cancelWebAnimationJob).not.toHaveBeenCalled();
     expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ status: "cancelling" }), { type: "cancelAck" });
     expect(h.move).not.toHaveBeenCalledWith(expect.anything(), { type: "deadline" });
@@ -408,7 +407,7 @@ describe("a web-animation execution waiting on its job", () => {
     const step = await firstStep();
     const cancelling = { ...QUEUED, status: "cancelling", steps: [step] };
     h.findById.mockResolvedValue(cancelling);
-    h.readWebAnimationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "cancelled" }) });
+    h.readCreationJob.mockResolvedValue({ kind: "report", report: runningReport({ state: "cancelled" }) });
     vi.spyOn(Date, "now").mockReturnValue(ENDS_AT + 10_000);
     const job = jobOf();
 
@@ -421,13 +420,13 @@ describe("a web-animation execution waiting on its job", () => {
   // The Worker answered 503 after the transport's three sends: the container could not start, so the run fails.
   it("ends the row as failed at once when the Worker cannot start the job's container, submitting once", async () => {
     h.findById.mockResolvedValue(QUEUED);
-    h.readWebAnimationJob.mockResolvedValueOnce({ kind: "missing" });
-    h.submitWebAnimationJob.mockRejectedValue(new WebAnimationJobError(503, "submit"));
+    h.readCreationJob.mockResolvedValueOnce({ kind: "missing" });
+    h.submitCreationJob.mockRejectedValue(new WebAnimationJobError(503, "submit"));
     const job = jobOf();
 
     await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
 
-    expect(h.submitWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.submitCreationJob).toHaveBeenCalledOnce();
     expect(h.move).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "failure", reason: "internal" }));
     expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ executionId: EXECUTION_ID, call: "submit" }), "web_animation_container_start_refused");
     // No container started, so there is no job to stop.
@@ -442,12 +441,12 @@ describe("a web-animation execution waiting on its job", () => {
     const running = { ...QUEUED, status: "running", steps: [step] };
     const request = (step as { request: { jobId: string; deadlineAt: number } }).request;
     h.findById.mockResolvedValue(running);
-    h.readWebAnimationJob.mockRejectedValue(new WebAnimationJobError(503, "read"));
+    h.readCreationJob.mockRejectedValue(new WebAnimationJobError(503, "read"));
     const job = jobOf();
 
     await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
 
-    expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.readCreationJob).toHaveBeenCalledOnce();
     expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ executionId: EXECUTION_ID, call: "read" }), "web_animation_call_failed");
     expect(h.error).not.toHaveBeenCalledWith(expect.anything(), "web_animation_container_start_refused");
     expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), { type: "failure", fence: running.fence, reason: "internal" });
@@ -465,7 +464,7 @@ describe("a web-animation execution waiting on its job", () => {
     h.findById.mockResolvedValue(running);
     h.transition.mockResolvedValue({ applied: true, row: running });
     const output = (key: string) => ({ key, bytes: 10, sha256: "a".repeat(64), contentType: "text/plain" });
-    h.readWebAnimationJob.mockResolvedValue({
+    h.readCreationJob.mockResolvedValue({
       kind: "report",
       report: runningReport({ state: "done", outputs: [output(request.packageKey), output(request.manifestKey)] }),
     });
@@ -481,12 +480,12 @@ describe("a web-animation execution waiting on its job", () => {
     const step = await firstStep();
     const running = { ...QUEUED, status: "running", steps: [step] };
     h.findById.mockResolvedValue(running);
-    h.readWebAnimationJob.mockRejectedValue(new TypeError("fetch failed"));
+    h.readCreationJob.mockRejectedValue(new TypeError("fetch failed"));
     const job = jobOf();
 
     await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
 
-    expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.readCreationJob).toHaveBeenCalledOnce();
     expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ id: EXECUTION_ID }), { type: "failure", fence: running.fence, reason: "internal" });
     expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ executionId: EXECUTION_ID, call: "read" }), "web_animation_call_failed");
     expect(h.cancelWebAnimationJob).toHaveBeenCalledOnce();
@@ -498,7 +497,7 @@ describe("a web-animation execution waiting on its job", () => {
     const step = await firstStep();
     const running = { ...QUEUED, status: "running", steps: [step] };
     h.findById.mockResolvedValue(running);
-    h.readWebAnimationJob.mockRejectedValue(new TypeError("fetch failed"));
+    h.readCreationJob.mockRejectedValue(new TypeError("fetch failed"));
     failureWrites((row) => ({ applied: true, row: { ...row, status: "cancelled" } }));
     const job = jobOf();
 
@@ -514,7 +513,7 @@ describe("a web-animation execution waiting on its job", () => {
     const step = await firstStep();
     const running = { ...QUEUED, status: "running", steps: [step] };
     h.findById.mockResolvedValue(running);
-    h.readWebAnimationJob.mockRejectedValue(new TypeError("fetch failed"));
+    h.readCreationJob.mockRejectedValue(new TypeError("fetch failed"));
     failureWrites((row) => ({ applied: false, row: { ...row, status: "failed" } }));
     const job = jobOf();
 
@@ -526,13 +525,13 @@ describe("a web-animation execution waiting on its job", () => {
 
   it("ends the row as failed at once when the submit fails, submitting once", async () => {
     h.findById.mockResolvedValue(QUEUED);
-    h.readWebAnimationJob.mockResolvedValueOnce({ kind: "missing" });
-    h.submitWebAnimationJob.mockRejectedValue(new TypeError("fetch failed"));
+    h.readCreationJob.mockResolvedValueOnce({ kind: "missing" });
+    h.submitCreationJob.mockRejectedValue(new TypeError("fetch failed"));
     const job = jobOf();
 
     await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
 
-    expect(h.submitWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.submitCreationJob).toHaveBeenCalledOnce();
     expect(h.move).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "failure", reason: "internal" }));
     expect(h.cancelWebAnimationJob).toHaveBeenCalledOnce();
     expect(job.moveToDelayed).not.toHaveBeenCalled();
@@ -542,12 +541,12 @@ describe("a web-animation execution waiting on its job", () => {
     const step = await firstStep();
     const cancelling = { ...QUEUED, status: "cancelling", steps: [step] };
     h.findById.mockResolvedValue(cancelling);
-    h.readWebAnimationJob.mockRejectedValue(new TypeError("fetch failed"));
+    h.readCreationJob.mockRejectedValue(new TypeError("fetch failed"));
     const job = jobOf();
 
     await expect(runTimelineExecution(job, "lock")).resolves.toBeUndefined();
 
-    expect(h.readWebAnimationJob).toHaveBeenCalledOnce();
+    expect(h.readCreationJob).toHaveBeenCalledOnce();
     expect(h.cancelWebAnimationJob).not.toHaveBeenCalled();
     expect(h.move).toHaveBeenCalledWith(expect.objectContaining({ status: "cancelling" }), { type: "failure", fence: cancelling.fence, reason: "internal" });
     expect(job.moveToDelayed).not.toHaveBeenCalled();

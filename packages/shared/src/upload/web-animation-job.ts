@@ -197,14 +197,6 @@ export type WebAnimationJobReport = z.infer<typeof webAnimationJobReportSchema>;
 /** One model call a job made. */
 export type WebAnimationJobCall = z.infer<typeof call>;
 
-/** What one call to a web-animation job route answered. */
-export type WebAnimationJobAnswer =
-  | { kind: "report"; report: WebAnimationJobReport }
-  /** No such job (404). */
-  | { kind: "missing" }
-  /** Web-animation execution is off on this Worker (501). */
-  | { kind: "disabled" };
-
 /** An answer a caller cannot act on. */
 export class WebAnimationJobError extends Error {
   /**
@@ -219,23 +211,6 @@ export class WebAnimationJobError extends Error {
     super(`The ingest Worker answered ${route} with ${status}`);
     this.name = "WebAnimationJobError";
   }
-}
-
-/**
- * Read what a job route answered.
- * @param res - The response.
- * @param route - Which call it answered, for the error.
- * @returns The answer.
- * @throws {WebAnimationJobError} When the Worker answers anything but a report, 404 or 501 (503 when the container
- *   could not start), or a report this side cannot read.
- */
-export async function readWebAnimationJobAnswer(res: Response, route: string): Promise<WebAnimationJobAnswer> {
-  if (res.status === 404) return { kind: "missing" };
-  if (res.status === 501) return { kind: "disabled" };
-  if (!res.ok) throw new WebAnimationJobError(res.status, route);
-  const report = webAnimationJobReportSchema.safeParse(await res.json());
-  if (!report.success) throw new WebAnimationJobError(res.status, `${route} (unreadable report)`);
-  return { kind: "report", report: report.data };
 }
 
 const measured = {

@@ -20,7 +20,7 @@ vi.mock("@breatic/shared", async (importOriginal) => ({
   httpRequest: h.httpRequest,
 }));
 vi.mock("@breatic/domain", async () => ({
-  askWebAnimationJob: (await import("@domain/timeline/web-animation-ask.js")).askWebAnimationJob,
+  sendWebAnimationJobCall: (await import("@domain/timeline/web-animation-ask.js")).sendWebAnimationJobCall,
 }));
 
 const ingest = await import("@worker/handlers/timeline/web-animation-ingest.js");
@@ -31,7 +31,7 @@ describe("the web-animation ingest client after #1532", () => {
       new Response(JSON.stringify({ error: "not_configured", model: "m", envVars: ["OPENROUTER_API_KEY"] }), { status: 501 }),
     );
 
-    const answer = await ingest.readWebAnimationJob("timeline:e1", Date.now() + 60_000);
+    const answer = await ingest.creationJobs.read("timeline:e1", Date.now() + 60_000);
 
     expect(answer).toEqual({ kind: "disabled" });
   });

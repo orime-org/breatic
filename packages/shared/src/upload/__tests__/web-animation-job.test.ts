@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { ACCOUNT_KEY_FAILURE_REASONS } from "../../types/task-failure.js";
 
 import {
-  JOB_KEY_FAILURE_REASONS, WEB_ANIMATION_CONTAINER_CLASS, WebAnimationJobError, readWebAnimationJobAnswer, webAnimationJobCancelSchema,
+  JOB_KEY_FAILURE_REASONS, WEB_ANIMATION_CONTAINER_CLASS, webAnimationJobCancelSchema,
   webAnimationJobReportSchema, webAnimationJobRequestSchema,
 } from "../web-animation-job.js";
 
@@ -190,20 +190,6 @@ describe("webAnimationJobReportSchema", () => {
 
   it("reads a call a Worker deployed before the plan reported", () => {
     expect(webAnimationJobReportSchema.parse({ ...report, calls: [legacyCall] }).calls).toEqual([legacyCall]);
-  });
-});
-
-describe("readWebAnimationJobAnswer", () => {
-  it("reads 404 as no such job and 501 as the feature being off", async () => {
-    expect(await readWebAnimationJobAnswer(new Response(null, { status: 404 }), "read")).toEqual({ kind: "missing" });
-    expect(await readWebAnimationJobAnswer(new Response(null, { status: 501 }), "read")).toEqual({ kind: "disabled" });
-  });
-
-  // The transport already sent the call three times; a container that still could not start fails the run.
-  it("throws on 503, carrying the status, like any other refusal", async () => {
-    const err: unknown = await readWebAnimationJobAnswer(new Response(null, { status: 503 }), "submit").catch((thrown: unknown) => thrown);
-    expect(err).toBeInstanceOf(WebAnimationJobError);
-    expect((err as WebAnimationJobError).status).toBe(503);
   });
 });
 

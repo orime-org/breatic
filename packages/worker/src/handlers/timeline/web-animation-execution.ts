@@ -78,7 +78,6 @@ import {
 import {
   WEB_ANIMATION_CONTAINER_CLASS,
   webAnimationJobRequestSchema,
-  type WebAnimationJobAnswer,
   type WebAnimationJobReport,
   type WebAnimationJobRequest,
 } from "@breatic/shared/web-animation-job";
@@ -87,7 +86,7 @@ import { StillRunning } from "@worker/handlers/still-running.js";
 import { move } from "@worker/handlers/timeline/timeline-transition.js";
 import { runExport } from "@worker/handlers/timeline/web-animation-export.js";
 import { callJobRoute, chargeExecution, ended, owns, storedStep, take, timelineWaiter, type Ended, type Held } from "@worker/handlers/timeline/web-animation-pickup.js";
-import { readWebAnimationJob, submitWebAnimationJob } from "@worker/handlers/timeline/web-animation-ingest.js";
+import { creationJobs, type IngestAnswer } from "@worker/handlers/timeline/web-animation-ingest.js";
 
 /**
  * The job as the row keeps it: everything but the waiter, the sealed keys and the message retention, which each
@@ -463,7 +462,7 @@ async function noteProgress(pickup: Pickup, report: WebAnimationJobReport): Prom
  * @returns The answer, or null once the row is ended.
  * @throws {Error} When the row's write fails.
  */
-function callIngest(pickup: Pickup, call: "read" | "submit", send: () => Promise<WebAnimationJobAnswer>): Promise<WebAnimationJobAnswer | null> {
+function callIngest(pickup: Pickup, call: "read" | "submit", send: () => Promise<IngestAnswer<WebAnimationJobReport>>): Promise<IngestAnswer<WebAnimationJobReport> | null> {
   const { jobId, deadlineAt } = pickup.step.request;
   return callJobRoute(pickup, call, send, () => cancelWebAnimationJob(jobId, { deadlineAt }, pickup.endsAt));
 }
@@ -492,7 +491,7 @@ async function expire(pickup: Pickup, report: WebAnimationJobReport | null): Pro
  * @throws {Error} When a write fails.
  */
 async function cancelling(pickup: Pickup): Promise<void> {
-  const answer = await callIngest(pickup, "read", () => readWebAnimationJob(pickup.step.request.jobId, pickup.endsAt));
+  const answer = await callIngest(pickup, "read", () => creationJobs.read(pickup.step.request.jobId, pickup.endsAt));
   if (answer === null) return;
   if (answer.kind === "disabled") return featureDisabled(pickup);
   if (answer.kind === "missing") {
@@ -590,7 +589,7 @@ function submission(pickup: Pickup, sealed: string): WebAnimationJobRequest {
  */
 async function running(pickup: Pickup): Promise<void> {
   const { step: { request }, endsAt } = pickup;
-  let answer = await callIngest(pickup, "read", () => readWebAnimationJob(request.jobId, endsAt));
+  let answer = await callIngest(pickup, "read", () => creationJobs.read(request.jobId, endsAt));
   if (answer === null) return;
   if (answer.kind === "missing") {
     // The Worker holds no job, so it never ran; past the deadline it is not started.
@@ -602,7 +601,7 @@ async function running(pickup: Pickup): Promise<void> {
     const sealed = await sealedKeys(pickup, request);
     if (sealed === null) return;
     const sent = submission(pickup, sealed);
-    answer = await callIngest(pickup, "submit", () => submitWebAnimationJob(sent, endsAt));
+    answer = await callIngest(pickup, "submit", () => creationJobs.submit(sent, endsAt));
     if (answer === null) return;
   }
   if (answer.kind === "disabled") return featureDisabled(pickup);
