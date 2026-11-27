@@ -1,0 +1,83 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The record a prompt paragraph keeps of its template style (inner#2196
+ * design 4.1): the attribute's name, how a stored value is read, and which
+ * part of a style each template node takes. web writes and reads it, collab
+ * writes it on load, so all of it lives here once.
+ */
+import { describe, expect, it } from 'vitest';
+
+import * as shared from '@shared/index.js';
+import { GENERATION_TEMPLATES } from '@shared/canvas/generation-templates.js';
+
+/** A record as the attribute holds it. */
+interface Record_ {
+  template: string;
+  set: string;
+  style: string;
+  part: string;
+  edited: boolean;
+}
+
+const api = shared as unknown as {
+  TEMPLATE_STYLE_ATTR: string;
+  readTemplateStyle: (value: unknown) => Record_ | null;
+  styleRecord: (identity: Omit<Record_, 'edited'>) => Record_;
+  templateStylePart: (template: (typeof GENERATION_TEMPLATES)[number], key: string) => { set: { id: string }; part: string } | undefined;
+};
+
+/**
+ * A registered template by id.
+ * @param id - The id.
+ * @returns The template.
+ */
+function template(id: string): (typeof GENERATION_TEMPLATES)[number] {
+  const found = GENERATION_TEMPLATES.find((one) => one.id === id);
+  if (found === undefined) throw new Error(`no template ${id}`);
+  return found;
+}
+
+const STILL: Record_ = { template: 'film-style-shot', set: 'film-styles', style: 'impasto-oil', part: 'still', edited: false };
+
+describe('the template style record', () => {
+  it('lives in the paragraph attribute templateStyle', () => {
+    expect(api.TEMPLATE_STYLE_ATTR).toBe('templateStyle');
+  });
+
+  it('reads a well-formed record as it is', () => {
+    expect(api.readTemplateStyle(STILL)).toEqual(STILL);
+    expect(api.readTemplateStyle({ ...STILL, edited: true })).toEqual({ ...STILL, edited: true });
+  });
+
+  it('reads a value naming no style a template node takes as no record', () => {
+    expect(api.readTemplateStyle(null)).toBeNull();
+    expect(api.readTemplateStyle('templateStyle')).toBeNull();
+    expect(api.readTemplateStyle({ ...STILL, edited: 'no' })).toBeNull();
+    expect(api.readTemplateStyle({ ...STILL, template: 'no-such-template' })).toBeNull();
+    expect(api.readTemplateStyle({ ...STILL, set: 'impact-accents' })).toBeNull();
+    expect(api.readTemplateStyle({ ...STILL, style: 'no-such-style' })).toBeNull();
+    expect(api.readTemplateStyle({ ...STILL, part: 'sound' })).toBeNull();
+  });
+
+  it('is written unedited from an identity', () => {
+    const { edited: _edited, ...identity } = STILL;
+    expect(api.styleRecord(identity)).toEqual(STILL);
+  });
+});
+
+describe('templateStylePart', () => {
+  it("gives each styled node its set and the part it takes", () => {
+    expect(api.templateStylePart(template('film-style-shot'), 'result')).toMatchObject({ set: { id: 'film-styles' }, part: 'shot' });
+    expect(api.templateStylePart(template('film-style-shot'), 'still')).toMatchObject({ set: { id: 'film-styles' }, part: 'still' });
+    expect(api.templateStylePart(template('impact-frame-hit'), 'result')).toMatchObject({ set: { id: 'impact-accents' }, part: 'accent' });
+  });
+
+  it('gives nothing for a node or template that takes no style', () => {
+    expect(api.templateStylePart(template('film-style-shot'), 'subject')).toBeUndefined();
+    const plain = GENERATION_TEMPLATES.find((one) => one.styles === undefined);
+    if (plain === undefined) throw new Error('every template has styles');
+    expect(api.templateStylePart(plain, plain.anchor)).toBeUndefined();
+  });
+});

@@ -12,7 +12,7 @@
  */
 import type { z } from "zod";
 
-import { matchTemplateStyle, promptLines, templateStylesOf, type ProposalNode, type PromptSegment } from "@breatic/shared";
+import { matchTemplateStyle, promptLines, templateStylePart, type ProposalNode, type PromptSegment } from "@breatic/shared";
 
 import type { inputSchema } from "@domain/agent/tools/proposal-input.js";
 import { refuse, type Refusal } from "@domain/agent/tools/proposal-refusals.js";
@@ -97,10 +97,8 @@ export function settleStyle(node: SentPlainNode, place: TemplatePlace | undefine
   if (own === undefined) {
     return refuse("style-untemplated", `${named} writes a style segment and names no template. Only a node of a template that picks a style takes one.`);
   }
-  const set = templateStylesOf(own.template);
-  const part = own.template.nodes.find((one) => one.key === own.key);
-  const takes = part?.role === "generate" ? part.styleWords : undefined;
-  if (set === undefined || takes === undefined) {
+  const takes = templateStylePart(own.template, own.key);
+  if (takes === undefined) {
     return refuse("style-untemplated", `${named} is template "${own.template.id}"'s "${own.key}", which picks no style, and writes a style segment.`);
   }
   if (styles.length > 1) {
@@ -113,10 +111,11 @@ export function settleStyle(node: SentPlainNode, place: TemplatePlace | undefine
   if (style.text.includes("\n")) {
     return refuse("style-line-break", `${named}'s style segment holds a line break. A style is one paragraph, with no line break in its words.`);
   }
+  const { set, part } = takes;
   if (!set.styles.some((one) => one.id === style.style)) {
     return refuse("style-not-in-set", `${named} names style "${style.style}", which set "${set.id}" of template "${own.template.id}" does not hold.`);
   }
-  const identity = { template: own.template.id, set: set.id, style: style.style, part: takes };
+  const identity = { template: own.template.id, set: set.id, style: style.style, part };
   return {
     ok: true,
     node: { ...rest, prompt: prompt.map((segment): PromptSegment => (isStyle(segment) ? { style: identity, text: `\n${segment.text}` } : (segment as PromptSegment))) },

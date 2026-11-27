@@ -21,7 +21,7 @@ import * as shared from '@shared/index.js';
 import { expandTemplate } from '@shared/canvas/template-expansion.js';
 import { GENERATION_TEMPLATES } from '@shared/canvas/generation-templates.js';
 import { templateStyleKey } from '@shared/canvas/template-styles.js';
-import { EVERY_LOCALE_KEYS, getLocale, resetLocales, setLocale, setLocaleMessages, t } from '@shared/i18n/index.js';
+import { EVERY_LOCALE_KEYS, getLocale, mergeLocaleMessages, resetLocales, setLocale, setLocaleMessages, t } from '@shared/i18n/index.js';
 
 /** A style identity, as the matcher returns it. */
 interface StyleIdentity {
@@ -162,6 +162,19 @@ describe('matchTemplateStyle: no match', () => {
   it('gives null for empty words and for words of no style at all', () => {
     expect(matchTemplateStyle('')).toBeNull();
     expect(matchTemplateStyle('A lighthouse at dawn.')).toBeNull();
+  });
+});
+
+describe('matchTemplateStyle after the catalogs change', () => {
+  it('reads words a catalog brought in after an earlier read', () => {
+    expect(matchTemplateStyle('A lighthouse at dawn, scored for strings.')).toBeNull();
+    mergeLocaleMessages('en', { canvas: { template: { styleSet: { 'film-styles': { style: { 'impasto-oil': { sound: 'A lighthouse at dawn, scored for strings.' } } } } } } });
+    try {
+      expect(matchTemplateStyle('A lighthouse at dawn, scored for strings.')).toEqual({ template: 'style-sound-bed', set: 'film-styles', style: 'impasto-oil', part: 'sound' });
+    } finally {
+      setLocaleMessages('en', styleCatalog('en'));
+    }
+    expect(matchTemplateStyle('A lighthouse at dawn, scored for strings.')).toBeNull();
   });
 });
 

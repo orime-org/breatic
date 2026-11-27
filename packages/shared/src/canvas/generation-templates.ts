@@ -27,7 +27,7 @@
  * this module holds the shape and the registry they are collected into.
  */
 
-import { templateStyleKey, templateStylesOf, type TemplateStyleSetId } from "@shared/canvas/template-styles.js";
+import { templateStyleKey, templateStylesOf, type TemplateStyleIdentity, type TemplateStyleSet, type TemplateStyleSetId } from "@shared/canvas/template-styles.js";
 import { THREE_D_CARTOON_SHORT } from "@shared/canvas/templates/3d-cartoon-short.js";
 import { AMBIENCE_SFX_BED } from "@shared/canvas/templates/ambience-sfx-bed.js";
 import { ANIME_ACTION_CLIMAX } from "@shared/canvas/templates/anime-action-climax.js";
@@ -420,7 +420,7 @@ export function templateAnchor(template: GenerationTemplate): TemplateGenerateNo
 
 /** Where a template's generate or text node keeps its words: keys under the template's `canvas.template.<id>.` entry. */
 export type TemplateNodeWords =
-  | { prompt: string; styleKey?: string }
+  | { prompt: string; styleKey?: string; style?: TemplateStyleIdentity }
   | { shots: ReadonlyArray<{ seconds: number; key: string }> }
   | { lines: ReadonlyArray<{ speaker: number; key: string }> };
 
@@ -429,11 +429,12 @@ export type TemplateNodeWords =
  * for a node with a shot list or dialogue lines, one key per shot or line in
  * place of a prompt; a text node keeps them in its text, read as a prompt.
  * A prompt node that takes a part of the template's style also gets the
- * absolute key of the picked style's words for it, written after its own.
+ * absolute key of the picked style's words for it, written after its own,
+ * and that style's identity.
  * @param template - The template.
  * @param key - The node's key.
  * @param style - The picked style, if any.
- * @returns The keys under the template's locale entry, and the style's absolute key.
+ * @returns The keys under the template's locale entry, and the style's absolute key and identity.
  * @throws {never} Never.
  */
 export function templateNodeWords(template: GenerationTemplate, key: TemplateNodeKey, style?: string): TemplateNodeWords {
@@ -444,12 +445,27 @@ export function templateNodeWords(template: GenerationTemplate, key: TemplateNod
   if (lines !== undefined) return { lines: lines.map((line, i) => ({ speaker: line.speaker, key: `${own}line.${String(i + 1)}` })) };
   const shots = node?.role === "generate" ? node.shots : undefined;
   if (shots === undefined) {
-    const part = node?.role === "generate" ? node.styleWords : undefined;
-    const set = templateStylesOf(template);
-    const held = set !== undefined && style !== undefined && set.styles.some((one) => one.id === style);
-    return part !== undefined && held ? { prompt: `${own}prompt`, styleKey: templateStyleKey(set.id, style, part) } : { prompt: `${own}prompt` };
+    const takes = templateStylePart(template, key);
+    if (takes === undefined || style === undefined || !takes.set.styles.some((one) => one.id === style)) return { prompt: `${own}prompt` };
+    const { set, part } = takes;
+    return { prompt: `${own}prompt`, styleKey: templateStyleKey(set.id, style, part), style: { template: template.id, set: set.id, style, part } };
   }
   return { shots: shots.map((shot, i) => ({ seconds: shot.seconds, key: `${own}shot.${String(i + 1)}` })) };
+}
+
+/**
+ * The style set a template node picks from and the part of a style it takes
+ * (inner#1817, inner#2196): the one reading every writer and reader of a
+ * style paragraph goes through.
+ * @param template - The template.
+ * @param key - The node's key.
+ * @returns The set and part, or undefined for a node that takes no style.
+ * @throws {never} Never.
+ */
+export function templateStylePart(template: GenerationTemplate, key: TemplateNodeKey): { set: TemplateStyleSet; part: string } | undefined {
+  const node = template.nodes.find((one) => one.key === key);
+  const set = templateStylesOf(template);
+  return node?.role === "generate" && node.styleWords !== undefined && set !== undefined ? { set, part: node.styleWords } : undefined;
 }
 
 /**

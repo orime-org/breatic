@@ -8,9 +8,9 @@
  * carried their identity. Both read the same function, so the two never
  * disagree on what a paragraph is.
  */
-import { GENERATION_TEMPLATES, type GenerationTemplate } from "@shared/canvas/generation-templates.js";
-import { templateStyleKey, templateStylesOf, type TemplateStyleIdentity } from "@shared/canvas/template-styles.js";
-import { messageInLoadedLocales } from "@shared/i18n/index.js";
+import { GENERATION_TEMPLATES, templateStylePart } from "@shared/canvas/generation-templates.js";
+import { templateStyleKey, type TemplateStyleIdentity } from "@shared/canvas/template-styles.js";
+import { catalogVersion, messageInLoadedLocales } from "@shared/i18n/index.js";
 
 /** Where a node stands in its template: its `templateNode` mark, or the Agent's tag. */
 export interface TemplateNodePlace {
@@ -18,40 +18,50 @@ export interface TemplateNodePlace {
   key: string;
 }
 
-/** A template and the part of a style one of its nodes takes. */
-interface StyledPart {
-  template: GenerationTemplate;
-  part: string;
+/** One style's part as a template node takes it, and whether that node is the template's anchor. */
+interface Written extends TemplateStyleIdentity {
+  key: string;
+  anchor: boolean;
 }
 
+/** Every style's part in every loaded locale, by its words, for the catalogs of one version. */
+let index: { version: number; byWords: Map<string, Written[]> } | undefined;
+
 /**
- * The parts a paragraph could be: the named node's, or, for a node no
- * template mark names (a template's anchor carries none), every styled
- * template's anchor.
- * @param placed - Where the node stands, if known.
- * @returns The candidates.
+ * Every styled template node's part of every style, in every loaded locale,
+ * by its words: built once per catalog version, in registry order.
+ * @returns The words and what each could be.
  */
-function candidates(placed: TemplateNodePlace | undefined): StyledPart[] {
-  const templates = placed === undefined ? GENERATION_TEMPLATES : GENERATION_TEMPLATES.filter((one) => one.id === placed.template);
-  return templates.flatMap((template) => {
-    const node = template.nodes.find((one) => one.key === (placed?.key ?? template.anchor));
-    return node?.role === "generate" && node.styleWords !== undefined && template.styles !== undefined ? [{ template, part: node.styleWords }] : [];
-  });
+function byWords(): Map<string, Written[]> {
+  const version = catalogVersion();
+  if (index?.version === version) return index.byWords;
+  const map = new Map<string, Written[]>();
+  for (const template of GENERATION_TEMPLATES) {
+    for (const node of template.nodes) {
+      const takes = templateStylePart(template, node.key);
+      if (takes === undefined) continue;
+      for (const style of takes.set.styles) {
+        const written: Written = { template: template.id, set: takes.set.id, style: style.id, part: takes.part, key: node.key, anchor: node.key === template.anchor };
+        for (const words of messageInLoadedLocales(templateStyleKey(takes.set.id, style.id, takes.part))) {
+          map.set(words, [...(map.get(words) ?? []), written]);
+        }
+      }
+    }
+  }
+  index = { version, byWords: map };
+  return map;
 }
 
 /**
- * The style a paragraph's words are, word for word, in any loaded locale.
+ * The style a paragraph's words are, word for word, in any loaded locale: as
+ * the named node's part, or, for a node no template mark names (a template's
+ * anchor carries none), as any styled template's anchor.
  * @param text - The paragraph's words.
  * @param placed - Where its node stands in a template; left out for a node no template mark names.
  * @returns The style's identity, or null when the words are no style's.
  */
 export function matchTemplateStyle(text: string, placed?: TemplateNodePlace): TemplateStyleIdentity | null {
   if (text === "") return null;
-  for (const { template, part } of candidates(placed)) {
-    const set = templateStylesOf(template);
-    if (set === undefined) continue;
-    const style = set.styles.find((one) => messageInLoadedLocales(templateStyleKey(set.id, one.id, part)).includes(text));
-    if (style !== undefined) return { template: template.id, set: set.id, style: style.id, part };
-  }
-  return null;
+  const found = (byWords().get(text) ?? []).find((one) => (placed === undefined ? one.anchor : one.template === placed.template && one.key === placed.key));
+  return found === undefined ? null : { template: found.template, set: found.set, style: found.style, part: found.part };
 }

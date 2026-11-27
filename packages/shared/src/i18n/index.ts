@@ -36,6 +36,8 @@ export type Locale = string;
 const _locales = new Map<string, Record<string, unknown>>();
 const _formatterCache = new Map<string, IntlMessageFormat>();
 let _currentLocale: Locale = "en";
+/** Counts every change to the full catalogs, for readers that index their messages. */
+let _catalogVersion = 0;
 
 /**
  * Active-locale resolver hook. When set, `t()` calls
@@ -81,9 +83,19 @@ export function setLocaleMessages(
   messages: Record<string, unknown>,
 ): void {
   _locales.set(locale, messages);
+  _catalogVersion += 1;
   for (const key of _formatterCache.keys()) {
     if (key.startsWith(`${locale}|`)) _formatterCache.delete(key);
   }
+}
+
+/**
+ * A number that changes whenever a full catalog is set, merged or reset, so a
+ * reader that indexes messages (`matchTemplateStyle`) knows to build again.
+ * @returns The current version.
+ */
+export function catalogVersion(): number {
+  return _catalogVersion;
 }
 
 /**
@@ -352,6 +364,7 @@ export function messageInLoadedLocales(key: string): string[] {
 /** Reset loaded locales (for testing). */
 export function resetLocales(): void {
   _locales.clear();
+  _catalogVersion += 1;
   _everyLocale.clear();
   _formatterCache.clear();
   _currentLocale = "en";

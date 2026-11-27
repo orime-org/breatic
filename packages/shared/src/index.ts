@@ -990,6 +990,7 @@ export {
   templateAnchor,
   templateGoalsFor,
   templateNodeWords,
+  templateStylePart,
   templatesFor,
   type GenerationTemplate,
   type TemplateEdge,
@@ -1015,6 +1016,7 @@ export {
   type TemplateStyleIdentity,
 } from "@shared/canvas/template-styles.js";
 export { matchTemplateStyle, type TemplateNodePlace } from "@shared/canvas/template-style-match.js";
+export { readTemplateStyle, styleRecord, TEMPLATE_STYLE_ATTR, type TemplateStyleRecord } from "@shared/canvas/template-style-record.js";
 export { RETIRED_MODELS, currentModelName, withCurrentModelNames, type NodeModelFields } from "@shared/canvas/retired-models.js";
 export {
   FOCUS_IMAGE_UPLOAD_EVENT_TYPE,

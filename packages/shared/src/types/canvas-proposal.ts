@@ -75,7 +75,7 @@ export type PromptSegment = z.infer<typeof promptSegmentSchema>;
  * @returns The words.
  * @throws {never} Never.
  */
-export function styleParagraphWords(text: string): string {
+function styleParagraphWords(text: string): string {
   return text.startsWith("\n") ? text.slice(1) : text;
 }
 
