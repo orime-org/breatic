@@ -94,7 +94,12 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "gemini-omni-1.1-flash-image-to-video": omni,
   "gemini-omni-1.1-flash-reference-to-video": omni,
   "happyhorse-1.1-reference-to-video": [
+    // Measured through OpenRouter (inner#2160): a 3 s or 4 s run is billed as 5 s at 720p and 1080p; 6 s as 6 s.
+    { input: { resolution: "1080p", duration: 3 }, usd: (f) => 5 * sku("duration_seconds_1080p")(f) },
+    { input: { resolution: "720p", duration: 3 }, usd: (f) => 5 * sku("duration_seconds_720p")(f) },
+    { input: { resolution: "720p", duration: 4 }, usd: (f) => 5 * sku("duration_seconds_720p")(f) },
     { input: { resolution: "720p", duration: 5 }, usd: (f) => 5 * sku("duration_seconds_720p")(f) },
+    { input: { resolution: "720p", duration: 6 }, usd: (f) => 6 * sku("duration_seconds_720p")(f) },
     { input: { resolution: "1080p", duration: 15 }, usd: (f) => 15 * sku("duration_seconds_1080p")(f) },
   ],
   "flux-3-start-end-to-video": [
