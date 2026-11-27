@@ -359,7 +359,7 @@ describe("accepting registered media after the vendor has returned", () => {
       result: null as Record<string, unknown> | null,
     };
     h.getByIdInternal.mockResolvedValue(row);
-    // The vendor-returned fact and the output grants merge into the result (#1532 design F7).
+    // The vendor-returned fact and the output grants merge into the result (inner#2072 design F7).
     h.mergeResult.mockImplementation(async (_taskId: string, fields: Record<string, unknown>) => {
       row.result = { ...(row.result ?? {}), ...fields };
     });
@@ -388,7 +388,7 @@ describe("accepting registered media after the vendor has returned", () => {
     expect(row.providerResultUrl).toBe(fileUrl);
 
     // This is another real dispatcher call reading the same written fact: the vendor-returned fact sends it on to
-    // storing its outputs (#1532 design 4.7 re-entry order), never back to the vendor.
+    // storing its outputs (inner#2072 design 4.7 re-entry order), never back to the vendor.
     await expect(runTask(jobOf({}, 1), "lock-token")).resolves.toEqual({ failed: true, reason: "persist_failed" });
 
     expect(h.getByIdInternal).toHaveBeenCalledTimes(2);

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Asking a web-animation job to stop (#1532 design 4.8). The server calls it once when the user cancels; the worker
+ * Asking a web-animation job to stop (inner#2072 design 4.8). The server calls it once when the user cancels; the worker
  * calls it once after a call about a running job still failed and the row was failed, except a submit answered 503,
  * which started no container.
  */

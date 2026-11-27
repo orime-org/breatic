@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * `web_fetch` checks its read itself when no message comes (#1532 design 4.4
+ * `web_fetch` checks its read itself when no message comes (inner#2072 design 4.4
  * "最终查询", 4.5 MediaContainer/WebReader "结果送达", 5.7 F6, 5.9 F8;
  * acceptance 6, 16).
  *

@@ -10,7 +10,7 @@
  * streamed to R2 and the stored bytes are hashed, measured and typed here, as a mini-tool's outputs are; the report
  * joins those with the media numbers the runner measured, which is what registration files.
  *
- * Each change the export's task shows is written as a completion message to the waiter the export named (#1532 design
+ * Each change the export's task shows is written as a completion message to the waiter the export named (inner#2072 design
  * 4.5, 4.8): a new phase, a whole percent of render progress (the container reports whole percents, so at most 100
  * per export), and the end, whatever ended it.
  */
@@ -40,7 +40,7 @@ import { hashStoredObject, sniffStoredObject, writeStreamedObject } from "@inges
 /** What this class needs bound; the binding is optional, and its absence turns exports off. */
 export interface WebAnimationRenderEnv {
   BUCKET: R2Bucket;
-  /** Where a job's completion messages go (#1532). */
+  /** Where a job's completion messages go (inner#2072). */
   COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
   WEB_ANIMATION_RENDER?: DurableObjectNamespace<WebAnimationRenderContainer>;
 }

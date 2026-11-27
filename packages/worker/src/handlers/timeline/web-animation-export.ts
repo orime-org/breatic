@@ -6,7 +6,7 @@
  *
  * The render job is fixed once, in the row's steps, from the frozen frame and length, the source version's package and
  * font set and the video key acceptance minted. It is submitted naming this export's own queue job as its waiter, and
- * waits as a create does (#1532 design 4.8): the pickup sleeps until its final check, and the render's completion
+ * waits as a create does (inner#2072 design 4.8): the pickup sleeps until its final check, and the render's completion
  * messages (each phase, each whole percent, its end) wake it sooner to read the report once and show the phase and
  * percent. An export calls no model, so its end is its deadline plus `report_grace_ms`, with no drain. An ended report
  * settles by its own state whenever it is read; a render still going at the end expires a running row and cancels a

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The ft_ instance's body (#1532 design 4.6, 4.11, F10).
+ * The ft_ instance's body (inner#2072 design 4.6, 4.11, F10).
  *
  * `fetch` is today's `fetchIntoUpload` without its request: pull the named
  * source into R2 under the key the verified ticket names. It is not retried

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A backend upload whose bytes never enter our process (#181 lane ③, #1532
+ * A backend upload whose bytes never enter our process (#181 lane ③, inner#2072
  * design 4.6): a link a user handed the Agent, pulled into R2 by an ft_
  * instance on the ingest Worker, which hashes what actually landed. A model
  * run's outputs are stored against grants opened once its vendor has
@@ -143,7 +143,7 @@ async function grantBackendUpload(
   };
 }
 
-/** An Agent turn's saved link once its ft_ instance is under way (#1532 design 4.6). */
+/** An Agent turn's saved link once its ft_ instance is under way (inner#2072 design 4.6). */
 export interface UserLinkFetch {
   storageKey: string;
   /** The task budget the pull and its grant run to. */

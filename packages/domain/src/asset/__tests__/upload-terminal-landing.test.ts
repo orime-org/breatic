@@ -3,7 +3,7 @@
 
 /**
  * A cover's or an avatar's upload lands on its project or Studio in the same
- * transaction that registers it (breatic#1532 design 4.6a, F13).
+ * transaction that registers it (inner#2072 design 4.6a, F13).
  *
  * The ticket wrote the target's pending key; the first registration of that
  * key compares and writes the pointer (`landPicture`), and a void clears the

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Pulling a provider's URL straight into R2 (#181, lane ③; #1532 design 4.6).
+ * Pulling a provider's URL straight into R2 (#181, lane ③; inner#2072 design 4.6).
  *
  * An AIGC provider answers with a link that expires. Downloading it to our
  * servers and uploading it again would move every byte twice for nothing, so

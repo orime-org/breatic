@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What a generation's output is stored as, and what is left to `persistOutputs` (#181, #1532 design 4.7).
+ * What a generation's output is stored as, and what is left to `persistOutputs` (#181, inner#2072 design 4.7).
  *
  * A model run's outputs are stored through the ingest Worker against grants opened once the vendor returned
  * (`aigc-output-storage.test.ts`): each grant's key and declared type come from `outputKindOf`. What reaches

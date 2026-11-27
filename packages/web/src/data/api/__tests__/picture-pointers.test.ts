@@ -7,7 +7,7 @@ import { projectsApi } from '@web/data/api/projects';
 import { studiosApi } from '@web/data/api/studios';
 
 // A cover or an avatar is an uploaded asset, and the backend points the
-// project or the studio at it when the upload registers (breatic#1532): the
+// project or the studio at it when the upload registers (inner#2072): the
 // browser neither sends the bytes nor sets the pointer.
 describe('pointing at an uploaded picture', () => {
   it('no longer sets a project cover or a studio avatar from the browser', () => {

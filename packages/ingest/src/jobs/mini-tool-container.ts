@@ -46,7 +46,7 @@ export interface MiniToolEnv {
   BUCKET: R2Bucket;
   MINI_TOOL_STD1: DurableObjectNamespace<MiniToolContainerStd1>;
   MINI_TOOL_STD4: DurableObjectNamespace<MiniToolContainerStd4>;
-  /** Where a job's completion messages go (#1532). */
+  /** Where a job's completion messages go (inner#2072). */
   COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
   /** Reads the waveform of an audio output. */
   PEAKS_WORKFLOW: Workflow<PeaksParams>;
@@ -318,7 +318,7 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
   }
 
   /**
-   * Tell the job's waiter how it ended (#1532 design 4.5); a write that fails
+   * Tell the job's waiter how it ended (inner#2072 design 4.5); a write that fails
    * is tried again on a schedule.
    * @param record - The ended job.
    * @returns Nothing.

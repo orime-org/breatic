@@ -12,12 +12,12 @@
  * acceptance set, except that a row which waited for a running slot counts its two hours from the claim (inner#1968).
  * The container job is fixed once, in the row's steps, before its first submission, so every
  * attempt submits the same job; each pickup reads the job before deciding to submit it. The job is submitted naming
- * this execution's own queue job as its waiter (#1532 design 4.8). While the job runs the pickup sleeps until its
+ * this execution's own queue job as its waiter (inner#2072 design 4.8). While the job runs the pickup sleeps until its
  * final check; the job's completion messages wake it sooner. At its deadline the Durable Object stops the job itself
  * and drains its model calls for at most twice the job's own `callTimeoutMs`; the task's own end
  * (`webAnimationEndsAt`) lies the report grace past that, so its last read lands after the drained report. A report
  * that has ended settles the row by its own state whenever it is read; a job still going at or past that end ends a
- * running row as expired and a cancelling one as cancelled (#1532 design 4.8 settle table). The task sends a cancel
+ * running row as expired and a cancelling one as cancelled (inner#2072 design 4.8 settle table). The task sends a cancel
  * only after a call about a running row still failed (a submit answered 503 started no container and sends none): the
  * row is failed first, then the job is asked once to stop.
  *

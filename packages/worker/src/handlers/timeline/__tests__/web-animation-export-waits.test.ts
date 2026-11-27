@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * How a web-animation export waits on its render job (#1532 design 4.8, the web-animation settle table and the three-job table,
+ * How a web-animation export waits on its render job (inner#2072 design 4.8, the web-animation settle table and the three-job table,
  * acceptance item 2): the same wait and settlement as a create or a modification (`web-animation-waits.test.ts`), on
  * the render container class.
  *
@@ -53,7 +53,7 @@ vi.mock("@breatic/core", () => ({
   getStorageAdapter: vi.fn(),
   getWorkerConfig: vi.fn(() => ({ lock_duration_ms: 30_000, poll_interval: POLL, completion_retention_ms: 86_400_000 })),
   getNodeTaskConfig: vi.fn(() => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD })),
-  // No `poll_interval_ms` and no `source_refresh_interval_ms`: the export waits on neither (#1532 design 4.8).
+  // No `poll_interval_ms` and no `source_refresh_interval_ms`: the export waits on neither (inner#2072 design 4.8).
   getTimelineConfig: () => ({
     web_animation: {
       call_timeout_ms: CALL_TIMEOUT,
@@ -64,7 +64,7 @@ vi.mock("@breatic/core", () => ({
   }),
   // As core: a creation job's end, which an export's is not.
   webAnimationEndsAt: (deadlineAt: number, callTimeoutMs: number): number => deadlineAt + 2 * callTimeoutMs + GRACE,
-  // The running-slot grace as designed (#1532 design 4.8 "运行名额"): a creation job's drain plus the report grace.
+  // The running-slot grace as designed (inner#2072 design 4.8 "运行名额"): a creation job's drain plus the report grace.
   timelineReportGraceMs: (): number => 2 * CALL_TIMEOUT + GRACE,
   ObjectMissing: class ObjectMissing extends Error {},
   ObjectTooLarge: class ObjectTooLarge extends Error {},

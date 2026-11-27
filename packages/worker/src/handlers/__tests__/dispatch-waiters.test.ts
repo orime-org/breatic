@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The waiter a `tasks` job hands the work it waits on (#1532 design 4.2, 4.3, 4.4, acceptance items 1, 13, 13b).
+ * The waiter a `tasks` job hands the work it waits on (inner#2072 design 4.2, 4.3, 4.4, acceptance items 1, 13, 13b).
  *
  * A container mini-tool and a canvas long-media reading both name the running job itself as the waiter,
  * `{ queue: "tasks", jobId: job.id }`, so the pull loop can find and promote it when the Durable Object writes a

@@ -48,7 +48,7 @@ const renderJob = {
   quality: "standard",
   videoKey: "generated/2026/11/15/v.mp4",
   coverKey: "generated/2026/11/15/v_cover.png",
-  // The export's own timeline job, whose completion messages wake it (#1532 design 4.8).
+  // The export's own timeline job, whose completion messages wake it (inner#2072 design 4.8).
   waiter: { queue: "timeline", jobId: "00000000-0000-4000-8000-000000000002" },
 };
 
@@ -84,7 +84,7 @@ describe("render jobs", () => {
     expect(webAnimationRenderJobRequestSchema.parse(renderJob)).toEqual(renderJob);
   });
 
-  it("refuse a render job that names no waiter, since nothing would wake the export (#1532 design 4.8)", () => {
+  it("refuse a render job that names no waiter, since nothing would wake the export (inner#2072 design 4.8)", () => {
     const { waiter: _waiter, ...withoutWaiter } = renderJob;
     expect(webAnimationRenderJobRequestSchema.safeParse(withoutWaiter).success).toBe(false);
   });

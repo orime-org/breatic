@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Workflows instance ids (#1532 design 4.6, 4.8). Every instance's id is
+ * Workflows instance ids (inner#2072 design 4.6, 4.8). Every instance's id is
  * computed from the storage key it works on, so neither side stores it. Each
  * is the prefix and the first 40 hex characters of the key's SHA-256, which
  * keeps it inside the 100 characters Workflows accepts and makes a second

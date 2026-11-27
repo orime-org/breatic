@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Cancelling a web-animation execution tells the container at once (#1532 design 4.8 "网页动画取消", 5.5 F4;
+ * Cancelling a web-animation execution tells the container at once (inner#2072 design 4.8 "网页动画取消", 5.5 F4;
  * acceptance 2).
  *
  * The server's `cancel()` calls `cancelWebAnimationJob` of `@breatic/domain` right after the row has been moved to
@@ -103,7 +103,7 @@ describe("cancel() of a running web-animation execution", () => {
 
     expect(h.cancelJob).toHaveBeenCalledTimes(1);
     expect((h.cancelJob.mock.calls[0] as unknown[])[3]).toBe("WebAnimationRenderContainer");
-    // Bounded by the export's own end: its deadline plus the report grace, with no model-call drain (#1532 design 4.8).
+    // Bounded by the export's own end: its deadline plus the report grace, with no model-call drain (inner#2072 design 4.8).
     expect((h.cancelJob.mock.calls[0] as unknown[])[2]).toBe(Date.parse(DEADLINE) + getTimelineConfig().web_animation.report_grace_ms);
   });
 

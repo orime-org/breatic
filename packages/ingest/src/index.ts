@@ -454,13 +454,13 @@ interface FinishBody {
   deferMediaRead?: boolean;
   /** How long the outbox keeps the instance's messages unacknowledged. */
   retentionMs?: number;
-  /** The queue job a model run's output wakes (#1532 design 4.7); absent for a browser upload. */
+  /** The queue job a model run's output wakes (inner#2072 design 4.7); absent for a browser upload. */
   waiter?: unknown;
 }
 
 /**
  * Finish the upload: check the list against the session, then create the up_
- * instance that assembles, hashes and measures it (#1532 design 4.6).
+ * instance that assembles, hashes and measures it (inner#2072 design 4.6).
  *
  * The list comes back from the browser, so it is judged against the layout
  * this Worker's own token signed — every part inside the bound, and as many of

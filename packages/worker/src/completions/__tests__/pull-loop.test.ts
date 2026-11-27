@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The worker service's completion pull loop (breatic#1532 design 4.2, F5).
+ * The worker service's completion pull loop (inner#2072 design 4.2, F5).
  *
  * One loop per worker process pulls the shared outbox (`completions`) with the
  * figures in `config/worker.yaml`, hands each body to the router and sends

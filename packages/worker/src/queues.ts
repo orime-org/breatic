@@ -40,7 +40,7 @@ export const WORKER_QUEUES: readonly string[] = [
 /**
  * The repeating schedulers of queues this process no longer runs, removed
  * once at startup so Redis stops adding their jobs: the long-media dispatch
- * sweep, which completion messages replaced (#1532 design 4.11).
+ * sweep, which completion messages replaced (inner#2072 design 4.11).
  */
 const RETIRED_SCHEDULERS: readonly { queue: string; scheduler: string }[] = [
   { queue: "long-media-dispatch", scheduler: "long-media-dispatch-sweep" },

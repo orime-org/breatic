@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * How an Agent turn waits for a completion message (#1532 design 4.2): each
+ * How an Agent turn waits for a completion message (inner#2072 design 4.2): each
  * server process pulls its own inbox and hands each message to the wait
  * registered under its key. The server implements it; the tools that start
  * work on the ingest Worker (long media, saved links, page and media reads)

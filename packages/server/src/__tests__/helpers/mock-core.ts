@@ -374,7 +374,7 @@ export const mocks = {
     resolveOwnerStudioId: vi
       .fn()
       .mockResolvedValue("s0000000-0000-4000-8000-000000000001"),
-    // What a queued up_ or ft_ instance is handed besides its deadline (#1532).
+    // What a queued up_ or ft_ instance is handed besides its deadline (inner#2072).
     instanceRunFor: (storageKey: string) => ({
       coverKey: `${storageKey}_cover.png`,
       limits: { uprightJpegQuality: 85, uprightMaxBytes: 1024 },

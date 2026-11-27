@@ -3,7 +3,7 @@
 
 /**
  * The web-animation job writes a completion message on each change our worker
- * has to see (#1532 design 4.5, acceptance 2): a phase change, the container's
+ * has to see (inner#2072 design 4.5, acceptance 2): a phase change, the container's
  * final report, the end of the call a stopping job was draining, the
  * deadline, a cancel and the container going away. Each of those transitions
  * carries one more effect, `announce`.

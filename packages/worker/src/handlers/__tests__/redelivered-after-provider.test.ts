@@ -209,7 +209,7 @@ describe("a job redelivered with its charge still pending", () => {
 });
 
 // A failure that settled the task wrote `settledAt` with `failed` in one write
-// (#1532 design 4.7 re-entry guard). A pickup after that, whatever woke it,
+// (inner#2072 design 4.7 re-entry guard). A pickup after that, whatever woke it,
 // only replays the closing effects: it never runs the task again.
 describe("a job redelivered after a failure settled its task", () => {
   beforeEach(() => {

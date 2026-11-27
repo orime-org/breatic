@@ -479,7 +479,7 @@ describe('useStudioSettings — the avatar is an asset', () => {
     uploadPicture.mockReset();
   });
 
-  // breatic#1532 design 4.6a, F13: the backend points the studio at the row
+  // inner#2072 design 4.6a, F13: the backend points the studio at the row
   // when the upload registers, so the page makes no second call.
   it('uploads the crop to the studio\'s own assets and leaves pointing at it to the backend', async () => {
     uploadPicture.mockResolvedValue('asset-1');

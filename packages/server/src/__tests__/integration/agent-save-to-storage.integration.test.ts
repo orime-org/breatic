@@ -7,7 +7,7 @@
  * `saveToStorageFor` runs the gates a link pasted on the canvas runs -- rate,
  * access, storage -- and then has an ft_ instance on the ingest Worker pull
  * the link, waiting on the process inbox for its `fetch_finished` message
- * (#1532 design 4.6). This suite drives it with the database, Redis and the
+ * (inner#2072 design 4.6). This suite drives it with the database, Redis and the
  * registration path as they are; the ones stood in for are the ingest Worker
  * and the inbox that brings its messages, the only things outside this process.
  */

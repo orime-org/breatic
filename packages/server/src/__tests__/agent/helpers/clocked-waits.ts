@@ -3,7 +3,7 @@
 
 /**
  * Fake process-inbox waits on a fake clock, for the Agent turn's final check
- * (#1532 design 4.4, 5.7 F6).
+ * (inner#2072 design 4.4, 5.7 F6).
  *
  * A wait that gets no message moves the fake clock to the `until` it was
  * given and answers null, as the real inbox does when `until` passes. Every

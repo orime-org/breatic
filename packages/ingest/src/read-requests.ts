@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The Agent read requests one container object holds (#1532 design 4.5, F8):
+ * The Agent read requests one container object holds (inner#2072 design 4.5, F8):
  * one record per request id beside its waiter, a completion message when it
  * ends, a deadline that fails a read still running, and deletion once its
  * result's retention ends. MediaContainer and WebReaderContainer both keep

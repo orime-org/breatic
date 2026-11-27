@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Finishing a browser upload (#1532 design 4.6). The route took the
+ * Finishing a browser upload (inner#2072 design 4.6). The route took the
  * permission to finish and queued this; the up_ instance assembles, hashes
  * and reads the object, and its completion message registers it.
  */

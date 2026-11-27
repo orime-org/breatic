@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The completion messages of a long-media job (#1532 design 4.5): the probe
+ * The completion messages of a long-media job (inner#2072 design 4.5): the probe
  * accepted or failed, each segment measured, oversize, fatal or transient,
  * the container stopped, and the job's end. The job store changes in many
  * places, so the object compares a fingerprint of the job after every store

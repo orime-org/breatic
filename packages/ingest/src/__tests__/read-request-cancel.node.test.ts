@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What a cancel does to the container behind an Agent read request (#1532
+ * What a cancel does to the container behind an Agent read request (inner#2072
  * design 4.5 "MediaContainer、WebReader" stop row, F8 running row).
  *
  * MediaContainer is one instance per storage key, shared by every read of

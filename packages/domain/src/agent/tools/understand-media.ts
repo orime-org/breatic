@@ -236,7 +236,7 @@ interface UnderstandMediaContext extends UsageContext {
   projectId?: string;
   actorUserId?: string;
   resolveCanonicalMediaSource?: (url: string) => Promise<LongMediaSourceReference | null>;
-  /** The process inbox a long-media job's messages wake this turn through (#1532). */
+  /** The process inbox a long-media job's messages wake this turn through (inner#2072). */
   completionWaits?: CompletionWaits;
 }
 
@@ -499,7 +499,7 @@ async function understandLongMedia(input: {
   const operationId = longMediaOperationId("agent_turn", input.context.usage.operation.operationKey, input.userActionKey);
   let segments: RegisteredLongMediaSegment[];
   if (input.context.completionWaits === undefined) throw new Error("Long-media processing needs the process inbox.");
-  // The job's messages wake this turn through its process's inbox (#1532
+  // The job's messages wake this turn through its process's inbox (inner#2072
   // design 4.2); without one by the final check, the turn runs a round anyway.
   const wait = input.context.completionWaits.register(`long-media:${operationId}`);
   try {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The Worker's own copies of model keys are deleted (#1532 design 4.8 "key",
+ * The Worker's own copies of model keys are deleted (inner#2072 design 4.8 "key",
  * 4.11, acceptance 15): `HARNESS_*`, `harness-keys.ts` and the template lines
  * asking for them go.
  */

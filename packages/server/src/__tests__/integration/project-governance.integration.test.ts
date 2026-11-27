@@ -222,7 +222,7 @@ describe("rename", () => {
   });
 });
 
-// breatic#1532 design 4.6a, F13: the permission to change a cover is checked
+// inner#2072 design 4.6a, F13: the permission to change a cover is checked
 // when the cover's ticket is asked for; the backend points the project at the
 // picture once the upload registers through the pull loop's path.
 describe("change cover", () => {

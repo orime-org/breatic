@@ -47,7 +47,7 @@ export class WebReaderContainer extends Container<Pick<CompletionsEnv, "COMPLETI
   /** Whether the instance has been destroyed, so it is destroyed once. */
   private destroyed = false;
 
-  /** The Agent read request this object holds, named by its request id (#1532 design 4.5). */
+  /** The Agent read request this object holds, named by its request id (inner#2072 design 4.5). */
   private readonly reads: ReadRequests;
 
   /**

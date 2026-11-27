@@ -51,7 +51,7 @@ import { hashStoredObject, writeStreamedObject } from "@ingest/stored-object.js"
  */
 export interface WebAnimationEnv {
   BUCKET: R2Bucket;
-  /** Where a job's completion messages go (#1532). */
+  /** Where a job's completion messages go (inner#2072). */
   COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
   WEB_ANIMATION?: DurableObjectNamespace<WebAnimationContainer>;
   /** PKCS#8 PEM that opens the keys our worker seals with each submit (a Worker secret). */
@@ -158,7 +158,7 @@ interface AnnouncedJob {
 }
 
 /**
- * Tell a web-animation job's waiter that the job changed (#1532 design 4.5, 4.8): a change that does not end it (a new
+ * Tell a web-animation job's waiter that the job changed (inner#2072 design 4.5, 4.8): a change that does not end it (a new
  * phase, a stop under way, an export's whole percent) as `progress`, an end under its state. The task reads the job's
  * report when it wakes. Shared by the creation and the render container classes.
  * @param storage - The job object's storage.

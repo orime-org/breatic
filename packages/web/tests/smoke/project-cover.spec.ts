@@ -9,7 +9,7 @@
  * menu uploads a picked image as the cover through the ordinary asset upload
  * (`POST /assets/upload-ticket`, the bytes, then the upload's `complete`); the
  * backend points the project at the picture when the upload registers
- * (breatic#1532), so the card and the Recent page both show the stored
+ * (inner#2072), so the card and the Recent page both show the stored
  * picture, which the browser can fetch; uploading another one replaces it.
  *
  * Needs a running dev stack (`pnpm dev`) and the smoke accounts:

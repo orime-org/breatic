@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A stand-in for a Workflows binding (#1532 design 4.6, 4.8).
+ * A stand-in for a Workflows binding (inner#2072 design 4.6, 4.8).
  *
  * What the routes do with a binding is ours: which id they create, what they
  * pass, how they read a status and what they answer when the platform

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A settling failure marks the task settled in the same write (#1532 design
+ * A settling failure marks the task settled in the same write (inner#2072 design
  * 4.7 "重入保护", 5.8 F7; acceptance 7).
  *
  * `finishFailedRun` writes `failed` whether or not the failure settles the

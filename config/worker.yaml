@@ -21,7 +21,7 @@ concurrency:
   per_queue:
     tasks: 50
     # Each of these creates its Workflows instance on the ingest Worker and
-    # sleeps until its final check (#1532), holding a place only to start the
+    # sleeps until its final check (inner#2072), holding a place only to start the
     # instance and to settle what it finds.
     upload-finish: 50
     url-ingest: 50
@@ -98,7 +98,7 @@ credit_charge_sweep:
   # Requests one round settles at most.
   batch_size: 100
 
-# ── Completion messages (#1532) ───────────────────
+# ── Completion messages (inner#2072) ───────────────────
 # The ingest Worker writes a message when work it runs changes state; the
 # worker service pulls the shared outbox and each server process pulls its own
 # inbox, with fields named as in the Cloudflare Queues pull API.

@@ -94,7 +94,7 @@ export class MediaContainer extends Container<MediaEnv> {
    */
   interceptHttps = true;
 
-  /** The Agent read requests this object holds (#1532 design 4.5). */
+  /** The Agent read requests this object holds (inner#2072 design 4.5). */
   private readonly reads: ReadRequests;
 
   /**

@@ -1,4 +1,4 @@
--- #1532 design 4.6a: an upload's grant records where its result lands (a
+-- inner#2072 design 4.6a: an upload's grant records where its result lands (a
 -- project's cover, a studio's avatar), and a project or a
 -- studio records the upload its picture waits for, so the backend points it at
 -- that upload's row once it registers and only while it is still the latest.

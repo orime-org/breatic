@@ -30,7 +30,7 @@ export const workerConfigSchema = z.object({
   /** Base backoff delay (ms) between job retries. */
   job_backoff_delay_ms: z.number().int().positive().default(2000),
   poll_interval: z.number().int().positive().default(3000),
-  /** How the worker service and each server process pull completion messages from the ingest Worker (#1532). */
+  /** How the worker service and each server process pull completion messages from the ingest Worker (inner#2072). */
   completion_pull: z
     .object({
       /** How long an empty pull is held open waiting for a message. */

@@ -4,7 +4,7 @@
 /**
  * A picture with an EXIF orientation is turned upright when its upload
  * finishes (inner#1367 §4.2, §4.4). Finishing is `finishUpload`, the up_ and
- * ft_ instances' `finish` step (#1532 design 4.6).
+ * ft_ instances' `finish` step (inner#2072 design 4.6).
  *
  * The bytes as received stay at the ticket's key; the container turns them,
  * measures and previews the turned picture, and writes it back beside them
@@ -212,7 +212,7 @@ function brokenContainer(answer: "throws" | number): Env["MEDIA"] {
 }
 
 /**
- * Finish the upload the way the up_ instance's `finish` step does (#1532
+ * Finish the upload the way the up_ instance's `finish` step does (inner#2072
  * design 4.6), with the limits read the way the route reads them off the body
  * our upload-finish task sends.
  * @param held - What the browser holds.

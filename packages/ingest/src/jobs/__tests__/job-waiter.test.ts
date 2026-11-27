@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Container job submissions carry their waiter (#1532 design 4.1, 4.5, 4.8;
+ * Container job submissions carry their waiter (inner#2072 design 4.1, 4.5, 4.8;
  * acceptance 1, 2, 15).
  *
  * Every submission names who waits for its completion message, `{queue,
@@ -76,7 +76,7 @@ const RENDER_JOB = {
   coverKey: "generated/2026/11/15/v_cover.png",
 };
 
-/** An export's own timeline job, named by its execution id (#1532 design 4.8). */
+/** An export's own timeline job, named by its execution id (inner#2072 design 4.8). */
 const TIMELINE_WAITER = { queue: "timeline", jobId: "50000000-0000-4000-8000-000000000001" };
 
 const SEALED = "c2VhbGVkLWtleXMtc3RhbmQtaW4";

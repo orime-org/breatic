@@ -62,7 +62,7 @@ describe("a model mini-tool", () => {
   it("hands on what the run produced, the model it ran on and who served it", async () => {
     const run = await runMiniTool({ toolId: "image.remove-bg", params: {}, ...RUN });
 
-    // The vendor-returned fact the task row is given before its outputs are stored (#1532 design 4.7).
+    // The vendor-returned fact the task row is given before its outputs are stored (inner#2072 design 4.7).
     expect(run).toEqual({
       result: { outputs: [{ url: "https://cdn/out.mp4" }], model: "bria-remove-background" },
       credits: 0,

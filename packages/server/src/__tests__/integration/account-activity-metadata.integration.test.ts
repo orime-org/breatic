@@ -53,7 +53,7 @@ async function writeMetadata(project: ActivityProject): Promise<Response> {
 }
 
 /**
- * Ask for a real cover ticket: choosing a cover is recorded here (breatic#1532
+ * Ask for a real cover ticket: choosing a cover is recorded here (inner#2072
  * design 4.6a), because its registration later runs in the worker.
  * @param project - The real caller and Project.
  * @returns The actual Hono response.

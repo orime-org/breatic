@@ -6,7 +6,7 @@
  *
  * The finish asks the ingest Worker for no media read at finish; its up_
  * instance reads the stored object afterwards and its second message fills
- * the row (#1532 design 4.6). Every other upload still reads at finish. What
+ * the row (inner#2072 design 4.6). Every other upload still reads at finish. What
  * this pins, against the real ledger and the real queue, with only the Worker
  * stood in:
  *   - which finishes ask for no read, decided off the grant (A1, A4, A5)

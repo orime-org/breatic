@@ -7,7 +7,7 @@
  * The route opened a grant and a task row and stopped; everything that moves
  * bytes happens here, in a job. The job creates an ft_ instance on the ingest
  * Worker and sleeps; the instance's `fetch_finished` message, routed by the
- * worker's pull loop, registers what landed (#1532 design 4.6). What this
+ * worker's pull loop, registers what landed (inner#2072 design 4.6). What this
  * pins is the two ends of that job — what it asks the ingest Worker for, and
  * what the node is left showing.
  *

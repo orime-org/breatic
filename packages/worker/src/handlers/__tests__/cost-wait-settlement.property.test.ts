@@ -104,7 +104,7 @@ vi.mock("@breatic/domain", async () => ({
       h.maybeCrash("updateCostWait");
       if (h.state.row.billedAt === null) h.state.row = { ...h.state.row, result };
     }),
-    // The vendor-returned fact (#1532 design 4.7), merged into the result, so a pickup after a crash bills from it.
+    // The vendor-returned fact (inner#2072 design 4.7), merged into the result, so a pickup after a crash bills from it.
     mergeResult: vi.fn(async (_taskId: string, fields: Record<string, unknown>) => {
       h.state.row = { ...h.state.row, result: { ...(h.state.row.result ?? {}), ...fields } };
     }),

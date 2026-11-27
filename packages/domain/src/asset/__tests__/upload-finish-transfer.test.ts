@@ -6,7 +6,7 @@
  * handed. A transfer has no media to read, so its run says `deferMediaRead:
  * false` without ever consulting `readsMediaAtFinish`. The up_ Workflow reads
  * `true` as "send the first message, then read media and send an
- * `upload_media` message" (#1532); a transfer's finish reads nothing (the
+ * `upload_media` message" (inner#2072); a transfer's finish reads nothing (the
  * Worker's media read answers `not_media` for its type), so no second media
  * step and no `upload_media` message runs for it. An ordinary upload
  * (`assetSource: null`) still asks `readsMediaAtFinish` exactly once.

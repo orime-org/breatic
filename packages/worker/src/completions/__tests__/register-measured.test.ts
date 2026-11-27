@@ -5,7 +5,7 @@
  * `registerMeasured` logs a refusal at the level of whose fault it is: the
  * sender's own refusal is a warning, a failure on our side an error. A cover
  * that registered for a project archived before it landed is written down at
- * info level (`upload_cover_not_landed_archived`, breatic#1532 design 4.6a):
+ * info level (`upload_cover_not_landed_archived`, inner#2072 design 4.6a):
  * the upload stands, the project keeps its old cover, and this line is the
  * only account of why.
  */

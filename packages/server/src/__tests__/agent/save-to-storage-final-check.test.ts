@@ -3,7 +3,7 @@
 
 /**
  * The Agent's save of a link checks ft_ itself when no message comes
- * (#1532 design 4.4 "最终查询", 5.7 F6 "截止前最终查询时刻", 5.10 F9;
+ * (inner#2072 design 4.4 "最终查询", 5.7 F6 "截止前最终查询时刻", 5.10 F9;
  * acceptance 4, 6).
  *
  * The turn waits on the process inbox until the final-check time

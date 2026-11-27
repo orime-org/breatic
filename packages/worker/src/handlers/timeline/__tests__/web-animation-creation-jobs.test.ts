@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * How the worker reads the creation container's job routes (#1532 design 4.8): a report, no such job (404), the feature
+ * How the worker reads the creation container's job routes (inner#2072 design 4.8): a report, no such job (404), the feature
  * being off (501), or a refusal that throws with its status; a submit the user cancelled first answers 410, read as
  * that cancel's report. The Worker is stood in for at `sendWebAnimationJobCall`.
  */

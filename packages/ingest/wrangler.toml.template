@@ -169,7 +169,7 @@ class_name = "WebReaderContainer"
 type = "durable-object"
 storage = "sqlite"
 
-# Completion messages (#1532): one outbox the worker service pulls and one
+# Completion messages (inner#2072): one outbox the worker service pulls and one
 # inbox per server process, each an instance of this class.
 [[durable_objects.bindings]]
 name = "COMPLETIONS"
@@ -179,7 +179,7 @@ class_name = "CompletionOutbox"
 type = "durable-object"
 storage = "sqlite"
 
-# The three Workflows (#1532): up_ finishes a browser upload, ft_ pulls a link,
+# The three Workflows (inner#2072): up_ finishes a browser upload, ft_ pulls a link,
 # pk_ reads a waveform. Instances are never
 # deleted during a task; each Workflow keeps finished and errored instances
 # for one day, after which the platform clears their params and step results.
@@ -420,7 +420,7 @@ class_name = "WebReaderContainer"
 type = "durable-object"
 storage = "sqlite"
 
-# Completion messages (#1532): one outbox the worker service pulls and one
+# Completion messages (inner#2072): one outbox the worker service pulls and one
 # inbox per server process, each an instance of this class.
 [[env.production.durable_objects.bindings]]
 name = "COMPLETIONS"
@@ -430,7 +430,7 @@ class_name = "CompletionOutbox"
 type = "durable-object"
 storage = "sqlite"
 
-# The three Workflows (#1532): up_ finishes a browser upload, ft_ pulls a link,
+# The three Workflows (inner#2072): up_ finishes a browser upload, ft_ pulls a link,
 # pk_ reads a waveform. Instances are never
 # deleted during a task; each Workflow keeps finished and errored instances
 # for one day, after which the platform clears their params and step results.

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The up_ instance's body (#1532 design 4.6, F2, F10).
+ * The up_ instance's body (inner#2072 design 4.6, F2, F10).
  *
  * `finish` is today's `finishUpload` turned into a function: assemble, hash,
  * sniff, turn upright, measure. Then `announce` writes the message under the

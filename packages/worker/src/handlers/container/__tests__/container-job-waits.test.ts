@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * How a container mini-tool waits once its job is accepted (#1532 design 4.3, 4.4, acceptance items 1 and 6).
+ * How a container mini-tool waits once its job is accepted (inner#2072 design 4.3, 4.4, acceptance items 1 and 6).
  *
  * The job is submitted naming its waiter, the task's own queue job (`{ queue: "tasks", jobId }`), so the Durable
  * Object's completion message wakes it. Between the submit and that message the task sleeps as a remote wait until

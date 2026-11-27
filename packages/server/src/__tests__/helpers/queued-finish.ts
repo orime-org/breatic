@@ -3,7 +3,7 @@
 
 /**
  * Running the finish the upload route queued, the way the worker and its up_
- * instance do (#1532 design 4.2, 4.6), for integration tests that drive the
+ * instance do (inner#2072 design 4.2, 4.6), for integration tests that drive the
  * route with the ingest Worker stood in by a stubbed `fetch`.
  *
  * The finish creates the up_ instance through the real client, so the stub

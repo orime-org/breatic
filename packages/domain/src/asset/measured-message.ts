@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Reading a completion message as an upload's conclusion (#1532 design 4.2),
+ * Reading a completion message as an upload's conclusion (inner#2072 design 4.2),
  * for the worker service's pull loop and final checks and an Agent turn's
  * saved link alike.
  */

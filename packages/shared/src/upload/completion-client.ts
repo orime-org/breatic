@@ -3,7 +3,7 @@
 
 /**
  * Our services' side of the ingest Worker's keyed routes for work that ends
- * in a completion message (#1532 design 4.1, 4.6, 4.8): creating, reading
+ * in a completion message (inner#2072 design 4.1, 4.6, 4.8): creating, reading
  * and terminating Workflows instances, pulling and acknowledging
  * messages, and the Agent's page and media read requests. Every call carries
  * the shared secret; none waits for the work itself.

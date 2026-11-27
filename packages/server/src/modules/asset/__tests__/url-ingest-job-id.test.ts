@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A url-ingest job has a fixed id (breatic#1532 design 4.2): the storage key,
+ * A url-ingest job has a fixed id (inner#2072 design 4.2): the storage key,
  * as the upload-finish job already has. A second add for the same link task
  * then takes no second job, so one address is never fetched twice.
  */

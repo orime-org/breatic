@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * How an Agent turn waits for work it started on the ingest Worker (#1532
+ * How an Agent turn waits for work it started on the ingest Worker (inner#2072
  * design 4.4, 5.7 F6, 5.9 F8): a page or media read request, or a saved
  * link's ft_ instance. The turn waits on its process inbox for the work's
  * message; with none by the final check (`nextCheckAt`), it reads the work

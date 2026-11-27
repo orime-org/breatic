@@ -3,7 +3,7 @@
 
 /**
  * An oversized segment is split and the job runs again on the stopped
- * message (#1532 design 4.5 "长媒体超大分段", 5.12 F11; acceptance 13, 14).
+ * message (inner#2072 design 4.5 "长媒体超大分段", 5.12 F11; acceptance 13, 14).
  *
  * A split plan sent while the job is running moves the long-media object to
  * `planning` and stops its container; the container stopping writes a

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The completion-message contract (#1532 design 4.1, 4.2).
+ * The completion-message contract (inner#2072 design 4.1, 4.2).
  *
  * The ingest Worker writes these bodies into a `CompletionOutbox` Durable
  * Object; the worker service's pull loop and each server process's inbox loop

@@ -25,7 +25,7 @@ cost_wait_delay_ms: 30000
 cost_wait_attempts: 6
 
 # A task waiting on work the ingest Worker runs sleeps until this long before
-# its deadline, then reads the work's state once (#1532); a completion message
+# its deadline, then reads the work's state once (inner#2072); a completion message
 # wakes it earlier. Still running at that check, it rechecks every
 # poll_interval (config/worker.yaml) until the deadline.
 final_check_lead_ms: 300000

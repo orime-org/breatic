@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The pull loop and a "peaks ready" message (breatic#1532 design 4.2 direct
+ * The pull loop and a "peaks ready" message (inner#2072 design 4.2 direct
  * registration, item 16).
  *
  * A pk_ instance writes it, with no waiter, once an audio object's waveform

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The runtime figures breatic#1532 adds (design 4.4): how the completion pull
+ * The runtime figures inner#2072 adds (design 4.4): how the completion pull
  * loops pull and back off and how long completion messages and request
  * records are kept, in `config/worker.yaml`; the final-check lead in
  * `config/node-tasks.yaml`.

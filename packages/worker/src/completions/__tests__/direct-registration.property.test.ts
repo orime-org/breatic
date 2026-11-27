@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Registration exactly once through the pull loop's router (breatic#1532
+ * Registration exactly once through the pull loop's router (inner#2072
  * design 1 items 7 and 12, F1, F5).
  *
  * The outbox redelivers a message until it is acknowledged: a retried one at

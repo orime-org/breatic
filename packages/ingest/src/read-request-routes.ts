@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The keyed routes of an Agent's read requests (#1532 design 4.5, 4.8). A
+ * The keyed routes of an Agent's read requests (inner#2072 design 4.5, 4.8). A
  * server process starts a read under the turn's request id with its inbox as
  * the waiter, waits for the completion message, then reads the result by the
  * same id; a stopped turn cancels it.

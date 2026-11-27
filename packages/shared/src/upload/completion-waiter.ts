@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Who a completion message is for (#1532 design 4.1): a queue job, or a wait
+ * Who a completion message is for (inner#2072 design 4.1): a queue job, or a wait
  * inside one server process. Every job submitted to the ingest Worker names
  * one, and its source carries it back on the message. Kept apart from the
  * message schema so the job request schemas, which the `space-content` entry

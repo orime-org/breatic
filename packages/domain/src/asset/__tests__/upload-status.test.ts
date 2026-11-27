@@ -3,7 +3,7 @@
 
 /**
  * A cover that registered but did not land because its project was archived
- * (#1532 design 4.6a, F13).
+ * (inner#2072 design 4.6a, F13).
  *
  * `landCover` writes nothing on an archived project and leaves
  * `cover_pending_key` on the upload's key. The status query reads that: a

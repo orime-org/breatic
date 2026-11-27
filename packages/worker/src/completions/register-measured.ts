@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The worker service's wrapper around `settleMeasuredUpload` (#1532 design
+ * The worker service's wrapper around `settleMeasuredUpload` (inner#2072 design
  * 4.2): every upload and link conclusion registered here (by the pull loop,
  * or by an upload-finish or url-ingest task's final check) leaves the same
  * logs the synchronous finish did.

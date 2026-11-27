@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * `HealthServerOptions.info()` (breatic#1532 design 4.2): an optional report
+ * `HealthServerOptions.info()` (inner#2072 design 4.2): an optional report
  * placed as-is in the `/healthz` body, used for the completion pull loop's
  * last success and last error. It only shows; the status code still follows
  * the checks alone.

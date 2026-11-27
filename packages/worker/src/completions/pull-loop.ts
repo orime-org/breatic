@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The worker service's completion pull loop (#1532 design 4.2, state table
+ * The worker service's completion pull loop (inner#2072 design 4.2, state table
  * F5): one per worker process, pulling the shared outbox of the ingest
  * Worker. It is not a queue job and holds no queue slot; processes do not
  * process one message twice because a leased message stays out of other

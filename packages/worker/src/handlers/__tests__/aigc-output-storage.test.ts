@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A model run's outputs after the vendor answered done (#1532 design 4.7, F3, F7, F9; acceptance items 5, 7, 12).
+ * A model run's outputs after the vendor answered done (inner#2072 design 4.7, F3, F7, F9; acceptance items 5, 7, 12).
  *
  * The run itself stays in the worker: `runModelTask` is the boundary here and answers what provider would. Once it
  * answers done, the dispatcher writes the vendor-returned fact (`result.runDone`) and clears the send mark, opens one

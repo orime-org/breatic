@@ -754,7 +754,7 @@ export async function duplicateProject(
 export { studios };
 
 /**
- * Make an upload the cover a live project waits for (breatic#1532 design
+ * Make an upload the cover a live project waits for (inner#2072 design
  * 4.6a); a later ticket overwrites an earlier one.
  * @param id - Project UUID.
  * @param storageKey - The upload's key.

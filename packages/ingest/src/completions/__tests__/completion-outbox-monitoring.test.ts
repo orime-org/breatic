@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A Durable Object reports through Sentry (#1532).
+ * A Durable Object reports through Sentry (inner#2072).
  *
  * A Durable Object's methods and alarm run outside the fetch handler that
  * `Sentry.withSentry` wraps, so `noteFailure` inside one finds no Sentry

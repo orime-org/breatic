@@ -39,7 +39,7 @@ export interface SceneLookTarget {
 }
 
 /**
- * Where an upload's result lands once it registers (breatic#1532 design 4.6a):
+ * Where an upload's result lands once it registers (inner#2072 design 4.6a):
  * a cover or an avatar is pointed at by its project or studio, written in the
  * registering transaction. Every other upload lands nowhere beyond its row.
  */

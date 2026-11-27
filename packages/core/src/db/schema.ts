@@ -232,7 +232,7 @@ export const studios = pgTable(
     // same pointer model as `name`. Set via UI upload (#1809); Google OAuth
     // never imports it.
     avatarUrl: text("avatar_url"),
-    // Storage key of the avatar upload this studio waits for (0139, #1532):
+    // Storage key of the avatar upload this studio waits for (0139, inner#2072):
     // its registration points `avatar_url` at it only while this still names it.
     avatarPendingKey: text("avatar_pending_key"),
     // Self-description shown on the studio's front door (nullable = unset).
@@ -279,7 +279,7 @@ export const projects = pgTable(
     name: varchar("name", { length: PROJECT_NAME_MAX_CHARS }).notNull(),
     description: text("description"),
     thumbnailUrl: text("thumbnail_url"),
-    // Storage key of the cover upload this project waits for (0139, #1532):
+    // Storage key of the cover upload this project waits for (0139, inner#2072):
     // its registration points `thumbnail_url` at it only while this still names it.
     coverPendingKey: text("cover_pending_key"),
     // URL slug for /project/{slug}-{uuid}. Format-validated app-side, NOT
@@ -3153,7 +3153,7 @@ export const uploadGrants = pgTable(
      */
     analyticsConsent: jsonb("analytics_consent").$type<ConsentSnapshot>(),
     /**
-     * Where the upload's result lands once it registers (0139, #1532 design
+     * Where the upload's result lands once it registers (0139, inner#2072 design
      * 4.6a): a project's cover or a studio's avatar.
      * Null for every other upload. Its shape is the upload-grant repo's.
      */

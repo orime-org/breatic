@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A mini-tool's audio output gets its waveform (#1532 design 4.5 mini-tool
+ * A mini-tool's audio output gets its waveform (inner#2072 design 4.5 mini-tool
  * row, 4.6 pk_ row, acceptance 16).
  *
  * When the container writes an output through `r2.local`, the class's

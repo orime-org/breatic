@@ -103,7 +103,7 @@ const COMPLETED = {
 
 /**
  * What the status query hands a cover that registered but never landed,
- * because its Project was archived first (#1532 design 4.6a).
+ * because its Project was archived first (inner#2072 design 4.6a).
  */
 const COMPLETED_NOT_APPLIED = { ...COMPLETED, notApplied: 'project_archived' as const };
 
@@ -249,7 +249,7 @@ describe('runMediaUpload — ask for a ticket, send the bytes, hand back the out
     });
   });
 
-  // #1532 design 4.6a: the cover registered, but its Project was archived
+  // inner#2072 design 4.6a: the cover registered, but its Project was archived
   // before it landed, so the dialog must not report a changed cover.
   it('fails a cover the server registered but did not apply because its Project was archived', async () => {
     const deps = makeUploadDeps({
@@ -617,7 +617,7 @@ describe('uploadMedia — the pipeline wired to the real network, as a promise',
   });
 });
 
-describe('uploadMedia — a cover its archived Project never took (#1532 design 4.6a)', () => {
+describe('uploadMedia — a cover its archived Project never took (inner#2072 design 4.6a)', () => {
   const file = new File(['x'], 'picture.jpg', { type: 'image/jpeg' });
 
   it('rejects with the projectArchived reason', async () => {

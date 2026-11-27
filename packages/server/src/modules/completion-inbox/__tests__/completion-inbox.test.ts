@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The server process's completion inbox (#1532 design 4.1, 4.2 "server 收件箱",
+ * The server process's completion inbox (inner#2072 design 4.1, 4.2 "server 收件箱",
  * 5.6 F5, 5.7 F6).
  *
  * Every server process pulls its own `CompletionOutbox` named

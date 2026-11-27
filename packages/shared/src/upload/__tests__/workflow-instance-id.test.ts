@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Workflows instance ids (#1532 design 4.6, 4.8).
+ * Workflows instance ids (inner#2072 design 4.6, 4.8).
  *
  * An instance id is derived from its storage key and never stored:
  * `up_`/`ft_`/`pk_` followed by the first 40 hex characters of the key's

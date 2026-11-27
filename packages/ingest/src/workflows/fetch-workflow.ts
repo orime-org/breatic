@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The ft_ instance: pulling a link into storage (#1532 design 4.6, F10).
+ * The ft_ instance: pulling a link into storage (inner#2072 design 4.6, F10).
  *
  * Our url-ingest task (a canvas paste) or a server process (an Agent saving a
  * link) creates it through `POST /workflows/ft`. It pulls the link into a

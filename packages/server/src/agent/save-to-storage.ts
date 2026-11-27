@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The agent's save, as one turn runs it (inner#1315; #1532 design 4.6).
+ * The agent's save, as one turn runs it (inner#1315; inner#2072 design 4.6).
  *
  * The same gates the canvas paste of a link goes through, in its order --
  * rate, access, storage -- and then the pull: an ft_ instance on the ingest

@@ -12,7 +12,7 @@
  * (inner#1953): a submit's keys are opened here and handed to the job object beside the job, never inside it. The
  * worker reads 501 as a terminal answer, while every other endpoint keeps working. 503 keeps its meaning: the container
  * could not start this time.
- * A job names the waiter its completion messages wake (#1532 design 4.8).
+ * A job names the waiter its completion messages wake (inner#2072 design 4.8).
  *
  * The pool has no container runtime, so the namespace here is a stand-in that records what the route asked of the
  * job object; the object's own behaviour is specified in `web-animation-transition.node.test.ts`.

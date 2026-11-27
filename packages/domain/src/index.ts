@@ -342,7 +342,7 @@ export { nextCheckAt, type CompletionWait, type CompletionWaits } from "@domain/
 
 // The project and studio tables and the rows a project's lifecycle writes with
 // them, written by server and, for a cover or an avatar landing, by worker
-// (breatic#1532 design 4.6a).
+// (inner#2072 design 4.6a).
 export * as projectRepo from "@domain/project/project.repo.js";
 export * as studioRepo from "@domain/studio/studio.repo.js";
 export * as lifecycleOutboxRepo from "@domain/project/lifecycle-outbox.repo.js";

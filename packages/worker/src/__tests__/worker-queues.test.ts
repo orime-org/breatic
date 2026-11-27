@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The queues the worker process runs after breatic#1532 (design 4.11).
+ * The queues the worker process runs after inner#2072 (design 4.11).
  *
  * The media-read and audio-peaks queues are gone (an up_ instance reads media
  * numbers and a pk_ instance reads peaks), and so is the long-media dispatch

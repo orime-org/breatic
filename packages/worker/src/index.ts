@@ -215,7 +215,7 @@ export function startWorker(): void {
   // would leave the queue it meant at the default.
   assertKnownQueues(WORKER_QUEUES);
 
-  // Schedulers of queues no longer run, removed once (#1532 design 4.11).
+  // Schedulers of queues no longer run, removed once (inner#2072 design 4.11).
   void removeRetiredSchedulers().catch((err: unknown) => {
     logger.error({ err }, "retired_scheduler_remove_failed");
   });
@@ -337,7 +337,7 @@ export function startWorker(): void {
     settleWhenStalled(job);
   });
 
-  // Finishing a browser upload (inner#1367 §4.2a, #1532 design 4.6). A pickup
+  // Finishing a browser upload (inner#1367 §4.2a, inner#2072 design 4.6). A pickup
   // creates or reads the up_ instance under the key and sleeps, so a pickup
   // that runs again meets the same instance.
   const uploadFinish = createWorker<UploadFinishJob>(UPLOAD_FINISH_QUEUE, runUploadFinish);
@@ -473,7 +473,7 @@ export function startWorker(): void {
     "BullMQ workers started",
   );
 
-  // The ingest Worker's completion messages (#1532 design 4.2): one loop per
+  // The ingest Worker's completion messages (inner#2072 design 4.2): one loop per
   // process, outside the queues. A message wakes the queue job its waiter
   // names, or registers an upload or a pulled link.
   const wakeable: Record<string, ReturnType<typeof createQueue>> = { tasks: tasksQueue, [TIMELINE_QUEUE]: timelineQueue };

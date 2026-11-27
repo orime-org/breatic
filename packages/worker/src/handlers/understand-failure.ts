@@ -124,7 +124,7 @@ export function settlesNow(err: unknown, reading: boolean): boolean {
   // same answer.
   if (err instanceof MediaRunFailed) return true;
   // An account's key failed, or its row is gone (inner#1953): our key is never tried instead. A reading or a
-  // transcription settles now whatever the failure, relying only on the transport's own sends (#1532 design 4.13);
+  // transcription settles now whatever the failure, relying only on the transport's own sends (inner#2072 design 4.13);
   // a model run settles a lasting failure and leaves a passing one (a 429, the upstream unreachable or a 5xx) to
   // another attempt (inner#2177).
   const keyFailure = accountKeyFailureIn(err);

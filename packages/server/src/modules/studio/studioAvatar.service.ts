@@ -5,7 +5,7 @@
  * Studio avatar: clearing it.
  *
  * The picture is an ordinary asset, uploaded the way every asset is, and the
- * backend points the studio at it once the upload registers (breatic#1532
+ * backend points the studio at it once the upload registers (inner#2072
  * design 4.6a); removing it is the one step taken here.
  */
 

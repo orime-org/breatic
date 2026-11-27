@@ -139,7 +139,7 @@ export function webAnimationEndsAt(deadlineAt: number, callTimeoutMs: number): n
 }
 
 /**
- * How long past a Timeline execution's deadline the running-task count still holds it (inner#1968; #1532 design 4.8):
+ * How long past a Timeline execution's deadline the running-task count still holds it (inner#1968; inner#2072 design 4.8):
  * a creation job's drain of its model calls plus the report grace, the same end its task waits for
  * (`webAnimationEndsAt` with the configured call limit). Every kind is held that long, an export included.
  * @returns The grace in milliseconds.

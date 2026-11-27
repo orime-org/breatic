@@ -3,7 +3,7 @@
 
 /**
  * One Agent read request held by a MediaContainer or a WebReader object
- * (#1532 design 4.5, state table F8). An Agent turn starts a read under its
+ * (inner#2072 design 4.5, state table F8). An Agent turn starts a read under its
  * own request id and waits for a completion message; the object keeps one
  * record per request, writes a message when it ends, keeps its result for the
  * turn to read, and deletes it once that retention ends.

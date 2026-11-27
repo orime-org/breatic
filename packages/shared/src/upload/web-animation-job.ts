@@ -103,7 +103,7 @@ export const webAnimationJobRequestSchema = z.object({
     durationFrames: positiveInteger,
     fontSetVersion: positiveInteger,
   }).optional(),
-  /** The queue job its completion messages wake (#1532). */
+  /** The queue job its completion messages wake (inner#2072). */
   waiter: completionWaiterSchema,
   /** How long the ingest Worker keeps its messages unacknowledged. */
   retentionMs: positiveInteger.optional(),
@@ -131,7 +131,7 @@ export const webAnimationRenderJobRequestSchema = z.object({
   quality: z.string().min(1).max(32),
   videoKey: outputKey,
   coverKey: outputKey,
-  /** The export's own queue job, which its completion messages wake (#1532 design 4.8). */
+  /** The export's own queue job, which its completion messages wake (inner#2072 design 4.8). */
   waiter: completionWaiterSchema,
   /** How long the ingest Worker keeps its messages unacknowledged. */
   retentionMs: positiveInteger.optional(),

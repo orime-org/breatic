@@ -42,7 +42,7 @@ import type { CompletionOutbox } from "@ingest/completions/completion-outbox.js"
 export interface MediaEnv {
   BUCKET: R2Bucket;
   MEDIA: DurableObjectNamespace<MediaContainer>;
-  /** Where an Agent read request's completion message goes (#1532). */
+  /** Where an Agent read request's completion message goes (inner#2072). */
   COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
 }
 

@@ -3,7 +3,7 @@
 
 /**
  * Agent long-media understanding waits on the server process inbox instead of
- * a one-second loop (#1532 design 4.2 "server 收件箱", 4.5, 5.7 F6;
+ * a one-second loop (inner#2072 design 4.2 "server 收件箱", 4.5, 5.7 F6;
  * acceptance 13, 14).
  *
  * The turn's tool context carries `completionWaits` (the process inbox). The

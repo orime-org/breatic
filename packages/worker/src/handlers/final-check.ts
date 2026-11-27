@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * When a task waiting on remote work wakes on its own (#1532 design 4.4). A
+ * When a task waiting on remote work wakes on its own (inner#2072 design 4.4). A
  * completion message wakes it earlier; without one it sleeps until the final
  * check before its deadline (`nextCheckAt`), then rechecks every
  * `poll_interval` until the deadline.

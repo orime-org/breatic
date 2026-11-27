@@ -159,7 +159,7 @@ describe("explicit user admission dependency wiring", () => {
   });
 });
 
-// breatic#1532 design 4.6a, F13: the ticket of a cover or an avatar makes its
+// inner#2072 design 4.6a, F13: the ticket of a cover or an avatar makes its
 // upload the one the target waits for, in the transaction that opens the
 // grant; the cover's account activity is recorded there too, because the
 // later registration runs in the worker and records none.

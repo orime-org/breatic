@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The outbox cleans itself (#1532 design 4.1 "保留", 4.4 last paragraph, F1
+ * The outbox cleans itself (inner#2072 design 4.1 "保留", 4.4 last paragraph, F1
  * "保留到期" column).
  *
  * A message stays until it is acknowledged; `completion_retention_ms` only

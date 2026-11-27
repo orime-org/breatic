@@ -183,7 +183,7 @@ const STARTED = "startAndWaitForPorts";
 
 /**
  * The object state a reader is constructed with: its id, and the storage and
- * input gate its request store (#1532 design 4.5) reads at construction.
+ * input gate its request store (inner#2072 design 4.5) reads at construction.
  * Storage is an in-memory map; nothing it holds is asserted here.
  * @returns The stand-in state.
  */

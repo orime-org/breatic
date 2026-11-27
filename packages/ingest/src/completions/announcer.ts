@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A source's announcement state (#1532 design 4.1 dedupe key, 4.5, state
+ * A source's announcement state (inner#2072 design 4.1 dedupe key, 4.5, state
  * table F2): whether the latest state change of a Durable Object (or of one
  * request it runs) still has to be written into the completion outbox.
  *

@@ -54,7 +54,7 @@ export interface AdvanceLongMediaSegmentationInput {
   deadlineAt: number;
   maxSourceBytes: number;
   /**
-   * Who the job's completion messages wake (#1532 design 4.2): the canvas
+   * Who the job's completion messages wake (inner#2072 design 4.2): the canvas
    * task's queue job, or the Agent turn's inbox. Sent beside the digested
    * request, so a resubmit under a new waiter replays the same job.
    */
@@ -199,7 +199,7 @@ export async function advanceLongMediaSegmentation(
   }
   const oversize = segments.filter((segment) => segment.status === "oversize");
   let manifestRevision = 1 + (segments.length - planned.length) / 2;
-  // A split while the container runs stops it first (#1532 design 4.5); the
+  // A split while the container runs stops it first (inner#2072 design 4.5); the
   // stopped message wakes this caller, whose next round posts /run.
   let containerStopping = false;
   for (const parent of oversize) {

@@ -6,7 +6,7 @@
  *
  * The picture goes the way every asset goes: a studio-scoped ticket, the
  * ingest Worker, a ledger row. The ticket carries what the upload is for, and
- * registration points the studio at that row (breatic#1532). Nothing below a
+ * registration points the studio at that row (inner#2072). Nothing below a
  * real browser proves the bytes really reach the bucket and come back under
  * the public base.
  *

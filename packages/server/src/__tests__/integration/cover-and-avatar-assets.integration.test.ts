@@ -7,7 +7,7 @@
  * Both pictures travel the ordinary asset upload: a ticket, the ingest
  * Worker, a ledger row. The ticket is where the permission lives, and the
  * backend points the project or the studio at the row once the upload
- * registers (breatic#1532 design 4.6a, F13); the page makes no second call.
+ * registers (inner#2072 design 4.6a, F13); the page makes no second call.
  * What this pins:
  *   - a studio-scoped ticket (an avatar has no project) is issued to the
  *     studio's admin only, and lands in that studio
@@ -409,7 +409,7 @@ function measured(sha256 = crypto.randomBytes(32).toString("hex")): Record<strin
   return { sha256, sizeBytes: 4096, contentType: "image/jpeg" };
 }
 
-// breatic#1532 design 4.6a, F13: the backend points the project at its cover
+// inner#2072 design 4.6a, F13: the backend points the project at its cover
 // once the upload registers; the page no longer makes a second call.
 describe("a cover lands on its project", () => {
   it("makes the upload the one the project waits for, and points the project at it once it registers", async () => {

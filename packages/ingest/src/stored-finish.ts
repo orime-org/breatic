@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Finishing stored bytes (#1532 design 4.6): assemble the multipart upload,
+ * Finishing stored bytes (inner#2072 design 4.6): assemble the multipart upload,
  * hash what landed, read its type off the bytes, turn a tagged picture
  * upright, and measure it. The up_ instance's `finish` step and the ft_
  * instance's `finish` step both end here, so what the ledger records is
@@ -738,7 +738,7 @@ export async function settleAgentPicture(
 }
 
 /**
- * An Agent read of one stored object (#1532 design 4.5): its numbers, and the
+ * An Agent read of one stored object (inner#2072 design 4.5): its numbers, and the
  * static JPEG a picture request asks for, created once and never overwritten.
  * It runs inside the object's MediaContainer, through the object itself.
  * @param env - The bucket.

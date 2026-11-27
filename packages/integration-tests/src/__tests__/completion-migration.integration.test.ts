@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The #1532 hand-written migration (design 4.11 "长媒体唤醒机制删除" and
+ * The inner#2072 hand-written migration (design 4.11 "长媒体唤醒机制删除" and
  * "本改动删除（我们的服务）"; acceptance 13b, verification row 13b).
  *
  * `media_understanding_operations` loses its wake columns
@@ -46,7 +46,7 @@ async function presentColumns(table: string, names: readonly string[]): Promise<
   return rows.map((row) => String(row.column_name)).sort();
 }
 
-describe("the #1532 migration on media_understanding_operations", () => {
+describe("the inner#2072 migration on media_understanding_operations", () => {
   it("drops the three wake columns and the three unread delivery columns", async () => {
     expect(await presentColumns("media_understanding_operations", DROPPED_OPERATION_COLUMNS)).toEqual([]);
   });

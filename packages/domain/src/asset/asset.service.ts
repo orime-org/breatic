@@ -237,7 +237,7 @@ export function mediaLimits(): MediaLimits {
   };
 }
 
-/** What an ingest Workflow instance is handed besides its deadline (#1532 design 4.6). */
+/** What an ingest Workflow instance is handed besides its deadline (inner#2072 design 4.6). */
 export type InstanceRun = Omit<IngestRun, "deadlineAt"> & { retentionMs: number; budgetMs: number };
 
 /**

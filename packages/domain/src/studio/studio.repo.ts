@@ -545,7 +545,7 @@ export async function lockPersonalForGrant(userId: string, tx: DbTx): Promise<St
 }
 
 /**
- * Make an upload the avatar a studio waits for (breatic#1532 design 4.6a); a
+ * Make an upload the avatar a studio waits for (inner#2072 design 4.6a); a
  * later ticket overwrites an earlier one.
  * @param id - Studio UUID.
  * @param storageKey - The upload's key.

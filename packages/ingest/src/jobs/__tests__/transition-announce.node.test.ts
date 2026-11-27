@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The mini-tool job writes a completion message when it ends (#1532 design 4.5,
+ * The mini-tool job writes a completion message when it ends (inner#2072 design 4.5,
  * acceptance 1): `apply()` entering `done` or `failed`, the container stopping
  * on its own and the deadline each carry one more effect, `announce`. A start
  * the container refused writes none: the worker service already had the 503.

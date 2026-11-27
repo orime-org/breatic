@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The up_ instance: finishing a browser upload (#1532 design 4.6, F10).
+ * The up_ instance: finishing a browser upload (inner#2072 design 4.6, F10).
  *
  * Our upload-finish task creates it through `POST /uploads/{uploadId}/complete`
  * and sleeps; the instance assembles, hashes and measures the object, and

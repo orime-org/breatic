@@ -175,7 +175,7 @@ describe("a completion whose cost is still being looked up", () => {
   });
 });
 
-// #1532 design F7: the vendor-returned fact and the output grants are merged into the result, each keeping the rest.
+// inner#2072 design F7: the vendor-returned fact and the output grants are merged into the result, each keeping the rest.
 describe("a model run's vendor-returned fact and output grants", () => {
   it("merges each into the result, keeping every field already there", async () => {
     const { taskId } = await seedTask();

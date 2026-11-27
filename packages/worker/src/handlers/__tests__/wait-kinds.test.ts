@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Waiting on remote work and the final check (breatic#1532 design 4.4).
+ * Waiting on remote work and the final check (inner#2072 design 4.4).
  *
  * Waiting on remote work (a container, an instance, a read request) sleeps
  * until the path's final check, `final_check_lead_ms` before its deadline,

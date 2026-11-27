@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The server process's completion inbox (#1532 design 4.2, 5.6, 5.7). Every
+ * The server process's completion inbox (inner#2072 design 4.2, 5.6, 5.7). Every
  * server process pulls its own outbox on the ingest Worker, named after a
  * fresh uuid at start-up. An Agent turn registers a wait under a key, names
  * `{inbox, key}` as the waiter on what it starts, and receives every message

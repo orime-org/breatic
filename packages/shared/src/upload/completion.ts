@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Completion messages (#1532 design 4.1, 4.2): what the ingest Worker's
+ * Completion messages (inner#2072 design 4.1, 4.2): what the ingest Worker's
  * sources write into a `CompletionOutbox` Durable Object when their work
  * changes state, and what our services pull back. The writer (the Worker) and
  * the readers (the worker service's pull loop, each server process's inbox)

@@ -8,7 +8,7 @@
  * resolution, and reading one at finish meant waiting on a media container's
  * cold start. So those two are finished without a read; their up_ instance
  * reads the stored object after its first message and writes a second one
- * carrying the numbers, which registration fills onto the row (#1532). Every
+ * carrying the numbers, which registration fills onto the row (inner#2072). Every
  * other upload still reads at finish.
  *
  * What a row's numbers are for is the next upload of the same bytes: a dedup

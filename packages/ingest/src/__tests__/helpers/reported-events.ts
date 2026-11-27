@@ -109,7 +109,7 @@ export type Pulled = FinishOutcome | Extract<PullOutcome, { ok: false }>;
 
 /**
  * Pull the source into a fresh key and finish what landed, as the ft_
- * instance's `fetch` and `finish` steps do (#1532 design 4.6), inside the
+ * instance's `fetch` and `finish` steps do (inner#2072 design 4.6), inside the
  * Sentry scope the Worker's fetch handler opens under the monitoring settings.
  * `/fetch` is gone; the scope is what lets a failure the two functions note be
  * reported, so what is asserted is which failures are reported and which are

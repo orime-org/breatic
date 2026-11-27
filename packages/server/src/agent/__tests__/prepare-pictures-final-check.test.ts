@@ -3,7 +3,7 @@
 
 /**
  * Agent picture reads check the read themselves when no message comes
- * (#1532 design 4.4 "最终查询", 4.5 MediaContainer table, 5.7 F6, 5.9 F8;
+ * (inner#2072 design 4.4 "最终查询", 4.5 MediaContainer table, 5.7 F6, 5.9 F8;
  * acceptance 6, 16).
  *
  * `readPicture` waits on the process inbox until the read's `deadlineAt -

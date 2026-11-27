@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The long-media dispatch sweep is retired with #1532 (design 4.11, acceptance item 13b): the long-media Durable
+ * The long-media dispatch sweep is retired with inner#2072 (design 4.11, acceptance item 13b): the long-media Durable
  * Object writes completion messages, so nothing sweeps for due dispatches any more. A job scheduler lives in Redis
  * beyond the code that made it, so the worker removes the old one once on startup, as core removes the ads sweep
  * (`unscheduleAdsUploadSweep`), and never schedules it again.

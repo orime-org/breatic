@@ -554,7 +554,7 @@ describe("G waiting for a free slot", () => {
 
   // The Durable Object stops a creation job at its deadline and drains its model calls for at most twice the job's
   // call limit, and the last report may land the report grace after that: the execution runs, and holds its slot,
-  // until then (#1532 design 4.8, running slots).
+  // until then (inner#2072 design 4.8, running slots).
   it("G-12a a running and a cancelling Timeline execution hold their slots until twice the call limit and the report grace past their deadline", async () => {
     const { call_timeout_ms: callTimeoutMs, report_grace_ms: graceMs } = getTimelineConfig().web_animation;
     const grace = 2 * callTimeoutMs + graceMs;

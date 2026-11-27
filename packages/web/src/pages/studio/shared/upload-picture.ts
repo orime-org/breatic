@@ -8,7 +8,7 @@
  * It is the same pipeline every asset takes (hash → ticket → the ingest
  * Worker, or nothing at all on a dedup hit), so the picture counts toward
  * storage and dedups like anything else. The backend points the project or the
- * studio at the picture when the upload registers (#1532 design 4.6a), so the
+ * studio at the picture when the upload registers (inner#2072 design 4.6a), so the
  * caller has nothing further to call.
  */
 

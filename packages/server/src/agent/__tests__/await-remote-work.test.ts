@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * When an Agent turn checks remote work itself (#1532 design 4.4, acceptance 16).
+ * When an Agent turn checks remote work itself (inner#2072 design 4.4, acceptance 16).
  *
  * The turn waits on its inbox for the work's message and checks the work
  * once at the final check, `lead` before the deadline, then every

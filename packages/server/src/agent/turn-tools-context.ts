@@ -52,7 +52,7 @@ type UsageRecorder = Parameters<typeof usageContextFor>[1];
  * @param turn.records - The user's records this turn may read (inner#1469).
  * @param turn.memory - The user's memory this turn may write and read (#1363).
  * @param turn.readPages - How this turn's page reads are rate limited and sent (inner#1664).
- * @param turn.completionWaits - The process inbox a long-media job's messages wake this turn through (#1532).
+ * @param turn.completionWaits - The process inbox a long-media job's messages wake this turn through (inner#2072).
  * @returns The context, by tool name.
  * @throws {never} Never.
  */

@@ -1,4 +1,4 @@
--- #1532: a long-media job's completion messages wake its task, so the
+-- inner#2072: a long-media job's completion messages wake its task, so the
 -- operation row no longer carries its own wake schedule, and the delivery
 -- columns nothing reads go with it. Dropping a column drops every
 -- constraint that names it, so the input-revision check is rebuilt on the

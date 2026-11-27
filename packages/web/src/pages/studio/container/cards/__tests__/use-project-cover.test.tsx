@@ -114,7 +114,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-// breatic#1532 design 4.6a, F13: the backend points the project at its cover
+// inner#2072 design 4.6a, F13: the backend points the project at its cover
 // in the transaction that registers the upload, so the page only uploads and
 // then reads the project again. `setCover` stays mocked here only to prove it
 // is never called.

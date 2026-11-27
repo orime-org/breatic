@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * How a Durable Object writes its completion messages (#1532 design 4.5,
+ * How a Durable Object writes its completion messages (inner#2072 design 4.5,
  * state table F2). A state change is stored with its write sequence and its
  * message body under one storage key, apart from the object's record, before
  * the write is tried; a write that fails stays due and the object schedules a

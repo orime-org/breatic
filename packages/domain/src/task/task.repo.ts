@@ -199,7 +199,7 @@ export async function createTask(data: {
  * @param options.creditsUsed - Credits consumed by the task.
  * @param options.durationMs - Wall-clock duration of the task in milliseconds.
  * @param options.settles - Whether this failure is the last word on the task: `result.settledAt` is merged into the
- *   result it already holds in the same write (#1532 design 4.7), which the worker's re-entry guard reads.
+ *   result it already holds in the same write (inner#2072 design 4.7), which the worker's re-entry guard reads.
  * @returns True when the row was written; false for a task waiting on its cost, which no status write touches.
  */
 export async function updateTaskStatus(
@@ -431,7 +431,7 @@ export async function updateCostWait(id: string, result: Record<string, unknown>
 
 /**
  * Merge fields into a task's result, keeping every field it already holds: a model run's vendor-returned fact and
- * its output grants (#1532 design F7).
+ * its output grants (inner#2072 design F7).
  * @param id - The task.
  * @param fields - The fields to set.
  * @returns True when the row was written.

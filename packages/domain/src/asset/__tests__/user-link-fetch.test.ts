@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The Agent's save of a link, as domain starts and stops it (#1532 design 4.6
+ * The Agent's save of a link, as domain starts and stops it (inner#2072 design 4.6
  * ft_, 4.8 "带密钥路由", 5.7 F6 "用户停止" and "截止"; acceptance 4).
  *
  * `startUserLinkFetch` opens the link's grant the way the in-request transfer

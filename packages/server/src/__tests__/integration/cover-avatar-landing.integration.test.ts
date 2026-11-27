@@ -3,7 +3,7 @@
 
 /**
  * A cover or an avatar ends where the user's last choice says, whatever order
- * the uploads finish in (breatic#1532 design 4.6a, state table F13, section 6
+ * the uploads finish in (inner#2072 design 4.6a, state table F13, section 6
  * row 3c).
  *
  * The target holds two columns: the pointer (`thumbnail_url`, `avatar_url`)

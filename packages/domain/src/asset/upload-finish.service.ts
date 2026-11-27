@@ -52,7 +52,7 @@ export interface UploadFinishJob {
 export type UploadFinishRun = InstanceRun & { deferMediaRead: boolean };
 
 /**
- * What the up_ instance of one upload is handed (#1532 design 4.6): the run
+ * What the up_ instance of one upload is handed (inner#2072 design 4.6): the run
  * every instance names, and whether the media read waits for a second
  * message.
  * @param storageKey - The object's key.
@@ -131,7 +131,7 @@ async function finishTransfer(
   return { outcome: { status: completed ? "transferred" : "stale" } };
 }
 
-/** What one completion message says about an upload or a pulled link (#1532 design 4.2). */
+/** What one completion message says about an upload or a pulled link (inner#2072 design 4.2). */
 export interface MeasuredUpload {
   storageKey: string;
   /** `done` with the Worker's report; `refused` or `failed` with the reason. */
@@ -149,7 +149,7 @@ export interface MeasuredUpload {
 
 /**
  * Register what the ingest Worker measured, or void the grant for why it did
- * not (#1532 design 4.2). Every completion message of an upload or a pulled
+ * not (inner#2072 design 4.2). Every completion message of an upload or a pulled
  * link ends here, from the worker service's pull loop, the upload-finish and
  * url-ingest tasks' final checks, and an Agent turn's saved link: registering
  * is idempotent by storage key, so a message delivered twice, or read again

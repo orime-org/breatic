@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A long-media job is submitted with its waiter (#1532 design 4.2, 4.5, acceptance items 13 and 13b).
+ * A long-media job is submitted with its waiter (inner#2072 design 4.2, 4.5, acceptance items 13 and 13b).
  *
  * The waiter, `{ queue, jobId }` for a canvas task or `{ inbox, key }` for an Agent turn, travels as its own field
  * beside the digested request: the request digest (`computeLongMediaJobRequestDigest`) covers the job itself and not

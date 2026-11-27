@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * When a wait for remote work wakes on its own (#1532 design 4.4).
+ * When a wait for remote work wakes on its own (inner#2072 design 4.4).
  *
  * `nextCheckAt` sleeps until the final check, `final_check_lead_ms` before
  * the deadline but never more than half the wait's window, then every

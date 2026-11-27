@@ -71,7 +71,7 @@ export function storedStep<K extends string, R>(
 }
 
 /**
- * The waiter a submit names: this execution's own `timeline` job, whose id is the execution id (#1532 design 4.8).
+ * The waiter a submit names: this execution's own `timeline` job, whose id is the execution id (inner#2072 design 4.8).
  * @param held - The pickup.
  * @returns The waiter.
  * @throws {never} Never.
@@ -85,7 +85,7 @@ export function timelineWaiter(held: Held): CompletionWaiter {
  * (its container could not start), was sent three times by the transport already, so it ends the row as failed (a
  * cancelling row as cancelled) with no queue retry; the user starts the execution again. A running row's job may
  * still be going after such a failure (a 503 to the submit means it never started), so once the row is written
- * failed the job is asked once to stop (#1532 design 4.8); a row written cancelled had its cancel sent by the
+ * failed the job is asked once to stop (inner#2072 design 4.8); a row written cancelled had its cancel sent by the
  * server. Any answer the Worker gave goes back to the caller as that answer.
  * @param held - The pickup.
  * @param call - Which call: named in the log, and a submit's 503 means the container never started.

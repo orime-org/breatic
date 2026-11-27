@@ -3,7 +3,7 @@
 
 /**
  * One Agent read request held by MediaContainer or WebReaderContainer
- * (#1532 design 4.5 "MediaContainer、WebReader", state table F8).
+ * (inner#2072 design 4.5 "MediaContainer、WebReader", state table F8).
  *
  * An Agent turn sends its read through a route keyed by its request id; the
  * object keeps one record per request (MediaContainer may hold several, one

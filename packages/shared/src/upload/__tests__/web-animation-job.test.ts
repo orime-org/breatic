@@ -100,7 +100,7 @@ describe("webAnimationJobRequestSchema", () => {
     }
   });
 
-  it("requires the waiter its messages wake (#1532)", () => {
+  it("requires the waiter its messages wake (inner#2072)", () => {
     const { waiter: _dropped, ...rest } = request;
     expect(webAnimationJobRequestSchema.safeParse(rest).success).toBe(false);
   });

@@ -53,7 +53,7 @@ export interface MiniToolJobRequest {
    */
   extra?: { storageKey: string }[];
   outputs: MiniToolJobOutput[];
-  /** The queue job its completion messages wake (#1532). */
+  /** The queue job its completion messages wake (inner#2072). */
   waiter: CompletionWaiter;
   /** How long the ingest Worker keeps its messages unacknowledged. */
   retentionMs?: number;

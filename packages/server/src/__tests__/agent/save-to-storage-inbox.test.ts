@@ -3,7 +3,7 @@
 
 /**
  * The Agent's save of a link goes through an ft_ instance and the process
- * inbox (#1532 design 4.2 "直接登记类" and "server 收件箱", 4.6 ft_, 5.7 F6;
+ * inbox (inner#2072 design 4.2 "直接登记类" and "server 收件箱", 4.6 ft_, 5.7 F6;
  * acceptance 4, 14).
  *
  * After the same gates as before, the save registers a wait on the process

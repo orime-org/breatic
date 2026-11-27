@@ -13,7 +13,7 @@
  *   - Mocked provider boundary: runContainerJob (synthetic), reached through the registry's container tool,
  *     answering with outputs registered in the ledger the way a real container's are
  *   - Mocked model-run boundary: runModelTask answers a vendor's output link; storing it is the worker's own
- *     output storage (#1532 design 4.7), driven for real against an ingest Worker double answered over `fetch`
+ *     output storage (inner#2072 design 4.7), driven for real against an ingest Worker double answered over `fetch`
  *     (Test 5): the ft_ create is checked against its ticket, and the instance's message is routed by the real
  *     pull-loop router
  *   - Mocked media-reading boundary: understandMediaAt supplies model text and reported cost
@@ -72,7 +72,7 @@ vi.mock("ai", () => ({
 //   2. Mock runContainerJob → return values from a per-test controller object;
 //      its outputs are registered media, as a real container's are once its
 //      ingest report is filed (`registeredOutput` below)
-//   3. A model run (#1532 design 4.7) calls no vendor: runModelTask answers the
+//   3. A model run (inner#2072 design 4.7) calls no vendor: runModelTask answers the
 //      link `modelCtrl.url`, which the worker's output storage stores
 //   4. Everything else (DB, Redis, BullMQ, the ledger) is real
 //
@@ -1174,7 +1174,7 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
 
   /**
    * Run one image generation whose vendor answers `url`; the worker stores the
-   * output and registers it (#1532 design 4.7).
+   * output and registers it (inner#2072 design 4.7).
    * @param nodeId - Target canvas node id.
    * @param url - The vendor's output link.
    * @returns The task's id.
@@ -1224,7 +1224,7 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
   }
 
   /**
-   * Answer the ingest Worker's ft_ route in this process (#1532 design 4.7), as
+   * Answer the ingest Worker's ft_ route in this process (inner#2072 design 4.7), as
    * `url-ingest-worker.integration.test.ts` doubles it: each create is checked
    * against its signed ticket and remembered with the waiter it names, and
    * nothing is written; the test plays the instance's completion message.

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The keyed Workflows routes (#1532 design 4.6, 4.8). Only our services call
+ * The keyed Workflows routes (inner#2072 design 4.6, 4.8). Only our services call
  * them, with the shared secret:
  *
  * | Route | Does |

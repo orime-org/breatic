@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The completion outbox (#1532 design 4.1, state table F1).
+ * The completion outbox (inner#2072 design 4.1, state table F1).
  *
  * One Durable Object class, `CompletionOutbox`, holds the completion messages
  * the Worker's sources write: the worker service pulls the shared one

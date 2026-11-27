@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The pk_ instance's body (#1532 design 4.6, 4.10, F10, item 16).
+ * The pk_ instance's body (inner#2072 design 4.6, 4.10, F10, item 16).
  *
  * Step `peaks`: when a peaks file already stands beside the audio it reads
  * nothing; otherwise it reads the audio with `readMediaAtEdge({ wantPeaks:

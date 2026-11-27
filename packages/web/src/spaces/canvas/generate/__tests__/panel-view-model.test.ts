@@ -334,7 +334,7 @@ describe('buildGeneratePanelViewModel', () => {
     expect(vm.referenceUrls.image).toEqual([]);
   });
 
-  // The focus crop was removed (#1532): documents written before then still
+  // The focus crop was removed (inner#2072): documents written before then still
   // hold `data.focusImages` and prompts that @-mention its `focus:<id>` pool
   // ids. Nothing reads that key now, so such a node builds and sends only the
   // edge references it mentions.

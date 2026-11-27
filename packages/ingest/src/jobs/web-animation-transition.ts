@@ -280,7 +280,7 @@ export function transitionWebAnimationJob(
     case "progress": {
       if (!running) return stay(record);
       const next = { ...record, phase: event.phase, steps: event.steps };
-      // A new phase is a change the waiting task shows (#1532 design 4.5).
+      // A new phase is a change the waiting task shows (inner#2072 design 4.5).
       return event.phase === record.phase ? stay(next) : { record: next, effects: ["announce"], seq: null, refused: false };
     }
   }

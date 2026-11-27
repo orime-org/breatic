@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * How a web-animation execution waits on its container job (#1532 design 4.3, 4.4, 4.8, 5.5 F4, acceptance item 2).
+ * How a web-animation execution waits on its container job (inner#2072 design 4.3, 4.4, 4.8, 5.5 F4, acceptance item 2).
  *
  * The job is submitted naming its waiter, the execution's own `timeline` job (`{ queue: "timeline", jobId }`, the job
  * id being the execution id), so the Durable Object's completion messages wake it. Between messages the job sleeps

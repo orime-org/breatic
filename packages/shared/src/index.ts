@@ -1079,7 +1079,7 @@ export {
   type MiniToolJobRequest,
 } from "@shared/upload/mini-tool-job.js";
 export { containerUsageSchema, type ContainerUsage } from "@shared/upload/container-usage.js";
-// Completion messages the ingest Worker writes and our services pull (#1532).
+// Completion messages the ingest Worker writes and our services pull (inner#2072).
 export {
   COMPLETION_KINDS,
   COMPLETION_STATUSES,

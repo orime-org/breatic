@@ -120,7 +120,7 @@ export interface RunProduce {
 
 /**
  * What the vendor answered a model run, written on the task row before anything else happens to it (`result.runDone`,
- * #1532 design 4.7, F7): the outputs the task writes (links, or markers for bytes answered inline), what it cost and
+ * inner#2072 design 4.7, F7): the outputs the task writes (links, or markers for bytes answered inline), what it cost and
  * who served it. Once written, the run is never asked of the vendor again; it is billed from this.
  */
 export interface RunDone {
@@ -399,7 +399,7 @@ function resolveCanvasDocName(
  *   2. Provider invocation may be retried (network blips, 429, etc.).
  *   3. Once the provider has returned a result, it is never asked again —
  *      a model run's redelivery after `result.runDone` was written goes on
- *      storing its outputs (#1532 design 4.7); any other run's redelivery
+ *      storing its outputs (inner#2072 design 4.7); any other run's redelivery
  *      after `providerResultUrl` was recorded fails the task at once.
  *   4. Each successful completion charges exactly once: the `tasks.billed_at`
  *      CAS and the task's charge request commit together in
@@ -610,7 +610,7 @@ async function runTaskBody(
     const keys = { media: keyId === null ? undefined : await liveKeys(keyId), llm: llmKeyId === null ? undefined : await liveKeys(llmKeyId) };
     return await settleCostWait({ job, token, runEnd, taskType, result: existing.result ?? {}, durationMs: existing.durationMs ?? undefined, keys, ...waiting });
   }
-  // A failure that settled the task: only its closing effects are replayed (#1532 design 4.7 re-entry guard). A
+  // A failure that settled the task: only its closing effects are replayed (inner#2072 design 4.7 re-entry guard). A
   // failure a retry follows records only its attempt's error, and its retry runs.
   if (existing !== null && settledAtOf(existing.result)) {
     return await replaySettledFailure(runEnd, existing);

@@ -61,7 +61,7 @@ import {
 export interface LongMediaEnv {
   BUCKET: R2Bucket;
   LONG_MEDIA: DurableObjectNamespace<LongMediaContainer>;
-  /** Where a job's completion messages go (#1532). */
+  /** Where a job's completion messages go (inner#2072). */
   COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
 }
 
@@ -243,7 +243,7 @@ const PROBE_TABLE = `
   )
 `;
 
-/** Where each job's completion messages go (#1532), kept outside the digested request. */
+/** Where each job's completion messages go (inner#2072), kept outside the digested request. */
 const DELIVERY_TABLE = `
   CREATE TABLE IF NOT EXISTS long_media_deliveries (
     job_id TEXT PRIMARY KEY,
@@ -347,7 +347,7 @@ export class LongMediaContainer extends Container<LongMediaEnv> {
     const result = this.jobStore.submit(request);
     if (result.kind === "accepted" || result.kind === "replayed") {
       this.jobStore.setDelivery(request.jobId, delivery);
-      // The job's own deadline (#1532 design 4.5): a job still under way then
+      // The job's own deadline (inner#2072 design 4.5): a job still under way then
       // is ended and its waiter told.
       if (result.kind === "accepted") await this.schedule(new Date(request.deadlineAt), "expireJob");
     }
@@ -557,7 +557,7 @@ export class LongMediaContainer extends Container<LongMediaEnv> {
   async applyLongMediaPlan(value: unknown): Promise<LongMediaPlanAnswer> {
     const result = await this.jobStore.applyLongMediaPlan(value);
     if (result.kind === "accepted" && isSplitPlan(value)) {
-      // A split while segments encode stops the container first (#1532 design
+      // A split while segments encode stops the container first (inner#2072 design
       // 4.5): the stopped message wakes the waiter, which runs the job again.
       const transition = this.jobStore.transition({ type: "needNode" }, Date.now());
       if (transition?.effects.includes("stopContainer")) await this.destroy();

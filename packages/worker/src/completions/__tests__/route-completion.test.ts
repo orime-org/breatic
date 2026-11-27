@@ -3,7 +3,7 @@
 
 /**
  * What the worker service's pull loop does with one completion message
- * (breatic#1532 design 4.2, F4, F5).
+ * (inner#2072 design 4.2, F4, F5).
  *
  * A wake message names the job waiting on it (`{queue, jobId}`): the job is
  * promoted out of the delayed set, and a job that is not delayed yet has the
@@ -259,7 +259,7 @@ describe("a direct-registration message", () => {
   });
 });
 
-// #1532 design 4.7: a model run's outputs are stored by ft_ (a link) and up_ (inline bytes) instances that name the
+// inner#2072 design 4.7: a model run's outputs are stored by ft_ (a link) and up_ (inline bytes) instances that name the
 // generation's queue job as their waiter. The pull loop registers the message as every storage message is registered
 // and then promotes that job, which finds its grant registered and goes on to bill and deliver.
 describe("a storage message of a model run's output", () => {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Fetching an address somebody handed the backend (task #207; #1532 design
+ * Fetching an address somebody handed the backend (task #207; inner#2072 design
  * 4.6). The route checked who was asking, opened the grant and, when it named
  * a node, the task row on it, and queued this. The ft_ instance pulls the
  * address into R2, and its completion message registers it.

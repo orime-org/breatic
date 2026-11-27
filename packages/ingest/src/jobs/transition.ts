@@ -55,7 +55,7 @@ const STAY = (state: JobState | null): Transition => ({ state, effects: [] });
 
 /**
  * End a job, stopping its container and its deadline in the same write, and
- * telling its waiter through a completion message (#1532).
+ * telling its waiter through a completion message (inner#2072).
  * @param state - The job.
  * @param phase - Where it ends.
  * @param now - Epoch ms.

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * `web_fetch` reads pages through the process inbox (#1532 design 4.2, 4.5
+ * `web_fetch` reads pages through the process inbox (inner#2072 design 4.2, 4.5
  * MediaContainer/WebReader table, 5.7 F6, 5.9 F8; acceptance 16).
  *
  * The turn registers a wait key on the process inbox before anything is sent,

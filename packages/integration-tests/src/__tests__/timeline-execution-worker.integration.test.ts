@@ -377,7 +377,7 @@ describe("picking up a queued execution", () => {
       callTimeoutMs: config.call_timeout_ms,
       model: config.model,
       messagesPlan: provider().llm.messagesPlan(config.model),
-      // Each submission names this execution's queue job as its waiter (#1532 design 4.8) and carries the keys
+      // Each submission names this execution's queue job as its waiter (inner#2072 design 4.8) and carries the keys
       // sealed for itself (inner#1953).
       waiter: { queue: "timeline", jobId: fx.execution.id },
       sealedKeys: expect.any(String),
@@ -544,7 +544,7 @@ describe("picking up a running execution again", () => {
     expect(row.failureReason).toBe("internal");
     expect(job.moveToDelayed).not.toHaveBeenCalled();
     expect(ingest.calls.filter((call) => call.route === "submit").length).toBeLessThanOrEqual(3);
-    // No container started, so there is no job to cancel (#1532 design 4.8).
+    // No container started, so there is no job to cancel (inner#2072 design 4.8).
     expect(ingest.calls.filter((call) => call.route === "cancel")).toEqual([]);
     expect(await chargesFor(fx.execution.id)).toEqual([]);
     await expectNothingHeld(fx);
@@ -970,7 +970,7 @@ describe("a call to the ingest Worker that fails", () => {
     return seen;
   }
 
-  // #1532 design 4.8: the job may still be running in its container, so once the row is failed the pickup asks the
+  // inner#2072 design 4.8: the job may still be running in its container, so once the row is failed the pickup asks the
   // Worker once to stop it, with the deadline the server's cancel sends. What the job spent is not charged.
   it("fails a running execution whose read fails, then sends one cancel for its job, charging nothing", async () => {
     const fx = await seed("running");

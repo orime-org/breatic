@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * `settleMeasuredUpload` (breatic#1532 design 4.2): the part of finishing an
+ * `settleMeasuredUpload` (inner#2072 design 4.2): the part of finishing an
  * upload that comes after the bytes were measured, shared by every lane that
  * learns a measurement from a completion message or an instance's `output`.
  *
@@ -198,7 +198,7 @@ describe("settleMeasuredUpload holds a pulled link to a type a node can hold", (
   });
 });
 
-// #1532 design 4.7: a model run's link output is pulled by an ft_ instance whose ticket declares the output's type
+// inner#2072 design 4.7: a model run's link output is pulled by an ft_ instance whose ticket declares the output's type
 // (OUTPUT_CONTENT_TYPES, a 3D model's `model/gltf-binary`) and does not take it off the source, so its
 // `fetch_finished` message registers under that declared type, as main's `transferUrlToStorage` did; the user-link
 // check `storedTypeOf` belongs to links nobody here has seen into.

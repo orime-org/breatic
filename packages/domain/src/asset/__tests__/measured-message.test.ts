@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * `measuredFromMessage` (#1532 design 4.2): a completion message, as the
+ * `measuredFromMessage` (inner#2072 design 4.2): a completion message, as the
  * message schema parsed it, read as an upload's conclusion.
  */
 

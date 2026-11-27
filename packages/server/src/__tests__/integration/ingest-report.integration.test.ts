@@ -2624,7 +2624,7 @@ describe("POST /assets/uploads/:uploadId/complete", () => {
 });
 
 /**
- * A generation's output reaching the ledger (#1532 design 4.7).
+ * A generation's output reaching the ledger (inner#2072 design 4.7).
  *
  * The browser's lane registers through an endpoint, so the cases above drive
  * it over HTTP. A generation has no endpoint: our worker opens its output

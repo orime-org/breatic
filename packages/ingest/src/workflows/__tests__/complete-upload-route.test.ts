@@ -3,7 +3,7 @@
 
 /**
  * `POST /uploads/{uploadId}/complete` creates the up_ instance and answers 202
- * (#1532 design 4.6, F9).
+ * (inner#2072 design 4.6, F9).
  *
  * The path and its authentication stay. What changes is the answer: instead of
  * assembling, hashing and measuring while our worker holds the connection, the

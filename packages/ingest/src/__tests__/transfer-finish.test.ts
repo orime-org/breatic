@@ -6,7 +6,7 @@
  * takes only bytes that start with the transfer signature, and every other
  * ticket refuses them. Cases G01–G05 of the test spec.
  *
- * The finish is `finishUpload` (the up_ instance's `finish` step, #1532
+ * The finish is `finishUpload` (the up_ instance's `finish` step, inner#2072
  * design 4.6), given what our server sends for a transfer: `deferMediaRead:
  * true` and the limits. A stand-in media container
  * records whether it was asked anything at all, so `run.asked === null` means
@@ -184,7 +184,7 @@ function transferKey(): string {
 }
 
 /**
- * Finish the upload the way the up_ instance's `finish` step does (#1532
+ * Finish the upload the way the up_ instance's `finish` step does (inner#2072
  * design 4.6), with what our server sends for a transfer.
  * @param held - What the browser holds.
  * @param media - The stand-in container namespace.

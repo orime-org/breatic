@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * `POST /completions/pull` and `POST /completions/ack` (#1532 design 4.1):
+ * `POST /completions/pull` and `POST /completions/ack` (inner#2072 design 4.1):
  * our services lease completion messages from an outbox and settle the
  * leases. Both carry our shared secret; the bodies follow the Cloudflare
  * Queues pull consumer API.

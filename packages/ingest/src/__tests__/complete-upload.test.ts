@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Finishing an upload (#186, design §6.2; #206, design §3; #1532 design 4.6).
+ * Finishing an upload (#186, design §6.2; #206, design §3; inner#2072 design 4.6).
  *
  * The Worker keeps nothing between requests, so the list of parts comes back
  * from whoever is uploading. The route judges that list against the layout its
@@ -179,7 +179,7 @@ async function complete(
 const signedFor = new Map<string, { storageKey: string; contentType: string }>();
 
 /**
- * Finish an upload the way the up_ instance's `finish` step does (#1532
+ * Finish an upload the way the up_ instance's `finish` step does (inner#2072
  * design 4.6): assemble the parts, hash, read the type and measure.
  * @param uploadId - The multipart upload.
  * @param parts - The list the browser holds.
@@ -284,7 +284,7 @@ describe("who may finish an upload", () => {
 
 describe("an upload whose parts all arrived", () => {
   // The route no longer assembles: it checks the list, creates the up_
-  // instance and answers 202 (#1532 design 4.6). Nothing stands at the key
+  // instance and answers 202 (inner#2072 design 4.6). Nothing stands at the key
   // until the instance's finish step runs.
   it("is answered 202 by the route, which leaves the assembling to the instance", async () => {
     const { storageKey, uploadId, token, parts } = await uploadedThrough(2);

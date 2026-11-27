@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A stand-in for the `step` a Workflows instance's `run` is handed (#1532
+ * A stand-in for the `step` a Workflows instance's `run` is handed (inner#2072
  * design 4.6).
  *
  * The suite cannot run an instance: `WorkflowEntrypoint` refuses to be

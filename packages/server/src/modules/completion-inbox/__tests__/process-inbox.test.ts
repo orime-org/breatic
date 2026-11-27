@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The one completion inbox a server process runs (#1532 design 4.2, 5.6).
+ * The one completion inbox a server process runs (inner#2072 design 4.2, 5.6).
  *
  * The process has a single inbox, named once at start-up; every Agent turn in
  * the process registers its waits on it. It pulls and acknowledges through the

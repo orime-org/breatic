@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The upload-finish job under breatic#1532 (design 4.4, 4.6, F9).
+ * The upload-finish job under inner#2072 (design 4.4, 4.6, F9).
  *
  * The job asks the ingest Worker to create the up_ instance and goes to sleep
  * until its final check, holding no slot and no connection; the completion

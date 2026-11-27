@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The keyed calls whose answer nobody reads (#1532).
+ * The keyed calls whose answer nobody reads (inner#2072).
  *
  * The ingest Worker answers `POST /page-reads` and `POST /media-reads` with an
  * empty 202, and a call whose result is discarded must not read the body as
@@ -171,7 +171,7 @@ describe('tellWorker', () => {
   });
 });
 
-// #1532 design 4.7: a model run's inline output finishes in an up_ instance whose messages wake the generation job.
+// inner#2072 design 4.7: a model run's inline output finishes in an up_ instance whose messages wake the generation job.
 describe('startUploadFinishAtIngest', () => {
   it('names the waiter its instance writes into each message', async () => {
     mockedRequest.mockResolvedValueOnce(empty(202));

@@ -282,7 +282,7 @@ const maintenanceLoop = startMaintenanceLoop();
 // single-host docker compose does not (AGENTS.md#health-checks);
 // mirrors worker (port 9101) + collab (port 1235) shape so
 // all three services expose `GET /healthz` on a `primary+1` style port.
-// This process's completion inbox (#1532 design 4.2): Agent turns wait on it
+// This process's completion inbox (inner#2072 design 4.2): Agent turns wait on it
 // for what they started on the ingest Worker.
 getCompletionInbox().start();
 

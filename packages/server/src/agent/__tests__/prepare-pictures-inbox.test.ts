@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Agent picture reads go through the process inbox (#1532 design 4.2, 4.5
+ * Agent picture reads go through the process inbox (inner#2072 design 4.2, 4.5
  * MediaContainer table, 5.7 F6, 5.9 F8; acceptance 16).
  *
  * `readPicture` registers a wait on the process inbox, starts the read at the

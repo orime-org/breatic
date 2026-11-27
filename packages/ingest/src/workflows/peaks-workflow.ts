@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The pk_ instance: reading an audio object's waveform (#1532 design 4.6, F10).
+ * The pk_ instance: reading an audio object's waveform (inner#2072 design 4.6, F10).
  *
  * Every place on Cloudflare that finishes an audio object starts one. It
  * reads the peaks once and stores them beside the audio, then writes a

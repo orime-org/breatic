@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What #1532 adds to and removes from the Worker's configuration and routes
+ * What inner#2072 adds to and removes from the Worker's configuration and routes
  * (design 4.8, 4.11).
  *
  * The completion outbox binding (`COMPLETIONS`) is a required setting: a

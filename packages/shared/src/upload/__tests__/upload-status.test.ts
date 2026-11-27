@@ -25,7 +25,7 @@ describe("T38 UploadStatus", () => {
     expect(completed.state).toBe("completed");
   });
 
-  it("lets completed say its cover did not land because the project was archived (#1532 design 4.6a)", () => {
+  it("lets completed say its cover did not land because the project was archived (inner#2072 design 4.6a)", () => {
     const notApplied: UploadStatus = {
       key: "image/k.png",
       state: "completed",

@@ -139,7 +139,7 @@ describe("web_animation.report_grace_ms", () => {
   });
 });
 
-describe("webAnimationEndsAt (#1532 design 4.8)", () => {
+describe("webAnimationEndsAt (inner#2072 design 4.8)", () => {
   // The Durable Object drains on the submitted request's call limit, never the yaml's, so a yaml change after the
   // submission cannot move the task's end before the drained report. The grace bounds how late the stop's report
   // lands, not how often the worker polls: the worker config is mocked with a poll interval no grace equals.
@@ -150,7 +150,7 @@ describe("webAnimationEndsAt (#1532 design 4.8)", () => {
   });
 });
 
-describe("timelineReportGraceMs (#1532 design 4.8, running slots)", () => {
+describe("timelineReportGraceMs (inner#2072 design 4.8, running slots)", () => {
   // The running-task count holds a running or cancelling execution past its deadline as long as its last report may
   // still come: the Durable Object's drain of a creation job's model calls plus the report grace, the same end a
   // creation task waits for. No poll interval enters it.

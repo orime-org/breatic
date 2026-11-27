@@ -5,7 +5,7 @@
  * A run that failed on an account's own key (inner#1953), as its task row stores it and as the queue treats it:
  * every lane (a generation, a mini-tool, a reading) stores the key's own code naming the upstream and why. Our key is
  * never tried instead, so a lasting failure settles at once; a passing one is left to the queue's next attempt on the
- * same key for a model run, and settles at once for a reading or a transcription (#1532 design 4.13). A key failure is recognised by its `kind` wherever it sits on the cause chain.
+ * same key for a model run, and settles at once for a reading or a transcription (inner#2072 design 4.13). A key failure is recognised by its `kind` wherever it sits on the cause chain.
  */
 
 import { describe, expect, it } from "vitest";

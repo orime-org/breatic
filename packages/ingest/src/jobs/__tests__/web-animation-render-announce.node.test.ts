@@ -3,7 +3,7 @@
 
 /**
  * The render job writes a completion message to the waiter its export named on each change the export's task has to
- * see (#1532 design 4.5, 4.8 three-job table, state table F2; acceptance 2): the render entering a phase, its progress moving by
+ * see (inner#2072 design 4.5, 4.8 three-job table, state table F2; acceptance 2): the render entering a phase, its progress moving by
  * a whole percent (at most 100 per export, as the container reports whole percents), and its end, whether the
  * container's final report, a cancel, the deadline or the container going away. A repeated report of the same phase
  * and percent writes nothing. A write the outbox refuses is tried again on a schedule.

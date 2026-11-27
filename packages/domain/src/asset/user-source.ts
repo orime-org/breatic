@@ -4,7 +4,7 @@
 /**
  * What every lane that fetches somebody's link into storage agrees on (#207):
  * the canvas paste through the worker's queue and the agent's save
- * (inner#1315), each through an ft_ instance (#1532).
+ * (inner#1315), each through an ft_ instance (inner#2072).
  */
 
 import { canonicalMediaType, isUploadableMediaType, reduceMediaType } from "@breatic/shared";

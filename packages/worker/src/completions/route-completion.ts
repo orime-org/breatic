@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What the pull loop does with one completion message (#1532 design 4.2,
+ * What the pull loop does with one completion message (inner#2072 design 4.2,
  * state table F5).
  *
  * An upload's, a pulled link's or a media-info message is registered here.

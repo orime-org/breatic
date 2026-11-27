@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Write one completion message into the outbox its waiter names (#1532 design
+ * Write one completion message into the outbox its waiter names (inner#2072 design
  * 4.1): a server process's own inbox for an inbox waiter, otherwise the shared
  * outbox the worker service pulls.
  */

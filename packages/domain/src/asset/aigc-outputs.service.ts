@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The output grants of an AIGC run (#1532 design 4.7): opened once the
+ * The output grants of an AIGC run (inner#2072 design 4.7): opened once the
  * vendor has returned, one per output the task writes and in output order, so
  * the ft_ or up_ instance that stores output i writes it into grant i and our
  * side registers each against its grant. Filed as the task's generation and

@@ -3,7 +3,7 @@
 
 /**
  * A project's cover and a studio's avatar, pointed at by the backend once
- * their upload registers (breatic#1532 design 4.6a, F13).
+ * their upload registers (inner#2072 design 4.6a, F13).
  *
  * The ticket makes its upload the one the target waits for; the registration
  * of that upload points the target at the registered row only while the

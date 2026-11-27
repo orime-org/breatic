@@ -3,7 +3,7 @@
 
 /**
  * The long-media job writes completion messages to the waiter it was
- * submitted with (#1532 design 4.5, 4.11 "长媒体", state table F11;
+ * submitted with (inner#2072 design 4.5, 4.11 "长媒体", state table F11;
  * acceptance 13, 13b, 14).
  *
  * The waiter travels as its own field beside the request and stays out of the

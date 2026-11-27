@@ -118,7 +118,7 @@ describe('pictureErrorMessage', () => {
     expect(pictureErrorMessage(archived, t, KEYS)).toBe('This Project is archived');
   });
 
-  // #1532 design 4.6a: the cover registered but its Project was archived
+  // inner#2072 design 4.6a: the cover registered but its Project was archived
   // first; the dialog says so in the same sentence the ticket refusal uses.
   it('tells the person the Project is archived when the cover registered but did not land', () => {
     expect(pictureErrorMessage(new UploadFailedError('projectArchived'), t, KEYS)).toBe('server.project.archived');

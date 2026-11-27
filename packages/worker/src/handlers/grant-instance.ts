@@ -3,7 +3,7 @@
 
 /**
  * A queue job that settles an upload grant through an ingest Workflow
- * instance (#1532 design 4.4, 4.6, F9): the upload-finish job's up_ and the
+ * instance (inner#2072 design 4.4, 4.6, F9): the upload-finish job's up_ and the
  * url-ingest job's ft_. The job creates the instance and sleeps until its
  * final check, holding no slot and no connection; the pull loop registers the
  * instance's completion message. A pickup ends at once when the grant is

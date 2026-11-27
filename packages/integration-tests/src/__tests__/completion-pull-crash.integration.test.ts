@@ -3,7 +3,7 @@
 
 /**
  * A worker that dies between registering an upload and acknowledging its
- * completion message registers it once (#1532 design 4.1, 4.2 "直接登记类",
+ * completion message registers it once (inner#2072 design 4.1, 4.2 "直接登记类",
  * 5.2 F1, 5.6 F5, 5.10 F9; acceptance 6, 7, 9; verification row 9).
  *
  * The worker service's pull loop leases an `upload_finished` message from the

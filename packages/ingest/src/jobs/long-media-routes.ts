@@ -87,7 +87,7 @@ export async function submitLongMediaJob(request: Request, env: LongMediaRoutesE
   const body: unknown = await request.json().catch(() => null);
   if (typeof body !== "object" || body === null) return new Response("Invalid long media job", { status: 400 });
   // Where its messages go travels beside the digested request: the same job
-  // under another waiter replays (#1532 design 4.2).
+  // under another waiter replays (inner#2072 design 4.2).
   const { waiter: sentWaiter, retentionMs, ...payload } = body as Record<string, unknown>;
   const waiter = completionWaiterSchema.safeParse(sentWaiter);
   if (!waiter.success) return new Response("Invalid long media job: no waiter", { status: 400 });

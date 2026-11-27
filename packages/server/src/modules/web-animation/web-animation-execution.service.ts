@@ -611,7 +611,7 @@ export async function resolveWebSources(
 }
 
 /**
- * Tell a running execution's container to stop now, and wake its sleeping job to handle the cancel (#1532 design
+ * Tell a running execution's container to stop now, and wake its sleeping job to handle the cancel (inner#2072 design
  * 4.8). The cancel goes to the container class the row's kind runs on, once, on the transport's three sends; when it
  * still fails it is logged and nothing sends it again, so the container stops at its own deadline and the job settles
  * the row once its report shows the end. Either call failing leaves the cancel standing.

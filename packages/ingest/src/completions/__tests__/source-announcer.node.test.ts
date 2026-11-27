@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A write that settles after a newer change (#1532 design 4.5, state table F2).
+ * A write that settles after a newer change (inner#2072 design 4.5, state table F2).
  *
  * A retry of sequence N is still waiting on the outbox when the source
  * changes again: `announceChange` stores sequence N+1 with the new body and

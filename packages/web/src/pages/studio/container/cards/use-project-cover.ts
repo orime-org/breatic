@@ -26,7 +26,7 @@ export interface ProjectCoverUpload {
 
 /**
  * Replace a project's cover: upload the crop as an asset. The backend points
- * the project at it in the transaction that registers the upload (breatic#1532
+ * the project at it in the transaction that registers the upload (inner#2072
  * design 4.6a), so once the upload is complete every listing that shows the
  * cover is read again, and the dialog stays busy until the live list lands.
  * The picture it replaces stays in the studio's assets.

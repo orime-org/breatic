@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Steps every Workflow here shares (#1532 design 4.6): writing a message,
+ * Steps every Workflow here shares (inner#2072 design 4.6): writing a message,
  * creating another instance under an id computed from its key, and reading
  * what a failed step said.
  */

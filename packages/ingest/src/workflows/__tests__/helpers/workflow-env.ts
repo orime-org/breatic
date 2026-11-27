@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Bindings for the #1532 Workflows suites, and an upload whose parts have
+ * Bindings for the inner#2072 Workflows suites, and an upload whose parts have
  * landed.
  *
  * The three Workflows bindings (design 4.6, 4.11) are stand-ins: up_

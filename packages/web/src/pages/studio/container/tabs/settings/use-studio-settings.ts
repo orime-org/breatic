@@ -215,7 +215,7 @@ export function useStudioSettings(
     // already showing an error about an upload the user has moved on from.
     onMutate: () => setAvatarError(null),
     // The backend pointed the studio at the picture when the upload
-    // registered (breatic#1532 design 4.6a), so the studio is read again.
+    // registered (inner#2072 design 4.6a), so the studio is read again.
     // Awaited: the crop dialog stays open and busy until that read shows the
     // new avatar (inner#1374).
     onSuccess: async () => {

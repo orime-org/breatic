@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The three Workflows and their retention in `wrangler.toml.template` (#1532
+ * The three Workflows and their retention in `wrangler.toml.template` (inner#2072
  * design 4.1, 4.6, 4.11, item 11).
  *
  * Instances are never deleted during a task: each Workflow's
