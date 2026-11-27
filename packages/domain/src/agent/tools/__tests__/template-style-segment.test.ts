@@ -270,6 +270,13 @@ describe("a style the agent wrote as plain words, the old way", () => {
     ]);
   });
 
+  it("is handed to the web smoke as the tool answers it, which lands it on the canvas", async () => {
+    // The smoke's fake run replays this file, so what it lands is domain's own answer (design 8, round 9 item 2).
+    const answer = answerFor(soundBed([{ text: OWN }, { text: `\n${film("impasto-oil", "sound")}` }]));
+    if (!answer.placed) throw new Error(answer.reason);
+    await expect(`${JSON.stringify(answer, null, 2)}\n`).toMatchFileSnapshot("../../../../../web/tests/fixtures/template-style-proposal-answer.json");
+  });
+
   it("is handed out the same in another language than the active one", () => {
     setLocale("ja");
     const words = film("art-deco-poster", "sound");
