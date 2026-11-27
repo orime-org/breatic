@@ -12,9 +12,9 @@
  * Asset downloads land in the client's save dialog.
  */
 
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, type Mock } from "vitest";
 
-import { decideNavigation, decideWindowOpen, isCertificateError, isServerLoadFailure, stepHistory, appCommandDirection } from "@desktop/main/navigation.js";
+import { decideNavigation, decideWindowOpen, isCertificateError, isServerLoadFailure, stepHistory, appCommandDirection, type HistorySteps } from "@desktop/main/navigation.js";
 
 const SERVER = "https://app.example.com";
 
@@ -82,7 +82,7 @@ describe("isCertificateError", () => {
 
 describe("stepHistory", () => {
   /** A window's history with one entry behind and none ahead. */
-  function history(): { canGoBack: () => boolean; canGoForward: () => boolean; goBack: ReturnType<typeof vi.fn>; goForward: ReturnType<typeof vi.fn> } {
+  function history(): { canGoBack: () => boolean; canGoForward: () => boolean; goBack: Mock<HistorySteps['goBack']>; goForward: Mock<HistorySteps['goForward']> } {
     return { canGoBack: () => true, canGoForward: () => false, goBack: vi.fn(), goForward: vi.fn() };
   }
 

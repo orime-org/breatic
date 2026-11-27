@@ -31,7 +31,7 @@ import { randomUUID } from "node:crypto";
 import { initCore, loadLocales } from "@breatic/core";
 import { projectService } from "@server/modules";
 import { listSpaceTasks } from "@server/modules/asset/scene-tasks.service.js";
-import { getProjectById } from "@server/modules/project/project.repo.js";
+import { projectRepo } from "@breatic/domain";
 
 try {
   initCore(process.env);
@@ -96,7 +96,7 @@ describe("a copy while it is being copied", () => {
 
     await complete(copy.id);
 
-    expect((await getProjectById(copy.id))?.copying).toBe(false);
+    expect((await projectRepo.getProjectById(copy.id))?.copying).toBe(false);
   });
 
   it("refuses to copy a Project that is still being copied, saying so", async () => {
@@ -131,7 +131,7 @@ describe("a copy while it is being copied", () => {
     const [row] = await sql<{ duplicated_from_id: string | null; duplicate_completed_at: Date | null }[]>`
       SELECT duplicated_from_id, duplicate_completed_at FROM projects WHERE id = ${projectId}`;
     expect(row).toEqual({ duplicated_from_id: null, duplicate_completed_at: null });
-    expect((await getProjectById(projectId))?.copying).toBe(false);
+    expect((await projectRepo.getProjectById(projectId))?.copying).toBe(false);
   });
 
   it("is listed in its Studio's project list as being copied until its completion is recorded", async () => {
