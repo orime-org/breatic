@@ -29,9 +29,22 @@ export type SlotKind = NonNullable<PromptSegment["slot"]>["kind"];
  * the same mention the user would insert by hand.
  */
 const promptSegmentSchema = z.union([
-  z.object({ text: z.string(), slot: z.undefined().optional(), ref: z.undefined().optional() }),
+  /**
+   * A picked template style's paragraph (inner#2196), as domain hands it out:
+   * which style it is, and its words after one line break, the form an older
+   * page lays out as a paragraph of its own once it drops the key it does not
+   * know.
+   */
+  z.object({
+    style: z.object({ template: z.string(), set: z.string(), style: z.string(), part: z.string() }),
+    text: z.string(),
+    slot: z.undefined().optional(),
+    ref: z.undefined().optional(),
+  }),
+  z.object({ text: z.string(), style: z.undefined().optional(), slot: z.undefined().optional(), ref: z.undefined().optional() }),
   z.object({
     text: z.undefined().optional(),
+    style: z.undefined().optional(),
     ref: z.undefined().optional(),
     slot: z.union([
       z.object({ kind: z.enum(["asset", "tweak"]), label: z.string(), note: z.string() }),
@@ -47,12 +60,24 @@ const promptSegmentSchema = z.union([
      */
     optional: z.literal(true).optional(),
     text: z.undefined().optional(),
+    style: z.undefined().optional(),
     slot: z.undefined().optional(),
   }),
 ]);
 
 /** One stretch of the prompt, as {@link promptSegmentSchema} describes it. */
 export type PromptSegment = z.infer<typeof promptSegmentSchema>;
+
+/**
+ * A style paragraph's words without the one line break domain puts in front
+ * of them for older pages.
+ * @param text - The segment's text.
+ * @returns The words.
+ * @throws {never} Never.
+ */
+export function styleParagraphWords(text: string): string {
+  return text.startsWith("\n") ? text.slice(1) : text;
+}
 
 /** The brackets and symbol each kind wears where it is written as words. */
 const MARK_FORM: Readonly<Record<SlotKind, { open: string; symbol: string; close: string }>> = {
@@ -110,6 +135,13 @@ export function promptLines(segments: readonly PromptSegment[]): PromptSegment[]
     if (segment.slot?.kind === "note") continue;
     if (segment.ref !== undefined) {
       lines[lines.length - 1]?.push(segment);
+      continue;
+    }
+    if (segment.style !== undefined) {
+      // A style is a paragraph of its own (inner#2196), whatever its words hold.
+      const line: PromptSegment[] = [{ style: segment.style, text: styleParagraphWords(segment.text) }];
+      if (lines[lines.length - 1]?.length === 0) lines[lines.length - 1] = line;
+      else lines.push(line);
       continue;
     }
     const [first = "", ...rest] = (segment.slot === undefined ? segment.text : markText(segment.slot)).split("\n");
@@ -233,7 +265,12 @@ export function promptTextOf(
   refWords: (ref: number) => string,
 ): string {
   return segments
-    .map((s) => (s.slot ? markText(s.slot) : s.ref !== undefined ? refWords(s.ref) : s.text.replace(/\n/g, "\n\n")))
+    .map((s, i) => {
+      if (s.slot) return markText(s.slot);
+      if (s.ref !== undefined) return refWords(s.ref);
+      if (s.style !== undefined) return `${i === 0 ? "" : "\n\n"}${styleParagraphWords(s.text)}`;
+      return s.text.replace(/\n/g, "\n\n");
+    })
     .join("");
 }
 

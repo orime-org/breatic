@@ -138,6 +138,17 @@ const IMPACT_ACCENTS: TemplateStyleSet = {
   thumbnails: false,
 };
 
+/**
+ * Which picked style a prompt paragraph is (inner#2196): the template whose
+ * node it belongs to, the set, the style and the part that node takes.
+ */
+export interface TemplateStyleIdentity {
+  template: string;
+  set: string;
+  style: string;
+  part: string;
+}
+
 /** Every style set, by id. */
 export const TEMPLATE_STYLE_SETS = [FILM_STYLES, IMPACT_ACCENTS] as const;
 

@@ -10,6 +10,7 @@
 
 import { templateAnchor, templateNodeWords, type GenerationTemplate, type TemplateNodeKey } from "@shared/canvas/generation-templates.js";
 import { t } from "@shared/i18n/index.js";
+import { templateStylesOf } from "@shared/canvas/template-styles.js";
 import {
   TEMPLATE_GUIDE_KEY,
   markedSegments,
@@ -704,8 +705,14 @@ export function expandTemplate(template: GenerationTemplate, input: TemplateExpa
       });
     const words = templateNodeWords(template, key, input.style);
     if ("prompt" in words) {
-      // The style's words are a paragraph of plain text on the line after the node's own, read from their absolute key.
-      const style = words.styleKey === undefined ? [] : markedSegments(`\n${t(words.styleKey)}`);
+      // The style's words are a paragraph of their own after the node's, carrying which style they are (inner#2196).
+      const node = template.nodes.find((one) => one.key === key);
+      const set = templateStylesOf(template);
+      const part = node?.role === "generate" ? node.styleWords : undefined;
+      const style: PromptSegment[] =
+        words.styleKey === undefined || set === undefined || part === undefined || input.style === undefined
+          ? []
+          : [{ style: { template: template.id, set: set.id, style: input.style, part }, text: `\n${t(words.styleKey)}` }];
       return { prompt: [...notes, ...bound(words.prompt), ...style] };
     }
     if ("lines" in words) return { lines: words.lines.map((line, i) => ({ speaker: line.speaker, prompt: [...(i === 0 ? notes : []), ...bound(line.key)] })) };

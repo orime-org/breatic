@@ -1012,7 +1012,9 @@ export {
   type TemplateStyle,
   type TemplateStyleSet,
   type TemplateStyleSetId,
+  type TemplateStyleIdentity,
 } from "@shared/canvas/template-styles.js";
+export { matchTemplateStyle, type TemplateNodePlace } from "@shared/canvas/template-style-match.js";
 export { RETIRED_MODELS, currentModelName, withCurrentModelNames, type NodeModelFields } from "@shared/canvas/retired-models.js";
 export {
   FOCUS_IMAGE_UPLOAD_EVENT_TYPE,
