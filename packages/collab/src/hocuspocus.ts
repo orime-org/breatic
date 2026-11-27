@@ -92,7 +92,7 @@ import {
 } from "@collab/services/rescue-file.js";
 import { createChangeTrackingExtension } from "@collab/services/change-tracking.js";
 import { getCollabConfig, getConnectionTimings, getReassemblyLimits } from "@collab/config.js";
-import { convertStoredTablesOnLoad } from "@collab/services/legacy-table-conversion.js";
+import { convertStoredTablesOnLoad, type ConversionOnLoad } from "@collab/services/legacy-table-conversion.js";
 import { convertRetiredModelsOnLoad } from "@collab/services/retired-model-conversion.js";
 import { upgradeTemplateStylesOnLoad } from "@collab/services/template-style-upgrade.js";
 import { convertStoredTimelineTransformsOnLoad } from "@collab/services/legacy-timeline-transform-conversion.js";
@@ -480,82 +480,51 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
         return;
       }
 
-      // Stored tables become tables whose cells hold blocks (inner#1619),
-      // before any client syncs: the hook runs after the Redis extension's
-      // own, and clients are answered only once it returns. A failure keeps
-      // the load going with the tables as stored, which the editor still
-      // shows; the next load tries again once the lock has expired.
-      if (parsed?.kind === "document") {
+      /**
+       * Runs one on-load upgrade of the stored format under its own lock, and
+       * logs what it did; a failure keeps the load going in the old format,
+       * which the editor still reads, and the next load tries again once the
+       * lock has expired.
+       * @param convert - The upgrade.
+       * @param lockMs - How long its lock is held.
+       * @param done - The log reason when it changed something.
+       * @param failed - The log reason when it threw.
+       */
+      const runOnLoad = async (convert: (load: ConversionOnLoad) => Promise<number>, lockMs: number, done: string, failed: string): Promise<void> => {
         try {
-          const converted = await convertStoredTablesOnLoad({
+          const converted = await convert({
             documentName,
             document,
-            takeLock: async (key) =>
-              (await getCollabRedis().set(key, instanceId, "PX", getCollabConfig().doc_table_migrate_lock_ms, "NX")) === "OK",
+            takeLock: async (key) => (await getCollabRedis().set(key, instanceId, "PX", lockMs, "NX")) === "OK",
             readStored: () => fetchDocData(documentName),
           });
-          if (converted > 0) {
-            logger.info({ documentName, converted, reason: "doc_table_migrated" }, "doc_table_migrated");
-          }
+          if (converted > 0) logger.info({ documentName, converted, reason: done }, done);
         } catch (err) {
-          logger.error({ err, documentName, reason: "doc_table_migrate_failed" }, "doc_table_migrate_failed");
+          logger.error({ err, documentName, reason: failed }, failed);
         }
+      };
+
+      // Stored tables become tables whose cells hold blocks (inner#1619),
+      // before any client syncs: the hook runs after the Redis extension's
+      // own, and clients are answered only once it returns.
+      if (parsed?.kind === "document") {
+        await runOnLoad(convertStoredTablesOnLoad, getCollabConfig().doc_table_migrate_lock_ms, "doc_table_migrated", "doc_table_migrate_failed");
       }
 
       // Stored Timeline clips become frame offsets and the document version 2
       // (#1502), at the same point and on the same terms as the tables above;
       // until it succeeds the editor reads pixel clips as frame offsets.
       if (parsed?.kind === "timeline") {
-        try {
-          const converted = await convertStoredTimelineTransformsOnLoad({
-            documentName,
-            document,
-            takeLock: async (key) =>
-              (await getCollabRedis().set(key, instanceId, "PX", getCollabConfig().timeline_transform_migrate_lock_ms, "NX")) === "OK",
-            readStored: () => fetchDocData(documentName),
-          });
-          if (converted > 0) {
-            logger.info({ documentName, converted, reason: "timeline_transform_migrated" }, "timeline_transform_migrated");
-          }
-        } catch (err) {
-          logger.error({ err, documentName, reason: "timeline_transform_migrate_failed" }, "timeline_transform_migrate_failed");
-        }
+        await runOnLoad(convertStoredTimelineTransformsOnLoad, getCollabConfig().timeline_transform_migrate_lock_ms, "timeline_transform_migrated", "timeline_transform_migrate_failed");
       }
 
       // A canvas node saved on a retired model is stored under its replacement
-      // (#1521), at the same point and on the same terms as the tables above;
-      // until it succeeds web reads the old name as the new one.
+      // (#1521), and a prompt's style paragraph written before it carried its
+      // record, or edited on a page that drops it, gets the record back
+      // (inner#2196); until they succeed web reads the old forms as before.
       if (parsed?.kind === "canvas") {
-        try {
-          const converted = await convertRetiredModelsOnLoad({
-            documentName,
-            document,
-            takeLock: async (key) =>
-              (await getCollabRedis().set(key, instanceId, "PX", getCollabConfig().retired_model_migrate_lock_ms, "NX")) === "OK",
-            readStored: () => fetchDocData(documentName),
-          });
-          if (converted > 0) {
-            logger.info({ documentName, converted, reason: "retired_model_migrated" }, "retired_model_migrated");
-          }
-        } catch (err) {
-          logger.error({ err, documentName, reason: "retired_model_migrate_failed" }, "retired_model_migrate_failed");
-        }
-        // A prompt's style paragraph written before it carried its record, or
-        // edited on a page that drops it, gets the record back (inner#2196).
-        try {
-          const upgraded = await upgradeTemplateStylesOnLoad({
-            documentName,
-            document,
-            takeLock: async (key) =>
-              (await getCollabRedis().set(key, instanceId, "PX", getCollabConfig().template_style_upgrade_lock_ms, "NX")) === "OK",
-            readStored: () => fetchDocData(documentName),
-          });
-          if (upgraded > 0) {
-            logger.info({ documentName, upgraded, reason: "template_style_upgraded" }, "template_style_upgraded");
-          }
-        } catch (err) {
-          logger.error({ err, documentName, reason: "template_style_upgrade_failed" }, "template_style_upgrade_failed");
-        }
+        await runOnLoad(convertRetiredModelsOnLoad, getCollabConfig().retired_model_migrate_lock_ms, "retired_model_migrated", "retired_model_migrate_failed");
+        await runOnLoad(upgradeTemplateStylesOnLoad, getCollabConfig().template_style_upgrade_lock_ms, "template_style_upgraded", "template_style_upgrade_failed");
       }
 
       // The size record starts from the exact size, after the conversion
