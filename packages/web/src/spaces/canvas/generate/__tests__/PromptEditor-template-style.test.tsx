@@ -313,6 +313,18 @@ describe('splitting and joining a style paragraph', () => {
     ]);
   });
 
+  it('leaves the style unedited when Enter at its start puts an empty line above its words', async () => {
+    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
+    const { editor } = await mount(fragment);
+    caretAt(editor, span(editor, 1).from);
+    press(editor, 'Enter');
+    expect(paragraphs(editor)).toEqual([
+      { text: 'Redraw.', templateStyle: null },
+      { text: '', templateStyle: null },
+      { text: 'Thick oil paint.', templateStyle: STILL },
+    ]);
+  });
+
   it('keeps the style on both halves of a split in its middle, marked edited', async () => {
     const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
     const { editor } = await mount(fragment);

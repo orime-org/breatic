@@ -16,7 +16,6 @@
 import { Extension } from '@tiptap/core';
 import type { Node as PmNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
-import { Mapping } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
 import { readTemplateStyle, TEMPLATE_STYLE_ATTR, type TemplateStyleRecord } from '@breatic/shared';
@@ -129,21 +128,19 @@ function styleParagraphs(doc: PmNode): { pos: number; node: PmNode; record: Temp
 }
 
 /**
- * The unedited style paragraphs whose words the transactions changed.
- * @param transactions - The transactions.
- * @param before - The state before them.
+ * The unedited style paragraphs whose words the transactions changed: those
+ * no paragraph of the same template's style held before. Judged by the words,
+ * so a split at a paragraph's start, which moves its words whole, changes
+ * nothing, while a split in its middle changes both halves.
+ * @param before - The state before the transactions.
  * @param after - The state after them.
  * @returns Their positions in the state after.
  */
-function changedStyleParagraphs(transactions: readonly Transaction[], before: EditorState, after: EditorState): number[] {
-  const mapping = new Mapping();
-  for (const tr of transactions) mapping.appendMapping(tr.mapping);
-  const back = mapping.invert();
-  return styleParagraphs(after.doc).flatMap(({ pos, node, record }) => {
-    if (record.edited) return [];
-    const was = before.doc.nodeAt(back.map(pos, 1));
-    return was !== null && was.type === node.type && was.content.eq(node.content) ? [] : [pos];
-  });
+function changedStyleParagraphs(before: EditorState, after: EditorState): number[] {
+  const held = styleParagraphs(before.doc);
+  return styleParagraphs(after.doc).flatMap(({ pos, node, record }) =>
+    record.edited || held.some((one) => one.record.template === record.template && one.node.content.eq(node.content)) ? [] : [pos],
+  );
 }
 
 /**
@@ -265,7 +262,7 @@ export const TemplateStyleParagraphs = Extension.create<TemplateStyleOptions>({
         },
         appendTransaction: (transactions, before, after) => {
           if (!transactions.some(isUserInput)) return null;
-          const changed = changedStyleParagraphs(transactions, before, after);
+          const changed = changedStyleParagraphs(before, after);
           if (live?.composing === true) return changed.length === 0 ? null : after.tr.setMeta(KEY, changed);
           const tr = settle(after.tr, changed);
           return tr.docChanged ? tr : null;
