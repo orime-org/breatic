@@ -912,7 +912,13 @@ export function renderProductGuide(): string {
       `where it has them; while they load it reads ${quoted(t("common.loading"))} and when they cannot be loaded it reads ` +
       `${quoted(t("canvas.template.styleLoadFailed"))} and picking applies nothing. Picking a style applies the template and ` +
       "writes that style's description as a paragraph after the template's own words in the prompt; picking another style " +
-      "for the same node replaces it, as picking a template again does. Picking a template sets " +
+      "for the same node replaces it, as picking a template again does. That paragraph is tinted, with a line on its " +
+      "left, and starts with the style's small picture (its name, for a set without pictures); pointing at the picture " +
+      "shows the style's name, and once the user changes the paragraph's words a dot sits on the picture and the name " +
+      "says it was edited. Clicking the picture opens the set's styles under " +
+      `${quoted(t("canvas.template.styleRemove"))}: picking a style there changes the style of every node that template ` +
+      `set up together, keeping the rest of their words, and ${quoted(t("canvas.template.styleRemove"))} takes the style's ` +
+      "paragraph out of all of them; one undo brings either back. On a locked node the picture opens nothing. Picking a template sets " +
       "the panel's mode, model and settings to the template's and replaces that mode's prompt with the " +
       "template's; nothing asks first. A template with a shot list switches a video node to its multi-shot mode " +
       "and writes the shots in place of the prompt, each with its seconds and its words. A dialogue template " +
