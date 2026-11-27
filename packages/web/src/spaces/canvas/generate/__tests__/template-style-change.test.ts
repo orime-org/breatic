@@ -277,6 +277,22 @@ describe('changing a template style', () => {
     }
   });
 
+  it('takes as the anchor only a node holding the template\'s style, not another video the still also feeds', async () => {
+    // A wired still records no anchor; the plain video it also feeds is wired first.
+    seed('plain', 'video', { mode: 'i2v' });
+    seed('result', 'video', { mode: 'i2v' });
+    seed('still', 'image', { mode: 'i2i', templateNode: { template: 'film-style-shot', key: 'still' } });
+    addEdge('p', 's', { id: 'still->plain', source: 'still', target: 'plain', createdAt: 10_000 });
+    addEdge('p', 's', { id: 'still->result', source: 'still', target: 'result', createdAt: 10_001 });
+    fill('plain', 'i2v', [{ text: 'Another use of the still.' }]);
+    fill('result', 'i2v', [{ text: 'The still moves.' }, { text: words('film-styles', 'impasto-oil', 'shot'), style: SHOT_OIL }]);
+    fill('still', 'i2i', [{ text: 'Redraw the subject.' }, { text: words('film-styles', 'impasto-oil', 'still'), style: STILL_OIL }]);
+    expect(await writeTemplateStyle('p', 's', 'still', 'film-style-shot', 'expressionist-woodcut')).toBe(true);
+    expect(blocks('result', 'i2v')[1]).toEqual({ text: words('film-styles', 'expressionist-woodcut', 'shot'), templateStyle: WOODCUT_SHOT });
+    expect(blocks('still', 'i2i')[1]).toEqual({ text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: WOODCUT_STILL });
+    expect(blocks('plain', 'i2v')).toEqual([{ text: 'Another use of the still.', templateStyle: null }]);
+  });
+
   it('writes the whole instance in one canvas undo batch of kind edit', async () => {
     seedShotInstance();
     vi.mocked(runCanvasUndoBatch).mockClear();

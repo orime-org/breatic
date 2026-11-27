@@ -27,8 +27,8 @@ import { useTemplateStyleWords, type StyleWordsState } from '@web/spaces/canvas/
 
 /** What a panel lets its thumbnails do; a prompt editor with none shows them only. */
 export interface TemplateStyleActions {
-  /** Whether the panel's node is locked now, read on each press: the thumbnail then opens nothing. */
-  isLocked: () => boolean;
+  /** Whether a press may open the style list: false on a locked node, which warns with the lock's notice. */
+  mayOpen: () => boolean;
   /** Changes a template instance's style; answers whether it wrote. */
   change: (template: string, style: string) => Promise<boolean>;
   /** Takes a template instance's style out; answers whether it wrote. */
@@ -118,7 +118,7 @@ const Thumb = React.memo(function Thumb({ record, actions, words }: ThumbProps):
     <span className='truncate px-1 text-xs'>{name}</span>
   );
   return (
-    <DropdownMenu open={open} onOpenChange={(next) => setOpen(next && actions !== undefined && !actions.isLocked())}>
+    <DropdownMenu open={open} onOpenChange={(next) => setOpen(next && actions !== undefined && actions.mayOpen())}>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>

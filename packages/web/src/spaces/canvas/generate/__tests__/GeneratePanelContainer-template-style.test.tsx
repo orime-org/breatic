@@ -37,8 +37,13 @@ vi.mock('@web/data/yjs/use-socket', () => ({
   useSocket: vi.fn(() => ({ provider: null, synced: false, status: 'connecting', authFailedReason: null })),
 }));
 vi.mock('@web/spaces/canvas/generate/template-style-messages', () => ({ ensureTemplateStyleMessages: vi.fn(() => Promise.resolve(true)) }));
+vi.mock('@web/spaces/canvas/node-gate-toast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@web/spaces/canvas/node-gate-toast')>()),
+  warnNodeGate: vi.fn(),
+}));
 
 import { modelsApi } from '@web/data/api';
+import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
 import { addNode, getPromptFragment, setNodeLocked } from '@web/data/yjs/canvas-space';
 import { _resetForTests } from '@web/data/yjs/manager';
 import { KEEPS_DIALOG_OPEN } from '@web/lib/keeps-dialog-open';
@@ -199,12 +204,14 @@ describe('the style list a thumbnail opens', () => {
     );
   });
 
-  it('opens nothing on a locked node', async () => {
+  it('opens nothing on a locked node, and says once that it is locked', async () => {
     seedStyledNode(true);
     await openPanel(true);
+    vi.mocked(warnNodeGate).mockClear();
     pressThumb(await thumbIn());
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(screen.queryByRole('menu')).toBeNull();
+    expect(vi.mocked(warnNodeGate)).toHaveBeenCalledTimes(1);
   });
 });
 

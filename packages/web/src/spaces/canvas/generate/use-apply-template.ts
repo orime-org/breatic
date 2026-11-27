@@ -301,7 +301,16 @@ export function useApplyTemplate(
  * @returns True when it may be written.
  */
 function writable(view: CanvasNodeView): boolean {
-  const block = evaluateNodeGate({ locked: view.data.locked === true });
+  return unlocked(view.data.locked === true);
+}
+
+/**
+ * Whether a node's lock lets a write through, warning with the lock's notice when it does not.
+ * @param locked - Whether the node is locked.
+ * @returns True when it may be written.
+ */
+function unlocked(locked: boolean): boolean {
+  const block = evaluateNodeGate({ locked });
   if (block === null) return true;
   warnNodeGate(t(block.toastKey));
   return false;
@@ -392,26 +401,41 @@ function mentionOf(id: string, view: CanvasNodeView, rails: ReadonlyMap<string, 
  * The nodes of a template instance a style change or removal writes
  * (inner#2196 design 4.2): its anchor and every node the board's match finds
  * for it, found from the node itself, the anchor its mark records, or the
- * nodes on its edges; a node this template marks as one of its other nodes
- * is never the anchor, while a mark another template left (a template applied
- * on a node another one made keeps it) says nothing. The node alone when no
- * instance is found around it.
+ * nodes on its edges. The anchor is a node holding this template's style (a
+ * still may feed other videos too) that this template does not mark as one of
+ * its other nodes; a mark another template left (a template applied on a node
+ * another one made keeps it) says nothing. The node alone when no instance is
+ * found around it.
  * @param template - The template whose style is changed.
  * @param graph - The board.
  * @param nodeId - The node the user changed it on.
+ * @param holdsStyle - Whether a node's prompts hold a paragraph of this template's style.
  * @returns The instance's node ids.
  */
-function styledInstance(template: GenerationTemplate, graph: Board, nodeId: string): string[] {
+function styledInstance(template: GenerationTemplate, graph: Board, nodeId: string, holdsStyle: (id: string) => boolean): string[] {
   const views = new Map(graph.nodes.map((n) => [n.id, n]));
   const tag = templateTagOf(views.get(nodeId));
   const near = graph.edges.flatMap((edge) => (edge.source === nodeId ? [edge.target] : edge.target === nodeId ? [edge.source] : []));
   for (const anchor of [nodeId, tag?.anchor, ...near]) {
-    if (anchor === undefined || !views.has(anchor) || templateTagOf(views.get(anchor))?.template === template.id) continue;
+    if (anchor === undefined || !views.has(anchor) || templateTagOf(views.get(anchor))?.template === template.id || !holdsStyle(anchor)) continue;
     const { match } = boardMatch(template, graph, anchor);
     const ids = [anchor, ...[...match.keys.values()].flatMap((found) => (found.kind === 'one' ? [found.node] : found.kind === 'many' ? [...found.nodes] : []))];
     if (ids.includes(nodeId)) return [...new Set(ids)];
   }
   return [nodeId];
+}
+
+/**
+ * Each paragraph of a prompt recording one template's style, with the part it holds.
+ * @param fragment - The prompt.
+ * @param templateId - The template.
+ * @returns Their indexes and parts, in order.
+ */
+function heldStyles(fragment: Y.XmlFragment, templateId: string): { at: number; part: string }[] {
+  return fragment.toArray().flatMap((block, at) => {
+    const record = block instanceof Y.XmlElement ? readTemplateStyle(block.getAttribute(TEMPLATE_STYLE_ATTR)) : null;
+    return record?.template === templateId ? [{ at, part: record.part }] : [];
+  });
 }
 
 /**
@@ -439,16 +463,12 @@ export async function writeTemplateStyle(projectId: string, spaceId: string, nod
   }
   const graph = readCanvasGraph(projectId, spaceId);
   const views = new Map(graph.nodes.map((n) => [n.id, n]));
-  const ids = styledInstance(template, graph, nodeId);
+  const ids = styledInstance(template, graph, nodeId, (id) => getPromptFragments(projectId, spaceId, id).some((fragment) => heldStyles(fragment, templateId).length > 0));
   if (!ids.every((id) => { const view = views.get(id); return view !== undefined && writable(view); })) return false;
   const written = runCanvasUndoBatch(projectId, spaceId, { kind: style === undefined ? 'delete' : 'edit' }, () => {
     for (const id of ids) {
       for (const fragment of getPromptFragments(projectId, spaceId, id)) {
-        const blocks = fragment.toArray();
-        const held = blocks.flatMap((block, at) => {
-          const record = block instanceof Y.XmlElement ? readTemplateStyle(block.getAttribute(TEMPLATE_STYLE_ATTR)) : null;
-          return record?.template === templateId ? [{ at, part: record.part }] : [];
-        });
+        const held = heldStyles(fragment, templateId);
         const first = held[0];
         if (first === undefined) continue;
         for (const { at } of [...held].reverse()) fragment.delete(at, 1);
@@ -473,7 +493,7 @@ export async function writeTemplateStyle(projectId: string, spaceId: string, nod
 export function useTemplateStyleActions(projectId: string, spaceId: string, nodeId: string): TemplateStyleActions {
   return React.useMemo(
     () => ({
-      isLocked: () => isNodeLocked(projectId, spaceId, nodeId),
+      mayOpen: () => unlocked(isNodeLocked(projectId, spaceId, nodeId)),
       change: (template: string, style: string) => writeTemplateStyle(projectId, spaceId, nodeId, template, style),
       remove: (template: string) => writeTemplateStyle(projectId, spaceId, nodeId, template),
     }),
