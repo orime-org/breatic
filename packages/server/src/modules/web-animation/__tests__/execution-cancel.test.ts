@@ -39,9 +39,9 @@ vi.mock("@breatic/domain", () => ({
   sumCreditsByOperationKeys: vi.fn(async () => new Map()),
   timelineOperationKey: (id: string) => `timeline:${id}`,
   cancelWebAnimationJob: h.cancelJob,
+  webAnimationGrantRepo: { findLiveExports: vi.fn(async () => []) },
 }));
 vi.mock("@server/modules/project/project.service.js", () => ({ assertAccess: h.assertAccess }));
-vi.mock("@server/modules/web-animation/web-animation-grants.repo.js", () => ({ findLiveExports: vi.fn(async () => []) }));
 vi.mock("@server/modules/web-animation/timeline-queue.js", () => ({ timelineQueue: () => ({ getJob: h.getJob }) }));
 
 const { cancel } = await import("@server/modules/web-animation/web-animation-execution.service.js");
