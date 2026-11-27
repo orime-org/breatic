@@ -144,10 +144,10 @@ describe('templateNodeWords with a style', () => {
 describe('expandTemplate with a style', () => {
   const input = { anchorAt: 0, base: 1, inputs: new Map(), wired: [], reuse: new Map(), guide: false };
 
-  it('writes the style paragraph after each styled node\'s own words', () => {
+  it('writes the style paragraph after each styled node\'s own words, carrying its identity (inner#2196)', () => {
     const result = expandTemplate(STYLED, { ...input, style: STYLE });
-    expect(result.rewritten.get(0)?.prompt?.at(-1)).toEqual({ text: '\nShot words.' });
-    expect(result.appended.find((node) => node.name === 'Still')?.prompt?.at(-1)).toEqual({ text: '\nStill words.' });
+    expect(result.rewritten.get(0)?.prompt?.at(-1)).toEqual({ style: { template: 'styled-fixture', set: 'film-styles', style: STYLE, part: 'shot' }, text: '\nShot words.' });
+    expect(result.appended.find((node) => node.name === 'Still')?.prompt?.at(-1)).toEqual({ style: { template: 'styled-fixture', set: 'film-styles', style: STYLE, part: 'still' }, text: '\nStill words.' });
     expect(result.appended.find((node) => node.name === 'Plain')?.prompt).toEqual([{ text: 'A plain picture.' }]);
   });
 

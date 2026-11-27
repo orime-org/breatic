@@ -73,3 +73,15 @@ describe("collab Timeline configuration check (#1502 design §2)", () => {
     expect(code.slice(failed, failed + 120)).toMatch(/exitProcess\(1\)/);
   });
 });
+
+describe("collab locale catalogs (inner#2196 design 4.4)", () => {
+  it("loads every locale's catalog, the template style words with it, before the port opens", () => {
+    // The load-time style upgrade compares prompts with every language's style words.
+    const load = code.indexOf("loadLocales();");
+    const listen = code.indexOf("await server.listen();");
+    expect(code).toMatch(/import \{[^}]*\bloadLocales\b[^}]*\} from "@breatic\/core";/);
+    expect(load).toBeGreaterThan(code.indexOf('import "@collab/bootstrap-config.js"'));
+    expect(load).toBeGreaterThanOrEqual(0);
+    expect(listen).toBeGreaterThan(load);
+  });
+});
