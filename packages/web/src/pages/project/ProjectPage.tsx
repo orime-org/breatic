@@ -18,6 +18,7 @@ import { ApiException } from '@web/data/api/types';
 import type { ProjectDetail } from '@web/data/api/projects';
 import { NotFoundScreen } from '@web/components/NotFoundScreen';
 import { ResourceLoadError } from '@web/components/ResourceLoadError';
+import { ProjectCopyingScreen } from '@web/pages/project/ProjectCopyingScreen';
 import {
   useProjectMembers,
   useRosterRefreshOnJoin,
@@ -72,6 +73,7 @@ import { FollowBar } from '@web/features/follow/FollowBar';
 import { useFollowExitToast } from '@web/features/follow/use-follow-exit-toast';
 import { useFollowLeaderPresence } from '@web/features/follow/use-follow-leader-presence';
 import { useMemberViews } from '@web/features/follow/use-member-views';
+import { DownloadPanelAnchor } from '@web/features/desktop-downloads/DownloadPanelAnchor';
 import { followTarget } from '@web/features/follow/follow-target';
 import { useFollowStore, type FollowOther } from '@web/stores/follow';
 import { useRefreshOnReauth } from '@web/pages/project/use-refresh-on-reauth';
@@ -174,6 +176,8 @@ export default function ProjectPage(): React.JSX.Element {
   const projectQuery = useQuery({
     queryKey: ['project', projectId],
     queryFn: () => projectsApi.get(projectId),
+    // A copy last read while it was still being copied may be done by now; nothing else refreshes it (inner#1706).
+    refetchOnMount: (query) => (query.state.data?.copying === true ? 'always' : true),
     // 403 = a studio member who is not on this project: offer to join
     // instead of looping a useless retry. The 404 path also
     // short-circuits (project may have been deleted).
@@ -186,8 +190,9 @@ export default function ProjectPage(): React.JSX.Element {
     },
   });
 
-  // Page-entry identity outlives query loading, permission rechecks and providers.
-  const visit = useRecordProjectOpen(projectId, !!projectQuery.data && !projectQuery.error, {
+  // Page-entry identity outlives query loading, permission rechecks and providers. A copy still being copied is not
+  // opened, so it stays off the Recent page (inner#1706).
+  const visit = useRecordProjectOpen(projectId, !!projectQuery.data && !projectQuery.error && !projectQuery.data.copying, {
     accountId: userId ?? null,
     navigationKey: location.key,
     accountSource: PROJECT_VISIT_ACCOUNT_SOURCE,
@@ -204,6 +209,10 @@ export default function ProjectPage(): React.JSX.Element {
     return <ProjectJoinGate projectId={projectId} />;
   }
   if (projectQuery.isError && !projectQuery.data) return <main><ResourceLoadError onRetry={retry} /></main>;
+  // No collaboration connection until the copy is done, so nothing seeds a default Space over it (inner#1706).
+  if (projectQuery.data?.copying === true) {
+    return projectQuery.isFetching ? <LoadingScreen /> : <main><ProjectCopyingScreen /></main>;
+  }
   if (!projectQuery.data || !preferencesRestored) return <LoadingScreen />;
   return (
     <CollabSocketProvider userId={userId}>
@@ -1107,6 +1116,8 @@ function ProjectWorkspace({
                   <div className='relative flex flex-1 flex-col overflow-hidden'>
                     <FollowBar spaceType={activeSpace?.type ?? null} />
                     <div className='relative min-h-0 flex-1'>
+                      {/* The desktop Downloads panel's default place: right of the canvas's left menu (52px at --space-5). */}
+                      <DownloadPanelAnchor className={activeSpace?.type === 'canvas' ? 'left-[calc(var(--space-5)+52px+var(--space-6))]' : undefined} />
                       {/* Every open tab holds its document's connection; the
                     one on screen shows its body, and a tab switched away from
                     keeps its body mounted and hidden (inner#1235). */}

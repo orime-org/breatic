@@ -67,7 +67,9 @@ import {
 } from '@web/spaces/canvas/generate/derive-references';
 import {
   PromptEditor,
+  useEndFullscreenEditor,
 } from '@web/spaces/canvas/generate/PromptEditor';
+import { promptFullscreenTitle } from '@web/spaces/canvas/generate/prompt-fullscreen-title';
 import { buildGenerateTaskPayload, imageEstimateInput } from '@web/spaces/canvas/generate/task-payload';
 import { mentionedReferenceUrls, poolCounts, poolKindOf, poolParams } from '@web/spaces/canvas/generate/reference-urls';
 import { useReferenceKinds } from '@web/spaces/canvas/generate/use-reference-kinds';
@@ -640,6 +642,17 @@ function GeneratePanelBody({
   // would rebuild the prompt slot each time the canvas moves.
   const stableMentionTokens = useContentStable(vm.mentionTokens);
   const stableStyleImages = useContentStable(vm.styleImages);
+  // The prompt box open full screen (inner#2115).
+  const [promptFullscreen, setPromptFullscreen] = React.useState(false);
+  const openPromptFullscreen = React.useCallback(() => setPromptFullscreen(true), []);
+  const nodeName = asContentView(nodes.find((n) => n.id === nodeId)?.data)?.name;
+  // A box the panel stops showing closes its full screen.
+  if (promptFullscreen && !(vm.promptRequired && fragment)) setPromptFullscreen(false);
+  useEndFullscreenEditor(spaceId, promptFullscreen ? fragment : null);
+  const promptLayer = React.useMemo(
+    () => ({ open: promptFullscreen, title: promptFullscreenTitle(nodeName, 'image'), onClose: () => setPromptFullscreen(false) }),
+    [promptFullscreen, nodeName],
+  );
   const promptSlot = React.useMemo(
     () =>
       !vm.promptRequired ? (
@@ -656,6 +669,7 @@ function GeneratePanelBody({
           mentionEmptyLabel={mentionEmptyLabel}
           caretProvider={caretProvider}
           mentionTokens={stableMentionTokens}
+          fullscreenLayer={promptLayer}
         />
       ) : null,
     [
@@ -670,6 +684,7 @@ function GeneratePanelBody({
       caretProvider,
       promptEditorRef,
       stableMentionTokens,
+      promptLayer,
     ],
   );
 
@@ -695,6 +710,7 @@ function GeneratePanelBody({
       executeRefusal={executeRefusal}
       promptSlot={promptSlot}
       onExit={closeActivePanel}
+      onOpenPromptFullscreen={vm.promptRequired && fragment ? openPromptFullscreen : undefined}
       onSelectModel={onSelectModel}
       onToggleMode={onToggleMode}
       onChangeParams={onChangeParams}
