@@ -22,7 +22,7 @@ import {
   type CompletionWaiter,
 } from "@breatic/shared";
 
-import { findCoverOf, findLiveInStudio } from "@domain/asset/asset.repo.js";
+import { findCoverUrlOf, findLiveInStudio } from "@domain/asset/asset.repo.js";
 import { instanceRunFor } from "@domain/asset/asset.service.js";
 import type { StoredAsset } from "@domain/asset/backend-upload.service.js";
 import { findGrantByKey } from "@domain/asset/upload-grant.repo.js";
@@ -46,14 +46,14 @@ export async function aigcOutputState(storageKey: string): Promise<AigcOutputSta
   if (grant.consumedAt === null) return { state: "pending" };
   const asset = grant.assetId === null ? null : await findLiveInStudio(grant.studioId, grant.assetId);
   if (asset === null) return { state: "voided" };
-  const cover = asset.kind === "video" ? await findCoverOf(asset.id) : null;
+  const coverUrl = await findCoverUrlOf(asset);
   return {
     state: "registered",
     stored: {
       assetId: asset.id,
       fileUrl: asset.fileUrl,
       kind: asset.kind,
-      coverUrl: cover?.fileUrl ?? null,
+      coverUrl,
       width: asset.width,
       height: asset.height,
       durationSeconds: asset.durationSeconds,

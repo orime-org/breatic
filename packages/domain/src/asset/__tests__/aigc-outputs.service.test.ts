@@ -22,7 +22,7 @@ const h = vi.hoisted(() => ({
   issueUploadGrant: vi.fn(),
   findGrantByKey: vi.fn(),
   findLiveInStudio: vi.fn(),
-  findCoverOf: vi.fn(),
+  findCoverUrlOf: vi.fn(),
   signTicketFor: vi.fn(),
   openSignedUpload: vi.fn(),
   idleSocketDispatcher: vi.fn(),
@@ -47,7 +47,7 @@ vi.mock("@breatic/shared", () => ({
 }));
 vi.mock("@domain/asset/upload-grant.service.js", () => ({ issueUploadGrant: h.issueUploadGrant }));
 vi.mock("@domain/asset/upload-grant.repo.js", () => ({ findGrantByKey: h.findGrantByKey }));
-vi.mock("@domain/asset/asset.repo.js", () => ({ findLiveInStudio: h.findLiveInStudio, findCoverOf: h.findCoverOf }));
+vi.mock("@domain/asset/asset.repo.js", () => ({ findLiveInStudio: h.findLiveInStudio, findCoverUrlOf: h.findCoverUrlOf }));
 vi.mock("@domain/asset/asset.service.js", () => ({
   instanceRunFor: (key: string) => ({ coverKey: `${key}.cover.png`, limits: { uprightJpegQuality: 90, uprightMaxBytes: 1 }, retentionMs: 86_400_000 }),
 }));
@@ -78,6 +78,7 @@ const VIDEO_ROW = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  h.findCoverUrlOf.mockResolvedValue(null);
   let n = 0;
   h.issueUploadGrant.mockImplementation(async ({ ext }: { ext: string }) => {
     n += 1;
@@ -139,7 +140,7 @@ describe("aigcOutputState", () => {
   it("reads a registered grant as the row it registered as, a video's cover and numbers included", async () => {
     h.findGrantByKey.mockResolvedValueOnce({ ...GRANT, consumedAt: new Date(), assetId: "a-winner" });
     h.findLiveInStudio.mockResolvedValueOnce(VIDEO_ROW);
-    h.findCoverOf.mockResolvedValueOnce({ fileUrl: "https://cdn/cover.jpg" });
+    h.findCoverUrlOf.mockResolvedValueOnce("https://cdn/cover.jpg");
 
     const read = await aigcOutputState("out/1.mp4");
 
