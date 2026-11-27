@@ -193,9 +193,8 @@ export const assetsApi = {
       spaceId?: string;
     }>;
   }): Promise<void> {
-    // The server caps a batch at 100 entries (routes/assets.ts .max(100)) —
-    // chunk here so a mass-delete of crop-heavy nodes (pool cap 50/node)
-    // never 400s the whole audit batch (adversarial round-4).
+    // The server caps a batch at 100 entries (routes/assets.ts .max(100)), so a
+    // mass delete is sent in chunks of that size.
     const BATCH = 100;
     for (let i = 0; i < params.entries.length; i += BATCH) {
       await apiPost<{ ok: boolean }>('/assets/deleted', {

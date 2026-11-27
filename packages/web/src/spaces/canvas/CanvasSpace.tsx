@@ -4643,9 +4643,6 @@ function CanvasSpaceInner({
               // item-11 violet tint): the banner reads better in the original
               // black/white/grey; the violet pick GLOW on candidate nodes stays
               // the mode indicator.
-              // z-20: the session banner (Exit / Locate) must always win
-              // hit-testing over the z-10 crop capture layer — a zoomed image
-              // extending under the banner made Exit dead (adversarial round-4).
               // z-20 and HIT-OPAQUE (round-10, reversing round-9's
               // pointer-events-none): a visually solid card must never let a
               // click mutate hidden content beneath it (reference picks

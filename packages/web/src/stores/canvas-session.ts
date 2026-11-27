@@ -59,9 +59,6 @@ import { createSpaceRegistry } from '@web/stores/space-registry';
  * board, two screens away and back left the box closed and half a reply gone,
  * with nothing said about it. The node is still in the document the whole
  * time, so what the user is writing has to outlive the element as well.
- *
- * Same reason the crop marquee's target sits in `CanvasSpace` rather than in
- * the node being cropped (#1782 adversarial round 8).
  */
 export interface OpenAnnotationDraft {
   readonly draft: DraftState;

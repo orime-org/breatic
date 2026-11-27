@@ -804,7 +804,7 @@ export const PromptEditor = React.forwardRef<
     syncChipDisplay(editor, references);
   }, [editor, references, sizePhase, overCeiling]);
   // A local canvas write that changes the pool (rename, cut edge, delete
-  // source, remove crop, undo of a connect) gets its chip follow-up in the same
+  // source, undo of a connect) gets its chip follow-up in the same
   // task, so both leave as one Update message: collab judges the size cap per
   // message (inner#1790 design 5.6), and the effects above run only after the
   // container re-renders, past the provider's send window.
