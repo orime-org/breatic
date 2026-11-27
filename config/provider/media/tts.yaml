@@ -11,14 +11,17 @@
 # write under nested objects), `values` (our value to the upstream's spelling),
 # `as` (a string, a number or a one-item list), `supported` (the only values
 # this upstream takes), `item_fields` (the sub-fields of each item of a list),
-# `item_key` (each list entry wrapped under it), `absent_value` (holding it
+# `item_key` (each list entry wrapped under it, dots nesting it), `item_fixed`
+# (fields each wrapped entry carries beside it), `append` (its entries added
+# after another param's in the same field), `absent_value` (holding it
 # sends nothing), `unset` (written when the run leaves it out) and `transform`.
 # A param this upstream has no field for is listed in `drops`: "*" serves the
 # run whatever the value, a list of values that send nothing serves only those,
 # { values, equivalent } serves those values for the reason given and
 # { all_values } any value for the reason given. `fixed` fields are sent on
 # every call, `voice_map` maps our voices to the upstream's, `output_field` is
-# where a fal result puts its files, `extra_steps` and `reused_by` are the
+# where a fal result puts its files, `api` is which of OpenRouter's generation
+# APIs serves an OpenRouter binding, `extra_steps` and `reused_by` are the
 # upstream's further calls, and the binding's `rejects` hold only what this
 # upstream enforces beyond the vendor. `dialogue` sends a run that names its
 # speakers as the upstream's turns (`field`, each turn's `speaker_field` and
@@ -1236,6 +1239,52 @@ models:
           kind: formula
           base_price: 200000
           formula: '{"total_price": $max([1, $ceil($length(text) / 1000)]) * base_price}'
+          discount_rate: 100
+      - upstream: openrouter
+        weight: 4
+        model_id: elevenlabs/eleven-v3
+        api: speech
+        prompt_field: input
+        params:
+          voice_id:
+            field: voice
+        drops:
+          stability:
+            values:
+              - 0.5
+            equivalent: ElevenLabs runs a request that sets no stability at its default 0.5, the value fal's schema states as its default
+          similarity:
+            all_values: OpenRouter has no similarity field and sends none, as WaveSpeed ignores it (probed 2026-11-01), so every value gives the same result there
+        voice_map:
+          voice_id:
+            Adam: adam
+            Alice: alice
+            Bella: bella
+            Bill: bill
+            Brian: brian
+            Callum: callum
+            Charlie: charlie
+            Chris: chris
+            Daniel: daniel
+            Eric: eric
+            George: george
+            Harry: harry
+            Jessica: jessica
+            Laura: laura
+            Liam: liam
+            Lily: lily
+            Matilda: matilda
+            River: river
+            Roger: roger
+            Sarah: sarah
+            Will: will
+        fixed:
+          response_format: mp3
+        # OpenRouter's price per character of input (models/elevenlabs/eleven-v3/endpoints pricing.prompt).
+        pricing:
+          kind: formula
+          base_price: 80
+          formula: '{"total_price": base_price * $length(input)}'
           discount_rate: 100
   minimax-voice-clone:
     rejects:

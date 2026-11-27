@@ -1,0 +1,167 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Every OpenRouter media binding's formula reproduces the price OpenRouter states for it, as `pnpm provider:prices`
+ * stored it under `test/fixtures/upstream-prices/openrouter/` (inner#2160): an image endpoint's `pricing` lines, a
+ * video model's `pricing_skus`, a speech model's price per character, a music model's price in its description. A
+ * token-priced image is counted at the tokens Google states an image consumes, and a video binding is held to the
+ * endpoint whose price the formula is written from. The formula is OpenRouter's own price: the top-up fee is added
+ * where a charge is rated, never in it.
+ */
+
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { estimateCost, orderByPrice, rejectedInput, type EstimateInput } from "../../pricing/estimate.js";
+import { priceUsd } from "../../pricing/evaluate.js";
+import { createProvider } from "../../provider.js";
+import type { MediaBinding } from "../schema.js";
+import { ROOT, shipped } from "./shipped.js";
+
+/** What `pnpm provider:prices` stores for one OpenRouter model. */
+interface PriceFact {
+  provider_slug: string;
+  pricing?: { billable: string; unit: string; cost_usd: number; variant?: string }[] | Record<string, string>;
+  pricing_skus?: Record<string, string>;
+  price_text?: string;
+}
+
+/** One run of a formula: the fields it reads and what OpenRouter's stated price makes of them. */
+interface PriceCase {
+  readonly input: Readonly<Record<string, unknown>>;
+  readonly usd: (fact: PriceFact) => number;
+}
+
+/**
+ * The output tokens Google states one image of Gemini 3.1 Flash Image consumes, by our resolution
+ * (https://ai.google.dev/gemini-api/docs/pricing).
+ */
+const FLASH_IMAGE_TOKENS: Readonly<Record<string, number>> = { "0.5k": 747, "1k": 1120, "2k": 1680, "4k": 2520 };
+/** The tokens Google states for Gemini 3 Pro Image: a 4K output image, and each input image (same page). */
+const PRO_IMAGE_TOKENS = { output4k: 2000, input: 560 };
+
+/**
+ * A pricing line of an image endpoint.
+ * @param billable - What it bills.
+ * @param variant - Its variant; none for the plain line.
+ * @returns What it costs, read from the fact.
+ */
+const line = (billable: string, variant?: string) => (fact: PriceFact): number => {
+  const found = (fact.pricing as { billable: string; cost_usd: number; variant?: string }[]).find((l) => l.billable === billable && l.variant === variant);
+  expect(found, `${billable} ${variant ?? ""}`).toBeDefined();
+  return found!.cost_usd;
+};
+/**
+ * A price per second among a video model's skus.
+ * @param sku - The sku.
+ * @returns Its price.
+ */
+const sku = (sku: string) => (fact: PriceFact): number => Number(fact.pricing_skus![sku]);
+const urls = (n: number): string[] => Array.from({ length: n }, (_, i) => `u${i}`);
+
+const nanoBanana2: readonly PriceCase[] = Object.entries(FLASH_IMAGE_TOKENS).map(([resolution, tokens]) => ({ input: { resolution }, usd: (f) => tokens * line("output_image")(f) }));
+const omni: readonly PriceCase[] = [
+  { input: { resolution: "360p", duration: 8 }, usd: (f) => 8 * sku("duration_seconds_with_audio_360p")(f) },
+  { input: { resolution: "720p", duration: 3 }, usd: (f) => 3 * sku("duration_seconds_with_audio_720p")(f) },
+  { input: { resolution: "1080p", duration: 10 }, usd: (f) => 10 * sku("duration_seconds_with_audio")(f) },
+  { input: { resolution: "4k", duration: 5 }, usd: (f) => 5 * sku("duration_seconds_with_audio_4k")(f) },
+];
+
+/** The cases of each model's OpenRouter binding. */
+const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
+  "grok-imagine-image-v2.0-text-to-image": [
+    { input: { resolution: "1k" }, usd: line("output_image", "medium_1k") },
+    { input: { resolution: "2k" }, usd: line("output_image", "medium_2k") },
+  ],
+  "nano-banana-2": nanoBanana2,
+  "nano-banana-2-relight": nanoBanana2,
+  "nano-banana-2-quick-edit": nanoBanana2,
+  "recraft-v4.1-pro-text-to-vector": [{ input: {}, usd: line("output_image") }],
+  "riverflow-2.0-pro-text-to-image": [
+    { input: { resolution: "1k" }, usd: line("output_image") },
+    { input: { resolution: "2k" }, usd: line("output_image", "2k") },
+    { input: { resolution: "4k" }, usd: line("output_image", "4k") },
+  ],
+  "krea-v2-large-text-to-image": [{ input: {}, usd: line("output_image") }],
+  "recraft-v4-style-text-to-image": [{ input: { input_references: urls(3) }, usd: (f) => line("output_image")(f) + line("input_reference")(f) }],
+  "seedream-v4.5-edit": [{ input: { input_references: urls(1) }, usd: (f) => line("output_image")(f) + line("input_image")(f) }],
+  "nano-banana-pro-edit-ultra": [
+    { input: { resolution: "4k", input_references: urls(1) }, usd: (f) => PRO_IMAGE_TOKENS.output4k * line("output_image")(f) + PRO_IMAGE_TOKENS.input * line("input_image")(f) },
+    { input: { resolution: "4k", input_references: urls(14) }, usd: (f) => PRO_IMAGE_TOKENS.output4k * line("output_image")(f) + 14 * PRO_IMAGE_TOKENS.input * line("input_image")(f) },
+  ],
+  "gemini-omni-1.1-flash-text-to-video": omni,
+  "gemini-omni-1.1-flash-image-to-video": omni,
+  "gemini-omni-1.1-flash-reference-to-video": omni,
+  "happyhorse-1.1-reference-to-video": [
+    { input: { resolution: "720p", duration: 5 }, usd: (f) => 5 * sku("duration_seconds_720p")(f) },
+    { input: { resolution: "1080p", duration: 15 }, usd: (f) => 15 * sku("duration_seconds_1080p")(f) },
+  ],
+  "flux-3-start-end-to-video": [
+    { input: { resolution: "720p", duration: 5 }, usd: (f) => (5 * sku("cents_per_second_output_720p")(f)) / 100 },
+    { input: { resolution: "1080p", duration: 20 }, usd: (f) => (20 * sku("cents_per_second_output_1080p")(f)) / 100 },
+  ],
+  "elevenlabs-v3": [{ input: { input: "x".repeat(1000) }, usd: (f) => 1000 * Number((f.pricing as Record<string, string>).prompt) }],
+  "lyria-3-pro-music": [{ input: {}, usd: (f) => Number(/\$(\d+(?:\.\d+)?) per song/.exec(f.price_text ?? "")?.[1]) }],
+};
+
+const config = shipped();
+const provider = createProvider({ config, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+const bindings = Object.entries(config.media.models).flatMap(([model, { upstreams }]) => upstreams.filter((b) => b.upstream === "openrouter").map((binding) => ({ model, binding })));
+
+/**
+ * The price fact stored for an OpenRouter model.
+ * @param binding - Its binding.
+ * @returns The fact.
+ */
+function factOf(binding: MediaBinding): PriceFact {
+  const path = resolve(ROOT, "packages/provider/test/fixtures/upstream-prices/openrouter", `${binding.model_id}.json`);
+  return (JSON.parse(readFileSync(path, "utf8")) as { price: PriceFact }).price;
+}
+
+describe("OpenRouter's prices in the shipped configuration", () => {
+  it("cover exactly the models bound to OpenRouter", () => {
+    expect(bindings.map((b) => b.model).sort()).toEqual(Object.keys(CASES).sort());
+  });
+
+  describe.each(bindings)("$model", ({ model, binding }) => {
+    it("prices every case as OpenRouter's stated price does", async () => {
+      const fact = factOf(binding);
+      const { base_price, formula, discount_rate } = binding.pricing as { base_price: number; formula: string; discount_rate: number };
+      for (const c of CASES[model] ?? []) {
+        const usd = await priceUsd({ basePrice: base_price, formula, discountRate: discount_rate }, c.input, {});
+        expect(usd, JSON.stringify(c.input)).toBeCloseTo(c.usd(fact), 9);
+      }
+    });
+
+    it("holds a video run to the endpoint its price is written from", () => {
+      if (binding.api !== "video") return;
+      expect(binding.fixed?.["provider.only"]).toEqual([factOf(binding).provider_slug]);
+    });
+  });
+});
+
+describe("a run with a value OpenRouter cannot take", () => {
+  const run = (input: Partial<EstimateInput>): EstimateInput => ({ params: {}, prompt: "", durations: {}, placeholders: [], durationsMissing: [], ...input });
+  const line1000 = "x".repeat(1000);
+
+  it("goes to OpenRouter while it is the cheapest, and past it for a voice OpenRouter does not have", async () => {
+    const rules = provider.pricingRules("elevenlabs-v3");
+    const availability = provider.availability("elevenlabs-v3");
+    const adam = run({ prompt: line1000, params: { voice_id: "Adam" } });
+    expect((await estimateCost(rules, availability, adam, { mode: "default" }))?.upstream).toBe("openrouter");
+    const aria = run({ prompt: line1000, params: { voice_id: "Aria" } });
+    expect(await rejectedInput(rules, "openrouter", aria)).toBeDefined();
+    expect((await orderByPrice(rules, availability, aria)).map((e) => e.upstream)).not.toContain("openrouter");
+    expect((await estimateCost(rules, availability, aria, { mode: "default" }))?.upstream).toBe("fal");
+  });
+
+  it("leaves OpenRouter out of a Gemini Omni reference run that carries reference videos", async () => {
+    const rules = provider.pricingRules("gemini-omni-1.1-flash-reference-to-video");
+    const availability = provider.availability("gemini-omni-1.1-flash-reference-to-video");
+    const params = { duration: 8, resolution: "720p", aspect_ratio: "16:9", images: ["u0"] };
+    expect((await orderByPrice(rules, availability, run({ prompt: "a fox", params }))).map((e) => e.upstream)).toContain("openrouter");
+    const withVideo = run({ prompt: "a fox", params: { ...params, videos: ["v0"] }, durations: { videos: [2] } });
+    expect((await orderByPrice(rules, availability, withVideo)).map((e) => e.upstream)).not.toContain("openrouter");
+  });
+});

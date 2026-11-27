@@ -54,6 +54,7 @@ function config(): ProviderConfigInput {
         veo: { upstreams: [onOpenRouter("video", { model_id: "google/veo-3.1", params: { duration: { field: "duration" } }, fixed: { provider: { only: ["google-vertex"] } } })] },
         "veo-or-ws": { upstreams: [onOpenRouter("video", { model_id: "google/veo-3.1" }), ws2] },
         image: { upstreams: [onOpenRouter("image", { model_id: "google/gemini-3-pro-image", params: { aspect_ratio: { field: "aspect_ratio" } } }), ws2] },
+        krea: { upstreams: [onOpenRouter("image", { model_id: "krea/krea-2-large", params: { creativity: { field: "provider.options.krea.creativity" } } })] },
         tts: { upstreams: [onOpenRouter("speech", { model_id: "openai/gpt-4o-mini-tts", prompt_field: "input", params: { voice: { field: "voice" } } })] },
         lyria: { upstreams: [onOpenRouter("music", { model_id: "google/lyria-3" })] },
       },
@@ -279,6 +280,13 @@ describe("an OpenRouter image, made in the one request", () => {
     expect(done.costs).toEqual([{ state: "known", usd: 0.06, upstreamUsd: 0.04, source: "reported", upstream: "openrouter" }]);
     // The stated cost is the bill: nothing asks OpenRouter again.
     expect(or.seen.map((s) => s.path)).toEqual(["/api/v1/images"]);
+  });
+
+  it("keeps the cheapest endpoint beside a provider option the binding passes through", async () => {
+    const { run } = runner();
+    or.answer(() => images([{ url: "https://storage.example/i.png" }], 0.06));
+    expectState(await sent(run, "krea", { creativity: "high" }), "done");
+    expect(submits(or.seen)[0]!.body).toMatchObject({ provider: { sort: "price", options: { krea: { creativity: "high" } } } });
   });
 
   it("on an account's own key carries no fee and is marked the account's", async () => {

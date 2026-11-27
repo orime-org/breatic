@@ -64,8 +64,12 @@ const paramSchema = z.strictObject({
   supported: z.array(choice).optional(),
   /** For a list of items: how each item's sub-fields are written; sub-fields not named are left out. */
   item_fields: z.record(z.string(), itemFieldSchema).optional(),
-  /** Each list entry is wrapped under this key. */
+  /** Each list entry is wrapped under this key; dots write it under nested objects of the entry. */
   item_key: z.string().optional(),
+  /** Fields every wrapped list entry carries beside its value (OpenRouter's `{ type: "image_url" }`). */
+  item_fixed: z.record(z.string(), z.unknown()).optional(),
+  /** The entries are added after those another param already wrote to the field, as a first and a last frame share one list. */
+  append: z.boolean().optional(),
   /** Holding this value sends nothing. */
   absent_value: choice.optional(),
   /** Written to the field when the run's value is null, absent, "" or [], where the upstream's own default differs from leaving it out elsewhere. */

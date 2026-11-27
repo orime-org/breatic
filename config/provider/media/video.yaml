@@ -11,14 +11,17 @@
 # write under nested objects), `values` (our value to the upstream's spelling),
 # `as` (a string, a number or a one-item list), `supported` (the only values
 # this upstream takes), `item_fields` (the sub-fields of each item of a list),
-# `item_key` (each list entry wrapped under it), `absent_value` (holding it
+# `item_key` (each list entry wrapped under it, dots nesting it), `item_fixed`
+# (fields each wrapped entry carries beside it), `append` (its entries added
+# after another param's in the same field), `absent_value` (holding it
 # sends nothing), `unset` (written when the run leaves it out) and `transform`.
 # A param this upstream has no field for is listed in `drops`: "*" serves the
 # run whatever the value, a list of values that send nothing serves only those,
 # { values, equivalent } serves those values for the reason given and
 # { all_values } any value for the reason given. `fixed` fields are sent on
 # every call, `voice_map` maps our voices to the upstream's, `output_field` is
-# where a fal result puts its files, `extra_steps` and `reused_by` are the
+# where a fal result puts its files, `api` is which of OpenRouter's generation
+# APIs serves an OpenRouter binding, `extra_steps` and `reused_by` are the
 # upstream's further calls, and the binding's `rejects` hold only what this
 # upstream enforces beyond the vendor. `mentions` is
 # how the prompt names a param's sources there ({n} counts from 1, {i} from 0).
@@ -93,6 +96,33 @@ models:
           kind: formula
           base_price: 100000
           formula: '{"total_price": base_price * duration * (resolution = "360p" ? 0.3 : resolution = "1080p" ? 1.5 : resolution = "4k" ? 3 : 1)}'
+          discount_rate: 100
+      - upstream: openrouter
+        weight: 4
+        model_id: google/gemini-omni-1.1-flash
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          resolution:
+            field: resolution
+            values:
+              4k: 4K
+        drops:
+          shots: "*"
+        fixed:
+          provider.only:
+            - google-ai-studio
+        # OpenRouter's price per second of video with audio at each resolution (videos/models pricing_skus for
+        # google/gemini-omni-1.1-flash), its unsuffixed sku the 1080p one: the skus stand as 1,931, 5,792, 8,688 and
+        # 17,376 video tokens per second at 360p, 720p, 1080p and 4K, the ladder https://ai.google.dev/gemini-api/docs/pricing states.
+        pricing:
+          kind: formula
+          base_price: 101360
+          formula: '{"total_price": duration * (resolution = "360p" ? 33792.5 : resolution = "1080p" ? 152040 : resolution = "4k" ? 304080 : base_price)}'
           discount_rate: 100
   wan-3.0-text-to-video:
     rejects:
@@ -479,6 +509,49 @@ models:
           kind: formula
           base_price: 100000
           formula: '{"total_price": base_price * duration * (resolution = "360p" ? 0.3 : resolution = "1080p" ? 1.5 : resolution = "4k" ? 3 : 1)}'
+          discount_rate: 100
+      - upstream: openrouter
+        weight: 4
+        model_id: google/gemini-omni-1.1-flash
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: first_frame
+            append: true
+          end_image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: last_frame
+            append: true
+          resolution:
+            field: resolution
+            values:
+              4k: 4K
+        drops:
+          shots: "*"
+        fixed:
+          provider.only:
+            - google-ai-studio
+        # OpenRouter's price per second of video with audio at each resolution (videos/models pricing_skus for
+        # google/gemini-omni-1.1-flash), its unsuffixed sku the 1080p one: the skus stand as 1,931, 5,792, 8,688 and
+        # 17,376 video tokens per second at 360p, 720p, 1080p and 4K, the ladder https://ai.google.dev/gemini-api/docs/pricing states.
+        pricing:
+          kind: formula
+          base_price: 101360
+          formula: '{"total_price": duration * (resolution = "360p" ? 33792.5 : resolution = "1080p" ? 152040 : resolution = "4k" ? 304080 : base_price)}'
           discount_rate: 100
   minimax-h3-image-to-video:
     rejects:
@@ -1072,6 +1145,42 @@ models:
           base_price: 100000
           formula: '{"total_price": base_price * (duration ? duration : 8) * (resolution = "360p" ? 0.3 : resolution = "1080p" ? 1.5 : resolution = "4k" ? 3 : 1)}'
           discount_rate: 100
+      - upstream: openrouter
+        weight: 4
+        model_id: google/gemini-omni-1.1-flash
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+          resolution:
+            field: resolution
+            values:
+              4k: 4K
+        drops:
+          videos: []
+          style_images: "*"
+          shots: "*"
+        fixed:
+          provider.only:
+            - google-ai-studio
+        mentions:
+          images: <IMAGE_REF_{i}>
+        # OpenRouter's price per second of video with audio at each resolution (videos/models pricing_skus for
+        # google/gemini-omni-1.1-flash), its unsuffixed sku the 1080p one: the skus stand as 1,931, 5,792, 8,688 and
+        # 17,376 video tokens per second at 360p, 720p, 1080p and 4K, the ladder https://ai.google.dev/gemini-api/docs/pricing states.
+        pricing:
+          kind: formula
+          base_price: 101360
+          formula: '{"total_price": duration * (resolution = "360p" ? 33792.5 : resolution = "1080p" ? 152040 : resolution = "4k" ? 304080 : base_price)}'
+          discount_rate: 100
   wan-3.0-reference-to-video:
     rejects:
       - when: $length(prompt) > 20000
@@ -1259,6 +1368,37 @@ models:
           base_price: 140000
           formula: '{"total_price": base_price * (duration ? duration : 5) * (resolution = "1080p" ? 18 / 14 : 1)}'
           discount_rate: 100
+      - upstream: openrouter
+        weight: 4
+        model_id: alibaba/happyhorse-1.1
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+          resolution:
+            field: resolution
+        drops:
+          style_images: "*"
+          shots: "*"
+        fixed:
+          provider.only:
+            - alibaba
+        mentions:
+          images: "[Image {n}]"
+        # OpenRouter's price per second at 720p and 1080p (videos/models pricing_skus for alibaba/happyhorse-1.1).
+        pricing:
+          kind: formula
+          base_price: 98800
+          formula: '{"total_price": duration * (resolution = "1080p" ? 127800 : base_price)}'
+          discount_rate: 100
   flux-3-start-end-to-video:
     rejects:
       - when: duration < 5 or duration > 20 or $floor(duration) != duration
@@ -1310,6 +1450,48 @@ models:
           kind: formula
           base_price: 85000
           formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 290 / 85 : 2)}'
+          discount_rate: 100
+      - upstream: openrouter
+        weight: 3
+        model_id: black-forest-labs/flux-3-video
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          duration:
+            field: duration
+          image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: first_frame
+            append: true
+          end_image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: last_frame
+            append: true
+          generate_audio:
+            field: generate_audio
+          resolution:
+            field: resolution
+        fixed:
+          provider.only:
+            - black-forest-labs
+          # fal's default, which BFL's own API takes as this passthrough option.
+          provider.options.black-forest-labs.safety_tolerance: 2
+        # OpenRouter's cents per second of output at 720p and 1080p (videos/models pricing_skus for black-forest-labs/flux-3-video).
+        pricing:
+          kind: formula
+          base_price: 170000
+          formula: '{"total_price": duration * (resolution = "1080p" ? 290000 : base_price)}'
           discount_rate: 100
   seedance-2.5-video-extend:
     rejects:

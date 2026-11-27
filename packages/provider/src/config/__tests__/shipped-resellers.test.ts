@@ -14,12 +14,14 @@ import { ROOT, catalog, disjuncts, resolvedParams, shipped } from "./shipped.js"
 /**
  * The reseller each catalog model is bound to and its id there: a model on fal or
  * SandBase only when the same model at the same version and mode is there
- * (rechecked against both full model lists on 2026-11-01, inner#1775).
+ * (rechecked against both full model lists on 2026-11-01, inner#1775), on OpenRouter
+ * when its public lists serve it and its price can be written from what they state
+ * (2026-11-27, inner#2160).
  */
-const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string }>> = {
+const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string; openrouter?: string }>> = {
   "mureka-v9.5-generate-song": { fal: "mureka/v9.5/generate/song" },
   "mureka-v9.5-generate-bgm": { fal: "mureka/v9.5/generate/instrumental" },
-  "lyria-3-pro-music": { fal: "fal-ai/lyria3/pro" },
+  "lyria-3-pro-music": { fal: "fal-ai/lyria3/pro", openrouter: "google/lyria-3-pro-preview" },
   "minimax-music-cover": {},
   "sonilo-video-to-music": {},
   "sfx-1.6-text-to-audio": { fal: "mirelo-ai/sfx1.6/text-to-audio" },
@@ -28,20 +30,20 @@ const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string }>> =
   "vocal-remover": {},
   "veed-clean-audio": { fal: "veed/clean-audio" },
   "gpt-image-2.5-sunburst-text-to-image": { fal: "openai/gpt-image-2.5/sunburst/text-to-image", sandbase: "openai/gpt-image-2.5-sunburst" },
-  "grok-imagine-image-v2.0-text-to-image": { fal: "xai/grok-imagine-image/v2.0/text-to-image", sandbase: "xai/grok-imagine-image/2.0/text-to-image" },
-  "nano-banana-2": { fal: "fal-ai/nano-banana-2", sandbase: "google/nano-banana-2" },
-  "nano-banana-2-relight": { fal: "fal-ai/nano-banana-2/edit", sandbase: "google/nano-banana-2/edit" },
-  "nano-banana-2-quick-edit": { fal: "fal-ai/nano-banana-2/edit", sandbase: "google/nano-banana-2/edit" },
-  "recraft-v4.1-pro-text-to-vector": { fal: "fal-ai/recraft/v4.1/pro/text-to-vector" },
-  "riverflow-2.0-pro-text-to-image": {},
-  "krea-v2-large-text-to-image": { fal: "krea/v2/large/text-to-image" },
+  "grok-imagine-image-v2.0-text-to-image": { fal: "xai/grok-imagine-image/v2.0/text-to-image", sandbase: "xai/grok-imagine-image/2.0/text-to-image", openrouter: "x-ai/grok-imagine-image-2.0" },
+  "nano-banana-2": { fal: "fal-ai/nano-banana-2", sandbase: "google/nano-banana-2", openrouter: "google/gemini-3.1-flash-image" },
+  "nano-banana-2-relight": { fal: "fal-ai/nano-banana-2/edit", sandbase: "google/nano-banana-2/edit", openrouter: "google/gemini-3.1-flash-image" },
+  "nano-banana-2-quick-edit": { fal: "fal-ai/nano-banana-2/edit", sandbase: "google/nano-banana-2/edit", openrouter: "google/gemini-3.1-flash-image" },
+  "recraft-v4.1-pro-text-to-vector": { fal: "fal-ai/recraft/v4.1/pro/text-to-vector", openrouter: "recraft/recraft-v4.1-pro-vector" },
+  "riverflow-2.0-pro-text-to-image": { openrouter: "sourceful/riverflow-v2-pro" },
+  "krea-v2-large-text-to-image": { fal: "krea/v2/large/text-to-image", openrouter: "krea/krea-2-large" },
   // fal turns MagicPrompt on or off; WaveSpeed and SandBase leave it to Ideogram's AUTO (inner#1859).
   "ideogram-v3-quality": {},
   "seedream-v5.5-text-to-image": {},
-  "recraft-v4-style-text-to-image": { fal: "recraft/v4/style/text-to-image" },
+  "recraft-v4-style-text-to-image": { fal: "recraft/v4/style/text-to-image", openrouter: "recraft/recraft-v4-styles" },
   "gpt-image-2.5-sunburst-edit": { fal: "openai/gpt-image-2.5/sunburst/edit", sandbase: "openai/gpt-image-2.5-sunburst/edit" },
   "muse-image-edit": { fal: "meta/muse-image/edit" },
-  "nano-banana-pro-edit-ultra": {},
+  "nano-banana-pro-edit-ultra": { openrouter: "google/gemini-3-pro-image" },
   "seedream-v5.5-edit": {},
   // fal bills it per output megapixel at the source's size, which an estimate cannot know (inner#1859).
   // SandBase runs it on fal's endpoint, whose steps, guidance and LoRA scale WaveSpeed states no counterpart of (inner#1859).
@@ -51,7 +53,7 @@ const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string }>> =
   "bria-genfill": {},
   "bria-eraser": { fal: "fal-ai/bria/eraser" },
   // fal offers no output format and its example edit is a PNG, where WaveSpeed returns JPEG (inner#1859).
-  "seedream-v4.5-edit": { sandbase: "bytedance/seedream/4.5/edit" },
+  "seedream-v4.5-edit": { sandbase: "bytedance/seedream/4.5/edit", openrouter: "bytedance-seed/seedream-4.5" },
   "tripo-h3.1-t23d": { fal: "tripo3d/h3.1/text-to-3d", sandbase: "tripo3d/tripo-h3.1/text-to-3d" },
   "tripo-h3.1-i23d": { fal: "tripo3d/h3.1/image-to-3d", sandbase: "tripo3d/tripo-h3.1/image-to-3d" },
   "tripo-h3.1-multiview": { fal: "tripo3d/h3.1/multiview-to-3d", sandbase: "tripo3d/tripo-h3.1/multiview-to-3d" },
@@ -59,11 +61,11 @@ const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string }>> =
   // WaveSpeed only until fal and SandBase are enabled (#1521).
   "gemini-3.8-flash-text-to-speech": {},
   "minimax-speech-2.8-hd": { fal: "fal-ai/minimax/speech-2.8-hd", sandbase: "minimax/speech/2.8/hd" },
-  "elevenlabs-v3": { fal: "fal-ai/elevenlabs/tts/eleven-v3", sandbase: "elevenlabs/v3" },
+  "elevenlabs-v3": { fal: "fal-ai/elevenlabs/tts/eleven-v3", sandbase: "elevenlabs/v3", openrouter: "elevenlabs/eleven-v3" },
   "qwen3-tts-voice-design": {},
   "minimax-voice-clone": { fal: "fal-ai/minimax/voice-clone", sandbase: "minimax/voice-clone" },
   "elevenlabs-voice-changer": { fal: "fal-ai/elevenlabs/voice-changer" },
-  "gemini-omni-1.1-flash-text-to-video": { fal: "google/gemini-omni-flash/v1.1/text-to-video", sandbase: "google/gemini-omni-flash/1.1/text-to-video" },
+  "gemini-omni-1.1-flash-text-to-video": { fal: "google/gemini-omni-flash/v1.1/text-to-video", sandbase: "google/gemini-omni-flash/1.1/text-to-video", openrouter: "google/gemini-omni-1.1-flash" },
   // SandBase has no prompt-expansion field and Alibaba rewrites by default (prompt_extend true); WaveSpeed does not (inner#1859).
   "wan-3.0-text-to-video": { fal: "alibaba/wan-3.0/text-to-video" },
   "seedance-2.5-text-to-video": { fal: "bytedance/seedance-2.5/us/text-to-video", sandbase: "bytedance/seedance/2.5/text-to-video" },
@@ -71,7 +73,7 @@ const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string }>> =
   "minimax-h3-text-to-video": { sandbase: "minimax/h3/text-to-video" },
   // WaveSpeed defaults cfg_scale to 0.5; SandBase has no such field and Kling's docs state none (inner#1859).
   "kling-v3.0-4k-text-to-video": { fal: "fal-ai/kling-video/v3/4k/text-to-video" },
-  "gemini-omni-1.1-flash-image-to-video": { fal: "google/gemini-omni-flash/v1.1/image-to-video", sandbase: "google/gemini-omni-flash/1.1/image-to-video" },
+  "gemini-omni-1.1-flash-image-to-video": { fal: "google/gemini-omni-flash/v1.1/image-to-video", sandbase: "google/gemini-omni-flash/1.1/image-to-video", openrouter: "google/gemini-omni-1.1-flash" },
   "minimax-h3-image-to-video": { sandbase: "minimax/h3/image-to-video" },
   "wan-3.0-image-to-video": { fal: "alibaba/wan-3.0/image-to-video" },
   "seedance-2.5-image-to-video": { fal: "bytedance/seedance-2.5/us/image-to-video", sandbase: "bytedance/seedance/2.5/image-to-video" },
@@ -79,10 +81,10 @@ const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string }>> =
   "wan-2.2-animate-2": {},
   "dreamactor-v2": { fal: "fal-ai/bytedance/dreamactor/v2", sandbase: "bytedance/dreamactor/2.0" },
   "minimax-h3-reference-to-video": { sandbase: "minimax/h3/reference-to-video" },
-  "gemini-omni-1.1-flash-reference-to-video": { fal: "google/gemini-omni-flash/v1.1/reference-to-video", sandbase: "google/gemini-omni-flash/1.1/reference-to-video" },
+  "gemini-omni-1.1-flash-reference-to-video": { fal: "google/gemini-omni-flash/v1.1/reference-to-video", sandbase: "google/gemini-omni-flash/1.1/reference-to-video", openrouter: "google/gemini-omni-1.1-flash" },
   "wan-3.0-reference-to-video": { fal: "alibaba/wan-3.0/reference-to-video" },
-  "happyhorse-1.1-reference-to-video": { fal: "alibaba/happy-horse/v1.1/reference-to-video", sandbase: "alibaba/happy-horse/1.1/reference-to-video" },
-  "flux-3-start-end-to-video": { fal: "blackforestlabs/flux-3/first-last-frame-to-video" },
+  "happyhorse-1.1-reference-to-video": { fal: "alibaba/happy-horse/v1.1/reference-to-video", sandbase: "alibaba/happy-horse/1.1/reference-to-video", openrouter: "alibaba/happyhorse-1.1" },
+  "flux-3-start-end-to-video": { fal: "blackforestlabs/flux-3/first-last-frame-to-video", openrouter: "black-forest-labs/flux-3-video" },
   // WaveSpeed returns the source joined to the new segment; fal and SandBase document only the new clip (inner#1859).
   "seedance-2.5-video-extend": {},
   "wan-3.0-video-edit": {},
@@ -167,13 +169,17 @@ describe("the reseller upstreams", () => {
     expect(Object.keys(RESELLERS).sort()).toEqual(Object.keys(models).sort());
   });
 
-  it.each(Object.entries(RESELLERS))("binds %s on exactly the resellers that serve it, fal at weight 2 and SandBase at 3", (model, expected) => {
+  it.each(Object.entries(RESELLERS))("binds %s on exactly the resellers that serve it, fal at weight 2, SandBase at 3 and OpenRouter after them all", (model, expected) => {
     const fal = bindingOf(model, "fal");
     const sandbase = bindingOf(model, "sandbase");
+    const openrouter = bindingOf(model, "openrouter");
     expect(fal?.model_id).toBe(expected.fal);
     expect(sandbase?.model_id).toBe(expected.sandbase);
+    expect(openrouter?.model_id).toBe(expected.openrouter);
     if (fal !== undefined) expect(fal.weight).toBe(2);
     if (sandbase !== undefined) expect(sandbase.weight).toBe(3);
+    const others = models[model]!.upstreams.filter((b) => b.upstream !== "openrouter").map((b) => b.weight);
+    if (openrouter !== undefined) expect(openrouter.weight).toBe(Math.max(...others) + 1);
   });
 });
 
@@ -675,6 +681,7 @@ describe("the limits a reseller states beyond its schema", () => {
     "tripo-h3.1-multiview on sandbase: texture_quality": "SandBase takes only the standard and detailed texture qualities",
     "tripo-h3.1-multiview on fal: generate_parts": "fal has no generate_parts field and serves only runs without parts",
     "tripo-h3.1-multiview on sandbase: generate_parts": "SandBase has no generate_parts field and serves only runs without parts",
+    "gemini-omni-1.1-flash-reference-to-video on openrouter: videos": "OpenRouter takes the model's references as images only (its model page) and serves only runs without reference videos",
   };
 
   // Each entry: a model on an upstream whose own reject, stricter than the vendor's limit on the same field, refuses the

@@ -94,8 +94,10 @@ function chargeOf(cost: number | undefined): { charge?: UpstreamCharge } {
  */
 function requestOf(api: Api, endpoint: string, body: Record<string, unknown>, binding: MediaBinding): Record<string, unknown> {
   // What the binding fixes wins over the API's defaults; the model is always the binding's.
-  if (api === "image") return { response_format: "url", provider: BY_PRICE, ...body, model: endpoint };
-  if (api === "speech") return { output_delivery: "url", provider: BY_PRICE, ...body, model: endpoint };
+  // A provider option the binding passes through (`provider.options.<slug>`) keeps the cheapest endpoint beside it.
+  const provider = { ...BY_PRICE, ...(body.provider as Record<string, unknown> | undefined) };
+  if (api === "image") return { response_format: "url", ...body, provider, model: endpoint };
+  if (api === "speech") return { output_delivery: "url", ...body, provider, model: endpoint };
   if (api === "video") return { ...body, model: endpoint };
   // The configuration load refuses a music binding without prompt_field; audio out of chat completions needs a stream.
   const { [binding.prompt_field!]: prompt, ...rest } = body;

@@ -1,0 +1,773 @@
+{
+  "source": "https://openrouter.ai/api/v1/videos/models",
+  "fields": {
+    "aspect_ratio": [
+      {
+        "type": "string",
+        "enum": [
+          "21:9",
+          "16:9",
+          "4:3",
+          "1:1",
+          "3:4",
+          "9:16",
+          "2:1",
+          "9:21"
+        ]
+      }
+    ],
+    "callback_url": [
+      {
+        "type": "string"
+      }
+    ],
+    "duration": [
+      {
+        "type": "integer",
+        "minimum": -1,
+        "enum": [
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ]
+      }
+    ],
+    "frame_images": [
+      {
+        "type": "array",
+        "items": {
+          "fields": {
+            "image_url.url": [
+              {
+                "type": "string"
+              }
+            ],
+            "image_url": [
+              {
+                "type": "object",
+                "required": [
+                  "url"
+                ]
+              }
+            ],
+            "type": [
+              {
+                "type": "string",
+                "enum": [
+                  "image_url"
+                ]
+              }
+            ],
+            "frame_type": [
+              {
+                "type": "string",
+                "enum": [
+                  "first_frame",
+                  "last_frame"
+                ]
+              }
+            ],
+            "": [
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "image_url",
+                  "frame_type"
+                ]
+              }
+            ]
+          },
+          "required": [
+            "type",
+            "image_url",
+            "frame_type"
+          ]
+        }
+      }
+    ],
+    "generate_audio": [
+      {
+        "type": "boolean"
+      }
+    ],
+    "input_references": [
+      {
+        "type": "array",
+        "items": {
+          "fields": {
+            "image_url.url": [
+              {
+                "type": "string"
+              }
+            ],
+            "image_url": [
+              {
+                "type": "object",
+                "required": [
+                  "url"
+                ]
+              }
+            ],
+            "type": [
+              {
+                "type": "string",
+                "enum": [
+                  "image_url"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "audio_url"
+                ]
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "video_url"
+                ]
+              }
+            ],
+            "": [
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "image_url"
+                ]
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "audio_url"
+                ]
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "video_url"
+                ]
+              }
+            ],
+            "audio_url.url": [
+              {
+                "type": "string"
+              }
+            ],
+            "audio_url": [
+              {
+                "type": "object",
+                "required": [
+                  "url"
+                ]
+              }
+            ],
+            "video_url.url": [
+              {
+                "type": "string"
+              }
+            ],
+            "video_url": [
+              {
+                "type": "object",
+                "required": [
+                  "url"
+                ]
+              }
+            ]
+          },
+          "required": []
+        }
+      }
+    ],
+    "model": [
+      {
+        "type": "string"
+      }
+    ],
+    "previous_job_id": [
+      {
+        "type": "string",
+        "pattern": "^gen-vid-\\d+-[0-9A-Za-z]{20}$"
+      }
+    ],
+    "prompt": [
+      {
+        "type": "string"
+      }
+    ],
+    "provider": [
+      {
+        "type": "object"
+      }
+    ],
+    "provider.data_collection": [
+      {
+        "type": "string",
+        "enum": [
+          "deny",
+          "allow",
+          null
+        ]
+      },
+      {
+        "type": "null",
+        "enum": [
+          "deny",
+          "allow",
+          null
+        ]
+      }
+    ],
+    "provider.ignore": [
+      {
+        "type": "array",
+        "items": {
+          "fields": {
+            "": [
+              {
+                "type": "string",
+                "enum": [
+                  "Modal",
+                  "AkashML",
+                  "AI21",
+                  "AionLabs",
+                  "Alibaba",
+                  "Ambient",
+                  "Ant Digital",
+                  "Baidu",
+                  "Amazon Bedrock",
+                  "Amazon Nova",
+                  "Anthropic",
+                  "Arcee AI",
+                  "AssemblyAI",
+                  "AtlasCloud",
+                  "Avian",
+                  "Azure",
+                  "BaseTen",
+                  "BytePlus",
+                  "Black Forest Labs",
+                  "Cerebras",
+                  "Chutes",
+                  "Cirrascale",
+                  "Claude Platform on AWS",
+                  "Clarifai",
+                  "Cloudflare",
+                  "Cohere",
+                  "CoreWeave",
+                  "Cosine",
+                  "Crucible",
+                  "Crusoe",
+                  "Darkbloom",
+                  "Databricks",
+                  "Decart",
+                  "Deepgram",
+                  "DeepInfra",
+                  "DeepSeek",
+                  "DekaLLM",
+                  "DigitalOcean",
+                  "Doubleword",
+                  "ElevenLabs",
+                  "Featherless",
+                  "Fireworks",
+                  "Fish Audio",
+                  "Friendli",
+                  "GMICloud",
+                  "Google",
+                  "Google AI Studio",
+                  "Groq",
+                  "HeyGen",
+                  "Inception",
+                  "Inceptron",
+                  "InferenceNet",
+                  "Ionstream",
+                  "Infermatic",
+                  "Io Net",
+                  "Inferact vLLM",
+                  "Inflection",
+                  "KT",
+                  "Liquid",
+                  "Makora",
+                  "Mara",
+                  "Mancer 2",
+                  "Meta",
+                  "Minimax",
+                  "ModelRun",
+                  "Mistral",
+                  "Modular",
+                  "Moonshot AI",
+                  "Morph",
+                  "VoyageAI by MongoDB",
+                  "TypeSafe",
+                  "Near AI",
+                  "Nebius",
+                  "Nex AGI",
+                  "NextBit",
+                  "Novita",
+                  "Nvidia",
+                  "Ollama",
+                  "OpenAI",
+                  "OpenInference",
+                  "Parallel",
+                  "Parasail",
+                  "ParetoAlpha",
+                  "Pareto Inference",
+                  "Particle AI",
+                  "Pearl Research",
+                  "Poolside",
+                  "PrimaLabs",
+                  "PrimeIntellect",
+                  "Perceptron",
+                  "Perplexity",
+                  "Phala",
+                  "Recraft",
+                  "Recursive",
+                  "Reka",
+                  "Relace",
+                  "Respan",
+                  "River",
+                  "Sail Research",
+                  "Sakana AI",
+                  "SambaNova",
+                  "ScaleDown",
+                  "Seed",
+                  "SiliconFlow",
+                  "Sourceful",
+                  "Speechify",
+                  "StepFun",
+                  "Stealth",
+                  "StreamLake",
+                  "Switchpoint",
+                  "Tencent",
+                  "Tenstorrent",
+                  "Thinking Machines",
+                  "Together",
+                  "Unbiased",
+                  "Upstage",
+                  "Venice",
+                  "Wafer",
+                  "WandB",
+                  "Quiver",
+                  "Krea",
+                  "Runway",
+                  "Xiaomi",
+                  "xAI",
+                  "Z.AI",
+                  "FakeProvider"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "required": []
+        }
+      },
+      {
+        "type": "null"
+      }
+    ],
+    "provider.only": [
+      {
+        "type": "array",
+        "items": {
+          "fields": {
+            "": [
+              {
+                "type": "string",
+                "enum": [
+                  "Modal",
+                  "AkashML",
+                  "AI21",
+                  "AionLabs",
+                  "Alibaba",
+                  "Ambient",
+                  "Ant Digital",
+                  "Baidu",
+                  "Amazon Bedrock",
+                  "Amazon Nova",
+                  "Anthropic",
+                  "Arcee AI",
+                  "AssemblyAI",
+                  "AtlasCloud",
+                  "Avian",
+                  "Azure",
+                  "BaseTen",
+                  "BytePlus",
+                  "Black Forest Labs",
+                  "Cerebras",
+                  "Chutes",
+                  "Cirrascale",
+                  "Claude Platform on AWS",
+                  "Clarifai",
+                  "Cloudflare",
+                  "Cohere",
+                  "CoreWeave",
+                  "Cosine",
+                  "Crucible",
+                  "Crusoe",
+                  "Darkbloom",
+                  "Databricks",
+                  "Decart",
+                  "Deepgram",
+                  "DeepInfra",
+                  "DeepSeek",
+                  "DekaLLM",
+                  "DigitalOcean",
+                  "Doubleword",
+                  "ElevenLabs",
+                  "Featherless",
+                  "Fireworks",
+                  "Fish Audio",
+                  "Friendli",
+                  "GMICloud",
+                  "Google",
+                  "Google AI Studio",
+                  "Groq",
+                  "HeyGen",
+                  "Inception",
+                  "Inceptron",
+                  "InferenceNet",
+                  "Ionstream",
+                  "Infermatic",
+                  "Io Net",
+                  "Inferact vLLM",
+                  "Inflection",
+                  "KT",
+                  "Liquid",
+                  "Makora",
+                  "Mara",
+                  "Mancer 2",
+                  "Meta",
+                  "Minimax",
+                  "ModelRun",
+                  "Mistral",
+                  "Modular",
+                  "Moonshot AI",
+                  "Morph",
+                  "VoyageAI by MongoDB",
+                  "TypeSafe",
+                  "Near AI",
+                  "Nebius",
+                  "Nex AGI",
+                  "NextBit",
+                  "Novita",
+                  "Nvidia",
+                  "Ollama",
+                  "OpenAI",
+                  "OpenInference",
+                  "Parallel",
+                  "Parasail",
+                  "ParetoAlpha",
+                  "Pareto Inference",
+                  "Particle AI",
+                  "Pearl Research",
+                  "Poolside",
+                  "PrimaLabs",
+                  "PrimeIntellect",
+                  "Perceptron",
+                  "Perplexity",
+                  "Phala",
+                  "Recraft",
+                  "Recursive",
+                  "Reka",
+                  "Relace",
+                  "Respan",
+                  "River",
+                  "Sail Research",
+                  "Sakana AI",
+                  "SambaNova",
+                  "ScaleDown",
+                  "Seed",
+                  "SiliconFlow",
+                  "Sourceful",
+                  "Speechify",
+                  "StepFun",
+                  "Stealth",
+                  "StreamLake",
+                  "Switchpoint",
+                  "Tencent",
+                  "Tenstorrent",
+                  "Thinking Machines",
+                  "Together",
+                  "Unbiased",
+                  "Upstage",
+                  "Venice",
+                  "Wafer",
+                  "WandB",
+                  "Quiver",
+                  "Krea",
+                  "Runway",
+                  "Xiaomi",
+                  "xAI",
+                  "Z.AI",
+                  "FakeProvider"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "required": []
+        }
+      },
+      {
+        "type": "null"
+      }
+    ],
+    "provider.options": [
+      {
+        "type": "object"
+      }
+    ],
+    "provider.options.black-forest-labs": [
+      {
+        "type": "object"
+      }
+    ],
+    "provider.options.black-forest-labs.draft": [
+      {
+        "type": "any"
+      }
+    ],
+    "provider.options.black-forest-labs.safety_tolerance": [
+      {
+        "type": "any"
+      }
+    ],
+    "provider.options.black-forest-labs.version": [
+      {
+        "type": "any"
+      }
+    ],
+    "provider.order": [
+      {
+        "type": "array",
+        "items": {
+          "fields": {
+            "": [
+              {
+                "type": "string",
+                "enum": [
+                  "Modal",
+                  "AkashML",
+                  "AI21",
+                  "AionLabs",
+                  "Alibaba",
+                  "Ambient",
+                  "Ant Digital",
+                  "Baidu",
+                  "Amazon Bedrock",
+                  "Amazon Nova",
+                  "Anthropic",
+                  "Arcee AI",
+                  "AssemblyAI",
+                  "AtlasCloud",
+                  "Avian",
+                  "Azure",
+                  "BaseTen",
+                  "BytePlus",
+                  "Black Forest Labs",
+                  "Cerebras",
+                  "Chutes",
+                  "Cirrascale",
+                  "Claude Platform on AWS",
+                  "Clarifai",
+                  "Cloudflare",
+                  "Cohere",
+                  "CoreWeave",
+                  "Cosine",
+                  "Crucible",
+                  "Crusoe",
+                  "Darkbloom",
+                  "Databricks",
+                  "Decart",
+                  "Deepgram",
+                  "DeepInfra",
+                  "DeepSeek",
+                  "DekaLLM",
+                  "DigitalOcean",
+                  "Doubleword",
+                  "ElevenLabs",
+                  "Featherless",
+                  "Fireworks",
+                  "Fish Audio",
+                  "Friendli",
+                  "GMICloud",
+                  "Google",
+                  "Google AI Studio",
+                  "Groq",
+                  "HeyGen",
+                  "Inception",
+                  "Inceptron",
+                  "InferenceNet",
+                  "Ionstream",
+                  "Infermatic",
+                  "Io Net",
+                  "Inferact vLLM",
+                  "Inflection",
+                  "KT",
+                  "Liquid",
+                  "Makora",
+                  "Mara",
+                  "Mancer 2",
+                  "Meta",
+                  "Minimax",
+                  "ModelRun",
+                  "Mistral",
+                  "Modular",
+                  "Moonshot AI",
+                  "Morph",
+                  "VoyageAI by MongoDB",
+                  "TypeSafe",
+                  "Near AI",
+                  "Nebius",
+                  "Nex AGI",
+                  "NextBit",
+                  "Novita",
+                  "Nvidia",
+                  "Ollama",
+                  "OpenAI",
+                  "OpenInference",
+                  "Parallel",
+                  "Parasail",
+                  "ParetoAlpha",
+                  "Pareto Inference",
+                  "Particle AI",
+                  "Pearl Research",
+                  "Poolside",
+                  "PrimaLabs",
+                  "PrimeIntellect",
+                  "Perceptron",
+                  "Perplexity",
+                  "Phala",
+                  "Recraft",
+                  "Recursive",
+                  "Reka",
+                  "Relace",
+                  "Respan",
+                  "River",
+                  "Sail Research",
+                  "Sakana AI",
+                  "SambaNova",
+                  "ScaleDown",
+                  "Seed",
+                  "SiliconFlow",
+                  "Sourceful",
+                  "Speechify",
+                  "StepFun",
+                  "Stealth",
+                  "StreamLake",
+                  "Switchpoint",
+                  "Tencent",
+                  "Tenstorrent",
+                  "Thinking Machines",
+                  "Together",
+                  "Unbiased",
+                  "Upstage",
+                  "Venice",
+                  "Wafer",
+                  "WandB",
+                  "Quiver",
+                  "Krea",
+                  "Runway",
+                  "Xiaomi",
+                  "xAI",
+                  "Z.AI",
+                  "FakeProvider"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "required": []
+        }
+      },
+      {
+        "type": "null"
+      }
+    ],
+    "provider.zdr": [
+      {
+        "type": "boolean"
+      },
+      {
+        "type": "null"
+      }
+    ],
+    "resolution": [
+      {
+        "type": "string",
+        "enum": [
+          "720p",
+          "1080p",
+          "2K",
+          "4K"
+        ]
+      }
+    ],
+    "session_id": [
+      {
+        "type": "string",
+        "maxLength": 256
+      }
+    ],
+    "trace": [
+      {
+        "type": "object"
+      }
+    ],
+    "trace.generation_name": [
+      {
+        "type": "string"
+      }
+    ],
+    "trace.parent_span_id": [
+      {
+        "type": "string"
+      }
+    ],
+    "trace.span_name": [
+      {
+        "type": "string"
+      }
+    ],
+    "trace.trace_id": [
+      {
+        "type": "string"
+      }
+    ],
+    "trace.trace_name": [
+      {
+        "type": "string"
+      }
+    ],
+    "user": [
+      {
+        "type": "string",
+        "maxLength": 256
+      }
+    ]
+  },
+  "required": []
+}
