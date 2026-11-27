@@ -54,6 +54,8 @@ import {
 } from '@web/spaces/canvas/generate/dialogue-line';
 import { dispatchMachineEdit } from '@web/features/reference-mention/reference-mention-local-input';
 import { HELD_BACK_ATTR, OptionalParagraphs } from '@web/spaces/canvas/generate/optional-paragraph';
+import { StyleThumbHostRegistry, TemplateStyleParagraphs } from '@web/spaces/canvas/generate/template-style-paragraph';
+import { TemplateStyleThumbs, type TemplateStyleActions } from '@web/spaces/canvas/generate/TemplateStyleThumb';
 import { HOVER_OPEN_DELAY_MS } from '@web/spaces/canvas/nodes/_shared/hover-preview-timing';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { NO_MENTION_TOKENS, type MentionTokens } from '@web/spaces/canvas/generate/reference-urls';
@@ -152,6 +154,8 @@ const keptOf = new WeakMap<
     caretPlaced: boolean;
     hadFocus: boolean;
     returning: boolean;
+    /** Where its style thumbnails' hosts are registered (inner#2196). */
+    styleThumbs: StyleThumbHostRegistry;
   }
 >();
 
@@ -234,6 +238,8 @@ interface PromptEditorProps {
    * prompt. `voices` names each speaker's voice beside it in the picker.
    */
   dialogue?: { readonly names: readonly string[]; readonly voices?: readonly string[] };
+  /** What a style paragraph's thumbnail lets the user do (inner#2196); it only shows without them. */
+  templateStyleActions?: TemplateStyleActions;
 }
 
 /** What the editor itself takes: the props, and whether it is the full-screen one. */
@@ -532,6 +538,7 @@ const PromptEditorBody = React.forwardRef<
     mentionTokens = NO_MENTION_TOKENS,
     dialogue,
     fullscreen = false,
+    templateStyleActions,
   }: PromptEditorBodyProps,
   ref,
 ): React.JSX.Element {
@@ -571,6 +578,7 @@ const PromptEditorBody = React.forwardRef<
       // before the constructor returns; reporting it then would update the
       // container mid-render. The effects below report once it is mounted.
       let constructing = true;
+      const styleThumbs = new StyleThumbHostRegistry();
       /**
        * Reports both derived values: the backend-bound prompt text (execute
        * gate — text chips substitute their source content, so "@ a non-empty
@@ -647,6 +655,8 @@ const PromptEditorBody = React.forwardRef<
           // A paragraph an empty optional template input holds back is greyed,
           // as it is left out of what is sent (inner#1811).
           OptionalParagraphs.configure({ getPool: () => wiring.references }),
+          // A picked template style's paragraph: its record, its thumbnail and its edited mark (inner#2196).
+          TemplateStyleParagraphs.configure({ hosts: styleThumbs }),
         ],
         onCreate: ({ editor: e }) => report(e),
         onUpdate: ({ editor: e }) => report(e),
@@ -664,6 +674,7 @@ const PromptEditorBody = React.forwardRef<
         caretPlaced: false,
         hadFocus: false,
         returning: false,
+        styleThumbs,
       });
       // Ends with the opening of the panel it was built in.
       const session = sessionStore.getState().panelSession;
@@ -891,6 +902,7 @@ const PromptEditorBody = React.forwardRef<
     <>
       <div ref={heldBack.areaRef} className='relative' onPointerOver={heldBack.onPointerOver} onPointerLeave={heldBack.onPointerLeave}>
         <EditorContent editor={editor} />
+        {kept !== undefined && <TemplateStyleThumbs hosts={kept.styleThumbs} actions={templateStyleActions} />}
         {heldBack.hint !== null && (
           <Tooltip open>
             <TooltipTrigger asChild>

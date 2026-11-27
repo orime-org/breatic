@@ -4,10 +4,10 @@
 /**
  * The template style words (inner#1817) live in their own catalogs,
  * `locales/template-styles/<locale>.json`, so the entry download stays within
- * its budget; they are fetched the first time a template menu opens or a
- * styled template applies, and merged into the locale already registered.
- * Only the template menu and `use-apply-template` import this module, which
- * keeps the catalogs out of the entry closure.
+ * its budget; they are fetched the first time a template menu opens, a
+ * styled template applies, or a prompt holding a style paragraph is shown
+ * (inner#2196), and merged into the locale already registered. Each catalog
+ * is a dynamic import of its own, which keeps it out of the entry closure.
  */
 import { captureException } from '@sentry/react';
 

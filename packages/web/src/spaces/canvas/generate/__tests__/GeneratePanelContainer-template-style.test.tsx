@@ -156,10 +156,9 @@ async function thumbIn(where: ParentNode = document): Promise<HTMLElement> {
  * @param thumb - The thumbnail.
  */
 function pressThumb(thumb: HTMLElement): void {
+  // Radix opens its menu on the pointer press; jsdom's mouse events carry no window, which the canvas's pan handling reads.
   fireEvent.pointerDown(thumb, { button: 0, ctrlKey: false, pointerType: 'mouse' });
-  fireEvent.mouseDown(thumb, { button: 0 });
   fireEvent.pointerUp(thumb, { button: 0, pointerType: 'mouse' });
-  fireEvent.mouseUp(thumb, { button: 0 });
   fireEvent.click(thumb, { button: 0 });
 }
 
@@ -244,9 +243,10 @@ describe('the style list in full screen', () => {
    */
   async function openFullscreen(): Promise<HTMLElement> {
     fireEvent.click(await screen.findByTestId('prompt-fullscreen-button'));
+    // Opening puts the caret in the text a frame later; the cases start once it is there.
     return waitFor(() => {
       const dialog = screen.getByTestId('prompt-fullscreen');
-      expect(dialog.querySelector('.ProseMirror')).not.toBeNull();
+      expect(dialog.querySelector('.ProseMirror')?.contains(document.activeElement)).toBe(true);
       return dialog;
     });
   }

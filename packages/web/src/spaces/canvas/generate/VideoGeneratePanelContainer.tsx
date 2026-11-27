@@ -110,7 +110,7 @@ import {
   useGenerating,
 } from '@web/spaces/canvas/generate/submit-generation';
 import { PromptNotUsedNotice } from '@web/spaces/canvas/generate/PromptNotUsedNotice';
-import { useApplyTemplate, type PlaceTemplate } from '@web/spaces/canvas/generate/use-apply-template';
+import { useApplyTemplate, useTemplateStyleActions, type PlaceTemplate } from '@web/spaces/canvas/generate/use-apply-template';
 
 /**
  * For the reference derivation that deliberately wants no body text. Shared so
@@ -373,6 +373,7 @@ function VideoGeneratePanelBody({
   );
 
   const onPickTemplate = useApplyTemplate(projectId, spaceId, nodeId, templateModels, placeTemplate);
+  const templateStyleActions = useTemplateStyleActions(projectId, spaceId, nodeId);
 
   /**
    * The node's live content view, or undefined when the node is gone or is not
@@ -925,6 +926,7 @@ function VideoGeneratePanelBody({
     () =>
       fragment ? (
         <PromptEditor
+          templateStyleActions={templateStyleActions}
           ref={promptEditorRef}
           fragment={fragment}
           placeholder={promptPlaceholder}
@@ -943,6 +945,7 @@ function VideoGeneratePanelBody({
         />
       ) : null,
     [
+      templateStyleActions,
       mainLayer,
       fragment,
       promptPlaceholder,
@@ -966,6 +969,7 @@ function VideoGeneratePanelBody({
   const renderShotEditor = React.useCallback(
     (shot: StoryboardShotView, index: number) => (
       <PromptEditor
+        templateStyleActions={templateStyleActions}
         ref={(handle) => {
           if (handle) shotEditors.current.set(shot.id, handle);
           else shotEditors.current.delete(shot.id);
@@ -989,6 +993,7 @@ function VideoGeneratePanelBody({
       />
     ),
     [
+      templateStyleActions,
       promptFullscreen,
       nodeName,
       t,

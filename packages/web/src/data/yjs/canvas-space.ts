@@ -1693,6 +1693,19 @@ function modeFragment(
 }
 
 /**
+ * Every mode's prompt fragment of a node, read-only as {@link getPromptFragment}.
+ * @param projectId - Project the canvas space belongs to.
+ * @param spaceId - Canvas space containing the node.
+ * @param nodeId - The node.
+ * @returns The fragments, none for a node without prompts.
+ */
+export function getPromptFragments(projectId: string, spaceId: string, nodeId: string): Y.XmlFragment[] {
+  const byMode = nodeDataMap(getDoc(docName.canvasSpace(projectId, spaceId)), nodeId)?.get('prompts');
+  if (!(byMode instanceof Y.Map)) return [];
+  return [...byMode.values()].filter((fragment): fragment is Y.XmlFragment => fragment instanceof Y.XmlFragment);
+}
+
+/**
  * Reads a node's lyrics fragment (#1960), the collaborative text behind the
  * music modes' second editor.
  *

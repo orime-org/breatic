@@ -93,7 +93,7 @@ import {
 import { useVoiceList } from '@web/spaces/canvas/generate/use-voice-list';
 import { voiceDisplayName } from '@web/spaces/canvas/generate/voice-list-state';
 import { voiceParamName } from '@web/spaces/canvas/generate/voice-param';
-import { useApplyTemplate, type PlaceTemplate } from '@web/spaces/canvas/generate/use-apply-template';
+import { useApplyTemplate, useTemplateStyleActions, type PlaceTemplate } from '@web/spaces/canvas/generate/use-apply-template';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
 import { asContentView, type NodeRef } from '@web/data/yjs/node-view';
@@ -334,6 +334,7 @@ function AudioGeneratePanelBody({
   // stale the moment a collaborator edits the node, and writing off it would
   // clobber their edit.
   const onPickTemplate = useApplyTemplate(projectId, spaceId, nodeId, templateModels, placeTemplate);
+  const templateStyleActions = useTemplateStyleActions(projectId, spaceId, nodeId);
   const freshContent = React.useCallback(() => {
     const graph = readCanvasGraph(projectId, spaceId);
     return asContentView(graph.nodes.find((n) => n.id === nodeId)?.data);
@@ -660,6 +661,7 @@ function AudioGeneratePanelBody({
     () =>
       fragment ? (
         <PromptEditor
+          templateStyleActions={templateStyleActions}
           ref={promptEditorRef}
           // Half height on a music mode: a style brief is a line or two, and
           // the box grows with whatever is typed into it either way.
@@ -681,6 +683,7 @@ function AudioGeneratePanelBody({
         />
       ) : null,
     [
+      templateStyleActions,
       promptLayer,
       dialogue,
       fragment,
@@ -699,6 +702,7 @@ function AudioGeneratePanelBody({
     () =>
       shownLyricsFragment ? (
         <PromptEditor
+          templateStyleActions={templateStyleActions}
           ref={lyricsEditorRef}
           testId='generate-lyrics-editor'
           // One newline per line the user made. The prompt default puts a
@@ -723,6 +727,7 @@ function AudioGeneratePanelBody({
         />
       ) : null,
     [
+      templateStyleActions,
       lyricsLayer,
       shownLyricsFragment,
       lyricsPlaceholder,

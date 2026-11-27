@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
+import * as Y from 'yjs';
 
 import {
+  GENERATION_TEMPLATES,
   TEMPLATE_GUIDE_KEY,
   expandTemplate,
   getLocale,
@@ -11,6 +13,8 @@ import {
   proposalMarkSegments,
   t,
   templateSkeleton,
+  templateStyleKey,
+  templateStylesOf,
   type CanvasNodeFields,
   type CanvasProposal,
   type GenerationTemplate,
@@ -20,7 +24,7 @@ import {
   type TemplateNodeKey,
 } from '@breatic/shared';
 
-import { readCanvasGraph, type CanvasNodeView } from '@web/data/yjs/canvas-space';
+import { getPromptFragments, isNodeLocked, readCanvasGraph, runCanvasUndoBatch, type CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { asContentView } from '@web/data/yjs/node-view';
 import { toast } from '@web/lib/toast';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
@@ -30,6 +34,8 @@ import type { ProposalMention } from '@web/spaces/canvas/generate/proposal-promp
 import { slotForParam } from '@web/spaces/canvas/generate/proposal-fills';
 import { readSlotPick } from '@web/spaces/canvas/generate/slots';
 import { ensureTemplateStyleMessages } from '@web/spaces/canvas/generate/template-style-messages';
+import { readTemplateStyle, TEMPLATE_STYLE_ATTR } from '@web/spaces/canvas/generate/template-style-record';
+import type { TemplateStyleActions } from '@web/spaces/canvas/generate/TemplateStyleThumb';
 import { templateParams, templateServed } from '@web/spaces/canvas/generate/template-writes';
 import type { SpaceRefusal } from '@web/data/yjs/space-write';
 import { standsEmpty, type ExistingNode, type PlacedProposal } from '@web/spaces/canvas/use-node-creation';
@@ -71,6 +77,45 @@ function slotFills(template: GenerationTemplate, nodes: readonly CanvasNodeView[
   return fills;
 }
 
+/** The board as `readCanvasGraph` reads it. */
+type Board = ReturnType<typeof readCanvasGraph>;
+
+/**
+ * What a template already has around an anchor on the board: the match the
+ * agent's proposals are checked with (`matchTemplateInstance`), its nodes by
+ * their tags and its inputs among the references wired in, in rail order.
+ * @param template - The template.
+ * @param graph - The board.
+ * @param anchorId - The node taken as the template's anchor.
+ * @returns Every node's reference rows and the match.
+ */
+function boardMatch(
+  template: GenerationTemplate,
+  graph: Board,
+  anchorId: string,
+): { rails: Map<string, ReturnType<typeof deriveReferences>>; match: ReturnType<typeof matchTemplateInstance> } {
+  const rails = new Map(graph.nodes.map((n) => [n.id, deriveReferences(n.id, graph.nodes, graph.edges, new Map())]));
+  const nodes = new Map<string, TemplateGraphNode>(
+    graph.nodes.map((n): [string, TemplateGraphNode] => {
+      const tag = templateTagOf(n);
+      // The anchor id a tag records finds a standalone node or an input
+      // the agent placed with fills again (inner#1825 §4.1, §4.2).
+      const anchor = tag?.anchor === undefined ? {} : { anchor: tag.anchor };
+      const marks = tag === undefined || tag.key === TEMPLATE_GUIDE_KEY
+        ? {}
+        : tag.input
+          ? { inputTag: { template: tag.template, input: tag.key, ...anchor } }
+          : { tag: { template: tag.template, key: tag.key, ...anchor } };
+      // Every node keeps the template's settings here: applying writes
+      // each one it reuses back to them (inner#1345 6.5 step 3).
+      return [n.id, { id: n.id, type: n.type as TemplateGraphNode['type'], ...marks, keeps: true }];
+    }),
+  );
+  const incoming = new Map([...rails].map(([id, rows]) => [id, rows.map((row) => ({ from: row.sourceNodeId }))]));
+  const match = matchTemplateInstance(templateSkeleton(template), { nodes, incoming, fills: slotFills(template, graph.nodes) }, anchorId);
+  return { rails, match };
+}
+
 /**
  * Applies a picked template to a generate panel's node (inner#977,
  * inner#1345).
@@ -110,27 +155,7 @@ export function useApplyTemplate(
       const own = views.get(nodeId);
       if (!own || !writable(own)) return;
 
-      const rails = new Map(graph.nodes.map((n) => [n.id, deriveReferences(n.id, graph.nodes, graph.edges, new Map())]));
-      const nodes = new Map<string, TemplateGraphNode>(
-        graph.nodes.map((n): [string, TemplateGraphNode] => {
-          const tag = templateTagOf(n);
-          // The anchor id a tag records finds a standalone node or an input
-          // the agent placed with fills again (inner#1825 §4.1, §4.2).
-          const anchor = tag?.anchor === undefined ? {} : { anchor: tag.anchor };
-          const marks = tag === undefined || tag.key === TEMPLATE_GUIDE_KEY
-            ? {}
-            : tag.input
-              ? { inputTag: { template: tag.template, input: tag.key, ...anchor } }
-              : { tag: { template: tag.template, key: tag.key, ...anchor } };
-          // Every node keeps the template's settings here: applying writes
-          // each one it reuses back to them (inner#1345 6.5 step 3).
-          return [n.id, { id: n.id, type: n.type as TemplateGraphNode['type'], ...marks, keeps: true }];
-        }),
-      );
-      const incoming = new Map([...rails].map(([id, rows]) => [id, rows.map((row) => ({ from: row.sourceNodeId }))]));
-      const skeleton = templateSkeleton(template);
-      const fills = slotFills(template, graph.nodes);
-      const match = matchTemplateInstance(skeleton, { nodes, incoming, fills }, nodeId);
+      const { rails, match } = boardMatch(template, graph, nodeId);
 
       // The nodes the proposal starts from, at indices from 0: the panel's
       // node, then each template node the board already has, then each node
@@ -359,4 +384,119 @@ function mentionOf(id: string, view: CanvasNodeView, rails: ReadonlyMap<string, 
     }
   }
   return { sourceNodeId: id, label: nameOf(view), kind: view.type };
+}
+
+/**
+ * The nodes of a template instance a style change or removal writes
+ * (inner#2196 design 4.2): its anchor and every node the board's match finds
+ * for it, found from the anchor, which carries no template mark, or from one
+ * of its other nodes through the anchor its mark records or the edges it
+ * sits on; the node alone when no instance is found around it.
+ * @param template - The template whose style is changed.
+ * @param graph - The board.
+ * @param nodeId - The node the user changed it on.
+ * @returns The instance's node ids.
+ */
+function styledInstance(template: GenerationTemplate, graph: Board, nodeId: string): string[] {
+  const views = new Map(graph.nodes.map((n) => [n.id, n]));
+  const tag = templateTagOf(views.get(nodeId));
+  const near = graph.edges.flatMap((edge) => (edge.source === nodeId ? [edge.target] : edge.target === nodeId ? [edge.source] : []));
+  const candidates = tag === undefined ? [nodeId] : [tag.anchor, ...near];
+  for (const anchor of candidates) {
+    if (anchor === undefined || !views.has(anchor) || templateTagOf(views.get(anchor)) !== undefined) continue;
+    const { match } = boardMatch(template, graph, anchor);
+    const ids = [anchor, ...[...match.keys.values()].flatMap((found) => (found.kind === 'one' ? [found.node] : found.kind === 'many' ? [...found.nodes] : []))];
+    if (ids.includes(nodeId)) return [...new Set(ids)];
+  }
+  return [nodeId];
+}
+
+/**
+ * Writes a template instance's style paragraphs over (inner#2196): in every
+ * mode's prompt of every node of the instance, the paragraphs recording this
+ * template's style are taken out, and a picked style puts one paragraph of
+ * its words for that node's part where the first stood. Other templates'
+ * style paragraphs and every other paragraph stay. One canvas undo step; a
+ * locked node of the instance stops it all with the lock's warning.
+ * @param projectId - Project the canvas space belongs to.
+ * @param spaceId - Canvas space containing the node.
+ * @param nodeId - The node the user changed it on.
+ * @param templateId - The template whose style it is.
+ * @param style - The style to write, or undefined to remove it.
+ */
+async function rewriteTemplateStyle(projectId: string, spaceId: string, nodeId: string, templateId: string, style: string | undefined): Promise<void> {
+  const template = GENERATION_TEMPLATES.find((one) => one.id === templateId);
+  const set = template === undefined ? undefined : templateStylesOf(template);
+  if (template === undefined || set === undefined) return;
+  // The new style's words arrive on demand, as for applying a template.
+  if (style !== undefined && !(await ensureTemplateStyleMessages(getLocale()))) {
+    toast.error(t('canvas.template.styleLoadFailed'));
+    return;
+  }
+  const graph = readCanvasGraph(projectId, spaceId);
+  const views = new Map(graph.nodes.map((n) => [n.id, n]));
+  const ids = styledInstance(template, graph, nodeId);
+  if (!ids.every((id) => { const view = views.get(id); return view !== undefined && writable(view); })) return;
+  runCanvasUndoBatch(projectId, spaceId, { kind: style === undefined ? 'delete' : 'edit' }, () => {
+    for (const id of ids) {
+      for (const fragment of getPromptFragments(projectId, spaceId, id)) {
+        const blocks = fragment.toArray();
+        const held = blocks.flatMap((block, at) => {
+          const record = block instanceof Y.XmlElement ? readTemplateStyle(block.getAttribute(TEMPLATE_STYLE_ATTR)) : null;
+          return record?.template === templateId ? [{ at, part: record.part }] : [];
+        });
+        const first = held[0];
+        if (first === undefined) continue;
+        for (const { at } of [...held].reverse()) fragment.delete(at, 1);
+        if (style === undefined) continue;
+        const paragraph = new Y.XmlElement('paragraph');
+        paragraph.insert(0, [new Y.XmlText(t(templateStyleKey(set.id, style, first.part)))]);
+        paragraph.setAttribute(TEMPLATE_STYLE_ATTR, { template: templateId, set: set.id, style, part: first.part, edited: false } as unknown as string);
+        fragment.insert(first.at, [paragraph]);
+      }
+    }
+  });
+}
+
+/**
+ * Changes a template instance's style to another of its set (inner#2196).
+ * @param projectId - Project the canvas space belongs to.
+ * @param spaceId - Canvas space containing the node.
+ * @param nodeId - The node the user changed it on.
+ * @param templateId - The template whose style it is.
+ * @param style - The picked style.
+ * @returns Once written, or refused.
+ */
+export function changeTemplateStyle(projectId: string, spaceId: string, nodeId: string, templateId: string, style: string): Promise<void> {
+  return rewriteTemplateStyle(projectId, spaceId, nodeId, templateId, style);
+}
+
+/**
+ * Takes a template instance's style paragraphs out (inner#2196).
+ * @param projectId - Project the canvas space belongs to.
+ * @param spaceId - Canvas space containing the node.
+ * @param nodeId - The node the user removed it on.
+ * @param templateId - The template whose style it is.
+ * @returns Once written, or refused.
+ */
+export function removeTemplateStyle(projectId: string, spaceId: string, nodeId: string, templateId: string): Promise<void> {
+  return rewriteTemplateStyle(projectId, spaceId, nodeId, templateId, undefined);
+}
+
+/**
+ * What a panel's style thumbnails may do on its node (inner#2196).
+ * @param projectId - Project the canvas space belongs to.
+ * @param spaceId - Canvas space containing the node.
+ * @param nodeId - The panel's node.
+ * @returns The actions, the same object while the node is the same.
+ */
+export function useTemplateStyleActions(projectId: string, spaceId: string, nodeId: string): TemplateStyleActions {
+  return React.useMemo(
+    () => ({
+      isLocked: () => isNodeLocked(projectId, spaceId, nodeId),
+      change: (template: string, style: string) => changeTemplateStyle(projectId, spaceId, nodeId, template, style),
+      remove: (template: string) => removeTemplateStyle(projectId, spaceId, nodeId, template),
+    }),
+    [projectId, spaceId, nodeId],
+  );
 }
