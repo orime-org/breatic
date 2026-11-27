@@ -253,6 +253,49 @@ describe("the messages a long-media job writes", () => {
   });
 });
 
+// A completion message wakes the waiter as soon as the job changes, so the
+// waiter can ask for the next run while the container the job just stopped is
+// still shutting down. The attempt has to say so at once, or that run takes
+// the dying container for a live one (inner#2072).
+describe("a container the job stops itself", () => {
+  it("marks the probe's attempt stopping when the accepted probe stops its container, so the next run waits for it to be gone", async () => {
+    const { payload, waiter } = job("probe-stop");
+    await submit(payload, waiter);
+    const stub = objectOf(payload.jobId);
+    await stub.startProbe();
+    await stub.startAttempt("probe-attempt", Date.now());
+    await stub.applyAttemptEvent({ type: "accepted", attemptId: "probe-attempt", epoch: 1 }, Date.now());
+    await stub.transition({ type: "containerStarted" }, Date.now());
+
+    const applied = await stub.applyProbeReport("probe-attempt", 1, probeReport, Date.now());
+
+    expect(applied).toMatchObject({ kind: "accepted", lifecycle: { effects: expect.arrayContaining(["stopContainer"]) } });
+    expect(await stub.pendingAttemptEffects()).toContainEqual({ epoch: 1, attemptId: "probe-attempt", effect: "destroy" });
+    expect(await stub.startAttempt("segment-attempt", Date.now())).toBeNull();
+
+    await stub.applyAttemptEvent({ type: "gone", attemptId: "probe-attempt", epoch: 1 }, Date.now());
+
+    expect(await stub.startAttempt("segment-attempt", Date.now())).toMatchObject({
+      state: { attemptId: "segment-attempt", epoch: 2 },
+    });
+  });
+
+  it("marks the running attempt stopping when a job transition stops its container", async () => {
+    const { payload, waiter } = job("transition-stop");
+    await submit(payload, waiter);
+    const stub = objectOf(payload.jobId);
+    await stub.startProbe();
+    await stub.startAttempt("probe-attempt", Date.now());
+    await stub.applyAttemptEvent({ type: "accepted", attemptId: "probe-attempt", epoch: 1 }, Date.now());
+    await stub.transition({ type: "containerStarted" }, Date.now());
+
+    const stopped = await stub.transition({ type: "fatal" }, Date.now());
+
+    expect(stopped?.effects).toContain("stopContainer");
+    expect(await stub.pendingAttemptEffects()).toContainEqual({ epoch: 1, attemptId: "probe-attempt", effect: "destroy" });
+  });
+});
+
 describe("the long-media deadline", () => {
   it("is scheduled when the job is submitted", async () => {
     const { payload, waiter } = job("deadline-scheduled");
