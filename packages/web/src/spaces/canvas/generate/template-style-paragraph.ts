@@ -29,22 +29,17 @@ export interface StyleThumbHost {
   record: TemplateStyleRecord;
 }
 
-/** The thumbnail hosts of one editor, which its React tree renders into. */
-export interface StyleThumbHosts {
-  /** Every host now on screen. */
-  current: () => readonly StyleThumbHost[];
-  /** Calls back whenever the hosts change; returns the unsubscribe. */
-  subscribe: (onChange: () => void) => () => void;
-}
-
 /** What the extension takes. */
 interface TemplateStyleOptions {
   /** Where the editor's hosts are registered. */
   hosts: StyleThumbHostRegistry;
 }
 
+/** The thumbnail hosts of one editor as its React tree reads them. */
+export type StyleThumbHosts = Pick<StyleThumbHostRegistry, 'current' | 'subscribe'>;
+
 /** A registry of hosts, shared by the plugin that makes them and the component that fills them. */
-export class StyleThumbHostRegistry implements StyleThumbHosts {
+export class StyleThumbHostRegistry {
   private hosts: StyleThumbHost[] = [];
   private readonly listeners = new Set<() => void>();
   private queued = false;

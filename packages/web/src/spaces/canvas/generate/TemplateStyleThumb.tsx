@@ -175,26 +175,7 @@ export function TemplateStyleThumbs({ hosts, actions }: { hosts: StyleThumbHosts
   const words = useTemplateStyleWords(shown.length > 0);
   return (
     <>
-      {shown.map((host: StyleThumbHost) => createPortal(<Thumb record={host.record} actions={actions} words={words} />, host.element, keyOf(host)))}
+      {shown.map((host: StyleThumbHost) => createPortal(<Thumb record={host.record} actions={actions} words={words} />, host.element, host.record.template))}
     </>
   );
-}
-
-/** A stable key per host element. */
-const keys = new WeakMap<HTMLElement, string>();
-let nextKey = 0;
-
-/**
- * The React key a host's portal goes under.
- * @param host - The host.
- * @returns Its key.
- */
-function keyOf(host: StyleThumbHost): string {
-  let key = keys.get(host.element);
-  if (key === undefined) {
-    nextKey += 1;
-    key = `style-thumb-${String(nextKey)}`;
-    keys.set(host.element, key);
-  }
-  return key;
 }

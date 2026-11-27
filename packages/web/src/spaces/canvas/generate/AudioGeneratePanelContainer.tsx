@@ -702,7 +702,6 @@ function AudioGeneratePanelBody({
     () =>
       shownLyricsFragment ? (
         <PromptEditor
-          templateStyleActions={templateStyleActions}
           ref={lyricsEditorRef}
           testId='generate-lyrics-editor'
           // One newline per line the user made. The prompt default puts a
@@ -727,7 +726,6 @@ function AudioGeneratePanelBody({
         />
       ) : null,
     [
-      templateStyleActions,
       lyricsLayer,
       shownLyricsFragment,
       lyricsPlaceholder,

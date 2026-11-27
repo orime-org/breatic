@@ -969,7 +969,6 @@ function VideoGeneratePanelBody({
   const renderShotEditor = React.useCallback(
     (shot: StoryboardShotView, index: number) => (
       <PromptEditor
-        templateStyleActions={templateStyleActions}
         ref={(handle) => {
           if (handle) shotEditors.current.set(shot.id, handle);
           else shotEditors.current.delete(shot.id);
@@ -993,7 +992,6 @@ function VideoGeneratePanelBody({
       />
     ),
     [
-      templateStyleActions,
       promptFullscreen,
       nodeName,
       t,
