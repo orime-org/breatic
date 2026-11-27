@@ -4,15 +4,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as sharedModule from "@breatic/shared";
 import type * as coreModule from "@breatic/core";
+import type * as domainModule from "@breatic/domain";
 import type { MiniToolConsumptionRecord } from "@breatic/domain";
 import type { MiniToolPlanJobRequest } from "@breatic/shared";
+import { AccountKeyFailure, type Cost, type KeySet } from "@breatic/provider";
 
-const { send, read, submit } = vi.hoisted(() => ({ send: vi.fn(), read: vi.fn(), submit: vi.fn() }));
+const { send, read, submit, costLookup, keysById, warn } = vi.hoisted(() => ({ send: vi.fn(), read: vi.fn(), submit: vi.fn(), costLookup: vi.fn(),
+  keysById: vi.fn(), warn: vi.fn() }));
 vi.mock("@breatic/shared", async (original) => ({
   ...await original<typeof sharedModule>(), httpRequest: send, readMiniToolPlanJob: read, submitMiniToolPlanJob: submit,
 }));
+vi.mock("@breatic/domain", async (original) => ({
+  ...await original<typeof domainModule>(), provider: () => ({ cost: { lookup: costLookup } }), keysById,
+}));
 vi.mock("@breatic/core", async (original) => ({
-  ...await original<typeof coreModule>(),
+  ...await original<typeof coreModule>(), logger: { ...(await original<typeof coreModule>()).logger, warn },
   env: { INGEST_BASE_URL: "https://ingest.test.invalid", INGEST_SHARED_SECRET: "test-secret" },
   // Only the poll interval is read live: it bounds the container's reporting window; prices are frozen with the consumption.
   getMiniToolsConfig: () => ({ poll_interval_ms: 5000,
@@ -20,6 +26,7 @@ vi.mock("@breatic/core", async (original) => ({
 }));
 
 import { containerCostUsd } from "@breatic/domain";
+import { KEY_GONE } from "@worker/handlers/cost-wait.js";
 import { lookupMiniToolConsumption } from "../lookup-consumption.js";
 
 const bound = { signal: new AbortController().signal, timeoutMs: 1234 };
@@ -106,4 +113,109 @@ describe("original mini-tool expense lookup", () => {
     expect(read).not.toHaveBeenCalled(); expect(submit).not.toHaveBeenCalled();
   });
 
+});
+
+// inner#1306 execution design §11.4 lookup row, as inner#2048 §12.4 "费用续查" reads it: a model step's waiting costs are
+// asked of provider, each once and in order, as `cost-wait.ts`'s `lookUpOne` asks them: whoever paid a cost (`payerOf`) is
+// whose keys ask about it; a cost the payer's own key paid is asked with the task's key row read by `liveKeys`, and once that
+// row is replaced or deleted (or the lookup itself says `account_key_missing`) it is recorded as `KEY_GONE` (missing, 0
+// credits), never asked with ours and never deferred: a deferral is not counted, so it would repeat forever.
+describe("a model step's cost lookup (execution design §11.4, §12.4)", () => {
+  const KEY_ROW = "70000000-0000-4000-8000-000000000031";
+  const LOOKUP_A = { upstream: "wavespeed", predictionId: "p-a" };
+  const LOOKUP_B = { upstream: "wavespeed", predictionId: "p-b" };
+  const MEDIA: KeySet = { owner: "account", keyOf: (upstream: string) => (upstream === "wavespeed" ? "acct-ws" : undefined) };
+  const pending = (lookup: typeof LOOKUP_A, payer: "deployment" | "account"): Cost => ({ state: "pending", lookup, payer });
+
+  /**
+   * A model step's pending consumption waiting on the given costs.
+   * @param waiting - Its waiting costs.
+   * @returns The consumption.
+   */
+  function step(waiting: { lookup: typeof LOOKUP_A; cost?: Cost }[]): MiniToolConsumptionRecord {
+    return {
+      schemaVersion: 1, consumptionKey: "2".repeat(64), identity: { kind: "provider", stepId: "30000000-0000-4000-8000-000000000031" },
+      state: "pending", creditMultiplier: 2, chargeTo: "user", costUsd: null, costSource: null, raw: null, credits: null, containerPricing: null,
+      servedBy: "wavespeed", costs: [], waiting, known: 0, attempts: 1, windowEndsAt: 1792920000000, nextLookupAt: 1792910000000,
+    } as unknown as MiniToolConsumptionRecord;
+  }
+
+  beforeEach(() => {
+    keysById.mockResolvedValue({ keys: MEDIA });
+  });
+
+  it("LC01 asks provider about each waiting cost our keys paid once, in order, with no account keys", async () => {
+    costLookup.mockResolvedValueOnce({ state: "known", usd: 0.2, source: "billing", payer: "deployment" }).mockResolvedValueOnce(pending(LOOKUP_B, "deployment"));
+    const consumption = step([{ lookup: LOOKUP_A, cost: pending(LOOKUP_A, "deployment") }, { lookup: LOOKUP_B, cost: pending(LOOKUP_B, "deployment") }]);
+    expect(await lookupMiniToolConsumption({ consumption, lastAttempt: false, keyId: KEY_ROW }, bound)).toEqual({ state: "looked_up",
+      costs: [{ state: "known", usd: 0.2, source: "billing", payer: "deployment" }, pending(LOOKUP_B, "deployment")] });
+    expect(costLookup.mock.calls).toEqual([[LOOKUP_A, { lastAttempt: false }], [LOOKUP_B, { lastAttempt: false }]]);
+    expect(keysById).not.toHaveBeenCalled(); expect(send).not.toHaveBeenCalled();
+  });
+
+  it("LC02 asks about a cost the payer's key paid with that key, read by the task's key row", async () => {
+    costLookup.mockResolvedValue({ state: "known", usd: 0.4, source: "billing", payer: "account" });
+    const consumption = step([{ lookup: LOOKUP_A, cost: pending(LOOKUP_A, "account") }]);
+    expect(await lookupMiniToolConsumption({ consumption, lastAttempt: false, keyId: KEY_ROW }, bound)).toEqual({ state: "looked_up",
+      costs: [{ state: "known", usd: 0.4, source: "billing", payer: "account" }] });
+    expect(keysById).toHaveBeenCalledWith(KEY_ROW);
+    expect(costLookup).toHaveBeenCalledExactlyOnceWith(LOOKUP_A, { lastAttempt: false, keys: MEDIA });
+  });
+
+  it("LC03 records a cost as KEY_GONE once the key row that paid it was replaced or deleted, never asking with ours", async () => {
+    keysById.mockRejectedValue(new AccountKeyFailure("", "account_key_missing", { upstream: "wavespeed" }));
+    const consumption = step([{ lookup: LOOKUP_A, cost: pending(LOOKUP_A, "account") }]);
+    expect(await lookupMiniToolConsumption({ consumption, lastAttempt: false, keyId: KEY_ROW }, bound)).toEqual({ state: "looked_up", costs: [KEY_GONE] });
+    expect(costLookup).not.toHaveBeenCalled();
+  });
+
+  it("LC04 records KEY_GONE when the lookup on the payer's key answers account_key_missing", async () => {
+    costLookup.mockRejectedValue(Object.assign(new Error("gone"), { kind: "account_key_missing" }));
+    const consumption = step([{ lookup: LOOKUP_A, cost: pending(LOOKUP_A, "account") }]);
+    expect(await lookupMiniToolConsumption({ consumption, lastAttempt: false, keyId: KEY_ROW }, bound)).toEqual({ state: "looked_up", costs: [KEY_GONE] });
+  });
+
+  it("LC05 a cost the payer's key paid on a task that holds no key row is KEY_GONE", async () => {
+    const consumption = step([{ lookup: LOOKUP_A, cost: pending(LOOKUP_A, "account") }]);
+    expect(await lookupMiniToolConsumption({ consumption, lastAttempt: false, keyId: null }, bound)).toEqual({ state: "looked_up", costs: [KEY_GONE] });
+    expect(costLookup).not.toHaveBeenCalled();
+  });
+
+  it("LC06 reads whose keys paid from the lookup when no cost is held yet", async () => {
+    costLookup.mockResolvedValue({ state: "known", usd: 0.1, source: "billing", payer: "account" });
+    const lookup = { ...LOOKUP_A, payer: "account" };
+    await lookupMiniToolConsumption({ consumption: step([{ lookup }]), lastAttempt: false, keyId: KEY_ROW }, bound);
+    expect(costLookup).toHaveBeenCalledExactlyOnceWith(lookup, { lastAttempt: false, keys: MEDIA });
+  });
+
+  it("LC07 a mixed step: ours asked without keys, the payer's with its key, a gone key's as KEY_GONE, in order", async () => {
+    costLookup.mockResolvedValue({ state: "known", usd: 0.1, source: "billing", payer: "deployment" });
+    keysById.mockRejectedValue(new AccountKeyFailure("", "account_key_missing", {}));
+    const consumption = step([{ lookup: LOOKUP_A, cost: pending(LOOKUP_A, "deployment") }, { lookup: LOOKUP_B, cost: pending(LOOKUP_B, "account") }]);
+    expect(await lookupMiniToolConsumption({ consumption, lastAttempt: false, keyId: KEY_ROW }, bound)).toEqual({ state: "looked_up",
+      costs: [{ state: "known", usd: 0.1, source: "billing", payer: "deployment" }, KEY_GONE] });
+    expect(costLookup).toHaveBeenCalledExactlyOnceWith(LOOKUP_A, { lastAttempt: false });
+  });
+
+  it("LC08 asks with lastAttempt on the last lookup and logs a cost no upstream can name", async () => {
+    costLookup.mockResolvedValue({ state: "missing", reason: "never billed", payer: "deployment" });
+    await lookupMiniToolConsumption({ consumption: step([{ lookup: LOOKUP_A, cost: pending(LOOKUP_A, "deployment") }]), lastAttempt: true, keyId: null }, bound);
+    expect(costLookup).toHaveBeenCalledWith(LOOKUP_A, { lastAttempt: true });
+    expect(warn).toHaveBeenCalledWith(expect.anything(), "cost_unavailable");
+  });
+
+  it("LC09 does not ask again about a waiting cost an earlier lookup answered", async () => {
+    costLookup.mockResolvedValue({ state: "known", usd: 0.1, source: "billing", payer: "deployment" });
+    const answered = { state: "known" as const, usd: 0.3, source: "billing" as const, payer: "account" as const };
+    const consumption = step([{ lookup: LOOKUP_A, cost: answered }, { lookup: LOOKUP_B, cost: pending(LOOKUP_B, "deployment") }]);
+    expect(await lookupMiniToolConsumption({ consumption, lastAttempt: false, keyId: KEY_ROW }, bound)).toEqual({ state: "looked_up",
+      costs: [answered, { state: "known", usd: 0.1, source: "billing", payer: "deployment" }] });
+    expect(costLookup).toHaveBeenCalledTimes(1); expect(keysById).not.toHaveBeenCalled();
+  });
+
+  it("LC10 keeps a failed lookup on our keys for the settlement's retry", async () => {
+    const error = new Error("network down");
+    costLookup.mockRejectedValue(error);
+    await expect(lookupMiniToolConsumption({ consumption: step([{ lookup: LOOKUP_A, cost: pending(LOOKUP_A, "deployment") }]), lastAttempt: false, keyId: null }, bound)).rejects.toBe(error);
+  });
 });
