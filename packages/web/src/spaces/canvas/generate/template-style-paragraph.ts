@@ -47,6 +47,7 @@ interface TemplateStyleOptions {
 export class StyleThumbHostRegistry implements StyleThumbHosts {
   private hosts: StyleThumbHost[] = [];
   private readonly listeners = new Set<() => void>();
+  private queued = false;
 
   /**
    * Every host now on screen.
@@ -82,9 +83,19 @@ export class StyleThumbHostRegistry implements StyleThumbHosts {
     this.notify();
   }
 
-  /** Tells every listener. */
+  /**
+   * Tells every listener once the current task is done, once for any number of
+   * changes: an editor built or destroyed while React renders adds and removes
+   * hosts, and a listener told then would update during another component's
+   * render. `createContentComponent` in `@tiptap/react` queues its portals' news the same way.
+   */
   private notify(): void {
-    for (const listener of this.listeners) listener();
+    if (this.queued) return;
+    this.queued = true;
+    queueMicrotask(() => {
+      this.queued = false;
+      for (const listener of this.listeners) listener();
+    });
   }
 }
 

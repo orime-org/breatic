@@ -108,9 +108,10 @@ function styledPrompt(identity: Identity = STILL): Y.XmlFragment {
  * @param props - Component props.
  * @param props.fragment - The prompt.
  * @param props.handle - Where the handle goes.
+ * @param props.emptyLabel - The empty-list label, which a panel hands over in the user's language.
  * @returns The editor.
  */
-function Box({ fragment, handle }: { fragment: Y.XmlFragment; handle?: React.Ref<PromptEditorHandle> }): React.JSX.Element {
+function Box({ fragment, handle, emptyLabel = 'No references' }: { fragment: Y.XmlFragment; handle?: React.Ref<PromptEditorHandle>; emptyLabel?: string }): React.JSX.Element {
   return (
     <TooltipProvider delayDuration={0}>
       <PromptEditor
@@ -121,7 +122,7 @@ function Box({ fragment, handle }: { fragment: Y.XmlFragment; handle?: React.Ref
         onAtMentionsChange={vi.fn()}
         references={[]}
         referenceKinds={[]}
-        mentionEmptyLabel='No references'
+        mentionEmptyLabel={emptyLabel}
       />
     </TooltipProvider>
   );
@@ -592,6 +593,17 @@ describe('the style words the thumbnail reads', () => {
       await Promise.resolve();
     });
     await waitFor(() => expect((thumbs()[0] as HTMLElement).getAttribute('aria-label')).toBe(nameOf('film-styles', 'impasto-oil')));
+  });
+
+  it('let a locale switch rebuild the editor without updating the thumbnails during its render', async () => {
+    const errors = vi.spyOn(console, 'error');
+    const fragment = styledPrompt();
+    const { result } = await mount(fragment);
+    await thumb();
+    // A panel hands the editor its empty-list label in the new language, which builds the editor anew.
+    result.rerender(<Box fragment={fragment} emptyLabel='No references in this language' />);
+    await thumb();
+    expect(errors.mock.calls.filter(([first]) => String(first).includes('Cannot update a component'))).toEqual([]);
   });
 
   it('are fetched again for a newly picked locale', async () => {
