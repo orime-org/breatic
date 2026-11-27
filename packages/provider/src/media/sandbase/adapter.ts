@@ -207,6 +207,7 @@ function refusal(error: HttpStatus): Refusal {
 /** SandBase, as the runner and cost lookups reach it. */
 export const sandbaseAdapter: MediaAdapter = {
   submit,
+  sync: () => false,
   ask,
   billed,
   refusal,

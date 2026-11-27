@@ -59,7 +59,8 @@ interface AnswerCommon {
 /** Where a run is after one call. */
 export type MediaAnswer = AnswerCommon &
   (
-    | { state: "send"; ticket: MediaTicket; step: { kind: StepKind } }
+    /** `sync` marks a step that is one synchronous upstream call, its whole work done by the send (an OpenRouter image). */
+    | { state: "send"; ticket: MediaTicket; step: { kind: StepKind; sync?: true } }
     | { state: "running"; ticket: MediaTicket; askAgainAt: number }
     | {
       state: "done"; outputs: MediaOutput[]; costs: Cost[]; servedBy: string; notice?: MediaNotice;
@@ -196,6 +197,8 @@ interface Step {
   output?: StepOutput;
   /** For an element step: what its describe step wrote. */
   description?: string;
+  /** What the step cost, rated when its answer said so; a step that carries it is never asked about by billing. */
+  cost?: Cost;
 }
 
 /** A ticket as provider reads it; its owners say whose keys each part runs on, never the keys. */
@@ -491,14 +494,13 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
   /**
    * What the done steps answered, for the steps after them.
    * @param ticket - The ticket.
-   * @returns Ids by param, element ids, the voice, the output urls, the predictions to bill and the cached ids used.
+   * @returns Ids by param, element ids, the voice, the output urls and the cached ids used.
    */
-  const carried = (ticket: Ticket): { ids: Record<string, string>; elementIds: string[]; voiceId?: string; urls?: string[]; predictions: string[]; cached: { kind: string; id: string }[] } => {
-    const out: ReturnType<typeof carried> = { ids: {}, elementIds: [], predictions: [], cached: [] };
+  const carried = (ticket: Ticket): { ids: Record<string, string>; elementIds: string[]; voiceId?: string; urls?: string[]; cached: { kind: string; id: string }[] } => {
+    const out: ReturnType<typeof carried> = { ids: {}, elementIds: [], cached: [] };
     for (const step of ticket.steps) {
       const o = step.output;
       if (step.status !== "done" || o === undefined) continue;
-      if (typeof o.prediction === "string" && o.prediction !== "") out.predictions.push(o.prediction);
       if (typeof o.param === "string" && typeof o.id === "string") out.ids[o.param] = o.id;
       if (typeof o.voiceId === "string") out.voiceId = o.voiceId;
       if (typeof o.index === "number" && typeof o.elementId === "string") out.elementIds[o.index] = o.elementId;
@@ -647,20 +649,33 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     if (at === undefined || at.step.status === "submitted") {
       return { state: "running", ticket: { ...ticket, phase: "running" } as unknown as MediaTicket, askAgainAt: Date.now() + options.pollIntervalMs, ...common(extra) };
     }
-    return { state: "send", ticket: { ...ticket, phase: "send" } as unknown as MediaTicket, step: { kind: at.step.kind }, ...common(extra) };
+    const { kind } = at.step;
+    const sync = kind !== "describe" && adapterFor(ticket.upstream).sync(bindingOf(ticket), kind);
+    return { state: "send", ticket: { ...ticket, phase: "send" } as unknown as MediaTicket, step: { kind, ...(sync ? { sync: true as const } : {}) }, ...common(extra) };
   };
 
   /**
-   * A billing lookup for every prediction an upstream accepted on the ticket: the done steps'
-   * and the one sent and not yet done. A lookup reads the net of deductions and refunds.
+   * The prediction billing asks about for a step: a done step's output names it, any other's the step itself.
+   * @param step - The step.
+   * @returns The prediction id, or undefined when there is none.
+   */
+  const predictionOf = (step: Step): string | undefined => {
+    const prediction = step.status === "done" ? step.output?.prediction : step.predictionId;
+    return typeof prediction === "string" && prediction !== "" ? prediction : undefined;
+  };
+
+  /**
+   * What every step an upstream accepted on the ticket cost: the cost its answer stated, or a billing lookup for its
+   * prediction (the done steps' and the one sent and not yet done). A lookup reads the net of deductions and refunds.
    * @param ticket - The ticket.
-   * @returns One pending cost per prediction.
+   * @returns One cost per accepted step.
    */
   const acceptedLookups = (ticket: Ticket): Cost[] =>
     ticket.steps.flatMap((step): Cost[] => {
-      const prediction = step.status === "done" ? step.output?.prediction : step.predictionId;
-      return typeof prediction === "string" && prediction !== "" ? [{ state: "pending" as const, lookup: { upstream: ticket.upstream, predictionId: prediction } }] : [];
-    }).map(paidInRun(ticket, "media"));
+      if (step.cost !== undefined) return [step.cost];
+      const prediction = predictionOf(step);
+      return prediction === undefined ? [] : [paidInRun(ticket, "media")({ state: "pending", lookup: { upstream: ticket.upstream, predictionId: prediction } })];
+    });
 
   /**
    * A failed answer, with what the ticket cost and a lookup per accepted prediction, retiring
@@ -701,19 +716,25 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     const passedOver = ticket.steps.filter((s) => s.status === "failed");
     const notice = passedOver.map((s) => NOTICES[s.kind]).find((n) => n !== undefined);
     /**
-     * Look a prediction's cost up and add it to a list.
-     * @param prediction - The prediction id.
+     * Add what a step cost to a list: the cost its answer stated, or its prediction's, looked up.
+     * @param step - The step.
      * @param into - Where its cost goes.
      */
-    const lookUp = async (prediction: string, into: Cost[]): Promise<void> => {
+    const bill = async (step: Step, into: Cost[]): Promise<void> => {
+      if (step.cost !== undefined) {
+        into.push(step.cost);
+        return;
+      }
+      const prediction = predictionOf(step);
+      if (prediction === undefined) return;
       const read = await billedCost(adapterFor(ticket.upstream), up, prediction, side, false);
       into.push(paidInRun(ticket, "media")(read.cost));
       warnings.push(...read.warnings);
     };
-    for (const prediction of done.predictions) await lookUp(prediction, costs);
+    for (const step of ticket.steps) if (step.status === "done") await bill(step, costs);
     // A passed-over step's prediction, when the upstream accepted one, is still reported, apart:
     // the worker charges a run by its delivered steps.
-    for (const step of passedOver) if (step.predictionId !== undefined) await lookUp(step.predictionId, passedOverCosts);
+    for (const step of passedOver) await bill(step, passedOverCosts);
     return {
       state: "done", outputs: done.urls.map(mediaOutputOf), costs, passedOverCosts, servedBy: ticket.upstream,
       ...(notice === undefined ? {} : { notice }), ...common({ ...extra, warnings }),
@@ -1000,7 +1021,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       const body = bodyOf(ticket, at.step);
       let answer;
       try {
-        answer = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).submit(reach(ticket.upstream, bounds.keys), at.step.endpoint, body, { ...bounds, maxMediaBytes: options.mediaLimits.maxMediaBytes }, at.step.kind));
+        answer = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).submit(reach(ticket.upstream, bounds.keys), at.step.endpoint, body, { ...bounds, maxMediaBytes: options.mediaLimits.maxMediaBytes }, at.step.kind, bindingOf(ticket)));
       } catch (error) {
         const failure = classify(error, adapterFor(ticket.upstream));
         // On the caller's last try an optional step is given up, as the worker's step runner did on its last attempt.
@@ -1035,19 +1056,26 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         const moved = planned({ ...ticket, version: ticket.version + 1, upstream: to, next: rest, reasons });
         return waiting(moved, { warnings: [{ code: "upstream_switched", detail: { model: ticket.model, from: ticket.upstream, to, failure: failure.kind } }] });
       }
+      // Accepted and billed. A cost the answer stated is rated here, where it enters, and stays on the step, so billing
+      // is never asked about it again; otherwise the step is billed under its id, and without one its cost is missing.
+      const up = reach(ticket.upstream, bounds.keys);
+      const stated = answer.charge === undefined ? undefined : paidInRun(ticket, "media")(rate(answer.charge, termsOf(up.name, up.decl, up.owner)));
+      const unbillable = answer.predictionId === undefined && stated === undefined;
+      const taken = ticket.steps.map((s, i) => (i === at.index ? {
+        ...s,
+        ...(answer.predictionId === undefined ? {} : { predictionId: answer.predictionId }),
+        ...(answer.handle === undefined ? {} : { handle: answer.handle }),
+        ...(stated === undefined ? {} : { cost: stated }),
+      } : s));
       if (answer.error !== undefined) {
-        // Accepted and billed, but the step cannot go on: billed under its id, or missing without one.
-        const id = answer.predictionId;
-        const steps = id === undefined ? ticket.steps : ticket.steps.map((s, i) => (i === at.index ? { ...s, predictionId: id } : s));
-        const costs: Cost[] = id === undefined ? [...ticket.costs, paidInRun(ticket, "media")({ state: "missing", reason: `${ticket.upstream} took the ${at.step.kind} step and named no id to bill it by` })] : ticket.costs;
-        const warnings = id === undefined ? [{ code: "cost_unavailable", detail: { model: ticket.model, upstream: ticket.upstream, step: at.step.kind } }] : [];
-        return endStep({ ...ticket, accepted: true, steps, costs }, at.index, bounds, new UpstreamTaskFailed(ticket.upstream, answer.error), warnings);
+        const costs: Cost[] = unbillable ? [...ticket.costs, paidInRun(ticket, "media")({ state: "missing", reason: `${ticket.upstream} took the ${at.step.kind} step and named no id to bill it by` })] : ticket.costs;
+        const warnings = unbillable ? [{ code: "cost_unavailable", detail: { model: ticket.model, upstream: ticket.upstream, step: at.step.kind } }] : [];
+        return endStep({ ...ticket, accepted: true, steps: taken, costs }, at.index, bounds, new UpstreamTaskFailed(ticket.upstream, answer.error), warnings);
       }
       if (answer.outputs !== undefined) {
-        // Accepted and billed: an answer without a prediction id leaves nothing to look its cost up by.
-        const accepted: Ticket = answer.predictionId === undefined
+        const accepted: Ticket = unbillable
           ? { ...ticket, accepted: true, costs: [...ticket.costs, paidInRun(ticket, "media")({ state: "missing", reason: `${ticket.upstream} finished the ${at.step.kind} step at once with no prediction id to bill` })] }
-          : { ...ticket, accepted: true, steps: ticket.steps.map((s, i) => (i === at.index ? { ...s, predictionId: answer.predictionId!, ...(answer.handle === undefined ? {} : { handle: answer.handle }) } : s)) };
+          : { ...ticket, accepted: true, steps: taken };
         let output: StepOutput;
         try {
           output = outputOf(ticket, at.step, answer.outputs, answer.predictionId);
@@ -1056,7 +1084,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         }
         return completed(accepted, at.index, output, bounds, []);
       }
-      const steps = ticket.steps.map((s, i) => (i === at.index ? { ...s, status: "submitted" as const, predictionId: answer.predictionId!, ...(answer.handle === undefined ? {} : { handle: answer.handle }) } : s));
+      const steps = taken.map((s, i) => (i === at.index ? { ...s, status: "submitted" as const } : s));
       return waiting(next(ticket, { steps, accepted: true }));
     },
 

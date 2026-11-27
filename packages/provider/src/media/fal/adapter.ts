@@ -228,6 +228,7 @@ function upload(purpose: string): StepCodec {
 /** fal, as the runner and cost lookups reach it. */
 export const falAdapter: MediaAdapter = {
   submit,
+  sync: () => false,
   ask,
   billed,
   refusal,

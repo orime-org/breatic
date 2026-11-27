@@ -1179,3 +1179,166 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     });
   });
 });
+
+describe("a run's billed answers on OpenRouter's synchronous image API reach the caller once, however it ends (critical path)", () => {
+  /** What OpenRouter (on fake a) answers a call: each billed answer names a generation `gen-n` or, read off, none. */
+  const OR_CALLS = ["statedCost", "unstatedCost", "noOutput", "unreadableNamed", "unreadableAnonymous", "cutNamed", "overLimitNamed", "balance", "keySpent", "noModel", "busy", "moderation"] as const;
+  /** What its `GET /generation` answers. */
+  const OR_GENERATIONS = ["settled", "unsettled", "busy"] as const;
+  /** What WaveSpeed (on fake b), the upstream after it, answers a submit. */
+  const WS_SUBMITS = ["finishNow", "busy", "refused"] as const;
+  const MAX_MEDIA_BYTES = 2_000;
+  const image = { prompt: "a fox", params: {} };
+
+  /**
+   * OpenRouter's image API first (WaveSpeed dearer, so it stays first whatever the fee), WaveSpeed after it.
+   * @param fees - The top-up fee each upstream's credits carry.
+   * @returns The raw configuration.
+   */
+  function syncConfig(fees: Fees): ProviderConfigInput {
+    return {
+      upstreams: withFees({
+        openrouter: { kind: "openrouter", base_url: `${a.url}/api/v1`, key_env: "OPENROUTER_API_KEY" },
+        ws: { kind: "wavespeed", base_url: b.url, key_env: "WS_KEY" },
+      }, fees),
+      media: {
+        models: {
+          image: {
+            upstreams: [
+              { upstream: "openrouter", weight: 1, model_id: "google/gemini-3-pro-image", api: "image", prompt_field: "prompt", pricing: { ...pricing, base_price: 100_000 } },
+              { upstream: "ws", weight: 2, model_id: "ws/image", prompt_field: "prompt", pricing: { ...pricing, base_price: 1_000_000 } },
+            ],
+          },
+        },
+      },
+    };
+  }
+
+  it("property: whatever the call, its generation lookups and the next upstream answer", async () => {
+    const scripts = fc.record({
+      calls: fc.array(fc.constantFrom(...OR_CALLS), { maxLength: 5 }),
+      generations: fc.array(fc.constantFrom(...OR_GENERATIONS), { maxLength: 3 }),
+      wsSubmits: fc.array(fc.constantFrom(...WS_SUBMITS), { maxLength: 4 }),
+      // The turn at which the caller's deadline has passed or the caller stopped, if any.
+      endAt: fc.option(fc.nat(6), { nil: undefined }),
+      endBy: fc.constantFrom("deadline", "abort"),
+      fees: fc.record({ openrouter: feeArb, ws: feeArb }),
+      onAccount: fc.boolean(),
+    });
+    await fc.assert(
+      fc.asyncProperty(scripts, async (s) => {
+        vi.spyOn(Math, "random").mockReturnValue(0);
+        const at = { calls: 0, generations: 0, ws: 0 };
+        // Every billed answer: an id whose number n gives its billed dollars, 2 ** -n, exact and told apart; or none.
+        let n = 0;
+        const billedAs: string[] = [];
+        let anonymous = 0;
+        let settleAll = false;
+        const usdOf = (id: string): number => 2 ** -Number(id.replace(/^\D+/, ""));
+        const bill = (prefix: string): string => {
+          const id = `${prefix}${++n}`;
+          billedAs.push(id);
+          return id;
+        };
+        a.answer(({ method, path, query }): Reply | undefined => {
+          if (path === "/api/v1/generation") {
+            const id = new URLSearchParams(query).get("id") ?? "";
+            const next = settleAll ? "settled" : s.generations[at.generations++] ?? "settled";
+            if (next === "busy") return { status: 503, body: { error: { code: 503, message: "busy" } } };
+            return { status: 200, body: { data: { id, total_cost: next === "settled" ? usdOf(id) : null } } };
+          }
+          if (method !== "POST" || path !== "/api/v1/images") return undefined;
+          const next = s.calls[at.calls++] ?? "statedCost";
+          const url = { url: "https://storage.example/i.png", media_type: "image/png" };
+          if (next === "statedCost" || next === "unstatedCost" || next === "noOutput") {
+            const id = bill("gen-");
+            const usage = next === "unstatedCost" ? {} : { usage: { cost: usdOf(id) } };
+            return { status: 200, headers: { "x-generation-id": id }, body: { created: 1, data: [next === "noOutput" ? {} : url], ...usage } };
+          }
+          if (next === "unreadableNamed") return { status: 200, raw: "<html>", contentType: "text/html", headers: { "x-generation-id": bill("gen-") } };
+          if (next === "cutNamed") return { status: 200, raw: "{\"data\":[{\"url\":\"https://st", contentType: "application/json", headers: { "x-generation-id": bill("gen-") }, cut: true };
+          if (next === "overLimitNamed") return { status: 200, headers: { "x-generation-id": bill("gen-") }, body: { data: [{ b64_json: Buffer.alloc(MAX_MEDIA_BYTES * 2, 7).toString("base64") }] } };
+          if (next === "unreadableAnonymous") {
+            anonymous++;
+            return { status: 200, raw: "<html>", contentType: "text/html" };
+          }
+          if (next === "balance") return { status: 402, body: { error: { code: 402, message: "Insufficient credits" } } };
+          if (next === "keySpent") return { status: 403, body: { error: { code: 403, message: "Key limit", metadata: { limit_source: "openrouter_key_limit" } } } };
+          if (next === "noModel") return { status: 404, body: { error: { code: 404, message: "No endpoints found" } } };
+          if (next === "busy") return { status: 503, body: { error: { code: 503, message: "No provider" } } };
+          return { status: 403, body: { error: { code: 403, message: "flagged", metadata: { reasons: ["violence"] } } } };
+        });
+        b.answer(({ method, path, body }): Reply | undefined => {
+          if (path === "/billings/search") {
+            const ids = (body as { prediction_uuids?: string[] }).prediction_uuids ?? [];
+            return billing(ids.map((id) => ({ type: "deduct" as const, price: usdOf(id) })));
+          }
+          if (method !== "POST") return undefined;
+          const next = s.wsSubmits[at.ws++] ?? "finishNow";
+          if (next === "finishNow") return finishedAtOnce(bill("w"), ["https://out.example/w.png"]);
+          return next === "busy" ? { status: 503, body: {} } : { status: 400, body: { message: "bad" } };
+        });
+        const keys: Record<string, string> = { OPENROUTER_API_KEY: "or-key", WS_KEY: "ws-key" };
+        const p = createProvider({ config: syncConfig(s.fees), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
+        const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
+        const held = s.onAccount ? { keys: accountKeys({ openrouter: "acct-or" }) } : {};
+        const reached: Cost[] = [];
+        let answer: MediaAnswer = await r.plan("image", image, DEFAULT, { ...options, ...held });
+        let givenUp = false;
+        for (let turn = 0; turn < 12 && (answer.state === "send" || answer.state === "running"); turn++) {
+          const ticket = stored((answer as { ticket: MediaTicket }).ticket);
+          const ended = turn === s.endAt;
+          const bounds = { ...(!ended ? live() : s.endBy === "deadline" ? { deadlineAt: Date.now() - 1 } : { deadlineAt: Date.now() + 60_000, signal: AbortSignal.abort() }), ...held };
+          try {
+            answer = answer.state === "running" ? await r.poll(ticket, bounds) : await r.send(ticket, bounds);
+          } catch (error) {
+            reached.push(...costsOf(error));
+            if (error instanceof DeadlinePassed || error instanceof Aborted || error instanceof AccountKeyFailure) {
+              reached.push(...r.abandon(ticket).costs);
+              givenUp = true;
+              break;
+            }
+            if (error instanceof NoAnswer) answer = await r.recover(ticket, { ...live(), ...held });
+            else if (!(error instanceof SendNotAccepted)) throw error;
+          }
+          if (ended) break;
+        }
+        if (!givenUp) {
+          if (answer.state === "done" || answer.state === "failed") reached.push(...answer.costs);
+          else reached.push(...r.abandon(stored((answer as { ticket: MediaTicket }).ticket)).costs);
+        }
+        const identified: string[] = [];
+        let missing = 0;
+        const pending: Extract<Cost, { state: "pending" }>[] = [];
+        for (const cost of reached) {
+          if (s.onAccount) expect(cost.payer).toBe("account");
+          if (cost.state === "missing") {
+            missing++;
+            continue;
+          }
+          if (cost.state === "pending") {
+            const id = String(cost.lookup.predictionId ?? cost.lookup.generationId);
+            expect(cost.lookup.upstream).toBe(id.startsWith("gen-") ? "openrouter" : "ws");
+            identified.push(id);
+            pending.push(cost);
+            continue;
+          }
+          const raw = rawCharged(cost, s.fees);
+          const id = billedAs.find((x) => usdOf(x) === raw);
+          expect(id, `a known cost of ${String(raw)} belongs to a billed answer`).toBeDefined();
+          expect(cost.upstream).toBe(id!.startsWith("gen-") ? "openrouter" : "ws");
+          identified.push(id!);
+        }
+        expect(identified.sort()).toEqual([...billedAs].sort());
+        expect(missing).toBe(anonymous);
+        // A lookup left pending is rated the same way, once, when OpenRouter or WaveSpeed answers it.
+        settleAll = true;
+        for (const cost of pending) {
+          const found = await p.cost.lookup(cost.lookup, { lastAttempt: true, ...held });
+          expect(rawCharged(found, s.fees)).toBe(usdOf(String(cost.lookup.predictionId ?? cost.lookup.generationId)));
+        }
+      }),
+      { numRuns: 60 },
+    );
+  });
+});

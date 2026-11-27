@@ -218,6 +218,7 @@ const STEPS: MediaAdapter["steps"] = {
 /** WaveSpeed, as the runner and cost lookups reach it. */
 export const wavespeedAdapter: MediaAdapter = {
   submit,
+  sync: () => false,
   ask,
   billed,
   refusal,

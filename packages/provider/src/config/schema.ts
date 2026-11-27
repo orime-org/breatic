@@ -145,6 +145,11 @@ const bindingSchema = z.strictObject({
   /** Where a fal result puts its output files, as a dotted path. */
   output_field: z.string().min(1).optional(),
   /**
+   * Which of OpenRouter's generation APIs serves the model: `video` is a job asked about until it completes; `image`,
+   * `speech` and `music` (chat completions streaming audio) answer in the one request.
+   */
+  api: z.enum(["video", "image", "speech", "music"]).optional(),
+  /**
    * The upstream's own input limits our catalog lets a run exceed: a JSONata condition read as a pricing formula reads
    * the run (top-level fields under the upstream's names, the prompt under `prompt_field`, `get_duration`; values, and the
    * sub-fields of list items, as our catalog spells them), and the limit as the upstream states it.
@@ -467,6 +472,9 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
       }
       if (kind === "fal" && binding.output_field === undefined) problems.push(`${model}: the binding to "${upstream}" has no output_field, which a fal binding needs`);
       if (kind !== undefined && kind !== "fal" && binding.output_field !== undefined) problems.push(`${model}: the binding to "${upstream}" has an output_field, which only a fal binding reads`);
+      if (kind === "openrouter" && binding.api === undefined) problems.push(`${model}: the binding to "${upstream}" has no api, which an OpenRouter binding needs`);
+      if (kind !== undefined && kind !== "openrouter" && binding.api !== undefined) problems.push(`${model}: the binding to "${upstream}" has an api, which only an OpenRouter binding reads`);
+      if (kind === "openrouter" && binding.api === "music" && binding.prompt_field === undefined) problems.push(`${model}: the binding to "${upstream}" has no prompt_field, which an OpenRouter music binding sends as its message`);
       problems.push(...bindingFieldProblems(model, binding));
       if (kind !== "wavespeed") {
         for (const [param, drop] of Object.entries(binding.drops ?? {})) {

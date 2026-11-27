@@ -43,6 +43,11 @@ export interface Submitted {
   handle?: Record<string, string>;
   /** Why the step fails although the upstream took it (an answer over the read limit, a run failed at once); it is billed under `predictionId`. */
   error?: string;
+  /**
+   * What the answer itself says the step cost, when it says (an OpenRouter image's or music's `usage.cost`): the runner
+   * rates it at once and never asks billing about the step again.
+   */
+  charge?: UpstreamCharge;
 }
 
 /** What one question about a prediction answered. */
@@ -122,8 +127,13 @@ export interface AskContext {
 
 /** One media upstream kind. */
 export interface MediaAdapter {
-  /** Submit one step of a kind; resent only when the HTTP module knows the upstream did not process it. */
-  submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds, kind: StepKind): Promise<Submitted>;
+  /** Submit one step of a kind of a binding; resent only when the HTTP module knows the upstream did not process it. */
+  submit(reach: Reach, endpoint: string, body: Record<string, unknown>, bounds: RequestBounds, kind: StepKind, binding: MediaBinding): Promise<Submitted>;
+  /**
+   * Whether a step of a kind of a binding is one synchronous call, whose submit does the whole work and answers its
+   * outputs: the runner marks its send `sync`, so the caller can make it without holding its own place.
+   */
+  sync(binding: MediaBinding, kind: StepKind): boolean;
   /** Ask once about a prediction. */
   ask(reach: Reach, predictionId: string, bounds: RequestBounds, context: AskContext): Promise<Asked>;
   /**

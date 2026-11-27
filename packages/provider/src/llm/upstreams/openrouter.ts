@@ -63,7 +63,8 @@ export function openRouterLevels<T extends string>(quantizations: T[], statesQua
   return statesQuantization ? quantizations.filter((q) => q !== "unknown") : quantizations;
 }
 
-const costs: ReportedCosts = {
+/** OpenRouter's reported costs and its generation lookup, which its media adapter bills speech and a video's lost cost by. */
+export const openRouterCosts: ReportedCosts = {
   reported(metadata) {
     const parsed = reportedSchema.safeParse(metadata);
     return parsed.success ? parsed.data.openrouter?.usage?.cost : undefined;
@@ -123,7 +124,7 @@ export const openrouter: Vendor = {
   // It turns a request-level mark into Anthropic's automatic caching; other models cache a prefix on their own.
   cache: (modelId, ttl) => (isClaude(modelId) ? cacheControl(ttl) : {}),
   refusal: openRouterRefusal,
-  costs,
+  costs: openRouterCosts,
   listedPrice(llm, modelId, at) {
     // While a dated direct price is in effect, prices read before it took effect (or read at a moment the file does
     // not state) are another moment's prices: unknown, so this upstream ranks last. Under a model's first price, or
