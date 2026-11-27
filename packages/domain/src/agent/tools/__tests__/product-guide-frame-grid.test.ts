@@ -57,9 +57,11 @@ describe("U07 the product guide describes the frame grid's waiting and failures 
     expect(focus).toMatch(/panel (is )?closed|clos(e|ing) the panel/i);
   });
 
+  // inner#2048 (execution design §12): remove background, erase and expand join extract frames and split.
   it("U07: the Mini-tools list still names the panel video tools", () => {
     const tools = section("Mini-tools");
-    expect(VIDEO_TOOL_IDS).toHaveLength(2);
+    expect(VIDEO_TOOL_IDS).toHaveLength(5);
+    expect([...VIDEO_TOOL_IDS].sort()).toEqual(["video.erase", "video.expand", "video.extract-frames", "video.remove-bg", "video.split"]);
     for (const id of VIDEO_TOOL_IDS) expect(tools).toContain(t(`canvas.miniTool.video.${id.slice("video.".length)}.label`));
   });
 });
