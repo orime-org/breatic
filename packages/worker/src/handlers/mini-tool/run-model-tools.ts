@@ -19,7 +19,7 @@ import { z } from "zod";
 import { getStorageAdapter, logger } from "@breatic/core";
 import { backendUploadService, ingestReportService, openContainerOutputs, upstreamStepRepo, type AcceptedMiniToolExecution } from "@breatic/domain";
 import { modelReadWorkKeyFor, type MiniToolPlanExact, type MiniToolPlanRecipe, type MiniToolPlanTarget } from "@breatic/shared";
-import { videoContainerJobId } from "@breatic/shared/mini-tools";
+import { miniToolById, videoContainerJobId } from "@breatic/shared/mini-tools";
 import { planReadUntil, type Unopened } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { advanceAttempts, advanceChunks, advanceStaged, keyedStep, type ContainerStep, type StepEnded } from "@worker/handlers/mini-tool/container-steps.js";
 import { advanceGenerate, recordLanded, recordUnlanded, type GenerateStep, type ModelStepEnded, type ModelStepRun } from "@worker/handlers/mini-tool/model-steps.js";
@@ -165,6 +165,48 @@ function haltOf(...values: unknown[]): Halt | null {
 }
 
 /**
+ * The name prefix of a tool's one output, as its spec declares it.
+ * @param tool - The run's tool.
+ * @returns The prefix.
+ * @throws {Error} When the spec declares no output.
+ */
+function outputPrefix(tool: VideoModelTool): string {
+  const output = miniToolById(tool)?.outputs[0];
+  if (output === undefined) throw new Error(`${tool} declares no output`);
+  return output.namePrefix;
+}
+
+/**
+ * Chunk outputs bound as a stitch's inputs, in order.
+ * @param keys - The chunks' object keys.
+ * @returns The bound inputs.
+ * @throws {never} Never.
+ */
+function chunkInputs(keys: readonly string[]): { inputId: string; storageKey: string }[] {
+  return keys.map((storageKey, chunk) => ({ inputId: chunkInputId(chunk), storageKey }));
+}
+
+/**
+ * The staged stitch of an erase or expand: its composite chunks joined into the run's one output under the tool's prefix.
+ * @param plan - The erase or expand.
+ * @param run - Its run.
+ * @param input - Its tool source.
+ * @param output - The output target.
+ * @param chunks - The composite chunks' keys, which the stitch retires.
+ * @param userId - Who ran the tool.
+ * @param deadlineAt - The task deadline.
+ * @param open - Whether new work may start.
+ * @returns Whether it was reported, or the halt.
+ * @throws {Error} When persistence or grants fail.
+ */
+function stitchComposite(plan: Erase | Expand, run: ModelStepRun, input: ReturnType<typeof toolInputOf>, output: MiniToolPlanTarget & { format?: "mp4-h264" | "webm-vp9" },
+  chunks: string[], userId: string, deadlineAt: number, open: boolean): Promise<Walked> {
+  return stitched(plan.tool, () => advanceStaged(run, { stepKey: "stitch", namePrefix: outputPrefix(plan.tool), container: output.format === "webm-vp9" ? "webm" : "mp4",
+    retire: chunks, build: () => Promise.resolve({ recipe: stitchOf(input, plan.composite, output, true), inputs: [...input.inputs, ...chunkInputs(chunks)] }) },
+  userId, deadlineAt, open));
+}
+
+/**
  * The run its model and container steps read.
  * @param execution - The frozen run.
  * @param keyId - The payer's key row its model calls go out on.
@@ -216,7 +258,7 @@ async function prepareModelInput(plan: Removal, run: ModelStepRun, deadlineAt: n
     { kind: "chunk_encode", ...windowOf(input, window, target) })), deadlineAt, open));
   if (!Array.isArray(keys)) return keys;
   return container(plan.tool, "prepare", () => advanceAttempts(run, unit((attempt) => videoContainerJobId({ kind: "prep-stitch", taskId, input: 0, attempt }),
-    stitchOf(input, chunks, target, true), keys.map((storageKey, chunk) => ({ inputId: chunkInputId(chunk), storageKey })), keys), deadlineAt, open));
+    stitchOf(input, chunks, target, true), chunkInputs(keys), keys), deadlineAt, open));
 }
 
 /**
@@ -257,7 +299,7 @@ async function walkRemoval(plan: Removal, keyId: string | null, userId: string, 
     beforeSend: async (stepId) => {
       if ((await generateStepOf(plan.taskId, stepId)).output[OUTPUT_GRANT] !== undefined) return;
       const [grant] = await openContainerOutputs({ projectId: plan.projectId, actingUserId: userId, taskId: plan.taskId, deadlineAt: planReadUntil(deadlineAt),
-        outputs: [{ modality: "video", namePrefix: "REMOVE_BG", container: "webm" }] });
+        outputs: [{ modality: "video", namePrefix: outputPrefix(plan.tool), container: "webm" }] });
       if (grant === undefined) throw new Error("The removal output requires its upload grant");
       await upstreamStepRepo.recordInline(stepId, { [OUTPUT_GRANT]: grant }, 0);
     },
@@ -322,9 +364,7 @@ async function walkErase(plan: Erase, keyId: string | null, userId: string, dead
       result: RESULT, rle: RLE, range, model: plan.grid, matte: plan.matte, rleSize: { width: target.width, height: target.height } },
     inputs: [...source, { inputId: RESULT, storageKey: result }, { inputId: RLE, storageKey: plan.tracking.rleKey }] }) })), deadlineAt, open));
   if (!Array.isArray(chunks)) return chunks;
-  return stitched(tool, () => advanceStaged(run, { stepKey: "stitch", namePrefix: "ERASE", container: output.format === "webm-vp9" ? "webm" : "mp4", retire: chunks,
-    build: () => Promise.resolve({ recipe: stitchOf(input, plan.composite, output, true),
-      inputs: [...input.inputs, ...chunks.map((storageKey, chunk) => ({ inputId: chunkInputId(chunk), storageKey }))] }) }, userId, deadlineAt, open));
+  return stitchComposite(plan, run, input, output, chunks, userId, deadlineAt, open);
 }
 
 /**
@@ -434,9 +474,7 @@ async function walkExpand(plan: Expand, keyId: string | null, userId: string, de
       inputs: [...source, ...shown.map((k) => ({ inputId: backgroundOf(k), storageKey: results[k]! }))] }) });
   }), deadlineAt, open));
   if (!Array.isArray(chunks)) return chunks;
-  return stitched(tool, () => advanceStaged(run, { stepKey: "stitch", namePrefix: "EXPAND", container: output.format === "webm-vp9" ? "webm" : "mp4", retire: chunks,
-    build: () => Promise.resolve({ recipe: stitchOf(input, plan.composite, output, true),
-      inputs: [...input.inputs, ...chunks.map((storageKey, chunk) => ({ inputId: chunkInputId(chunk), storageKey }))] }) }, userId, deadlineAt, open));
+  return stitchComposite(plan, run, input, output, chunks, userId, deadlineAt, open);
 }
 
 /**
