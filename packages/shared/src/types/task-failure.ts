@@ -125,6 +125,16 @@ export const TASK_FAILURE_REASONS = [
   "account_key_missing",
   /** The upstream an account's key runs on could not be reached, or kept failing (inner#1953). */
   "upstream_unavailable",
+  /** The eraser would not take the range or the selection it was given (inner#2048); another range or selection may work. */
+  "erase_rejected",
+  /** The eraser answered a different number of frames than the range holds (inner#2048); another range may work. */
+  "erase_mismatch",
+  /** The expansion model would not take the run (inner#2048); a different frame or description may work. */
+  "expand_rejected",
+  /** Tracking found the selection nowhere in the video (inner#2048); another selection or description may work. */
+  "tracking_empty",
+  /** The tracking model would not take the selection (inner#2048); another selection or description may work. */
+  "tracking_rejected",
 ] as const;
 
 /** How a run on an account's own key failed (inner#1953): its key, its key row, or the upstream it runs on. */
