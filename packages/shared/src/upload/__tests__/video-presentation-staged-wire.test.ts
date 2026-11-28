@@ -483,7 +483,7 @@ describe('E2-5 one key per sub-job and the grid recipe shapes (§5.4 「job id�
    */
   function jobOf(recipe: Record<string, unknown>, inputs: { inputId: string; storageKey: string }[] = []): Record<string, unknown> {
     return {
-      schemaVersion: 2, jobId: chunkJob, containerClass: 'MiniToolContainerStd4', deadlineAt: D,
+      schemaVersion: 2, jobId: chunkJob, containerClass: 'MiniToolContainerStd4', deadlineAt: D, waiter: { queue: 'video-presentation', jobId: 'video-presentation-a' },
       limits: { probeStdoutBytes: 1, analysisStdoutBytes: 1, stderrTailBytes: 1 },
       inputs: [{ inputId: INPUT, storageKey: KEY }, ...inputs],
       outputs: [{ outputIndex: 0, storageKey: `${KEY}.${chunkJob}`, contentType: 'video/mp4', recipe }],

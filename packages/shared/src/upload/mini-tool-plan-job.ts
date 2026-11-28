@@ -7,6 +7,7 @@ import { canonicalMiniToolValue } from "@shared/mini-tools/canonical-value.js";
 import { CONTAINER_FAILURES } from "@shared/mini-tools/types.js";
 import { EDIT_FILE_TIERS } from "@shared/mini-tools/video-encode-plan.js";
 import { ingestMeasurements } from "@shared/upload/ingest-client.js";
+import { completionWaiterSchema } from "@shared/upload/completion-waiter.js";
 import { MINI_TOOL_JOB_MAX_OUTPUTS } from "@shared/upload/mini-tool-job.js";
 import { x264PresetSchema } from "@shared/upload/video-presentation-policy.js";
 import { packedGeometrySchema } from "@shared/upload/video-presentation.js";
@@ -152,6 +153,9 @@ export const miniToolPlanJobRequestSchema = z.strictObject({
     recipe: miniToolPlanRecipeSchema,
   })).max(MINI_TOOL_JOB_MAX_OUTPUTS),
   count: gridCount.optional(),
+  // The job its completion message wakes, and how long ingest keeps that message.
+  waiter: completionWaiterSchema,
+  retentionMs: z.number().int().positive().optional(),
 }).superRefine((request, ctx) => {
   if ((request.count === undefined) === (request.outputs.length === 0)) ctx.addIssue({ code: "custom", message: "A job declares outputs, or is a grid count with none" });
   if (request.outputs.some((output) => output.recipe.kind === "grid_count")) ctx.addIssue({ code: "custom", message: "A grid count writes no output" });

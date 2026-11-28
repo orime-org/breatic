@@ -23,7 +23,7 @@ const outputs = Array.from({ length: 17 }, (_, outputIndex) => ({
   ...(outputIndex % 8 === 0 ? { coverKey: `results/T/o${String(outputIndex).padStart(2, "0")}.cover.webp` } : {}),
   recipe: frameAt(outputIndex % 2 === 0 ? INPUT_A : INPUT_B, outputIndex),
 }));
-const base = { schemaVersion: 2, jobId: "task:10000000-0000-4000-8000-000000000001:chunk:0", containerClass: "MiniToolContainerStd1", deadlineAt: DEADLINE, inputs, outputs: outputs.slice(0, 8), limits };
+const base = { schemaVersion: 2, jobId: "task:10000000-0000-4000-8000-000000000001:chunk:0", containerClass: "MiniToolContainerStd1", deadlineAt: DEADLINE, inputs, outputs: outputs.slice(0, 8), limits, waiter: { queue: "tasks", jobId: "10000000-0000-4000-8000-000000000001" } };
 const legacy = { jobId: "legacy", containerClass: "MiniToolContainerStd1", deadlineAt: DEADLINE, budgetMs: 7_200_000, waiter: { queue: "tasks", jobId: "legacy" }, op: "cut", params: { range: { start: 0, end: 1 } }, input: { storageKey: "fixtures/source-a.mp4" }, outputs: [{ storageKey: "results/legacy.mp4", contentType: "video/mp4" }] };
 const profile = { id: "pyscenedetect-content", version: "0.7.2", weightsHash: null, params: { threshold: 27, minSceneLength: 15 } };
 
@@ -116,7 +116,7 @@ describe("planned media job requests", () => {
   });
 
   it("recognizes semantically identical object fields without changing array order", () => {
-    const reordered = { limits: { stderrTailBytes: limits.stderrTailBytes, analysisStdoutBytes: limits.analysisStdoutBytes, probeStdoutBytes: limits.probeStdoutBytes }, outputs: base.outputs.map(({ recipe, ...output }) => ({ recipe: { target: recipe.target, frameIndex: recipe.frameIndex, source: recipe.source, grid: recipe.grid, inputId: recipe.inputId, kind: recipe.kind }, ...output })), inputs: base.inputs, deadlineAt: base.deadlineAt, containerClass: base.containerClass, jobId: base.jobId, schemaVersion: 2 };
+    const reordered = { limits: { stderrTailBytes: limits.stderrTailBytes, analysisStdoutBytes: limits.analysisStdoutBytes, probeStdoutBytes: limits.probeStdoutBytes }, outputs: base.outputs.map(({ recipe, ...output }) => ({ recipe: { target: recipe.target, frameIndex: recipe.frameIndex, source: recipe.source, grid: recipe.grid, inputId: recipe.inputId, kind: recipe.kind }, ...output })), inputs: base.inputs, deadlineAt: base.deadlineAt, containerClass: base.containerClass, jobId: base.jobId, waiter: { jobId: base.waiter.jobId, queue: base.waiter.queue }, schemaVersion: 2 };
     expect(sameMiniToolPlanJob(base, reordered)).toBe(true);
     expect(sameMiniToolPlanJob(base, { ...base, outputs: [...base.outputs].reverse() })).toBe(false);
   });
@@ -164,7 +164,8 @@ describe("a planned job's waiter and message retention", () => {
   const named = { ...base, waiter: WAITER, retentionMs: 7_200_000 };
 
   it("refuses a planned request that names no waiter", () => {
-    expect(miniToolPlanJobRequestSchema.safeParse(base).success).toBe(false);
+    const { waiter: _waiter, ...unnamed } = base;
+    expect(miniToolPlanJobRequestSchema.safeParse(unnamed).success).toBe(false);
   });
 
   it("accepts a planned request naming its waiter and retention, unchanged", () => {
