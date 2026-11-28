@@ -63,6 +63,8 @@ export interface LockedMiniToolConsumptionTask {
   model: string | null;
   billedAt: Date | null;
   billedCredits: number | null;
+  /** The account key row the run's media goes out on (inner#1953); null on our keys. */
+  keyId: string | null;
   result: Record<string, unknown>;
 }
 
@@ -77,7 +79,7 @@ export async function lockMiniToolConsumptionTask(taskId: string, tx: DbTx): Pro
   const [row] = await tx.select({
     id: tasks.id, taskType: tasks.taskType, userId: tasks.userId, projectId: tasks.projectId,
     status: tasks.status, source: tasks.source, result: tasks.result,
-    model: tasks.model, billedAt: tasks.billedAt, billedCredits: tasks.billedCredits,
+    model: tasks.model, billedAt: tasks.billedAt, billedCredits: tasks.billedCredits, keyId: tasks.keyId,
   }).from(tasks).where(eq(tasks.id, taskId)).for("update");
   return row ? { ...row, result: row.result ?? {} } : null;
 }
@@ -333,13 +335,14 @@ export async function storeMiniToolAnalysisTransition(id: string, update: {
  * @param data.spaceId - The canvas Space holding its source node.
  * @param data.params - The frozen analysis and backend execution inputs.
  * @param data.model - The served model, when this analysis calls one.
+ * @param data.keyId - The payer's media key row its model steps go out on (inner#2048 §12.4); null on our keys.
  * @param tx - The admission transaction that also writes the analysis pin, if any.
  * @returns Whether this caller inserted the task.
  * @throws {Error} When a database write fails.
  */
 export async function claimAnalysisTask(data: {
   id: string; userId: string; projectId: string; spaceId: string;
-  params: Record<string, unknown>; model?: string;
+  params: Record<string, unknown>; model?: string; keyId?: string | null;
 }, tx?: DbTx): Promise<boolean> {
   const rows = await (tx ?? db).insert(tasks).values({
     ...data, taskType: "mini_tool_analysis", mode: "append", source: "mini_tool",
@@ -502,13 +505,14 @@ export async function storeMiniToolExecutionRecord(id: string, record: Record<st
  * @param data.model - The internally selected model.
  * @param data.params - The complete immutable execution namespace.
  * @param data.result - Initial public output slots, when the lane initializes them at admission.
+ * @param data.keyId - The payer's media key row the run's model steps go out on (inner#2048 §12.4); null on our keys.
  * @param transaction - Retry arbitration transaction, when present.
  * @returns Whether this caller inserted the durable winner.
  * @throws {Error} When the database write fails.
  */
 export async function claimMiniToolExecutionTask(data: {
   id: string; userId: string; projectId: string; spaceId: string;
-  taskType: MiniToolMedium; model: string; params: Record<string, unknown>; result?: Record<string, unknown>;
+  taskType: MiniToolMedium; model: string; params: Record<string, unknown>; result?: Record<string, unknown>; keyId?: string | null;
 }, transaction?: DbTx): Promise<boolean> {
   const rows = await (transaction ?? db).insert(tasks).values({
     ...data, mode: "append", source: "mini_tool",

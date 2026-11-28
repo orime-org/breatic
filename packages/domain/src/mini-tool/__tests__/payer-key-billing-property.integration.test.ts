@@ -49,7 +49,7 @@ describe("payer keys under any mix of steps and any key deletion (§12.7)", () =
         await pg`INSERT INTO account_provider_keys (id,user_id,upstream,ciphertext,display_hint) VALUES (${keyId},${f.userId},'wavespeed','sealed-fixture','ws…1234')`;
         await pg`UPDATE tasks SET key_id=${keyId} WHERE id=${f.taskId}`;
         const container = await executionIdentity(f);
-        const ended = [];
+        const ended: Awaited<ReturnType<typeof endedModelStep>>[] = [];
         for (const [index, step] of steps.entries()) {
           const cost: Cost = step.pending
             ? { state: "pending", lookup: { upstream: "wavespeed", predictionId: `p-${index}`, ...(step.payer === "account" ? { payer: "account" } : {}) }, payer: step.payer }
