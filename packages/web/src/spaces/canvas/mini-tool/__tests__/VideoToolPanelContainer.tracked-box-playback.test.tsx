@@ -24,6 +24,14 @@ vi.mock('@web/spaces/canvas/mini-tool/video/use-video-frame-thumbnails', async (
   ...(await importOriginal<Record<string, unknown>>()),
   useVideoFrameThumbnails: () => ({ status: 'loading', frames: [] }),
 }));
+/** The one export of the controls module the render counter wraps. */
+type ControlsModule = { VideoToolControls: (props: object) => React.JSX.Element };
+// Counts the panel's own renders: the controls re-render only when the panel does, their strip keeps its own clock state.
+const panelRenders = vi.hoisted(() => ({ count: 0 }));
+vi.mock('@web/spaces/canvas/mini-tool/video/VideoToolControls', async (importOriginal) => {
+  const actual: ControlsModule = await importOriginal();
+  return { ...actual, VideoToolControls: (props: object) => { panelRenders.count += 1; return actual.VideoToolControls(props); } };
+});
 
 import { fingerprintMiniToolAnalysisInput, projectMiniToolAnalysisInput, type MiniToolAnalysisRecord, type MiniToolPresentationRef, type VideoToolDraftById } from '@breatic/shared/mini-tools';
 import { VideoToolPanelContainer, type VideoToolPresentation } from '../video/VideoToolPanelContainer';
@@ -132,5 +140,18 @@ describe('the tracked box while the source plays (execution design §10.3)', () 
     tick();
     tick();
     expect(boxLeft()).toBe(`${(2 / 3) * 100}%`);
+  });
+
+  it('follows playback without re-rendering the panel every animation frame', async () => {
+    const clock = { mediaTime: 0.2 };
+    const { element, setPaused } = await mount(clock);
+    await vi.waitFor(() => expect(boxLeft()).toBe(`${(1 / 3) * 100}%`));
+    setPaused(false);
+    fireEvent(element, new Event('play'));
+    tick();
+    const before = panelRenders.count;
+    for (const mediaTime of [0.6, 1, 1.4]) { clock.mediaTime = mediaTime; tick(); }
+    expect(boxLeft()).toBe(`${(2 / 3) * 100}%`);
+    expect(panelRenders.count).toBe(before);
   });
 });
