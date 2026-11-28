@@ -4,9 +4,10 @@
 import { z } from "zod";
 
 import { MAX_FOCUS_NAME } from "@shared/canvas/focus-images.js";
+import { miniToolAnchorSchema, trackedMaskAnalysisInputSchema } from "@shared/mini-tools/analysis-input.js";
 
 /** The panel tools: each has a collaborative `miniToolDraft:<id>` field (frames-split §5.5 plan shape row). */
-export const VIDEO_TOOL_IDS = ["video.extract-frames", "video.split"] as const;
+export const VIDEO_TOOL_IDS = ["video.expand", "video.erase", "video.remove-bg", "video.extract-frames", "video.split"] as const;
 export type VideoToolId = typeof VIDEO_TOOL_IDS[number];
 /** Every tool a planned request may name: the panel tools and the video focus crop, which has no draft field. */
 export const PLANNED_VIDEO_TOOL_IDS = [...VIDEO_TOOL_IDS, "video.focus-crop"] as const;
@@ -40,6 +41,14 @@ export const miniToolPresentationRefSchema = z.strictObject({ source: toolInputR
 /** A single-input tool's ref. */
 export type MiniToolPresentationRef = z.infer<typeof miniToolPresentationRefSchema>;
 
+/** Where the fixed source sits in an expansion's frame, in shares of the source: the frame holds the whole source. */
+export const videoToolExpansionFrameSchema = z.strictObject({
+  x: z.number().nonpositive(),
+  y: z.number().nonpositive(),
+  width: z.number().min(1),
+  height: z.number().min(1),
+}).refine((frame) => frame.x + frame.width >= 1 && frame.y + frame.height >= 1);
+
 const gridFrame = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 /** A video focus crop's rectangle in P.display pixels (frames-split §5.5 admission row). */
 export const focusCropRectSchema = z.strictObject({
@@ -59,6 +68,25 @@ const commonDraftShape = {
 const panelDraftShape = { ...commonDraftShape, presentationRef: miniToolPresentationRefSchema.optional() };
 
 const draftSchemas = {
+  "video.expand": z.strictObject({
+    ...panelDraftShape,
+    params: z.strictObject({
+      frame: videoToolExpansionFrameSchema,
+      ratio: z.enum(["free", "1:1", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9"]),
+      prompt: z.string(),
+    }),
+  }),
+  // The range and anchor are grid frames and the selection is the tracking analysis's own (execution design §10.2).
+  "video.erase": z.strictObject({
+    ...panelDraftShape,
+    params: z.strictObject({
+      range: trackedMaskAnalysisInputSchema.shape.range,
+      anchor: miniToolAnchorSchema,
+      region: trackedMaskAnalysisInputSchema.shape.region,
+      trackingPrompt: z.string(),
+    }),
+  }),
+  "video.remove-bg": z.strictObject({ ...panelDraftShape, params: z.strictObject({}) }),
   // The current frame is the player's grid frame number (frames-split §4.3, §10.7).
   "video.extract-frames": z.strictObject({
     ...panelDraftShape,
@@ -141,6 +169,7 @@ export function videoToolDraftAssetUrls(draft: VideoToolDraft): string[] {
 const referenceIdentity = { version: z.literal(1), draftId: z.string().uuid(), analysisRunId: z.string().uuid(), inputFingerprint: z.string().regex(/^[a-f0-9]{64}$/) };
 
 export const videoToolAnalysisRefSchema = z.discriminatedUnion("toolId", [
+  z.strictObject({ ...referenceIdentity, toolId: z.literal("video.erase"), kind: z.literal("tracked_mask") }),
   z.strictObject({ ...referenceIdentity, toolId: z.literal("video.split"), kind: z.literal("scene_cuts") }),
 ]);
 export type VideoToolAnalysisRef = z.infer<typeof videoToolAnalysisRefSchema>;
