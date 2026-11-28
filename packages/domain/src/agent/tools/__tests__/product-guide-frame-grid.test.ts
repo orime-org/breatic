@@ -14,6 +14,7 @@ import { t } from "@breatic/shared";
 import { VIDEO_TOOL_IDS } from "@breatic/shared/mini-tools";
 
 import { renderProductGuide } from "@domain/agent/tools/product-guide.js";
+import { initGuideProvider } from "./guide-provider.js";
 
 /**
  * One section of the guide, as the model reads it.
@@ -25,6 +26,7 @@ function section(heading: string): string {
 }
 
 beforeAll(() => {
+  initGuideProvider();
   loadLocales();
 });
 
