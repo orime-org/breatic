@@ -95,7 +95,7 @@ function time(value: Exact): PresentationTime {
  * @returns The windows in order.
  * @throws {RangeError} When the grid holds no frames.
  */
-export function planModelWindows(grid: { fps: FrameRate; frameCount: number }, maxSeconds = 10, overlapSeconds = 0.625): ModelWindow[] {
+export function planModelWindows(grid: { fps: FrameRate; frameCount: number }, maxSeconds: number, overlapSeconds: number): ModelWindow[] {
   if (!Number.isInteger(grid.frameCount) || grid.frameCount < 1) throw new RangeError("A model window needs at least one frame");
   const num = BigInt(grid.fps.numerator);
   const den = BigInt(grid.fps.denominator);
