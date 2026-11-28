@@ -40,7 +40,7 @@ import { requireAuth } from "@server/middleware/auth.js";
 import { acceptTransferBody } from "@server/middleware/transfer-body.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
-import { userUrlSchema, voiceSampleUrl, nodeHistoryService, nodeTaskService, runningSlotService, UNDERSTAND_PINS } from "@breatic/domain";
+import { modelSecondsRange, userUrlSchema, voiceSampleUrl, nodeHistoryService, nodeTaskService, runningSlotService, UNDERSTAND_PINS } from "@breatic/domain";
 import {
   getCanvasReferencePoolCap,
   getNodeHistoryPageSize,
@@ -129,11 +129,37 @@ canvas.get("/limits", (c) => {
       waveformMaxSeconds: getMiniToolsConfig().waveform_max_seconds,
       waveformMaxBytes: getMiniToolsConfig().waveform_max_bytes,
       quoteDebounceMs: getMiniToolsConfig().quote_debounce_ms,
+      erase: eraseLimits(),
+      expand: expandLimits(),
       maxOutputs: Object.fromEntries((["video.extract-frames", "video.split"] as const).map((tool) => [tool, getMiniToolsConfig().executions[tool].max_outputs])),
       joinMaxClips: getMiniToolsConfig().join_max_clips,
     },
   });
 });
+
+/**
+ * The erase limits the video panel checks, or null where the deployment offers no erase: the model input's seconds and the
+ * grid rate it is timed on (inner#2048).
+ * @returns The limits.
+ * @throws {never} Never.
+ */
+function eraseLimits(): { minSeconds: number; maxSeconds: number; maxGridFps: number } | null {
+  const erase = getMiniToolsConfig().executions["video.erase"];
+  if (erase === undefined) return null;
+  // The seconds are the eraser vendor's, from its provider rejects (inner#1306 execution design §11.5).
+  const { minSeconds, maxSeconds } = modelSecondsRange(erase.model.name);
+  return maxSeconds === null ? null : { minSeconds, maxSeconds, maxGridFps: erase.model.max_grid_fps };
+}
+
+/**
+ * The expand limits the video panel checks, or null where the deployment offers no expand.
+ * @returns The limits.
+ * @throws {never} Never.
+ */
+function expandLimits(): { maxDurationSeconds: number; maxTargetSide: number } | null {
+  const expand = getMiniToolsConfig().executions["video.expand"];
+  return expand === undefined ? null : { maxDurationSeconds: expand.max_duration_seconds, maxTargetSide: expand.max_target_side };
+}
 
 /**
  * `POST /canvas/tasks` — create a task and enqueue it for execution.
