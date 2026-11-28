@@ -558,6 +558,25 @@ const holdSettingCards = new Plugin({
 });
 
 /**
+ * Keeps column resizing off a setting card (inner#2142 design 4.3): a pointer
+ * moving over a card is taken here, ahead of `columnResizing`, which reads the
+ * column line under the pointer on a move and starts a drag only from one.
+ */
+const holdCardColumns = new Plugin({
+  key: new PluginKey('doc-setting-card-columns'),
+  props: {
+    handleDOMEvents: {
+      mousemove: (view, event) => {
+        const target = event.target instanceof Element ? event.target.closest('table') : null;
+        if (target === null || !view.dom.contains(target)) return false;
+        const at = view.posAtDOM(target, 0);
+        return settingCardAround(view.state.doc.resolve(Math.min(at, view.state.doc.content.size))) !== null;
+      },
+    },
+  },
+});
+
+/**
  * Evens a short table before the table plugin pastes cells into it
  * (`insertCells`, which writes the grid): pasting cells is a command on the
  * table, as merging is.
@@ -738,6 +757,7 @@ const missingCells: Plugin<DecorationSet> = new Plugin<DecorationSet>({
 const DocTableEditing = Extension.create({
   name: 'docTableEditing',
   addProseMirrorPlugins: () => [
+    holdCardColumns,
     columnResizing({
       handleWidth: COLUMN_RESIZE_ZONE,
       cellMinWidth: CELL_MIN_WIDTH,
