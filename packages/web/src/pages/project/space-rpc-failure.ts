@@ -27,6 +27,15 @@ export function spaceRpcFailureNotice(
   if (code === 'SPACE_LIMIT') {
     return { level: 'warning', messageKey: 'project.space.error.limit' };
   }
+  if (code === 'STYLE_LIMIT') {
+    return { level: 'warning', messageKey: 'spaces.document.styles.limit' };
+  }
+  if (type.startsWith('documentStyle:') && code === 'NOT_FOUND') {
+    return { level: 'error', descriptionKey: 'spaces.document.styles.gone' };
+  }
+  if (type === 'documentStyle:add' && code === 'CONFLICT') {
+    return { level: 'warning', messageKey: 'spaces.document.styles.added' };
+  }
   if (code === 'BUSY') {
     return { level: 'warning', messageKey: 'project.space.error.busy' };
   }

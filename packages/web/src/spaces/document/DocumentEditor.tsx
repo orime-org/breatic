@@ -36,6 +36,7 @@ import {
 import { useCommentRail } from '@web/spaces/document/use-comment-rail';
 import { DocumentLinkToolbar } from '@web/spaces/document/DocumentLinkToolbar';
 import { DocumentTableCellButton } from '@web/spaces/document/DocumentTableCellButton';
+import { DocumentSettingCards } from '@web/spaces/document/DocumentSettingCards';
 import { type FocusReturn, useFocusReturn } from '@web/lib/use-focus-return';
 import { DocumentAiDialog } from '@web/spaces/document/DocumentAiDialog';
 import { DocumentMediaPicker } from '@web/spaces/document/DocumentMediaPicker';
@@ -582,6 +583,9 @@ export const DocumentEditor = React.memo(function DocumentEditor({
           <DocumentMediaViews editor={handle.editor} readOnly={readOnly} viewport={viewport} />
         </PendingUploadsContext.Provider>
       )}
+      {/* Each setting card's header, field marks, suggestions, style and
+          prompt, drawn into its frame's containers (inner#2142). */}
+      <DocumentSettingCards editor={handle.editor as never} readOnly={readOnly} />
       {/* The strip beside the row under the pointer. A viewer gets none of it
           (A3): every command in the handle's menu writes to the document. */}
       {!readOnly && <DocumentBlockControls editor={handle.editor} />}

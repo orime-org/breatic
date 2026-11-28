@@ -168,6 +168,8 @@ export function blockInTableCell(doc: PMNode, blockId: string): boolean {
 /** A cell's props. */
 interface CellProps {
   readonly backgroundColor?: string;
+  /** A setting card's field, empty in an ordinary table (inner#2142). */
+  readonly field?: string;
   readonly colspan?: number;
   readonly rowspan?: number;
   readonly colwidth?: readonly (number | null)[] | null;
@@ -175,6 +177,7 @@ interface CellProps {
 
 /** The parts of a table block the frame reads. */
 interface TableBlockLike {
+  readonly props?: { readonly settingKind?: string };
   readonly children: readonly { readonly children: readonly { readonly props: CellProps }[] }[];
 }
 
@@ -825,6 +828,33 @@ const COLWIDTH_ATTRIBUTE = {
 };
 
 /**
+ * A part of a setting card drawn outside its editable content.
+ * @param part - Which part.
+ * @returns Its empty element, for `DocumentSettingCards` to draw in.
+ */
+function chromeSlot(part: 'card-head' | 'card-foot' | 'cell-head' | 'cell-foot'): HTMLElement {
+  const element = document.createElement('div');
+  element.contentEditable = 'false';
+  element.dataset['cardSlot'] = part;
+  return element;
+}
+
+/**
+ * Lays a setting card's field cell out as its name and marks, its content and
+ * its suggestion.
+ * @param cell - The cell's element.
+ * @param field - Its field.
+ * @returns The element its content goes in.
+ */
+function cardCellSlots(cell: HTMLElement, field: string): HTMLElement {
+  cell.dataset['cardField'] = field;
+  const content = document.createElement('div');
+  content.className = 'doc-card-field-content';
+  cell.append(chromeSlot('cell-head'), content, chromeSlot('cell-foot'));
+  return content;
+}
+
+/**
  * Reads an integer attribute of at least 1, as a span is written.
  * @param element - The element.
  * @param name - The attribute.
@@ -866,10 +896,16 @@ function cellSpec(type: typeof DOC_TABLE_CELL | typeof DOC_TABLE_HEADER, tag: 't
       renderFrame: (block: { props: CellProps }) => {
         const cell = document.createElement(tag);
         applySpans(cell, block.props);
+        const field = block.props.field ?? '';
+        // A setting card's field (inner#2142 design 4.2) draws its name and
+        // marks above its content and its suggestion below, out of the
+        // editable content; `DocumentSettingCards` draws them in.
+        const slot = field === '' ? cell : cardCellSlots(cell, field);
         return {
           dom: cell,
-          slot: cell,
+          slot,
           update: (next: { props: CellProps }): boolean => {
+            if ((next.props.field ?? '') !== field) return false;
             applySpans(cell, next.props);
             return true;
           },
@@ -931,12 +967,21 @@ export function docTableSpecs(): DocTableSpecs {
         dom.className = 'doc-table';
         const host = document.createElement('div');
         host.className = 'doc-table-scroller';
-        dom.appendChild(host);
+        const kind = block.props?.settingKind ?? '';
+        // A setting card draws its header above the table and its style and
+        // prompt below (inner#2142 design 4.2); `DocumentSettingCards` draws them in.
+        if (kind !== '') {
+          dom.dataset['settingCard'] = kind;
+          dom.append(chromeSlot('card-head'), host, chromeSlot('card-foot'));
+        } else {
+          dom.appendChild(host);
+        }
         const root = mountScroller(host, element);
         return {
           dom,
           slot: body,
           update: (next: TableBlockLike): boolean => {
+            if ((next.props?.settingKind ?? '') !== kind) return false;
             drawColumns(colgroup, element, next);
             return true;
           },
