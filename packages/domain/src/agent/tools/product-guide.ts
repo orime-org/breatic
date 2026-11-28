@@ -35,6 +35,7 @@ import {
 } from "@breatic/shared";
 import { MINI_TOOLS, type MiniToolMedium } from "@breatic/shared/mini-tools";
 import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
+import { eraseModelLimits } from "@domain/mini-tool/tracking-range.js";
 
 /**
  * The guide's sections, grouped by where in the product they apply, each
@@ -125,6 +126,29 @@ function quoted(message: string): string {
 function splitLimit(): string {
   const split = getMiniToolsConfig().executions["video.split"];
   return split === undefined ? "" : `; one run makes up to ${String(split.max_outputs)} segments, and with more the panel says the limit in red and Run says it instead of running`;
+}
+
+/**
+ * The erase range the deployment's model takes, opening the sentence about the marked frame.
+ * @returns The opening, up to the word before "frame".
+ * @throws {Error} When `config/mini-tools.yaml` cannot be read.
+ */
+function eraseRange(): string {
+  const erase = getMiniToolsConfig().executions["video.erase"];
+  const limits = erase === undefined ? null : eraseModelLimits(erase.model);
+  return limits === null ? "The" : `Erase takes a range of ${String(limits.minSeconds)}–${String(limits.maxSeconds)} s, and the`;
+}
+
+/**
+ * The source duration and output size video expansion takes in this deployment.
+ * @returns The clause, empty where the deployment offers no expansion.
+ * @throws {Error} When `config/mini-tools.yaml` cannot be read.
+ */
+function expandLimits(): string {
+  const expand = getMiniToolsConfig().executions["video.expand"];
+  return expand === undefined
+    ? ""
+    : `; it takes videos up to ${String(expand.max_duration_seconds)} s, and the expanded video's long side can be at most ${String(expand.max_target_side)} px`;
 }
 
 /**
@@ -1063,7 +1087,12 @@ export function renderProductGuide(): string {
       "first describes its elements on a language model (Kling O3 with elements) pays for that description in credits " +
       `unless the payer also brought an OpenRouter key; the line then follows the key's name with a plus and the credits ` +
       `star before ${quoted(t("canvas.generatePanel.alsoCredits"))}, and hovering it reads ` +
-      `${quoted(t("canvas.generatePanel.usesOwnKeyDescribing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyDescribing"))}.`,
+      `${quoted(t("canvas.generatePanel.usesOwnKeyDescribing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyDescribing"))}. ` +
+      "A video tool that runs a model (removing a background, erasing, expanding) still takes credits for processing the video " +
+      "when the model runs on such a key: its footer, and the estimate beside " +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))} in erasing, show the key mark with ${quoted(t("canvas.generatePanel.ownKeyLabel"))} ` +
+      `or ${quoted(t("canvas.generatePanel.studioKeyLabel"))}, a plus, the credits star and the processing credits, and hovering it reads ` +
+      `${quoted(t("canvas.generatePanel.usesOwnKeyProcessing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyProcessing"))}.`,
     `Bringing your own keys: where the deployment has it on, ${quoted(t("byok.heading"))} in the account menu on the studio pages opens a ` +
       "dialog where an account adds its own keys for upstreams (one OpenRouter key runs every language model; " +
       "keys for other upstreams run picture, video, sound and 3D models) and picks, model by model, which upstream " +
@@ -1295,9 +1324,12 @@ export function renderProductGuide(): string {
       "review the settings after switching to the current source. A source that cannot be read shows " +
       `${quoted(t("canvas.miniTool.videoUI.sourceUnavailable"))}. Settings saved on an earlier version of the same video ` +
       `keep their values and show ${quoted(t("canvas.miniTool.videoUI.videoUpdated"))} at the top of the panel with ` +
-      `${quoted(t("canvas.miniTool.videoUI.applyToVideo"))}; until it is pressed the tool cannot run or detect scenes. Pressing ` +
+      `${quoted(t("canvas.miniTool.videoUI.applyToVideo"))}; until it is pressed the tool cannot run, detect scenes or use ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}. Pressing ` +
       `it while a cut lies past the updated video's end shows ${quoted(t("canvas.miniTool.videoUI.settingsOutOfRange"))} and ` +
-      "marks that cut's row red; move or remove the cut, then press it again.",
+      `marks that cut's row red; in ${quoted(t("canvas.miniTool.video.erase.label"))}, pressing it while the range ends past the ` +
+      "updated video's end, or the frame the selection was marked on lies past it, shows the same and marks Start and End red. " +
+      "Move or remove the cut, or change the range, then press it again.",
     `While a video is being prepared, its tools show ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))} and ` +
       "cannot run yet; the node plays the original meanwhile when the browser can, and otherwise shows its cover with " +
       `${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}. The node shows a preparation failure itself too, with the same ` +
@@ -1336,6 +1368,28 @@ export function renderProductGuide(): string {
       `with ${quoted(t("canvas.miniTool.videoUI.stopPreview"))} beside its range while it plays. ` +
       "The segment count reflects the complete split plan" + splitLimit() + ". " +
       `A segment that cannot play says ${quoted(t("canvas.miniTool.videoUI.mediaError"))}.`,
+    `In ${quoted(t("canvas.miniTool.video.erase.label"))}, the filmstrip at the top dims what lies outside the range and ` +
+      "pressing it moves the playhead; set the range by dragging the two handles under it or with " +
+      `${quoted(t("canvas.miniTool.videoUI.rangeStart"))} and ${quoted(t("canvas.miniTool.videoUI.rangeEnd"))}. Choose ` +
+      `${quoted(t("canvas.miniTool.videoUI.rectangle"))} or ${quoted(t("canvas.miniTool.videoUI.point"))} and mark ` +
+      "the target on the video itself; the round arrow after them in the panel, or the one at the top right of the video, " +
+      `clears the selection. ${quoted(t("canvas.miniTool.videoUI.trackObject"))}, at the right of that row, tracks the ` +
+      "selection; the text box at the bottom can describe the object to track. Once tracked, the box turns green and " +
+      "follows the object frame by frame, and can still be moved or resized, which changes the selection; the chip at " +
+      `the bottom left of the video reads ${quoted(t("canvas.miniTool.videoUI.tracked"))} and the line above the ` +
+      `selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReview"))}; after the selection or range changes it reads ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackingStale"))} until the selection is tracked again. A tracking that failed ` +
+      "says why on the video node's task row, and the same sentence under that row in the panel, with " +
+      `${quoted(t("canvas.task.action.retry"))} there when tracking again can help. ` + eraseRange() + " frame the selection was marked on must lie inside the " +
+      "range; Track selection and Run stay unavailable, with a toast saying why, until both hold. A failed erase or " +
+      `expansion says why in one sentence on its output node's task row, which offers only ${quoted(t("canvas.task.action.clear"))}; ` +
+      "run the tool again from its panel. Video expansion uses the frame around the " +
+      "fixed source, with the same ratio buttons as picture expansion, and dragging the background around the video moves the frame" + expandLimits() + ". Neither erase nor expansion works on a " +
+      "video with transparency, such as a background removal result.",
+    "Removing a video's background keeps the transparent source available for download and downstream tools. Its panel shows " +
+      "a filmstrip of the video with the player's position on it; clicking the strip moves the player there. " +
+      `${quoted(t("canvas.miniTool.videoUI.preserveAudio"))} is always on, and once any of its results is ready ` +
+      `${quoted(t("canvas.miniTool.videoUI.resultsReady"))} opens the newest ready result on a checkerboard to play and seek.`,
     "Choosing a tool opens its panel under the node, in the place the generation panel opens; the two never show " +
       "together. The panel is headed with the tool's name and holds that tool's settings, a box to pick a second " +
       "piece of media from the canvas when the tool needs one (picking works as in the generation panel, and a " +
