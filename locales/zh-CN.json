@@ -225,7 +225,14 @@
       "clipsTooLarge": "这些片段加起来太大，无法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 段。",
       "runTooLong": "这个视频太长，一次运行处理不了（需要超过 {max} 个编码作业）。请减少或缩短输出。",
-      "tooManyOutputs": "一次运行最多生成 {max} 个结果。"
+      "tooManyOutputs": "一次运行最多生成 {max} 个结果。",
+      "eraseRange": "擦除的区间需在 {min}–{max} 秒之间。",
+      "anchorOutsideRange": "框选所在的帧不在擦除区间内。请在区间内的帧上框选。",
+      "trackingRunning": "跟踪还在进行中，完成后再试。",
+      "trackingStale": "跟踪结果与当前选区不再一致。请重新跟踪选区。",
+      "transparentSource": "这个工具不支持带透明背景的视频。",
+      "expandTooLong": "外扩支持最长 {max} 秒的视频。",
+      "expandTooLarge": "外扩后的视频长边最多 {max} 像素。请缩小外扩范围。"
     },
     "idempotency": {
       "missing": "页面已更新，请刷新后重试。",
@@ -266,13 +273,17 @@
         "item_characters_max": "{model} 的{field}每条最多 {max, number} 个字符。",
         "lines_max": "{model} 的{field}最多 {max, number} 行。",
         "chinese_characters_max": "{model} 的{field}最多 {max, number} 个汉字。",
+        "seconds_max": "{model} 每次调用的{field}最长 {max, number} 秒。",
+        "seconds_min": "{model} 每次调用的{field}至少要 {min, number} 秒。",
         "unsupported": "{model} 接不了现在的设置，请改设置或换个模型。"
       },
       "input_field": {
         "prompt": "文本",
         "negative_prompt": "反向提示词",
         "lyrics": "歌词",
-        "multi_prompt": "分镜提示词"
+        "multi_prompt": "分镜提示词",
+        "video": "视频",
+        "audio": "音频"
       }
     },
     "document": {
@@ -968,7 +979,9 @@
       "usesOwnKey": "用你的 key，不扣积分",
       "usesStudioKey": "用 Studio 的 key，不扣积分",
       "usesOwnKeyDescribing": "用你的 key；描述元素用积分",
-      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用积分"
+      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用积分",
+      "usesOwnKeyProcessing": "用你的 key；处理视频用积分",
+      "usesStudioKeyProcessing": "用 Studio 的 key；处理视频用积分"
     },
     "nodeMenu": {
       "generate": "生成",
@@ -1118,7 +1131,12 @@
         "model_not_configured": "这个部署还没配置好 {model}：需要设置 {envVars}。",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒绝了你的 key：key 无效。到 BYOK 设置换 key。} no_balance {你的 {upstream} key 余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用你的 key 跑不了这个模型。到 BYOK 设置换一家上游。} rate_limited {{upstream} 在限制你这把 key 的请求，稍后再试。} other {你的 {upstream} key 出错了。到 BYOK 设置检查。}}} admin {{keyReason, select, invalid {{upstream} 拒绝了 Studio Admin 的 key：key 无效。请 Studio Admin 换 key。} no_balance {Studio Admin 的 {upstream} key 余额不足。请 Studio Admin 去 {upstream} 充值。} model_not_found {{upstream} 用 Studio Admin 的 key 跑不了这个模型。请 Studio Admin 换一家上游。} rate_limited {{upstream} 在限制 Studio Admin 这把 key 的请求，稍后再试。} other {Studio Admin 的 {upstream} key 出错了。请 Studio Admin 检查。}}} other {{keyReason, select, invalid {{upstream} 拒绝了这把 key：key 无效。到 BYOK 设置换 key。} no_balance {{upstream} 的 key 余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用这把 key 跑不了这个模型。到 BYOK 设置换一家上游。} rate_limited {{upstream} 在限制这把 key 的请求，稍后再试。} other {{upstream} 的 key 出错了。到 BYOK 设置检查。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {你这次运行用的 key 已被替换或删除，请重新运行。} other {你这次运行用的 {upstream} key 已被替换或删除，请重新运行。}}} admin {{upstream, select, none {这次运行用的 Studio Admin 的 key 已被替换或删除，请重新运行。} other {这次运行用的 Studio Admin 的 {upstream} key 已被替换或删除，请重新运行。}}} other {{upstream, select, none {这次运行用的 key 已被替换或删除，请重新运行。} other {这次运行用的 {upstream} key 已被替换或删除，请重新运行。}}}}",
-        "upstream_unavailable": "连不上 {upstream}，稍后再试。"
+        "upstream_unavailable": "连不上 {upstream}，稍后再试。",
+        "erase_rejected": "模型不接受这段区间或选区。换一个区间或选区后再运行。",
+        "erase_mismatch": "模型返回的帧数和区间对不上。换一段区间后再运行。",
+        "expand_rejected": "模型不接受这次外扩。改外扩范围或描述后再运行。",
+        "tracking_empty": "视频里没有找到选区里的对象。换选区或描述后再跟踪。",
+        "tracking_rejected": "模型不接受这个选区。换选区或描述后再跟踪。"
       },
       "kind": {
         "upload": "上传",
@@ -1266,6 +1284,15 @@
         },
         "hdr": {
           "label": "HDR"
+        },
+        "expand": {
+          "label": "外扩"
+        },
+        "erase": {
+          "label": "擦除"
+        },
+        "remove-bg": {
+          "label": "去背景"
         },
         "extract-frames": {
           "label": "抽帧"
@@ -1493,21 +1520,41 @@
         "currentFrameUnavailable": "当前帧不可用",
         "cutPoint": "切点",
         "detectScenes": "场景检测",
+        "drawBox": "拖动标记区域",
+        "expandPrompt": "写要补画什么，留空就按视频内容自然外扩",
         "first": "首帧",
         "last": "尾帧",
         "ledgerUnsupported": "该视频暂不支持此工具",
         "mediaError": "媒体不可用",
+        "rangeEnd": "结束",
+        "rangeStart": "开始",
         "rebuildDraft": "重置设置",
         "removeCut": "移除",
         "retryPreview": "重试预览",
         "sourceUnavailable": "源视频不可用",
+        "trackObject": "跟踪选区",
+        "trackingPrompt": "描述要跟踪的对象，留空则只按选区跟踪",
+        "transparentOutput": "透明原片用于下载和下游工具。",
         "unsupportedDraft": "已保存设置需要更新。",
         "invalidNumber": "请输入有效数值。",
         "sourceChanged": "源素材已更改。",
         "useCurrentSource": "使用当前素材",
+        "rectangle": "矩形",
+        "point": "点选",
+        "trackingEstimate": "预计 {credits}",
+        "trackingActual": "已用 {credits}",
+        "eraseRange": "擦除的区间需在 {min}–{max} 秒之间。",
+        "anchorOutsideRange": "请在区间内的帧上框选。",
+        "expandTooLong": "外扩支持最长 {max} 秒的视频。",
+        "expandTooLarge": "外扩后的视频长边最多 {max} 像素。",
         "tooManyOutputs": "一次运行最多生成 {max} 个结果。",
+        "transparentSource": "这个工具不支持带透明背景的视频。",
+        "trackingStale": "选区已修改，请重新跟踪。",
+        "trackingReview": "检查跟踪结果",
         "noCuts": "添加切点或执行场景检测。",
         "detectAgain": "重新检测",
+        "preserveAudio": "保留音轨",
+        "resultsReady": "产物已就绪",
         "cutSummary": "{cuts} 个切点 · {segments} 段",
         "segmentPreview": "预览 · {start} – {end}",
         "stopPreview": "停止预览",
@@ -1517,6 +1564,10 @@
         "applyToVideo": "应用到当前视频",
         "settingsOutOfRange": "部分设置超出更新后的视频，请先调整。",
         "outputCapExceeded": "最多 {cap} 个产物，当前 {count} 个",
+        "tracked": "已跟踪",
+        "clearSelection": "清除选区",
+        "resetSelection": "重置选区",
+        "timeRange": "作用区间",
         "outputCount": "{count} 个产物",
         "viewerMode": "Viewer 模式",
         "connectionUnavailable": "连接不可用",
