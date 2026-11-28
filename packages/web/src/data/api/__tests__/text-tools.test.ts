@@ -213,3 +213,33 @@ describe('the budgets', () => {
     expect(config).toEqual({ selectionMaxChars: 4000, contextMaxChars: 20000 });
   });
 });
+
+describe('extract (inner#2142 design 5.1, 5.5)', () => {
+  const LIN = {
+    name: 'Lin Xia',
+    skipped: false,
+    skipReason: '',
+    scenes: '1, 3',
+    fields: { age: '17', gender: 'female', identity: '', look: '', outfit: '', personality: '' },
+    suggestions: [],
+  };
+  const BODY = { tool: 'extract', project_id: 'p-1', kind: 'character', document: '# Scene 1', existing: ['Old Zhou'] } as const;
+
+  it('posts the kind, the document and the existing names', async () => {
+    await textToolsApi.stream(BODY, { onEvent: () => undefined });
+    expect(JSON.parse(lastOptions().body ?? 'null')).toEqual(BODY);
+  });
+
+  it('hands over each item that matches the kind, and drops one that does not', async () => {
+    serverSends([
+      { event: 'item', data: JSON.stringify({ item: LIN }) },
+      { event: 'item', data: JSON.stringify({ item: { ...LIN, fields: { place: 'school' } } }) },
+      { event: 'done', data: JSON.stringify({ type: 'done' }) },
+    ]);
+    const events: TextStreamEvent[] = [];
+    const errors: unknown[] = [];
+    await textToolsApi.stream(BODY, { onEvent: (event) => events.push(event), onError: (err) => errors.push(err) });
+    expect(events).toEqual([{ type: 'item', item: LIN }, { type: 'done' }]);
+    expect(errors).toEqual([]);
+  });
+});
