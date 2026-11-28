@@ -58,8 +58,9 @@ export async function runMiniToolAnalysisTask(
     if (record.status === "cancelled") return { analysisRunId: record.analysisRunId, status: record.status };
     let completion: miniToolAnalysisService.MiniToolAnalysisCompletion;
     let marker: Record<string, unknown> = { analysisRunId: record.analysisRunId, status: record.status };
-    // Why the analysis ends, for the model steps it abandons: its deadline, or anything else.
-    let endReason: "deadline" | "failed" = "failed";
+    // Why the analysis ends, for the model steps it abandons: its deadline, or anything else; null when this pickup ends
+    // nothing (a replay of an ended analysis).
+    let endReason: "deadline" | "failed" | null = null;
     if (record.status === "completed" || record.status === "failed") {
       completion = record.result !== null
         ? { kind: "result", result: record.result }
@@ -67,6 +68,7 @@ export async function runMiniToolAnalysisTask(
     } else {
       // Its budget counts from the start the gate gave it, not from acceptance.
       const deadlineAt = await taskDeadline(context.taskId, gate.outcome === "started" ? gate.started : new Date(record.acceptedAt));
+      endReason = "failed";
       try {
         completion = { kind: "result", result: await execute(execution, deadlineAt) };
         marker = { analysisRunId: record.analysisRunId, status: "completed" };
@@ -88,14 +90,15 @@ export async function runMiniToolAnalysisTask(
         completion = { kind: "error", error: stored };
         marker = { failed: true, reason: stored.code };
       }
-      // The analysis ends here: every model step still unresolved is abandoned before its final state is written (§11.4).
-      await abandonUnresolvedModelSteps(context.taskId, endReason);
     }
     ctx = { ...ctx, phase: "completion" };
     if (!await verifyJobLockOwnership(job, token, getWorkerConfig().lock_duration_ms)) {
       logger.warn({ ctx }, "mini_tool_analysis_lock_lost");
       return { discarded: true };
     }
+    // The analysis ends here: every model step still unresolved is abandoned before its final state is written (§11.4), and
+    // only by the pickup that still holds the job.
+    if (endReason !== null) await abandonUnresolvedModelSteps(context.taskId, endReason);
     await finishMiniToolAnalysisAndNotify(context.taskId, completion, getStreamRedis());
     return marker;
   } catch (err) {

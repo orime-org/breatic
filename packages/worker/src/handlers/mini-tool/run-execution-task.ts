@@ -63,6 +63,7 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
   const taskId = job.data.taskId;
   let phase = "entry";
   let returned = false;
+  let abandon: "deadline" | "failed" | null = null;
   let ctx: Record<string, unknown> = { taskId, jobId: job.id, phase };
   try {
     // A run first passes the running-task gate (inner#1968 design 3.9); one it finds ended is read as it stands.
@@ -110,8 +111,7 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
               : { code: "internal" };
       }
       if (failure !== null) {
-        // The run ends here: every model step still unresolved is abandoned before its final state is written (§11.4).
-        await abandonUnresolvedModelSteps(taskId, failure.code === "expired" ? "deadline" : "failed");
+        abandon = failure.code === "expired" ? "deadline" : "failed";
         completion = failedCompletion(execution, record.resultVersion, failure);
       }
       else {
@@ -128,6 +128,9 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
       logger.warn({ ctx: { ...ctx, phase } }, "mini_tool_execution_lock_lost");
       return { discarded: true };
     }
+    // The run ends here: every model step still unresolved is abandoned before its final state is written (§11.4), and only
+    // by the pickup that still holds the job.
+    if (abandon !== null) await abandonUnresolvedModelSteps(taskId, abandon);
     phase = "completion";
     const finished = await finishMiniToolExecutionAndNotify(taskId, completion, getStreamRedis());
     return { runId: taskId, status: finished.record.status };
