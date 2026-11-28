@@ -175,6 +175,20 @@ export function segmentTarget(version: VideoPresentationVersion, encode: { crf: 
 }
 
 /**
+ * A model input's target (§5.3 model-input row): the display size on even sides, opaque, the frozen encode.
+ * @param version - The frozen selected version.
+ * @param encode - The frozen crf and preset.
+ * @param encode.crf - The crf.
+ * @param encode.preset - The preset.
+ * @returns The target.
+ * @throws {never} Never.
+ */
+export function modelInputTarget(version: VideoPresentationVersion, encode: { crf: number; preset: MiniToolPlanTarget['preset'] }): MiniToolPlanTarget {
+  const { colorMatrix, toneMap } = planColorOf(version);
+  return { width: evenSide(version.display.width), height: evenSide(version.display.height), displayRect: null, colorMatrix, toneMap, alpha: 'none', crf: encode.crf, preset: encode.preset };
+}
+
+/**
  * A still's PNG target: display geometry, the plan's colour and depth, straight alpha for a transparent version.
  * @param version - The frozen selected version.
  * @returns The target.
