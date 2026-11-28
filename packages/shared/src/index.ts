@@ -189,6 +189,9 @@ export {
   SpaceDeletePayloadSchema,
   SpaceLockPayloadSchema,
   SpaceRenamePayloadSchema,
+  DocumentStyleAddPayloadSchema,
+  DocumentStyleUpdatePayloadSchema,
+  DocumentStyleIdPayloadSchema,
   SpaceRestorePayloadSchema,
 } from "@shared/types/index.js";
 
@@ -200,6 +203,9 @@ export type {
   SpaceDeletePayload,
   SpaceLockPayload,
   SpaceRenamePayload,
+  DocumentStyleAddPayload,
+  DocumentStyleUpdatePayload,
+  DocumentStyleIdPayload,
   SpaceRestorePayload,
 } from "@shared/types/index.js";
 
@@ -499,6 +505,16 @@ export type { SyncConfirmRequest, SyncConfirmedResponse } from "@shared/sync-rec
 
 export { REQUEST_SHAPE_PARAMS, REQUEST_SHAPE_REASON } from "@shared/api/error-reason.js";
 export {
+  DOCUMENT_STYLES_MAX,
+  DOCUMENT_STYLE_NAME_MAX,
+  DOCUMENT_STYLE_TEXT_MAX,
+  META_DOCUMENT_STYLES,
+  META_DOCUMENT_STYLES_DEFAULT,
+  documentStyleEntrySchema,
+  matchKey,
+  readDocumentStyles,
+  type DocumentStyle,
+  type DocumentStyles,
   EXTRACT_EXISTING_MAX,
   EXTRACT_EXISTING_NAME_MAX,
   SETTING_FIELDS,

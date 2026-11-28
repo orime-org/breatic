@@ -65,3 +65,85 @@ export function extractElementSchema<K extends SettingKind>(kind: K): z.ZodType<
     suggestions: z.array(z.object({ field: z.enum(fields), value: z.string(), basis: z.string() })),
   });
 }
+
+/** The most styles a Project keeps (inner#2142 design 9.1). */
+export const DOCUMENT_STYLES_MAX = 4;
+
+/** The longest name of a style. */
+export const DOCUMENT_STYLE_NAME_MAX = 80;
+
+/** The longest text of a style. */
+export const DOCUMENT_STYLE_TEXT_MAX = 2000;
+
+/** The meta document array holding the Project's styles, in the order they were added. */
+export const META_DOCUMENT_STYLES = "documentStyles";
+
+/** The meta document map holding the default style's id under `id`. */
+export const META_DOCUMENT_STYLES_DEFAULT = "documentStylesDefault";
+
+/** One stored style: a film style when `presetId` is set, else one the user wrote. */
+export const documentStyleEntrySchema = z.object({
+  id: z.uuid(),
+  presetId: z.string().min(1).max(120).nullable(),
+  /** Null: the film style's name in the reader's interface language. */
+  name: z.string().min(1).max(DOCUMENT_STYLE_NAME_MAX).nullable(),
+  /** Null: the film style's subject text in the reader's interface language. */
+  text: z.string().max(DOCUMENT_STYLE_TEXT_MAX).nullable(),
+});
+
+/** One stored style. */
+export type DocumentStyle = z.infer<typeof documentStyleEntrySchema>;
+
+/** The Project's styles as every client and collab read them. */
+export interface DocumentStyles {
+  /** The kept styles, the default first and the rest in stored order. */
+  styles: DocumentStyle[];
+  /** The default style's id, null when there is none. */
+  defaultId: string | null;
+  /** The stored positions the reading leaves out, which collab deletes on its next write. */
+  dropped: number[];
+}
+
+/**
+ * A name as two names are compared (inner#2142 design 7.1): NFKC, trimmed,
+ * runs of white space as one space, lower case.
+ * @param name - The name.
+ * @returns The key it compares by.
+ */
+export function matchKey(name: string): string {
+  return name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+/**
+ * The Project's styles as stored in meta, read the one way every client and
+ * collab read them (inner#2142 design 9.1). Entries that do not match the
+ * schema are skipped; the first entry of an id, and of a film style, is kept;
+ * only the first four are kept; the default is the stored default id when it
+ * names a kept entry, else the first. Two collab instances writing at once can
+ * store a fifth entry or a repeated film style, and every reader leaves it out
+ * the same way.
+ * @param entries - The stored entries, in stored order.
+ * @param storedDefault - The stored default id.
+ * @returns The styles, their default and the stored positions left out.
+ */
+export function readDocumentStyles(entries: readonly unknown[], storedDefault: unknown): DocumentStyles {
+  const kept: DocumentStyle[] = [];
+  const dropped: number[] = [];
+  const ids = new Set<string>();
+  const presets = new Set<string>();
+  entries.forEach((raw, at) => {
+    const parsed = documentStyleEntrySchema.safeParse(raw);
+    const style = parsed.success ? parsed.data : null;
+    const repeated = style !== null && (ids.has(style.id) || (style.presetId !== null && presets.has(style.presetId)));
+    if (style === null || repeated || kept.length >= DOCUMENT_STYLES_MAX) {
+      dropped.push(at);
+      return;
+    }
+    kept.push(style);
+    ids.add(style.id);
+    if (style.presetId !== null) presets.add(style.presetId);
+  });
+  const chosen = kept.find((style) => style.id === storedDefault) ?? kept[0];
+  if (chosen === undefined) return { styles: [], defaultId: null, dropped };
+  return { styles: [chosen, ...kept.filter((style) => style !== chosen)], defaultId: chosen.id, dropped };
+}
