@@ -99,18 +99,20 @@ describe("batch 6 WaveSpeed runs", () => {
     expect(done.outputs).toEqual([{ kind: "url", url: "https://out.example/once.json" }]);
   });
 
-  it("keep the upstream's error object as the failure's detail", async () => {
-    const refusal = { code: 1401, message: "unsupported frame rate" };
+  // WaveSpeed's failed prediction carries its code beside the error text (Bria's 1401 as answered on 2026-11-07).
+  it("keep the failed prediction's code and error text as the failure's detail", async () => {
+    const text = "Invalid parameter value. Please check your input parameters.";
     ws.answer(({ method, path }) => {
       if (path === "/billings/search") return billing([]);
-      return method === "POST" ? accepted("p1") : { status: 200, body: { code: 200, data: { id: "p1", status: "failed", outputs: [], error: refusal } } };
+      return method === "POST" ? accepted("p1") : { status: 200, body: { code: 200, data: { id: "p1", status: "failed", outputs: [], code: 1401, error: text } } };
     });
     const failed = expectState(await askedOnce(runner("eraser"), "eraser"), "failed");
     expect(failed.reason).toBeInstanceOf(UpstreamTaskFailed);
-    expect((failed.reason as UpstreamTaskFailed).detail).toEqual(refusal);
+    expect((failed.reason as UpstreamTaskFailed).upstreamError).toBe(text);
+    expect((failed.reason as UpstreamTaskFailed).detail).toEqual({ code: 1401, error: text });
   });
 
-  it("give no detail when the upstream's error is only text", async () => {
+  it("keep the error text alone as the detail when the failed prediction gave no code", async () => {
     ws.answer(({ method, path }) => {
       if (path === "/billings/search") return billing([]);
       return method === "POST" ? accepted("p1") : result("p1", "failed", [], "Invalid parameter value");
@@ -118,7 +120,7 @@ describe("batch 6 WaveSpeed runs", () => {
     const failed = expectState(await askedOnce(runner("eraser"), "eraser"), "failed");
     expect(failed.reason).toBeInstanceOf(UpstreamTaskFailed);
     expect((failed.reason as UpstreamTaskFailed).upstreamError).toBe("Invalid parameter value");
-    expect(Object.hasOwn(failed.reason as UpstreamTaskFailed, "detail")).toBe(false);
+    expect((failed.reason as UpstreamTaskFailed).detail).toEqual({ error: "Invalid parameter value" });
   });
 });
 
