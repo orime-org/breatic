@@ -120,8 +120,9 @@ export function deployProvider(upstream: FakeUpstream, deploymentHasKey = true):
 
 /**
  * Start the WaveSpeed fake: every submit finishes at once with that model's default output, a result question answers
- * completed and a billing search answers a 0.10 dollar deduct, unless `script` answers a submit itself.
- * @param script - A model's submit answer by its submit path and the 1-based count of submits to that path.
+ * completed and a billing search answers a 0.10 dollar deduct, unless `script` answers a submit or the billing search itself.
+ * @param script - A model's submit answer by its submit path and the 1-based count of submits to that path, or the
+ *   billing search's answer under `/billings/search`.
  * @returns The fake.
  */
 export async function startWaveSpeed(script: Partial<Record<string, (n: number, body: unknown) => Reply | undefined>> = {}): Promise<FakeUpstream> {
@@ -129,7 +130,7 @@ export async function startWaveSpeed(script: Partial<Record<string, (n: number, 
   const outputs = new Map<string, unknown[]>();
   const route: Route = ({ method, path, body }) => {
     if (method === "POST" && path === "/billings/search") {
-      return { status: 200, body: { code: 200, data: { items: [{ billing_type: "deduct", order: { price: 0.1 } }] } } };
+      return script[path]?.(0, body) ?? { status: 200, body: { code: 200, data: { items: [{ billing_type: "deduct", order: { price: 0.1 } }] } } };
     }
     const asked = /^\/predictions\/([^/]+)\/result$/.exec(path);
     if (method === "GET" && asked !== null) {

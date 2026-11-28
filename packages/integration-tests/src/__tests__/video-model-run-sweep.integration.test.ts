@@ -200,6 +200,8 @@ describe("the planned run sweep ends analyses nobody will pick up again (§12.3,
     await loseJob(analysisRunId);
     const grace = core.getWorkerConfig().planned_run_sweep_grace_ms;
     await pg`UPDATE tasks SET created_at = now() - make_interval(secs => ${(grace + 1000) / 1000}) WHERE id=${analysisRunId}`;
+    // The record stored at admission carries its acceptance instant, which reads must find equal to the row's.
+    await pg`UPDATE tasks SET result = jsonb_set(result, '{analysis,acceptedAt}', to_jsonb(to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))) WHERE id=${analysisRunId} AND result ? 'analysis'`;
     await sweepPlannedRuns(core.createQueue("tasks"));
     expect(await taskStatus(pg, analysisRunId)).toBe("failed");
     expect((await holdsOf(pg, analysisRunId)).map((hold) => hold.status)).toEqual(["released"]);

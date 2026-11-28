@@ -315,9 +315,12 @@ describe("the erase chain (§10.4, §12.3, §12.4)", () => {
   });
 
   it("EC05 a pull of Bria's result that fails ends the step failed, retires its object and fails the run as tool_failed", async () => {
-    outside.derived.mockRejectedValue(new Error("fixture ingest pull failed"));
     const fx = await seedSource(pg, outside);
-    const runId = await admit(fx, await requestFor("video.erase", fx));
+    // The tracking before the erase pulls its RLE through the same transfer, so the pull fails only once tracking ended.
+    const body = await requestFor("video.erase", fx);
+    outside.derived.mockReset();
+    outside.derived.mockRejectedValue(new Error("fixture ingest pull failed"));
+    const runId = await admit(fx, body);
     expect(await untilEnded(pg, runId, () => pickUpRun(runId))).toBe("failed");
     expect((await rowFailure(runId)).reason).toBe("tool_failed");
     const [generate] = await modelSteps(pg, runId);
@@ -410,6 +413,9 @@ describe("the expand chain (§10.5, §12.3, §12.4)", () => {
     expect(await untilEnded(pg, runId, () => pickUpRun(runId))).toBe("failed");
     expect((await rowFailure(runId)).reason).toBe("tool_failed");
     expect(submitsTo(upstream, "vace")).toEqual([]);
-    expect(jobs.submitted.filter((job) => recipeOf(job) === "model_window_mask")).toHaveLength(1);
+    // The first window's mask job is retried up to its frozen retries; no later window's mask job opens.
+    const masks = jobs.submitted.filter((job) => recipeOf(job) === "model_window_mask").map((job) => job.jobId);
+    expect(masks.length).toBeGreaterThan(0);
+    expect(masks.every((id) => id.startsWith(`${runId}:window_mask:0:a`))).toBe(true);
   });
 });

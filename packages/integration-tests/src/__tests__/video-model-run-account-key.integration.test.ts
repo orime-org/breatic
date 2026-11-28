@@ -251,6 +251,11 @@ describe("a run on the payer's key (§12.4 账号自己的 key)", () => {
   });
 
   it("AK06 records the model's consumption as KEY_GONE at 0 credits under the key row and charges the container part when the key is deleted before the cost lookup", async () => {
+    // WaveSpeed has no bill yet when the step ends, so its cost is left to the follow-up lookup.
+    await upstream.close();
+    upstream = await startWaveSpeed({ "/billings/search": () => ({ status: 200, body: { code: 200, data: { items: [] } } }) });
+    deployProvider(upstream);
+    vi.stubGlobal("fetch", vi.fn(fetchStub(jobs, upstream, realFetch)));
     const fx = await seedSource(pg, outside);
     const keyId = await givePayerKey(fx.userId, [MODEL.removeBg]);
     const body = plannedBody(fx, "video.remove-bg", {}, "remove-bg");
