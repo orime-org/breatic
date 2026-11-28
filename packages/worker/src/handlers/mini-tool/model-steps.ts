@@ -286,7 +286,8 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
     if (error instanceof MediaRunFailed) {
       const category = modelStepCategory(error, planned.rejection);
       logger.error({ err: error, ctx: { ...ctx, category } }, `mini_tool_${run.log}_provider_failed`);
-      return endFailed(run, step, category, await failureMessage(run, error, category), error.costs, null);
+      // The run went out on its frozen route, so the step names that route's upstream with the costs it billed.
+      return endFailed(run, step, category, await failureMessage(run, error, category), error.costs, planned.route.upstream);
     }
     if (error instanceof SendNotAccepted) {
       const refused = await recordStepSendNotAccepted(run.taskId, step.id);
