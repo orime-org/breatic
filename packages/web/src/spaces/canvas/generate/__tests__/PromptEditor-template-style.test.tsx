@@ -434,7 +434,7 @@ describe('Enter in a style paragraph', () => {
     press(editor, 'Enter', 13);
     await waitFor(() => expect(chipsIn(editor, 1)).toBe(1));
     expect(paragraphs(editor).map((one) => one.templateStyle)).toEqual([null, OIL_RECORD]);
-    expect(screen.queryByText('Note')).toBeNull();
+    expect(document.querySelector('[data-testid^="reference-mention-option-"]')).toBeNull();
     await waitFor(() => expect(markedEdited()).toBe(true));
   });
 });
@@ -680,7 +680,11 @@ describe('the edited mark', () => {
     caretAt(editor, span(editor, 1).to);
     typeKeys(editor, '!');
     await waitFor(() => expect(markedEdited()).toBe(true));
-    press(editor, 'Backspace');
+    // The browser deletes a character itself; ProseMirror reads the change back as this step.
+    act(() => {
+      const end = span(editor, 1).to;
+      editor.view.dispatch(editor.view.state.tr.delete(end - 1, end));
+    });
     await waitFor(() => expect(markedEdited()).toBe(false));
     // The record keeps the words it was written with throughout.
     expect(stored(fragment)[1]).toEqual({ text: OIL, templateStyle: OIL_RECORD });
