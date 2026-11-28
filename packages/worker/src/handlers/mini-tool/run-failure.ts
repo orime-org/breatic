@@ -6,7 +6,7 @@
  * model step ends, where a container step answers `{ failed: reason }` and in the execution task's catch, turns every failure
  * into `{ code, message, step }`, `message` being the task row code the node's task row tells as one sentence.
  */
-import { accountKeyFailureIn, NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
+import { accountKeyFailureIn, NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed, type AccountKeyFailureKind } from "@breatic/provider";
 import { DeadlinePassed, type TaskFailureReason } from "@breatic/shared";
 import { keyFailureStored, MediaRunFailed } from "@worker/handlers/media-run.js";
 
@@ -108,10 +108,23 @@ function rowCode(tool: VideoModelTool, cause: VideoToolFailureCause): TaskFailur
  * @throws {never} Never.
  */
 export function keyFailureOf(thrown: unknown, step: string, keyOwner?: string): VideoToolFailure | undefined {
+  const stored = storedKeyFailure(thrown, keyOwner);
+  return stored === undefined ? undefined : { code: "mini_tool_failed", message: stored.message, step };
+}
+
+/**
+ * The key failure inside what a step threw, a model step's `MediaRunFailed` or a bare `AccountKeyFailure`, with its stored
+ * text (`keyFailureStored`: the model, the upstream, why and whose key it was).
+ * @param thrown - What was thrown.
+ * @param keyOwner - The account whose key it was.
+ * @returns The failure's kind and stored text, or undefined when it is no key failure.
+ * @throws {never} Never.
+ */
+export function storedKeyFailure(thrown: unknown, keyOwner?: string): { kind: AccountKeyFailureKind; message: string } | undefined {
   const media = thrown instanceof MediaRunFailed ? thrown : undefined;
   const keyFailure = accountKeyFailureIn(media?.reason ?? thrown);
   if (keyFailure === undefined) return undefined;
-  return { code: "mini_tool_failed", message: keyFailureStored(keyFailure, { ...(media === undefined ? {} : { model: media.displayName }), keyOwner }), step };
+  return { kind: keyFailure.kind, message: keyFailureStored(keyFailure, { ...(media === undefined ? {} : { model: media.displayName }), keyOwner }) };
 }
 
 /**

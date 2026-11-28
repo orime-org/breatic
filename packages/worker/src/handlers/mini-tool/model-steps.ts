@@ -22,8 +22,8 @@ import { trackedMaskTaskRowCode, type TrackedMaskFailureCode } from "@breatic/sh
 import { UNOPENED, planReadUntil, type Unopened } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { appendStep, type ContainerRun } from "@worker/handlers/mini-tool/container-steps.js";
 import { stateOf } from "@worker/handlers/mini-tool/registered-plan-job.js";
-import { modelStepCategory, videoToolFailure, type ModelAsyncRejection, type ModelStepCategory, type VideoModelTool } from "@worker/handlers/mini-tool/run-failure.js";
-import { keyFailureStored, MediaRunFailed, runMedia, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
+import { modelStepCategory, storedKeyFailure, videoToolFailure, type ModelAsyncRejection, type ModelStepCategory, type VideoModelTool } from "@worker/handlers/mini-tool/run-failure.js";
+import { MediaRunFailed, runMedia, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
 import { entryOf } from "@worker/handlers/model-params.js";
 import { mediaRunner, sourceOf } from "@worker/handlers/model-task.js";
 import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
@@ -58,11 +58,8 @@ export function trackedMaskFailure(step: TrackedMaskFailure["step"], cause: { re
     const code = cause.reason === "empty_foreground" || cause.reason === "tracking_output_mismatch" ? cause.reason : "failed";
     return { code, message: trackedMaskTaskRowCode(code), step };
   }
-  const media = cause instanceof MediaRunFailed ? cause : undefined;
-  const keyFailure = accountKeyFailureIn(media?.reason ?? cause);
-  if (keyFailure !== undefined) {
-    return { code: keyFailure.kind, message: keyFailureStored(keyFailure, { ...(media === undefined ? {} : { model: media.displayName }), keyOwner }), step };
-  }
+  const keyFailure = storedKeyFailure(cause, keyOwner);
+  if (keyFailure !== undefined) return { code: keyFailure.kind, message: keyFailure.message, step };
   const code = modelStepCategory(cause, undefined);
   return { code, message: trackedMaskTaskRowCode(code), step };
 }
