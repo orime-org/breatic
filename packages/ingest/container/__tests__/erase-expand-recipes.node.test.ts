@@ -112,7 +112,7 @@ async function lossless(name: string, luma: string, clip: { width?: number; heig
   const [width, height] = [clip.width ?? W, clip.height ?? H];
   const retime = clip.retime === undefined ? '' : `,${clip.retime}`;
   await make(name, ['-f', 'lavfi', '-i', `color=c=black:s=${width}x${height}:r=${clip.fps},format=yuv420p,geq=lum='${luma}':cb=${chroma.cb}:cr=${chroma.cr}${retime}`,
-    '-frames:v', String(clip.frames), ...(clip.retime === undefined ? [] : ['-fps_mode', 'passthrough']), '-c:v', 'libx264', '-qp', '0', '-g', '5', '-bf', '0', '-pix_fmt', 'yuv420p',
+    '-frames:v', String(clip.frames), ...(clip.retime === undefined ? [] : ['-fps_mode', 'passthrough', '-enc_time_base:v', `1/${clip.timescale}`]), '-c:v', 'libx264', '-qp', '0', '-g', '5', '-bf', '0', '-pix_fmt', 'yuv420p',
     '-x264-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709', '-video_track_timescale', String(clip.timescale)]);
 }
 
