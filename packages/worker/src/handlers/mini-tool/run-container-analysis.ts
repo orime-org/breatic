@@ -105,7 +105,7 @@ async function analysisJson(analysis: AnalysisJob, outputIndex: number): Promise
 }
 
 /**
- * Advance the accepted scene analysis through its original container step, its recipe on the frozen version's grid (§7.16,
+ * Advance the accepted scene analysis through its original container step, or a tracked mask through its own steps, its recipe on the frozen version's grid (§7.16,
  * §7.17); scene cuts come back as grid frame numbers (§7.17 scene_cuts row).
  * @param execution - The original SQL-owned execution identity, source and context.
  * @param deadlineAt - The task's unchanged computation deadline.
@@ -115,6 +115,8 @@ async function analysisJson(analysis: AnalysisJob, outputIndex: number): Promise
 export async function runMiniToolContainerAnalysis(execution: Execution, deadlineAt: number): Promise<MiniToolAnalysisResult> {
   const record = miniToolAnalysisRecordSchema.parse(execution.record);
   const input = record.analysisInput;
+  // A tracked mask runs its own model and container steps (execution design §10.3); loaded here, as it builds on this module.
+  if (input.kind === "tracked_mask") return (await import("@worker/handlers/mini-tool/run-tracked-mask.js")).runMiniToolTrackedMaskAnalysis(execution, deadlineAt);
   const version = execution.params.analysis.presentations.source;
   // The detector reads the range's grid frames from the tool source, bound under the binding's id (§7.17 scene_cuts row).
   const tool = toolInputOf(version, execution.params.sourceKey, record.binding.assetId);

@@ -3,8 +3,9 @@
 
 import { DelayedError, type Job } from "bullmq";
 import { AppError, budgetDeadlineFrom, getMiniToolsConfig, getStreamRedis, getWorkerConfig, logger } from "@breatic/core";
-import { failureOutcome, miniToolExecutionService, type AcceptedMiniToolExecution,
+import { failureOutcome, keyOwnerOf, miniToolExecutionService, type AcceptedMiniToolExecution,
   type MiniToolExecutionCompletion, type MiniToolExecutionJob } from "@breatic/domain";
+import { accountKeyFailureIn } from "@breatic/provider";
 import { DeadlinePassed } from "@breatic/shared";
 import { isTerminalAttempt, verifyJobLockOwnership } from "@worker/handlers/dispatch.js";
 import { finishMiniToolExecutionAndNotify } from "@worker/handlers/mini-tool/execution-completion.js";
@@ -15,6 +16,8 @@ import { verdictStands } from "@worker/handlers/understand-failure.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { passRunningGate } from "@worker/handlers/running-gate.js";
 import { MiniToolStepFailed } from "@worker/handlers/mini-tool/step-failed.js";
+import { abandonUnresolvedModelSteps } from "@worker/handlers/mini-tool/run-end.js";
+import { keyFailureOf } from "@worker/handlers/mini-tool/run-failure.js";
 
 /**
  * Every output of a run failed with one error, as a run fails whole (frames-split §7.19).
@@ -82,7 +85,7 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
       // No run-level deadline check: a pickup after the deadline still reads every job submitted before it, while each step
       // whose next attempt is due after it ends expired; only a wait is bounded, by the reporting window below.
       try {
-        const pickup = await runMiniToolVideoTool(execution, task.userId, deadlineAt);
+        const pickup = await runMiniToolVideoTool(execution, task.userId, deadlineAt, task.keyId ?? null);
         const first = firstFailure(pickup);
         if (first !== undefined) failure = first.error;
         else if (pickup.waiting || execution.outputs.some((output) => !pickup.results.has(output.outputIndex))) {
@@ -99,11 +102,18 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
         const error = thrown instanceof DeadlinePassed || failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed() : thrown;
         if (!isTerminalAttempt(job) && !verdictStands(error)) throw error;
         logger.error({ err: thrown, ctx: { ...ctx, phase } }, "mini_tool_execution_computation_failed");
+        // The payer's key row, read when a model step sends or recovers its ticket, was replaced or deleted (§12.3 row 1).
+        const keyFailure = accountKeyFailureIn(error) === undefined ? undefined : keyFailureOf(error, "generate", await keyOwnerOf(task.keyId ?? null));
         failure = error instanceof DeadlinePassed ? { code: "expired" }
-          : error instanceof AppError || error instanceof MiniToolStepFailed ? { code: "mini_tool_failed", message: error.message }
-            : { code: "internal" };
+          : keyFailure !== undefined ? { ...keyFailure }
+            : error instanceof AppError || error instanceof MiniToolStepFailed ? { code: "mini_tool_failed", message: error.message }
+              : { code: "internal" };
       }
-      if (failure !== null) completion = failedCompletion(execution, record.resultVersion, failure);
+      if (failure !== null) {
+        // The run ends here: every model step still unresolved is abandoned before its final state is written (§11.4).
+        await abandonUnresolvedModelSteps(taskId, failure.code === "expired" ? "deadline" : "failed");
+        completion = failedCompletion(execution, record.resultVersion, failure);
+      }
       else {
         phase = "commit";
         const marked = await miniToolExecutionService.markMiniToolExecutionCommitPoint(taskId);

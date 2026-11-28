@@ -3,7 +3,8 @@
 
 import { DelayedError, type Job } from "bullmq";
 import { getStreamRedis, getWorkerConfig, logger } from "@breatic/core";
-import { failureOutcome, miniToolAnalysisService, type MiniToolAnalysisJob } from "@breatic/domain";
+import { failureOutcome, keyOwnerOf, miniToolAnalysisService, type MiniToolAnalysisJob } from "@breatic/domain";
+import { accountKeyFailureIn } from "@breatic/provider";
 import { DeadlinePassed } from "@breatic/shared";
 import type { MiniToolAnalysisResult } from "@breatic/shared/mini-tools";
 import { isTerminalAttempt, verifyJobLockOwnership } from "@worker/handlers/dispatch.js";
@@ -13,9 +14,27 @@ import { finishMiniToolAnalysisAndNotify } from "@worker/handlers/mini-tool/anal
 import { planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { passRunningGate } from "@worker/handlers/running-gate.js";
+import { TrackedMaskFailed, trackedMaskFailure } from "@worker/handlers/mini-tool/model-steps.js";
+import { abandonUnresolvedModelSteps } from "@worker/handlers/mini-tool/run-end.js";
 
 /** The original analysis computation is selected after loading its SQL identity. */
 export type MiniToolAnalysisExecutor = (execution: miniToolAnalysisService.MiniToolAnalysisExecution, deadlineAt: number) => Promise<MiniToolAnalysisResult>;
+
+/**
+ * What an analysis that failed outside its steps stores (execution design §12.3): no step; a key failure keysById threw at
+ * pickup keeps its code with the key's stored text, a passed deadline is `expired`, anything else `analysis_failed` with the
+ * `tool_failed` task row code.
+ * @param error - What the computation threw.
+ * @param keyId - The analysis's key row, whose owner a key failure names.
+ * @returns The stored error.
+ * @throws {Error} When the key row's owner cannot be read.
+ */
+async function entryFailure(error: unknown, keyId: string | null): Promise<{ code: string; message: string }> {
+  if (error instanceof DeadlinePassed) return { code: "expired", message: "expired" };
+  if (accountKeyFailureIn(error) === undefined) return { code: "analysis_failed", message: "tool_failed" };
+  const { code, message } = trackedMaskFailure("track", error, await keyOwnerOf(keyId));
+  return { code, message };
+}
 
 /**
  * Execute one analysis pickup through the existing task lifecycle and completion owner.
@@ -39,6 +58,8 @@ export async function runMiniToolAnalysisTask(
     if (record.status === "cancelled") return { analysisRunId: record.analysisRunId, status: record.status };
     let completion: miniToolAnalysisService.MiniToolAnalysisCompletion;
     let marker: Record<string, unknown> = { analysisRunId: record.analysisRunId, status: record.status };
+    // Why the analysis ends, for the model steps it abandons: its deadline, or anything else.
+    let endReason: "deadline" | "failed" = "failed";
     if (record.status === "completed" || record.status === "failed") {
       completion = record.result !== null
         ? { kind: "result", result: record.result }
@@ -56,13 +77,19 @@ export async function runMiniToolAnalysisTask(
           await job.moveToDelayed(thrown.resumeAt, token);
           throw new DelayedError();
         }
-        const error = thrown instanceof DeadlinePassed || failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed() : thrown;
-        if (!isTerminalAttempt(job) && !verdictStands(error)) throw error;
+        // A tracking step that failed for good is stored with its code, task row code and step, with no other attempt (§12.3).
+        const error = thrown instanceof TrackedMaskFailed ? thrown
+          : thrown instanceof DeadlinePassed || failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed() : thrown;
+        if (!(error instanceof TrackedMaskFailed) && !isTerminalAttempt(job) && !verdictStands(error)) throw error;
         logger.error({ err: thrown, ctx }, "mini_tool_analysis_computation_failed");
-        const code = error instanceof DeadlinePassed ? "expired" : "analysis_failed";
-        completion = { kind: "error", error: { code, message: error instanceof Error ? error.message : String(error) } };
-        marker = { failed: true, reason: code };
+        if (error instanceof DeadlinePassed) endReason = "deadline";
+        // Every writer of analysis_failed stores the tool_failed task row code; the thrown text only goes to the log.
+        const stored = error instanceof TrackedMaskFailed ? { ...error.failure } : await entryFailure(error, context.keyId ?? null);
+        completion = { kind: "error", error: stored };
+        marker = { failed: true, reason: stored.code };
       }
+      // The analysis ends here: every model step still unresolved is abandoned before its final state is written (§11.4).
+      await abandonUnresolvedModelSteps(context.taskId, endReason);
     }
     ctx = { ...ctx, phase: "completion" };
     if (!await verifyJobLockOwnership(job, token, getWorkerConfig().lock_duration_ms)) {
