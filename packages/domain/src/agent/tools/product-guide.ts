@@ -80,6 +80,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Document columns", "putting lines side by side in columns, resizing and leaving columns"],
       ["Document proposal cards", "applying a comment, rewrite or insert proposed in this chat"],
       ["Document snapshots", "saving, previewing, comparing, restoring, renaming and deleting snapshots of a document"],
+      ["Document setting cards", "extracting characters, scenes and props from a whole document into setting cards, updating them, the Project's style settings and each card's generation prompt"],
     ],
   },
   { group: "Timeline", sections: [["Timeline spaces", "adding videos and copies of web animations made in Motion to a timeline and arranging them"]] },
@@ -2334,17 +2335,17 @@ export function renderProductGuide(): string {
       `after the colour menu, named ${quoted(t("spaces.document.table.mergeCells"))} on hover, that merges them ` +
       "into one, the blocks of every cell that held something one after another and the empty cells adding nothing. With every cell of an empty table selected, Backspace or Delete " +
       "removes the table.",
-    `- An empty document shows ${quoted(t("spaces.document.placeholder"))}. Three dots at the top right open a ` +
-      `menu: ${quoted(t("spaces.document.docMenu.comments"))}, which ends in ` +
+    `- An empty document shows ${quoted(t("spaces.document.placeholder"))}. At the body's top right ` +
+      "stand three dots, whose menu's one row, " +
+      `${quoted(t("spaces.document.docMenu.comments"))}, ending in ` +
       `${quoted(t("spaces.document.docMenu.commentsUnresolved", { count: 2 }))} or ` +
-      `${quoted(t("spaces.document.docMenu.commentsNone"))} and opens the comments panel, then ` +
-      `${quoted(t("spaces.document.docMenu.saveSnapshot"))} (not shown to a Viewer) and ` +
-      `${quoted(t("spaces.document.docMenu.restoreSnapshot"))}. The three dots are hidden while the comments panel or the ` +
-      "snapshots panel is open; its X brings them back. A dot on the three dots means some comments are " +
+      `${quoted(t("spaces.document.docMenu.commentsNone"))}, opens the comments panel, then a clock button (see Document snapshots), ` +
+      "three extract buttons and a palette button (see Document setting cards). " +
+      "The column is hidden while the comments panel or the " +
+      "snapshots panel is open; its X brings it back. A dot on the three dots means some comments are " +
       "unresolved. Other people in the document show as coloured carets " +
       "with their names. Content written by a newer version of the editor shows as a box marked " +
       `${quoted(t("spaces.document.unsupported.label"))} and is kept as it is.`,
-    "- Snapshots: saving, comparing and restoring snapshots of the body are in the Document snapshots section.",
     "- Formulas: typing, inserting and editing LaTeX formulas are in the Document formulas section.",
     "- Comments: leaving, answering, resolving and deleting comments are in the Document comments section.",
     "- Columns: putting lines side by side, resizing and leaving columns are in the Document columns section.",
@@ -2430,10 +2431,11 @@ export function renderProductGuide(): string {
       `since Markdown has no columns, and its card adds ${quoted(t("chat.documentProposal.lossy"))}`,
     "",
     "## Document snapshots",
-    `${quoted(t("spaces.document.docMenu.saveSnapshot"))} in the document's three-dot menu asks for an optional name and keeps the body ` +
+    `A camera button at the top right of the ${quoted(t("spaces.document.versions.title"))} panel (not shown to a Viewer), or ` +
+      `${quoted(t("spaces.document.docMenu.saveSnapshot"))} in the panel while it has no snapshots, asks for an optional name and keeps the body ` +
       "as it is; media not finished uploading is left out and a notice says how many. When snapshots are " +
       "full, a notice says to delete old ones first. " +
-      `${quoted(t("spaces.document.docMenu.restoreSnapshot"))} opens the ${quoted(t("spaces.document.versions.title"))} ` +
+      `The clock button in the column at the top right of the body, ${quoted(t("spaces.document.rail.snapshots"))} on hover, opens the ${quoted(t("spaces.document.versions.title"))} ` +
       `panel on the right: ${quoted(t("spaces.document.versions.current"))} on top, then each ` +
       "snapshot, newest first, by its name (or save time) and who saved it, and " +
       `${quoted(t("spaces.document.versions.loadMore"))} at the end if there are more. Clicking one shows it in ` +
@@ -2450,6 +2452,56 @@ export function renderProductGuide(): string {
       "for everyone at once; Cmd/Ctrl+Z takes it back. Comments are kept: those the snapshot had go back where they " +
       "were; later ones lose their place as if their text were deleted. " +
       "Deleting a snapshot asks first and cannot be undone.",
+    "",
+    "## Document setting cards",
+    "The three extract buttons in the column at the top right of the body (a person, a clapperboard and a box, not shown " +
+      "to a Viewer; hovering says what each does) read the whole document with AI and list its characters, scenes or props in a panel above " +
+      `the text, titled ${quoted(t("spaces.document.rail.extract.character"))}, ` +
+      `${quoted(t("spaces.document.rail.extract.scene"))} or ${quoted(t("spaces.document.rail.extract.prop"))}. An X at the top right ` +
+      "of the extract panel, or Esc, closes it. The panel states the rule it extracts by: for characters " +
+      `${quoted(t("spaces.document.extract.ruleText.character"))}, for scenes ${quoted(t("spaces.document.extract.ruleText.scene"))}, ` +
+      `for props ${quoted(t("spaces.document.extract.ruleText.prop"))}. Items left out by the rule are listed with the reason. ` +
+      "Each item arrives as it is found with a check box, its scenes and a tag: " +
+      `${quoted(t("spaces.document.extract.status.new"))} (with its fields, an empty one marked ` +
+      `${quoted(t("spaces.document.settings.missing"))}), ${quoted(t("spaces.document.extract.status.changed"))} (with each ` +
+      `field's old and new value) or ${quoted(t("spaces.document.extract.status.same"))}; a field the user changed in the card ` +
+      `is listed as kept. ${quoted(t("spaces.document.extract.stop"))} ends the reading early and ` +
+      `${quoted(t("spaces.document.extract.retry"))} reads the document again. ` +
+      `${quoted(t("spaces.document.extract.applyStyle"))} picks one of the Project's styles, or ` +
+      `${quoted(t("spaces.document.extract.noStyle"))}, written into every card inserted; ` +
+      `${quoted(t("spaces.document.extract.editStyles"))} at the foot of that list opens the style settings. ` +
+      `${quoted(t("spaces.document.extract.insert"))} puts the checked items at ${quoted(t("spaces.document.extract.insertHere"))} ` +
+      `or at the end of another document listed under ${quoted(t("spaces.document.extract.insertOther"))}. Into this document, ` +
+      "a card already there is updated in place and the fields the user changed keep their words; new cards go at the " +
+      "end under a heading and a line saying where they were extracted from. Into another document every item becomes " +
+      "a new card at its end. The whole insert is one Cmd/Ctrl+Z.",
+    "- A setting card is a two-column table: the name across the top, then the fields. Its header shows the kind, the " +
+      `scenes and ${quoted(t("spaces.document.settings.missingCount", { count: 2 }))} when fields are empty, and ` +
+      `${quoted(t("spaces.document.settings.delete"))} on hover, which removes the card. Each field is edited like a table cell; its name is above it, ` +
+      `with ${quoted(t("spaces.document.settings.missing"))} while it is empty, ` +
+      `${quoted(t("spaces.document.settings.edited"))} after the user changed it (hovering says an extract keeps the user's words) and ` +
+      `${quoted(t("spaces.document.settings.revised"))} after an extract took a new value from the script (hovering shows the value before). ` +
+      `An empty field shows the AI's suggestion and ${quoted(t("spaces.document.settings.adopt"))}, which writes it in, or a line ` +
+      "saying the script does not say. A card's rows and columns " +
+      "cannot be changed: it has no row or column handles, no cell menu and no full screen, and a table pasted into a " +
+      "field goes in as its words.",
+    `- Below the fields, ${quoted(t("spaces.document.settings.style"))} shows the style chosen when the card was extracted, and ` +
+      `${quoted(t("spaces.document.settings.prompt"))} a generation prompt made from the fields a picture shows, never the ` +
+      "name, then the style; an empty field stands in it as its name in brackets. " +
+      `${quoted(t("spaces.document.settings.copy"))} copies the prompt without the empty fields.`,
+    `- The palette button below them, ${quoted(t("spaces.document.rail.stylesHint"))} on hover, opens the Project's style settings, ` +
+      `${quoted(t("spaces.document.styles.title"))}, shared by every document: up to four styles, each a ` +
+      `film style, shown by its picture, or one the user writes, shown as ${quoted(t("spaces.document.styles.custom"))}, beside a box ` +
+      "for its name and a larger one for its description, both editable. One is " +
+      `marked ${quoted(t("spaces.document.styles.default"))} and the others offer ${quoted(t("spaces.document.styles.makeDefault"))}; ` +
+      `${quoted(t("spaces.document.styles.remove"))} removes one. ` +
+      `${quoted(t("spaces.document.styles.add", { count: 1, max: 4 }))} opens ${quoted(t("spaces.document.styles.picker.title"))}, ` +
+      `the same set as canvas templates, with category buttons on top (${quoted(t("spaces.document.styles.picker.all"))} first); a style ` +
+      `already added is greyed and marked ${quoted(t("spaces.document.styles.picker.added"))}. ` +
+      `${quoted(t("spaces.document.styles.picker.write"))} at its foot adds a style the user names and describes. ` +
+      "If someone else deletes a style while the user is editing it, the row keeps what was typed, marked " +
+      `${quoted(t("spaces.document.styles.deleted"))}, and ${quoted(t("spaces.document.styles.readd"))} puts it back. ` +
+      `${quoted(t("spaces.document.styles.done"))} closes the settings. A Viewer can only look.`,
     "",
     "## When something is wrong",
     "- A monthly spend limit is reached, the person's own or the Studio's total: for the person's own limit the " +

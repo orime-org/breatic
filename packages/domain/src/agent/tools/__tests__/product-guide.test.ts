@@ -411,7 +411,8 @@ describe("what the guide says", () => {
     expect(comments).toMatch(/a resolved card takes no replies until it is reopened/);
     // DocumentCommentDraftCard.tsx: the outside-press check is against the whole card.
     expect(comments).toMatch(/With nothing typed yet, clicking anywhere outside its card also drops it/);
-    expect(section("Document spaces")).toMatch(/The three dots are hidden while the comments panel or the snapshots panel is open/);
+    // DocumentBodyTop.tsx, DocumentRail.tsx: the whole rail, the three dots with it, is hidden under either panel (inner#2142).
+    expect(section("Document spaces")).toMatch(/The column is hidden while the comments panel or the snapshots panel is open/);
   });
 
   it("quotes no name the screen only gives a screen reader", () => {
@@ -440,6 +441,8 @@ describe("what the guide says", () => {
       "viewportToolbar.fitAria",
       "viewportToolbar.zoomResetAria",
       "spaces.document.docMenu.label",
+      // DocumentRail.tsx: the clock button's aria-label since the menu row left (inner#2142).
+      "spaces.document.docMenu.restoreSnapshot",
     ]) {
       // Two ids can share a word; the check is on this id's word, so it only
       // counts when no id the guide does quote reads the same.
