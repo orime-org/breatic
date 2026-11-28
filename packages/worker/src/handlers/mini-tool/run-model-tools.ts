@@ -171,7 +171,7 @@ function haltOf(...values: unknown[]): Halt | null {
  * @throws {Error} When the spec declares no output.
  */
 function outputPrefix(tool: VideoModelTool): string {
-  const output = miniToolById(tool)?.outputs[0];
+  const output = miniToolById(tool)?.outputs?.[0];
   if (output === undefined) throw new Error(`${tool} declares no output`);
   return output.namePrefix;
 }
