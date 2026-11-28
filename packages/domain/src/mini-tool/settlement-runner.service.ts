@@ -46,7 +46,7 @@ export async function runMiniToolSettlement(input: MiniToolSettlementWake, looku
         let canRecord = next.consumption.state === "known";
         if (next.consumption.state === "pending" && next.consumption.identity.kind === "provider") {
           // A model step's waiting costs, asked once each; the last lookup the wait allows answers known or missing.
-          const answer = miniToolConsumptionLookupSchema.parse(await lookup({ consumption: next.consumption, lastAttempt: lastMiniToolConsumptionLookup(next.consumption, Date.now()) }));
+          const answer = miniToolConsumptionLookupSchema.parse(await lookup({ consumption: next.consumption, lastAttempt: lastMiniToolConsumptionLookup(next.consumption, Date.now()), keyId: owned.keyId }));
           if (answer.state !== "looked_up") throw new Error("A model step's lookup answers its waiting costs");
           const written = await recordMiniToolConsumptionLookup({ taskId: input.taskId, stepId: next.stepId, claim: owned.claim, costs: answer.costs });
           canRecord = written.state === "known";

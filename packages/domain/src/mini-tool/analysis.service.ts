@@ -84,6 +84,8 @@ export interface FinishedMiniToolAnalysis {
 /** The accepted execution inputs and current outcome read from their original SQL owner. */
 export interface MiniToolAnalysisExecution extends FinishedMiniToolAnalysis {
   params: MiniToolAnalysisTaskParams;
+  /** The notification destination and the payer's media key row the analysis's model calls go out on, absent on our keys. */
+  context: FinishedMiniToolAnalysis["context"] & { keyId?: string | null };
 }
 
 /**
@@ -110,7 +112,9 @@ export async function startMiniToolAnalysisExecution(taskId: string, jobId: stri
     const frozen = params.analysis;
     return {
       record, params,
-      context: { taskId: task.id, userId: task.userId, projectId: frozen.projectId, spaceId: frozen.spaceId, hostNodeId: frozen.hostNodeId },
+      context: { taskId: task.id, userId: task.userId, projectId: frozen.projectId, spaceId: frozen.spaceId, hostNodeId: frozen.hostNodeId,
+        // The payer's key row, only when the analysis runs on one.
+        ...(task.keyId === null ? {} : { keyId: task.keyId }) },
     };
   });
 }
@@ -537,4 +541,16 @@ export async function endAnalysisLane(taskId: string, tx: DbTx): Promise<void> {
   await presentationPinService.release({ holderKind: "analysis", holderId: taskId }, tx);
   await presentationPinService.retire({ holderKind: "analysis", holderId: taskId }, await inFlightObjectKeys(taskId, sourceKey, tx), tx);
   await uploadGrantRepo.voidTaskGrants(taskId, "cancelled", tx);
+}
+
+/**
+ * The analyses the planned run sweep looks at (inner#2048 §12.4): running ones, and pending ones that never waited for a
+ * running slot and are older than the grace window, for tracked masks and scene cuts alike.
+ * @param limit - How many of each at most.
+ * @param graceMs - The grace window.
+ * @returns Their ids, which are also their job ids.
+ * @throws {Error} When a read fails.
+ */
+export async function analysesToSweep(limit: number, graceMs: number): Promise<{ running: string[]; pending: string[] }> {
+  return taskRepo.listPlannedRunsToSweep(limit, graceMs, "analysis");
 }

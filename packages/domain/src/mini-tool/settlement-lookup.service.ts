@@ -37,6 +37,8 @@ export interface ClaimedMiniToolSettlement {
   leaseUntil: string;
   parent: { status: string; consumptionSetComplete: boolean };
   nextConsumption: { stepId: string; consumption: MiniToolConsumptionRecord } | null;
+  /** The payer's media key row the task's model calls went out on, whose key asks about what it paid; null on our keys. */
+  keyId: string | null;
 }
 
 /**
@@ -89,7 +91,7 @@ export async function claimMiniToolSettlement(input: z.infer<typeof claimInputSc
     }, tx);
     return {
       taskId: task.id, claim: { version: previous.version, leaseToken }, leaseUntil: clock.leaseUntil,
-      parent: { status: task.status, consumptionSetComplete: previous.consumptionSetComplete === true }, nextConsumption,
+      parent: { status: task.status, consumptionSetComplete: previous.consumptionSetComplete === true }, nextConsumption, keyId: task.keyId,
     };
   });
 }

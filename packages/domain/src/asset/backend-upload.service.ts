@@ -31,6 +31,7 @@ import {
   INGEST_TYPE_NOT_REPORTED,
   sendBytesToIngest,
   assertBeforeDeadline,
+  type IngestMeasurements,
   type StudioAssetEntity,
 } from "@breatic/shared";
 import { issueUploadGrant } from "@domain/asset/upload-grant.service.js";
@@ -343,6 +344,28 @@ export async function transferUrlToDerived(sourceUrl: string, target: DerivedTar
   });
   const measured = await fetchUrlToIngest(sourceUrl, ticket, env.INGEST_SHARED_SECRET, { deadlineAt: target.deadlineAt });
   return { storageKey: target.storageKey, sha256: measured.sha256, size: measured.sizeBytes, contentType: measured.contentType };
+}
+
+/**
+ * Have the Worker pull a provider's link into an output a grant already opened (inner#2048 §12.4 staged registration): lane
+ * ③'s fetch into the grant's key with its cover key, registering nothing; the caller stages the Worker's report and registers
+ * it through `applyIngestReport` once its run is past the commit point.
+ * @param sourceUrl - The provider's temporary link.
+ * @param target - The grant's key, its type, the project, owner and deadline.
+ * @returns What the Worker measured of the stored bytes.
+ * @throws {DeadlinePassed} When the task's deadline has already come.
+ * @throws {NotFoundError} When the project does not exist or is soft-deleted.
+ * @throws {UploadHttpError} When the Worker could not store the source.
+ * @throws {unknown} The transport's own failure when nothing answered.
+ */
+export async function transferUrlToGrant(sourceUrl: string, target: DerivedTarget): Promise<IngestMeasurements> {
+  assertBeforeDeadline(target.deadlineAt);
+  const { ingest, upload } = getStorageConfig();
+  const ticket = await signTicketFor({
+    storageKey: target.storageKey, studioId: await resolveOwnerStudioId(target.projectId), userId: target.actingUserId, declaredSize: upload.max_upload_bytes,
+    contentType: target.contentType, expiresAt: Date.now() + ingest.ticket_expires_seconds * 1000, deadlineAt: target.deadlineAt,
+  });
+  return fetchUrlToIngest(sourceUrl, ticket, env.INGEST_SHARED_SECRET, ingestRunFor(target.storageKey, target.deadlineAt));
 }
 
 /** Why a user's link did not land: the reason the grant was settled with. */

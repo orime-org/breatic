@@ -21,6 +21,7 @@ import * as taskRepo from "@domain/task/task.repo.js";
 import * as stepRepo from "@domain/task/upstreamStep.repo.js";
 import { mirrorMiniToolExecutionConsumption } from "@domain/mini-tool/execution-usage.service.js";
 import { isUnresolvedModelStep, modelStepEnded, nextSettlementDue } from "@domain/mini-tool/consumption-due.js";
+import { miniToolStepStateSchema, type MiniToolStepState } from "@domain/mini-tool/upstream-step.types.js";
 import {
   miniToolConsumptionRecordSchema, miniToolSettlementSchema, recordMiniToolConsumptionLookupInputSchema,
   type MiniToolConsumptionRecord, type MiniToolSettlement, type RecordMiniToolConsumptionLookupInput,
@@ -252,6 +253,23 @@ async function holdThroughWindows(taskId: string, windows: readonly number[], no
 }
 
 /**
+ * The state of a model step that ended failed: its scope and its failed result with the stored error.
+ * @param taskId - The owning task.
+ * @param step - The step.
+ * @param error - Its stored error.
+ * @returns The state.
+ * @throws {z.ZodError} When a stored state is malformed.
+ */
+function failedStepState(taskId: string, step: stepRepo.UpstreamStep, error: Record<string, z.core.util.JSONType>): MiniToolStepState {
+  const held = step.output.miniToolStep === undefined ? null : miniToolStepStateSchema.parse(step.output.miniToolStep);
+  return miniToolStepStateSchema.parse({
+    ...(held ?? { schemaVersion: 1, scope: { taskId, stepId: step.id, kind: step.kind, endpoint: step.endpoint, itemIndex: step.itemIndex },
+      deadlineAt: null, requestBody: null, requestFingerprint: null, chargeTo: null, creditMultiplier: null, attempts: [], conflicts: [] }),
+    result: { outcome: "failed", result: {}, error }, error,
+  });
+}
+
+/**
  * End a model step once: its result, every cost its run handed over and its consumption, in one transaction, the send
  * mark cleared; a second end keeps the first.
  * @param input - The end.
@@ -273,7 +291,11 @@ export async function endMiniToolModelStep(input: EndMiniToolModelStepInput): Pr
     }, [...delivered, ...costs], input.servedBy, now);
     await stepRepo.storeStepEnd(task.id, step.id, input.end.kind === "returned" ? "submitted" : "failed", {
       miniToolConsumption: consumption,
-      ...(input.end.kind === "returned" ? { providerReturn: { link: input.end.link } } : { modelStepError: { category: input.end.category, ...input.end.error } }),
+      ...(input.end.kind === "returned" ? { providerReturn: { link: input.end.link } } : {
+        modelStepError: { category: input.end.category, ...input.end.error },
+        // A failed end is the step's result too, as a failed pull's is (§11.4 step end): nothing of it is pulled later.
+        miniToolStep: failedStepState(task.id, step, input.end.error),
+      }),
     }, tx);
     const previous = miniToolSettlementSchema.parse(task.result.settlement ?? {
       version: 0, state: "idle", pendingConsumptionKeys: [], nextAttemptAt: null, leaseToken: null, leaseUntil: null, lastError: null,

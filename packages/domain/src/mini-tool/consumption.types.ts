@@ -143,6 +143,7 @@ export const miniToolConsumptionLookupSchema = z.discriminatedUnion("state", [
 export type MiniToolConsumptionLookup = z.infer<typeof miniToolConsumptionLookupSchema>;
 /**
  * Original expense and the immutable authority required to read a container report; a model step's lookup also says
- * whether it is the last the wait allows, so a cost still unanswered on it is missing.
+ * whether it is the last the wait allows, so a cost still unanswered on it is missing, and names the task's key row, whose
+ * key asks about a cost the payer's key paid (inner#2048 §12.4).
  */
-export interface MiniToolConsumptionLookupInput { consumption: MiniToolConsumptionRecord; plan?: MiniToolPlanJobRequest; lastAttempt?: boolean }
+export interface MiniToolConsumptionLookupInput { consumption: MiniToolConsumptionRecord; plan?: MiniToolPlanJobRequest; lastAttempt?: boolean; keyId?: string | null }
