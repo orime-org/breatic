@@ -386,6 +386,17 @@ describe("the expand chain (§10.5, §12.3, §12.4)", () => {
     expect(jobs.submitted.filter((job) => recipeOf(job) === "frame_at")).toHaveLength(1);
   });
 
+  it("MX03 a later expand window conditions VACE on a .png frame and its window and mask on .mp4", async () => {
+    const fx = await seedLong();
+    const body = plannedBody(fx, "video.expand", { frame: WIDER, ratio: "free", prompt: "" }, "expand");
+    body.draft.source.mediaInfo.duration = 12;
+    const runId = await admit(fx, body);
+    expect(await untilEnded(pg, runId, () => pickUpRun(runId))).toBe("completed");
+    const submits = submitsTo(upstream, "vace");
+    expect(submits).toHaveLength(2);
+    expect(submits[1]!.body).toMatchObject({ video: expect.stringMatching(/\.mp4$/), mask_video: expect.stringMatching(/\.mp4$/), image: expect.stringMatching(/\.png$/) });
+  });
+
   it("XC02 a window VACE refuses fails the run as expand_rejected and sends no later window", async () => {
     await upstream.close();
     upstream = await startWaveSpeed({ "/wavespeed-ai/wan-2.1-14b-vace": () => REFUSED });
@@ -418,4 +429,52 @@ describe("the expand chain (§10.5, §12.3, §12.4)", () => {
     expect(masks.length).toBeGreaterThan(0);
     expect(masks.every((id) => id.startsWith(`${runId}:window_mask:0:a`))).toBe(true);
   });
+});
+
+/**
+ * Every link-valued field a model was sent.
+ * @param body - One submit's body.
+ * @returns The field names and their links.
+ */
+function linksOf(body: Record<string, unknown>): [string, string][] {
+  return Object.entries(body).flatMap(([field, value]) => (typeof value === "string" && value.startsWith("http") ? [[field, value] as [string, string]] : []));
+}
+
+// WaveSpeed's VACE reads an input's type from the end of its link and fails a work key ending ":a1" as "The job failed
+// unexpectedly", while the same bytes under the key with ".mp4" appended run (inner#2048 §12.4 中间对象 key, real requests
+// of 2026-11-08 and 2026-11-28). Every work object a model reads therefore ends in its file extension.
+describe("every work object a model reads ends in its file extension (§12.4 中间对象 key)", () => {
+  it.each([
+    { tool: "video.remove-bg" as const, model: "removeBg" as const },
+    { tool: "video.erase" as const, model: "eraser" as const },
+    { tool: "video.expand" as const, model: "vace" as const },
+  ])("MX01 $tool sends $model only links ending in .mp4 or .png", async ({ tool, model }) => {
+    const fx = await seedSource(pg, outside);
+    const runId = await admit(fx, await requestFor(tool, fx));
+    expect(await untilEnded(pg, runId, () => pickUpRun(runId))).toBe("completed");
+    const submits = submitsTo(upstream, model);
+    expect(submits.length).toBeGreaterThan(0);
+    for (const { body } of submits) {
+      const links = linksOf(body);
+      expect(links.length).toBeGreaterThan(0);
+      for (const [field, link] of links) expect(link, field).toMatch(/\.(mp4|png)$/);
+    }
+  });
+
+  it("MX02 a tracked mask analysis sends SAM3 only links ending in .mp4", async () => {
+    const fx = await seedSource(pg, outside);
+    const tracked = trackedRequest(fx, { start: 200, end: 800 }, 200);
+    const response = await post(app, fx, "/mini-tools/analyses", tracked);
+    expect(response.status, await response.clone().text()).toBe(201);
+    const { name, data } = await queuedJob(tracked.analysisRunId);
+    expect(await untilEnded(pg, tracked.analysisRunId, () => runMiniToolAnalysisTask(jobLike(name, data), undefined, runMiniToolContainerAnalysis))).toBe("completed");
+    const submits = submitsTo(upstream, "sam3");
+    expect(submits.length).toBeGreaterThan(0);
+    for (const { body } of submits) {
+      const links = linksOf(body);
+      expect(links.length).toBeGreaterThan(0);
+      for (const [field, link] of links) expect(link, field).toMatch(/\.mp4$/);
+    }
+  });
+
 });
