@@ -59,7 +59,7 @@ async function seed(period: Partial<MiniToolSettlement> = {}): Promise<Fixture> 
   const taskId = crypto.randomUUID(); const stepId = crypto.randomUUID();
   const userId = crypto.randomUUID(); const studioId = crypto.randomUUID(); const projectId = crypto.randomUUID();
   const inputId = crypto.randomUUID(); const jobId = `original:${taskId}`;
-  const plan = { schemaVersion: 2, jobId, containerClass: "MiniToolContainerStd1", deadlineAt: Date.parse("2026-10-24T11:03:03.100001Z"),
+  const plan = { schemaVersion: 2, jobId, containerClass: "MiniToolContainerStd1", deadlineAt: Date.parse("2026-10-24T11:03:03.100001Z"), waiter: { queue: "tasks", jobId: taskId },
     limits: { probeStdoutBytes: 268435456, analysisStdoutBytes: 16777216, stderrTailBytes: 65536 },
     inputs: [{ inputId, storageKey: "original/input.mp4" }],
     outputs: [{ outputIndex: 0, storageKey: "original/frame.png", contentType: "image/png", recipe: { kind: "frame", inputId, grid: { fps: { numerator: 25, denominator: 1 }, gridStart: { numerator: 0, denominator: 1 }, frameCount: 96, realFrameCount: 96 }, source: { kind: "original", keyframes: { earliestKeyframeTime: 0, maxKeyframeInterval: 1, allKeyframes: false } }, frameIndex: 42, target: { width: 32, height: 18, colorMatrix: "bt709", toneMap: "none", pngBitDepth: 8, alpha: "none" } } }] };

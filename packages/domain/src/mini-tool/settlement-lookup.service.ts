@@ -11,10 +11,13 @@ import {
   type MiniToolConsumptionRecord, type MiniToolSettlementClaim,
   type DueMiniToolSettlementPage,
 } from "@domain/mini-tool/consumption.types.js";
-import { nextSettlementDue } from "@domain/mini-tool/consumption-due.js";
 
 const claimInputSchema = miniToolSettlementWakeSchema;
-const deferInputSchema = z.strictObject({ taskId: z.string().uuid(), claim: miniToolSettlementClaimSchema, lastError: z.string() });
+const deferInputSchema = z.strictObject({
+  taskId: z.string().uuid(), claim: miniToolSettlementClaimSchema, lastError: z.string(),
+  resumeAt: z.number().int().positive().optional(),
+});
+const wakeInputSchema = z.strictObject({ taskId: z.string(), jobId: z.string() });
 const discoveryInputSchema = miniToolSettlementDiscoverySchema.extend({
   limit: z.number().int().positive().refine((limit) => Number.isSafeInteger(limit + 1)),
 });
@@ -59,7 +62,7 @@ export async function claimMiniToolSettlement(input: z.infer<typeof claimInputSc
       if (!clock.leaseExpired) return null;
       await taskRepo.storeMiniToolSettlement(task.id, {
         ...previous, version: previous.version + 1, state: "waiting", nextAttemptAt: clock.now,
-        leaseToken: null, leaseUntil: null, lastError: "lease-expired",
+        leaseToken: null, leaseUntil: null, lastError: "lease-expired", wakeRequested: false,
       }, tx);
       return null;
     }
@@ -86,9 +89,9 @@ export async function claimMiniToolSettlement(input: z.infer<typeof claimInputSc
 }
 
 /**
- * Persist a new retry cycle when the current lookup still lacks a cost or failed.
- * @param input - The original lease and a diagnostic for its pending result.
- * @returns Whether this still-current owner committed the retry.
+ * End the current lookup's lease with the next read's time.
+ * @param input - The original lease, a diagnostic for its pending result and, for a running attempt, its final check.
+ * @returns Whether this still-current owner committed the next cycle.
  * @throws {Error} When validation or persistence fails.
  */
 export async function deferMiniToolSettlement(input: z.infer<typeof deferInputSchema>): Promise<boolean> {
@@ -99,12 +102,57 @@ export async function deferMiniToolSettlement(input: z.infer<typeof deferInputSc
     if (!await taskRepo.hasMiniToolSettlementLease(task.id, request.claim, tx)) return false;
     const previous = miniToolSettlementSchema.parse(task.result.settlement);
     const clock = await taskRepo.miniToolSettlementClock(task.id, getMiniToolsConfig().settlement, tx);
-    // Every unrecorded consumption retries after the configured delay.
-    const due = nextSettlementDue(await upstreamStepRepo.listSteps(task.id, tx), Date.parse(clock.retryAt)).at;
+    // A completion message that arrived during the read makes the next read due now; a running attempt is read again at
+    // its final check; a database wait retries after retry_ms.
+    const nextAttemptAt = previous.wakeRequested === true ? clock.now
+      : request.resumeAt === undefined ? clock.retryAt : new Date(request.resumeAt).toISOString();
     await taskRepo.storeMiniToolSettlement(task.id, {
-      ...previous, version: previous.version + 1, state: "waiting", nextAttemptAt: due === null ? clock.retryAt : new Date(due).toISOString(),
-      leaseToken: null, leaseUntil: null, lastError: request.lastError,
+      ...previous, version: previous.version + 1, state: "waiting", nextAttemptAt,
+      leaseToken: null, leaseUntil: null, lastError: request.lastError, wakeRequested: false,
     }, tx);
     return true;
+  });
+}
+
+/** The settlement cycle a woken settlement job claims. */
+export interface WokenMiniToolSettlement { taskId: string; settlementVersion: number }
+
+/**
+ * Bring a run's settlement forward when a planned job's completion message names its next unrecorded read.
+ * @param input - The message's waiter job id (a planned run's task id) and its objectId (the plan job id).
+ * @param input.taskId - The waiter's job id.
+ * @param input.jobId - The planned job the message is about.
+ * @returns The new cycle to enqueue now, or null when the wake changes nothing or only marks a held lease.
+ * @throws {Error} When the database read or write fails.
+ */
+export async function wakeMiniToolSettlement(input: z.infer<typeof wakeInputSchema>): Promise<WokenMiniToolSettlement | null> {
+  const request = wakeInputSchema.parse(input);
+  if (!z.uuid().safeParse(request.taskId).success) return null;
+  return db.transaction(async (tx) => {
+    const task = await taskRepo.lockMiniToolConsumptionTask(request.taskId, tx);
+    if (!task || task.source !== "mini_tool" || task.billedAt !== null) return null;
+    const parsed = miniToolSettlementSchema.safeParse(task.result.settlement);
+    if (!parsed.success) return null;
+    const previous = parsed.data;
+    if (previous.state !== "waiting" && previous.state !== "checking") return null;
+    // Only the next read in step order, the one the settlement reads first, is brought forward.
+    let next: MiniToolConsumptionRecord | null = null;
+    for (const step of await upstreamStepRepo.listSteps(task.id, tx)) {
+      if (step.output.miniToolConsumption === undefined) continue;
+      const consumption = miniToolConsumptionRecordSchema.parse(step.output.miniToolConsumption);
+      if (consumption.state === "recorded") continue;
+      next = consumption;
+      break;
+    }
+    if (next === null || next.identity.kind !== "container" || next.identity.jobId !== request.jobId) return null;
+    if (previous.state === "checking") {
+      if (previous.wakeRequested !== true) await taskRepo.storeMiniToolSettlement(task.id, { ...previous, wakeRequested: true }, tx);
+      return null;
+    }
+    const clock = await taskRepo.miniToolSettlementClock(task.id, getMiniToolsConfig().settlement, tx);
+    if (clock.waitingDue) return null;
+    const version = previous.version + 1;
+    await taskRepo.storeMiniToolSettlement(task.id, { ...previous, version, nextAttemptAt: clock.now }, tx);
+    return { taskId: task.id, settlementVersion: version };
   });
 }
