@@ -34,7 +34,7 @@ export function miniToolRunRoute(keys: { media: ResolvedKeys }): MiniToolModelRo
 }
 
 /**
- * The route every video mini-tool model call takes now: the configured upstream the tools' models and recipes were
+ * The route every video mini-tool model call on our keys takes now: the configured upstream the tools' models and recipes were
  * measured on (`model_upstream` in `config/mini-tools.yaml`).
  * @returns The route.
  * @throws {Error} When `config/mini-tools.yaml` cannot be read.

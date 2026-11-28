@@ -10,7 +10,7 @@
  * after the first final failure nothing new opens; the analysis then ends with `TrackedMaskFailed`.
  */
 import { getMiniToolsConfig, getStorageAdapter } from "@breatic/core";
-import { miniToolModelRoute, upstreamStepRepo, type miniToolAnalysisService } from "@breatic/domain";
+import { upstreamStepRepo, type miniToolAnalysisService } from "@breatic/domain";
 import { DeadlinePassed } from "@breatic/shared";
 import {
   clipJobWindows, hashMiniToolValue, miniToolAnalysisRecordSchema, miniToolAnalysisResultSchema, sam3PromptParams, trackingClips,
@@ -38,7 +38,7 @@ const TRACKS = { forward: "00000000-0000-4000-8002-000000000000", reverse: "0000
  * @throws {DeadlinePassed} When a step expired: its next attempt was due after the deadline, or ingest ended it there.
  * @throws {StillRunning} While a step runs.
  * @throws {AccountKeyFailure} When the payer's key row was replaced or deleted before a SAM3 call.
- * @throws {Error} When the frozen inputs are not a tracked mask, or persistence or IO fails.
+ * @throws {Error} When the frozen inputs are not a tracked mask or hold no route, or persistence or IO fails.
  */
 export async function runMiniToolTrackedMaskAnalysis(execution: Execution, deadlineAt: number): Promise<TrackedMaskResult> {
   const record = miniToolAnalysisRecordSchema.parse(execution.record);
@@ -54,8 +54,10 @@ export async function runMiniToolTrackedMaskAnalysis(execution: Execution, deadl
   const run: ModelStepRun = { taskId: context.taskId, projectId: context.projectId, sourceKey: params.sourceKey, log: "tracked_mask", tool: "tracked_mask",
     keyId: context.keyId ?? null,
     container: { containerClass: config.analyses.tracked_mask.preparation.container_class, limits: config.plan_limits, chunkRetries: config.encoding.chunk_retries } };
-  // An analysis freezes no route; its SAM3 calls take the measured upstream, on the payer's key when the analysis holds one.
-  const route = miniToolModelRoute();
+  // Its SAM3 calls take the route admission froze (inner#2048 §12.4): the payer's chosen upstream on the payer's key, else the
+  // measured upstream as it was when the user pressed.
+  const route = params.analysis.route;
+  if (route === undefined) throw new Error("A tracked mask analysis requires its frozen route");
   const storage = await getStorageAdapter();
   const prompts = sam3PromptParams(input.region, target);
   const sides = [...(clips.forward === null ? [] : [{ order: "forward" as const, clip: clips.forward, suffix: "fwd", itemIndex: 0 }]),

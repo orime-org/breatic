@@ -68,6 +68,7 @@ function execution(): miniToolAnalysisService.MiniToolAnalysisExecution {
       hostNodeId: "80000000-0000-4000-8000-000000000051", draftId: record.draftId, revision: record.revision, kind: "tracked_mask",
       source: { nodeId: "80000000-0000-4000-8000-000000000051", canonicalURL: binding.canonicalURL, mediaInfo: binding.mediaInfo },
       binding: record.binding, analysisInput: record.analysisInput, inputFingerprint: record.inputFingerprint, ...FROZEN_PRESENTATION, chargeTo: "user",
+      route: { mode: "upstream", upstream: "wavespeed" },
     } } } as unknown as miniToolAnalysisService.MiniToolAnalysisExecution;
 }
 

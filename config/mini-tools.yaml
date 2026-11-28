@@ -285,9 +285,10 @@ ops:
 # MINI_TOOL_JOB_MAX_EXTRA_INPUTS + 1, which the job contract can carry.
 join_max_clips: 20
 
-# The upstream every video mini-tool model call takes: the one the tools' models
-# and recipes were measured on (inner#1306). Admission freezes it into each run's
-# plan, so a change reaches only runs admitted after it.
+# The upstream every video mini-tool model call takes on our keys: the one the
+# tools' models and recipes were measured on (inner#1306); a payer's own key takes
+# the upstream it names. Admission freezes the route into each run's plan and each
+# tracking analysis, so a change reaches only runs admitted after it.
 model_upstream: "wavespeed"
 
 # The audio cut band draws the source's waveform from the peaks file beside it

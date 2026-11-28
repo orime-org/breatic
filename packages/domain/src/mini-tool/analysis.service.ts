@@ -13,7 +13,7 @@ import { creditsForUsd } from "@domain/credit/usage-cost.js";
 import { MIN_TASK_CREDIT_COST } from "@domain/model-catalog/model-catalog.js";
 import * as creditHoldRepo from "@domain/credit/creditHold.repo.js";
 import * as uploadGrantRepo from "@domain/asset/upload-grant.repo.js";
-import { admitModelCall } from "@domain/mini-tool/model-call-admission.js";
+import { admitModelCall, miniToolRunRoute, type MiniToolModelRoute } from "@domain/mini-tool/model-call-admission.js";
 import { inFlightObjectKeys } from "@domain/mini-tool/execution.service.js";
 import { assertOpaqueSource, eraseModelLimits, eraseRangeGrid, trackingClipSeconds } from "@domain/mini-tool/tracking-range.js";
 import { resolveKeys, type ResolvedKeys } from "@domain/provider/provider-keys.js";
@@ -39,6 +39,9 @@ export const miniToolFrozenAnalysisSchema = z.strictObject({
   versionIds: z.strictObject({ source: z.string().regex(/^[a-f0-9]{64}$/) }),
   // Who pays, decided at admission from the platform-funded set and read by the runner (frames-split §5.5 configuration row).
   chargeTo: z.enum(["platform", "user"]),
+  // The route a tracked mask's tracker calls take, frozen at admission as a run's model route is (inner#2048 §12.4); a kind
+  // that calls no model has none.
+  route: z.strictObject({ mode: z.literal("upstream"), upstream: z.string().min(1) }).optional(),
 });
 
 export type MiniToolFrozenAnalysis = z.infer<typeof miniToolFrozenAnalysisSchema>;
@@ -313,7 +316,8 @@ export async function get(id: string, userId: string): Promise<MiniToolAnalysisR
  * Resolve, check and price one analysis request as admission freezes it, writing nothing. A tracked mask resolves the
  * payer's keys for its tracker first (inner#2048 §12.4), so the quote and the admission hold the same number.
  * @param body - Validated editable inputs.
- * @returns The frozen facts, the credits the run holds and the key row its model calls go out on.
+ * @returns The frozen facts, the credits the run holds, the key row its model calls go out on and, for a tracked mask, the
+ *   route they take.
  * @throws {ValidationError} When a source, range or expected fingerprint is invalid.
  * @throws {AppError} When the deployment does not offer or price the analysis.
  * @throws {Error} When ingest cannot be read.
@@ -321,7 +325,7 @@ export async function get(id: string, userId: string): Promise<MiniToolAnalysisR
 async function freeze(body: MiniToolAnalysisRequest): Promise<{
   binding: MiniToolFrozenAnalysis["binding"]; sourceKey: string; version: VideoPresentationVersion;
   profile: MiniToolAnalysisRecord["analysisInput"]["profile"]; analysisInput: MiniToolAnalysisRecord["analysisInput"]; inputFingerprint: string; credits: number;
-  keyId: string | null;
+  keyId: string | null; route: MiniToolModelRoute | null;
 }> {
   const tracker = body.kind === "tracked_mask" ? getMiniToolsConfig().analyses.tracked_mask.profile.id : null;
   const keys: { media: ResolvedKeys } | null = tracker === null ? null : { media: await resolveKeys({ projectId: body.projectId }, { kind: "media", model: tracker }) };
@@ -347,7 +351,8 @@ async function freeze(body: MiniToolAnalysisRequest): Promise<{
     throw new ValidationError(t("server.idempotency.mismatch"));
   }
   const credits = await estimate(body.kind, analysisInput, display, keys);
-  return { binding, sourceKey, version, profile, analysisInput, inputFingerprint, credits, keyId: keys?.media.keyId ?? null };
+  return { binding, sourceKey, version, profile, analysisInput, inputFingerprint, credits, keyId: keys?.media.keyId ?? null,
+    route: keys === null ? null : miniToolRunRoute(keys) };
 }
 
 /**
@@ -395,7 +400,7 @@ export async function accept(
     spaceId: body.spaceId, hostNodeId: body.hostNodeId, draftId: body.draftId,
     revision: body.revision, kind: body.kind, source: body.source, binding: frozen.binding, analysisInput: frozen.analysisInput,
     inputFingerprint: frozen.inputFingerprint, presentationRef: body.presentationRef, presentations: { source: frozen.version }, versionIds: { source: frozen.version.versionId },
-    chargeTo: miniToolChargeTo(body.kind),
+    chargeTo: miniToolChargeTo(body.kind), ...(frozen.route === null ? {} : { route: frozen.route }),
   };
   const taskParams: MiniToolAnalysisTaskParams = { analysis, requestFingerprint, sourceKey, credits: frozen.credits };
   const toolInputId = body.presentationRef.source.toolInputId;
