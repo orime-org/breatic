@@ -22,6 +22,8 @@ vi.mock("@breatic/core", async (original) => ({
   ...await original<typeof coreModule>(), logger: { error: h.error, warn: vi.fn(), info: vi.fn() },
   projectActivitiesRepo: { insertGenerationFailedIfAbsent: h.activity, upsertGenerationSucceeded: h.activity },
 }));
+// The analysis's unresolved model steps are abandoned before its end (inner#2048 §12.4); none are open here.
+vi.mock("@worker/handlers/mini-tool/run-end.js", () => ({ abandonUnresolvedModelSteps: async () => undefined }));
 vi.mock("@worker/handlers/dispatch.js", () => ({
   releaseRunHold: h.releaseHold, recordGenerationForNodes: h.history, mediaKindForActivity: () => "video",
 }));
@@ -111,7 +113,7 @@ describe("cross-process analysis failed-job recovery", () => {
     const job = analysisJob(); const queue = { getJob: vi.fn().mockResolvedValue(job) };
     expect(await reclaimFailedJobById(queue, stream, "queue-job-id", "worker died")).toBe(1);
     expect(queue.getJob).toHaveBeenCalledExactlyOnceWith("queue-job-id");
-    expect(h.finish).toHaveBeenCalledExactlyOnceWith(taskId, { kind: "error", error: { code: "analysis_failed", message: "worker died" } });
+    expect(h.finish).toHaveBeenCalledExactlyOnceWith(taskId, { kind: "error", error: { code: "analysis_failed", message: "tool_failed" } });
     expect(h.settle).toHaveBeenCalledExactlyOnceWith(stream, docName, { taskId, nodeId: context.hostNodeId, outcome: "failed", errorMessage: "worker stopped" });
     expect(h.releaseHold).not.toHaveBeenCalled(); expect(h.activity).not.toHaveBeenCalled(); expect(h.history).not.toHaveBeenCalled();
   });

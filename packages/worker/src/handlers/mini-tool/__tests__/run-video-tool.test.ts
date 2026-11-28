@@ -63,6 +63,8 @@ vi.mock("@worker/handlers/mini-tool/execution-completion.js", async (original) =
 // Partial, so the reporting window end stays the real one.
 vi.mock("@worker/handlers/mini-tool/advance-plan-job.js", async (original) => ({ ...await original<Record<string, unknown>>(), advanceMiniToolPlanJob: h.advancePlan }));
 vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: h.deadline }));
+// A failed run abandons its unresolved model steps first (inner#2048 §12.4); a frames or split run has none.
+vi.mock("@worker/handlers/mini-tool/run-end.js", () => ({ abandonUnresolvedModelSteps: async () => undefined }));
 vi.mock("@worker/handlers/dispatch.js", () => ({ isTerminalAttempt: () => false, verifyJobLockOwnership: async () => true }));
 
 const TASK = "50000000-0000-4000-8000-000000000001";

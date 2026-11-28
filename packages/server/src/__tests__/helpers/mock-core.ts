@@ -626,6 +626,8 @@ export const domainMock = async () => ({
   // Plain functions, so a suite's `vi.resetAllMocks` leaves them answering.
   resolveKeys: async () => ({ keys: { owner: "deployment", keyOf: () => undefined }, route: { mode: "default" }, keyId: null }),
   keysById: async () => null,
+  // The real key helpers a run's admission reads (moved to domain, inner#2048 §12.4); they import types only.
+  ...(await import("../../../../domain/src/provider/run-keys.js")),
   runCallsLlm: () => false,
   runDescribesInput: () => false,
   // The same shape as the real one: every tool in the set gets the recorder.
