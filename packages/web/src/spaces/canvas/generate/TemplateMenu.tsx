@@ -43,8 +43,7 @@ interface TemplateMenuProps {
   onPick: (template: GenerationTemplate, style?: string) => void;
 }
 
-
-export interface TemplateStyleChoicesProps {
+interface TemplateStyleChoicesProps {
   template: GenerationTemplate;
   set: TemplateStyleSet;
   state: StyleWordsState;

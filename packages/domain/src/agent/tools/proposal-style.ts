@@ -12,7 +12,7 @@
  */
 import type { z } from "zod";
 
-import { matchTemplateStyle, promptLines, templateStylePart, type ProposalNode, type PromptSegment } from "@breatic/shared";
+import { matchTemplateStyle, promptLines, styleSegment, templateStylePart, type ProposalNode, type PromptSegment } from "@breatic/shared";
 
 import type { inputSchema } from "@domain/agent/tools/proposal-input.js";
 import { refuse, type Refusal } from "@domain/agent/tools/proposal-refusals.js";
@@ -41,8 +41,8 @@ function isStyle(segment: SentSegment): segment is SentStyle {
  * @param place - Where the node stands, if anywhere.
  * @returns The template and key, or undefined for no template or an input.
  */
-function ownPlace(place: TemplatePlace | undefined): { template: Extract<TemplatePlace, { key: string }>["template"]; key: string } | undefined {
-  return place === undefined || "input" in place ? undefined : { template: place.template, key: place.key };
+function ownPlace(place: TemplatePlace | undefined): Extract<TemplatePlace, { key: string }> | undefined {
+  return place === undefined || "input" in place ? undefined : place;
 }
 
 /**
@@ -65,7 +65,7 @@ function plainStyleRead(prompt: readonly PromptSegment[], place: { template: { i
   const style = matchTemplateStyle(words, { template: place.template.id, key: place.key });
   if (style === null) return [...prompt];
   const head = tail.text.slice(0, tail.text.length - words.length - 1);
-  return [...prompt.slice(0, -1), ...(head === "" ? [] : [{ text: head }]), { style, text: `\n${words}` }];
+  return [...prompt.slice(0, -1), ...(head === "" ? [] : [{ text: head }]), styleSegment(style, words)];
 }
 
 /**
@@ -121,6 +121,6 @@ export function settleStyle(node: SentPlainNode, place: TemplatePlace | undefine
   const identity = { template: own.template.id, set: set.id, style: style.style, part };
   return {
     ok: true,
-    node: { ...rest, prompt: prompt.map((segment): PromptSegment => (isStyle(segment) ? { style: identity, text: `\n${segment.text}` } : (segment as PromptSegment))) },
+    node: { ...rest, prompt: prompt.map((segment): PromptSegment => (isStyle(segment) ? styleSegment(identity, segment.text) : (segment as PromptSegment))) },
   };
 }

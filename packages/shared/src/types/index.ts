@@ -148,6 +148,7 @@ export {
   markReadsBack,
   markText,
   promptLines,
+  styleSegment,
   writtenMark,
   markedSegments,
   marksTypedIn,

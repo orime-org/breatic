@@ -22,7 +22,7 @@ import {
   type TemplateGraphNode,
   type TemplateNodeKey,
   templateSkeleton,
-  templateStyleKey,
+  templateStyleWords,
   templateStylesOf,
 } from '@breatic/shared';
 
@@ -472,9 +472,10 @@ export async function writeTemplateStyle(projectId: string, spaceId: string, nod
         if (first === undefined) continue;
         for (const { at } of [...held].reverse()) fragment.delete(at, 1);
         if (style === undefined) continue;
+        const identity = { template: templateId, set: set.id, style, part: first.part };
         const paragraph = new Y.XmlElement('paragraph');
-        paragraph.insert(0, [new Y.XmlText(t(templateStyleKey(set.id, style, first.part)))]);
-        setTemplateStyle(paragraph, { template: templateId, set: set.id, style, part: first.part });
+        paragraph.insert(0, [new Y.XmlText(templateStyleWords(identity))]);
+        setTemplateStyle(paragraph, identity);
         fragment.insert(first.at, [paragraph]);
       }
     }

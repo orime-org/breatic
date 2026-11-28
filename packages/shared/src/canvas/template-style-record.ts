@@ -59,15 +59,6 @@ export function templateStyleOf(block: unknown): TemplateStyleRecord | null {
  * @throws {never} Never.
  */
 export function setTemplateStyle(element: { setAttribute: (name: string, value: string) => void }, identity: TemplateStyleIdentity): void {
-  element.setAttribute(TEMPLATE_STYLE_ATTR, styleRecord(identity) as unknown as string);
-}
-
-/**
- * The record a picked style is written with: its identity, its words untouched.
- * @param identity - The style's identity.
- * @returns The record.
- * @throws {never} Never.
- */
-export function styleRecord(identity: TemplateStyleIdentity): TemplateStyleRecord {
-  return { ...identity, edited: false };
+  const record: TemplateStyleRecord = { ...identity, edited: false };
+  element.setAttribute(TEMPLATE_STYLE_ATTR, record as unknown as string);
 }

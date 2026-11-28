@@ -13,6 +13,7 @@
  * Those catalogs are kept out of the main ones so the web entry download
  * stays within its budget; they are merged in on demand.
  */
+import { t } from "@shared/i18n/index.js";
 
 /** One style of a set. */
 export interface TemplateStyle {
@@ -186,4 +187,13 @@ export function templateStylesOf(template: { styles?: TemplateStyleSetId }): Tem
  */
 export function templateStyleKey(set: string, style: string, part: string): string {
   return `canvas.template.styleSet.${set}.style.${style}.${part}`;
+}
+
+/**
+ * The words of the part a picked style writes, in the current locale.
+ * @param identity - The style's set, style and part.
+ * @returns The words.
+ */
+export function templateStyleWords(identity: Pick<TemplateStyleIdentity, "set" | "style" | "part">): string {
+  return t(templateStyleKey(identity.set, identity.style, identity.part));
 }

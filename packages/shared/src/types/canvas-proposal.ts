@@ -15,6 +15,7 @@ import { z } from "zod";
 
 import { t, tInEveryLocale } from "@shared/i18n/index.js";
 import { isGenerationNodeType, type GenerationNodeType } from "@shared/types/model-catalog.js";
+import type { TemplateStyleIdentity } from "@shared/canvas/template-styles.js";
 
 /**
  * What a marked spot in the prompt asks of the user (inner#977): `asset`
@@ -77,6 +78,18 @@ export type PromptSegment = z.infer<typeof promptSegmentSchema>;
  */
 function styleParagraphWords(text: string): string {
   return text.startsWith("\n") ? text.slice(1) : text;
+}
+
+/**
+ * A style paragraph as a prompt segment, its words behind the one line break
+ * {@link styleParagraphWords} reads past.
+ * @param style - The style's identity.
+ * @param words - The paragraph's words.
+ * @returns The segment.
+ * @throws {never} Never.
+ */
+export function styleSegment(style: TemplateStyleIdentity, words: string): PromptSegment {
+  return { style, text: `\n${words}` };
 }
 
 /** The brackets and symbol each kind wears where it is written as words. */

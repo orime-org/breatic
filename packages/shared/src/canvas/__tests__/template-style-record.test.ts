@@ -24,7 +24,7 @@ interface Record_ {
 const api = shared as unknown as {
   TEMPLATE_STYLE_ATTR: string;
   readTemplateStyle: (value: unknown) => Record_ | null;
-  styleRecord: (identity: Omit<Record_, 'edited'>) => Record_;
+  setTemplateStyle: (element: { setAttribute: (name: string, value: unknown) => void }, identity: Omit<Record_, 'edited'>) => void;
   templateStylePart: (template: (typeof GENERATION_TEMPLATES)[number], key: string) => { set: { id: string }; part: string } | undefined;
 };
 
@@ -63,7 +63,9 @@ describe('the template style record', () => {
 
   it('is written unedited from an identity', () => {
     const { edited: _edited, ...identity } = STILL;
-    expect(api.styleRecord(identity)).toEqual(STILL);
+    const written = new Map<string, unknown>();
+    api.setTemplateStyle({ setAttribute: (name, value) => written.set(name, value) }, identity);
+    expect([...written]).toEqual([['templateStyle', STILL]]);
   });
 });
 
