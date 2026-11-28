@@ -108,20 +108,20 @@ export async function routeCompletion(body: unknown, jobs: JobLookup): Promise<R
 }
 
 /**
- * Tell every live Project using an audio object that its peaks are there, so
- * a page drawing it reads them (#1580). One key may stand under several asset
- * rows; each row is announced to the Projects referencing it. A repeated
- * message announces again.
+ * Tell every live Project referencing a live row stored under an audio's key,
+ * in any studio, that its peaks are there, so a page drawing it reads them
+ * (#1580). The page matches the audio by its address; a key with no live row
+ * left is announced to nobody. A repeated message announces again.
  * @param storageKey - The audio's key.
  * @returns Acknowledge once every Project was told; retry when any failed.
  */
 async function announcePeaks(storageKey: string): Promise<RouteDecision> {
   try {
+    const [row] = await assetRepo.listLiveByStorageKey(storageKey);
+    if (row === undefined) return { ack: true };
     const url = (await getStorageAdapter()).publicUrl(storageKey);
-    for (const asset of await assetRepo.listLiveByStorageKey(storageKey)) {
-      for (const projectId of await assetRepo.listProjectsReferencingAsset(asset.id)) {
-        await publishAssetPeaksReady(projectId, asset.id, url);
-      }
+    for (const projectId of await assetRepo.listProjectsReferencingStorageKey(storageKey)) {
+      await publishAssetPeaksReady(projectId, row.id, url);
     }
     return { ack: true };
   } catch (err) {

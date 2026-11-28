@@ -50,8 +50,11 @@ import {
   miniToolById,
   miniToolsFor,
   servedMiniToolsFor,
+  type MiniToolAnalysisRecord,
   type MiniToolSnapshot,
   type MiniToolSpec,
+  type VideoToolDraft,
+  type VideoToolId,
 } from '@breatic/shared/mini-tools';
 import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 
@@ -219,12 +222,18 @@ import { downloadAsset } from '@web/lib/download';
 import { pickSessionUi } from '@web/spaces/canvas/pick-purpose-ui';
 import { exportMiniToolFile } from '@web/spaces/canvas/mini-tool/export-mini-tool-file';
 import { MiniToolPanelContainer } from '@web/spaces/canvas/mini-tool/MiniToolPanelContainer';
+import { useCanvasVideoBindings } from '@web/spaces/canvas/video-presentation/use-canvas-video-bindings';
+import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
+import { useVideoPresentationRepair } from '@web/spaces/canvas/video-presentation/video-presentation-recovery';
 import { TranscribePanelContainer } from '@web/spaces/canvas/transcribe/TranscribePanelContainer';
 import { exportsBeforeRun } from '@web/spaces/canvas/mini-tool/mini-tool-view';
+import { startPlannedVideoRun, type PlannedVideoPress } from '@web/spaces/canvas/mini-tool/start-planned-video-run';
 import { toolLayerOpen, useToolLayerArrows } from '@web/spaces/canvas/mini-tool/tool-layer-input';
 import {
   startMiniToolRun,
+  type BuiltGroup,
   type MiniToolCapture,
+  type MiniToolRun,
 } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
 import {
   activeMiniToolSlot,
@@ -256,6 +265,7 @@ import { useCanvasOccupants } from '@web/spaces/canvas/use-canvas-occupants';
 import { usePeerActivity } from '@web/spaces/canvas/use-peer-activity';
 import { fillActionOf } from '@web/spaces/canvas/node-activity';
 import { PeerActivityContext } from '@web/spaces/canvas/nodes/_shared/node-peer-activity-context';
+import type { FrameMode } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 import { mergeCanvasNodes } from '@web/spaces/canvas/merge-canvas-nodes';
 import { useRemoteGesture } from '@web/spaces/canvas/use-remote-gesture';
 import { useGestureBroadcast } from '@web/spaces/canvas/use-gesture-broadcast';
@@ -3833,6 +3843,24 @@ function CanvasSpaceInner({
     },
     [readingRunOf, readOnly, nodes, t],
   );
+  /**
+   * Select and frame the output graph of the still-open mini-tool press.
+   * @param sourceId - Original host used by the existing framing owner.
+   * @param built - Complete newly created result footprints.
+   * @param group - The tool's declared output group, when present.
+   * @throws {never} Never.
+   */
+  const showMiniToolResults = React.useCallback((sourceId: string, built: Parameters<MiniToolRun['onBuilt']>[0], group?: BuiltGroup): void => {
+    if (group !== undefined) {
+      setSelectAfterCreate([group.id]);
+      frameBuilt({ ...group.position, width: group.width, height: group.height }, sourceId);
+      return;
+    }
+    setSelectAfterCreate(built.map((node) => node.id));
+    const [first, ...rest] = built.map((node) => ({ ...node.position, width: node.width, height: node.height }));
+    if (first !== undefined) frameBuilt(freshNodesBox([first, ...rest]), sourceId);
+  }, [frameBuilt]);
+
   // A mini-tool's Run (inner#888 §7.5): the snapshot was taken by the panel.
   // Whatever the press makes in the browser first (a browser tool's file, a
   // drawing tool's images), the build and the upload are one tracked
@@ -3893,18 +3921,7 @@ function CanvasSpaceInner({
         uploadImage: (file) => uploadDerivedImage(file, { projectId, spaceId }),
         setExporting: (exporting) => sessionStore.getState().setMiniToolExporting(exporting, session),
         stillOpen: () => sessionStore.getState().panelSession === session,
-        onBuilt: (built, group) => {
-          // A grouped batch is one thing to act on next: the group is what is
-          // selected and what the camera frames.
-          if (group !== undefined) {
-            setSelectAfterCreate([group.id]);
-            frameBuilt({ ...group.position, width: group.width, height: group.height }, nodeId);
-            return;
-          }
-          setSelectAfterCreate(built.map((node) => node.id));
-          const [first, ...rest] = built.map((node) => ({ ...node.position, width: node.width, height: node.height }));
-          if (first !== undefined) frameBuilt(freshNodesBox([first, ...rest]), nodeId);
-        },
+        onBuilt: (built, group) => showMiniToolResults(nodeId, built, group),
       });
       if (exportsBeforeRun(spec)) trackOperation(newId(), work);
       return work;
@@ -3917,11 +3934,12 @@ function CanvasSpaceInner({
       buffer,
       fillUpload,
       fillUploads,
-      frameBuilt,
+      showMiniToolResults,
       trackOperation,
       sessionStore,
     ],
   );
+
   const onUploadInputChange = React.useCallback(
     (event: React.ChangeEvent<HTMLInputElement>): void => {
       const file = event.target.files?.[0];
@@ -3960,8 +3978,75 @@ function CanvasSpaceInner({
   );
 
 
+  const videoHost = miniToolDraft === null ? null : panelHostId;
+  const videoNode = nodes.find((node) => node.id === videoHost);
+  const videoSource = videoNode && 'content' in videoNode.data ? videoNode.data.content : null;
+  const videoURL = videoNode?.type === 'video' && typeof videoSource === 'string' ? videoSource : '';
+  const videoResolved = useResolvedVideoPresentation(projectId, videoURL, videoURL !== '');
+  const { repair: repairVideoSource, repairing: repairingVideoSources } = useVideoPresentationRepair(projectId);
+  /**
+   * Joins the current source recovery press; closing the tool never cancels it.
+   * @throws {never} The repair request reports its own refusal.
+   */
+  const retryVideoSource = React.useCallback((): void => { repairVideoSource(videoURL); }, [repairVideoSource, videoURL]);
+  const videoRetrying = repairingVideoSources.has(videoURL);
+  const videoFacts = React.useMemo(() => ({
+    response: videoResolved.query.data, readFailed: videoResolved.query.isError, retrying: videoRetrying, onRetry: retryVideoSource, previewSource: videoResolved.source,
+  }), [videoResolved.query.data, videoResolved.query.isError, videoResolved.source, videoRetrying, retryVideoSource]);
+  const videoRuntime = useCanvasVideoBindings(videoHost, videoURL || null, videoFacts);
+
+  /**
+   * Execute the complete video draft from the current source and Canvas session.
+   * @param nodeId - The original video host.
+   * @param toolId - Its selected planned tool.
+   * @param draft - Complete press-frozen editable parameters and inputs.
+   * @param analyses - Matching accepted analysis facts.
+   * @returns The existing tracked press outcome.
+   * @throws {never} The press owns request errors and node marks.
+   */
+  const runVideoMiniTool = React.useCallback((nodeId: string, toolId: VideoToolId, draft: VideoToolDraft, analyses: readonly MiniToolAnalysisRecord[], plan?: PlannedVideoPress): Promise<unknown> => {
+    if (readOnly) return Promise.resolve();
+    const host = nodes.find((node) => node.id === nodeId);
+    const view = asContentView(host?.data);
+    if (host === undefined || host.type !== 'video' || view === undefined) return Promise.resolve();
+    const gate = evaluateNodeGate({ locked: isNodeLocked(projectId, spaceId, nodeId) });
+    if (gate !== null) { warnNodeGate(t(gate.toastKey)); return Promise.resolve(); }
+    const group = host.parentId === undefined ? undefined : nodes.find((node) => node.id === host.parentId);
+    // The run is bound to the selected version the panel shows for this host; without one it is not sent (§10.8, §7.12).
+    // A quoted press names the inputs, analysis refs and output node its quote named (§97 D27-1).
+    const presented = videoRuntime.presentations.get(nodeId);
+    const presentationRef = plan?.presentationRef ?? presented?.presentationRef;
+    if (presentationRef === undefined) return Promise.resolve();
+    const session = sessionStore.getState().panelSession;
+    return startPlannedVideoRun({
+      projectId, spaceId, userId: viewerId ?? '', toolId, draft, analyses, presentationRef, grid: presented?.grid ?? null,
+      ...(plan === undefined ? {} : { plan: { analysisRefs: plan.analysisRefs, outputNodeIds: plan.outputNodeIds } }),
+      source: { id: host.id, name: view.name, position: host.position, groupOrigin: group?.position ?? null,
+        mimeType: view.mimeType, width: draft.source.mediaInfo.width, height: draft.source.mediaInfo.height },
+      sourceExists: () => buffer.settled().some((node) => node.id === nodeId),
+      canWrite: () => !readOnly && !isNodeLocked(projectId, spaceId, nodeId),
+      stillOpen: () => sessionStore.getState().panelSession === session,
+      onBuilt: (built, outputGroup) => showMiniToolResults(nodeId, built, outputGroup),
+    });
+  }, [readOnly, nodes, projectId, spaceId, viewerId, t, sessionStore, buffer, showMiniToolResults, videoRuntime.presentations]);
+
   const actions = React.useMemo<CanvasActions>(
     () => ({
+      onVideoBinding: videoRuntime.onVideoBinding,
+      onVideoFrame: videoRuntime.onVideoFrame,
+      // The camera menu opens Extract frames the way the Tools submenu does (openToolFromMenu), with the chosen mode, which
+      // the panel applies to its draft (tools design §4 camera menu).
+      openFrameTool: readOnly ? undefined : (nodeId: string, mode: FrameMode): void => {
+        // The asset the node shows, read at the press as Download reads it (downloadableAsset).
+        const content = nodeDataMap(getDoc(docName.canvasSpace(projectId, spaceId)), nodeId)?.get('content');
+        const spec = miniToolById('video.extract-frames');
+        if (typeof content !== 'string' || content === '' || spec === undefined) return;
+        const url = content;
+        const session = sessionStore.getState();
+        session.openMiniTool(nodeId, spec.id, { sourceContent: url, params: defaultParamsOf(spec) });
+        session.setMiniToolParam('frameMode', mode);
+        selectOnlyNode(nodeId);
+      },
       renameNode: (nodeId: string, name: string): void =>
         setNodeName(projectId, spaceId, nodeId, name),
       deleteEdge: (edgeId: string): void => {
@@ -4124,6 +4209,10 @@ function CanvasSpaceInner({
       gesture,
       t,
       commitGuardedDelete,
+      videoRuntime.onVideoBinding,
+      videoRuntime.onVideoFrame,
+      sessionStore,
+      selectOnlyNode,
     ],
   );
 
@@ -4641,6 +4730,9 @@ function CanvasSpaceInner({
               nodes={nodes}
               getLastWriteWasLocal={getLastWriteWasLocal}
               onRun={runMiniTool}
+              onRunVideo={runVideoMiniTool}
+              videoPresentation={videoRuntime.presentations}
+              videoBindings={videoRuntime.bindings}
             />
             {/* The transcribe panel (inner#856), in the same slot. */}
             <TranscribePanelContainer nodes={nodes} onRun={runTranscribe} />

@@ -6,10 +6,10 @@
  * registration, item 16).
  *
  * A pk_ instance writes it, with no waiter, once an audio object's waveform
- * stands beside it. The loop finds the asset rows under its storage key (one
- * key may have several rows) and tells every live Project referencing each row,
- * as main's audio-peaks handler did (`publishAssetPeaksReady(projectId,
- * assetId, publicUrl)`); it promotes no job. A publish that fails is the
+ * stands beside it. The loop tells every live Project referencing a live row
+ * stored under its key, in any studio (`listProjectsReferencingStorageKey`),
+ * naming one of those rows (`publishAssetPeaksReady(projectId, assetId,
+ * publicUrl)`; the page matches the audio by its address); it promotes no job. A publish that fails is the
  * "processing failed" case: not acknowledged, retried after `error_backoff_ms`.
  * A repeated message just tells the pages again.
  */
@@ -18,7 +18,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   listLiveByStorageKey: vi.fn(),
-  listProjectsReferencingAsset: vi.fn(),
+  listProjectsReferencingStorageKey: vi.fn(),
   publishAssetPeaksReady: vi.fn(),
   settleMeasuredUpload: vi.fn(),
   info: vi.fn(),
@@ -43,7 +43,7 @@ vi.mock("@breatic/core", () => ({
     // Every live row under one storage key; the design names no function for
     // it (4.2: "同一 key 可有多行"), so this name is the test's choice.
     listLiveByStorageKey: h.listLiveByStorageKey,
-    listProjectsReferencingAsset: h.listProjectsReferencingAsset,
+    listProjectsReferencingStorageKey: h.listProjectsReferencingStorageKey,
   },
   getStorageAdapter: async () => ({ publicUrl: (key: string) => `https://cdn.example/${key}` }),
   publishAssetPeaksReady: h.publishAssetPeaksReady,
@@ -76,14 +76,13 @@ beforeEach(() => {
     { id: "asset-a", storageKey: AUDIO_KEY },
     { id: "asset-b", storageKey: AUDIO_KEY },
   ]);
-  h.listProjectsReferencingAsset.mockImplementation(async (assetId: string) =>
-    assetId === "asset-a" ? ["project-1", "project-2"] : ["project-3"],
-  );
+  // A paste reused the key in another studio's Project: one query finds all three.
+  h.listProjectsReferencingStorageKey.mockResolvedValue(["project-1", "project-2", "project-3"]);
   h.publishAssetPeaksReady.mockResolvedValue(undefined);
 });
 
 describe("a peaks-ready message", () => {
-  it("tells every Project referencing every row under the key, and is acknowledged without waking a job", async () => {
+  it("tells every Project referencing a row under the key, and is acknowledged without waking a job", async () => {
     const decision = await routeCompletion(PEAKS_READY, jobs);
 
     expect(decision).toEqual({ ack: true });
@@ -92,7 +91,7 @@ describe("a peaks-ready message", () => {
       [
         ["project-1", "asset-a", url],
         ["project-2", "asset-a", url],
-        ["project-3", "asset-b", url],
+        ["project-3", "asset-a", url],
       ].sort(),
     );
     expect(jobs.getJob).not.toHaveBeenCalled();
@@ -113,5 +112,12 @@ describe("a peaks-ready message", () => {
     await routeCompletion(PEAKS_READY, jobs);
 
     expect(h.publishAssetPeaksReady).toHaveBeenCalledTimes(6);
+  });
+
+  it("tells nobody when no live row is left under the key", async () => {
+    h.listLiveByStorageKey.mockResolvedValue([]);
+
+    expect(await routeCompletion(PEAKS_READY, jobs)).toEqual({ ack: true });
+    expect(h.publishAssetPeaksReady).not.toHaveBeenCalled();
   });
 });

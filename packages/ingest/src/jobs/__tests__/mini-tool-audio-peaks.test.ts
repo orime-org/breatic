@@ -80,7 +80,7 @@ async function write(
   return handler(
     new Request(mediaObjectUrl(key), { method: "PUT", body: bytes }),
     { ...env, MINI_TOOL_STD1: job.namespace, PEAKS_WORKFLOW: peaks.binding },
-    { params: { read: [SOURCE], writes: { [key]: contentType }, budgetMs: 7_200_000 }, className: "MiniToolContainerStd1", containerId: CONTAINER_ID },
+    { params: { reads: [SOURCE], writes: { [key]: contentType }, budgetMs: 7_200_000 }, className: "MiniToolContainerStd1", containerId: CONTAINER_ID },
   );
 }
 

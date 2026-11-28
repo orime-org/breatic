@@ -12,10 +12,16 @@
  */
 
 import type { Env as IngestEnv } from "@ingest/index.js";
+import type { PresentationStateTestObject } from "@ingest/__tests__/helpers/presentation-state-object.js";
+import type { PlanWriteTestObject } from "@ingest/jobs/__tests__/helpers/plan-write-object.js";
 
 declare global {
   namespace Cloudflare {
-    // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- giving Env our shape is the whole declaration; it adds nothing of its own
-    interface Env extends IngestEnv {}
+    interface Env extends IngestEnv {
+      /** The presentation store under test (`__tests__/helpers/presentation-state-object.ts`). */
+      PRESENTATION_STATE_TEST: DurableObjectNamespace<PresentationStateTestObject>;
+      /** A planned mini-tool job's write claims under test (`jobs/__tests__/helpers/plan-write-object.ts`). */
+      PLAN_WRITE_TEST: DurableObjectNamespace<PlanWriteTestObject>;
+    }
   }
 }

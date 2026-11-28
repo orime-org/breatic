@@ -7,8 +7,8 @@
  * the worker.
  */
 
-import { ADS_CONVERSION_QUEUE, createQueue } from "@breatic/core";
-import { MAIL_QUEUE, TIMELINE_QUEUE, UPLOAD_FINISH_QUEUE, USAGE_LOOKUP_QUEUE } from "@breatic/domain";
+import { ADS_CONVERSION_QUEUE, MINI_TOOL_SETTLEMENT_QUEUE, createQueue } from "@breatic/core";
+import { MAIL_QUEUE, TIMELINE_QUEUE, UPLOAD_FINISH_QUEUE, USAGE_LOOKUP_QUEUE, VIDEO_PRESENTATION_QUEUE } from "@breatic/domain";
 
 /** Queue holding the recurring sweep of Timeline executions that have not ended (inner#1711). */
 export const TIMELINE_SWEEP_QUEUE = "timeline-sweep";
@@ -22,19 +22,25 @@ export const COMMERCE_LOT_MIRROR_QUEUE = "commerce-lot-mirror";
 /** Queue holding the recurring sweep of tasks waiting for a running slot whose job may be lost (inner#1968). */
 export const SLOT_WAIT_SWEEP_QUEUE = "slot-wait-sweep";
 
+/** Queue holding the recurring sweep of planned video tool runs whose job may be lost (frames-split §7.19). */
+export const PLANNED_RUN_SWEEP_QUEUE = "planned-run-sweep";
+
 /** Every BullMQ queue this process runs a worker for. */
 export const WORKER_QUEUES: readonly string[] = [
   "tasks",
   "url-ingest",
   UPLOAD_FINISH_QUEUE,
   USAGE_LOOKUP_QUEUE,
+  VIDEO_PRESENTATION_QUEUE,
   MAIL_QUEUE,
   ADS_CONVERSION_QUEUE,
+  MINI_TOOL_SETTLEMENT_QUEUE,
   TIMELINE_QUEUE,
   TIMELINE_SWEEP_QUEUE,
   CREDIT_CHARGE_SWEEP_QUEUE,
   COMMERCE_LOT_MIRROR_QUEUE,
   SLOT_WAIT_SWEEP_QUEUE,
+  PLANNED_RUN_SWEEP_QUEUE,
 ];
 
 /**

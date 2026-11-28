@@ -44,7 +44,6 @@
       "logout_success": "已退出登录",
       "logout_others_success": "已登出其他设备",
       "not_authenticated": "未登录",
-      "google_oauth_unconfigured": "本服务器未开启 Google 登录",
       "invalid_google_credential": "无法验证你的 Google 账号",
       "desktop_exchange_invalid": "这个登录链接已失效，请重新登录。",
       "google_email_unverified": "你的 Google 账号邮箱未验证",
@@ -223,7 +222,9 @@
       "sourceTooLong": "这个工具只处理 {minutes} 分钟以内的音频。",
       "sourceTooLarge": "这个工具只处理 {size} 以内的文件。",
       "clipsTooLarge": "这些片段加起来太大，无法拼接。",
-      "joinClipCount": "拼接需要 2 到 {max} 段。"
+      "joinClipCount": "拼接需要 2 到 {max} 段。",
+      "runTooLong": "这个视频太长，一次运行处理不了（需要超过 {max} 个编码作业）。请减少或缩短输出。",
+      "tooManyOutputs": "一次运行最多生成 {max} 个结果。"
     },
     "idempotency": {
       "missing": "页面已更新，请刷新后重试。",
@@ -850,7 +851,6 @@
         "horizontal_angle": "水平角度",
         "vertical_angle": "垂直角度",
         "negative_prompt": "反向提示词",
-        "auto_shots": "自动分镜",
         "motion": "运动幅度",
         "order": "顺序",
         "model_mode": "区域",
@@ -905,7 +905,12 @@
         "addShot": "添加镜头",
         "shotPlaceholder": "描述这个镜头，@ 引用参考",
         "shotCapReached": "最多 {max, number} 个镜头",
-        "noSecondToSpare": "加长总时长才能再加镜头"
+        "noSecondToSpare": "加长总时长才能再加镜头",
+        "single": "单镜头",
+        "multi": "多镜头",
+        "multiHint": "逐个镜头自己写",
+        "auto": "自动多镜头",
+        "autoHint": "由模型自己拆分镜头"
       },
       "refuseStoryboardShotEmpty": "镜头 {shot, number} 没有内容",
       "refuseStoryboardTooMany": "最多 {limit, number} 个镜头",
@@ -1240,6 +1245,12 @@
         },
         "hdr": {
           "label": "HDR"
+        },
+        "extract-frames": {
+          "label": "抽帧"
+        },
+        "split": {
+          "label": "分割"
         }
       },
       "audio": {
@@ -1292,7 +1303,9 @@
           "label": "比例"
         },
         "rect": {
-          "label": "尺寸（px）"
+          "label": "尺寸（px）",
+          "width": "宽",
+          "height": "高"
         },
         "orient": {
           "label": "朝向"
@@ -1451,6 +1464,44 @@
         "attack": "启动",
         "release": "释放",
         "makeup": "补偿增益"
+      },
+      "videoUI": {
+        "analysisFailed": "分析失败，请重试。",
+        "atCursor": "在当前位置添加",
+        "current": "当前帧",
+        "currentFrameUnavailable": "当前帧不可用",
+        "cutPoint": "切点",
+        "detectScenes": "场景检测",
+        "first": "首帧",
+        "last": "尾帧",
+        "ledgerUnsupported": "该视频暂不支持此工具",
+        "mediaError": "媒体不可用",
+        "rebuildDraft": "重置设置",
+        "removeCut": "移除",
+        "retryPreview": "重试预览",
+        "sourceUnavailable": "源视频不可用",
+        "unsupportedDraft": "已保存设置需要更新。",
+        "invalidNumber": "请输入有效数值。",
+        "sourceChanged": "源素材已更改。",
+        "useCurrentSource": "使用当前素材",
+        "tooManyOutputs": "一次运行最多生成 {max} 个结果。",
+        "noCuts": "添加切点或执行场景检测。",
+        "detectAgain": "重新检测",
+        "cutSummary": "{cuts} 个切点 · {segments} 段",
+        "segmentPreview": "预览 · {start} – {end}",
+        "stopPreview": "停止预览",
+        "detectionError": "场景检测失败，请重新检测。",
+        "detectionSuperseded": "场景检测已在之前的编辑上完成。如需使用，请重新检测。",
+        "videoUpdated": "视频已更新。",
+        "applyToVideo": "应用到当前视频",
+        "settingsOutOfRange": "部分设置超出更新后的视频，请先调整。",
+        "outputCapExceeded": "最多 {cap} 个产物，当前 {count} 个",
+        "outputCount": "{count} 个产物",
+        "viewerMode": "Viewer 模式",
+        "connectionUnavailable": "连接不可用",
+        "preparingVideo": "正在准备视频…",
+        "preparationFailed": "视频准备失败",
+        "tooLongToPrepare": "超出可准备时长"
       }
     },
     "template": {
@@ -3341,6 +3392,13 @@
     "email": "邮箱",
     "password": "密码",
     "or": "或",
+    "google": {
+      "continue": "使用 Google 账号继续",
+      "cancelled": "已取消 Google 登录。请重试或使用邮箱。",
+      "expired": "Google 登录已过期，请重试。",
+      "rateLimited": "尝试次数过多，请稍后再试。",
+      "unavailable": "Google 登录暂不可用，请使用邮箱。"
+    },
     "invalidEmail": "请输入有效的邮箱地址。",
     "passwordTooShort": "密码至少 8 个字符。",
     "passwordShow": "显示密码",
@@ -3353,8 +3411,6 @@
       "signUp": "注册",
       "noAccount": "还没有账号?",
       "forgotPassword": "忘记密码?",
-      "googleLoading": "正在加载 Google 登录…",
-      "googleFailed": "Google 登录暂不可用，请刷新页面或使用邮箱登录。",
       "failed": "登录失败,请重试。"
     },
     "register": {
@@ -3446,7 +3502,6 @@
       "googleOnly": "用 Google 新注册时使用"
     },
     "desktop": {
-      "continueWithGoogle": "通过 Google 继续操作",
       "waitingBrowser": "请在浏览器中完成登录",
       "cancel": "取消",
       "exchangeFailed": "登录没有完成，请重试。",

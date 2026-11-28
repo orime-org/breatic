@@ -203,25 +203,36 @@ let asked: { url: string; ticket: string; body: Record<string, unknown> } = {
   ticket: "",
   body: {},
 };
+let presentationAsked: { url: string; body: Record<string, unknown> }[] = [];
 
 /**
  * Answer the call that creates the ft_ instance: created, with the message
  * `answer` says the instance writes; or the create's own answer, or a failure
- * to reach the Worker at all.
+ * to reach the Worker at all. The presentation a landed video admits is
+ * observed apart from the transfer.
  * @param answer - How the instance ends, the create's refusal, or no answer.
  */
 function workerAnswers(answer: Pulled | Response | Error): void {
   asked = { url: "", ticket: "", body: {} };
   written = undefined;
+  presentationAsked = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
       const headers = new Headers(init.headers);
-      asked = {
+      const call = {
         url: String(url),
         ticket: headers.get("x-upload-ticket") ?? "",
         body: JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>,
       };
+      const pathname = new URL(call.url).pathname;
+      if (pathname === '/video-presentation') {
+        presentationAsked.push({ url: call.url, body: call.body });
+        return Response.json({ presentation: null, attempt: {
+          jobId: call.body.jobId, deadlineAt: call.body.deadlineAt, status: 'accepted', usage: null,
+        } });
+      }
+      if (pathname === "/workflows/ft") asked = call;
       if (answer instanceof Error) throw answer;
       if (answer instanceof Response) return answer.clone();
       const read = await verifyUploadTicket(asked.ticket, INGEST_SECRET, Date.now());
@@ -287,6 +298,8 @@ describe("the url ingest job — what it asks the Worker for", () => {
 
     expect(asked.body.url).toBe(job.url);
     expect(asked.url).toMatch(/\/workflows\/ft$/);
+    expect(presentationAsked).toHaveLength(1);
+    expect(presentationAsked[0]!.body).toMatchObject({ action: "accept", storageKey: job.storageKey });
   });
 
   it("signs a ticket that tells the Worker to take the source's own type", async () => {

@@ -14,6 +14,7 @@
  */
 
 import { vi, describe, it, expect, beforeEach } from "vitest";
+import type * as coreModule from "@breatic/core";
 
 const h = vi.hoisted(() => ({
   runContainerJob: vi.fn(),
@@ -34,7 +35,12 @@ vi.mock("@worker/handlers/container/run-container-job.js", () => ({
   runContainerJob: h.runContainerJob,
 }));
 vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: vi.fn(), abandonedCosts: async () => [] }));
-vi.mock("@breatic/core", () => ({
+vi.mock("@breatic/core", async (importOriginal) => {
+  // The real job names the dispatcher routes by.
+  const { MINI_TOOL_DELIVERY_JOB, MINI_TOOL_DELIVERY_DISCOVERY_JOB } = await importOriginal<typeof coreModule>();
+  return {
+  MINI_TOOL_DELIVERY_JOB,
+  MINI_TOOL_DELIVERY_DISCOVERY_JOB,
   runWithConsent: (_consent: unknown, fn: () => unknown) => fn(),
   reportCollaboratorFirstAction: vi.fn(async () => undefined),
   serverAnalyticsWanted: vi.fn(() => false),
@@ -53,7 +59,8 @@ vi.mock("@breatic/core", () => ({
   env: { CREDIT_MULTIPLIER: 1 },
   NotFoundError: class extends Error {},
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}));
+  };
+});
 vi.mock("@breatic/domain", async () => ({
   // The real wake-up time, driven by the config mock above.
   ...(await import("@domain/agent/completion-waits.js")),

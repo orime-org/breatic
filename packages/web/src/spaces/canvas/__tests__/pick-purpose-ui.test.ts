@@ -82,3 +82,4 @@ describe('every panel a pick belongs to names its trigger', () => {
     expect(both.sort()).toEqual(['reference', 'style']);
   });
 });
+

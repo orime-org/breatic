@@ -24,6 +24,8 @@ const STORED_AS: Readonly<Record<MiniToolOutput["modality"], { ext: string; cont
   audio: { ext: ".m4a", contentType: "audio/mp4" },
   text: { ext: ".txt", contentType: "text/plain" },
 };
+/** A video stored as WebM (§93 D5-12). */
+const WEBM = { ext: ".webm", contentType: "video/webm" };
 
 /** One output a run writes: the node type it lands on and what it is stored as. */
 export interface AigcOutputKind {
@@ -89,5 +91,11 @@ export function openContainerOutputs(params: {
   deadlineAt: number;
   outputs: readonly MiniToolOutput[];
 }): Promise<MiniToolJobOutput[]> {
-  return openAigcOutputs({ ...params, outputs: params.outputs.map((output) => ({ taskType: output.modality, ...STORED_AS[output.modality] })) });
+  return openAigcOutputs({
+    ...params,
+    outputs: params.outputs.map((output) => ({
+      taskType: output.modality,
+      ...(output.modality === "video" && output.container === "webm" ? WEBM : STORED_AS[output.modality]),
+    })),
+  });
 }

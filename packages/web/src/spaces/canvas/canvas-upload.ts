@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { videoToolNodeAssetUrls } from '@web/data/video-tool-node-data';
 import {
   isUploadableMediaType,
   uploadableSpellings,
@@ -394,6 +395,7 @@ export interface AssetNodeLike {
   data?: {
     content?: unknown;
     coverUrl?: unknown;
+    miniToolAssetUrls?: string[];
   };
 }
 
@@ -488,6 +490,7 @@ export function computeDeletedAssetEntries(
     // generating from — silently, until someone deletes the node it was
     // picked from (#1918).
     for (const url of slotUrls(n.data)) survivingUrls.add(url);
+    for (const url of videoToolNodeAssetUrls(n.data)) survivingUrls.add(url);
   }
   const mediaTypes = new Set(['image', 'video', 'audio']);
   return deletedNodes.flatMap((node) => {
@@ -505,4 +508,38 @@ export function computeDeletedAssetEntries(
     }
     return out;
   });
+}
+
+/**
+ * Whether an asset URL is still referenced by any node — content, cover, an
+ * output a video tool holds, or anything held in a source slot on either
+ * generative panel (#1896 onward, read off the registries rather than listed
+ * here). A removed reference row reports its asset deleted only when this is
+ * false; call it AFTER the removal write so the removed instance is
+ * naturally excluded.
+ * @param url - The asset URL to check.
+ * @param nodes - The current canvas nodes (post-removal).
+ * @returns True when any node still references the URL.
+ */
+export function assetUrlSurvives(
+  url: string,
+  // `data?: object` (not the field shape): the all-optional field object is
+  // a WEAK TYPE, and view variants with none of the fields (GroupNodeView)
+  // would fail assignability even though reading them is safe.
+  nodes: ReadonlyArray<{ data?: object }>,
+): boolean {
+  for (const n of nodes) {
+    const data = n.data as AssetNodeLike['data'];
+    if (data?.content === url || data?.coverUrl === url) {
+      return true;
+    }
+    // Same registry, same reason as the surviving-set above: the two lists
+    // are each other's other half, and a slot missing from either one lets
+    // its asset be reported as unused.
+    if (slotUrls(data).includes(url)) {
+      return true;
+    }
+    if (videoToolNodeAssetUrls(data).includes(url)) return true;
+  }
+  return false;
 }

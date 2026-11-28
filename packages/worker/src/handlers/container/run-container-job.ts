@@ -24,6 +24,7 @@ import {
 import {
   readMiniToolJob,
   assertBeforeDeadline,
+  untilDeadline,
   untilDeadlineIfAhead,
   submitMiniToolJob,
   UploadHttpError,
@@ -38,6 +39,7 @@ import {
   type MiniToolSpec,
 } from "@breatic/shared/mini-tools";
 
+import { planReadUntil, planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { storedAsOutput } from "@worker/handlers/persisted-output.js";
 import { noteSideEffects } from "@worker/handlers/side-effects.js";
 import type { PersistedOutput } from "@worker/handlers/persisted-output.js";
@@ -154,13 +156,13 @@ async function jobFor(spec: MiniToolSpec, op: ContainerOp, input: ContainerRunIn
  * @throws {ContainerJobFailed} When a call to the ingest Worker failed.
  */
 async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJob): Promise<EndedReport> {
-  // The job's own deadline and the room for its last report (`report_grace_ms`) bound every call (inner#1367). Past
-  // it, the read that finds the ending still goes out, under the transport's own bound.
-  const endsAt = job.deadlineAt + getMiniToolsConfig().report_grace_ms;
+  // The job's own deadline and the room for its last report bound the submission (inner#1367). The read of what ingest
+  // holds starts no new work, so it is never cut at that window's end (`planReadUntil`).
+  const endsAt = planReportingEnd(job.deadlineAt);
   const bound = untilDeadlineIfAhead(endsAt);
   let report: MiniToolJobReport | null;
   try {
-    report = await readMiniToolJob(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, job.containerClass, job.jobId, bound);
+    report = await readMiniToolJob(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, job.containerClass, job.jobId, untilDeadline(planReadUntil(job.deadlineAt)));
   } catch (err) {
     logger.error({ err, taskId: input.taskId, jobId: job.jobId }, "mini_tool_job_read_failed");
     throw new ContainerJobFailed("internal");

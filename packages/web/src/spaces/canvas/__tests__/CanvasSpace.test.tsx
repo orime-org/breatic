@@ -367,10 +367,11 @@ function spaceRegion(): HTMLElement {
  * where `keyTarget()` lands when nothing holds focus — takes the gate's
  * `<body>` branch either way.
  * @param readOnly - Mount the space in its read-only form.
+ * @param queryClient - An explicitly prepared account query cache, when needed.
  * @returns The render result.
  */
-function renderSpace(readOnly = false): ReturnType<typeof render> {
-  const client = new QueryClient({
+function renderSpace(readOnly = false, queryClient?: QueryClient): ReturnType<typeof render> {
+  const client = queryClient ?? new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
