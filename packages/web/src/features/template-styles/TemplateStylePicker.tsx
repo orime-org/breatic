@@ -122,7 +122,7 @@ function StyleCard({ styleId, category, added, pending, onPick }: { styleId: str
       variant={null}
       size={null}
       className={cn(
-        'flex h-auto flex-col items-stretch gap-1 overflow-hidden rounded-content-sm border border-border p-0 text-left',
+        'flex h-auto flex-col items-stretch gap-1 overflow-hidden whitespace-normal rounded-content-sm border border-border p-0 text-left',
         added ? 'cursor-not-allowed opacity-60' : 'hover-enabled:border-active-border',
       )}
       disabled={added}

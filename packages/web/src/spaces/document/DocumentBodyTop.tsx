@@ -14,6 +14,7 @@ import * as React from 'react';
 import type { SettingKind } from '@breatic/shared';
 
 import type { WriteAccess } from '@web/data/yjs/collab-socket';
+import { cn } from '@web/lib/utils';
 import { useProjectSpaceList } from '@web/data/yjs/project-meta';
 import { spaceRefusalMessage } from '@web/data/yjs/space-write';
 import { useDocumentSettingLandings } from '@web/stores/document-setting-landings';
@@ -153,7 +154,10 @@ function BodyTopInProject(props: Omit<DocumentBodyTopProps, 'handle'> & { handle
           onOpenStyles={() => setStylesOpen(true)}
         />
       )}
-      <div className={hidden ? 'hidden' : undefined}>
+      {/* Sticky at the top of the body column with no height of its own, as
+          wide as the text and starting where it starts: the panel lies over
+          the text rather than pushing it down (design 6.1). */}
+      <div className={cn('sticky top-3 z-20 mx-auto h-0 w-full max-w-3xl', hidden && 'hidden')}>
         <DocumentExtractPanel
           extract={extract}
           styles={styles}

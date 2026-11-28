@@ -96,7 +96,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
       role='dialog'
       aria-modal='false'
       aria-label={t(`spaces.document.rail.extract.${kind}`)}
-      className='sticky top-3 z-20 mb-3 flex max-h-[calc(100vh-11rem)] w-full max-w-[560px] flex-col rounded-content-md border border-border bg-popover text-popover-foreground shadow-md'
+      className='flex max-h-[calc(100vh-11rem)] w-full max-w-[560px] flex-col rounded-content-md border border-border bg-popover text-popover-foreground shadow-md'
       data-testid='doc-extract-panel'
       onKeyDown={(event) => {
         // An input method's own Escape cancels its composition, not the panel.
