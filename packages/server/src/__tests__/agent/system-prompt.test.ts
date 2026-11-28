@@ -426,8 +426,9 @@ describe("how the prompt says to co-create (breatic#1361)", () => {
     expect(onlyTheUserKnows()).not.toContain("a robot or a creature too)");
   });
 
-  it("never settles who a character is by takes that differ in it, and reads a word like little girl as leaving the age open, asking an age as an age (inner#2217)", () => {
-    expect(text()).toContain("which you never assume and never settle by takes that differ in it; a word such as \"little girl\" or \"old man\" still leaves the age open, and an age is asked as an age, never as a build or body type to pick;");
+  it("reads a word like little girl as leaving a character's age open (inner#2217)", () => {
+    expect(text()).toContain("which you never assume; a word such as \"little girl\" or \"old man\" still leaves the age open;");
+    expect(text()).not.toContain("never settle by takes that differ in it");
   });
 
   it("assumes a small point outside what only the user knows, and never counts who a character is as one", () => {
