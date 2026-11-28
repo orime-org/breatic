@@ -10,10 +10,6 @@
 # the job are bound by that.
 report_grace_ms: 10000
 
-# How often the worker asks the ingest Worker how a video tool or a video
-# presentation is doing (inner#2072 turns these into completion messages).
-poll_interval_ms: 5000
-
 executions:
   # Provisional: reuse the existing eight-output job contract and cut's 300 s
   # precheck, not measured capacity. Std4 worst-sample qualification is pending.
@@ -142,6 +138,9 @@ delivery:
   discovery_page_size: 100
 
 # A billing lookup lease and retry delay; neither changes the node task budget.
+# A settlement reads a running attempt again at that attempt's final check, or
+# sooner when its completion message arrives; retry_ms is only the wait after a
+# database error or for a parent whose consumptions are not all open yet.
 settlement:
   lease_ms: 60000
   retry_ms: 30000

@@ -138,7 +138,6 @@ export const miniToolsConfigSchema = z
   .object({
     /** How long past its deadline a job's last report may still arrive; calls about the job are bound by that. */
     report_grace_ms: z.number().int().positive(),
-    poll_interval_ms: z.number().int().positive(),
     executions: z.strictObject({
       "video.extract-frames": containerExecutionSchema.default(executionDefaults),
       "video.split": containerExecutionSchema.default(executionDefaults),
