@@ -1,0 +1,142 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The big list of film styles (inner#2142 design 9.4): a dialog over the one
+ * that opened it, the categories as buttons on top, then the styles in three
+ * columns, each with its thumbnail, name, category and subject text. A style
+ * already in the caller's list is marked added and takes no click. Words come
+ * in the interface language, loaded by the caller, which says whether they
+ * are in.
+ */
+
+import * as React from 'react';
+import { templateStyleKey, templateStyleSet } from '@breatic/shared';
+
+import { Button } from '@web/components/ui/button';
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
+import { ScrollArea } from '@web/components/ui/scroll-area';
+import { Skeleton } from '@web/components/ui/skeleton';
+import { useTranslation } from '@web/i18n/use-translation';
+import { cn } from '@web/lib/utils';
+
+const FILM = templateStyleSet('film-styles');
+
+/** Whether the styles' words of the interface language are in. */
+export type StyleWords = 'loading' | 'ready' | 'failed';
+
+interface TemplateStylePickerProps {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly words: StyleWords;
+  /** The film styles already in the caller's list. */
+  readonly added: ReadonlySet<string>;
+  /** The style whose adding waits for an answer, null when none does. */
+  readonly pending: string | 'own' | null;
+  readonly onPick: (styleId: string) => void;
+  /** Offers the user a style of their own; null hides the button. */
+  readonly onWriteOwn: (() => void) | null;
+}
+
+/**
+ * The picker.
+ * @param props - What it shows and what a pick does.
+ * @returns The dialog.
+ */
+export function TemplateStylePicker(props: TemplateStylePickerProps): React.JSX.Element {
+  const { open, onOpenChange, words, added, pending, onPick, onWriteOwn } = props;
+  const t = useTranslation();
+  const [category, setCategory] = React.useState<string | null>(null);
+  const shown = category === null ? FILM.styles : FILM.styles.filter((style) => style.category === category);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className='flex h-[min(720px,85vh)] w-[920px] max-w-[calc(100vw-2rem)] flex-col p-0' data-testid='template-style-picker'>
+        <DialogHeader>
+          <DialogTitle className='flex items-baseline gap-2'>
+            {t('spaces.document.styles.picker.title')}
+            <span className='text-xs font-normal text-muted-foreground'>{t('spaces.document.styles.picker.count', { count: FILM.styles.length })}</span>
+          </DialogTitle>
+        </DialogHeader>
+        <div className='flex flex-wrap gap-1 px-4'>
+          {[null, ...(FILM.categories ?? [])].map((id) => (
+            <Button
+              key={id ?? 'all'}
+              variant={category === id ? 'default' : 'outline'}
+              size='sm'
+              onClick={() => setCategory(id)}
+              data-testid={`picker-category-${id ?? 'all'}`}
+            >
+              {id === null ? t('spaces.document.styles.picker.all') : words === 'ready' ? t(`canvas.template.styleSet.film-styles.category.${id}`) : id}
+            </Button>
+          ))}
+        </div>
+        <ScrollArea className='min-h-0 flex-1'>
+          <DialogBody className='grid grid-cols-3 gap-3'>
+            {words === 'failed' ? (
+              <p className='col-span-3 py-8 text-center text-sm text-muted-foreground'>{t('spaces.document.styles.failed')}</p>
+            ) : (
+              shown.map((style) =>
+                words === 'loading' ? (
+                  <Skeleton key={style.id} className='h-56 rounded-content-sm' />
+                ) : (
+                  <StyleCard
+                    key={style.id}
+                    styleId={style.id}
+                    category={style.category ?? ''}
+                    added={added.has(style.id)}
+                    pending={pending === style.id}
+                    onPick={onPick}
+                  />
+                ),
+              )
+            )}
+          </DialogBody>
+        </ScrollArea>
+        {onWriteOwn === null ? null : (
+          <div className='flex items-center gap-2 border-t border-border px-4 py-3'>
+            <Button variant='outline' size='sm' loading={pending === 'own'} onClick={onWriteOwn} data-testid='picker-custom'>
+              {t('spaces.document.styles.picker.write')}
+            </Button>
+            <span className='text-xs text-muted-foreground'>{t('spaces.document.styles.picker.writeNote')}</span>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * One film style in the list.
+ * @param props - The style.
+ * @param props.styleId - Its id.
+ * @param props.category - Its category.
+ * @param props.added - Whether it is already in the caller's list.
+ * @param props.pending - Whether its adding waits for an answer.
+ * @param props.onPick - Adds it.
+ * @returns The card.
+ */
+function StyleCard({ styleId, category, added, pending, onPick }: { styleId: string; category: string; added: boolean; pending: boolean; onPick: (styleId: string) => void }): React.JSX.Element {
+  const t = useTranslation();
+  return (
+    <Button
+      variant={null}
+      size={null}
+      className={cn(
+        'flex h-auto flex-col items-stretch gap-1 overflow-hidden rounded-content-sm border border-border p-0 text-left',
+        added ? 'cursor-not-allowed opacity-60' : 'hover-enabled:border-active-border',
+      )}
+      disabled={added}
+      loading={pending}
+      onClick={() => onPick(styleId)}
+      data-testid={`picker-style-${styleId}`}
+    >
+      <img src={`/template-styles/film-styles/${styleId}.webp`} alt='' className='aspect-[4/3] w-full object-cover' draggable={false} />
+      <span className='flex items-center gap-1 px-2 text-sm font-medium'>
+        <span className='truncate'>{t(templateStyleKey('film-styles', styleId, 'name'))}</span>
+        {added ? <span className='ml-auto shrink-0 text-xs text-muted-foreground'>{t('spaces.document.styles.picker.added')}</span> : null}
+      </span>
+      <span className='px-2 text-xs text-muted-foreground'>{category === '' ? null : t(`canvas.template.styleSet.film-styles.category.${category}`)}</span>
+      <span className='line-clamp-3 px-2 pb-2 text-xs text-muted-foreground'>{t(templateStyleKey('film-styles', styleId, 'subject'))}</span>
+    </Button>
+  );
+}
