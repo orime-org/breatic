@@ -327,14 +327,16 @@ function isKeyReason(value: unknown): value is AccountKeyFailureReason {
 function isLimit(value: unknown): value is InputLimitShape {
   if (typeof value !== "object" || value === null) return false;
   const l = value as Record<string, unknown>;
+  const seconds = l.measure === "seconds";
   /**
-   * Whether one bound is absent or a count.
+   * Whether one bound is absent or a valid amount of its measure.
    * @param n - The stored bound.
-   * @returns True for undefined or a non-negative integer.
+   * @returns True for undefined, a non-negative finite number of seconds, or a non-negative integer count.
    */
-  const bound = (n: unknown): boolean => n === undefined || (typeof n === "number" && Number.isInteger(n) && n >= 0);
+  const bound = (n: unknown): boolean => n === undefined
+    || (typeof n === "number" && n >= 0 && (seconds ? Number.isFinite(n) : Number.isInteger(n)));
   return typeof l.field === "string"
-    && (l.measure === "characters" || l.measure === "lines" || l.measure === "chinese_characters")
+    && (seconds || l.measure === "characters" || l.measure === "lines" || l.measure === "chinese_characters")
     && bound(l.max) && bound(l.min) && ((l.max === undefined) !== (l.min === undefined))
     && (l.per === undefined || l.per === "line" || l.per === "item");
 }
