@@ -15,7 +15,6 @@
  * StillRunning while a job runs and answers only a terminal report, as the real one does.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type * as coreModule from "@breatic/core";
 import type * as domainModule from "@breatic/domain";
 import type { OpenMiniToolPlanJobInput } from "@breatic/domain";
 import type { MiniToolPlanJobRequest } from "@breatic/shared";
@@ -25,10 +24,6 @@ import { DeadlinePassed } from "@breatic/shared";
 import { planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
 
 const h = vi.hoisted(() => ({ list: vi.fn(), ensure: vi.fn(), open: vi.fn(), record: vi.fn(), advance: vi.fn(), registered: vi.fn(), grants: vi.fn() }));
-vi.mock("@breatic/core", async (original) => {
-  const actual = await original<typeof coreModule>();
-  return { ...actual, getMiniToolsConfig: (): ReturnType<typeof actual.getMiniToolsConfig> => ({ ...actual.getMiniToolsConfig(), poll_interval_ms: 5000 }) };
-});
 vi.mock("@breatic/domain", async (original) => {
   const actual = await original<typeof domainModule>();
   return { ...actual, openMiniToolPlanJob: h.open, recordMiniToolStepResult: h.record, openContainerOutputs: h.grants,

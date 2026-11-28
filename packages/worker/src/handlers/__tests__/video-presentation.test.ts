@@ -673,7 +673,8 @@ describe('an ended candidate settles its attempts read-only (inner#1306 §7.1.1 
     [`video-presentation:${JOB}:chunk:0`]: unit(subJob('chunk', 1, 0), 'done', 'done', 1, true),
     [`video-presentation:${JOB}:chunk:1`]: unit(subJob('chunk', 1, 1), state, attemptState),
   });
-  const past = (): Record<string, unknown> => prepareAnswer({ capability: null, plan: null, work: { kind: 'none' }, units: open('failed', 'failed'),
+  // Ingest still keeps the ended job's record, so the answer names its deadline (inner#2072 design 4.14).
+  const past = (): Record<string, unknown> => prepareAnswer({ capability: null, plan: null, work: { kind: 'none' }, deadlineAt: D, units: open('failed', 'failed'),
     preparation: { targetPolicyVersion: 1, jobId: JOB, stage: 'encode', failure: 'expired' } });
 
   it.each([
@@ -1055,6 +1056,7 @@ describe('the preparation waits for completion messages (inner#2072 design 4.14,
     const queue = { getJob: async (id: string) => (id === JOB ? { id: JOB, data, finishedOn: Date.now() } : undefined), add };
     await expect(handler.settleExhaustedVideoPresentation(queue as never, JOB)).resolves.toBeUndefined();
     expect(logger.error).toHaveBeenCalled();
-    expect(actions('abandon')).toHaveLength(1);
+    // The transport's own three sends, and none on top of them.
+    expect(actions('abandon')).toHaveLength(3);
   });
 });

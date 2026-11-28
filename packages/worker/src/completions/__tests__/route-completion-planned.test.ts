@@ -25,6 +25,7 @@ vi.mock("@breatic/core", () => ({
 vi.mock("@breatic/domain", () => ({
   measuredFromMessage: vi.fn(),
   wakeMiniToolSettlement: h.wake,
+  VIDEO_PRESENTATION_QUEUE: "video-presentation",
 }));
 
 const { routeCompletion } = await import("@worker/completions/route-completion.js");

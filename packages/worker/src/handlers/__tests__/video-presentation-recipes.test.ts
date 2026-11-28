@@ -41,7 +41,7 @@ describe("the tool source a recipe reads (§7.16)", () => {
   });
 });
 
-describe("frames, focus crops and segments (§7.17 frame and segment rows; §5.5)", () => {
+describe("frames and segments (§7.17 frame and segment rows)", () => {
   it("W01 a frame is its grid frame with the plan's PNG target; it reads the tool source only", () => {
     const version = frozenVersion({ editKey: "video/edit.mp4" });
     const { recipe, inputs } = frameRecipeOf(version, toolInputOf(version, "video/source.mp4"), 12);

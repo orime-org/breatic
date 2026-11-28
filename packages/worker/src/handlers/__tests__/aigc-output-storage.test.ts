@@ -522,7 +522,7 @@ async function messageOf(storageKey: string, outcome: "done" | "refused" = "done
  */
 async function messageFor(storageKey: string, outcome: "done" | "refused" = "done"): Promise<unknown> {
   const message = await messageOf(storageKey, outcome);
-  return routeCompletion(message, { getJob: async () => ({ getState: async () => "delayed", promote: h.promote }) });
+  return routeCompletion(message, { getJob: async () => ({ getState: async () => "delayed", promote: h.promote }), enqueueSettlement: vi.fn() });
 }
 
 /** The keys of the grants opened so far, in the order they were opened. */

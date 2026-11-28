@@ -46,8 +46,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@breatic/core", async (original) => {
   const actual = await original<typeof coreModule>();
-  return { ...actual, logger: h.logger as unknown as typeof actual.logger, getStreamRedis: () => ({}),
-    getMiniToolsConfig: (): ReturnType<typeof actual.getMiniToolsConfig> => ({ ...actual.getMiniToolsConfig(), poll_interval_ms: 5000 }) };
+  return { ...actual, logger: h.logger as unknown as typeof actual.logger, getStreamRedis: () => ({}) };
 });
 vi.mock("@breatic/domain", async (original) => {
   const actual = await original<typeof domainModule>();

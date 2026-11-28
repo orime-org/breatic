@@ -119,7 +119,7 @@ describe("routeCompletion under redelivery", () => {
             order = (order * 1_103_515_245 + 12_345) % 2_147_483_648;
             const next = open[order % open.length]!;
             const before = outcomes.length;
-            const decision = await routeCompletion(next.body, { getJob: vi.fn(async () => undefined) });
+            const decision = await routeCompletion(next.body, { getJob: vi.fn(async () => undefined), enqueueSettlement: vi.fn() });
             const threw = outcomes.slice(before).includes("threw");
             if (threw) expect(decision).toEqual({ ack: false, delayMs: 5_000 });
             if (decision.ack) next.acked = true;

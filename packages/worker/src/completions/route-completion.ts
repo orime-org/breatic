@@ -14,11 +14,13 @@
  * message tells the Projects using the audio and wakes nobody. Every other
  * message wakes the queue job its waiter names: a delayed job is promoted; a
  * job not asleep yet is tried again shortly; a job gone or ended takes nothing
- * more.
+ * more. A planned job's message also wakes its run's settlement (design 4.14),
+ * and a video preparation's whose job has ended wakes its settle pickup
+ * (`<jobId>-settle`). A message is acknowledged once every wake it owes is done.
  */
 
 import { assetRepo, getStorageAdapter, getWorkerConfig, logger, publishAssetPeaksReady } from "@breatic/core";
-import { measuredFromMessage } from "@breatic/domain";
+import { measuredFromMessage, VIDEO_PRESENTATION_QUEUE, wakeMiniToolSettlement, type WokenMiniToolSettlement } from "@breatic/domain";
 import { completionMessageSchema, type CompletionMessage } from "@breatic/shared";
 
 import { registerMeasured } from "@worker/completions/register-measured.js";
@@ -30,9 +32,10 @@ export interface WakeableJob {
   promote(): Promise<void>;
 }
 
-/** The queues the router finds a waiter's job in. */
+/** The queues the router finds a waiter's job in, and where a woken settlement is enqueued. */
 export interface JobLookup {
   getJob(queue: string, jobId: string): Promise<WakeableJob | undefined>;
+  enqueueSettlement(woken: WokenMiniToolSettlement): Promise<void>;
 }
 
 const REGISTERED_KINDS = new Set(["upload_finished", "fetch_finished", "upload_media"]);
@@ -57,38 +60,75 @@ async function register(message: CompletionMessage, jobs: JobLookup): Promise<Ro
 }
 
 /**
- * Wake the queue job a message names.
+ * Wake one queue job: promote it asleep, try again while it runs, take nothing more once it is gone or ended.
+ * @param jobs - Where the job is looked up.
+ * @param queue - Its queue.
+ * @param jobId - Its id.
+ * @returns The decision, and whether the job was gone or had ended.
+ */
+async function wakeJob(jobs: JobLookup, queue: string, jobId: string): Promise<{ decision: RouteDecision; over: boolean }> {
+  const { completion_pull: pull } = getWorkerConfig();
+  let job: WakeableJob | undefined;
+  let state: string;
+  try {
+    job = await jobs.getJob(queue, jobId);
+    if (job === undefined) return { decision: { ack: true }, over: true };
+    state = await job.getState();
+  } catch (err) {
+    logger.error({ err, queue, jobId }, "completion_wake_read_failed");
+    return { decision: { ack: false, delayMs: pull.error_backoff_ms }, over: false };
+  }
+  if (state === "completed" || state === "failed") return { decision: { ack: true }, over: true };
+  if (state !== "delayed") return { decision: { ack: false, delayMs: pull.wake_retry_delay_ms }, over: false };
+  try {
+    await job.promote();
+    return { decision: { ack: true }, over: false };
+  } catch (err) {
+    // Picked up between the read and the promote; the next try finds it asleep again or done.
+    logger.warn({ err, queue, jobId }, "completion_wake_raced");
+    return { decision: { ack: false, delayMs: pull.wake_retry_delay_ms }, over: false };
+  }
+}
+
+/**
+ * Bring a planned run's settlement forward to the attempt the message is about, and enqueue it at once when it moved.
+ * @param taskId - The waiter's job id, the run's task id.
+ * @param jobId - The planned job the message is about.
+ * @param jobs - Where the settlement is enqueued.
+ * @returns Null when done, or the decision to try the message again.
+ */
+async function wakeSettlement(taskId: string, jobId: string, jobs: JobLookup): Promise<RouteDecision | null> {
+  try {
+    const woken = await wakeMiniToolSettlement({ taskId, jobId });
+    if (woken !== null) await jobs.enqueueSettlement(woken);
+    return null;
+  } catch (err) {
+    logger.error({ err, taskId, jobId }, "completion_settlement_wake_failed");
+    return { ack: false, delayMs: getWorkerConfig().completion_pull.error_backoff_ms };
+  }
+}
+
+/**
+ * Wake the queue job a message names, and what a planned job's message owes besides.
  * @param message - The message.
  * @param jobs - Where the job is looked up.
  * @returns The decision.
  */
 async function wake(message: CompletionMessage, jobs: JobLookup): Promise<RouteDecision> {
-  const { completion_pull: pull } = getWorkerConfig();
   const waiter = message.waiter;
   if (waiter === undefined || !("queue" in waiter)) {
     logger.warn({ kind: message.kind, source: message.source }, "completion_without_queue_waiter");
     return { ack: true };
   }
-  let job: WakeableJob | undefined;
-  let state: string;
-  try {
-    job = await jobs.getJob(waiter.queue, waiter.jobId);
-    if (job === undefined) return { ack: true };
-    state = await job.getState();
-  } catch (err) {
-    logger.error({ err, queue: waiter.queue, jobId: waiter.jobId }, "completion_wake_read_failed");
-    return { ack: false, delayMs: pull.error_backoff_ms };
+  if (message.kind === "mini_tool" && waiter.queue === "tasks") {
+    const retry = await wakeSettlement(waiter.jobId, message.objectId, jobs);
+    if (retry !== null) return retry;
   }
-  if (state === "completed" || state === "failed") return { ack: true };
-  if (state !== "delayed") return { ack: false, delayMs: pull.wake_retry_delay_ms };
-  try {
-    await job.promote();
-    return { ack: true };
-  } catch (err) {
-    // Picked up between the read and the promote; the next try finds it asleep again or done.
-    logger.warn({ err, queue: waiter.queue, jobId: waiter.jobId }, "completion_wake_raced");
-    return { ack: false, delayMs: pull.wake_retry_delay_ms };
+  const woken = await wakeJob(jobs, waiter.queue, waiter.jobId);
+  if (message.kind === "mini_tool" && waiter.queue === VIDEO_PRESENTATION_QUEUE && woken.over) {
+    return (await wakeJob(jobs, waiter.queue, `${waiter.jobId}-settle`)).decision;
   }
+  return woken.decision;
 }
 
 /**

@@ -20,6 +20,7 @@ import { frozenVersion } from "./frozen-presentation.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { ContainerJobFailed } from "@worker/handlers/container/run-container-job.js";
 import { runMiniToolContainerAnalysis } from "../run-container-analysis.js";
+import { planCompletion } from "../advance-plan-job.js";
 
 const h = vi.hoisted(() => ({ config: vi.fn(), list: vi.fn(), ensure: vi.fn(), inline: vi.fn(), grants: vi.fn(),
   advance: vi.fn(), read: vi.fn(), finish: vi.fn(), charge: vi.fn(),
@@ -116,7 +117,7 @@ beforeEach(() => {
   vi.resetAllMocks(); steps = []; grantSequence = 0; payload = structuredClone(scenes);
   version = frozenVersion();
   vi.spyOn(Date, "now").mockReturnValue(DEADLINE - 60000);
-  h.config.mockReturnValue({ plan_limits: LIMITS, poll_interval_ms: 5000, analyses: {
+  h.config.mockReturnValue({ plan_limits: LIMITS, analyses: {
     scene_cuts: { container_class: "MiniToolContainerStd1" },
   } });
   h.list.mockImplementation(async () => steps);
@@ -160,7 +161,7 @@ afterEach(() => { vi.restoreAllMocks(); });
  * @returns The configuration double.
  */
 function replayConfig(message: string): Record<string, unknown> {
-  return { poll_interval_ms: 5000, get plan_limits(): never { throw new Error(message); }, get analyses(): never { throw new Error(message); } };
+  return { get plan_limits(): never { throw new Error(message); }, get analyses(): never { throw new Error(message); } };
 }
 
 /** Make the original initial request independently from the new orchestration. @returns The stored first plan. */
@@ -171,7 +172,7 @@ function initialRequest(original: Execution = execution()): MiniToolPlanJobReque
     { outputIndex: 0, storageKey: "persisted/scenes.txt", contentType: "text/plain", recipe: sceneCutsRecipeOf(version, toolInputOf(version, SOURCE_KEY, SOURCE), input.range, input.profile) },
   ];
   return { schemaVersion: 2, jobId: `task:${original.context.taskId}/chunk:0`, containerClass: "MiniToolContainerStd1", deadlineAt: DEADLINE,
-    limits: structuredClone(LIMITS), inputs: [{ inputId: SOURCE, storageKey: SOURCE_KEY }], outputs };
+    ...planCompletion("tasks", original.context.taskId), limits: structuredClone(LIMITS), inputs: [{ inputId: SOURCE, storageKey: SOURCE_KEY }], outputs };
 }
 
 /** Restore one original task step with its first plan and optional initial JSON values. @returns The owned fixture step. */
@@ -240,18 +241,6 @@ describe("original request and JSON cache recovery", () => {
       miniToolConsumption: { marker: "original-policy-and-usage" }, sibling: "original-sibling" });
   });
 
-  it("keeps the stored scene plan after a read failure and rereads only its canonical object", async () => {
-    const original = execution("scene_cuts"); payload = structuredClone(scenes);
-    const normal = h.read.getMockImplementation()!; const error = new TypeError("scene JSON connection dropped");
-    h.read.mockImplementation(async () => { throw error; });
-    await expect(runMiniToolContainerAnalysis(original, DEADLINE)).rejects.toBe(error);
-    const request = structuredClone(steps[0]!.output.miniToolPlanJob);
-    h.read.mockClear(); h.read.mockImplementation(normal); h.grants.mockClear();
-    expect(await runMiniToolContainerAnalysis(original, DEADLINE)).toEqual(expectedScene(original));
-    expect(h.read).toHaveBeenCalledExactlyOnceWith(asset(0, false).id, readUntil());
-    expect(h.grants).not.toHaveBeenCalled(); expect(steps[0]!.output.miniToolPlanJob).toEqual(request);
-  });
-
 });
 
 // O-C6–C10/O-D5–D7: report grace never renews computation or uncached JSON reads.
@@ -306,11 +295,10 @@ describe("registered content and failure propagation", () => {
     await expect(runMiniToolContainerAnalysis(original, DEADLINE)).rejects.toBeInstanceOf(DeadlinePassed);
   });
 
-  it.each(["running", "repository", "grant", "registration", "JSON"])("preserves the original %s failure without finalization", async (stage) => {
+  it.each(["running", "repository", "grant", "registration"])("preserves the original %s failure without finalization", async (stage) => {
     const original = execution(); const error = stage === "running" ? new StillRunning(DEADLINE - 1000) : new Error(`${stage} unavailable`);
     if (stage === "repository") h.ensure.mockRejectedValue(error);
     else if (stage === "grant") h.grants.mockRejectedValue(error);
-    else if (stage === "JSON") h.read.mockRejectedValue(error);
     else h.advance.mockRejectedValue(error);
     await expect(runMiniToolContainerAnalysis(original, DEADLINE)).rejects.toBe(error);
     expect(h.finish).not.toHaveBeenCalled(); expect(h.charge).not.toHaveBeenCalled();

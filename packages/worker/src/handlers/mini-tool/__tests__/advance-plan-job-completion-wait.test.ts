@@ -32,7 +32,7 @@ const DEADLINE = 1792920000000;
 const FINAL_CHECK = DEADLINE - 60_000;
 const inputId = "20000000-0000-4000-8000-000000000001";
 const plan: MiniToolPlanJobRequest = {
-  schemaVersion: 2, jobId: "task:T/chunk:3", containerClass: "OriginalClass", deadlineAt: DEADLINE,
+  schemaVersion: 2, jobId: "task:T/chunk:3", containerClass: "OriginalClass", deadlineAt: DEADLINE, waiter: { queue: "tasks", jobId: "T" },
   limits: { probeStdoutBytes: 268435456, analysisStdoutBytes: 16777216, stderrTailBytes: 65536 },
   inputs: [{ inputId, storageKey: "source/video.mp4" }],
   outputs: [{ outputIndex: 0, storageKey: "result/frame-0.png", contentType: "image/png", recipe: { kind: "frame", inputId, grid: { fps: { numerator: 25, denominator: 1 }, gridStart: { numerator: 0, denominator: 1 }, frameCount: 96, realFrameCount: 96 }, source: { kind: "original", keyframes: { earliestKeyframeTime: 0, maxKeyframeInterval: 1.92, allKeyframes: false } }, frameIndex: 1, target: { width: 32, height: 18, colorMatrix: "bt709", toneMap: "none", pngBitDepth: 8, alpha: "none" } } }],

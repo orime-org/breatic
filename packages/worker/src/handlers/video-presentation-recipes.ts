@@ -186,7 +186,7 @@ export function frameTarget(version: VideoPresentationVersion): MiniToolPlanFram
 }
 
 /**
- * One grid frame's PNG (§7.17 frame row), cropped in the display geometry when a crop is given (the video focus crop, §5.5).
+ * One grid frame's PNG (§7.17 frame row) in the display geometry.
  * @param version - The frozen selected version.
  * @param input - The tool input it reads.
  * @param frameIndex - The grid frame.

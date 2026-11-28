@@ -14,20 +14,22 @@ vi.mock("@breatic/shared", async (original) => ({
 vi.mock("@breatic/core", async (original) => ({
   ...await original<typeof coreModule>(),
   env: { INGEST_BASE_URL: "https://ingest.test.invalid", INGEST_SHARED_SECRET: "test-secret" },
-  getMiniToolsConfig: () => ({ poll_interval_ms: 5000 }),
   logger: { error: h.error },
 }));
+// The final check a still-running job sleeps to: one instant before its reporting window ends.
+vi.mock("@worker/handlers/final-check.js", () => ({ resumeAtFor: (end: number) => end - 1 }));
 
 import { BodyTooLarge, DEFAULT_TIMEOUT_MS, DeadlinePassed, EmptyBody, HttpRetryError, UploadHttpError, miniToolPlanJobRequestSchema, type UntilDeadline } from "@breatic/shared";
 import { advanceMiniToolPlanJob, planReadUntil } from "../advance-plan-job.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
+import { ContainerJobFailed } from "@worker/handlers/container/run-container-job.js";
 
 const inputId = "20000000-0000-4000-8000-000000000001";
 const DEADLINE = 1792920000000;
 const GRACE_END = DEADLINE + 10000;
 // §93 D5 (frames-split design §7.17 frame row 「不得把presentation ordinal当原解码n」, 「唯一写点：worker的配方构造」): a job frame recipe names a grid frame of its tool source and its PNG target (§7.16).
 const plan: MiniToolPlanJobRequest = {
-  schemaVersion: 2, jobId: "task:T/chunk:3", containerClass: "OriginalClass", deadlineAt: DEADLINE,
+  schemaVersion: 2, jobId: "task:T/chunk:3", containerClass: "OriginalClass", deadlineAt: DEADLINE, waiter: { queue: "tasks", jobId: "T" },
   limits: { probeStdoutBytes: 268435456, analysisStdoutBytes: 16777216, stderrTailBytes: 65536 },
   inputs: [{ inputId, storageKey: "source/video.mp4" }],
   outputs: [
@@ -62,7 +64,7 @@ describe("frozen planned job advancement", () => {
 
   it.each(["starting", "running"])("releases the pickup while the report is %s", async (state) => {
     h.read.mockResolvedValue({ schemaVersion: 2, state });
-    await expect(advanceMiniToolPlanJob(plan)).rejects.toMatchObject({ name: "StillRunning", resumeAt: DEADLINE - 15000 });
+    await expect(advanceMiniToolPlanJob(plan)).rejects.toMatchObject({ name: "StillRunning", resumeAt: GRACE_END - 1 });
     expect(h.read).toHaveBeenCalledTimes(1);
     expect(h.submit).not.toHaveBeenCalled();
   });
@@ -131,7 +133,7 @@ describe("frozen planned job advancement", () => {
 
   it.each([DEADLINE, GRACE_END - 1])("reads an existing nonterminal job inside the final reporting window at %s", async (now) => {
     h.now = now;
-    await expect(advanceMiniToolPlanJob(plan)).rejects.toMatchObject({ name: "StillRunning", resumeAt: now + 5000 });
+    await expect(advanceMiniToolPlanJob(plan)).rejects.toMatchObject({ name: "StillRunning", resumeAt: GRACE_END - 1 });
     expect(h.submit).not.toHaveBeenCalled();
   });
 
@@ -178,43 +180,31 @@ describe("frozen planned job advancement", () => {
     expect(h.submit).not.toHaveBeenCalled();
   });
 
-  it.each([429, 500, 502, 503, 599])("defers a read HTTP%s without submitting or spending a computation retry", async (status) => {
-    const error = new UploadHttpError(status); h.read.mockRejectedValue(error);
-    await expect(advanceMiniToolPlanJob(plan)).rejects.toBeInstanceOf(StillRunning);
+  const failures = [
+    new UploadHttpError(400), new UploadHttpError(401), new UploadHttpError(409), new UploadHttpError(429), new UploadHttpError(503),
+    new TypeError("fetch failed"), new HttpRetryError("unreachable", 3, new TypeError("fetch failed")),
+    new DOMException("read timed out", "TimeoutError"), new SyntaxError("invalid JSON"), miniToolPlanJobRequestSchema.safeParse(null).error!,
+    new EmptyBody("empty report"), new BodyTooLarge(100), new Error("invalid report identity"),
+  ];
+
+  it.each(failures)("fails the job as internal at once on a read failure $name, logging it", async (error) => {
+    h.read.mockRejectedValue(error);
+    await expect(advanceMiniToolPlanJob(plan)).rejects.toMatchObject({ name: "ContainerJobFailed", reason: "internal" });
     expect(h.read).toHaveBeenCalledTimes(1);
     expect(h.submit).not.toHaveBeenCalled();
     expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ err: error, ctx: expect.objectContaining({ jobId: plan.jobId, phase: "read" }) }), expect.any(String));
   });
 
-  it.each([429, 500, 503])("defers HTTP%s submission refusal with the same durable identity", async (status) => {
-    h.read.mockResolvedValue(null); h.submit.mockRejectedValue(new UploadHttpError(status));
-    await expect(advanceMiniToolPlanJob(plan)).rejects.toBeInstanceOf(StillRunning);
-    expect(h.submit).toHaveBeenCalledTimes(1);
-    expect(h.submit.mock.calls[0]?.[2]).toEqual(plan);
-  });
-
-  it.each([new TypeError("fetch failed"), new HttpRetryError("unreachable", 3, new TypeError("fetch failed")), new DOMException("read timed out", "TimeoutError"), new DOMException("read aborted", "AbortError")])("defers a transient read $name without submitting", async (error) => {
-    h.read.mockRejectedValue(error);
-    await expect(advanceMiniToolPlanJob(plan)).rejects.toBeInstanceOf(StillRunning);
-    expect(h.submit).not.toHaveBeenCalled();
-  });
-
-  it.each([new UploadHttpError(400), new UploadHttpError(409), new SyntaxError("invalid JSON"), new EmptyBody("empty report"), new Error("invalid report identity")])("preserves a permanent submission failure $name", async (error) => {
+  it.each(failures)("fails the job as internal at once on a submission failure $name, sending it once", async (error) => {
     h.read.mockResolvedValue(null); h.submit.mockRejectedValue(error);
-    await expect(advanceMiniToolPlanJob(plan)).rejects.toBe(error);
-    expect(h.submit).toHaveBeenCalledTimes(1);
+    await expect(advanceMiniToolPlanJob(plan)).rejects.toBeInstanceOf(ContainerJobFailed);
+    expect(h.submit).toHaveBeenCalledExactlyOnceWith("https://ingest.test.invalid", "test-secret", plan, expect.anything());
+    expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ err: error, ctx: expect.objectContaining({ phase: "submit" }) }), expect.any(String));
   });
 
-  it.each([new UploadHttpError(400), new UploadHttpError(401), new UploadHttpError(403), new UploadHttpError(409), new SyntaxError("invalid JSON"), miniToolPlanJobRequestSchema.safeParse(null).error!, new EmptyBody("empty report"), new BodyTooLarge(100), new Error("invalid report identity")])("preserves a contract or permanent failure $name", async (error) => {
-    h.read.mockRejectedValue(error);
-    await expect(advanceMiniToolPlanJob(plan)).rejects.toBe(error);
-    expect(h.submit).not.toHaveBeenCalled();
-  });
-
-  it("expires a failed final read instead of scheduling beyond the reporting boundary", async () => {
-    h.now = GRACE_END; h.read.mockRejectedValue(new TypeError("fetch failed"));
-    await expect(advanceMiniToolPlanJob(plan)).rejects.toBeInstanceOf(DeadlinePassed);
-    expect(h.submit).not.toHaveBeenCalled();
+  it.each([GRACE_END - 1, GRACE_END])("fails a read that fails at the reporting boundary %s as internal", async (now) => {
+    h.now = now; h.read.mockRejectedValue(new TypeError("fetch failed"));
+    await expect(advanceMiniToolPlanJob(plan)).rejects.toBeInstanceOf(ContainerJobFailed);
   });
 
   it.each([null, { schemaVersion: 2, state: "running" }])("checks the reporting boundary again after a pending read", async (answer) => {
@@ -223,29 +213,6 @@ describe("frozen planned job advancement", () => {
     await expect(advanceMiniToolPlanJob(plan)).rejects.toBeInstanceOf(DeadlinePassed);
     expect(h.read).toHaveBeenCalledTimes(1);
     expect(h.submit).not.toHaveBeenCalled();
-  });
-
-  it("expires a transient read error observed across the reporting boundary", async () => {
-    h.now = GRACE_END - 1;
-    h.read.mockImplementation(async () => { h.now = GRACE_END; throw new TypeError("fetch failed"); });
-    await expect(advanceMiniToolPlanJob(plan)).rejects.toBeInstanceOf(DeadlinePassed);
-    expect(h.submit).not.toHaveBeenCalled();
-  });
-
-  it("retains the diagnostic from an ordinary read timeout observed at the reporting boundary", async () => {
-    const error = new Error("transport timeout"); h.now = GRACE_END - 1;
-    h.read.mockImplementation(async () => { h.now = GRACE_END; throw error; });
-    await expect(advanceMiniToolPlanJob(plan)).rejects.toBeInstanceOf(DeadlinePassed);
-    expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ err: error }), expect.any(String));
-    expect(h.submit).not.toHaveBeenCalled();
-  });
-
-  it.each([new Error("transport timeout"), new TypeError("reply lost"), new UploadHttpError(429), new UploadHttpError(503), new HttpRetryError("reply lost", 3, new TypeError("fetch failed"))])("uses the original computation deadline for a failed submission $name", async (error) => {
-    h.now = DEADLINE - 1; h.read.mockResolvedValue(null);
-    h.submit.mockImplementation(async () => { h.now = DEADLINE; throw error; });
-    await expect(advanceMiniToolPlanJob(plan)).rejects.toBeInstanceOf(DeadlinePassed);
-    expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ err: error }), expect.any(String));
-    expect(h.submit).toHaveBeenCalledTimes(1);
   });
 
   it("preserves an elapsed submission deadline instead of returning StillRunning", async () => {
@@ -258,7 +225,7 @@ describe("frozen planned job advancement", () => {
     await fc.assert(fc.asyncProperty(fc.integer({ min: 1, max: 8 }), async (repeats) => {
       h.read.mockReset(); h.submit.mockReset();
       h.read.mockResolvedValueOnce(null).mockResolvedValue({ schemaVersion: 2, state: "running" });
-      h.submit.mockRejectedValueOnce(new TypeError("response lost after accept"));
+      h.submit.mockResolvedValueOnce({ schemaVersion: 2, state: "starting" });
       const before = structuredClone(plan);
       for (let i = 0; i < repeats; i++) await expect(advanceMiniToolPlanJob(plan)).rejects.toBeInstanceOf(StillRunning);
       h.read.mockResolvedValueOnce(done);
@@ -266,21 +233,6 @@ describe("frozen planned job advancement", () => {
       expect(h.read).toHaveBeenCalledTimes(repeats + 1);
       expect(h.submit).toHaveBeenCalledTimes(1);
       expect(h.submit.mock.calls[0]?.[2]).toEqual(before);
-      expect(plan).toEqual(before);
-    }), { numRuns: 20 });
-  });
-
-  it("replays an ambiguous submission only with the same frozen request", async () => {
-    await fc.assert(fc.asyncProperty(fc.integer({ min: 1, max: 8 }), async (repeats) => {
-      h.read.mockReset(); h.submit.mockReset();
-      h.read.mockResolvedValue(null);
-      h.submit.mockRejectedValue(new HttpRetryError("reply lost", 3, new TypeError("fetch failed")));
-      const before = structuredClone(plan);
-      for (let i = 0; i < repeats; i++) await expect(advanceMiniToolPlanJob(plan)).rejects.toBeInstanceOf(StillRunning);
-      h.read.mockResolvedValueOnce(done);
-      expect(await advanceMiniToolPlanJob(plan)).toEqual(done);
-      expect(h.submit).toHaveBeenCalledTimes(repeats);
-      expect(h.submit.mock.calls.map((call) => call[2])).toEqual(Array.from({ length: repeats }, () => before));
       expect(plan).toEqual(before);
     }), { numRuns: 20 });
   });

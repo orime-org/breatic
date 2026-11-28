@@ -1,13 +1,14 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { env, getMiniToolsConfig, logger, reportGraceMs } from "@breatic/core";
+import { env, getWorkerConfig, logger, reportGraceMs } from "@breatic/core";
 import {
-  assertBeforeDeadline, DEFAULT_TIMEOUT_MS, untilDeadline,
+  assertBeforeDeadline, DeadlinePassed, DEFAULT_TIMEOUT_MS, untilDeadline,
   miniToolPlanJobRequestSchema, readMiniToolPlanJob, submitMiniToolPlanJob,
-  EmptyBody, HttpRetryError, UploadHttpError,
   type MiniToolPlanJobReport, type MiniToolPlanJobRequest,
 } from "@breatic/shared";
+import { ContainerJobFailed } from "@worker/handlers/container/run-container-job.js";
+import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 
 /** A terminal report retains the successful indexed subset even when computation failed. */
@@ -18,8 +19,19 @@ export interface Unopened { unopened: true }
 export const UNOPENED: Unopened = Object.freeze({ unopened: true });
 
 /**
- * The end of a planned job's reporting window: two polls past its deadline, the last instant a job ingest still holds can
- * be read; a job it does not hold by then was never submitted.
+ * Who a planned job's completion message wakes, and how long ingest keeps it.
+ * @param queue - The waiting job's queue: `tasks` for a run or an analysis.
+ * @param jobId - The waiting job's id: the run's or analysis's task id.
+ * @returns The request's waiter and retention.
+ * @throws {never} Never.
+ */
+export function planCompletion(queue: string, jobId: string): Pick<MiniToolPlanJobRequest, "waiter" | "retentionMs"> {
+  return { waiter: { queue, jobId }, retentionMs: getWorkerConfig().completion_retention_ms };
+}
+
+/**
+ * The end of a planned job's reporting window: its deadline plus `report_grace_ms`, the last instant a job ingest still
+ * holds can be read; a job it does not hold by then was never submitted.
  * @param deadlineAt - The job's deadline.
  * @returns The window's end, in epoch ms.
  * @throws {never} Never.
@@ -43,43 +55,28 @@ export function planReadUntil(deadlineAt: number, now: number = Date.now()): num
 }
 
 /**
- * Distinguish a transport interruption from a completed malformed or refused answer.
- * @param error - The original shared client's exception.
- * @returns Whether another pickup may read the same durable job again.
- * @throws {never} This classification performs no IO.
- */
-function isTransientPlanTransport(error: unknown): boolean {
-  if (error instanceof UploadHttpError) return error.status === 429 || (error.status >= 500 && error.status <= 599);
-  if (error instanceof EmptyBody) return false;
-  return error instanceof TypeError || error instanceof HttpRetryError ||
-    (error instanceof DOMException && (error.name === "AbortError" || error.name === "TimeoutError"));
-}
-
-/**
- * Preserve the original diagnostic before enforcing this call's unchanged budget.
+ * Log a read or submission that still failed after the transport's three sends, or was refused, and fail the job.
  * @param error - The original transport or contract failure.
  * @param request - The persisted identity used by that call.
  * @param phase - Whether this was a read or a new submission.
- * @param expiresAt - The reporting boundary for reads, original deadline for submissions.
- * @param poll - The configured delay before the next pickup.
- * @throws {DeadlinePassed} When this call's original budget has elapsed.
- * @throws {StillRunning} When a transport interruption can be retried within that budget.
- * @throws {Error} When a permanent response, contract or program failure must reach the caller.
+ * @throws {DeadlinePassed} When the call was cut at the job's deadline.
+ * @throws {ContainerJobFailed} Otherwise, as an internal failure the task settles at once.
  */
-function rethrowPlanFailure(error: unknown, request: MiniToolPlanJobRequest, phase: "read" | "submit", expiresAt: number, poll: number): never {
+function failPlanCall(error: unknown, request: MiniToolPlanJobRequest, phase: "read" | "submit"): never {
   logger.error({ err: error, ctx: { jobId: request.jobId, containerClass: request.containerClass, phase } }, "mini_tool_plan_request_failed");
-  assertBeforeDeadline(expiresAt);
-  if (!isTransientPlanTransport(error)) throw error;
-  throw new StillRunning(Date.now() + poll);
+  // A call cut at the job's own deadline is the job running out of time.
+  if (error instanceof DeadlinePassed) throw error;
+  throw new ContainerJobFailed("internal");
 }
 
 /**
  * Advance one already persisted media job without changing its original identity.
  * @param request - The complete request frozen together with its expense before external IO.
  * @returns The validated terminal report, including actual usage and any failed output subset.
- * @throws {StillRunning} When the original job is pending or its transport is temporarily unavailable.
+ * @throws {StillRunning} When the original job is still running, until its final check.
  * @throws {DeadlinePassed} When no new submission or further wait fits its original budget.
- * @throws {Error} When the request, permanent response or report contract is invalid.
+ * @throws {ContainerJobFailed} When a read or submission failed after the transport's three sends or was refused.
+ * @throws {Error} When the request is invalid.
  */
 export async function advanceMiniToolPlanJob(request: MiniToolPlanJobRequest): Promise<EndedMiniToolPlanJob>;
 /**
@@ -87,9 +84,10 @@ export async function advanceMiniToolPlanJob(request: MiniToolPlanJobRequest): P
  * @param request - The complete request frozen together with its expense before external IO.
  * @param open - Whether a job ingest holds no record of may be submitted now.
  * @returns The validated terminal report, or `UNOPENED` when the job is not at ingest and may not be submitted.
- * @throws {StillRunning} When the original job is pending or its transport is temporarily unavailable.
+ * @throws {StillRunning} When the original job is still running, until its final check.
  * @throws {DeadlinePassed} When no new submission or further wait fits its original budget.
- * @throws {Error} When the request, permanent response or report contract is invalid.
+ * @throws {ContainerJobFailed} When a read or submission failed after the transport's three sends or was refused.
+ * @throws {Error} When the request is invalid.
  */
 export async function advanceMiniToolPlanJob(request: MiniToolPlanJobRequest, open: boolean): Promise<EndedMiniToolPlanJob | Unopened>;
 /**
@@ -97,19 +95,19 @@ export async function advanceMiniToolPlanJob(request: MiniToolPlanJobRequest, op
  * @param request - The complete request frozen together with its expense before external IO.
  * @param open - Whether a job ingest holds no record of may be submitted now.
  * @returns The validated terminal report, or `UNOPENED`.
- * @throws {StillRunning} When the original job is pending or its transport is temporarily unavailable.
+ * @throws {StillRunning} When the original job is still running, until its final check.
  * @throws {DeadlinePassed} When no new submission or further wait fits its original budget.
- * @throws {Error} When the request, permanent response or report contract is invalid.
+ * @throws {ContainerJobFailed} When a read or submission failed after the transport's three sends or was refused.
+ * @throws {Error} When the request is invalid.
  */
 export async function advanceMiniToolPlanJob(request: MiniToolPlanJobRequest, open = true): Promise<EndedMiniToolPlanJob | Unopened> {
   const job = miniToolPlanJobRequestSchema.parse(request);
-  const poll = getMiniToolsConfig().poll_interval_ms;
   const reportingEnd = planReportingEnd(job.deadlineAt);
   let report: MiniToolPlanJobReport | null;
   try {
     report = await readMiniToolPlanJob(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, job, untilDeadline(planReadUntil(job.deadlineAt)));
   } catch (error) {
-    rethrowPlanFailure(error, job, "read", reportingEnd, poll);
+    failPlanCall(error, job, "read");
   }
   if (report === null) {
     if (!open) return UNOPENED;
@@ -119,10 +117,12 @@ export async function advanceMiniToolPlanJob(request: MiniToolPlanJobRequest, op
     try {
       report = await submitMiniToolPlanJob(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, job, submissionBound);
     } catch (error) {
-      rethrowPlanFailure(error, job, "submit", job.deadlineAt, poll);
+      failPlanCall(error, job, "submit");
     }
   }
   if (report.state === "done" || report.state === "failed") return report;
+  // The job's completion message promotes this pickup; without one it comes back at the final check, then rechecks
+  // until the reporting window ends.
   assertBeforeDeadline(reportingEnd);
-  throw new StillRunning(Date.now() + poll);
+  throw new StillRunning(resumeAtFor(reportingEnd, Date.now()));
 }

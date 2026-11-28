@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { DelayedError, type Job } from "bullmq";
-import { AppError, budgetDeadlineFrom, getMiniToolsConfig, getStreamRedis, getWorkerConfig, logger } from "@breatic/core";
+import { AppError, budgetDeadlineFrom, getStreamRedis, getWorkerConfig, logger } from "@breatic/core";
 import { failureOutcome, miniToolExecutionService, type AcceptedMiniToolExecution,
   type MiniToolExecutionCompletion, type MiniToolExecutionJob } from "@breatic/domain";
 import { DeadlinePassed } from "@breatic/shared";
 import { isTerminalAttempt, verifyJobLockOwnership } from "@worker/handlers/dispatch.js";
 import { finishMiniToolExecutionAndNotify } from "@worker/handlers/mini-tool/execution-completion.js";
 import { planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
+import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { firstFailure, registerReportedOutputs, runMiniToolVideoTool } from "@worker/handlers/mini-tool/run-video-tool.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
 import { settlesNow } from "@worker/handlers/understand-failure.js";
@@ -86,7 +87,8 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
         const first = firstFailure(pickup);
         if (first !== undefined) failure = first.error;
         else if (pickup.waiting || execution.outputs.some((output) => !pickup.results.has(output.outputIndex))) {
-          throw new StillRunning(Date.now() + getMiniToolsConfig().poll_interval_ms);
+          // A sub-job's completion message promotes the run; without one it comes back at the final check.
+          throw new StillRunning(resumeAtFor(planReportingEnd(deadlineAt), Date.now()));
         }
       } catch (thrown) {
         // A step still running once the reporting window has closed is never read again: the run ends expired.

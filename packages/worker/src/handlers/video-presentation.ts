@@ -6,27 +6,61 @@
  *
  * One durable job per presentation jobId, after `advance-plan-job.ts`: each pickup reads the DO once through `prepare`
  * (D comes only from its capability), settles the attempts the DO knows from their `/jobs` reports, and submits only the
- * next allowed stage or attempt, throwing StillRunning while work is in flight. Sub-jobs run on the frozen standard-4
+ * next allowed stage or attempt; while work is in flight it sleeps to the final check, and a sub-job's completion message
+ * promotes it earlier. Sub-jobs run on the frozen standard-4
  * class under §5.4 ids, their output key from the shared key function; each attempt's measured usage is recorded once
  * as a platform expense keyed by its full job id, then marked with `report_chunk Rec`. The DO assembles and publishes
  * the bundle; the worker only forwards the job DO's measured output receipts and syncs the presentation pins from each answer. At D the job fails `expired`.
  * Once the candidate failed, was archived or passed D, a pickup only reads its attempts' job reports and records the usage
- * of each that ended (§7.1.1 Exp); it submits nothing more.
+ * of each that ended (§7.1.1 Exp); it submits nothing more. A call to ingest that fails after the transport's three sends,
+ * or is refused, ends the job for good (inner#2072 design 4.14); its settle pickup logs it and ends.
  */
 
-import { DelayedError, type Job, type Queue } from 'bullmq';
+import { DelayedError, UnrecoverableError, type Job, type Queue } from 'bullmq';
 import { defaultJobOpts, env, getMiniToolsConfig, getNodeTaskConfig, getRedis, getStorageAdapter, logger, publishVideoPresentationChanged } from '@breatic/core';
-import { assetRepo, containerCostUsd, createUsageRecorder, syncPresentationPins, type VideoPresentationJob } from '@breatic/domain';
+import { assetRepo, containerCostUsd, createUsageRecorder, syncPresentationPins, VIDEO_PRESENTATION_QUEUE, type VideoPresentationJob } from '@breatic/domain';
 import {
   prepareVideoPresentationAtIngest, readMiniToolPlanJob, readMiniToolPlanJobById, stepVideoPresentationAtIngest, untilDeadline, videoPresentationAtIngest,
   videoPresentationWorkKeyFor, type MiniToolPlanJobReport, type MiniToolPlanJobRequest, type VideoPresentationChunkReport,
   type StudioAssetEntity, type VideoPresentationChunkUnit, type VideoPresentationPrepareAnswer, type VideoPresentationPricing,
 } from '@breatic/shared';
 import { videoContainerJobId } from '@breatic/shared/mini-tools';
-import { advanceMiniToolPlanJob, planReadUntil } from '@worker/handlers/mini-tool/advance-plan-job.js';
+import { advanceMiniToolPlanJob, planCompletion, planReadUntil, planReportingEnd } from '@worker/handlers/mini-tool/advance-plan-job.js';
+import { resumeAtFor } from '@worker/handlers/final-check.js';
 import { StillRunning } from '@worker/handlers/still-running.js';
 import { gridCountOf, presentationRecipeOf, PresentationFactsUnavailable } from '@worker/handlers/frozen-plan-facts.js';
 import { chunkInputId } from '@worker/handlers/video-presentation-recipes.js';
+
+/** A call to ingest that failed after the transport's three sends, or was refused: the job ends for good. */
+class IngestCallFailed extends Error {
+  /**
+   * The failed call.
+   * @param cause - What the call threw.
+   */
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.name = 'IngestCallFailed';
+  }
+}
+
+/**
+ * Run one call to ingest, marking how it failed.
+ * @param call - The call.
+ * @returns Its answer.
+ * @throws {StillRunning} When the call is a sub-job still running.
+ * @throws {IngestCallFailed} When the call failed.
+ */
+async function atIngest<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    if (error instanceof StillRunning) throw error;
+    throw new IngestCallFailed(error);
+  }
+}
+
+/** What settling a unit found: a report the DO accepted, one it refused, an attempt still running. */
+interface Settled { progressed: boolean; refused: boolean; inFlight: boolean }
 
 /** Everything one pickup acts with. */
 interface Pickup {
@@ -136,6 +170,7 @@ function requestFor(pickup: Pickup, unit: VideoPresentationChunkUnit, jobId: str
   const { recipe, inputs, contentType } = presentationRecipeOf(answer, unit, identity.storageKey);
   const request = {
     schemaVersion: 2 as const, jobId, containerClass: frozen.pricing.standard4.containerClass, deadlineAt: capability.deadlineAt, limits: getMiniToolsConfig().plan_limits,
+    ...planCompletion(VIDEO_PRESENTATION_QUEUE, identity.jobId),
     inputs: [...inputs, ...chunks.map((key, chunk) => ({ inputId: chunkInputId(chunk), storageKey: key! }))],
   };
   // A grid count declares no output and writes no object; its job report carries the count (§7.17 grid_count).
@@ -181,10 +216,10 @@ async function recordUsage(frozen: Pickup['frozen'], operationKey: string, usage
  * @param unit - The unit.
  * @param report - The report.
  * @returns Whether the DO accepted it.
- * @throws {Error} When ingest refuses.
+ * @throws {IngestCallFailed} When the call failed.
  */
 function reportUnit(pickup: Pickup, unit: VideoPresentationChunkUnit, report: VideoPresentationChunkReport): Promise<boolean> {
-  return stepVideoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { action: 'report_chunk', ...pickup.capability, unit, report });
+  return atIngest(() => stepVideoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { action: 'report_chunk', ...pickup.capability, unit, report }));
 }
 
 /**
@@ -192,10 +227,10 @@ function reportUnit(pickup: Pickup, unit: VideoPresentationChunkUnit, report: Vi
  * @param pickup - The pickup.
  * @param stage - The stage.
  * @returns Whether the DO accepted it.
- * @throws {Error} When ingest refuses.
+ * @throws {IngestCallFailed} When the call failed.
  */
 function advanceStage(pickup: Pickup, stage: Stage): Promise<boolean> {
-  return stepVideoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { action: 'advance_stage', ...pickup.capability, stage });
+  return atIngest(() => stepVideoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { action: 'advance_stage', ...pickup.capability, stage }));
 }
 
 /**
@@ -226,41 +261,45 @@ function doneFacts(unit: VideoPresentationChunkUnit, request: MiniToolPlanJobReq
  * @param pickup - The pickup.
  * @param unit - The unit.
  * @param state - The DO's unit state.
- * @returns Whether this pickup must come back for it.
- * @throws {Error} When ingest, the job report or usage persistence fails.
+ * @returns Whether the DO accepted or refused a report, and whether an attempt is still running.
+ * @throws {IngestCallFailed} When a call to ingest failed.
+ * @throws {Error} When usage persistence fails.
  */
-async function settleUnit(pickup: Pickup, unit: VideoPresentationChunkUnit, state: Unit): Promise<boolean> {
-  let again = false;
+async function settleUnit(pickup: Pickup, unit: VideoPresentationChunkUnit, state: Unit): Promise<Settled> {
+  const settled: Settled = { progressed: false, refused: false, inFlight: false };
+  /**
+   * Note what the DO answered a report.
+   * @param accepted - Whether it took it.
+   * @throws {never} Never.
+   */
+  const answered = (accepted: boolean): void => { if (accepted) settled.progressed = true; else settled.refused = true; };
   for (const attempt of state.attempts) {
     const latestPending = attempt.state === 'pending' && attempt.attempt === state.attempt && state.state === 'open';
     if (!latestPending && attempt.usageRecorded) continue;
     const request = requestFor(pickup, unit, attempt.jobId);
-    if (request === null) { again = true; continue; }
+    if (request === null) { settled.inFlight = true; continue; }
     let report: MiniToolPlanJobReport | null;
     if (latestPending) {
-      try { report = await advanceMiniToolPlanJob(request); } catch (error) {
+      try { report = await atIngest(() => advanceMiniToolPlanJob(request)); } catch (error) {
         if (!(error instanceof StillRunning)) throw error;
-        again = true;
+        settled.inFlight = true;
         continue;
       }
-      if (report.state === 'done') {
-        await reportUnit(pickup, unit, { kind: 'Done', attempt: attempt.attempt, usage: report.usage.wallMs, ...doneFacts(unit, request, report) });
-      } else {
-        await reportUnit(pickup, unit, { kind: 'Fail', attempt: attempt.attempt, code: report.reason, usage: report.usage?.wallMs ?? null });
-      }
-      again = true;
+      answered(report.state === 'done'
+        ? await reportUnit(pickup, unit, { kind: 'Done', attempt: attempt.attempt, usage: report.usage.wallMs, ...doneFacts(unit, request, report) })
+        : await reportUnit(pickup, unit, { kind: 'Fail', attempt: attempt.attempt, code: report.reason, usage: report.usage?.wallMs ?? null }));
     } else {
-      report = await readMiniToolPlanJob(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, request, untilDeadline(planReadUntil(pickup.capability.deadlineAt)));
+      report = await atIngest(() => readMiniToolPlanJob(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, request, untilDeadline(planReadUntil(pickup.capability.deadlineAt))));
     }
     const usage = report !== null && (report.state === 'done' || report.state === 'failed') ? report.usage : undefined;
     // An unfinished attempt holds the job (§7.1.1 `Rec`). An ended one with no usage had a container that never
     // started or vanished unmeasured; there is nothing to record and nothing to wait for.
-    if (usage === undefined) { again = true; continue; }
+    if (usage === undefined) { settled.inFlight = true; continue; }
     if (usage === null) continue;
     await recordUsage(pickup.frozen, attempt.jobId, usage, pickup.frozen.pricing.standard4);
-    await reportUnit(pickup, unit, { kind: 'Rec', attempt: attempt.attempt });
+    answered(await reportUnit(pickup, unit, { kind: 'Rec', attempt: attempt.attempt }));
   }
-  return again;
+  return settled;
 }
 
 /**
@@ -271,7 +310,8 @@ async function settleUnit(pickup: Pickup, unit: VideoPresentationChunkUnit, stat
  * @param frozen - Its frozen attribution and prices.
  * @param units - The DO's units.
  * @returns Whether an attempt is still running and the job must come back for it.
- * @throws {Error} When ingest, the job report or usage persistence fails.
+ * @throws {IngestCallFailed} When a call to ingest failed.
+ * @throws {Error} When usage persistence fails.
  */
 async function settleEnded(identity: Pickup['identity'], frozen: Pickup['frozen'], units: VideoPresentationPrepareAnswer['units']): Promise<boolean> {
   let again = false;
@@ -280,14 +320,15 @@ async function settleEnded(identity: Pickup['identity'], frozen: Pickup['frozen'
     if (unit === null) continue;
     for (const attempt of state.attempts) {
       if (attempt.usageRecorded) continue;
-      const report = await readMiniToolPlanJobById(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, frozen.pricing.standard4.containerClass, attempt.jobId);
+      const report = await atIngest(() => readMiniToolPlanJobById(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, frozen.pricing.standard4.containerClass, attempt.jobId));
       if (report === null) continue;
       if (report.state === 'starting' || report.state === 'running') { again = true; continue; }
-      if (report.usage === null) continue;
-      await recordUsage(frozen, attempt.jobId, report.usage, frozen.pricing.standard4);
-      await stepVideoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, {
-        action: 'record_chunk_usage', ...identity, unit, attempt: attempt.attempt, usage: report.usage.wallMs,
-      });
+      const usage = report.usage;
+      if (usage === null) continue;
+      await recordUsage(frozen, attempt.jobId, usage, frozen.pricing.standard4);
+      await atIngest(() => stepVideoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, {
+        action: 'record_chunk_usage', ...identity, unit, attempt: attempt.attempt, usage: usage.wallMs,
+      }));
     }
   }
   return again;
@@ -297,52 +338,68 @@ async function settleEnded(identity: Pickup['identity'], frozen: Pickup['frozen'
  * Open a unit's first attempt (Sub) and submit it.
  * @param pickup - The pickup.
  * @param unit - The unit.
- * @returns Nothing once submitted.
- * @throws {Error} When ingest or the job submission fails permanently.
+ * @returns Whether the DO opened it.
+ * @throws {IngestCallFailed} When a call to ingest failed.
  */
-async function dispatch(pickup: Pickup, unit: VideoPresentationChunkUnit): Promise<void> {
-  if (!await reportUnit(pickup, unit, { kind: 'Sub' })) return;
+async function dispatch(pickup: Pickup, unit: VideoPresentationChunkUnit): Promise<boolean> {
+  if (!await reportUnit(pickup, unit, { kind: 'Sub' })) return false;
   const request = requestFor(pickup, unit, attemptJobId(pickup.identity.jobId, unit, 1));
-  if (request === null) return;
-  try { await advanceMiniToolPlanJob(request); } catch (error) { if (!(error instanceof StillRunning)) throw error; }
+  if (request === null) return true;
+  try { await atIngest(() => advanceMiniToolPlanJob(request)); } catch (error) { if (!(error instanceof StillRunning)) throw error; }
+  return true;
 }
+
+/** What the next step left: sub-jobs to wait for, nothing more for the worker, or a step the DO refused. */
+type Step = 'wait' | 'end' | 'refused';
 
 /**
  * Take the next allowed step of the route (§7.1.1): from plan, advance to the route's first working stage and dispatch its
  * units; in a working stage, dispatch any unit not yet opened, and once every unit is done advance to the next stage and
  * dispatch its units, or to publish.
  * @param pickup - The pickup.
- * @returns Whether this pickup must come back.
- * @throws {Error} When ingest or a job submission fails.
+ * @returns What the step left.
+ * @throws {IngestCallFailed} When a call to ingest failed.
  */
-async function nextStep(pickup: Pickup): Promise<boolean> {
+async function nextStep(pickup: Pickup): Promise<Step> {
   const { answer, identity } = pickup;
   const plan = answer.plan;
   const stage = answer.preparation?.stage ?? null;
-  if (plan === null || stage === null || answer.work.kind === 'none') return false;
+  if (plan === null || stage === null || answer.work.kind === 'none') return 'end';
+  /**
+   * Dispatch units, each opened by the DO.
+   * @param units - The units.
+   * @returns Whether the DO opened every one.
+   * @throws {IngestCallFailed} When a call to ingest failed.
+   */
+  const dispatchAll = async (units: VideoPresentationChunkUnit[]): Promise<Step> => {
+    let opened = true;
+    for (const unit of units) if (!await dispatch(pickup, unit)) opened = false;
+    return opened ? 'wait' : 'refused';
+  };
   /**
    * Advance to the stage after the current one and dispatch its units.
-   * @returns Whether this pickup must come back.
-   * @throws {Error} When ingest or a job submission fails.
+   * @returns What the step left.
+   * @throws {IngestCallFailed} When a call to ingest failed.
    */
-  const advance = async (): Promise<boolean> => {
+  const advance = async (): Promise<Step> => {
     const next = plan.stages[plan.stages.indexOf(stage) + 1];
-    if (next === undefined) return false;
+    if (next === undefined) return 'end';
     if (!await advanceStage(pickup, next)) {
-      if (next === 'publish') logger.warn({ ctx: { ...identity, stage } }, 'video_presentation_publish_refused');
-      return next !== 'publish';
+      if (next !== 'publish') return 'refused';
+      logger.warn({ ctx: { ...identity, stage } }, 'video_presentation_publish_refused');
+      return 'end';
     }
-    for (const unit of stageUnits(next, answer.work)) await dispatch(pickup, unit);
-    return next !== 'publish';
+    // Publish accepted: the DO publishes the bundle and the job is over.
+    if (next === 'publish') return 'end';
+    return dispatchAll(stageUnits(next, answer.work));
   };
   if (stage === 'plan') return advance();
   const units = stageUnits(stage, answer.work);
-  if (units.length === 0) return false;
+  if (units.length === 0) return 'end';
   const missing = units.filter((unit) => answer.units[unitKey(identity.jobId, unit)] === undefined);
-  for (const unit of missing) await dispatch(pickup, unit);
-  if (missing.length > 0) return true;
+  if (missing.length > 0) return dispatchAll(missing);
   // Every unit exists and none is open (settleUnit came back for those): only a stage whose units are all done moves on.
-  if (units.some((unit) => answer.units[unitKey(identity.jobId, unit)]!.state !== 'done')) return false;
+  if (units.some((unit) => answer.units[unitKey(identity.jobId, unit)]!.state !== 'done')) return 'end';
   return advance();
 }
 
@@ -427,60 +484,93 @@ async function announceIfChanged(row: StudioAssetEntity, data: VideoPresentation
 }
 
 /**
- * One pickup of a staged presentation job. A pickup that goes back to wait tells the Projects showing the video when
- * what users see changed since they were last told; a pickup that ends the job leaves the telling to its caller.
+ * One pickup of a staged presentation job: it goes on while the DO accepts its reports and steps, and sleeps to the final
+ * check while sub-jobs run. A pickup that goes back to wait tells the Projects showing the video when what users see
+ * changed since they were last told; a pickup that ends the job leaves the telling to its caller.
  * @param data - The queued job identity; the deadline comes from the DO.
  * @returns The live source row once the job is over, or null when its source is gone.
  * @throws {StillRunning} While work is in flight or usage is unmeasured.
- * @throws {Error} When ingest, a job submission or usage persistence fails.
+ * @throws {IngestCallFailed} When a call to ingest failed.
+ * @throws {Error} When usage persistence fails.
  */
 export async function advanceVideoPresentation(data: VideoPresentationJob): Promise<StudioAssetEntity | null> {
   const row = await liveSource(data);
   if (row === null) return null;
   const identity = { storageKey: row.storageKey, sourceFingerprint: row.contentHash, jobId: data.jobId };
-  const answer = await prepareVideoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { action: 'prepare', ...identity });
-  // Candidate and selected pins follow what the DO answered, before anything this pickup sends (§7.15 single writer).
-  await syncPresentationPins(data.jobId, answer);
-  if (answer.frozen === null) return row;
-  const frozen = answer.frozen;
-  /**
-   * The wait that moves the job back to the delayed queue for one poll interval.
-   * @returns It.
-   * @throws {never} Never.
-   */
-  const resume = async (): Promise<StillRunning> => {
-    await announceIfChanged(row, data, answer);
-    return new StillRunning(Date.now() + getMiniToolsConfig().poll_interval_ms);
-  };
-  if (answer.capability === null) {
-    if (await settleEnded(identity, frozen, answer.units)) throw await resume();
-    return row;
+  // A step the DO refused is read again once; refused again, the job is stuck.
+  let reread = false;
+  // What the last round read and settled: an answer that has not changed since is not settled again.
+  let previous: { view: string; settled: Settled } | null = null;
+  for (;;) {
+    const answer = await atIngest(() => prepareVideoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { action: 'prepare', ...identity }));
+    // Candidate and selected pins follow what the DO answered, before anything this pickup sends (§7.15 single writer).
+    await syncPresentationPins(data.jobId, answer);
+    if (answer.frozen === null) return row;
+    const frozen = answer.frozen;
+    const deadlineAt = answer.capability?.deadlineAt ?? answer.deadlineAt;
+    /**
+     * The wait to the final check before the job's reporting window ends; a sub-job's completion message promotes it.
+     * @param at - The job's deadline.
+     * @returns It.
+     * @throws {never} Never.
+     */
+    const resume = async (at: number): Promise<StillRunning> => {
+      await announceIfChanged(row, data, answer);
+      return new StillRunning(resumeAtFor(planReportingEnd(at), Date.now()));
+    };
+    /**
+     * Settle an ended candidate's attempts, and wait for one still running until its reporting window ends.
+     * @returns The row once nothing is left to wait for.
+     * @throws {StillRunning} While an attempt runs inside its window.
+     */
+    const settleEndedJob = async (): Promise<StudioAssetEntity> => {
+      if (!await settleEnded(identity, frozen, answer.units)) return row;
+      if (deadlineAt === undefined || Date.now() >= planReportingEnd(deadlineAt)) {
+        logger.error({ ctx: { ...data, deadlineAt } }, 'video_presentation_attempt_unsettled');
+        return row;
+      }
+      throw await resume(deadlineAt);
+    };
+    if (answer.capability === null) return settleEndedJob();
+    const capability = { ...identity, deadlineAt: answer.capability.deadlineAt, token: answer.capability.token };
+    const pickup: Pickup = { identity, capability, answer, frozen };
+    const fact = answer.usageFact;
+    if (fact !== undefined && fact.jobId === data.jobId) {
+      await recordUsage(frozen, `video-presentation:${data.jobId}`, fact.usage, fact.pricing);
+      await atIngest(() => videoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { action: 'ack_usage', ...identity, deadlineAt: capability.deadlineAt }));
+    }
+    const current = answer.preparation?.jobId === data.jobId;
+    let ended = !current || answer.preparation?.failure !== null;
+    if (!ended && Date.now() >= capability.deadlineAt) {
+      await atIngest(() => videoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { action: 'fail', ...identity, deadlineAt: capability.deadlineAt, code: 'expired' }));
+      ended = true;
+    }
+    if (ended) return settleEndedJob();
+    const view = JSON.stringify([answer.preparation, answer.units]);
+    let settled: Settled = { progressed: false, refused: false, inFlight: false };
+    if (previous !== null && previous.view === view) {
+      // The DO took the last round's reports without changing what it holds: they settled nothing new.
+      settled = { ...previous.settled, progressed: false, refused: false };
+    } else {
+      for (const [key, state] of Object.entries(answer.units)) {
+        const unit = unitOf(data.jobId, key);
+        if (unit === null) continue;
+        const one = await settleUnit(pickup, unit, state);
+        settled.progressed ||= one.progressed; settled.refused ||= one.refused; settled.inFlight ||= one.inFlight;
+      }
+    }
+    previous = { view, settled };
+    // A report the DO took changed what it holds: read it again and go on in this pickup.
+    if (settled.progressed) continue;
+    if (settled.refused && !reread) { reread = true; continue; }
+    if (settled.inFlight) throw await resume(capability.deadlineAt);
+    const step = await nextStep(pickup);
+    if (step === 'end') return row;
+    if (step === 'wait') throw await resume(capability.deadlineAt);
+    if (!reread) { reread = true; continue; }
+    logger.warn({ ctx: { ...data, stage: answer.preparation?.stage ?? null } }, 'video_presentation_stalled');
+    throw await resume(capability.deadlineAt);
   }
-  const capability = { ...identity, deadlineAt: answer.capability.deadlineAt, token: answer.capability.token };
-  const pickup: Pickup = { identity, capability, answer, frozen };
-  const fact = answer.usageFact;
-  if (fact !== undefined && fact.jobId === data.jobId) {
-    await recordUsage(frozen, `video-presentation:${data.jobId}`, fact.usage, fact.pricing);
-    await videoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { action: 'ack_usage', ...identity, deadlineAt: capability.deadlineAt });
-  }
-  const current = answer.preparation?.jobId === data.jobId;
-  let ended = !current || answer.preparation?.failure !== null;
-  if (!ended && Date.now() >= capability.deadlineAt) {
-    await videoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { action: 'fail', ...identity, deadlineAt: capability.deadlineAt, code: 'expired' });
-    ended = true;
-  }
-  if (ended) {
-    if (await settleEnded(identity, frozen, answer.units)) throw await resume();
-    return row;
-  }
-  let again = false;
-  for (const [key, state] of Object.entries(answer.units)) {
-    const unit = unitOf(data.jobId, key);
-    if (unit !== null && await settleUnit(pickup, unit, state)) again = true;
-  }
-  if (!again) again = await nextStep(pickup);
-  if (again) throw await resume();
-  return row;
 }
 
 /**
@@ -490,6 +580,7 @@ export async function advanceVideoPresentation(data: VideoPresentationJob): Prom
  * @param token - The worker lock token.
  * @returns Nothing once the job is over.
  * @throws {DelayedError} When the job was moved back to wait.
+ * @throws {UnrecoverableError} When a call to ingest failed: the preparation ends for good.
  * @throws {Error} When infrastructure or usage persistence needs a queue retry.
  */
 export async function runVideoPresentation(job: Job<VideoPresentationJob>, token?: string): Promise<void> {
@@ -502,7 +593,10 @@ export async function runVideoPresentation(job: Job<VideoPresentationJob>, token
       throw new DelayedError();
     }
     logger.error({ err, ctx: job.data }, 'video_presentation_attempt_failed');
-    throw err;
+    if (!(err instanceof IngestCallFailed)) throw err;
+    // The settle pickup is the last one; the preparation itself ends for good, and its failed event abandons it.
+    if (job.id === `${job.data.jobId}-settle`) return;
+    throw new UnrecoverableError(err.message);
   }
   if (row !== null) await announceChanged(row, job.data);
 }
@@ -523,7 +617,12 @@ export async function settleExhaustedVideoPresentation(queue: Pick<Queue, 'getJo
   const data = job.data as VideoPresentationJob;
   const row = await liveSource(data);
   if (row === null) return;
-  await videoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { action: 'abandon', storageKey: row.storageKey, sourceFingerprint: row.contentHash, jobId: data.jobId });
+  try {
+    await videoPresentationAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, { action: 'abandon', storageKey: row.storageKey, sourceFingerprint: row.contentHash, jobId: data.jobId });
+  } catch (err) {
+    // The transport already sent it three times; the DO ends the job at its deadline.
+    logger.error({ err, ctx: data }, 'video_presentation_abandon_failed');
+  }
   await announceChanged(row, data);
   // One settle id per presentation job: a settle pickup that gives up adds the same id, which BullMQ keeps only once.
   await queue.add('prepare', data, { ...defaultJobOpts(), jobId: `${data.jobId}-settle` });

@@ -18,6 +18,7 @@ import {
   loadLocales,
   createWorker,
   createQueue,
+  MINI_TOOL_SETTLEMENT_QUEUE,
   createQueueEvents,
   defaultJobOpts,
   checkInfraReady,
@@ -149,7 +150,7 @@ import { runUsageLookup } from "@worker/handlers/usage-lookup.js";
 import { runVideoPresentation, settleExhaustedVideoPresentation } from "@worker/handlers/video-presentation.js";
 import { runUploadFinish } from "@worker/handlers/upload-finish.js";
 import { runMail } from "@worker/handlers/mail.js";
-import { startMiniToolSettlementWorker } from "@worker/handlers/mini-tool/settlement-worker.js";
+import { addMiniToolSettlement, startMiniToolSettlementWorker } from "@worker/handlers/mini-tool/settlement-worker.js";
 import { startMiniToolDeliveryRecovery } from "@worker/handlers/mini-tool/delivery-worker.js";
 import {
   COMMERCE_LOT_MIRROR_QUEUE,
@@ -521,7 +522,8 @@ export async function startWorker(): Promise<void> {
   // The ingest Worker's completion messages (inner#2072 design 4.2): one loop per
   // process, outside the queues. A message wakes the queue job its waiter
   // names, or registers an upload or a pulled link.
-  const wakeable: Record<string, ReturnType<typeof createQueue>> = { tasks: tasksQueue, [TIMELINE_QUEUE]: timelineQueue };
+  const wakeable: Record<string, ReturnType<typeof createQueue>> = { tasks: tasksQueue, [TIMELINE_QUEUE]: timelineQueue, [VIDEO_PRESENTATION_QUEUE]: videoPresentationQueue };
+  const settlementQueue = createQueue(MINI_TOOL_SETTLEMENT_QUEUE);
   const completionPull = startCompletionPullLoop({
     client: {
       pull: (request, signal) => pullCompletionsAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, request, signal),
@@ -530,6 +532,7 @@ export async function startWorker(): Promise<void> {
     route: (body) =>
       routeCompletion(body, {
         getJob: async (queue, jobId): Promise<WakeableJob | undefined> => wakeable[queue]?.getJob(jobId),
+        enqueueSettlement: (woken) => addMiniToolSettlement(settlementQueue, woken),
       }),
   });
 

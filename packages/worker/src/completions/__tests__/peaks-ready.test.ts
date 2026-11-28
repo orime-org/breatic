@@ -67,7 +67,7 @@ const PEAKS_READY = {
   status: "done",
 };
 
-const jobs = { getJob: vi.fn() };
+const jobs = { getJob: vi.fn(), enqueueSettlement: vi.fn() };
 
 beforeEach(() => {
   vi.clearAllMocks();

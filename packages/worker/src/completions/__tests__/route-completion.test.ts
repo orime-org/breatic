@@ -45,6 +45,9 @@ vi.mock("@breatic/domain", async () => ({
   settleMeasuredUpload: h.settleMeasuredUpload,
   INGEST_SIDE_EFFECT_EVENTS: {},
   urlIngestFailureLevel: () => "info",
+  // A mini_tool message to the tasks queue also wakes its run's settlement; these runs have none.
+  wakeMiniToolSettlement: async () => null,
+  VIDEO_PRESENTATION_QUEUE: "video-presentation",
 }));
 
 const { routeCompletion } = await import("@worker/completions/route-completion.js");
@@ -123,8 +126,8 @@ function job(state: string): FakeJob {
  * @param found - The job every lookup answers, or undefined for none.
  * @returns The lookup.
  */
-function queues(found: FakeJob | undefined): { getJob: Mock } {
-  return { getJob: vi.fn(async () => found) };
+function queues(found: FakeJob | undefined): { getJob: Mock; enqueueSettlement: Mock } {
+  return { getJob: vi.fn(async () => found), enqueueSettlement: vi.fn() };
 }
 
 beforeEach(() => {
@@ -188,7 +191,7 @@ describe("a wake message", () => {
   });
 
   it("does not acknowledge when Redis cannot be read, and logs it", async () => {
-    const q = { getJob: vi.fn(async () => { throw new Error("ECONNREFUSED"); }) };
+    const q = { getJob: vi.fn(async () => { throw new Error("ECONNREFUSED"); }), enqueueSettlement: vi.fn() };
 
     const decision = await routeCompletion(MINI_TOOL, q);
 
