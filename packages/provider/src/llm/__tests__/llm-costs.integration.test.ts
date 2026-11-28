@@ -125,6 +125,27 @@ describe("servedBy: the upstream a finished call names", () => {
   });
 });
 
+describe("backendOf: the backend a gateway handed a finished call to (inner#2217)", () => {
+  it("answers the backend OpenRouter names on a call it served", async () => {
+    const provider = llmProvider(fakes, { OPENROUTER_API_KEY: "or" });
+    const prepared = provider.llm.prepare("deepseek/deepseek-v4-pro", { thinking: false, cache: false });
+    const result = await generateText({ model: prepared.model, prompt: "hi", ...prepared.options });
+    expect(result.providerMetadata?.breatic?.upstream).toBe("openrouter");
+    expect(provider.llm.backendOf(result)).toBe(CHAT_REPLY.provider);
+  });
+
+  it.each([
+    ["no metadata", undefined],
+    ["an OpenRouter call naming no backend", { breatic: { upstream: "openrouter" }, openrouter: {} }],
+    ["a backend that is not a name", { breatic: { upstream: "openrouter" }, openrouter: { provider: 7 } }],
+    ["an empty backend name", { breatic: { upstream: "openrouter" }, openrouter: { provider: "" } }],
+    ["a direct upstream, which hands a call to no one else", { breatic: { upstream: "deepseek" }, openrouter: { provider: "Nebius" } }],
+    ["an upstream the configuration does not declare", { breatic: { upstream: "elsewhere" }, openrouter: { provider: "Nebius" } }],
+  ])("answers nothing for %s", (_name, providerMetadata) => {
+    expect(llmProvider(fakes, {}).llm.backendOf({ providerMetadata })).toBeUndefined();
+  });
+});
+
 describe("a direct finish that reports no token usage (critical path)", () => {
   const { usage: _usage, ...WHOLE_WITHOUT_USAGE } = CHAT_REPLY;
   /** A streamed DeepSeek answer that closes after its finish_reason chunk, before the usage chunk. */
