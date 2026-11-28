@@ -168,7 +168,7 @@ describe("video focus crop admission (design §5.5 受理, 计划形状, 配置;
 
   it("FI11 the crop quotes 0 and freezes chargeTo platform", async () => {
     const f = await seed();
-    expect(await quoteMiniToolExecution(f.body as unknown as MiniToolPlannedRequest, f.userId)).toEqual({ credits: 0 });
+    expect(await quoteMiniToolExecution(f.body as unknown as MiniToolPlannedRequest, f.userId)).toEqual({ credits: 0, ownKey: false });
     await acceptMiniToolExecution(f.body as unknown as MiniToolPlannedRequest, f.userId, recorder(), NO_HOLD);
     expect((await readTask(f.body.run_id))!.params.miniToolExecution).toMatchObject({ credits: 0, chargeTo: "platform" });
   });

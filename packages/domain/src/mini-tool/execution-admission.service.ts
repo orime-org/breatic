@@ -1,20 +1,26 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { randomInt } from "node:crypto";
 import { z } from "zod";
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, db, env, getMiniToolsConfig, getNodeTaskConfig, projectAuthService, type MiniToolsConfig, type DbTx } from "@breatic/core";
 import {
-  TaskStatus, ceilToCreditCent, decodePrerollFrames, t,
+  TaskStatus, ceilToCreditCent, decodePrerollFrames, extractPromptText, t,
   type MiniToolPlanTarget, type TaskEntity, type TaskStatusType, type VideoPresentationVersion,
 } from "@breatic/shared";
 import {
-  batchVideoRunOutputs, canonicalMiniToolValue, miniToolChargeTo, miniToolTaskType, miniToolPlannedRequestSchema, estimateVideoJobSeconds,
-  hashMiniToolValue, planVideoEncodeChunks, plannedStageJobs, planVideoFrames, planVideoSplit, type FramesExecutionLayout,
-  type MiniToolPlannedRequest, type MiniToolPresentationRef, type MiniToolSourceBinding,
-  type MiniToolStageJobs, type VideoDecodeKey, type VideoEncodeKey, type VideoEncoderRates, type VideoJobWork,
+  batchVideoRunOutputs, canonicalMiniToolValue, estimateAudioEncodeSeconds, miniToolById, miniToolChargeTo, miniToolTaskType, miniToolPlannedRequestSchema, estimateVideoJobSeconds,
+  hashMiniToolValue, planModelWindows, planVideoEncodeChunks, plannedStageJobs, planVideoFrames, planVideoSplit, videoExpandLayout, type FrameWindow, type FramesExecutionLayout,
+  type ModelGrid, type ModelWindow, type MiniToolPlannedRequest, type MiniToolPresentationRef, type MiniToolSourceBinding,
+  type MiniToolStageJobs, type VideoDecodeKey, type VideoEncodeChunk, type VideoEncodeKey, type VideoEncoderRates, type VideoExpandLayout, type VideoJobWork,
 } from "@breatic/shared/mini-tools";
 import { resolveSource, toolSourceObjects } from "@domain/mini-tool/analysis.service.js";
 import { selectedToolInput } from "@domain/mini-tool/selected-tool-input.js";
+import { prepareVideoRemoveBackground, type PreparedVideoRemoveBackground } from "@domain/mini-tool/remove-background-preparation.service.js";
+import { eraseTracking, expandBox, type EraseTracking, type ExpandBox } from "@domain/mini-tool/erase-expand-admission.js";
+import { assertOpaqueSource, eraseModelLimits, eraseRangeGrid } from "@domain/mini-tool/tracking-range.js";
+import { admitModelCall, miniToolRunRoute, type MiniToolModelRoute } from "@domain/mini-tool/model-call-admission.js";
+import { resolveKeys, type ResolvedKeys } from "@domain/provider/provider-keys.js";
 import { videoEncoderRates } from "@domain/asset/video-encoder-rates.js";
 import { containerCostUsd } from "@domain/credit/container-cost.js";
 import { creditsForUsd } from "@domain/credit/usage-cost.js";
@@ -34,6 +40,10 @@ interface ExecutionPlan {
 }
 /** A frozen standard-4 container policy: class, precheck floor, size, prices and output limits. */
 export type MiniToolContainerPolicy = { containerClass: "MiniToolContainerStd4"; precheckSeconds: number; size: MiniToolsConfig["classes"][string]; prices: MiniToolsConfig["prices"]; limits: MiniToolsConfig["plan_limits"] };
+/** The model input a removal sends: prepared from the source by this run's preparation `<taskId>:prep:0`. */
+export type PreparedModelInputRef = { kind: "prepared"; inputId: "source"; job: string };
+/** The standard-4 policy every model tool's container steps run on, with the encoder start, encode parameters and chunk retries. */
+export type MiniToolRunContainer = MiniToolContainerPolicy & { startSeconds: number; encode: { crf: number; preset: MiniToolPlanTarget["preset"] }; chunkRetries: number };
 /**
  * What every planned video execution freezes about its tool input (§7.11): the ref and the selected version, whose display
  * grid, tool source and source keyframe statistics the runner reads.
@@ -43,26 +53,49 @@ type FrozenToolInput = {
   presentations: Record<"source", VideoPresentationVersion>;
   versionIds: Record<"source", string>;
 };
-/** The original server-owned execution stored under tasks.params.miniToolExecution. */
-export type AcceptedMiniToolExecution = ExecutionPlan & FrozenToolInput & {
-  tool: "video.extract-frames" | "video.split" | "video.focus-crop"; layout: FramesExecutionLayout;
-  /** The container jobs each stage sends, counted from `layout` at admission (§97 D12-1); absent on plans admitted before. */
-  stageJobs?: MiniToolStageJobs[];
-  /** The standard-4 policy and the encoder start seconds every job of the layout pays, frozen at admission. */
-  container: MiniToolContainerPolicy & { startSeconds: number; encode: { crf: number; preset: MiniToolPlanTarget["preset"] }; chunkRetries: number };
-  /** Each output's planned work in seconds without job start, frozen at admission. */
-  outputSeconds: number[];
-};
+/**
+ * The original server-owned execution stored under tasks.params.miniToolExecution. A model tool freezes the route its
+ * model calls take (inner#2048 execution design §12.4): the payer's while the payer's key pays, the measured upstream
+ * otherwise; its `credits` are only what we pay.
+ */
+export type AcceptedMiniToolExecution = ExecutionPlan & FrozenToolInput & (
+  | { tool: "video.extract-frames" | "video.split" | "video.focus-crop"; layout: FramesExecutionLayout;
+    /** The container jobs each stage sends, counted from `layout` at admission (§97 D12-1); absent on plans admitted before. */
+    stageJobs?: MiniToolStageJobs[];
+    /** The standard-4 policy and the encoder start seconds every job of the layout pays, frozen at admission. */
+    container: MiniToolRunContainer;
+    /** Each output's planned work in seconds without job start, frozen at admission. */
+    outputSeconds: number[] }
+  | { tool: "video.remove-bg"; route: MiniToolModelRoute;
+    body: Omit<PreparedVideoRemoveBackground["params"], "video"> & { video: PreparedModelInputRef };
+    /** The standard-4 model-input preparation (§5.3): its policy, presentation-frame chunk windows and encode parameters. */
+    preparation: MiniToolContainerPolicy & { chunks: FrameWindow[]; chunkRetries: number; encode: { crf: number; preset: MiniToolPlanTarget["preset"] } };
+    stageJobs: MiniToolStageJobs[] }
+  | { tool: "video.erase"; route: MiniToolModelRoute;
+    /** The tracking analysis the run reads and its RLE (execution design §10.4 request row). */
+    tracking: EraseTracking;
+    /** The range's presentation frames and the model grid over them (§10.4 model grid row). */
+    range: FrameWindow; grid: ModelGrid;
+    asyncRejection: { path: string; equals: unknown }; matte: { dilate: number; feather: number };
+    /** The composite chunks over the whole presentation (§10.4 steps row). */
+    composite: FrameWindow[]; stageJobs: MiniToolStageJobs[]; container: MiniToolRunContainer }
+  | ({ tool: "video.expand"; route: MiniToolModelRoute;
+    /** The even target layout (§10.5 geometry row), the resolved prompt, the frozen seed and the windows on the presentation. */
+    layout: VideoExpandLayout; prompt: string; seed: number; windows: ModelWindow[]; modelFps: number;
+    composite: FrameWindow[]; stageJobs: MiniToolStageJobs[]; container: MiniToolRunContainer } & ExpandBox)
+);
 /** The plan facts every tool shares, before its tool-specific fields. */
 type ExecutionCommon = Omit<ExecutionPlan, "binding" | "sourceKey" | "model" | "credits" | "requestFingerprint" | "planFingerprint" | "chargeTo">;
 /** The complete executable projection hashed before its two identity fields are attached. */
-type ExecutionProjection = Omit<AcceptedMiniToolExecution, "requestFingerprint" | "planFingerprint">;
+type ExecutionProjection = AcceptedMiniToolExecution extends infer T ? T extends unknown ? Omit<T, "requestFingerprint" | "planFingerprint"> : never : never;
+/** A prepared plan and the account key row its model calls go out on, null on our keys (inner#2048 §12.4). */
+interface PreparedExecution { plan: ExecutionProjection; keyId: string | null }
 /** The narrow admission response, without prescribing terminal public result projection. */
 export interface MiniToolExecutionAdmission { taskId: string; status: TaskStatusType }
 /** The immutable task namespace, separate from analysis and worker-only steps. */
 export interface MiniToolExecutionTaskParams extends Record<string, unknown> { miniToolExecution: AcceptedMiniToolExecution }
 const replayIdentitySchema = z.object({
-  schemaVersion: z.literal(1), tool: z.enum(["video.extract-frames", "video.split", "video.focus-crop"]),
+  schemaVersion: z.literal(1), tool: z.enum(["video.remove-bg", "video.extract-frames", "video.split", "video.focus-crop", "video.erase", "video.expand"]),
   taskId: z.uuid(), projectId: z.uuid(), spaceId: z.uuid(), requestFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
 });
 const statusSchema = z.enum(TaskStatus);
@@ -247,16 +280,268 @@ function runTooLong(config: MiniToolsConfig): AppError {
 }
 
 /**
- * Verify current registered bytes and receipt, then rederive every exact recipe using shared planners.
+ * The model-input preparation of a removal (§5.3, §5.4): the whole grid in one standard-4 job, or chunk windows plus a
+ * stitch when it exceeds the chunk share.
+ * @param version - The selected version.
+ * @param config - The acceptance snapshot.
+ * @returns The chunk windows and the planned seconds.
+ * @throws {RangeError} When the work is out of range.
+ */
+function preparationLayout(version: VideoPresentationVersion, config: MiniToolsConfig): { chunks: VideoEncodeChunk[]; seconds: number } {
+  const rates = videoEncoderRates(config);
+  const { frameCount } = version.display;
+  const work = estimateVideoJobSeconds(spanWork(version, frameCount), rates) - rates.startSeconds;
+  const share = shareSeconds(config);
+  if (rates.startSeconds + work <= share) return { chunks: [{ start: 0, end: frameCount }], seconds: rates.startSeconds + work };
+  const chunks = planVideoEncodeChunks({ frameCount, frameSeconds: frameWorkSeconds(version, rates), prerollFrames: prerollOf(version), targetSeconds: share - rates.startSeconds });
+  return { chunks, seconds: work + rates.startSeconds * (chunks.length + 1) };
+}
+
+/**
+ * The display duration of a selected version: its grid frames over its fps.
+ * @param version - The selected version.
+ * @returns The seconds.
+ * @throws {never} Never.
+ */
+function gridSeconds(version: VideoPresentationVersion): number {
+  const { frameCount, fps } = version.display;
+  return (frameCount * fps.denominator) / fps.numerator;
+}
+
+/**
+ * Seconds to decode and convert one pixel of the tool source at its frozen decode key.
+ * @param version - The selected version.
+ * @param rates - The encoder rates.
+ * @returns The seconds per pixel.
+ * @throws {never} Never.
+ */
+function decodePixelSeconds(version: VideoPresentationVersion, rates: VideoEncoderRates): number {
+  return 1 / rates.decodeConvertPixelsPerSecond[toolDecodeKey(version)];
+}
+
+/**
+ * The composite chunks of a model run over the whole grid (frames-split §5.4): one job when it fits the chunk share, else
+ * even chunks of it, each paying the tool source's pre-roll.
+ * @param version - The selected version.
+ * @param frameSeconds - One output frame's composite work.
+ * @param config - The acceptance snapshot.
+ * @returns The chunks.
+ * @throws {RangeError} When the work is out of range.
+ */
+function compositeChunks(version: VideoPresentationVersion, frameSeconds: number, config: MiniToolsConfig): FrameWindow[] {
+  const startSeconds = config.encoding.encoder.start_seconds;
+  const share = shareSeconds(config);
+  const { frameCount } = version.display;
+  if (startSeconds + frameCount * frameSeconds <= share) return [{ start: 0, end: frameCount }];
+  return planVideoEncodeChunks({ frameCount, frameSeconds, prerollFrames: prerollOf(version), targetSeconds: share - startSeconds });
+}
+
+/**
+ * The frozen standard-4 policy of a model run's container steps.
+ * @param settings - The tool's configured container class and precheck.
+ * @param settings.container_class - The class.
+ * @param settings.precheck_seconds - The precheck floor.
+ * @param config - The acceptance snapshot.
+ * @returns The policy with the encoder start, encode parameters and chunk retries.
+ * @throws {Error} When the class is not configured.
+ */
+function runContainer(settings: { container_class: string; precheck_seconds: number }, config: MiniToolsConfig): MiniToolRunContainer {
+  return { ...containerPolicy(settings.container_class, settings.precheck_seconds, config), startSeconds: config.encoding.encoder.start_seconds,
+    encode: { crf: config.presentation.crf, preset: config.presentation.preset }, chunkRetries: config.encoding.chunk_retries };
+}
+
+/**
+ * The keys a model tool's calls go out on, resolved once at the start of its preparation (inner#2048 §12.4): the
+ * payer's for the model while its key is live, ours otherwise.
+ * @param projectId - The run's Project; its Studio's payer supplies the keys.
+ * @param model - The catalog model the run calls.
+ * @returns The media's keys.
+ * @throws {ProviderKeySealBroken} When the payer's sealed key cannot be opened here.
+ */
+async function modelRunKeys(projectId: string, model: string): Promise<{ media: ResolvedKeys }> {
+  return { media: await resolveKeys({ projectId }, { kind: "media", model }) };
+}
+
+/**
+ * What a model call adds to the hold (inner#2048 §12.4 freeze row): its price when our keys pay it, nothing when the
+ * payer's key does.
+ * @param credits - Its admitted price.
+ * @param keys - The run's keys.
+ * @param keys.media - The media's keys.
+ * @returns The credits we hold for it.
+ * @throws {never} Never.
+ */
+function oursOf(credits: number, keys: { media: ResolvedKeys }): number {
+  return keys.media.keyId === null ? credits : 0;
+}
+
+/**
+ * Admit a removal over its selected tool input (§5.3): the model body takes the prepared model input of this run's
+ * preparation `<taskId>:prep:0`; the quote is the preparation's container quote plus the model's when our keys pay it.
+ * @param request - The fresh removal request.
+ * @param common - The plan facts every tool shares.
+ * @returns The plan projection and the key row.
+ * @throws {ValidationError} When the tool input is not the selected, ready one.
+ * @throws {AppError} When the model is unavailable on the run's keys, the source too long or the preparation over the parallel cap.
+ * @throws {Error} When ingest or pricing fails.
+ */
+async function prepareRemoval(request: Extract<MiniToolPlannedRequest, { tool: "video.remove-bg" }>, common: ExecutionCommon): Promise<PreparedExecution> {
+  const config = structuredClone(getMiniToolsConfig());
+  const settings = config.executions["video.remove-bg"];
+  const keys = await modelRunKeys(request.project_id, settings.model);
+  const prepared = await prepareVideoRemoveBackground(request.draft.source, settings.model);
+  const version = await selectedToolInput(request.presentation_ref.source, prepared.binding, prepared.sourceKey, config);
+  const modelCredits = await admitModelCall(prepared.model, { params: prepared.params, durations: { video: [gridSeconds(version)] }, sources: ["video"] }, keys);
+  const layout = preparationLayout(version, config);
+  const stageJobs = plannedStageJobs({ preparation: layout.chunks });
+  assertWithinParallelCap(stageJobs, config);
+  const preparation = { ...containerPolicy(settings.preparation.container_class, settings.preparation.precheck_seconds, config), chunks: layout.chunks,
+    chunkRetries: config.encoding.chunk_retries, encode: { crf: config.presentation.crf, preset: config.presentation.preset } };
+  const plan: ExecutionProjection = { ...common, tool: request.tool, binding: prepared.binding, sourceKey: prepared.sourceKey, model: prepared.model,
+    route: miniToolRunRoute(keys), body: { ...prepared.params, video: { kind: "prepared", inputId: "source", job: `${request.run_id}:prep:0` } },
+    presentationRef: request.presentation_ref, presentations: { source: version }, versionIds: { source: version.versionId }, preparation, stageJobs,
+    chargeTo: miniToolChargeTo(request.tool), credits: containerCredits(preparation, layout.seconds) + oursOf(modelCredits, keys) };
+  return { plan, keyId: keys.media.keyId };
+}
+
+/**
+ * The selected tool input of a model run, refusing a transparent source (execution design §10.4 transparent source row:
+ * neither Bria nor VACE takes alpha).
+ * @param request - The fresh request.
+ * @param config - The acceptance snapshot.
+ * @returns The source and its selected version.
+ * @throws {AppError} When the source presents with transparency.
+ * @throws {ValidationError} When the tool input is not the selected one.
+ * @throws {Error} When ingest fails.
+ */
+async function modelRunSource(request: Extract<MiniToolPlannedRequest, { tool: "video.erase" | "video.expand" }>, config: MiniToolsConfig): Promise<{
+  binding: MiniToolSourceBinding; sourceKey: string; version: VideoPresentationVersion;
+}> {
+  const { binding, sourceKey } = await resolveSource(request.draft.source);
+  const version = await selectedToolInput(request.presentation_ref.source, binding, sourceKey, config);
+  assertOpaqueSource(version);
+  return { binding, sourceKey, version };
+}
+
+/**
+ * Admit an erase run (execution design §10.4): the anchor inside the range, the one completed tracking analysis made for
+ * this selection, the model grid over the range within Bria's seconds; the quote is the prepare, mask, composite and
+ * stitch container work, plus Bria over the grid's seconds when our keys pay it.
+ * @param request - The fresh erase request.
+ * @param common - The plan facts every tool shares.
+ * @returns The plan projection and the key row.
+ * @throws {AppError} When a check refuses the run with its reason, or the deployment offers no erase.
+ * @throws {ValidationError} When the tool input is not the selected, ready one.
+ * @throws {Error} When ingest, a read or pricing fails.
+ */
+async function prepareErase(request: Extract<MiniToolPlannedRequest, { tool: "video.erase" }>, common: ExecutionCommon): Promise<PreparedExecution> {
+  const config = structuredClone(getMiniToolsConfig());
+  const settings = config.executions["video.erase"];
+  if (settings === undefined) throw new AppError(400, t("server.mini_tool.unavailable"));
+  const keys = await modelRunKeys(request.project_id, settings.model.name);
+  const limits = eraseModelLimits(settings.model);
+  if (limits === null) throw new AppError(503, t("server.mini_tool.unavailable"));
+  const { binding, sourceKey, version } = await modelRunSource(request, config);
+  const { params } = request.draft;
+  const { first, count, grid } = eraseRangeGrid(version.display, params.range, params.anchor, limits);
+  const tracking = await eraseTracking(request, request.project_id, binding.canonicalURL);
+  const modelCredits = Math.max(await admitModelCall(settings.model.name, { params: {}, durations: { video: [grid.frameCount / grid.rate] }, sources: ["video"] }, keys), MIN_TASK_CREDIT_COST);
+  const rates = videoEncoderRates(config);
+  const pixels = version.display.width * version.display.height;
+  const decode = pixels * decodePixelSeconds(version, rates);
+  const encode = pixels / rates.encodePixelsPerSecond;
+  // A composite frame decodes the source and, inside the range, the result, and encodes the output (§10.4 composite row).
+  const frameSeconds = 2 * decode + encode;
+  const composite = compositeChunks(version, frameSeconds, config);
+  const range = { start: first, end: first + count };
+  const stageJobs = plannedStageJobs({ preparation: range, composite });
+  assertWithinParallelCap(stageJobs, config);
+  const container = runContainer(settings, config);
+  const prepare = estimateVideoJobSeconds(spanWork(version, count), rates);
+  const mask = rates.startSeconds + grid.frameCount * encode;
+  // The preparation and the mask are one job each and never chunked: either over one chunk share refuses the run, as a
+  // composite chunk over it would (frames-split §5.4 dispatch row).
+  if (Math.max(prepare, mask) > shareSeconds(config)) throw runTooLong(config);
+  const seconds = prepare + mask + composite.reduce((total, chunk) => total + rates.startSeconds + (chunk.end - chunk.start) * frameSeconds, 0)
+    + estimateAudioEncodeSeconds(gridSeconds(version), { startSeconds: rates.startSeconds, aacEncodeSecondsPerSecond: config.encoding.encoder.aac_encode_seconds_per_second });
+  const plan: ExecutionProjection = { ...common, tool: request.tool, binding, sourceKey, presentationRef: request.presentation_ref, presentations: { source: version },
+    versionIds: { source: version.versionId }, chargeTo: miniToolChargeTo(request.tool), model: settings.model.name, route: miniToolRunRoute(keys),
+    tracking, range, grid, asyncRejection: settings.model.async_rejection, matte: settings.matte, composite, stageJobs, container,
+    credits: containerCredits(container, seconds) + oursOf(modelCredits, keys) };
+  return { plan, keyId: keys.media.keyId };
+}
+
+/**
+ * Admit an expand run (execution design §10.5): the source within the duration limit, the even target within the long-side
+ * limit, the standard frame and its two rectangles, the resolved prompt, a random seed and the windows over the whole
+ * presentation; the quote is every window's three container jobs, the composite and stitch, plus each window's VACE price
+ * when our keys pay it.
+ * @param request - The fresh expand request.
+ * @param common - The plan facts every tool shares.
+ * @returns The plan projection and the key row.
+ * @throws {AppError} When a check refuses the run with its reason, or the deployment offers no expand.
+ * @throws {ValidationError} When the tool input is not the selected, ready one.
+ * @throws {Error} When ingest, a read or pricing fails.
+ */
+async function prepareExpand(request: Extract<MiniToolPlannedRequest, { tool: "video.expand" }>, common: ExecutionCommon): Promise<PreparedExecution> {
+  const config = structuredClone(getMiniToolsConfig());
+  const settings = config.executions["video.expand"];
+  if (settings === undefined) throw new AppError(400, t("server.mini_tool.unavailable"));
+  const keys = await modelRunKeys(request.project_id, settings.model.name);
+  const { binding, sourceKey, version } = await modelRunSource(request, config);
+  const { display } = version;
+  const videoSeconds = gridSeconds(version);
+  if (videoSeconds > settings.max_duration_seconds) throw new AppError(400, t("server.mini_tool.expandTooLong", { max: settings.max_duration_seconds }));
+  const layout = videoExpandLayout(request.draft.params.frame, display, settings.max_target_side);
+  if (layout.overSide) throw new AppError(400, t("server.mini_tool.expandTooLarge", { max: settings.max_target_side }));
+  const box = expandBox(layout, display);
+  const prompt = extractPromptText(request.draft.params.prompt).trim() || (miniToolById("video.expand")?.prompt?.defaultText ?? "");
+  const windows = planModelWindows({ fps: display.fps, frameCount: display.frameCount }, settings.model.max_window_seconds, settings.model.overlap_seconds);
+  let modelCredits = 0;
+  for (const window of windows) {
+    modelCredits += Math.max(await admitModelCall(settings.model.name, { params: { duration: window.duration }, durations: { video: [window.duration] }, sources: ["video"] }, keys), MIN_TASK_CREDIT_COST);
+  }
+  const rates = videoEncoderRates(config);
+  const decode = decodePixelSeconds(version, rates);
+  const standard = box.frame.width * box.frame.height;
+  // A composite frame decodes the source and up to two overlapping backgrounds, and encodes the target.
+  const compositeFrameSeconds = (display.width * display.height + 2 * standard) * decode + layout.width * layout.height / rates.encodePixelsPerSecond;
+  const composite = compositeChunks(version, compositeFrameSeconds, config);
+  // Each window is its own stage of up to three jobs and counts toward the parallel cap (§12.4 stage job counts row).
+  const stageJobs = plannedStageJobs({ windows: windows.length, composite });
+  assertWithinParallelCap(stageJobs, config);
+  const container = runContainer(settings, config);
+  // Each window renders its grid in the standard frame and its mask, a later window takes one condition frame; then each
+  // composite chunk and the stitch (§10.5 quote row).
+  const windowSeconds = windows.reduce((total, window, k) => {
+    const frames = settings.model.model_fps * window.duration;
+    return total + rates.startSeconds + frames * (display.width * display.height * decode + standard / rates.encodePixelsPerSecond)
+      + rates.startSeconds + frames * standard / rates.encodePixelsPerSecond + (k > 0 ? rates.startSeconds + standard * decode : 0);
+  }, 0);
+  const seconds = windowSeconds + composite.reduce((total, chunk) => total + rates.startSeconds + (chunk.end - chunk.start) * compositeFrameSeconds, 0)
+    + estimateAudioEncodeSeconds(videoSeconds, { startSeconds: rates.startSeconds, aacEncodeSecondsPerSecond: config.encoding.encoder.aac_encode_seconds_per_second });
+  const plan: ExecutionProjection = { ...common, tool: request.tool, binding, sourceKey, presentationRef: request.presentation_ref, presentations: { source: version },
+    versionIds: { source: version.versionId }, chargeTo: miniToolChargeTo(request.tool), model: settings.model.name, route: miniToolRunRoute(keys),
+    layout, ...box, prompt, seed: randomInt(0, 2 ** 31 - 1), windows, modelFps: settings.model.model_fps, composite, stageJobs, container,
+    credits: containerCredits(container, seconds) + oursOf(modelCredits, keys) };
+  return { plan, keyId: keys.media.keyId };
+}
+
+/**
+ * Verify current registered bytes and receipt, then rederive every exact recipe using shared planners; a model tool
+ * resolves its keys first (inner#2048 §12.4), so the quote and the admission freeze the same number.
  * @param request - A fresh complete press snapshot.
- * @returns The immutable server plan before its independent fingerprints.
+ * @returns The immutable server plan before its independent fingerprints, and the key row its model calls go out on.
  * @throws {ValidationError} When source, readiness, receipt or any ordered recipe differs.
  * @throws {Error} When current metadata or bounded compact delivery fails.
  */
-async function prepare(request: MiniToolPlannedRequest): Promise<ExecutionProjection> {
+async function prepare(request: MiniToolPlannedRequest): Promise<PreparedExecution> {
   const common: ExecutionCommon = { schemaVersion: 1, taskId: request.run_id, projectId: request.project_id, spaceId: request.space_id,
     targetNodeIds: request.outputs.map((output) => output.nodeId), draft: request.draft, analysisRefs: request.analysis_refs, outputs: request.outputs };
-  if (request.tool === "video.focus-crop") return prepareFocusCrop(request, common);
+  if (request.tool === "video.remove-bg") return prepareRemoval(request, common);
+  if (request.tool === "video.erase") return prepareErase(request, common);
+  if (request.tool === "video.expand") return prepareExpand(request, common);
+  if (request.tool === "video.focus-crop") return { plan: await prepareFocusCrop(request, common), keyId: null };
   const config = structuredClone(getMiniToolsConfig());
   const maxOutputs = config.executions[request.tool].max_outputs;
   if (request.outputs.length > maxOutputs) throw new ValidationError(t("server.mini_tool.tooManyOutputs", { max: maxOutputs }));
@@ -275,7 +560,7 @@ async function prepare(request: MiniToolPlannedRequest): Promise<ExecutionProjec
   }
   if (outputs.length > maxOutputs || canonicalMiniToolValue(outputs) !== canonicalMiniToolValue(request.outputs)) throw new ValidationError(t("server.mini_tool.foreignSource"));
   const settings = config.executions[request.tool];
-  return framesPlan(request, common, { binding, sourceKey, version, outputs, settings, config });
+  return { plan: framesPlan(request, common, { binding, sourceKey, version, outputs, settings, config }), keyId: null };
 }
 
 /**
@@ -340,18 +625,19 @@ async function prepareFocusCrop(request: Extract<MiniToolPlannedRequest, { tool:
  * freeze for this body, task minimum included; a body admission refuses is refused the same way.
  * @param body - The fresh press-frozen request.
  * @param userId - The authenticated actor.
- * @returns The credits.
+ * @returns The credits we hold (only what our keys pay, inner#2048 §12.4) and whether the payer's key pays the model calls.
  * @throws {NotFoundError} When the actor is not a member of the project.
  * @throws {ForbiddenError} When a viewer asks.
  * @throws {AppError} When admission would refuse the body.
  * @throws {Error} When a read fails.
  */
-export async function quoteMiniToolExecution(body: MiniToolPlannedRequest, userId: string): Promise<{ credits: number }> {
+export async function quoteMiniToolExecution(body: MiniToolPlannedRequest, userId: string): Promise<{ credits: number; ownKey: boolean }> {
   const request = miniToolPlannedRequestSchema.parse(structuredClone(body));
   const role = await projectAuthService.loadProjectRole(userId, request.project_id);
   if (role === null) throw new NotFoundError(t("server.error.not_found"));
   if (role === "viewer") throw new ForbiddenError(t("server.error.forbidden"));
-  return { credits: (await prepare(request)).credits };
+  const { plan, keyId } = await prepare(request);
+  return { credits: plan.credits, ownKey: keyId !== null };
 }
 
 /**
@@ -377,8 +663,8 @@ export async function acceptMiniToolExecution(body: MiniToolPlannedRequest, user
   const fingerprint = await hashMiniToolValue(request);
   const previous = await taskRepo.getMiniToolExecutionTask(request.run_id);
   if (previous !== null) return replay(previous, request, userId, fingerprint);
-  const plan = await prepare(request);
-  const claim = await db.transaction((tx) => claimPrepared(plan, request, userId, fingerprint, tx, hold));
+  const prepared = await prepare(request);
+  const claim = await db.transaction((tx) => claimPrepared(prepared, request, userId, fingerprint, tx, hold));
   if (!claim.inserted) {
     const winner = await taskRepo.getMiniToolExecutionTask(request.run_id);
     if (winner === null) throw new ConflictError(t("server.idempotency.mismatch"));
@@ -392,7 +678,7 @@ export async function acceptMiniToolExecution(body: MiniToolPlannedRequest, user
 
 /**
  * Fingerprint and claim a fully verified plan, initializing its public output slots atomically.
- * @param plan - Complete server-owned executable facts.
+ * @param prepared - Complete server-owned executable facts and the key row its model calls go out on, recorded on the task.
  * @param request - The run's identity.
  * @param userId - The new execution's actor.
  * @param fingerprint - Complete request fingerprint.
@@ -401,11 +687,12 @@ export async function acceptMiniToolExecution(body: MiniToolPlannedRequest, user
  * @returns The frozen plan and whether its task UUID was claimed.
  * @throws {Error} When hashing, task or pin persistence fails, or the hold is refused.
  */
-async function claimPrepared(plan: ExecutionProjection, request: MiniToolPlannedRequest, userId: string, fingerprint: string, tx: DbTx,
+async function claimPrepared(prepared: PreparedExecution, request: MiniToolPlannedRequest, userId: string, fingerprint: string, tx: DbTx,
   hold: MiniToolHold): Promise<{ accepted: AcceptedMiniToolExecution; inserted: boolean }> {
-  const accepted: AcceptedMiniToolExecution = { ...plan, requestFingerprint: fingerprint, planFingerprint: await hashMiniToolValue(plan) };
+  const { plan, keyId } = prepared;
+  const accepted = { ...plan, requestFingerprint: fingerprint, planFingerprint: await hashMiniToolValue(plan) } as AcceptedMiniToolExecution;
   const inserted = await taskRepo.claimMiniToolExecutionTask({ id: request.run_id, userId, projectId: request.project_id, spaceId: request.space_id,
-    taskType: miniToolTaskType(request.tool), model: accepted.model, params: { miniToolExecution: accepted },
+    taskType: miniToolTaskType(request.tool), model: accepted.model, params: { miniToolExecution: accepted }, keyId,
     result: { miniToolExecution: { schemaVersion: 1, runId: accepted.taskId, status: "pending", planFingerprint: accepted.planFingerprint,
       resultVersion: 0, sourceBindings: [accepted.binding], outputs: accepted.outputs.map((output) => ({ ...output, result: null })), usage: [], billingState: "idle", error: null } },
   }, tx);

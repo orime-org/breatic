@@ -25,7 +25,9 @@ const layout = z.strictObject({
   batches: z.array(z.array(index).min(1)),
   encodes: z.array(z.strictObject({ outputIndex: index, chunks: z.array(z.strictObject({ start: index, end: index })).min(1) })),
 });
-const stageJobs = z.array(z.strictObject({ stage: z.enum(["encode", "stitch"]), jobs: z.number().int().positive() }));
+const frameWindow = z.strictObject({ start: index, end: index });
+const frameWindows = z.array(frameWindow).min(1);
+const stageJobs = z.array(z.strictObject({ stage: z.enum(["prepare", "prepare_stitch", "encode", "stitch", "mask", "window", "model_composite"]), jobs: z.number().int().positive() }));
 const container = {
   containerClass: z.literal("MiniToolContainerStd4"), precheckSeconds: z.number().positive(),
   size: z.strictObject({ instance_type: z.string().min(1), vcpu: z.number().positive(), memory_gib: z.number().positive(), disk_gb: z.number().positive() }),
@@ -37,12 +39,40 @@ const frozenToolInput = {
   // The selected version: its display grid, tool source and source keyframe statistics (frames-split §7.11).
   presentations: z.strictObject({ source: videoPresentationVersionSchema }), versionIds: z.strictObject({ source: fingerprint }),
 };
-const storedPlanSchema = z.strictObject({ ...common, ...frozenToolInput, tool: z.enum(["video.extract-frames", "video.split", "video.focus-crop"]), layout,
-  // The stage counts frozen beside the layout (§97 D12-1); plans admitted before them have none.
-  stageJobs: stageJobs.optional(),
-  outputSeconds: z.array(z.number().nonnegative().finite()), container: z.strictObject({ ...container, startSeconds: z.number().nonnegative().finite(),
-    encode: z.strictObject({ crf: z.number().int().min(0).max(51), preset: x264PresetSchema }), chunkRetries: index }),
-});
+const encode = z.strictObject({ crf: z.number().int().min(0).max(51), preset: x264PresetSchema });
+const runContainer = z.strictObject({ ...container, startSeconds: z.number().nonnegative().finite(), encode, chunkRetries: index });
+const rect = z.strictObject({ x: z.number().int(), y: z.number().int(), width: z.number().int().positive(), height: z.number().int().positive() });
+/** The route a model tool's calls take, frozen at admission (inner#1306 execution design §11.2; inner#2048 §12.4). */
+const modelRoute = z.strictObject({ mode: z.literal("upstream"), upstream: z.string().min(1) });
+const presentationTime = z.strictObject({ numerator: z.number().int().nonnegative(), denominator: z.number().int().positive() });
+const storedPlanSchema = z.union([
+  z.strictObject({ ...common, ...frozenToolInput, tool: z.enum(["video.extract-frames", "video.split", "video.focus-crop"]), layout,
+    // The stage counts frozen beside the layout (§97 D12-1); plans admitted before them have none.
+    stageJobs: stageJobs.optional(),
+    outputSeconds: z.array(z.number().nonnegative().finite()), container: runContainer,
+  }),
+  // A removal (§5.3; inner#2048 §12.4).
+  z.strictObject({ ...common, ...frozenToolInput, tool: z.literal("video.remove-bg"), route: modelRoute,
+    body: z.strictObject({ video: z.strictObject({ kind: z.literal("prepared"), inputId: z.literal("source"), job: z.string().regex(/^[0-9a-f-]{36}:prep:0$/) }),
+      background_color: z.literal("Transparent"), output_container_and_codec: z.literal("webm_vp9"), preserve_audio: z.literal(true) }),
+    preparation: z.strictObject({ ...container, chunks: frameWindows, chunkRetries: index, encode }), stageJobs,
+  }),
+  // An erase run (execution design §10.4).
+  z.strictObject({ ...common, ...frozenToolInput, tool: z.literal("video.erase"), route: modelRoute,
+    tracking: z.strictObject({ analysisRunId: z.uuid(), rleKey: z.string().min(1) }), range: frameWindow,
+    grid: z.strictObject({ mode: z.enum(["frames", "resample"]), rate: z.number().positive(), frameCount: z.number().int().positive() }),
+    asyncRejection: z.strictObject({ path: z.string().min(1), equals: z.json() }), matte: z.strictObject({ dilate: index, feather: index }),
+    composite: frameWindows, stageJobs, container: runContainer,
+  }),
+  // An expand run (execution design §10.5).
+  z.strictObject({ ...common, ...frozenToolInput, tool: z.literal("video.expand"), route: modelRoute,
+    layout: z.strictObject({ width: z.number().int().positive(), height: z.number().int().positive(), sourceX: z.number().int(), sourceY: z.number().int(), overSide: z.literal(false) }),
+    frame: z.strictObject({ width: z.number().int().positive(), height: z.number().int().positive() }), size: z.enum(["832*480", "480*832"]), targetRoi: rect, sourceRoi: rect,
+    prompt: z.string().min(1), seed: index, modelFps: z.number().int().positive(),
+    windows: z.array(z.strictObject({ span: z.strictObject({ start: presentationTime, end: presentationTime }), duration: z.union([z.literal(5), z.literal(10)]) })).min(1),
+    composite: frameWindows, stageJobs, container: runContainer,
+  }),
+]);
 
 /** The original SQL parent and its verified immutable execution plan. */
 export interface MiniToolExecutionPlan { task: TaskEntity; execution: AcceptedMiniToolExecution }
@@ -78,7 +108,8 @@ export async function executionPlanFromTask(task: TaskEntity): Promise<MiniToolE
   if (task.taskType !== miniToolTaskType(execution.tool)
     || execution.taskId !== task.id || execution.projectId !== task.projectId || execution.spaceId !== task.spaceId || execution.model !== task.model
     || !frozenInputsMatch(execution)
-    || execution.model !== execution.tool || execution.outputSeconds.length !== execution.outputs.length
+    || ((execution.tool === "video.extract-frames" || execution.tool === "video.split" || execution.tool === "video.focus-crop")
+      && (execution.model !== execution.tool || execution.outputSeconds.length !== execution.outputs.length))
     || canonicalMiniToolValue(execution.targetNodeIds) !== canonicalMiniToolValue(execution.outputs.map((output) => output.nodeId))
     || await hashMiniToolValue(projection) !== planFingerprint) throw new Error("Planned execution differs from its original parent or complete plan");
   return { task, execution };
