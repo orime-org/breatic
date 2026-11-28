@@ -13,7 +13,7 @@ import { getWorkerConfig, logger } from "@breatic/core";
 import {
   appendMiniToolStepDeliveredCosts, backendUploadService, clearStepSending, endMiniToolModelStep, getStepTicket, keyOwnerOf, keysById,
   markStepSending, miniToolExecutionService, recordMiniToolStepResult, recordStepSendNotAccepted, storeStepTicket, upstreamCloneRepo,
-  upstreamStepRepo, type MiniToolModelRoute,
+  upstreamStepRepo, type EndMiniToolModelStepInput, type MiniToolModelRoute,
 } from "@breatic/domain";
 import { accountKeyFailureIn, costsOf, SendNotAccepted } from "@breatic/provider";
 import type { MediaInput } from "@breatic/provider/media";
@@ -233,7 +233,7 @@ async function failureMessage(run: ModelStepRun, error: unknown, category: Model
  * @throws {Error} When persistence fails.
  */
 async function endFailed(run: ModelStepRun, step: Step, category: ModelStepCategory, message: string,
-  costs: Parameters<typeof endMiniToolModelStep>[0]["costs"], servedBy: string | null): Promise<ModelStepEnded> {
+  costs: EndMiniToolModelStepInput["costs"], servedBy: string | null): Promise<ModelStepEnded> {
   await endMiniToolModelStep({ taskId: run.taskId, stepId: step.id, end: { kind: "failed", category, error: { code: category, message } }, costs, servedBy });
   return { failed: category, message };
 }

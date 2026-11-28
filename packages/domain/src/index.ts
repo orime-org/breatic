@@ -376,10 +376,9 @@ export { MAIL_QUEUE, enqueueMail, type MailJob } from "@domain/mail/mail-queue.j
 export { recordMiniToolStepResult, type MiniToolStepJson, type MiniToolStepResultParser, type RecordMiniToolStepResultInput } from "@domain/mini-tool/upstream-step.service.js";
 export {
   getStepTicket, storeStepTicket, markStepSending, clearStepSending, appendMiniToolStepDeliveredCosts, recordStepSendNotAccepted,
-  endMiniToolModelStep, listUnresolvedMiniToolModelSteps, recordMiniToolConsumptionLookup, lastMiniToolConsumptionLookup,
-  type EndMiniToolModelStepInput, type MiniToolModelStepEnd, type UnresolvedMiniToolModelStep, type RecordMiniToolConsumptionLookupInput,
+  endMiniToolModelStep, listUnresolvedMiniToolModelSteps, type EndMiniToolModelStepInput,
 } from "@domain/mini-tool/model-step.service.js";
-export { admitModelCall, miniToolModelRoute, miniToolRunRoute, modelSecondsRange, type MiniToolModelRoute } from "@domain/mini-tool/model-call-admission.js";
+export { modelSecondsRange, type MiniToolModelRoute } from "@domain/mini-tool/model-call-admission.js";
 export { miniToolStepStateSchema } from "@domain/mini-tool/upstream-step.types.js";
 
 export * as miniToolExecutionService from "@domain/mini-tool/execution.service.js";

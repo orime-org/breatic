@@ -12,9 +12,10 @@ import crypto from "node:crypto";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { createPgClient, getNodeTaskConfig, initCore } from "@breatic/core";
 import {
-  claimMiniToolSettlement, endMiniToolModelStep, markStepSending, recordMiniToolConsumptionLookup, runMiniToolSettlement,
+  claimMiniToolSettlement, endMiniToolModelStep, markStepSending, runMiniToolSettlement,
   type MiniToolSettlementLookup,
 } from "@domain/index.js";
+import { recordMiniToolConsumptionLookup } from "@domain/mini-tool/model-step.service.js";
 
 const DEADLINE = 4070908800000;
 const lookupOf = (id: string): { upstream: string; predictionId: string } => ({ upstream: "wavespeed", predictionId: id });

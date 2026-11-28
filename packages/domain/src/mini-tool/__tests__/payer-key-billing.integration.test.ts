@@ -16,8 +16,9 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { createPgClient, initCore, loadLocales } from "@breatic/core";
 import type { Cost } from "@breatic/provider";
 import {
-  completeMiniToolConsumptionSet, recordMiniToolConsumption, recordMiniToolConsumptionLookup, settleMiniToolCharge,
+  completeMiniToolConsumptionSet, recordMiniToolConsumption, settleMiniToolCharge,
 } from "@domain/index.js";
+import { recordMiniToolConsumptionLookup } from "@domain/mini-tool/model-step.service.js";
 import { executionSnapshot, seedExecution, type ExecutionFixture } from "./execution-lifecycle-fixtures.js";
 import { claimExecutionSettlement, confirmExecutionCost, executionIdentity, terminalExecution } from "./execution-step-fixtures.js";
 import { endedModelStep } from "./model-step-fixtures.js";
