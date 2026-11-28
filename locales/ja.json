@@ -4076,7 +4076,6 @@
       },
       "rail": {
         "snapshots": "この Document の版を保存・復元",
-        "saveSnapshot": "スナップショットを保存",
         "extract": {
           "character": "キャラクターを抽出",
           "scene": "シーンを抽出",

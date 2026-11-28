@@ -4076,7 +4076,6 @@
       },
       "rail": {
         "snapshots": "이 Document의 버전을 저장하고 복원합니다",
-        "saveSnapshot": "스냅샷 저장",
         "extract": {
           "character": "캐릭터 추출",
           "scene": "장면 추출",

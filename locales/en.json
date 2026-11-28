@@ -4076,7 +4076,6 @@
       },
       "rail": {
         "snapshots": "Save and restore versions of this Document",
-        "saveSnapshot": "Save snapshot",
         "extract": {
           "character": "Extract characters",
           "scene": "Extract scenes",

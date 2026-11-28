@@ -4076,7 +4076,6 @@
       },
       "rail": {
         "snapshots": "儲存和還原這個 Document 的歷史版本",
-        "saveSnapshot": "儲存快照",
         "extract": {
           "character": "擷取角色",
           "scene": "擷取場景",
