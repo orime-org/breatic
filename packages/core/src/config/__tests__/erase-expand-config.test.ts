@@ -23,7 +23,7 @@ type Raw = Record<string, unknown> & {
 };
 
 const raw = (): Raw => parse(readFileSync(resolve(MONOREPO_ROOT, 'config/mini-tools.yaml'), 'utf8')) as Raw;
-const parsed = (): Raw => miniToolsConfigSchema.parse(raw()) as unknown as Raw;
+const parsed = (): Raw => miniToolsConfigSchema.parse(raw());
 
 describe('remove-bg, erase, expand and tracking configuration (execution design §10.6)', () => {
   it('EX01 the tracking profile is SAM3 with its default prompt, raw masks and a standard-4 preparation', () => {
