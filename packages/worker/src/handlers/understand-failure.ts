@@ -215,6 +215,12 @@ const SAYS_SOMETHING_ABOUT_THE_FILE: Readonly<
   account_key_failed: false,
   account_key_missing: false,
   upstream_unavailable: false,
+  // About an erase, expand or tracking run's range, selection or frames, never the file (inner#2048).
+  erase_rejected: false,
+  erase_mismatch: false,
+  expand_rejected: false,
+  tracking_empty: false,
+  tracking_rejected: false,
 };
 
 /**
