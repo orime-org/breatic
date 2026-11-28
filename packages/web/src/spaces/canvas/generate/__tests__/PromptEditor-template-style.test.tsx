@@ -713,6 +713,15 @@ describe('words the panel puts in with no caret placed', () => {
     expect(paragraphs(editor)[1]).toEqual({ text: words('film-styles', 'impasto-oil', 'still'), templateStyle: STILL });
   });
 
+  it('while focusing a prompt holding only the style paragraph writes nothing', async () => {
+    const handle = React.createRef<PromptEditorHandle>();
+    const { editor } = await mount(promptOf({ text: words('film-styles', 'impasto-oil', 'still'), style: STILL }), handle);
+    act(() => {
+      handle.current?.focus();
+    });
+    expect(paragraphs(editor)).toEqual([{ text: words('film-styles', 'impasto-oil', 'still'), templateStyle: STILL }]);
+  });
+
   it('and words typed after the panel focuses the prompt, land there too', async () => {
     const handle = React.createRef<PromptEditorHandle>();
     const { editor } = await mount(styledPrompt(), handle);

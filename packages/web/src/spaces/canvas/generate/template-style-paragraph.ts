@@ -158,23 +158,45 @@ function settle(tr: Transaction, edited: readonly number[]): Transaction {
 }
 
 /**
- * Puts the selection where words go in when the user placed no caret: the end
- * of the last paragraph holding no style record, or a new paragraph before the
- * first style paragraph when every paragraph holds one, so the style
- * paragraph's words stay as the template wrote them.
+ * The end of the last paragraph holding no style record.
+ * @param doc - The document.
+ * @returns The position, or null when every paragraph holds one.
+ */
+function freeEnd(doc: PmNode): number | null {
+  for (let index = doc.childCount - 1, end = doc.content.size; index >= 0; index -= 1) {
+    const node = doc.child(index);
+    if (node.isTextblock && readTemplateStyle(node.attrs[TEMPLATE_STYLE_ATTR]) === null) return end - 1;
+    end -= node.nodeSize;
+  }
+  return null;
+}
+
+/**
+ * Puts the caret where the user placed none: the end of the last paragraph
+ * holding no style record, or the end of the document when every paragraph
+ * holds one. It writes nothing.
  * @param tr - The transaction to write into.
  * @returns The same transaction.
  */
 export function caretOutsideStyle(tr: Transaction): Transaction {
-  for (let index = tr.doc.childCount - 1, end = tr.doc.content.size; index >= 0; index -= 1) {
-    const node = tr.doc.child(index);
-    if (node.isTextblock && readTemplateStyle(node.attrs[TEMPLATE_STYLE_ATTR]) === null) return tr.setSelection(TextSelection.create(tr.doc, end - 1));
-    end -= node.nodeSize;
-  }
-  const first = styleParagraphs(tr.doc)[0];
-  if (first === undefined) return tr.setSelection(Selection.atEnd(tr.doc));
-  tr.insert(first.pos, tr.doc.type.schema.nodes.paragraph.create());
-  return tr.setSelection(TextSelection.create(tr.doc, first.pos + 1));
+  const end = freeEnd(tr.doc);
+  return tr.setSelection(end === null ? Selection.atEnd(tr.doc) : TextSelection.create(tr.doc, end));
+}
+
+/**
+ * Makes room for words the panel puts in with no caret placed, so the style
+ * paragraph's words stay as the template wrote them: the caret goes to the
+ * end of the last paragraph holding no style record, or into a new paragraph
+ * before the first style paragraph when every paragraph holds one.
+ * @param tr - The transaction to write into.
+ * @returns The same transaction.
+ */
+export function roomOutsideStyle(tr: Transaction): Transaction {
+  if (freeEnd(tr.doc) !== null) return caretOutsideStyle(tr);
+  // The prompt holds `paragraph+`, so with no free paragraph there is a style paragraph.
+  const at = styleParagraphs(tr.doc)[0]?.pos ?? 0;
+  tr.insert(at, tr.doc.type.schema.nodes.paragraph.create());
+  return tr.setSelection(TextSelection.create(tr.doc, at + 1));
 }
 
 /**

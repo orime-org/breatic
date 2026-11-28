@@ -53,7 +53,7 @@ import {
 } from '@web/spaces/canvas/generate/dialogue-line';
 import { dispatchMachineEdit } from '@web/features/reference-mention/reference-mention-local-input';
 import { HELD_BACK_ATTR, OptionalParagraphs } from '@web/spaces/canvas/generate/optional-paragraph';
-import { caretOutsideStyle, StyleThumbHostRegistry, TemplateStyleParagraphs } from '@web/spaces/canvas/generate/template-style-paragraph';
+import { caretOutsideStyle, roomOutsideStyle, StyleThumbHostRegistry, TemplateStyleParagraphs } from '@web/spaces/canvas/generate/template-style-paragraph';
 import { TemplateStyleThumbs, type TemplateStyleActions } from '@web/spaces/canvas/generate/TemplateStyleThumb';
 import { HOVER_OPEN_DELAY_MS } from '@web/spaces/canvas/nodes/_shared/hover-preview-timing';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
@@ -758,11 +758,19 @@ const PromptEditorBody = React.forwardRef<
         if (editor.isDestroyed) return;
         const content = referenceMentionContent(item);
         // Focused → insert at the caret; unfocused (no live cursor) → where
-        // `caretOutsideStyle` puts it. The rail button preventDefaults mousedown so it never blurs.
+        // `roomOutsideStyle` puts it. The rail button preventDefaults mousedown so it never blurs.
         if (editor.isFocused) {
           editor.chain().insertContent(content).run();
         } else {
-          editor.chain().focus().command(({ tr }) => Boolean(caretOutsideStyle(tr))).insertContent(content).run();
+          editor
+            .chain()
+            .focus()
+            .command(({ tr }) => {
+              roomOutsideStyle(tr);
+              return true;
+            })
+            .insertContent(content)
+            .run();
         }
       },
       insertText: (text: string): void => {
@@ -772,7 +780,7 @@ const PromptEditorBody = React.forwardRef<
           .chain()
           .focus()
           .command(({ tr, commands }) => {
-            if (!caretPlaced) caretOutsideStyle(tr);
+            if (!caretPlaced) roomOutsideStyle(tr);
             const { from, to } = tr.selection;
             /**
              * Whether the text between two positions is a non-space character.
@@ -790,7 +798,16 @@ const PromptEditorBody = React.forwardRef<
       focus: (): void => {
         if (editor.isDestroyed) return;
         if (keptOf.get(editor)?.caretPlaced === true) editor.commands.focus(null);
-        else editor.chain().focus().command(({ tr }) => Boolean(caretOutsideStyle(tr))).run();
+        else {
+          editor
+            .chain()
+            .focus()
+            .command(({ tr }) => {
+              caretOutsideStyle(tr);
+              return true;
+            })
+            .run();
+        }
       },
       serializePrompt: (tokens?: MentionTokens): string | null => {
         const wiring = keptOf.get(editor)?.wiring;
