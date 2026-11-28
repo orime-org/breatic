@@ -521,6 +521,7 @@ export {
   SETTING_KINDS,
   extractElementSchema,
   type ExtractItem,
+  type ExtractItemOf,
   type SettingField,
   type SettingKind,
 } from "@shared/document-settings.js";

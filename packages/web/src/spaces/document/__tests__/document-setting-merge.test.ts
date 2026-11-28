@@ -56,7 +56,7 @@ function item(name: string, fields: Partial<ExtractItem<'character'>['fields']> 
  */
 function cardOf(from: ExtractItem<'character'>): CardModel {
   const [card] = applySettingMerge([], [from], 'character', NO_STYLE, SOURCE).added;
-  return card!;
+  return card;
 }
 
 describe('7.2 one field', () => {
@@ -135,9 +135,9 @@ describe('7.3 the card itself', () => {
   it('a new card takes the item name, fields, scenes, source and style', () => {
     const [card] = applySettingMerge([], [item('Lin Xia', { age: '17' }, [{ field: 'look', value: 'short hair', basis: 'scene 3' }])], 'character', { name: 'Noir', text: 'ink' }, SOURCE).added;
     expect(card).toMatchObject({ kind: 'character', styleName: 'Noir', styleText: 'ink', scenes: '1, 2', sourceSpaceId: 'sp-1' });
-    expect(card!.fields.name).toEqual(field('Lin Xia'));
-    expect(card!.fields.age).toEqual(field('17'));
-    expect(card!.fields.look).toEqual({ ...field(''), suggestion: 'short hair', suggestionBasis: 'scene 3' });
+    expect(card.fields.name).toEqual(field('Lin Xia'));
+    expect(card.fields.age).toEqual(field('17'));
+    expect(card.fields.look).toEqual({ ...field(''), suggestion: 'short hair', suggestionBasis: 'scene 3' });
   });
 
   it('an update keeps a name the user changed and takes this insert scenes, source and style', () => {
@@ -146,16 +146,26 @@ describe('7.3 the card itself', () => {
     const { updates, added } = applySettingMerge([card], [item('Lin Xia')], 'character', { name: 'Noir', text: 'ink' }, SOURCE);
     expect(added).toEqual([]);
     expect(updates).toHaveLength(1);
-    expect(updates[0]!.index).toBe(0);
-    expect(updates[0]!.card).toMatchObject({ scenes: '1, 2', sourceSpaceId: 'sp-1', styleName: 'Noir', styleText: 'ink' });
-    expect(updates[0]!.card.fields.name!.text).toBe('Xia');
+    expect(updates[0].index).toBe(0);
+    expect(updates[0].card).toMatchObject({ scenes: '1, 2', sourceSpaceId: 'sp-1', styleName: 'Noir', styleText: 'ink' });
+    expect(updates[0].card.fields.name!.text).toBe('Xia');
+  });
+
+  it('merges a card once per insert when the same name comes twice, keeping the user value', () => {
+    const card = cardOf(item('Su Yan'));
+    card.fields.look = field('a', '');
+    const { updates, added } = applySettingMerge([card], [item('Su Yan', { look: 'a' }), item('Su Yan', { look: 'b' })], 'character', NO_STYLE, SOURCE);
+    expect(added).toEqual([]);
+    expect(updates[0].card.fields.look).toEqual(field('a', 'a'));
+    const fresh = applySettingMerge([], [item('Mei'), item(' mei ')], 'character', NO_STYLE, SOURCE);
+    expect(fresh.added).toHaveLength(1);
   });
 
   it('skips a field the card does not have', () => {
     const card = cardOf(item('Lin Xia'));
     delete card.fields.outfit;
     const { updates } = applySettingMerge([card], [item('Lin Xia', { outfit: 'coat' })], 'character', NO_STYLE, SOURCE);
-    expect(updates[0]!.card.fields.outfit).toBeUndefined();
+    expect(updates[0].card.fields.outfit).toBeUndefined();
   });
 });
 
@@ -191,7 +201,7 @@ describe('7.4 properties', () => {
         const after = merged(cards, items);
         cards.forEach((card, i) => {
           for (const [key, before] of Object.entries(card.fields)) {
-            if (before.text !== before.ai) expect(after[i]!.fields[key as keyof CardModel['fields']]!.text).toBe(before.text);
+            if (before.text !== before.ai) expect(after[i].fields[key as keyof CardModel['fields']]!.text).toBe(before.text);
           }
         });
       }),

@@ -32,8 +32,8 @@ export const EXTRACT_EXISTING_MAX = 200;
 /** The longest name of an existing card one extract request carries. */
 export const EXTRACT_EXISTING_NAME_MAX = 80;
 
-/** One item the extract tool returns for a kind. */
-export interface ExtractItem<K extends SettingKind = SettingKind> {
+/** One item the extract tool returns for one kind. */
+export interface ExtractItemOf<K extends SettingKind> {
   /** What the script calls it. */
   name: string;
   /** Whether the item was left out by the kind's rule. */
@@ -48,12 +48,15 @@ export interface ExtractItem<K extends SettingKind = SettingKind> {
   suggestions: { field: SettingField<K>; value: string; basis: string }[];
 }
 
+/** One item the extract tool returns: for a kind, or for any kind as a union of the three. */
+export type ExtractItem<K extends SettingKind = SettingKind> = K extends SettingKind ? ExtractItemOf<K> : never;
+
 /**
  * The schema of one item the extract tool returns for a kind.
  * @param kind - The kind being extracted.
  * @returns The item schema, every field of the kind required as a string.
  */
-export function extractElementSchema<K extends SettingKind>(kind: K): z.ZodType<ExtractItem<K>> {
+export function extractElementSchema<K extends SettingKind>(kind: K): z.ZodType<ExtractItemOf<K>> {
   const fields = SETTING_FIELDS[kind] as readonly SettingField<K>[] as [SettingField<K>, ...SettingField<K>[]];
   const shape = Object.fromEntries(fields.map((field) => [field, z.string()]));
   return z.object({
