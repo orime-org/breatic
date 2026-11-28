@@ -4,7 +4,7 @@
 /**
  * The erase, expand and tracking recipes (inner#1306 execution design §10.2–§10.5 as §12.5 changes them): the tracking join,
  * the erase mask, the expand window, its mask and condition frame, and the erase composite. Every input but a stitch's chunks
- * is read through its loopback reader, the RLE tracks as JSON by URL (§12.5 输入读取).
+ * is read through its loopback reader, the RLE tracks as JSON by URL (§12.5 input reading row).
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -304,7 +304,7 @@ async function decodeResultSlots(file: string, slots: { first: number; last: num
 }
 
 /**
- * Composite the erase model's result over a chunk (execution design §10.4 composite row, §12.5 擦除合成): each chunk frame
+ * Composite the erase model's result over a chunk (execution design §10.4 composite row, §12.5 erase composite row): each chunk frame
  * inside the range shows its model slot's result frame through its RLE mask, dilated by `matte.dilate` and feathered by
  * `matte.feather` (source × (1 − m) + result × m per 4:4:4 plane); outside the range the source. A chunk that uses result
  * frames counts the result's frames with ffprobe and decodes only its slots [lowest, highest]; one that uses none never
