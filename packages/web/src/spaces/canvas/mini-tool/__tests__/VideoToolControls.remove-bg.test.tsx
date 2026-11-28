@@ -79,7 +79,7 @@ describe('remove background panel (canvas design §4 remove-background row)', ()
 
 describe('the shared playback strip range (for erase)', () => {
   it('dims outside a given range and outlines inside it', () => {
-    render(<VideoPlaybackStrip src={source.canonicalURL} duration={5} aspect={16 / 9} presentedTime={null} range={{ start: 1, end: 4 }} />);
+    render(<VideoPlaybackStrip src={source.canonicalURL} source={null} duration={5} aspect={16 / 9} presentedTime={null} range={{ start: 1, end: 4 }} />);
     expect(screen.getByTestId('video-playback-range').style.left).toBe('20%');
     expect(screen.getByTestId('video-playback-range').style.width).toBe('60%');
     expect(screen.getByTestId('video-playback-before').style.width).toBe('20%');

@@ -46,7 +46,7 @@ import { canvasSessions } from '@web/stores/canvas-session';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import type { MediaSurfaceBinding } from '@web/spaces/canvas/video-presentation/types';
 
-const projectId = 'rb-project'; const spaceId = 'rb-space'; const nodeId = '10000000-0000-4000-8000-000000000001';
+const projectId = '01000000-0000-4000-8000-000000000021'; const spaceId = '02000000-0000-4000-8000-000000000021'; const nodeId = '10000000-0000-4000-8000-000000000001';
 const resultId = '10000000-0000-4000-8000-000000000002'; const olderId = '10000000-0000-4000-8000-000000000003';
 const failedId = '10000000-0000-4000-8000-000000000004';
 const sourceURL = 'https://assets.example.test/canonical.mp4'; const resultURL = 'https://assets.example.test/alpha.webm';
