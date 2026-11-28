@@ -20,7 +20,7 @@ import { getStorageAdapter, logger } from "@breatic/core";
 import { backendUploadService, ingestReportService, openContainerOutputs, upstreamStepRepo, type AcceptedMiniToolExecution } from "@breatic/domain";
 import { modelReadWorkKeyFor, type MiniToolPlanExact, type MiniToolPlanRecipe, type MiniToolPlanTarget } from "@breatic/shared";
 import { videoContainerJobId } from "@breatic/shared/mini-tools";
-import type { Unopened } from "@worker/handlers/mini-tool/advance-plan-job.js";
+import { planReadUntil, type Unopened } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { advanceAttempts, advanceChunks, advanceStaged, keyedStep, type ContainerStep, type StepEnded } from "@worker/handlers/mini-tool/container-steps.js";
 import { advanceGenerate, recordLanded, recordUnlanded, type GenerateStep, type ModelStepEnded, type ModelStepRun } from "@worker/handlers/mini-tool/model-steps.js";
 import { videoToolFailure, type VideoModelTool, type VideoToolFailure } from "@worker/handlers/mini-tool/run-failure.js";
@@ -252,20 +252,23 @@ async function walkRemoval(plan: Removal, keyId: string | null, userId: string, 
   const step: GenerateStep = {
     model: plan.model, itemIndex: 0, stepKey: "generate:0", contentType: "video/webm", route: plan.route,
     input: () => Promise.resolve({ prompt: "", params: { ...plan.body, video: storage.publicUrl(prepared) } }),
-    // The output's grant is opened before the call goes out, so the pulled bytes land on a key this run was granted.
+    // The output's grant is opened before the call goes out, so the pulled bytes land on a key this run was granted; it lasts
+    // as long as the pull of the returned link may (`land`).
     beforeSend: async (stepId) => {
       if ((await generateStepOf(plan.taskId, stepId)).output[OUTPUT_GRANT] !== undefined) return;
-      const [grant] = await openContainerOutputs({ projectId: plan.projectId, actingUserId: userId, taskId: plan.taskId, deadlineAt,
+      const [grant] = await openContainerOutputs({ projectId: plan.projectId, actingUserId: userId, taskId: plan.taskId, deadlineAt: planReadUntil(deadlineAt),
         outputs: [{ modality: "video", namePrefix: "REMOVE_BG", container: "webm" }] });
       if (grant === undefined) throw new Error("The removal output requires its upload grant");
       await upstreamStepRepo.recordInline(stepId, { [OUTPUT_GRANT]: grant }, 0);
     },
+    // The returned link is a finished answer: pulling it starts no new upstream work, so the pull is bounded by the plan's read
+    // end, as the erase and expand steps pull theirs (`pullDerived` in model-steps.ts).
     land: async (link, stepId) => {
       const grant = grantSchema.parse((await generateStepOf(plan.taskId, stepId)).output[OUTPUT_GRANT]);
       let measured: Awaited<ReturnType<typeof backendUploadService.transferUrlToGrant>>;
       try {
         measured = await backendUploadService.transferUrlToGrant(link, { storageKey: grant.storageKey, contentType: grant.contentType, projectId: plan.projectId,
-          actingUserId: userId, deadlineAt });
+          actingUserId: userId, deadlineAt: planReadUntil(deadlineAt) });
       } catch (error) {
         logger.error({ err: error, ctx: { taskId: plan.taskId, stepId } }, "mini_tool_remove_bg_output_fetch_failed");
         return recordUnlanded(run, step, stepId, grant.storageKey, link, { code: "failed", message: "tool_failed" }, false);
