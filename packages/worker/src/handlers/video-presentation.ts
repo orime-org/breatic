@@ -5,9 +5,9 @@
  * The staged presentation job (inner#1306; frames-split design §5.1 steps 1, 2 and 2a, §5.4, §7.1, §7.1.1, §7.6).
  *
  * One durable job per presentation jobId, after `advance-plan-job.ts`: each pickup reads the DO once through `prepare`
- * (D comes only from its capability), settles the attempts the DO knows from their `/jobs` reports, and submits only the
- * next allowed stage or attempt; while work is in flight it sleeps to the final check, and a sub-job's completion message
- * promotes it earlier. Sub-jobs run on the frozen standard-4
+ * (D from its capability while the job runs, from the answer's deadlineAt once it ended), settles the attempts the DO
+ * knows from their `/jobs` reports, and submits only the next allowed stage or attempt; while work is in flight it
+ * sleeps to the final check, and a sub-job's completion message promotes it earlier. Sub-jobs run on the frozen standard-4
  * class under §5.4 ids, their output key from the shared key function; each attempt's measured usage is recorded once
  * as a platform expense keyed by its full job id, then marked with `report_chunk Rec`. The DO assembles and publishes
  * the bundle; the worker only forwards the job DO's measured output receipts and syncs the presentation pins from each answer. At D the job fails `expired`.
@@ -398,7 +398,9 @@ async function nextStep(pickup: Pickup): Promise<Step> {
   if (units.length === 0) return 'end';
   const missing = units.filter((unit) => answer.units[unitKey(identity.jobId, unit)] === undefined);
   if (missing.length > 0) return dispatchAll(missing);
-  // Every unit exists and none is open (settleUnit came back for those): only a stage whose units are all done moves on.
+  // Every unit exists and none has a sub-job in flight (the pickup slept for those): a unit still open here holds a
+  // report ingest refused, and only a stage whose units are all done moves on.
+  if (units.some((unit) => answer.units[unitKey(identity.jobId, unit)]!.state === 'open')) return 'refused';
   if (units.some((unit) => answer.units[unitKey(identity.jobId, unit)]!.state !== 'done')) return 'end';
   return advance();
 }
@@ -568,7 +570,7 @@ export async function advanceVideoPresentation(data: VideoPresentationJob): Prom
     if (step === 'end') return row;
     if (step === 'wait') throw await resume(capability.deadlineAt);
     if (!reread) { reread = true; continue; }
-    logger.warn({ ctx: { ...data, stage: answer.preparation?.stage ?? null } }, 'video_presentation_stalled');
+    logger.error({ ctx: { ...data, stage: answer.preparation?.stage ?? null } }, 'video_presentation_stalled');
     throw await resume(capability.deadlineAt);
   }
 }
