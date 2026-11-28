@@ -312,7 +312,7 @@ function thumbnails(doc: PmNode, hosts: StyleThumbHostRegistry): DecorationSet {
     doc,
     styleParagraphs(doc).flatMap(({ pos, node, record }) => {
       // The style paragraph is tinted, with a line on its left (the approved demo's second option).
-      const tint = Decoration.node(pos, pos + node.nodeSize, { class: 'rounded-chrome-sm border-l border-status-info-border bg-status-info-bg px-1' });
+      const tint = Decoration.node(pos, pos + node.nodeSize, { class: 'rounded-content-xs border-l border-status-info bg-status-info-bg px-1' });
       if (headed.has(record.template)) return [tint];
       headed.add(record.template);
       return [
@@ -322,7 +322,7 @@ function thumbnails(doc: PmNode, hosts: StyleThumbHostRegistry): DecorationSet {
           () => {
             const element = document.createElement('span');
             element.contentEditable = 'false';
-            element.className = 'template-style-thumb-host';
+            element.className = 'template-style-thumb-host mr-1.5';
             hosts.add({ element, record, edited: edited.get(record.template) === true });
             return element;
           },

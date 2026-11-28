@@ -9,6 +9,7 @@
  * opens the set's styles under a remove item; a pick rewrites the style of the
  * whole template instance, as one canvas step.
  */
+import { Palette } from 'lucide-react';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
@@ -119,7 +120,11 @@ const Thumb = React.memo(function Thumb({ record, edited, actions, words }: Thum
   const face = set?.thumbnails === true ? (
     <img src={`/template-styles/${record.set}/${record.style}.webp`} alt='' className='h-full w-full object-cover' />
   ) : (
-    <span className='truncate px-1 text-xs'>{name}</span>
+    // The panel's Style input shows the same mark, so the name reads as a style, not a reference chip.
+    <span className='inline-flex min-w-0 items-center gap-1 px-1 text-xs'>
+      <Palette className='size-3 shrink-0' aria-hidden />
+      <span className='truncate'>{name}</span>
+    </span>
   );
   return (
     <DropdownMenu open={open} onOpenChange={(next) => setOpen(next && actions !== undefined && actions.mayOpen())}>
@@ -135,8 +140,10 @@ const Thumb = React.memo(function Thumb({ record, edited, actions, words }: Thum
               aria-label={hint}
               onFocusCapture={suppressTooltipFocusOpen}
               className={cn(
-                'relative inline-flex h-5 max-w-32 items-center justify-center overflow-hidden rounded-chrome-sm align-middle ring-1 ring-border focus-visible:outline-none focus-visible:ring-ring',
-                set?.thumbnails === true ? 'w-8' : 'bg-muted',
+                // As tall as the editor's 18px line and aligned to its top, so the line keeps its pitch (measured: any
+                // baseline offset makes the paragraph 1 to 3px taller).
+                'relative inline-flex h-[18px] max-w-32 items-center justify-center overflow-hidden rounded-content-xs align-top ring-1 ring-border focus-visible:outline-none focus-visible:ring-ring',
+                set?.thumbnails === true ? 'w-[27px]' : 'bg-chip',
               )}
             >
               {face}
