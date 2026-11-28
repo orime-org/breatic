@@ -4,21 +4,24 @@
 /**
  * A prompt paragraph's template style record in the editor (inner#2196
  * design 4.1, 4.2): the `templateStyle` attribute on every paragraph, a
- * thumbnail widget at the head of a paragraph holding a valid record, and the
- * record marked edited once the user's own input changes that paragraph.
+ * thumbnail widget at the head of a paragraph holding a valid record, marked
+ * edited while the paragraph's words are not the record's, and the style
+ * paragraph kept one paragraph through the user's own input.
  *
  * The attribute is never put on the clipboard nor read back from it, and a
- * paragraph started by Enter at a style paragraph's end does not take it.
- * The widget is a host element only: the editor's React tree renders the
- * thumbnail into it through a portal, so the tooltip and the style list sit
- * under the same providers as the rest of the panel.
+ * paragraph started by Enter at a style paragraph's start or end does not
+ * take it; Enter in its middle does nothing. The widget is a host element
+ * only: the editor's React tree renders the thumbnail into it through a
+ * portal, so the tooltip and the style list sit under the same providers as
+ * the rest of the panel.
  */
-import { Extension } from '@tiptap/core';
-import type { Node as PmNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { combineTransactionSteps, Extension } from '@tiptap/core';
+import { Fragment, type Node as PmNode } from '@tiptap/pm/model';
+import { Plugin, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
+import { SuggestionPluginKey } from '@tiptap/suggestion';
 
-import { readTemplateStyle, TEMPLATE_STYLE_ATTR, type TemplateStyleRecord } from '@breatic/shared';
+import { readTemplateStyle, TEMPLATE_STYLE_ATTR, templateStyleEdited, type TemplateStyleRecord } from '@breatic/shared';
 
 import { ySyncPluginKey } from '@web/features/collab-editor/collab-plugin-keys';
 import { MACHINE_EDIT_META } from '@web/features/reference-mention/reference-mention-local-input';
@@ -27,6 +30,8 @@ import { MACHINE_EDIT_META } from '@web/features/reference-mention/reference-men
 export interface StyleThumbHost {
   element: HTMLElement;
   record: TemplateStyleRecord;
+  /** Whether the style paragraph's words are no longer the record's. */
+  edited: boolean;
 }
 
 /** What the extension takes. */
@@ -70,6 +75,17 @@ export class StyleThumbHostRegistry {
   }
 
   /**
+   * Sets whether a template's style paragraph shows as edited, on its host.
+   * @param template - The template.
+   * @param edited - Whether its words are no longer the record's.
+   */
+  markEdited(template: string, edited: boolean): void {
+    if (!this.hosts.some((one) => one.record.template === template && one.edited !== edited)) return;
+    this.hosts = this.hosts.map((one) => (one.record.template === template ? { ...one, edited } : one));
+    this.notify();
+  }
+
+  /**
    * Removes a host by its element.
    * @param element - The host element.
    */
@@ -93,8 +109,6 @@ export class StyleThumbHostRegistry {
     });
   }
 }
-
-const KEY = new PluginKey<EditorState | null>('templateStyleParagraphs');
 
 /**
  * Whether a transaction is the user's own input: typing, a paste or a command
@@ -123,38 +137,115 @@ function styleParagraphs(doc: PmNode): { pos: number; node: PmNode; record: Temp
 }
 
 /**
- * The unedited style paragraphs whose words the transactions changed: those
- * no paragraph of the same template's style held before. Judged by the words,
- * so a split at a paragraph's start, which moves its words whole, changes
- * nothing, while a split in its middle changes both halves.
- * @param before - The state before the transactions.
- * @param after - The state after them.
- * @returns Their positions in the state after.
+ * A paragraph's words, when it holds nothing but words.
+ * @param node - The paragraph.
+ * @returns Its words, or null when it holds a reference or anything else besides words.
  */
-function changedStyleParagraphs(before: EditorState, after: EditorState): number[] {
-  const held = styleParagraphs(before.doc);
-  return styleParagraphs(after.doc).flatMap(({ pos, node, record }) =>
-    record.edited || held.some((one) => one.record.template === record.template && one.node.content.eq(node.content)) ? [] : [pos],
-  );
+function paragraphWords(node: PmNode): string | null {
+  let plain = true;
+  node.forEach((child) => {
+    if (!child.isText) plain = false;
+  });
+  return plain ? node.textContent : null;
 }
 
 /**
- * Marks the paragraphs at these positions edited, and takes the record off a
- * style paragraph left empty.
+ * The top-level paragraphs reaching into a place: a style paragraph's place
+ * after the user's input holds what became of it, and a paragraph joined to
+ * it reaches past the place's end.
+ * @param doc - The document.
+ * @param from - Where the place starts.
+ * @param to - Where it ends.
+ * @returns The paragraphs, with their positions, in order.
+ */
+function paragraphsIn(doc: PmNode, from: number, to: number): { pos: number; node: PmNode }[] {
+  const out: { pos: number; node: PmNode }[] = [];
+  doc.forEach((node, pos) => {
+    if (node.type.name === 'paragraph' && pos < to && pos + node.nodeSize > from) out.push({ pos, node });
+  });
+  return out;
+}
+
+/**
+ * Makes the paragraphs one style paragraph's input left in its place one
+ * paragraph again: empty ones at either end are plain paragraphs (an Enter at
+ * its start or end left them), the rest become one paragraph holding the
+ * record, a space where each paragraph broke, as a single-line field takes
+ * pasted lines.
  * @param tr - The transaction to write into.
- * @param edited - Positions of paragraphs to mark edited.
+ * @param found - The paragraphs, in order.
+ * @param record - The style paragraph's record.
+ */
+function joinAgain(tr: Transaction, found: { pos: number; node: PmNode }[], record: TemplateStyleRecord): void {
+  let first = 0;
+  let last = found.length - 1;
+  while (first <= last && found[first]?.node.content.size === 0) first += 1;
+  while (last >= first && found[last]?.node.content.size === 0) last -= 1;
+  for (const [at, { pos, node }] of found.entries()) {
+    if ((at < first || at > last) && node.attrs[TEMPLATE_STYLE_ATTR] !== null) tr.setNodeAttribute(pos, TEMPLATE_STYLE_ATTR, null);
+  }
+  const kept = found.slice(first, last + 1);
+  const head = kept[0];
+  const tail = kept[kept.length - 1];
+  if (head === undefined || tail === undefined) return;
+  let content = Fragment.empty;
+  for (const [at, { node }] of kept.entries()) content = (at === 0 ? content : content.addToEnd(tr.doc.type.schema.text(' '))).append(node.content);
+  tr.replaceWith(head.pos, tail.pos + tail.node.nodeSize, head.node.type.create({ ...head.node.attrs, [TEMPLATE_STYLE_ATTR]: record }, content));
+}
+
+/**
+ * Keeps each style paragraph one paragraph through the user's input (design
+ * 4.1): each one held before is followed through the input's steps, and the
+ * paragraphs its place now holds are joined back into one. A paragraph
+ * holding a record outside every such place (a copy carried out of a style
+ * paragraph) is plain words, and a style paragraph left empty is no style.
+ * @param transactions - The user's input.
+ * @param before - The state before it.
+ * @param after - The state after it.
+ * @returns The transaction to append, or null when there is nothing to write.
+ */
+function keepWhole(transactions: readonly Transaction[], before: EditorState, after: EditorState): Transaction | null {
+  const held = styleParagraphs(before.doc);
+  if (held.length === 0 && styleParagraphs(after.doc).length === 0) return null;
+  const tr = after.tr;
+  const { mapping } = combineTransactionSteps(before.doc, [...transactions]);
+  const places = held.map(({ pos, node, record }) => ({ from: mapping.map(pos, 1), to: mapping.map(pos + node.nodeSize, -1), record }));
+  // From the end, so a join leaves the places before it where they are.
+  for (const { from, to, record } of [...places].sort((one, other) => other.from - one.from)) {
+    const found = paragraphsIn(tr.doc, from, to);
+    if (found.length > 1) joinAgain(tr, found, record);
+  }
+  const kept = places.map(({ from, to }) => ({ from: tr.mapping.map(from, 1), to: tr.mapping.map(to, -1) }));
+  for (const { pos, node } of styleParagraphs(tr.doc)) {
+    if (!kept.some(({ from, to }) => pos < to && pos + node.nodeSize > from)) tr.setNodeAttribute(pos, TEMPLATE_STYLE_ATTR, null);
+  }
+  dropEmpty(tr);
+  return tr.docChanged ? tr : null;
+}
+
+/**
+ * Takes the record off every style paragraph left empty.
+ * @param tr - The transaction to write into.
  * @returns The same transaction.
  */
-function settle(tr: Transaction, edited: readonly number[]): Transaction {
-  for (const pos of edited) {
-    const node = tr.doc.nodeAt(pos);
-    const record = node === null ? null : readTemplateStyle(node.attrs[TEMPLATE_STYLE_ATTR]);
-    if (record !== null && !record.edited) tr.setNodeAttribute(pos, TEMPLATE_STYLE_ATTR, { ...record, edited: true });
-  }
+function dropEmpty(tr: Transaction): Transaction {
   for (const { pos, node } of styleParagraphs(tr.doc)) {
     if (node.content.size === 0) tr.setNodeAttribute(pos, TEMPLATE_STYLE_ATTR, null);
   }
   return tr;
+}
+
+/**
+ * Whether each template's style paragraph is edited, read at its first paragraph.
+ * @param doc - The document.
+ * @returns Edited by template.
+ */
+function editedByTemplate(doc: PmNode): Map<string, boolean> {
+  const out = new Map<string, boolean>();
+  for (const { node, record } of styleParagraphs(doc)) {
+    if (!out.has(record.template)) out.set(record.template, templateStyleEdited(record, paragraphWords(node)));
+  }
+  return out;
 }
 
 /**
@@ -209,6 +300,7 @@ export function roomOutsideStyle(tr: Transaction): Transaction {
  */
 function thumbnails(doc: PmNode, hosts: StyleThumbHostRegistry): DecorationSet {
   const headed = new Set<string>();
+  const edited = editedByTemplate(doc);
   return DecorationSet.create(
     doc,
     styleParagraphs(doc).flatMap(({ pos, node, record }) => {
@@ -224,12 +316,13 @@ function thumbnails(doc: PmNode, hosts: StyleThumbHostRegistry): DecorationSet {
             const element = document.createElement('span');
             element.contentEditable = 'false';
             element.className = 'template-style-thumb-host';
-            hosts.add({ element, record });
+            hosts.add({ element, record, edited: edited.get(record.template) === true });
             return element;
           },
           {
             side: -1,
-            key: `template-style:${record.template}:${record.set}:${record.style}:${record.part}:${String(record.edited)}`,
+            // The edited mark is the host's to update: typing, composing included, never draws the widget anew.
+            key: `template-style:${record.template}:${record.set}:${record.style}:${record.part}:${record.words}`,
             // Every event on the thumbnail is its own and the canvas's: the
             // editor neither takes an undo pressed there nor reads its selection.
             stopEvent: () => true,
@@ -242,7 +335,16 @@ function thumbnails(doc: PmNode, hosts: StyleThumbHostRegistry): DecorationSet {
   );
 }
 
-/** The template style record on every paragraph, its thumbnail and its edited mark. */
+/**
+ * Whether a paragraph holds a valid style record.
+ * @param node - The paragraph.
+ * @returns True for a style paragraph.
+ */
+function isStyleParagraph(node: PmNode): boolean {
+  return node.type.name === 'paragraph' && readTemplateStyle(node.attrs[TEMPLATE_STYLE_ATTR]) !== null;
+}
+
+/** The template style record on every paragraph, its thumbnail and its edited mark, and the style paragraph kept whole. */
 export const TemplateStyleParagraphs = Extension.create<TemplateStyleOptions>({
   name: 'templateStyleParagraphs',
   addOptions() {
@@ -264,47 +366,58 @@ export const TemplateStyleParagraphs = Extension.create<TemplateStyleOptions>({
       },
     ];
   },
+  addKeyboardShortcuts() {
+    return {
+      // A style paragraph is one line (design 4.1): Enter starts a paragraph
+      // before or after it from its start or end, and does nothing in its
+      // middle or over a selection in it. An open `@` list takes Enter first,
+      // as on a dialogue line (dialogue-line.tsx).
+      Enter: ({ editor }) => {
+        if ((SuggestionPluginKey.getState(editor.state) as { active?: boolean } | undefined)?.active === true) return false;
+        const { selection } = editor.state;
+        const { $from, $to } = selection;
+        if (!isStyleParagraph($from.parent) && !isStyleParagraph($to.parent)) return false;
+        return !(selection.empty && ($from.parentOffset === 0 || $from.parentOffset === $from.parent.content.size));
+      },
+    };
+  },
   addProseMirrorPlugins() {
     const { hosts } = this.options;
     let live: EditorView | null = null;
     let pending: ReturnType<typeof setTimeout> | undefined;
     return [
-      new Plugin<EditorState | null>({
-        key: KEY,
-        // The state before an input method began composing, judged against once it ends.
-        state: {
-          init: () => null,
-          apply: (tr, held) => {
-            const meta = tr.getMeta(KEY) as EditorState | null | undefined;
-            return meta === undefined ? held : meta;
-          },
-        },
+      new Plugin({
         props: {
           decorations: (state) => thumbnails(state.doc, hosts),
           handleDOMEvents: {
             compositionend: (view) => {
               clearTimeout(pending);
-              // The composed words are in once the event's own dispatch is done.
+              // The composed words are in once the event's own dispatch is done. An input method
+              // that emptied the style paragraph may send nothing more, so its record goes here,
+              // in the composition's undo step.
               pending = setTimeout(() => {
                 if (view.isDestroyed || view.composing) return;
-                const from = KEY.getState(view.state) ?? null;
-                if (from === null) return;
-                // Part of the composition's undo step, so one undo takes the words and the mark back together.
-                view.dispatch(settle(view.state.tr, changedStyleParagraphs(from, view.state)).setMeta(KEY, null));
+                const tr = dropEmpty(view.state.tr);
+                if (tr.docChanged) view.dispatch(tr);
               }, 0);
               return false;
             },
           },
         },
         appendTransaction: (transactions, before, after) => {
-          if (!transactions.some(isUserInput)) return null;
-          if (live?.composing === true) return KEY.getState(after) === null ? after.tr.setMeta(KEY, before) : null;
-          const tr = settle(after.tr, changedStyleParagraphs(before, after));
-          return tr.docChanged ? tr : null;
+          // Changing a paragraph's attribute draws the paragraph anew, which would break an input method's composition.
+          if (!transactions.some(isUserInput) || live?.composing === true) return null;
+          return keepWhole(transactions, before, after);
         },
         view: (view) => {
           live = view;
-          return { destroy: () => clearTimeout(pending) };
+          return {
+            update: (updated, previous) => {
+              if (updated.state.doc === previous.doc) return;
+              for (const [template, edited] of editedByTemplate(updated.state.doc)) hosts.markEdited(template, edited);
+            },
+            destroy: () => clearTimeout(pending),
+          };
         },
       }),
     ];

@@ -4,7 +4,8 @@
 /**
  * The thumbnail at the head of a prompt's style paragraph (inner#2196 design
  * 4.2): the picked style's picture, or its name for a set without pictures,
- * named on hover and marked by a dot once its words were changed. Pressing it
+ * named on hover and marked by a dot while its words are not the ones it was
+ * written with. Pressing it
  * opens the set's styles under a remove item; a pick rewrites the style of the
  * whole template instance, as one canvas step.
  */
@@ -76,6 +77,8 @@ function focusWhenDone(from: HTMLElement, template: string, write: () => Promise
 
 interface ThumbProps {
   record: TemplateStyleRecord;
+  /** Whether the style paragraph's words are no longer the record's. */
+  edited: boolean;
   actions: TemplateStyleActions | undefined;
   /** Whether the style words are in; the merge tells no one, so a change of state draws the name again. */
   words: StyleWordsState;
@@ -85,11 +88,12 @@ interface ThumbProps {
  * One thumbnail and the style list it opens.
  * @param root0 - Component props.
  * @param root0.record - The paragraph's style record.
+ * @param root0.edited - Whether its words are no longer the record's.
  * @param root0.actions - What the panel lets it do.
  * @param root0.words - Whether the style words are in.
  * @returns The thumbnail.
  */
-const Thumb = React.memo(function Thumb({ record, actions, words }: ThumbProps): React.JSX.Element {
+const Thumb = React.memo(function Thumb({ record, edited, actions, words }: ThumbProps): React.JSX.Element {
   const t = useTranslation();
   const [open, setOpen] = React.useState(false);
   useFollowCanvasViewport(open);
@@ -100,7 +104,7 @@ const Thumb = React.memo(function Thumb({ record, actions, words }: ThumbProps):
   const key = templateStyleKey(record.set, record.style, 'name');
   const found = t(key);
   const name = found === key ? '' : found;
-  const hint = name === '' ? '' : record.edited ? t('canvas.template.styleEdited', { name }) : name;
+  const hint = name === '' ? '' : edited ? t('canvas.template.styleEdited', { name }) : name;
   const pick = React.useCallback(
     (_template: unknown, style?: string): void => {
       if (actions === undefined || style === undefined || button.current === null) return;
@@ -136,7 +140,7 @@ const Thumb = React.memo(function Thumb({ record, actions, words }: ThumbProps):
               )}
             >
               {face}
-              {record.edited && <span className='absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-primary ring-1 ring-background' />}
+              {edited && <span data-style-edited='' className='absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-primary ring-1 ring-background' />}
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
@@ -175,7 +179,7 @@ export function TemplateStyleThumbs({ hosts, actions }: { hosts: StyleThumbHosts
   const words = useTemplateStyleWords(shown.length > 0);
   return (
     <>
-      {shown.map((host: StyleThumbHost) => createPortal(<Thumb record={host.record} actions={actions} words={words} />, host.element, host.record.template))}
+      {shown.map((host: StyleThumbHost) => createPortal(<Thumb record={host.record} edited={host.edited} actions={actions} words={words} />, host.element, host.record.template))}
     </>
   );
 }

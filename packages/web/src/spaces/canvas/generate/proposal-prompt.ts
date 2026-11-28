@@ -208,7 +208,8 @@ export function writeProposalPrompt(
     ...lines.map((parts, at) => {
       const block = lineBlock(parts);
       const style = styles[at];
-      if (style !== undefined) setTemplateStyle(block, style);
+      // A style's line is its words alone, the newline before it already a line break.
+      if (style !== undefined) setTemplateStyle(block, style, parts.filter((part): part is string => typeof part === 'string').join(''));
       return block;
     }),
   ];

@@ -1018,7 +1018,7 @@ export {
   type TemplateStyleIdentity,
 } from "@shared/canvas/template-styles.js";
 export { matchTemplateStyle, type TemplateNodePlace } from "@shared/canvas/template-style-match.js";
-export { readTemplateStyle, setTemplateStyle, TEMPLATE_STYLE_ATTR, templateStyleOf, type TemplateStyleRecord } from "@shared/canvas/template-style-record.js";
+export { readTemplateStyle, setTemplateStyle, storedParagraphWords, TEMPLATE_STYLE_ATTR, templateStyleEdited, templateStyleOf, type TemplateStyleRecord } from "@shared/canvas/template-style-record.js";
 export { RETIRED_MODELS, currentModelName, withCurrentModelNames, type NodeModelFields } from "@shared/canvas/retired-models.js";
 export {
   FOCUS_IMAGE_UPLOAD_EVENT_TYPE,

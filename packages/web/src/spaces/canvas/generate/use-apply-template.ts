@@ -473,9 +473,10 @@ export async function writeTemplateStyle(projectId: string, spaceId: string, nod
         for (const { at } of [...held].reverse()) fragment.delete(at, 1);
         if (style === undefined) continue;
         const identity = { template: templateId, set: set.id, style, part: first.part };
+        const words = templateStyleWords(identity);
         const paragraph = new Y.XmlElement('paragraph');
-        paragraph.insert(0, [new Y.XmlText(templateStyleWords(identity))]);
-        setTemplateStyle(paragraph, identity);
+        paragraph.insert(0, [new Y.XmlText(words)]);
+        setTemplateStyle(paragraph, identity, words);
         fragment.insert(first.at, [paragraph]);
       }
     }
