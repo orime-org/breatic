@@ -106,8 +106,7 @@ describe('the snapshot panel', () => {
 
   /** Opens the panel from the menu. */
   async function openPanel(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-    await user.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await user.click(await screen.findByTestId('doc-doc-menu-restore-snapshot'));
+    await user.click(screen.getByTestId('doc-rail-snapshots'));
     await screen.findByTestId('doc-version-panel');
   }
 
@@ -715,8 +714,8 @@ describe('saving a snapshot', () => {
 
   /** Saves through the menu's dialog under a name. */
   async function save(user: ReturnType<typeof userEvent.setup>, name: string): Promise<void> {
-    await user.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await user.click(await screen.findByTestId('doc-doc-menu-save-snapshot'));
+    if (screen.queryByTestId('doc-version-panel') === null) await user.click(screen.getByTestId('doc-rail-snapshots'));
+    await user.click(await screen.findByTestId('doc-version-save'));
     if (name !== '') await user.type(await screen.findByTestId('doc-snapshot-name-input'), name);
     await user.click(screen.getByTestId('doc-snapshot-name-submit'));
   }

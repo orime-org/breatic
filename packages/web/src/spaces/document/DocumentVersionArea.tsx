@@ -12,7 +12,7 @@
  */
 
 import { captureException } from '@sentry/react';
-import { ChevronsUpDown, GitCompare, MoreHorizontal, Pencil, RotateCw, Trash2, Undo2, X } from 'lucide-react';
+import { Camera, ChevronsUpDown, GitCompare, MoreHorizontal, Pencil, RotateCw, Trash2, Undo2, X } from 'lucide-react';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import type { VersionOperationResult, VersionSelection, VersionSnapshot } from '@blocknote/core/extensions';
@@ -426,10 +426,24 @@ export default function DocumentVersionArea({
       <aside data-testid='doc-version-panel' className='flex flex-none flex-col border-l border-border' style={PANEL_WIDTH}>
         <div className='sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-background px-3 py-2'>
           <span className='min-w-0 truncate text-sm font-medium'>{t('spaces.document.versions.title')}</span>
+          {/* Saving a snapshot lives here since the ⋯ menu gave it up (inner#2142 design 8.3). */}
+          {readOnly ? null : (
+            <Button
+              variant='chrome-ghost'
+              size='icon'
+              className='ml-auto size-5.5 shrink-0'
+              aria-label={t('spaces.document.docMenu.saveSnapshot')}
+              data-testid='doc-version-save'
+              disabled={restoring}
+              onClick={versions.requestSave}
+            >
+              <Camera className='h-3.5 w-3.5' />
+            </Button>
+          )}
           <Button
             variant='chrome-ghost'
             size='icon'
-            className='ml-auto size-5.5 shrink-0'
+            className={readOnly ? 'ml-auto size-5.5 shrink-0' : 'size-5.5 shrink-0'}
             aria-label={t('spaces.document.versions.close')}
             data-testid='doc-version-close'
             disabled={restoring}

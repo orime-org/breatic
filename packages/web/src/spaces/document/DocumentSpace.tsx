@@ -241,6 +241,8 @@ export function DocumentSpace({
             landed={landed}
             scope={uploadTarget}
             awareness={provider?.awareness ?? null}
+            spaceId={spaceId}
+            writeAccess={writeAccess}
           />
         </DocumentProjectProvider>
       ) : (

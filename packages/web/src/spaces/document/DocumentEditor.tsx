@@ -11,7 +11,8 @@ import {
   type ShowableEditor,
 } from '@web/spaces/document/document-editor-cache';
 import { DocumentBlockControls } from '@web/spaces/document/DocumentBlockControls';
-import { DocumentMenuEntry } from '@web/spaces/document/DocumentMenuEntry';
+import { DocumentBodyTop } from '@web/spaces/document/DocumentBodyTop';
+import type { WriteAccess } from '@web/data/yjs/collab-socket';
 import { DocumentTableFullscreenExit } from '@web/spaces/document/DocumentTableFullscreenExit';
 import { useTableFullscreen } from '@web/spaces/document/use-table-fullscreen';
 import { useTableFullscreenShell } from '@web/spaces/document/use-table-fullscreen-shell';
@@ -69,7 +70,7 @@ const DocumentVersionArea = React.lazy(() =>
 
 interface DocumentEditorProps {
   /** The live editor and its surface, created and owned by the cache. */
-  handle: ShowableEditor & Pick<DocumentEditorHandle, 'onEvict'>;
+  handle: ShowableEditor & Pick<DocumentEditorHandle, 'onEvict'> & Partial<Pick<DocumentEditorHandle, 'undoManager'>>;
   /** True for a viewer. */
   readOnly?: boolean;
   /**
@@ -92,6 +93,10 @@ interface DocumentEditorProps {
   scope?: DocumentScope | null;
   /** This document Space's awareness, for following a member (#920); null before it is attached. */
   awareness?: Awareness | null;
+  /** This document's Space, for extracting setting cards (inner#2142); null outside a Project. */
+  spaceId?: string | null;
+  /** Whether the connection may write, for inserting setting cards. */
+  writeAccess?: WriteAccess;
 }
 
 /** How long a block an Agent proposal landed stays marked. */
@@ -162,6 +167,8 @@ function cutTo(box: DOMRect, frame: DOMRect): DOMRect {
  * @param root0.landed - The block an Agent proposal just landed.
  * @param root0.scope - The document, for its snapshots.
  * @param root0.awareness - This document Space's awareness.
+ * @param root0.spaceId - This document's Space.
+ * @param root0.writeAccess - Whether the connection may write.
  * @returns The editor body, the comment panel beside it, the entry and the
  *   bubble bar.
  */
@@ -174,6 +181,8 @@ export const DocumentEditor = React.memo(function DocumentEditor({
   landed = null,
   scope = null,
   awareness = null,
+  spaceId = null,
+  writeAccess = 'unknown',
 }: DocumentEditorProps): React.JSX.Element {
   const body = React.useRef<HTMLDivElement>(null);
   // The same element as state, for the hooks that wait for it to exist.
@@ -509,16 +518,18 @@ export const DocumentEditor = React.memo(function DocumentEditor({
                 : 'flex min-w-0 flex-1 flex-col pr-[var(--doc-body-gutter)]'}
               style={GUTTER_START}
             >
-              {inFullscreen ? null : (
-                <DocumentMenuEntry
-                  commentsOpen={railOpen}
-                  onOpenComments={openRail}
-                  unresolvedComments={rail.unresolved.length}
-                  versionsOpen={panelOpen}
-                  onSaveSnapshot={scope === null || readOnly ? null : versions.requestSave}
-                  onRestoreSnapshot={scope === null ? null : openVersions}
-                />
-              )}
+              <DocumentBodyTop
+                handle={handle}
+                readOnly={readOnly}
+                spaceId={spaceId}
+                writeAccess={writeAccess}
+                hidden={inFullscreen || panelOpen}
+                commentsOpen={railOpen}
+                onOpenComments={openRail}
+                unresolvedComments={rail.unresolved.length}
+                onOpenSnapshots={scope === null ? null : openVersions}
+                viewport={viewport}
+              />
               <div
                 ref={bodyRef}
                 data-testid='document-editor-content'

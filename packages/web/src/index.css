@@ -2259,6 +2259,12 @@ body {
     font-weight: 600;
   }
 
+  /* A card an insert just wrote, outlined for a moment as a landed proposal is. */
+  .doc-body [data-card-landed] [data-setting-card] {
+    outline: 1px solid var(--color-content-link);
+    outline-offset: 2px;
+  }
+
   .doc-body [data-setting-card] .doc-card-delete {
     opacity: 0;
   }

@@ -23,16 +23,65 @@ import * as React from 'react';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { useDocumentProposals, type PendingDocumentProposal } from '@web/stores/document-proposals';
 
-/** Whether a routed card's document has been in front since it was opened for it. */
+/** Whether a routed item's document has been in front since it was opened for it. */
 type Routed = 'opened' | 'front';
 
+/** Something waiting for a document to open, as the routing reads it. */
+export interface WaitingForDocument {
+  readonly id: string;
+  readonly spaceId: string;
+  /** Whether it only shows the user a place, writing nothing. */
+  readonly showsOnly: boolean;
+}
+
+/** How a waiting item ended without its document taking it up. */
+export type RoutingEnd = 'spaceGone' | 'failed' | 'left';
+
 /**
- * Whether a press only shows the user a place, writing nothing.
- * @param waiting - The press.
- * @returns True for a locate or "View" press.
+ * Opens the document each waiting item is for and reports the ones that
+ * cannot be taken up: the Space is gone or is not a document, or its tab was
+ * closed before the document took the item. An item that only shows a place
+ * ends quietly once the user leaves its document.
+ * @param waiting - The waiting items.
+ * @param report - Ends one item.
+ * @param spaces - The project's Spaces.
+ * @param openIds - The Spaces whose tabs are open.
+ * @param activeId - The Space in front, if any.
+ * @param open - Opens a Space's tab, or switches to it.
+ * @param ready - Whether the project's Spaces have arrived.
  */
-function showsOnly(waiting: PendingDocumentProposal): boolean {
-  return waiting.action === 'locate' || waiting.action === 'view';
+export function useDocumentRouting(
+  waiting: readonly WaitingForDocument[],
+  report: (id: string, end: RoutingEnd) => void,
+  spaces: readonly ProjectSpace[],
+  openIds: readonly string[],
+  activeId: string | null,
+  open: (spaceId: string) => void,
+  ready: boolean,
+): void {
+  const routed = React.useRef(new Map<string, Routed>());
+  React.useEffect(() => {
+    if (!ready) return;
+    for (const item of waiting) {
+      const { id, spaceId } = item;
+      const space = spaces.find((s) => s.id === spaceId);
+      const was = routed.current.get(id);
+      if (space?.type !== 'document') {
+        report(id, 'spaceGone');
+      } else if (was === undefined) {
+        routed.current.set(id, activeId === spaceId ? 'front' : 'opened');
+        if (activeId !== spaceId) open(spaceId);
+      } else if (!openIds.includes(spaceId)) {
+        report(id, item.showsOnly ? 'left' : 'failed');
+      } else if (activeId === spaceId) {
+        routed.current.set(id, 'front');
+      } else if (was === 'front' && item.showsOnly) {
+        report(id, 'left');
+      }
+    }
+    const live = new Set(waiting.map((item) => item.id));
+    for (const id of routed.current.keys()) if (!live.has(id)) routed.current.delete(id);
+  }, [activeId, open, openIds, waiting, report, ready, spaces]);
 }
 
 /**
@@ -51,31 +100,13 @@ export function useDocumentProposalRouting(
   ready: boolean,
 ): void {
   const pending = useDocumentProposals((s) => s.pending);
-  // Cards whose document has been opened for them: from here on, their tab
-  // going away is a card the document will never take up.
-  const routed = React.useRef(new Map<string, Routed>());
-
-  React.useEffect(() => {
-    if (!ready) return;
-    const { report } = useDocumentProposals.getState();
-    for (const waiting of Object.values(pending)) {
-      if (waiting === undefined) continue;
-      const { proposalId, spaceId } = waiting.proposal;
-      const space = spaces.find((s) => s.id === spaceId);
-      const was = routed.current.get(proposalId);
-      if (space?.type !== 'document') {
-        report(proposalId, 'spaceGone');
-      } else if (was === undefined) {
-        routed.current.set(proposalId, activeId === spaceId ? 'front' : 'opened');
-        if (activeId !== spaceId) open(spaceId);
-      } else if (!openIds.includes(spaceId)) {
-        report(proposalId, showsOnly(waiting) ? 'left' : 'failed');
-      } else if (activeId === spaceId) {
-        routed.current.set(proposalId, 'front');
-      } else if (was === 'front' && showsOnly(waiting)) {
-        report(proposalId, 'left');
-      }
-    }
-    for (const id of routed.current.keys()) if (pending[id] === undefined) routed.current.delete(id);
-  }, [activeId, open, openIds, pending, ready, spaces]);
+  const waiting = React.useMemo(
+    () =>
+      Object.values(pending).flatMap((card: PendingDocumentProposal | undefined) =>
+        card === undefined ? [] : [{ id: card.proposal.proposalId, spaceId: card.proposal.spaceId, showsOnly: card.action === 'locate' || card.action === 'view' }],
+      ),
+    [pending],
+  );
+  const report = React.useCallback((id: string, end: RoutingEnd) => useDocumentProposals.getState().report(id, end), []);
+  useDocumentRouting(waiting, report, spaces, openIds, activeId, open, ready);
 }

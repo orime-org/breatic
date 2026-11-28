@@ -3,14 +3,9 @@
 
 /**
  * The entry at the body's top right corner, which holds the commands whose
- * object is the whole document.
- *
- * One "…" button is all that stays on screen (user 2026-08-22); the commands
- * appear when it opens. The menu-system ruling's §2.1 survey is the reason:
- * whole-document commands sit behind a single "…" in five of the six products
- * it looked at. It holds the comment panel's row (#18) and the two snapshot
- * commands (inner#1129): a viewer, who has nothing to save, sees only the one
- * that opens the snapshot panel.
+ * object is the whole document: the comment panel's row (#18). The snapshots
+ * have their own button on the rail below it, and saving one sits in the
+ * snapshot panel's header (inner#2142 design 8.1, 8.3).
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -28,7 +23,7 @@ import {
 import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
 
 /** Every row an editor sees. */
-const ITEM_IDS = ['doc-doc-menu-comments', 'doc-doc-menu-restore-snapshot', 'doc-doc-menu-save-snapshot'];
+const ITEM_IDS = ['doc-doc-menu-comments'];
 
 /** The document the snapshot rows are for. */
 const SCOPE = { projectId: 'p', spaceId: 's' };
@@ -80,41 +75,31 @@ describe('the whole-document command entry', () => {
     }
   });
 
-  it('opens onto exactly those three commands', async () => {
+  it('opens onto exactly the comment row', async () => {
     // The whole set at once: an item added or dropped has to turn this red,
     // and two separate existence checks leave a gap for it to slip through.
     const user = userEvent.setup();
     render(<DocumentEditor handle={handle} scope={SCOPE} />);
     await user.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await screen.findByTestId('doc-doc-menu-save-snapshot');
+    await screen.findByTestId('doc-doc-menu-comments');
 
     expect(menuItems()).toEqual(ITEM_IDS);
   });
 
-  it('shows a viewer only the way into the snapshots', async () => {
-    const user = userEvent.setup();
-    render(<DocumentEditor handle={handle} scope={SCOPE} readOnly />);
-    await user.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await screen.findByTestId('doc-doc-menu-restore-snapshot');
-
-    expect(menuItems()).toEqual(['doc-doc-menu-comments', 'doc-doc-menu-restore-snapshot']);
-  });
-
-  it('draws no snapshot rows for a body with no document behind it', async () => {
-    const user = userEvent.setup();
+  it('puts the snapshots on the rail for an editor and a viewer, and none for a body with no document behind it', () => {
+    const { unmount } = render(<DocumentEditor handle={handle} scope={SCOPE} readOnly />);
+    expect(screen.getByTestId('doc-rail-snapshots')).toBeInTheDocument();
+    unmount();
     render(<DocumentEditor handle={handle} />);
-    await user.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await screen.findByTestId('doc-doc-menu-comments');
-
-    expect(menuItems()).toEqual(['doc-doc-menu-comments']);
+    expect(screen.queryByTestId('doc-rail-snapshots')).toBeNull();
   });
 
-  it('opens the name dialog from the save row, leaving the document as it was', async () => {
+  it('opens the name dialog from the snapshot panel header, leaving the document as it was', async () => {
     const user = userEvent.setup();
     render(<DocumentEditor handle={handle} scope={SCOPE} />);
     const before = JSON.stringify(handle.editor.document);
-    await user.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await user.click(await screen.findByTestId('doc-doc-menu-save-snapshot'));
+    await user.click(screen.getByTestId('doc-rail-snapshots'));
+    await user.click(await screen.findByTestId('doc-version-save'));
 
     expect(await screen.findByTestId('doc-snapshot-name-dialog')).toBeInTheDocument();
     expect(JSON.stringify(handle.editor.document)).toBe(before);

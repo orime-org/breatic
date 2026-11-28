@@ -1,0 +1,259 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The extract panel's session in a document (inner#2142 design 5.2, 6,
+ * 13.2): the checks before a request, the request itself, each item's status
+ * against this document's cards (again whenever the document changes), and
+ * the insert. The session changes only through `reduceExtractSession`; this
+ * hook carries out what it says.
+ */
+
+import * as React from 'react';
+import { EXTRACT_EXISTING_MAX, EXTRACT_EXISTING_NAME_MAX, getLocale, newId, t, type ExtractItem, type SettingKind } from '@breatic/shared';
+
+import { textToolsApi } from '@web/data/api/text-tools';
+import { canAdd, checkAdd, spaceRefusalMessage } from '@web/data/yjs/space-write';
+import type { WriteAccess } from '@web/data/yjs/collab-socket';
+import { toast } from '@web/lib/toast';
+import { useDocumentSettingLandings } from '@web/stores/document-setting-landings';
+import { docNameOf } from '@web/data/yjs/manager';
+import type { DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
+import {
+  reduceExtractSession,
+  type ExtractEffect,
+  type ExtractRefusal,
+  type ExtractSession,
+  type ExtractSessionEvent,
+  type ExtractTarget,
+} from '@web/spaces/document/document-extract-session';
+import { isSettingCardBlock, readSettingCards } from '@web/spaces/document/document-setting-card';
+import { landSettingCards } from '@web/spaces/document/document-setting-landing';
+import { compareItem } from '@web/spaces/document/document-setting-merge';
+import { blocksMarkdown } from '@web/spaces/document/document-table-markdown';
+import type { DocumentStyles } from '@web/spaces/document/use-document-styles';
+
+/** What the hook needs from the document it runs in. */
+export interface ExtractContext {
+  readonly handle: Pick<DocumentEditorHandle, 'editor' | 'undoManager'>;
+  readonly projectId: string;
+  readonly spaceId: string;
+  /** This document's name, for the panel and the cards' source note. */
+  readonly documentName: string;
+  readonly writeAccess: WriteAccess;
+  readonly styles: DocumentStyles;
+  /** Whether the Project holds another document Space to insert into. */
+  readonly hasOtherDocument: boolean;
+  /** Shows the first card an insert wrote. */
+  readonly onLanded: (blockId: string) => void;
+}
+
+/** The extract session and what the panel does with it. */
+export interface DocumentExtract {
+  readonly session: ExtractSession | null;
+  /** Whether this document is full, so the cards can only go into another one. */
+  readonly herePaused: boolean;
+  /** Starts extracting a kind, after the checks of design 5.2. */
+  readonly open: (kind: SettingKind) => void;
+  readonly dispatch: (event: ExtractSessionEvent) => void;
+  /** Inserts the checked items. */
+  readonly insert: (target: ExtractTarget) => void;
+}
+
+/** The text tool's budgets, asked once per page. */
+let budgets: ReturnType<typeof textToolsApi.config> | null = null;
+
+/**
+ * The document as Markdown with its setting cards left out (design 5.1).
+ * @param editor - The editor.
+ * @returns The Markdown.
+ */
+function documentWithoutCards(editor: ExtractContext['handle']['editor']): string {
+  const blocks = (editor.document as unknown as { type: string; props?: Record<string, unknown> }[]).filter((block) => !isSettingCardBlock(block));
+  return blocksMarkdown(editor as never, blocks as never);
+}
+
+/**
+ * The session of the extract panel in this document.
+ * @param context - The document.
+ * @returns The session and its actions.
+ */
+export function useDocumentExtract(context: ExtractContext): DocumentExtract {
+  const contextRef = React.useRef(context);
+  contextRef.current = context;
+  const [session, setSession] = React.useState<ExtractSession | null>(null);
+  const sessionRef = React.useRef<ExtractSession | null>(null);
+  const requests = React.useRef(new Map<number, AbortController>());
+  const dispatchRef = React.useRef<(event: ExtractSessionEvent) => void>(() => undefined);
+  const name = docNameOf(context.handle.undoManager.doc);
+  const herePaused = name !== null && !canAdd(name);
+
+  /**
+   * The status of an item against this document's cards now.
+   * @param item - The item.
+   * @param kind - Its kind.
+   * @returns Its status.
+   */
+  const statusOf = (item: ExtractItem, kind: SettingKind): 'new' | 'changed' | 'same' =>
+    compareItem(item, readSettingCards(contextRef.current.handle.editor.prosemirrorState.doc).map((entry) => entry.card), kind).status;
+
+  /**
+   * Carries out one effect.
+   * @param effect - The effect.
+   */
+  const run = (effect: ExtractEffect): void => {
+    const ctx = contextRef.current;
+    switch (effect.kind) {
+      case 'request': {
+        const controller = new AbortController();
+        requests.current.set(effect.seq, controller);
+        const { editor } = ctx.handle;
+        const existing = readSettingCards(editor.prosemirrorState.doc)
+          .filter((entry) => entry.card.kind === effect.extract)
+          .map((entry) => (entry.card.fields.name?.text ?? '').slice(0, EXTRACT_EXISTING_NAME_MAX))
+          .filter((n) => n !== '')
+          .slice(0, EXTRACT_EXISTING_MAX);
+        const { seq } = effect;
+        void textToolsApi.stream(
+          { tool: 'extract', project_id: ctx.projectId, kind: effect.extract, document: documentWithoutCards(editor), existing },
+          {
+            onEvent: (event) => {
+              if (event.type === 'item') dispatchRef.current({ type: 'item', seq, item: event.item, status: statusOf(event.item, effect.extract) });
+              if (event.type === 'done') dispatchRef.current({ type: 'done', seq });
+              if (event.type === 'error') dispatchRef.current({ type: 'error', seq });
+            },
+            onError: () => dispatchRef.current({ type: 'error', seq }),
+            signal: controller.signal,
+          },
+        );
+        return;
+      }
+      case 'abort':
+        requests.current.get(effect.seq)?.abort();
+        requests.current.delete(effect.seq);
+        return;
+      case 'toastFailure':
+        toast.error(t('spaces.document.extract.failed'));
+        return;
+      case 'toastRefused':
+        toast.warning(effect.refusal === 'readOnly' ? t('chat.documentProposal.readOnly') : (spaceRefusalMessage('add', 'full') ?? ''));
+        return;
+      case 'write': {
+        const picked = ctx.styles.styles.find((style) => style.stored.id === effect.styleId);
+        const style = picked === undefined ? { name: '', text: '' } : { name: picked.name, text: picked.text };
+        const heading = t(`spaces.document.settings.heading.${effect.extract}`);
+        const note = t('spaces.document.settings.sourceNote', { document: ctx.documentName, date: new Date().toLocaleDateString(getLocale()) });
+        if (effect.target.kind === 'other') {
+          useDocumentSettingLandings.getState().add({
+            id: newId(),
+            spaceId: effect.target.spaceId,
+            kind: effect.extract,
+            items: effect.items,
+            style,
+            sourceSpaceId: ctx.spaceId,
+            heading,
+            note,
+          });
+          return;
+        }
+        const landed = landSettingCards(ctx.handle, { available: true, writeAccess: ctx.writeAccess }, 'here', effect.extract, effect.items, style, { spaceId: ctx.spaceId }, { heading, note });
+        if (landed.outcome === 'written') {
+          toast.success(t('spaces.document.extract.inserted', { added: landed.added, updated: landed.updated }));
+          if (landed.firstId !== null) ctx.onLanded(landed.firstId);
+        } else if (landed.outcome === 'nothing') {
+          toast.info(t('spaces.document.extract.nothingChanged'));
+        } else if (landed.outcome === 'readOnly') {
+          toast.warning(t('chat.documentProposal.readOnly'));
+        } else if (landed.outcome === 'refused') {
+          const message = spaceRefusalMessage('add', landed.refusal.reason);
+          if (message !== null) toast.warning(message);
+        } else {
+          toast.error(t('spaces.document.extract.insertFailed'));
+        }
+      }
+    }
+  };
+
+  /**
+   * Feeds an event to the session and carries out what it says.
+   * @param event - The event.
+   */
+  const dispatch = (event: ExtractSessionEvent): void => {
+    const step = reduceExtractSession(sessionRef.current, event);
+    sessionRef.current = step.session;
+    setSession(step.session);
+    for (const effect of step.effects) run(effect);
+  };
+  dispatchRef.current = dispatch;
+
+  // The status tags follow the document (E11); the checks stay as they are.
+  const editor = context.handle.editor;
+  const active = session !== null;
+  React.useEffect(() => {
+    if (!active) return undefined;
+    return editor.onChange(() => {
+      const current = sessionRef.current;
+      if (current === null) return;
+      const statuses = current.entries.map((entry) => statusOf(entry.item, current.kind));
+      if (statuses.some((status, at) => status !== current.entries[at]!.status)) dispatchRef.current({ type: 'statuses', statuses });
+    });
+  }, [editor, active]);
+
+  // The editor going away takes the session and its request with it (E13).
+  React.useEffect(() => {
+    const live = requests.current;
+    return () => {
+      for (const controller of live.values()) controller.abort();
+      live.clear();
+    };
+  }, []);
+
+  /**
+   * Starts extracting a kind, after the checks of design 5.2.
+   * @param kind - What to extract.
+   */
+  const open = (kind: SettingKind): void => {
+    const ctx = contextRef.current;
+    const markdown = documentWithoutCards(ctx.handle.editor);
+    if (markdown.trim() === '') {
+      toast.info(t('spaces.document.extract.emptyDocument'));
+      return;
+    }
+    // A full document with no other document to insert into is refused
+    // before the request; with one, the panel offers only the other.
+    if (name !== null && !canAdd(name) && !ctx.hasOtherDocument) {
+      checkAdd(name);
+      return;
+    }
+    budgets ??= textToolsApi.config();
+    void budgets.then(
+      (config) => {
+        if (markdown.length > config.contextMaxChars) {
+          toast.warning(t('spaces.document.extract.tooLong', { limit: config.contextMaxChars }));
+          return;
+        }
+        dispatch({ type: 'open', kind, styleId: contextRef.current.styles.defaultId });
+      },
+      () => {
+        budgets = null;
+        toast.error(t('spaces.document.extract.failed'));
+      },
+    );
+  };
+
+  /**
+   * Inserts the checked items, refused here when this document may not take them.
+   * @param target - Where they go.
+   */
+  const insert = (target: ExtractTarget): void => {
+    const ctx = contextRef.current;
+    let refusal: ExtractRefusal | null = null;
+    if (target.kind === 'here') {
+      if (ctx.writeAccess === 'denied' || !ctx.handle.editor.isEditable) refusal = 'readOnly';
+      else if (name !== null && !canAdd(name)) refusal = 'full';
+    }
+    dispatch({ type: 'insert', target, refusal });
+  };
+
+  return { session, herePaused, open, dispatch, insert };
+}

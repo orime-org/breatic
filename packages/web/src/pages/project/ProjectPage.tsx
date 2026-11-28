@@ -65,7 +65,8 @@ import {
   LeftFloatingMenu,
 } from '@web/pages/project/chrome/left-floating-menu/LeftFloatingMenu';
 import { TopBar, toCreditsReadout } from '@web/pages/project/chrome/top-bar/TopBar';
-import { useDocumentProposalRouting } from '@web/pages/project/use-document-proposal-routing';
+import { useDocumentProposalRouting, useDocumentRouting, type RoutingEnd } from '@web/pages/project/use-document-proposal-routing';
+import { useDocumentSettingLandings } from '@web/stores/document-setting-landings';
 import { useCanvasRevealRouting } from '@web/pages/project/use-canvas-reveal-routing';
 import { useSpaceOpenRequestRouting } from '@web/pages/project/use-space-open-request-routing';
 import { useFollowRouting } from '@web/pages/project/use-follow-routing';
@@ -408,6 +409,14 @@ function ProjectWorkspace({
     dispatchTabs({ type: 'open', spaceId });
   }, []);
   useDocumentProposalRouting(spaces, tabs.openIds, tabs.activeId, openSpace, metaSynced);
+  // Setting cards waiting for another document go there the same way (inner#2142 design 6.5).
+  const settingLandings = useDocumentSettingLandings((s) => s.pending);
+  const waitingLandings = React.useMemo(
+    () => Object.values(settingLandings).map((landing) => ({ id: landing.id, spaceId: landing.spaceId, showsOnly: false })),
+    [settingLandings],
+  );
+  const reportLanding = React.useCallback((id: string, end: RoutingEnd) => useDocumentSettingLandings.getState().report(id, { outcome: end }), []);
+  useDocumentRouting(waitingLandings, reportLanding, spaces, tabs.openIds, tabs.activeId, openSpace, metaSynced);
   // A 3D capture's "View" press opens its canvas here, where the strip is held (#1411).
   useCanvasRevealRouting(spaces, tabs.activeId, openSpace, metaSynced);
   // "Make in Motion", "Open in Motion" and a canvas video's "Open source animation" open or make a Motion Space
