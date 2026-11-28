@@ -1046,7 +1046,23 @@ describe('the preparation waits for completion messages (inner#2072 design 4.14,
     });
     const { resumeAt } = await waited();
     expect(actions('prepare')).toHaveLength(2);
-    expect([...logger.warn.mock.calls, ...logger.error.mock.calls].some((call) => call[1] === 'video_presentation_stalled')).toBe(true);
+    expect(logger.error).toHaveBeenCalledWith(expect.anything(), 'video_presentation_stalled');
+    expect(resumeAt).toBeGreaterThan(Date.now() + 60_000);
+  });
+
+  it('VW08b a unit report ingest refuses is read again once; still refused it logs video_presentation_stalled and sleeps to the final check', async () => {
+    answer = prepareAnswer({ units: { [`video-presentation:${JOB}:count`]: unit(subJob('count', 1), 'open', 'pending') },
+      preparation: { targetPolicyVersion: 1, jobId: JOB, stage: 'count', failure: null } });
+    reports.set(subJob('count', 1), finished(subJob('count', 1), 'done', { wallMs: 1000, cpuUsec: 1_000_000 }));
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : null;
+      if (body?.action === 'report_chunk') { await base(input, init); return Response.json({ accepted: false }); }
+      return base(input, init);
+    });
+    const { resumeAt } = await waited();
+    expect(actions('prepare')).toHaveLength(2);
+    expect(logger.error).toHaveBeenCalledWith(expect.anything(), 'video_presentation_stalled');
     expect(resumeAt).toBeGreaterThan(Date.now() + 60_000);
   });
 
