@@ -42,6 +42,8 @@ export interface Submitted {
   handle?: Record<string, string>;
   /** Why the step fails although the upstream took it (an answer over the read limit, a run failed at once); it is billed under `predictionId`. */
   error?: string;
+  /** The upstream's own error object beside `error`, kept as it answered for the application to read. */
+  detail?: unknown;
 }
 
 /** What one question about a prediction answered. */
@@ -49,8 +51,8 @@ export type Asked =
   /** `handle` replaces the step's handle for the next question; it survives a JSON round trip in the ticket. */
   | { state: "running"; handle?: Record<string, string> }
   | { state: "done"; outputs: unknown[] }
-  /** `refusal` says the upstream failed the task on the account's side (its balance), as a submit refusal would. */
-  | { state: "failed"; error: string; refusal?: Exclude<Refusal, undefined> };
+  /** `refusal` says the upstream failed the task on the account's side (its balance), as a submit refusal would; `detail` is the upstream's own error object, kept as it answered. */
+  | { state: "failed"; error: string; refusal?: Exclude<Refusal, undefined>; detail?: unknown };
 
 /** What one step answered, for the steps after it and for billing. */
 export interface StepOutput {

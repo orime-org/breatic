@@ -108,7 +108,8 @@ async function ask(reach: Reach, predictionId: string, bounds: RequestBounds): P
   // The upstream's error as text whatever its type, "unknown" when it gave none.
   if (data.status === "failed") {
     const error = data.error === undefined || data.error === null ? "unknown" : String(data.error);
-    return data.code === INSUFFICIENT_CREDITS ? { state: "failed", error, refusal: "insufficient_balance" } : { state: "failed", error };
+    const detail = typeof data.error === "object" && data.error !== null ? { detail: data.error } : {};
+    return data.code === INSUFFICIENT_CREDITS ? { state: "failed", error, refusal: "insufficient_balance", ...detail } : { state: "failed", error, ...detail };
   }
   return { state: "running" };
 }
