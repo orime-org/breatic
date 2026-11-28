@@ -1147,6 +1147,7 @@ export {
   type MiniToolPlanPixelRect,
   type MiniToolPlanFrameCrop,
   type MiniToolPlanExact,
+  type MiniToolPlanInterval,
   type MiniToolPlanGrid,
   type MiniToolPlanToolSource,
   type MiniToolPlanFrames,

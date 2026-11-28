@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { z } from "zod";
-import { miniToolAnalysisInputSchema } from "@shared/mini-tools/analysis-input.js";
+import { sceneCutsAnalysisInputSchema } from "@shared/mini-tools/analysis-input.js";
 import { canonicalMiniToolValue } from "@shared/mini-tools/canonical-value.js";
 import { CONTAINER_FAILURES } from "@shared/mini-tools/types.js";
 import { EDIT_FILE_TIERS } from "@shared/mini-tools/video-encode-plan.js";
@@ -11,11 +11,11 @@ import { MINI_TOOL_JOB_MAX_OUTPUTS } from "@shared/upload/mini-tool-job.js";
 import { x264PresetSchema } from "@shared/upload/video-presentation-policy.js";
 import { packedGeometrySchema } from "@shared/upload/video-presentation.js";
 import { positiveRationalSchema, rationalTimeSchema, sourceKeyframeStatsSchema } from "@shared/upload/video-presentation-version.js";
-import { miniToolPlanRecipeInputs, type MiniToolPlanRecipe } from "@shared/upload/mini-tool-plan-types.js";
+import { miniToolPlanRecipeInputs, type MiniToolPlanExact, type MiniToolPlanRecipe } from "@shared/upload/mini-tool-plan-types.js";
 export { miniToolPlanRecipeInputs } from "@shared/upload/mini-tool-plan-types.js";
 
 export type {
-  MiniToolPlanRecipe, MiniToolPlanPixelRect, MiniToolPlanFrameCrop, MiniToolPlanFrameTarget, MiniToolPlanExact, MiniToolPlanTarget,
+  MiniToolPlanRecipe, MiniToolPlanPixelRect, MiniToolPlanFrameCrop, MiniToolPlanFrameTarget, MiniToolPlanExact, MiniToolPlanInterval, MiniToolPlanTarget,
   MiniToolPlanAnalysisTarget, MiniToolPlanDetectorProfile, MiniToolPlanGrid, MiniToolPlanToolSource, MiniToolPlanFrames, MiniToolPlanChunkRef,
   MiniToolPlanColorInputs, MiniToolPlanEditEncode, MiniToolPlanEditStitch,
 } from "@shared/upload/mini-tool-plan-types.js";
@@ -24,11 +24,25 @@ const inputId = z.uuid();
 const storageKey = z.string().min(1).max(500);
 const index = z.number().int().nonnegative();
 const count = z.number().int().positive();
-const profile = miniToolAnalysisInputSchema.options[0].shape.profile;
+const profile = sceneCutsAnalysisInputSchema.shape.profile;
 const pixelRect = z.strictObject({ x: index, y: index, width: z.number().int().positive(), height: z.number().int().positive() });
 const frameCrop = z.strictObject({ sourceWidth: z.number().int().positive(), sourceHeight: z.number().int().positive(), rect: pixelRect })
   .refine((crop) => crop.rect.x + crop.rect.width <= crop.sourceWidth && crop.rect.y + crop.rect.height <= crop.sourceHeight);
 const frames = z.strictObject({ start: index, end: index }).refine((value) => value.end > value.start);
+
+/**
+ * Sign of a − b for exact rationals with positive denominators.
+ * @param a - One time.
+ * @param b - The other.
+ * @returns The signed cross-product difference.
+ * @throws {never} Never.
+ */
+function compare(a: MiniToolPlanExact, b: MiniToolPlanExact): number {
+  return a.numerator * b.denominator - b.numerator * a.denominator;
+}
+
+const time = rationalTimeSchema.refine((value) => value.numerator >= 0, "Expected a non-negative time");
+const interval = z.strictObject({ start: time, end: time }).refine((value) => compare(value.end, value.start) > 0);
 
 // The grid a recipe reads (§4.1, §7.17): rate, grid start in source seconds, slots and the real video slots V.
 const grid = z.strictObject({ fps: positiveRationalSchema, gridStart: rationalTimeSchema, frameCount: count, realFrameCount: count })
@@ -66,6 +80,12 @@ const stillRecipe = { inputId, grid, source: toolSource, frameIndex: index };
 // Audio of a single-source output: the original's audio over the frames (`audioInputId` names it beside an edit file).
 const audioRef = { audio: z.boolean(), audioInputId: inputId.optional() };
 const chunkRef = z.strictObject({ inputId, frames });
+const windowRef = z.strictObject({ startFrame: index, frameCount: count });
+// The erase model's grid and an expand window's grid (execution design §10.4, §10.5).
+const modelGrid = z.strictObject({ mode: z.enum(["frames", "resample"]), rate: z.number().finite().positive(), frameCount: count });
+const windowGrid = z.strictObject({ fps: z.number().int().positive(), frameCount: count });
+const frameSize = z.strictObject({ width: side, height: side });
+const channel = z.number().int().min(0).max(255);
 const editTier = z.enum(EDIT_FILE_TIERS);
 
 /** Output and diagnostic byte ceilings frozen from the task's runtime configuration. */
@@ -127,12 +147,46 @@ const recipeUnion = z.discriminatedUnion("kind", [
       ctx.addIssue({ code: "custom", path: ["chunks"], message: "Chunks follow one another on the grid" });
     }
   }),
+  // A model's input over its grid frames (§5.3), written as an intermediate object; `order` plays it backwards for a
+  // reversed tracking clip and `model` times it for the erase model (execution design §10.2, §10.4, §12.5).
+  z.strictObject({ kind: z.literal("prepare_model_input"), ...windowRecipe, ...audioRef, order: z.enum(["forward", "reverse"]).optional(), model: modelGrid.optional() }).refine(framesOnGrid),
+  // The tracking join, the erase mask and the expand window steps (execution design §10.2, §10.4, §10.5).
+  z.strictObject({ kind: z.literal("rle_join"), inputs: z.array(z.strictObject({ inputId, order: z.enum(["forward", "reverse"]), frameCount: count })).min(1).max(2), width: side, height: side }),
+  z.strictObject({ kind: z.literal("bria_mask"), inputId, fps: positiveRationalSchema, range: windowRef, model: modelGrid, target: frameSize }),
+  z.strictObject({ kind: z.literal("model_window"), ...windowRecipe, model: windowGrid, frame: frameSize, sourceRoi: pixelRect, fill: z.tuple([channel, channel, channel]), span: interval }),
+  z.strictObject({ kind: z.literal("model_window_mask"), model: windowGrid, frame: frameSize, sourceRoi: pixelRect, span: interval }),
+  // The frame of a model result whose PTS is nearest `time` in presentation seconds, the earlier one on a tie (§10.5, §12.5).
+  z.strictObject({ kind: z.literal("frame_at"), inputId, time, target: frameSize }),
+  // The erase or expand composite over grid frames (execution design §8.1, §10.4, §10.5); one object holds both modes.
+  z.strictObject({
+    kind: z.literal("model_composite"), mode: z.enum(["erase", "expand"]), ...windowRecipe,
+    result: inputId.optional(), rle: inputId.optional(), range: windowRef.optional(), model: modelGrid.optional(),
+    matte: z.strictObject({ dilate: z.number().int().nonnegative(), feather: z.number().int().nonnegative() }).optional(), rleSize: frameSize.optional(),
+    backgrounds: z.array(z.strictObject({ inputId, window: interval, crop: pixelRect.optional() })).optional(),
+  }).superRefine((recipe, ctx) => {
+    const eraseValues = [recipe.result, recipe.rle, recipe.range, recipe.model, recipe.matte, recipe.rleSize];
+    if (recipe.mode === "erase") {
+      if (eraseValues.some((value) => value === undefined) || recipe.backgrounds !== undefined) {
+        ctx.addIssue({ code: "custom", message: "An erase composite names its result, mask, range, model grid and matte only" });
+      }
+      return;
+    }
+    const { backgrounds } = recipe;
+    if (backgrounds === undefined || eraseValues.some((value) => value !== undefined) || backgrounds.length === 0) {
+      ctx.addIssue({ code: "custom", message: "An expand composite names its background windows only" });
+      return;
+    }
+    backgrounds.forEach((background, at) => {
+      const previous = backgrounds[at - 1];
+      if (previous !== undefined && compare(background.window.start, previous.window.start) <= 0) ctx.addIssue({ code: "custom", path: ["backgrounds", at], message: "Windows run in order" });
+    });
+  }),
 ]);
 /**
  * The versioned per-output media recipes admitted by the planned job lane, every one on the frame grid and its tool source
  * (§7.17: the worker writes them from the frozen plan; the container reads no P).
- * Typed as the exact recipe union: the stitch object holds two forms, and its refinement admits only complete forms, so
- * every parsed value is one member of it.
+ * Typed as the exact recipe union: the stitch and composite objects hold several forms, and their refinements admit only
+ * complete forms, so every parsed value is one member of it.
  */
 export const miniToolPlanRecipeSchema = recipeUnion as unknown as z.ZodType<MiniToolPlanRecipe> & { options: typeof recipeUnion.options };
 
@@ -146,6 +200,7 @@ export const miniToolPlanJobRequestSchema = z.strictObject({
   containerClass: z.string().min(1).max(100),
   deadlineAt: z.number().int().positive(),
   limits: miniToolPlanLimitsSchema,
+  // A generated mask (model_window_mask) reads no input, so a job may bind none.
   inputs: z.array(z.strictObject({ inputId, storageKey })),
   outputs: z.array(z.strictObject({
     outputIndex: index,
