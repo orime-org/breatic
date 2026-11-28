@@ -24,9 +24,12 @@ const JEV_PATH = "../alpha/decisions";
 /** The largest generation answer read. */
 const MAX_LOOKUP_BYTES = 1024 * 1024;
 
-/** Provider metadata as far as the reported cost is read; a level it cannot read reads as absent. */
+/** Provider metadata as far as the reported cost and the serving backend are read; a level it cannot read reads as absent. */
 const reportedSchema = z.looseObject({
-  openrouter: z.looseObject({ usage: z.looseObject({ cost: numberLeaf }).optional().catch(undefined) }).optional().catch(undefined),
+  openrouter: z.looseObject({
+    usage: z.looseObject({ cost: numberLeaf }).optional().catch(undefined),
+    provider: z.string().min(1).optional().catch(undefined),
+  }).optional().catch(undefined),
 });
 
 /** The generation answer, as far as it is read. */
@@ -126,6 +129,7 @@ export const openrouter: Vendor = {
   cache: (modelId, ttl) => (isClaude(modelId) ? cacheControl(ttl) : {}),
   refusal: openRouterRefusal,
   costs,
+  backend: (metadata) => reportedSchema.safeParse(metadata).data?.openrouter?.provider,
   listedPrice(llm, modelId, at) {
     // While a dated direct price is in effect, prices read before it took effect (or read at a moment the file does
     // not state) are another moment's prices: unknown, so this upstream ranks last. Under a model's first price, or
