@@ -179,7 +179,7 @@ function CardsInProject({ projectId, ...props }: DocumentSettingCardsProps & { p
  */
 function CardsLayer({ editor, readOnly, names }: DocumentSettingCardsProps & { names: SpaceNames }): React.JSX.Element {
   const readDoc = React.useCallback((current: CardsEditor) => current.prosemirrorState.doc, []);
-  const doc = useEditorSnapshot(editor as never, readDoc as never);
+  const doc = useEditorSnapshot<PMNode>(editor as never, readDoc as never);
   const [slots, setSlots] = React.useState<HTMLElement[]>([]);
   // The frames draw their containers as the document is drawn; they are read
   // after each change, once the view has drawn it.

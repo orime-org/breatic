@@ -30,6 +30,7 @@ import { useBlockSelectAll } from '@web/lib/use-block-select-all';
 import { useTrackActiveRegion } from '@web/features/active-region/use-track-active-region';
 import { KeyFailureWordsProvider } from '@web/features/byok/key-failure-words';
 import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
+import { ProjectRpcProvider } from '@web/data/yjs/project-rpc-context';
 import { spaceRpcFailureNotice } from '@web/pages/project/space-rpc-failure';
 import { CollabSocketProvider } from '@web/data/yjs/collab-socket';
 import { evictSceneSession } from '@web/data/yjs/scene-session';
@@ -1121,18 +1122,20 @@ function ProjectWorkspace({
                       {/* Every open tab holds its document's connection; the
                     one on screen shows its body, and a tab switched away from
                     keeps its body mounted and hidden (inner#1235). */}
-                      {openBodies.map((tab) => (
-                        <OpenSpace
-                          key={tab.id}
-                          projectId={projectId}
-                          spaceId={tab.id}
-                          type={tab.type}
-                          active={tab.id === activeSpace?.id}
-                          visited={visited.has(tab.id)}
-                          readOnly={isViewer}
-                          myRole={role}
-                        />
-                      ))}
+                      <ProjectRpcProvider send={callRpc}>
+                        {openBodies.map((tab) => (
+                          <OpenSpace
+                            key={tab.id}
+                            projectId={projectId}
+                            spaceId={tab.id}
+                            type={tab.type}
+                            active={tab.id === activeSpace?.id}
+                            visited={visited.has(tab.id)}
+                            readOnly={isViewer}
+                            myRole={role}
+                          />
+                        ))}
+                      </ProjectRpcProvider>
                       {activeSpace ? null : (
                         <div
                           data-testid='no-active-space'
