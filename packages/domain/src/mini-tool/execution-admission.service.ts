@@ -445,7 +445,7 @@ async function prepareErase(request: Extract<MiniToolPlannedRequest, { tool: "vi
   const { params } = request.draft;
   const { first, count, grid } = eraseRangeGrid(version.display, params.range, params.anchor, limits);
   const tracking = await eraseTracking(request, request.project_id, binding.canonicalURL);
-  const modelCredits = Math.max(await admitModelCall(settings.model.name, { params: {}, durations: { video: [grid.frameCount / grid.rate] }, sources: ["video"] }, keys), MIN_TASK_CREDIT_COST);
+  const modelCredits = await admitModelCall(settings.model.name, { params: {}, durations: { video: [grid.frameCount / grid.rate] }, sources: ["video"] }, keys);
   const rates = videoEncoderRates(config);
   const pixels = version.display.width * version.display.height;
   const decode = pixels * decodePixelSeconds(version, rates);
@@ -499,7 +499,7 @@ async function prepareExpand(request: Extract<MiniToolPlannedRequest, { tool: "v
   const windows = planModelWindows({ fps: display.fps, frameCount: display.frameCount }, settings.model.max_window_seconds, settings.model.overlap_seconds);
   let modelCredits = 0;
   for (const window of windows) {
-    modelCredits += Math.max(await admitModelCall(settings.model.name, { params: { duration: window.duration }, durations: { video: [window.duration] }, sources: ["video"] }, keys), MIN_TASK_CREDIT_COST);
+    modelCredits += await admitModelCall(settings.model.name, { params: { duration: window.duration }, durations: { video: [window.duration] }, sources: ["video"] }, keys);
   }
   const rates = videoEncoderRates(config);
   const decode = decodePixelSeconds(version, rates);
