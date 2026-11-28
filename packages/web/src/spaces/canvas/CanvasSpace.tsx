@@ -100,6 +100,7 @@ import { exportCropBlob } from '@web/spaces/canvas/focus/crop-export';
 import { cropSourceSelector, intrinsicSize, isCropSource, whenDecoded } from '@web/spaces/canvas/focus/crop-source';
 import { exportDrawing } from '@web/spaces/canvas/mini-tool/export-drawing';
 import { ExpandFrameOverlay } from '@web/spaces/canvas/mini-tool/ExpandFrameOverlay';
+import { CanvasVideoExpandBridge } from '@web/spaces/canvas/video-presentation/CanvasVideoExpandBridge';
 import { ANNOTATION_PIN_Z, FOCUS_TARGET_Z, VIEWPORT_TOP_Z } from '@web/spaces/canvas/viewport-layers';
 import { exportExpand } from '@web/spaces/canvas/mini-tool/expand-export';
 import { focusFailureMessageKey, runFocusCrop, runVideoFocusCrop } from '@web/spaces/canvas/focus/run-focus-crop';
@@ -4307,6 +4308,8 @@ function CanvasSpaceInner({
   const videoNode = nodes.find((node) => node.id === videoHost);
   const videoSource = videoNode && 'content' in videoNode.data ? videoNode.data.content : null;
   const videoURL = videoNode?.type === 'video' && typeof videoSource === 'string' ? videoSource : '';
+  // A video expansion keeps the node's own video live while its frame is moved around it (canvas design §4 expand row).
+  const videoExpansion = miniToolDraft?.toolId === 'video.expand' && videoHost !== null && typeof videoSource === 'string';
   const videoResolved = useResolvedVideoPresentation(projectId, videoURL, videoURL !== '');
   const { repair: repairVideoSource, repairing: repairingVideoSources } = useVideoPresentationRepair(projectId);
   /**
@@ -4332,6 +4335,10 @@ function CanvasSpaceInner({
     onRetrySource: retryFocusSource, retryingSource: retrying };
   }, [focusVideoURL, focusVideo.query.data, focusVideo.query.isError, repairingVideoSources, retryFocusSource]);
   const videoRuntime = useCanvasVideoBindings(videoHost, videoURL || null, videoFacts);
+  // The selected version the expand bridge reads the draft against, one value while it names the same version (frames-split §7.13).
+  const expansionSource = videoHost === null ? undefined : videoRuntime.presentations.get(videoHost)?.presentationRef?.source;
+  const expansionInputId = expansionSource?.toolInputId; const expansionPlan = expansionSource?.planSha256;
+  const videoExpansionRef = React.useMemo(() => expansionInputId === undefined || expansionPlan === undefined ? undefined : { source: { toolInputId: expansionInputId, planSha256: expansionPlan } }, [expansionInputId, expansionPlan]);
   presentedFrameOf.current = videoRuntime.presentedFrameOf;
 
   /**
@@ -4359,6 +4366,7 @@ function CanvasSpaceInner({
     const session = sessionStore.getState().panelSession;
     return startPlannedVideoRun({
       projectId, spaceId, userId: viewerId ?? '', toolId, draft, analyses, presentationRef, grid: presented?.grid ?? null,
+      ...(presented?.display === undefined ? {} : { display: presented.display }),
       ...(plan === undefined ? {} : { plan: { analysisRefs: plan.analysisRefs, outputNodeIds: plan.outputNodeIds } }),
       source: { id: host.id, name: view.name, position: host.position, groupOrigin: group?.position ?? null,
         mimeType: view.mimeType, width: draft.source.mediaInfo.width, height: draft.source.mediaInfo.height },
@@ -4972,8 +4980,11 @@ function CanvasSpaceInner({
               unmounts while its own box is off screen; drawn here, over every
               node like the new-note box, it stays while any part is visible. */}
             <ViewportPortal>
-              <div className='absolute top-0 left-0' style={{ zIndex: VIEWPORT_TOP_Z }}>
-                <ExpandFrameOverlay onNodeContextMenu={onNodeContextMenu} />
+              <div className='absolute top-0 left-0' style={videoExpansion ? undefined : { zIndex: VIEWPORT_TOP_Z }}>
+                {videoExpansion
+                  ? <CanvasVideoExpandBridge nodeId={videoHost} canonicalURL={videoSource} locked={videoNode?.data.locked === true} snapshot={videoRuntime.bindings.get(videoHost)}
+                    presentationRef={videoExpansionRef} onNodeContextMenu={onNodeContextMenu} />
+                  : <ExpandFrameOverlay onNodeContextMenu={onNodeContextMenu} />}
               </div>
             </ViewportPortal>
             {composerAt === null ? null : (

@@ -39,7 +39,7 @@ export interface MediaPlayerHandle {
 }
 
 /** Actual resource notice plus an independently React-owned overlay host. */
-export interface MediaPlayerVideoSnapshot extends MediaSurfaceSnapshot { sourceBinding?: VideoPresentationSourceBinding }
+export interface MediaPlayerVideoSnapshot extends MediaSurfaceSnapshot { overlayTarget?: HTMLElement | null; sourceBinding?: VideoPresentationSourceBinding }
 
 export interface MediaPlayerProps {
   /** The handle a full-screen view reads and writes the player through. */
@@ -250,6 +250,8 @@ export function MediaPlayer({
   wanted.current = { key, active };
   const consumers = React.useRef({ onVideoBinding, onPresentedFrame, onDimensions });
   consumers.current = { onVideoBinding, onPresentedFrame, onDimensions };
+  // The host the erase selection is drawn into over the canonical display (inner#2048).
+  const overlayHost = React.useRef<HTMLDivElement>(null);
   const handoff = React.useRef<{ src: string; time: number; playing: boolean } | null>(null);
   const previousElement = React.useRef<HTMLVideoElement | null>(null);
   const adapted = React.useRef<{ original: MediaSurfaceBinding; binding: MediaSurfaceBinding } | null>(null);
@@ -277,7 +279,7 @@ export function MediaPlayer({
           seek: (time) => {
             if (adapted.current?.original !== original || wanted.current.key !== key) return;
             original.seek(time);
-            consumers.current.onVideoBinding?.({ status: 'ready', binding: owned, error: null });
+            consumers.current.onVideoBinding?.({ status: 'ready', binding: owned, error: null, overlayTarget: overlayHost.current });
           },
         };
         adapted.current = { original, binding: owned };
@@ -294,7 +296,7 @@ export function MediaPlayer({
     } else adapted.current = null;
     const next = { ...value, binding };
     setNotice((before) => before?.key === key && before.value.status === next.status && before.value.binding === next.binding && before.value.error === next.error ? before : { key, value: next });
-    consumers.current.onVideoBinding?.(next);
+    consumers.current.onVideoBinding?.({ ...next, overlayTarget: overlayHost.current });
   }, [key, src]);
   /**
    * Delivers just-drawn pixels before the renderer's buffer can clear.
@@ -536,7 +538,7 @@ export function MediaPlayer({
         {skeleton ? <Skeleton data-testid='media-skeleton' className='pointer-events-none absolute inset-0 rounded-none' /> : null}
         {placedControls}
         {/* data-controls says whether the control bar covers the bottom of the video, for an overlay that must keep clear of it. */}
-        <div data-testid='video-tool-overlay-host' data-controls={controlsOverVideo ? 'shown' : 'hidden'} className='group/media-overlay pointer-events-none absolute inset-0'>{children}</div>
+        <div ref={overlayHost} data-testid='video-tool-overlay-host' data-controls={controlsOverVideo ? 'shown' : 'hidden'} className='group/media-overlay pointer-events-none absolute inset-0'>{children}</div>
         {snapshot?.status === 'failed' ? <p className='pointer-events-none absolute inset-0 grid place-content-center bg-card p-3 text-center text-xs text-status-error-foreground'>{t('canvas.miniTool.videoUI.mediaError')}</p> : null}
       </VideoPresentationSurface>
     </div>;
