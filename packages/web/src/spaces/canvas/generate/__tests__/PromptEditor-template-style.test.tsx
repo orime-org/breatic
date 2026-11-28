@@ -18,6 +18,7 @@ import userEvent from '@testing-library/user-event';
 import { Editor, getAttributesFromExtensions } from '@tiptap/core';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import { Paragraph } from '@tiptap/extension-paragraph';
+import { Fragment, Slice } from '@tiptap/pm/model';
 import { Text } from '@tiptap/extension-text';
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -589,6 +590,25 @@ describe('joining a style paragraph', () => {
       { text: `${OIL}After.`, templateStyle: OIL_RECORD },
     ]);
     await waitFor(() => expect(markedEdited()).toBe(true));
+  });
+
+  it('keeps the earlier style when lines dragged across two styles\' seam are dropped into the later one', async () => {
+    const accent = recordOf(ACCENT);
+    const { editor } = await mount(promptOf({ text: 'Redraw.' }, { text: OIL, style: OIL_RECORD }, { text: accent.words, style: accent }, { text: 'After.' }));
+    const oil = span(editor, 1);
+    const flash = span(editor, 2);
+    act(() => {
+      // ProseMirror's own drop of a selection across the seam: take it out, then put it back as two lines.
+      const { state } = editor.view;
+      const line = (text: string) => state.schema.nodes.paragraph.create(null, state.schema.text(text));
+      const tr = state.tr.delete(oil.to - 2, flash.from + 2);
+      const at = tr.mapping.map(oil.to - 2) + 4;
+      tr.replace(at, at, new Slice(Fragment.from([line('t.'), line(accent.words.slice(0, 2))]), 1, 1));
+      editor.view.dispatch(tr.setMeta('uiEvent', 'drop'));
+    });
+    expect(paragraphs(editor).map((one) => one.templateStyle)).toEqual([null, OIL_RECORD, null]);
+    await waitFor(() => expect(thumbs()).toHaveLength(1));
+    expect(thumbs()[0]?.querySelector('img')?.getAttribute('src')).toBe('/template-styles/film-styles/impasto-oil.webp');
   });
 });
 

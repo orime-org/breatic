@@ -194,8 +194,8 @@ function joinAgain(tr: Transaction, found: { pos: number; node: PmNode }[], reco
     tr.join(brk);
     tr.insert(brk - 1, tr.doc.type.schema.text(' '));
   }
-  const held = readTemplateStyle(head.node.attrs[TEMPLATE_STYLE_ATTR]);
-  if (held?.template !== record.template || held.words !== record.words) tr.setNodeAttribute(head.pos, TEMPLATE_STYLE_ATTR, record);
+  // A head holding a record keeps it, as ProseMirror's join keeps the earlier paragraph's attributes.
+  if (readTemplateStyle(head.node.attrs[TEMPLATE_STYLE_ATTR]) === null) tr.setNodeAttribute(head.pos, TEMPLATE_STYLE_ATTR, record);
 }
 
 /**
