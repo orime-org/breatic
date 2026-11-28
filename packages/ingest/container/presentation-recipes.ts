@@ -615,7 +615,10 @@ export async function executePresentationRecipe(request: PresentationRecipeReque
     case "stitch":
       if ("edit" in recipe) return { ...await stitchEdit(recipe, request, run), cover: null };
       await stitch(recipe, request, run); break;
-    default: await renderWindow(recipe, request, run);
+    case "segment": case "chunk_encode": await renderWindow(recipe, request, run); break;
+    // ponytail: the model recipes are accepted by the job schema before the container runs them; the container half of
+    // inner#2048 replaces this refusal with their renderers.
+    default: throw new Error(`The container does not run the ${recipe.kind} recipe yet`);
   }
   const metadata = await readVideoMetadata(request.output, request, recipe.kind);
   if (recipe.kind !== "stitch" || recipe.target.alpha !== "packed") return { ...metadata, cover: null };
