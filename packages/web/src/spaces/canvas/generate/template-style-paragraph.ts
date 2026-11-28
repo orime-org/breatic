@@ -15,7 +15,7 @@
  */
 import { Extension } from '@tiptap/core';
 import type { Node as PmNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
 import { readTemplateStyle, TEMPLATE_STYLE_ATTR, type TemplateStyleRecord } from '@breatic/shared';
@@ -94,7 +94,7 @@ export class StyleThumbHostRegistry {
   }
 }
 
-const KEY = new PluginKey<number[]>('templateStyleParagraphs');
+const KEY = new PluginKey<EditorState | null>('templateStyleParagraphs');
 
 /**
  * Whether a transaction is the user's own input: typing, a paste or a command
@@ -155,6 +155,26 @@ function settle(tr: Transaction, edited: readonly number[]): Transaction {
     if (node.content.size === 0) tr.setNodeAttribute(pos, TEMPLATE_STYLE_ATTR, null);
   }
   return tr;
+}
+
+/**
+ * Puts the selection where words go in when the user placed no caret: the end
+ * of the last paragraph holding no style record, or a new paragraph before the
+ * first style paragraph when every paragraph holds one, so the style
+ * paragraph's words stay as the template wrote them.
+ * @param tr - The transaction to write into.
+ * @returns The same transaction.
+ */
+export function caretOutsideStyle(tr: Transaction): Transaction {
+  for (let index = tr.doc.childCount - 1, end = tr.doc.content.size; index >= 0; index -= 1) {
+    const node = tr.doc.child(index);
+    if (node.isTextblock && readTemplateStyle(node.attrs[TEMPLATE_STYLE_ATTR]) === null) return tr.setSelection(TextSelection.create(tr.doc, end - 1));
+    end -= node.nodeSize;
+  }
+  const first = styleParagraphs(tr.doc)[0];
+  if (first === undefined) return tr.setSelection(Selection.atEnd(tr.doc));
+  tr.insert(first.pos, tr.doc.type.schema.nodes.paragraph.create());
+  return tr.setSelection(TextSelection.create(tr.doc, first.pos + 1));
 }
 
 /**
@@ -227,15 +247,14 @@ export const TemplateStyleParagraphs = Extension.create<TemplateStyleOptions>({
     let live: EditorView | null = null;
     let pending: ReturnType<typeof setTimeout> | undefined;
     return [
-      new Plugin<number[]>({
+      new Plugin<EditorState | null>({
         key: KEY,
-        // Style paragraphs changed while an input method composed, marked once it ends.
+        // The state before an input method began composing, judged against once it ends.
         state: {
-          init: () => [],
+          init: () => null,
           apply: (tr, held) => {
-            const mapped = held.map((pos) => tr.mapping.map(pos, 1));
-            const add = tr.getMeta(KEY) as number[] | 'clear' | undefined;
-            return add === 'clear' ? [] : add === undefined ? mapped : [...new Set([...mapped, ...add])];
+            const meta = tr.getMeta(KEY) as EditorState | null | undefined;
+            return meta === undefined ? held : meta;
           },
         },
         props: {
@@ -246,10 +265,10 @@ export const TemplateStyleParagraphs = Extension.create<TemplateStyleOptions>({
               // The composed words are in once the event's own dispatch is done.
               pending = setTimeout(() => {
                 if (view.isDestroyed || view.composing) return;
-                const held = KEY.getState(view.state) ?? [];
-                if (held.length === 0) return;
+                const from = KEY.getState(view.state) ?? null;
+                if (from === null) return;
                 // Part of the composition's undo step, so one undo takes the words and the mark back together.
-                view.dispatch(settle(view.state.tr, held).setMeta(KEY, 'clear'));
+                view.dispatch(settle(view.state.tr, changedStyleParagraphs(from, view.state)).setMeta(KEY, null));
               }, 0);
               return false;
             },
@@ -257,9 +276,8 @@ export const TemplateStyleParagraphs = Extension.create<TemplateStyleOptions>({
         },
         appendTransaction: (transactions, before, after) => {
           if (!transactions.some(isUserInput)) return null;
-          const changed = changedStyleParagraphs(before, after);
-          if (live?.composing === true) return changed.length === 0 ? null : after.tr.setMeta(KEY, changed);
-          const tr = settle(after.tr, changed);
+          if (live?.composing === true) return KEY.getState(after) === null ? after.tr.setMeta(KEY, before) : null;
+          const tr = settle(after.tr, changedStyleParagraphs(before, after));
           return tr.docChanged ? tr : null;
         },
         view: (view) => {

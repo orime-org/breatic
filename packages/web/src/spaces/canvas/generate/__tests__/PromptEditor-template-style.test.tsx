@@ -30,6 +30,7 @@ vi.mock('@web/spaces/canvas/generate/template-style-messages', () => ({ ensureTe
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { CANVAS_UNDO } from '@web/data/yjs/canvas-space';
 import { PromptDocument, PromptNote } from '@web/features/prompt-note/prompt-note';
+import { REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import { dispatchMachineEdit } from '@web/features/reference-mention/reference-mention-local-input';
 import { serializePromptFragment } from '@web/spaces/canvas/generate/fragment-prompt';
 import { PromptEditor, type PromptEditorHandle } from '@web/spaces/canvas/generate/PromptEditor';
@@ -450,6 +451,26 @@ describe('what marks a style edited', () => {
     await waitFor(() => expect(paragraphs(editor)[1]).toEqual({ text: 'Thick oil paint.油', templateStyle: { ...STILL, edited: true } }));
   });
 
+  it('stays unedited when a composition is cancelled and the words are back as they were', async () => {
+    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
+    const { editor } = await mount(fragment);
+    const view = editor.view as unknown as { input: { composing: boolean }; dom: HTMLElement };
+    caretAt(editor, span(editor, 1).to);
+    view.input.composing = true;
+    typeKeys(editor, 'n');
+    // The input method takes its preedit back out, as when the user cancels it.
+    act(() => {
+      const end = span(editor, 1).to;
+      editor.view.dispatch(editor.state.tr.delete(end - 1, end));
+    });
+    view.input.composing = false;
+    act(() => {
+      view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '' }));
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(paragraphs(editor)[1]).toEqual({ text: 'Thick oil paint.', templateStyle: STILL });
+  });
+
   it('is taken back with the composed words by one undo, as typed words are', async () => {
     const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
     const { editor } = await mount(fragment);
@@ -651,6 +672,61 @@ describe('the style words the thumbnail reads', () => {
 });
 
 // Unchanged by the design: the attribute and its thumbnail never reach what is sent.
+describe('words the panel puts in with no caret placed', () => {
+  it('land before the style paragraph, which stays unedited', async () => {
+    const handle = React.createRef<PromptEditorHandle>();
+    const { editor } = await mount(styledPrompt(), handle);
+    act(() => {
+      handle.current?.insertText('Slow push in.');
+    });
+    expect(paragraphs(editor)).toEqual([
+      { text: 'Redraw the subject. Slow push in.', templateStyle: null },
+      { text: words('film-styles', 'impasto-oil', 'still'), templateStyle: STILL },
+    ]);
+  });
+
+  it('start a paragraph of their own before a prompt holding only the style paragraph', async () => {
+    const handle = React.createRef<PromptEditorHandle>();
+    const { editor } = await mount(promptOf({ text: words('film-styles', 'impasto-oil', 'still'), style: STILL }), handle);
+    act(() => {
+      handle.current?.insertText('Slow push in.');
+    });
+    expect(paragraphs(editor)).toEqual([
+      { text: 'Slow push in.', templateStyle: null },
+      { text: words('film-styles', 'impasto-oil', 'still'), templateStyle: STILL },
+    ]);
+  });
+
+  it('and a reference picked from the rail lands there too', async () => {
+    const handle = React.createRef<PromptEditorHandle>();
+    const { editor } = await mount(styledPrompt(), handle);
+    act(() => {
+      handle.current?.insertReference({ refId: 'e->me', sourceNodeId: 'e', sourceNodeType: 'image', sourceNodeName: 'E', thumbnail: 'e.png' });
+    });
+    const kinds: string[][] = [];
+    editor.state.doc.forEach((node) => {
+      const inner: string[] = [];
+      node.forEach((child) => inner.push(child.type.name));
+      kinds.push(inner);
+    });
+    expect(kinds[0]).toContain(REFERENCE_MENTION_NODE);
+    expect(paragraphs(editor)[1]).toEqual({ text: words('film-styles', 'impasto-oil', 'still'), templateStyle: STILL });
+  });
+
+  it('and words typed after the panel focuses the prompt, land there too', async () => {
+    const handle = React.createRef<PromptEditorHandle>();
+    const { editor } = await mount(styledPrompt(), handle);
+    act(() => {
+      handle.current?.focus();
+    });
+    typeKeys(editor, ' Wide.');
+    expect(paragraphs(editor)).toEqual([
+      { text: 'Redraw the subject. Wide.', templateStyle: null },
+      { text: words('film-styles', 'impasto-oil', 'still'), templateStyle: STILL },
+    ]);
+  });
+});
+
 describe('the words a styled prompt sends', () => {
   it('are the same through all three readers as the same words with no style', async () => {
     const styled = styledPrompt();

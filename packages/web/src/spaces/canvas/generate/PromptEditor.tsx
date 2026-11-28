@@ -4,7 +4,6 @@
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import { Placeholder } from '@tiptap/extension-placeholder';
 import { Text } from '@tiptap/extension-text';
-import { Selection } from '@tiptap/pm/state';
 import { Plus } from 'lucide-react';
 import { Editor, EditorContent } from '@tiptap/react';
 import * as React from 'react';
@@ -54,7 +53,7 @@ import {
 } from '@web/spaces/canvas/generate/dialogue-line';
 import { dispatchMachineEdit } from '@web/features/reference-mention/reference-mention-local-input';
 import { HELD_BACK_ATTR, OptionalParagraphs } from '@web/spaces/canvas/generate/optional-paragraph';
-import { StyleThumbHostRegistry, TemplateStyleParagraphs } from '@web/spaces/canvas/generate/template-style-paragraph';
+import { caretOutsideStyle, StyleThumbHostRegistry, TemplateStyleParagraphs } from '@web/spaces/canvas/generate/template-style-paragraph';
 import { TemplateStyleThumbs, type TemplateStyleActions } from '@web/spaces/canvas/generate/TemplateStyleThumb';
 import { HOVER_OPEN_DELAY_MS } from '@web/spaces/canvas/nodes/_shared/hover-preview-timing';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
@@ -758,38 +757,40 @@ const PromptEditorBody = React.forwardRef<
       insertReference: (item: ReferenceRailItem): void => {
         if (editor.isDestroyed) return;
         const content = referenceMentionContent(item);
-        // Focused → insert at the caret; unfocused (no live cursor) → append to
-        // the end. The rail button preventDefaults mousedown so it never blurs.
+        // Focused → insert at the caret; unfocused (no live cursor) → where
+        // `caretOutsideStyle` puts it. The rail button preventDefaults mousedown so it never blurs.
         if (editor.isFocused) {
           editor.chain().insertContent(content).run();
         } else {
-          editor.chain().focus('end').insertContent(content).run();
+          editor.chain().focus().command(({ tr }) => Boolean(caretOutsideStyle(tr))).insertContent(content).run();
         }
       },
       insertText: (text: string): void => {
         if (editor.isDestroyed) return;
-        const { state } = editor;
-        const { from, to } = keptOf.get(editor)?.caretPlaced === true
-          ? state.selection
-          : Selection.atEnd(state.doc);
-        /**
-         * Whether the text between two positions is a non-space character.
-         * @param a - Start position.
-         * @param b - End position.
-         * @returns True when the insert would touch a word there.
-         */
-        const touches = (a: number, b: number): boolean => /\S/.test(state.doc.textBetween(a, b));
-        const before = from > 1 && touches(from - 1, from) ? ' ' : '';
-        const after = to < state.doc.content.size - 1 && touches(to, to + 1) ? ' ' : '';
+        const caretPlaced = keptOf.get(editor)?.caretPlaced === true;
         editor
           .chain()
           .focus()
-          .insertContentAt({ from, to }, { type: 'text', text: `${before}${text}${after}` })
+          .command(({ tr, commands }) => {
+            if (!caretPlaced) caretOutsideStyle(tr);
+            const { from, to } = tr.selection;
+            /**
+             * Whether the text between two positions is a non-space character.
+             * @param a - Start position.
+             * @param b - End position.
+             * @returns True when the insert would touch a word there.
+             */
+            const touches = (a: number, b: number): boolean => /\S/.test(tr.doc.textBetween(a, b));
+            const before = from > 1 && touches(from - 1, from) ? ' ' : '';
+            const after = to < tr.doc.content.size - 1 && touches(to, to + 1) ? ' ' : '';
+            return commands.insertContentAt({ from, to }, { type: 'text', text: `${before}${text}${after}` });
+          })
           .run();
       },
       focus: (): void => {
         if (editor.isDestroyed) return;
-        editor.commands.focus(keptOf.get(editor)?.caretPlaced === true ? null : 'end');
+        if (keptOf.get(editor)?.caretPlaced === true) editor.commands.focus(null);
+        else editor.chain().focus().command(({ tr }) => Boolean(caretOutsideStyle(tr))).run();
       },
       serializePrompt: (tokens?: MentionTokens): string | null => {
         const wiring = keptOf.get(editor)?.wiring;
