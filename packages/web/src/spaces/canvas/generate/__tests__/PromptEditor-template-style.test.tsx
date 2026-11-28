@@ -921,7 +921,6 @@ describe('the style words the thumbnail reads', () => {
   });
 });
 
-// Unchanged by the design: the attribute and its thumbnail never reach what is sent.
 describe('words the panel puts in with no caret placed', () => {
   it('land before the style paragraph, which stays as it was', async () => {
     const handle = React.createRef<PromptEditorHandle>();
@@ -986,6 +985,7 @@ describe('words the panel puts in with no caret placed', () => {
   });
 });
 
+// Unchanged by the design: the attribute and its thumbnail never reach what is sent.
 describe('the words a styled prompt sends', () => {
   it('are the same through all three readers as the same words with no style', async () => {
     const styled = styledPrompt();

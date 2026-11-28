@@ -29,10 +29,6 @@ import { TextFullscreen } from '@web/spaces/canvas/nodes/_shared/TextFullscreen'
 import { TextNodeFullscreen } from '@web/spaces/canvas/nodes/TextNodeFullscreen';
 import { useCanvasStore } from '@web/stores/canvas';
 
-/** The props the new forwarding adds, until `TextFullscreen` declares them. */
-type ForwardingProps = React.ComponentProps<typeof TextFullscreen> & { forwardHistoryShortcuts?: boolean };
-const ForwardingFullscreen = TextFullscreen as (props: ForwardingProps) => React.JSX.Element;
-
 /**
  * The history command the canvas has been asked for.
  * @returns It, or null when none.
@@ -51,9 +47,9 @@ function renderBare(forward: boolean, host: () => void = () => {}): void {
     <TooltipProvider>
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <div onKeyDown={host}>
-        <ForwardingFullscreen title='Dock' onClose={vi.fn()} {...(forward ? { forwardHistoryShortcuts: true } : {})}>
+        <TextFullscreen title='Dock' onClose={vi.fn()} {...(forward ? { forwardHistoryShortcuts: true } : {})}>
           <input data-testid='a-field' autoComplete='off' />
-        </ForwardingFullscreen>
+        </TextFullscreen>
       </div>
     </TooltipProvider>,
   );

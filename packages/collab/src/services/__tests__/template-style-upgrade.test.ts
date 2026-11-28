@@ -27,15 +27,15 @@ import type { ConversionOnLoad } from "@collab/services/legacy-table-conversion.
 
 vi.mock("@breatic/core", () => ({ env: { ENV: "test" } }));
 
-/** The module under test, as far as it exists yet. */
+/** The module under test. */
 interface UpgradeModule {
   TEMPLATE_STYLE_UPGRADE_ORIGIN: string;
   upgradeTemplateStylesOnLoad: (load: ConversionOnLoad) => Promise<number>;
 }
 
-// Read once before the cases; until the module is written every case fails as
-// "not a function" rather than the whole file failing to load. Any other
-// import failure is thrown as it is.
+// Read once before the cases, so a missing export fails each case as "not a
+// function" rather than the whole file failing to load. Any other import
+// failure is thrown as it is.
 let upgradeModule: Partial<UpgradeModule> = {};
 beforeAll(async () => {
   const path = "@collab/services/template-style-upgrade.js";

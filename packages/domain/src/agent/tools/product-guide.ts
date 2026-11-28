@@ -920,7 +920,8 @@ export function renderProductGuide(): string {
       "them as one line. Clicking the picture opens the set's styles under " +
       `${quoted(t("canvas.template.styleRemove"))}: picking a style there changes the style of every node that template ` +
       `set up together, keeping the rest of their words, and ${quoted(t("canvas.template.styleRemove"))} takes the style's ` +
-      "paragraph out of all of them; one undo brings either back. On a locked node the picture opens nothing. Picking a template sets " +
+      "paragraph out of all of them; one undo brings either back. " +
+      `On a locked node clicking the picture opens no list and shows ${quoted(t("canvas.gate.locked"))} Picking a template sets ` +
       "the panel's mode, model and settings to the template's and replaces that mode's prompt with the " +
       "template's; nothing asks first. A template with a shot list switches a video node to its multi-shot mode " +
       "and writes the shots in place of the prompt, each with its seconds and its words. A dialogue template " +
