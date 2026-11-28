@@ -21,6 +21,7 @@ import type { BlockNoteEditor } from '@blocknote/core';
 import { MATH_INLINE } from '@web/spaces/document/document-math';
 import { formulasAsSourceElements } from '@web/spaces/document/document-math-markdown';
 import { DOC_TABLE, DOC_TABLE_HEADER } from '@web/spaces/document/document-table-nodes';
+import { isSettingCardBlock, settingCardMarkdown } from '@web/spaces/document/document-setting-card';
 
 /** The editor, as far as writing Markdown needs it. */
 type MarkdownEditor = Pick<BlockNoteEditor<never, never, never>, 'blocksToMarkdownLossy' | 'blocksToHTMLLossy'>;
@@ -75,9 +76,9 @@ function pipeCarries(table: BlockLike): boolean {
       const blocks = cell.children ?? [];
       return (
         blocks.length === 1 &&
-        blocks[0]!.type === 'paragraph' &&
-        (blocks[0]!.children ?? []).length === 0 &&
-        !holdsEscapedBar(blocks[0]!) &&
+        blocks[0].type === 'paragraph' &&
+        (blocks[0].children ?? []).length === 0 &&
+        !holdsEscapedBar(blocks[0]) &&
         Number(cell.props?.['colspan'] ?? 1) === 1 &&
         Number(cell.props?.['rowspan'] ?? 1) === 1 &&
         (cell.type === DOC_TABLE_HEADER) === (r === 0)
@@ -197,7 +198,10 @@ export function blocksMarkdown(editor: MarkdownEditor, blocks: readonly BlockLik
     run = [];
   };
   for (const block of blocks) {
-    if (block.type === DOC_TABLE) {
+    if (isSettingCardBlock(block)) {
+      flush();
+      parts.push(settingCardMarkdown(block));
+    } else if (block.type === DOC_TABLE) {
       flush();
       parts.push(tableMarkdown(editor, block, escape));
     } else if (holdsTable(block)) {

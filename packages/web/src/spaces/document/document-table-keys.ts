@@ -44,7 +44,7 @@ import {
   goToNextCell,
   isInTable,
 } from '@tiptap/pm/tables';
-import { cellDepthOf, isTableCell, tableAround } from '@web/spaces/document/document-table-nodes';
+import { cellDepthOf, isTableCell, settingCardAround, tableAround } from '@web/spaces/document/document-table-nodes';
 import { inLegacyCell } from '@web/spaces/document/document-table-legacy';
 import { heldTables, tableAtLeavingHead, tableEdgeText, takeAwayHeldTables } from '@web/spaces/document/document-table-leave-selection';
 import { BodyEdgeSelection, bodyEdgeAt, bodyEdgeBetween, headOnEdgeLine, textOrEdge } from '@web/spaces/document/document-body-edge-selection';
@@ -95,6 +95,8 @@ function tabForward(editor: KeysEditor): boolean {
     return true;
   }
   if (goToNextCell(1)(view.state, view.dispatch)) return true;
+  // A setting card's last field adds no row: the caret stays (inner#2142 design 4.3).
+  if (settingCardAround(view.state.selection.$head) !== null) return true;
   // A short row's missing cell, once evened, is the next cell.
   squareSelectedTable(view);
   if (!goToNextCell(1)(view.state, view.dispatch)) {

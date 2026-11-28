@@ -38,6 +38,7 @@ import {
 } from '@tiptap/pm/tables';
 import { ReplaceStep, type Step } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
+import { ySyncPluginKey } from 'y-prosemirror';
 
 import { createRoot, type Root } from 'react-dom/client';
 
@@ -83,6 +84,29 @@ const TABLE_ROLES: Readonly<Record<string, string>> = {
 export function isTableCell(node: PMNode): boolean {
   const role = node.type.spec['tableRole'];
   return role === 'cell' || role === 'header_cell';
+}
+
+/**
+ * Whether a node is a setting card (inner#2142 design 4.1): a table whose
+ * `settingKind` is set. Every entry that changes a table's structure (row and
+ * column handles, the cell menu, merging, fullscreen, column widths) asks this
+ * and is not offered on a card; the structure itself is held by
+ * `holdSettingCards`, whatever entry a change comes through.
+ * @param node - The node.
+ * @returns True for a card.
+ */
+export function isSettingCard(node: PMNode): boolean {
+  return node.type.name === DOC_TABLE && typeof node.attrs['settingKind'] === 'string' && node.attrs['settingKind'] !== '';
+}
+
+/**
+ * The setting card around a position.
+ * @param $pos - The position.
+ * @returns The card, or null outside any.
+ */
+export function settingCardAround($pos: ResolvedPos): TableAt | null {
+  const table = tableAround($pos);
+  return table !== null && isSettingCard(table.node) ? table : null;
 }
 
 /**
@@ -480,6 +504,60 @@ const holdTableRepairs = new Plugin({
 });
 
 /**
+ * A setting card's structure: its rows, each cell's spans and field.
+ * @param card - The card.
+ * @returns The structure as one string.
+ */
+function cardShape(card: PMNode): string {
+  const rows: string[] = [];
+  card.forEach((row) => {
+    const cells: string[] = [];
+    row.forEach((cell) => cells.push(`${String(cell.attrs['field'])}:${String(cell.attrs['colspan'])}x${String(cell.attrs['rowspan'])}`));
+    rows.push(cells.join(','));
+  });
+  return rows.join('|');
+}
+
+/**
+ * Every setting card in a document by its block id, with its structure.
+ * @param doc - The document.
+ * @returns The structures by block id.
+ */
+function cardShapes(doc: PMNode): Map<string, string> {
+  const shapes = new Map<string, string>();
+  doc.descendants((node) => {
+    if (node.type.name !== DOC_TABLE) return true;
+    if (isSettingCard(node) && typeof node.attrs['id'] === 'string') shapes.set(node.attrs['id'], cardShape(node));
+    return false;
+  });
+  return shapes;
+}
+
+/**
+ * Holds every setting card's structure (inner#2142 design 4.3): a local
+ * transaction after which a card that was there before has other rows, other
+ * spans or other fields does not apply, whatever entry it came through.
+ * Removing a card, adding one and editing what a field holds go through. A
+ * collaborator's change passes: it was held by this same plugin where it was
+ * made, and dropping a change from Yjs would leave this editor apart from the
+ * document (the same pass the Space size gate gives it).
+ */
+const holdSettingCards = new Plugin({
+  key: new PluginKey('doc-setting-card-structure'),
+  filterTransaction: (tr) => {
+    if (!tr.docChanged || tr.getMeta(ySyncPluginKey) !== undefined) return true;
+    const before = cardShapes(tr.before);
+    if (before.size === 0) return true;
+    const after = cardShapes(tr.doc);
+    for (const [id, shape] of before) {
+      const now = after.get(id);
+      if (now !== undefined && now !== shape) return false;
+    }
+    return true;
+  },
+});
+
+/**
  * Evens a short table before the table plugin pastes cells into it
  * (`insertCells`, which writes the grid): pasting cells is a command on the
  * table, as merging is.
@@ -505,7 +583,7 @@ const squareBeforeCellPaste = new Plugin({
 export function columnCellOf(map: TableMap, table: PMNode, col: number): number {
   let first = 0;
   for (let row = 0; row < map.height; row += 1) {
-    const rel = map.map[row * map.width + col]!;
+    const rel = map.map[row * map.width + col];
     if (rel === 0) continue;
     if (Number(table.nodeAt(rel)!.attrs['colspan'] ?? 1) === 1) return rel;
     if (first === 0) first = rel;
@@ -597,7 +675,7 @@ export function squareTable(tr: Transaction, tablePos: number): void {
   const { nodes } = tr.doc.type.schema;
   // The last first, so each insertion leaves the offsets before it standing.
   for (const missing of missingCellsOf(table).reverse()) {
-    const type = nodes[missing.header ? DOC_TABLE_HEADER : DOC_TABLE_CELL]!;
+    const type = nodes[missing.header ? DOC_TABLE_HEADER : DOC_TABLE_CELL];
     tr.insert(tablePos + 1 + missing.at, type.createAndFill()!);
   }
   repairOf(tr.doc, tablePos)?.steps.forEach((step) => tr.step(step));
@@ -667,6 +745,7 @@ const DocTableEditing = Extension.create({
       View: null,
     }),
     unfoldCellTables,
+    holdSettingCards,
     squareBeforeCellPaste,
     tableEditing(),
     holdTableRepairs,
@@ -682,6 +761,13 @@ const DocTableEditing = Extension.create({
 /** The cell props both cell kinds carry. */
 const CELL_PROP_SCHEMA = {
   backgroundColor: { default: 'default' as const },
+  // A setting card's cell (inner#2142 design 4.1); empty in an ordinary table.
+  field: { default: '' },
+  aiValue: { default: '' },
+  revised: { default: false },
+  revisedFrom: { default: '' },
+  suggestion: { default: '' },
+  suggestionBasis: { default: '' },
   colspan: { default: 1 as const },
   rowspan: { default: 1 as const },
   // Null is what a cell without a stored width holds, the same value the node
@@ -799,6 +885,12 @@ export function docTableSpecs(): DocTableSpecs {
       propSchema: {
         quoted: { default: false },
         textColor: { default: 'default' as const },
+        // A setting card (inner#2142 design 4.1); empty in an ordinary table.
+        settingKind: { default: '' },
+        styleName: { default: '' },
+        styleText: { default: '' },
+        sourceSpaceId: { default: '' },
+        scenes: { default: '' },
       },
       content: 'none',
       layoutOnly: true,

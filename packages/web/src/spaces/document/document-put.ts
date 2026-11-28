@@ -32,7 +32,7 @@ import { QUOTED } from '@web/spaces/document/document-list-block';
 import { isMediaBlockType } from '@web/spaces/document/document-media-types';
 import type { Read, ReadBlock } from '@web/spaces/document/document-paste-read';
 import { isWordsLine, rowsOf, WORDS, type Rows } from '@web/spaces/document/document-paste-slice';
-import { DOC_TABLE, isTableCell, keepTablesWhole, squareSelectedTable } from '@web/spaces/document/document-table-nodes';
+import { DOC_TABLE, isTableCell, keepTablesWhole, settingCardAround, squareSelectedTable, unfoldTables } from '@web/spaces/document/document-table-nodes';
 import { heldTables, swapHeldTables } from '@web/spaces/document/document-table-leave-selection';
 import { leafWords } from '@web/spaces/document/document-math';
 import { HOLD_PRE_EDIT_SELECTION } from '@web/spaces/document/document-undo-selection';
@@ -633,7 +633,10 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
   // stands in one code block, as BlockNote's default paste puts it there
   // (`pasteExtension.ts`).
   const startsInCode = $drop !== null ? $drop.parent.type.spec.code === true : selection.$from.parent.type.spec.code === true && selection.$from.sameParent(selection.$to);
-  const source = content.source.kind === 'slice' ? content.source.slice : blocksSlice(content.source.blocks, schema);
+  const read = content.source.kind === 'slice' ? content.source.slice : blocksSlice(content.source.blocks, schema);
+  // A setting card keeps its rows, columns and fields (inner#2142 design 4.3):
+  // a table or cells put into it go in as the blocks of their cells.
+  const source = settingCardAround($at) !== null && holds(read.content, DOC_TABLES) ? new Slice(unfoldTables(read.content), 0, 0) : read;
   // A table in a cell goes by the cell's table rules (A12–A14) even from a code block.
   const plain = content.plain ?? (startsInCode && !(inCell && holds(source.content, DOC_TABLES)) ? content.codeText ?? null : null);
   /**
