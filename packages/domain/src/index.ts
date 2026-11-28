@@ -374,6 +374,11 @@ export type {
 // ── Mail (notification mail sent by the worker) ──
 export { MAIL_QUEUE, enqueueMail, type MailJob } from "@domain/mail/mail-queue.js";
 export { recordMiniToolStepResult, type MiniToolStepJson, type MiniToolStepResultParser, type RecordMiniToolStepResultInput } from "@domain/mini-tool/upstream-step.service.js";
+export {
+  getStepTicket, storeStepTicket, markStepSending, clearStepSending, appendMiniToolStepDeliveredCosts, recordStepSendNotAccepted,
+  endMiniToolModelStep, listUnresolvedMiniToolModelSteps, recordMiniToolConsumptionLookup, lastMiniToolConsumptionLookup,
+  type EndMiniToolModelStepInput, type MiniToolModelStepEnd, type UnresolvedMiniToolModelStep, type RecordMiniToolConsumptionLookupInput,
+} from "@domain/mini-tool/model-step.service.js";
 export { miniToolStepStateSchema } from "@domain/mini-tool/upstream-step.types.js";
 
 export * as miniToolExecutionService from "@domain/mini-tool/execution.service.js";
