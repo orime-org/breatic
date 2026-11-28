@@ -43,7 +43,6 @@ export interface EndMiniToolModelStepInput {
   servedBy: string | null;
 }
 
-/** A model step a run's end must abandon: its ticket, if it holds one. */
 /** A model step the run left unresolved: its ticket and the upstream it was sent to, both null when it was never sent. */
 export interface UnresolvedMiniToolModelStep { stepId: string; ticket: ({ version: number } & Record<string, unknown>) | null; upstream: string | null }
 
