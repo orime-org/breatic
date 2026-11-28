@@ -19,7 +19,7 @@ import * as core from "@breatic/core";
 import type * as shared from "@breatic/shared";
 import { ceilToCreditCent, t as sharedT } from "@breatic/shared";
 import { createProvider } from "@breatic/provider";
-import { estimateTaskCredits, initProvider, readProviderConfig } from "@breatic/domain";
+import { estimateModelCredits, initProvider, readProviderConfig } from "@breatic/domain";
 import type { MiniToolAnalysisRecord } from "@breatic/shared/mini-tools";
 import { seedDesignatedLot, seedStudioFixture, type StudioFixture } from "./studio-credit-fixtures.js";
 import { presentedSource, type PresentedSource } from "./presentation-fixtures.js";
@@ -189,7 +189,7 @@ async function payerKey(f: Fixture): Promise<string> {
 }
 
 /** One SAM3 clip's price: its encoded seconds rounded up with a 3 s floor (`config/provider/media/video.yaml`). */
-const clipCredits = async (seconds: number): Promise<number> => ceilToCreditCent(await estimateTaskCredits(SAM3, { params: {}, durations: { video: [seconds] }, sources: ["video"] }));
+const clipCredits = async (seconds: number): Promise<number> => ceilToCreditCent((await estimateModelCredits(SAM3, { params: {}, durations: { video: [seconds] }, sources: ["video"] }))!.credits);
 
 describe("tracked mask admission checks (execution design §10.2–§10.4)", () => {
   it("TQ01 refuses an anchor outside the range", async () => {
