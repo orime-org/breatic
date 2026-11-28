@@ -3,11 +3,10 @@
 
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import type { z } from "zod";
-import * as contract from "../enterprise-membership-contract.js";
+import { enterpriseMembershipListSchema, type EnterpriseMembershipProfile } from "../enterprise-membership-contract.js";
 
 /** Supply an existing complete profile with no negotiated agreement. */
-function profile(n: number): contract.EnterpriseMembershipProfile {
+function profile(n: number): EnterpriseMembershipProfile {
   const id = `22270000-0000-4000-8000-${String(n).padStart(12, "0")}`;
   return {
     account: { id, email: `enterprise-${n}@example.test` },
@@ -20,9 +19,8 @@ function profile(n: number): contract.EnterpriseMembershipProfile {
 }
 
 /** Validate a page through the public pure contract export. */
-function accepts(value: unknown): boolean | undefined {
-  const schema = Reflect.get(contract, "enterpriseMembershipListSchema") as z.ZodType | undefined;
-  return schema?.safeParse(value).success;
+function accepts(value: unknown): boolean {
+  return enterpriseMembershipListSchema.safeParse(value).success;
 }
 
 describe("enterprise membership list contract", () => {

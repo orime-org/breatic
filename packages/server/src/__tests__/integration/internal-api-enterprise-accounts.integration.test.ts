@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { env, getRedis } from "@breatic/core";
-import { call, useInternalApp } from "./internal-api-harness.js";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { env, getRedis, rawPg } from "@breatic/core";
+import { call, useInternalApp, type CallResult } from "./internal-api-harness.js";
 import { waitUntilBlockedOn } from "./lock-probe.js";
 
 const suite = useInternalApp("enterprise-account-pages");
@@ -28,6 +31,39 @@ async function agreement(n: number, expiresAt: string, deleted = false, fallback
     values(${id(n)},${expiresAt},'UTC',${`ENT-PAGE-${n}`},8,500,30,200,80,1099511627776,${fallback},1,${deleted ? new Date() : null})`;
 }
 
+/** Capture the actual repository statements and archive their measured first/late-page plans. */
+async function measuredPages(): Promise<{ first: CallResult; second: CallResult }> {
+  const statements: { page: number; query: string; parameters: unknown[] }[] = [];
+  const timings: { page: number; milliseconds: number }[] = [];
+  const previousDebug = rawPg.options.debug;
+  let page = 1;
+  rawPg.options.debug = (_connection: number, query: string, parameters: unknown[]): void => {
+    if (query.includes('order by "users"."created_at" desc')) statements.push({ page, query, parameters });
+  };
+  let first: CallResult;
+  let second: CallResult;
+  try {
+    const started = performance.now();
+    first = await call(suite.baseUrl, `${path}?page=1&pageSize=25`);
+    timings.push({ page, milliseconds: performance.now() - started });
+    page = 2;
+    const nextStarted = performance.now();
+    second = await call(suite.baseUrl, `${path}?page=2&pageSize=25`);
+    timings.push({ page, milliseconds: performance.now() - nextStarted });
+  } finally {
+    rawPg.options.debug = previousDebug;
+  }
+  const plans: unknown[] = [];
+  for (const statement of statements) {
+    const plan = await suite.sql.unsafe(`EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) ${statement.query}`, statement.parameters as Parameters<typeof suite.sql.unsafe>[1]);
+    plans.push({ ...statement, plan });
+  }
+  expect(statements.filter((statement) => statement.page === 1)).toHaveLength(2);
+  expect(statements.filter((statement) => statement.page === 2)).toHaveLength(2);
+  await writeFile(join(tmpdir(), "enterprise-membership-list-plans.json"), `${JSON.stringify({ candidates: 126, matches: 26, httpRequests: 2, timings, plans }, null, 2)}\n`);
+  return { first, second };
+}
+
 beforeEach(async () => {
   await suite.sql`truncate users cascade`;
 });
@@ -43,13 +79,12 @@ describe("signed enterprise account pages", () => {
     await seed(126);
     await suite.sql`insert into enterprise_memberships(user_id,expires_at,entry_timezone,contract_number,team_studios,projects_per_studio,concurrent_editors,studio_members,project_members,storage_bytes,fallback_tier,revision)
       select id,'2000-01-01'::timestamptz,'UTC',id::text,8,500,30,200,80,1099511627776,'base',1 from users where id > ${id(26)}::uuid`;
-    const first = await call(suite.baseUrl, `${path}?page=1&pageSize=25`);
+    const { first, second } = await measuredPages();
     expect(first.status).toBe(200);
     expect(Object.keys(first.json).sort()).toEqual(["accounts", "hasMore", "page", "pageSize"]);
     expect(first.json).toMatchObject({ page: 1, pageSize: 25, hasMore: true });
     expect(first.json.accounts.map((account: { account: { id: string } }) => account.account.id)).toEqual(Array.from({ length: 25 }, (_, index) => id(26 - index)));
     expect(new Set(first.json.accounts.map((account: { reading: { asOf: string } }) => account.reading.asOf)).size).toBe(1);
-    const second = await call(suite.baseUrl, `${path}?page=2&pageSize=25`);
     expect(second.status).toBe(200);
     expect(second.json).toMatchObject({ page: 2, pageSize: 25, hasMore: false });
     expect(second.json.accounts.map((account: { account: { id: string } }) => account.account.id)).toEqual([id(1)]);
