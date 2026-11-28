@@ -197,6 +197,9 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
       const analysisOff = props.disabled || props.analysing || props.analysisDisabled === true;
       // The range is grid frames; the strip and the fields show it in seconds (frames-split §7.16 range row).
       const shownRange = grid === null ? null : { start: gridSeconds(grid, range.start), end: gridSeconds(grid, range.end) };
+      // The fields show them rounded up to the millisecond, as the split cut rows do (`cutRowSeconds`); a rounded time typed
+      // back covers the same frame, and the grid end rounded up is still the grid end.
+      const fieldRange = shownRange === null ? null : { start: cutRowSeconds(shownRange.start), end: cutRowSeconds(shownRange.end) };
       /**
        * Commits a new range, given in seconds, as the grid frames it covers.
        * @param next - The range.
@@ -217,9 +220,9 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
         <VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={grid === null ? draft.source.mediaInfo.duration : gridDuration(grid)}
           aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height} presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek}
           {...(shownRange === null ? {} : { range: shownRange, onRangeChange: setRange, rangeLabel: t('canvas.miniTool.videoUI.timeRange') })} {...(grid === null ? {} : { rangeStep: gridSeconds(grid, 1) })} disabled={props.disabled} />
-        {shownRange === null || grid === null ? null : <div className='grid grid-cols-2 gap-2'>
-          <label className='grid gap-1 text-xs'>{t('canvas.miniTool.videoUI.rangeStart')}<VideoNumericInput value={shownRange.start} label={t('canvas.miniTool.videoUI.rangeStart')} testId='video-range-start' exclusiveMax min={0} max={shownRange.end} storedUnmarked marked={props.outsideMarked} disabled={props.disabled} onInvalidChange={props.onInvalidChange} onChange={(start) => setRange({ ...shownRange, start })} /></label>
-          <label className='grid gap-1 text-xs'>{t('canvas.miniTool.videoUI.rangeEnd')}<VideoNumericInput value={shownRange.end} label={t('canvas.miniTool.videoUI.rangeEnd')} testId='video-range-end' exclusiveMin min={shownRange.start} max={gridDuration(grid)} storedUnmarked marked={props.outsideMarked} disabled={props.disabled} onInvalidChange={props.onInvalidChange} onChange={(end) => setRange({ ...shownRange, end })} /></label>
+        {shownRange === null || fieldRange === null || grid === null ? null : <div className='grid grid-cols-2 gap-2'>
+          <label className='grid gap-1 text-xs'>{t('canvas.miniTool.videoUI.rangeStart')}<VideoNumericInput value={fieldRange.start} label={t('canvas.miniTool.videoUI.rangeStart')} testId='video-range-start' exclusiveMax min={0} max={fieldRange.end} storedUnmarked marked={props.outsideMarked} disabled={props.disabled} onInvalidChange={props.onInvalidChange} onChange={(start) => setRange({ ...shownRange, start })} /></label>
+          <label className='grid gap-1 text-xs'>{t('canvas.miniTool.videoUI.rangeEnd')}<VideoNumericInput value={fieldRange.end} label={t('canvas.miniTool.videoUI.rangeEnd')} testId='video-range-end' exclusiveMin min={fieldRange.start} max={cutRowSeconds(gridDuration(grid))} storedUnmarked marked={props.outsideMarked} disabled={props.disabled} onInvalidChange={props.onInvalidChange} onChange={(end) => setRange({ ...shownRange, end })} /></label>
         </div>}
         <div data-testid='video-tracking-status' className='flex items-center gap-2 text-xs text-muted-foreground'><span aria-hidden='true' className={`size-2 shrink-0 rounded-full ${props.trackingStatus === 'tracked' ? 'bg-status-success' : 'bg-muted-foreground'}`} /><span>{t(props.trackingStatus === 'tracked' ? 'canvas.miniTool.videoUI.trackingReview' : props.trackingStatus === 'stale' ? 'canvas.miniTool.videoUI.trackingStale' : 'canvas.miniTool.videoUI.drawBox')}</span></div>
         <div data-testid='video-selection-row' className='flex flex-wrap items-center justify-between gap-2'>
