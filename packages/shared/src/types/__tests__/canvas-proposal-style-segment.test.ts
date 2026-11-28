@@ -40,8 +40,8 @@ function parsedPrompt(prompt: unknown[]): unknown {
   return parsed.success ? parsed.data.nodes[0]?.prompt : 'refused';
 }
 
-/** The style segment domain hands out, typed through the current schema's type. */
-const styleSegment = (text: string): PromptSegment => ({ style: IDENTITY, text }) as unknown as PromptSegment;
+/** The style segment domain hands out. */
+const styleSegment = (text: string): PromptSegment => ({ style: IDENTITY, text });
 
 describe('promptSegmentSchema with a style segment', () => {
   it("keeps domain's full identity and its words", () => {
