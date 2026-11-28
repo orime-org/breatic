@@ -10,6 +10,12 @@
 poll_interval_ms: 5000
 
 executions:
+  video.remove-bg:
+    model: "bria-fibo-video-background-remover"
+    # Encoding the model's input runs on standard-4, held to the same precheck as its other tools.
+    preparation:
+      container_class: "MiniToolContainerStd4"
+      precheck_seconds: 300
   # Provisional: reuse the existing eight-output job contract and cut's 300 s
   # precheck, not measured capacity. Std4 worst-sample qualification is pending.
   video.extract-frames:
@@ -27,6 +33,35 @@ executions:
   video.focus-crop:
     container_class: "MiniToolContainerStd4"
     precheck_seconds: 300
+  # Erase (inner#1306): Bria's masked eraser keeps 24-30 fps and VFR frame for frame and refuses 60 fps with code 1401, so
+  # inputs above 30 fps are resampled on a 30 fps grid; the 1-5 s it takes are its provider rejects
+  # (config/provider/media/video.yaml). The matte widens the tracked mask and softens its edge, in source pixels.
+  video.erase:
+    container_class: "MiniToolContainerStd4"
+    precheck_seconds: 300
+    max_outputs: 1
+    model:
+      name: "bria-video-eraser-mask"
+      max_grid_fps: 30
+      async_rejection:
+        path: "code"
+        equals: 1401
+    matte:
+      dilate: 4
+      feather: 4
+  # Expand (inner#1306): VACE windows of at most 10 s at 16 fps overlapping 0.625 s; a source up to 180 s fits the two-hour
+  # task budget at the slowest measured window, and the target's long side is held to 4096 pixels.
+  video.expand:
+    container_class: "MiniToolContainerStd4"
+    precheck_seconds: 300
+    max_outputs: 1
+    model:
+      name: "wan-2.1-14b-vace"
+      max_window_seconds: 10
+      overlap_seconds: 0.625
+      model_fps: 16
+    max_duration_seconds: 180
+    max_target_side: 4096
 
 # Chunked full-resolution encoding. Each chunk targets chunk_share of the
 # remaining task budget; a run uses at most max_parallel_chunks chunks, and a
@@ -41,6 +76,9 @@ encoding:
   max_parallel_chunks: 8
   # A failed chunk attempt is retried this many times before the presentation fails.
   chunk_retries: 3
+  # Decoded frames one job holds to play a tracking clip backwards; a longer reversed clip is reversed in chunks
+  # stitched latest first. 2 GiB is a sixth of standard-4's 12 GiB.
+  reverse_buffer_bytes: 2147483648
   encoder:
     container_class: "MiniToolContainerStd4"
     start_seconds: 3
@@ -247,6 +285,11 @@ ops:
 # MINI_TOOL_JOB_MAX_EXTRA_INPUTS + 1, which the job contract can carry.
 join_max_clips: 20
 
+# The upstream every video mini-tool model call takes: the one the tools' models
+# and recipes were measured on (inner#1306). Admission freezes it into each run's
+# plan, so a change reaches only runs admitted after it.
+model_upstream: "wavespeed"
+
 # The audio cut band draws the source's waveform from the peaks file beside it
 # (inner#1305 §4.4). An audio without one yet is decoded in the browser only
 # under both of these: the length bounds the memory the decode holds (decoding
@@ -271,3 +314,18 @@ analyses:
       params:
         threshold: 27
         minSceneLength: 15
+  tracked_mask:
+    container_class: "MiniToolContainerStd1"
+    precheck_seconds: 300
+    profile:
+      id: "sam3-video-rle"
+      version: "wavespeed-ai/sam3-video-rle"
+      weightsHash: null
+      params:
+        apply_mask: false
+        # The prompt sent when the selection's description is empty.
+        default_prompt: "object"
+    # The forward and reversed tracking clips are prepared on standard-4.
+    preparation:
+      container_class: "MiniToolContainerStd4"
+      precheck_seconds: 300
