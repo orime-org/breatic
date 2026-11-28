@@ -135,6 +135,32 @@ export function VideoNumericInput(props: NumericProps): React.JSX.Element {
   }} onChange={(event) => setText(event.currentTarget.value)} />;
 }
 
+interface PromptProps {
+  value: string;
+  placeholder: string;
+  disabled: boolean;
+  /** Writes the typed text to the draft. */
+  onCommit: (text: string) => void;
+}
+
+/**
+ * A prompt field whose typing is one edit: the typed text stays in the field and is written to the draft once, when the
+ * field is left and only when it changed, as `VideoNumericInput` settles a typed number (`onSettle`), so the canvas undo
+ * takes the whole prompt back in one step; a draft changed elsewhere shows in the field.
+ * @param props - The stored text and the callback that writes it.
+ * @returns The field.
+ * @throws {never} Never.
+ */
+function VideoPromptInput(props: PromptProps): React.JSX.Element {
+  const { value, onCommit } = props;
+  const [text, setText] = React.useState(value);
+  React.useEffect(() => {
+    setText(value);
+  }, [value]);
+  return <Textarea autoComplete='off' value={text} disabled={props.disabled} placeholder={props.placeholder} onChange={(event) => setText(event.currentTarget.value)}
+    onBlur={() => { if (text !== value) onCommit(text); }} />;
+}
+
 /**
  * Renders the approved parameter controls for the selected video tool.
  * @throws {Error} When a supplied grid or draft is malformed.
@@ -155,7 +181,7 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
     case 'video.expand': {
       const draft = props.draft as VideoToolDraftById['video.expand'];
       // Demo outpaint-controls.tsx: the image Expand panel's structure, its ratio heading over the grid.
-      return <><div><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.param.aspect.label')}</p><div className='grid grid-cols-4 gap-1.5' data-testid='video-expand-ratios'>{EXPAND_RATIOS.map((ratio) => <Button key={ratio} variant={null} size={null} disabled={props.disabled} aria-current={draft.params.ratio === ratio} className={PARAM_OPTION_CLASS} onClick={() => props.onChange({ ...draft, params: { ...draft.params, ratio, frame: frameForRatio(ratio, props.expandSize ?? draft.source.mediaInfo, draft.params.frame) } })}>{ratio === 'free' ? 'Free' : ratio}</Button>)}</div></div><Textarea autoComplete='off' value={draft.params.prompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.expandPrompt')} onChange={(event) => props.onChange({ ...draft, params: { ...draft.params, prompt: event.currentTarget.value } })} /></>;
+      return <><div><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.param.aspect.label')}</p><div className='grid grid-cols-4 gap-1.5' data-testid='video-expand-ratios'>{EXPAND_RATIOS.map((ratio) => <Button key={ratio} variant={null} size={null} disabled={props.disabled} aria-current={draft.params.ratio === ratio} className={PARAM_OPTION_CLASS} onClick={() => props.onChange({ ...draft, params: { ...draft.params, ratio, frame: frameForRatio(ratio, props.expandSize ?? draft.source.mediaInfo, draft.params.frame) } })}>{ratio === 'free' ? 'Free' : ratio}</Button>)}</div></div><VideoPromptInput value={draft.params.prompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.expandPrompt')} onCommit={(prompt) => props.onChange({ ...draft, params: { ...draft.params, prompt } })} /></>;
     }
     case 'video.erase': {
       const draft = props.draft as VideoToolDraftById['video.erase'];
@@ -210,7 +236,7 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
           </div>
         </div>
         {failure === null || tracking === null ? null : <div data-testid='video-tracking-failure' className='flex items-center justify-between gap-3 rounded-chrome border border-status-error-border bg-status-error-bg p-2 text-xs text-status-error-foreground'><span>{failureText}</span>{trackedMaskRetryable(failure.code) ? <Button variant='outline' size='compact' loading={props.analysing} disabled={analysisOff} onClick={() => props.onRetryTracking?.(tracking)}>{t('canvas.task.action.retry')}</Button> : null}</div>}
-        <Textarea autoComplete='off' value={draft.params.trackingPrompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.trackingPrompt')} onChange={(event) => props.onChange({ ...draft, params: { ...draft.params, trackingPrompt: event.currentTarget.value } })} />
+        <VideoPromptInput value={draft.params.trackingPrompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.trackingPrompt')} onCommit={(trackingPrompt) => props.onChange({ ...draft, params: { ...draft.params, trackingPrompt } })} />
       </>;
     }
     case 'video.remove-bg': {
