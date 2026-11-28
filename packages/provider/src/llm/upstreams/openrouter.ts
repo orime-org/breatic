@@ -141,10 +141,13 @@ export const openrouter: Vendor = {
   },
   routing(llm, modelId, cheapest, pinned) {
     // In cheapest mode its endpoints cheapest first within the model's quantizations (a cheapest call is ranked by
-    // that endpoint, `openrouter_prices`); for an understand call the model's backend pin, which is understand's alone.
+    // that endpoint, `openrouter_prices`); for an understand call the model's backend pin, which is understand's alone;
+    // on every call the backends the deployment ignores for the model (`openrouter_ignore`).
+    const ignore = llm.openrouter_ignore[modelId];
     const routing: VendorOptions = {
       ...(pinned ? llm.openrouter_backends[modelId] : {}),
       ...(cheapest ? { sort: "price", quantizations: openRouterLevels(llm.openrouter_quantizations, llm.openrouter_states_quantization.includes(modelId)) } : {}),
+      ...(ignore === undefined ? {} : { ignore }),
     };
     return Object.keys(routing).length === 0 ? undefined : routing;
   },

@@ -5,7 +5,9 @@
 # or says its balance is exhausted.
 # understand_routes is the same for reading media, the official API first.
 # vendor_ids is the id an upstream serves one of our models under.
-# openrouter_backends pins the backend OpenRouter routes a model to. prices are
+# openrouter_backends pins the backend OpenRouter routes a model to;
+# openrouter_ignore lists the OpenRouter backends (provider slugs) every call of
+# a model skips, ones measured to serve it broken. prices are
 # the direct token prices, in USD per million tokens, for upstreams that report
 # no cost of their own: per model a list whose first price holds from the start
 # and each later one from its from (a UTC time), so an announced change is
@@ -68,6 +70,9 @@ openrouter_backends:
     only:
       - google-vertex
     allow_fallbacks: false
+openrouter_ignore:
+  deepseek/deepseek-v4.1-flash-1017:
+    - open-inference
 prices:
   deepseek/deepseek-v4-pro:
     - input_cache_hit_per_mtok: 0.044
