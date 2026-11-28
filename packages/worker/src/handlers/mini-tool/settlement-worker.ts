@@ -7,7 +7,7 @@ import {
   MINI_TOOL_SETTLEMENT_QUEUE, MINI_TOOL_SETTLEMENT_JOB, MINI_TOOL_SETTLEMENT_DISCOVERY_JOB,
   miniToolSettlementWakeSchema, miniToolSettlementDiscoverySchema,
 } from "@breatic/core";
-import { listDueMiniToolSettlements, runMiniToolSettlement, type DueMiniToolSettlement, type WokenMiniToolSettlement } from "@breatic/domain";
+import { listDueMiniToolSettlements, runMiniToolSettlement, waitingMiniToolSettlement, type DueMiniToolSettlement, type WokenMiniToolSettlement } from "@breatic/domain";
 import { untilDeadline } from "@breatic/shared";
 import { lookupMiniToolConsumption } from "@worker/handlers/mini-tool/lookup-consumption.js";
 
@@ -26,6 +26,26 @@ export async function addMiniToolSettlement(queue: ReturnType<typeof createQueue
   await queue.add(MINI_TOOL_SETTLEMENT_JOB, parsed, {
     ...RETENTION, jobId: `mini-tool-${parsed.taskId}-${parsed.settlementVersion}`, delay: Math.max(0, delayMs),
   });
+}
+
+let settlementQueue: ReturnType<typeof createQueue> | undefined;
+
+/**
+ * Deliver the task's waiting settlement cycle right after the commit that ended its computation, so its charge and
+ * hold release follow the run's end. A failed delivery is logged and left to periodic discovery.
+ * @param taskId - The mini-tool task whose terminal state was just committed.
+ * @returns Nothing; it never throws.
+ * @throws {never} Never.
+ */
+export async function queueMiniToolSettlement(taskId: string): Promise<void> {
+  try {
+    const waiting = await waitingMiniToolSettlement(taskId);
+    if (waiting === null) return;
+    settlementQueue ??= createQueue(MINI_TOOL_SETTLEMENT_QUEUE);
+    await addMiniToolSettlement(settlementQueue, waiting, Date.parse(waiting.dueAt) - Date.now());
+  } catch (err) {
+    logger.error({ err, ctx: { taskId, queue: MINI_TOOL_SETTLEMENT_QUEUE } }, "mini_tool_settlement_enqueue_failed");
+  }
 }
 
 /**

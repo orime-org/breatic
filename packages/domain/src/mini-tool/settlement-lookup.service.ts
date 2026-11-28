@@ -9,7 +9,7 @@ import * as upstreamStepRepo from "@domain/task/upstreamStep.repo.js";
 import {
   miniToolConsumptionRecordSchema, miniToolSettlementClaimSchema, miniToolSettlementSchema,
   type MiniToolConsumptionRecord, type MiniToolSettlementClaim,
-  type DueMiniToolSettlementPage,
+  type DueMiniToolSettlement, type DueMiniToolSettlementPage,
 } from "@domain/mini-tool/consumption.types.js";
 
 const claimInputSchema = miniToolSettlementWakeSchema;
@@ -31,6 +31,16 @@ const discoveryInputSchema = miniToolSettlementDiscoverySchema.extend({
 export async function listDueMiniToolSettlements(input: z.infer<typeof discoveryInputSchema>): Promise<DueMiniToolSettlementPage> {
   const request = discoveryInputSchema.parse(input);
   return taskRepo.listDueMiniToolSettlements(request.limit, request.cursor);
+}
+
+/**
+ * The task's waiting settlement cycle, read after the commit that left it waiting so its caller can deliver it.
+ * @param taskId - The mini-tool task.
+ * @returns Its current waiting cycle and due time, or null when none waits.
+ * @throws {Error} When the id is invalid or the database read fails.
+ */
+export async function waitingMiniToolSettlement(taskId: string): Promise<DueMiniToolSettlement | null> {
+  return taskRepo.waitingMiniToolSettlement(z.uuid().parse(taskId));
 }
 
 /** Committed lookup ownership and one original expense, never a replacement quote. */

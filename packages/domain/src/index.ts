@@ -84,7 +84,7 @@ export * as miniToolSceneAnalysis from "@domain/mini-tool/scene-analysis.js";
 export { recordMiniToolConsumption, confirmMiniToolConsumption } from "@domain/mini-tool/consumption.service.js";
 export { openMiniToolConsumption, completeMiniToolConsumptionSet } from "@domain/mini-tool/consumption-producer.service.js";
 export { openMiniToolPlanJob, type OpenMiniToolPlanJobInput, type OpenMiniToolPlanJobResult } from "@domain/mini-tool/planned-job.service.js";
-export { claimMiniToolSettlement, deferMiniToolSettlement, listDueMiniToolSettlements, wakeMiniToolSettlement, type ClaimedMiniToolSettlement, type WokenMiniToolSettlement } from "@domain/mini-tool/settlement-lookup.service.js";
+export { claimMiniToolSettlement, deferMiniToolSettlement, listDueMiniToolSettlements, waitingMiniToolSettlement, wakeMiniToolSettlement, type ClaimedMiniToolSettlement, type WokenMiniToolSettlement } from "@domain/mini-tool/settlement-lookup.service.js";
 export { settleMiniToolCharge, type MiniToolChargeResult } from "@domain/mini-tool/settlement.service.js";
 export { runMiniToolSettlement, type MiniToolSettlementRunResult, type MiniToolSettlementLookup } from "@domain/mini-tool/settlement-runner.service.js";
 export {
