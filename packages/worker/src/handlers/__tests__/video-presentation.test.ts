@@ -6,8 +6,9 @@
  * 作业身份, §7.1, §7.1.1, §7.6, §7.17; interface choices E2-3 to E2-7 and E2-9).
  *
  * One durable job per presentation jobId, following `advance-plan-job.ts`: each pickup reads the DO once through `prepare`
- * (D comes only from its capability) and the `/jobs` state of the attempts it knows, submits only the next allowed stage or
- * attempt along the route's stages (count, edit chunks, edit stitch, playback chunks, stitch, publish), and throws
+ * (D from its capability, or the answer's deadlineAt once the job ended) and the `/jobs` state of the attempts it
+ * knows, submits only the next allowed stage or attempt along the route's stages (count, edit chunks, edit stitch,
+ * playback chunks, stitch, publish), and throws
  * StillRunning while work is in flight. Sub-jobs run on the frozen standard-4 class with §5.4 job ids and the shared key
  * function; each attempt's usage is recorded once as a platform expense keyed by its full job id, then marked with
  * `report_chunk Rec`. At D the job fails `expired`. The ingest boundary is faked at `fetch`.
