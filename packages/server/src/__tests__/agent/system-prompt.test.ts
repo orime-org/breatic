@@ -426,6 +426,10 @@ describe("how the prompt says to co-create (breatic#1361)", () => {
     expect(onlyTheUserKnows()).not.toContain("a robot or a creature too)");
   });
 
+  it("never settles who a character is by takes that differ in it, and reads a word like little girl as leaving the age open (inner#2217)", () => {
+    expect(text()).toContain("which you never assume and never settle by takes that differ in it; a word such as \"little girl\" or \"old man\" still leaves the age open;");
+  });
+
   it("assumes a small point outside what only the user knows, and never counts who a character is as one", () => {
     // Inside that bullet the small-point sentence read as one more thing only
     // the user knows, and a character's age or gender was assumed as small.
