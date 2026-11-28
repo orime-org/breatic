@@ -29,7 +29,6 @@ import { expandDrop, isExpanded, type PixelSize } from '@web/spaces/canvas/mini-
 import { VideoResultPreviewDialog } from '@web/spaces/canvas/mini-tool/video/VideoResultPreviewDialog';
 import type { CanvasEraseLimits, CanvasExpandLimits } from '@web/data/api/canvas';
 import { useTrackedBox } from '@web/spaces/canvas/mini-tool/video/use-tracked-box';
-import { useShownTime } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
 import { useTrackingCost } from '@web/spaces/canvas/mini-tool/video/use-tracking-cost';
 import { cutsOutsideGrid, splitCuts, VideoToolControls } from '@web/spaces/canvas/mini-tool/video/VideoToolControls';
 import { useVideoToolModels } from '@web/spaces/canvas/mini-tool/video/use-video-tool-models';
@@ -481,9 +480,9 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
   const spec = miniToolById(toolId);
   // The strip reads the actual presented frame itself while the source plays; the panel keeps its pause-and-seek cadence.
   const liveClock = React.useMemo(() => binding && presentation ? { element: binding.element, read: () => presentedTimeOf(presentation) } : undefined, [binding, presentation]);
-  // The box following the tracked object on the presented frame, from the tracking made for this selection (§10.3); while
-  // the source plays it reads the live clock every animation frame, as the strip does.
-  const trackedBox = useTrackedBox(tracking, grid, eraseDraft?.params.range ?? null, useShownTime(liveClock, presentedTimeOf(presentation)));
+  // The box following the tracked object per presented frame, from the tracking made for this selection (§10.3); the node
+  // overlay reads it on the live clock while the source plays, so the panel keeps its pause-and-seek cadence.
+  const trackedBoxAt = useTrackedBox(tracking, grid, eraseDraft?.params.range ?? null);
   // A platform-funded tool costs the user nothing, so its footer says Free (frames-split §5.5).
   const platformFunded = miniToolChargeTo(toolId) === 'platform';
   const presentationFailure = presentation?.failure ?? null;
@@ -572,7 +571,7 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
     region={eraseDraft.params.region}
     selection={session?.params.videoRegionMode === 'point' ? 'point' : 'rectangle'}
     onRegion={(region) => { change({ ...eraseDraft, params: { ...eraseDraft.params, region } }); }}
-    trackedBox={trackedBox}
+    trackedBoxAt={trackedBoxAt} presentedTime={selectedTime} liveClock={liveClock}
     tracked={trackingStatus === 'tracked'}
     disabled={disabled || !currentFrame}
     revision={eraseDraft.revision} sourceEpoch={binding.sourceEpoch} seekEpoch={binding.getSeekEpoch()}

@@ -28,28 +28,42 @@ async function fetchCounts(url: string, signal: AbortSignal): Promise<(string | 
   return countsSchema.parse(await response.json());
 }
 
+/** The tracked box on a presented media time, null when nothing is tracked on that frame or the time is unknown. */
+export type TrackedBoxAt = (presentedTime: number | null) => TrackedBox | null;
+
 /**
- * The tracked box on the presented frame.
+ * The tracked box on any presented frame: the RLE is read and the masks laid out once, and each frame's box is decoded once,
+ * so a caller reading the live clock every animation frame (`useShownTime`) re-renders only itself.
  * @param record - The tracking analysis made for the current selection, if any.
  * @param grid - The selected version's grid.
  * @param range - The erase range in grid frames.
- * @param presentedTime - The presented media time, null while unknown.
- * @returns The box, or null when nothing is tracked on that frame.
+ * @returns The box per presented time, stable while its inputs are; null until there is a completed tracking to read.
  * @throws {never} Never.
  */
-export function useTrackedBox(record: MiniToolAnalysisRecord | undefined, grid: VideoPlanGrid | null, range: { start: number; end: number } | null, presentedTime: number | null): TrackedBox | null {
+export function useTrackedBox(record: MiniToolAnalysisRecord | undefined, grid: VideoPlanGrid | null, range: { start: number; end: number } | null): TrackedBoxAt | null {
   const result = record?.status === 'completed' && record.result?.kind === 'tracked_mask' ? record.result : null;
   const url = result?.artifactRefs[0]?.canonicalURL ?? null;
   const counts = useQuery({ queryKey: ['tracked-mask-rle', url], queryFn: ({ signal }) => fetchCounts(url!, signal), enabled: url !== null, staleTime: Infinity }).data;
+  const start = range?.start ?? null;
   return React.useMemo(() => {
-    if (result === null || counts === undefined || grid === null || range === null || presentedTime === null) return null;
+    if (result === null || counts === undefined || grid === null || start === null) return null;
     const size = { width: result.width, height: result.height };
     const masks = counts.map((frame) => frame === null ? null : { size: [size.height, size.width] as const, counts: frame });
-    try {
-      return trackedBox(masks, { startFrame: range.start, frameCount: result.frameCount }, frameIndexOfMediaTime(presentedTime, grid), size);
-    } catch {
-      // A mask that does not decode at the result's size draws no box; the selection stays visible.
-      return null;
-    }
-  }, [result, counts, grid, range, presentedTime]);
+    const decoded = new Map<number, TrackedBox | null>();
+    return (presentedTime) => {
+      if (presentedTime === null) return null;
+      const frame = frameIndexOfMediaTime(presentedTime, grid);
+      if (!decoded.has(frame)) {
+        let box: TrackedBox | null;
+        try {
+          box = trackedBox(masks, { startFrame: start, frameCount: result.frameCount }, frame, size);
+        } catch {
+          // A mask that does not decode at the result's size draws no box; the selection stays visible.
+          box = null;
+        }
+        decoded.set(frame, box);
+      }
+      return decoded.get(frame) ?? null;
+    };
+  }, [result, counts, grid, start]);
 }

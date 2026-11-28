@@ -53,7 +53,7 @@ describe('the tracked selection box (D6)', () => {
   const tracked = { x: 0.5, y: 0.25, width: 0.25, height: 0.5 };
 
   it('draws the selection box at the tracked place in the success colour, with its move cursor and four handles', () => {
-    render(<VideoToolNodeOverlay {...props} region={selected} trackedBox={tracked} />);
+    render(<VideoToolNodeOverlay {...props} region={selected} trackedBoxAt={() => tracked} />);
     const box = screen.getByTestId('video-tool-region-box');
     expect(box.className).toContain('border-status-success');
     expect(box.className).toContain('cursor-move');
@@ -63,7 +63,7 @@ describe('the tracked selection box (D6)', () => {
 
   it('moves the box from where it is shown, which edits the selection', () => {
     const onRegion = vi.fn();
-    render(<VideoToolNodeOverlay {...props} region={selected} trackedBox={tracked} onRegion={onRegion} />);
+    render(<VideoToolNodeOverlay {...props} region={selected} trackedBoxAt={() => tracked} onRegion={onRegion} />);
     const root = screen.getByTestId('video-tool-node-overlay');
     vi.spyOn(root, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, top: 0, left: 0, right: 100, bottom: 100, width: 100, height: 100, toJSON: () => ({}) });
     const box = screen.getByTestId('video-tool-region-box');
@@ -74,7 +74,7 @@ describe('the tracked selection box (D6)', () => {
   });
 
   it('shows the user\'s selection in the selection colour when there is no tracked box', () => {
-    render(<VideoToolNodeOverlay {...props} region={selected} trackedBox={null} />);
+    render(<VideoToolNodeOverlay {...props} region={selected} trackedBoxAt={null} />);
     const box = screen.getByTestId('video-tool-region-box');
     expect(box.className).toContain('border-status-selected');
     expect(box.style).toMatchObject({ left: '10%', top: '10%' });

@@ -6,15 +6,20 @@ import { Check, RotateCcw } from 'lucide-react';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import type { VideoToolDraftById } from '@breatic/shared/mini-tools';
-import type { TrackedBox } from '@web/spaces/canvas/mini-tool/video/tracked-box';
+import type { TrackedBoxAt } from '@web/spaces/canvas/mini-tool/video/use-tracked-box';
+import { useShownTime, type VideoPlaybackLiveClock } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
 
 export type VideoEraseRegion = VideoToolDraftById['video.erase']['params']['region'];
 export interface VideoToolNodeOverlayProps {
   region?: VideoEraseRegion;
   onRegion?: (region: VideoEraseRegion) => void;
   selection?: 'rectangle' | 'point';
-  /** The box following the tracked object on the presented frame; the selection box is drawn there while present (§10.3). */
-  trackedBox?: TrackedBox | null;
+  /** The box following the tracked object per presented time; the selection box is drawn there while present (§10.3). */
+  trackedBoxAt?: TrackedBoxAt | null;
+  /** The presented time the panel last rendered with. */
+  presentedTime?: number | null;
+  /** The source player's live clock, read every animation frame while it plays so only this layer re-renders. */
+  liveClock?: VideoPlaybackLiveClock;
   /** Whether the tracking applies to the current selection, which the chip on the video says. */
   tracked?: boolean;
   disabled: boolean;
@@ -45,10 +50,12 @@ export function VideoToolNodeOverlay(props: VideoToolNodeOverlayProps): React.JS
   const latest = React.useRef(props);
   latest.current = props;
   const region = preview ?? props.region;
+  const shownTime = useShownTime(props.liveClock, props.presentedTime ?? null);
+  const trackedBox = props.trackedBoxAt?.(shownTime) ?? null;
   // After tracking the selection box is drawn where the object is on the presented frame, in the success colour, and an
   // edit starts from there (execution design §10.3; demo SelectionOverlay); a preview is the user's edit in progress.
-  const following = preview === null && props.trackedBox != null;
-  const shownBox = following ? props.trackedBox! : region?.box ?? null;
+  const following = preview === null && trackedBox !== null;
+  const shownBox = following ? trackedBox : region?.box ?? null;
   const selected = props.region !== undefined && (props.region.box !== null || props.region.points.length > 0);
   React.useEffect(() => { gesture.current = null; setPreview(null); }, [props.revision, props.sourceEpoch, props.seekEpoch, props.disabled]);
   React.useEffect(() => {
