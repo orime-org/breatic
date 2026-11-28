@@ -52,7 +52,7 @@ export async function runMiniToolTrackedMaskAnalysis(execution: Execution, deadl
   const clips = trackingClips(input.range, input.anchor.frameIndex);
   const target = modelInputTarget(version, { crf: config.presentation.crf, preset: config.presentation.preset });
   const run: ModelStepRun = { taskId: context.taskId, projectId: context.projectId, sourceKey: params.sourceKey, log: "tracked_mask", tool: "tracked_mask",
-    keyId: (context as { keyId?: string | null }).keyId ?? null,
+    keyId: context.keyId ?? null,
     container: { containerClass: config.analyses.tracked_mask.preparation.container_class, limits: config.plan_limits, chunkRetries: config.encoding.chunk_retries } };
   // An analysis freezes no route; its SAM3 calls take the measured upstream, on the payer's key when the analysis holds one.
   const route = miniToolModelRoute();

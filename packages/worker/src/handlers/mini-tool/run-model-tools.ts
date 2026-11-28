@@ -84,6 +84,25 @@ function failedAt(tool: VideoModelTool, step: string, ended: { failed: string; e
 }
 
 /**
+ * What one step advance leaves the walk: its value, or why the walk stops at it (new work it may not open, a job or call
+ * still running, or the run's failure).
+ * @param advance - The step's advance.
+ * @param read - Its value, or its failure halt, from how it ended.
+ * @returns The value, or the halt.
+ * @throws {AccountKeyFailure} When a model step's key row is gone before its send or recovery.
+ * @throws {Error} When persistence, grants or the job boundary fail.
+ */
+async function walked<T extends object, V>(advance: () => Promise<T | Unopened>, read: (ended: T) => V | Halt): Promise<V | Halt> {
+  try {
+    const ended = await advance();
+    return "unopened" in ended ? { halt: "unopened" } : read(ended);
+  } catch (error) {
+    if (error instanceof StillRunning) return { halt: "waiting" };
+    throw error;
+  }
+}
+
+/**
  * A container step's output, or why the walk stops at it.
  * @param tool - The run's tool.
  * @param step - The step's name in the run's failure.
@@ -91,15 +110,8 @@ function failedAt(tool: VideoModelTool, step: string, ended: { failed: string; e
  * @returns The output key, or the halt.
  * @throws {Error} When persistence or the job boundary fails.
  */
-async function container(tool: VideoModelTool, step: string, advance: () => Promise<StepEnded | Unopened>): Promise<string | Halt> {
-  try {
-    const ended = await advance();
-    if ("unopened" in ended) return { halt: "unopened" };
-    return "key" in ended ? ended.key : failedAt(tool, step, ended);
-  } catch (error) {
-    if (error instanceof StillRunning) return { halt: "waiting" };
-    throw error;
-  }
+function container(tool: VideoModelTool, step: string, advance: () => Promise<StepEnded | Unopened>): Promise<string | Halt> {
+  return walked(advance, (ended) => ("key" in ended ? ended.key : failedAt(tool, step, ended)));
 }
 
 /**
@@ -110,15 +122,8 @@ async function container(tool: VideoModelTool, step: string, advance: () => Prom
  * @returns The output keys in order, or the halt.
  * @throws {Error} When persistence or the job boundary fails.
  */
-async function chunked(tool: VideoModelTool, step: string, advance: () => ReturnType<typeof advanceChunks>): Promise<string[] | Halt> {
-  try {
-    const ended = await advance();
-    if ("unopened" in ended) return { halt: "unopened" };
-    return "keys" in ended ? ended.keys : failedAt(tool, step, ended);
-  } catch (error) {
-    if (error instanceof StillRunning) return { halt: "waiting" };
-    throw error;
-  }
+function chunked(tool: VideoModelTool, step: string, advance: () => ReturnType<typeof advanceChunks>): Promise<string[] | Halt> {
+  return walked(advance, (ended) => ("keys" in ended ? ended.keys : failedAt(tool, step, ended)));
 }
 
 /**
@@ -129,17 +134,12 @@ async function chunked(tool: VideoModelTool, step: string, advance: () => Return
  * @throws {AccountKeyFailure} When the run's key row is gone before the step's send or recovery.
  * @throws {Error} When the run threw before ending (the queue retries it) or persistence fails.
  */
-async function generated(tool: VideoModelTool, advance: () => Promise<ModelStepEnded | Unopened>): Promise<string | Halt> {
-  try {
-    const ended = await advance();
-    if ("unopened" in ended) return { halt: "unopened" };
+function generated(tool: VideoModelTool, advance: () => Promise<ModelStepEnded | Unopened>): Promise<string | Halt> {
+  return walked(advance, (ended) => {
     if ("key" in ended) return ended.key;
     if (ended.expired === true) return failedAt(tool, "generate", { failed: "expired", expired: true });
     return { halt: "failed", error: { code: "mini_tool_failed", message: ended.message, step: "generate" } };
-  } catch (error) {
-    if (error instanceof StillRunning) return { halt: "waiting" };
-    throw error;
-  }
+  });
 }
 
 /**
@@ -149,15 +149,8 @@ async function generated(tool: VideoModelTool, advance: () => Promise<ModelStepE
  * @returns Whether it was reported, or the halt.
  * @throws {Error} When persistence or grants fail.
  */
-async function stitched(tool: VideoModelTool, advance: () => ReturnType<typeof advanceStaged>): Promise<Walked> {
-  try {
-    const ended = await advance();
-    if ("unopened" in ended) return { halt: "unopened" };
-    return "reported" in ended ? { halt: "reported" } : failedAt(tool, "stitch", ended);
-  } catch (error) {
-    if (error instanceof StillRunning) return { halt: "waiting" };
-    throw error;
-  }
+function stitched(tool: VideoModelTool, advance: () => ReturnType<typeof advanceStaged>): Promise<Walked> {
+  return walked(advance, (ended): Walked => ("reported" in ended ? { halt: "reported" } : failedAt(tool, "stitch", ended)));
 }
 
 /**
@@ -463,11 +456,11 @@ export async function runMiniToolModelTool(execution: ModelTool, userId: string,
    */
   const walk = (open: boolean): Promise<Walked> => (execution.tool === "video.remove-bg" ? walkRemoval(execution, keyId, userId, deadlineAt, open)
     : execution.tool === "video.erase" ? walkErase(execution, keyId, userId, deadlineAt, open) : walkExpand(execution, keyId, userId, deadlineAt, open));
-  let walked = await walk(false);
-  if (walked.halt === "unopened") walked = await walk(true);
+  let ended = await walk(false);
+  if (ended.halt === "unopened") ended = await walk(true);
   const pickup: VideoToolPickup = { results: new Map(), waiting: false };
-  if (walked.halt === "failed") pickup.results.set(0, { status: "failed", error: { ...walked.error } });
-  else if (walked.halt === "reported") pickup.results.set(0, { status: "reported" });
+  if (ended.halt === "failed") pickup.results.set(0, { status: "failed", error: { ...ended.error } });
+  else if (ended.halt === "reported") pickup.results.set(0, { status: "reported" });
   else pickup.waiting = true;
   return pickup;
 }
