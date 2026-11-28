@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ViewportPortal } from '@xyflow/react';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cropCanvas, installLayout } from '../../crop/__tests__/crop-harness';
 import { ExpandFrameOverlay } from '../ExpandFrameOverlay';
@@ -14,8 +14,8 @@ import { modelsApi } from '@web/data/api';
 beforeEach(() => { installLayout(); canvasSessions.clear(); vi.spyOn(modelsApi, 'list').mockReturnValue(new Promise(() => {})); });
 afterEach(() => { vi.restoreAllMocks(); canvasSessions.clear(); });
 
-function openLiveVideo(): void {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{cropCanvas([{ id: 'video', kind: 'video', src: 'https://assets.example.test/canonical.webm' }], <ViewportPortal><ExpandFrameOverlay videoLiveSource videoRevision='revision' onNodeContextMenu={vi.fn()} /></ViewportPortal>)}</QueryClientProvider>);
+function openLiveVideo(onVideoFrameCommit?: React.ComponentProps<typeof ExpandFrameOverlay>['onVideoFrameCommit']): void {
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{cropCanvas([{ id: 'video', kind: 'video', src: 'https://assets.example.test/canonical.webm' }], <ViewportPortal><ExpandFrameOverlay videoLiveSource videoRevision='revision' onVideoFrameCommit={onVideoFrameCommit} onNodeContextMenu={vi.fn()} /></ViewportPortal>)}</QueryClientProvider>);
   const video = screen.getByTestId('media-element');
   video.setAttribute('data-canonical-video-display', 'https://assets.example.test/canonical.webm');
   act(() => {
@@ -73,5 +73,28 @@ describe('approved live-source video expansion structure', () => {
       session.setExpand({ frame: { x: -1 / 6, y: 0, width: 4 / 3, height: 1 }, ratio: '4:3' });
     });
     expect(screen.getByText(/× \d+$/).textContent).toBe('4:3 · 640 × 480');
+  });
+});
+
+// A press that moves nothing is not an edit: committing it would write the unchanged frame as one more canvas undo step.
+describe('a video frame gesture commits only what it changed', () => {
+  it('commits nothing for a handle pressed and released without moving', () => {
+    const commit = vi.fn();
+    openLiveVideo(commit);
+    const handle = screen.getByTestId('mini-tool-expand-handle-e');
+    fireEvent.pointerDown(handle, { clientX: 500, clientY: 200, button: 0, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientX: 500, clientY: 200, pointerId: 1 });
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('commits the moved frame once for a handle dragged and released', () => {
+    const commit = vi.fn();
+    openLiveVideo(commit);
+    const handle = screen.getByTestId('mini-tool-expand-handle-e');
+    fireEvent.pointerDown(handle, { clientX: 500, clientY: 200, button: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientX: 700, clientY: 200, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientX: 700, clientY: 200, pointerId: 1 });
+    expect(commit).toHaveBeenCalledTimes(1);
+    expect(commit.mock.calls[0][1]).not.toEqual({ x: -0.5, y: -0.5, width: 2, height: 2 });
   });
 });
