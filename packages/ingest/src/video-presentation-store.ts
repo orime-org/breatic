@@ -424,7 +424,7 @@ export class VideoPresentationStore {
         : { pricing: admission.pricing, actorUserId: admission.actorUserId, projectId: admission.projectId ?? null,
           carrier: { crf: admission.limits.crf, preset: admission.limits.preset, maxShortSide: admission.encoding.carrier.maxShortSide },
           edit: { crf: admission.encoding.edit.crf, preset: admission.encoding.edit.preset } };
-      return { ...snapshot, capability, plan, work: facts?.work ?? { kind: 'none' }, units, frozen };
+      return { ...snapshot, capability, ...(admission === undefined ? {} : { deadlineAt: admission.deadlineAt }), plan, work: facts?.work ?? { kind: 'none' }, units, frozen };
     });
   }
 

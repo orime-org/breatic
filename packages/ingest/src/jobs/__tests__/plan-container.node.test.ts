@@ -52,7 +52,7 @@ const NOW = 1700000000000;
 // §93 D5 (frames-split design §7.17 frame row 「不得把presentation ordinal当原解码n」, 「唯一写点：worker的配方构造」): a job frame recipe names a full-ledger entry and its PNG target, not a frameIndex.
 const PLAN: MiniToolPlanJobRequest = {
   limits: { probeStdoutBytes: 1048576, analysisStdoutBytes: 1048576, stderrTailBytes: 8192 },
-  schemaVersion: 2, jobId: "plan-chunk-1", containerClass: "MiniToolContainerStd1", deadlineAt: NOW + 7200000,
+  schemaVersion: 2, jobId: "plan-chunk-1", containerClass: "MiniToolContainerStd1", deadlineAt: NOW + 7200000, waiter: { queue: "tasks", jobId: "plan-run" },
   inputs: [
     { inputId: "20000000-0000-4000-8000-000000000001", storageKey: "fixtures/source-a.mp4" },
     { inputId: "20000000-0000-4000-8000-000000000002", storageKey: "fixtures/source-b.mp4" },
@@ -121,7 +121,7 @@ describe("planned DO state with a mocked container base, not an image", () => {
     const { object, storage } = owner();
     await object.submit(PLAN);
     const held = structuredClone(storage.get("job"));
-    expect(await object.submit({ outputs: PLAN.outputs, inputs: PLAN.inputs, deadlineAt: PLAN.deadlineAt, containerClass: PLAN.containerClass, jobId: PLAN.jobId, schemaVersion: 2, limits: PLAN.limits })).toEqual({ kind: "report", report: { schemaVersion: 2, state: "running" } });
+    expect(await object.submit({ outputs: PLAN.outputs, inputs: PLAN.inputs, deadlineAt: PLAN.deadlineAt, containerClass: PLAN.containerClass, jobId: PLAN.jobId, schemaVersion: 2, limits: PLAN.limits, waiter: PLAN.waiter })).toEqual({ kind: "report", report: { schemaVersion: 2, state: "running" } });
     expect(storage.get("job")).toEqual(held);
     expect(runtime.starts).toBe(1);
     expect(runtime.schedules).toHaveLength(1);

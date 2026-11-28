@@ -61,8 +61,10 @@ const RECORD = JOB_RECORD_KEY;
 /** Initial absence of observations does not assert zero consumption or that a VM never ran. */
 const NO_START_FACTS: PlannedStartFacts = { startRequested: false, startResolved: false, runningObserved: false, runDispatchAttempted: false, runAcknowledged: false };
 
-/** What one outbound handler is told about its job: its object access and the budget an audio output's waveform read is held to. */
-// ponytail: a planned job carries no budget yet and starts no waveform read; inner#2072 gives it one.
+/**
+ * What one outbound handler is told about its job: its object access and the budget an audio output's waveform read is
+ * held to. A planned job has none: its outputs are video, pictures and counts, never audio.
+ */
 type JobObjects = JobObjectAccess & { budgetMs?: number };
 
 /** The outbound handlers' names. */
@@ -429,8 +431,6 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
    */
   private async announce(record: JobRecord): Promise<void> {
     const { state, request } = record;
-    // ponytail: a planned job names no waiter yet and is still read by its worker job; inner#2072 gives it one.
-    if (isPlan(request)) return;
     const written = await announceChange(
       this.ctx.storage,
       this.env,
