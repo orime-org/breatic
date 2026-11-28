@@ -15,10 +15,12 @@ import { t } from "@breatic/shared";
 
 import { renderProductGuide } from "@domain/agent/tools/product-guide.js";
 import { NOT_QUOTED, REASONS } from "./product-guide-coverage.js";
+import { initGuideProvider } from "./guide-provider.js";
 
 let guide = "";
 
 beforeAll(() => {
+  initGuideProvider();
   loadLocales();
   guide = runWithLocale("en", renderProductGuide);
 });
@@ -142,11 +144,13 @@ describe("remove background in the guide (§12.6)", () => {
   });
 
   it("leaves remove background out of the task rows that offer Retry", () => {
-    const row = lineQuoting("canvas.task.action.finish");
+    // "Mark read" is also the bell's button; the task row's line is the one that says what a failed row offers.
+    const row = guide.split("\n").find((line) => line.includes(quote("canvas.task.action.finish")) && line.includes("a failed one says why")) ?? "";
     expect(row).not.toBe("");
     const retrySentence = row.split("a failed one says why")[1]?.split(";")[0] ?? "";
     expect(retrySentence).not.toContain(t("canvas.miniTool.video.remove-bg.label"));
-    expect(row).toMatch(/a video tool's failed row .* offers only "Clear"/);
+    // The catalog's Clear reads "Mark read"; the row quotes it as the screen shows it.
+    expect(row).toMatch(new RegExp(`a video tool's failed row .* offers only ${quote("canvas.task.action.clear")}`));
   });
 });
 
