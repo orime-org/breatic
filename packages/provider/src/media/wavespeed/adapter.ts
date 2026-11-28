@@ -92,7 +92,8 @@ async function submit(reach: Reach, endpoint: string, body: Record<string, unkno
  * @param reach - The upstream.
  * @param predictionId - The prediction.
  * @param bounds - The deadline and signal.
- * @returns Whether it is running, done with its outputs, or failed with the upstream's words.
+ * @returns Whether it is running, done with its outputs, or failed with the upstream's words and, as `detail`, the
+ *   prediction's `code` and `error` as it answered them (each only when given).
  * @throws {NotSent | NoAnswer | HttpStatus | Aborted} As the HTTP module classifies the failure.
  * @throws {SyntaxError} When a 2xx answer is not JSON.
  */
@@ -108,8 +109,9 @@ async function ask(reach: Reach, predictionId: string, bounds: RequestBounds): P
   // The upstream's error as text whatever its type, "unknown" when it gave none.
   if (data.status === "failed") {
     const error = data.error === undefined || data.error === null ? "unknown" : String(data.error);
-    const detail = typeof data.error === "object" && data.error !== null ? { detail: data.error } : {};
-    return data.code === INSUFFICIENT_CREDITS ? { state: "failed", error, refusal: "insufficient_balance", ...detail } : { state: "failed", error, ...detail };
+    const detail = { ...(data.code === undefined ? {} : { code: data.code }), ...(data.error === undefined ? {} : { error: data.error }) };
+    const failed = Object.keys(detail).length > 0 ? { state: "failed" as const, error, detail } : { state: "failed" as const, error };
+    return data.code === INSUFFICIENT_CREDITS ? { ...failed, refusal: "insufficient_balance" } : failed;
   }
   return { state: "running" };
 }
