@@ -23,7 +23,7 @@ import { StillRunning } from "@worker/handlers/still-running.js";
 import { runMiniToolExecutionTask } from "../run-execution-task.js";
 
 const h = vi.hoisted(() => ({ start: vi.fn(), mark: vi.fn(), deadline: vi.fn(), finish: vi.fn(), run: vi.fn(), register: vi.fn(), terminal: vi.fn(),
-  owner: vi.fn(), abandon: vi.fn(), logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
+  owner: vi.fn(), abandon: vi.fn(), lock: vi.fn(), logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 vi.mock("@breatic/core", async (original) => {
   const actual = await original<typeof coreModule>();
   return { ...actual, logger: h.logger as unknown as typeof actual.logger, getStreamRedis: () => ({}) };
@@ -38,7 +38,7 @@ vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: h.deadline }
 vi.mock("@worker/handlers/mini-tool/run-video-tool.js", async (original) => ({ ...await original<Record<string, unknown>>(), runMiniToolVideoTool: h.run, registerReportedOutputs: h.register }));
 vi.mock("@worker/handlers/mini-tool/execution-completion.js", () => ({ finishMiniToolExecutionAndNotify: h.finish }));
 vi.mock("@worker/handlers/mini-tool/run-end.js", () => ({ abandonUnresolvedModelSteps: h.abandon }));
-vi.mock("@worker/handlers/dispatch.js", () => ({ isTerminalAttempt: h.terminal, verifyJobLockOwnership: async () => true }));
+vi.mock("@worker/handlers/dispatch.js", () => ({ isTerminalAttempt: h.terminal, verifyJobLockOwnership: h.lock }));
 
 const TASK = "50000000-0000-4000-8000-000000000021";
 const KEY_ROW = "70000000-0000-4000-8000-000000000021";
@@ -72,6 +72,7 @@ beforeEach(() => {
   h.terminal.mockReturnValue(false);
   h.owner.mockResolvedValue(OWNER);
   h.abandon.mockResolvedValue(undefined);
+  h.lock.mockResolvedValue(true);
   h.finish.mockResolvedValue({ record: { status: "failed" } });
 });
 afterEach(() => vi.restoreAllMocks());
@@ -125,6 +126,14 @@ describe("the run's end abandons its unresolved model steps first (execution des
     await runMiniToolExecutionTask(job(), "token");
     expect(h.abandon).toHaveBeenCalledExactlyOnceWith(TASK, "deadline");
     expect(committed().error).toMatchObject({ code: "expired" });
+  });
+
+  it("EF08 a failing pickup that lost its job lock abandons nothing and is discarded", async () => {
+    const error = { code: "mini_tool_failed", message: "erase_rejected", step: "generate" };
+    h.run.mockResolvedValue({ results: new Map([[0, { status: "failed", error }]]), waiting: false });
+    h.lock.mockResolvedValue(false);
+    expect(await runMiniToolExecutionTask(job(), "token")).toEqual({ discarded: true });
+    expect(h.abandon).not.toHaveBeenCalled(); expect(h.finish).not.toHaveBeenCalled();
   });
 
   it("EF07 a pickup that only waits abandons nothing", async () => {

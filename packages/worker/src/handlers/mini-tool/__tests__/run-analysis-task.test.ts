@@ -295,6 +295,13 @@ describe("an analysis run's end", () => {
     expect(h.abandon).not.toHaveBeenCalled();
   });
 
+  it("TE05 a failing pickup that lost its job lock abandons nothing and is discarded", async () => {
+    h.extend.mockResolvedValue(0);
+    vi.mocked(Date.now).mockReturnValue(DEADLINE); h.execute.mockRejectedValue(new DeadlinePassed());
+    expect(await runMiniToolAnalysisTask(job(2), "old-token", h.execute)).toEqual({ discarded: true });
+    expect(h.abandon).not.toHaveBeenCalled(); expect(h.finish).not.toHaveBeenCalled();
+  });
+
   it("TE04 abandons nothing when it replays an analysis already ended", async () => {
     const original = structuredClone(execution); original.record = miniToolAnalysisRecordSchema.parse({ ...record, status: "failed", error: { code: "expired" } });
     h.start.mockResolvedValue(original);

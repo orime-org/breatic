@@ -14,6 +14,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as coreModule from "@breatic/core";
+import { getMiniToolsConfig } from "@breatic/core";
 import type * as domainModule from "@breatic/domain";
 import type { miniToolAnalysisService } from "@breatic/domain";
 import { miniToolAnalysisRecordSchema } from "@breatic/shared/mini-tools";
@@ -135,5 +136,21 @@ describe("a tracked mask pickup reads before it opens (execution design §12.4; 
     expect(reverse).toEqual([false, true]);
     // The forward preparation is only ever read in the first pass before anything opens.
     expect(h.clip.mock.calls.filter((call) => forwardClip(call[1]))[0]?.at(-1)).toBe(false);
+  });
+});
+
+describe("the tracker's route is the one frozen at admission (§12.4)", () => {
+  it("TR05 sends every SAM3 track on the analysis's frozen route, not the configured upstream read at pickup", async () => {
+    const frozen = { mode: "upstream", upstream: "frozen-upstream" } as const;
+    expect(getMiniToolsConfig().model_upstream).not.toBe(frozen.upstream);
+    const accepted = execution();
+    Reflect.set(accepted.params.analysis, "route", frozen);
+    h.clip.mockImplementation(async (_run: unknown, planned: Clip) => (planned.order === "forward" ? FORWARD_READY : REVERSE_READY));
+    h.generate.mockImplementation(async (_run: unknown, planned: Track) => ({ key: planned.itemIndex === 0 ? "rle/fwd" : "rle/rev" }));
+    h.join.mockRejectedValue(new Error("stop at the join"));
+    await expect(runMiniToolTrackedMaskAnalysis(accepted, DEADLINE)).rejects.toThrow("stop at the join");
+    const routes = h.generate.mock.calls.map((call) => (call[1] as { route: unknown }).route);
+    expect(routes.length).toBeGreaterThan(0);
+    for (const route of routes) expect(route).toEqual(frozen);
   });
 });

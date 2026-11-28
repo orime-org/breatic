@@ -172,6 +172,12 @@ describe("the task row code a failed step stores (execution design §12.3)", () 
     expect(h.end).toHaveBeenCalledWith(expect.objectContaining({ end: { kind: "failed", category: "model_rejected", error: { code: "model_rejected", message } }, costs: [KNOWN] }));
   });
 
+  it("G22 a failed step names the upstream of its frozen route with the costs it billed", async () => {
+    h.run.mockRejectedValue(new MediaRunFailed(new UpstreamRequestRejected(PLANNED.model, "wavespeed", "bad input", [], { status: 400 }), [KNOWN], "Bria Video Eraser"));
+    await advanceGenerate(RUN, PLANNED, "u", DEADLINE, true);
+    expect(h.end).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ stepId: STEP, costs: [KNOWN], servedBy: "wavespeed" }));
+  });
+
   it("G07 a step that failed on the payer's key stores the key's sentence: the model, the upstream, why and whose key", async () => {
     h.run.mockRejectedValue(new MediaRunFailed(new AccountKeyFailure(PLANNED.model, "account_key_failed", { upstream: "wavespeed", reason: "no_balance" }), [], "Bria Video Eraser"));
     const ended = await advanceGenerate(RUN, PLANNED, "u", DEADLINE, true);
