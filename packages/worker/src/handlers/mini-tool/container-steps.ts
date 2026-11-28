@@ -8,7 +8,7 @@
  */
 import { getMiniToolsConfig } from "@breatic/core";
 import { openContainerOutputs, openMiniToolPlanJob, recordMiniToolStepResult, upstreamStepRepo } from "@breatic/domain";
-import { DeadlinePassed, miniToolPlanJobRequestSchema, readMiniToolPlanJobReport, videoPresentationWorkKeyFor, type MiniToolPlanJobRequest, type MiniToolPlanRecipe,
+import { DeadlinePassed, miniToolPlanJobRequestSchema, readMiniToolPlanJobReport, modelReadWorkKeyFor, type MiniToolPlanJobRequest, type MiniToolPlanRecipe,
   type MiniToolPlanTarget } from "@breatic/shared";
 import { advanceMiniToolPlanJob, UNOPENED, type EndedMiniToolPlanJob, type Unopened } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { advanceStagedMiniToolPlanJob, stateOf, type StagedMiniToolPlanJob } from "@worker/handlers/mini-tool/registered-plan-job.js";
@@ -214,7 +214,7 @@ export async function advanceChunks(run: ContainerRun, chunks: readonly Containe
 
 /**
  * One container step of a run under its step key (inner#2048 §12.2): its attempts' job ids are `${taskId}:<stepKey>:a<n>` and
- * its output is the work object `workObjectKeyOf` names, so a run's or an analysis's end registers it for reclaim while it runs.
+ * its output is the work object `workObjectKeyOf` names, keyed with its content type's extension (§12.4), so a run's or an analysis's end registers it for reclaim while it runs.
  * @param run - The run.
  * @param stepKey - The step's key.
  * @param step - Its type, recipe, failure line and the keys it consumes.
@@ -222,7 +222,7 @@ export async function advanceChunks(run: ContainerRun, chunks: readonly Containe
  * @throws {never} Never.
  */
 export function keyedStep(run: ContainerRun, stepKey: string, step: Omit<ContainerStep, "jobId" | "outputKey">): ContainerStep {
-  return { ...step, jobId: (attempt) => `${run.taskId}:${stepKey}:a${attempt}`, outputKey: (jobId) => videoPresentationWorkKeyFor(run.sourceKey, jobId) };
+  return { ...step, jobId: (attempt) => `${run.taskId}:${stepKey}:a${attempt}`, outputKey: (jobId) => modelReadWorkKeyFor(run.sourceKey, jobId, step.contentType) };
 }
 
 /** A tracking clip to prepare: the windows of its jobs (`clipJobWindows`), its order and the step key of its prepared video. */

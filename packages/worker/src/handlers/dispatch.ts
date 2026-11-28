@@ -23,7 +23,7 @@ import { runMiniToolExecutionTask } from "@worker/handlers/mini-tool/run-executi
 import { runMiniToolContainerAnalysis } from "@worker/handlers/mini-tool/run-container-analysis.js";
 import { runMiniToolDeliveryJob } from "@worker/handlers/mini-tool/delivery-worker.js";
 import { MINI_TOOL_DELIVERY_JOB, MINI_TOOL_DELIVERY_DISCOVERY_JOB, type MiniToolDeliveryWake, type MiniToolDeliveryDiscovery } from "@breatic/core";
-import { assertBeforeDeadline, DeadlinePassed } from "@breatic/shared";
+import { assertBeforeDeadline, DeadlinePassed, extensionOfMediaType } from "@breatic/shared";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
 import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
@@ -1914,25 +1914,6 @@ export function declaredOutputType(model: string | undefined, toolId: string | u
 }
 
 /**
- * The extension a result is stored under when its model declares the type it
- * returns (inner#1305), one per media type an upload may be.
- */
-const EXTENSION_OF_TYPE: Readonly<Record<string, string>> = {
-  "image/png": ".png",
-  "image/jpeg": ".jpg",
-  "image/webp": ".webp",
-  "video/mp4": ".mp4",
-  "video/webm": ".webm",
-  "video/quicktime": ".mov",
-  "audio/mpeg": ".mp3",
-  "audio/wav": ".wav",
-  "audio/mp4": ".m4a",
-  "audio/webm": ".webm",
-};
-
-
-
-/**
  * Put every output of a generation into R2, through the ingest Worker.
  *
  * Which lane an output takes is decided by where its bytes are (#181 §2):
@@ -1992,7 +1973,7 @@ export async function persistOutputs(
       deadlineAt: opts.deadlineAt,
       taskType: opts.taskType,
       ext:
-        (opts.outputType === undefined ? undefined : EXTENSION_OF_TYPE[opts.outputType]) ??
+        (opts.outputType === undefined ? undefined : extensionOfMediaType(opts.outputType)) ??
         OUTPUT_EXTENSIONS[opts.taskType] ??
         ".bin",
       contentType:

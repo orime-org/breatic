@@ -18,7 +18,7 @@
 import { z } from "zod";
 import { getStorageAdapter, logger } from "@breatic/core";
 import { backendUploadService, ingestReportService, openContainerOutputs, upstreamStepRepo, type AcceptedMiniToolExecution } from "@breatic/domain";
-import { videoPresentationWorkKeyFor, type MiniToolPlanExact, type MiniToolPlanRecipe, type MiniToolPlanTarget } from "@breatic/shared";
+import { modelReadWorkKeyFor, type MiniToolPlanExact, type MiniToolPlanRecipe, type MiniToolPlanTarget } from "@breatic/shared";
 import { videoContainerJobId } from "@breatic/shared/mini-tools";
 import type { Unopened } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { advanceAttempts, advanceChunks, advanceStaged, keyedStep, type ContainerStep, type StepEnded } from "@worker/handlers/mini-tool/container-steps.js";
@@ -205,7 +205,7 @@ async function prepareModelInput(plan: Removal, run: ModelStepRun, deadlineAt: n
    * @throws {never} Never.
    */
   const unit = (jobId: (attempt: number) => string, recipe: MiniToolPlanRecipe, bound: { inputId: string; storageKey: string }[] = [], retire: string[] = []): ContainerStep => ({
-    contentType: "video/mp4", jobId, outputKey: (id) => videoPresentationWorkKeyFor(plan.sourceKey, id), failed, retire,
+    contentType: "video/mp4", jobId, outputKey: (id) => modelReadWorkKeyFor(plan.sourceKey, id, "video/mp4"), failed, retire,
     build: () => Promise.resolve({ recipe, inputs: [...input.inputs, ...bound] }) });
   const chunks = preparation.chunks;
   if (chunks.length === 1) {

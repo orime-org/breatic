@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { ConsentSnapshot, TaskEntity } from "@breatic/shared";
-import { TaskStatus, miniToolPlanJobRequestSchema, t, videoPresentationWorkKeyFor, type MiniToolPlanJobRequest } from "@breatic/shared";
+import { TaskStatus, isWorkKeyOf, miniToolPlanJobRequestSchema, t, type MiniToolPlanJobRequest } from "@breatic/shared";
 import { z } from "zod";
 import { ConflictError, NotFoundError, db, type DbTx } from "@breatic/core";
 import { canonicalMiniToolValue, miniToolExecutionOutputSchema, miniToolExecutionRecordSchema, type MiniToolExecutionRecord, type MiniToolExecutionOutput } from "@breatic/shared/mini-tools";
@@ -257,15 +257,15 @@ async function endRun(plan: MiniToolExecutionPlan, tx: DbTx): Promise<void> {
 }
 
 /**
- * The work object a planned job writes, when it writes one (a chunk, §93 D5-10): never an output of the run.
+ * The work object a planned job writes, when it writes one (a chunk, §93 D5-10): never an output of the run. Its key is
+ * the job's work key, bare or followed by its extension (a model-read work object, §12.4).
  * @param request - The job's stored request.
  * @param sourceKey - The run's registered source key.
  * @returns Its work key, or null when the job writes the run's outputs.
  * @throws {never} Never.
  */
 export function workObjectKeyOf(request: MiniToolPlanJobRequest, sourceKey: string): string | null {
-  const key = videoPresentationWorkKeyFor(sourceKey, request.jobId);
-  return request.outputs.some((output) => output.storageKey === key) ? key : null;
+  return request.outputs.find((output) => isWorkKeyOf(output.storageKey, sourceKey, request.jobId))?.storageKey ?? null;
 }
 
 /**
