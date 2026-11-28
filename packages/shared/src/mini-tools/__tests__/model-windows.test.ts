@@ -104,10 +104,13 @@ describe("planModelWindows on the grid (execution design §10.5, §12.6)", () =>
         expect(cmp(window.span.start, previous.span.start)).toBe(1);
         const latest = minus(previous.span.end, q(5, 8));
         expect(cmp(window.span.start, latest)).toBeLessThanOrEqual(0);
+        // The last frame boundary inside (previous start, latest]: walk down from the frame at or just past `latest`.
         let boundary: Rational | null = null;
-        for (let frame = 1; frame < frameCount; frame += 1) {
+        const top = Math.min(frameCount - 1, Math.floor((latest.numerator * fps.numerator) / (latest.denominator * fps.denominator)) + 1);
+        for (let frame = top; frame >= 1; frame -= 1) {
           const time = q(frame * fps.denominator, fps.numerator);
-          if (cmp(time, previous.span.start) > 0 && cmp(time, latest) <= 0) boundary = time;
+          if (cmp(time, previous.span.start) <= 0) break;
+          if (cmp(time, latest) <= 0) { boundary = time; break; }
         }
         expect(cmp(window.span.start, boundary ?? latest)).toBe(0);
       });
