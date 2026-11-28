@@ -146,7 +146,7 @@ export type MiniToolSettlementClock = {
  * @param taskId - The immutable task identity.
  * @param timing - Billing lease and retry configuration, independent of computation.
  * @param timing.lease_ms - Duration of the lookup ownership.
- * @param timing.retry_ms - Delay before another lookup attempt.
+ * @param timing.retry_ms - Delay before the next cycle after a database wait or error.
  * @param tx - The short transaction holding the task lock.
  * @returns One consistent clock sample, precise instants and due decisions.
  * @throws {Error} When the task is absent or persistence is malformed.
