@@ -13,7 +13,9 @@
  * the bundle; the worker only forwards the job DO's measured output receipts and syncs the presentation pins from each answer. At D the job fails `expired`.
  * Once the candidate failed, was archived or passed D, a pickup only reads its attempts' job reports and records the usage
  * of each that ended (§7.1.1 Exp); it submits nothing more. A call to ingest that fails after the transport's three sends,
- * or is refused, ends the job for good (inner#2072 design 4.14); its settle pickup logs it and ends.
+ * or that ingest answers with an error status, ends the job for good (inner#2072 design 4.14); its settle pickup logs it
+ * and ends. A step or report the DO declines (`accepted: false`) is read again once, then the pickup sleeps to the final
+ * check.
  */
 
 import { DelayedError, UnrecoverableError, type Job, type Queue } from 'bullmq';

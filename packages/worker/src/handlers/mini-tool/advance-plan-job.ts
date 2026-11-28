@@ -20,8 +20,8 @@ export const UNOPENED: Unopened = Object.freeze({ unopened: true });
 
 /**
  * Who a planned job's completion message wakes, and how long ingest keeps it.
- * @param queue - The waiting job's queue: `tasks` for a run or an analysis.
- * @param jobId - The waiting job's id: the run's or analysis's task id.
+ * @param queue - The waiting job's queue: `tasks` for a run or an analysis, the video-presentation queue for a preparation.
+ * @param jobId - The waiting job's id: the run's or analysis's task id, or the preparation's jobId.
  * @returns The request's waiter and retention.
  * @throws {never} Never.
  */
