@@ -12,7 +12,7 @@
 import { expect, type Page, type Route } from 'playwright/test';
 
 import { openFreshDocument, test } from '../helpers/bubble-bar';
-import { DOCUMENT_EDITOR } from '../helpers/space';
+import { createSpace, deleteSpace, DOCUMENT_EDITOR, visibleSpace } from '../helpers/space';
 
 /**
  * A character item as the extract tool streams it.
@@ -66,8 +66,8 @@ test('extract, insert, change a field, extract again and update the card in plac
   await page.keyboard.type('Scene 2. Lin Xia runs home.');
   const seen = await answerExtract(page, [[lin({ age: '17', outfit: 'uniform' })], [lin({ age: '18', outfit: 'coat' })]]);
 
-  await page.getByTestId('doc-rail-extract-character').click();
-  const panel = page.getByTestId('doc-extract-panel');
+  await visibleSpace(page).getByTestId('doc-rail-extract-character').click();
+  const panel = visibleSpace(page).getByTestId('doc-extract-panel');
   await expect(panel.getByTestId('doc-extract-item')).toHaveCount(1);
   await expect(panel.getByTestId('doc-extract-item').first()).toHaveAttribute('data-status', 'new');
   expect(seen[0]).toMatchObject({ tool: 'extract', kind: 'character', existing: [] });
@@ -87,7 +87,7 @@ test('extract, insert, change a field, extract again and update the card in plac
   await expect.poll(() => fieldText(page, 'outfit')).toBe('uniform, red scarf');
 
   // The script changed: the age is new, the outfit the user changed is kept.
-  await page.getByTestId('doc-rail-extract-character').click();
+  await visibleSpace(page).getByTestId('doc-rail-extract-character').click();
   await expect(panel.getByTestId('doc-extract-item').first()).toHaveAttribute('data-status', 'changed');
   expect(seen[1]).toMatchObject({ existing: ['Lin Xia'] });
   await panel.getByTestId('doc-extract-insert').click();
@@ -102,4 +102,28 @@ test('extract, insert, change a field, extract again and update the card in plac
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => fieldText(page, 'age')).toBe('17');
   await expect(cards).toHaveCount(1);
+});
+
+test('inserts into another document as new cards at its end, switching to it', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openFreshDocument(page);
+  await page.keyboard.type('Scene 1. Lin Xia waits at the gate.');
+  const other = `cards-${Date.now()}`;
+  const otherId = await createSpace(page, 'document', other);
+  try {
+    // Back to the first document, whose tab comes before the new one.
+    await page.locator('[data-testid^="space-tab-name-"]').filter({ hasText: /^bubble-/ }).first().click();
+    await answerExtract(page, [[lin({ age: '17' })]]);
+    await visibleSpace(page).getByTestId('doc-rail-extract-character').click();
+    const panel = visibleSpace(page).getByTestId('doc-extract-panel');
+    await expect(panel.getByTestId('doc-extract-item')).toHaveCount(1);
+    await panel.getByTestId('doc-extract-insert').click();
+    await page.getByTestId(`doc-extract-insert-${otherId}`).click();
+
+    // The other document comes to the front holding the card.
+    await expect(page.locator(`${DOCUMENT_EDITOR} [data-setting-card]`)).toHaveCount(1, { timeout: 15_000 });
+    expect(await fieldText(page, 'name')).toBe('Lin Xia');
+  } finally {
+    await deleteSpace(page, otherId);
+  }
 });
