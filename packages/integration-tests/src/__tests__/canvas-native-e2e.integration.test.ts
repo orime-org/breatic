@@ -1269,7 +1269,7 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
       status: "done",
       report: { storageKey, sha256, sizeBytes: 2048, contentType: made.contentType, width: 64, height: 64 },
     };
-    const jobs = { getJob: async (_queue: string, jobId: string) => tasksQueue.getJob(jobId) };
+    const jobs = { getJob: async (_queue: string, jobId: string) => tasksQueue.getJob(jobId), enqueueSettlement: async () => undefined };
     await waitForCondition(async () => (await routeCompletion(message, jobs)).ack, 30_000, `message for ${storageKey} acknowledged`);
   }
 

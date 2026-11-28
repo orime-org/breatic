@@ -140,7 +140,7 @@ async function runProcess(outbox: FakeOutbox, killedBeforeAck: boolean): Promise
   };
   const loop = startCompletionPullLoop({
     client,
-    route: (body: unknown) => routeCompletion(body, { getJob: async () => undefined }),
+    route: (body: unknown) => routeCompletion(body, { getJob: async () => undefined, enqueueSettlement: async () => undefined }),
   });
   await vi.waitFor(() => expect(ack).toHaveBeenCalledTimes(1), { timeout: 30_000 });
   await loop.stop();

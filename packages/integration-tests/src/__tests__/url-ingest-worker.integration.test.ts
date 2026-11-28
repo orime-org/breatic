@@ -188,7 +188,7 @@ async function run(data: UrlIngestJobData): Promise<void> {
   });
   const message = written;
   written = undefined;
-  if (message !== undefined) await routeCompletion(message, { getJob: async () => undefined });
+  if (message !== undefined) await routeCompletion(message, { getJob: async () => undefined, enqueueSettlement: async () => undefined });
 }
 
 /** How the ft_ instance ends: the report of what landed, or why nothing did. */
