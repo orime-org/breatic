@@ -16,7 +16,7 @@
  * the rest of the panel.
  */
 import { combineTransactionSteps, Extension } from '@tiptap/core';
-import { Fragment, type Node as PmNode } from '@tiptap/pm/model';
+import type { Node as PmNode } from '@tiptap/pm/model';
 import { Plugin, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { SuggestionPluginKey } from '@tiptap/suggestion';
@@ -169,11 +169,12 @@ function paragraphsIn(doc: PmNode, from: number, to: number): { pos: number; nod
 /**
  * Makes the paragraphs one style paragraph's input left in its place one
  * paragraph again: empty ones at either end are plain paragraphs (an Enter at
- * its start or end left them), the rest become one paragraph holding the
+ * its start or end left them), the rest are joined into one holding the
  * record, a space where each paragraph broke, as a single-line field takes
- * pasted lines.
+ * pasted lines. Each join removes only the break between two paragraphs, so
+ * the caret stays where the input put it.
  * @param tr - The transaction to write into.
- * @param found - The paragraphs, in order.
+ * @param found - The paragraphs, in order, each right after the one before.
  * @param record - The style paragraph's record.
  */
 function joinAgain(tr: Transaction, found: { pos: number; node: PmNode }[], record: TemplateStyleRecord): void {
@@ -184,13 +185,17 @@ function joinAgain(tr: Transaction, found: { pos: number; node: PmNode }[], reco
   for (const [at, { pos, node }] of found.entries()) {
     if ((at < first || at > last) && node.attrs[TEMPLATE_STYLE_ATTR] !== null) tr.setNodeAttribute(pos, TEMPLATE_STYLE_ATTR, null);
   }
-  const kept = found.slice(first, last + 1);
-  const head = kept[0];
-  const tail = kept[kept.length - 1];
-  if (head === undefined || tail === undefined) return;
-  let content = Fragment.empty;
-  for (const [at, { node }] of kept.entries()) content = (at === 0 ? content : content.addToEnd(tr.doc.type.schema.text(' '))).append(node.content);
-  tr.replaceWith(head.pos, tail.pos + tail.node.nodeSize, head.node.type.create({ ...head.node.attrs, [TEMPLATE_STYLE_ATTR]: record }, content));
+  const head = found[first];
+  if (head === undefined || first > last) return;
+  // From the end, so each join leaves the breaks before it where they are.
+  for (let at = last; at > first; at -= 1) {
+    const brk = found[at]?.pos;
+    if (brk === undefined) continue;
+    tr.join(brk);
+    tr.insert(brk - 1, tr.doc.type.schema.text(' '));
+  }
+  const held = readTemplateStyle(head.node.attrs[TEMPLATE_STYLE_ATTR]);
+  if (held?.template !== record.template || held.words !== record.words) tr.setNodeAttribute(head.pos, TEMPLATE_STYLE_ATTR, record);
 }
 
 /**
@@ -236,7 +241,8 @@ function dropEmpty(tr: Transaction): Transaction {
 }
 
 /**
- * Whether each template's style paragraph is edited, read at its first paragraph.
+ * Whether each template's style paragraph is edited, read at the first one,
+ * should a collaborator's or an old page's write leave two.
  * @param doc - The document.
  * @returns Edited by template.
  */
@@ -292,7 +298,8 @@ export function roomOutsideStyle(tr: Transaction): Transaction {
 
 /**
  * The thumbnail widgets of a document: the paragraphs holding one template's
- * record are its style paragraph together (a split in the middle leaves two),
+ * record are its style paragraph together (a collaborator's or an old page's
+ * write can leave two),
  * tinted each, with one thumbnail at the head of the first.
  * @param doc - The document.
  * @param hosts - Where each widget's host is registered.

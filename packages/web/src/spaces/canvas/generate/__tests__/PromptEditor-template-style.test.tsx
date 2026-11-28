@@ -384,6 +384,7 @@ describe('Enter in a style paragraph', () => {
       { text: words('film-styles', 'impasto-oil', 'still'), templateStyle: recordOf() },
       { text: '', templateStyle: null },
     ]);
+    expect(editor.state.selection.from).toBe(span(editor, 2).from);
   });
 
   it('starts a plain paragraph before it at its start, the style as it was', async () => {
@@ -395,6 +396,20 @@ describe('Enter in a style paragraph', () => {
       { text: '', templateStyle: null },
       { text: OIL, templateStyle: OIL_RECORD },
     ]);
+    expect(editor.state.selection.from).toBe(span(editor, 2).from);
+  });
+
+  it('is back as it was after Enter at its start and then Backspace', async () => {
+    const fragment = oilPrompt({ text: 'After.' });
+    const { editor } = await mount(fragment);
+    const before = stored(fragment);
+    caretAt(editor, span(editor, 1).from);
+    press(editor, 'Enter');
+    press(editor, 'Backspace');
+    expect(paragraphs(editor)).toEqual(before);
+    expect(stored(fragment)).toEqual(before);
+    expect(editor.state.selection.from).toBe(span(editor, 1).from);
+    await waitFor(() => expect(markedEdited()).toBe(false));
   });
 
   it('does nothing in the middle of its words', async () => {
@@ -458,6 +473,7 @@ describe('a style paragraph kept one paragraph', () => {
       { text: 'After.', templateStyle: null },
     ]);
     expect(stored(fragment)).toEqual(paragraphs(editor));
+    expect(editor.state.selection.from).toBe(span(editor, 1).from + offset + 'Gold leaf'.length);
     await waitFor(() => expect(thumbs()).toHaveLength(1));
   });
 
