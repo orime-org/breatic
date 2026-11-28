@@ -157,6 +157,27 @@ describe("planned media job requests", () => {
   });
 });
 
+// inner#2072 design 4.14 请求 row: a planned job names the waiter its completion message wakes and how long the message is
+// kept; both are part of the frozen job, so a replay that names another waiter is a different job.
+describe("a planned job's waiter and message retention", () => {
+  const WAITER = { queue: "tasks", jobId: "30000000-0000-4000-8000-000000000001" };
+  const named = { ...base, waiter: WAITER, retentionMs: 7_200_000 };
+
+  it("refuses a planned request that names no waiter", () => {
+    expect(miniToolPlanJobRequestSchema.safeParse(base).success).toBe(false);
+  });
+
+  it("accepts a planned request naming its waiter and retention, unchanged", () => {
+    expect(miniToolPlanJobRequestSchema.parse(named)).toEqual(named);
+  });
+
+  it("counts the waiter and the retention as part of the same job", () => {
+    expect(sameMiniToolPlanJob(named, structuredClone(named))).toBe(true);
+    expect(sameMiniToolPlanJob(named, { ...named, waiter: { ...WAITER, jobId: "30000000-0000-4000-8000-000000000002" } })).toBe(false);
+    expect(sameMiniToolPlanJob(named, { ...named, retentionMs: 3_600_000 })).toBe(false);
+  });
+});
+
 describe("planned media job output reports", () => {
   const request = { ...base, jobId: "task:T:chunk:1", outputs: outputs.slice(8, 16) };
   const report = { schemaVersion: 2, state: "done", outputs: request.outputs.map(measured).reverse(), usage: { wallMs: 1234, cpuUsec: 567 } };

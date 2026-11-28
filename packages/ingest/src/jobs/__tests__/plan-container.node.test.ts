@@ -3,6 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MiniToolPlanJobRequest } from "@breatic/shared";
+import type * as announcerModule from "@ingest/completions/source-announcer.js";
 import { MiniToolContainerStd1, type MiniToolEnv } from "@ingest/jobs/mini-tool-container.js";
 
 const runtime = vi.hoisted(() => ({
@@ -22,6 +23,15 @@ const runtime = vi.hoisted(() => ({
 // The container modules load the Workflows step helpers, which import the workerd-only `cloudflare:workflows`; Node has
 // no such module, and nothing here reaches it.
 vi.mock("cloudflare:workflows", () => ({ NonRetryableError: class NonRetryableError extends Error {} }));
+// The announcer is replaced so each case reads the messages the job object asks it to write.
+const announced = vi.hoisted(() => ({ bodies: [] as { body: Record<string, unknown>; retentionMs?: number }[] }));
+vi.mock("@ingest/completions/source-announcer.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof announcerModule>()),
+  announceChange: vi.fn(async (_storage: unknown, _env: unknown, _scope: unknown, message: { body: Record<string, unknown>; retentionMs?: number }) => {
+    announced.bodies.push(message);
+    return true;
+  }),
+}));
 vi.mock("@cloudflare/containers", () => ({
   Container: class {
     constructor(readonly ctx: unknown, readonly env: unknown) {}
@@ -88,6 +98,7 @@ beforeEach(() => {
   runtime.deletedSchedules.length = 0;
   runtime.fetchStatus = 202;
   runtime.runningAfterStart = true;
+  announced.bodies.length = 0;
 });
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -345,5 +356,52 @@ describe("an old-protocol job whose container cannot be reached", () => {
     expect(effects).toEqual(["destroy", "clearOverrides"]);
     expect(runtime.deletedSchedules).toEqual(["expireJob"]);
     expect(await object.report()).toBeNull();
+  });
+});
+
+// inner#2072 design 4.14: a planned job names its waiter, and its end writes one `mini_tool` message to it.
+describe("a planned job's completion message", () => {
+  const WAITER = { queue: "tasks", jobId: "30000000-0000-4000-8000-000000000001" };
+  const RETENTION_MS = 7_200_000;
+  const NAMED = { ...PLAN, waiter: WAITER, retentionMs: RETENTION_MS } as MiniToolPlanJobRequest;
+  const NAMED_COUNT = { ...NAMED, jobId: "plan-count-1", outputs: [],
+    count: { kind: "grid_count", inputId: PLAN.inputs[0]!.inputId, gridStart: { numerator: 0, denominator: 1 }, fps: { numerator: 25, denominator: 1 }, gridEnd: null } } as MiniToolPlanJobRequest;
+  const COUNTED = { lastVideoTime: { numerator: 49, denominator: 25 }, sourceFrames: 50 };
+
+  /**
+   * The attempt the job object is running.
+   * @param storage - The job object's storage.
+   * @returns Its attempt id.
+   */
+  function attemptOf(storage: Map<string, unknown>): string {
+    return (storage.get("job") as { state: { attemptId: string } }).state.attemptId;
+  }
+
+  it("writes a done message to the waiter the request names, keyed by the request's job id", async () => {
+    const { object, storage } = owner();
+    await object.submit(NAMED_COUNT);
+    await object.noteReported({ schemaVersion: 2, attemptId: attemptOf(storage), ok: true, cpuUsec: 123, outputs: [], count: COUNTED });
+    expect(announced.bodies).toEqual([expect.objectContaining({
+      body: expect.objectContaining({ kind: "mini_tool", waiter: WAITER, objectId: "plan-count-1", status: "done" }),
+      retentionMs: RETENTION_MS,
+    })]);
+  });
+
+  it("writes a failed message with its reason when the container reports a failure", async () => {
+    const { object, storage } = owner();
+    await object.submit(NAMED);
+    await object.noteReported({ schemaVersion: 2, attemptId: attemptOf(storage), ok: false, cpuUsec: 123, outputs: [], reason: "tool_failed" });
+    expect(announced.bodies).toEqual([expect.objectContaining({
+      body: expect.objectContaining({ kind: "mini_tool", waiter: WAITER, objectId: PLAN.jobId, status: "failed", reason: "tool_failed" }),
+    })]);
+  });
+
+  it("writes a failed message when its container stops on its own while running", async () => {
+    const { object } = owner();
+    await object.submit(NAMED);
+    await object.onStop({ exitCode: 137, reason: "exit" });
+    expect(announced.bodies).toEqual([expect.objectContaining({
+      body: expect.objectContaining({ kind: "mini_tool", waiter: WAITER, objectId: PLAN.jobId, status: "failed" }),
+    })]);
   });
 });

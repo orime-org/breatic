@@ -21,6 +21,8 @@ vi.mock("@breatic/core", async (original) => ({
 
 import { containerCostUsd } from "@breatic/domain";
 import { lookupMiniToolConsumption } from "../lookup-consumption.js";
+import { planReportingEnd } from "../advance-plan-job.js";
+import { resumeAtFor } from "../../final-check.js";
 
 const bound = { signal: new AbortController().signal, timeoutMs: 1234 };
 const inputId = "20000000-0000-4000-8000-000000000001";
@@ -70,12 +72,34 @@ describe("original mini-tool expense lookup", () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it.each([{ schemaVersion: 2, state: "starting" }, { schemaVersion: 2, state: "running" }])("keeps a report still %j after the reporting window pending", async (report) => {
-    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(plan.deadlineAt + 2 * 5000);
+  it.each([{ schemaVersion: 2, state: "starting" }, { schemaVersion: 2, state: "running" }])("records a report still %j after the reporting window as known zero, naming the closed window", async (report) => {
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(planReportingEnd(plan.deadlineAt));
     try {
       read.mockResolvedValue(report);
-      expect(await lookupMiniToolConsumption({ consumption: container, plan }, bound)).toMatchObject({ state: "pending" });
+      expect(await lookupMiniToolConsumption({ consumption: container, plan }, bound)).toMatchObject({
+        state: "known", costUsd: 0, costSource: "computed", raw: { reason: "report_window_closed" },
+      });
     } finally { vi.useRealTimers(); }
+  });
+
+  it.each([{ schemaVersion: 2, state: "starting" }, { schemaVersion: 2, state: "running" }])("names the attempt's final check when a %j report is read inside the window", async (report) => {
+    const now = plan.deadlineAt - 60_000;
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(now);
+    try {
+      read.mockResolvedValue(report);
+      expect(await lookupMiniToolConsumption({ consumption: container, plan }, bound)).toMatchObject({
+        state: "pending", resumeAt: resumeAtFor(planReportingEnd(plan.deadlineAt), now),
+      });
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("records an ended attempt whose amount is not a finite cost as known zero, naming the invalid amount", async () => {
+    const huge = { ...container, containerPricing: { ...container.containerPricing,
+      prices: { vcpu_second_usd: Number.MAX_VALUE, memory_gib_second_usd: 0, disk_gb_second_usd: 0 } } };
+    read.mockResolvedValue({ schemaVersion: 2, state: "done", outputs: [], usage: { wallMs: 10_000, cpuUsec: 10_000_000 } });
+    expect(await lookupMiniToolConsumption({ consumption: huge, plan }, bound)).toMatchObject({
+      state: "known", costUsd: 0, costSource: "computed", raw: { reason: "amount_invalid" },
+    });
   });
 
   it("settles an ended attempt whose usage is unknown at zero: its container never started or vanished unmeasured", async () => {

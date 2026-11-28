@@ -15,6 +15,12 @@ describe("getMiniToolsConfig", () => {
     expect(getMiniToolsConfig().report_grace_ms).toBe(10_000);
   });
 
+  // Planned jobs report through completion messages, so no poll interval is configured.
+  it("has no planned-job poll interval", () => {
+    expect(getMiniToolsConfig()).not.toHaveProperty("poll_interval_ms");
+    expect(miniToolsConfigSchema.shape).not.toHaveProperty("poll_interval_ms");
+  });
+
   it("loads and defaults the durable settlement discovery and query settings", () => {
     const expected = { lease_ms: 60000, retry_ms: 30000, lookup_timeout_ms: 15000, discovery_interval_ms: 30000, discovery_page_size: 100 };
     const configured = getMiniToolsConfig() as unknown as Record<string, unknown>;

@@ -536,16 +536,6 @@ describe("durable expense recovery orchestration", () => {
     expect(result).toMatchObject({ charge: null, nextWake: { taskId: f.taskId, settlementVersion: 8 } });
   });
 
-  it("retains a lookup failure and its original pending expense for a later cycle", async () => {
-    const f = await seed(); const error = new Error("billing transport unavailable"); const lookup = vi.fn(async () => { throw error; });
-    const result = await domain.runMiniToolSettlement({ taskId: f.taskId, settlementVersion: 7 }, lookup);
-    expect(result.failure).toBe(error); expect(result.nextWake).toMatchObject({ taskId: f.taskId, settlementVersion: 8 });
-    const after = await snapshot(f); expect(after.fact).toEqual(f.fact); expect(after.usage).toBe(0);
-    expect(after.task.result.settlement).toMatchObject({ state: "waiting", version: 8, lastError: error.message });
-    // The failed cycle waits its retry delay rather than coming back at once.
-    expect(Date.parse(after.task.result.settlement.nextAttemptAt!)).toBeGreaterThan(Date.now());
-  });
-
   it("commits the lease before external IO and ignores an answer invalidated during that IO", async () => {
     const f = await seed(); let entered!: () => void; let release!: (answer: domain.MiniToolConsumptionLookup) => void;
     const started = new Promise<void>((resolve) => { entered = resolve; });

@@ -18,6 +18,7 @@ import type { RegisteredMiniToolPlanJob } from "@worker/handlers/mini-tool/regis
 import { sceneCutsRecipeOf, toolInputOf } from "@worker/handlers/video-presentation-recipes.js";
 import { frozenVersion } from "./frozen-presentation.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
+import { ContainerJobFailed } from "@worker/handlers/container/run-container-job.js";
 import { runMiniToolContainerAnalysis } from "../run-container-analysis.js";
 
 const h = vi.hoisted(() => ({ config: vi.fn(), list: vi.fn(), ensure: vi.fn(), inline: vi.fn(), grants: vi.fn(),
@@ -316,4 +317,15 @@ describe("registered content and failure propagation", () => {
     if (stage === "running") { expect(h.advance).toHaveBeenCalledTimes(1); expect(h.grants).toHaveBeenCalledTimes(1); }
   });
 
+});
+
+// inner#2072 design 4.14: a read of the scene JSON that still fails after the transport's sends, or is refused, ends the
+// analysis failed at once; the queue never runs it again.
+describe("a failed scene JSON read (inner#2072 design 4.14)", () => {
+  it.each([new TypeError("scene JSON connection dropped"), new Error("Registered analysis artifact is unavailable")])("fails the analysis as an internal container failure on %s", async (error) => {
+    h.read.mockRejectedValue(error);
+    const outcome = runMiniToolContainerAnalysis(execution("scene_cuts"), DEADLINE);
+    await expect(outcome).rejects.toBeInstanceOf(ContainerJobFailed);
+    await expect(outcome).rejects.toMatchObject({ reason: "internal" });
+  });
 });

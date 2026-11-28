@@ -22,6 +22,7 @@ import type { MiniToolPlanJobRequest } from "@breatic/shared";
 import { advanceChunks, advanceStaged, type ContainerRun, type ContainerStep } from "@worker/handlers/mini-tool/container-steps.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { DeadlinePassed } from "@breatic/shared";
+import { planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
 
 const h = vi.hoisted(() => ({ list: vi.fn(), ensure: vi.fn(), open: vi.fn(), record: vi.fn(), advance: vi.fn(), registered: vi.fn(), grants: vi.fn() }));
 vi.mock("@breatic/core", async (original) => {
@@ -34,6 +35,8 @@ vi.mock("@breatic/domain", async (original) => {
     upstreamStepRepo: { ...actual.upstreamStepRepo, listSteps: h.list, ensureSteps: h.ensure } };
 });
 // Partial, so the reporting window end stays the real one.
+const finalCheck = vi.hoisted(() => ({ resumeAtFor: vi.fn((deadlineAt: number) => deadlineAt - 60_000) }));
+vi.mock("@worker/handlers/final-check.js", () => finalCheck);
 vi.mock("@worker/handlers/mini-tool/advance-plan-job.js", async (original) => ({ ...await original<Record<string, unknown>>(), advanceMiniToolPlanJob: h.advance }));
 vi.mock("@worker/handlers/mini-tool/registered-plan-job.js", async (original) => ({ ...await original<Record<string, unknown>>(), advanceStagedMiniToolPlanJob: h.registered }));
 
@@ -220,5 +223,18 @@ describe("a container step ingest ended at its deadline ends expired", () => {
     expect(await pickup()).toEqual({ failed: "chunk 0: expired", expired: true });
     const done = h.record.mock.calls.map((call) => call[0] as { outcome: string }).filter((value) => value.outcome === "done");
     expect(done).toHaveLength(2);
+  });
+});
+
+// inner#2072 design 4.14: a list with a chunk still running sleeps to the final check before the reporting window ends, and
+// that chunk's completion message promotes it earlier.
+describe("a list waiting on a running chunk (inner#2072 design 4.14)", () => {
+  it("sleeps to the final check before the reporting window ends", async () => {
+    jobs.set(jobOf(0, 1), "running");
+    finalCheck.resumeAtFor.mockImplementation((deadlineAt: number) => deadlineAt - 60_000);
+    const waited = await pickup();
+    expect(waited).toBeInstanceOf(StillRunning);
+    expect((waited as StillRunning).resumeAt).toBe(planReportingEnd(DEADLINE) - 60_000);
+    expect(finalCheck.resumeAtFor).toHaveBeenCalledWith(planReportingEnd(DEADLINE), expect.any(Number));
   });
 });
