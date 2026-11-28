@@ -6,7 +6,10 @@
  * tinted and headed by the style's thumbnail; pressing it lists the set's
  * styles under a remove item, a pick rewrites the style of the whole template
  * instance and a removal takes it out, each one canvas step that one
- * Cmd/Ctrl+Z takes back, in the panel and in full screen. A proposal the agent
+ * Cmd/Ctrl+Z takes back, in the panel and in full screen. The style paragraph
+ * stays one paragraph as the user edits it: Enter in its middle does nothing,
+ * pasted lines join it, and its thumbnail shows it edited while its words
+ * differ from the ones it was written with. A proposal the agent
  * makes with the style written as plain words lands with the same thumbnail;
  * its fake run replays the answer domain gives for that proposal, written by
  * `packages/domain/src/agent/tools/__tests__/template-style-segment.test.ts`.
@@ -333,4 +336,88 @@ test('a proposal whose style the agent wrote as plain words lands with its thumb
   await expect(page.getByRole('tooltip')).toContainText(film(FIRST, 'name'));
   await pickFromThumb(thumb, SECOND);
   await expectStored(bed, SECOND, 'sound');
+});
+
+/**
+ * Put the caret in the open prompt's style paragraph, as a click there does.
+ * @param offset - How many characters into its words.
+ */
+async function caretInStyle(offset: number): Promise<void> {
+  await page.evaluate((into) => {
+    const root = document.querySelector('[data-testid="generate-prompt-editor"] .ProseMirror') as (HTMLElement & {
+      editor?: { state: { doc: { forEach: (f: (node: { attrs: Record<string, unknown> }, pos: number) => void) => void } }; commands: { focus: () => boolean; setTextSelection: (at: number) => boolean } };
+    }) | null;
+    const editor = root?.editor;
+    if (editor === undefined) throw new Error('no prompt editor');
+    let start = -1;
+    editor.state.doc.forEach((node, pos) => {
+      if (start < 0 && node.attrs.templateStyle) start = pos + 1;
+    });
+    if (start < 0) throw new Error('no style paragraph');
+    editor.commands.focus();
+    editor.commands.setTextSelection(start + into);
+  }, offset);
+}
+
+/**
+ * Move the pointer into an element from outside in steps, as a hand on the mouse does.
+ * @param target - The element.
+ */
+async function hoverInto(target: Locator): Promise<void> {
+  const box = await target.boundingBox();
+  if (!box) throw new Error('nothing to hover');
+  await page.mouse.move(0, 0);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 10 });
+}
+
+/**
+ * Paste plain text at the caret, as the system clipboard hands it over.
+ * @param text - The text.
+ */
+async function pasteText(text: string): Promise<void> {
+  await page.evaluate((words) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', words);
+    document.activeElement?.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, text);
+}
+
+test('the style paragraph stays one paragraph: Enter in its middle does nothing, typing marks it edited until the words are back, pasted lines join it and a pick replaces it all', async () => {
+  const video = await seedEmpty('video');
+  await openPanel(video);
+  await pickStyled('film-style-shot', FIRST);
+  const editor = page.getByTestId('generate-prompt-editor');
+  const thumb = thumbIn(editor);
+  await expect(thumb).toHaveCount(1, { timeout: 15_000 });
+  await expectStored(video, FIRST, 'shot');
+  const words = film(FIRST, 'shot');
+  const middle = words.indexOf(' ', 20);
+
+  await caretInStyle(middle);
+  await page.keyboard.press('Enter');
+  await expectStored(video, FIRST, 'shot');
+  await expect(editor.locator('[data-style-edited]')).toHaveCount(0);
+
+  await caretInStyle(words.length);
+  await page.keyboard.type(' Gold.');
+  await expect(editor.locator('[data-style-edited]')).toHaveCount(1);
+  await hoverInto(thumb);
+  await expect(page.getByRole('tooltip')).toContainText(`${film(FIRST, 'name')} · Edited`);
+  for (let i = 0; i < ' Gold.'.length; i += 1) await page.keyboard.press('Backspace');
+  await expect(editor.locator('[data-style-edited]')).toHaveCount(0);
+  await expectStored(video, FIRST, 'shot');
+
+  await caretInStyle(middle);
+  await pasteText('Gold\nleaf');
+  await expect(async () => {
+    const styled = (await stored(video)).filter((one) => one.style !== null);
+    expect(styled.map((one) => one.text)).toEqual([`${words.slice(0, middle)}Gold leaf${words.slice(middle)}`]);
+  }).toPass({ timeout: 10_000 });
+  await expect(editor.locator('[data-style-edited]')).toHaveCount(1);
+
+  await pickFromThumb(thumb, SECOND);
+  await expectStored(video, SECOND, 'shot');
+  await expect(editor).not.toContainText('Gold leaf');
+  await expect(editor.locator('[data-style-edited]')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('style-chip-one-paragraph.png') });
 });
