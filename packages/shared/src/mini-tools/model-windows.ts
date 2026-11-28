@@ -83,7 +83,7 @@ function time(value: Exact): PresentationTime {
 }
 
 /**
- * Cuts a video's frame grid into model windows in exact presentation time (execution design §10.5 分窗 row, §12.6): each
+ * Cuts a video's frame grid into model windows in exact presentation time (execution design §10.5 window row, §12.6): each
  * window spans at most `maxSeconds`, overlaps the previous one by at least `overlapSeconds` and starts after it; a window's
  * start is the latest frame boundary inside that overlap, or a time inside a long frame when the overlap holds none. A window
  * asks for 10 s, or 5 s when it is the last and spans at most 5 s (the two measured request lengths).
