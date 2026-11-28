@@ -309,9 +309,9 @@ export async function transferUrlToStorage(
   );
 }
 
-/** Where a derived object fetched from a provider link lands (frames-split §7.17, the paragraph after the recipe table). */
+/** Where an object fetched from a provider link lands (frames-split §7.17, the paragraph after the recipe table). */
 export interface DerivedTarget {
-  /** The key the caller names: a lip-sync step key and the attempt's id. */
+  /** The key the caller names: a model step's derived key (`generate:<itemIndex>:<stepId>`) or the key a grant opened. */
   storageKey: string;
   /** What the object is served as. */
   contentType: string;
@@ -319,30 +319,47 @@ export interface DerivedTarget {
   projectId: string;
   /** Who the run belongs to; the ticket names who asked for it. */
   actingUserId: string;
-  /** When the task runs out, in epoch ms; the fetch is bounded by it. */
+  /** When the fetch must end, in epoch ms. */
   deadlineAt: number;
 }
 
 /**
- * Have the Worker pull a provider's link into a named derived key (§97 D21-1): lane ③'s fetch, but under the key the
- * caller names and with no `studio_assets` row, no grant and no cover; the caller records the object with its step result
- * and pins it with the execution. Hash, size and type are the Worker's report on the stored bytes.
+ * Have the Worker pull a provider's link into the key the caller names (lane ③'s fetch), registering nothing. Hash, size
+ * and type are the Worker's report on the stored bytes.
  * @param sourceUrl - The provider's temporary link.
  * @param target - The key, type, project, owner and deadline.
- * @returns The stored object as the Worker measured it.
- * @throws {DeadlinePassed} When the task's deadline has already come.
+ * @param into - `derived` for a derived key, which takes no cover; `grant` for a granted output, which takes its cover key.
+ * @returns What the Worker measured of the stored bytes.
+ * @throws {DeadlinePassed} When the target's deadline has already come.
  * @throws {NotFoundError} When the project does not exist or is soft-deleted.
  * @throws {UploadHttpError} When the Worker could not store the source.
  * @throws {unknown} The transport's own failure when nothing answered.
  */
-export async function transferUrlToDerived(sourceUrl: string, target: DerivedTarget): Promise<{ storageKey: string; sha256: string; size: number; contentType: string }> {
+async function pullUrlInto(sourceUrl: string, target: DerivedTarget, into: "derived" | "grant"): Promise<IngestMeasurements> {
   assertBeforeDeadline(target.deadlineAt);
   const { ingest, upload } = getStorageConfig();
   const ticket = await signTicketFor({
     storageKey: target.storageKey, studioId: await resolveOwnerStudioId(target.projectId), userId: target.actingUserId, declaredSize: upload.max_upload_bytes,
     contentType: target.contentType, expiresAt: Date.now() + ingest.ticket_expires_seconds * 1000, deadlineAt: target.deadlineAt,
   });
-  const measured = await fetchUrlToIngest(sourceUrl, ticket, env.INGEST_SHARED_SECRET, { deadlineAt: target.deadlineAt });
+  return fetchUrlToIngest(sourceUrl, ticket, env.INGEST_SHARED_SECRET,
+    into === "grant" ? ingestRunFor(target.storageKey, target.deadlineAt) : { deadlineAt: target.deadlineAt });
+}
+
+/**
+ * Have the Worker pull a provider's link into a named derived key (§97 D21-1): lane ③'s fetch, but under the key the
+ * caller names and with no `studio_assets` row, no grant and no cover; the caller records the object with its step result
+ * and pins it with the execution.
+ * @param sourceUrl - The provider's temporary link.
+ * @param target - The key, type, project, owner and deadline.
+ * @returns The stored object as the Worker measured it.
+ * @throws {DeadlinePassed} When the target's deadline has already come.
+ * @throws {NotFoundError} When the project does not exist or is soft-deleted.
+ * @throws {UploadHttpError} When the Worker could not store the source.
+ * @throws {unknown} The transport's own failure when nothing answered.
+ */
+export async function transferUrlToDerived(sourceUrl: string, target: DerivedTarget): Promise<{ storageKey: string; sha256: string; size: number; contentType: string }> {
+  const measured = await pullUrlInto(sourceUrl, target, "derived");
   return { storageKey: target.storageKey, sha256: measured.sha256, size: measured.sizeBytes, contentType: measured.contentType };
 }
 
@@ -353,19 +370,13 @@ export async function transferUrlToDerived(sourceUrl: string, target: DerivedTar
  * @param sourceUrl - The provider's temporary link.
  * @param target - The grant's key, its type, the project, owner and deadline.
  * @returns What the Worker measured of the stored bytes.
- * @throws {DeadlinePassed} When the task's deadline has already come.
+ * @throws {DeadlinePassed} When the target's deadline has already come.
  * @throws {NotFoundError} When the project does not exist or is soft-deleted.
  * @throws {UploadHttpError} When the Worker could not store the source.
  * @throws {unknown} The transport's own failure when nothing answered.
  */
-export async function transferUrlToGrant(sourceUrl: string, target: DerivedTarget): Promise<IngestMeasurements> {
-  assertBeforeDeadline(target.deadlineAt);
-  const { ingest, upload } = getStorageConfig();
-  const ticket = await signTicketFor({
-    storageKey: target.storageKey, studioId: await resolveOwnerStudioId(target.projectId), userId: target.actingUserId, declaredSize: upload.max_upload_bytes,
-    contentType: target.contentType, expiresAt: Date.now() + ingest.ticket_expires_seconds * 1000, deadlineAt: target.deadlineAt,
-  });
-  return fetchUrlToIngest(sourceUrl, ticket, env.INGEST_SHARED_SECRET, ingestRunFor(target.storageKey, target.deadlineAt));
+export function transferUrlToGrant(sourceUrl: string, target: DerivedTarget): Promise<IngestMeasurements> {
+  return pullUrlInto(sourceUrl, target, "grant");
 }
 
 /** Why a user's link did not land: the reason the grant was settled with. */
