@@ -914,8 +914,10 @@ export function renderProductGuide(): string {
       "writes that style's description as a paragraph after the template's own words in the prompt; picking another style " +
       "for the same node replaces it, as picking a template again does. That paragraph is tinted, with a line on its " +
       "left, and starts with the style's small picture (its name, for a set without pictures); pointing at the picture " +
-      "shows the style's name, and once the user changes the paragraph's words a dot sits on the picture and the name " +
-      "says it was edited. Clicking the picture opens the set's styles under " +
+      "shows the style's name, and while the paragraph's words differ from the words the style wrote a dot sits on the " +
+      "picture and the name says it was edited. The style's words stay one paragraph: Enter in their middle does nothing, " +
+      "Enter at their start or end starts a new line before or after them, and lines pasted or dragged into them join " +
+      "them as one line. Clicking the picture opens the set's styles under " +
       `${quoted(t("canvas.template.styleRemove"))}: picking a style there changes the style of every node that template ` +
       `set up together, keeping the rest of their words, and ${quoted(t("canvas.template.styleRemove"))} takes the style's ` +
       "paragraph out of all of them; one undo brings either back. On a locked node the picture opens nothing. Picking a template sets " +
