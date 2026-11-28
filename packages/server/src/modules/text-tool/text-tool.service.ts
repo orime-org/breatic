@@ -11,9 +11,16 @@
  */
 
 import { accountActivityRepo } from "@breatic/core";
-import { serializeCreditMicro, type CreditDecimal, type TextToolLanguage } from "@breatic/shared";
+import {
+  extractElementSchema,
+  serializeCreditMicro,
+  type CreditDecimal,
+  type ExtractItem,
+  type SettingKind,
+  type TextToolLanguage,
+} from "@breatic/shared";
 
-import { stepCountIs } from "ai";
+import { Output, stepCountIs } from "ai";
 import { provider, streamTextRetry, type ResolvedKeys } from "@breatic/domain";
 import { getModelForTool, getPromptForTool, getTextToolsConfig } from "@server/config/text-tools.js";
 import { logger } from "@breatic/core";
@@ -23,9 +30,20 @@ import type { UsageRecorder } from "@breatic/domain";
 /** SSE event yielded during text tool execution. */
 export type TextToolEvent =
   | { type: "text_delta"; text: string }
+  | { type: "item"; item: ExtractItem }
   | { type: "done"; tokens: number; creditsUsed: CreditDecimal }
   | { type: "aborted"; tokens: number; creditsUsed: CreditDecimal }
   | { type: "error"; err: unknown };
+
+/** The rule each kind of setting follows, as the extract request tells the model. */
+const EXTRACT_RULES: Record<SettingKind, string> = {
+  character:
+    "Extract characters. Rule: a character who appears in 2 or more scenes; when the document has no scenes, in 2 or more paragraphs.",
+  scene:
+    "Extract scenes (locations). Rule: a location that appears in 2 or more scenes; when the document has no scenes, in 2 or more paragraphs.",
+  prop:
+    "Extract props. Rule: a prop that appears in 2 or more scenes and moves the story forward; when the document has no scenes, in 2 or more paragraphs.",
+};
 
 /** The UI locales a selection can be translated into, as the model reads them. */
 const TRANSLATE_TARGET_NAMES: Record<TextToolLanguage, string> = {
@@ -77,6 +95,12 @@ function buildUserMessage(tool: string, params: Record<string, unknown>): string
       if (params.context) msg += `\nContext: ${params.context as string}`;
       if (document) msg += `\n\nReference document:\n---\n${document}\n---`;
       return msg;
+    }
+    case "extract": {
+      const existing = params.existing as string[];
+      let msg = EXTRACT_RULES[params.kind as SettingKind];
+      if (existing.length > 0) msg += `\nExisting names: ${existing.join(", ")}`;
+      return `${msg}\n\nThe document:\n---\n${document ?? ""}\n---`;
     }
     case "script": {
       let msg = `Scene: ${params.scene_description as string}`;
@@ -143,28 +167,34 @@ export async function* executeTextTool(
     const systemPrompt = getPromptForTool(tool);
     const userMessage = buildUserMessage(tool, params);
 
-    const result = streamTextRetry({
+    const call = {
       model: prepared.model,
       system: systemPrompt,
       messages: [{ role: "user" as const, content: userMessage }],
       stopWhen: stepCountIs(1),
       ...prepared.options,
       abortSignal: signal,
-      onLanguageModelCallEnd: (event) => {
+      onLanguageModelCallEnd: (event: Parameters<typeof watch.callEnded>[0]) => {
         totalTokens += event.usage.totalTokens ?? 0;
         watch.callEnded(event);
       },
-    });
+    };
 
-    for await (const part of result.fullStream) {
-      if (signal.aborted) break;
+    if (tool === "extract") {
+      const result = streamTextRetry({ ...call, output: Output.array({ element: extractElementSchema(params.kind as SettingKind) }) });
+      yield* extractedItems(result, signal);
+    } else {
+      const result = streamTextRetry(call);
+      for await (const part of result.fullStream) {
+        if (signal.aborted) break;
 
-      if (part.type === "text-delta") {
-        yield { type: "text_delta", text: part.text };
+        if (part.type === "text-delta") {
+          yield { type: "text_delta", text: part.text };
+        }
+        // The SDK reports a call the provider refused or broke off as a part of
+        // the stream, not by throwing; the catch below turns it into the error event.
+        if (part.type === "error") throw part.error;
       }
-      // The SDK reports a call the provider refused or broke off as a part of
-      // the stream, not by throwing; the catch below turns it into the error event.
-      if (part.type === "error") throw part.error;
     }
 
     const creditsUsed = await chargeRecorded(
@@ -206,6 +236,45 @@ export async function* executeTextTool(
       yield { type: "error", err };
     }
   }
+}
+
+/** The streams of an extract call that the run reads. */
+interface ExtractCall {
+  fullStream: AsyncIterable<{ type: string; error?: unknown }>;
+  elementStream: AsyncIterable<ExtractItem>;
+  finishReason: PromiseLike<string>;
+  output: PromiseLike<unknown>;
+}
+
+/**
+ * The items of an extract call as each one completes (inner#2142 design 5.3).
+ *
+ * The items come from the element stream, while the full stream is read at
+ * the same time for the error part the SDK reports a refused or broken-off
+ * call as. That error is raised only after the items that did arrive, and a
+ * call that ends short of a whole, valid output is a failure too.
+ * @param result - The extract call.
+ * @param signal - Stops reading when the client leaves.
+ * @yields Each item.
+ * @throws {Error} When the call failed, ended short, or returned an output that does not match the kind.
+ */
+async function* extractedItems(result: ExtractCall, signal: AbortSignal): AsyncGenerator<TextToolEvent> {
+  const failure = (async (): Promise<void> => {
+    for await (const part of result.fullStream) {
+      if (part.type === "error") throw part.error;
+    }
+  })();
+  // Awaited below, after the items; this only keeps an early rejection from being reported as unhandled.
+  failure.catch(() => undefined);
+  for await (const item of result.elementStream) {
+    if (signal.aborted) break;
+    yield { type: "item", item };
+  }
+  await failure;
+  if (signal.aborted) return;
+  const finishReason = await result.finishReason;
+  if (finishReason !== "stop") throw new Error(`extract ended with finish reason ${finishReason}`);
+  await result.output;
 }
 
 /**

@@ -30,7 +30,7 @@ const textTools = new Hono<{ Variables: AuthVariables }>();
 textTools.use(requireAuth);
 
 /** Fields that pick from a fixed list rather than carry words. */
-const CHOICE_FIELDS = new Set(["language", "style"]);
+const CHOICE_FIELDS = new Set(["language", "style", "kind"]);
 
 /**
  * Every character a request asks the model to read, whichever free-text
@@ -110,6 +110,7 @@ textTools.get("/config", (c) => {
  *
  * Returns an SSE stream with events:
  * - `text_delta` - `{ text }`, an incremental text chunk
+ * - `item` - `{ item }`, one whole item of the extract tool
  * - `done` - generation complete, includes token count and credits used
  * - `aborted` - user cancelled, includes consumed tokens and credits
  * - `error` - tool execution failed
@@ -167,6 +168,10 @@ textTools.post(
       )) {
         if (event.type === "text_delta") {
           await writeEvent(s, "text_delta", { text: event.text });
+          continue;
+        }
+        if (event.type === "item") {
+          await writeEvent(s, "item", { item: event.item });
           continue;
         }
         ended = true;

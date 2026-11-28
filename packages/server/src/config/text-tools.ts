@@ -132,6 +132,17 @@ const PROMPTS: Record<string, string> = {
     "in the language of the selected text. Every cell has content, and no cell contains a line break " +
     "or a pipe character.",
 
+  extract:
+    "You read a whole script or story document and list every character, scene or prop of the " +
+    "kind the request names, one item each. Fill each field only from what the document says, and " +
+    "leave it as an empty string when the document does not say it; never invent a value. For each " +
+    "empty field, add a suggestion with a value and its basis: quote the document, or say what the " +
+    "suggestion is inferred from. Apply the rule the request gives for the kind: an item that does " +
+    "not meet it is still listed, with skipped true and skipReason saying why, such as the one scene " +
+    "it appears in. scenes lists the scene numbers it appears in, such as \"1, 3, 5\". When the " +
+    "request lists existing names and an item is the same character, scene or prop as one of them, " +
+    "use that existing name exactly. Write every value in the language of the document.",
+
   script:
     "You are a professional screenwriter. Write dialogue and stage directions in " +
     "standard script format. Characters should have distinct voices. Include " +
@@ -139,10 +150,11 @@ const PROMPTS: Record<string, string> = {
 };
 
 /**
- * Tools whose output language is set by the request itself, so the
- * same-language instruction would contradict it.
+ * Tools whose prompt or request sets the output language itself, so the
+ * same-language instruction would contradict it: extract writes in the
+ * document's language, as it has no selection.
  */
-const LANGUAGE_FROM_REQUEST = new Set(["translate", "custom"]);
+const LANGUAGE_FROM_REQUEST = new Set(["translate", "custom", "extract"]);
 
 /**
  * Get the model string for a text tool.

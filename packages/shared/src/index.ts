@@ -499,6 +499,16 @@ export type { SyncConfirmRequest, SyncConfirmedResponse } from "@shared/sync-rec
 
 export { REQUEST_SHAPE_PARAMS, REQUEST_SHAPE_REASON } from "@shared/api/error-reason.js";
 export {
+  EXTRACT_EXISTING_MAX,
+  EXTRACT_EXISTING_NAME_MAX,
+  SETTING_FIELDS,
+  SETTING_KINDS,
+  extractElementSchema,
+  type ExtractItem,
+  type SettingField,
+  type SettingKind,
+} from "@shared/document-settings.js";
+export {
   TEXT_TOOL_INSTRUCTIONS_MAX,
   TEXT_TOOL_LANGUAGES,
   TEXT_TOOL_TONES,
