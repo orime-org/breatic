@@ -345,7 +345,7 @@ function draftSource(fx: SourceFixture, nodeId: string): DraftSource {
 }
 
 /** A planned request body (execution design §10.4, §10.5; frames-split §7.11). */
-export type PlannedBody = Record<string, unknown> & { tool: string; run_id: string; space_id: string; draft: { draftId: string; source: DraftSource; params: Record<string, unknown> }; outputs: { nodeId: string }[]; analysis_refs: unknown[] };
+export type PlannedBody = Record<string, unknown> & { tool: string; run_id: string; space_id: string; draft: { draftId: string; source: DraftSource; params: Record<string, unknown> } & Record<string, unknown>; outputs: ({ nodeId: string } & Record<string, unknown>)[]; analysis_refs: unknown[] };
 
 /**
  * A planned request over the whole source.
@@ -410,7 +410,7 @@ export async function post(app: { request: (path: string, init: RequestInit) => 
  * @param data - The queued data.
  * @returns The job.
  */
-export function jobLike<T extends { taskId: string }>(name: string, data: T): Job<T> {
+export function jobLike<T extends { taskId: string } = { taskId: string }>(name: string, data: { taskId: string }): Job<T> {
   return { id: data.taskId, name, data, attemptsMade: 0, opts: { attempts: 1 }, finishedOn: undefined,
     moveToDelayed: async () => undefined, extendLock: async () => 1 } as unknown as Job<T>;
 }

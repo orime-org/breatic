@@ -31,7 +31,7 @@ import type { FakeUpstream, Reply } from "../../../provider/src/media/__tests__/
 import {
   ANALYSIS_JOB, REFUSED, configureCore, deployProvider, fetchStub, grantsOf, jobLike, modelSteps, nodeRows, pinnedKeys, post, queuedJob,
   reclaimQueued, recipeOf, resetOutside, seedSource, startWaveSpeed, submitsTo, taskStatus, trackedRequest, untilEnded,
-  type IngestJobs, type Outside, type SourceFixture, type TrackedRequest,
+  type IngestJobs, type SourceFixture, type TrackedRequest,
 } from "./video-model-tools-fixtures.js";
 
 const outside = vi.hoisted(() => ({ ingest: vi.fn(), snapshots: new Map<string, unknown>(), accepted: [] as string[], fetchUrl: vi.fn(), derived: vi.fn() }));
@@ -58,7 +58,7 @@ beforeEach(async () => {
   await upstream.close();
   upstream = await startWaveSpeed();
   deployProvider(upstream);
-  resetOutside(outside as unknown as Outside);
+  resetOutside(outside);
   jobs = { submitted: [], answer: () => "done" };
   vi.stubGlobal("fetch", vi.fn(fetchStub(jobs, upstream, realFetch)));
 });
@@ -96,7 +96,7 @@ async function admitTracking(fx: SourceFixture): Promise<TrackedRequest> {
 async function pickUp(request: TrackedRequest): Promise<Record<string, unknown>> {
   const { name, data } = await queuedJob(request.analysisRunId);
   expect(name).toBe(ANALYSIS_JOB);
-  return runMiniToolAnalysisTask(jobLike(name, data) as Parameters<typeof runMiniToolAnalysisTask>[0], undefined, runMiniToolContainerAnalysis);
+  return runMiniToolAnalysisTask(jobLike(name, data), undefined, runMiniToolContainerAnalysis);
 }
 
 /**
@@ -122,7 +122,7 @@ async function hostRow(request: TrackedRequest): Promise<{ status: string; label
 
 describe("the tracked mask executor's intermediates (§10.3, §11.2, §12.4 中间对象 key)", () => {
   it("TA01 pulls each clip's RLE into the derived key on its step's id, pins it on the analysis and releases it at the end", async () => {
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const request = await admitTracking(fx);
     // The join keeps running, so both RLE objects are observed pinned while the analysis runs.
     let joining = true;
@@ -150,7 +150,7 @@ describe("the first failure of a tracked mask analysis (§12.3, §12.4 首个失
     await scriptSam3(() => REFUSED);
     // The reverse clip's preparation is still running when the forward clip's SAM3 refuses.
     jobs.answer = (job) => (job.jobId.includes("prepare:rev") ? "running" : "done");
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const request = await admitTracking(fx);
     expect(await untilEnded(pg, request.analysisRunId, () => pickUp(request))).toBe("failed");
     expect(submitsTo(upstream, "sam3")).toHaveLength(1);
@@ -167,7 +167,7 @@ describe("the first failure of a tracked mask analysis (§12.3, §12.4 首个失
 
   it("TA03 a join with no foreground ends the analysis as tracking_empty at join", async () => {
     jobs.answer = (job) => (recipeOf(job) === "rle_join" ? { failed: "empty_foreground" } : "done");
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const request = await admitTracking(fx);
     expect(await untilEnded(pg, request.analysisRunId, () => pickUp(request))).toBe("failed");
     expect((await recordOf(fx, request)).error).toEqual({ code: "empty_foreground", message: "tracking_empty", step: "join" });
@@ -177,7 +177,7 @@ describe("the first failure of a tracked mask analysis (§12.3, §12.4 首个失
 
   it("TA04 a join reporting tracking_output_mismatch ends the analysis with the tool_failed row", async () => {
     jobs.answer = (job) => (recipeOf(job) === "rle_join" ? { failed: "tracking_output_mismatch" } : "done");
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const request = await admitTracking(fx);
     expect(await untilEnded(pg, request.analysisRunId, () => pickUp(request))).toBe("failed");
     expect((await recordOf(fx, request)).error).toEqual({ code: "tracking_output_mismatch", message: "tool_failed", step: "join" });
@@ -188,7 +188,7 @@ describe("the first failure of a tracked mask analysis (§12.3, §12.4 首个失
 describe("pulling a tracked clip's RLE (§11.2 输出, §12.4 中间对象 key)", () => {
   it("TA05 a pull that fails ends the step failed, retires its object and sends nothing to SAM3 again for that clip", async () => {
     outside.derived.mockRejectedValue(new Error("fixture ingest pull failed"));
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const request = await admitTracking(fx);
     expect(await untilEnded(pg, request.analysisRunId, () => pickUp(request))).toBe("failed");
     const failed = (await modelSteps(pg, request.analysisRunId)).filter((step) => step.outcome === "failed");
@@ -200,7 +200,7 @@ describe("pulling a tracked clip's RLE (§11.2 输出, §12.4 中间对象 key)"
   });
 
   it("TA06 an analysis the failed-job cleanup ends while an RLE is being pulled registers that object for reclaim and shows tool_failed", async () => {
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const request = await admitTracking(fx);
     let release: () => void = () => undefined;
     let pulling: (key: string) => void = () => undefined;

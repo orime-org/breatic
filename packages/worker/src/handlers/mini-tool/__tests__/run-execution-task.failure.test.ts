@@ -83,7 +83,7 @@ describe("a key row gone at pickup (execution design §12.3 row 1, §12.4 worker
     const completion = committed();
     expect(h.owner).toHaveBeenCalledExactlyOnceWith(KEY_ROW);
     expect(completion.error?.code).toBe("mini_tool_failed");
-    expect(readTaskFailure(completion.error?.message ?? null)).toMatchObject({ reason: "account_key_missing", upstream: "wavespeed", keyOwner: OWNER });
+    expect(readTaskFailure((completion.error?.message ?? null) as string | null)).toMatchObject({ reason: "account_key_missing", upstream: "wavespeed", keyOwner: OWNER });
     expect(completion.outputs.map((output) => output.result)).toEqual([
       { status: "failed", error: completion.error }, { status: "failed", error: completion.error },
     ]);
@@ -92,7 +92,7 @@ describe("a key row gone at pickup (execution design §12.3 row 1, §12.4 worker
   it("EF02 a key the upstream turned down for good is stored as account_key_failed with why", async () => {
     h.run.mockRejectedValue(new AccountKeyFailure("bria-video-eraser-mask", "account_key_failed", { upstream: "wavespeed", reason: "invalid" }));
     await runMiniToolExecutionTask(job(), "token");
-    expect(readTaskFailure(committed().error?.message ?? null)).toMatchObject({ reason: "account_key_failed", upstream: "wavespeed", keyReason: "invalid", keyOwner: OWNER });
+    expect(readTaskFailure((committed().error?.message ?? null) as string | null)).toMatchObject({ reason: "account_key_failed", upstream: "wavespeed", keyReason: "invalid", keyOwner: OWNER });
   });
 
   it("EF03 a passing key failure before the last attempt goes back to the queue on the same key", async () => {

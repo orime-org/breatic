@@ -34,7 +34,7 @@ import type { FakeUpstream } from "../../../provider/src/media/__tests__/fake-up
 import {
   KEY_REFUSED, MODEL, PAYER_KEY, configureCore, deletePayerKey, deployProvider, fetchStub, givePayerKey, holdsOf, jobLike, nodeRows,
   plannedBody, post, queuedJob, recipeOf, resetOutside, seedSource, startWaveSpeed, submitsTo, taskStatus, trackedRequest, untilEnded,
-  type IngestJobs, type Outside, type PlannedBody, type SourceFixture,
+  type IngestJobs, type PlannedBody, type SourceFixture,
 } from "./video-model-tools-fixtures.js";
 
 const outside = vi.hoisted(() => ({ ingest: vi.fn(), snapshots: new Map<string, unknown>(), accepted: [] as string[], fetchUrl: vi.fn(), derived: vi.fn() }));
@@ -66,7 +66,7 @@ beforeEach(async () => {
   await upstream.close();
   upstream = await startWaveSpeed();
   deployProvider(upstream);
-  resetOutside(outside as unknown as Outside);
+  resetOutside(outside);
   jobs = { submitted: [], answer: () => "done" };
   vi.stubGlobal("fetch", vi.fn(fetchStub(jobs, upstream, realFetch)));
 });
@@ -95,7 +95,7 @@ async function quoteThenAdmit(fx: SourceFixture, body: PlannedBody): Promise<{ c
  */
 async function pickUpRun(runId: string): Promise<Record<string, unknown>> {
   const { name, data } = await queuedJob(runId);
-  return runMiniToolExecutionTask(jobLike(name, data) as Parameters<typeof runMiniToolExecutionTask>[0]);
+  return runMiniToolExecutionTask(jobLike(name, data));
 }
 
 /**
@@ -163,7 +163,7 @@ const WIDER = { x: -0.25, y: 0, width: 1.5, height: 1 };
 
 describe("a run on the payer's key (§12.4 账号自己的 key)", () => {
   it("AK01 holds exactly its quote, sends each model call with the payer's key, records the model at 0 credits under the key row and charges only the container work", async () => {
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const keyId = await givePayerKey(fx.userId, [MODEL.removeBg]);
     const body = plannedBody(fx, "video.remove-bg", {}, "remove-bg");
     const quote = await quoteThenAdmit(fx, body);
@@ -187,7 +187,7 @@ describe("a run on the payer's key (§12.4 账号自己的 key)", () => {
 
   it("AK02 runs on the payer's key on a deployment with no WaveSpeed key of its own", async () => {
     deployProvider(upstream, false);
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     await givePayerKey(fx.userId, [MODEL.removeBg]);
     const body = plannedBody(fx, "video.remove-bg", {}, "remove-bg");
     await quoteThenAdmit(fx, body);
@@ -196,7 +196,7 @@ describe("a run on the payer's key (§12.4 账号自己的 key)", () => {
   });
 
   it("AK03 fails as account_key_missing without sending when the key is deleted after acceptance and before the pickup", async () => {
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     await givePayerKey(fx.userId, [MODEL.removeBg]);
     const body = plannedBody(fx, "video.remove-bg", {}, "remove-bg");
     await quoteThenAdmit(fx, body);
@@ -211,7 +211,7 @@ describe("a run on the payer's key (§12.4 账号自己的 key)", () => {
     upstream = await startWaveSpeed({ "/bria/fibo/video-background-remover": () => KEY_REFUSED });
     deployProvider(upstream);
     vi.stubGlobal("fetch", vi.fn(fetchStub(jobs, upstream, realFetch)));
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     await givePayerKey(fx.userId, [MODEL.removeBg]);
     const body = plannedBody(fx, "video.remove-bg", {}, "remove-bg");
     await quoteThenAdmit(fx, body);
@@ -219,7 +219,7 @@ describe("a run on the payer's key (§12.4 账号自己的 key)", () => {
     const { name, data } = await queuedJob(body.run_id);
     const lost = { ...jobLike(name, data), extendLock: async () => 0 };
     for (let pickup = 0; pickup < 20 && submitsTo(upstream, "removeBg").length === 0; pickup += 1) {
-      try { await runMiniToolExecutionTask(lost as Parameters<typeof runMiniToolExecutionTask>[0], "lost-lock-token"); } catch (error) { if (!(error instanceof StillRunning) && !(error instanceof DelayedError)) throw error; }
+      try { await runMiniToolExecutionTask(lost as unknown as Parameters<typeof runMiniToolExecutionTask>[0], "lost-lock-token"); } catch (error) { if (!(error instanceof StillRunning) && !(error instanceof DelayedError)) throw error; }
     }
     expect(await taskStatus(pg, body.run_id)).toBe("running");
     // Deleting the key now would read as account_key_missing if the failure were worked out again.
@@ -230,7 +230,7 @@ describe("a run on the payer's key (§12.4 账号自己的 key)", () => {
   });
 
   it("AK05 completes and charges only the container part when the key is deleted after the last model step and before the stitch is done", async () => {
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const keyId = await givePayerKey(fx.userId, [MODEL.vace]);
     const body = plannedBody(fx, "video.expand", { frame: WIDER, ratio: "free", prompt: "" }, "expand");
     await quoteThenAdmit(fx, body);
@@ -251,7 +251,7 @@ describe("a run on the payer's key (§12.4 账号自己的 key)", () => {
   });
 
   it("AK06 records the model's consumption as KEY_GONE at 0 credits under the key row and charges the container part when the key is deleted before the cost lookup", async () => {
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const keyId = await givePayerKey(fx.userId, [MODEL.removeBg]);
     const body = plannedBody(fx, "video.remove-bg", {}, "remove-bg");
     await quoteThenAdmit(fx, body);
@@ -273,7 +273,7 @@ describe("a run on the payer's key (§12.4 账号自己的 key)", () => {
 
 describe("a tracked mask analysis on the payer's key (§12.3, §12.4 账号自己的 key)", () => {
   it("AK07 fails as account_key_missing on the record and the host row when the key is deleted after acceptance and before the pickup", async () => {
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     await givePayerKey(fx.userId, [MODEL.sam3]);
     const request = trackedRequest(fx, { start: 0, end: 1000 }, 500);
     const quoted = await post(app, fx, "/mini-tools/analyses/quote", request);
@@ -283,7 +283,7 @@ describe("a tracked mask analysis on the payer's key (§12.3, §12.4 账号自�
     expect(admitted.status, await admitted.clone().text()).toBe(201);
     await deletePayerKey(pg, fx.userId);
     const { name, data } = await queuedJob(request.analysisRunId);
-    expect(await untilEnded(pg, request.analysisRunId, () => runMiniToolAnalysisTask(jobLike(name, data) as Parameters<typeof runMiniToolAnalysisTask>[0], undefined, runMiniToolContainerAnalysis))).toBe("failed");
+    expect(await untilEnded(pg, request.analysisRunId, () => runMiniToolAnalysisTask(jobLike(name, data), undefined, runMiniToolContainerAnalysis))).toBe("failed");
     const record = await miniToolAnalysisService.get(request.analysisRunId, fx.userId);
     expect(record.error?.code).toBe("account_key_missing");
     expect(readTaskFailure(String(record.error?.message))).toMatchObject({ reason: "account_key_missing", upstream: "wavespeed", keyOwner: fx.userId });
@@ -293,13 +293,13 @@ describe("a tracked mask analysis on the payer's key (§12.3, §12.4 账号自�
 
   it("AK08 sends each SAM3 clip with the payer's key on a deployment with no WaveSpeed key", async () => {
     deployProvider(upstream, false);
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     await givePayerKey(fx.userId, [MODEL.sam3]);
     const request = trackedRequest(fx, { start: 0, end: 1000 }, 500);
     const admitted = await post(app, fx, "/mini-tools/analyses", request);
     expect(admitted.status, await admitted.clone().text()).toBe(201);
     const { name, data } = await queuedJob(request.analysisRunId);
-    expect(await untilEnded(pg, request.analysisRunId, () => runMiniToolAnalysisTask(jobLike(name, data) as Parameters<typeof runMiniToolAnalysisTask>[0], undefined, runMiniToolContainerAnalysis))).toBe("completed");
+    expect(await untilEnded(pg, request.analysisRunId, () => runMiniToolAnalysisTask(jobLike(name, data), undefined, runMiniToolContainerAnalysis))).toBe("completed");
     expect(submitsTo(upstream, "sam3").map((submit) => submit.authorization)).toEqual([`Bearer ${PAYER_KEY}`, `Bearer ${PAYER_KEY}`]);
   });
 });

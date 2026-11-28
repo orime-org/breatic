@@ -219,7 +219,7 @@ describe("tracked mask failures (execution design §10.3, §12.3)", () => {
       anchor: { frameIndex: 1 }, range: { start: 0, end: 4 },
       region: { box: { x: 0.1, y: 0.1, width: 0.2, height: 0.3 }, points: [] }, trackingPrompt: "selected object" } as const;
     original.record = miniToolAnalysisRecordSchema.parse({ ...record, kind: "tracked_mask", analysisInput: input });
-    original.params.analysis = { ...original.params.analysis, kind: "tracked_mask", analysisInput: original.record.analysisInput } as typeof original.params.analysis;
+    original.params.analysis = { ...original.params.analysis, kind: "tracked_mask", analysisInput: original.record.analysisInput };
     // The key row admission wrote on the analysis's task row (§12.4 "taskKeyRows").
     (original.context as typeof original.context & { keyId: string | null }).keyId = KEY_ROW;
     return original;

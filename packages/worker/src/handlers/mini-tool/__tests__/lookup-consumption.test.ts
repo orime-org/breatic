@@ -95,7 +95,7 @@ describe("original mini-tool expense lookup", () => {
   it.each(["done", "failed"])("charges an ended %s attempt without CPU time at its provisioned vCPU over its wall time", async (state) => {
     const usage = { wallMs: 1000, cpuUsec: null };
     read.mockResolvedValue({ schemaVersion: 2, state, outputs: [], ...(state === "failed" ? { reason: "internal" } : {}), usage });
-    const policy = container.containerPricing;
+    const policy = container.containerPricing!;
     expect(await lookupMiniToolConsumption({ consumption: container, plan }, bound)).toMatchObject({
       state: "known", costUsd: containerCostUsd(usage, policy.size, policy.prices), costSource: "computed",
     });
@@ -109,7 +109,7 @@ describe("original mini-tool expense lookup", () => {
   });
 
   it.each([undefined, { ...plan, jobId: "another-job" }, { ...plan, containerClass: "AnotherContainer" }])("rejects missing or mismatched container authority before IO", async (request) => {
-    await expect(lookupMiniToolConsumption({ consumption: container, plan: request as MiniToolPlanJobRequest }, bound)).rejects.toThrow();
+    await expect(lookupMiniToolConsumption({ consumption: container, plan: request }, bound)).rejects.toThrow();
     expect(read).not.toHaveBeenCalled(); expect(submit).not.toHaveBeenCalled();
   });
 

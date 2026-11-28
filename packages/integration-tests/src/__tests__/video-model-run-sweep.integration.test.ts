@@ -32,7 +32,7 @@ import type { FakeUpstream } from "../../../provider/src/media/__tests__/fake-up
 import {
   acceptedRunning, configureCore, deployProvider, fetchStub, holdsOf, jobLike, modelSteps, nodeRows, plannedBody, post, queuedJob,
   resetOutside, seedSource, startWaveSpeed, taskStatus, trackedRequest, untilEnded,
-  type IngestJobs, type Outside, type SourceFixture,
+  type IngestJobs, type SourceFixture,
 } from "./video-model-tools-fixtures.js";
 
 const outside = vi.hoisted(() => ({ ingest: vi.fn(), snapshots: new Map<string, unknown>(), accepted: [] as string[], fetchUrl: vi.fn(), derived: vi.fn() }));
@@ -63,7 +63,7 @@ beforeEach(async () => {
     "/wavespeed-ai/sam3-video-rle": () => acceptedRunning(),
   });
   deployProvider(upstream);
-  resetOutside(outside as unknown as Outside);
+  resetOutside(outside);
   jobs = { submitted: [], answer: () => "done" };
   vi.stubGlobal("fetch", vi.fn(fetchStub(jobs, upstream, realFetch)));
 });
@@ -104,7 +104,7 @@ async function runWaitingOnModel(fx: SourceFixture): Promise<string> {
   expect(response.status, await response.clone().text()).toBe(201);
   await untilTicketHeld(body.run_id, async () => {
     const { name, data } = await queuedJob(body.run_id);
-    return runMiniToolExecutionTask(jobLike(name, data) as Parameters<typeof runMiniToolExecutionTask>[0]);
+    return runMiniToolExecutionTask(jobLike(name, data));
   });
   return body.run_id;
 }
@@ -138,7 +138,7 @@ const TOOL_OF = { tracked_mask: "video.erase", scene_cuts: "video.split" } as co
 
 describe("ending a planned run closes its undecided model tickets (§11.4 运行结束, §12.4 运行终态入口)", () => {
   it("SW01 recoverPlannedRun abandons the undecided generate ticket and writes its end before the run's terminal commit", async () => {
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const runId = await runWaitingOnModel(fx);
     expect(await listUnresolvedMiniToolModelSteps(runId)).toHaveLength(1);
     expect(await recoverPlannedRun(runId)).toBe(true);
@@ -148,7 +148,7 @@ describe("ending a planned run closes its undecided model tickets (§11.4 运行
   });
 
   it("SW02 the planned run sweep ends a running run whose job is gone the same way", async () => {
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const runId = await runWaitingOnModel(fx);
     await loseJob(runId);
     await sweepPlannedRuns(core.createQueue("tasks"));
@@ -160,11 +160,11 @@ describe("ending a planned run closes its undecided model tickets (§11.4 运行
 
 describe("the planned run sweep ends analyses nobody will pick up again (§12.3, §12.4 运行终态入口)", () => {
   it("SW03 a running tracked mask analysis whose job was lost without a queue event: its SAM3 ticket is closed and it shows tool_failed", async () => {
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const { analysisRunId } = await admitAnalysis(fx, "tracked_mask");
     await untilTicketHeld(analysisRunId, async () => {
       const { name, data } = await queuedJob(analysisRunId);
-      return runMiniToolAnalysisTask(jobLike(name, data) as Parameters<typeof runMiniToolAnalysisTask>[0], undefined, runMiniToolContainerAnalysis);
+      return runMiniToolAnalysisTask(jobLike(name, data), undefined, runMiniToolContainerAnalysis);
     });
     await loseJob(analysisRunId);
     await sweepPlannedRuns(core.createQueue("tasks"));
@@ -178,11 +178,11 @@ describe("the planned run sweep ends analyses nobody will pick up again (§12.3,
 
   it("SW04 a running scene cuts analysis whose job is gone ends with the same tool_failed row", async () => {
     jobs.answer = () => "running";
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const { analysisRunId } = await admitAnalysis(fx, "scene_cuts");
     const { name, data } = await queuedJob(analysisRunId);
     try {
-      await runMiniToolAnalysisTask(jobLike(name, data) as Parameters<typeof runMiniToolAnalysisTask>[0], undefined, runMiniToolContainerAnalysis);
+      await runMiniToolAnalysisTask(jobLike(name, data), undefined, runMiniToolContainerAnalysis);
     } catch (error) { if (!(error instanceof StillRunning)) throw error; }
     expect(await taskStatus(pg, analysisRunId)).toBe("running");
     await loseJob(analysisRunId);
@@ -193,7 +193,7 @@ describe("the planned run sweep ends analyses nobody will pick up again (§12.3,
   });
 
   it.each(["tracked_mask", "scene_cuts"] as const)("SW05 a pending %s analysis admitted but never queued is ended past the grace window, its hold released and its record internal", async (kind) => {
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const { analysisRunId } = await admitAnalysis(fx, kind);
     expect((await holdsOf(pg, analysisRunId)).map((hold) => hold.status)).toEqual(["held"]);
     // The admission committed and the process died before its job was queued.
@@ -208,7 +208,7 @@ describe("the planned run sweep ends analyses nobody will pick up again (§12.3,
   });
 
   it("SW06 leaves a pending analysis inside the grace window and one whose job still waits", async () => {
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const young = await admitAnalysis(fx, "tracked_mask");
     await loseJob(young.analysisRunId);
     const queued = await admitAnalysis(fx, "tracked_mask");
@@ -223,7 +223,7 @@ describe("the planned run sweep ends analyses nobody will pick up again (§12.3,
 describe("the failed-job cleanup ends an analysis with the tool_failed row (§12.3)", () => {
   it.each(["tracked_mask", "scene_cuts"] as const)("FC01 a %s analysis whose job failed for good shows tool_failed, the queue's reason kept out of the row", async (kind) => {
     jobs.answer = () => "running";
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const { analysisRunId } = await admitAnalysis(fx, kind);
     const { name, data } = await queuedJob(analysisRunId);
     await cleanupFailedJobNodes(core.getStreamRedis(), { name, data, finishedOn: Date.now() } as Parameters<typeof cleanupFailedJobNodes>[1], `job stalled ${randomUUID()}`);
@@ -239,12 +239,12 @@ describe("a run that reaches its end normally leaves no unresolved model step (�
     upstream = await startWaveSpeed();
     deployProvider(upstream);
     vi.stubGlobal("fetch", vi.fn(fetchStub(jobs, upstream, realFetch)));
-    const fx = await seedSource(pg, outside as unknown as Outside);
+    const fx = await seedSource(pg, outside);
     const body = plannedBody(fx, "video.remove-bg", {}, "remove-bg");
     expect((await post(app, fx, "/mini-tools", body)).status).toBe(201);
     const status = await untilEnded(pg, body.run_id, async () => {
       const { name, data } = await queuedJob(body.run_id);
-      return runMiniToolExecutionTask(jobLike(name, data) as Parameters<typeof runMiniToolExecutionTask>[0]);
+      return runMiniToolExecutionTask(jobLike(name, data));
     });
     expect(status).toBe("completed");
     expect(await listUnresolvedMiniToolModelSteps(body.run_id)).toEqual([]);
