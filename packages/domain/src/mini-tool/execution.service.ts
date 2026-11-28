@@ -240,8 +240,8 @@ async function requireRegistered(output: MiniToolExecutionOutput, tx: DbTx): Pro
 
 /**
  * What every end of a run does in its terminal transaction (frames-split §7.19): its `execution` and `prepared` pins end,
- * the work object of every chunk still running is registered for reclaim, and every output grant it issued that nothing
- * consumed is voided.
+ * the work object of every chunk still running and the object of every model step that returned and was not pulled yet
+ * are registered for reclaim (inner#2048 §12.4), and every output grant it issued that nothing consumed is voided.
  * @param plan - The locked run.
  * @param tx - The terminal write's transaction.
  * @throws {Error} When reading its steps, releasing a pin, registering a key or voiding a grant fails.
@@ -252,7 +252,7 @@ async function endRun(plan: MiniToolExecutionPlan, tx: DbTx): Promise<void> {
   await presentationPinService.release({ holderKind: "prepared", holderId: id }, tx);
   // A chunk running at the end writes its work object later: its key is registered now, and the offline reclaim's
   // protection period outlasts the job's deadline, so the object is reclaimed once written.
-  await presentationPinService.retire({ holderKind: "execution", holderId: id }, await runningChunkKeys(plan, tx), tx);
+  await presentationPinService.retire({ holderKind: "execution", holderId: id }, await inFlightObjectKeys(id, plan.execution.sourceKey, tx), tx);
   await uploadGrantRepo.voidTaskGrants(id, "cancelled", tx);
 }
 
@@ -269,19 +269,35 @@ export function workObjectKeyOf(request: MiniToolPlanJobRequest, sourceKey: stri
 }
 
 /**
- * The work keys of the run's chunks that have no terminal report: a chunk's single output is its work object (§93 D5-10).
- * @param plan - The locked run.
+ * The derived object a model step's result is pulled into (inner#1306 execution design §11.2 output row): its step key
+ * `generate:<itemIndex>`, a colon and the step's id, so a run's or an analysis's end can name it from the step row alone.
+ * @param itemIndex - The step's item index; null counts as 0.
+ * @param stepId - The step.
+ * @returns The key.
+ * @throws {never} Never.
+ */
+export function modelStepObjectKey(itemIndex: number | null, stepId: string): string {
+  return `generate:${itemIndex ?? 0}:${stepId}`;
+}
+
+/**
+ * The objects a run or an analysis has in flight at its end (inner#2048 §12.4 intermediate object key row): the work object of every
+ * container job with a request and no result (a chunk's single output, §93 D5-10), and the object of every model step that
+ * returned and has no done result yet.
+ * @param taskId - The locked run or analysis.
+ * @param sourceKey - Its registered source key; null for a task that froze none, which opened no container job.
  * @param tx - The terminal write's transaction.
  * @returns The keys.
  * @throws {Error} When the steps cannot be read or a stored step is invalid.
  */
-async function runningChunkKeys(plan: MiniToolExecutionPlan, tx: DbTx): Promise<string[]> {
-  return (await upstreamStepRepo.listSteps(plan.task.id, tx)).flatMap((step) => {
-    if (step.output.miniToolPlanJob === undefined) return [];
-    const request = miniToolPlanJobRequestSchema.parse(step.output.miniToolPlanJob);
+export async function inFlightObjectKeys(taskId: string, sourceKey: string | null, tx: DbTx): Promise<string[]> {
+  return (await upstreamStepRepo.listSteps(taskId, tx)).flatMap((step) => {
     const state = step.output.miniToolStep === undefined ? null : miniToolStepStateSchema.parse(step.output.miniToolStep);
-    const key = workObjectKeyOf(request, plan.execution.sourceKey);
-    return (state?.result ?? null) === null && key !== null ? [key] : [];
+    if ((state?.result ?? null) !== null) return [];
+    if (step.kind === "generate") return step.output.providerReturn === undefined ? [] : [modelStepObjectKey(step.itemIndex, step.id)];
+    if (step.output.miniToolPlanJob === undefined || sourceKey === null) return [];
+    const key = workObjectKeyOf(miniToolPlanJobRequestSchema.parse(step.output.miniToolPlanJob), sourceKey);
+    return key === null ? [] : [key];
   });
 }
 

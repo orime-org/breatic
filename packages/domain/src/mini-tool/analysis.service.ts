@@ -12,7 +12,9 @@ import { containerCostUsd } from "@domain/credit/container-cost.js";
 import { creditsForUsd } from "@domain/credit/usage-cost.js";
 import { MIN_TASK_CREDIT_COST } from "@domain/model-catalog/model-catalog.js";
 import * as creditHoldRepo from "@domain/credit/creditHold.repo.js";
+import * as uploadGrantRepo from "@domain/asset/upload-grant.repo.js";
 import { admitModelCall } from "@domain/mini-tool/model-call-admission.js";
+import { inFlightObjectKeys } from "@domain/mini-tool/execution.service.js";
 import { assertOpaqueSource, eraseModelLimits, eraseRangeGrid, trackingClipSeconds } from "@domain/mini-tool/tracking-range.js";
 import { resolveKeys, type ResolvedKeys } from "@domain/provider/provider-keys.js";
 import type { MiniToolHold } from "@domain/mini-tool/mini-tool-hold.js";
@@ -474,7 +476,7 @@ async function recordLockedAnalysis(task: taskRepo.AnalysisTaskRow, incoming: Mi
     analysis, status, errorMessage: status === "completed" ? null : task.errorMessage,
     finish: current.status === "pending" || current.status === "running",
   }, tx);
-  await presentationPinService.release({ holderKind: "analysis", holderId: task.id }, tx);
+  await endAnalysisLane(task.id, tx);
   return recordFromTask(updated);
 }
 
@@ -515,6 +517,24 @@ async function failLockedAnalysis(task: taskRepo.AnalysisTaskRow, failure: Recor
   const updated = await taskRepo.storeMiniToolAnalysisTransition(task.id, {
     analysis, status: "failed", errorMessage: typeof failure.code === "string" ? failure.code : "mini_tool_analysis_failed", finish: true,
   }, tx);
-  await presentationPinService.release({ holderKind: "analysis", holderId: task.id }, tx);
+  await endAnalysisLane(task.id, tx);
   return recordFromTask(updated);
+}
+
+/**
+ * What every terminal write of an analysis does in its transaction, as `endRun` does for a run (inner#2048 §12.4 intermediate object
+ * key row): its `analysis` pin ends, the objects it has in flight (a running container job's work object, a returned SAM3
+ * step's object not yet pulled) are registered for reclaim, and every container output grant nothing consumed is voided.
+ * @param taskId - The analysis, locked by the caller.
+ * @param tx - The terminal write's transaction.
+ * @throws {Error} When reading its steps, releasing the pin, registering a key or voiding a grant fails.
+ */
+export async function endAnalysisLane(taskId: string, tx: DbTx): Promise<void> {
+  const task = await taskRepo.lockMiniToolAnalysisTask(taskId, tx);
+  if (task === null) throw new NotFoundError(t("server.error.not_found"));
+  // Every admitted analysis froze its source key; a task without one opened no container job.
+  const sourceKey = typeof task.params.sourceKey === "string" ? task.params.sourceKey : null;
+  await presentationPinService.release({ holderKind: "analysis", holderId: taskId }, tx);
+  await presentationPinService.retire({ holderKind: "analysis", holderId: taskId }, await inFlightObjectKeys(taskId, sourceKey, tx), tx);
+  await uploadGrantRepo.voidTaskGrants(taskId, "cancelled", tx);
 }

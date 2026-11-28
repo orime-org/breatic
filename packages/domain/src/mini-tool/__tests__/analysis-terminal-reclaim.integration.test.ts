@@ -66,7 +66,7 @@ async function seed(status: "pending" | "running" = "running", kind: Kind = "sce
   const range = { start: 0, end: 20 };
   const params = kind === "scene_cuts" ? { range }
     : { range, anchor: { frameIndex: 0 }, region: { box: { x: 0.1, y: 0.1, width: 0.2, height: 0.3 }, points: [] }, trackingPrompt: "the red kite" };
-  const analysisInput = projectMiniToolAnalysisInput({ kind, source: { canonicalURL: sourceURL }, profile: getMiniToolsConfig().analyses[kind].profile, params } as Parameters<typeof projectMiniToolAnalysisInput>[0]);
+  const analysisInput = projectMiniToolAnalysisInput({ kind, source: { canonicalURL: sourceURL }, profile: getMiniToolsConfig().analyses[kind].profile, params });
   const draftId = crypto.randomUUID(); const revision = crypto.randomUUID(); const acceptedAt = "2026-11-27T01:02:03.123456Z";
   const identity = { schemaVersion: 1, draftId, revision, analysisRunId: taskId, acceptedAt, kind, binding, analysisInput, inputFingerprint: await fingerprintMiniToolAnalysisInput(analysisInput) };
   const result = kind === "scene_cuts" ? miniToolAnalysisResultSchema.parse({ ...identity, fps: { numerator: 200, denominator: 1 }, frameCount: 20, cuts: [{ frameIndex: 5, detectionScore: 80 }] }) : null;
