@@ -51,7 +51,16 @@ import { CanvasContext, type CanvasContextValue } from '@web/spaces/canvas/canva
 import { GeneratePanelContainer } from '@web/spaces/canvas/generate/GeneratePanelContainer';
 import { canvasSessions } from '@web/stores/canvas-session';
 
-const STILL = { template: 'film-style-still', set: 'film-styles', style: 'impasto-oil', part: 'still', edited: false };
+const STILL_IDENTITY = { template: 'film-style-still', set: 'film-styles', style: 'impasto-oil', part: 'still' };
+
+/**
+ * The attribute a still style paragraph carries: its identity and the words it was written with.
+ * @param style - The style.
+ * @returns The attribute.
+ */
+function stillRecord(style: string): Record<string, string> {
+  return { ...STILL_IDENTITY, style, words: stillWords(style) };
+}
 
 const T2I_MODEL: ModelEntry = {
   name: 'nano-banana',
@@ -97,7 +106,7 @@ function seedStyledNode(locked = false): void {
   words.insert(0, [new Y.XmlText('Redraw the subject.')]);
   const style = new Y.XmlElement('paragraph');
   style.insert(0, [new Y.XmlText(stillWords('impasto-oil'))]);
-  style.setAttribute('templateStyle', STILL as unknown as string);
+  style.setAttribute('templateStyle', stillRecord('impasto-oil') as unknown as string);
   fragment.insert(0, [words, style]);
 }
 
@@ -224,7 +233,7 @@ describe('picking from the style list in the panel', () => {
     await waitFor(() =>
       expect(stored()).toEqual([
         { text: 'Redraw the subject.', templateStyle: null },
-        { text: stillWords('expressionist-woodcut'), templateStyle: { ...STILL, style: 'expressionist-woodcut' } },
+        { text: stillWords('expressionist-woodcut'), templateStyle: stillRecord('expressionist-woodcut') },
       ]),
     );
     await waitFor(() => {
@@ -242,7 +251,7 @@ describe('picking from the style list in the panel', () => {
     setNodeLocked('p', 's', 'target', true);
     fireEvent.click(within(list).getByTestId('generate-template-style-expressionist-woodcut'));
     await waitFor(() => expect((document.activeElement as HTMLElement | null)?.matches('[data-style-thumb]')).toBe(true));
-    expect(stored()[1]?.templateStyle).toEqual(STILL);
+    expect(stored()[1]?.templateStyle).toEqual(stillRecord('impasto-oil'));
     setNodeLocked('p', 's', 'target', false);
     const root = screen.getByTestId('generate-prompt-editor').querySelector('.ProseMirror') as HTMLElement & { editor: Editor };
     act(() => {
@@ -250,7 +259,8 @@ describe('picking from the style list in the panel', () => {
       const end = root.editor.state.doc.content.size - 1;
       root.editor.view.dispatch(root.editor.state.tr.insertText(' Faster.', end));
     });
-    await waitFor(() => expect(stored()[1]?.templateStyle).toEqual({ ...STILL, edited: true }));
+    await waitFor(() => expect(stored()[1]).toEqual({ text: `${stillWords('impasto-oil')} Faster.`, templateStyle: stillRecord('impasto-oil') }));
+    await waitFor(() => expect(document.querySelector('[data-style-thumb] [data-style-edited]')).not.toBeNull());
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(root.contains(document.activeElement)).toBe(true);
     expect((document.activeElement as HTMLElement | null)?.matches('[data-style-thumb]')).toBe(false);
@@ -288,7 +298,7 @@ describe('the style list in full screen', () => {
     const list = await openList(dialog);
     expect(list.closest(`[${KEEPS_DIALOG_OPEN}]`)).not.toBeNull();
     fireEvent.click(within(list).getByTestId('generate-template-style-expressionist-woodcut'));
-    await waitFor(() => expect(stored()[1]?.templateStyle).toEqual({ ...STILL, style: 'expressionist-woodcut' }));
+    await waitFor(() => expect(stored()[1]?.templateStyle).toEqual(stillRecord('expressionist-woodcut')));
     expect(screen.getByTestId('prompt-fullscreen')).toBeInTheDocument();
     await waitFor(() => expect((document.activeElement as HTMLElement | null)?.matches('[data-style-thumb]')).toBe(true));
     expect(dialog.contains(document.activeElement)).toBe(true);

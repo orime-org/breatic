@@ -4,9 +4,11 @@
 /**
  * A template style in the prompt editor (inner#2196 design 4.1, 4.2): the
  * style's paragraph carries a `templateStyle` attribute `{ template, set,
- * style, part, edited }`, read only when its shape is valid; it is kept off the
- * clipboard, follows splits and joins as the design says, and only the user's
- * own input marks it edited. A thumbnail widget heads the paragraph, names the
+ * style, part, words }`, read only when its shape is valid; it is kept off the
+ * clipboard, and the user's own input keeps the style one paragraph: Enter in
+ * its middle does nothing, lines pasted into it join it, a copy carried out of
+ * it is plain words. Whether it was edited is read from its words against
+ * `words`, never stored. A thumbnail widget heads the paragraph, names the
  * style on hover, and keeps its events from the editor. What is sent to the
  * model stays the words alone.
  */
@@ -36,19 +38,29 @@ import { serializePromptFragment } from '@web/spaces/canvas/generate/fragment-pr
 import { PromptEditor, type PromptEditorHandle } from '@web/spaces/canvas/generate/PromptEditor';
 import { promptPreviewLine } from '@web/spaces/canvas/generate/prompt-preview';
 import { NO_MENTION_TOKENS } from '@web/spaces/canvas/generate/reference-urls';
+import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { ensureTemplateStyleMessages } from '@web/spaces/canvas/generate/template-style-messages';
 
-/** A style attribute as the prompt editor stores it. */
+/** A style's identity; the attribute stores it with the words it was written with. */
 interface Identity {
   template: string;
   set: string;
   style: string;
   part: string;
-  edited: boolean;
 }
 
-const STILL: Identity = { template: 'film-style-still', set: 'film-styles', style: 'impasto-oil', part: 'still', edited: false };
-const ACCENT: Identity = { template: 'impact-frame-hit', set: 'impact-accents', style: 'white-flash', part: 'accent', edited: false };
+/** A style attribute as the prompt editor stores it. */
+type StyleRecord = Identity & { words: string };
+
+const STILL: Identity = { template: 'film-style-still', set: 'film-styles', style: 'impasto-oil', part: 'still' };
+const ACCENT: Identity = { template: 'impact-frame-hit', set: 'impact-accents', style: 'white-flash', part: 'accent' };
+
+/** Style words these cases write by hand, and the record written with them. */
+const OIL = 'Thick oil paint.';
+const OIL_RECORD: StyleRecord = { ...STILL, words: OIL };
+
+/** A text node to `@`-mention. */
+const NOTE: ReferenceRailItem = { refId: 't->me', sourceNodeId: 't', sourceNodeType: 'text', sourceNodeName: 'Note', textContent: 'hi' };
 
 /** What a thumbnail is found by (design 4.2). */
 const THUMB = '[data-style-thumb]';
@@ -72,6 +84,15 @@ function words(set: string, style: string, part: string): string {
  */
 function nameOf(set: string, style: string): string {
   return t(templateStyleKey(set, style, 'name'));
+}
+
+/**
+ * The record a style's own words, in the current locale, are written with.
+ * @param identity - The style.
+ * @returns The record.
+ */
+function recordOf(identity: Identity = STILL): StyleRecord {
+  return { ...identity, words: words(identity.set, identity.style, identity.part) };
 }
 
 /** One stored paragraph: its words and the style attribute it carries. */
@@ -101,7 +122,16 @@ function promptOf(...blocks: Stored[]): Y.XmlFragment {
 
 /** A prompt as a film style landed: the user's words, then the style's paragraph. */
 function styledPrompt(identity: Identity = STILL): Y.XmlFragment {
-  return promptOf({ text: 'Redraw the subject.' }, { text: words(identity.set, identity.style, identity.part), style: identity });
+  return promptOf({ text: 'Redraw the subject.' }, { text: words(identity.set, identity.style, identity.part), style: recordOf(identity) });
+}
+
+/**
+ * A prompt of the user's words, then a style paragraph of {@link OIL}, then any further paragraphs.
+ * @param after - Paragraphs after the style.
+ * @returns The fragment.
+ */
+function oilPrompt(...after: Stored[]): Y.XmlFragment {
+  return promptOf({ text: 'Redraw.' }, { text: OIL, style: OIL_RECORD }, ...after);
 }
 
 /**
@@ -110,9 +140,20 @@ function styledPrompt(identity: Identity = STILL): Y.XmlFragment {
  * @param props.fragment - The prompt.
  * @param props.handle - Where the handle goes.
  * @param props.emptyLabel - The empty-list label, which a panel hands over in the user's language.
+ * @param props.references - The `@` list's pool.
  * @returns The editor.
  */
-function Box({ fragment, handle, emptyLabel = 'No references' }: { fragment: Y.XmlFragment; handle?: React.Ref<PromptEditorHandle>; emptyLabel?: string }): React.JSX.Element {
+function Box({
+  fragment,
+  handle,
+  emptyLabel = 'No references',
+  references = NO_REFERENCES,
+}: {
+  fragment: Y.XmlFragment;
+  handle?: React.Ref<PromptEditorHandle>;
+  emptyLabel?: string;
+  references?: ReferenceRailItem[];
+}): React.JSX.Element {
   return (
     <TooltipProvider delayDuration={0}>
       <PromptEditor
@@ -121,7 +162,7 @@ function Box({ fragment, handle, emptyLabel = 'No references' }: { fragment: Y.X
         placeholder='Write'
         onTextChange={vi.fn()}
         onAtMentionsChange={vi.fn()}
-        references={[]}
+        references={references}
         referenceKinds={[]}
         mentionEmptyLabel={emptyLabel}
       />
@@ -129,14 +170,21 @@ function Box({ fragment, handle, emptyLabel = 'No references' }: { fragment: Y.X
   );
 }
 
+const NO_REFERENCES: ReferenceRailItem[] = [];
+
 /**
  * Mounts the prompt editor on a fragment.
  * @param fragment - The prompt.
  * @param handle - Where the handle goes.
+ * @param references - The `@` list's pool.
  * @returns The live editor and the render result.
  */
-async function mount(fragment: Y.XmlFragment, handle?: React.Ref<PromptEditorHandle>): Promise<{ editor: Editor; result: ReturnType<typeof render> }> {
-  const result = render(<Box fragment={fragment} handle={handle} />);
+async function mount(
+  fragment: Y.XmlFragment,
+  handle?: React.Ref<PromptEditorHandle>,
+  references: ReferenceRailItem[] = NO_REFERENCES,
+): Promise<{ editor: Editor; result: ReturnType<typeof render> }> {
+  const result = render(<Box fragment={fragment} handle={handle} references={references} />);
   let editor: Editor | undefined;
   await waitFor(() => {
     editor = (screen.getByTestId('generate-prompt-editor').querySelector('.ProseMirror') as unknown as { editor?: Editor } | null)?.editor;
@@ -206,9 +254,10 @@ function caretAt(editor: Editor, at: number): void {
  * Presses a key in the editor the way ProseMirror receives it.
  * @param editor - The live editor.
  * @param key - The key.
+ * @param keyCode - The key code the browser reports, when the case needs one.
  */
-function press(editor: Editor, key: string): void {
-  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+function press(editor: Editor, key: string, keyCode?: number): void {
+  const event = new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true });
   act(() => {
     editor.view.someProp('handleKeyDown', (handler) => handler(editor.view, event));
   });
@@ -234,6 +283,28 @@ function typeKeys(editor: Editor, text: string): void {
  */
 function thumbs(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>(THUMB)];
+}
+
+/**
+ * Whether the thumbnail shows the style as edited: the dot on its picture.
+ * @returns True when the dot is there.
+ */
+function markedEdited(): boolean {
+  return document.querySelector('[data-style-thumb] [data-style-edited]') !== null;
+}
+
+/**
+ * How many reference chips a top-level paragraph holds.
+ * @param editor - The live editor.
+ * @param index - Which paragraph.
+ * @returns The count.
+ */
+function chipsIn(editor: Editor, index: number): number {
+  let count = 0;
+  editor.state.doc.child(index).forEach((child) => {
+    if (child.type.name === REFERENCE_MENTION_NODE) count += 1;
+  });
+  return count;
 }
 
 /**
@@ -268,8 +339,8 @@ describe('the templateStyle paragraph attribute', () => {
     expect(declared?.attribute.rendered).toBe(false);
     expect(declared?.attribute.keepOnSplit).toBe(false);
     const element = document.createElement('p');
-    element.setAttribute('templatestyle', JSON.stringify(STILL));
-    element.setAttribute('data-template-style', JSON.stringify(STILL));
+    element.setAttribute('templatestyle', JSON.stringify(OIL_RECORD));
+    element.setAttribute('data-template-style', JSON.stringify(OIL_RECORD));
     expect(declared?.attribute.parseHTML?.(element)).toBeNull();
   });
 
@@ -277,23 +348,24 @@ describe('the templateStyle paragraph attribute', () => {
     const { editor } = await mount(styledPrompt());
     expect(paragraphs(editor)).toEqual([
       { text: 'Redraw the subject.', templateStyle: null },
-      { text: words('film-styles', 'impasto-oil', 'still'), templateStyle: STILL },
+      { text: words('film-styles', 'impasto-oil', 'still'), templateStyle: recordOf() },
     ]);
   });
 
   it('treats an attribute of the wrong shape as none: only the valid paragraph gets a thumbnail', async () => {
     const malformed: unknown[] = [
       'film-style-still',
-      { ...STILL, template: 'storyboard-grid-25' },
-      { ...STILL, set: 'impact-accents' },
-      { ...STILL, style: 'no-such-style' },
-      { ...STILL, part: 'shot' },
-      { ...STILL, template: 'no-such-template' },
+      STILL,
+      { ...OIL_RECORD, template: 'storyboard-grid-25' },
+      { ...OIL_RECORD, set: 'impact-accents' },
+      { ...OIL_RECORD, style: 'no-such-style' },
+      { ...OIL_RECORD, part: 'shot' },
+      { ...OIL_RECORD, template: 'no-such-template' },
     ];
     const fragment = promptOf(
       { text: 'Redraw the subject.' },
       ...malformed.map((style, at) => ({ text: `Malformed ${String(at)}.`, style })),
-      { text: words('film-styles', 'impasto-oil', 'still'), style: STILL },
+      { text: words('film-styles', 'impasto-oil', 'still'), style: recordOf() },
     );
     const { editor } = await mount(fragment);
     const one = await thumb();
@@ -302,58 +374,211 @@ describe('the templateStyle paragraph attribute', () => {
   });
 });
 
-describe('splitting and joining a style paragraph', () => {
-  it('starts a plain paragraph on Enter at its end and leaves it unedited', async () => {
+describe('Enter in a style paragraph', () => {
+  it('starts a plain paragraph after it at its end, the style as it was', async () => {
     const { editor } = await mount(styledPrompt());
     caretAt(editor, span(editor, 1).to);
     press(editor, 'Enter');
     expect(paragraphs(editor)).toEqual([
       { text: 'Redraw the subject.', templateStyle: null },
-      { text: words('film-styles', 'impasto-oil', 'still'), templateStyle: STILL },
+      { text: words('film-styles', 'impasto-oil', 'still'), templateStyle: recordOf() },
       { text: '', templateStyle: null },
     ]);
   });
 
-  it('leaves the style unedited when Enter at its start puts an empty line above its words', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
-    const { editor } = await mount(fragment);
+  it('starts a plain paragraph before it at its start, the style as it was', async () => {
+    const { editor } = await mount(oilPrompt());
     caretAt(editor, span(editor, 1).from);
     press(editor, 'Enter');
     expect(paragraphs(editor)).toEqual([
       { text: 'Redraw.', templateStyle: null },
       { text: '', templateStyle: null },
-      { text: 'Thick oil paint.', templateStyle: STILL },
+      { text: OIL, templateStyle: OIL_RECORD },
     ]);
   });
 
-  it('keeps the style on both halves of a split in its middle, marked edited', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
+  it('does nothing in the middle of its words', async () => {
+    const fragment = oilPrompt();
     const { editor } = await mount(fragment);
-    caretAt(editor, span(editor, 1).from + 'Thick oil'.length);
+    const at = span(editor, 1).from + 'Thick oil'.length;
+    caretAt(editor, at);
     press(editor, 'Enter');
     expect(paragraphs(editor)).toEqual([
       { text: 'Redraw.', templateStyle: null },
-      { text: 'Thick oil', templateStyle: { ...STILL, edited: true } },
-      { text: ' paint.', templateStyle: { ...STILL, edited: true } },
+      { text: OIL, templateStyle: OIL_RECORD },
     ]);
-    // Both halves are one style paragraph, headed by one thumbnail (design 4.1, 4.2).
-    await waitFor(() => expect(thumbs()).toHaveLength(1));
-    expect(thumbs()[0]?.closest('p')?.textContent).toContain('Thick oil');
+    expect(stored(fragment)).toEqual(paragraphs(editor));
+    expect(editor.state.selection.from).toBe(at);
   });
 
-  it('drops the style when its paragraph is joined into the one before', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
+  it('does nothing with words selected in it, even up to its end', async () => {
+    const { editor } = await mount(oilPrompt());
+    const { from, to } = span(editor, 1);
+    for (const range of [{ from: from + 1, to: to - 1 }, { from: from + 'Thick '.length, to }]) {
+      act(() => {
+        editor.commands.setTextSelection(range);
+      });
+      press(editor, 'Enter');
+      expect(paragraphs(editor)).toEqual([
+        { text: 'Redraw.', templateStyle: null },
+        { text: OIL, templateStyle: OIL_RECORD },
+      ]);
+    }
+  });
+
+  it('picks from an open `@` list in the middle of its words: the reference goes in and the style stays one paragraph', async () => {
+    const { editor } = await mount(oilPrompt(), undefined, [NOTE]);
+    caretAt(editor, span(editor, 1).from + 'Thick oil'.length);
+    typeKeys(editor, ' @');
+    await screen.findByText('Note');
+    press(editor, 'Enter', 13);
+    await waitFor(() => expect(chipsIn(editor, 1)).toBe(1));
+    expect(paragraphs(editor).map((one) => one.templateStyle)).toEqual([null, OIL_RECORD]);
+    expect(screen.queryByText('Note')).toBeNull();
+    await waitFor(() => expect(markedEdited()).toBe(true));
+  });
+});
+
+describe('a style paragraph kept one paragraph', () => {
+  it.each([
+    ['start', 0],
+    ['middle', 'Thick oil'.length],
+    ['end', OIL.length],
+  ])('joins two lines pasted at its %s into it, with a space where the line broke', async (_where, offset) => {
+    const fragment = oilPrompt({ text: 'After.' });
     const { editor } = await mount(fragment);
+    caretAt(editor, span(editor, 1).from + offset);
+    act(() => {
+      editor.view.pasteText('Gold\nleaf');
+    });
+    const joined = `${OIL.slice(0, offset)}Gold leaf${OIL.slice(offset)}`;
+    expect(paragraphs(editor)).toEqual([
+      { text: 'Redraw.', templateStyle: null },
+      { text: joined, templateStyle: OIL_RECORD },
+      { text: 'After.', templateStyle: null },
+    ]);
+    expect(stored(fragment)).toEqual(paragraphs(editor));
+    await waitFor(() => expect(thumbs()).toHaveLength(1));
+  });
+
+  it('is taken back to the words before the paste by one undo', async () => {
+    const { editor } = await mount(oilPrompt());
+    caretAt(editor, span(editor, 1).from + 'Thick oil'.length);
+    act(() => {
+      editor.view.pasteText('Gold\nleaf');
+    });
+    act(() => {
+      editor.commands.undo();
+    });
+    expect(paragraphs(editor)).toEqual([
+      { text: 'Redraw.', templateStyle: null },
+      { text: OIL, templateStyle: OIL_RECORD },
+    ]);
+  });
+
+  it('leaves a copy of its record carried into another place as plain words', async () => {
+    const fragment = oilPrompt({ text: 'After.' });
+    const { editor } = await mount(fragment);
+    act(() => {
+      const { state } = editor.view;
+      const copy = state.schema.nodes.paragraph.create({ templateStyle: OIL_RECORD }, state.schema.text('oil'));
+      editor.view.dispatch(state.tr.insert(state.doc.content.size, copy));
+    });
+    expect(paragraphs(editor)).toEqual([
+      { text: 'Redraw.', templateStyle: null },
+      { text: OIL, templateStyle: OIL_RECORD },
+      { text: 'After.', templateStyle: null },
+      { text: 'oil', templateStyle: null },
+    ]);
+    expect(stored(fragment)).toEqual(paragraphs(editor));
+  });
+
+  it('leaves a machine edit and a canvas batch write as they come', async () => {
+    const fragment = oilPrompt();
+    const { editor } = await mount(fragment);
+    act(() => {
+      const { state } = editor.view;
+      const copy = state.schema.nodes.paragraph.create({ templateStyle: OIL_RECORD }, state.schema.text('Machine.'));
+      dispatchMachineEdit(editor.view, state.tr.insert(state.doc.content.size, copy));
+    });
+    act(() => {
+      (fragment.doc as Y.Doc).transact(() => {
+        const half = new Y.XmlElement('paragraph');
+        half.insert(0, [new Y.XmlText('Batch.')]);
+        half.setAttribute('templateStyle', OIL_RECORD as unknown as string);
+        fragment.insert(fragment.length, [half]);
+      }, CANVAS_UNDO);
+    });
+    await waitFor(() => expect(paragraphs(editor)).toHaveLength(4));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(paragraphs(editor).map((one) => one.templateStyle)).toEqual([null, OIL_RECORD, OIL_RECORD, OIL_RECORD]);
+  });
+
+  it('leaves a collaborator\'s change to it as it comes', async () => {
+    // An old page splits the style in its middle and keeps the record on both halves.
+    const fragment = oilPrompt();
+    const { editor } = await mount(fragment);
+    const peer = new Y.Doc();
+    Y.applyUpdate(peer, Y.encodeStateAsUpdate(fragment.doc as Y.Doc));
+    peer.on('update', (update: Uint8Array) => Y.applyUpdate(fragment.doc as Y.Doc, update, 'from-peer'));
+    act(() => {
+      const prompt = peer.getXmlFragment('prompt');
+      const half = new Y.XmlElement('paragraph');
+      half.insert(0, [new Y.XmlText(' paint.')]);
+      half.setAttribute('templateStyle', OIL_RECORD as unknown as string);
+      peer.transact(() => {
+        ((prompt.get(1) as Y.XmlElement).get(0) as Y.XmlText).delete('Thick oil'.length, ' paint.'.length);
+        prompt.insert(2, [half]);
+      });
+    });
+    await waitFor(() => expect(paragraphs(editor)).toHaveLength(3));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(paragraphs(editor)).toEqual([
+      { text: 'Redraw.', templateStyle: null },
+      { text: 'Thick oil', templateStyle: OIL_RECORD },
+      { text: ' paint.', templateStyle: OIL_RECORD },
+    ]);
+  });
+});
+
+describe('joining a style paragraph', () => {
+  it('takes back an empty line above it on Backspace at its start, the style as it was', async () => {
+    const { editor } = await mount(promptOf({ text: 'Redraw.' }, { text: '' }, { text: OIL, style: OIL_RECORD }));
+    await thumb();
+    caretAt(editor, span(editor, 2).from);
+    press(editor, 'Backspace');
+    expect(paragraphs(editor)).toEqual([
+      { text: 'Redraw.', templateStyle: null },
+      { text: OIL, templateStyle: OIL_RECORD },
+    ]);
+    await thumb();
+  });
+
+  it('drops the style when Backspace at its start joins it into words above', async () => {
+    const { editor } = await mount(oilPrompt());
     await thumb();
     caretAt(editor, span(editor, 1).from);
     press(editor, 'Backspace');
-    expect(paragraphs(editor)).toEqual([{ text: 'Redraw.Thick oil paint.', templateStyle: null }]);
+    expect(paragraphs(editor)).toEqual([{ text: `Redraw.${OIL}`, templateStyle: null }]);
     await waitFor(() => expect(thumbs()).toHaveLength(0));
   });
 
+  it('takes the next paragraph in on Delete at its end, as edited words of the style', async () => {
+    const { editor } = await mount(oilPrompt({ text: 'After.' }));
+    await thumb();
+    caretAt(editor, span(editor, 1).to);
+    press(editor, 'Delete');
+    expect(paragraphs(editor)).toEqual([
+      { text: 'Redraw.', templateStyle: null },
+      { text: `${OIL}After.`, templateStyle: OIL_RECORD },
+    ]);
+    await waitFor(() => expect(markedEdited()).toBe(true));
+  });
+});
+
+describe('emptying a style paragraph', () => {
   it('drops the style once all its words are deleted', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
-    const { editor } = await mount(fragment);
+    const { editor } = await mount(oilPrompt());
     await thumb();
     const { from, to } = span(editor, 1);
     act(() => {
@@ -364,6 +589,50 @@ describe('splitting and joining a style paragraph', () => {
       { text: '', templateStyle: null },
     ]);
     await waitFor(() => expect(thumbs()).toHaveLength(0));
+  });
+
+  it('drops the style when an input method empties it, once the composition ends, and one undo brings both back', async () => {
+    const fragment = oilPrompt();
+    const { editor } = await mount(fragment);
+    await thumb();
+    const view = editor.view as unknown as { input: { composing: boolean }; dom: HTMLElement };
+    view.input.composing = true;
+    act(() => {
+      const { from, to } = span(editor, 1);
+      editor.view.dispatch(editor.view.state.tr.delete(from, to));
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(paragraphs(editor)[1]).toEqual({ text: '', templateStyle: OIL_RECORD });
+    view.input.composing = false;
+    act(() => {
+      view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '' }));
+    });
+    await waitFor(() => expect(paragraphs(editor)[1]).toEqual({ text: '', templateStyle: null }));
+    expect(stored(fragment)[1]).toEqual({ text: '', templateStyle: null });
+    await waitFor(() => expect(thumbs()).toHaveLength(0));
+    act(() => {
+      editor.commands.undo();
+    });
+    expect(paragraphs(editor)[1]).toEqual({ text: OIL, templateStyle: OIL_RECORD });
+  });
+
+  it('leaves words typed after the input method emptied it plain', async () => {
+    const fragment = oilPrompt();
+    const { editor } = await mount(fragment);
+    const view = editor.view as unknown as { input: { composing: boolean }; dom: HTMLElement };
+    view.input.composing = true;
+    act(() => {
+      const { from, to } = span(editor, 1);
+      editor.view.dispatch(editor.view.state.tr.delete(from, to));
+    });
+    view.input.composing = false;
+    act(() => {
+      view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '' }));
+    });
+    await waitFor(() => expect(paragraphs(editor)[1]?.templateStyle).toBeNull());
+    caretAt(editor, span(editor, 1).from);
+    typeKeys(editor, 'Mine.');
+    expect(paragraphs(editor)[1]).toEqual({ text: 'Mine.', templateStyle: null });
   });
 });
 
@@ -381,117 +650,80 @@ describe('the clipboard and a style paragraph', () => {
     const { editor } = await mount(promptOf({ text: 'Redraw.' }));
     caretAt(editor, span(editor, 0).to);
     act(() => {
-      editor.view.pasteHTML(`<p templatestyle='${JSON.stringify(STILL)}' data-template-style='${JSON.stringify(STILL)}'>A</p><p templatestyle='${JSON.stringify(STILL)}'>Pasted words.</p>`);
+      editor.view.pasteHTML(`<p templatestyle='${JSON.stringify(OIL_RECORD)}' data-template-style='${JSON.stringify(OIL_RECORD)}'>A</p><p templatestyle='${JSON.stringify(OIL_RECORD)}'>Pasted words.</p>`);
     });
     expect(paragraphs(editor).map((one) => one.templateStyle)).toEqual([null, null]);
     expect(thumbs()).toHaveLength(0);
   });
 
-  it('marks the style edited when the user pastes into it', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
+  it('takes words pasted into it as words of the style, shown edited', async () => {
+    const fragment = oilPrompt();
     const { editor } = await mount(fragment);
     caretAt(editor, span(editor, 1).to);
     act(() => {
       editor.view.pasteText(' And gold.');
     });
-    expect(paragraphs(editor)[1]).toEqual({ text: 'Thick oil paint. And gold.', templateStyle: { ...STILL, edited: true } });
+    expect(paragraphs(editor)[1]).toEqual({ text: `${OIL} And gold.`, templateStyle: OIL_RECORD });
+    await waitFor(() => expect(markedEdited()).toBe(true));
   });
 });
 
-describe('what marks a style edited', () => {
-  it('is the user typing in it, not typing in another paragraph', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
+describe('the edited mark', () => {
+  it('shows once the user types in it, not in another paragraph, and goes once the words are back as written', async () => {
+    const fragment = oilPrompt();
     const { editor } = await mount(fragment);
+    await thumb();
     caretAt(editor, span(editor, 0).to);
     typeKeys(editor, ' Now.');
-    expect(paragraphs(editor)[1]).toEqual({ text: 'Thick oil paint.', templateStyle: STILL });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(markedEdited()).toBe(false);
     caretAt(editor, span(editor, 1).to);
     typeKeys(editor, '!');
-    expect(paragraphs(editor)[1]).toEqual({ text: 'Thick oil paint.!', templateStyle: { ...STILL, edited: true } });
-    expect(stored(fragment)[1]).toEqual({ text: 'Thick oil paint.!', templateStyle: { ...STILL, edited: true } });
+    await waitFor(() => expect(markedEdited()).toBe(true));
+    press(editor, 'Backspace');
+    await waitFor(() => expect(markedEdited()).toBe(false));
+    // The record keeps the words it was written with throughout.
+    expect(stored(fragment)[1]).toEqual({ text: OIL, templateStyle: OIL_RECORD });
   });
 
-  it('is never a machine edit', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
+  it('shows for a collaborator\'s words arriving, which leave the record as it was', async () => {
+    const fragment = oilPrompt();
     const { editor } = await mount(fragment);
-    const { to } = span(editor, 1);
-    act(() => {
-      dispatchMachineEdit(editor.view, editor.view.state.tr.insertText(' Machine.', to));
-    });
-    expect(paragraphs(editor)[1]).toEqual({ text: 'Thick oil paint. Machine.', templateStyle: STILL });
-  });
-
-  it('is never a canvas batch write into the prompt', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
-    const { editor } = await mount(fragment);
+    await thumb();
     act(() => {
       (fragment.doc as Y.Doc).transact(() => {
         ((fragment.get(1) as Y.XmlElement).get(0) as Y.XmlText).insert(0, 'Very ');
-      }, CANVAS_UNDO);
+      }, 'from-peer');
     });
-    await waitFor(() => expect(paragraphs(editor)[1]?.text).toBe('Very Thick oil paint.'));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-    expect(paragraphs(editor)[1]).toEqual({ text: 'Very Thick oil paint.', templateStyle: STILL });
-    expect(stored(fragment)[1]).toEqual({ text: 'Very Thick oil paint.', templateStyle: STILL });
+    await waitFor(() => expect(paragraphs(editor)[1]).toEqual({ text: `Very ${OIL}`, templateStyle: OIL_RECORD }));
+    await waitFor(() => expect(markedEdited()).toBe(true));
   });
 
-  it('waits while an input method composes, then marks it once the composition ends', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
-    const { editor } = await mount(fragment);
-    const view = editor.view as unknown as { input: { composing: boolean }; dom: HTMLElement };
+  it('follows a composition without drawing the thumbnail anew', async () => {
+    const { editor } = await mount(oilPrompt());
+    const drawn = await thumb();
+    const view = editor.view as unknown as { input: { composing: boolean } };
     caretAt(editor, span(editor, 1).to);
     view.input.composing = true;
     typeKeys(editor, '油');
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-    expect(paragraphs(editor)[1]).toEqual({ text: 'Thick oil paint.油', templateStyle: STILL });
+    await waitFor(() => expect(markedEdited()).toBe(true));
+    expect(thumbs()[0]).toBe(drawn);
     view.input.composing = false;
-    act(() => {
-      view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '油' }));
-    });
-    await waitFor(() => expect(paragraphs(editor)[1]).toEqual({ text: 'Thick oil paint.油', templateStyle: { ...STILL, edited: true } }));
   });
 
-  it('stays unedited when a composition is cancelled and the words are back as they were', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
-    const { editor } = await mount(fragment);
-    const view = editor.view as unknown as { input: { composing: boolean }; dom: HTMLElement };
-    caretAt(editor, span(editor, 1).to);
-    view.input.composing = true;
-    typeKeys(editor, 'n');
-    // The input method takes its preedit back out, as when the user cancels it.
+  it('does not show after the interface language changes', async () => {
+    await mount(styledPrompt());
+    await thumb();
     act(() => {
-      const end = span(editor, 1).to;
-      editor.view.dispatch(editor.state.tr.delete(end - 1, end));
+      setLocale('ja');
     });
-    view.input.composing = false;
-    act(() => {
-      view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '' }));
-    });
+    await waitFor(() => expect(vi.mocked(ensureTemplateStyleMessages)).toHaveBeenCalledWith('ja'));
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-    expect(paragraphs(editor)[1]).toEqual({ text: 'Thick oil paint.', templateStyle: STILL });
-  });
-
-  it('is taken back with the composed words by one undo, as typed words are', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
-    const { editor } = await mount(fragment);
-    const view = editor.view as unknown as { input: { composing: boolean }; dom: HTMLElement };
-    caretAt(editor, span(editor, 1).to);
-    view.input.composing = true;
-    typeKeys(editor, '油');
-    view.input.composing = false;
-    act(() => {
-      view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '油' }));
-    });
-    await waitFor(() => expect(paragraphs(editor)[1]).toEqual({ text: 'Thick oil paint.油', templateStyle: { ...STILL, edited: true } }));
-    act(() => {
-      editor.commands.undo();
-    });
-    expect(paragraphs(editor)[1]).toEqual({ text: 'Thick oil paint.', templateStyle: STILL });
+    expect(markedEdited()).toBe(false);
   });
 
   it('shows on hover as the name marked edited', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: { ...STILL, edited: true } });
-    await mount(fragment);
+    await mount(promptOf({ text: 'Redraw.' }, { text: `${OIL} Gold.`, style: OIL_RECORD }));
     await userEvent.setup().hover(await thumb());
     expect(await screen.findByRole('tooltip')).toHaveTextContent(t('canvas.template.styleEdited', { name: nameOf('film-styles', 'impasto-oil') }));
   });
@@ -515,32 +747,10 @@ describe('a style paragraph between two clients', () => {
     return peer;
   }
 
-  it('is not marked edited by a collaborator\'s words arriving', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
-    const { editor } = await mount(fragment);
-    const peer = peerOf(fragment.doc as Y.Doc);
-    act(() => {
-      ((peer.getXmlFragment('prompt').get(1) as Y.XmlElement).get(0) as Y.XmlText).insert(0, 'Very ');
-    });
-    await waitFor(() => expect(paragraphs(editor)[1]?.text).toBe('Very Thick oil paint.'));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-    expect(paragraphs(editor)[1]).toEqual({ text: 'Very Thick oil paint.', templateStyle: STILL });
-    expect(stored(peer.getXmlFragment('prompt'))[1]).toEqual({ text: 'Very Thick oil paint.', templateStyle: STILL });
-  });
-
-  it('carries the edited mark the user\'s typing set to the collaborator', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
-    const { editor } = await mount(fragment);
-    const peer = peerOf(fragment.doc as Y.Doc);
-    caretAt(editor, span(editor, 1).to);
-    typeKeys(editor, '!');
-    expect(stored(peer.getXmlFragment('prompt'))[1]).toEqual({ text: 'Thick oil paint.!', templateStyle: { ...STILL, edited: true } });
-  });
-
   // Unchanged by the design (y-tiptap's own behaviour, design 3.2 B): an
   // editor that does not know the attribute drops it on its next edit and keeps every word.
   it('keeps the words when an editor that does not know the attribute edits the prompt', async () => {
-    const fragment = promptOf({ text: 'Redraw.' }, { text: 'Thick oil paint.', style: STILL });
+    const fragment = oilPrompt();
     const { editor } = await mount(fragment);
     const peer = peerOf(fragment.doc as Y.Doc);
     const old = new Editor({
@@ -550,7 +760,7 @@ describe('a style paragraph between two clients', () => {
     act(() => {
       old.commands.insertContentAt(1, 'Then ');
     });
-    await waitFor(() => expect(paragraphs(editor).map((one) => one.text)).toEqual(['Then Redraw.', 'Thick oil paint.']));
+    await waitFor(() => expect(paragraphs(editor).map((one) => one.text)).toEqual(['Then Redraw.', OIL]));
     old.destroy();
   });
 });
@@ -673,7 +883,7 @@ describe('the style words the thumbnail reads', () => {
 
 // Unchanged by the design: the attribute and its thumbnail never reach what is sent.
 describe('words the panel puts in with no caret placed', () => {
-  it('land before the style paragraph, which stays unedited', async () => {
+  it('land before the style paragraph, which stays as it was', async () => {
     const handle = React.createRef<PromptEditorHandle>();
     const { editor } = await mount(styledPrompt(), handle);
     act(() => {
@@ -681,19 +891,19 @@ describe('words the panel puts in with no caret placed', () => {
     });
     expect(paragraphs(editor)).toEqual([
       { text: 'Redraw the subject. Slow push in.', templateStyle: null },
-      { text: words('film-styles', 'impasto-oil', 'still'), templateStyle: STILL },
+      { text: words('film-styles', 'impasto-oil', 'still'), templateStyle: recordOf() },
     ]);
   });
 
   it('start a paragraph of their own before a prompt holding only the style paragraph', async () => {
     const handle = React.createRef<PromptEditorHandle>();
-    const { editor } = await mount(promptOf({ text: words('film-styles', 'impasto-oil', 'still'), style: STILL }), handle);
+    const { editor } = await mount(promptOf({ text: words('film-styles', 'impasto-oil', 'still'), style: recordOf() }), handle);
     act(() => {
       handle.current?.insertText('Slow push in.');
     });
     expect(paragraphs(editor)).toEqual([
       { text: 'Slow push in.', templateStyle: null },
-      { text: words('film-styles', 'impasto-oil', 'still'), templateStyle: STILL },
+      { text: words('film-styles', 'impasto-oil', 'still'), templateStyle: recordOf() },
     ]);
   });
 
@@ -710,16 +920,16 @@ describe('words the panel puts in with no caret placed', () => {
       kinds.push(inner);
     });
     expect(kinds[0]).toContain(REFERENCE_MENTION_NODE);
-    expect(paragraphs(editor)[1]).toEqual({ text: words('film-styles', 'impasto-oil', 'still'), templateStyle: STILL });
+    expect(paragraphs(editor)[1]).toEqual({ text: words('film-styles', 'impasto-oil', 'still'), templateStyle: recordOf() });
   });
 
   it('while focusing a prompt holding only the style paragraph writes nothing', async () => {
     const handle = React.createRef<PromptEditorHandle>();
-    const { editor } = await mount(promptOf({ text: words('film-styles', 'impasto-oil', 'still'), style: STILL }), handle);
+    const { editor } = await mount(promptOf({ text: words('film-styles', 'impasto-oil', 'still'), style: recordOf() }), handle);
     act(() => {
       handle.current?.focus();
     });
-    expect(paragraphs(editor)).toEqual([{ text: words('film-styles', 'impasto-oil', 'still'), templateStyle: STILL }]);
+    expect(paragraphs(editor)).toEqual([{ text: words('film-styles', 'impasto-oil', 'still'), templateStyle: recordOf() }]);
   });
 
   it('and words typed after the panel focuses the prompt, land there too', async () => {
@@ -731,7 +941,7 @@ describe('words the panel puts in with no caret placed', () => {
     typeKeys(editor, ' Wide.');
     expect(paragraphs(editor)).toEqual([
       { text: 'Redraw the subject. Wide.', templateStyle: null },
-      { text: words('film-styles', 'impasto-oil', 'still'), templateStyle: STILL },
+      { text: words('film-styles', 'impasto-oil', 'still'), templateStyle: recordOf() },
     ]);
   });
 });

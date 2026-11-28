@@ -46,13 +46,12 @@ import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
 import { writeTemplateStyle } from '@web/spaces/canvas/generate/use-apply-template';
 
-/** A style attribute as the prompt editor stores it. */
+/** A style's identity; the attribute stores it with the words it was written with. */
 interface Identity {
   template: string;
   set: string;
   style: string;
   part: string;
-  edited: boolean;
 }
 
 /** One block of a prompt as these cases read it. */
@@ -64,9 +63,9 @@ interface Block {
 /** What an editor's own typing is tagged with: anything but the canvas undo origin. */
 const TYPING = 'prompt-editor-typing';
 
-const SHOT_OIL: Identity = { template: 'film-style-shot', set: 'film-styles', style: 'impasto-oil', part: 'shot', edited: false };
+const SHOT_OIL: Identity = { template: 'film-style-shot', set: 'film-styles', style: 'impasto-oil', part: 'shot' };
 const STILL_OIL: Identity = { ...SHOT_OIL, part: 'still' };
-const ACCENT: Identity = { template: 'impact-frame-hit', set: 'impact-accents', style: 'white-flash', part: 'accent', edited: false };
+const ACCENT: Identity = { template: 'impact-frame-hit', set: 'impact-accents', style: 'white-flash', part: 'accent' };
 
 /**
  * The words of one part of one style, in the current locale.
@@ -77,6 +76,15 @@ const ACCENT: Identity = { template: 'impact-frame-hit', set: 'impact-accents', 
  */
 function words(set: string, style: string, part: string): string {
   return t(templateStyleKey(set, style, part));
+}
+
+/**
+ * The attribute a change writes for a style: its identity and its words in the current locale.
+ * @param identity - The style's identity.
+ * @returns The attribute.
+ */
+function written(identity: Identity): Identity & { words: string } {
+  return { ...identity, words: words(identity.set, identity.style, identity.part) };
 }
 
 /**
@@ -110,7 +118,7 @@ function prompt(id: string, mode: string): Y.XmlFragment {
  * Writes blocks into a prompt as the user's typing does: outside the canvas undo stack.
  * @param id - The node.
  * @param mode - The mode.
- * @param blocks - Each paragraph's words and style attribute.
+ * @param blocks - Each paragraph's words and style; a styled one records its own words as written.
  */
 function fill(id: string, mode: string, blocks: ReadonlyArray<{ text: string; style?: Identity }>): void {
   const fragment = prompt(id, mode);
@@ -120,7 +128,7 @@ function fill(id: string, mode: string, blocks: ReadonlyArray<{ text: string; st
       blocks.map(({ text, style }) => {
         const paragraph = new Y.XmlElement('paragraph');
         if (text.length > 0) paragraph.insert(0, [new Y.XmlText(text)]);
-        if (style !== undefined) paragraph.setAttribute('templateStyle', style as unknown as string);
+        if (style !== undefined) paragraph.setAttribute('templateStyle', { ...style, words: text } as unknown as string);
         return paragraph;
       }),
     );
@@ -202,17 +210,17 @@ const WOODCUT_SHOT: Identity = { ...SHOT_OIL, style: 'expressionist-woodcut' };
 const WOODCUT_STILL: Identity = { ...STILL_OIL, style: 'expressionist-woodcut' };
 
 describe('changing a template style', () => {
-  it('rewrites every styled node of the instance in the mode its style sat in, in its own part, edited false', async () => {
+  it('rewrites every styled node of the instance in the mode its style sat in, in its own part, with the words it writes', async () => {
     seedShotInstance();
     await writeTemplateStyle('p', 's', 'result', 'film-style-shot', 'expressionist-woodcut');
     expect(blocks('result', 'i2v')).toEqual([
       { text: 'The still moves.', templateStyle: null },
-      { text: words('film-styles', 'expressionist-woodcut', 'shot'), templateStyle: WOODCUT_SHOT },
+      { text: words('film-styles', 'expressionist-woodcut', 'shot'), templateStyle: written(WOODCUT_SHOT) },
       { text: 'Then rain.', templateStyle: null },
     ]);
     expect(blocks('still', 'i2i')).toEqual([
       { text: 'Redraw the subject.', templateStyle: null },
-      { text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: WOODCUT_STILL },
+      { text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: written(WOODCUT_STILL) },
     ]);
   });
 
@@ -227,8 +235,8 @@ describe('changing a template style', () => {
   it('finds the whole instance from the still node too', async () => {
     seedShotInstance();
     await writeTemplateStyle('p', 's', 'still', 'film-style-shot', 'expressionist-woodcut');
-    expect(blocks('result', 'i2v')[1]).toEqual({ text: words('film-styles', 'expressionist-woodcut', 'shot'), templateStyle: WOODCUT_SHOT });
-    expect(blocks('still', 'i2i')[1]).toEqual({ text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: WOODCUT_STILL });
+    expect(blocks('result', 'i2v')[1]).toEqual({ text: words('film-styles', 'expressionist-woodcut', 'shot'), templateStyle: written(WOODCUT_SHOT) });
+    expect(blocks('still', 'i2i')[1]).toEqual({ text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: written(WOODCUT_STILL) });
   });
 
   it('changes only the clicked template\'s paragraphs on a node that holds two templates\' styles', async () => {
@@ -237,7 +245,7 @@ describe('changing a template style', () => {
     await writeTemplateStyle('p', 's', 'result', 'impact-frame-hit', 'black-flash');
     expect(blocks('result', 't2v')).toEqual([
       { text: 'Two fighters.', templateStyle: null },
-      { text: words('impact-accents', 'black-flash', 'accent'), templateStyle: { ...ACCENT, style: 'black-flash' } },
+      { text: words('impact-accents', 'black-flash', 'accent'), templateStyle: written({ ...ACCENT, style: 'black-flash' }) },
     ]);
     expect(blocks('result', 'i2v')).toEqual(before['result.i2v']);
     expect(blocks('still', 'i2i')).toEqual(before['still.i2i']);
@@ -245,12 +253,12 @@ describe('changing a template style', () => {
 
   it('replaces an edited style split over two paragraphs with one paragraph in the first one\'s place', async () => {
     seed('solo', 'image', { mode: 'i2i' });
-    const edited = { ...STILL_OIL, template: 'film-style-still', edited: true };
+    const edited = { ...STILL_OIL, template: 'film-style-still' };
     fill('solo', 'i2i', [{ text: 'Redraw.' }, { text: 'Thick oil', style: edited }, { text: 'paint, mine.', style: edited }, { text: 'After.' }]);
     await writeTemplateStyle('p', 's', 'solo', 'film-style-still', 'expressionist-woodcut');
     expect(blocks('solo', 'i2i')).toEqual([
       { text: 'Redraw.', templateStyle: null },
-      { text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: { ...WOODCUT_STILL, template: 'film-style-still' } },
+      { text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: written({ ...WOODCUT_STILL, template: 'film-style-still' }) },
       { text: 'After.', templateStyle: null },
     ]);
   });
@@ -261,7 +269,7 @@ describe('changing a template style', () => {
     fill('loose', 'i2i', [{ text: words('film-styles', 'impasto-oil', 'still'), style: STILL_OIL }]);
     const before = everyPrompt();
     await writeTemplateStyle('p', 's', 'loose', 'film-style-shot', 'expressionist-woodcut');
-    expect(blocks('loose', 'i2i')).toEqual([{ text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: WOODCUT_STILL }]);
+    expect(blocks('loose', 'i2i')).toEqual([{ text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: written(WOODCUT_STILL) }]);
     expect(everyPrompt()).toEqual(before);
   });
 
@@ -272,8 +280,8 @@ describe('changing a template style', () => {
     for (const from of ['result', 'still'] as const) {
       const style = from === 'result' ? 'expressionist-woodcut' : 'impasto-oil';
       expect(await writeTemplateStyle('p', 's', from, 'film-style-shot', style)).toBe(true);
-      expect(blocks('result', 'i2v')[1]).toEqual({ text: words('film-styles', style, 'shot'), templateStyle: { ...SHOT_OIL, style } });
-      expect(blocks('still', 'i2i')[1]).toEqual({ text: words('film-styles', style, 'still'), templateStyle: { ...STILL_OIL, style } });
+      expect(blocks('result', 'i2v')[1]).toEqual({ text: words('film-styles', style, 'shot'), templateStyle: written({ ...SHOT_OIL, style }) });
+      expect(blocks('still', 'i2i')[1]).toEqual({ text: words('film-styles', style, 'still'), templateStyle: written({ ...STILL_OIL, style }) });
     }
   });
 
@@ -288,8 +296,8 @@ describe('changing a template style', () => {
     fill('result', 'i2v', [{ text: 'The still moves.' }, { text: words('film-styles', 'impasto-oil', 'shot'), style: SHOT_OIL }]);
     fill('still', 'i2i', [{ text: 'Redraw the subject.' }, { text: words('film-styles', 'impasto-oil', 'still'), style: STILL_OIL }]);
     expect(await writeTemplateStyle('p', 's', 'still', 'film-style-shot', 'expressionist-woodcut')).toBe(true);
-    expect(blocks('result', 'i2v')[1]).toEqual({ text: words('film-styles', 'expressionist-woodcut', 'shot'), templateStyle: WOODCUT_SHOT });
-    expect(blocks('still', 'i2i')[1]).toEqual({ text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: WOODCUT_STILL });
+    expect(blocks('result', 'i2v')[1]).toEqual({ text: words('film-styles', 'expressionist-woodcut', 'shot'), templateStyle: written(WOODCUT_SHOT) });
+    expect(blocks('still', 'i2i')[1]).toEqual({ text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: written(WOODCUT_STILL) });
     expect(blocks('plain', 'i2v')).toEqual([{ text: 'Another use of the still.', templateStyle: null }]);
   });
 
@@ -388,12 +396,12 @@ describe('a style change seen by a collaborator', () => {
     Y.applyUpdate(local, Y.encodeStateAsUpdate(peer, Y.encodeStateVector(local)));
     const expected = [
       { text: 'Slowly, The still moves.', templateStyle: null },
-      { text: words('film-styles', 'expressionist-woodcut', 'shot'), templateStyle: WOODCUT_SHOT },
+      { text: words('film-styles', 'expressionist-woodcut', 'shot'), templateStyle: written(WOODCUT_SHOT) },
       { text: 'Then rain.', templateStyle: null },
     ];
     expect(blocksOf(peerPrompt(peer, 'result', 'i2v'))).toEqual(expected);
     expect(blocks('result', 'i2v')).toEqual(expected);
-    expect(blocksOf(peerPrompt(peer, 'still', 'i2i'))[1]).toEqual({ text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: WOODCUT_STILL });
+    expect(blocksOf(peerPrompt(peer, 'still', 'i2i'))[1]).toEqual({ text: words('film-styles', 'expressionist-woodcut', 'still'), templateStyle: written(WOODCUT_STILL) });
   });
 });
 

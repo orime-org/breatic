@@ -5,8 +5,9 @@
  * A style segment of a proposal or a template landing in the prompt
  * (inner#2196 design 4.3): its line becomes a paragraph carrying the
  * `templateStyle` attribute, the identity copied as domain filled it and
- * `edited` false; every other line stays a plain paragraph, and the leading
- * newline the segment's text carries makes no empty paragraph.
+ * `words` the line's own words; every other line stays a plain paragraph, and
+ * the leading newline the segment's text carries makes no empty paragraph
+ * and is not part of the words.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -45,18 +46,18 @@ function blocksOf(fragment: Y.XmlFragment): Array<{ name: string; text: string; 
 }
 
 describe('a style segment landing in the prompt', () => {
-  it('becomes the last paragraph, carrying the identity as given and edited false, with no empty paragraph before it', () => {
+  it('becomes the last paragraph, carrying the identity as given and its words, with no empty paragraph before it', () => {
     const fragment = new Y.Doc().getXmlFragment('prompt');
     writeProposalPrompt(fragment, [{ text: 'Redraw the subject as a dock at night.' }, styleSegment(OIL_STILL, '\nThick oil paint.')]);
     expect(blocksOf(fragment)).toEqual([
       { name: 'paragraph', text: 'Redraw the subject as a dock at night.', templateStyle: null },
-      { name: 'paragraph', text: 'Thick oil paint.', templateStyle: { ...OIL_STILL, edited: false } },
+      { name: 'paragraph', text: 'Thick oil paint.', templateStyle: { ...OIL_STILL, words: 'Thick oil paint.' } },
     ]);
   });
 
   it('gives no other line the attribute, even one with the same words written as plain text', () => {
     const fragment = new Y.Doc().getXmlFragment('prompt');
     writeProposalPrompt(fragment, [{ text: 'Thick oil paint.\nA dock.' }, styleSegment(OIL_STILL, '\nThick oil paint.')]);
-    expect(blocksOf(fragment).map((block) => block.templateStyle)).toEqual([null, null, { ...OIL_STILL, edited: false }]);
+    expect(blocksOf(fragment).map((block) => block.templateStyle)).toEqual([null, null, { ...OIL_STILL, words: 'Thick oil paint.' }]);
   });
 });

@@ -3,9 +3,10 @@
 
 /**
  * The record a prompt paragraph keeps of its template style (inner#2196
- * design 4.1): the attribute's name, how a stored value is read, and which
- * part of a style each template node takes. web writes and reads it, collab
- * writes it on load, so all of it lives here once.
+ * design 4.1, 4.2): the attribute's name, how a stored value is read, the
+ * words it was written with, whether the paragraph's words still are them,
+ * and which part of a style each template node takes. web writes and reads
+ * it, collab writes it on load, so all of it lives here once.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -18,13 +19,14 @@ interface Record_ {
   set: string;
   style: string;
   part: string;
-  edited: boolean;
+  words: string;
 }
 
 const api = shared as unknown as {
   TEMPLATE_STYLE_ATTR: string;
   readTemplateStyle: (value: unknown) => Record_ | null;
-  setTemplateStyle: (element: { setAttribute: (name: string, value: unknown) => void }, identity: Omit<Record_, 'edited'>) => void;
+  setTemplateStyle: (element: { setAttribute: (name: string, value: unknown) => void }, identity: Omit<Record_, 'words'>, words: string) => void;
+  templateStyleEdited: (record: Record_, text: string | null) => boolean;
   templateStylePart: (template: (typeof GENERATION_TEMPLATES)[number], key: string) => { set: { id: string }; part: string } | undefined;
 };
 
@@ -39,7 +41,7 @@ function template(id: string): (typeof GENERATION_TEMPLATES)[number] {
   return found;
 }
 
-const STILL: Record_ = { template: 'film-style-shot', set: 'film-styles', style: 'impasto-oil', part: 'still', edited: false };
+const STILL: Record_ = { template: 'film-style-shot', set: 'film-styles', style: 'impasto-oil', part: 'still', words: 'Thick oil paint.' };
 
 describe('the template style record', () => {
   it('lives in the paragraph attribute templateStyle', () => {
@@ -48,24 +50,47 @@ describe('the template style record', () => {
 
   it('reads a well-formed record as it is', () => {
     expect(api.readTemplateStyle(STILL)).toEqual(STILL);
-    expect(api.readTemplateStyle({ ...STILL, edited: true })).toEqual({ ...STILL, edited: true });
+  });
+
+  it('keeps no edited mark: a stored one is not read back', () => {
+    expect(api.readTemplateStyle({ ...STILL, edited: true })).toEqual(STILL);
   });
 
   it('reads a value naming no style a template node takes as no record', () => {
     expect(api.readTemplateStyle(null)).toBeNull();
     expect(api.readTemplateStyle('templateStyle')).toBeNull();
-    expect(api.readTemplateStyle({ ...STILL, edited: 'no' })).toBeNull();
+    const { words: _words, ...noWords } = STILL;
+    expect(api.readTemplateStyle(noWords)).toBeNull();
+    expect(api.readTemplateStyle({ ...noWords, edited: false })).toBeNull();
+    expect(api.readTemplateStyle({ ...STILL, words: 3 })).toBeNull();
     expect(api.readTemplateStyle({ ...STILL, template: 'no-such-template' })).toBeNull();
     expect(api.readTemplateStyle({ ...STILL, set: 'impact-accents' })).toBeNull();
     expect(api.readTemplateStyle({ ...STILL, style: 'no-such-style' })).toBeNull();
     expect(api.readTemplateStyle({ ...STILL, part: 'sound' })).toBeNull();
   });
 
-  it('is written unedited from an identity', () => {
-    const { edited: _edited, ...identity } = STILL;
+  it('is written from an identity with the words written for it', () => {
+    const { words, ...identity } = STILL;
     const written = new Map<string, unknown>();
-    api.setTemplateStyle({ setAttribute: (name, value) => written.set(name, value) }, identity);
+    api.setTemplateStyle({ setAttribute: (name, value) => written.set(name, value) }, identity, words);
     expect([...written]).toEqual([['templateStyle', STILL]]);
+  });
+});
+
+describe('templateStyleEdited', () => {
+  it('is false while the paragraph holds exactly the words it was written with', () => {
+    expect(api.templateStyleEdited(STILL, 'Thick oil paint.')).toBe(false);
+  });
+
+  it('is true once the words differ in any way', () => {
+    expect(api.templateStyleEdited(STILL, 'Thick oil paint.!')).toBe(true);
+    expect(api.templateStyleEdited(STILL, 'Thick oil')).toBe(true);
+    expect(api.templateStyleEdited(STILL, ' Thick oil paint.')).toBe(true);
+    expect(api.templateStyleEdited(STILL, '')).toBe(true);
+  });
+
+  it('is true for a paragraph holding more than words, such as a reference', () => {
+    expect(api.templateStyleEdited(STILL, null)).toBe(true);
   });
 });
 

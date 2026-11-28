@@ -7,7 +7,8 @@
  * a page that drops the record, gets it back: in each mode's prompt holding no
  * paragraph with a `templateStyle` attribute, the first paragraph from the end
  * whose words are one style's part word for word, in any of the five
- * languages, gets `{ template, set, style, part, edited: false }`. A mode that
+ * languages, gets `{ template, set, style, part, words }`, `words` being that
+ * paragraph's own words. A mode that
  * already holds one is left alone. Judged on content at every load, under a
  * per-document lock that is never released and lapses on its own, the way the
  * retired-model conversion runs (`retired-model-conversion.ts`).
@@ -183,7 +184,9 @@ function upgrade(doc: Y.Doc): Promise<number> {
 }
 
 const STILL = words("en", "film-styles", "impasto-oil", "still");
-const STILL_ID = { template: "film-style-still", set: "film-styles", style: "impasto-oil", part: "still", edited: false };
+const STILL_IDENTITY = { template: "film-style-still", set: "film-styles", style: "impasto-oil", part: "still" };
+/** The record the upgrade writes on the English still words: the identity and those words. */
+const STILL_RECORD = { ...STILL_IDENTITY, words: STILL };
 
 describe("upgradeTemplateStylesOnLoad", () => {
   it("gives the style paragraph of a prompt its attribute, leaving every other block and every word as it was", async () => {
@@ -194,14 +197,14 @@ describe("upgradeTemplateStylesOnLoad", () => {
     expect(blocksOf(doc, "a", "i2i")).toEqual([
       { text: "Add a picture first.", style: null },
       { text: "Redraw the cat on a harbour.", style: null },
-      { text: STILL, style: STILL_ID },
+      { text: STILL, style: STILL_RECORD },
     ]);
   });
 
   it("finds the style paragraph with the user's words written after it", async () => {
     const doc = canvasDoc({ a: { type: "image", prompts: { i2i: [{ text: "Redraw the cat." }, { text: STILL }, { text: "Make the sky green." }] } } });
     expect(await upgrade(doc)).toBe(1);
-    expect(blocksOf(doc, "a", "i2i").map((block) => block.style)).toEqual([null, STILL_ID, null]);
+    expect(blocksOf(doc, "a", "i2i").map((block) => block.style)).toEqual([null, STILL_RECORD, null]);
   });
 
   it("gives the attribute to the first matching paragraph from the end only", async () => {
@@ -211,7 +214,7 @@ describe("upgradeTemplateStylesOnLoad", () => {
     expect(blocksOf(doc, "a", "i2i").map((block) => block.style)).toEqual([
       null,
       null,
-      { template: "film-style-still", set: "film-styles", style: "gothic-charcoal", part: "still", edited: false },
+      { template: "film-style-still", set: "film-styles", style: "gothic-charcoal", part: "still", words: other },
     ]);
   });
 
@@ -229,8 +232,8 @@ describe("upgradeTemplateStylesOnLoad", () => {
       },
     });
     expect(await upgrade(doc)).toBe(2);
-    expect(blocksOf(doc, "v", "i2v").at(-1)).toEqual({ text: shot, style: { template: "film-style-shot", set: "film-styles", style: "silent-film-bw", part: "shot", edited: false } });
-    expect(blocksOf(doc, "v", "t2v").at(-1)).toEqual({ text: accent, style: { template: "impact-frame-hit", set: "impact-accents", style: "white-flash", part: "accent", edited: false } });
+    expect(blocksOf(doc, "v", "i2v").at(-1)).toEqual({ text: shot, style: { template: "film-style-shot", set: "film-styles", style: "silent-film-bw", part: "shot", words: shot } });
+    expect(blocksOf(doc, "v", "t2v").at(-1)).toEqual({ text: accent, style: { template: "impact-frame-hit", set: "impact-accents", style: "white-flash", part: "accent", words: accent } });
     expect(blocksOf(doc, "v", "multi_shot")).toEqual([{ text: "Nothing styled here.", style: null }]);
   });
 
@@ -240,8 +243,8 @@ describe("upgradeTemplateStylesOnLoad", () => {
       lone: { type: "image", prompts: { i2i: [{ text: "Redraw it." }, { text: STILL }] } },
     });
     expect(await upgrade(doc)).toBe(2);
-    expect(blocksOf(doc, "still", "i2i").at(-1)?.style).toEqual({ ...STILL_ID, template: "film-style-shot" });
-    expect(blocksOf(doc, "lone", "i2i").at(-1)?.style).toEqual(STILL_ID);
+    expect(blocksOf(doc, "still", "i2i").at(-1)?.style).toEqual({ ...STILL_RECORD, template: "film-style-shot" });
+    expect(blocksOf(doc, "lone", "i2i").at(-1)?.style).toEqual(STILL_RECORD);
   });
 
   it("reads style words on a node another template marks as the anchor's they are, which a template applied there leaves marked", async () => {
@@ -249,19 +252,19 @@ describe("upgradeTemplateStylesOnLoad", () => {
       scene: { type: "image", templateNode: { template: "anime-scene", key: "scene" }, prompts: { i2i: [{ text: "Redraw it." }, { text: STILL }] } },
     });
     expect(await upgrade(doc)).toBe(1);
-    expect(blocksOf(doc, "scene", "i2i").at(-1)?.style).toEqual(STILL_ID);
+    expect(blocksOf(doc, "scene", "i2i").at(-1)?.style).toEqual(STILL_RECORD);
   });
 
   it("upgrades a mode whose only attribute names no style a template node takes, as the editor reads it", async () => {
     const doc = canvasDoc({
-      a: { type: "image", prompts: { i2i: [{ text: "Redraw it.", attrs: { [ATTR]: { ...STILL_ID, style: "no-such-style" } } }, { text: STILL }] } },
+      a: { type: "image", prompts: { i2i: [{ text: "Redraw it.", attrs: { [ATTR]: { ...STILL_RECORD, style: "no-such-style" } } }, { text: STILL }] } },
     });
     expect(await upgrade(doc)).toBe(1);
-    expect(blocksOf(doc, "a", "i2i").at(-1)?.style).toEqual(STILL_ID);
+    expect(blocksOf(doc, "a", "i2i").at(-1)?.style).toEqual(STILL_RECORD);
   });
 
-  it("leaves a mode's prompt alone once it holds an attributed paragraph, even one marked edited", async () => {
-    const edited = { ...STILL_ID, edited: true };
+  it("leaves a mode's prompt alone once it holds an attributed paragraph, even one typed over", async () => {
+    const edited = STILL_RECORD;
     const doc = canvasDoc({
       a: { type: "image", prompts: { i2i: [{ text: `${STILL} Brighter.`, attrs: { [ATTR]: edited } }, { text: STILL }] } },
     });
@@ -319,7 +322,7 @@ describe("upgradeTemplateStylesOnLoad", () => {
       readStored: async () => Y.encodeStateAsUpdate(stored),
     });
     expect(converted).toBe(0);
-    expect(blocksOf(doc, "a", "i2i")).toEqual([{ text: STILL, style: STILL_ID }]);
+    expect(blocksOf(doc, "a", "i2i")).toEqual([{ text: STILL, style: STILL_RECORD }]);
   });
 
   it("skips a load inside the lock period and upgrades on a load after it, the lock never released", async () => {
@@ -344,7 +347,7 @@ describe("upgradeTemplateStylesOnLoad", () => {
     expect(blocksOf(doc, "a", "i2i").at(-1)?.style).toBeNull();
     now += 2;
     expect(await load()).toBe(1);
-    expect(blocksOf(doc, "a", "i2i").at(-1)?.style).toEqual(STILL_ID);
+    expect(blocksOf(doc, "a", "i2i").at(-1)?.style).toEqual(STILL_RECORD);
   });
 
   it("skips a node whose data or prompts are not maps, and a mode whose prompt is not a fragment", async () => {
@@ -384,7 +387,7 @@ describe("the upgrade between two collaborators", () => {
     Y.applyUpdate(server, Y.encodeStateAsUpdate(peer, before));
     const expected = [
       { text: "Redraw the cat. at dusk", style: null },
-      { text: STILL, style: STILL_ID },
+      { text: STILL, style: STILL_RECORD },
     ];
     expect(blocksOf(server, "a", "i2i")).toEqual(expected);
     expect(blocksOf(peer, "a", "i2i")).toEqual(expected);
@@ -417,7 +420,7 @@ describe("the upgrade's invariants", () => {
                 prompts: Object.fromEntries(
                   Object.entries(byMode).map(([mode, blocks]) => [
                     mode,
-                    blocks.map((one) => (one.marked ? { text: one.text, attrs: { [ATTR]: { ...STILL_ID, edited: true } } } : { text: one.text })),
+                    blocks.map((one) => (one.marked ? { text: one.text, attrs: { [ATTR]: { ...STILL_IDENTITY, words: one.text } } } : { text: one.text })),
                   ]),
                 ),
               },
