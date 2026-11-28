@@ -287,6 +287,32 @@ describe("tracked mask quote and hold on the payer's key (§12.4 账号自己的
   });
 });
 
+// A run freezes its model route at admission (`miniToolRunRoute(keys)`); a tracking analysis freezes its tracker's the same
+// way, so its SAM3 calls never follow a configuration changed after the user pressed.
+describe("the tracker's route is frozen at admission (§12.4)", () => {
+  /**
+   * The route an accepted analysis froze.
+   * @param id - The analysis.
+   * @returns Its frozen route, if any.
+   */
+  const frozenRoute = async (id: string): Promise<unknown> => {
+    const [row] = await pg<{ params: { analysis: { route?: unknown } } }[]>`SELECT params FROM tasks WHERE id=${id}`;
+    return row!.params.analysis.route;
+  };
+
+  it("TQ13 freezes the measured upstream on our keys and the payer's chosen upstream on the payer's key", async () => {
+    const plain = await seed();
+    const ours = tracked(plain, { start: 0, end: 5 }, 500);
+    await accepted(plain, ours);
+    expect(await frozenRoute(ours.analysisRunId)).toEqual({ mode: "upstream", upstream: core.getMiniToolsConfig().model_upstream });
+    const f = await seed();
+    await payerKey(f);
+    const own = tracked(f, { start: 0, end: 5 }, 500);
+    await accepted(f, own);
+    expect(await frozenRoute(own.analysisRunId)).toEqual({ mode: "upstream", upstream: "wavespeed" });
+  });
+});
+
 describe("the host task row names the tool that asked for the analysis (§12.3)", () => {
   it("TQ11 a tracked mask analysis's host row is labelled video.erase", async () => {
     const f = await seed();

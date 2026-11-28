@@ -26,7 +26,7 @@ import * as shared from "@breatic/shared";
 import * as miniTools from "@breatic/shared/mini-tools";
 import { fingerprintMiniToolAnalysisInput, miniToolAnalysisRecordSchema, projectMiniToolAnalysisInput } from "@breatic/shared/mini-tools";
 import { createProvider } from "@breatic/provider";
-import { MIN_TASK_CREDIT_COST, estimateTaskCredits, initProvider, miniToolFrozenAnalysisSchema, readProviderConfig } from "@breatic/domain";
+import { MIN_TASK_CREDIT_COST, estimateModelCredits, estimateTaskCredits, initProvider, miniToolFrozenAnalysisSchema, readProviderConfig } from "@breatic/domain";
 import { seedDesignatedLot, seedStudioFixture, type StudioFixture } from "./studio-credit-fixtures.js";
 import { presentedSource, type PresentedSource } from "./presentation-fixtures.js";
 
@@ -65,10 +65,11 @@ const tokens: string[] = [];
 
 /**
  * Configure a real paid admission with BYOK on.
+ * @param multiplier - The deployment's credit multiplier.
  * @throws {Error} On invalid deployment configuration.
  */
-function configure(): void {
-  core.initCore({ ...process.env, PAYMENT_ENABLED: "true", CREDIT_MULTIPLIER: "1", STRIPE_SECRET_KEY: "sk_test_unused_erase",
+function configure(multiplier = "1"): void {
+  core.initCore({ ...process.env, PAYMENT_ENABLED: "true", CREDIT_MULTIPLIER: multiplier, STRIPE_SECRET_KEY: "sk_test_unused_erase",
     STRIPE_WEBHOOK_SECRET: "whsec_unused_erase", UPLOAD_BASE_URL: "https://assets.example.test",
     BYOK_ENABLED: "true", PROVIDER_KEY_SECRET_ID: "t1", PROVIDER_KEY_SECRETS: JSON.stringify({ t1: SECRET.toString("hex") }) });
 }
@@ -491,5 +492,55 @@ describe("erase and expand quote and hold (§12.4)", () => {
     await payerKey(f, [SAM3]);
     const quote = await quoted(f);
     expect(quote).toEqual({ credits: ours.credits, ownKey: false });
+  });
+});
+
+// A model call is priced at its own estimate, as remove-background and tracking price theirs; only the run as a whole has
+// the task minimum, which its container credits already carry (`containerCredits`).
+describe("erase and expand model calls have no per-call minimum", () => {
+  const WIDER: Frame = { x: -0.25, y: 0, width: 1.5, height: 1 };
+  const WAVESPEED = { mode: "upstream", upstream: "wavespeed" } as const;
+
+  /**
+   * One model call's estimate on the frozen route, unrounded as admission adds it.
+   * @param model - The model.
+   * @param seconds - The call's video seconds.
+   * @param params - Its parameters.
+   * @returns The credits.
+   */
+  const callCredits = async (model: string, seconds: number, params: Record<string, unknown> = {}): Promise<number> =>
+    (await estimateModelCredits(model, { params, durations: { video: [seconds] }, sources: ["video"] }, WAVESPEED))!.credits;
+
+  it("QK07 an erase whose Bria call costs under the minimum adds exactly its estimate to the quote", async () => {
+    // A small multiplier puts every call far under the minimum.
+    configure("0.01");
+    const ours = await quoted(await seedErase({ start: 1, end: 4 }));
+    const f = await seedErase({ start: 1, end: 4 });
+    await payerKey(f, [BRIA]);
+    const own = await quoted(f);
+    const bria = await callCredits(BRIA, 3);
+    expect(bria).toBeLessThan(MIN_TASK_CREDIT_COST);
+    expect(ours.credits - own.credits).toBeCloseTo(bria, 6);
+    expect(own.credits).toBeGreaterThanOrEqual(MIN_TASK_CREDIT_COST);
+  });
+
+  it("QK08 an expand over two windows adds the two windows' estimates, neither raised to the minimum", async () => {
+    configure("0.01");
+    Reflect.set(settings.executions, "video.expand", { ...executions()["video.expand"] as Record<string, unknown>,
+      model: { name: VACE, max_window_seconds: 3, overlap_seconds: 0.625, model_fps: 16 } });
+    const plan = await accept(await seedExpand(WIDER));
+    const windows = plan.windows as { duration: number }[];
+    expect(windows).toHaveLength(2);
+    const f = await seedExpand(WIDER);
+    await payerKey(f, [VACE]);
+    const own = await quoted(f);
+    let vace = 0;
+    for (const window of windows) {
+      const credits = await callCredits(VACE, window.duration, { duration: window.duration });
+      expect(credits).toBeLessThan(MIN_TASK_CREDIT_COST);
+      vace += credits;
+    }
+    expect(plan.credits - own.credits).toBeCloseTo(vace, 6);
+    expect(own.credits).toBeGreaterThanOrEqual(MIN_TASK_CREDIT_COST);
   });
 });
