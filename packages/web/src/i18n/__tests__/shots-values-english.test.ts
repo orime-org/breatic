@@ -3,7 +3,7 @@
 
 /**
  * The video panel's Shots choices are value names (what was picked), which stay
- * English in every locale (packages/web/AGENTS.md, generation-panel text); the
+ * English in every locale (packages/web/AGENTS.md#product-terms-are-never-translated); the
  * hints under them say what a choice does and are translated.
  */
 
