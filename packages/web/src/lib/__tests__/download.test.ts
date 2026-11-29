@@ -8,8 +8,8 @@
  * what keeps a page that downloads several files from accumulating anchors.
  */
 
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { downloadAsset } from '@web/lib/download';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { downloadAsset, saveBlob } from '@web/lib/download';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -110,5 +110,49 @@ describe('starting a download', () => {
     downloadAsset('https://assets.example.com/a.png');
 
     expect(document.querySelectorAll('a')).toHaveLength(before);
+  });
+});
+
+// inner#2226: bytes made in the page, handed over as a file. The object URL
+// lives on after the click, since WebKit starts the download after `click()`
+// returns and an address already revoked saves nothing.
+describe('saveBlob', () => {
+  const created = 'blob:https://app.example/1';
+  const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+  const revoke = vi.fn();
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    URL.createObjectURL = (): string => created;
+    URL.revokeObjectURL = revoke;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    URL.createObjectURL = original.create;
+    URL.revokeObjectURL = original.revoke;
+    revoke.mockReset();
+  });
+
+  it('clicks a link to the bytes under the file name and leaves no link behind', () => {
+    const seen: Array<{ download: string; href: string }> = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      seen.push({ download: this.download, href: this.href });
+    });
+
+    saveBlob(new Blob(['zip']), 'Scene.zip');
+
+    expect(seen).toEqual([{ download: 'Scene.zip', href: created }]);
+    expect(document.querySelectorAll('a[download]')).toHaveLength(0);
+  });
+
+  it('keeps the address alive past the click and lets it go later', () => {
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+    saveBlob(new Blob(['zip']), 'Scene.zip');
+
+    expect(revoke).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(revoke).toHaveBeenCalledWith(created);
   });
 });

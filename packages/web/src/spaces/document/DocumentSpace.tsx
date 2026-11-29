@@ -25,6 +25,7 @@ import { useDocumentSchemaIntercept } from '@web/spaces/document/use-document-sc
 import { clearDocument } from '@web/spaces/document/document-select-all-guard';
 import { DocumentEditor } from '@web/spaces/document/DocumentEditor';
 import { DocumentProjectProvider } from '@web/spaces/document/document-project-context';
+import { useDocumentCanvasInsertPickup } from '@web/spaces/document/use-document-canvas-insert-pickup';
 import { useDocumentProposalPickup } from '@web/spaces/document/use-document-proposal-pickup';
 import { useEndSettingLandingsWhen } from '@web/stores/document-setting-landings';
 import { useDocumentEditor } from '@web/spaces/document/use-document-editor';
@@ -168,6 +169,8 @@ export function DocumentSpace({
   // there is an editor and the connection has said whether it may write.
   const landed = useDocumentProposalPickup(spaceId, shown, writeAccess, intercepted || unavailable, name);
   useEndSettingLandingsWhen(spaceId, intercepted || unavailable);
+  // Canvas selections inserted into this document land the same way (inner#2226).
+  useDocumentCanvasInsertPickup(spaceId, shown, writeAccess, intercepted || unavailable);
 
   // The guarded whole-document delete: the extension asks instead of deleting
   // (see document-select-all-guard.ts), and this mount answers with the dialog.

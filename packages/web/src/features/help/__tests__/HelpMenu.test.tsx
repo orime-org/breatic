@@ -5,6 +5,8 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { act } from '@testing-library/react';
+import { setLocale } from '@breatic/shared';
 import { HelpMenu } from '@web/features/help/HelpMenu';
 import { OFFICIAL_HOME_URL, SUPPORT_EMAIL, TUTORIALS_URL } from '@web/lib/official-home';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
@@ -15,7 +17,7 @@ describe('HelpMenu', () => {
     expect(SUPPORT_EMAIL).toBe('support@breatic.ai');
   });
 
-  it('renders a Help trigger that opens the two help entries', async () => {
+  it('renders a Help trigger that opens the help entries', async () => {
     const user = userEvent.setup();
     render(<HelpMenu />);
     const trigger = screen.getByTestId('help-menu-trigger');
@@ -33,6 +35,27 @@ describe('HelpMenu', () => {
     expect(manual).toHaveAttribute('href', TUTORIALS_URL);
     expect(manual).toHaveAttribute('target', '_blank');
     expect(manual.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('opens the official changelog in a separate tab', async () => {
+    const user = userEvent.setup();
+    render(<HelpMenu />);
+    await user.click(screen.getByTestId('help-menu-trigger'));
+    const link = await screen.findByRole('menuitem', { name: 'Changelog' });
+    expect(link).toHaveAttribute('href', `${OFFICIAL_HOME_URL}changelog/`);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('keeps an open Help menu aligned with language changes', async () => {
+    const user = userEvent.setup();
+    render(<HelpMenu />);
+    await user.click(screen.getByTestId('help-menu-trigger'));
+    for (const [locale, label] of [['zh-CN', '更新记录'], ['zh-TW', '更新記錄'], ['ja', '更新履歴'], ['ko', '업데이트 내역'], ['en', 'Changelog']]) {
+      act(() => setLocale(locale!));
+      const prefix = locale === 'en' ? '' : `${locale}/`;
+      expect(screen.getByRole('menuitem', { name: label! })).toHaveAttribute('href', `${OFFICIAL_HOME_URL}${prefix}changelog/`);
+    }
   });
 
   it('writes to the support mailbox and shows its address', async () => {

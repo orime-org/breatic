@@ -74,7 +74,7 @@ export async function documentNodes(c: Canvas, page: Page = c.page): Promise<Doc
       };
       return canvas.readCanvasGraph(pid, sid).nodes.map((n) => {
         const data = n.data ?? {};
-        const pick = Object.fromEntries(['state', 'taskCounts', 'errorMessage', 'duration', 'width', 'height', 'coverUrl', 'focusImages']
+        const pick = Object.fromEntries(['state', 'taskCounts', 'errorMessage', 'duration', 'width', 'height', 'coverUrl']
           .filter((key) => key in data).map((key) => [key, data[key]]));
         return { id: n.id, type: n.type, content: typeof data.content === 'string' ? data.content : '', data: pick };
       });
@@ -187,7 +187,8 @@ export async function seek(c: Canvas, file: string, fraction: number): Promise<n
 }
 
 /**
- * Open a tool from a node's Tools submenu.
+ * Open a tool from a node's Tools submenu. An erase panel opened before the source's presentation is ready shows only
+ * why it waits (`video-tool-waiting`, frames-split §7.12), with no title yet.
  * @param c - The canvas.
  * @param file - The source.
  * @param tool - The tool id.
@@ -200,7 +201,7 @@ export async function openToolMenu(c: Canvas, file: string, tool: string, page: 
   await page.getByTestId('node-menu-tools').hover();
   await page.getByTestId(`node-menu-tool-${tool}`).click();
   await expect(page.getByRole('menu')).toHaveCount(0, { timeout: 5_000 });
-  await expect(page.getByTestId('mini-tool-panel-title')).toBeVisible();
+  await expect(page.getByTestId('mini-tool-panel-title').or(page.getByTestId('video-tool-waiting'))).toBeVisible();
 }
 
 /**
@@ -213,6 +214,8 @@ export async function openToolMenu(c: Canvas, file: string, tool: string, page: 
  */
 export async function openTool(c: Canvas, file: string, tool: string, page: Page = c.page): Promise<void> {
   await openToolMenu(c, file, tool, page);
+  await expect(page.getByTestId('video-tool-waiting')).toHaveCount(0, { timeout: 5 * 60_000 });
+  await expect(page.getByTestId('mini-tool-panel-title')).toBeVisible();
   await expect(page.getByTestId('mini-tool-panel').getByText('Preparing video…')).toHaveCount(0, { timeout: 5 * 60_000 });
 }
 

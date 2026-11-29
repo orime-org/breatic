@@ -23,6 +23,7 @@ import type * as Shared from "@breatic/shared";
 
 import { renderProductGuide } from "@domain/agent/tools/product-guide.js";
 import { NOT_QUOTED, REASONS } from "./product-guide-coverage.js";
+import { initGuideProvider } from "./guide-provider.js";
 
 /** Every message id the guide asked `t` for while rendering. */
 const rendered = new Set<string>();
@@ -172,6 +173,7 @@ function screenMessages(): Set<string> {
 
 let guide = "";
 beforeAll(() => {
+  initGuideProvider();
   loadLocales();
   rendered.clear();
   guide = runWithLocale("en", renderProductGuide);

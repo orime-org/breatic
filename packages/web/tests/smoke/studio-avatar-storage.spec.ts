@@ -5,9 +5,10 @@
  * Studio avatar upload E2E (#294) — the avatar is an ordinary asset.
  *
  * The picture goes the way every asset goes: a studio-scoped ticket, the
- * ingest Worker, a ledger row. `PUT /studio/:slug/avatar` then points the
- * studio at that row. Nothing below a real browser proves the bytes really
- * reach the bucket and come back under the public base.
+ * ingest Worker, a ledger row. The ticket carries what the upload is for, and
+ * registration points the studio at that row (inner#2072). Nothing below a
+ * real browser proves the bytes really reach the bucket and come back under
+ * the public base.
  *
  * What it pins: a picked PNG survives the crop dialog, is uploaded with a
  * ticket that names the studio rather than a project, and comes back as a URL
@@ -20,18 +21,57 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { expect, type Page } from 'playwright/test';
+import { expect, type Page, type Response } from 'playwright/test';
 import { test } from '../helpers/slot';
 
-import { hueOf, storedPicture, uniquePicture } from '../helpers/upload';
+import { anyColour, hueOf, solidPng, storedPicture, uniquePhoto } from '../helpers/upload';
 
-/** A 64x64 red PNG — square, so the crop dialog opens on a valid selection. */
-const SQUARE_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAT0lEQVR42u3QMQEAAAgDoC251a3g' +
-    'LwQgOTmzUqlUKpVKpVKpVCqVSqVSqVQqlUqlUqlUKpVKpVKpVCqVSqVSqVQqlUqlUqlUKpVKpVLp' +
-    'W1o9WQABEUvpvgAAAABJRU5ErkJggg==',
-  'base64',
-);
+/**
+ * The avatar a studio points at, read from the server.
+ * @param page - Any page on the signed-in session.
+ * @param slug - The studio's slug.
+ * @returns The avatar URL, or null when it has none.
+ */
+async function avatarOf(page: Page, slug: string): Promise<string | null> {
+  const res = await page.request.get(`/api/v1/studio/${slug}`);
+  expect(res.status()).toBe(200);
+  return ((await res.json()) as { data: { avatarUrl: string | null } }).data.avatarUrl;
+}
+
+/**
+ * Wait for the upload's `complete`, then for the backend to point the studio
+ * at a new avatar, which registration does after `complete` answers.
+ * @param page - The page.
+ * @param slug - The studio's slug.
+ * @param before - The avatar before the upload.
+ * @param completed - The pending `complete` response.
+ * @returns The avatar URL the studio points at afterwards.
+ */
+async function landedAvatar(
+  page: Page,
+  slug: string,
+  before: string | null,
+  completed: Promise<Response>,
+): Promise<string> {
+  const answer = await completed;
+  expect(answer.ok(), await answer.text()).toBe(true);
+  await expect.poll(() => avatarOf(page, slug), { timeout: 60_000 }).not.toBe(before);
+  const avatarUrl = await avatarOf(page, slug);
+  expect(avatarUrl).toMatch(/^https?:\/\//);
+  return avatarUrl!;
+}
+
+/**
+ * The upload's `complete` request, which hands the bytes to our server to finish.
+ * @param page - The page.
+ * @returns Its response, once it comes.
+ */
+function completeOf(page: Page): Promise<Response> {
+  return page.waitForResponse(
+    (r) => /\/assets\/uploads\/[^/]+\/complete$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST',
+    { timeout: 60_000 },
+  );
+}
 
 test('an avatar reaches storage and comes back as a fetchable URL @needs-storage', async ({
   page,
@@ -53,25 +93,26 @@ test('an avatar reaches storage and comes back as a fetchable URL @needs-storage
   const openUpload = page.getByTestId('avatar-upload-open');
   await expect(openUpload).toBeVisible({ timeout: 15_000 });
 
+  // The crop re-encodes the pixels, so only a colour of this run's own keeps
+  // the upload from being a dedup of an earlier run's; square, so the crop
+  // dialog opens on a valid selection.
   await page.getByTestId('avatar-file-input').setInputFiles({
     name: 'avatar.png',
     mimeType: 'image/png',
-    buffer: SQUARE_PNG,
+    buffer: solidPng(64, 64, anyColour()),
   });
 
   await expect(page.getByTestId('image-crop-dialog')).toBeVisible({
     timeout: 10_000,
   });
 
-  // The response carries the URL the studio now points at, copied off the
-  // ledger row the upload landed on.
-  const [ticket, response] = await Promise.all([
+  // The studio is pointed at the URL copied off the ledger row the upload
+  // landed on, once that upload registers.
+  const before = await avatarOf(page, personal!.slug);
+  const completed = completeOf(page);
+  const [ticket] = await Promise.all([
     page.waitForRequest(
       (r) => r.url().includes('/assets/upload-ticket') && r.method() === 'POST',
-    ),
-    page.waitForResponse(
-      (r) => r.url().includes('/avatar') && r.request().method() === 'PUT',
-      { timeout: 60_000 },
     ),
     page.getByTestId('image-crop-confirm').click(),
   ]);
@@ -81,10 +122,7 @@ test('an avatar reaches storage and comes back as a fetchable URL @needs-storage
   expect(sent.project_id).toBeUndefined();
   expect(sent.purpose).toBe('studio_avatar');
 
-  expect(response.status(), await response.text()).toBe(200);
-  const body = (await response.json()) as { data: { avatarUrl: string } };
-  const avatarUrl = body.data.avatarUrl;
-  expect(avatarUrl).toMatch(/^https?:\/\//);
+  const avatarUrl = await landedAvatar(page, personal!.slug, before, completed);
 
   // The dialog closes on a finished upload, which is the app's own signal that
   // the round trip succeeded rather than left an error on screen.
@@ -113,20 +151,17 @@ async function uploadAvatar(page: Page, file: { name: string; mimeType: string; 
   await expect(page.getByTestId('avatar-upload-open')).toBeVisible({ timeout: 15_000 });
   await page.getByTestId('avatar-file-input').setInputFiles(file);
   await expect(page.getByTestId('image-crop-dialog')).toBeVisible({ timeout: 10_000 });
-  const [response] = await Promise.all([
-    page.waitForResponse((r) => r.url().includes('/avatar') && r.request().method() === 'PUT', { timeout: 60_000 }),
-    page.getByTestId('image-crop-confirm').click(),
-  ]);
-  expect(response.status(), await response.text()).toBe(200);
-  return ((await response.json()) as { data: { avatarUrl: string } }).data.avatarUrl;
+  const before = await avatarOf(page, personal!.slug);
+  const completed = completeOf(page);
+  await page.getByTestId('image-crop-confirm').click();
+  return landedAvatar(page, personal!.slug, before, completed);
 }
 
 // A4 (inner#1367): a phone photo picked as an avatar is stored upright. Shown
 // at its EXIF orientation the sample is red above blue; the square crop keeps
 // both.
 test('an avatar cut from a phone photo is stored upright @needs-storage', async ({ page }) => {
-  const photo = uniquePicture(readFileSync(join(__dirname, '../fixtures/exif6-red-top.jpg')));
-  const url = await uploadAvatar(page, { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: photo });
+  const url = await uploadAvatar(page, { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: await uniquePhoto(page) });
   const stored = await storedPicture(page, url);
   expect(stored.orientation).toBe(1);
   expect([hueOf(stored.top), hueOf(stored.bottom)]).toEqual(['red', 'blue']);

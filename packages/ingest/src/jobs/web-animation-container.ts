@@ -14,17 +14,18 @@
 import { Container } from "@cloudflare/containers";
 import type { OutboundHandlerContext, StopParams } from "@cloudflare/containers";
 import type { AccountKeyRefusal, MessagesCallEnd, MessagesPlan } from "@breatic/provider/messages";
-import {
-  WEB_ANIMATION_MANIFEST_MAX_BYTES,
-  type WebAnimationJobReport,
-  type WebAnimationJobRequest,
-} from "@breatic/shared/space-content";
+import { WEB_ANIMATION_MANIFEST_MAX_BYTES } from "@breatic/shared/space-content";
+import type { CompletionWaiter } from "@breatic/shared";
+import type { WebAnimationJobReport, WebAnimationJobRequest } from "@breatic/shared/web-animation-job";
 
+import { callbackStubWithId } from "@ingest/durable-stub.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { askedKey } from "@ingest/object-url.js";
 import { MEDIA_OBJECT_HOST, mediaObjectUrl } from "@ingest/media-object-route.js";
 import { JOB_REPORT_HOST } from "@ingest/jobs/mini-tool-container.js";
 import { HeldKeys } from "@ingest/jobs/web-animation-held-keys.js";
+import type { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
+import { ANNOUNCE_RETRY_SECONDS, announceChange, retryAnnouncement, type AnnounceStorage } from "@ingest/completions/source-announcer.js";
 import { MODEL_HOST, relayModelCall } from "@ingest/jobs/web-animation-model-relay.js";
 import {
   WEB_ANIMATION_PORT,
@@ -50,6 +51,8 @@ import { hashStoredObject, writeStreamedObject } from "@ingest/stored-object.js"
  */
 export interface WebAnimationEnv {
   BUCKET: R2Bucket;
+  /** Where a job's completion messages go (inner#2072). */
+  COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
   WEB_ANIMATION?: DurableObjectNamespace<WebAnimationContainer>;
   /** PKCS#8 PEM that opens the keys our worker seals with each submit (a Worker secret). */
   KEY_UNSEAL_PRIVATE_KEY?: string;
@@ -147,6 +150,50 @@ export async function readWebAnimationPackage(request: Request, bucket: R2Bucket
   const object = await bucket.get(key);
   if (object === null) return new Response("No such object", { status: 404 });
   return new Response(object.body, { status: 200 });
+}
+
+/** What a job's completion message is made of, whichever container class runs it. */
+interface AnnouncedJob {
+  request: { waiter: CompletionWaiter; jobId: string; retentionMs?: number };
+  state: string;
+  failureReason: string | null;
+}
+
+/**
+ * Tell a web-animation job's waiter that the job changed (inner#2072 design 4.5, 4.8): a change that does not end it (a new
+ * phase, a stop under way, an export's whole percent) as `progress`, an end under its state. The task reads the job's
+ * report when it wakes. Shared by the creation and the render container classes.
+ * @param storage - The job object's storage.
+ * @param env - The bindings.
+ * @param source - The job object's id.
+ * @param job - The job's request and where it stands now.
+ * @returns True when written or given up; false when the object must schedule `retryAnnounce`.
+ * @throws {never} Never; a failed write is kept due.
+ */
+export function announceWebAnimationJob(
+  storage: AnnounceStorage,
+  env: Pick<WebAnimationEnv, "COMPLETIONS">,
+  source: string,
+  job: AnnouncedJob,
+): Promise<boolean> {
+  const { request, state, failureReason } = job;
+  const status = state === "done" || state === "failed" || state === "cancelled" || state === "expired" ? state : "progress";
+  return announceChange(
+    storage,
+    env,
+    { source, scope: "" },
+    {
+      body: {
+        kind: "web_animation",
+        waiter: request.waiter,
+        objectId: request.jobId,
+        source,
+        status,
+        ...(state === "failed" && failureReason !== null && { reason: failureReason }),
+      },
+      ...(request.retentionMs !== undefined && { retentionMs: request.retentionMs }),
+    },
+  );
 }
 
 /** One web-animation job and its container. */
@@ -442,7 +489,28 @@ export class WebAnimationContainer extends Container<WebAnimationEnv> {
         noteFailure("ingest_web_animation_destroy_failed", { containerId: this.ctx.id.toString() }, err);
       });
     }
+    if (next.effects.includes("announce") && next.record !== null) await this.announce(next.record);
     return next;
+  }
+
+  /**
+   * Try a completion message whose write failed again.
+   * @returns Nothing.
+   */
+  async retryAnnounce(): Promise<void> {
+    const settled = await retryAnnouncement(this.ctx.storage, this.env, { source: this.ctx.id.toString(), scope: "" });
+    if (!settled) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
+  }
+
+  /**
+   * Tell the job's waiter that it changed; a write that fails is tried again on a schedule.
+   * @param record - The job after the change.
+   * @returns Nothing.
+   */
+  private async announce(record: WebAnimationJobRecord): Promise<void> {
+    if (record.request === null) return;
+    const written = await announceWebAnimationJob(this.ctx.storage, this.env, this.ctx.id.toString(), { ...record, request: record.request });
+    if (!written) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
   }
 
   /**
@@ -464,7 +532,7 @@ export class WebAnimationContainer extends Container<WebAnimationEnv> {
 function jobObject(env: WebAnimationEnv, ctx: OutboundHandlerContext<unknown>): DurableObjectStub<WebAnimationContainer> {
   const namespace = env.WEB_ANIMATION;
   if (namespace === undefined) throw new Error("WEB_ANIMATION is not bound");
-  return namespace.get(namespace.idFromString(ctx.containerId));
+  return callbackStubWithId(namespace, ctx.containerId);
 }
 
 /**

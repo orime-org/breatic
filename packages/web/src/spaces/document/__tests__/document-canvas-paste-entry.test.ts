@@ -8,7 +8,7 @@
  */
 
 import { tableBlock } from './table-fixtures';
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi, type Mock } from 'vitest';
 import type * as Y from 'yjs';
 import { TextSelection } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
@@ -23,8 +23,8 @@ afterEach(unmountAll);
 
 /** What the body hands an upload to. */
 interface Sink {
-  start: ReturnType<typeof vi.fn>;
-  notPasted: ReturnType<typeof vi.fn>;
+  start: Mock;
+  notPasted: Mock;
 }
 
 /**

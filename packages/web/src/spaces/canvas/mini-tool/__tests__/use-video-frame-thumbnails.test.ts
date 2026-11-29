@@ -131,3 +131,37 @@ describe('S4 frame preview cards use the panel presentation clock', () => {
     expect(sources).toEqual([native.canonicalURL, 'https://assets.example.test/new.mp4']);
   });
 });
+
+// Chrome can call the frame callback for a sought frame while `seeking` is still true and fire `seeked` just after
+// (measured: the callback at +17 ms with seeking true, `seeked` at +19 ms); a paused video then presents no more frames, so
+// the capture is taken on that `seeked`, the last frame its seek reported being the one sought.
+describe('a sought frame reported before its seeked event', () => {
+  it('T05 draws every requested frame when the second seek reports its frame while still seeking', async () => {
+    const seeking = new WeakSet<HTMLMediaElement>();
+    vi.spyOn(HTMLMediaElement.prototype, 'seeking', 'get').mockImplementation(function (this: HTMLMediaElement) { return seeking.has(this); });
+    let seek = 0;
+    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get() { return times.get(this as HTMLMediaElement) ?? 0; }, set(value: number) {
+      const video = this as HTMLVideoElement;
+      seek += 1;
+      seeks.push(value); times.set(video, value); seeking.add(video);
+      video.dispatchEvent(new Event('seeking'));
+      const presented = Math.floor(value * FPS) / FPS;
+      const settle = (): void => { seeking.delete(video); video.dispatchEvent(new Event('seeked')); };
+      if (seek === 2) {
+        // The frame callback first, while seeking; then seeked, after which the paused video presents nothing more.
+        queueMicrotask(() => { presentFrame(video, presented); setTimeout(settle, 0); });
+      } else {
+        queueMicrotask(() => { settle(); presentFrame(video, presented); });
+      }
+    } });
+    const draw = vi.fn();
+    const controller = new AbortController();
+    let finished = false;
+    const run = thumbnails.presentGridFrames(native, selected, controller.signal, draw).then(() => { finished = true; }, () => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    controller.abort();
+    await run;
+    expect(draw.mock.calls.map((call) => call[0])).toEqual([7, 0]);
+    expect(finished).toBe(true);
+  });
+});

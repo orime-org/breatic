@@ -34,7 +34,10 @@ export interface ReportedCosts {
   ofBody: (body: unknown) => { id?: unknown; cost?: number };
   /** Whether an id is one this upstream's costs are looked up by. */
   isGeneration: (id: unknown) => id is string;
-  /** Asks the upstream what one generation cost; until the last attempt an unanswered lookup stays pending. */
+  /**
+   * Asks the upstream what one generation cost: pending until the last attempt while the upstream answers that it has
+   * not recorded the cost yet; a failed query or an answer it cannot read is missing at once.
+   */
   lookup: (decl: UpstreamDecl, key: string, generationId: string, lookup: CostLookup, lastAttempt: boolean) => Promise<Cost>;
 }
 
@@ -95,6 +98,8 @@ export interface Vendor {
   inBandStatus?: (error: unknown) => number | undefined;
   /** Its answers report what they cost; without it a call is priced from `llm.yaml`'s direct prices. */
   costs?: ReportedCosts;
+  /** A gateway's name for the backend it handed a call to, read from the finish's provider metadata. */
+  backend?: (metadata: unknown) => string | undefined;
   /** The price a cheapest call ranks it by; without it the direct price in effect. */
   listedPrice?: (llm: LlmConfig, modelId: string, at: number) => LlmPrice | undefined;
   /** What it is told about where to send a call (its own routing options), or nothing. */

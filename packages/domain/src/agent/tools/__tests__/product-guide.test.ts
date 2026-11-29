@@ -15,12 +15,13 @@ import { resolve } from "node:path";
 
 import { describe, it, expect, beforeAll } from "vitest";
 import { getAgentConfig, getMiniToolsConfig, loadLocales, runWithLocale } from "@breatic/core";
-import { CHAT_MESSAGE_MAX_CHARS, GENERATION_TEMPLATES, TEMPLATE_GOALS, canConnect, canGenerate, t, templateGoalsFor } from "@breatic/shared";
+import { CHAT_MESSAGE_MAX_CHARS, GENERATION_TEMPLATES, TEMPLATE_GOALS, TIMELINE_MAX_GAIN, canConnect, canGenerate, t, templateGoalsFor } from "@breatic/shared";
 import { MINI_TOOLS } from "@breatic/shared/mini-tools";
 
 import { CANVAS_TOOLS, TOOL_MAP } from "@domain/agent/tools/index.js";
 import { GET_PRODUCT_GUIDE } from "@domain/agent/tools/tool-names.js";
 import { CREATABLE, documentPasteRules, productGuide, renderProductGuide } from "@domain/agent/tools/product-guide.js";
+import { initGuideProvider } from "./guide-provider.js";
 
 /**
  * One section of the guide, as the model reads it.
@@ -86,11 +87,12 @@ const TABLE_ROWS = "export const TABLE_MENU_ROWS";
 const source = readFileSync(resolve(import.meta.dirname, "..", "product-guide.ts"), "utf8");
 
 /** A `t("…")` call the guide makes: the id, and the sample values it fills in, if any. */
-type MessageCall = [id: string, values: Record<string, number> | undefined];
+type MessageCall = [id: string, values: Record<string, number | string> | undefined];
 
 /**
  * Every `t("…")` call the guide spells out, with the sample values a call
- * such as `t("chat.sources.count", { count: 3 })` fills its message with.
+ * such as `t("chat.sources.count", { count: 3 })` fills its message with, or the
+ * case a select message picks, such as `t("timeline.video", { kind: "text" })`.
  * @returns The calls, in source order.
  */
 function messageCalls(): MessageCall[] {
@@ -100,7 +102,7 @@ function messageCalls(): MessageCall[] {
     m[1] ?? "",
     m[2] === undefined
       ? undefined
-      : (JSON.parse(m[2].replace(/: ([a-z]\w*)/g, (_, name: string) => `: ${String(locals[name])}`).replace(/(\w+):/g, '"$1":')) as Record<string, number>),
+      : (JSON.parse(m[2].replace(/: ([a-z]\w*)/g, (_, name: string) => `: ${String(locals[name])}`).replace(/(\w+):/g, '"$1":')) as Record<string, number | string>),
   ]);
 }
 
@@ -113,6 +115,7 @@ function messageIds(): string[] {
 }
 
 beforeAll(() => {
+  initGuideProvider();
   loadLocales();
 });
 
@@ -169,7 +172,6 @@ describe("what the guide says", () => {
       "## Inside the generation panel",
       "## Source slots",
       "## Connections",
-      "## Focus crops",
       "## Mentions",
       "## Groups and undo",
       "## Proposal cards",
@@ -210,19 +212,10 @@ describe("what the guide says", () => {
     expect(mentions).toMatch(/choose from the list/i);
   });
 
-  it("says the @ list also holds focus crops, less what the mode cannot take", () => {
-    // The list is the pool the panel builds: edges in, this node's focus
-    // crops, filtered by what the current mode and model accept.
-    const mentions = section("Mentions");
-    expect(mentions).toMatch(/focus crops/i);
-    expect(mentions).toMatch(/current mode and model cannot take/i);
-  });
-
-  it("says how to take a focus crop, and that it needs no connection", () => {
-    const focus = section("Focus crops");
-    expect(focus).toContain(`"${t("canvas.generatePanel.focus")}"`);
-    expect(focus).toContain(`"${t("canvas.generatePanel.focusConfirm")}"`);
-    expect(focus).toMatch(/needs no connection/i);
+  it("says the @ list leaves out what the mode cannot take", () => {
+    // The list is the pool the panel builds: edges in, filtered by what the
+    // current mode and model accept.
+    expect(section("Mentions")).toMatch(/current mode and model cannot take/i);
   });
 
   it("describes the generate button by its look, since it has no words", () => {
@@ -396,7 +389,7 @@ describe("what the guide says", () => {
   });
 
   it("gives the picture panel one source slot, the style area holding up to three pictures (inner#826)", () => {
-    expect(section("Inside the generation panel")).toMatch(/- Picture panel: tools "Reference" and "Focus"\. A model that takes style images adds/);
+    expect(section("Inside the generation panel")).toMatch(/- Picture panel: tool "Reference"\. A model that takes style images adds/);
     expect(section("Source slots")).toMatch(/The picture panel's only one is its style area, which holds up to three pictures/);
   });
 
@@ -422,7 +415,6 @@ describe("what the guide says", () => {
     for (const id of [
       "canvas.generatePanel.audioSettings",
       "canvas.generatePanel.videoParams",
-      "canvas.generatePanel.focusCropTag",
       "spaces.document.commands.bold",
       "spaces.document.commands.italic",
       "spaces.document.commands.strike",
@@ -565,7 +557,7 @@ describe("what the guide says", () => {
   });
 
   it("says the X on a connected node's chip deletes the connection", () => {
-    expect(webSource("spaces/canvas/generate/remove-reference-row.ts")).toContain("removeEdge(projectId, spaceId, item.refId)");
+    expect(webSource("spaces/canvas/generate/GeneratePanelContainer.tsx")).toContain("removeEdge(projectId, spaceId, item.refId)");
     expect(section("Inside the generation panel")).toMatch(/On a connected node's chip the X deletes that connection from the canvas/);
   });
 
@@ -914,8 +906,9 @@ describe("the guide's source", () => {
     const calls = (source.match(/\bt\([^)]*\)/g) ?? []).filter((call) => !registry.includes(call));
     expect(calls.length).toBeGreaterThan(0);
     // A sample number, or a number read from the deployment's config into a
-    // local of the guide, may fill a message that carries one; nothing else goes in.
-    for (const call of calls) expect(call).toMatch(/^t\("[\w.-]+"(?:, \{(?: ?\w+: (?:\d+|[a-z]\w*),?)+ ?\})?\)$/);
+    // local of the guide, may fill a message that carries one, and a select
+    // message may be given the case it shows; nothing else goes in.
+    for (const call of calls) expect(call).toMatch(/^t\("[\w.-]+"(?:, \{(?: ?\w+: (?:\d+|[a-z]\w*|"[a-z]+"),?)+ ?\})?\)$/);
   });
 
   it("names the join's clip cap the deployment serves (round 2)", () => {
@@ -929,14 +922,43 @@ describe("the guide's source", () => {
 });
 
 describe("what the guide says about each surface", () => {
-  it("names a missing video among the Timeline conflict reasons (inner#1708 M3)", () => {
-    expect(t("timeline.conflictReason.missing_source")).toBe("Its video is missing");
-    expect(section("Timeline spaces")).toContain(`"${t("timeline.conflictReason.missing_source")}"`);
+  it("names the Timeline toolbar's icon buttons in the order the toolbar shows them (inner#1709)", () => {
+    const source = webSource("spaces/timeline/TimelineSpace.tsx");
+    // The entries in toolbar order: the buttons name themselves; the zoom slider is named by `zoomLabel`.
+    const start = source.indexOf("const toolbarEntries");
+    const entries = source.slice(start, source.indexOf("}, [t, readOnly", start));
+    const zoomKey = /zoomLabel = t\('([\w.]+)'\)/.exec(entries)?.[1];
+    const listed = entries.slice(entries.indexOf("return ["));
+    const keys = [...listed.matchAll(/label: t\('([\w.]+)'\)|<TooltipContent>\{zoomLabel\}/g)].map((match) => (match[1] ?? zoomKey) as string);
+    expect(keys).toEqual([
+      "timeline.addMedia", "timeline.webAnimation.add", "timeline.edit.addText", "timeline.edit.undo", "timeline.edit.redo",
+      "timeline.edit.split", "timeline.edit.duplicate", "timeline.edit.delete", "timeline.edit.magnet", "timeline.edit.snap",
+      "timeline.edit.linkage", "timeline.edit.zoom",
+    ]);
+    const toolbar = section("Timeline spaces").split("The toolbar below the play bar")[1] ?? "";
+    const at = keys.map((key) => toolbar.indexOf(`"${t(key)}"`));
+    expect(at.every((index) => index >= 0), keys.join()).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
+  it("says any track holds any kind and what a picture, a text and a sound add (inner#1709)", () => {
+    const timeline = section("Timeline spaces");
+    expect(timeline).toContain("Any track holds any kind of clip");
+    expect(timeline).not.toMatch(/visual track/);
+    for (const key of ["timeline.edit.addText", "timeline.text.body", "timeline.text.size", "timeline.audio.gain", "timeline.audio.mute", "timeline.upload.processing"]) {
+      expect(t(key), key).not.toBe(key);
+      expect(timeline, key).toContain(`"${t(key)}"`);
+    }
+    expect(timeline).toContain(`a slider from 0% to ${String(Math.floor(TIMELINE_MAX_GAIN * 100))}%`);
+  });
+
+  it("fills every select message it quotes, leaving no raw message in the text", () => {
+    expect(renderProductGuide()).not.toMatch(/\{\w+, (?:select|plural)/);
   });
 
   it("says how the Timeline adds a top track, cancels a drag and snaps (inner#1708 G1)", () => {
     const timeline = section("Timeline spaces");
-    expect(timeline).toMatch(/Alt\+Up on the top visual track adds a new visual track/);
+    expect(timeline).toMatch(/Alt\+Up on the top track adds a new track/);
     expect(timeline).toMatch(/Esc cancels a drag without changing anything/);
     expect(timeline).toMatch(/other clip edges, the playhead and frame 0/);
   });
@@ -1013,7 +1035,6 @@ describe("what the guide says about each surface", () => {
     const undo = section("Groups and undo");
     expect(undo).toMatch(/after pressing a button in this chat, click empty canvas first/);
     expect(undo).toMatch(/It does not take back what a generation or an upload put in a node/);
-    expect(undo).toMatch(/a focus crop \(press the X on its chip\)/);
     expect(undo).toMatch(/Closing the space's tab clears its undo steps/);
   });
 
@@ -1243,12 +1264,22 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
     expect(motion).toContain(q("spaces.webAnimation.addAnnotation"));
   });
 
-  it("has the Timeline add web animations from the Project's results and send making them to Motion", () => {
+  it("has the Timeline add web animations from the Project's results, with no way to make one while the web offers no Motion (inner#2246)", () => {
+    expect(webSource("spaces/motion-offered.ts")).toContain("return false;");
     const timeline = section("Timeline spaces");
     expect(timeline).toContain(q("timeline.webAnimation.add"));
-    expect(timeline).toContain(q("timeline.webAnimation.goMake"));
+    expect(timeline).not.toContain(q("timeline.webAnimation.goMake"));
     expect(timeline).not.toContain(q("timeline.webAnimation.dialog.execute"));
     expect(timeline).not.toContain(q("spaces.webAnimation.executions"));
+  });
+
+  it("lists four Space type cards with no Motion while the web offers no Motion, as the picker shows them (inner#2246)", () => {
+    expect(webSource("spaces/motion-offered.ts")).toContain("return false;");
+    expect(webSource("spaces/SpaceKindPicker.tsx")).toContain("return card.type !== 'web_animation' || isMotionOffered();");
+    const spaces = section("Spaces");
+    expect(spaces).toContain("The four cards show");
+    expect(spaces).not.toContain(q("spaces.kind.webAnimationSub"));
+    expect(spaces).not.toMatch(new RegExp(`or ${q("spaces.kind.webAnimation")} card`));
   });
 
   it("names every Space type whose content the chat chip cannot read, as the chip decides it", () => {
@@ -1256,9 +1287,10 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
     expect(renderProductGuide()).toContain("A Timeline's, a Motion Space's or a 3D Space's content cannot be read");
   });
 
-  it("offers a Viewer Open in Motion only where the Timeline shows it: when the Project has a Motion Space", () => {
-    expect(webSource("spaces/timeline/TimelineSpace.tsx")).toContain("const canOpenInMotion = !readOnly || hasMotionSpace;");
-    expect(section("Timeline spaces")).toContain(`and see ${q("timeline.webAnimation.openInMotion")} only when the Project already has a Motion Space`);
+  it("offers Open in Motion only where the Timeline shows it: when the Project has a Motion Space (inner#2246)", () => {
+    expect(webSource("spaces/motion-offered.ts")).toContain("return false;");
+    expect(webSource("spaces/timeline/TimelineSpace.tsx")).toContain("const canOpenInMotion = hasMotionSpace || (!readOnly && isMotionOffered());");
+    expect(section("Timeline spaces")).toContain(`offers ${q("timeline.webAnimation.openInMotion")} when the Project has a Motion Space`);
   });
 
   it("names the canvas menu item that opens a video's source animation", () => {

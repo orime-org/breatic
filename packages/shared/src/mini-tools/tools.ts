@@ -441,6 +441,51 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     sourceMany: false,
   },
   {
+    id: "video.expand",
+    source: "video",
+    run: { kind: "planned" },
+    labelKey: key("video.expand", "label"),
+    guide: "expands the full video around its fixed source geometry",
+    icon: "Expand",
+    params: [],
+    slots: [],
+    outputs: [{ modality: "video", namePrefix: "EXPAND" }],
+    sourceParam: "video",
+    sourceMany: false,
+    expand: { imageParam: "video", maskParam: "mask" },
+    // Execution design §10.5: an empty prompt sends this, as image expand does.
+    prompt: {
+      placeholderKey: "canvas.miniTool.videoUI.expandPrompt",
+      defaultText: "Extend the video naturally past its edges, matching its content, style, lighting and motion.",
+    },
+  },
+  {
+    id: "video.erase",
+    source: "video",
+    run: { kind: "planned" },
+    labelKey: key("video.erase", "label"),
+    guide: "tracks a selected region and erases it across the chosen video range",
+    icon: "Eraser",
+    params: [],
+    slots: [],
+    outputs: [{ modality: "video", namePrefix: "ERASE" }],
+    sourceParam: "video",
+    sourceMany: false,
+  },
+  {
+    id: "video.remove-bg",
+    source: "video",
+    run: { kind: "planned" },
+    labelKey: key("video.remove-bg", "label"),
+    guide: "removes the background while retaining transparent original media",
+    icon: "ImageMinus",
+    params: [],
+    slots: [],
+    outputs: [{ modality: "video", namePrefix: "MATTE" }],
+    sourceParam: "video",
+    sourceMany: false,
+  },
+  {
     id: "video.extract-frames",
     source: "video",
     run: { kind: "planned" },
@@ -769,11 +814,11 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
 ];
 
 /**
- * The task type a planned tool's task row is opened with: the two frame tools produce a picture, every other planned
+ * The task type a planned tool's task row is opened with: frame extraction produces a picture, every other planned
  * tool a video (frames-split design §5.5 "plan shape" row).
  * @param tool - The planned tool id.
  * @returns The task type.
  */
 export function miniToolTaskType(tool: string): "image" | "video" {
-  return tool === "video.extract-frames" || tool === "video.focus-crop" ? "image" : "video";
+  return tool === "video.extract-frames" ? "image" : "video";
 }

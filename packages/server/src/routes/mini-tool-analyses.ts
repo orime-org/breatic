@@ -17,6 +17,31 @@ const analyses = new Hono<{ Variables: AuthVariables }>();
 const tasksQueue = createQueue("tasks");
 analyses.use("*", requireAuth);
 
+/** The tool that asks for each analysis kind, which its host task row names (inner#2048 execution design §12.3). */
+const TOOL_OF_KIND = { tracked_mask: "video.erase", scene_cuts: "video.split" } as const;
+
+/**
+ * Quote an analysis with the admission's own checks, keys and price, writing nothing (inner#2048 execution design §12.4).
+ * @param c - Hono context with the request the press would send.
+ * @returns `200` with `{ credits, ownKey }`.
+ * @throws {AppError} The refusal admission would give the same body.
+ */
+analyses.post(
+  "/quote",
+  rateLimitFor("mini_tool_quote", "user"),
+  validate("json", miniToolAnalysisRequestSchema),
+  async (c) => {
+    const user = c.get("user");
+    const body = c.req.valid("json");
+    try {
+      return c.json({ data: await miniToolAnalysisService.quote(body, user.id) }, 200);
+    } catch (err) {
+      logger.error({ err, ctx: { userId: user.id, projectId: body.projectId, spaceId: body.spaceId, analysisRunId: body.analysisRunId, kind: body.kind } }, "mini_tool_analysis_quote_failed");
+      throw err;
+    }
+  },
+);
+
 analyses.post(
   "/",
   rateLimitFor("mini_tool", "user"),
@@ -37,7 +62,7 @@ analyses.post(
         return startRowedRun({
           taskId: job.taskId, projectId: job.projectId, spaceId: job.spaceId,
           nodeIds: [job.hostNodeId], userId: job.userId, action: "mini_tool",
-          label: body.kind,
+          label: TOOL_OF_KIND[body.kind],
           enqueue: () => tasksQueue.add(MINI_TOOL_ANALYSIS_JOB, job, { ...defaultJobOpts(), jobId: job.taskId }),
           settleFailure: async (reason) => {
             const record = await miniToolAnalysisService.failMiniToolAnalysisAdmission(job.taskId, { code: reason });

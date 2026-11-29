@@ -125,6 +125,8 @@ export interface LlmApi {
   costOf(finished: FinishedCall): Cost;
   /** The upstream a finished call names as the one that served it, when the configuration declares it. */
   servedBy(finished: Pick<FinishedCall, "providerMetadata">): string | undefined;
+  /** The backend a gateway upstream handed a finished call to, as the gateway names it; nothing for a direct upstream. */
+  backendOf(finished: Pick<FinishedCall, "providerMetadata">): string | undefined;
   understand(request: UnderstandRequest, route?: Route, keys?: KeySet): Promise<UnderstandAnswer>;
   judge(request: JudgeRequest, route?: Route, keys?: KeySet): Promise<JudgeAnswer>;
   /**

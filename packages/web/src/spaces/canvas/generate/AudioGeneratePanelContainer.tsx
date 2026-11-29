@@ -25,6 +25,7 @@ import {
   getPromptFragment,
   isNodeLocked,
   readCanvasGraph,
+  removeEdge,
   setNodeMode,
   setNodeModel,
   setNodeParams,
@@ -81,7 +82,6 @@ import {
 import { allGenerationModels, modelsForModality } from '@web/spaces/canvas/generate/modality-buckets';
 import { PromptEditor, useEndFullscreenEditor } from '@web/spaces/canvas/generate/PromptEditor';
 import { promptFullscreenTitle } from '@web/spaces/canvas/generate/prompt-fullscreen-title';
-import { removeReferenceRow } from '@web/spaces/canvas/generate/remove-reference-row';
 import { clearSlot } from '@web/spaces/canvas/generate/slot-write';
 import { useContentStable } from '@web/lib/use-content-stable';
 import { useGenerateSubmitState } from '@web/spaces/canvas/generate/use-generate-submit-state';
@@ -93,7 +93,7 @@ import {
 import { useVoiceList } from '@web/spaces/canvas/generate/use-voice-list';
 import { voiceDisplayName } from '@web/spaces/canvas/generate/voice-list-state';
 import { voiceParamName } from '@web/spaces/canvas/generate/voice-param';
-import { useApplyTemplate, type PlaceTemplate } from '@web/spaces/canvas/generate/use-apply-template';
+import { useApplyTemplate, useTemplateStyleActions, type PlaceTemplate } from '@web/spaces/canvas/generate/use-apply-template';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
 import { asContentView, type NodeRef } from '@web/data/yjs/node-view';
@@ -334,6 +334,7 @@ function AudioGeneratePanelBody({
   // stale the moment a collaborator edits the node, and writing off it would
   // clobber their edit.
   const onPickTemplate = useApplyTemplate(projectId, spaceId, nodeId, templateModels, placeTemplate);
+  const templateStyleActions = useTemplateStyleActions(projectId, spaceId, nodeId);
   const freshContent = React.useCallback(() => {
     const graph = readCanvasGraph(projectId, spaceId);
     return asContentView(graph.nodes.find((n) => n.id === nodeId)?.data);
@@ -446,9 +447,9 @@ function AudioGeneratePanelBody({
 
   const onRemoveReference = React.useCallback(
     (item: ReferenceRailItem) => {
-      removeReferenceRow({ item, projectId, spaceId, nodeId });
+      removeEdge(projectId, spaceId, item.refId);
     },
-    [projectId, spaceId, nodeId],
+    [projectId, spaceId],
   );
   // Which of the two boxes is open while both are there (#1201): the style box
   // each time the panel shows another pair of boxes, that is, whenever the
@@ -660,6 +661,7 @@ function AudioGeneratePanelBody({
     () =>
       fragment ? (
         <PromptEditor
+          templateStyleActions={templateStyleActions}
           ref={promptEditorRef}
           // Half height on a music mode: a style brief is a line or two, and
           // the box grows with whatever is typed into it either way.
@@ -681,6 +683,7 @@ function AudioGeneratePanelBody({
         />
       ) : null,
     [
+      templateStyleActions,
       promptLayer,
       dialogue,
       fragment,

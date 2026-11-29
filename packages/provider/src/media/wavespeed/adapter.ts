@@ -23,6 +23,7 @@ import {
   outputField,
   outputUrls,
   submitText,
+  billingMissing,
   unbilled,
   type Asked,
   type MediaAdapter,
@@ -92,7 +93,8 @@ async function submit(reach: Reach, endpoint: string, body: Record<string, unkno
  * @param reach - The upstream.
  * @param predictionId - The prediction.
  * @param bounds - The deadline and signal.
- * @returns Whether it is running, done with its outputs, or failed with the upstream's words.
+ * @returns Whether it is running, done with its outputs, or failed with the upstream's words and, as `detail`, the
+ *   prediction's `code` and `error` as it answered them (each only when given).
  * @throws {NotSent | NoAnswer | HttpStatus | Aborted} As the HTTP module classifies the failure.
  * @throws {SyntaxError} When a 2xx answer is not JSON.
  */
@@ -108,7 +110,9 @@ async function ask(reach: Reach, predictionId: string, bounds: RequestBounds): P
   // The upstream's error as text whatever its type, "unknown" when it gave none.
   if (data.status === "failed") {
     const error = data.error === undefined || data.error === null ? "unknown" : String(data.error);
-    return data.code === INSUFFICIENT_CREDITS ? { state: "failed", error, refusal: "insufficient_balance" } : { state: "failed", error };
+    const detail = { ...(data.code === undefined ? {} : { code: data.code }), ...(data.error === undefined ? {} : { error: data.error }) };
+    const failed = Object.keys(detail).length > 0 ? { state: "failed" as const, error, detail } : { state: "failed" as const, error };
+    return data.code === INSUFFICIENT_CREDITS ? { ...failed, refusal: "insufficient_balance" } : failed;
   }
   return { state: "running" };
 }
@@ -118,7 +122,8 @@ async function ask(reach: Reach, predictionId: string, bounds: RequestBounds): P
  * @param reach - The upstream.
  * @param predictionId - The prediction.
  * @param bounds - The deadline and signal.
- * @param lastAttempt - Whether no later lookup follows: an answer without a total is then missing, not pending.
+ * @param lastAttempt - Whether no later lookup follows: an answer without a total is then missing, not pending. A
+ *   failed query or an answer it cannot read is missing on every attempt: the transport already sent it three times.
  * @returns The cost and anything to log.
  */
 async function billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: Cost; warnings: MediaWarning[] }> {
@@ -129,10 +134,12 @@ async function billed(reach: Reach, predictionId: string, bounds: RequestBounds,
       readOptions(bounds),
     );
   } catch (error) {
-    const code = billingFailure(error);
-    return { cost: unbilled(reach, predictionId, lastAttempt, code), warnings: [{ code, detail: { upstream: reach.name, predictionId, error: String(error) } }] };
+    return billingMissing(billingFailure(error), { upstream: reach.name, predictionId, error: String(error) });
   }
   const read = readBilling(body);
+  if (read.kind === "unreadable") {
+    return billingMissing("billing_query_unreadable", { upstream: reach.name, predictionId });
+  }
   if (read.kind === "none") {
     return { cost: unbilled(reach, predictionId, lastAttempt, "billing_query_empty"), warnings: [...read.warnings, { code: "billing_query_empty", detail: { upstream: reach.name, predictionId } }] };
   }

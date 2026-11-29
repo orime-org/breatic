@@ -19,7 +19,7 @@
  * it; its other quota checks name it explicitly.
  */
 
-import { and, asc, eq, gt, isNull, getTableColumns, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, isNull, or, getTableColumns, sql } from "drizzle-orm";
 import {
   MEMBERSHIP_TIERS,
   type MembershipTier,
@@ -30,14 +30,15 @@ import {
   enterpriseMemberships,
   studioMembers,
   studios,
+  subscriptions,
   users,
 } from "@core/db/schema.js";
 import * as projectsRepo from "@core/project/projects.repo.js";
 import { getMembershipLimits, subscriptionClock, type MembershipLimits } from "@core/config/membership.js";
 import { subscriptionFactsForMembership } from "@core/auth/subscription.repo.js";
 import { resolveMembershipReading } from "@core/auth/membership-reading.js";
-import { enterpriseRecordSchema, enterpriseMembershipProfileSchema, runningTasksPerUserOf } from "@core/auth/enterprise-membership-contract.js";
-import type { EnterpriseRecord, RawMembershipSnapshot, EnterpriseMembershipWrite, EnterpriseMembershipProfile } from "@core/auth/enterprise-membership-contract.js";
+import { enterpriseRecordSchema, enterpriseMembershipProfileSchema, enterpriseMembershipListSchema, enterpriseMembershipPageSchema, runningTasksPerUserOf } from "@core/auth/enterprise-membership-contract.js";
+import type { EnterpriseRecord, RawMembershipSnapshot, EnterpriseMembershipWrite, EnterpriseMembershipProfile, EnterpriseMembershipList } from "@core/auth/enterprise-membership-contract.js";
 
 const KNOWN_TIERS: ReadonlySet<string> = new Set(MEMBERSHIP_TIERS);
 
@@ -627,6 +628,48 @@ export async function* membershipReadingsAt(now: Date, pageSize: number): AsyncG
 export async function getEnterpriseMembershipProfile(userId: string, tx?: DbTx): Promise<EnterpriseMembershipProfile | null> {
   const found = await readMembershipProfile({ userId }, tx);
   return found === null ? null : enterpriseMembershipProfileSchema.parse(found.profile);
+}
+
+/**
+ * Read effective enterprise accounts in registration order at one database snapshot and instant.
+ * @param page - The one-based page of matching accounts.
+ * @param pageSize - Matching accounts returned per page.
+ * @param scanBatch - Candidate facts loaded by each internal query.
+ * @returns Complete profiles and a probe-derived next-page indicator.
+ * @throws {Error} When paging, stored membership facts, configuration or database reads are invalid.
+ */
+export async function getEnterpriseMembershipList(page: number, pageSize: number, scanBatch: number): Promise<EnterpriseMembershipList> {
+  enterpriseMembershipPageSchema.parse({ page, pageSize });
+  if (!Number.isSafeInteger(scanBatch) || scanBatch <= 0) throw new RangeError("Invalid enterprise membership scan batch");
+  return db.transaction(async (tx) => {
+    const [clock] = await tx.execute<{ as_of: string }>(sql`select statement_timestamp()::text as as_of`);
+    const now = new Date(clock!.as_of);
+    const offset = (page - 1) * pageSize;
+    const accounts: EnterpriseMembershipProfile[] = [];
+    let matches = 0;
+    let after: { createdAt: string; id: string } | null = null;
+    for (;;) {
+      const rows = await tx.select({ ...membershipFactsSelection, email: users.email, cursorAt: sql<string>`${users.createdAt}::text` })
+        .from(users).leftJoin(enterpriseMemberships, liveEnterpriseRecord)
+        .where(and(isNull(users.deletedAt), or(
+          eq(users.membershipTier, "enterprise"),
+          and(or(eq(users.membershipTier, "pro"), eq(users.membershipTier, "team")), exists(
+            tx.select({ id: subscriptions.id }).from(subscriptions).where(and(eq(subscriptions.userId, users.id), isNull(subscriptions.deletedAt), eq(subscriptions.tier, "enterprise"))),
+          )),
+        ), after === null ? undefined : sql`(${users.createdAt}, ${users.id}) < (${after.createdAt}::timestamptz, ${after.id}::uuid)`))
+        .orderBy(desc(users.createdAt), desc(users.id)).limit(scanBatch);
+      for (const row of rows) {
+        const { storedTier, enterprise, reading } = readingOf(row, { accountId: row.userId }, now);
+        if (reading.effectiveTier !== "enterprise") continue;
+        if (matches++ < offset) continue;
+        accounts.push({ account: { id: row.userId, email: row.email }, snapshot: { userId: row.userId, storedTier, enterprise }, reading });
+        if (accounts.length > pageSize) return enterpriseMembershipListSchema.parse({ page, pageSize, accounts: accounts.slice(0, pageSize), hasMore: true });
+      }
+      if (rows.length < scanBatch) return enterpriseMembershipListSchema.parse({ page, pageSize, accounts, hasMore: false });
+      const last: { cursorAt: string; userId: string } = rows[rows.length - 1]!;
+      after = { createdAt: last.cursorAt, id: last.userId };
+    }
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 
 /**

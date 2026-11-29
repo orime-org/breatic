@@ -6,8 +6,9 @@
  * 作业身份, §7.1, §7.1.1, §7.6, §7.17; interface choices E2-3 to E2-7 and E2-9).
  *
  * One durable job per presentation jobId, following `advance-plan-job.ts`: each pickup reads the DO once through `prepare`
- * (D comes only from its capability) and the `/jobs` state of the attempts it knows, submits only the next allowed stage or
- * attempt along the route's stages (count, edit chunks, edit stitch, playback chunks, stitch, publish), and throws
+ * (D from its capability, or the answer's deadlineAt once the job ended) and the `/jobs` state of the attempts it
+ * knows, submits only the next allowed stage or attempt along the route's stages (count, edit chunks, edit stitch,
+ * playback chunks, stitch, publish), and throws
  * StillRunning while work is in flight. Sub-jobs run on the frozen standard-4 class with §5.4 job ids and the shared key
  * function; each attempt's usage is recorded once as a platform expense keyed by its full job id, then marked with
  * `report_chunk Rec`. At D the job fails `expired`. The ingest boundary is faked at `fetch`.
@@ -18,12 +19,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
-import { DelayedError } from 'bullmq';
+import { DelayedError, UnrecoverableError } from 'bullmq';
 import * as shared from '@breatic/shared';
 import { videoContainerJobId, videoCarrierRouteStages } from '@breatic/shared/mini-tools';
 import type * as coreModule from '@breatic/core';
 import { containerCostUsd } from '@breatic/domain';
-import { getNodeTaskConfig } from '@breatic/core';
+import { getNodeTaskConfig, reportGraceMs } from '@breatic/core';
 import * as handler from '@worker/handlers/video-presentation.js';
 import { StillRunning } from '@worker/handlers/still-running.js';
 import { chunkInputId, SOURCE_INPUT_ID } from '@worker/handlers/video-presentation-recipes.js';
@@ -44,7 +45,6 @@ vi.mock('@breatic/core', async (original) => {
     ...actual,
     env: { INGEST_BASE_URL: 'https://ingest.example.test', INGEST_SHARED_SECRET: 'secret' },
     logger,
-    getMiniToolsConfig: () => ({ ...actual.getMiniToolsConfig(), poll_interval_ms: 5000 }),
     getStorageAdapter: async () => ({ publicUrl: (key: string): string => `https://assets.example.test/${key}` }),
     publishVideoPresentationChanged,
     getRedis: () => ({ get: redisGet, set: redisSet }),
@@ -585,7 +585,7 @@ describe('attempt results, retries and usage (inner#1306 §7.1.1, §7.6, E2-7)',
   });
 
   it('AT06c an ended attempt whose report read starts 1 ms before the reporting window ends still records its usage', async () => {
-    // The window ends at D + 2 polls (poll_interval_ms 5000 above). The clock stands 1 ms before it while the pickup runs; each
+    // The window ends at D + report_grace_ms (10 s, config/mini-tools.yaml). The clock stands 1 ms before it while the pickup runs; each
     // read takes 20 ms of real time and moves the clock with it, and, like fetch, stops when its signal aborts.
     D = Date.now();
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -673,7 +673,8 @@ describe('an ended candidate settles its attempts read-only (inner#1306 §7.1.1 
     [`video-presentation:${JOB}:chunk:0`]: unit(subJob('chunk', 1, 0), 'done', 'done', 1, true),
     [`video-presentation:${JOB}:chunk:1`]: unit(subJob('chunk', 1, 1), state, attemptState),
   });
-  const past = (): Record<string, unknown> => prepareAnswer({ capability: null, plan: null, work: { kind: 'none' }, units: open('failed', 'failed'),
+  // Ingest still keeps the ended job's record, so the answer names its deadline (inner#2072 design 4.14).
+  const past = (): Record<string, unknown> => prepareAnswer({ capability: null, plan: null, work: { kind: 'none' }, deadlineAt: D, units: open('failed', 'failed'),
     preparation: { targetPolicyVersion: 1, jobId: JOB, stage: 'encode', failure: 'expired' } });
 
   it.each([
@@ -924,5 +925,154 @@ describe('a change users see is told to the Projects showing the video (frames-s
     expect(await pickup()).toBeInstanceOf(DelayedError);
     expect(actions('report_chunk').some((body) => (body.report as { kind: string }).kind === 'Done')).toBe(true);
     expect(publishVideoPresentationChanged).not.toHaveBeenCalled();
+  });
+});
+
+// inner#2072 design 4.14 and F14: a preparation waits for its sub-jobs' completion messages, never on a 5 s poll; an ingest
+// call that fails ends the pickup for good; a pickup goes on while ingest accepts its reports and stops when it publishes.
+describe('the preparation waits for completion messages (inner#2072 design 4.14, F14)', () => {
+  const inFlight = (): Record<string, unknown> => prepareAnswer({
+    units: { [`video-presentation:${JOB}:chunk:0`]: unit(subJob('chunk', 1, 0), 'open', 'pending'), [`video-presentation:${JOB}:chunk:1`]: unit(subJob('chunk', 1, 1), 'open', 'pending') },
+    preparation: { targetPolicyVersion: 1, jobId: JOB, stage: 'encode', failure: null },
+  });
+  const endedRunning = (deadlineAt: number): Record<string, unknown> => prepareAnswer({ capability: null, plan: null, work: { kind: 'none' }, deadlineAt,
+    units: { [`video-presentation:${JOB}:chunk:0`]: unit(subJob('chunk', 1, 0), 'failed', 'failed') },
+    preparation: { targetPolicyVersion: 1, jobId: JOB, stage: 'encode', failure: 'expired' } });
+  /**
+   * The StillRunning a pickup threw.
+   * @returns It.
+   */
+  const waited = async (): Promise<StillRunning> => {
+    const thrown = await advance()(data).then(() => null, (error: unknown) => error);
+    expect(thrown).toBeInstanceOf(StillRunning);
+    return thrown as StillRunning;
+  };
+  /**
+   * A queue job of this preparation, or of its settle pickup.
+   * @param id - The BullMQ job id.
+   * @returns It.
+   */
+  const queued = (id: string = JOB): { id: string; data: typeof data; moveToDelayed: ReturnType<typeof vi.fn> } => ({ id, data, moveToDelayed: vi.fn() });
+  /**
+   * Answer one presentation action with a status instead of the default.
+   * @param action - The action.
+   * @param status - The HTTP status.
+   */
+  const refuse = (action: string, status: number): void => {
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : null;
+      if (body?.action === action) { await base(input, init); return new Response('refused', { status }); }
+      return base(input, init);
+    });
+  };
+
+  it('VW01 with sub-jobs in flight the pickup sleeps to the final check before the reporting window ends, not 5 s', async () => {
+    answer = inFlight();
+    const { resumeAt } = await waited();
+    expect(resumeAt).toBeGreaterThan(Date.now() + 60_000);
+    expect(resumeAt).toBeLessThanOrEqual(D + reportGraceMs());
+  });
+
+  it('VW02 an ended preparation with an attempt still running sleeps by the answer\'s deadlineAt', async () => {
+    answer = endedRunning(D);
+    reports.set(subJob('chunk', 1, 0), { schemaVersion: 2, state: 'running' });
+    const { resumeAt } = await waited();
+    expect(resumeAt).toBeGreaterThan(Date.now() + 60_000);
+    expect(resumeAt).toBeLessThanOrEqual(D + reportGraceMs());
+  });
+
+  it('VW03 past the reporting window an attempt still running is logged and the pickup ends without sleeping', async () => {
+    answer = endedRunning(Date.now() - reportGraceMs() - 1);
+    reports.set(subJob('chunk', 1, 0), { schemaVersion: 2, state: 'running' });
+    await expect(advance()(data)).resolves.not.toThrow();
+    expect(logger.error).toHaveBeenCalled();
+  });
+
+  it.each([['prepare', 400], ['report_chunk', 409]] as const)('VW04 a %s call ingest refuses (%s) ends the preparation for good with UnrecoverableError', async (action, status) => {
+    answer = action === 'prepare' ? inFlight() : prepareAnswer({ units: { [`video-presentation:${JOB}:count`]: unit(subJob('count', 1), 'open', 'pending') },
+      preparation: { targetPolicyVersion: 1, jobId: JOB, stage: 'count', failure: null } });
+    reports.set(subJob('count', 1), finished(subJob('count', 1), 'done', { wallMs: 1000, cpuUsec: 1_000_000 }));
+    refuse(action, status);
+    const job = queued();
+    await expect(handler.runVideoPresentation(job as never, 'token')).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+  });
+
+  it('VW05 the settle pickup logs a failed ingest call and ends', async () => {
+    answer = endedRunning(D);
+    refuse('prepare', 400);
+    await expect(handler.runVideoPresentation(queued(`${JOB}-settle`) as never, 'token')).resolves.toBeUndefined();
+    expect(logger.error).toHaveBeenCalled();
+  });
+
+  it('VW06 a unit report ingest accepts is followed in the same pickup by the next stage', async () => {
+    answer = prepareAnswer({ units: { [`video-presentation:${JOB}:count`]: unit(subJob('count', 1), 'open', 'pending') },
+      preparation: { targetPolicyVersion: 1, jobId: JOB, stage: 'count', failure: null } });
+    reports.set(subJob('count', 1), finished(subJob('count', 1), 'done', { wallMs: 1000, cpuUsec: 1_000_000 }));
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const response = await base(input, init);
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : null;
+      if (body?.action === 'report_chunk' && (body.report as { kind: string }).kind === 'Rec') {
+        answer = prepareAnswer({ units: { [`video-presentation:${JOB}:count`]: unit(subJob('count', 1), 'done', 'done', 1, true) },
+          preparation: { targetPolicyVersion: 1, jobId: JOB, stage: 'count', failure: null } });
+      }
+      return response;
+    });
+    await advance()(data).catch(() => undefined);
+    expect(actions('advance_stage').map((body) => body.stage)).toEqual(['encode']);
+    expect(submitted().map((job) => job.jobId)).toEqual([subJob('chunk', 1, 0), subJob('chunk', 1, 1)]);
+  });
+
+  it('VW07 publish accepted ends the job in that pickup without a stalled log or a sleep', async () => {
+    answer = prepareAnswer({ units: {
+      [`video-presentation:${JOB}:chunk:0`]: unit(subJob('chunk', 1, 0), 'done', 'done', 1, true),
+      [`video-presentation:${JOB}:chunk:1`]: unit(subJob('chunk', 1, 1), 'done', 'done', 1, true),
+      [`video-presentation:${JOB}:stitch`]: unit(subJob('stitch', 1), 'done', 'done', 1, true),
+    }, preparation: { targetPolicyVersion: 1, jobId: JOB, stage: 'stitch', failure: null } });
+    await expect(advance()(data)).resolves.not.toThrow();
+    expect(logger.warn).not.toHaveBeenCalledWith(expect.anything(), 'video_presentation_stalled');
+  });
+
+  it('VW08 a refused advance is read again once; stuck with no sub-job in flight it logs video_presentation_stalled and sleeps to the final check', async () => {
+    answer = prepareAnswer({ units: { [`video-presentation:${JOB}:count`]: unit(subJob('count', 1), 'done', 'done', 1, true) },
+      preparation: { targetPolicyVersion: 1, jobId: JOB, stage: 'count', failure: null } });
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : null;
+      if (body?.action === 'advance_stage') { await base(input, init); return Response.json({ accepted: false }); }
+      return base(input, init);
+    });
+    const { resumeAt } = await waited();
+    expect(actions('prepare')).toHaveLength(2);
+    expect(logger.error).toHaveBeenCalledWith(expect.anything(), 'video_presentation_stalled');
+    expect(resumeAt).toBeGreaterThan(Date.now() + 60_000);
+  });
+
+  it('VW08b a unit report ingest refuses is read again once; still refused it logs video_presentation_stalled and sleeps to the final check', async () => {
+    answer = prepareAnswer({ units: { [`video-presentation:${JOB}:count`]: unit(subJob('count', 1), 'open', 'pending') },
+      preparation: { targetPolicyVersion: 1, jobId: JOB, stage: 'count', failure: null } });
+    reports.set(subJob('count', 1), finished(subJob('count', 1), 'done', { wallMs: 1000, cpuUsec: 1_000_000 }));
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : null;
+      if (body?.action === 'report_chunk') { await base(input, init); return Response.json({ accepted: false }); }
+      return base(input, init);
+    });
+    const { resumeAt } = await waited();
+    expect(actions('prepare')).toHaveLength(2);
+    expect(logger.error).toHaveBeenCalledWith(expect.anything(), 'video_presentation_stalled');
+    expect(resumeAt).toBeGreaterThan(Date.now() + 60_000);
+  });
+
+  it('VW09 an abandon ingest cannot take is only logged', async () => {
+    refuse('abandon', 503);
+    const add = vi.fn(async () => ({}));
+    const queue = { getJob: async (id: string) => (id === JOB ? { id: JOB, data, finishedOn: Date.now() } : undefined), add };
+    await expect(handler.settleExhaustedVideoPresentation(queue as never, JOB)).resolves.toBeUndefined();
+    expect(logger.error).toHaveBeenCalled();
+    // The transport's own three sends, and none on top of them.
+    expect(actions('abandon')).toHaveLength(3);
   });
 });

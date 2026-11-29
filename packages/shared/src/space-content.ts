@@ -4,9 +4,13 @@
 
 export {
   attachTimelineRecord, freezeTimelineRecord, initializeTimelineDocument, readTimelineContent, readTimelineDocument, readTimelineSource, timelineRecordJson,
-  timelineDocumentNeedsUpgrade, upgradeTimelineDocument,
+  timelineDocumentNeedsUpgrade, upgradeTimelineDocument, timelineClipSourceId, missingTimelineSourceIds, restoreTimelineSources,
+  reconcileTimelineSources,
   type TimelineDamagedRecords,
 } from "@shared/timeline/document.js";
+export {
+  applyTimelineUpload, TIMELINE_UPLOAD_ORIGIN, type TimelineUploadEvent, type TimelineUploadResult,
+} from "@shared/timeline-upload.js";
 export { readSpaceMediaReferences, type SpaceMediaReferences } from "@shared/space-media-references.js";
 export {
   WEB_ANIMATION_RUNTIME, WebAnimationManifestSchema, matchWebAnimationManifest, encodePreviewToken, decodePreviewToken,
@@ -20,12 +24,5 @@ export {
   type WebAnimationRowView, type WebAnimationAnchor, type WebAnimationAspect,
   type WebAnimationListGroup, type WebAnimationListScope, type WebAnimationListPage,
 } from "@shared/timeline/web-animation.js";
-export {
-  WEB_ANIMATION_CONTAINER_CLASS, WEB_ANIMATION_RENDER_CONTAINER_CLASS, webAnimationJobRequestSchema, webAnimationJobCancelSchema,
-  webAnimationJobReportSchema, webAnimationRenderJobRequestSchema, webAnimationRenderJobReportSchema,
-  type WebAnimationJobRequest, type WebAnimationJobCancel, type WebAnimationJobReport, type WebAnimationJobCall,
-  type WebAnimationRenderJobRequest, type WebAnimationRenderJobReport,
-} from "@shared/upload/web-animation-job.js";
 export { WEB_ANIMATION_BRIDGE_SCRIPT } from "@shared/timeline/web-animation-bridge.js";
-export { appendFocusImageCore, applyFocusImageUpload } from "@shared/canvas/focus-image-append.js";
 export { ModelKeysUnreadable, sealModelKeys, openModelKeys } from "@shared/upload/model-keys.js";

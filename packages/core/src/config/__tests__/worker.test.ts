@@ -18,19 +18,13 @@ describe("worker concurrency", () => {
     expect(workerConcurrencyFor("tasks")).toBe(50);
   });
 
-  it("gives the queues that wait on the ingest Worker as many places as tasks", () => {
-    // Each waits as long as its task's two hours allow (inner#1367).
+  it("gives the queues that start work on the ingest Worker as many places as tasks", () => {
     expect(workerConcurrencyFor("upload-finish")).toBe(50);
     expect(workerConcurrencyFor("url-ingest")).toBe(50);
-    expect(workerConcurrencyFor("media-read")).toBe(50);
   });
 
   it("gives every other queue the default", () => {
     expect(workerConcurrencyFor("mail")).toBe(5);
-  });
-
-  it("limits the long-media SQL outbox scan to one worker at a time", () => {
-    expect(workerConcurrencyFor("long-media-dispatch")).toBe(1);
   });
 
   it("has no per-round wait left: an upstream is asked once per pickup", () => {
@@ -50,8 +44,6 @@ describe("worker concurrency", () => {
       video_core_seconds: 60,
       max_active_leaves: 512,
       max_concurrent_encoders: 2,
-      delivery_concurrency: 2,
-      per_operation_delivery_concurrency: 1,
       operation_lease_ms: 30_000,
       container_class: "LongMediaContainerStd4",
       container_max_instances: 2,
@@ -78,7 +70,7 @@ describe("credit charge sweep", () => {
 // A misspelt queue name would leave that queue at the default without a word.
 describe("assertKnownQueues", () => {
   it("accepts per-queue figures that name the queues the worker runs", () => {
-    expect(() => assertKnownQueues(["tasks", "upload-finish", "url-ingest", "media-read", "audio-peaks", "mail", MINI_TOOL_SETTLEMENT_QUEUE, "long-media-dispatch", "credit-charge-sweep", "commerce-lot-mirror"])).not.toThrow();
+    expect(() => assertKnownQueues(["tasks", "upload-finish", "url-ingest", "mail", MINI_TOOL_SETTLEMENT_QUEUE, "credit-charge-sweep", "commerce-lot-mirror"])).not.toThrow();
   });
 
   it("refuses a per-queue figure for a queue the worker does not run", () => {

@@ -10,7 +10,7 @@ import type { MiniToolAnalysisRecord } from "@breatic/shared/mini-tools";
 import { finishMiniToolAnalysisAndNotify } from "../analysis-completion.js";
 import { cleanupFailedJobNodes, reclaimFailedJobById, type FailedJobLike } from "@worker/handlers/failed-job-cleanup.js";
 
-const h = vi.hoisted(() => ({ finish: vi.fn(), settle: vi.fn(), releaseHold: vi.fn(), getTask: vi.fn(), history: vi.fn(), activity: vi.fn(), error: vi.fn() }));
+const h = vi.hoisted(() => ({ finish: vi.fn(), queueSettlement: vi.fn(), settle: vi.fn(), releaseHold: vi.fn(), getTask: vi.fn(), history: vi.fn(), activity: vi.fn(), error: vi.fn() }));
 vi.mock("@breatic/domain", async (original) => {
   const actual = await original<typeof domainModule>();
   return { ...actual, miniToolAnalysisService: { ...actual.miniToolAnalysisService, finishMiniToolAnalysis: h.finish },
@@ -22,6 +22,9 @@ vi.mock("@breatic/core", async (original) => ({
   ...await original<typeof coreModule>(), logger: { error: h.error, warn: vi.fn(), info: vi.fn() },
   projectActivitiesRepo: { insertGenerationFailedIfAbsent: h.activity, upsertGenerationSucceeded: h.activity },
 }));
+// The analysis's unresolved model steps are abandoned before its end (inner#2048 §12.4); none are open here.
+vi.mock("@worker/handlers/mini-tool/run-end.js", () => ({ abandonUnresolvedModelSteps: async () => undefined }));
+vi.mock("@worker/handlers/mini-tool/settlement-worker.js", () => ({ queueMiniToolSettlement: h.queueSettlement }));
 vi.mock("@worker/handlers/dispatch.js", () => ({
   releaseRunHold: h.releaseHold, recordGenerationForNodes: h.history, mediaKindForActivity: () => "video",
 }));
@@ -106,12 +109,26 @@ describe("committed analysis host notifications", () => {
   });
 });
 
+describe("settlement after the committed analysis outcome (design 4.14)", () => {
+  it("queues the analysis's settlement once its outcome is committed", async () => {
+    await finishMiniToolAnalysisAndNotify(taskId, { kind: "error", error: { code: "analysis_failed", message: "worker stopped" } }, stream);
+    expect(h.queueSettlement).toHaveBeenCalledExactlyOnceWith(taskId);
+    expect(h.finish.mock.invocationCallOrder[0]).toBeLessThan(h.queueSettlement.mock.invocationCallOrder[0]!);
+  });
+
+  it("queues no settlement when the outcome commit fails", async () => {
+    h.finish.mockRejectedValue(new Error("commit failed"));
+    await expect(finishMiniToolAnalysisAndNotify(taskId, { kind: "error", error: { code: "analysis_failed" } }, stream)).rejects.toThrow("commit failed");
+    expect(h.queueSettlement).not.toHaveBeenCalled();
+  });
+});
+
 describe("cross-process analysis failed-job recovery", () => {
   it("fetches the actual terminal job and routes through the common analysis owner", async () => {
     const job = analysisJob(); const queue = { getJob: vi.fn().mockResolvedValue(job) };
     expect(await reclaimFailedJobById(queue, stream, "queue-job-id", "worker died")).toBe(1);
     expect(queue.getJob).toHaveBeenCalledExactlyOnceWith("queue-job-id");
-    expect(h.finish).toHaveBeenCalledExactlyOnceWith(taskId, { kind: "error", error: { code: "analysis_failed", message: "worker died" } });
+    expect(h.finish).toHaveBeenCalledExactlyOnceWith(taskId, { kind: "error", error: { code: "analysis_failed", message: "tool_failed" } });
     expect(h.settle).toHaveBeenCalledExactlyOnceWith(stream, docName, { taskId, nodeId: context.hostNodeId, outcome: "failed", errorMessage: "worker stopped" });
     expect(h.releaseHold).not.toHaveBeenCalled(); expect(h.activity).not.toHaveBeenCalled(); expect(h.history).not.toHaveBeenCalled();
   });

@@ -63,6 +63,7 @@ VITE_DEV_PORT=8000
 ALLOWED_ORIGINS=http://localhost:8000
 DATABASE_URL=postgres://breatic:breatic@localhost:5432/breatic
 YJS_DATABASE_URL=postgres://breatic:breatic@localhost:5432/breatic_yjs
+COLLAB_DATABASE_URL=postgres://breatic_collab:breatic_collab@localhost:5432/breatic
 REDIS_URL=redis://localhost:6379/0
 REDIS_QUEUE_URL=redis://localhost:6379/1
 REDIS_STREAM_URL=redis://localhost:6379/2
@@ -126,7 +127,7 @@ Cloudflare 官方操作说明：[R2 公开访问](https://developers.cloudflare.
 
 ## 4. 选择上传服务
 
-如果不修改上传服务，可以按 [使用部署指南](LOCAL-CN.md#cloudflare) 正式部署它，将根目录 `.env` 的 `INGEST_BASE_URL` 指向其 HTTPS 地址，共享密钥保持一致，并将 `http://localhost:8000` 加入正式 Worker 与 R2 的 CORS。不要创建本机 `wrangler.toml`，这样 `pnpm dev` 会略过本地 Ingest；这种情况下略过是预期行为，按实际 HTTPS 地址验收上传。
+如果不修改上传服务，可以按 [使用部署指南](LOCAL-CN.md#cloudflare) 正式部署它，将根目录 `.env` 的 `INGEST_BASE_URL` 指向其 HTTPS 地址，共享密钥保持一致，并将 `http://localhost:8000` 加入正式 Worker 与 R2 的 CORS。这个 Worker 只能给这一套开发环境用：每套环境的 `worker` 服务都从所连 Worker 唯一的共用完成消息收件箱拉取，两套环境（另一个检出目录，或你的局域网部署）共用一个 Worker 会互相拿走对方的上传和生成结果。不要创建本机 `wrangler.toml`，这样 `pnpm dev` 会略过本地 Ingest；这种情况下略过是预期行为，按实际 HTTPS 地址验收上传。
 
 只有要修改、调试 Ingest 时，继续下面的本地步骤，使用 `8787`。
 
@@ -163,7 +164,9 @@ pnpm --filter @breatic/ingest exec wrangler whoami
 INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
 ```
 
-必须与根目录 `.env` 中刚生成的密钥完全相同。`.dev.vars` 不放 bucket、端口或 CORS 配置。
+必须与根目录 `.env` 中刚生成的密钥完全相同。`.dev.vars` 不放 bucket、端口、CORS 配置，也不放任何模型 key。
+
+**升级已有的本地配置：** 从旧模板复制的 `wrangler.toml` 要在顶层和 `[env.production]` 下各补一份 `COMPLETIONS` Durable Object 绑定、`CompletionOutbox` 的 `exports` 条目和三个 `[[workflows]]` 块（`UPLOAD_FINISH_WORKFLOW`、`FETCH_WORKFLOW`、`PEAKS_WORKFLOW`），照 `wrangler.toml.template` 抄，并在顶层加 `[assets]`、在 `[env.production]` 下加 `[env.production.assets]`（`directory = "./assets"`），它们提供每个带文字的 Timeline 预览都要读的字体集；`.dev.vars` 里已无人读取的 `HARNESS_` 行删掉。补齐之前，`pnpm dev` 不会启动本地 Worker：它打印 `ingest Worker: wrangler.toml lacks … so it is not starting`（或 `wrangler.toml has no [assets], so it is not starting`，或 `.dev.vars leaves … unset`）并列出缺的名字，其余服务照常启动；直接用 `wrangler dev` 启动的 Worker 对每个请求都回 500 并写出缺的名字。每个检出目录在自己的端口上跑自己的本地 Worker，不要让两个检出目录连同一个。
 
 `remote = true` 表示本机 Worker 写入真实 R2。去掉它会写进本地模拟存储，而应用仍用公开 R2 地址读取，导致文件无法显示。相关机制见 [Cloudflare R2 Worker 本地运行说明](https://developers.cloudflare.com/r2/get-started/workers-api/)。
 
@@ -206,7 +209,7 @@ pnpm db:migrate
 pnpm db:check-watermark
 ```
 
-`pnpm db:migrate` 应先报告业务数据库迁移完成，再报告 Yjs 迁移完成，最终退出成功；水位检查也应退出成功。若只执行 `pnpm install` 就迁移，会因为尚无 `packages/core/dist/index.js` 而失败。
+`pnpm db:migrate` 应先报告业务数据库迁移完成，再报告 Yjs 迁移完成，再报告 `✓ collab login ready`，最终退出成功。最后一步按 `COLLAB_DATABASE_URL` 建好 collab 自己的数据库账号，这个账号只能写 collab 负责的几张表；没有它 collab 不会启动。水位检查也应退出成功。若只执行 `pnpm install` 就迁移，会因为尚无 `packages/core/dist/index.js` 而失败。
 
 这是新数据库的步骤。已有历史数据的升级应先备份；如果检查涉及历史迁移时间戳问题，先运行 `pnpm db:journal-repair` 阅读报告，再决定修复，不要直接对已有数据库试改迁移记录。
 
@@ -302,7 +305,7 @@ pnpm db:check-watermark
 pnpm dev
 ```
 
-ZIP 用户需下载新版本并保留自己的 `.env`、Ingest 配置与密钥；仓库目录名变化会改变默认 Compose 项目名，应保持目录位置和名称一致，避免误以为旧数据消失。升级后重复第 8 节验收。数据库迁移后不能仅靠切回旧代码保证回滚。
+更新带来 `wrangler.toml.template` 或 `.dev.vars.template` 的改动时，拿本地副本与它们比对（第 4 节列出最近新增的项）。ZIP 用户需下载新版本并保留自己的 `.env`、Ingest 配置与密钥；仓库目录名变化会改变默认 Compose 项目名，应保持目录位置和名称一致，避免误以为旧数据消失。升级后重复第 8 节验收。数据库迁移后不能仅靠切回旧代码保证回滚。
 
 ## 10. 常见问题
 

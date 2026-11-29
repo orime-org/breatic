@@ -1,8 +1,11 @@
 # @breatic/ingest
 
 The Worker the browser sends its file bytes to. It writes them into R2, hashes
-what actually landed, and answers with what it measured in the response to the
-finish request our services send.
+what actually landed, and runs the work that outlasts a request: finishing an
+upload, pulling a link (three Workflows: `up_`, `ft_`, `pk_`) and the
+containers. What that work ends with goes into a completion
+message held by the `CompletionOutbox` Durable Object, which our worker service
+and each server process pull.
 
 It holds no database and asks us nothing. Everything it is allowed to do comes
 from a ticket our server signed: the storage key, the studio, the part layout
@@ -24,7 +27,7 @@ suffix, and replace the values with your own.
 | Copy this | To this | Put in it |
 |---|---|---|
 | `wrangler.toml.template` | `wrangler.toml` | Bucket name, the port it listens on, the origins allowed to send it parts, and where errors are reported |
-| `.dev.vars.template` | `.dev.vars` | The shared secret, and the optional model keys for web animation |
+| `.dev.vars.template` | `.dev.vars` | The shared secret, and the optional key web-animation runs open their model keys with |
 
 Nothing appears in both files, so nothing overrides anything: what a name means
 is decided in exactly one place.
@@ -58,6 +61,15 @@ Durable Object binding and `[exports.WebReaderContainer]`, once at the top level
 and once under `[env.production]`, plus `"enable_request_signal"` in the top-level
 `compatibility_flags`. Without the binding every request answers 500 naming
 `WEB_READER`.
+
+**A `wrangler.toml` copied before completion messages were added needs, once at
+the top level and once under `[env.production]`,** the `COMPLETIONS` Durable
+Object binding with `[exports.CompletionOutbox]` (`storage = "sqlite"`) and the
+three `[[workflows]]` blocks (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`,
+`PEAKS_WORKFLOW`, each with its `default_retention`), copied from the
+template. Delete any
+`HARNESS_` line left in `.dev.vars`: nothing reads it. Until they are there,
+every request answers 500 naming what is missing.
 
 **A `wrangler.toml` copied before error reporting was added needs
 `compatibility_flags = ["nodejs_compat"]`** at the top level, next to
@@ -183,13 +195,15 @@ API. Uploads are what stops working until it is configured.
 `remote = true` on the R2 binding is what makes a local upload land in the real
 bucket. Without it `wrangler dev` simulates R2 on disk, and every object it
 stores resolves to a 404 at its public URL — which fails anything that reads an
-asset back — a node's image or video, and the focus crop that reads one.
+asset back, such as a node's image or video.
 
 The Worker itself still runs on this machine, because that is the address it
-has to answer on: our own server opens and finishes the upload there, and the
-browser sends its parts there. It never calls our services in return — what it measured over
-the stored object is the answer to the finish, not a call it places — so it
-holds no address of ours at all.
+has to answer on: our own services open and finish the upload there, and the
+browser sends its parts there. It never calls our services in return — what it
+measured over the stored object goes into a completion message that our
+services pull from it — so it holds no address of ours at all. Every checkout
+that runs its own stack runs its own Worker: two stacks pulling one Worker's
+shared outbox would take each other's messages.
 
 This Worker binds container Durable Object classes: the media container
 (`MEDIA`, one instance per storage key), the two mini-tool containers
@@ -198,8 +212,12 @@ This Worker binds container Durable Object classes: the media container
 reader (`WEB_READER`, one instance per `web_fetch` call), and, when enabled,
 `WebAnimationContainer` (`WEB_ANIMATION`, one instance per creation or
 modification job) and `WebAnimationRenderContainer` (`WEB_ANIMATION_RENDER`,
-one instance per export). Keep these
-bindings and their `exports` aligned with the template in each environment.
+one instance per export). It also binds
+the completion outbox (`COMPLETIONS`, class `CompletionOutbox`) and the three
+Workflows (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`, `PEAKS_WORKFLOW`), which
+keep finished and errored instances for one day. Keep
+these bindings and their `exports` aligned with the template in each
+environment.
 The upload path itself keeps nothing between requests: an upload's id and its
 part receipts travel with the browser and come back to finish it.
 
@@ -207,8 +225,8 @@ part receipts travel with the browser and come back to finish it.
 
 Web-animation execution (`WebAnimationContainer`, `WEB_ANIMATION`) and its
 export (`WebAnimationRenderContainer`, `WEB_ANIMATION_RENDER`) are off unless
-you enable them: their container, binding, export and `[assets]` blocks are
-commented out in the template, and `KEY_UNSEAL_PRIVATE_KEY` is unset.
+you enable them: their container, binding and export blocks are commented out
+in the template, and `KEY_UNSEAL_PRIVATE_KEY` is unset.
 Without a binding its job routes, cancel
 (`POST /jobs/{WebAnimationContainer|WebAnimationRenderContainer}/{id}/cancel`)
 included, answer 501 `feature_disabled`, and so does a creation submit without
@@ -221,12 +239,22 @@ loses the keys it held, and the run fails as `key_lost_on_restart`. Its image (`
 the DeepSeek Harness, the HyperFrames runtime and the font set) is large, so
 the first `wrangler dev` builds for a while.
 
-The font set is served as static assets from `assets/web-animation/fonts`,
-laid out from the pinned `@fontsource-variable/*` devDependencies by
+The font set is served as static assets from `assets/web-animation/fonts`
+whether or not web animation is enabled, because every Timeline preview with
+text reads it: `[assets]` and `[env.production.assets]` are on in the template,
+and `pnpm dev` refuses to start a Worker whose `wrangler.toml` lacks `[assets]`
+and prints the two lines to add. It is laid out from the pinned
+`@fontsource-variable/*` and `fontkit` devDependencies by
 `scripts/web-animation-fonts.mjs`, every released version beside the current
-one, because a stored package names the set it was packed with; `pnpm dev`
-runs it when `[assets]` is enabled and `deploy:worker` always does. The image runs the same script on the
-same versions, so the stylesheet a package embeds and the files the preview
+one, because a stored package names the set it was packed with; `pnpm dev` and
+`deploy:worker` run it on every start and deploy. Each version directory holds
+`faces.json` (file, `unicodeRange` and weight of each slice) and `glyphs.json`
+(the code points each slice really holds, read with fontkit and cut to its
+`unicodeRange`, disjoint inside a family; a slice left with none is not
+listed), which the Timeline preview reads through the schemas in
+`@breatic/shared`. A version's files are served immutable, so a change to
+either file means a new `font_set_version`. The images run the same script on
+the same versions, so the stylesheet a package embeds and the files the preview
 loads always match.
 
 ## Tests
@@ -243,5 +271,5 @@ The test configuration declares its own bindings and compatibility date in
 `vitest.config.ts`, so the suite runs on a checkout that has no `wrangler.toml`.
 
 `compatibility_date` is pinned to what the workerd bundled with
-`@cloudflare/vitest-pool-workers` supports. A later date deploys under runtime
+`@cloudflare/vitest-plugin` supports. A later date deploys under runtime
 flags the tests never ran against. Raise both together.

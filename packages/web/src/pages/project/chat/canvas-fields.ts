@@ -42,12 +42,13 @@ type ViewKey = KeysOf<NodeView>;
 
 /**
  * A node's `data` keys as a snapshot carries them: what the document stores,
- * what the canvas view carries, and what lives only in the shared map
- * (`body`, and the single `prompt` of nodes older than one prompt per mode).
+ * what the canvas view carries, what lives only in the shared map (`body`,
+ * and the single `prompt` of nodes older than one prompt per mode), and what
+ * the snapshot reads off the prompts (`templateStyles`).
  */
 // Accepted-run metadata uses dynamic UUID keys. Like other task metadata it
 // follows the `other` fallback; it is never an Agent content/reference field.
-type FieldKey = Exclude<keyof CanvasNodeFields['data'] | ViewKey | 'body' | 'prompt', `miniToolAnalysis:${string}`>;
+type FieldKey = Exclude<keyof CanvasNodeFields['data'] | ViewKey | 'body' | 'prompt' | 'templateStyles', `miniToolAnalysis:${string}`>;
 
 /** Every field a node is handed over with. A key added to a node and not named here fails the typecheck. */
 export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
@@ -57,6 +58,8 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   // from before the body, which nothing reads.
   content: { byKind: { annotation: 'content', text: 'other' }, otherwise: 'reference' },
   body: 'content',
+  // Each mode's template style (inner#2196), handed over beside the prompts.
+  templateStyles: 'identity',
   prompt: 'content',
   prompts: 'perMode',
   lyrics: 'perMode',
@@ -82,10 +85,10 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   musicMelody: 'reference',
   musicVocal: 'reference',
   soundVideo: 'reference',
-  focusImages: 'each',
-  // Which video focus crops collab handled, task state rather than content (frames-split §5.5).
-  focusCropOutcomes: 'other',
   miniToolAssetUrls: 'reference',
+  'miniToolDraft:video.expand': 'other',
+  'miniToolDraft:video.erase': 'other',
+  'miniToolDraft:video.remove-bg': 'other',
   'miniToolDraft:video.extract-frames': 'other',
   'miniToolDraft:video.split': 'other',
   replies: 'each',
@@ -96,7 +99,6 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   locked: 'other',
   handling: 'other',
   taskCounts: 'other',
-  focusUploads: 'other',
   taskResultEventId: 'other',
   miniToolResultOrigin: 'other',
   // Which template node it was placed as: part of who the node is.
@@ -118,10 +120,9 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
 };
 
 /** The fields of one element of each array field. */
-export const ARRAY_FIELD_RULES: Readonly<Record<'shots' | 'replies' | 'focusImages' | 'attachments', Readonly<Record<string, FieldClass>>>> = {
+export const ARRAY_FIELD_RULES: Readonly<Record<'shots' | 'replies' | 'attachments', Readonly<Record<string, FieldClass>>>> = {
   shots: { id: 'identity', prompt: 'content', duration: 'reference' },
   replies: { id: 'identity', content: 'content', createdBy: 'reference', createdAt: 'other', editedAt: 'other' },
-  focusImages: { id: 'identity', url: 'reference', name: 'content', width: 'other', height: 'other' },
   attachments: { id: 'identity', url: 'reference', name: 'content', mimeType: 'other', size: 'other', uploadedAt: 'other' },
 };
 

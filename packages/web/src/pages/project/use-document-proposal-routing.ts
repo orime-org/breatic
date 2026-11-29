@@ -3,7 +3,8 @@
 
 /**
  * The project page sending each pressed document card to its document
- * (inner#1509, design §5.4 step 2 · §5.7).
+ * (inner#1509, design §5.4 step 2 · §5.7), and each canvas selection the
+ * selection toolbar inserts into one (inner#2226), the same way.
  *
  * The project page holds the tab strip, so it is the one that opens or
  * switches to the card's document, and the one that knows when that document
@@ -21,6 +22,7 @@
 import * as React from 'react';
 
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
+import { useDocumentCanvasInserts } from '@web/stores/document-canvas-inserts';
 import { useDocumentProposals, type PendingDocumentProposal } from '@web/stores/document-proposals';
 
 /** Whether a routed item's document has been in front since it was opened for it. */
@@ -85,7 +87,29 @@ export function useDocumentRouting(
 }
 
 /**
- * Sends pressed document cards to their documents.
+ * Whether a press only shows the user a place, writing nothing.
+ * @param waiting - The press.
+ * @returns True for a locate or "View" press.
+ */
+function showsOnly(waiting: PendingDocumentProposal): boolean {
+  return waiting.action === 'locate' || waiting.action === 'view';
+}
+
+/**
+ * Ends a pressed card or a canvas insert, whichever the id belongs to. A canvas
+ * insert writes, so leaving its document ends it as failed.
+ * @param id - The card's proposal id or the insert's id.
+ * @param end - How it ended.
+ */
+function endWaiting(id: string, end: RoutingEnd): void {
+  const inserts = useDocumentCanvasInserts.getState();
+  if (inserts.pending[id] !== undefined) inserts.end(id, end === 'left' ? 'failed' : end);
+  else useDocumentProposals.getState().report(id, end);
+}
+
+/**
+ * Sends pressed document cards, and canvas selections inserted into a
+ * Document, to their documents.
  * @param spaces - The project's Spaces.
  * @param openIds - The Spaces whose tabs are open.
  * @param activeId - The Space in front, if any.
@@ -100,13 +124,15 @@ export function useDocumentProposalRouting(
   ready: boolean,
 ): void {
   const pending = useDocumentProposals((s) => s.pending);
+  const inserts = useDocumentCanvasInserts((s) => s.pending);
   const waiting = React.useMemo(
-    () =>
-      Object.values(pending).flatMap((card: PendingDocumentProposal | undefined) =>
-        card === undefined ? [] : [{ id: card.proposal.proposalId, spaceId: card.proposal.spaceId, showsOnly: card.action === 'locate' || card.action === 'view' }],
+    () => [
+      ...Object.values(pending).flatMap((card: PendingDocumentProposal | undefined) =>
+        card === undefined ? [] : [{ id: card.proposal.proposalId, spaceId: card.proposal.spaceId, showsOnly: showsOnly(card) }],
       ),
-    [pending],
+      ...Object.values(inserts).flatMap((insert) => (insert === undefined ? [] : [{ id: insert.insertId, spaceId: insert.spaceId, showsOnly: false }])),
+    ],
+    [pending, inserts],
   );
-  const report = React.useCallback((id: string, end: RoutingEnd) => useDocumentProposals.getState().report(id, end), []);
-  useDocumentRouting(waiting, report, spaces, openIds, activeId, open, ready);
+  useDocumentRouting(waiting, endWaiting, spaces, openIds, activeId, open, ready);
 }

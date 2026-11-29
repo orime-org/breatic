@@ -21,7 +21,7 @@ vi.mock("@worker/sentry.js", () => ({ initSentry: () => "disabled", exitProcess:
 vi.mock("@breatic/core", async (original) => ({ ...await original<typeof coreModule>(),
   env: { WORKER_HEALTH_PORT: 19101, AMPLITUDE_API_KEY: undefined },
   initLogger: vi.fn(), loadLocales: vi.fn(), getAgentConfig: () => ({}), assertKnownQueues: vi.fn(),
-  initServerAnalytics: () => "disabled", adsConversionState: () => "disabled", adsConversionConfig: () => null,
+  initServerAnalytics: () => "disabled", adsConversionState: () => "disabled", adsConversionIgnoredKeys: () => [], adsConversionConfig: () => null,
   scheduleAdsUploadSweep: h.sweep, unscheduleAdsUploadSweep: h.sweep,
   installDeadlineBoundDispatcher: vi.fn(), checkInfraReady: vi.fn().mockResolvedValue(undefined),
   getRedis: () => ({ on: vi.fn() }), getQueueRedis: () => ({ on: vi.fn() }), getStreamRedis: () => ({}),
@@ -73,13 +73,13 @@ describe("D19 actual worker composition root", () => {
     await import("../index.js");
     const workers = h.workers.filter((worker) => worker.name === "tasks"); expect(workers).toHaveLength(1);
     expect(h.recoveryWorkers).toEqual([workers[0]]);
-    // The same mocked queue also receives main's long-media-dispatch-sweep schedule; only the delivery discovery is this case's.
+    // The same mocked queue also receives the other repeating schedules; only the delivery discovery is this case's.
     const discovery = h.schedule.mock.calls.map((call, index) => ({ call, index })).filter(({ call }) => call[0] === "discover-mini-tool-deliveries");
     expect(discovery.map(({ call }) => call)).toEqual([["discover-mini-tool-deliveries", { every: 12345 }, expect.objectContaining({ name: "discover-mini-tool-deliveries", data: {} })]]);
     expect(h.add).toHaveBeenCalledWith("discover-mini-tool-deliveries", {}, expect.any(Object));
     expect(h.health).toHaveBeenCalledTimes(1);
     expect(h.schedule.mock.invocationCallOrder[discovery[0]!.index]!).toBeLessThan(h.health.mock.invocationCallOrder[0]!);
-    expect(h.exit).not.toHaveBeenCalled(); expect(h.removeSchedule).not.toHaveBeenCalled();
+    expect(h.exit).not.toHaveBeenCalled(); expect(h.removeSchedule).not.toHaveBeenCalledWith("discover-mini-tool-deliveries");
   });
 
   it.each(["schedule", "startup-discovery"] as const)("fails actual startup after %s fails, closing the same tasks worker without health", async (phase) => {
@@ -88,7 +88,7 @@ describe("D19 actual worker composition root", () => {
     await expect(import("../index.js")).rejects.toBe(h.exitError);
     const workers = h.workers.filter((worker) => worker.name === "tasks"); expect(workers).toHaveLength(1);
     expect(h.recoveryWorkers).toEqual([workers[0]]); expect(workers[0]!.close).toHaveBeenCalledTimes(1);
-    expect(h.health).not.toHaveBeenCalled(); expect(h.exit).toHaveBeenCalledExactlyOnceWith(1); expect(h.removeSchedule).not.toHaveBeenCalled();
+    expect(h.health).not.toHaveBeenCalled(); expect(h.exit).toHaveBeenCalledExactlyOnceWith(1); expect(h.removeSchedule).not.toHaveBeenCalledWith("discover-mini-tool-deliveries");
     expect(h.error.mock.calls).toEqual(expect.arrayContaining([expect.arrayContaining([expect.objectContaining({ err: failure, ctx: expect.objectContaining({ phase: "worker-start" }) })])]));
   });
 });

@@ -21,8 +21,8 @@ export interface CanvasTask {
 /** Canvas knobs served by `GET /canvas/limits` (config/limits.yaml, #1782). */
 export interface CanvasLimits {
   /**
-   * Max entries in one node's reference pool — incoming reference edges +
-   * focus crops combined. Enforced by the frontend at add time (soft cap).
+   * Max entries in one node's reference pool — incoming reference edges.
+   * Enforced by the frontend at add time (soft cap).
    */
   referencePoolCap: number;
   /**
@@ -48,6 +48,10 @@ export interface CanvasLimits {
   waveformMaxBytes: number;
   /** How long a video tool panel's priced inputs hold still before it asks for a quote (config `quote_debounce_ms`). */
   quoteDebounceMs?: number;
+  /** The erase model input's seconds and grid rate (config `executions.video.erase.model`), or null where none is offered. */
+  erase?: CanvasEraseLimits | null;
+  /** The expand source and target limits (config `executions.video.expand`), or null where none is offered. */
+  expand?: CanvasExpandLimits | null;
   /** The most outputs one run creates, per configured planned tool (config `executions[tool].max_outputs`). */
   maxOutputs?: Partial<Record<string, number>>;
   /**
@@ -56,6 +60,11 @@ export interface CanvasLimits {
    */
   joinMaxClips?: number;
 }
+
+/** The erase model input's seconds and grid rate (config `executions.video.erase.model`). */
+export interface CanvasEraseLimits { minSeconds: number; maxSeconds: number; maxGridFps: number }
+/** The expand source and target limits (config `executions.video.expand`). */
+export interface CanvasExpandLimits { maxDurationSeconds: number; maxTargetSide: number }
 
 /**
  * Query options for the canvas limits, read once per page through the same cache as {@link canvasApi.fetchLimits}.

@@ -374,6 +374,12 @@ export const mocks = {
     resolveOwnerStudioId: vi
       .fn()
       .mockResolvedValue("s0000000-0000-4000-8000-000000000001"),
+    // What a queued up_ or ft_ instance is handed besides its deadline (inner#2072).
+    instanceRunFor: (storageKey: string) => ({
+      coverKey: `${storageKey}_cover.png`,
+      limits: { uprightJpegQuality: 85, uprightMaxBytes: 1024 },
+      retentionMs: 3_600_000,
+    }),
   },
   // Application-layer logger. Exposed on `mocks` (rather than inlined in the
   // core mock) so route tests can assert that a best-effort failure the library
@@ -537,6 +543,7 @@ export const coreMock = async (importOriginal: () => Promise<Record<string, unkn
     // (#1580 L-02).
     getStorageConfig: () => ({
       upload: { max_upload_bytes: 1024, client_max_attempts: 2, client_retry_base_delay_ms: 250, upload_idle_timeout_seconds: 45, upload_status_poll_seconds: 7 },
+      download: { archive_part_bytes: 4096 },
     }),
     // Logger
     logger: { ...mocks.logger, child: () => mocks.logger },
@@ -626,6 +633,8 @@ export const domainMock = async () => ({
   // Plain functions, so a suite's `vi.resetAllMocks` leaves them answering.
   resolveKeys: async () => ({ keys: { owner: "deployment", keyOf: () => undefined }, route: { mode: "default" }, keyId: null }),
   keysById: async () => null,
+  // The real key helpers a run's admission reads (moved to domain, inner#2048 §12.4); they import types only.
+  ...(await import("../../../../domain/src/provider/run-keys.js")),
   runCallsLlm: () => false,
   runDescribesInput: () => false,
   // The same shape as the real one: every tool in the set gets the recorder.

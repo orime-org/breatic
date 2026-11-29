@@ -35,6 +35,7 @@ import { saveToStorageFor } from "@server/agent/save-to-storage.js";
 import { agentMemoryFor } from "@server/agent/agent-memory.js";
 import { projectRecordsFor } from "@server/agent/project-records.js";
 import { makePageLinks, pageLinksForTurn, type PageLinks } from "@server/agent/page-links.js";
+import { getCompletionInbox } from "@server/modules/completion-inbox/completion-inbox.js";
 import { readPagesFor } from "@server/agent/read-pages.js";
 import { openDocumentOf, turnToolsContext } from "@server/agent/turn-tools-context.js";
 import { buildTurnContext } from "@server/agent/turn-context.js";
@@ -718,7 +719,7 @@ export class MainAgent {
 
       if (preparePictures === undefined) {
         turnStudioId = await assetService.resolveOwnerStudioId(projectId);
-        preparePictures = picturePreparerFor({ projectId, userId, studioId: turnStudioId });
+        preparePictures = picturePreparerFor({ projectId, userId, studioId: turnStudioId, waits: getCompletionInbox() });
       }
 
       // One factory decides model, instructions and tools — see
@@ -1029,14 +1030,15 @@ export class MainAgent {
       const toolsContextNow = (): never => {
         toolSpace.changed = false;
         return turnToolsContext(sent!.agentConfig.tools, usage, {
-          saveToStorage: saveToStorageFor({ projectId, userId }),
+          saveToStorage: saveToStorageFor({ projectId, userId, waits: getCompletionInbox() }),
           studioId,
           projectId,
           actorUserId: userId,
           openDocument: toolSpace.openDocument,
           records: projectRecordsFor({ userId, projectId, conversationId, turnIndex, spaces: toolSpace.spaces }),
           memory: agentMemoryFor({ userId, projectId, conversationId }),
-          readPages: readPagesFor({ userId }),
+          readPages: readPagesFor({ userId, waits: getCompletionInbox() }),
+          completionWaits: getCompletionInbox(),
         }) as never;
       };
       const result = streamTextRetry({
@@ -1158,6 +1160,23 @@ export class MainAgent {
         // the call that asked for it. A call the provider turned away never
         // gets here, so it is neither recorded nor charged.
         onLanguageModelCallEnd: (event) => {
+          // A call cut at the output limit leaves the user a reply cut short, or none at all; which backend served it is
+          // the only lead when that limit was not ours (inner#2217).
+          if (event.finishReason === "length") {
+            logger.warn(
+              {
+                userId,
+                conversationId,
+                modelId,
+                upstream: provider().llm.servedBy(event),
+                backend: provider().llm.backendOf(event),
+                outputTokens: event.usage.outputTokens,
+                reasoningTokens: event.usage.outputTokenDetails?.reasoningTokens,
+                maxOutputTokens: agentCfg.max_output_tokens,
+              },
+              "agent_call_hit_output_limit",
+            );
+          }
           watch.callEnded(event);
           reported = noteUsage(reported, event.usage);
           const { inputTokens, outputTokens } = event.usage;

@@ -26,6 +26,7 @@ import {
   MAX_SPACES_PER_PROJECT,
   SCENE_LOOK_MAX_PARTS,
   SCENE_POSE_MAX_KEYS,
+  TIMELINE_MAX_GAIN,
   canConnect,
   canGenerate,
   t,
@@ -35,6 +36,7 @@ import {
 } from "@breatic/shared";
 import { MINI_TOOLS, type MiniToolMedium } from "@breatic/shared/mini-tools";
 import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
+import { eraseModelLimits } from "@domain/mini-tool/tracking-range.js";
 
 /**
  * The guide's sections, grouped by where in the product they apply, each
@@ -65,7 +67,6 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Source slots", "filling a model's source slots on screen"],
       ["Connections", "wiring nodes together"],
       ["Mini-tools", "the tools on a picture, video or sound node, such as Upscale"],
-      ["Focus crops", "cropping part of a picture as a source"],
       ["Mentions", "mentioning nodes in a prompt"],
       ["Groups and undo", "groups, locking and undo"],
       ["Proposal cards", "placing a canvas proposal from this chat and what to do once it lands"],
@@ -83,8 +84,8 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Document setting cards", "extracting characters, scenes and props from a whole document into setting cards at the end of that document or another one, editing them, the Project's style settings and each card's generation prompt"],
     ],
   },
-  { group: "Timeline", sections: [["Timeline spaces", "adding videos and copies of web animations made in Motion to a timeline and arranging them"]] },
-  { group: "Motion", sections: [["Motion spaces", "making, modifying and exporting web animations, annotating them and putting their videos on a canvas"]] },
+  { group: "Timeline", sections: [["Timeline spaces", "adding videos, pictures, sounds, texts and copies of web animations made in Motion to a timeline and arranging them"]] },
+  { group: "Motion", sections: [["Motion spaces", "working in a Motion Space a Project already has: making, modifying and exporting web animations, annotating them and putting their videos on a canvas"]] },
   { group: "3D", sections: [["3D spaces", "importing and generating models and their proposal card, objects, transforms, locks, the view and the viewfinder that sends a still to the Agent, a Canvas or the clipboard, and the director console's cameras, lights and ambient light in a 3D space"],
     ["3D appearance", "changing each part of a 3D object: colour, finish presets, gloss, metallic, opacity, transmission, glow, images and their tiling, and resetting"]] },
 ];
@@ -126,6 +127,29 @@ function quoted(message: string): string {
 function splitLimit(): string {
   const split = getMiniToolsConfig().executions["video.split"];
   return split === undefined ? "" : `; one run makes up to ${String(split.max_outputs)} segments, and with more the panel says the limit in red and Run says it instead of running`;
+}
+
+/**
+ * The erase range the deployment's model takes, opening the sentence about the marked frame.
+ * @returns The opening, up to the word before "frame".
+ * @throws {Error} When `config/mini-tools.yaml` cannot be read.
+ */
+function eraseRange(): string {
+  const erase = getMiniToolsConfig().executions["video.erase"];
+  const limits = erase === undefined ? null : eraseModelLimits(erase.model);
+  return limits === null ? "The" : `Erase takes a range of ${String(limits.minSeconds)}–${String(limits.maxSeconds)} s, and the`;
+}
+
+/**
+ * The source duration and output size video expansion takes in this deployment.
+ * @returns The clause, empty where the deployment offers no expansion.
+ * @throws {Error} When `config/mini-tools.yaml` cannot be read.
+ */
+function expandLimits(): string {
+  const expand = getMiniToolsConfig().executions["video.expand"];
+  return expand === undefined
+    ? ""
+    : `; it takes videos up to ${String(expand.max_duration_seconds)} s, and the expanded video's long side can be at most ${String(expand.max_target_side)} px`;
 }
 
 /**
@@ -358,8 +382,9 @@ export function renderProductGuide(): string {
       `${quoted(t("server.project.already_member"))} or ` +
       `${quoted(t("server.project.already_invited"))} (a full project says how many collaborators its plan ` +
       "allows: the plan of the studio's admin, so only their upgrade raises it). Next is a question-mark icon " +
-      `with two entries: ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
-      `in a new tab, and ${quoted(t("chrome.help.contact"))}, which shows the support email address and starts an ` +
+      `with three entries: ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
+      `in a new tab; ${quoted(t("chrome.help.changelog"))}, which opens the localized product update history in a new tab; ` +
+      `and ${quoted(t("chrome.help.contact"))}, which shows the support email address and starts an ` +
       "email to it; the Studio page has the same icon beside its bell. Last is a " +
       `bell, with a red dot while anything in it is unread, which opens ${quoted(t("notifications.title"))}. ` +
       "An item someone is waiting on, such as an invitation or a transfer, shows how long is left and " +
@@ -371,7 +396,10 @@ export function renderProductGuide(): string {
     `When a new version of the site is out, ${quoted(t("project.update.title"))} opens by itself with ` +
       `${quoted(t("project.update.description"))} (${quoted(t("project.update.busy"))} while an upload runs) ` +
       `and asks whether to refresh now (${quoted(t("project.update.refresh"))}) or ` +
-      `${quoted(t("project.update.later"))}. After ${quoted(t("project.update.later"))}, a ` +
+      `${quoted(t("project.update.later"))}. Its ${quoted(t("project.update.changelog"))} link opens the target version's ` +
+      "update notes on the official website in a separate tab without refreshing or postponing this page; " +
+      "when that deployment has no supported release version, the link opens the update history instead. " +
+      `After ${quoted(t("project.update.later"))}, a ` +
       `${quoted(t("project.update.available"))} button with a blue dot stays on the right and opens it again; the ` +
       "same version does not open by itself a second time in that tab. When something the user did fails because " +
       `the page is older than the site, ${quoted(t("app.staleRelease.title"))} opens; it cannot be closed, its ` +
@@ -401,12 +429,12 @@ export function renderProductGuide(): string {
       "already in view.",
     "To the right of the tabs, past a thin divider, are three icon buttons. The first, a plus sign, opens " +
       `${quoted(t("spaces.create.title"))}: pick the ${quoted(t("spaces.kind.canvas"))}, ${quoted(t("spaces.kind.document"))}, ` +
-      `${quoted(t("spaces.kind.threeD"))}, ${quoted(t("spaces.kind.timeline"))} or ${quoted(t("spaces.kind.webAnimation"))} card (${quoted(t("spaces.kind.canvas"))} is selected when it opens). ` +
-      "The five cards show an icon and name in one row that starts at the left and scrolls sideways: a faded edge with an arrow button shows on a side that has more cards, " +
+      `${quoted(t("spaces.kind.threeD"))} or ${quoted(t("spaces.kind.timeline"))} card (${quoted(t("spaces.kind.canvas"))} is selected when it opens). ` +
+      "The four cards show an icon and name in one row that starts at the left and scrolls sideways: a faded edge with an arrow button shows on a side that has more cards, " +
       "and the mouse wheel scrolls the row. " +
       `Hovering them shows ${quoted(t("spaces.kind.canvasSub"))}, ` +
-      `${quoted(t("spaces.kind.documentSub"))}, ${quoted(t("spaces.kind.threeDSub"))}, ${quoted(t("spaces.kind.timelineSub"))} and ${quoted(t("spaces.kind.webAnimationSub"))}, respectively. ` +
-      `The ${quoted(t("spaces.kind.threeD"))}, ${quoted(t("spaces.kind.timeline"))} and ${quoted(t("spaces.kind.webAnimation"))} cards have a ${quoted(t("spaces.kind.developmentBadge"))} badge at their top right to mark them as in development. ` +
+      `${quoted(t("spaces.kind.documentSub"))}, ${quoted(t("spaces.kind.threeDSub"))} and ${quoted(t("spaces.kind.timelineSub"))}, respectively. ` +
+      `The ${quoted(t("spaces.kind.threeD"))} and ${quoted(t("spaces.kind.timeline"))} cards have a ${quoted(t("spaces.kind.developmentBadge"))} badge at their top right to mark them as in development. ` +
       `Type a name under ${quoted(t("spaces.create.nameLabel"))} ` +
       "(a counter shows how many characters are left) and press " +
       `${quoted(t("spaces.create.submit"))}, which stays greyed until there is a name, or ` +
@@ -664,8 +692,19 @@ export function renderProductGuide(): string {
     `- ${quoted(t("menu.item.upload"))} (an arrow pointing up out of a tray) in that menu opens a file picker ` +
       "that lists supported pictures, videos, sounds and plain text files; PDF, Word and Excel files go in by dropping or " +
       "pasting them. What you pick arrives the same way as dropped files, in the middle of the view.",
-    "- Drag from the dot on a node's right edge and let go on empty canvas: a menu lists the types that can take " +
-      "that connection, and the one you pick appears there, already connected.",
+    "- Drag from the dot on a node's right edge (a plus just outside it while that node is the only one selected) " +
+      "and let go on " +
+      "empty canvas: a menu lists the types that can take that connection, and the one you pick appears there, " +
+      "already connected.",
+    "- With two or more nodes selected (notes aside), by dragging a box or with Cmd/Ctrl-click, or with a group " +
+      "selected, a plus sits just outside the right edge of the selection or the group; after dragging a box it " +
+      "appears once the mouse is let go. Clicking it opens a menu " +
+      `of the four node types and ${quoted(t("canvas.contextMenu.addToAgent"))}; while it is open, a line runs ` +
+      "from each selected node (a group's members) to the plus. Picking a type creates that node to the right, " +
+      "already connected from every selected node that can connect into it, so they all show in its generation " +
+      "panel; the others are simply left out. A type none of them can connect into is greyed out. " +
+      `${quoted(t("canvas.contextMenu.addToAgent"))} there hands every selected node to the Agent, as it does in the ` +
+      "right-click menu inside a box selection's frame.",
     "- Paste with Cmd/Ctrl+V: a copied node, a file or screenshot, or plain text, which becomes a text node. " +
       "Pictures, videos and sounds copied in a document's body, with nothing else selected, paste as nodes of " +
       "their kind named after their caption or file name, several at once four to a row inside a new group " +
@@ -724,7 +763,7 @@ export function renderProductGuide(): string {
       "dark backdrop, a video going on from where it was, and an X at the top right of the screen, Escape or " +
       "a click on the dark area closes it. The large preview that pops up on hovering a small picture or video " +
       "anywhere (a generate panel slot, an @ reference, node history, a chat attachment) has the same button " +
-      "at its top-right corner. Hovering a video node's player also shows a camera button at the end of its controls; " +
+      "at its top-right corner. A video node's player also has a camera button at the end of its controls; " +
       `its menu offers ${quoted(t("canvas.miniTool.videoUI.first"))}, ${quoted(t("canvas.miniTool.videoUI.last"))} and ` +
       `${quoted(t("canvas.miniTool.videoUI.current"))}, and choosing one opens ${quoted(t("canvas.miniTool.video.extract-frames.label"))} ` +
       "on that node with that frame chosen.",
@@ -926,7 +965,16 @@ export function renderProductGuide(): string {
       `where it has them; while they load it reads ${quoted(t("common.loading"))} and when they cannot be loaded it reads ` +
       `${quoted(t("canvas.template.styleLoadFailed"))} and picking applies nothing. Picking a style applies the template and ` +
       "writes that style's description as a paragraph after the template's own words in the prompt; picking another style " +
-      "for the same node replaces it, as picking a template again does. Picking a template sets " +
+      "for the same node replaces it, as picking a template again does. That paragraph is tinted, with a line on its " +
+      "left, and starts with the style's small picture (its name, for a set without pictures); pointing at the picture " +
+      "shows the style's name, and while the paragraph's words differ from the words the style wrote a dot sits on the " +
+      "picture and the name says it was edited. The style's words stay one paragraph: Enter in their middle does nothing, " +
+      "Enter at their start or end starts a new line before or after them, and lines pasted or dragged into them join " +
+      "them as one line. Clicking the picture opens the set's styles under " +
+      `${quoted(t("canvas.template.styleRemove"))}: picking a style there changes the style of every node that template ` +
+      `set up together, keeping the rest of their words, and ${quoted(t("canvas.template.styleRemove"))} takes the style's ` +
+      "paragraph out of all of them; one undo brings either back. " +
+      `On a locked node clicking the picture opens no list and shows ${quoted(t("canvas.gate.locked"))} Picking a template sets ` +
       "the panel's mode, model and settings to the template's and replaces that mode's prompt with the " +
       "template's; nothing asks first. A template with a shot list picks " +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} in a video node's Shots pill ` +
@@ -1015,9 +1063,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.task.kind.upload"))} with an up arrow, followed by the file's name; ` +
       `${quoted(t("canvas.task.kind.generate"))} with a sparkle, ${quoted(t("canvas.task.kind.understand"))}, ` +
       `or ${quoted(t("canvas.task.kind.transcribe"))} with a caption icon, each ` +
-      "followed by the model's name; or a tool's own icon and name, with nothing after it. A video focus crop's row sits on the node " +
-      `whose panel made the crop and reads ${quoted(t("canvas.generatePanel.focusCropTag"))} with a crop icon, followed by the ` +
-      "source node's name. At the line's right end is who started it, " +
+      "followed by the model's name; or a tool's own icon and name, with nothing after it. At the line's right end is who started it, " +
       `${quoted(t("canvas.task.you"))} for your own. A done row offers ` +
       `${quoted(t("canvas.task.action.finish"))}, which takes the row away (its result is already on the ` +
       `node); a failed one says why and offers ${quoted(t("canvas.task.action.retry"))} for an upload still at ` +
@@ -1039,11 +1085,10 @@ export function renderProductGuide(): string {
     "",
     "## Inside the generation panel",
     "The top row holds the tool buttons, each an icon over its name, with an X at the far right that closes the " +
-      "panel. Below it, only when there are some, is a strip of chips: one for each node connected into this one " +
-      "and one for each focus crop. A chip shows a thumbnail or type icon, the source node's name (a focus crop " +
-      "adds a crop icon before the name) and a small X; a chip the current mode or model cannot use is faded, and " +
-      "hovering a chip previews it. On a connected node's chip the X deletes that connection from the canvas; on " +
-      "a focus crop's chip it deletes the crop. Then the prompt box. On a picture or video model that takes no " +
+      "panel. Below it, only when there are some, is a strip of chips: one for each node connected into this one. " +
+      "A chip shows a thumbnail or type icon, the source node's name and a small X; a chip the current mode or " +
+      "model cannot use is faded, and hovering a chip previews it. On a connected node's chip the X deletes that " +
+      "connection from the canvas. Then the prompt box. On a picture or video model that takes no " +
       `prompt, the line ${quoted(t("canvas.generatePanel.promptNotUsed"))} stands in its place; on the sound ` +
       "panel the box stays, but nothing typed in it is sent. On the music modes the box is " +
       `labelled ${quoted(t("canvas.generatePanel.musicStyleLabel"))}, and some music models add a second box ` +
@@ -1064,7 +1109,12 @@ export function renderProductGuide(): string {
       "first describes its elements on a language model (Kling O3 with elements) pays for that description in credits " +
       `unless the payer also brought an OpenRouter key; the line then follows the key's name with a plus and the credits ` +
       `star before ${quoted(t("canvas.generatePanel.alsoCredits"))}, and hovering it reads ` +
-      `${quoted(t("canvas.generatePanel.usesOwnKeyDescribing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyDescribing"))}.`,
+      `${quoted(t("canvas.generatePanel.usesOwnKeyDescribing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyDescribing"))}. ` +
+      "A video tool that runs a model (removing a background, erasing, expanding) still takes credits for processing the video " +
+      "when the model runs on such a key: its footer, and the estimate beside " +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))} in erasing, show the key mark with ${quoted(t("canvas.generatePanel.ownKeyLabel"))} ` +
+      `or ${quoted(t("canvas.generatePanel.studioKeyLabel"))}, a plus, the credits star and the processing credits, and hovering it reads ` +
+      `${quoted(t("canvas.generatePanel.usesOwnKeyProcessing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyProcessing"))}.`,
     `Bringing your own keys: where the deployment has it on, ${quoted(t("byok.heading"))} in the account menu on the studio pages opens a ` +
       "dialog where an account adds its own keys for upstreams (one OpenRouter key runs every language model; " +
       "keys for other upstreams run picture, video, sound and 3D models) and picks, model by model, which upstream " +
@@ -1087,8 +1137,7 @@ export function renderProductGuide(): string {
       "brings the earlier ones back. Switching mode returns to the model last used in that mode, and to that " +
       "mode's own prompt: each mode keeps its own words (and, for music, its own lyrics), so a mode never typed " +
       "in shows an empty box.",
-    `- Picture panel: tools ${quoted(t("canvas.generatePanel.reference"))} and ` +
-      `${quoted(t("canvas.generatePanel.focus"))}. A model that takes style images adds, after a thin divider, ` +
+    `- Picture panel: tool ${quoted(t("canvas.generatePanel.reference"))}. A model that takes style images adds, after a thin divider, ` +
       `a ${quoted(t("canvas.generatePanel.style"))} button: click it, then up to three pictures on the canvas, ` +
       `while the banner reads ${quoted(t("canvas.generatePanel.selectStyleFromCanvas"))}; each click adds one ` +
       "and picking ends by itself with the third. A picture already in the area stays dim and cannot be " +
@@ -1122,8 +1171,8 @@ export function renderProductGuide(): string {
       `and ${quoted(t("canvas.generatePanel.cameraAngle.reset"))} puts it back to the front, at eye level, at a ` +
       "medium shot. The sliders still work when the view cannot load, which it then says in place of the view: " +
       `${quoted(t("canvas.generatePanel.cameraAngle.loadFailed"))}`,
-    `- Video panel: tools ${quoted(t("canvas.generatePanel.reference"))} and ` +
-      `${quoted(t("canvas.generatePanel.focus"))}, then after a thin divider one button for each source slot. ` +
+    `- Video panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then after a thin divider one button ` +
+      "for each source slot. " +
       "A model that takes style images adds the same style area at the end, after its own thin divider, and it " +
       "works as on the picture panel. Style pictures never count as a reference the model needs: a model that " +
       "will not run without one still needs it mentioned with @. The " +
@@ -1267,14 +1316,16 @@ export function renderProductGuide(): string {
       "click the first node; otherwise mention the first node in the prompt.",
     "",
     "## Connections",
-    "Picture, video, sound and text nodes show a small dot on their left and right edges; groups and notes have " +
-      "none. Drag from a node's right dot to another node's left dot, or click one dot and then the other; the " +
+    "Picture, video, sound and text nodes show a small dot on their left and right edges; while the node is the " +
+      "only one selected (notes aside) and no tool is open on it, a plus stands just outside each edge in its place. " +
+      "It works the same either way. " +
+      "Groups and notes have none. Drag from a node's right dot to another node's left dot, or click one dot and then the other; the " +
       "first node then shows as a chip in the second node's generation panel. A pair that is not allowed snaps " +
       "back with a message naming the two kinds. What may connect into each node:",
     ...connectionLines(),
     "A text node does not generate, so nothing uses what is connected into it; into a sound node only a " +
       "connected text node can be @'d. A video or picture connected into a sound node shows faded in the strip " +
-      "above the prompt and is never @'d; a model that reads one takes it in its own slot, picked there. A node's connections and focus crops together have a limit; past it a " +
+      "above the prompt and is never @'d; a model that reads one takes it in its own slot, picked there. A node's connections have a limit; past it a " +
       "new one is refused with a message naming the limit.",
     `In a generation panel, ${quoted(t("canvas.generatePanel.reference"))} lets you click nodes on the canvas ` +
       `to connect them; ${quoted(t("canvas.generatePanel.exitSelect"))} in the bar at the top, Esc, or pressing ` +
@@ -1296,9 +1347,12 @@ export function renderProductGuide(): string {
       "review the settings after switching to the current source. A source that cannot be read shows " +
       `${quoted(t("canvas.miniTool.videoUI.sourceUnavailable"))}. Settings saved on an earlier version of the same video ` +
       `keep their values and show ${quoted(t("canvas.miniTool.videoUI.videoUpdated"))} at the top of the panel with ` +
-      `${quoted(t("canvas.miniTool.videoUI.applyToVideo"))}; until it is pressed the tool cannot run or detect scenes. Pressing ` +
+      `${quoted(t("canvas.miniTool.videoUI.applyToVideo"))}; until it is pressed the tool cannot run, detect scenes or use ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}. Pressing ` +
       `it while a cut lies past the updated video's end shows ${quoted(t("canvas.miniTool.videoUI.settingsOutOfRange"))} and ` +
-      "marks that cut's row red; move or remove the cut, then press it again.",
+      `marks that cut's row red; in ${quoted(t("canvas.miniTool.video.erase.label"))}, pressing it while the range ends past the ` +
+      "updated video's end, or the frame the selection was marked on lies past it, shows the same and marks Start and End red. " +
+      "Move or remove the cut, or change the range, then press it again.",
     `While a video is being prepared, its tools show ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))} and ` +
       "cannot run yet; the node plays the original meanwhile when the browser can, and otherwise shows its cover with " +
       `${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}. The node shows a preparation failure itself too, with the same ` +
@@ -1337,6 +1391,30 @@ export function renderProductGuide(): string {
       `with ${quoted(t("canvas.miniTool.videoUI.stopPreview"))} beside its range while it plays. ` +
       "The segment count reflects the complete split plan" + splitLimit() + ". " +
       `A segment that cannot play says ${quoted(t("canvas.miniTool.videoUI.mediaError"))}.`,
+    `In ${quoted(t("canvas.miniTool.video.erase.label"))}, the filmstrip at the top dims what lies outside the range and ` +
+      "pressing it moves the playhead; set the range by dragging the two handles under it or with " +
+      `${quoted(t("canvas.miniTool.videoUI.rangeStart"))} and ${quoted(t("canvas.miniTool.videoUI.rangeEnd"))}. Choose ` +
+      `${quoted(t("canvas.miniTool.videoUI.rectangle"))} or ${quoted(t("canvas.miniTool.videoUI.point"))} and mark ` +
+      "the target on the video itself; the round arrow after them in the panel clears the selection. Once a selection is " +
+      `marked, the line above the selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReady"))}, and ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}, at the right of the row under the selection modes, tracks the ` +
+      "selection; the text box at the bottom can describe the object to track. While erase is open the video's own " +
+      "player controls are put away; the strip in the panel moves through the video. Once tracked, the box turns green and " +
+      "follows the object frame by frame, and can still be moved or resized, which changes the selection; the chip at " +
+      `the top left of the video reads ${quoted(t("canvas.miniTool.videoUI.tracked"))} and the line above the ` +
+      `selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReview"))}; after the selection or range changes it reads ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackingStale"))} until the selection is tracked again. A tracking that failed ` +
+      "says why on the video node's task row, and the same sentence under that row in the panel, with " +
+      `${quoted(t("canvas.task.action.retry"))} there when tracking again can help. ` + eraseRange() + " frame the selection was marked on must lie inside the " +
+      "range; Track selection and Run stay unavailable, with a toast saying why, until both hold. A failed erase or " +
+      `expansion says why in one sentence on its output node's task row, which offers only ${quoted(t("canvas.task.action.clear"))}; ` +
+      "run the tool again from its panel. Video expansion uses the frame around the " +
+      "fixed source, with the same ratio buttons as picture expansion, and dragging the background around the video moves the frame" + expandLimits() + ". Neither erase nor expansion works on a " +
+      "video with transparency, such as a background removal result.",
+    "Removing a video's background keeps the transparent source available for download and downstream tools. Its panel shows " +
+      "a filmstrip of the video with the player's position on it; clicking the strip moves the player there. " +
+      `${quoted(t("canvas.miniTool.videoUI.preserveAudio"))} is always on, and once any of its results is ready ` +
+      `${quoted(t("canvas.miniTool.videoUI.resultsReady"))} opens the newest ready result on a checkerboard to play and seek.`,
     "Choosing a tool opens its panel under the node, in the place the generation panel opens; the two never show " +
       "together. The panel is headed with the tool's name and holds that tool's settings, a box to pick a second " +
       "piece of media from the canvas when the tool needs one (picking works as in the generation panel, and a " +
@@ -1436,10 +1514,9 @@ export function renderProductGuide(): string {
       "and the others show an estimate. The X, Esc or a click on empty canvas closes the panel; in " +
       `${quoted(t("canvas.miniTool.image.mark.label"))}, Esc first leaves the text being typed, then lets go of ` +
       "the selected object, and only then closes the panel. While a tool that draws on the picture itself is open " +
-      "(a crop box, an expand frame, the grid's lines and tiles, markup or a drawing), and during a focus crop, the " +
+      "(a crop box, an expand frame, the grid's lines and tiles, markup or a drawing), the " +
       "arrow keys pressed on the node and Cmd or Ctrl with C, V or D do nothing, so the node stays put and the panel " +
-      "stays open; text being typed keeps its own keys. A video's player bar is hidden while a crop box is on it, " +
-      "and on every video during a focus crop. " +
+      "stays open; text being typed keeps its own keys. A video's player bar is hidden while a crop box is on it. " +
       "Pressing the arrow puts the result in new nodes to " +
       "the right of the source, joined to it by a line and named after it (such as CROP- followed by its name); " +
       `${quoted(t("canvas.miniTool.image.grid.label"))} cuts only the picked tiles and lays each out at the row and ` +
@@ -1455,40 +1532,10 @@ export function renderProductGuide(): string {
       "the crop, range and turns go back to their start, the expand frame goes back over the picture, and " +
       "anything drawn or written on it is cleared.",
     "",
-    "## Focus crops",
-    `In a picture or video panel, ${quoted(t("canvas.generatePanel.focus"))} takes a region of a picture or ` +
-      "video node as a reference: press it, click a picture or video node that holds something and is not still " +
-      "processing (only those stay lit), and drag a box over the part you want. A bar under the node offers " +
-      `fixed ratios for the box, ${quoted(t("canvas.generatePanel.focusCancel"))} and ` +
-      `${quoted(t("canvas.generatePanel.focusConfirm"))}; for a video, first drag its timeline in that bar to ` +
-      "choose the frame, and the crop is a still picture of that frame. After " +
-      `${quoted(t("canvas.generatePanel.focusConfirm"))}, the crop joins the strip above the prompt as a chip ` +
-      "with a crop icon before the source node's name (a spinner shows while it uploads); if it cannot be made, " +
-      `a message says so, such as ${quoted(t("canvas.generatePanel.focusExportFailed"))} A video crop is taken in ` +
-      "the background from the full-quality video and uses no credits: after confirming, it waits as a card in that " +
-      "strip until the frame is ready, and a message still says when it finishes into a full pool or fails, even with " +
-      "the panel closed. While the video is still being prepared, the bar shows " +
-      `${quoted(t("canvas.miniTool.videoUI.preparingVideo"))} in place of its timeline, and neither a ratio nor the crop can be ` +
-      `chosen; if preparing fails it shows ${quoted(t("canvas.miniTool.videoUI.preparationFailed"))} (or ` +
-      `${quoted(t("canvas.miniTool.videoUI.sourceUnavailable"))} when the video could not be read) with ` +
-      `${quoted(t("canvas.task.action.retry"))}, or ${quoted(t("canvas.miniTool.videoUI.tooLongToPrepare"))} or ` +
-      `${quoted(t("canvas.miniTool.videoUI.ledgerUnsupported"))} without it. If the source node ` +
-      "is replaced, starts processing or is deleted while you crop it, the bar under it closes and a " +
-      `message says what happened, such as ${quoted(t("canvas.generatePanel.focusSourceDeleted"))} Picking goes ` +
-      "on: click a source node again. If the picture changed just as you pressed " +
-      `${quoted(t("canvas.generatePanel.focusConfirm"))}, only the box is cleared, with ` +
-      `${quoted(t("canvas.generatePanel.focusSourceChanged"))} Picking goes on after ` +
-      `${quoted(t("canvas.generatePanel.focusConfirm"))} or ${quoted(t("canvas.generatePanel.focusCancel"))}, ` +
-      `so another crop can be taken. Esc steps back one stage at a time: it clears a box being drawn, then ` +
-      "closes the bar under the node, then stops picking; " +
-      `${quoted(t("canvas.generatePanel.exitSelect"))} in the bar at the top, or pressing ` +
-      `${quoted(t("canvas.generatePanel.focus"))} again, stops at once. A crop is a copy: it needs no ` +
-      "connection, and it stays if the source node changes.",
-    "",
     "## Mentions",
-    "Connected nodes and focus crops are offered but not sent until the prompt mentions them. In the prompt, type " +
-      "@ and choose from the list that opens: it holds the nodes connected into this one and this node's focus " +
-      "crops, less any the current mode and model cannot take. Letters typed after @ narrow the list, which shows " +
+    "Connected nodes are offered but not sent until the prompt mentions them. In the prompt, type " +
+      "@ and choose from the list that opens: it holds the nodes connected into this one, less any the current " +
+      "mode and model cannot take. Letters typed after @ narrow the list, which shows " +
       "up to eight rows and goes away while they match none; the arrow keys move through it, Enter picks and Esc closes it. Only choosing a row makes " +
       "a mention, and typing the name alone does not. With nothing to offer the list shows " +
       `${quoted(t("canvas.generatePanel.mentionEmpty"))}. Clicking a chip in the strip above the prompt inserts ` +
@@ -1509,8 +1556,25 @@ export function renderProductGuide(): string {
     "",
     "## Groups and undo",
     "Except while nodes are being picked for a panel or a note is being placed, drag on empty canvas to draw a " +
-      "box; nodes fully inside it are selected. When, notes aside, every selected node is loose -- not a group " +
-      "and not inside one -- and there are at least two, a small bar above them shows " +
+      "box; nodes fully inside it are selected. With at least two nodes selected, notes aside, or a single group " +
+      "(a box around a whole group, catching only it and its members, counts as that group), " +
+      `a small bar above them shows ${quoted(t("canvas.toolbar.arrange"))}, ${quoted(t("canvas.toolbar.download"))} ` +
+      `and ${quoted(t("canvas.toolbar.insertDocument"))}; people who can only view see no bar. ` +
+      `${quoted(t("canvas.toolbar.arrange"))} lays the selection out as ${quoted(t("canvas.toolbar.arrangeGrid"))}, ` +
+      `${quoted(t("canvas.toolbar.arrangeRow"))} or ${quoted(t("canvas.toolbar.arrangeColumn"))}, in reading order ` +
+      "(rows from the top, left to right) from the selection's top-left corner; a single selected group lays out " +
+      "its members inside itself and then fits itself to them. Locked nodes, the members of a locked group and " +
+      "nodes someone else is dragging stay where they are, and one Cmd/Ctrl+Z takes the whole arrangement back. " +
+      `${quoted(t("canvas.toolbar.download"))} saves the images, videos and audio that show content and the words ` +
+      "of text nodes as .txt files, a group bringing its members: one file is saved as itself, several go into a " +
+      "zip named after the group or this Space, split into name-2.zip and onwards past a size limit, which " +
+      `${quoted(t("canvas.download.parts", { count: 2 }))} announces; with nothing to save it says ` +
+      `${quoted(t("canvas.download.nothing"))} ${quoted(t("canvas.toolbar.insertDocument"))} lists this ` +
+      `Project's Documents (${quoted(t("canvas.insertDocument.none"))} when there are none); picking one opens it ` +
+      "and adds the selection at the end, in reading order, each line of text as a paragraph and each medium as " +
+      "its own block, as one step Cmd/Ctrl+Z takes back; with nothing to add it says " +
+      `${quoted(t("canvas.insertDocument.nothing"))} When, notes aside, every selected node is loose -- not a ` +
+      "group and not inside one -- and there are at least two, the bar also shows " +
       `${quoted(t("canvas.group.group"))} (right-clicking the selection offers it too), or press Cmd/Ctrl+G; ` +
       "notes in the selection are left out. One group or grouped node in the selection takes the offer away: " +
       "groups do not go inside groups. Nodes someone else is dragging are left out of a new group, and a " +
@@ -1528,7 +1592,7 @@ export function renderProductGuide(): string {
       "changes: adding, deleting and moving nodes, connections and groups, a group's size and colour, names, " +
       "locks, a node's mode, model, settings and slots, a video's shots, and notes and their replies. It does not take back what " +
       "a generation or an upload put in a node (use the node's " +
-      `${quoted(t("canvas.nodeMenu.history"))}), a focus crop (press the X on its chip), or other people's ` +
+      `${quoted(t("canvas.nodeMenu.history"))}) or other people's ` +
       "changes. Undoing a removed connection, or a deleted node with its connections, brings them back, but " +
       "the mentions of that node already taken out of a prompt stay out: mention it again with @. Words typed " +
       "in a text node or a prompt box are undone with Cmd/Ctrl+Z while the cursor is " +
@@ -1666,19 +1730,32 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.documentProposal.mediaLeftOut", { count: 1 }))}`,
     "",
     "## Timeline spaces",
-    `The central video preview sits above the toolbar and the tracks. ${quoted(t("timeline.play"))} and ` +
-      `${quoted(t("timeline.pause"))} control playback; the slider below the preview selects its integer frame. ` +
-      "At the right end of that play bar a menu shows the frame's aspect ratio and size, such as 16:9 · 1920×1080, and offers 16:9, 9:16, 1:1, 4:3, 4:5, 2:3 and 21:9; " +
+    "The central preview sits above the play bar, the toolbar and the tracks. Directly below the preview a slider across the whole width selects its integer frame. " +
+      `Below that slider, ${quoted(t("timeline.play"))} and ${quoted(t("timeline.pause"))} at the left control playback, followed by the current time and the total length. ` +
+      "At the right end of that row a menu shows the frame's aspect ratio and size, such as 16:9 · 1920×1080, and offers 16:9, 9:16, 1:1, 4:3, 4:5, 2:3 and 21:9; " +
       "a new Timeline starts at 16:9. Choosing one changes the frame for everyone in the Space and is one undo step: the black preview frame takes that shape within the preview area, " +
       "and each layer keeps its place relative to the frame, its scale and its rotation. A Timeline whose frame is not one of these sizes shows its size in the menu with no ratio checked. " +
       "A Viewer sees the menu disabled. " +
-      `The bottom visual track is ${quoted(t("timeline.mainTrack"))}; tracks above it are named like ` +
-      `${quoted(t("timeline.track", { index: 2 }))}, and the preview draws every clip at the playhead, stacked from the bottom track up, each placed by its own position, size and angle. ` +
-      "Each clip shows its name and its length as a timecode (hours:minutes:seconds:frames), as does the position beside the play button. Click a clip to select it, or an empty part of a track to clear the selection; " +
-      "the panel on the right shows its source name, " +
-      `${quoted(t("timeline.edit.track"))}, ${quoted(t("timeline.startFrame"))}, ${quoted(t("timeline.edit.inPoint"))} and ` +
-      `${quoted(t("timeline.edit.duration"))}, then its video's length in frames at the Timeline's frame rate. Type a whole frame and press Enter or leave the field to apply it. ` +
-      `For a video or a web animation copy it also shows ${quoted(t("timeline.edit.transform"))}: ${quoted(t("timeline.edit.positionX"))} and ${quoted(t("timeline.edit.positionY"))} in pixels of the Timeline's frame, ` +
+      "When the editor is narrow the row narrows in steps: the menu shows only the ratio, such as 16:9, then the play button shows only its icon with its name on hover, then only the current time shows, " +
+      `then no time shows, then the menu shows only a ratio icon named ${quoted(t("timeline.frameRatio"))} on hover. ` +
+      `The bottom track is ${quoted(t("timeline.mainTrack"))}; tracks above it are named like ` +
+      `${quoted(t("timeline.track", { index: 2 }))}. Any track holds any kind of clip: a video, a picture, a sound, a text or a web animation copy. ` +
+      "The preview draws every clip at the playhead that has a picture (every kind but sound), stacked from the bottom track up, each placed by its own position, size and angle. " +
+      "Each clip shows an icon for its kind and its name, with its length below as a timecode (hours:minutes:seconds:frames), as does the position beside the play button: " +
+      "a video is blue with a film icon, a picture green with a picture icon and a sound pink with a music note, each named after its file; a text is orange with a T icon and named by its first line; " +
+      "a web animation copy is violet with a code icon. Click a clip to select it, or an empty part of a track to clear the selection; " +
+      `the panel on the right shows its kind's icon and its name (a text's reads ${quoted(t("timeline.video", { kind: "text" }))} and a web animation copy's reads ${quoted(t("timeline.webAnimation.copy"))}), ` +
+      `${quoted(t("timeline.edit.track"))} (a menu of every track and ${quoted(t("timeline.edit.newTrack"))}), ${quoted(t("timeline.startFrame"))}, ` +
+      `${quoted(t("timeline.edit.inPoint"))} (for a video, a sound or a web animation copy only) and ${quoted(t("timeline.edit.duration"))}. ` +
+      "Type a whole frame and press Enter or leave the field to apply it. " +
+      `A picture or a text has no length of its own: the panel's last line reads ${quoted(t("timeline.sourceExtent", { kind: "image", frames: 0, fps: 0 }))}, and it can be made as long as you like. ` +
+      "A video or a sound cannot run past its file: the last line gives the file's length in frames at the Timeline's frame rate, such as " +
+      `${quoted(t("timeline.sourceExtent", { kind: "audio", frames: 120, fps: 24 }))}. ` +
+      `A text also shows ${quoted(t("timeline.text.body"))}, a box for its words, applied when you leave it (emptying it puts the old words back and says ` +
+      `${quoted(t("timeline.text.bodyEmpty"))}), and ${quoted(t("timeline.text.size"))}, the height of its letters in pixels of the Timeline's frame, kept within the range the frame allows. ` +
+      `A video or a sound also shows ${quoted(t("timeline.audio.gain"))}, a slider from 0% to ${Math.floor(TIMELINE_MAX_GAIN * 100)}% applied when you let go, one undo step each time, ` +
+      `and a ${quoted(t("timeline.audio.mute"))} switch that silences the clip and turns the slider off; a Viewer sees the volume as a percentage, or ${quoted(t("timeline.audio.mute"))}. ` +
+      `Every clip but a sound also shows ${quoted(t("timeline.edit.transform"))}: ${quoted(t("timeline.edit.positionX"))} and ${quoted(t("timeline.edit.positionY"))} in pixels of the Timeline's frame, ` +
       `${quoted(t("timeline.edit.scaleX"))} and ${quoted(t("timeline.edit.scaleY"))} from 1% to 10000%, and ${quoted(t("timeline.edit.rotation"))}; ` +
       `the ${quoted(t("timeline.edit.lockRatio"))} switch below them, on by default, makes a change to one scale change the other in proportion; a Viewer sees the values as text and no switch. ` +
       `For a clip that is not at the playhead the group shows ${quoted(t("timeline.edit.offFrame"))} Its values can still be changed. ` +
@@ -1687,75 +1764,90 @@ export function renderProductGuide(): string {
       "and drag the round handle above it to rotate it around its centre. With snapping on, the layer's edges and centre lines snap to the frame's edges and centre lines and a guide line shows. " +
       "Playback pauses when a drag starts, each release is one undo step, and Esc cancels a drag without changing anything. A layer can be moved partly or wholly out of the frame; its handles stay reachable. " +
       "Drag a clip to move it, onto another track to change track, or into the dashed row above the top track to create a " +
-      "new visual track. Drag the edges of the selected clip to trim it. " +
-      `The toolbar has ${quoted(t("timeline.edit.undo"))}, ${quoted(t("timeline.edit.redo"))}, ` +
-      `${quoted(t("timeline.edit.split"))} (splits the selected clip at the playhead), ` +
-      `${quoted(t("timeline.edit.duplicate"))} (places a copy right after it) and ${quoted(t("timeline.edit.delete"))}, ` +
-      `then three icon switches whose names show on hover, ${quoted(t("timeline.edit.magnet"))}, ${quoted(t("timeline.edit.snap"))} and ` +
-      `${quoted(t("timeline.edit.linkage"))}, and the ${quoted(t("timeline.edit.zoom"))} slider. The switches are yours and are kept for your account in this browser. ` +
+      "new track. Drag the edges of the selected clip to trim it: a picture or a text stretches either way without limit (its left edge stops at frame 0), a video or a sound only as far as its file. " +
+      "The toolbar below the play bar is one row of icon buttons whose names show on hover, followed by the shortcut where there is one: " +
+      `a plus, ${quoted(t("timeline.addMedia"))}; a code icon, ${quoted(t("timeline.webAnimation.add"))}; a T, ${quoted(t("timeline.edit.addText"))}; ` +
+      `then two curved arrows, ${quoted(t("timeline.edit.undo"))} and ${quoted(t("timeline.edit.redo"))}, faded when there is nothing to undo or redo; ` +
+      `then scissors, ${quoted(t("timeline.edit.split"))} (splits the selected clip at the playhead), two sheets, ` +
+      `${quoted(t("timeline.edit.duplicate"))} (places a copy right after it) and a bin, ${quoted(t("timeline.edit.delete"))}, which with no clip selected say to select one first; ` +
+      `then, pushed to the right end of the toolbar, three switches that look pressed while on, a magnet, ${quoted(t("timeline.edit.magnet"))}, an arrow to a line, ${quoted(t("timeline.edit.snap"))} and a chain link, ` +
+      `${quoted(t("timeline.edit.linkage"))}, and last the ${quoted(t("timeline.edit.zoom"))} slider, named on hover too. ` +
+      `When the toolbar is too narrow, its rightmost controls move in order into a menu behind ${quoted(t("timeline.edit.more"))}, a button with three dots at its end, ` +
+      `where each shows its icon, name and shortcut, the switches as ticked rows and the zoom as a slider row; they come back to the toolbar as it widens. The switches are yours and are kept for your account in this browser. ` +
+      `A Viewer sees ${quoted(t("timeline.addMedia"))} and the editing buttons faded, and no ${quoted(t("timeline.edit.addText"))}. ` +
       `With ${quoted(t("timeline.edit.magnet"))} on, clips on ${quoted(t("timeline.mainTrack"))} play end to end: a dropped clip is inserted ` +
       "and later clips move along, a deleted or trimmed clip closes its gap, and the start frame there is read only " +
       `(${quoted(t("timeline.edit.magnetStartHint"))}). On other tracks, or with the magnet off, a clip dropped on another ` +
       "covers it: the covered part is trimmed away, a clip covered in the middle splits in two, and a deleted clip leaves a gap. " +
-      `With ${quoted(t("timeline.edit.linkage"))} on, clips above a main-track clip move or are deleted with it. ` +
+      `With ${quoted(t("timeline.edit.linkage"))} on, clips above a main-track clip, sounds included, move or are deleted with it. ` +
       `${quoted(t("timeline.edit.snap"))} lines dragged edges up with other clip edges, the playhead and frame 0. ` +
-      `An empty track above the main track shows ${quoted(t("timeline.edit.deleteTrack"))}. ` +
+      `An empty track above the main track shows a bin button in its header, named ${quoted(t("timeline.edit.deleteTrack"))} on hover. ` +
       "Keys: Left and Right move the selected clip one frame (Shift one second); on the main track with the magnet on they swap it with the clip before or after it; " +
       "with nothing selected they move the playhead; " +
-      "Alt+Up and Alt+Down change its track, and Alt+Up on the top visual track adds a new visual track; Esc cancels a drag without changing anything; Delete or Backspace deletes; Cmd/Ctrl+D duplicates; Cmd/Ctrl+B splits; " +
-      "Cmd/Ctrl+Z undoes and Cmd/Ctrl+Shift+Z or Ctrl+Y redoes your own edits; N turns snapping on or off. " +
-      `Clips marked ${quoted(t("timeline.conflict"))} are listed under ${quoted(t("timeline.conflictList"))} below the properties ` +
-      `(${quoted(t("timeline.noConflicts"))} when there are none); pressing a row selects the clip, moves the playhead to its start ` +
-      "and scrolls the tracks to it. Each row names the clip's track and says why, as do the selected clip's properties, for example " +
-      `${quoted(t("timeline.conflictReason.missing_track"))}, which changing the clip's track fixes, or ` +
-      `${quoted(t("timeline.conflictReason.missing_source"))}, which deleting the clip fixes. ` +
-      `A row reading ${quoted(t("timeline.conflictReason.damaged"))} offers ${quoted(t("timeline.edit.delete"))}. ${quoted(t("timeline.conflictHelp"))}`,
-    `${quoted(t("timeline.addMedia"))} in the track controls opens a form with ` +
-      `${quoted(t("timeline.material.project"))} and ${quoted(t("timeline.material.local"))}. ` +
-      `The Project list shows registered videos; ${quoted(t("timeline.material.more"))} reads its next page. ` +
-      `For a local file press ${quoted(t("timeline.material.chooseFile"))}. The form's ` +
-      `${quoted(t("timeline.edit.track"))} starts at the selected clip's track or ${quoted(t("timeline.mainTrack"))} and also offers ` +
+      "Alt+Up and Alt+Down change its track, and Alt+Up on the top track adds a new track; Esc cancels a drag without changing anything; Delete or Backspace deletes; Cmd/Ctrl+D duplicates; Cmd/Ctrl+B splits; " +
+      "Cmd/Ctrl+Z undoes and Cmd/Ctrl+Shift+Z or Ctrl+Y redoes your own edits; N turns snapping on or off.",
+    `${quoted(t("timeline.edit.addText"))} places a new text reading ${quoted(t("timeline.text.default"))} at the playhead for a set length, on the lowest track above the main track and above every clip drawn there ` +
+      "that is free for that long, or on a new top track, without moving or trimming any other clip. The new text is selected, with the cursor in its " +
+      `${quoted(t("timeline.text.body"))} box ready for typing. The preview draws a text's lines centred in the frame, then places it by its position, size and angle like any layer.`,
+    `${quoted(t("timeline.addMedia"))} opens a form with ` +
+      `${quoted(t("timeline.material.project"))} and ${quoted(t("timeline.material.local"))}, and at the right of that row a switch of three parts, ` +
+      `${quoted(t("timeline.video", { kind: "video" }))}, ${quoted(t("timeline.video", { kind: "image" }))} and ${quoted(t("timeline.video", { kind: "audio" }))}, to choose the kind. ` +
+      "The Project list shows the Project's registered files of that kind, a picture with its width and height, a video or a sound with its length; " +
+      `${quoted(t("timeline.material.more"))} reads its next page. ` +
+      `For a local file press ${quoted(t("timeline.material.chooseFile", { kind: "video" }))}, whose name follows the kind (such as ${quoted(t("timeline.material.chooseFile", { kind: "image" }))}). The form's ` +
+      `${quoted(t("timeline.edit.track"))} starts at the selected clip's track or ${quoted(t("timeline.mainTrack"))} and lists every track and ` +
       `${quoted(t("timeline.edit.newTrack"))}; ${quoted(t("timeline.startFrame"))} starts at the sequence end and can be changed explicitly. ` +
       `${quoted(t("timeline.material.confirm"))} confirms that position and adds a separate clip each time; on the main track with the magnet on, the form names the clip it will follow and the clip is inserted there, keeping the main track end to end. ` +
-      `A local file is placed at once at that captured position as a clip named after the file, the form closes and the file uploads in the background; ` +
-      `the Space tab shows a spinner while it uploads, and the clip becomes the uploaded video when it finishes. Until then the clip is a plain card with a dashed border and reads ` +
-      `${quoted(t("timeline.upload.progress", { progress: 42 }))} or ${quoted(t("timeline.upload.uploading"))}, and the uploader's properties panel shows a progress bar; it can be moved, trimmed, split, duplicated or deleted like a video, ` +
-      `and the preview shows nothing for it, only a note at the top right with its track. A failed upload turns the clip red and reads ${quoted(t("timeline.upload.failed"))}, and the uploader's properties panel says why; ` +
-      `when sending the same file again can help, that panel offers ${quoted(t("timeline.retry"))}. ` +
-      `An upload that finished while its uploader may not edit reads ${quoted(t("timeline.upload.waiting"))}, and if the uploader leaves before it finishes the clip turns grey and reads ` +
-      `${quoted(t("timeline.upload.unfinished"))}; anyone who can edit can delete it. Undoing the placement removes the clip while the upload continues. ` +
+      "A video or a sound added this way runs its whole file, a picture a set length its edges can stretch. " +
+      "A local file is placed at once at that captured position as a clip named after the file, the form closes and the file uploads in the background; " +
+      "the Space tab shows a spinner while the file is being sent. Until it is ready the clip is a plain card with a dashed border and reads " +
+      `${quoted(t("timeline.upload.progress", { progress: 42 }))} or ${quoted(t("timeline.upload.uploading"))}, then ${quoted(t("timeline.upload.processing"))} once the file has been sent, ` +
+      "and the uploader's properties panel shows a progress bar. Once the file has been sent it finishes on the server even if the uploader closes the page, " +
+      "and the clip becomes a video, picture or sound clip, by what the file turned out to be, for everyone in the Space. " +
+      "Meanwhile it can be moved, trimmed, split, duplicated or deleted like any clip, it has no position and size, a picture's has no in point, " +
+      "and the preview shows nothing for it, only a note at the top right with its track. " +
+      `A failed upload turns the clip red and reads ${quoted(t("timeline.upload.failed"))}. When the server failed it, every member's properties panel says why; ` +
+      `when the file never reached the server, only the uploader's panel says why and the others read ${quoted(t("timeline.upload.failed"))}. ` +
+      `On the uploader's page, when sending the same file again can help, the panel offers ${quoted(t("timeline.retry"))}; otherwise it adds ${quoted(t("timeline.upload.removeAndReadd"))} ` +
+      `If the uploader leaves before the file has been sent, the clip turns grey and reads ${quoted(t("timeline.upload.unfinished"))}, and its panel adds ` +
+      `${quoted(t("timeline.upload.removeAndReadd"))} Anyone who can edit can delete it. Undoing the placement removes the clip; the file still uploads to the Project's media, but no clip is added. ` +
       `A permission change requires another confirmation after editing is available. ` +
       `${quoted(t("timeline.cancel"))} ends the current material selection. ` +
-      "Switching to another Space keeps uploading. Closing the Space while an upload runs uses the existing warning. " +
+      "Switching to another Space keeps uploading. Closing the Space while a file is being sent uses the existing warning. " +
       "The shared clips are loaded again when the Space reopens. Viewers can inspect and preview the sequence.",
-    "Several videos play together on one clock. " +
-      `A video that cannot be loaded is noted at the top right of the preview with its track as unavailable, with ${quoted(t("timeline.retry"))}; ` +
-      `one still being prepared that the browser cannot play reads ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))} there, and one whose ` +
+    "Videos, pictures, texts, sounds and web animation copies play together on one clock, and every video and sound at the playhead is heard at the same time, each at its own volume. " +
+      "A video, picture or sound whose file cannot be read is noted at the top right of the preview with its track and why, the same reason its clip shows under its name and its properties panel shows: " +
+      `${quoted(t("timeline.media.readFailed", { kind: "audio" }))}, with ${quoted(t("timeline.retry"))} in the note and the panel; ` +
+      `a video still being prepared that the browser cannot play is noted there as ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}, and one whose ` +
       `preparation failed says why, with ${quoted(t("timeline.retry"))} when trying again can help; ` +
-      "the other layers keep playing, and a retry reloads only that video, with the preview waiting for it before going on together. " +
-      `While a video it needs is getting ready, small text above the position beside the play button reads ${quoted(t("timeline.transport.waiting"))}, and the slider, the menu and the buttons stay where they are. ` +
+      "the other layers keep playing, and a retry reloads only that layer, with the preview waiting for it before going on together. " +
+      `A text whose fonts fail to load is still drawn, in a fallback font, and noted there with its track as its fonts having failed to load, with ${quoted(t("timeline.retry"))}; ` +
+      "playback goes on. " +
+      "While a layer it needs is getting ready (a video or a sound loading, a picture decoding, a text's fonts loading), " +
+      `small text above the position beside the play button reads ${quoted(t("timeline.transport.waiting"))}, and the slider, the menu and the buttons stay where they are. ` +
       `When the browser blocks playback with sound, playback pauses and says ${quoted(t("timeline.preview.playBlocked"))}`,
     `Web animations are made in Motion Spaces. ${quoted(t("timeline.webAnimation.add"))}, beside ${quoted(t("timeline.addMedia"))}, opens a list of the Project's finished web animations, ` +
       "read again each time it opens and grouped by the Space that made them (Motion Spaces first, then ones made in a Timeline before Motion existed, then " +
       `${quoted(t("timeline.webAnimation.picker.deletedSpace"))}); each row shows its name, aspect ratio and length. A web animation still being made is not listed until it finishes. ` +
-      "Pressing a row places a separate copy at the playhead, above the highest video there or on a new top track, and closes the list; open it again and press the same row to place another copy. " +
+      "Pressing a row places a separate copy at the playhead, on the lowest track above the main track and above every video, picture and text there that is free for its length, or on a new top track, and closes the list; " +
+      "open it again and press the same row to place another copy. " +
       `${quoted(t("timeline.webAnimation.picker.loadMore"))} reads more, and with none it says ${quoted(t("timeline.webAnimation.picker.empty"))}. ` +
-      `${quoted(t("timeline.webAnimation.goMake"))} at its bottom opens the newest Motion Space, or makes one named Motion when the Project has none. ` +
       "Web animation copies are violet with a code icon and are edited like video clips (move, trim, split, duplicate, delete); changing or removing one copy leaves the " +
       "other copies and the web animation itself as they are. A copy is named by its request; a modification's copy is named after the request it was modified from " +
       "followed by its own change. The selected copy's panel shows the whole request and, for a modification, a line naming the request it was modified from. " +
       "A copy placed in a Timeline before Motion existed can be bound to a web animation that never finished; while it runs the copy is dashed, " +
       "and once it failed, was cancelled or expired the copy is red, and its panel says why and offers " +
-      `${quoted(t("timeline.webAnimation.openInMotion"))}, which opens the newest Motion Space (one named Motion is made when the Project has none) with that run ` +
+      `${quoted(t("timeline.webAnimation.openInMotion"))} when the Project has a Motion Space, which opens the newest Motion Space with that run ` +
       `highlighted under ${quoted(t("spaces.webAnimation.failed"))} in ${quoted(t("spaces.webAnimation.madeInTimeline"))}, where ` +
       `${quoted(t("timeline.webAnimation.retry"))} opens the dialog filled in as before. ` +
-      "In the preview copies and videos stack by track, so a copy wholly covered by a higher layer is not seen. A copy bound to a web animation that has not finished, or ended without a result, is noted at the top right of the " +
+      "In the preview copies stack by track with the other clips, so a copy wholly covered by a higher layer is not seen. A copy bound to a web animation that has not finished, or ended without a result, is noted at the top right of the " +
       "preview with its track and its status, a copy whose page is still loading shows nothing and is noted there as loading, " +
       "and a copy whose page cannot be loaded is noted there as unavailable with " +
-      `${quoted(t("timeline.retry"))}. Viewers see the copies and their panels, without ${quoted(t("timeline.webAnimation.add"))}, and see ` +
-      `${quoted(t("timeline.webAnimation.openInMotion"))} only when the Project already has a Motion Space.`,
+      `${quoted(t("timeline.retry"))}. Viewers see the copies and their panels, without ${quoted(t("timeline.webAnimation.add"))}.`,
     "## Motion spaces",
     `A Space of the ${quoted(t("spaces.kind.webAnimation"))} type makes web animations: animated web pages written by a model, played on a clock and exported as video. ` +
+      "A new one cannot be made on the web for now: New Space and New Project show no such card, and a Timeline offers no way to make one; " +
+      "a Motion Space a Project already has opens from its tab or the Space list and works the same way. " +
       "The selected web animation fills the Space. Every control is on one floating bar at the bottom, as icon buttons named on hover: play and the time first, then a " +
       "slider with a small mark for each annotation (hovering a mark shows what it says, pressing it opens it), then what the shown result offers, then a details button (three dots), and at the right end " +
       `${quoted(t("spaces.webAnimation.executions"))}, ${quoted(t("spaces.webAnimation.annotations"))} and ${quoted(t("spaces.webAnimation.new"))}. ` +

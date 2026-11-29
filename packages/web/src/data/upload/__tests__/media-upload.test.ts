@@ -54,6 +54,25 @@ function apiError(status: number): ApiException {
   return new ApiException({ status, message: `HTTP ${status}` });
 }
 
+/**
+ * The refusal the API layer throws when our server answered with a sentence of
+ * its own, built from the error body the way `request.ts` reads it.
+ * @param status - The status the server answered with.
+ * @param message - The sentence the server wrote.
+ * @param code - The server's error code.
+ * @returns The exception the caller sees.
+ */
+function serverRefusal(status: number, message: string, code: string): ApiException {
+  return new ApiException({
+    status,
+    message,
+    code,
+    fromServer: true,
+    details: { code, message },
+    network: false,
+  });
+}
+
 /** A ticket for a one-part upload. */
 const TICKET = {
   uploadId: 'upload-1',
@@ -85,6 +104,12 @@ const COMPLETED = {
     sizeBytes: 4096,
   },
 };
+
+/**
+ * What the status query hands a cover that registered but never landed,
+ * because its Project was archived first (inner#2072 design 4.6a).
+ */
+const COMPLETED_NOT_APPLIED = { ...COMPLETED, notApplied: 'project_archived' as const };
 
 /** Shared orchestration deps (config + hash + network spies). */
 function makeUploadDeps(
@@ -230,6 +255,20 @@ describe('runMediaUpload — ask for a ticket, send the bytes, hand back the out
       mimeType: 'image/png',
       sizeBytes: 4096,
     });
+  });
+
+  // inner#2072 design 4.6a: the cover registered, but its Project was archived
+  // before it landed, so the dialog must not report a changed cover.
+  it('fails a cover the server registered but did not apply because its Project was archived', async () => {
+    const deps = makeUploadDeps({
+      requestTicket: vi.fn().mockResolvedValue(TICKET_NO_NODE),
+      waitForEnding: vi.fn().mockResolvedValue(COMPLETED_NOT_APPLIED),
+    });
+
+    await runMediaUpload(file, { projectId: 'p1', purpose: 'project_cover' }, deps);
+
+    expect(deps.onSuccess).not.toHaveBeenCalled();
+    expect(deps.onFailure).toHaveBeenCalledExactlyOnceWith({ reason: 'projectArchived' });
   });
 
   // A node's content arrives through Yjs, so its upload is over for the page
@@ -414,8 +453,8 @@ describe('runMediaUpload — ask for a ticket, send the bytes, hand back the out
     });
   });
 
-  // With no row to report against, the key the grant was opened on is the one thing the uploader can name it by.
-  it('names the key of a transfer that never landed when no task row stands for the upload', async () => {
+  // With no row to report against, a transfer that never landed is told to the caller alone.
+  it('fails a transfer that never landed with no task row standing for the upload', async () => {
     const deps = makeUploadDeps({
       requestTicket: vi.fn().mockResolvedValue(TICKET_NO_NODE),
       sendToIngest: vi.fn().mockRejectedValue(new BytesNotDelivered(new TypeError('Failed to fetch'))),
@@ -423,7 +462,7 @@ describe('runMediaUpload — ask for a ticket, send the bytes, hand back the out
 
     await runMediaUpload(file, { projectId: 'p1', spaceId: 's1' }, deps);
 
-    expect(deps.onFailure).toHaveBeenCalledExactlyOnceWith({ reason: 'transfer', storageKey: TICKET.storageKey });
+    expect(deps.onFailure).toHaveBeenCalledExactlyOnceWith({ reason: 'transfer' });
   });
 
   // The edge read the stored bytes and turned them down. Nothing about sending
@@ -476,6 +515,50 @@ describe('runMediaUpload — ask for a ticket, send the bytes, hand back the out
 
     expect(requestTicket).toHaveBeenCalledOnce();
     expect(deps.onFailure).toHaveBeenCalledExactlyOnceWith({ reason: 'rateLimited' });
+  });
+
+  // A Project archived while the crop dialog was open is refused at the ticket
+  // with the server's own sentence; that sentence is what the user needs to
+  // read, so the failure carries it out of the pipeline as written.
+  it('carries the server\'s own sentence when the ticket is refused with one', async () => {
+    const deps = makeUploadDeps({
+      requestTicket: vi.fn().mockRejectedValue(
+        serverRefusal(409, 'This Project is archived', 'server.project.archived'),
+      ),
+    });
+
+    await runMediaUpload(file, context, deps);
+
+    expect(deps.sendToIngest).not.toHaveBeenCalled();
+    expect(deps.onFailure).toHaveBeenCalledExactlyOnceWith({
+      reason: 'upload',
+      serverMessage: 'This Project is archived',
+    });
+  });
+
+  // A 5xx says only that the server broke; the caller's sentence tells the user to try again.
+  it('carries no server sentence when the ticket is refused with a 500', async () => {
+    const deps = makeUploadDeps({
+      requestTicket: vi.fn().mockRejectedValue(serverRefusal(500, 'Internal server error', 'server.internal')),
+    });
+
+    await runMediaUpload(file, context, deps);
+
+    expect(deps.onFailure).toHaveBeenCalledOnce();
+    expect(vi.mocked(deps.onFailure).mock.calls[0]![0]).not.toHaveProperty('serverMessage');
+  });
+
+  it('carries no server sentence when the refusal has none of its own', async () => {
+    const dropped = new ApiException({ status: 0, message: 'Network Error', fromServer: false, network: true });
+    const unwritten = new ApiException({ status: 409, message: 'Request failed with status code 409', fromServer: false });
+    const offline = makeUploadDeps({ requestTicket: vi.fn().mockRejectedValue(dropped) });
+    const bare = makeUploadDeps({ requestTicket: vi.fn().mockRejectedValue(unwritten) });
+
+    await runMediaUpload(file, context, offline);
+    await runMediaUpload(file, context, bare);
+
+    expect(offline.onFailure).toHaveBeenCalledExactlyOnceWith({ reason: 'upload' });
+    expect(bare.onFailure).toHaveBeenCalledExactlyOnceWith({ reason: 'upload' });
   });
 
   it('reports a failure when the knobs cannot be fetched', async () => {
@@ -551,6 +634,76 @@ describe('uploadMedia — the pipeline wired to the real network, as a promise',
     expect(failure).toBeInstanceOf(UploadFailedError);
     expect((failure as UploadFailedError).reason).toBe('storage');
     expect((failure as UploadFailedError).message).toBe('storage');
+  });
+});
+
+describe('uploadMedia — a cover its archived Project never took (inner#2072 design 4.6a)', () => {
+  const file = new File(['x'], 'picture.jpg', { type: 'image/jpeg' });
+
+  it('rejects with the projectArchived reason', async () => {
+    vi.mocked(assetsApi.fetchUploadConfig).mockResolvedValue(CFG);
+    vi.mocked(hashFile).mockResolvedValue(HASH);
+    vi.mocked(assetsApi.requestUploadTicket).mockResolvedValue(TICKET_NO_NODE);
+    vi.mocked(sendFileAndFinish).mockResolvedValue({ storageKey: TICKET.storageKey });
+    vi.mocked(waitForUploadEnding).mockResolvedValue(COMPLETED_NOT_APPLIED);
+
+    const failure = await uploadMedia(file, { projectId: 'p1', purpose: 'project_cover' })
+      .catch((err: unknown) => err);
+
+    expect(failure).toBeInstanceOf(UploadFailedError);
+    expect((failure as UploadFailedError).reason).toBe('projectArchived');
+  });
+});
+
+describe('uploadMedia — a ticket refused with the server\'s own sentence', () => {
+  const file = new File(['x'], 'picture.jpg', { type: 'image/jpeg' });
+
+  /** Point the production deps at the fixtures, with the ticket refused by `err`. */
+  function wireRefused(err: unknown): void {
+    vi.mocked(assetsApi.fetchUploadConfig).mockResolvedValue(CFG);
+    vi.mocked(hashFile).mockResolvedValue(HASH);
+    vi.mocked(assetsApi.requestUploadTicket).mockRejectedValue(err);
+  }
+
+  it('rejects with the server\'s sentence beside the reason', async () => {
+    wireRefused(serverRefusal(409, 'This Project is archived', 'server.project.archived'));
+
+    const failure = await uploadMedia(file, { projectId: 'p1', purpose: 'project_cover' })
+      .catch((err: unknown) => err);
+
+    expect(failure).toBeInstanceOf(UploadFailedError);
+    expect((failure as UploadFailedError).reason).toBe('upload');
+    expect((failure as UploadFailedError).serverMessage).toBe('This Project is archived');
+  });
+
+  // A refusal whose status names its own reason is told in the caller's
+  // sentence for that reason (a full account, uploading too often), which
+  // names the picture and what to do; the server's sentence rides along only
+  // on the catch-all, where nothing else says why.
+  it.each([
+    [507, 'storage', 'Storage is full', 'server.storage.full'],
+    [429, 'rateLimited', 'Too many uploads, try again later', 'server.rate_limited'],
+  ] as const)('rejects a %i with its own reason and no server sentence', async (status, reason, message, code) => {
+    wireRefused(serverRefusal(status, message, code));
+
+    const failure = await uploadMedia(file, { projectId: 'p1', purpose: 'project_cover' })
+      .catch((err: unknown) => err);
+
+    expect(failure).toBeInstanceOf(UploadFailedError);
+    expect((failure as UploadFailedError).reason).toBe(reason);
+    expect((failure as UploadFailedError).serverMessage).toBeUndefined();
+  });
+
+  it('rejects with no server sentence when the refusal did not carry one', async () => {
+    // Not a network drop: that one is retried on real timers here.
+    wireRefused(new ApiException({ status: 409, message: 'Request failed with status code 409', fromServer: false }));
+
+    const failure = await uploadMedia(file, { projectId: 'p1', purpose: 'project_cover' })
+      .catch((err: unknown) => err);
+
+    expect(failure).toBeInstanceOf(UploadFailedError);
+    expect((failure as UploadFailedError).reason).toBe('upload');
+    expect((failure as UploadFailedError).serverMessage).toBeUndefined();
   });
 });
 

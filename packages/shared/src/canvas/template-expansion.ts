@@ -9,10 +9,12 @@
  */
 
 import { templateAnchor, templateNodeWords, type GenerationTemplate, type TemplateNodeKey } from "@shared/canvas/generation-templates.js";
+import { templateStyleWords } from "@shared/canvas/template-styles.js";
 import { t } from "@shared/i18n/index.js";
 import {
   TEMPLATE_GUIDE_KEY,
   markedSegments,
+  styleSegment,
   type CanvasProposal,
   type PromptSegment,
   type ProposalNode,
@@ -704,8 +706,8 @@ export function expandTemplate(template: GenerationTemplate, input: TemplateExpa
       });
     const words = templateNodeWords(template, key, input.style);
     if ("prompt" in words) {
-      // The style's words are a paragraph of plain text on the line after the node's own, read from their absolute key.
-      const style = words.styleKey === undefined ? [] : markedSegments(`\n${t(words.styleKey)}`);
+      // The style's words are a paragraph of their own after the node's, carrying which style they are (inner#2196).
+      const style: PromptSegment[] = words.style === undefined ? [] : [styleSegment(words.style, templateStyleWords(words.style))];
       return { prompt: [...notes, ...bound(words.prompt), ...style] };
     }
     if ("lines" in words) return { lines: words.lines.map((line, i) => ({ speaker: line.speaker, prompt: [...(i === 0 ? notes : []), ...bound(line.key)] })) };

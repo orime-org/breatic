@@ -117,7 +117,7 @@ describe("a failed run that is the last word", () => {
   it("marks the task row failed with the same text everything else carries", async () => {
     await finishFailedRun(END);
 
-    expect(mockMarkFailed).toHaveBeenCalledWith("task-1", "it broke");
+    expect(mockMarkFailed).toHaveBeenCalledWith("task-1", "it broke", { settles: true });
     expect(mockRecordFailure).toHaveBeenCalledWith(
       expect.objectContaining({ errorMessage: "it broke" }),
     );

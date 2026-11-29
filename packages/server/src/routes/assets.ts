@@ -39,7 +39,6 @@ import {
   SceneObjectValuesSchema,
   REQUEST_SHAPE_PARAMS,
   INGEST_NOT_STARTED,
-  focusImageTicketSchema,
   t,
 } from "@breatic/shared";
 import {
@@ -48,12 +47,14 @@ import {
   mostOutputsOf,
 } from "@breatic/shared/mini-tools";
 import {
-  announceDocumentUploadProcessing,
-  documentTargetOf,
+  announceSpaceUploadProcessing,
+  spaceUploadTargetOf,
   assetService,
   ingestReportService,
   mediaReadService,
   studioAuthService,
+  uploadDeadlineByKey,
+  uploadFinishService,
   UPLOAD_FINISH_QUEUE,
   type UploadFinishJob,
 } from "@breatic/domain";
@@ -88,7 +89,8 @@ const uploadFinishQueue = createQueue(UPLOAD_FINISH_QUEUE);
 
 /**
  * `GET /assets/upload-config` — browser upload knobs from
- * `config/storage.yaml` (`upload:` section). The frontend fetches this
+ * `config/storage.yaml` (`upload:` section), plus the batch download's zip
+ * size (`download:` section). The frontend fetches this
  * once per session and caches it: the upload size cap (pre-checked on file
  * selection; authoritatively enforced by /upload-ticket), the retry attempts
  * and backoff base for the **ticket request**, and the floor and rate that
@@ -104,7 +106,7 @@ const uploadFinishQueue = createQueue(UPLOAD_FINISH_QUEUE);
  * public base.
  */
 assets.get("/upload-config", requireAuth, async (c) => {
-  const { upload } = getStorageConfig();
+  const { upload, download } = getStorageConfig();
   const store = await getStorageAdapter();
   return c.json({
     data: {
@@ -116,6 +118,8 @@ assets.get("/upload-config", requireAuth, async (c) => {
       // The largest body a route reads (inner#1006); past it the browser
       // moves the body through a transfer upload, on the routes that take one.
       maxRequestBodyBytes: getRequestBodyMaxBytes(),
+      // The most bytes one zip of a batch download holds (inner#2226).
+      archivePartBytes: download.archive_part_bytes,
     },
   });
 });
@@ -164,11 +168,16 @@ const uploadTicketFields = z.object({
    * bytes that really landed.
    */
   client_hash: z.string().regex(SHA256_HEX),
-  /** Where the bytes land. Absent for an upload with no node: a focus crop, or a Document body block (`upload_id`). */
+  /** Where the bytes land. Absent for an upload with no node, such as a Space placeholder (`upload_id`). */
   node_id: z.string().uuid().optional(),
   space_id: z.string().uuid().optional(),
-  /** The Document body block the bytes land in, by its `uploadId`; it names `space_id` and no node (breatic#1574). */
+  /**
+   * The Space placeholder the bytes land in, by its `uploadId`: a Document body block (breatic#1574) or a Timeline
+   * upload clip (inner#1709). It names `space_id` and no node, and comes with `upload_target`.
+   */
   upload_id: z.string().uuid().optional(),
+  /** Which Space type holds the `upload_id` placeholder; the page that started the upload names it. */
+  upload_target: z.enum(["document", "timeline"]).optional(),
   /** The name a 3D model is imported under, shown on its task row (inner#1690). */
   label: SceneObjectValuesSchema.shape.name.optional(),
   /** The 3D object a part picture is for (inner#1693 design 6.3). */
@@ -189,8 +198,6 @@ const uploadTicketFields = z.object({
     .refine((id) => miniToolById(id)?.run.kind === "browser")
     .optional(),
   derived: z.boolean().optional(),
-  /** The focus image a crop becomes, in the pool of the node it names on `space_id` (#1580); collab adds it once registered. */
-  focusImage: focusImageTicketSchema.optional(),
 });
 
 /**
@@ -215,8 +222,8 @@ const uploadTicketSchema = z
       node_id: z.never().optional(),
       space_id: z.never().optional(),
       upload_id: z.never().optional(),
+      upload_target: z.never().optional(),
       label: z.never().optional(),
-      focusImage: z.never().optional(),
       object_id: z.never().optional(),
       part: z.never().optional(),
       start_map: z.never().optional(),
@@ -232,13 +239,13 @@ const uploadTicketSchema = z
         message: "a mini-tool upload names its tool, and only a mini-tool upload does",
       });
     }
-    // A focus crop lands in a node's pool on its canvas Space, and on nothing else.
-    if (body.focusImage !== undefined && (body.space_id === undefined || body.node_id !== undefined || body.upload_id !== undefined || body.purpose !== undefined || body.source !== undefined)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["focusImage"], message: "a focus crop names its Space and lands in the pool of the node it names, on nothing else", params: REQUEST_SHAPE_PARAMS });
+    // A Space placeholder names the Space type that holds it, and only a placeholder names one.
+    if ((body.upload_id === undefined) !== (body.upload_target === undefined)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["upload_target"], message: "a Space placeholder upload names its upload id and Space type together", params: REQUEST_SHAPE_PARAMS });
     }
-    // A Document block is the one place a body upload lands: its Space, and no node or purpose.
+    // A Space placeholder is the one place such an upload lands: its Space, and no node or purpose.
     if (body.upload_id !== undefined && (body.space_id === undefined || body.node_id !== undefined || body.purpose !== undefined || body.source !== undefined)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["upload_id"], message: "a Document block upload names its Space and nothing else to land on", params: REQUEST_SHAPE_PARAMS });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["upload_id"], message: "a Space placeholder upload names its Space and nothing else to land on", params: REQUEST_SHAPE_PARAMS });
     }
     if (body.purpose === "scene_look") {
       if (!isSceneLookImageMediaType(body.content_type)) {
@@ -537,25 +544,6 @@ const requireUploadSession = createMiddleware<{ Variables: { uploadSession: Uplo
 });
 
 /**
- * A focus crop whose bytes never reached the edge (#1580), told by its uploader, as a node's upload is told on
- * `POST /canvas/node-tasks/:taskId/failure`: without this the crop stays uploading in its node until its deadline.
- * The grant is read off the key and must be the caller's own open focus crop; anything else is one 404.
- */
-assets.post(
-  "/focus-uploads/failure",
-  requireAuth,
-  validate("json", z.object({ storageKey: z.string().min(1).max(1024), reason: z.literal("aborted") }).strict()),
-  async (c) => {
-    const user = c.get("user");
-    const { storageKey } = c.req.valid("json");
-    const outcome = await ingestReportService.reportFocusTransferFailed(user.id, storageKey);
-    noteIngestSideEffects(storageKey, outcome);
-    logger.info({ storageKey, userId: user.id, status: outcome.status }, "focus_upload_transfer_failed");
-    return c.json({ data: { ended: true } });
-  },
-);
-
-/**
  * `POST /assets/uploads/{uploadId}/complete` — the browser handing back what
  * it holds, so this server can finish the upload for it (design §3.1).
  *
@@ -632,7 +620,8 @@ assets.post(
           uploadId,
           token: c.req.header("x-upload-token") ?? "",
           parts,
-          assetSource: claim.assetSource,
+          deadlineAt: await uploadDeadlineByKey(storageKey),
+          run: uploadFinishService.uploadFinishRun(storageKey, claim.assetSource),
         } satisfies UploadFinishJob,
         { ...defaultJobOpts(), jobId: storageKey },
       );
@@ -648,13 +637,13 @@ assets.post(
       );
       return c.json({ error: { message: t("server.error.internal") } }, 502);
     }
-    // A Document block shows every member the wait; its ending arrives with the finish, so losing this only costs
-    // that display (breatic#1574).
-    const documentTarget = documentTargetOf(claim);
+    // A Space placeholder shows every member the wait; its ending arrives with the finish, so losing this only costs
+    // that display (breatic#1574, inner#1709).
+    const spaceTarget = spaceUploadTargetOf(claim);
     try {
-      if (documentTarget !== null) await announceDocumentUploadProcessing(documentTarget);
+      if (spaceTarget !== null) await announceSpaceUploadProcessing(spaceTarget);
     } catch (err) {
-      logger.error({ err, key: storageKey }, "document_upload_processing_publish_failed");
+      logger.error({ err, key: storageKey }, "space_upload_processing_publish_failed");
     }
     return c.json({ data: { storageKey } }, 202);
   },

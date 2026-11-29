@@ -63,7 +63,6 @@ vi.mock("@breatic/core", () => ({
   // The video mini-tool delivery jobs dispatch routes before any task; these cases run none of them.
   MINI_TOOL_DELIVERY_JOB: "deliver-mini-tool-results", MINI_TOOL_DELIVERY_DISCOVERY_JOB: "discover-mini-tool-deliveries",
   runWithConsent: (_consent: unknown, fn: () => unknown) => fn(),
-  reportCollaboratorFirstAction: vi.fn(async () => undefined),
   serverAnalyticsWanted: vi.fn(() => false),
   trackServerEvent: vi.fn(),
   projectsRepo: { findOwnerStudioId: vi.fn(async () => undefined) },
@@ -97,7 +96,7 @@ vi.mock("@breatic/domain", async () => ({
   },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   // An attempt with a retry to come keeps the task running (inner#1968 design 3.9).
-  taskRepo: { clearSending: vi.fn(), recordAttemptError: vi.fn(async () => true) },
+  taskRepo: { clearSending: vi.fn(), recordAttemptError: vi.fn(async () => true), mergeResult: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: {
     settleCharge: h.settleCharge,
@@ -117,6 +116,7 @@ vi.mock("@breatic/domain", async () => ({
   readingLimitsUntil: (await import("@domain/understand/limits-until.js")).readingLimitsUntil,
   MediaUnavailable: class extends Error {},
   UnderstandRefused: class extends Error {},
+  LongMediaBatchFailureError: class extends Error {},
   createUsageRecorder: () => ({ recordServiceCall: vi.fn(), awaitingLookup: () => [], settle: async () => 0 }),
   UNDERSTAND_PINS: {},
 }));

@@ -13,8 +13,9 @@ export default defineConfig({
     // implementation by its actual path without adding a circular package edge.
     globalSetup: [resolve(__dirname, "../integration-tests/src/test-utils/containers.ts")],
     setupFiles: [resolve(__dirname, "../integration-tests/src/test-utils/env.ts")],
+    // One file at a time; with `isolate` at its default, vitest 4 gives each file its own fork.
     pool: "forks",
-    poolOptions: { forks: { singleFork: true } },
+    fileParallelism: false,
     testTimeout: 120_000,
     hookTimeout: 120_000,
   },

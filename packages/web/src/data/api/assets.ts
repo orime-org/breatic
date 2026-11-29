@@ -19,6 +19,8 @@ export interface UploadConfig extends UploadClientConfig {
    * from a server that predates it, so it is read as unknown until checked.
    */
   maxRequestBodyBytes?: unknown;
+  /** The most bytes one zip of a batch download holds (inner#2226); absent from an older server. */
+  archivePartBytes?: number;
 }
 
 /**
@@ -72,7 +74,6 @@ export const assetsApi = {
    * @param params.toolName - The mini-tool's name when `source` says so.
    * @param params.derived - True for a byproduct, which is registered without
    *   an activity-feed row of its own.
-   * @param params.focusImage - For a focus crop, the image it becomes and the node whose pool takes it.
    * @param params.purpose - Upload use context; models retain the ordinary upload source.
    * @param params.label - The name a 3D model is imported under.
    * @param params.objectId - The 3D object a part picture is for.
@@ -94,27 +95,16 @@ export const assetsApi = {
       ...(params.nodeId !== undefined && { node_id: params.nodeId }),
       ...(params.spaceId !== undefined && { space_id: params.spaceId }),
       ...(params.uploadId !== undefined && { upload_id: params.uploadId }),
+      ...(params.uploadTarget !== undefined && { upload_target: params.uploadTarget }),
       ...(params.source !== undefined && { source: params.source }),
       ...(params.toolName !== undefined && { tool_name: params.toolName }),
       ...(params.derived !== undefined && { derived: params.derived }),
-      ...(params.focusImage !== undefined && { focusImage: params.focusImage }),
       ...(params.purpose !== undefined && { purpose: params.purpose }),
       ...(params.label !== undefined && { label: params.label }),
       ...(params.objectId !== undefined && { object_id: params.objectId }),
       ...(params.part !== undefined && { part: params.part }),
       ...(params.startMap !== undefined && { start_map: params.startMap }),
     }, { ...NO_CLIENT_TIMEOUT, ...(signal !== undefined && { signal }) });
-  },
-
-  /**
-   * Tell the server a focus crop's bytes never reached the edge (#1580), as a node's upload reports its row, so the
-   * crop stops showing as uploading in its node.
-   * @param storageKey - The key the crop's grant was opened on.
-   * @returns Nothing, once the server ended it.
-   * @throws {ApiException} When the request fails.
-   */
-  async reportFocusUploadFailure(storageKey: string): Promise<void> {
-    await apiPost('/assets/focus-uploads/failure', { storageKey, reason: 'aborted' });
   },
 
   /**
@@ -206,9 +196,8 @@ export const assetsApi = {
       spaceId?: string;
     }>;
   }): Promise<void> {
-    // The server caps a batch at 100 entries (routes/assets.ts .max(100)) —
-    // chunk here so a mass-delete of crop-heavy nodes (pool cap 50/node)
-    // never 400s the whole audit batch (adversarial round-4).
+    // The server caps a batch at 100 entries (routes/assets.ts .max(100)), so a
+    // mass delete is sent in chunks of that size.
     const BATCH = 100;
     for (let i = 0; i < params.entries.length; i += BATCH) {
       await apiPost<{ ok: boolean }>('/assets/deleted', {

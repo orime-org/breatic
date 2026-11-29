@@ -15,7 +15,7 @@ import {
   type CropSize,
 } from '@web/lib/crop-math';
 import { OUTSIDE_DIM, handleScale, type BoxSize } from '@web/spaces/canvas/crop/crop-geometry';
-import { CROP_HANDLES } from '@web/spaces/canvas/focus/crop-source';
+import { CROP_HANDLES } from '@web/spaces/canvas/crop/crop-source';
 import { TOOL_LAYER_CLASS, stopNodeClick } from '@web/spaces/canvas/mini-tool/tool-layer-input';
 
 /** An in-progress pointer gesture, in box pixels. */
@@ -57,7 +57,7 @@ interface NodeCropFrameProps {
 
 /**
  * The crop box drawn inside a node over its picture (inner#888 §7.4.1),
- * shared by the focus crop and the mini-tool crop. It lives in the node's
+ * used by the mini-tool crop. It lives in the node's
  * layout pixels, so a pan or zoom moves it with the node; the handles cancel
  * the zoom so they stay draggable. A gesture ends on release, on cancel, when
  * the marquee is written by anyone else (Esc, Cancel, a ratio item, a reset),

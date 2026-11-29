@@ -2,19 +2,23 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { DelayedError, type Job } from "bullmq";
-import { AppError, budgetDeadlineFrom, getMiniToolsConfig, getStreamRedis, getWorkerConfig, logger } from "@breatic/core";
-import { failureOutcome, miniToolExecutionService, type AcceptedMiniToolExecution,
+import { AppError, budgetDeadlineFrom, getStreamRedis, getWorkerConfig, logger } from "@breatic/core";
+import { failureOutcome, keyOwnerOf, miniToolExecutionService, type AcceptedMiniToolExecution,
   type MiniToolExecutionCompletion, type MiniToolExecutionJob } from "@breatic/domain";
+import { accountKeyFailureIn } from "@breatic/provider";
 import { DeadlinePassed } from "@breatic/shared";
 import { isTerminalAttempt, verifyJobLockOwnership } from "@worker/handlers/dispatch.js";
 import { finishMiniToolExecutionAndNotify } from "@worker/handlers/mini-tool/execution-completion.js";
 import { planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
+import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { firstFailure, registerReportedOutputs, runMiniToolVideoTool } from "@worker/handlers/mini-tool/run-video-tool.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
-import { verdictStands } from "@worker/handlers/understand-failure.js";
+import { settlesNow } from "@worker/handlers/understand-failure.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { passRunningGate } from "@worker/handlers/running-gate.js";
 import { MiniToolStepFailed } from "@worker/handlers/mini-tool/step-failed.js";
+import { abandonUnresolvedModelSteps } from "@worker/handlers/mini-tool/run-end.js";
+import { keyFailureOf } from "@worker/handlers/mini-tool/run-failure.js";
 
 /**
  * Every output of a run failed with one error, as a run fails whole (frames-split §7.19).
@@ -60,6 +64,7 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
   const taskId = job.data.taskId;
   let phase = "entry";
   let returned = false;
+  let abandon: "deadline" | "failed" | null = null;
   let ctx: Record<string, unknown> = { taskId, jobId: job.id, phase };
   try {
     // A run first passes the running-task gate (inner#1968 design 3.9); one it finds ended is read as it stands.
@@ -82,11 +87,13 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
       // No run-level deadline check: a pickup after the deadline still reads every job submitted before it, while each step
       // whose next attempt is due after it ends expired; only a wait is bounded, by the reporting window below.
       try {
-        const pickup = await runMiniToolVideoTool(execution, task.userId, deadlineAt);
+        const pickup = await runMiniToolVideoTool(execution, task.userId, deadlineAt, task.keyId ?? null);
         const first = firstFailure(pickup);
         if (first !== undefined) failure = first.error;
         else if (pickup.waiting || execution.outputs.some((output) => !pickup.results.has(output.outputIndex))) {
-          throw new StillRunning(Date.now() + getMiniToolsConfig().poll_interval_ms);
+          // A sub-job's completion message promotes the run; without one it comes back when a model step's upstream wait
+          // asked, or else at the final check.
+          throw new StillRunning(pickup.resumeAt ?? resumeAtFor(planReportingEnd(deadlineAt), Date.now()));
         }
       } catch (thrown) {
         // A step still running once the reporting window has closed is never read again: the run ends expired.
@@ -97,13 +104,19 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
         }
         // A throw goes back to the queue until its attempts are used.
         const error = thrown instanceof DeadlinePassed || failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed() : thrown;
-        if (!isTerminalAttempt(job) && !verdictStands(error)) throw error;
+        if (!isTerminalAttempt(job) && !settlesNow(error, false)) throw error;
         logger.error({ err: thrown, ctx: { ...ctx, phase } }, "mini_tool_execution_computation_failed");
+        // The payer's key row, read when a model step sends or recovers its ticket, was replaced or deleted (§12.3 row 1).
+        const keyFailure = accountKeyFailureIn(error) === undefined ? undefined : keyFailureOf(error, "generate", await keyOwnerOf(task.keyId ?? null));
         failure = error instanceof DeadlinePassed ? { code: "expired" }
-          : error instanceof AppError || error instanceof MiniToolStepFailed ? { code: "mini_tool_failed", message: error.message }
-            : { code: "internal" };
+          : keyFailure !== undefined ? { ...keyFailure }
+            : error instanceof AppError || error instanceof MiniToolStepFailed ? { code: "mini_tool_failed", message: error.message }
+              : { code: "internal" };
       }
-      if (failure !== null) completion = failedCompletion(execution, record.resultVersion, failure);
+      if (failure !== null) {
+        abandon = failure.code === "expired" ? "deadline" : "failed";
+        completion = failedCompletion(execution, record.resultVersion, failure);
+      }
       else {
         phase = "commit";
         const marked = await miniToolExecutionService.markMiniToolExecutionCommitPoint(taskId);
@@ -118,6 +131,9 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
       logger.warn({ ctx: { ...ctx, phase } }, "mini_tool_execution_lock_lost");
       return { discarded: true };
     }
+    // The run ends here: every model step still unresolved is abandoned before its final state is written (§11.4), and only
+    // by the pickup that still holds the job.
+    if (abandon !== null) await abandonUnresolvedModelSteps(taskId, abandon);
     phase = "completion";
     const finished = await finishMiniToolExecutionAndNotify(taskId, completion, getStreamRedis());
     return { runId: taskId, status: finished.record.status };

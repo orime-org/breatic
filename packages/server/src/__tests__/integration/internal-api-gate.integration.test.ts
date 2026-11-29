@@ -446,6 +446,7 @@ describe("authorisation table (§4.3)", () => {
     expect(registered).toEqual(
       [
         "GET /internal/v1/accounts/:userId/enterprise-membership",
+        "GET /internal/v1/enterprise-memberships",
         "GET /internal/v1/enterprise-membership-operations/:key",
         "POST /internal/v1/accounts/:userId/enterprise-membership",
         "GET /internal/v1/accounts/:userId/credit-grants/profile",

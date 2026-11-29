@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   db,
   mediaUnderstandingAttempts,
@@ -13,8 +13,6 @@ import type { UnderstandAtAnswer } from "@domain/understand/understand-at.js";
 import type { LongMediaBatchStart } from "@domain/understand/understand-segment-batches.js";
 import type { UnderstandOperationEvent, UnderstandOperationStatus } from "@domain/understand/operation-state.js";
 import { reduceUnderstandOperation } from "@domain/understand/operation-state.js";
-import type { UnderstandDispatchEvent, UnderstandDispatchState } from "@domain/understand/dispatch-state.js";
-import { reduceUnderstandDispatch } from "@domain/understand/dispatch-state.js";
 
 /** Immutable identity and execution inputs for opening one long-media operation. */
 export interface OpenUnderstandOperationInput {
@@ -34,7 +32,6 @@ export interface OpenUnderstandOperationInput {
   recoveryGroupId: string;
   logicalRequestId: string;
   userActionId: string;
-  dispatchState?: "pending" | "sent" | "claimed" | "retired";
 }
 
 type OperationRow = typeof mediaUnderstandingOperations.$inferSelect;
@@ -49,13 +46,6 @@ export type UnderstandOperationLease =
 export type UnderstandOperationLeaseMutation =
   | { kind: "applied"; revision: number; expiresAt?: Date }
   | { kind: "stale" | "closed" };
-
-/** One due durable queue wake selected for Redis delivery. */
-export interface DueUnderstandDispatch {
-  operationId: string;
-  revision: number;
-  sequence: number;
-}
 
 /**
  * Open or idempotently recover a long-media operation for one trusted user action.
@@ -88,7 +78,6 @@ export async function openUnderstandOperation(
         logicalRequestId: input.logicalRequestId,
         logicalRootOperationId: id,
         userActionId: input.userActionId,
-        ...(input.dispatchState === undefined ? {} : { dispatchState: input.dispatchState }),
         rootDeadlineAt: input.deadlineAt,
       })
       .onConflictDoNothing()
@@ -638,32 +627,6 @@ async function mutateUnderstandOperationLease(
 }
 
 /**
- * Find due outbox wakes that still belong to active operations.
- * @param limit - Maximum number of wake candidates to return.
- * @returns Pending or sent wake identities in due-time order.
- * @throws {RangeError} when the requested batch limit is invalid.
- */
-export async function listDueUnderstandDispatches(limit: number): Promise<DueUnderstandDispatch[]> {
-  if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError("The dispatch scan limit must be a positive integer.");
-  const rows = await db
-    .select({
-      operationId: mediaUnderstandingOperations.id,
-      revision: mediaUnderstandingOperations.revision,
-      sequence: mediaUnderstandingOperations.dispatchSequence,
-    })
-    .from(mediaUnderstandingOperations)
-    .where(and(
-      inArray(mediaUnderstandingOperations.status, ["queued", "running"]),
-      inArray(mediaUnderstandingOperations.dispatchState, ["pending", "sent"]),
-      lte(mediaUnderstandingOperations.dispatchDueAt, sql`clock_timestamp()`),
-      isNull(mediaUnderstandingOperations.deletedAt),
-    ))
-    .orderBy(asc(mediaUnderstandingOperations.dispatchDueAt), asc(mediaUnderstandingOperations.createdAt))
-    .limit(limit);
-  return rows;
-}
-
-/**
  * Apply one lifecycle event under a row lock and persist its revision with compare-and-set.
  * @param id - Operation UUID.
  * @param event - Event carrying the revision and evidence expected by the reducer.
@@ -709,64 +672,6 @@ export async function applyUnderstandOperationEvent(
       ))
       .returning();
     if (!updated[0]) throw new Error("The media-understanding operation revision changed before the event committed.");
-    return updated[0];
-  });
-}
-
-/**
- * Apply one durable queue-delivery event under the operation row lock.
- * @param id - Operation UUID.
- * @param event - The outbox event and expected operation revision.
- * @returns The operation with the persisted outbox state.
- * @throws {Error} when the operation is missing or the event loses revision arbitration.
- */
-export async function applyUnderstandDispatchEvent(
-  id: string,
-  event: UnderstandDispatchEvent,
-): Promise<OperationRow> {
-  return db.transaction(async (tx) => {
-    const rows = await tx
-      .select()
-      .from(mediaUnderstandingOperations)
-      .where(and(eq(mediaUnderstandingOperations.id, id), isNull(mediaUnderstandingOperations.deletedAt)))
-      .for("update")
-      .limit(1);
-    const current = rows[0];
-    if (!current) throw new Error("The media-understanding operation does not exist.");
-    const operationClosed = isTerminalUnderstandOperation(current.status as UnderstandOperationStatus);
-    if (operationClosed && event.type === "approved-handoff") {
-      throw new Error("Cannot create an approved handoff for a closed operation.");
-    }
-    if (operationClosed && event.type !== "operation-ended") return current;
-
-    const clockRows = await tx.execute(sql`SELECT clock_timestamp() AS now`);
-    if (!clockRows[0]) throw new Error("The database clock could not be read.");
-    const now = new Date(String(clockRows[0].now));
-    const state: UnderstandDispatchState = {
-      status: current.dispatchState as UnderstandDispatchState["status"],
-      sequence: current.dispatchSequence,
-      revision: current.revision,
-      dueAtMs: current.dispatchDueAt.getTime(),
-    };
-    const reducedEvent = event.type === "dispatch" ? { ...event, atMs: now.getTime() } : event;
-    const next = reduceUnderstandDispatch(state, reducedEvent);
-    if (next.revision === current.revision) return current;
-
-    const updated = await tx
-      .update(mediaUnderstandingOperations)
-      .set({
-        dispatchState: next.status,
-        dispatchSequence: next.sequence,
-        dispatchDueAt: new Date(next.dueAtMs),
-        revision: next.revision,
-        updatedAt: now,
-      })
-      .where(and(
-        eq(mediaUnderstandingOperations.id, id),
-        eq(mediaUnderstandingOperations.revision, event.expectedRevision),
-      ))
-      .returning();
-    if (!updated[0]) throw new Error("The operation revision changed before its dispatch event committed.");
     return updated[0];
   });
 }

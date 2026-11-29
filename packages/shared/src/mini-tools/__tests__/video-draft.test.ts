@@ -5,7 +5,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as miniTools from "@shared/mini-tools/index.js";
 
-const toolIds = ["video.extract-frames", "video.split"] as const;
+const toolIds = ["video.expand", "video.erase", "video.remove-bg", "video.extract-frames", "video.split"] as const;
 type VideoToolId = typeof toolIds[number];
 type ObjectValue = Record<string, unknown>;
 interface Draft {
@@ -20,7 +20,7 @@ interface AnalysisRef {
   version: 1;
   draftId: string;
   toolId: VideoToolId;
-  kind: "scene_cuts";
+  kind: "scene_cuts" | "tracked_mask";
   analysisRunId: string;
   inputFingerprint: string;
 }
@@ -43,6 +43,10 @@ const runId = "50000000-0000-4000-8000-000000000001";
 const otherRunId = "50000000-0000-4000-8000-000000000002";
 const source = { nodeId: hostId, canonicalURL: "https://media.example.test/source.mp4", mediaInfo: { width: 960, height: 540, duration: 5, mimeType: "video/mp4" } };
 const params: Record<VideoToolId, ObjectValue> = {
+  // Execution design §10.1, §10.2, §10.5: the erase selection is grid frames with the tracking prompt only; expand keeps the source fixed in a frame.
+  "video.expand": { frame: { x: 0, y: 0, width: 1, height: 1 }, ratio: "free", prompt: "" },
+  "video.erase": { range: { start: 0, end: 5 }, anchor: { frameIndex: 3 }, region: { box: null, points: [] }, trackingPrompt: "" },
+  "video.remove-bg": {},
   "video.extract-frames": { mode: "current", frameIndex: 3 },
   "video.split": { cuts: [1], sensitivity: 0.4 },
 };
@@ -128,6 +132,51 @@ describe("persistent video tool draft contract", () => {
     expect(api.videoToolDraftSchema("video.extract-frames").safeParse({ ...value, params: frameParams }).success).toBe(false);
   });
 
+  // Execution design §10.1: Bria takes no prompt, so the erase draft keeps only the tracking prompt.
+  it("refuses an erase draft that still carries an erase prompt", () => {
+    const value = draftFor("video.erase");
+    expect(api.videoToolDraftSchema("video.erase").safeParse({ ...value, params: { ...value.params, erasePrompt: "" } }).success).toBe(false);
+  });
+
+  // §12.6 联合下标 row: the erase draft takes its range and region from the tracked_mask analysis input, whatever its union position.
+  it.each([
+    ["a fractional range", { range: { start: 0.5, end: 5 } }],
+    ["an empty range", { range: { start: 5, end: 5 } }],
+    ["a fractional anchor", { anchor: { frameIndex: 2.5 } }],
+    ["a box outside the picture", { region: { box: { x: 0.8, y: 0, width: 0.3, height: 0.5 }, points: [] } }],
+    ["a point without its label", { region: { box: null, points: [{ x: 0.5, y: 0.5 }] } }],
+  ])("refuses an erase draft with %s", (_name, change) => {
+    const value = draftFor("video.erase");
+    expect(api.videoToolDraftSchema("video.erase").safeParse({ ...value, params: { ...value.params, ...change } }).success).toBe(false);
+  });
+
+  it("preserves an erase selection of a box and labelled points", () => {
+    const value = draftFor("video.erase");
+    value.params = { range: { start: 12, end: 90 }, anchor: { frameIndex: 40 }, region: { box: { x: 0.1, y: 0.2, width: 0.3, height: 0.4 }, points: [{ x: 0.2, y: 0.3, label: "positive" }, { x: 0.25, y: 0.35, label: "negative" }] }, trackingPrompt: "the red car" };
+    expect(api.videoToolDraftSchema("video.erase").parse(value)).toEqual(value);
+  });
+
+  it("refuses remove-bg parameters", () => {
+    const value = draftFor("video.remove-bg");
+    expect(api.videoToolDraftSchema("video.remove-bg").safeParse({ ...value, params: { background: "white" } }).success).toBe(false);
+  });
+
+  it.each([
+    { x: 0.1, y: 0, width: 2, height: 2 },
+    { x: 0, y: 0.1, width: 2, height: 2 },
+    { x: -0.5, y: 0, width: 1, height: 1 },
+    { x: 0, y: -0.5, width: 1, height: 1 },
+  ])("rejects an expansion frame that loses part of the source %j", (frame) => {
+    const value = draftFor("video.expand");
+    expect(api.videoToolDraftSchema("video.expand").safeParse({ ...value, params: { ...value.params, frame } }).success).toBe(false);
+  });
+
+  it("preserves a biased expansion and the chosen aspect ratio", () => {
+    const value = draftFor("video.expand");
+    value.params = { frame: { x: -0.125, y: -0.375, width: 1.375, height: 2 }, ratio: "free", prompt: "extend the scene" };
+    expect(api.videoToolDraftSchema("video.expand").parse(value)).toEqual(value);
+  });
+
   // frames-split §10.7 分割 row: cuts are grid frame numbers, kept as edited (planVideoSplit drops the edges and duplicates).
   it("preserves manually editable split cuts with an explicit sensitivity", () => {
     const value = draftFor("video.split");
@@ -147,7 +196,14 @@ describe("persistent video tool draft contract", () => {
     }
   });
 
+  it("pairs each tool with its own analysis kind only", () => {
+    expect(api.videoToolAnalysisRefSchema.safeParse(refFor("video.erase", "scene_cuts")).success).toBe(false);
+    expect(api.videoToolAnalysisRefSchema.safeParse(refFor("video.split", "tracked_mask")).success).toBe(false);
+    expect(api.videoToolAnalysisRefSchema.safeParse(refFor("video.expand", "tracked_mask")).success).toBe(false);
+  });
+
   describe.each([
+    ["video.erase", "tracked_mask"],
     ["video.split", "scene_cuts"],
   ] as const)("%s analysis reference", (toolId, kind) => {
     it("preserves its complete accepted identity", () => {

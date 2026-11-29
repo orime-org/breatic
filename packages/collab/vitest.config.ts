@@ -11,6 +11,9 @@ import { resolve } from "node:path";
 // that ran after them there took 10 to 20 times as long (frame-assembler's
 // AP01: 0.8s alone, 19s after them). vitest starts each project in a fork of
 // its own, so they run apart from the rest.
+// Each size-cap file also needs a fresh fork: sharing one made the property
+// file time out in the full suite while passing alone. Keep the normal unit
+// files shared, with the same worker limit and test timeout.
 const SIZE_CAP_TESTS = [
   "src/__tests__/document-size-hooks.test.ts",
   "src/__tests__/document-size-pending-hooks.test.ts",
@@ -19,16 +22,13 @@ const SIZE_CAP_TESTS = [
 
 export default defineConfig({
   test: {
-    setupFiles: ["@breatic/integration-tests/loopback-listen"],
     // One process for this package instead of one per file — rationale and
     // measurements in packages/web/vitest.config.mts, where the effect was
     // largest.
     pool: "forks",
-    poolOptions: {
-      forks: {
-        singleFork: true,
-      },
-    },
+    maxWorkers: 1,
+    isolate: false,
+    setupFiles: ["../../scripts/vitest-file-isolation.mjs", "@breatic/integration-tests/loopback-listen"],
     testTimeout: 15_000,
     // Integration suites are excluded here and run via
     // vitest.integration.config.ts. They hold a real server open for real
@@ -39,7 +39,7 @@ export default defineConfig({
     // to the root's, so a root include would put every file in both.
     projects: [
       { extends: true, test: { name: "unit", include: ["src/**/*.test.ts"], exclude: ["src/**/*.integration.test.ts", ...SIZE_CAP_TESTS] } },
-      { extends: true, test: { name: "size-cap", include: SIZE_CAP_TESTS } },
+      { extends: true, test: { name: "size-cap", include: SIZE_CAP_TESTS, isolate: true } },
     ],
   },
   resolve: {

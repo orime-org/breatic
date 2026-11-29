@@ -13,9 +13,6 @@
  * with, which only the browser asks for.
  */
 
-import type { FocusImageTicket } from '@breatic/shared';
-
-
 /**
  * What the ticket endpoint hands back when bytes have to move: an upload our
  * server already opened at the Worker (inner#1595), so the page can only send
@@ -54,6 +51,9 @@ export type UploadTargetParams =
   | { projectId: string; studioId?: never; purpose?: 'project_cover' | 'scene_model' | 'scene_look' }
   | { studioId: string; projectId?: never; purpose: 'studio_avatar' };
 
+/** The Space types whose documents hold upload placeholders collab writes the ending into (inner#1709). */
+export type SpaceUploadTarget = 'document' | 'timeline';
+
 /**
  * Where an upload lands and what it is for.
  *
@@ -66,16 +66,16 @@ export type UploadContext = UploadTargetParams & {
   nodeId?: string;
   /** The space that node or Document block lives in. */
   spaceId?: string;
-  /** The Document body block the bytes land in, by its `uploadId`: the server announces the ending and collab writes the block (breatic#1574). */
+  /** The Space placeholder the bytes land in, by its `uploadId`: the server announces the ending and collab writes the placeholder (breatic#1574, inner#1709). */
   uploadId?: string;
+  /** The Space type whose document holds that placeholder; named together with `uploadId`. */
+  uploadTarget?: SpaceUploadTarget;
   /** `mini_tool` for a mini-tool product. */
   source?: 'mini_tool';
   /** The mini-tool's name when `source` says so. */
   toolName?: string;
   /** True for a byproduct, registered without an activity-feed row of its own. */
   derived?: true;
-  /** For a focus crop, the image it becomes in the pool of the node it names on `spaceId`; collab adds it once registered (#1580). */
-  focusImage?: FocusImageTicket;
   /** The name a 3D model is imported under; required with `scene_model`. */
   label?: string;
   /** The 3D object, part and the part's starting picture (null for none); required with `scene_look` (inner#1693). */

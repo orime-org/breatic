@@ -11,7 +11,7 @@
 # live Worker; the package's `deploy:worker` script passes that flag.
 name = "breatic-ingest-dev"
 main = "src/index.ts"
-# Pinned to what the workerd bundled with @cloudflare/vitest-pool-workers
+# Pinned to what the workerd bundled with @cloudflare/vitest-plugin
 # supports. A later date deploys under runtime flags the tests never ran
 # against — miniflare says so out loud ("Falling back to...") and then
 # tests the older behaviour anyway. Raise both together.
@@ -20,8 +20,8 @@ compatibility_date = "2026-03-10"
 # `AsyncLocalStorage`, which needs this flag. The SDK is imported whether or not
 # a DSN is set, so a copy of this file without the flag does not start: bundling
 # only warns, and then the runtime refuses to load the Worker with
-# `No such module "node:async_hooks"`. `/read-pages` reads the request's signal
-# to stop the page reader when its caller goes, which needs
+# `No such module "node:async_hooks"`. The web-animation model relay reads the
+# request's signal to stop the upstream call when its caller goes, which needs
 # `enable_request_signal` before the 2026-11-17 compatibility date. Flags
 # inherit into `[env.production]`.
 compatibility_flags = ["nodejs_compat", "enable_request_signal"]
@@ -47,7 +47,7 @@ remote = true
 
 # The container that reads an object's media numbers and cuts a cover frame
 # (#209, #210). ffmpeg cannot run in a Worker, so it runs here, beside the
-# bucket, while a finish request waits on it.
+# bucket, while an up_ instance's step waits on it.
 #
 # `image` is a path to the Dockerfile, so **this machine needs Docker running**
 # — wrangler builds the image locally both for `wrangler dev` and for a deploy,
@@ -169,6 +169,39 @@ class_name = "WebReaderContainer"
 type = "durable-object"
 storage = "sqlite"
 
+# Completion messages (inner#2072): one outbox the worker service pulls and one
+# inbox per server process, each an instance of this class.
+[[durable_objects.bindings]]
+name = "COMPLETIONS"
+class_name = "CompletionOutbox"
+
+[exports.CompletionOutbox]
+type = "durable-object"
+storage = "sqlite"
+
+# The three Workflows (inner#2072): up_ finishes a browser upload, ft_ pulls a link,
+# pk_ reads a waveform. Instances are never
+# deleted during a task; each Workflow keeps finished and errored instances
+# for one day, after which the platform clears their params and step results.
+[[workflows]]
+name = "breatic-ingest-upload-finish"
+binding = "UPLOAD_FINISH_WORKFLOW"
+class_name = "UploadFinishWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[workflows]]
+name = "breatic-ingest-fetch"
+binding = "FETCH_WORKFLOW"
+class_name = "FetchWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[workflows]]
+name = "breatic-ingest-peaks"
+binding = "PEAKS_WORKFLOW"
+class_name = "PeaksWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+
 # Web-animation execution (inner#1711) is optional, and these blocks stay
 # commented out unless you are developing or deploying it: the image is large
 # (Node, Chromium and the DeepSeek Harness), and every `wrangler dev` with the
@@ -177,11 +210,9 @@ storage = "sqlite"
 # KEY_UNSEAL_PRIVATE_KEY in `.dev.vars`, the private key that opens the model
 # keys each submit carries sealed; everything else works.
 #
-# To enable it, uncomment the four blocks below (the container, its binding,
-# its export and the static assets that serve the font set). `pnpm dev` lays
-# the font set out into `assets/` before starting wrangler whenever `[assets]`
-# is enabled. standard-2 is 1 vCPU, 6 GiB and 12 GB, the instance the worker
-# bills a run for (`web_animation.container` in config/timeline.yaml).
+# To enable it, uncomment the three blocks below (the container, its binding
+# and its export). standard-2 is 1 vCPU, 6 GiB and 12 GB, the instance the
+# worker bills a run for (`web_animation.container` in config/timeline.yaml).
 #
 # [[containers]]
 # class_name = "WebAnimationContainer"
@@ -200,7 +231,7 @@ storage = "sqlite"
 # storage = "sqlite"
 #
 # Exporting a web animation to video (#1490) renders it on a container of its
-# own; uncomment these three blocks with the four above. Without them the
+# own; uncomment these three blocks with the three above. Without them the
 # render job routes answer 501 `feature_disabled`. standard-4 is 4 vCPU, 12 GiB
 # and 20 GB, the instance the worker bills a render for
 # (`web_animation.render_container` in config/timeline.yaml).
@@ -220,9 +251,15 @@ storage = "sqlite"
 # [exports.WebAnimationRenderContainer]
 # type = "durable-object"
 # storage = "sqlite"
-#
-# [assets]
-# directory = "./assets"
+
+# The font set every Timeline preview with text reads (and every web-animation
+# package embeds), served as static assets under /web-animation/fonts/ whether
+# or not web animation is enabled (inner#1709). `pnpm dev` lays it out into
+# `assets/` before starting wrangler, and refuses to start a copy without this
+# block; `assets/_headers` lets any origin read it and caches a version's files
+# for a year.
+[assets]
+directory = "./assets"
 
 # Nothing else here keeps state between requests. What one upload needs
 # remembered — its multipart upload id and the parts that landed — travels with
@@ -387,6 +424,39 @@ class_name = "WebReaderContainer"
 type = "durable-object"
 storage = "sqlite"
 
+# Completion messages (inner#2072): one outbox the worker service pulls and one
+# inbox per server process, each an instance of this class.
+[[env.production.durable_objects.bindings]]
+name = "COMPLETIONS"
+class_name = "CompletionOutbox"
+
+[env.production.exports.CompletionOutbox]
+type = "durable-object"
+storage = "sqlite"
+
+# The three Workflows (inner#2072): up_ finishes a browser upload, ft_ pulls a link,
+# pk_ reads a waveform. Instances are never
+# deleted during a task; each Workflow keeps finished and errored instances
+# for one day, after which the platform clears their params and step results.
+[[env.production.workflows]]
+name = "breatic-ingest-upload-finish-production"
+binding = "UPLOAD_FINISH_WORKFLOW"
+class_name = "UploadFinishWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[env.production.workflows]]
+name = "breatic-ingest-fetch-production"
+binding = "FETCH_WORKFLOW"
+class_name = "FetchWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[env.production.workflows]]
+name = "breatic-ingest-peaks-production"
+binding = "PEAKS_WORKFLOW"
+class_name = "PeaksWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+
 # Web-animation execution, as at the top level; uncomment to deploy it, and set
 # the private key that opens the keys each submit carries,
 # `wrangler secret put KEY_UNSEAL_PRIVATE_KEY --env production` (its public half
@@ -424,6 +494,7 @@ storage = "sqlite"
 # [env.production.exports.WebAnimationRenderContainer]
 # type = "durable-object"
 # storage = "sqlite"
-#
-# [env.production.assets]
-# directory = "./assets"
+
+# The font set, as at the top level; `deploy:worker` lays it out first.
+[env.production.assets]
+directory = "./assets"

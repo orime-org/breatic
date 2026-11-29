@@ -33,7 +33,7 @@ vi.mock("ai", () => ({
 import crypto from "node:crypto";
 import fc from "fast-check";
 import postgres from "postgres";
-import { initCore, loadLocales } from "@breatic/core";
+import { assetRepo as coreAssetRepo, initCore, loadLocales } from "@breatic/core";
 import { assetRepo, assetService } from "@breatic/domain";
 
 try {
@@ -610,5 +610,28 @@ describe("asset repo — a live row by its storage key (inner#1315)", () => {
     await sql`UPDATE studio_assets SET deleted_at = now() WHERE id = ${asset.id}`;
 
     expect(await assetRepo.findLiveByKeyInStudio(personalStudioId, asset.storageKey)).toBeNull();
+  });
+});
+
+// The peaks pull tells every Project using an audio that its peaks are ready
+// (inner#1532): studios that uploaded the same bytes each hold a row over the
+// one storage key, and every live one of them is reached.
+describe("asset repo — every live row under a storage key (inner#1532)", () => {
+  it("lists each studio's live row under the key, and no deleted or other-key row", async () => {
+    const a = await insertUserWithPersonalStudio();
+    const b = await insertUserWithPersonalStudio();
+    const gone = await insertUserWithPersonalStudio();
+    const hash = fakeHash();
+    const key = `u/p/audio/2026-11-26/${crypto.randomUUID()}.mp3`;
+    const ra = await assetRepo.registerWithDedup({ ...baseAsset(a.personalStudioId, hash, 10, a.userId), storageKey: key });
+    const rb = await assetRepo.registerWithDedup({ ...baseAsset(b.personalStudioId, hash, 10, b.userId), storageKey: key });
+    const rGone = await assetRepo.registerWithDedup({ ...baseAsset(gone.personalStudioId, hash, 10, gone.userId), storageKey: key });
+    await sql`UPDATE studio_assets SET deleted_at = now() WHERE id = ${rGone.asset.id}`;
+    await assetRepo.registerWithDedup(baseAsset(a.personalStudioId, fakeHash(), 10, a.userId));
+
+    const listed = await coreAssetRepo.listLiveByStorageKey(key);
+
+    expect(listed.map((row) => row.id).sort()).toEqual([ra.asset.id, rb.asset.id].sort());
+    expect(await coreAssetRepo.listLiveByStorageKey(`u/p/audio/2026-11-26/${crypto.randomUUID()}.mp3`)).toEqual([]);
   });
 });

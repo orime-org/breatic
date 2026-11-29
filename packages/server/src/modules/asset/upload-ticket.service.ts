@@ -17,21 +17,21 @@
 import { accountActivityRepo } from "@breatic/core";
 import { AppError, env, getNodeTaskConfig, getStorageConfig, logger } from "@breatic/core";
 import {
-  announceDocumentUploadAsset,
-  announceFocusImage,
-  announceFocusImageUploading,
+  announceSpaceUploadAsset,
   assetRepo,
   assetService,
-  type GrantFocusImage,
   emitSceneLookPicture,
   safeExt,
   sceneTaskService,
   uploadDeadlineByKey,
   UploadOpenFailed,
+  uploadLandingService,
   uploadTicketService,
   type SceneLookTarget,
+  type SpaceUploadTarget,
+  type UploadLanding,
 } from "@breatic/domain";
-import { TRANSFER_KEY_DIR, TRANSFER_MEDIA_TYPE, type FocusImageTicket, type NodeTaskAction } from "@breatic/shared";
+import { TRANSFER_KEY_DIR, TRANSFER_MEDIA_TYPE, type NodeTaskAction } from "@breatic/shared";
 
 import * as assetUploadService from "@server/modules/asset/assetUpload.service.js";
 import { noteIngestSideEffects } from "@server/modules/asset/ingest-side-effects.js";
@@ -47,31 +47,20 @@ export interface TicketItem {
   client_hash: string;
   node_id?: string | undefined;
   space_id?: string | undefined;
-  /** The Document body block the bytes land in, by its `uploadId` (breatic#1574). */
+  /** The Space placeholder the bytes land in, by its `uploadId`: a Document body block or a Timeline upload clip. */
   upload_id?: string | undefined;
+  /** Which Space type holds that placeholder; present exactly when `upload_id` is (inner#1709). */
+  upload_target?: SpaceUploadTarget | undefined;
   source?: "mini_tool" | undefined;
   tool_name?: string | undefined;
   derived?: boolean | undefined;
   purpose?: "project_cover" | "studio_avatar" | "scene_model" | "scene_look" | undefined;
   /** The model's name, on a scene model upload. */
   label?: string | undefined;
-  /** The focus image a crop becomes, in the pool of the node it names on `space_id` (#1580). */
-  focusImage?: FocusImageTicket | undefined;
   /** The 3D object, part and the part's starting picture, on a part picture upload (inner#1693). */
   object_id?: string | undefined;
   part?: string | undefined;
   start_map?: string | null | undefined;
-}
-
-/**
- * The pool a focus crop lands in and what it becomes there.
- * @param scope - Where the upload goes.
- * @param item - The file.
- * @returns The target, or null for an upload that is not a focus crop.
- */
-function focusTargetOf(scope: TicketScope, item: TicketItem): { projectId: string; focusImage: GrantFocusImage } | null {
-  if (item.focusImage === undefined || item.space_id === undefined || scope.projectId === undefined) return null;
-  return { projectId: scope.projectId, focusImage: { ...item.focusImage, spaceId: item.space_id } };
 }
 
 /**
@@ -82,6 +71,21 @@ function focusTargetOf(scope: TicketScope, item: TicketItem): { projectId: strin
 function sceneLookOf(item: TicketItem): SceneLookTarget | null {
   if (item.purpose !== "scene_look" || item.object_id === undefined || item.part === undefined) return null;
   return { objectId: item.object_id, part: item.part, startMap: item.start_map ?? null };
+}
+
+/**
+ * Where a file's result lands once it registers: a project's cover or a
+ * studio's avatar; nowhere for any other upload.
+ * @param scope - Where it goes and who asked.
+ * @param item - The file.
+ * @returns The landing, or null.
+ */
+function landingOf(scope: TicketScope, item: TicketItem): UploadLanding | null {
+  if (item.purpose === "project_cover" && scope.projectId !== undefined) {
+    return { kind: "project_cover", projectId: scope.projectId, userId: scope.userId };
+  }
+  if (item.purpose === "studio_avatar") return { kind: "studio_avatar", studioId: scope.studioId };
+  return null;
 }
 
 /** The file name every transfer grant records. */
@@ -266,6 +270,10 @@ export async function issueTransferTicket(scope: TicketScope, size: number): Pro
  * @param admitStorage - Asked once this file needs room; false refuses it.
  * @returns The outcome.
  * @throws {Error} When the ingest Worker is not configured.
+ * @throws {NotFoundError} When a cover's or an avatar's dedup hit is not a
+ *   live picture of the studio.
+ * @throws {ConflictError} When a cover's dedup hit finds the project archived
+ *   since its check.
  */
 export async function issueUploadTicket(
   scope: TicketScope,
@@ -286,6 +294,10 @@ export async function issueUploadTicket(
  * @returns The answer when the file is settled here, otherwise what opening
  *   its upload needs.
  * @throws {Error} When the ingest Worker is not configured.
+ * @throws {NotFoundError} When a cover's or an avatar's dedup hit is not a
+ *   live picture of the studio.
+ * @throws {ConflictError} When a cover's dedup hit finds the project archived
+ *   since its check.
  */
 async function prepareUpload(
   scope: TicketScope,
@@ -302,10 +314,17 @@ async function prepareUpload(
 
   // Dedup: the owner studio already holding this content skips the upload
   // entirely — no key, no grant, no ticket.
+  const landing = landingOf(scope, item);
   const dedupHit = await assetUploadService.checkUploadDedup({ studioId, contentHash: item.client_hash });
   if (dedupHit) {
+    // The hit is the user's latest choice of picture, so the target points at
+    // it now; a hit that is not a live picture of this studio is refused.
+    if (landing !== null) {
+      await uploadLandingService.pointAtPicture(landing, dedupHit.assetId);
+    }
     if (recordUserAction) await accountActivityRepo.recordActivity({ userId, projectId: projectId ?? null, kind: "project_action" });
     logger.info({ hash: item.client_hash, userId, studioId, projectId }, "upload_ticket_dedup_hit");
+    const coverUrl = await assetRepo.findCoverUrlOf({ id: dedupHit.assetId, kind: dedupHit.kind });
     // No bytes move, but the node now shows something it did not show before:
     // a task row is opened and settled in the same pass, pointing at the
     // node's history row for this content (written now, or the one the node
@@ -331,17 +350,18 @@ async function prepareUpload(
         projectId, spaceId: item.space_id, target: sceneLook, picture: dedupHit.fileUrl, userId, uploadKey: crypto.randomUUID(),
       });
     }
-    // A Document block receives a hit the way a node does: the server announces the asset and collab writes the
-    // block, and a lost announcement fails the request.
-    if (projectId !== undefined && item.space_id !== undefined && item.upload_id !== undefined) {
-      await announceDocumentUploadAsset(
-        { projectId, spaceId: item.space_id, uploadId: item.upload_id },
-        { kind: dedupHit.kind, fileUrl: dedupHit.fileUrl, width: dedupHit.width, height: dedupHit.height },
+    // A Space placeholder receives a hit the way a node does: the server announces the asset and collab writes the
+    // placeholder, and a lost announcement fails the request.
+    if (projectId !== undefined && item.space_id !== undefined && item.upload_id !== undefined && item.upload_target !== undefined) {
+      await announceSpaceUploadAsset(
+        { target: item.upload_target, projectId, spaceId: item.space_id, uploadId: item.upload_id },
+        {
+          id: dedupHit.assetId, kind: dedupHit.kind, fileUrl: dedupHit.fileUrl, mimeType: dedupHit.mimeType,
+          width: dedupHit.width, height: dedupHit.height, durationSeconds: dedupHit.durationSeconds,
+        },
+        coverUrl,
       );
     }
-    // A focus crop already in the studio goes straight to its pool; a lost announcement fails the request.
-    const focusTarget = focusTargetOf(scope, item);
-    if (focusTarget !== null) await announceFocusImage(focusTarget, { kind: dedupHit.kind, fileUrl: dedupHit.fileUrl });
     // A 3D model is reused from the Space's task list, so the hit opens that
     // row already holding the model (inner#1690).
     let sceneTaskId: string | undefined;
@@ -355,7 +375,6 @@ async function prepareUpload(
       });
       await publishSpaceTasksQuietly(projectId, item.space_id);
     }
-    const coverUrl = await assetRepo.findCoverUrlOf({ id: dedupHit.assetId, kind: dedupHit.kind });
     return {
       kind: "alreadyExists",
       assetId: dedupHit.assetId,
@@ -398,8 +417,7 @@ async function prepareUpload(
       expiresAt: new Date(expiresAt),
       context: {
         nodeId: item.node_id ?? null,
-        ...(item.upload_id !== undefined && { documentUploadId: item.upload_id }),
-        ...(item.focusImage !== undefined && { focusImage: focusTargetOf(scope, item)?.focusImage ?? null }),
+        ...(item.upload_id !== undefined && { spaceUploadId: item.upload_id, spaceUploadTarget: item.upload_target ?? null }),
         spaceId: item.space_id ?? null,
         source: item.source ?? null,
         toolName: item.tool_name ?? null,
@@ -408,20 +426,12 @@ async function prepareUpload(
         filename: item.filename,
         assetSource: item.purpose === "scene_model" || item.purpose === "scene_look" ? null : (item.purpose ?? null),
         sceneLook: sceneLookOf(item),
+        ...(landing !== null && { landing }),
       },
     },
     { budgetMs: getNodeTaskConfig().default_budget_ms, ...uploadRowOf(item) },
     recordUserAction,
   );
-  // A focus crop shows as uploading in its node once its grant is open, as a node's upload shows its task row, until
-  // its ending takes it out or its deadline passes; a lost notice only hides the wait, from the uploader too once the
-  // bytes are sent.
-  const focusOpened = focusTargetOf(scope, item);
-  if (focusOpened !== null) {
-    await announceFocusImageUploading(focusOpened, key).catch((err: unknown) => {
-      logger.error({ err, key, userId, projectId }, "focus_image_uploading_publish_failed");
-    });
-  }
   // The upload's two hours, read off the row or the grant just opened
   // (inner#1367). The ticket carries it; every session token the Worker
   // issues for this upload, and every call it makes for it, end there.

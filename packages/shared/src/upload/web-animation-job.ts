@@ -6,18 +6,20 @@
  * design §5.2, §6). Both ends read these shapes on two runtimes, so the requests, the cancel body and the reports live
  * here once: the creation job (a create, or a modification that names its base package) and the render job an export
  * runs on its own container class.
+ *
+ * It ships as its own entry point, `@breatic/shared/web-animation-job`, because it reads both the Timeline schemas
+ * and the completion waiter: reached through another subpath as well as the main entry, the waiter would share a
+ * chunk with the Timeline document, and the main entry's completion schemas would then put Yjs into the chunk every
+ * page of web downloads.
  */
 
 import { z } from "zod";
 
 import { TimelineRateSchema } from "@shared/timeline/schema.js";
+import { JOB_KEY_FAILURE_REASONS } from "@shared/timeline/web-animation.js";
+import { completionWaiterSchema } from "@shared/upload/completion-waiter.js";
 
-/**
- * Why an upstream refused the payer's own key, as a job report names it (inner#1953): `ACCOUNT_KEY_FAILURE_REASONS` of
- * the main entry, written here because this module ships through `space-content`, and importing what web calls from
- * the main entry would move that into the chunk the Timeline schemas share with Yjs. A test holds the two equal.
- */
-export const JOB_KEY_FAILURE_REASONS = ["invalid", "no_balance", "model_not_found", "rate_limited"] as const;
+export { JOB_KEY_FAILURE_REASONS };
 
 /** The container class `POST /jobs` dispatches web-animation creation and modification jobs to. */
 export const WEB_ANIMATION_CONTAINER_CLASS = "WebAnimationContainer";
@@ -60,6 +62,8 @@ const messagesPlan = z.object({
     // jsonb does not keep key order, and the prices are no fixed shape a schema could restore it from: sorting them
     // makes a request read back from its stored step submit the same bytes as the first submission.
     prices: z.array(z.record(z.string(), z.unknown())).transform((entries) => entries.map((entry) => sortedKeys(entry) as Record<string, unknown>)).optional(),
+    /** A gateway's routing for the model (OpenRouter's provider object), sorted for the same reason. */
+    provider: z.record(z.string(), z.unknown()).transform((routing) => sortedKeys(routing) as Record<string, unknown>).optional(),
   })).min(1),
 });
 
@@ -101,6 +105,10 @@ export const webAnimationJobRequestSchema = z.object({
     durationFrames: positiveInteger,
     fontSetVersion: positiveInteger,
   }).optional(),
+  /** The queue job its completion messages wake (inner#2072). */
+  waiter: completionWaiterSchema,
+  /** How long the ingest Worker keeps its messages unacknowledged. */
+  retentionMs: positiveInteger.optional(),
 });
 
 /** What the worker submits. */
@@ -125,6 +133,10 @@ export const webAnimationRenderJobRequestSchema = z.object({
   quality: z.string().min(1).max(32),
   videoKey: outputKey,
   coverKey: outputKey,
+  /** The export's own queue job, which its completion messages wake (inner#2072 design 4.8). */
+  waiter: completionWaiterSchema,
+  /** How long the ingest Worker keeps its messages unacknowledged. */
+  retentionMs: positiveInteger.optional(),
 }).strict();
 
 /** What the worker submits for an export. */
@@ -186,6 +198,22 @@ export type WebAnimationJobReport = z.infer<typeof webAnimationJobReportSchema>;
 
 /** One model call a job made. */
 export type WebAnimationJobCall = z.infer<typeof call>;
+
+/** An answer a caller cannot act on. */
+export class WebAnimationJobError extends Error {
+  /**
+   * Name the refusal.
+   * @param status - The Worker's status.
+   * @param route - Which call it answered.
+   */
+  constructor(
+    readonly status: number,
+    route: string,
+  ) {
+    super(`The ingest Worker answered ${route} with ${status}`);
+    this.name = "WebAnimationJobError";
+  }
+}
 
 const measured = {
   storageKey: z.string().min(1),

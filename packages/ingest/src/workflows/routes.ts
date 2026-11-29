@@ -1,0 +1,215 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The keyed Workflows routes (inner#2072 design 4.6, 4.8). Only our services call
+ * them, with the shared secret:
+ *
+ * | Route | Does |
+ * |---|---|
+ * | `GET /workflows/{id}` | the instance's status, with its output once complete; 404 when it does not exist or is past retention |
+ * | `POST /workflows/{id}/terminate` | terminate it; an instance that already ended or never existed answers 200 |
+ * | `POST /workflows/ft` | create the ft_ instance for a link under an upload ticket |
+ *
+ * The id names its Workflow by its prefix, and is computed from the work's
+ * key, so the routes keep no state. Nothing restarts an instance: an errored
+ * one is settled as failed by the task that waits on it (design 4.4).
+ */
+
+import {
+  completionWaiterSchema,
+  modelStepOutputSchema,
+  verifyUploadTicket,
+  workflowInstanceId,
+  type MediaLimits,
+  type WorkflowInstancePrefix,
+} from "@breatic/shared";
+import type { Env } from "@ingest/index.js";
+import { fromOurBackend } from "@ingest/backend-secret.js";
+import { noteFailure } from "@ingest/error-monitoring.js";
+import { createInstance, ENDED, notFound } from "@ingest/workflows/steps.js";
+
+/** `/workflows/{id}`. */
+export const WORKFLOW_STATUS_PATH = /^\/workflows\/((?:up|ft|pk)_[0-9a-f]{40})$/;
+/** `/workflows/{id}/terminate`. */
+export const WORKFLOW_TERMINATE_PATH = /^\/workflows\/((?:up|ft|pk)_[0-9a-f]{40})\/terminate$/;
+
+/** An instance as the routes use it. */
+interface InstanceHandle {
+  status(): Promise<{ status: string; output?: unknown }>;
+  terminate(): Promise<void>;
+}
+
+/** A Workflow binding as the routes use it. */
+interface WorkflowHandle {
+  get(id: string): Promise<InstanceHandle>;
+  createBatch(batch: { id: string; params: unknown }[]): Promise<unknown>;
+}
+
+/**
+ * The Workflow an instance id names.
+ * @param env - The bindings.
+ * @param id - The instance id.
+ * @returns Its binding.
+ */
+function workflowFor(env: Env, id: string): WorkflowHandle {
+  const prefix = id.slice(0, 2) as WorkflowInstancePrefix;
+  const bindings: Record<WorkflowInstancePrefix, unknown> = {
+    up: env.UPLOAD_FINISH_WORKFLOW,
+    ft: env.FETCH_WORKFLOW,
+    pk: env.PEAKS_WORKFLOW,
+  };
+  return bindings[prefix] as WorkflowHandle;
+}
+
+/**
+ * Look an instance up, or null when it does not exist. Any other failure of
+ * the lookup is thrown, so the route fails and the caller, once the
+ * transport's sends are spent, settles the work as failed (design 4.4).
+ * @param env - The bindings.
+ * @param id - The instance id.
+ * @returns The instance, or null.
+ * @throws {Error} When the platform could not answer the lookup.
+ */
+async function instanceOrNull(env: Env, id: string): Promise<InstanceHandle | null> {
+  try {
+    return await workflowFor(env, id).get(id);
+  } catch (err) {
+    if (notFound(err)) return null;
+    throw err;
+  }
+}
+
+
+/**
+ * `GET /workflows/{id}`.
+ * @param request - Our service's request.
+ * @param env - The bindings.
+ * @param id - The instance id.
+ * @returns 200 with `{status, output?}`, 404, or 401.
+ */
+export async function readWorkflowInstance(request: Request, env: Env, id: string): Promise<Response> {
+  if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
+  const instance = await instanceOrNull(env, id);
+  if (instance === null) return new Response("Not found", { status: 404 });
+  const { status, output } = await instance.status();
+  return Response.json(status === "complete" ? { status, output } : { status });
+}
+
+/**
+ * `POST /workflows/{id}/terminate`.
+ * @param request - Our service's request.
+ * @param env - The bindings.
+ * @param id - The instance id.
+ * @returns 200 once the instance has ended, including one that already had
+ *   or never existed; 503 when the platform could not terminate it; 401.
+ * @throws {Error} When the platform could not answer the lookup.
+ */
+export async function terminateWorkflowInstance(request: Request, env: Env, id: string): Promise<Response> {
+  if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
+  const instance = await instanceOrNull(env, id);
+  if (instance === null) return Response.json({ ok: true });
+  try {
+    await instance.terminate();
+  } catch (err) {
+    // The platform refuses to terminate an instance that already ended; for
+    // the caller that is the outcome it asked for.
+    const { status } = await instance.status();
+    if (!ENDED.has(status)) {
+      noteFailure("ingest_workflow_terminate_failed", { id, status }, err);
+      return new Response("Could not terminate", { status: 503 });
+    }
+  }
+  return Response.json({ ok: true });
+}
+
+/**
+ * Answer a create the platform refused: 429 when it was the rate limit, 503
+ * otherwise. Neither is 400 or 409, which tell our task to void the grant.
+ * @param err - What the create threw.
+ * @param ctx - What names the attempt.
+ * @returns The answer.
+ */
+export function createRefused(err: unknown, ctx: Record<string, unknown>): Response {
+  const rateLimited =
+    (typeof err === "object" && err !== null && (err as { code?: unknown }).code === 429) ||
+    (err instanceof Error && err.message.includes("429"));
+  noteFailure("ingest_workflow_create_failed", { ...ctx, rateLimited }, err);
+  return new Response("Could not start the work", { status: rateLimited ? 429 : 503 });
+}
+
+/**
+ * Whether a request carried a usable task budget. This Worker reads no
+ * configuration of its own, so the waveform and deferred media reads take
+ * their two hours from the request (inner#1367).
+ * @param sent - What the request carried.
+ * @returns True for a positive whole number of ms.
+ */
+export function isBudget(sent: unknown): sent is number {
+  return typeof sent === "number" && Number.isSafeInteger(sent) && sent > 0;
+}
+
+/** What `POST /workflows/ft` carries beside the ticket. */
+interface FetchStartBody {
+  url?: unknown;
+  deadlineAt?: unknown;
+  budgetMs?: unknown;
+  coverKey?: unknown;
+  limits?: unknown;
+  waiter?: unknown;
+  retentionMs?: unknown;
+  stepOutput?: unknown;
+}
+
+/**
+ * `POST /workflows/ft`: create the ft_ instance for a link.
+ * @param request - Our service's request, with the ticket in `x-upload-ticket`.
+ * @param env - The bindings.
+ * @param limitsOf - Reads the upright limits the body names.
+ * @returns 202 `{instanceId}`, 400 for a bad body, 401, or 429/503 when the
+ *   platform refused the create.
+ */
+export async function startFetchInstance(
+  request: Request,
+  env: Env,
+  limitsOf: (sent: unknown) => MediaLimits | null,
+): Promise<Response> {
+  if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
+  const ticket = request.headers.get("x-upload-ticket");
+  if (ticket === null) return new Response("Unauthorized", { status: 401 });
+  const verified = await verifyUploadTicket(ticket, env.INGEST_SHARED_SECRET, Date.now());
+  if (!verified.ok) return new Response("Unauthorized", { status: 401 });
+
+  const body = (await request.json<FetchStartBody>().catch(() => null)) ?? {};
+  if (typeof body.url !== "string" || !body.url.startsWith("https://")) {
+    return new Response("A https source url is required", { status: 400 });
+  }
+  if (typeof body.deadlineAt !== "number" || !Number.isFinite(body.deadlineAt)) {
+    return new Response("deadlineAt is required", { status: 400 });
+  }
+  if (!isBudget(body.budgetMs)) return new Response("budgetMs is required", { status: 400 });
+  const waiter = body.waiter === undefined ? undefined : completionWaiterSchema.safeParse(body.waiter);
+  if (waiter !== undefined && !waiter.success) return new Response("Bad waiter", { status: 400 });
+  const stepOutput = body.stepOutput === undefined ? undefined : modelStepOutputSchema.safeParse(body.stepOutput);
+  if (stepOutput !== undefined && !stepOutput.success) return new Response("Bad stepOutput", { status: 400 });
+
+  const storageKey = verified.payload.storageKey;
+  const instanceId = await workflowInstanceId("ft", storageKey);
+  const params = {
+    upload: verified.payload,
+    url: body.url,
+    deadlineAt: body.deadlineAt,
+    budgetMs: body.budgetMs,
+    limits: limitsOf(body.limits),
+    ...(typeof body.coverKey === "string" && { coverKey: body.coverKey }),
+    ...(waiter?.success === true && { waiter: waiter.data }),
+    ...(stepOutput?.success === true && { stepOutput: stepOutput.data }),
+    ...(typeof body.retentionMs === "number" && { retentionMs: body.retentionMs }),
+  };
+  try {
+    await createInstance(env.FETCH_WORKFLOW, instanceId, params);
+  } catch (err) {
+    return createRefused(err, { storageKey, instanceId });
+  }
+  return Response.json({ instanceId }, { status: 202 });
+}

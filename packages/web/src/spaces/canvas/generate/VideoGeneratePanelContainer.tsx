@@ -8,6 +8,7 @@ import {
   getPromptFragment,
   isNodeLocked,
   readCanvasGraph,
+  removeEdge,
   setNodeMode,
   setNodeModel,
   runCanvasUndoBatch,
@@ -50,10 +51,8 @@ import {
 } from '@web/spaces/canvas/generate/generate-panel-frame';
 import {
   deriveReferences,
-  focusToRailItem,
   type ReferenceRailItem,
 } from '@web/spaces/canvas/generate/derive-references';
-import { removeReferenceRow } from '@web/spaces/canvas/generate/remove-reference-row';
 import {
   resolveModelSwitch,
   resolveParamsEdit,
@@ -104,7 +103,6 @@ import {
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
-import { useUploadingFocus } from '@web/spaces/canvas/focus/focus-uploading';
 import { useContentStable } from '@web/lib/use-content-stable';
 import { useGenerateSubmitState } from '@web/spaces/canvas/generate/use-generate-submit-state';
 import {
@@ -113,7 +111,7 @@ import {
   useGenerating,
 } from '@web/spaces/canvas/generate/submit-generation';
 import { PromptNotUsedNotice } from '@web/spaces/canvas/generate/PromptNotUsedNotice';
-import { useApplyTemplate, type PlaceTemplate } from '@web/spaces/canvas/generate/use-apply-template';
+import { useApplyTemplate, useTemplateStyleActions, type PlaceTemplate } from '@web/spaces/canvas/generate/use-apply-template';
 
 /**
  * For the reference derivation that deliberately wants no body text. Shared so
@@ -389,6 +387,7 @@ function VideoGeneratePanelBody({
   );
 
   const onPickTemplate = useApplyTemplate(projectId, spaceId, nodeId, templateModels, placeTemplate);
+  const templateStyleActions = useTemplateStyleActions(projectId, spaceId, nodeId);
 
   /**
    * The node's live content view, or undefined when the node is gone or is not
@@ -412,23 +411,10 @@ function VideoGeneratePanelBody({
   // Content-stable because the panel below is memoized and the view model
   // rebuilds on every canvas mutation.
   const stableParams = useContentStable(vm.params);
-  // Crops uploading right now, for THIS node (#1978). Without them the rail
-  // stays empty from the moment the marquee is confirmed until the upload
-  // lands — and on a node whose rail is otherwise empty the rail does not
-  // render at all, so the row appears out of nowhere on success.
-  const pendingFocusAll = useCanvasSession((s) => s.pendingFocusUploads);
-  const pendingFocus = useUploadingFocus(pendingFocusAll, nodeId, nodes.find((n) => n.id === nodeId)?.data);
   // References change identity on every derive; key the memo on their CONTENT
   // (a small array — a stringify key is cheap and exact), or the rail's memo
   // would be defeated on every frame of any node drag.
-  //
-  // Two sources, one list (#1978): edge-derived rows, then this node's focus
-  // crops turned into rows of the same shape. Downstream — rail, `@` pool,
-  // submit — there is one code path, exactly as on the image panel.
-  const stableReferences = useContentStable([
-    ...references,
-    ...vm.focusImages.map(focusToRailItem),
-  ]);
+  const stableReferences = useContentStable(references);
   // The submit serializes shots itself and needs what each text chip says:
   // the latest rows the editors were handed.
   const referencesRef = React.useRef(stableReferences);
@@ -450,7 +436,7 @@ function VideoGeneratePanelBody({
   // Priced with the images the run sends, read as the submit reads them: the main prompt's `@` off Multi-shot, every
   // shot's on it.
   const estimateMentioned = spec ? (shots ?? []).flatMap((shot) => mentionedSourceIds(shot.prompt, vm.references)) : atMentioned;
-  const estimateUrls = mentionedReferenceUrls({ references: vm.references, focusImages: vm.focusImages, atMentioned: new Set(estimateMentioned), nodes });
+  const estimateUrls = mentionedReferenceUrls({ references: vm.references, atMentioned: new Set(estimateMentioned), nodes });
   const estimateInput = videoEstimateInput({ ...vm, referenceUrls: estimateUrls }, extractPromptText(sentPrompt), shotRun?.params);
   const { creditText, creditDetail, creditAlso, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
   // The picked slot URLs are a fresh object per view-model build, on the same
@@ -631,22 +617,7 @@ function VideoGeneratePanelBody({
     (s) =>
       s.pickSession?.nodeId === nodeId && s.pickSession?.purpose === 'reference',
   );
-  const focusPicking = useCanvasSession(
-    (s) => s.pickSession?.nodeId === nodeId && s.pickSession?.purpose === 'focus',
-  );
-  // Focus pick, toggled from the toolbar (#1978). Same shape as the image
-  // panel's: a second click on a running focus pick for THIS node ends it,
-  // so the button is a real toggle rather than a one-way trip.
-  const startFocusPick = useCanvasSession((s) => s.startFocusPick);
   const sessionStore = useCanvasSessionStore();
-  const onFocus = React.useCallback(() => {
-    const session = sessionStore.getState().pickSession;
-    if (session?.nodeId === nodeId && session.purpose === 'focus') {
-      endPick();
-    } else {
-      startFocusPick(nodeId);
-    }
-  }, [sessionStore, startFocusPick, endPick, nodeId]);
 
   // One starter per slot. `Record<VideoSlot, …>` is what makes a new slot
   // impossible to half-wire: leaving it out here does not compile.
@@ -722,9 +693,9 @@ function VideoGeneratePanelBody({
 
   const onRemoveReference = React.useCallback(
     (item: ReferenceRailItem) => {
-      removeReferenceRow({ item, projectId, spaceId, nodeId });
+      removeEdge(projectId, spaceId, item.refId);
     },
-    [projectId, spaceId, nodeId],
+    [projectId, spaceId],
   );
   // A slot's ✕: clears the node's pick-time copy. Available whenever the slot
   // is — which is only in a mode that collects it. A copy left behind by a
@@ -964,6 +935,7 @@ function VideoGeneratePanelBody({
     () =>
       fragment ? (
         <PromptEditor
+          templateStyleActions={templateStyleActions}
           ref={promptEditorRef}
           fragment={fragment}
           placeholder={promptPlaceholder}
@@ -982,6 +954,7 @@ function VideoGeneratePanelBody({
         />
       ) : null,
     [
+      templateStyleActions,
       mainLayer,
       fragment,
       promptPlaceholder,
@@ -1093,9 +1066,6 @@ function VideoGeneratePanelBody({
       modeOptions={availableModes}
       promptRequired={vm.promptRequired}
       references={stableReferences}
-      pendingFocus={pendingFocus}
-      onFocus={onFocus}
-      focusPicking={focusPicking}
       onAddReference={onAddReference}
       referencePicking={referencePicking}
       onRemoveReference={onRemoveReference}

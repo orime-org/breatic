@@ -18,11 +18,11 @@ export interface MiniToolPlanDetectorProfile {
 
 /** A nonempty integer rectangle in one selected frame's actual pixel grid. */
 export interface MiniToolPlanPixelRect { x: number; y: number; width: number; height: number }
-/** The original display geometry that owns a detector's saved pixel rectangle. */
-export interface MiniToolPlanFrameCrop { sourceWidth: number; sourceHeight: number; rect: MiniToolPlanPixelRect }
 
 /** An exact rational time in seconds or a rate, of safe integers (the frame-rate shape, frames-split §4.1). */
 export type MiniToolPlanExact = FrameRate;
+/** An interval of exact times in presentation seconds. */
+export interface MiniToolPlanInterval { start: MiniToolPlanExact; end: MiniToolPlanExact }
 /** A recipe's frame grid (§4.1, §7.17): the rate, the grid start in source seconds, the slots and the real video slots V. */
 export interface MiniToolPlanGrid { fps: FrameRate; gridStart: MiniToolPlanExact; frameCount: number; realFrameCount: number }
 /** A recipe's tool source (§7.16): the original with its keyframe statistics, or the edit-friendly file. */
@@ -40,7 +40,7 @@ export interface MiniToolPlanTarget {
   alpha: "none" | "packed" | "straight";
   crf: number;
   preset: "ultrafast" | "superfast" | "veryfast" | "faster" | "fast" | "medium" | "slow" | "slower" | "veryslow";
-  /** A split output's container and codec (§91 D4-4); a carrier has none. */
+  /** A split output's container and codec (§91 D4-4); a carrier and a model input have none. */
   format?: "mp4-h264" | "webm-vp9";
 }
 /** A window of grid frames read from a tool source by §7.16, written to `target`. */
@@ -77,8 +77,8 @@ interface MiniToolPlanAudioRef { audio: boolean; audioInputId?: string }
 
 /** Media recipes shared with a container that loads no validation libraries; every time is grid time (§7.17). */
 export type MiniToolPlanRecipe =
-  // One grid frame (§7.17 frame row), optionally cropped in its display geometry (the video focus crop, §5.5).
-  | ({ kind: "frame"; target: MiniToolPlanFrameTarget; crop?: MiniToolPlanFrameCrop } & MiniToolPlanStillRecipe)
+  // One grid frame (§7.17 frame row).
+  | ({ kind: "frame"; target: MiniToolPlanFrameTarget } & MiniToolPlanStillRecipe)
   // The split segment over grid frames (§7.17 segment row).
   | ({ kind: "segment" } & MiniToolPlanWindowRecipe & MiniToolPlanAudioRef)
   | { kind: "scene_cuts"; inputId: string; grid: MiniToolPlanGrid; source: MiniToolPlanToolSource; frames: MiniToolPlanFrames; profile: MiniToolPlanDetectorProfile; target: MiniToolPlanAnalysisTarget }
@@ -89,7 +89,16 @@ export type MiniToolPlanRecipe =
   // One encode chunk of an output over its grid frames.
   | ({ kind: "chunk_encode" } & MiniToolPlanWindowRecipe)
   | MiniToolPlanStitch
-  | MiniToolPlanEditStitch;
+  | MiniToolPlanEditStitch
+  // `order` plays the window backwards for a reversed tracking clip; `model` times the frames for the erase model (§10.2, §10.4).
+  | ({ kind: "prepare_model_input"; order?: "forward" | "reverse"; model?: MiniToolPlanModelGrid } & MiniToolPlanWindowRecipe & MiniToolPlanAudioRef)
+  | MiniToolPlanEraseComposite
+  | MiniToolPlanExpandComposite
+  | MiniToolPlanRleJoin
+  | MiniToolPlanBriaMask
+  | MiniToolPlanModelWindow
+  | MiniToolPlanModelWindowMask
+  | MiniToolPlanFrameAt;
 
 /** One edit-file chunk (§4.2, §7.17 edit_encode row): its tier and encode settings, the explicit colour inputs and the tone map. */
 export interface MiniToolPlanEditEncode {
@@ -104,8 +113,46 @@ export interface MiniToolPlanEditStitch { kind: "stitch"; chunks: MiniToolPlanCh
 export interface MiniToolPlanStitch {
   kind: "stitch"; inputId: string; grid: MiniToolPlanGrid; chunks: MiniToolPlanChunkRef[]; audio: boolean; target: MiniToolPlanTarget;
 }
+/** The erase model's frame grid (execution design §10.4): frame for frame at `rate`, or resampled on a `rate` grid. */
+export interface MiniToolPlanModelGrid { mode: "frames" | "resample"; rate: number; frameCount: number }
+/** A range of grid frames by its first frame and count. */
+export interface MiniToolPlanFrameRange { startFrame: number; frameCount: number }
 /**
- * Every job input a recipe reads: its source and a stitch's chunks.
+ * An erase composite chunk (execution design §10.4 composite row): each range frame shows its grid slot's result frame through
+ * the RLE mask, dilated and feathered in source pixels; the chunk's frames lie in the range on the grid.
+ */
+export type MiniToolPlanEraseComposite = {
+  kind: "model_composite"; mode: "erase"; result: string; rle: string; range: MiniToolPlanFrameRange;
+  model: MiniToolPlanModelGrid; matte: { dilate: number; feather: number };
+  /** The RLE's frame size: the tracking clips' coded size, which can differ from this chunk's target by the even rounding. */
+  rleSize: { width: number; height: number };
+} & MiniToolPlanWindowRecipe;
+/** The forward and reversed tracking clips' RLE joined over the range (execution design §10.2). */
+export interface MiniToolPlanRleJoin { kind: "rle_join"; inputs: { inputId: string; order: "forward" | "reverse"; frameCount: number }[]; width: number; height: number }
+/** The erase model's mask video: one lossless full-range frame per grid slot, white where its RLE frame has foreground (§10.4). */
+export interface MiniToolPlanBriaMask {
+  kind: "bria_mask"; inputId: string; fps: FrameRate; range: MiniToolPlanFrameRange; model: MiniToolPlanModelGrid; target: { width: number; height: number };
+}
+/** The expand model's frame grid for one window: `frameCount` frames at `fps` from the span's start (§10.5). */
+export interface MiniToolPlanWindowGrid { fps: number; frameCount: number }
+/** One expand window's model input (§10.5): each model slot's covering grid frame scaled into `sourceRoi` over `fill`, lossless. */
+export type MiniToolPlanModelWindow = {
+  kind: "model_window"; model: MiniToolPlanWindowGrid; frame: { width: number; height: number }; sourceRoi: MiniToolPlanPixelRect;
+  fill: [number, number, number]; span: MiniToolPlanInterval;
+} & MiniToolPlanWindowRecipe;
+/** One expand window's mask: black inside `sourceRoi`, white elsewhere, lossless full range (§10.5). */
+export interface MiniToolPlanModelWindowMask { kind: "model_window_mask"; model: MiniToolPlanWindowGrid; frame: { width: number; height: number }; sourceRoi: MiniToolPlanPixelRect; span: MiniToolPlanInterval }
+/** The PNG of a model result's frame whose PTS is nearest `time`, the earlier one on a tie (§10.5 condition step, §12.5). */
+export interface MiniToolPlanFrameAt { kind: "frame_at"; inputId: string; time: MiniToolPlanExact; target: { width: number; height: number } }
+/** An expand composite chunk: the background windows, in order, that cover it (execution design §8.1). */
+export type MiniToolPlanExpandComposite = {
+  kind: "model_composite"; mode: "expand";
+  /** Each window's model output; `crop` names the product ROI in the output's own pixels when it is a whole model frame. */
+  backgrounds: { inputId: string; window: MiniToolPlanInterval; crop?: MiniToolPlanPixelRect }[];
+} & MiniToolPlanWindowRecipe;
+
+/**
+ * Every job input a recipe reads: its source, a stitch's chunks and a composite's results, masks and backgrounds.
  * @param recipe - A validated recipe.
  * @returns The input ids it names.
  * @throws {never} Never.
@@ -113,7 +160,10 @@ export interface MiniToolPlanStitch {
 export function miniToolPlanRecipeInputs(recipe: MiniToolPlanRecipe): string[] {
   switch (recipe.kind) {
     case "stitch": return [...("edit" in recipe ? [] : [recipe.inputId]), ...recipe.chunks.map((chunk) => chunk.inputId)];
-    case "segment": return [recipe.inputId, ...(recipe.audioInputId === undefined ? [] : [recipe.audioInputId])];
+    case "segment": case "prepare_model_input": return [recipe.inputId, ...(recipe.audioInputId === undefined ? [] : [recipe.audioInputId])];
+    case "model_composite": return [recipe.inputId, ...(recipe.mode === "erase" ? [recipe.result, recipe.rle] : recipe.backgrounds.map((background) => background.inputId))];
+    case "rle_join": return recipe.inputs.map((input) => input.inputId);
+    case "model_window_mask": return [];
     default: return [recipe.inputId];
   }
 }

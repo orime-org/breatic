@@ -46,7 +46,7 @@ const COLUMNS = 4;
  * canvas than this. That is what zooming out does to every node's column,
  * whether or not the node is in a row.
  */
-const COUNTS_PX = 34;
+export const COUNTS_PX = 34;
 
 /**
  * The step between neighbours.

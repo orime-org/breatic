@@ -4,7 +4,6 @@
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import { Placeholder } from '@tiptap/extension-placeholder';
 import { Text } from '@tiptap/extension-text';
-import { Selection } from '@tiptap/pm/state';
 import { Plus } from 'lucide-react';
 import { Editor, EditorContent } from '@tiptap/react';
 import * as React from 'react';
@@ -31,9 +30,8 @@ import {
 import { PromptDocument, PromptNote } from '@web/features/prompt-note/prompt-note';
 import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import {
-  deriveReferences, focusToRailItem, type ReferenceRailItem,
+  deriveReferences, type ReferenceRailItem,
 } from '@web/spaces/canvas/generate/derive-references';
-import { validFocusImages } from '@breatic/shared';
 import { readEdges, readNodes } from '@web/data/yjs/canvas-space';
 import { useDocSize } from '@web/data/yjs/doc-size';
 import { docNameOf } from '@web/data/yjs/manager';
@@ -54,6 +52,8 @@ import {
 } from '@web/spaces/canvas/generate/dialogue-line';
 import { dispatchMachineEdit } from '@web/features/reference-mention/reference-mention-local-input';
 import { HELD_BACK_ATTR, OptionalParagraphs } from '@web/spaces/canvas/generate/optional-paragraph';
+import { caretOutsideStyle, roomOutsideStyle, StyleThumbHostRegistry, TemplateStyleParagraphs } from '@web/spaces/canvas/generate/template-style-paragraph';
+import { TemplateStyleThumbs, type TemplateStyleActions } from '@web/spaces/canvas/generate/TemplateStyleThumb';
 import { HOVER_OPEN_DELAY_MS } from '@web/spaces/canvas/nodes/_shared/hover-preview-timing';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { NO_MENTION_TOKENS, type MentionTokens } from '@web/spaces/canvas/generate/reference-urls';
@@ -152,6 +152,8 @@ const keptOf = new WeakMap<
     caretPlaced: boolean;
     hadFocus: boolean;
     returning: boolean;
+    /** Where its style thumbnails' hosts are registered (inner#2196). */
+    styleThumbs: StyleThumbHostRegistry;
   }
 >();
 
@@ -234,6 +236,8 @@ interface PromptEditorProps {
    * prompt. `voices` names each speaker's voice beside it in the picker.
    */
   dialogue?: { readonly names: readonly string[]; readonly voices?: readonly string[] };
+  /** What a style paragraph's thumbnail lets the user do (inner#2196); it only shows without them. */
+  templateStyleActions?: TemplateStyleActions;
 }
 
 /** What the editor itself takes: the props, and whether it is the full-screen one. */
@@ -360,7 +364,7 @@ function syncChipDisplay(editor: Editor, pool: readonly ReferenceRailItem[]): vo
 
 /**
  * Whether a transaction can change a reference pool: a top-level map entry
- * (node or edge added or removed), a node's name, or a node's focus crops.
+ * (node or edge added or removed) or a node's name.
  * Prompt and body typing (XML types only) and moves do not.
  * @param transaction - The finished transaction.
  * @returns Whether the pool may have changed.
@@ -368,7 +372,7 @@ function syncChipDisplay(editor: Editor, pool: readonly ReferenceRailItem[]): vo
  */
 function touchesPool(transaction: Y.Transaction): boolean {
   for (const [type, keys] of transaction.changed) {
-    if (type._item === null || type instanceof Y.Array) return true;
+    if (type._item === null) return true;
     if (type instanceof Y.Map && keys.has('name')) return true;
   }
   return false;
@@ -409,13 +413,9 @@ function projectChipsAfterWrite(editor: Editor, fragment: Y.XmlFragment, transac
   const host = hostNodeOf(fragment, doc.getMap(CANVAS_NODES_KEY));
   if (host === null) return;
   const nodes = readNodes(doc);
-  const hostView = nodes.find((n) => n.id === host);
-  if (hostView === undefined) return;
+  if (!nodes.some((n) => n.id === host)) return;
   const shownIds = new Set(shown.map((r) => r.sourceNodeId));
-  const live = [
-    ...deriveReferences(host, nodes, readEdges(doc), NO_TEXT),
-    ...validFocusImages((hostView.data as { focusImages?: unknown }).focusImages).map(focusToRailItem),
-  ].filter((r) => shownIds.has(r.sourceNodeId));
+  const live = deriveReferences(host, nodes, readEdges(doc), NO_TEXT).filter((r) => shownIds.has(r.sourceNodeId));
   const liveIds = new Set(live.map((r) => r.sourceNodeId));
   clearStaleChips(editor, (id) => shownIds.has(id) && !liveIds.has(id));
   syncChipDisplay(editor, live);
@@ -532,6 +532,7 @@ const PromptEditorBody = React.forwardRef<
     mentionTokens = NO_MENTION_TOKENS,
     dialogue,
     fullscreen = false,
+    templateStyleActions,
   }: PromptEditorBodyProps,
   ref,
 ): React.JSX.Element {
@@ -571,6 +572,7 @@ const PromptEditorBody = React.forwardRef<
       // before the constructor returns; reporting it then would update the
       // container mid-render. The effects below report once it is mounted.
       let constructing = true;
+      const styleThumbs = new StyleThumbHostRegistry();
       /**
        * Reports both derived values: the backend-bound prompt text (execute
        * gate — text chips substitute their source content, so "@ a non-empty
@@ -647,6 +649,8 @@ const PromptEditorBody = React.forwardRef<
           // A paragraph an empty optional template input holds back is greyed,
           // as it is left out of what is sent (inner#1811).
           OptionalParagraphs.configure({ getPool: () => wiring.references }),
+          // A picked template style's paragraph: its record, its thumbnail and its edited mark (inner#2196).
+          TemplateStyleParagraphs.configure({ hosts: styleThumbs }),
         ],
         onCreate: ({ editor: e }) => report(e),
         onUpdate: ({ editor: e }) => report(e),
@@ -664,6 +668,7 @@ const PromptEditorBody = React.forwardRef<
         caretPlaced: false,
         hadFocus: false,
         returning: false,
+        styleThumbs,
       });
       // Ends with the opening of the panel it was built in.
       const session = sessionStore.getState().panelSession;
@@ -747,38 +752,57 @@ const PromptEditorBody = React.forwardRef<
       insertReference: (item: ReferenceRailItem): void => {
         if (editor.isDestroyed) return;
         const content = referenceMentionContent(item);
-        // Focused → insert at the caret; unfocused (no live cursor) → append to
-        // the end. The rail button preventDefaults mousedown so it never blurs.
+        // Focused → insert at the caret; unfocused (no live cursor) → where
+        // `roomOutsideStyle` puts it. The rail button preventDefaults mousedown so it never blurs.
         if (editor.isFocused) {
           editor.chain().insertContent(content).run();
         } else {
-          editor.chain().focus('end').insertContent(content).run();
+          editor
+            .chain()
+            .focus()
+            .command(({ tr }) => {
+              roomOutsideStyle(tr);
+              return true;
+            })
+            .insertContent(content)
+            .run();
         }
       },
       insertText: (text: string): void => {
         if (editor.isDestroyed) return;
-        const { state } = editor;
-        const { from, to } = keptOf.get(editor)?.caretPlaced === true
-          ? state.selection
-          : Selection.atEnd(state.doc);
-        /**
-         * Whether the text between two positions is a non-space character.
-         * @param a - Start position.
-         * @param b - End position.
-         * @returns True when the insert would touch a word there.
-         */
-        const touches = (a: number, b: number): boolean => /\S/.test(state.doc.textBetween(a, b));
-        const before = from > 1 && touches(from - 1, from) ? ' ' : '';
-        const after = to < state.doc.content.size - 1 && touches(to, to + 1) ? ' ' : '';
+        const caretPlaced = keptOf.get(editor)?.caretPlaced === true;
         editor
           .chain()
           .focus()
-          .insertContentAt({ from, to }, { type: 'text', text: `${before}${text}${after}` })
+          .command(({ tr, commands }) => {
+            if (!caretPlaced) roomOutsideStyle(tr);
+            const { from, to } = tr.selection;
+            /**
+             * Whether the text between two positions is a non-space character.
+             * @param a - Start position.
+             * @param b - End position.
+             * @returns True when the insert would touch a word there.
+             */
+            const touches = (a: number, b: number): boolean => /\S/.test(tr.doc.textBetween(a, b));
+            const before = from > 1 && touches(from - 1, from) ? ' ' : '';
+            const after = to < tr.doc.content.size - 1 && touches(to, to + 1) ? ' ' : '';
+            return commands.insertContentAt({ from, to }, { type: 'text', text: `${before}${text}${after}` });
+          })
           .run();
       },
       focus: (): void => {
         if (editor.isDestroyed) return;
-        editor.commands.focus(keptOf.get(editor)?.caretPlaced === true ? null : 'end');
+        if (keptOf.get(editor)?.caretPlaced === true) editor.commands.focus(null);
+        else {
+          editor
+            .chain()
+            .focus()
+            .command(({ tr }) => {
+              caretOutsideStyle(tr);
+              return true;
+            })
+            .run();
+        }
       },
       serializePrompt: (tokens?: MentionTokens): string | null => {
         const wiring = keptOf.get(editor)?.wiring;
@@ -842,7 +866,7 @@ const PromptEditorBody = React.forwardRef<
     syncChipDisplay(editor, references);
   }, [editor, references, sizePhase, overCeiling]);
   // A local canvas write that changes the pool (rename, cut edge, delete
-  // source, remove crop, undo of a connect) gets its chip follow-up in the same
+  // source, undo of a connect) gets its chip follow-up in the same
   // task, so both leave as one Update message: collab judges the size cap per
   // message (inner#1790 design 5.6), and the effects above run only after the
   // container re-renders, past the provider's send window.
@@ -891,6 +915,7 @@ const PromptEditorBody = React.forwardRef<
     <>
       <div ref={heldBack.areaRef} className='relative' onPointerOver={heldBack.onPointerOver} onPointerLeave={heldBack.onPointerLeave}>
         <EditorContent editor={editor} />
+        {kept !== undefined && <TemplateStyleThumbs hosts={kept.styleThumbs} actions={templateStyleActions} />}
         {heldBack.hint !== null && (
           <Tooltip open>
             <TooltipTrigger asChild>
@@ -1061,6 +1086,7 @@ export const PromptEditor = React.forwardRef<PromptEditorHandle, PromptEditorOut
       </div>
       <TextFullscreen
         title={fullscreenLayer.title}
+        forwardHistoryShortcuts
         onClose={close}
         onEscapeWithin={() => inner.current?.closeMentionList() ?? false}
         onOpenFocus={() => inner.current?.focus()}

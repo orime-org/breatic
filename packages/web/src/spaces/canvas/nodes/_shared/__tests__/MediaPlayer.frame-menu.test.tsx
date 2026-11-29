@@ -3,8 +3,8 @@
 
 /**
  * inner#1306 the source player's camera menu (tools design §4 camera menu; canvas design §27; demo video-controls.tsx
- * SourcePlayer): hovering a video node's player shows a camera button whose menu offers First frame, Last frame and Current
- * frame, each opening Extract frames in that mode.
+ * SourcePlayer): a video node's full player shows a camera button at the end of its control bar whose menu offers First
+ * frame, Last frame and Current frame, each opening Extract frames in that mode.
  */
 
 import * as React from 'react';
@@ -23,8 +23,8 @@ describe('the camera menu on the video player', () => {
     const onPickFrame = vi.fn();
     render(<MediaPlayer modality='video' src='/v.mp4' onPickFrame={onPickFrame} />);
     const trigger = screen.getByTestId('frame-capture-menu');
-    expect(trigger.className).toContain('opacity-0');
-    expect(trigger.className).toContain('group-hover/player:opacity-100');
+    // Shown with the bar's other controls, so the bar has no empty slot until hovered.
+    expect(trigger.className).not.toContain('opacity-0');
     await userEvent.click(trigger);
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['First frame', 'Last frame', 'Current frame']);
     await userEvent.click(screen.getByRole('menuitem', { name: 'Last frame' }));

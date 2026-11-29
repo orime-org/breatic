@@ -160,7 +160,7 @@ async function fail(f: Fixture, error: unknown = ERROR): Promise<MiniToolAnalysi
 
 /** Select a fresh scene-cuts payload for the frozen-field mutation matrix. */
 function scenes(f: Fixture): ScenesResult {
-  return structuredClone(f.result);
+  return structuredClone(f.result) as ScenesResult;
 }
 
 describe("accepted analysis execution entry", () => {
@@ -335,13 +335,13 @@ describe("atomic analysis computation completion", () => {
     expect(after.task.result.settlement).toMatchObject({ consumptionSetComplete: true });
   });
 
-  it("keeps an active expense claim when a computation closes its identities", async () => {
+  it("keeps an active expense claim when a computation closes its identities, and marks its lease end due now", async () => {
     const f = await seed("scene_cuts");
     const claim = { version: 7, state: "checking", pendingConsumptionKeys: [f.consumptionKey], nextAttemptAt: null,
       leaseToken: crypto.randomUUID(), leaseUntil: "2099-01-01T00:00:00.000000Z", lastError: null, consumptionSetComplete: false };
     await pg`UPDATE tasks SET result=jsonb_set(result,'{settlement}',${pg.json(claim)}) WHERE id=${f.taskId}`;
     await domain.miniToolAnalysisService.finishMiniToolAnalysis(f.taskId, { kind: "result", result: f.result });
-    expect((await snapshot(f)).task.result.settlement).toEqual({ ...claim, consumptionSetComplete: true });
+    expect((await snapshot(f)).task.result.settlement).toEqual({ ...claim, consumptionSetComplete: true, wakeRequested: true });
   });
 
   it("keeps a previously closed set on a terminal replay", async () => {

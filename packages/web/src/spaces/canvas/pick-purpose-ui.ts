@@ -40,8 +40,7 @@ interface PickPurposeUi {
    * panel — the source slots split by panel, with
    * both frames, the character image, the driving video and the driving audio
    * on the video panel and the voice sample and the three music references on
-   * the audio one. Focus is the image and video panels'; reference is every
-   * panel's, the audio one included.
+   * the audio one. Reference is every panel's, the audio one included.
    */
   trigger: Partial<Record<PickingPanelKind, string>>;
 }
@@ -54,13 +53,6 @@ export const PICK_PURPOSE_UI = {
       generate: 'generate-tool-reference',
       generateVideo: 'generate-video-tool-reference',
       generateAudio: 'generate-audio-tool-reference',
-    },
-  },
-  focus: {
-    banner: 'canvas.generatePanel.selectFocusFromCanvas',
-    trigger: {
-      generate: 'generate-tool-focus',
-      generateVideo: 'generate-video-tool-focus',
     },
   },
   firstFrame: {

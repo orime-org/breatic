@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { newId, t } from '@breatic/shared';
-import { miniToolById, miniToolPlannedRequestSchema, planVideoFrames, planVideoSplit, videoToolDraftSchema, type MiniToolAnalysisRecord, type MiniToolPlannedRequest, type VideoPlanGrid, type VideoToolAnalysisRef, type VideoToolDraft, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
+import { miniToolById, miniToolPlannedRequestSchema, planVideoFrames, planVideoSplit, videoExpandLayout, videoToolDraftSchema, type MiniToolAnalysisRecord, type MiniToolPlannedRequest, type VideoPlanGrid, type VideoToolAnalysisRef, type VideoToolDraft, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
 import { miniToolsApi, type MiniToolPlannedRunAnswer } from '@web/data/api/mini-tools';
 import { ourSentence } from '@web/data/api/server-message';
 import { addEdge, addNode, runCanvasUndoBatch } from '@web/data/yjs/canvas-space';
@@ -27,6 +27,8 @@ export interface PlannedVideoRun extends Pick<MiniToolRun, 'projectId' | 'spaceI
   plan?: Pick<PlannedVideoPress, 'analysisRefs' | 'outputNodeIds'>;
   /** The source's compact presentation table, which frames and split plan their outputs from; null while not read. */
   grid?: VideoPlanGrid | null;
+  /** The selected version's display size, which an expansion's node is sized on as admission sizes it (§10.5). */
+  display?: { width: number; height: number };
 }
 
 /** What the panel knows besides the draft that a planned request names (§97 D27-1). */
@@ -45,10 +47,15 @@ export interface PlannedVideoFacts {
 export interface PlannedVideoPress extends PlannedVideoFacts { outputNodeIds: readonly string[] }
 
 type PlannedRecipe = MiniToolPlannedRequest['outputs'][number]['recipe'];
+/** The one output recipe each single-output planned video tool's request names (§10.4, §10.5 request rows). */
+const SINGLE_RECIPES: Record<Exclude<VideoToolId, 'video.extract-frames' | 'video.split'>, PlannedRecipe> = {
+  'video.remove-bg': { kind: 'remove-bg' }, 'video.erase': { kind: 'erase' }, 'video.expand': { kind: 'expand' },
+};
 
 /**
  * Each output's recipe, in output order: frames and split plan theirs on the selected version's grid with the shared planner
- * the admission runs on the same grid, so the request's outputs equal what the server plans.
+ * the admission runs on the same grid, so the request's outputs equal what the server plans; every other tool names its one
+ * recipe.
  * @param tool - The tool.
  * @param draft - The draft.
  * @param grid - The selected version's grid.
@@ -57,6 +64,7 @@ type PlannedRecipe = MiniToolPlannedRequest['outputs'][number]['recipe'];
  * @throws {z.ZodError} When the grid or the draft's selection is invalid.
  */
 export function plannedVideoRecipes(tool: VideoToolId, draft: VideoToolDraft, grid: VideoPlanGrid | null | undefined): PlannedRecipe[] {
+  if (tool !== 'video.extract-frames' && tool !== 'video.split') return [SINGLE_RECIPES[tool]];
   if (grid == null) throw new Error('Frames and split plan their outputs on the selected version grid');
   return tool === 'video.extract-frames'
     ? planVideoFrames(grid, (draft as VideoToolDraftById['video.extract-frames']).params).map(({ frameIndex }) => ({ kind: 'frame' as const, frameIndex }))
@@ -97,7 +105,9 @@ export async function preparePlannedVideoRun(run: PlannedVideoRun): Promise<Mini
   const recipes = plannedVideoRecipes(run.toolId, held, run.grid);
   const spec = miniToolById(run.toolId);
   if (spec === undefined || spec.run.kind !== 'planned' || spec.outputs?.length !== 1) throw new Error('Planned video execution has no output descriptor');
-  const size = { width: held.source.mediaInfo.width, height: held.source.mediaInfo.height };
+  // An expansion's node takes the widened frame the quote and the admission size it to (execution design §10.5 geometry row).
+  const layout = run.toolId === 'video.expand' ? videoExpandLayout((held as VideoToolDraftById['video.expand']).params.frame, run.display ?? held.source.mediaInfo, Infinity) : held.source.mediaInfo;
+  const size = { width: layout.width, height: layout.height };
   const placements = plannedOutputPlacementOf(recipes.map(() => spec.outputs![0]!), recipes.map(() => size), source.name);
   const nodes = placements.map((placed, index) => {
     const node = createEmptyNode(placed.output.modality, {

@@ -6,13 +6,14 @@
  * written back into a fresh node (inner#1349, design 5.2 and 5.3).
  *
  * The nested Yjs structures — a text body, per-mode prompts and lyrics, shots,
- * focus crops, sticky replies — become a schema-free tree, and the paste fills
+ * sticky replies — become a schema-free tree, and the paste fills
  * them into the containers the fresh node was born with. Those containers are
  * never replaced: every mode's container has to exist from birth (#1880).
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import * as Y from 'yjs';
+import { setTemplateStyle, templateStyleOf } from '@breatic/shared';
 
 import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import {
@@ -78,7 +79,6 @@ function seedSource(id: string, type: 'text' | 'video' | 'audio' | 'annotation')
       p.push([mention]);
       prompts.get(modes[0] as string)?.push([p]);
       prompts.get(modes[1] as string)?.push([paragraph({ text: 'other mode' })]);
-      (data.get('focusImages') as Y.Array<unknown>).push([{ id: 'c1', url: 'https://x/c1.png' }]);
     }
     if (type === 'audio') {
       const lyrics = data.get('lyrics') as Y.Map<Y.XmlFragment>;
@@ -144,6 +144,23 @@ describe('node data snapshot', () => {
     expect(optional).toContain(true);
   });
 
+  it('carries the record of a style paragraph, so a copied node keeps its template style (inner#2196)', () => {
+    seedSource('a', 'video');
+    const words = 'Grainy film, deep shadows';
+    const identity = { template: 'film-style-shot', set: 'film-styles', style: 'expressionist-woodcut', part: 'shot' };
+    const prompts = nodeDataMap(doc(), 'a')?.get('prompts') as Y.Map<Y.XmlFragment>;
+    const mode = [...prompts.keys()][0] as string;
+    const styled = paragraph({ text: words });
+    doc().transact(() => {
+      prompts.get(mode)?.push([styled]);
+      setTemplateStyle(styled, identity, words);
+    });
+    roundTrip('a', 'b', 'video');
+    const copy = (nodeDataMap(doc(), 'b')?.get('prompts') as Y.Map<Y.XmlFragment>).get(mode);
+    const last = copy?.get((copy.length ?? 1) - 1);
+    expect(templateStyleOf(last)).toEqual({ ...identity, words });
+  });
+
   it('keeps a container for every mode, even one the snapshot lacks', () => {
     seedSource('a', 'video');
     const snapshot = snapshotNodeData(nodeDataMap(doc(), 'a') as Y.Map<unknown>);
@@ -155,7 +172,7 @@ describe('node data snapshot', () => {
     expect(copy.get(dropped)).toBeInstanceOf(Y.XmlFragment);
   });
 
-  it('carries shots, lyrics and focus crops once each', () => {
+  it('carries shots and lyrics once each', () => {
     seedSource('v', 'video');
     seedSource('m', 'audio');
     roundTrip('v', 'v2', 'video');
@@ -164,9 +181,6 @@ describe('node data snapshot', () => {
     expect(shots.length).toBe(1);
     expect((shots.get(0).get('prompt') as Y.XmlFragment).toString()).toContain('shot one');
     expect(shots.get(0).get('duration')).toBe(5);
-    expect((nodeDataMap(doc(), 'v2')?.get('focusImages') as Y.Array<unknown>).toJSON()).toEqual([
-      { id: 'c1', url: 'https://x/c1.png' },
-    ]);
     const lyrics = nodeDataMap(doc(), 'm2')?.get('lyrics') as Y.Map<Y.XmlFragment>;
     expect([...lyrics.values()].map((f) => f.toString()).join('')).toContain('la la');
   });

@@ -338,7 +338,11 @@ describe('useApplyTemplate', () => {
       const { result } = renderHook(() => useApplyTemplate('p', 's', 'target', [ULTRA], place));
       result.current(STYLED, 'impasto-oil');
       await vi.waitFor(() => expect(place).toHaveBeenCalledTimes(1));
-      expect(placed(place).proposal.nodes[0]?.prompt?.at(-1)).toEqual({ text: '\nThick oil paint.' });
+      // The style paragraph carries which style it is (inner#2196).
+      expect(placed(place).proposal.nodes[0]?.prompt?.at(-1)).toEqual({
+        style: { template: 'fixture-styled', set: 'film-styles', style: 'impasto-oil', part: 'still' },
+        text: '\nThick oil paint.',
+      });
     });
 
     it('switches an applied instance to another style by rewriting the words only: no new node, each reused one ends with the new style', async () => {
@@ -373,7 +377,10 @@ describe('useApplyTemplate', () => {
       expect(appendedOf(proposal, existing)).toEqual([]);
       expect([...existing.values()].map((e) => e.nodeId).sort()).toEqual(['target', 'target-sketch']);
       for (const node of proposal.nodes) {
-        expect(node.prompt?.at(-1)).toEqual({ text: '\nBlack ink cut into wood.' });
+        expect(node.prompt?.at(-1)).toEqual({
+          style: { template: 'fixture-styled-pair', set: 'film-styles', style: 'expressionist-woodcut', part: 'still' },
+          text: '\nBlack ink cut into wood.',
+        });
         expect(JSON.stringify(node.prompt)).not.toContain('Thick oil paint.');
       }
     });

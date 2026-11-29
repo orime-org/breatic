@@ -9,7 +9,8 @@
 
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { z } from "zod";
-import { numberLeaf, type Cost, type TokenBuckets } from "@provider/cost.js";
+import { numberLeaf, type TokenBuckets } from "@provider/cost.js";
+import { HttpStatus } from "@provider/http/errors.js";
 import { aiSdkFetch, fetchJson, sideBounds, SIDE_REQUEST_MS } from "@provider/http/request.js";
 import { entryAt } from "@provider/llm/prices.js";
 import { costedOf } from "@provider/llm/understand/openrouter.js";
@@ -24,9 +25,12 @@ const JEV_PATH = "../alpha/decisions";
 /** The largest generation answer read. */
 const MAX_LOOKUP_BYTES = 1024 * 1024;
 
-/** Provider metadata as far as the reported cost is read; a level it cannot read reads as absent. */
+/** Provider metadata as far as the reported cost and the serving backend are read; a level it cannot read reads as absent. */
 const reportedSchema = z.looseObject({
-  openrouter: z.looseObject({ usage: z.looseObject({ cost: numberLeaf }).optional().catch(undefined) }).optional().catch(undefined),
+  openrouter: z.looseObject({
+    usage: z.looseObject({ cost: numberLeaf }).optional().catch(undefined),
+    provider: z.string().min(1).optional().catch(undefined),
+  }).optional().catch(undefined),
 });
 
 /** The generation answer, as far as it is read. */
@@ -74,36 +78,35 @@ const costs: ReportedCosts = {
   },
   isGeneration: (id): id is string => typeof id === "string" && id.startsWith("gen-"),
   async lookup(decl, key, generationId, lookup, lastAttempt) {
-    /**
-     * The answer when the upstream did not say: pending, or missing on the last attempt.
-     * @param reason - Why.
-     * @returns The cost.
-     */
-    const unanswered = (reason: string): Cost => (lastAttempt ? { state: "missing", reason } : { state: "pending", lookup });
+    let body: unknown;
     try {
-      const body = await fetchJson(
+      body = await fetchJson(
         { url: `${decl.base_url}/generation?id=${encodeURIComponent(generationId)}`, method: "GET", headers: { authorization: `Bearer ${key}` } },
         { replaySafe: true, maxBodyBytes: MAX_LOOKUP_BYTES, idleMs: SIDE_REQUEST_MS, ...sideBounds() },
       );
-      const parsed = generationSchema.safeParse(body);
-      if (!parsed.success) return unanswered("the generation answer is not shaped as a generation");
-      const data = parsed.data.data;
-      const tokens: TokenBuckets = {
-        input: data.native_tokens_prompt ?? 0,
-        cachedInput: data.native_tokens_cached ?? 0,
-        output: data.native_tokens_completion ?? 0,
-        reasoning: data.native_tokens_reasoning ?? 0,
-      };
-      const cost = data.total_cost;
-      if (cost === undefined) {
-        const reason = "the generation carries no cost yet";
-        return lastAttempt ? { state: "missing", reason, tokens } : { state: "pending", lookup };
-      }
-      return { state: "known", usd: cost, tokens, source: "billing" };
     } catch (error) {
       // fetchJson throws only Error instances.
-      return unanswered((error as Error).message);
+      const reason = (error as Error).message;
+      // OpenRouter does not know a generation until it has recorded it.
+      if (error instanceof HttpStatus && error.status === 404 && !lastAttempt) return { state: "pending", lookup };
+      // Any other failure was already sent three times by the transport: it is not asked again later.
+      return { state: "missing", reason };
     }
+    const parsed = generationSchema.safeParse(body);
+    if (!parsed.success) return { state: "missing", reason: "the generation answer is not shaped as a generation" };
+    const data = parsed.data.data;
+    const tokens: TokenBuckets = {
+      input: data.native_tokens_prompt ?? 0,
+      cachedInput: data.native_tokens_cached ?? 0,
+      output: data.native_tokens_completion ?? 0,
+      reasoning: data.native_tokens_reasoning ?? 0,
+    };
+    const cost = data.total_cost;
+    if (cost === undefined) {
+      const reason = "the generation carries no cost yet";
+      return lastAttempt ? { state: "missing", reason, tokens } : { state: "pending", lookup };
+    }
+    return { state: "known", usd: cost, tokens, source: "billing" };
   },
 };
 
@@ -126,6 +129,7 @@ export const openrouter: Vendor = {
   cache: (modelId, ttl) => (isClaude(modelId) ? cacheControl(ttl) : {}),
   refusal: openRouterRefusal,
   costs,
+  backend: (metadata) => reportedSchema.safeParse(metadata).data?.openrouter?.provider,
   listedPrice(llm, modelId, at) {
     // While a dated direct price is in effect, prices read before it took effect (or read at a moment the file does
     // not state) are another moment's prices: unknown, so this upstream ranks last. Under a model's first price, or
@@ -137,10 +141,13 @@ export const openrouter: Vendor = {
   },
   routing(llm, modelId, cheapest, pinned) {
     // In cheapest mode its endpoints cheapest first within the model's quantizations (a cheapest call is ranked by
-    // that endpoint, `openrouter_prices`); for an understand call the model's backend pin, which is understand's alone.
+    // that endpoint, `openrouter_prices`); for an understand call the model's backend pin, which is understand's alone;
+    // on every call the backends the deployment ignores for the model (`openrouter_ignore`).
+    const ignore = llm.openrouter_ignore[modelId];
     const routing: VendorOptions = {
       ...(pinned ? llm.openrouter_backends[modelId] : {}),
       ...(cheapest ? { sort: "price", quantizations: openRouterLevels(llm.openrouter_quantizations, llm.openrouter_states_quantization.includes(modelId)) } : {}),
+      ...(ignore === undefined ? {} : { ignore }),
     };
     return Object.keys(routing).length === 0 ? undefined : routing;
   },

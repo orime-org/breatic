@@ -56,7 +56,6 @@ vi.mock("@breatic/core", () => ({
   // The video mini-tool delivery jobs dispatch routes before any task; these cases run none of them.
   MINI_TOOL_DELIVERY_JOB: "deliver-mini-tool-results", MINI_TOOL_DELIVERY_DISCOVERY_JOB: "discover-mini-tool-deliveries",
   runWithConsent: (_consent: unknown, fn: () => unknown) => fn(),
-  reportCollaboratorFirstAction: vi.fn(async () => undefined),
   serverAnalyticsWanted: vi.fn(() => false),
   trackServerEvent: vi.fn(),
   projectsRepo: { findOwnerStudioId: vi.fn(async () => undefined) },
@@ -105,6 +104,10 @@ vi.mock("@breatic/domain", async () => ({
     updateCostWait: vi.fn(async (_taskId: string, result: Record<string, unknown>) => {
       h.maybeCrash("updateCostWait");
       if (h.state.row.billedAt === null) h.state.row = { ...h.state.row, result };
+    }),
+    // The vendor-returned fact (inner#2072 design 4.7), merged into the result, so a pickup after a crash bills from it.
+    mergeResult: vi.fn(async (_taskId: string, fields: Record<string, unknown>) => {
+      h.state.row = { ...h.state.row, result: { ...(h.state.row.result ?? {}), ...fields } };
     }),
     clearSending: vi.fn(),
   },

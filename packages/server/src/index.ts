@@ -19,6 +19,7 @@ import {
   getAgentConfig,
   onDatabaseWaitTimeout,
   adsConversionState,
+  adsConversionIgnoredKeys,
   closeDb,
   flushServerAnalytics,
   initServerAnalytics,
@@ -49,7 +50,8 @@ import { settleAfterReply, pendingAfterReply } from "@server/utils/after-reply.j
 import { getServerShutdownDeadlineMs } from "@server/config/limits.js";
 import { markShuttingDown } from "@server/agent/shutdown-flag.js";
 import { closeChatSubscriberRedis, getChatSubscriberRedis } from "@server/agent/run-stream.js";
-import { serverHealthChecks } from "@server/health-checks.js";
+import { serverHealthChecks, serverHealthInfo } from "@server/health-checks.js";
+import { getCompletionInbox } from "@server/modules/completion-inbox/completion-inbox.js";
 import { agentModelIds, initProvider, modelCatalog, provider } from "@breatic/domain";
 import { textToolModels } from "@server/config/text-tools.js";
 
@@ -71,6 +73,8 @@ const analytics = initServerAnalytics({
 });
 if (analytics === "invalid") logger.error({}, "amplitude_api_key_invalid");
 if (adsConversionState() === "invalid") logger.error({}, "google_ads_config_invalid");
+const ignoredAdsKeys = adsConversionIgnoredKeys();
+if (ignoredAdsKeys.length > 0) logger.warn({ keys: ignoredAdsKeys }, "google_ads_config_unknown_conversion");
 
 // Route the AI SDK's warnings into our logger. Without this the SDK writes
 // them to console, and our logs are JSON on disk — console output lands
@@ -281,10 +285,15 @@ const maintenanceLoop = startMaintenanceLoop();
 // single-host docker compose does not (AGENTS.md#health-checks);
 // mirrors worker (port 9101) + collab (port 1235) shape so
 // all three services expose `GET /healthz` on a `primary+1` style port.
+// This process's completion inbox (inner#2072 design 4.2): Agent turns wait on it
+// for what they started on the ingest Worker.
+getCompletionInbox().start();
+
 const health = startHealthServer({
   port: HEALTH_PORT,
   serviceName: "server",
   onMetrics: renderMetrics,
+  info: serverHealthInfo,
   onEvent: (event) => {
     if (event.type === "listening") {
       logger.info(
@@ -340,6 +349,8 @@ async function shutdown(signal: string): Promise<void> {
         commerceRelay?.stop();
         return Promise.resolve();
       },
+      // Every Agent run was stopped above, so no wait is left to hand a message to.
+      () => getCompletionInbox().stop(),
       // Work a route left running after its reply (an Agent chat run, a
       // password-reset send) still needs the pools, so they close once it has
       // finished.

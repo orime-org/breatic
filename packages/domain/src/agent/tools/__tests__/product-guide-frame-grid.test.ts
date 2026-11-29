@@ -4,8 +4,7 @@
 /**
  * inner#1306 test plan §69 U07 (frames-split design §10.12 `product-guide.ts` row, §7.12, §5.5): the guide no longer
  * describes a frame table. Video tools wait while the video is being prepared ("Preparing video…") and show the
- * presentation failure's reason; the Focus crops section says a video crop is taken in the background, uses no credits,
- * waits as a card after confirming and still reports when it finishes or fails with the panel closed; the bottom-line
+ * presentation failure's reason; the bottom-line
  * sentence says extracting frames is free and its bottom line shows Free. The Mini-tools list is unchanged.
  */
 import { describe, expect, it, beforeAll } from "vitest";
@@ -14,6 +13,7 @@ import { t } from "@breatic/shared";
 import { VIDEO_TOOL_IDS } from "@breatic/shared/mini-tools";
 
 import { renderProductGuide } from "@domain/agent/tools/product-guide.js";
+import { initGuideProvider } from "./guide-provider.js";
 
 /**
  * One section of the guide, as the model reads it.
@@ -25,6 +25,7 @@ function section(heading: string): string {
 }
 
 beforeAll(() => {
+  initGuideProvider();
   loadLocales();
 });
 
@@ -50,16 +51,11 @@ describe("U07 the product guide describes the frame grid's waiting and failures 
     expect(sentence).toContain(`"${t("canvas.miniTool.panel.free")}"`);
   });
 
-  it("U07: Focus crops says a video crop uses no credits, waits as a card and reports even with the panel closed", () => {
-    const focus = section("Focus crops");
-    expect(focus).toMatch(/video[^.]*\b(no credits|free)\b/i);
-    expect(focus).toMatch(/card/i);
-    expect(focus).toMatch(/panel (is )?closed|clos(e|ing) the panel/i);
-  });
-
+  // inner#2048 (execution design §12): remove background, erase and expand join extract frames and split.
   it("U07: the Mini-tools list still names the panel video tools", () => {
     const tools = section("Mini-tools");
-    expect(VIDEO_TOOL_IDS).toHaveLength(2);
+    expect(VIDEO_TOOL_IDS).toHaveLength(5);
+    expect([...VIDEO_TOOL_IDS].sort()).toEqual(["video.erase", "video.expand", "video.extract-frames", "video.remove-bg", "video.split"]);
     for (const id of VIDEO_TOOL_IDS) expect(tools).toContain(t(`canvas.miniTool.video.${id.slice("video.".length)}.label`));
   });
 });

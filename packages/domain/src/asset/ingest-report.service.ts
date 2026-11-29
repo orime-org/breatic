@@ -36,7 +36,7 @@ import * as nodeHistoryService from "@domain/node-history/node-history.service.j
 import * as nodeTaskService from "@domain/node-task/node-task.service.js";
 import * as sceneTaskService from "@domain/node-task/scene-task.service.js";
 import { failureOutcome } from "@domain/node-task/failure-outcome.js";
-import { uploadDeadline } from "@domain/asset/upload-deadline.js";
+import { presentationDeadline, uploadDeadline } from "@domain/asset/upload-deadline.js";
 import { emitNodeTaskCounts } from "@domain/canvas-node/node-state-events.js";
 import { emitSceneLookPicture } from "@domain/asset/scene-look-picture.js";
 import {
@@ -46,16 +46,13 @@ import {
   NotFoundError,
   announceSpaceTasksVersion,
   publishUploadEnded,
-  reportCollaboratorFirstAction,
 } from "@breatic/core";
-import { canvasSpaceDocName, NO_CONSENT, t, threeDSpaceDocName, uprightKeyFor } from "@breatic/shared";
+import { canvasSpaceDocName, t, threeDSpaceDocName, uprightKeyFor } from "@breatic/shared";
 import type { NodeTaskResult, StudioAssetEntity, UprightCopy } from "@breatic/shared";
 import { appendProjectActivity } from "@domain/activity/project-activity.service.js";
-import { scheduleAudioPeaks } from "@domain/asset/audio-peaks.service.js";
 import { ensureVideoPresentation } from "@domain/asset/video-presentation.service.js";
 import * as uploadGrantRepo from "@domain/asset/upload-grant.repo.js";
-import { announceDocumentUploadAsset, announceDocumentUploadFailure, documentTargetOf } from "@domain/asset/document-upload-events.js";
-import { announceFocusImage, announceFocusImageFailed, focusImageTargetOf } from "@domain/asset/focus-image-events.js";
+import { announceSpaceUploadAsset, announceSpaceUploadFailure, spaceUploadTargetOf } from "@domain/asset/space-upload-events.js";
 import { referenceUploadAsset, settleUploadTerminal, type UploadTerminal } from "@domain/asset/upload-terminal.service.js";
 import { settledUploadStatus } from "@domain/asset/upload-status.service.js";
 import type {
@@ -149,7 +146,6 @@ export const INGEST_SIDE_EFFECT_EVENTS: Record<
   reclaimQueueFailed: "ingest_report_reclaim_queue_failed",
   activityAppendFailed: "activity_record_failed",
   coverRegisterFailed: "ingest_cover_register_failed",
-  peaksQueueFailed: "audio_peaks_queue_failed",
   presentationQueueFailed: "video_presentation_queue_failed",
 };
 
@@ -177,13 +173,6 @@ export interface IngestSideEffects {
    * so this is the only account anybody gets of the object left behind.
    */
   coverRegisterFailed?: boolean;
-  /**
-   * An audio row's peaks read could not be queued (inner#1305 §4.4). The audio
-   * stands and plays; until the peaks backfill reaches it, its cut band draws
-   * the browser's own decode within the waveform ceilings and stays plain past
-   * them, and this line is what says so.
-   */
-  peaksQueueFailed?: boolean;
   /** Presentation admission failed; canonical registration remains successful. */
   presentationQueueFailed?: boolean;
 }
@@ -229,6 +218,13 @@ export type IngestReportOutcome = IngestSideEffects &
        * row is read later.
        */
       ownRow: boolean;
+      /**
+       * Why a cover this upload registered did not land: its project was
+       * archived before it registered, so the project keeps its old cover.
+       * Absent when the cover landed, a later choice replaced it, or the
+       * upload is not a cover.
+       */
+      pictureNotLanded?: "archived";
     } & RegisteredMedia)
   | ({
       status: "already_registered";
@@ -253,9 +249,10 @@ export type IngestReportOutcome = IngestSideEffects &
 /**
  * A grant whose upload has a node behind it.
  *
- * A focus crop (design §9) has no node: its `nodeId` and `spaceId` are null.
- * All three columns are nullable, and all three are judged together so that
- * `canvasSpaceDocName(projectId, spaceId)` gets non-null arguments.
+ * An upload with no node (a Document body block, a cover) has null `nodeId`
+ * and `spaceId`. All three columns are nullable, and all three are judged
+ * together so that `canvasSpaceDocName(projectId, spaceId)` gets non-null
+ * arguments.
  */
 type GrantWithNode = UploadGrant & {
   projectId: string;
@@ -372,12 +369,6 @@ async function settleSceneUpload(
       payload: { fileUrl: outcome.asset.fileUrl, kind: outcome.asset.kind, model: { name: row.label } },
     });
     activityAppendFailed = !appended.ok;
-    if (appended.ok) {
-      await reportCollaboratorFirstAction(
-        { projectId: grant.projectId, userId: grant.userId, action: "asset" },
-        grant.analyticsConsent ?? NO_CONSENT,
-      );
-    }
   }
   const countsPublishFailed = await announceSpaceTasksVersion(threeDSpaceDocName(grant.projectId, row.spaceId)).then(() => false, () => true);
   return {
@@ -430,8 +421,8 @@ function filedObject(
  *
  * The report names a storage key, which is how this gets from what the Worker
  * said back to the row the ticket opened. An upload with no task behind it —
- * one that predates this table, or a focus crop, which has no node to count
- * on — leaves nothing to settle and nothing to publish.
+ * one that predates this table, or one with no node to count on — leaves
+ * nothing to settle and nothing to publish.
  * @param grant - The grant, which names the node and the key.
  * @param outcome - Where the row lands, and what rides along.
  * @param outcome.outcome - `done` or `failed`.
@@ -671,18 +662,16 @@ async function recordRegisteredUploadHistory(
  * @param sideEffects - Best-effort work whose failures the caller must log.
  * @param options - Trusted parent context for auxiliary presentation work.
  * @returns The same canonical result for completions and their later replays.
- * @throws {Error} When the uploader cannot be told, or history recovery, success publication or a Document block's
+ * @throws {Error} When the uploader cannot be told, or history recovery, success publication or a Space placeholder's
  *   failure publication cannot finish; the finish runs again and tells it again.
  */
 async function announceUploadTerminal(terminal: UploadTerminal, sideEffects: IngestSideEffects = {}, options: IngestReportOptions = {}): Promise<IngestReportOutcome> {
   const { grant } = terminal;
-  const documentTarget = documentTargetOf(grant);
-  const focusTarget = focusImageTargetOf(grant);
+  const spaceTarget = spaceUploadTargetOf(grant);
   if (terminal.state === "void") {
     await publishUploadEnded(grant.userId, settledUploadStatus(grant, null));
     const reason = grant.failureReason ?? "aborted";
-    if (documentTarget !== null) await announceDocumentUploadFailure(documentTarget, reason);
-    if (focusTarget !== null) await announceFocusImageFailed(focusTarget);
+    if (spaceTarget !== null) await announceSpaceUploadFailure(spaceTarget, reason);
     const countsPublishFailed = await announceFailure(grant, reason);
     const scene = await settleSceneUpload(grant, { outcome: "failed", errorMessage: reason });
     const refusal: IngestReportOutcome = reason === "empty" || reason === "over_cap"
@@ -693,12 +682,8 @@ async function announceUploadTerminal(terminal: UploadTerminal, sideEffects: Ing
   const asset = grant.assetId === null ? null : await assetRepo.findLiveInStudio(grant.studioId, grant.assetId);
   const coverUrl = asset === null ? null : await assetRepo.findCoverUrlOf(asset);
   await publishUploadEnded(grant.userId, settledUploadStatus(grant, asset, coverUrl));
-  if (asset === null) {
-    if (focusTarget !== null) await announceFocusImageFailed(focusTarget);
-    return { status: "stale", ...sideEffects };
-  }
-  if (documentTarget !== null) await announceDocumentUploadAsset(documentTarget, asset);
-  if (focusTarget !== null) await announceFocusImage(focusTarget, asset);
+  if (asset === null) return { status: "stale", ...sideEffects };
+  if (spaceTarget !== null) await announceSpaceUploadAsset(spaceTarget, asset, coverUrl);
   const history = await recordRegisteredUploadHistory(grant, asset, coverUrl);
   const countsPublishFailed = await announceSuccess(grant, resultOf(asset, coverUrl), history.entryId);
   const scene = await settleSceneUpload(grant, { outcome: "done", asset });
@@ -710,7 +695,7 @@ async function announceUploadTerminal(terminal: UploadTerminal, sideEffects: Ing
       picture: asset.fileUrl, userId: grant.userId, uploadKey: grant.storageKey,
     });
   }
-  return withPeaksQueued({
+  return withPresentationQueued({
     status: terminal.newlyConsumed ? "registered" : "already_registered",
     assetId: asset.id,
     fileUrl: asset.fileUrl,
@@ -722,6 +707,7 @@ async function announceUploadTerminal(terminal: UploadTerminal, sideEffects: Ing
     durationSeconds: asset.durationSeconds,
     mimeType: asset.mimeType,
     sizeBytes: asset.sizeBytes,
+    ...(terminal.pictureNotLanded !== undefined && { pictureNotLanded: terminal.pictureNotLanded }),
     ...sideEffects,
     ...scene,
     ...(countsPublishFailed && { countsPublishFailed }),
@@ -748,7 +734,7 @@ export function ingestReportRefusal(sizeBytes: number): "over_cap" | "empty" | n
  * @param options - Trusted parent presentation budget and channel hint.
  * @returns What was decided, for the route to answer with.
  * @throws {NotFoundError} When the key names no grant we ever issued.
- * @throws {Error} When registration, association, terminal commitment, success publication or a Document block's failure publication fails.
+ * @throws {Error} When registration, association, terminal commitment, success publication or a Space placeholder's failure publication fails.
  */
 export async function applyIngestReport(
   report: IngestReport,
@@ -839,7 +825,7 @@ export async function applyIngestReport(
   });
   const historyIsNew = history.inserted;
 
-  // The project feed. A byproduct — today a focus crop — is in the ledger for
+  // The project feed. A byproduct (`derived`) is in the ledger for
   // attribution and dedup, and is not an event anyone watching the project
   // wants announced.
   let activityAppendFailed = false;
@@ -863,12 +849,6 @@ export async function applyIngestReport(
           : { fileUrl: asset.fileUrl, kind: asset.kind },
     });
     activityAppendFailed = !appended.ok;
-    if (appended.ok) {
-      await reportCollaboratorFirstAction(
-        { projectId: grant.projectId, userId: grant.userId, action: type === "asset:uploaded" ? "asset" : "generation" },
-        grant.analyticsConsent ?? NO_CONSENT,
-      );
-    }
   }
 
   const terminal = await settleUploadTerminal(grant.storageKey, { kind: "completed", assetId: asset.id });
@@ -880,47 +860,22 @@ export async function applyIngestReport(
 }
 
 /**
- * Queue the peaks read of a registered audio row, as the last step of
- * registering it (inner#1305 §4.4).
- *
- * Every lane that registers bytes returns through here, so none of them can
- * leave its audio without a job. The row stands either way; a job that could
- * not be queued is a flag for the caller to write down.
+ * Admit a registered video's presentation, as the last step of registering it (frames-split §3.5). Every lane that
+ * registers bytes returns through here, so none of them leaves a video without one. The row stands either way; an
+ * admission that could not be queued is a flag for the caller to write down.
  * @param outcome - What registration answered.
  * @param grant - Original upload identity and budget.
  * @param options - Trusted parent context for auxiliary presentation work.
- * @returns The same outcome, flagged when its job could not be queued.
+ * @returns The same outcome, flagged when its presentation could not be queued.
+ * @throws {never} Never: a failed admission is a flag.
  */
-async function withPeaksQueued(outcome: IngestReportOutcome, grant: UploadGrant, options: IngestReportOptions): Promise<IngestReportOutcome> {
-  const queued = await scheduleAudioPeaks(outcome).then(
-    () => true,
-    () => false,
-  );
-  const result = queued ? outcome : { ...outcome, peaksQueueFailed: true };
-  if ((outcome.status !== 'registered' && outcome.status !== 'already_registered') || outcome.kind !== 'video') return result;
+async function withPresentationQueued(outcome: IngestReportOutcome, grant: UploadGrant, options: IngestReportOptions): Promise<IngestReportOutcome> {
+  if ((outcome.status !== "registered" && outcome.status !== "already_registered") || outcome.kind !== "video") return outcome;
   // Only a new upload's initialization admits unconditionally (§3.5); a dedup hit (another upload's row) or a replayed
   // terminal of this upload admits only under the discovery read's conditions, so a running job is never archived.
-  const conditional = !(outcome.status === 'registered' && outcome.ownRow);
+  const conditional = !(outcome.status === "registered" && outcome.ownRow);
   const presentationQueued = await Promise.resolve().then(async () => ensureVideoPresentation({
-    assetId: outcome.assetId, parentDeadlineAt: options.presentation?.deadlineAt ?? await uploadDeadline(grant), conditional,
+    assetId: outcome.assetId, parentDeadlineAt: options.presentation?.deadlineAt ?? await presentationDeadline(grant), conditional,
   })).then(() => true, () => false);
-  return presentationQueued ? result : { ...result, presentationQueueFailed: true };
-}
-
-/**
- * End a focus crop whose bytes never reached the edge, on its uploader's word, as a node's upload row is ended
- * (`POST /canvas/node-tasks/:taskId/failure`): the finish needs an upload id only a completed transfer hands back, so
- * nothing else would end it before its deadline. Only the uploader's own crop still open is taken.
- * @param userId - Who reports.
- * @param storageKey - The key the crop's grant was opened on.
- * @returns What was decided.
- * @throws {NotFoundError} When the key names no open focus crop of this user's, one answer for every case.
- * @throws {Error} When the grant cannot be ended or its ending published.
- */
-export async function reportFocusTransferFailed(userId: string, storageKey: string): Promise<IngestReportOutcome> {
-  const grant = await findGrantByKey(storageKey);
-  if (grant === null || grant.userId !== userId || grant.focusImage === null || grant.consumedAt !== null || grant.voidedAt !== null) {
-    throw new NotFoundError(t("server.error.not_found"));
-  }
-  return applyIngestReport({ storageKey, outcome: "aborted", reason: "aborted" });
+  return presentationQueued ? outcome : { ...outcome, presentationQueueFailed: true };
 }

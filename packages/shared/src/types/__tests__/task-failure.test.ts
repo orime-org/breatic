@@ -224,6 +224,17 @@ describe("a model run refused here (#1521)", () => {
     });
   });
 
+  it("keeps a seconds limit a media run was refused on, fractional bounds included", () => {
+    const limits = [
+      { field: "videos", measure: "seconds", max: 30 },
+      { field: "videos", measure: "seconds", min: 1 },
+      { field: "videos", measure: "seconds", max: 0.5 },
+    ] as const;
+    for (const limit of limits) {
+      expect(readTaskFailure(encodeTaskFailure("input_refused", { limit }))).toEqual({ reason: "input_refused", limit });
+    }
+  });
+
   it("drops a stored limit or variable list that is not what it claims to be", () => {
     const stored = JSON.stringify({ reason: "input_refused", model: 3, limit: { field: "prompt" }, envVars: ["A", 2] });
     expect(readTaskFailure(stored)).toEqual({ reason: "input_refused" });

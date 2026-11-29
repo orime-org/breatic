@@ -6,12 +6,14 @@
  * each container step runs its attempts up to the frozen retries under its own job ids, a done output recorded and pinned
  * with the run and a failed attempt's output retired; a chunk list answers its first chunk failed for good at once.
  */
-import { getMiniToolsConfig } from "@breatic/core";
 import { openContainerOutputs, openMiniToolPlanJob, recordMiniToolStepResult, upstreamStepRepo } from "@breatic/domain";
-import { DeadlinePassed, miniToolPlanJobRequestSchema, readMiniToolPlanJobReport, type MiniToolPlanJobRequest, type MiniToolPlanRecipe } from "@breatic/shared";
-import { advanceMiniToolPlanJob, UNOPENED, type EndedMiniToolPlanJob, type Unopened } from "@worker/handlers/mini-tool/advance-plan-job.js";
+import { DeadlinePassed, miniToolPlanJobRequestSchema, readMiniToolPlanJobReport, modelReadWorkKeyFor, type MiniToolPlanJobRequest, type MiniToolPlanRecipe,
+  type MiniToolPlanTarget } from "@breatic/shared";
+import { advanceMiniToolPlanJob, planCompletion, planReportingEnd, UNOPENED, type EndedMiniToolPlanJob, type Unopened } from "@worker/handlers/mini-tool/advance-plan-job.js";
+import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { advanceStagedMiniToolPlanJob, stateOf, type StagedMiniToolPlanJob } from "@worker/handlers/mini-tool/registered-plan-job.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
+import { chunkInputId, stitchOf, windowOf, type FrameWindow, type ToolInput } from "@worker/handlers/video-presentation-recipes.js";
 
 /** The frozen facts every container step of a run reads. */
 export interface ContainerRun {
@@ -47,7 +49,7 @@ export function storedRequest(step: Step): MiniToolPlanJobRequest | null {
  * @returns The appended step.
  * @throws {Error} When persistence fails.
  */
-async function appendStep(taskId: string, planned: { kind: Step["kind"]; endpoint: string; itemIndex: number | null }): Promise<Step> {
+export async function appendStep(taskId: string, planned: { kind: Step["kind"]; endpoint: string; itemIndex: number | null }): Promise<Step> {
   const existing = await upstreamStepRepo.listSteps(taskId);
   const position = existing.length;
   const rows = await upstreamStepRepo.ensureSteps(taskId, [...existing.map(({ kind, endpoint, itemIndex }) => ({ kind, endpoint, itemIndex })), planned]);
@@ -85,6 +87,8 @@ export interface ContainerStep {
   build: () => Promise<{ recipe: MiniToolPlanRecipe; inputs: { inputId: string; storageKey: string }[] }>;
   /** The failed line of a job that failed for good. */
   failed: (reason: string) => StepEnded;
+  /** The intermediate keys it consumes (a stitch's chunks), retired with a done result, never before (§7.15, §93 D5-10). */
+  retire?: readonly string[];
 }
 
 /**
@@ -100,7 +104,7 @@ export interface ContainerStep {
  * @throws {StillRunning} While a job runs.
  * @throws {Error} When persistence or the job boundary fails.
  */
-async function advanceAttempts(run: ContainerRun, planned: ContainerStep, deadlineAt: number, open: boolean): Promise<StepEnded | Unopened> {
+export async function advanceAttempts(run: ContainerRun, planned: ContainerStep, deadlineAt: number, open: boolean): Promise<StepEnded | Unopened> {
   let reason = "tool_failed";
   const { containerClass } = run.container;
   for (let attempt = 1; attempt <= run.container.chunkRetries + 1; attempt += 1) {
@@ -122,7 +126,7 @@ async function advanceAttempts(run: ContainerRun, planned: ContainerStep, deadli
     if (existing !== undefined && state?.result?.outcome === "done") return { key: storedRequest(existing)!.outputs[0]!.storageKey };
     const built = existing === undefined ? await planned.build() : null;
     const candidate: MiniToolPlanJobRequest = existing === undefined
-      ? { schemaVersion: 2, jobId, containerClass, deadlineAt, limits: run.container.limits, inputs: built!.inputs,
+      ? { schemaVersion: 2, jobId, containerClass, deadlineAt, limits: run.container.limits, ...planCompletion("tasks", run.taskId), inputs: built!.inputs,
         outputs: [{ outputIndex: 0, storageKey: planned.outputKey(jobId), contentType: planned.contentType, recipe: built!.recipe }] }
       : storedRequest(existing)!;
     const step = existing ?? await appendStep(run.taskId, { kind: "container_job", endpoint: containerClass, itemIndex: steps.length });
@@ -141,7 +145,7 @@ async function advanceAttempts(run: ContainerRun, planned: ContainerStep, deadli
     const report = readMiniToolPlanJobReport(request, ended) as EndedMiniToolPlanJob;
     const output = request.outputs[0]!.storageKey;
     await recordMiniToolStepResult({ taskId: run.taskId, stepId: step.id, identity: consumption.identity, outcome: report.state, result: report,
-      ...(report.state === "failed" ? { error: { code: report.reason }, presentation: { retire: [output] } } : { presentation: { pin: [output] } }) },
+      ...(report.state === "failed" ? { error: { code: report.reason }, presentation: { retire: [output] } } : { presentation: { pin: [output], ...(planned.retire === undefined || planned.retire.length === 0 ? {} : { retire: [...planned.retire] }) } }) },
     { kind: "container_job", parse: (value) => readMiniToolPlanJobReport(request, value) });
     if (report.state === "done") return { key: output };
     reason = report.reason;
@@ -204,8 +208,72 @@ export async function advanceChunks(run: ContainerRun, chunks: readonly Containe
   // A chunk failed for good fails the run at once (frames-split §7.19): no running sibling is waited for.
   const failed = failure();
   if (failed !== null) return failed;
-  if (running) throw new StillRunning(Date.now() + getMiniToolsConfig().poll_interval_ms);
+  // A chunk's completion message promotes the run; without one it comes back at the final check.
+  if (running) throw new StillRunning(resumeAtFor(planReportingEnd(deadlineAt), Date.now()));
   return { keys: chunks.map((_chunk, k) => (ended.get(k) as { key: string }).key) };
+}
+
+/**
+ * One container step of a run under its step key (inner#2048 §12.2): its attempts' job ids are `${taskId}:<stepKey>:a<n>` and
+ * its output is the work object `workObjectKeyOf` names, keyed with its content type's extension (§12.4), so a run's or an analysis's end registers it for reclaim while it runs.
+ * @param run - The run.
+ * @param stepKey - The step's key.
+ * @param step - Its type, recipe, failure line and the keys it consumes.
+ * @returns The step.
+ * @throws {never} Never.
+ */
+export function keyedStep(run: ContainerRun, stepKey: string, step: Omit<ContainerStep, "jobId" | "outputKey">): ContainerStep {
+  return { ...step, jobId: (attempt) => `${run.taskId}:${stepKey}:a${attempt}`, outputKey: (jobId) => modelReadWorkKeyFor(run.sourceKey, jobId, step.contentType) };
+}
+
+/** A tracking clip to prepare: the windows of its jobs (`clipJobWindows`), its order and the step key of its prepared video. */
+export interface ClipStep {
+  stepKey: string;
+  /** One window for a clip prepared whole; a reversed clip's chunks in source order. */
+  windows: readonly FrameWindow[];
+  order: "forward" | "reverse";
+  /** The frozen tool source the clip's grid frames are read from (§7.16). */
+  input: ToolInput;
+  target: MiniToolPlanTarget;
+  /** The failed line of a job that failed for good. */
+  failed: (reason: string) => StepEnded;
+}
+
+/**
+ * Prepare a tracking clip (execution design §10.2) in the jobs its windows name: one `prepare_model_input` job, or, for a
+ * reversed clip chunked by the reverse buffer, one reversed job per chunk and a stitch that joins them latest chunk first,
+ * so the k-th chunk of the reversed clip is the (n − 1 − k)-th of the forward one.
+ * @param run - The run.
+ * @param planned - The clip.
+ * @param deadlineAt - The task deadline.
+ * @param open - Whether new work may start.
+ * @returns The prepared video, the failure, or `UNOPENED` when new work would start.
+ * @throws {StillRunning} While a job runs.
+ * @throws {Error} When persistence or the job boundary fails.
+ */
+export async function advanceClip(run: ContainerRun, planned: ClipStep, deadlineAt: number, open: boolean): Promise<StepEnded | Unopened> {
+  const { input, target, windows, order } = planned;
+  const source = input.inputs.slice(0, 1);
+  /**
+   * The job preparing one window of the clip.
+   * @param window - The window.
+   * @param stepKey - Its step key.
+   * @returns The step.
+   * @throws {never} Never.
+   */
+  const prepare = (window: FrameWindow, stepKey: string): ContainerStep => keyedStep(run, stepKey, { contentType: "video/mp4", failed: planned.failed,
+    build: () => Promise.resolve({ recipe: { kind: "prepare_model_input", ...windowOf(input, window, target), audio: false, order }, inputs: source }) });
+  if (windows.length === 1) return advanceAttempts(run, prepare(windows[0]!, planned.stepKey), deadlineAt, open);
+  // A chunk's key is the clip's with its index, so no chunk is found again as the whole clip.
+  const chunks = await advanceChunks(run, windows.map((window, k) => prepare(window, `${planned.stepKey}.c${k}`)), deadlineAt, open);
+  if (!("keys" in chunks)) return chunks;
+  // Latest chunk first; each names the slots it fills in the reversed clip, laid on the clip's own frames so they tile it
+  // in order: source frames [a, b) of the clip [s, e) are its played slots [e − b, e − a), named from s.
+  const [first, last] = [windows[0]!.start, windows.at(-1)!.end];
+  const latestFirst = windows.map((window, k) => ({ played: { start: first + last - window.end, end: first + last - window.start }, key: chunks.keys[k]! })).reverse();
+  return advanceAttempts(run, keyedStep(run, planned.stepKey, { contentType: "video/mp4", failed: planned.failed, retire: chunks.keys,
+    build: () => Promise.resolve({ recipe: stitchOf(input, latestFirst.map((chunk) => chunk.played), target, false),
+      inputs: [...source, ...latestFirst.map((chunk, at) => ({ inputId: chunkInputId(at), storageKey: chunk.key }))] }) }), deadlineAt, open);
 }
 
 /** A run's one staged output job. */
@@ -253,6 +321,7 @@ export async function advanceStaged(run: ContainerRun, planned: StagedStep, user
         outputs: [{ modality: "video", namePrefix: planned.namePrefix, ...(planned.container === "webm" ? { container: "webm" as const } : {}) }] });
       if (grant === undefined) throw new Error(`The ${run.log} output requires its upload grant`);
       request = miniToolPlanJobRequestSchema.parse({ schemaVersion: 2, jobId, containerClass: run.container.containerClass, deadlineAt, limits: run.container.limits,
+        ...planCompletion("tasks", run.taskId),
         inputs: built.inputs, outputs: [{ ...grant, outputIndex, recipe: built.recipe }] });
       step = await appendStep(run.taskId, { kind: "container_job", endpoint: run.container.containerClass, itemIndex: steps.length });
     }

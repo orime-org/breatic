@@ -21,8 +21,7 @@
 
 import { and, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, uploadGrants, type DbTx } from "@breatic/core";
-import { focusImageTicketSchema, type ConsentSnapshot, type FocusImageTicket, type StudioAssetEntity } from "@breatic/shared";
-import { z } from "zod";
+import type { StudioAssetEntity } from "@breatic/shared";
 
 /**
  * What a grant says its upload is: an asset source, or `"transfer"` for a
@@ -31,12 +30,36 @@ import { z } from "zod";
  */
 export type GrantAssetSource = StudioAssetEntity["source"] | "transfer";
 
+/** The Space type whose document holds an upload's placeholder (inner#1709). */
+export type SpaceUploadTarget = "document" | "timeline";
+
 /** The 3D object part a picture upload is for (inner#1693 design 6.3). */
 export interface SceneLookTarget {
   objectId: string;
   part: string;
   /** The part's `map` when the upload started, or null for none. */
   startMap: string | null;
+}
+
+/**
+ * Where an upload's result lands once it registers (inner#2072 design 4.6a):
+ * a cover or an avatar is pointed at by its project or studio, written in the
+ * registering transaction. Every other upload lands nowhere beyond its row.
+ */
+export type UploadLanding =
+  | { kind: "project_cover"; projectId: string; userId: string }
+  | { kind: "studio_avatar"; studioId: string };
+
+/** A landing on a project's cover or a studio's avatar. */
+export type PictureLanding = Extract<UploadLanding, { kind: "project_cover" | "studio_avatar" }>;
+
+/**
+ * Whether a landing points a project or a studio at a picture.
+ * @param landing - The grant's landing.
+ * @returns True for a cover or an avatar.
+ */
+export function isPictureLanding(landing: UploadLanding | null | undefined): landing is PictureLanding {
+  return landing?.kind === "project_cover" || landing?.kind === "studio_avatar";
 }
 
 /**
@@ -68,12 +91,12 @@ export interface UploadGrant {
   failureReason: string | null;
   /** How long the browser has to start the upload. */
   expiresAt: Date;
-  /** Node these bytes land on. Null for an upload with no node: a focus crop, or a Document body block (`documentUploadId`). */
+  /** Node these bytes land on. Null for an upload with no node, such as a Space placeholder (`spaceUploadId`). */
   nodeId: string | null;
-  /** The Document body block these bytes land in, by its `uploadId`. */
-  documentUploadId: string | null;
-  /** The focus image these bytes become, in the pool of the node it names (#1580). */
-  focusImage: GrantFocusImage | null;
+  /** The Space placeholder these bytes land in, by its `uploadId`: a Document body block or a Timeline upload clip. */
+  spaceUploadId: string | null;
+  /** Which Space type holds that placeholder; null exactly when `spaceUploadId` is. */
+  spaceUploadTarget: SpaceUploadTarget | null;
   projectId: string | null;
   spaceId: string | null;
   source: string | null;
@@ -90,8 +113,8 @@ export interface UploadGrant {
   generationTaskId: string | null;
   /** The 3D object part a picture upload is for, and the picture it held at the start (inner#1693). */
   sceneLook: SceneLookTarget | null;
-  /** The uploading browser's analytics consent when the ticket was issued (inner#1442 §4.4.5). */
-  analyticsConsent: ConsentSnapshot | null;
+  /** Where the result lands once registered; null for an ordinary upload. */
+  landing?: UploadLanding | null;
   createdAt: Date;
 }
 
@@ -107,22 +130,6 @@ export async function scanConsumedMediaGrants(cursor: string | null, limit: numb
     isNotNull(uploadGrants.consumedAt), cursor === null ? undefined : gt(uploadGrants.id, cursor),
   )).orderBy(uploadGrants.id).limit(limit);
   return rows.map(toEntity);
-}
-
-/** A focus crop's target as its grant records it: the canvas Space, and what the ticket named. */
-export type GrantFocusImage = FocusImageTicket & { spaceId: string };
-
-const grantFocusImageSchema = focusImageTicketSchema.extend({ spaceId: z.string().uuid() });
-
-/**
- * Read the stored focus image; only our ticket writes it, so anything else reads as none.
- * @param raw - The column value.
- * @returns The target, or null.
- */
-function readFocusImage(raw: unknown): GrantFocusImage | null {
-  if (raw === null) return null;
-  const parsed = grantFocusImageSchema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
 }
 
 /**
@@ -143,8 +150,8 @@ function toEntity(row: typeof uploadGrants.$inferSelect): UploadGrant {
     failureReason: row.failureReason,
     expiresAt: row.expiresAt,
     nodeId: row.nodeId,
-    documentUploadId: row.documentUploadId,
-    focusImage: readFocusImage(row.focusImage),
+    spaceUploadId: row.spaceUploadId,
+    spaceUploadTarget: row.spaceUploadTarget,
     projectId: row.projectId,
     spaceId: row.spaceId,
     source: row.source,
@@ -158,7 +165,8 @@ function toEntity(row: typeof uploadGrants.$inferSelect): UploadGrant {
     sceneLook: row.sceneObjectId !== null && row.scenePart !== null
       ? { objectId: row.sceneObjectId, part: row.scenePart, startMap: row.sceneStartMap }
       : null,
-    analyticsConsent: row.analyticsConsent,
+    // Only our own ticket code writes this column, with the shape above.
+    landing: (row.landing ?? null) as UploadLanding | null,
     createdAt: row.createdAt,
   };
 }
@@ -175,10 +183,10 @@ function toEntity(row: typeof uploadGrants.$inferSelect): UploadGrant {
  * @param input.expiresAt - When the ticket stops being usable.
  * @param input.context - Where these bytes are going and what started them.
  * @param input.context.nodeId - Node the bytes land on, when there is one.
- * @param input.context.documentUploadId - The Document body block the bytes land in, when there is one.
- * @param input.context.focusImage - The focus image the bytes become, when they are a focus crop.
+ * @param input.context.spaceUploadId - The Space placeholder the bytes land in, when there is one.
+ * @param input.context.spaceUploadTarget - The Space type holding that placeholder, given with it.
  * @param input.context.projectId - Project that node belongs to.
- * @param input.context.spaceId - The Space holding that node, or the Document holding the block `documentUploadId` names.
+ * @param input.context.spaceId - The Space holding that node, or the Space holding the placeholder `spaceUploadId` names.
  * @param input.context.source - What started this upload.
  * @param input.context.toolName - Mini-tool that produced the bytes, if any.
  * @param input.context.derived - True when the bytes came out of another asset.
@@ -188,8 +196,7 @@ function toEntity(row: typeof uploadGrants.$inferSelect): UploadGrant {
  * @param input.context.generationTaskId - The generation that produced these
  *   bytes, when one did.
  * @param input.context.sceneLook - The 3D object part a picture upload is for.
- * @param input.analyticsConsent - The uploading browser's analytics consent;
- *   absent reads as no consent.
+ * @param input.context.landing - Where the result lands once registered.
  * @param tx - Optional enclosing upload admission transaction.
  * @returns The persisted grant.
  * @throws {Error} When the storage key was already issued (UNIQUE violation).
@@ -202,8 +209,8 @@ export async function issueGrant(input: {
   expiresAt: Date;
   context: {
     nodeId?: string | null;
-    documentUploadId?: string | null;
-    focusImage?: GrantFocusImage | null;
+    spaceUploadId?: string | null;
+    spaceUploadTarget?: SpaceUploadTarget | null;
     projectId?: string | null;
     spaceId?: string | null;
     source?: string | null;
@@ -213,8 +220,8 @@ export async function issueGrant(input: {
     assetSource?: GrantAssetSource | null;
     generationTaskId?: string | null;
     sceneLook?: SceneLookTarget | null;
+    landing?: UploadLanding | null;
   };
-  analyticsConsent?: ConsentSnapshot;
 }, tx?: DbTx): Promise<UploadGrant> {
   const rows = await (tx ?? db)
     .insert(uploadGrants)
@@ -225,8 +232,8 @@ export async function issueGrant(input: {
       declaredSize: input.declaredSize,
       expiresAt: input.expiresAt,
       nodeId: input.context.nodeId ?? null,
-      documentUploadId: input.context.documentUploadId ?? null,
-      focusImage: input.context.focusImage ?? null,
+      spaceUploadId: input.context.spaceUploadId ?? null,
+      spaceUploadTarget: input.context.spaceUploadTarget ?? null,
       projectId: input.context.projectId ?? null,
       spaceId: input.context.spaceId ?? null,
       source: input.context.source ?? null,
@@ -238,7 +245,7 @@ export async function issueGrant(input: {
       sceneObjectId: input.context.sceneLook?.objectId ?? null,
       scenePart: input.context.sceneLook?.part ?? null,
       sceneStartMap: input.context.sceneLook?.startMap ?? null,
-      analyticsConsent: input.analyticsConsent ?? null,
+      landing: input.context.landing ?? null,
     })
     .returning();
   return toEntity(rows[0]!);
@@ -254,7 +261,7 @@ export type FinalizeRefusal = "no_grant" | "in_flight" | "already_registered";
  * finish that follows decides off it whether to read the media now (#299).
  */
 export type FinalizeClaim =
-  | ({ granted: true; assetSource: GrantAssetSource | null } & Pick<UploadGrant, "projectId" | "spaceId" | "documentUploadId">)
+  | ({ granted: true; assetSource: GrantAssetSource | null } & Pick<UploadGrant, "projectId" | "spaceId" | "spaceUploadId" | "spaceUploadTarget">)
   | { granted: false; reason: FinalizeRefusal };
 
 /**
@@ -309,7 +316,8 @@ export async function claimFinalize(params: {
       assetSource: uploadGrants.assetSource,
       projectId: uploadGrants.projectId,
       spaceId: uploadGrants.spaceId,
-      documentUploadId: uploadGrants.documentUploadId,
+      spaceUploadId: uploadGrants.spaceUploadId,
+      spaceUploadTarget: uploadGrants.spaceUploadTarget,
     });
   if (won.length === 1) {
     const row = won[0]!;
@@ -318,7 +326,8 @@ export async function claimFinalize(params: {
       assetSource: (row.assetSource ?? null) as GrantAssetSource | null,
       projectId: row.projectId,
       spaceId: row.spaceId,
-      documentUploadId: row.documentUploadId,
+      spaceUploadId: row.spaceUploadId,
+      spaceUploadTarget: row.spaceUploadTarget,
     };
   }
 

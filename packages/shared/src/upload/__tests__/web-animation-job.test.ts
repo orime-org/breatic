@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
 import { ACCOUNT_KEY_FAILURE_REASONS } from "../../types/task-failure.js";
 
 import {
-  JOB_KEY_FAILURE_REASONS, WEB_ANIMATION_CONTAINER_CLASS, webAnimationJobCancelSchema, webAnimationJobReportSchema, webAnimationJobRequestSchema,
+  JOB_KEY_FAILURE_REASONS, WEB_ANIMATION_CONTAINER_CLASS, webAnimationJobCancelSchema,
+  webAnimationJobReportSchema, webAnimationJobRequestSchema,
 } from "../web-animation-job.js";
 
 const request = {
@@ -28,6 +29,7 @@ const request = {
   maxTokens: 32_000,
   callTimeoutMs: 300_000,
   model: "deepseek/deepseek-v4.1-flash-1017",
+  waiter: { queue: "timeline", jobId: "40000000-0000-4000-8000-000000000001" },
   messagesPlan: {
     model: "deepseek/deepseek-v4.1-flash-1017",
     candidates: [
@@ -98,6 +100,11 @@ describe("webAnimationJobRequestSchema", () => {
     }
   });
 
+  it("requires the waiter its messages wake (inner#2072)", () => {
+    const { waiter: _dropped, ...rest } = request;
+    expect(webAnimationJobRequestSchema.safeParse(rest).success).toBe(false);
+  });
+
   it("carries the keys of its model calls only sealed (inner#1953)", () => {
     const sealed = "eyJhbGciOiJSU0EtT0FFUC0yNTYiLCJlbmMiOiJBMjU2R0NNIn0.a.b.c.d";
     expect(webAnimationJobRequestSchema.parse({ ...request, sealedKeys: sealed }).sealedKeys).toBe(sealed);
@@ -122,6 +129,13 @@ describe("webAnimationJobRequestSchema", () => {
     expect(JSON.stringify(entry)).toBe(JSON.stringify({
       input: 0.27, off_peak: { factor: 0.5, holidays: [], peak_utc: [{ days: [1], from: "00:30", to: "16:30" }] }, output: 1.1,
     }));
+  });
+
+  it("reads a gateway candidate's routing back with its keys sorted, so a resubmit sends the same bytes (inner#2217)", () => {
+    const provider = { sort: "price", ignore: ["open-inference"], quantizations: ["fp8", "unknown"] };
+    const plan = { ...request.messagesPlan, candidates: [{ ...request.messagesPlan.candidates[1]!, provider }] };
+    const read = webAnimationJobRequestSchema.parse({ ...request, messagesPlan: plan }).messagesPlan!.candidates[0]!.provider;
+    expect(JSON.stringify(read)).toBe(JSON.stringify({ ignore: ["open-inference"], quantizations: ["fp8", "unknown"], sort: "price" }));
   });
 
   it("refuses a plan with no candidate or a candidate missing its key variable", () => {

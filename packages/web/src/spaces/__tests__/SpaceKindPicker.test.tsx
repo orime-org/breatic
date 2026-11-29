@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { isInaccessible, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setLocale } from '@breatic/shared';
@@ -14,6 +14,26 @@ import {
   expectChosenFill,
   expectHoverableSiblingFill,
 } from '@web/test-utils/selection-fill';
+
+// The cards are tested as they are while the web offers Motion; the hidden entry has its own block below.
+const motion = vi.hoisted(() => ({ offered: true }));
+vi.mock('@web/spaces/motion-offered', () => ({ isMotionOffered: () => motion.offered }));
+
+describe('SpaceKindPicker while the web offers no Motion (inner#2246)', () => {
+  beforeEach(() => { motion.offered = false; });
+  afterEach(() => { motion.offered = true; });
+
+  it('lists Canvas, Document, 3D and Timeline, with no Motion card', () => {
+    render(<SpaceKindPicker value='canvas' onChange={() => {}} />);
+    const cards = within(screen.getByRole('radiogroup', { name: 'Space type' })).getAllByRole('radio');
+    expect(cards.map((card) => card.getAttribute('data-testid'))).toEqual(['space-kind-canvas', 'space-kind-document', 'space-kind-3d', 'space-kind-timeline']);
+  });
+
+  it('keeps DEV on 3D and Timeline', () => {
+    render(<SpaceKindPicker value='canvas' onChange={() => {}} />);
+    expect(within(screen.getByRole('radiogroup')).getAllByText('DEV', { exact: true })).toHaveLength(2);
+  });
+});
 
 describe('SpaceKindPicker', () => {
   it('renders the four space-type cards inside a labelled radiogroup', () => {
