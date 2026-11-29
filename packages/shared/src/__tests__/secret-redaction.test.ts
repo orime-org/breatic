@@ -223,6 +223,7 @@ describe("redactValue", () => {
       privateKey: "abc",
       client_secret: "abc",
       signature: "abc",
+      PROVIDER_KEY_SECRETS: { k1: "abc" },
       codeVerifier: "abc",
       headers: { Authorization: "abc", "x-api-key": "abc" },
     });

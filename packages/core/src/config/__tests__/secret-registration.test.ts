@@ -11,8 +11,9 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { clearRegisteredSecrets, isSecretEnvName, redactText } from "@breatic/shared";
-import { registerConfiguredSecrets } from "@core/config/secret-registration.js";
+import { clearRegisteredSecrets, redactText } from "@breatic/shared";
+import { isSecretEnvName, registerConfiguredSecrets } from "@core/config/secret-registration.js";
+import { coreConfigSchema } from "@core/config/schema.js";
 import { initCore } from "@core/config/runtime.js";
 import { MONOREPO_ROOT } from "@core/config/env.js";
 
@@ -59,6 +60,71 @@ describe("registerConfiguredSecrets", () => {
   });
 });
 
+describe("secrets held as JSON", () => {
+  it("registers every string inside, so a single key of a key ring is replaced", () => {
+    const ring = JSON.stringify({ k1: "a1b2c3d4e5f6a7b8c9d0", k2: "0f9e8d7c6b5a49382716" });
+    const account = JSON.stringify({ type: "service_account", private_key: "-----BEGIN PRIVATE KEY-----\nMIIEabcdefgh\n-----END PRIVATE KEY-----\n" });
+    registerConfiguredSecrets({ PROVIDER_KEY_SECRETS: ring, GOOGLE_DATA_MANAGER_CREDENTIALS: account });
+    expect(redactText("k1 is a1b2c3d4e5f6a7b8c9d0, k2 is 0f9e8d7c6b5a49382716")).toBe("k1 is [Redacted], k2 is [Redacted]");
+    expect(redactText("-----BEGIN PRIVATE KEY-----\nMIIEabcdefgh\n-----END PRIVATE KEY-----\n")).toBe("[Redacted]");
+  });
+});
+
+/**
+ * Every deployment setting that is not a credential, with what it holds. A new
+ * setting fails the guard below until it is named as a credential or added
+ * here, so no secret is left unregistered by its name.
+ */
+const NOT_SECRET: Record<string, string> = {
+  ALLOWED_ORIGINS: "browser origins",
+  BYOK_ENABLED: "a switch",
+  CHARGING_ENABLED: "a switch",
+  COLLAB_HEALTH_PORT: "a port",
+  COLLAB_PORT: "a port",
+  COOKIE_DOMAIN: "a domain",
+  CREDIT_MULTIPLIER: "a number",
+  DB_POOL_SIZE: "a number",
+  DEBUG: "a switch",
+  DESKTOP_APP_NAME: "a name",
+  DESKTOP_APP_SCHEME: "a URL scheme",
+  EMAIL_BACKEND: "a backend name",
+  ENV: "the deployment name",
+  GOOGLE_ADS_CONVERSION_ACTIONS: "conversion action ids",
+  GOOGLE_ADS_CUSTOMER_ID: "an account id",
+  GOOGLE_CLIENT_ID: "a public OAuth client id",
+  INTERNAL_API_ENABLED: "a switch",
+  INTERNAL_API_HOST: "a host",
+  INTERNAL_API_PORT: "a port",
+  PAYMENT_ENABLED: "a switch",
+  PORT: "a port",
+  PROVIDER_KEY_SECRET_ID: "which key of the ring is current, an id",
+  R2_BUCKET: "a bucket name",
+  R2_S3_ENDPOINT: "an address",
+  REDIS_KEY_PREFIX: "a key prefix",
+  SERVER_HEALTH_PORT: "a port",
+  SMTP_FROM: "a sender address",
+  SMTP_HOST: "a host",
+  SMTP_PORT: "a port",
+  SMTP_USER: "a login name",
+  STORAGE_PROVIDER: "a provider name",
+  UPLOAD_MAX_3D_MB: "a number",
+  UPLOAD_MAX_AUDIO_MB: "a number",
+  UPLOAD_MAX_DOCUMENT_MB: "a number",
+  UPLOAD_MAX_IMAGE_MB: "a number",
+  UPLOAD_MAX_VIDEO_MB: "a number",
+  WORKER_HEALTH_PORT: "a port",
+  YJS_DB_POOL_SIZE: "a number",
+};
+
+describe("every deployment setting", () => {
+  it("is a credential by its name, an address whose password is registered, or listed as not secret", () => {
+    const unclassified = Object.keys(coreConfigSchema.in.shape).filter(
+      (name) => !isSecretEnvName(name) && !name.endsWith("_URL") && NOT_SECRET[name] === undefined,
+    );
+    expect(unclassified).toEqual([]);
+  });
+});
+
 describe("initCore", () => {
   it("registers the configured secrets as it starts", () => {
     initCore({ ...process.env, WAVESPEED_API_KEY: "ws-0123456789abcdef" });
@@ -69,7 +135,10 @@ describe("initCore", () => {
 
 describe("isSecretEnvName", () => {
   it("matches credential names and not ordinary ones", () => {
-    for (const name of ["OPENROUTER_API_KEY", "FAL_KEY", "INTERNAL_API_TOKEN", "SESSION_SECRET", "SMTP_PASSWORD", "SMTP_PASS", "SENTRY_DSN"]) {
+    for (const name of [
+      "OPENROUTER_API_KEY", "FAL_KEY", "INTERNAL_API_TOKEN", "SESSION_SECRET", "SMTP_PASSWORD", "SMTP_PASS", "SENTRY_DSN",
+      "PROVIDER_KEY_SECRETS", "INTERNAL_API_SECRET_PREVIOUS", "COMMERCE_API_SECRET_PREVIOUS", "GOOGLE_DATA_MANAGER_CREDENTIALS",
+    ]) {
       expect(isSecretEnvName(name), name).toBe(true);
     }
     for (const name of ["PORT", "ENV", "REDIS_KEY_PREFIX", "DEBUG", "STORAGE_PROVIDER"]) {

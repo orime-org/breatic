@@ -860,7 +860,6 @@ export { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS } from "@shared/http/constants.js";
 export { originMatches } from "@shared/http/origin-matches.js";
 export {
   clearRegisteredSecrets,
-  isSecretEnvName,
   redactErrorInPlace,
   redactErrorText,
   redactRegistered,

@@ -179,7 +179,7 @@ export function redactErrorText(err: unknown): string {
 const SECRET_LAST_WORDS = new Set([
   "pass", "passwd", "password", "passphrase", "secret", "token", "auth", "authorization",
   "cookie", "cookies", "credential", "credentials", "signature", "session", "verifier", "nonce",
-  "apikey",
+  "apikey", "secrets",
 ]);
 
 /** Pairs of last words that say the same (`apiKey`, `x-api-key`, `privateKey`). */
@@ -201,15 +201,6 @@ function isSecretFieldName(name: string): boolean {
   const last = words.at(-1);
   if (last === undefined) return false;
   return SECRET_LAST_WORDS.has(last) || SECRET_LAST_PAIRS.has(words.slice(-2).join(" "));
-}
-
-/**
- * Whether an environment variable's name says it holds a credential.
- * @param name - The variable name.
- * @returns True for a credential name.
- */
-export function isSecretEnvName(name: string): boolean {
-  return /(^|_)(KEY|TOKEN|SECRET|PASS|PASSWORD|DSN)$/.test(name);
 }
 
 /**
