@@ -999,7 +999,10 @@ export type ChatOpenInput = z.infer<typeof chatOpenSchema>;
  */
 export const CONVERSATION_TITLE_MAX_CHARS = 200;
 
-/** A conversation's name, trimmed, never empty; see {@link CONVERSATION_TITLE_MAX_CHARS}. */
+/**
+ * A conversation's name, trimmed, never empty; see {@link CONVERSATION_TITLE_MAX_CHARS}.
+ * @returns The schema.
+ */
 const conversationTitleSchema = (): z.ZodString => z.string().trim().min(1).max(CONVERSATION_TITLE_MAX_CHARS);
 
 /**
