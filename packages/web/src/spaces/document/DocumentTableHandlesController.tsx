@@ -121,7 +121,10 @@ export function DocumentTableHandlesController({ editor }: { editor: HandleEdito
   const fullscreen = useTableFullscreen(editor).table !== null;
   // A setting card keeps its rows and columns (inner#2142 design 4.3): no
   // row or column handles; its own strip stays, for dragging and deleting it.
-  const card = state !== undefined && isSettingCardBlock(state.block as never);
+  // The handles' state holds only the table's id, so the block is read back
+  // from the editor for its card props.
+  const shown = state === undefined ? undefined : editor.getBlock(state.block.id);
+  const card = shown !== undefined && isSettingCardBlock(shown);
   const open = {
     row: state?.show === true && !card && state.rowIndex !== undefined && (only === undefined || only === 'row'),
     column: state?.show === true && !card && state.colIndex !== undefined && (only === undefined || only === 'column'),
