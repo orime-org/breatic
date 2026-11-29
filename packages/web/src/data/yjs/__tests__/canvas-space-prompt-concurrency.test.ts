@@ -9,7 +9,7 @@
  * The container used to be created by whichever client opened the panel
  * first. Two concurrent first-openers each created their own fragment under
  * the same key, and map-level last-write-wins dropped one container WITH
- * everything typed into it. The fix is the one `focusImages` already uses:
+ * everything typed into it. The fix: the container is
  * born with the node, so the container is a single replicated creation event
  * and every edit inside it commutes.
  *

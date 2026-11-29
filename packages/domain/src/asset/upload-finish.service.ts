@@ -11,19 +11,20 @@
  * the object, which is bounded by the upload's two hours and nothing shorter.
  */
 
-import { env, publishUploadEnded } from "@breatic/core";
+import { publishUploadEnded } from "@breatic/core";
 import {
-  finishUploadAtIngest,
+  INGEST_TYPE_NOT_REPORTED,
   TRANSFER_MEDIA_TYPE,
   type IngestMeasurements,
+  type MediaNumbers,
   type PartReceipt,
 } from "@breatic/shared";
 import * as ingestReportService from "@domain/asset/ingest-report.service.js";
-import { ingestFailureReason } from "@domain/asset/ingest-failure-reason.js";
 import type { IngestReportOutcome } from "@domain/asset/ingest-report.service.js";
-import { ingestRunFor } from "@domain/asset/asset.service.js";
 import * as mediaReadService from "@domain/asset/media-read.service.js";
-import { uploadDeadlineByKey } from "@domain/asset/upload-deadline.js";
+import { fillMediaNumbers } from "@domain/asset/asset.repo.js";
+import { storedTypeOf } from "@domain/asset/user-source.js";
+import { instanceRunFor, type InstanceRun } from "@domain/asset/asset.service.js";
 import { settledUploadStatus } from "@domain/asset/upload-status.service.js";
 import {
   completeTransferGrant,
@@ -41,8 +42,27 @@ export interface UploadFinishJob {
   /** The session token, which the Worker checks again before it assembles. */
   token: string;
   parts: PartReceipt[];
-  /** What the grant says the upload is, from the permission to finish. */
-  assetSource: GrantAssetSource | null;
+  /** When the upload's task runs out, in epoch ms. */
+  deadlineAt: number;
+  /** What the up_ instance is handed besides the deadline. */
+  run: UploadFinishRun;
+}
+
+/** What creating the up_ instance names besides the parts and the deadline. */
+export type UploadFinishRun = InstanceRun & { deferMediaRead: boolean };
+
+/**
+ * What the up_ instance of one upload is handed (inner#2072 design 4.6): the run
+ * every instance names, and whether the media read waits for a second
+ * message.
+ * @param storageKey - The object's key.
+ * @param assetSource - What the grant says the upload is.
+ * @returns The run.
+ */
+export function uploadFinishRun(storageKey: string, assetSource: GrantAssetSource | null): UploadFinishRun {
+  // A transfer has no media to read, so its finish reads nothing and nothing waits for a second message.
+  const deferMediaRead = assetSource !== "transfer" && !mediaReadService.readsMediaAtFinish(assetSource);
+  return { ...instanceRunFor(storageKey), deferMediaRead };
 }
 
 /** How one finish ended, for the job to log. */
@@ -57,8 +77,6 @@ export interface UploadFinishResult {
     /** The type the bytes turned out to be, when that was the refusal. */
     contentType?: string;
   };
-  /** Set when the row stands but its media read could not be queued. */
-  mediaReadNotQueued?: unknown;
 }
 
 /**
@@ -83,23 +101,6 @@ async function refuse(
   });
   if (outcome.status === "registered" || outcome.status === "already_registered") return { outcome };
   return { outcome, refused: { reason, ...extra } };
-}
-
-/**
- * Queue media reads for a canonical result, including a recovered completion.
- * @param result - The outcome selected by the committed upload terminal.
- * @param assetSource - The grant's attribution controlling deferred media reads.
- * @returns The result with any media-read queue failure preserved for logging.
- * @throws {never} Never.
- */
-async function finishResult(result: UploadFinishResult, assetSource: GrantAssetSource | null): Promise<UploadFinishResult> {
-  if (assetSource === "transfer") return result;
-  try {
-    await mediaReadService.scheduleMediaRead(result.outcome, assetSource);
-  } catch (err) {
-    return { ...result, mediaReadNotQueued: err };
-  }
-  return result;
 }
 
 /**
@@ -130,61 +131,76 @@ async function finishTransfer(
   return { outcome: { status: completed ? "transferred" : "stale" } };
 }
 
+/** What one completion message says about an upload or a pulled link (inner#2072 design 4.2). */
+export interface MeasuredUpload {
+  storageKey: string;
+  /** `done` with the Worker's report; `refused` or `failed` with the reason. */
+  status: "done" | "refused" | "failed";
+  report?: IngestMeasurements & { storageKey: string };
+  reason?: string;
+  /** The numbers a deferred media read found (an avatar's or a cover's second message). */
+  media?: MediaNumbers;
+  /**
+   * Whether the object was pulled from a link: its ticket carried a placeholder
+   * type, so the type the Worker reports is the only one there is.
+   */
+  fromLink?: boolean;
+}
+
 /**
- * Have the Worker finish the upload, then register what it stored.
- *
- * Safe to run again: the Worker answers a repeat of the same upload id from
- * the object it already assembled, and registration answers a registered
- * grant as `already_registered`.
- * @param job - What the route queued.
- * @returns How it ended.
- * @throws {Error} When the ledger cannot be read or written, so the queue
- *   tries again.
+ * Register what the ingest Worker measured, or void the grant for why it did
+ * not (inner#2072 design 4.2). Every completion message of an upload or a pulled
+ * link ends here, from the worker service's pull loop, the upload-finish and
+ * url-ingest tasks' final checks, and an Agent turn's saved link: registering
+ * is idempotent by storage key, so a message delivered twice, or read again
+ * from the instance's output, registers once. A media-info message registers
+ * first, then fills the numbers onto the row this upload wrote.
+ * @param measured - The message's conclusion.
+ * @returns How the upload ended.
+ * @throws {Error} When the ledger cannot be read or written.
  */
-export async function finishUpload(job: UploadFinishJob): Promise<UploadFinishResult> {
-  const { storageKey, assetSource } = job;
-  const deadlineAt = await uploadDeadlineByKey(storageKey);
+export async function settleMeasuredUpload(measured: MeasuredUpload): Promise<UploadFinishResult> {
+  const grant = await findGrantByKey(measured.storageKey);
+  return registerMeasured(measured, grant?.assetSource ?? null);
+}
 
-  // A transfer has no media to read, so it is never asked whether to.
-  const deferMediaRead =
-    assetSource === "transfer" ? true : !mediaReadService.readsMediaAtFinish(assetSource);
-  let answered: IngestMeasurements;
-  try {
-    answered = await finishUploadAtIngest(
-      env.INGEST_BASE_URL,
-      { uploadId: job.uploadId, token: job.token, parts: job.parts },
-      env.INGEST_SHARED_SECRET,
-      {
-        // The cover key is named unconditionally: which media have a frame to
-        // lift is decided from the type, and the type is the edge's to read
-        // off the bytes. It is derived from the object's own key, so a repeat
-        // names the same place.
-        ...ingestRunFor(storageKey, deadlineAt),
-        deferMediaRead,
-      },
-    );
-  } catch (err) {
-    // Nothing arriving at all reads "interrupted": the bytes came off a disk
-    // the person picked from, so the reasons that speak of a source and its
-    // address would describe something this upload never had.
-    const reason = ingestFailureReason(err, "aborted");
-    return finishResult(await refuse(storageKey, reason, { cause: err }), job.assetSource);
+/**
+ * Register one completion message, or void the grant for why it did not.
+ * @param measured - The message's conclusion.
+ * @param assetSource - What the grant says the upload is.
+ * @returns How the upload ended.
+ * @throws {Error} When the ledger cannot be read or written.
+ */
+async function registerMeasured(measured: MeasuredUpload, assetSource: GrantAssetSource | null): Promise<UploadFinishResult> {
+  const { storageKey } = measured;
+  if (measured.status !== "done" || measured.report === undefined) {
+    return refuse(storageKey, measured.reason ?? "aborted");
   }
+  const report = measured.report;
+  if (assetSource === "transfer") return finishTransfer(storageKey, report);
 
-  if (assetSource === "transfer") return finishTransfer(storageKey, answered);
+  // A link's ticket names a placeholder, so only a type a node can hold is
+  // registered for it: a Worker that answered with the placeholder, or with
+  // any other kind, is refused here. An upload's type is the one its ticket
+  // declared, which the Worker already held the stored bytes to; so is a model
+  // run's pulled output, whose ticket declared its type (design 4.7).
+  const storedType = measured.fromLink === true && assetSource !== "ai" ? storedTypeOf(report.contentType) : report.contentType;
+  if (storedType === null) return refuse(storageKey, INGEST_TYPE_NOT_REPORTED, { contentType: report.contentType });
 
   // The ticket named a picture; this is what the bytes that landed are. A
   // cover or an avatar that turns out to be anything else is refused the way
   // a format we do not take is, before a row is written for it.
-  if (!mediaReadService.storedTypeAccepted(assetSource, answered.contentType)) {
-    return finishResult(await refuse(storageKey, "unsupported_type", { contentType: answered.contentType }), assetSource);
+  if (!mediaReadService.storedTypeAccepted(assetSource, storedType)) {
+    return refuse(storageKey, "unsupported_type", { contentType: storedType });
   }
 
-  const outcome = await ingestReportService.applyIngestReport({
-    storageKey,
-    outcome: "completed",
-    ...answered,
-  });
-
-  return finishResult({ outcome }, assetSource);
+  const outcome = await ingestReportService.applyIngestReport({ ...report, contentType: storedType, outcome: "completed" });
+  if (
+    measured.media !== undefined &&
+    (outcome.status === "registered" || outcome.status === "already_registered") &&
+    outcome.ownRow
+  ) {
+    await fillMediaNumbers(outcome.assetId, measured.media);
+  }
+  return { outcome };
 }

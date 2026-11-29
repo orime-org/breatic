@@ -15,12 +15,13 @@
  * client of the first request an isolate sees and P02 reads what it sent.
  */
 
-import { env, fetchMock } from "cloudflare:test";
-import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import { env } from "cloudflare:test";
+import { afterEach, describe, it, expect, beforeAll, beforeEach, vi, type MockInstance } from "vitest";
 import fc from "fast-check";
 import { verifySessionToken } from "@breatic/shared";
 import { ask, counted, mint, type OpenAnswer } from "./helpers/open-upload.js";
 import { catchEnvelopes, MONITORED, sentEvents } from "./helpers/reported-events.js";
+import { stubFetch } from "./helpers/fetch-stub.js";
 
 const LABEL = "ingest_open_without_secret";
 const SECRET_W = env.INGEST_SHARED_SECRET;
@@ -172,13 +173,18 @@ async function sendRound(
 }
 
 beforeAll(() => {
-  fetchMock.activate();
-  fetchMock.disableNetConnect();
+  stubFetch();
 });
 
+let consoleError: MockInstance<typeof console.error>;
+
 beforeEach(() => {
-  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
   catchEnvelopes();
+});
+
+afterEach(() => {
+  consoleError.mockRestore();
 });
 
 const reqArb = (times: fc.Arbitrary<number>): fc.Arbitrary<Req> =>

@@ -32,6 +32,7 @@ const createJob = {
   maxTokens: 64_000,
   callTimeoutMs: 600_000,
   model: "deepseek/deepseek-v4.1-flash-1017",
+  waiter: { queue: "timeline-execution", jobId: "timeline:00000000-0000-4000-8000-000000000001" },
 };
 
 const renderJob = {
@@ -47,6 +48,8 @@ const renderJob = {
   quality: "standard",
   videoKey: "generated/2026/11/15/v.mp4",
   coverKey: "generated/2026/11/15/v_cover.png",
+  // The export's own timeline job, whose completion messages wake it (inner#2072 design 4.8).
+  waiter: { queue: "timeline", jobId: "00000000-0000-4000-8000-000000000002" },
 };
 
 const video = {
@@ -79,6 +82,11 @@ describe("render jobs", () => {
 
   it("accept the package, the frame, the length and the two output keys", () => {
     expect(webAnimationRenderJobRequestSchema.parse(renderJob)).toEqual(renderJob);
+  });
+
+  it("refuse a render job that names no waiter, since nothing would wake the export (inner#2072 design 4.8)", () => {
+    const { waiter: _waiter, ...withoutWaiter } = renderJob;
+    expect(webAnimationRenderJobRequestSchema.safeParse(withoutWaiter).success).toBe(false);
   });
 
   it("refuse a package outside the private prefix", () => {

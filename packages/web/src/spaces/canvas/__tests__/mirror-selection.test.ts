@@ -142,8 +142,8 @@ describe('sameGroupResizeBounds (#1783)', () => {
 const DATA = {};
 
 describe('reconcilePlainNodes reference stability (#2010 — 30 frames a second)', () => {
-  // A locked node and the focus target come out of `renderNodes` as fresh
-  // objects carrying a flag. During a gesture that pass runs every frame, so
+  // A locked node comes out of `renderNodes` as a fresh object carrying a
+  // flag. During a gesture that pass runs every frame, so
   // without reuse those nodes get a new reference 30 times a second while
   // nothing about them changed.
   const plain = (over: Partial<Node> = {}): Node =>
@@ -247,7 +247,7 @@ describe('reconcileGroupNodes reference stability (#1783 — GroupNode.memo need
 describe('sameData over an array of objects (#1881 — a sticky and its replies)', () => {
   // `sameValue` short-circuits an array with element-wise `Object.is`, on the
   // premise that `Y.Array.toJSON` returns its elements by stored reference.
-  // That holds for an array of plain values (`focusImages`) and not for one of
+  // That holds for an array of plain values and not for one of
   // `Y.Map` (`replies`): probed against yjs 13.6.32, two successive
   // `toJSON()` calls give element identity true for the first and false for
   // the second. So every sticky carrying a reply was handed a fresh node

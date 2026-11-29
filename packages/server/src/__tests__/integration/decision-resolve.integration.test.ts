@@ -41,7 +41,7 @@ import { db, initCore } from "@breatic/core";
 
 initCore(process.env);
 
-import * as decisionRepo from "@server/modules/decision/decision.repo.js";
+import { decisionRepo } from "@breatic/domain";
 import * as studioInvitationsRepo from "@server/modules/studio/studioInvitations.repo.js";
 import * as projectInvitationsRepo from "@server/modules/project-invite/projectInvitations.repo.js";
 import * as roleUpgradeRequestsRepo from "@server/modules/role-upgrade-request/roleUpgradeRequests.repo.js";

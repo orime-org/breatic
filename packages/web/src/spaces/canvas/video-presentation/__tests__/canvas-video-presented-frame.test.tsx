@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * inner#1306 frames-split §5.5: a video focus crop takes the grid frame the node's player last drew. The player keeps that
- * frame from its own mount, so a video paused before the crop opened still names its frame; a frame from another source,
+ * inner#1306 frames-split §5.5: the video tool panel takes the grid frame the node's player last drew. The player keeps that
+ * frame from its own mount, so a video paused before the panel opened still names its frame; a frame from another source,
  * resource or seek is not current.
  */
 import { renderHook } from '@testing-library/react';

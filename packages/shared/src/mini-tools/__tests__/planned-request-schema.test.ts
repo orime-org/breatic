@@ -17,7 +17,7 @@ import {
 
 // inner#1306: the independent HTTP contract supplies this complete literal and digest.
 const BODY: MiniToolPlannedRequest = {
-  tool: "video.focus-crop",
+  tool: "video.extract-frames",
   project_id: "10000000-0000-4000-8000-000000000001",
   space_id: "20000000-0000-4000-8000-000000000001",
   run_id: "50000000-0000-4000-8000-000000000001",
@@ -31,14 +31,15 @@ const BODY: MiniToolPlannedRequest = {
       mediaInfo: { width: 960, height: 540, duration: 5.055, mimeType: "video/mp4" },
     },
     inputs: [],
-    params: { frameIndex: 12, crop: { x: 10, y: 20, width: 300, height: 200 }, sourceName: "clip" },
+    params: { mode: "current", frameIndex: 12 },
   },
   analysis_refs: [],
-  outputs: [{ outputIndex: 0, nodeId: "40000000-0000-4000-8000-000000000001", recipe: { kind: "frame", frameIndex: 12, crop: { x: 10, y: 20, width: 300, height: 200 } } }],
-  // S6e E3-1 (inner#1306 §90): every video tool request names its tool input; the digest was recomputed with Python.
+  outputs: [{ outputIndex: 0, nodeId: "40000000-0000-4000-8000-000000000001", recipe: { kind: "frame", frameIndex: 12 } }],
+  // S6e E3-1 (inner#1306 §90): every video tool request names its tool input; the digest was computed with Python
+  // (json.dumps sort_keys, compact separators, ensure_ascii off, then SHA-256).
   presentation_ref: { source: { toolInputId: "e989392b50af768e7d1a42bdf29921f364c87e90bdb34ddc633209ffe22a19ec", planSha256: "bf04fa15ca5b369ad3012912dacce70ff0ec47c9779c5c1f87e461505e3c4ea1" } },
 };
-const BODY_HASH = "1544517960125b7b00fab2fa65f831ec121e3a67fbed40b592b0d016a7b2edd5";
+const BODY_HASH = "fad9acc0555d29575d18d75a727296a2887f348f070bb6f7b2f02f9f437ae984";
 
 const LEGACY_MODEL: MiniToolRequest = {
   tool: "image.remove-bg",
@@ -120,7 +121,7 @@ describe("planned video submission schema", () => {
 
   it("H03 rejects the legacy-shaped body for a planned tool", () => {
     const oldShape = {
-      tool: "video.focus-crop", project_id: BODY.project_id, space_id: BODY.space_id,
+      tool: "video.extract-frames", project_id: BODY.project_id, space_id: BODY.space_id,
       node_ids: [BODY.outputs[0]!.nodeId], source: { url: BODY.draft.source.canonicalURL }, params: {}, slots: {},
     };
     expect(miniToolPlannedRequestSchema.safeParse(oldShape).success).toBe(false);
@@ -143,7 +144,7 @@ describe("planned video submission schema", () => {
     { anchor: { frameIndex: 0, pts: 0 } },
     { argv: ["ffmpeg", "-version"] },
     { model: "another-model" },
-  ])("H04 refuses undeclared focus crop params %j", (params) => {
+  ])("H04 refuses undeclared extract-frames params %j", (params) => {
     expect(miniToolPlannedRequestSchema.safeParse({ ...BODY, draft: { ...BODY.draft, params: { ...BODY.draft.params, ...params } } }).success).toBe(false);
   });
 
@@ -158,20 +159,24 @@ describe("planned video submission schema", () => {
   it.each([
     {},
     { kind: "frame" },
-    { kind: "frame", frameIndex: 12, crop: { x: 10, y: 20, width: 300, height: 200 }, argv: ["ffmpeg", "-version"] },
-    { kind: "frame", frameIndex: 12, crop: { x: 10, y: 20, width: 300, height: 200 }, model: "another-model" },
-    { kind: "frame", frameIndex: 12, crop: { x: 10, y: 20, width: 300, height: 200 }, schemaVersion: 2 },
+    { kind: "frame", frameIndex: 12, argv: ["ffmpeg", "-version"] },
+    { kind: "frame", frameIndex: 12, model: "another-model" },
+    { kind: "frame", frameIndex: 12, schemaVersion: 2 },
   ])("H05 rejects a non-public or widened recipe %j", (recipe) => {
     expect(miniToolPlannedRequestSchema.safeParse({ ...BODY, outputs: [{ ...BODY.outputs[0], recipe }] }).success).toBe(false);
   });
 
   it.each([
     { name: "no output", outputs: [] },
-    { name: "two different outputs", outputs: [BODY.outputs[0], { ...BODY.outputs[0], outputIndex: 1, nodeId: "40000000-0000-4000-8000-000000000002" }] },
     { name: "duplicate index", outputs: [BODY.outputs[0], { ...BODY.outputs[0], nodeId: "40000000-0000-4000-8000-000000000002" }] },
     { name: "duplicate target", outputs: [BODY.outputs[0], { ...BODY.outputs[0], outputIndex: 1 }] },
   ])("H06 rejects $name as a value error", ({ outputs }) => {
     expectValueRejection({ ...BODY, outputs });
+  });
+
+  it("H06 accepts several outputs at consecutive indices on distinct targets", () => {
+    const candidate = { ...BODY, outputs: [BODY.outputs[0]!, { outputIndex: 1, nodeId: "40000000-0000-4000-8000-000000000002", recipe: { kind: "frame" as const, frameIndex: 24 } }] };
+    expect(miniToolPlannedRequestSchema.parse(candidate)).toEqual(candidate);
   });
 
   it("H06 rejects positive nonzero output indices as value errors", () => {

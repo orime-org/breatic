@@ -7,7 +7,6 @@ import * as Y from 'yjs';
 import type {
   AnnotationReply,
   CanvasNodeFields,
-  FocusImage,
   NodeType,
 } from '@breatic/shared';
 import {
@@ -15,7 +14,6 @@ import {
   CANVAS_NODES_KEY,
   GENERATION_NODE_MODES,
   canGenerate,
-  validFocusImages,
 } from '@breatic/shared';
 
 import { docName, getDoc } from '@web/data/yjs/manager';
@@ -626,11 +624,6 @@ export function useCanvasSpace(
  * a single replicated creation event, every edit inside it commutes, and
  * undoing the creation takes the container along instead of orphaning it.
  *
- * `focusImages` — a `Y.Array` CRDT sequence on EVERY node (concurrent-add
- * safe: collab adds a registered crop with `appendFocusImageCore`, #1580),
- * seeded from a provided wire value else empty; the page only removes from it,
- * and `toJSON()` serializes both encodings identically.
- *
  * `body` — a text node's shared fragment, what its editor binds to (#1774).
  * Seeded non-empty, because the editor's schema wants at least one block.
  *
@@ -656,11 +649,6 @@ function buildDataMap(
   type: NodeType,
 ): Y.Map<unknown> {
   const map = new Y.Map<unknown>();
-  // Tracked with a local flag, NOT `map.has()` — reads on a not-yet
-  // integrated Y.Map do not see preliminary content, so `has` would
-  // always answer false here and the eager-seed below would overwrite a
-  // just-seeded array with an empty one.
-  let focusSeeded = false;
   for (const [key, value] of Object.entries(data)) {
     if (value === undefined) continue;
     // A text node's words go into its shared body below, never into a plain
@@ -668,28 +656,8 @@ function buildDataMap(
     // node, a dropped file — hands it over as `content`, because that is what
     // fits through a clipboard; this is where it stops being a plain string.
     if (key === 'content' && type === 'text') continue;
-    if (key === 'focusImages' && Array.isArray(value)) {
-      // Seed the CRDT sequence from a provided wire value AS-IS (no
-      // sanitizing — readers sanitize; a fixture / forged value must be
-      // representable so the read-side defenses stay testable).
-      const arr = new Y.Array<unknown>();
-      arr.push([...value]);
-      map.set(key, arr);
-      focusSeeded = true;
-      continue;
-    }
     map.set(key, value);
   }
-  // Eager-seed the crops container at node BIRTH (design adversary
-  // 2026-07-17): creating it lazily on the first append is itself a
-  // whole-container LWW race — two clients cropping a cropless node
-  // concurrently would each create their own Y.Array under the key and
-  // one container would vanish WITH its crop. Born-with-the-node, the
-  // container is a single replicated creation event and every append
-  // everywhere commutes. Readers see `focusImages: []` (inert). A
-  // non-array wire value under the key is overwritten by the empty
-  // container — shape sanitation at birth.
-  if (!focusSeeded) map.set('focusImages', new Y.Array<unknown>());
   // Non-empty from birth: the editor's schema wants at least one block, and a
   // body that disagrees loses the redo stack the first time an undo empties it
   // (`@breatic/shared`'s `document-body` states the same invariant for
@@ -1374,97 +1342,6 @@ export function removeNodeSlotItem(
       else data.set(key, next);
     }, CANVAS_UNDO);
   });
-}
-
-/**
- * Pure core of {@link removeNodeFocusImage} — call inside an open
- * transaction. On the `Y.Array` encoding it deletes the target entries
- * in place (commutes with a concurrent append / a concurrent removal of a
- * DIFFERENT crop — both effects survive the merge); malformed remote
- * entries stay in the CRDT and are the readers' problem (every reader
- * sanitizes through {@link validFocusImages}). The array is kept when the
- * last entry goes: deleting the KEY would be a map-level write racing a
- * concurrent push — the pushed crop would land in a deleted subtree and
- * vanish, the exact loss mode this encoding exists to remove. A plain
- * array value (first-write-era doc / forged wire) is converted — sanitized
- * — into a `Y.Array` on the way through.
- * @param data - The node's data Y.Map.
- * @param focusId - Id of the focus crop to remove.
- * @returns True only when the TARGET crop was actually removed.
- */
-function removeFocusImageCore(data: Y.Map<unknown>, focusId: string): boolean {
-  const raw = data.get('focusImages');
-  if (raw instanceof Y.Array) {
-    let removed = false;
-    for (let i = raw.length - 1; i >= 0; i--) {
-      const item: unknown = raw.get(i);
-      if (
-        item !== null &&
-        typeof item === 'object' &&
-        (item as { id?: unknown }).id === focusId
-      ) {
-        raw.delete(i, 1);
-        removed = true;
-      }
-    }
-    return removed;
-  }
-  if (!Array.isArray(raw)) return false;
-  // Sanitize BEFORE dereferencing — a null/primitive entry from a remote
-  // client used to throw on `f.id` here (adversarial 2026-07-16).
-  const list = validFocusImages(raw);
-  const next = list.filter((f) => f.id !== focusId);
-  const removed = next.length !== list.length;
-  if (!removed && list.length === raw.length) return false;
-  const arr = new Y.Array<FocusImage>();
-  arr.push(next);
-  data.set('focusImages', arr);
-  return removed;
-}
-
-/**
- * Remove a focus crop from a node's `focusImages` by id (#1782) — the ✕ on
- * a focus entry in the reference rail. NOT undo-tracked (round-11): focus
- * crops live entirely outside canvas undo — the append lands
- * asynchronously (a slow upload would steal the undo top), and a removal
- * that IS undoable next to an append that is not would leave undo
- * half-covering the feature; the ✕ is the one explicit removal surface.
- * No-op (no write) when the node, the array, or the id is missing.
- * @param projectId - Project the canvas space belongs to.
- * @param spaceId - Canvas space containing the node.
- * @param nodeId - Id of the generative node the crop belongs to.
- * @param focusId - Id of the focus crop to remove.
- * @returns True only when the TARGET crop was actually removed — a no-op
- *   (already gone) returns false, so the caller can gate the delete-side
- *   ledger report. Coverage is SEQUENTIAL races only (double-click; a ✕
- *   after the remote removal synced in): the boolean is computed from the
- *   local snapshot, so two truly concurrent cross-client ✕ of the SAME
- *   crop both return true and both report — an accepted residual
- *   (audit-feed duplicate row only; closing it needs a server-side
- *   idempotency key, round-5).
- */
-export function removeNodeFocusImage(
-  projectId: string,
-  spaceId: string,
-  nodeId: string,
-  focusId: string,
-): boolean {
-  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
-  const nodesMap = doc.getMap<Y.Map<unknown>>(NODES_KEY);
-  const node = nodesMap.get(nodeId);
-  if (!node) return false;
-  const data = node.get('data');
-  if (!(data instanceof Y.Map)) return false;
-  let removed = false;
-  // Deleting from the Y.Array is a pure delete; the old plain-array form is
-  // converted first, which rewrites it.
-  const { name, options } = canvasWrite(projectId, spaceId, data.get('focusImages') instanceof Y.Array ? 'delete' : 'compound');
-  writeSpaceDoc(name, options, () => {
-    doc.transact(() => {
-      removed = removeFocusImageCore(data, focusId);
-    }, CONTENT_WRITE);
-  });
-  return removed;
 }
 
 /**

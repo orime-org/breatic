@@ -167,9 +167,8 @@ describe('insertRefusal — the criterion depends on nothing asynchronous', () =
 
   it('refuses every non-image reference row, because the pool is the image pool', () => {
     // Not a lookup: what the rail feeds is `params.images`, a list of image
-    // URLs. Both of its producers — `imageUrlOf` for node rows, the image
-    // panel's `focusImages` append for crops — require an image, so a
-    // non-image row has nothing to give either one.
+    // URLs. Its producer, `imageUrlOf` for node rows, requires an image, so
+    // a non-image row has nothing to give it.
     const ref: ReferenceUsabilityContext = { referenceKinds: ['image'], takesPrompt: true };
     for (const kind of ['audio', 'video', '3d', 'web'] as NodeType[]) {
       expect(insertRefusal(kind, ref), kind).toBe('source-type-unused');

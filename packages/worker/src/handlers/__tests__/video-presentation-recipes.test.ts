@@ -41,20 +41,13 @@ describe("the tool source a recipe reads (§7.16)", () => {
   });
 });
 
-describe("frames, focus crops and segments (§7.17 frame and segment rows; §5.5)", () => {
+describe("frames and segments (§7.17 frame and segment rows)", () => {
   it("W01 a frame is its grid frame with the plan's PNG target; it reads the tool source only", () => {
     const version = frozenVersion({ editKey: "video/edit.mp4" });
     const { recipe, inputs } = frameRecipeOf(version, toolInputOf(version, "video/source.mp4"), 12);
     expect(recipe).toEqual({ kind: "frame", inputId: SOURCE_INPUT_ID, grid: GRID, source: { kind: "edit" }, frameIndex: 12,
       target: { width: 320, height: 180, colorMatrix: "bt709", toneMap: "none", pngBitDepth: 8, alpha: "none" } });
     expect(inputs).toEqual([{ inputId: SOURCE_INPUT_ID, storageKey: "video/edit.mp4" }]);
-    expect(() => miniToolPlanRecipeSchema.parse(recipe)).not.toThrow();
-  });
-
-  it("F01 a video focus crop is the same frame recipe with its rectangle in P.display", () => {
-    const version = frozenVersion();
-    const { recipe } = frameRecipeOf(version, toolInputOf(version, "k"), 3, { x: 10, y: 20, width: 100, height: 50 });
-    expect(recipe).toMatchObject({ kind: "frame", frameIndex: 3, crop: { sourceWidth: 320, sourceHeight: 180, rect: { x: 10, y: 20, width: 100, height: 50 } } });
     expect(() => miniToolPlanRecipeSchema.parse(recipe)).not.toThrow();
   });
 

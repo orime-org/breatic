@@ -237,7 +237,7 @@ export async function relayout(): Promise<void> {
 export function draw(
   from: { x: number; y: number },
   to: { x: number; y: number },
-  prefix = 'focus-crop',
+  prefix = 'mini-tool-crop',
 ): void {
   const layer = screen.getByTestId(`${prefix}-layer`);
   fireEvent.pointerDown(layer, { clientX: from.x, clientY: from.y, button: 0 });
@@ -251,7 +251,7 @@ export function draw(
  * @returns Its left, top, width and height.
  * @throws {Error} When no marquee is drawn.
  */
-export function rectSize(prefix = 'focus-crop'): { width: number; height: number; left: number; top: number } {
+export function rectSize(prefix = 'mini-tool-crop'): { width: number; height: number; left: number; top: number } {
   const el = screen.getByTestId(`${prefix}-rect`);
   return {
     width: Math.round(parseFloat(el.style.width)),

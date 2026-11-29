@@ -28,14 +28,14 @@ import { miniToolOpenOn, type CanvasSessionState } from '@web/stores/canvas-sess
 import { rectParamOf } from '@web/spaces/canvas/crop/NodeCropLayer';
 
 /**
- * Whether a canvas surface uses a video node's live frames: a tool panel open on it or a focus crop on it.
+ * Whether a canvas surface uses a video node's live frames: a tool panel open on it.
  * @param state - The canvas session.
  * @param nodeId - The node.
  * @returns True while one does.
  * @throws {never} Never.
  */
 export function videoSurfaceDemanded(state: CanvasSessionState, nodeId: string): boolean {
-  return (state.miniTool !== null && state.panelHostId === nodeId) || state.focusCrop?.nodeId === nodeId;
+  return state.miniTool !== null && state.panelHostId === nodeId;
 }
 
 /**
@@ -149,11 +149,6 @@ export const VideoNode = React.memo(function VideoNode({
   const presented = useQuery(videoPresentationQuery({ projectId, canonicalURL: data.content ?? '', active: Boolean(projectId && nodeId && data.content) }));
   const { resolution, setResolution } = useNodeResolution(data.content, data.width, data.height, presented.data?.presentation?.display ?? null);
   const fullPoster = useZoomedPastPreview(data.coverUrl);
-  // Subscribe to the BOOLEAN, not the session object: this node re-renders
-  // only when the answer flips, not on every change to an unrelated pick.
-  const focusPicking = useCanvasSession(
-    (s) => s.pickSession?.purpose === 'focus',
-  );
   // A crop box over the node takes every press inside it, so the player's bar would only hide the frame being framed.
   const cropToolOpen = useCanvasSession((s) => rectParamOf(miniToolOpenOn(nodeId ?? null)(s)) !== undefined);
   const demanded = useCanvasSession((s) => videoSurfaceDemanded(s, nodeId ?? ''));
@@ -195,7 +190,7 @@ export const VideoNode = React.memo(function VideoNode({
               size={size}
               duration={data.duration}
               onDimensions={setResolution}
-              controlsHidden={focusPicking || cropToolOpen}
+              controlsHidden={cropToolOpen}
               restsOnCover={!demanded}
             />
             {fullscreen.layer}

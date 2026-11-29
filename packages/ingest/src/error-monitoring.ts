@@ -18,6 +18,7 @@ import {
   errorMonitoringEnvironmentName,
   errorMonitoringRelease,
   isSentryDsn,
+  reasonOf,
   requestWithoutQuery,
   type ErrorMonitoringDataCollection,
   type ErrorMonitoringEnvironment,
@@ -101,6 +102,18 @@ export interface FailureKind {
 }
 
 /**
+ * An error as the log line carries it: its stack, and for a wrapped error the
+ * reason at the bottom of its chain, which a transport that gave up after
+ * several sends keeps only as the cause.
+ * @param err - The error.
+ * @returns The text to log.
+ */
+function logged(err: unknown): string | undefined {
+  if (!(err instanceof Error)) return String(err);
+  return err.cause === undefined ? err.stack : `${err.stack}\nreason: ${reasonOf(err)}`;
+}
+
+/**
  * Write down a failure this Worker turns into an answer of its own.
  *
  * The answer says what the browser can do about it; the reason it happened
@@ -119,10 +132,7 @@ export function noteFailure(
   err?: unknown,
   kind: FailureKind = {},
 ): void {
-  console.error(
-    label,
-    err === undefined ? ctx : { ...ctx, err: err instanceof Error ? err.stack : String(err) },
-  );
+  console.error(label, err === undefined ? ctx : { ...ctx, err: logged(err) });
   if (kind.userInput === true) return;
   const hint = { tags: { label }, contexts: { ingest: ctx } };
   if (err === undefined) {

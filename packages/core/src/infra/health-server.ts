@@ -93,6 +93,13 @@ export interface HealthServerOptions {
    * @returns the Prometheus text-format payload for one scrape
    */
   onMetrics?: () => Promise<string>;
+  /**
+   * Optional report placed as-is at the top level of the `/healthz` body,
+   * such as the completion pull loop's last success and last error. It only
+   * shows: the status code follows the checks alone.
+   * @returns the fields to add to the body
+   */
+  info?: () => Record<string, unknown>;
 }
 
 /** Result of a single dependency probe. */
@@ -164,7 +171,7 @@ export function startHealthServer(opts: HealthServerOptions): {
   server: Server;
   stop: () => Promise<void>;
 } {
-  const { port, host, serviceName, checks, onEvent, onMetrics } = opts;
+  const { port, host, serviceName, checks, onEvent, onMetrics, info } = opts;
 
   const server = createServer((req, res) => {
     if (req.url === "/metrics" && onMetrics) {
@@ -198,6 +205,7 @@ export function startHealthServer(opts: HealthServerOptions): {
         res.setHeader("content-type", "application/json");
         res.end(
           JSON.stringify({
+            ...info?.(),
             status: allOk ? "ok" : "fail",
             service: serviceName,
             checks: checksMap,

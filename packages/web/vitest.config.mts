@@ -8,7 +8,7 @@ const SIZE_PERF_TESTS = ['src/features/collab-editor/__tests__/space-size-perf.t
 export default defineConfig({
   test: {
     environment: 'jsdom',
-    setupFiles: ['./vitest.setup.ts'],
+    setupFiles: ['../../scripts/vitest-file-isolation.mjs', './vitest.setup.ts'],
     globals: true,
     css: true,
     // tests/smoke/, tests/visual/ and tests/consent/ are Playwright suites
@@ -30,34 +30,29 @@ export default defineConfig({
     // Safe here because no suite stubs in `beforeAll` and expects the stub to
     // outlive a test.
     unstubGlobals: true,
-    // `pool: 'forks'` + `singleFork: true` — one process for the whole
-    // package instead of one per file. Measured on a 12-core machine: turbo
-    // runs the nine packages that have tests at once and each package's
-    // vitest then opened its own batch, which peaked at 37 processes and a
-    // load average of 26, saturating the machine. The per-file processes
-    // were also paying the same fixed cost over and over: setup 110s → 2.0s,
-    // building the jsdom environment 260s → 0.4s, collecting files 63s →
-    // 3.9s. Wall clock for this package went 56s → 30s (two runs each), so
-    // this is faster as well as cheaper.
+    // `pool: 'forks'` + `maxWorkers: 1` + `isolate: false` — one process for
+    // the whole package instead of one per file. Measured on a 12-core
+    // machine: turbo runs the nine packages that have tests at once and each
+    // package's vitest then opened its own batch, which peaked at 37
+    // processes and a load average of 26, saturating the machine. The
+    // per-file processes were also paying the same fixed cost over and over:
+    // setup 110s → 2.0s, building the jsdom environment 260s → 0.4s,
+    // collecting files 63s → 3.9s. Wall clock for this package went 56s →
+    // 30s (two runs each), so this is faster as well as cheaper.
     //
-    // `isolate` stays on and is load-bearing, but note what it still covers
-    // here: vitest builds the jsdom environment once outside the file loop
-    // and only resets mocks and the module registry between files
-    // (vitest 3's `runBaseTests`), so files share one document — see
-    // vitest.setup.ts for what that costs. Modules are still isolated, and
-    // that matters: the control run with `--no-isolate` was 59s with 104
-    // failures, both slower and wrong.
+    // vitest builds the jsdom environment once for the process, so files
+    // share one document — see vitest.setup.ts for what that costs. Modules
+    // are still isolated, and that matters: the first setup file,
+    // scripts/vitest-file-isolation.mjs, resets the module registry after
+    // every file. The control run without any reset (vitest 3's
+    // `--no-isolate`) was 59s with 104 failures, both slower and wrong.
     pool: 'forks',
-    poolOptions: {
-      forks: {
-        singleFork: true,
-        // Node's default heap is about 4 GB. The 10 MiB body timing cases
-        // alone need close to that (measured: pass at 4096, fail at 3584),
-        // and vitest reads `execArgv` for the whole forks pool, so every
-        // fork here gets the larger heap.
-        execArgv: ['--max-old-space-size=8192'],
-      },
-    },
+    maxWorkers: 1,
+    isolate: false,
+    // Node's default heap is about 4 GB. The 10 MiB body timing cases alone
+    // need close to that (measured: pass at 4096, fail at 3584). Set here at
+    // the root so both projects' forks get the larger heap.
+    execArgv: ['--max-old-space-size=8192'],
     // The 10 MiB body timing cases are a project of their own: vitest starts
     // a fresh fork for each project, so they do not run on top of what the
     // other files leave in the shared fork and its one jsdom document.

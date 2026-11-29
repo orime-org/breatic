@@ -301,14 +301,13 @@ export async function writeJson(output: string, value: unknown): Promise<void> {
  */
 async function renderFrame(recipe: Extract<MiniToolPlanRecipe, { kind: "frame" }>, request: PresentationRecipeRequest, run: Run,
   output = request.output): Promise<{ width: number; height: number }> {
-  const { target, crop } = recipe;
+  const { target } = recipe;
   const keep = target.alpha === "straight";
   const pixel = keep ? (target.pngBitDepth === 16 ? "rgba64be" : "rgba") : (target.pngBitDepth === 16 ? "rgb48be" : "rgb24");
-  const cropped = crop === undefined ? "" : `,crop=${crop.rect.width}:${crop.rect.height}:${crop.rect.x}:${crop.rect.y}:exact=1`;
   const file = local(request.inputs, recipe.inputId);
   const facts = await sourceFacts(file, run);
   await decodeGridWindow({ file, grid: recipe.grid, source: recipe.source, frames: { start: recipe.frameIndex, end: recipe.frameIndex + 1 } }, facts, request.directory, run,
-    (input, graph) => [...input, "-filter_complex", `${graph};[g]${decodedPicture(target.colorMatrix, facts.range, target.width, target.height, { format: pixel })}${cropped}[v]`,
+    (input, graph) => [...input, "-filter_complex", `${graph};[g]${decodedPicture(target.colorMatrix, facts.range, target.width, target.height, { format: pixel })}[v]`,
       "-map", "[v]", "-frames:v", "1", "-c:v", "png", "-f", "image2", output]);
   const size = pngSize(new Uint8Array(await readFile(output)));
   if (size === null) throw new Error("The frame recipe produced no complete PNG");

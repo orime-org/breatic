@@ -5,17 +5,14 @@
  * Reference-pool cap math (#1782).
  *
  * One node's reference pool = its incoming reference edges (a connection
- * IS a reference) + its focus crops (`data.focusImages`) combined. The
- * pool is capped per node by the `canvas_reference_pool_cap` knob
- * (config/limits.yaml → GET /canvas/limits) — a UI sanity cap enforced by
- * the frontend at ADD time (connect / pick click / focus confirm); the
+ * IS a reference). The pool is capped per node by the
+ * `canvas_reference_pool_cap` knob (config/limits.yaml → GET /canvas/limits)
+ * — a UI sanity cap enforced by the frontend at ADD time (connect / pick
+ * click); the
  * pool lives in Yjs, so the server never gates collaborative writes and a
  * concurrent-add overshoot is accepted (soft cap). Distinct from the
  * per-model `images.max_items` payload cap enforced at execute (#1735).
  */
-
-import { validFocusImages } from '@breatic/shared';
-import { FOCUS_REF_PREFIX } from '@web/spaces/canvas/generate/derive-references';
 
 /** The minimal edge shape the count reads (ReactFlow edge compatible). */
 interface PoolEdge {
@@ -27,17 +24,12 @@ interface PoolEdge {
 /** The minimal node shape the count reads (graph-store mirror compatible). */
 interface PoolNode {
   id: string;
-  data?: { focusImages?: unknown };
 }
 
 /**
- * Count the target node's current reference pool: incoming edges + VALID
- * focus crops. Counting only what {@link validFocusImages} accepts keeps
- * this in exact agreement with what the panel renders — counting raw
- * entries would let malformed remote data occupy invisible, UI-unremovable
- * cap slots (adversarial 2026-07-16).
+ * Count the target node's current reference pool: its incoming edges.
  * @param edges - The canvas edges (only `target` is read).
- * @param nodes - The canvas nodes (only the target's `data.focusImages` is read).
+ * @param nodes - The canvas nodes (only their ids are read).
  * @param targetId - The node whose pool to count.
  * @returns The pool entry count.
  */
@@ -50,27 +42,15 @@ export function referencePoolCount(
   // deriveReferences applies. A dangling edge (source deleted concurrently
   // with the connect) renders no row and has no ✕, so counting it would be
   // an invisible, UI-unremovable cap slot (adversarial round-2 2026-07-16).
-  // Excludes focus:-namespace squatter nodes (round-9) AND squatter edge
-  // ids (round-12) exactly like the rail does — anything the rail refuses
-  // to render must not occupy a cap slot (the round-2 invariant).
-  const ids = new Set(
-    nodes.filter((n) => !n.id.startsWith(FOCUS_REF_PREFIX)).map((n) => n.id),
-  );
-  const edgeCount = edges.filter(
-    (e) =>
-      e.target === targetId &&
-      !e.id.startsWith(FOCUS_REF_PREFIX) &&
-      ids.has(e.source),
-  ).length;
-  const focusImages = nodes.find((n) => n.id === targetId)?.data?.focusImages;
-  return edgeCount + validFocusImages(focusImages).length;
+  const ids = new Set(nodes.map((n) => n.id));
+  return edges.filter((e) => e.target === targetId && ids.has(e.source)).length;
 }
 
 /**
  * Whether the target node's reference pool is at (or past) the cap — the
- * gate check run before adding an entry (a new edge or a focus crop).
+ * gate check run before adding a new edge.
  * @param edges - The canvas edges (only `target` is read).
- * @param nodes - The canvas nodes (only the target's `data.focusImages` is read).
+ * @param nodes - The canvas nodes (only their ids are read).
  * @param targetId - The node whose pool to check.
  * @param cap - The pool cap (from `getCachedReferencePoolCap`).
  * @returns True when the pool already holds `cap` or more entries.

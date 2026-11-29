@@ -8,11 +8,8 @@ export default defineConfig({
     // measurements in packages/web/vitest.config.mts, where the effect was
     // largest.
     pool: "forks",
-    poolOptions: {
-      forks: {
-        singleFork: true,
-      },
-    },
-    setupFiles: ["./vitest.setup.ts"],
+    maxWorkers: 1,
+    isolate: false,
+    setupFiles: ["../scripts/vitest-file-isolation.mjs", "./vitest.setup.ts"],
   },
 });

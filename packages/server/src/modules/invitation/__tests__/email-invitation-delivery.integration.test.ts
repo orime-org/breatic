@@ -12,10 +12,9 @@ vi.mock("@breatic/domain", async (importOriginal) => ({
 }));
 
 import { db, initCore, loadLocales, NotFoundError } from "@breatic/core";
-import { enqueueMail } from "@breatic/domain";
+import { enqueueMail, projectRepo } from "@breatic/domain";
 import { t } from "@breatic/shared";
 import * as usersRepo from "@server/modules/auth/user.repo.js";
-import * as projectRepo from "@server/modules/project/project.repo.js";
 import { claimEmailInvitations } from "@server/modules/invitation/claim-email-invitations.js";
 import {
   answerInvitation,

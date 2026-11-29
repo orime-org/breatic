@@ -193,6 +193,17 @@ describe("looking up a model call whose cost was not in hand", () => {
     );
   });
 
+  // provider answers a failed billing query missing at once: the transport already sent it three times.
+  it("records a cost provider answers missing on a non-last attempt, without asking again", async () => {
+    costLookup.mockResolvedValue({ state: "missing", reason: "billing_query_failed" });
+
+    await runUsageLookup(jobAt(0), recorderIntoRows);
+
+    expect(costLookup).toHaveBeenCalledWith(LOOKUP, { lastAttempt: false });
+    expect(rows).toEqual([expect.objectContaining({ costSource: "missing", costUsd: 0 })]);
+    expect(chargeOnce).not.toHaveBeenCalled();
+  });
+
   it("records a job that names no lookup provider can make as missing, at once", async () => {
     fromGeneration.mockReturnValueOnce(undefined as never);
     const { lookup: _lookup, upstream: _upstream, ...rest } = DATA;

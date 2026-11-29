@@ -25,6 +25,7 @@ import {
   getPromptFragment,
   isNodeLocked,
   readCanvasGraph,
+  removeEdge,
   setNodeMode,
   setNodeModel,
   setNodeParams,
@@ -81,7 +82,6 @@ import {
 import { allGenerationModels, modelsForModality } from '@web/spaces/canvas/generate/modality-buckets';
 import { PromptEditor, useEndFullscreenEditor } from '@web/spaces/canvas/generate/PromptEditor';
 import { promptFullscreenTitle } from '@web/spaces/canvas/generate/prompt-fullscreen-title';
-import { removeReferenceRow } from '@web/spaces/canvas/generate/remove-reference-row';
 import { clearSlot } from '@web/spaces/canvas/generate/slot-write';
 import { useContentStable } from '@web/lib/use-content-stable';
 import { useGenerateSubmitState } from '@web/spaces/canvas/generate/use-generate-submit-state';
@@ -447,9 +447,9 @@ function AudioGeneratePanelBody({
 
   const onRemoveReference = React.useCallback(
     (item: ReferenceRailItem) => {
-      removeReferenceRow({ item, projectId, spaceId, nodeId });
+      removeEdge(projectId, spaceId, item.refId);
     },
-    [projectId, spaceId, nodeId],
+    [projectId, spaceId],
   );
   // Which of the two boxes is open while both are there (#1201): the style box
   // each time the panel shows another pair of boxes, that is, whenever the

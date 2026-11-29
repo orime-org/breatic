@@ -9,6 +9,7 @@ import {
   getPromptFragment,
   isNodeLocked,
   readCanvasGraph,
+  removeEdge,
   setNodeMode,
   setNodeModel,
   setNodeParams,
@@ -24,8 +25,6 @@ import { useStyleSlot } from '@web/spaces/canvas/generate/use-style-slot';
 import { useTextBodies } from '@web/data/yjs/use-text-body';
 import { useTranslation } from '@web/i18n/use-translation';
 import { GeneratePanel } from '@web/spaces/canvas/generate/GeneratePanel';
-import { pickEndToastKey } from '@web/spaces/canvas/generate/pick-end-notice';
-import { removeReferenceRow } from '@web/spaces/canvas/generate/remove-reference-row';
 import {
   evaluateExecute,
   extractPromptText,
@@ -40,7 +39,6 @@ import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
 import type { ImageGenMode } from '@web/spaces/canvas/generate/image-mode-selection';
 import { allGenerationModels, modelsForModality } from '@web/spaces/canvas/generate/modality-buckets';
 import {
-  imageModeTakesReferences,
   IMAGE_MODE_OPTIONS,
   resolveMode,
 } from '@web/spaces/canvas/generate/image-mode-selection';
@@ -65,7 +63,6 @@ import {
 import { ownControlValues } from '@web/spaces/canvas/generate/model-controls';
 import {
   deriveReferences,
-  focusToRailItem,
   type ReferenceRailItem,
 } from '@web/spaces/canvas/generate/derive-references';
 import {
@@ -78,7 +75,6 @@ import { mentionedReferenceUrls, poolCounts, poolKindOf, poolParams } from '@web
 import { useReferenceKinds } from '@web/spaces/canvas/generate/use-reference-kinds';
 import { useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
-import { useUploadingFocus } from '@web/spaces/canvas/focus/focus-uploading';
 import { useContentStable } from '@web/lib/use-content-stable';
 import { useGenerateSubmitState } from '@web/spaces/canvas/generate/use-generate-submit-state';
 import {
@@ -231,7 +227,7 @@ function GeneratePanelBody({
   // "The ones it can reference" is literal, BY CONSTRUCTION: the ids are read
   // off `deriveReferences` itself — the only consumer of the map this feeds —
   // so the two sets cannot drift (a first cut re-derived the set by hand and
-  // promptly missed that function's focus-namespace guards, round-5).
+  // promptly missed that function's guards, round-5).
   // Following every text node on the board instead would attach observers to
   // all of them and rebuild this view model on every keystroke anyone types
   // anywhere — the exact whole-board cost freshVm below refuses to pay.
@@ -270,8 +266,8 @@ function GeneratePanelBody({
   // The images the prompt `@`-mentions, as the submit sends them: the estimate prices them, and the camera-angle sphere
   // puts the first on its card.
   const mentionedUrls = React.useMemo(
-    () => mentionedReferenceUrls({ references: vm.references, focusImages: vm.focusImages, atMentioned: new Set(atMentioned), nodes }),
-    [vm.references, vm.focusImages, atMentioned, nodes],
+    () => mentionedReferenceUrls({ references: vm.references, atMentioned: new Set(atMentioned), nodes }),
+    [vm.references, atMentioned, nodes],
   );
   const estimateInput = imageEstimateInput({ ...vm, referenceUrls: mentionedUrls }, vm.promptRequired ? extractPromptText(promptText) : '');
   const { creditText, creditDetail, creditAlso, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
@@ -325,13 +321,8 @@ function GeneratePanelBody({
     [ownKey, aspectRatio, resolution, camera, lens, focalLength, aperture, enableCamera],
   );
   // References change identity on every derive; key the memo on their CONTENT
-  // (small array — a stringify key is cheap and exact). The pool the rail /
-  // mention plumbing consumes is node references + focus crops mapped into
-  // the same row shape (#1782) — one list, one code path downstream.
-  const stableReferences = useContentStable([
-    ...vm.references,
-    ...vm.focusImages.map(focusToRailItem),
-  ]);
+  // (small array — a stringify key is cheap and exact).
+  const stableReferences = useContentStable(vm.references);
   const freshVm = React.useCallback(
     (atMentionedSourceIds?: ReadonlySet<string>): GeneratePanelViewModel => {
       const graph = readCanvasGraph(projectId, spaceId);
@@ -458,21 +449,14 @@ function GeneratePanelBody({
     [projectId, spaceId, nodeId, freshVm, freshContent],
   );
 
-  // The Reference / Focus buttons are TOGGLES (G, user 2026-07-12): start the
-  // pick when this node isn't already in that pick, else exit it. Both flags are
+  // The Reference button is a TOGGLE (G, user 2026-07-12): start the
+  // pick when this node isn't already in that pick, else exit it. The flag is
   // read reactively so the button highlights while active and un-highlights when
   // a collaborator / mode-switch / Exit ends the pick — not just on local click.
-  // A pick is a single session, so starting one purpose replaces the other.
   const endPick = useCanvasSession((s) => s.endPick);
   const referencePicking = useCanvasSession(
     (s) => s.pickSession?.nodeId === nodeId && s.pickSession?.purpose === 'reference',
   );
-  const focusPicking = useCanvasSession(
-    (s) => s.pickSession?.nodeId === nodeId && s.pickSession?.purpose === 'focus',
-  );
-  // Focus crops uploading on THIS node → rail placeholders (#1782, #1580): this page's own until sent, then the node's.
-  const pendingFocusAll = useCanvasSession((s) => s.pendingFocusUploads);
-  const pendingFocus = useUploadingFocus(pendingFocusAll, nodeId, nodes.find((n) => n.id === nodeId)?.data);
   const sessionStore = useCanvasSessionStore();
   const onAddReference = React.useCallback(() => {
     const session = sessionStore.getState().pickSession;
@@ -490,55 +474,11 @@ function GeneratePanelBody({
     vm.styleImages.length,
   );
   useEndPickWhenSlotGone(nodeId, vm.slots, getLastWriteWasLocal);
-  const startFocusPick = useCanvasSession((s) => s.startFocusPick);
-  const onFocus = React.useCallback(() => {
-    const session = sessionStore.getState().pickSession;
-    if (session?.nodeId === nodeId && session.purpose === 'focus') {
-      endPick();
-    } else {
-      startFocusPick(nodeId);
-    }
-  }, [sessionStore, startFocusPick, endPick, nodeId]);
-
-  // End a running FOCUS pick the moment the mode becomes t2i (adversarial
-  // round-2, narrowed #1788 batch-3 #1): a focus crop IS an image source, so the
-  // Focus button stays DISABLED in t2i — a focus pick left running after a t2i
-  // switch is a zombie session whose banner lingers with a disabled trigger
-  // (which strands keyboard focus). A REFERENCE pick is NOT ended here anymore:
-  // t2i no longer disables references, it text-scopes them (image sources dim,
-  // text stays pickable), so a reference pick started in i2i stays valid after a
-  // t2i flip — killing it would strand the user mid-pick. The mode can flip
-  // locally or via a collaborator writing setNodeMode, so react to vm.mode,
-  // not just the toggle.
-  //
-  // Only to a change of it: effects run again when a hidden Space is shown
-  // (inner#1235), and a mode that did not change ends nothing.
-  const modeSeen = React.useRef(vm.mode);
-  React.useEffect(() => {
-    if (modeSeen.current === vm.mode) return;
-    modeSeen.current = vm.mode;
-    const session = sessionStore.getState().pickSession;
-    if (
-      !imageModeTakesReferences(vm.mode) &&
-      session?.nodeId === nodeId &&
-      session.purpose === 'focus'
-    ) {
-      endPick();
-      // Say so: the canvas stops dimming candidates and the banner goes, and
-      // the write behind it may well have been a collaborator's.
-      toast.warning(
-        t(
-          pickEndToastKey(getLastWriteWasLocal()),
-        ),
-      );
-    }
-  }, [sessionStore, vm.mode, nodeId, endPick, t, getLastWriteWasLocal]);
-
   const onRemoveReference = React.useCallback(
     (item: ReferenceRailItem) => {
-      removeReferenceRow({ item, projectId, spaceId, nodeId });
+      removeEdge(projectId, spaceId, item.refId);
     },
-    [projectId, spaceId, nodeId],
+    [projectId, spaceId],
   );
 
   const onExecute = React.useCallback((): void => {
@@ -751,7 +691,7 @@ function GeneratePanelBody({
     ],
   );
 
-  // The first image the model is sent: the picks in rail order, crops after node rows.
+  // The first image the model is sent: the first `@`-mentioned picture, in rail order.
   const subjectImageUrl = mentionedUrls.image[0];
 
   return (
@@ -781,14 +721,11 @@ function GeneratePanelBody({
       referencePicking={referencePicking}
       onRemoveReference={onRemoveReference}
       onInsertReference={handleInsertReference}
-      onFocus={onFocus}
-      focusPicking={focusPicking}
       styleCap={vm.styleCap}
       styleImages={stableStyleImages}
       onStylePick={onStylePick}
       stylePicking={stylePicking}
       onRemoveStyle={onRemoveStyle}
-      pendingFocus={pendingFocus}
       onExecute={onExecute}
     />
   );

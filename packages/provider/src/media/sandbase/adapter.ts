@@ -26,6 +26,7 @@ import {
   minimaxVoiceGone,
   outputField,
   resellerVoiceClone,
+  billingMissing,
   unbilled,
   type AskContext,
   type Asked,
@@ -47,7 +48,7 @@ const runSchema = z.looseObject({
 
 /**
  * A task cost answer, as far as it is read: `cost` is a decimal string or a finite number; anything else (null, "",
- * false, a list, "n/a") fails the read and leaves the cost pending.
+ * false, a list, "n/a") fails the read and makes the cost missing at once.
  */
 const costSchema = z.looseObject({
   settled: z.boolean(),
@@ -161,7 +162,8 @@ async function ask(reach: Reach, predictionId: string, bounds: RequestBounds, co
  * @param reach - The upstream.
  * @param predictionId - The run id.
  * @param bounds - The deadline and signal.
- * @param lastAttempt - Whether no later lookup follows: an unsettled cost is then missing, not pending.
+ * @param lastAttempt - Whether no later lookup follows: an unsettled or unknown run is then missing, not pending. A
+ *   failed query or an answer it cannot read is missing on every attempt: the transport already sent it three times.
  * @returns The cost and anything to log.
  */
 async function billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: Cost; warnings: MediaWarning[] }> {
@@ -175,11 +177,10 @@ async function billed(reach: Reach, predictionId: string, bounds: RequestBounds,
     const detail = { upstream: reach.name, predictionId, error: String(error) };
     // The cost endpoint does not know a run until it is billed.
     if (error instanceof HttpStatus && error.status === 404) return { cost: unbilled(reach, predictionId, lastAttempt, "billing_query_empty"), warnings: [{ code: "billing_query_empty", detail }] };
-    const code = billingFailure(error);
-    return { cost: unbilled(reach, predictionId, lastAttempt, code), warnings: [{ code, detail }] };
+    return billingMissing(billingFailure(error), detail);
   }
   const read = costSchema.safeParse(body);
-  if (!read.success) return { cost: unbilled(reach, predictionId, lastAttempt, "billing_query_empty"), warnings: [{ code: "billing_query_empty", detail: { upstream: reach.name, predictionId } }] };
+  if (!read.success) return billingMissing("billing_query_unreadable", { upstream: reach.name, predictionId });
   if (!read.data.settled) return { cost: unbilled(reach, predictionId, lastAttempt, "billing_unsettled"), warnings: [] };
   return { cost: { state: "known", usd: read.data.cost, source: "billing" }, warnings: [] };
 }

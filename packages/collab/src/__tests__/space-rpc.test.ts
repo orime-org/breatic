@@ -12,7 +12,7 @@
  * a real Y.Doc.
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import * as Y from "yjs";
 import type { Hocuspocus } from "@hocuspocus/server";
 
@@ -113,8 +113,8 @@ const SID = "22222222-2222-4222-9222-222222222222";
 
 interface FakeDoc {
   doc: Y.Doc;
-  disconnect: ReturnType<typeof vi.fn>;
-  broadcastStateless: ReturnType<typeof vi.fn>;
+  disconnect: Mock;
+  broadcastStateless: Mock;
 }
 
 let fakeMetaDoc: FakeDoc;

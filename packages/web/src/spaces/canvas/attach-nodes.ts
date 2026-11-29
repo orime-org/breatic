@@ -7,6 +7,7 @@ import {
   dialogueSpeakers,
   dialogueText,
   isGenerationNodeType,
+  RETIRED_NODE_FIELDS,
   type ModelCatalog,
   storedParagraphWords,
   templateStyleEdited,
@@ -256,12 +257,14 @@ export function snapshotOfPick(
     const stored = readers.dataOf(node.id);
     // The stored data wins over the view, so a node saved on a retired model is
     // read under its replacement here too, as the view reads it (#1521).
-    const data = withCurrentModelNames({
+    const data: Record<string, unknown> = withCurrentModelNames({
       ...(node.data as unknown as Record<string, unknown>),
       ...(stored ? (plain(stored) as Record<string, unknown>) : {}),
       ...(stored?.has('prompts') === true ? { prompts: promptsOf(node, stored, readers.catalog) } : {}),
       ...templateStylesEntry(stored),
     });
+    // A retired feature's fields stay in old documents but are never sent to a model.
+    for (const key of RETIRED_NODE_FIELDS) delete data[key];
     const current = isGenerationNodeType(node.type)
       ? currentGeneration(
         node.type,

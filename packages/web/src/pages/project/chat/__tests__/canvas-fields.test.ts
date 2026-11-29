@@ -75,7 +75,6 @@ const EVERY_FIELD: CanvasNodeFields['data'] = {
   musicVocal: { url: URL },
   soundVideo: { url: URL },
   moodImageUrl: URL,
-  focusImages: [{ id: 'f1', url: URL, name: 'face', width: 1, height: 1 }],
   editedAt: 2,
   replies: [{ id: 'r1', content: 'agreed', createdBy: 'u2', createdAt: 3, editedAt: 4 }],
   backgroundColor: 'red',
