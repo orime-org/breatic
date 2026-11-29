@@ -65,6 +65,13 @@ export const storageConfigSchema = z
     })
     .prefault({}),
 
+  download: z
+    .object({
+      /** The most bytes one zip of a batch download holds; a larger selection is saved as several zips (inner#2226). */
+      archive_part_bytes: z.number().int().positive().default(2147483648),
+    })
+    .prefault({}),
+
   ingest: z
     .object({
       /**

@@ -4,7 +4,8 @@
 /**
  * The selection toolbar's batch download (inner#2226): which selected nodes
  * become files, what each is called, and handing them to the browser — one
- * file as itself, several as one zip built in the browser.
+ * file as itself, several as zips built in the browser, split at the
+ * configured size as Google Drive splits a multi-file download.
  *
  * A node offers what it is showing, as its own Download does
  * (`node-download.ts`); text nodes go in as their words, one `.txt` each.
@@ -16,6 +17,7 @@ import { downloadZip } from 'client-zip';
 import { corsUrl } from '@web/lib/cors-url';
 import { downloadAsset, saveBlob } from '@web/lib/download';
 import { toast } from '@web/lib/toast';
+import { assetsApi } from '@web/data/api/assets';
 import { readingOrder } from '@web/spaces/canvas/lib/reading-order';
 import type { ClipboardNode } from '@web/spaces/canvas/node-clipboard';
 import { downloadableAsset } from '@web/spaces/canvas/node-download';
@@ -143,53 +145,71 @@ export function planDownload(nodes: readonly ClipboardNode[]): DownloadEntry[] {
   return entries;
 }
 
-/** A file read for the archive. */
-interface ReadFile {
-  name: string;
-  input: Response | string;
+/**
+ * Whether the next file starts a new zip: it would take the zip being built
+ * past the limit, and that zip already holds something. A file larger than
+ * the limit so goes into a zip of its own.
+ * @param partBytes - What the zip being built holds, in bytes.
+ * @param partFiles - How many files it holds.
+ * @param nextBytes - The next file's size.
+ * @param limit - The most bytes one zip holds (`download.archive_part_bytes`).
+ * @returns True to close the zip before the next file.
+ */
+export function startsNewPart(partBytes: number, partFiles: number, nextBytes: number, limit: number): boolean {
+  return partFiles > 0 && partBytes + nextBytes > limit;
 }
 
 /**
- * Read each file in turn, numbering repeated names, and count those that
- * could not be read.
- * @param entries - The files.
- * @param failed - Counts the files left out.
- * @param failed.count - How many so far.
- * @yields Each file read.
+ * The file name of one zip of a download split in parts, as Google Drive
+ * names them: the first as the archive, then `-2`, `-3`.
+ * @param archiveName - The archive's name, ending in `.zip`.
+ * @param index - The part, from 1.
+ * @returns The part's file name.
  */
-async function* readFiles(entries: readonly DownloadEntry[], failed: { count: number }): AsyncGenerator<ReadFile> {
-  const taken = new Set<string>();
-  for (const entry of entries) {
-    if (entry.source.kind === 'text') {
-      yield { name: uniqueName(taken, entry.base, entry.extension), input: entry.source.text };
-      continue;
-    }
-    let response: Response;
-    try {
-      // The canvas shows media without crossOrigin; `corsUrl` keeps that
-      // cached response from answering this one.
-      response = await httpRequest(corsUrl(entry.source.url), { method: 'GET' }, { replaySafe: true });
-    } catch {
-      failed.count += 1;
-      continue;
-    }
+export function archivePartName(archiveName: string, index: number): string {
+  return index === 1 ? archiveName : `${archiveName.replace(/\.zip$/, '')}-${index}.zip`;
+}
+
+/** A file read whole, ready for a zip. */
+interface ReadFile {
+  name: string;
+  input: Blob;
+}
+
+/**
+ * Read one file whole. Read before it goes into a zip, so a file that breaks
+ * off partway is left out on its own and the zip around it stays whole.
+ * @param entry - The file.
+ * @param taken - The names already used in this download; this one is added.
+ * @returns The file, or null when it could not be read.
+ */
+async function readFile(entry: DownloadEntry, taken: Set<string>): Promise<ReadFile | null> {
+  if (entry.source.kind === 'text') {
+    return { name: uniqueName(taken, entry.base, entry.extension), input: new Blob([entry.source.text], { type: 'text/plain;charset=utf-8' }) };
+  }
+  try {
+    // The canvas shows media without crossOrigin; `corsUrl` keeps that
+    // cached response from answering this one.
+    const response = await httpRequest(corsUrl(entry.source.url), { method: 'GET' }, { replaySafe: true });
     if (!response.ok) {
       await response.body?.cancel();
-      failed.count += 1;
-      continue;
+      return null;
     }
+    const input = await response.blob();
     const extension = entry.extension !== '' ? entry.extension : extensionForType(response.headers.get('content-type'));
-    yield { name: uniqueName(taken, entry.base, extension), input: response };
+    return { name: uniqueName(taken, entry.base, extension), input };
+  } catch {
+    return null;
   }
 }
 
 /**
  * Hand a selection's files to the browser: nothing to hand over is told, one
- * file goes as itself, several go as one zip. Every way it can end is told
- * here, so the caller only waits.
+ * file goes as itself, several go as zips of at most the configured size.
+ * Every way it can end is told here, so the caller only waits.
  * @param entries - The files, from {@link planDownload}.
  * @param archiveName - The zip's file name, from {@link zipName}.
- * @returns When the browser has the file, or the failure has been told.
+ * @returns When the browser has every zip, or the failure has been told.
  */
 export async function downloadEntries(entries: readonly DownloadEntry[], archiveName: string): Promise<void> {
   if (entries.length === 0) {
@@ -202,18 +222,39 @@ export async function downloadEntries(entries: readonly DownloadEntry[], archive
     else saveBlob(new Blob([only.source.text], { type: 'text/plain;charset=utf-8' }), uniqueName(new Set(), only.base, only.extension));
     return;
   }
-  const failed = { count: 0 };
-  let blob: Blob;
+  // An older server sends no limit: everything then goes into one zip.
+  const limit = (await assetsApi.fetchUploadConfig().catch(() => null))?.archivePartBytes ?? Infinity;
+  const taken = new Set<string>();
+  let part: ReadFile[] = [];
+  let partBytes = 0;
+  let saved = 0;
+  let failed = 0;
+  /**
+   * Zip the files read so far and hand the zip to the browser.
+   */
+  const savePart = async (): Promise<void> => {
+    const zip = await downloadZip(part).blob();
+    saved += 1;
+    saveBlob(zip, archivePartName(archiveName, saved));
+    part = [];
+    partBytes = 0;
+  };
   try {
-    blob = await downloadZip(readFiles(entries, failed)).blob();
+    for (const entry of entries) {
+      const file = await readFile(entry, taken);
+      if (file === null) {
+        failed += 1;
+        continue;
+      }
+      if (startsNewPart(partBytes, part.length, file.input.size, limit)) await savePart();
+      part.push(file);
+      partBytes += file.input.size;
+    }
+    if (part.length > 0) await savePart();
   } catch {
     toast.error(t('canvas.download.failed'));
     return;
   }
-  if (failed.count === entries.length) {
-    toast.error(t('canvas.download.failed'));
-    return;
-  }
-  saveBlob(blob, archiveName);
-  if (failed.count > 0) toast.warning(t('canvas.download.partial', { count: failed.count }));
+  if (saved === 0) toast.error(t('canvas.download.failed'));
+  else if (failed > 0) toast.warning(t('canvas.download.partial', { count: failed }));
 }

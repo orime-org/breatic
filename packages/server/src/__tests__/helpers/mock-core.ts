@@ -543,6 +543,7 @@ export const coreMock = async (importOriginal: () => Promise<Record<string, unkn
     // (#1580 L-02).
     getStorageConfig: () => ({
       upload: { max_upload_bytes: 1024, client_max_attempts: 2, client_retry_base_delay_ms: 250, upload_idle_timeout_seconds: 45, upload_status_poll_seconds: 7 },
+      download: { archive_part_bytes: 4096 },
     }),
     // Logger
     logger: { ...mocks.logger, child: () => mocks.logger },

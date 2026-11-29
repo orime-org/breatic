@@ -89,7 +89,8 @@ const uploadFinishQueue = createQueue(UPLOAD_FINISH_QUEUE);
 
 /**
  * `GET /assets/upload-config` — browser upload knobs from
- * `config/storage.yaml` (`upload:` section). The frontend fetches this
+ * `config/storage.yaml` (`upload:` section), plus the batch download's zip
+ * size (`download:` section). The frontend fetches this
  * once per session and caches it: the upload size cap (pre-checked on file
  * selection; authoritatively enforced by /upload-ticket), the retry attempts
  * and backoff base for the **ticket request**, and the floor and rate that
@@ -105,7 +106,7 @@ const uploadFinishQueue = createQueue(UPLOAD_FINISH_QUEUE);
  * public base.
  */
 assets.get("/upload-config", requireAuth, async (c) => {
-  const { upload } = getStorageConfig();
+  const { upload, download } = getStorageConfig();
   const store = await getStorageAdapter();
   return c.json({
     data: {
@@ -117,6 +118,8 @@ assets.get("/upload-config", requireAuth, async (c) => {
       // The largest body a route reads (inner#1006); past it the browser
       // moves the body through a transfer upload, on the routes that take one.
       maxRequestBodyBytes: getRequestBodyMaxBytes(),
+      // The most bytes one zip of a batch download holds (inner#2226).
+      archivePartBytes: download.archive_part_bytes,
     },
   });
 });

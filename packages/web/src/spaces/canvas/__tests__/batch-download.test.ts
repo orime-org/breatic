@@ -9,9 +9,11 @@
 import { describe, it, expect } from 'vitest';
 
 import {
+  archivePartName,
   extensionForType,
   planDownload,
   safeFileName,
+  startsNewPart,
   uniqueName,
   zipName,
 } from '@web/spaces/canvas/batch-download';
@@ -125,5 +127,28 @@ describe('file names', () => {
   it('names the zip after the Group or the Space', () => {
     expect(zipName('Scene: one', 'Canvas')).toBe('Scene one.zip');
     expect(zipName('', 'Canvas')).toBe('Canvas.zip');
+  });
+});
+
+describe('archive parts — one zip up to the limit, the next after it, as Google Drive splits a download', () => {
+  it('starts a new part when the next file would take a part past the limit', () => {
+    expect(startsNewPart(400, 1, 300, 1000)).toBe(false);
+    expect(startsNewPart(700, 2, 500, 1000)).toBe(true);
+  });
+
+  it('gives a file larger than the limit a part of its own', () => {
+    expect(startsNewPart(0, 0, 5000, 1000)).toBe(false);
+    expect(startsNewPart(100, 1, 5000, 1000)).toBe(true);
+    expect(startsNewPart(5000, 1, 100, 1000)).toBe(true);
+  });
+
+  it('keeps everything in one part when there is no limit', () => {
+    expect(startsNewPart(1e12, 9, 1e12, Infinity)).toBe(false);
+  });
+
+  it('names the first part as the archive and the rest -2, -3', () => {
+    expect(archivePartName('Scene.zip', 1)).toBe('Scene.zip');
+    expect(archivePartName('Scene.zip', 2)).toBe('Scene-2.zip');
+    expect(archivePartName('Scene.zip', 3)).toBe('Scene-3.zip');
   });
 });
