@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 
 import { db, initCore } from "@breatic/core";
-import { duplicateProject, getProjectById } from "@server/modules/project/project.repo.js";
+import { projectRepo } from "@breatic/domain";
 
 let sql: ReturnType<typeof postgres>;
 
@@ -38,10 +38,10 @@ describe("duplicateProject initial Space type", () => {
         VALUES (${studio!.id}, ${userId}, 'Unopened', ${`source-${suffix}`}, ${kind}) RETURNING id
       `;
       // No collab connection or content/meta seed is created for this source.
-      const source = await getProjectById(sourceRow!.id);
+      const source = await projectRepo.getProjectById(sourceRow!.id);
       if (!source) throw new Error("Source Project fixture was not persisted");
 
-      const copy = await db.transaction(async (tx) => duplicateProject(tx, userId, source, "Copy"));
+      const copy = await db.transaction(async (tx) => projectRepo.duplicateProject(tx, userId, source, "Copy"));
 
       const [stored] = await sql<{ initial_space_type: string }[]>`
         SELECT initial_space_type FROM projects WHERE id = ${copy.id}

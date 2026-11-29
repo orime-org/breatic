@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { env } from "@breatic/core";
+import { env, logger } from "@breatic/core";
 import { containerCostUsd, miniToolConsumptionRecordSchema, type MiniToolConsumptionRecord } from "@breatic/domain";
 import { miniToolPlanJobRequestSchema, readMiniToolPlanJob, type MiniToolPlanJobRequest, type UntilDeadline } from "@breatic/shared";
 import { planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
+import { resumeAtFor } from "@worker/handlers/final-check.js";
 
 /** Original consumption and the immutable request needed to authenticate a container report. */
 export interface MiniToolConsumptionLookupInput {
@@ -12,16 +13,29 @@ export interface MiniToolConsumptionLookupInput {
   plan: MiniToolPlanJobRequest;
 }
 
-/** An unresolved container expense is distinct from a positively confirmed zero. */
+/** An attempt still running inside its reporting window, read again at `resumeAt` unless its completion message comes first; or a known cost. */
 export type MiniToolConsumptionLookup =
-  | { state: "pending"; reason: string }
+  | { state: "pending"; reason: string; resumeAt: number }
   | { state: "known"; costUsd: number; costSource: "computed"; raw: MiniToolConsumptionRecord["raw"] };
+
+/**
+ * Record an attempt the user is not charged for because its usage cannot be billed, and log why.
+ * @param plan - The attempt's request.
+ * @param reason - Why its usage cannot be billed.
+ * @returns A known zero naming the reason.
+ * @throws {never} Never.
+ */
+function zeroed(plan: MiniToolPlanJobRequest, reason: "report_window_closed" | "amount_invalid"): MiniToolConsumptionLookup {
+  logger.error({ ctx: { jobId: plan.jobId, containerClass: plan.containerClass, reason } }, "mini_tool_consumption_unbilled");
+  return { state: "known", costUsd: 0, costSource: "computed", raw: { reason } };
+}
 
 /**
  * Read one original upstream identity without submitting or changing computation.
  * @param input - The durable consumption and any original planned request.
  * @param bound - This read's lifetime, independent of the completed computation deadline.
- * @returns Confirmed actual expense or an explicitly unresolved result.
+ * @returns The actual expense, zero for an attempt that never ran, ran past its reporting window or reported an invalid
+ * amount, or pending while it runs inside the window.
  * @throws {Error} When configuration, identity, transport or report validation fails.
  */
 export async function lookupMiniToolConsumption(input: MiniToolConsumptionLookupInput, bound: UntilDeadline): Promise<MiniToolConsumptionLookup> {
@@ -37,13 +51,19 @@ export async function lookupMiniToolConsumption(input: MiniToolConsumptionLookup
   const report = await readMiniToolPlanJob(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, plan, bound);
   // Ingest turns a submit after the job's deadline into a failed record, so a job it does not hold once the reporting window
   // (advanceMiniToolPlanJob's) has closed was never submitted: an attempt that never ran costs the user nothing.
-  if (report === null && Date.now() >= planReportingEnd(plan.deadlineAt)) return { state: "known", costUsd: 0, costSource: "computed", raw: null };
-  if (report === null || report.state === "starting" || report.state === "running") return { state: "pending", reason: "container-report-pending" };
+  const now = Date.now();
+  const reportingEnd = planReportingEnd(plan.deadlineAt);
+  if (report === null && now >= reportingEnd) return { state: "known", costUsd: 0, costSource: "computed", raw: null };
+  if (report === null || report.state === "starting" || report.state === "running") {
+    // An attempt still running when its window closed reports no usage we can bill; the settlement logs it.
+    if (now >= reportingEnd) return zeroed(plan, "report_window_closed");
+    return { state: "pending", reason: "container-report-pending", resumeAt: resumeAtFor(reportingEnd, now) };
+  }
   // An ended attempt with no usage had a container that never started or vanished without measuring itself: the
   // failure is ours, so it costs the user nothing. Missing CPU time alone is priced from the provisioned vCPU.
   if (report.usage === null) return { state: "known", costUsd: 0, costSource: "computed", raw: report };
   const policy = consumption.containerPricing;
   const costUsd = containerCostUsd(report.usage, policy.size, policy.prices);
-  if (!Number.isFinite(costUsd) || costUsd < 0) return { state: "pending", reason: "container-amount-invalid" };
+  if (!Number.isFinite(costUsd) || costUsd < 0) return zeroed(plan, "amount_invalid");
   return { state: "known", costUsd, costSource: "computed", raw: report };
 }

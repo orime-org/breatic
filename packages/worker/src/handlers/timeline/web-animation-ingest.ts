@@ -3,46 +3,32 @@
 
 /**
  * The ingest Worker's web-animation job routes, as the worker calls them (inner#1711 design §3.7, §6; #1490 design
- * §6.1): the creation container's jobs and an export's render jobs, each read with its own report schema.
+ * §6.1; inner#2072 design 4.8).
  *
- * Each call answers a report or says why there is none: no such job (404), the container could not start (503, the
- * next pickup submits again), or web-animation execution is not configured on this Worker (501, a terminal answer). The
- * Worker holds no model key: each submit carries the keys sealed (inner#1953).
+ * A create or a modification runs on the creation container, an export on the render container; each class's submit and
+ * read below answers a report or why there is none: no such job (404) or web-animation execution is not configured on
+ * this Worker (501, a terminal answer). Every other answer throws, a 503 to a submit included (the container could not
+ * start), and the run settles as failed on it; the one cancel the server or the run sends goes through
+ * `cancelWebAnimationJob` in `@breatic/domain`. The Worker holds no model key: each submit carries the keys sealed
+ * (inner#1953).
  */
 
 import { env } from "@breatic/core";
-import { httpRequest, untilDeadlineIfAhead } from "@breatic/shared";
+import { sendWebAnimationJobCall } from "@breatic/domain";
 import {
   WEB_ANIMATION_CONTAINER_CLASS,
   WEB_ANIMATION_RENDER_CONTAINER_CLASS,
+  WebAnimationJobError,
   webAnimationJobReportSchema,
   webAnimationRenderJobReportSchema,
-  type WebAnimationJobCancel,
   type WebAnimationJobReport,
   type WebAnimationJobRequest,
   type WebAnimationRenderJobReport,
   type WebAnimationRenderJobRequest,
-} from "@breatic/shared/space-content";
+} from "@breatic/shared/web-animation-job";
 
 /** What the Worker answered, with the report of the job's own kind. */
-export type IngestAnswer<R = WebAnimationJobReport> =
-  | { kind: "report"; report: R }
-  | { kind: "missing" }
-  | { kind: "unavailable" }
-  | { kind: "disabled" };
-
-/** An answer the worker cannot act on. */
-export class IngestJobError extends Error {
-  /**
-   * Name the refusal.
-   * @param status - The Worker's status.
-   * @param route - Which call it answered.
-   */
-  constructor(readonly status: number, route: string) {
-    super(`The ingest Worker answered ${route} with ${status}`);
-    this.name = "IngestJobError";
-  }
-}
+export type IngestAnswer<R> = { kind: "report"; report: R } | { kind: "missing" } | { kind: "disabled" };
 
 /** Reads a job's report. */
 interface ReportReader<R> { safeParse(value: unknown): { success: true; data: R } | { success: false } }
@@ -55,32 +41,26 @@ interface ReportReader<R> { safeParse(value: unknown): { success: true; data: R 
  * @param endsAt - When the job's last report is due; calls before it are bounded by it.
  * @param reader - The report schema of the job's kind.
  * @returns The answer.
- * @throws {IngestJobError} When the Worker answers anything but a report, 404, 501 or 503, or a report this side cannot read.
+ * @throws {WebAnimationJobError} When the Worker answers anything but a report, 404 or 501, or a report this side cannot
+ *   read.
  * @throws {unknown} The transport's own failure when no delivery produced a response.
  */
 async function ask<R>(route: string, url: string, init: RequestInit, endsAt: number, reader: ReportReader<R>): Promise<IngestAnswer<R>> {
-  const res = await httpRequest(
-    url,
-    { ...init, headers: { "x-ingest-secret": env.INGEST_SHARED_SECRET, "content-type": "application/json" } },
-    { replaySafe: true, ...untilDeadlineIfAhead(endsAt) },
-  );
+  const res = await sendWebAnimationJobCall(url, init, endsAt);
   if (res.status === 404) return { kind: "missing" };
   if (res.status === 501) return { kind: "disabled" };
-  if (res.status === 503) return { kind: "unavailable" };
-  if (!res.ok) throw new IngestJobError(res.status, route);
+  if (!res.ok) throw new WebAnimationJobError(res.status, route);
   const report = reader.safeParse(await res.json());
-  if (!report.success) throw new IngestJobError(res.status, `${route} (unreadable report)`);
+  if (!report.success) throw new WebAnimationJobError(res.status, `${route} (unreadable report)`);
   return { kind: "report", report: report.data };
 }
 
-/** Submit, read and cancel one job class's jobs. */
+/** Submit and read one job class's jobs. */
 interface JobCalls<Q, R> {
   /** Submit a job; submitting the same id again answers the job that holds it. */
   submit(request: Q, endsAt: number): Promise<IngestAnswer<R>>;
   /** Read a job's report. */
   read(jobId: string, endsAt: number): Promise<IngestAnswer<R>>;
-  /** Ask a job to stop; with no job yet, the Worker keeps a pre-submit cancel marker until `deadlineAt`. */
-  cancel(jobId: string, body: WebAnimationJobCancel, endsAt: number): Promise<IngestAnswer<R>>;
 }
 
 /**
@@ -89,7 +69,7 @@ interface JobCalls<Q, R> {
  * @param containerClass - The container class the jobs run on.
  * @param reportSchema - The report schema of the class's jobs.
  * @param cancelledBeforeSubmit - The report a 410 on submit stands for.
- * @returns The calls; each throws {@link IngestJobError} on any refusal other than those {@link IngestAnswer} names.
+ * @returns The calls; each throws {@link WebAnimationJobError} on any refusal other than those {@link IngestAnswer} names.
  * @throws {never} Never.
  */
 function jobCalls<Q, R>(containerClass: string, reportSchema: ReportReader<R>, cancelledBeforeSubmit: R): JobCalls<Q, R> {
@@ -105,16 +85,15 @@ function jobCalls<Q, R>(containerClass: string, reportSchema: ReportReader<R>, c
       try {
         return await ask(`submit ${containerClass}`, `${env.INGEST_BASE_URL}/jobs`, { method: "POST", body: JSON.stringify(request) }, endsAt, reportSchema);
       } catch (err) {
-        if (!(err instanceof IngestJobError && err.status === 410)) throw err;
+        if (!(err instanceof WebAnimationJobError && err.status === 410)) throw err;
         return { kind: "report", report: cancelledBeforeSubmit };
       }
     },
     read: (jobId, endsAt) => ask(`read ${containerClass}`, jobUrl(jobId), { method: "GET" }, endsAt, reportSchema),
-    cancel: (jobId, body, endsAt) => ask(`cancel ${containerClass}`, `${jobUrl(jobId)}/cancel`, { method: "POST", body: JSON.stringify(body) }, endsAt, reportSchema),
   };
 }
 
-/** The creation container's jobs. */
+/** The creation container's jobs: a create or a modification. */
 export const creationJobs = jobCalls<WebAnimationJobRequest, WebAnimationJobReport>(
   WEB_ANIMATION_CONTAINER_CLASS,
   webAnimationJobReportSchema,

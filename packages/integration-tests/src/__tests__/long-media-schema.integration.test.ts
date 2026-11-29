@@ -14,11 +14,9 @@ import {
   users,
 } from "@breatic/core";
 import {
-  applyUnderstandDispatchEvent,
   applyUnderstandOperationEvent,
   claimUnderstandOperationLease,
   getUnderstandOperation,
-  listDueUnderstandDispatches,
   openLongMediaBatchOperation,
   openUnderstandOperation,
   releaseUnderstandOperationLease,
@@ -215,8 +213,6 @@ describe("long-media persistence migration", () => {
     const batchKey = "0:0:60000000";
     const interval = { startUs: "0", endUs: "60000000" };
     const first = await openLongMediaBatchOperation(input, 60_000);
-    expect((await listDueUnderstandDispatches(50)).map(({ operationId }) => operationId))
-      .not.toContain(first.operationId);
     const attempt = await first.checkpoint.begin(batchKey, digest, interval);
     expect(attempt.kind).toBe("prepared");
     if (attempt.kind !== "prepared") throw new Error("The first batch access must reserve its model request.");
@@ -275,8 +271,6 @@ describe("long-media persistence migration", () => {
     const recovered = await openLongMediaBatchOperation(input, 60_000);
     expect(await recovered.checkpoint.begin(batchKey, digest, interval)).toEqual({ kind: "unknown" });
     expect((await getUnderstandOperation(recovered.operationId))?.status).toBe("blocked");
-    expect((await listDueUnderstandDispatches(50)).map(({ operationId }) => operationId))
-      .not.toContain(recovered.operationId);
     const persistedAttempt = await db.select().from(mediaUnderstandingAttempts)
       .where(eq(mediaUnderstandingAttempts.id, attempt.attemptId)).limit(1);
     const persistedStep = await db.select().from(mediaUnderstandingSteps)
@@ -388,57 +382,6 @@ describe("long-media persistence migration", () => {
     await recovered.release();
   });
 
-  it("persists outbox delivery and advances the wake only after a claimed step ends", async () => {
-    const userRows = await db.insert(users).values({
-      email: `long-media-dispatch-${randomUUID()}@example.test`,
-      emailVerified: true,
-    }).returning({ id: users.id });
-    const opened = await openUnderstandOperation({
-      actorUserId: userRows[0]!.id,
-      originKind: "agent_turn",
-      originKey: `turn:${randomUUID()}`,
-      requestDigest: "sha256:dispatch-request",
-      sources: [{ sourceIndex: 0, assetId: randomUUID() }],
-      question: "Describe the recording.",
-      mode: "understand",
-      locale: "en",
-      model: "test-model",
-      promptVersion: "test-v1",
-      deadlineAt: new Date("2099-01-01T00:00:00.000Z"),
-      recoveryGroupId: randomUUID(),
-      logicalRequestId: randomUUID(),
-      userActionId: randomUUID(),
-    });
-
-    const sent = await applyUnderstandDispatchEvent(opened.id, {
-      type: "dispatch",
-      expectedRevision: 1,
-      operationId: opened.id,
-      atMs: Date.now() + 1_000,
-    });
-    expect(sent).toMatchObject({ dispatchState: "sent", dispatchSequence: 1, revision: 2 });
-
-    const claimed = await applyUnderstandDispatchEvent(opened.id, {
-      type: "claim",
-      expectedRevision: 2,
-      wakeSequence: 1,
-    });
-    expect(claimed).toMatchObject({ dispatchState: "claimed", dispatchSequence: 1, revision: 3 });
-
-    const nextDueAt = Date.now() + 10_000;
-    const nextWake = await applyUnderstandDispatchEvent(opened.id, {
-      type: "step-ended",
-      expectedRevision: 3,
-      nextDueAtMs: nextDueAt,
-    });
-    expect(nextWake).toMatchObject({
-      dispatchState: "pending",
-      dispatchSequence: 2,
-      dispatchDueAt: new Date(nextDueAt),
-      revision: 4,
-    });
-  });
-
   it("grants one fenced lease at a time and rejects stale owners", async () => {
     const userRows = await db.insert(users).values({
       email: `long-media-lease-${randomUUID()}@example.test`,
@@ -538,97 +481,5 @@ describe("long-media persistence migration", () => {
 
     expect(await first).toMatchObject({ kind: "claimed", epoch: 1 });
     expect(await claimUnderstandOperationLease(opened.id, 60_000)).toEqual({ kind: "busy" });
-  });
-
-  it("refuses an approved handoff after the operation has closed", async () => {
-    const userRows = await db.insert(users).values({
-      email: `long-media-closed-${randomUUID()}@example.test`,
-      emailVerified: true,
-    }).returning({ id: users.id });
-    const opened = await openUnderstandOperation({
-      actorUserId: userRows[0]!.id,
-      originKind: "agent_turn",
-      originKey: `turn:${randomUUID()}`,
-      requestDigest: "sha256:closed-operation",
-      sources: [{ sourceIndex: 0, assetId: randomUUID() }],
-      question: "Describe the recording.",
-      mode: "understand",
-      locale: "en",
-      model: "test-model",
-      promptVersion: "test-v1",
-      deadlineAt: new Date("2099-01-01T00:00:00.000Z"),
-      recoveryGroupId: randomUUID(),
-      logicalRequestId: randomUUID(),
-      userActionId: randomUUID(),
-    });
-    await applyUnderstandOperationEvent(opened.id, {
-      type: "cancel-applied",
-      expectedRevision: 1,
-      atMs: Date.now(),
-    });
-
-    await expect(applyUnderstandDispatchEvent(opened.id, {
-      type: "approved-handoff",
-      expectedRevision: 2,
-      nextDueAtMs: Date.now() + 5_000,
-    })).rejects.toThrow("closed operation");
-  });
-
-  it("scans only due outbox wakes for operations that still accept work", async () => {
-    const userRows = await db.insert(users).values({
-      email: `long-media-scan-${randomUUID()}@example.test`,
-      emailVerified: true,
-    }).returning({ id: users.id });
-    const common = {
-      actorUserId: userRows[0]!.id,
-      originKind: "agent_turn" as const,
-      requestDigest: "sha256:dispatch-scan",
-      sources: [{ sourceIndex: 0, assetId: randomUUID() }],
-      question: "Describe the recording.",
-      mode: "understand",
-      locale: "en",
-      model: "test-model",
-      promptVersion: "test-v1",
-      deadlineAt: new Date("2099-01-01T00:00:00.000Z"),
-      recoveryGroupId: randomUUID(),
-      logicalRequestId: randomUUID(),
-    };
-    const active = await openUnderstandOperation({
-      ...common,
-      originKey: `turn:${randomUUID()}`,
-      userActionId: randomUUID(),
-    });
-    const closed = await openUnderstandOperation({
-      ...common,
-      originKey: `turn:${randomUUID()}`,
-      requestDigest: "sha256:closed-dispatch-scan",
-      userActionId: randomUUID(),
-    });
-    const blocked = await openUnderstandOperation({
-      ...common,
-      originKey: `turn:${randomUUID()}`,
-      requestDigest: "sha256:blocked-dispatch-scan",
-      userActionId: randomUUID(),
-    });
-    await applyUnderstandOperationEvent(closed.id, {
-      type: "cancel-applied",
-      expectedRevision: 1,
-      atMs: Date.now(),
-    });
-    await applyUnderstandOperationEvent(blocked.id, {
-      type: "claim",
-      expectedRevision: 1,
-      atMs: Date.now(),
-    });
-    await applyUnderstandOperationEvent(blocked.id, {
-      type: "unknown",
-      expectedRevision: 2,
-      atMs: Date.now(),
-    });
-
-    const due = await listDueUnderstandDispatches(50);
-    expect(due.map(({ operationId }) => operationId)).toContain(active.id);
-    expect(due.map(({ operationId }) => operationId)).not.toContain(closed.id);
-    expect(due.map(({ operationId }) => operationId)).not.toContain(blocked.id);
   });
 });

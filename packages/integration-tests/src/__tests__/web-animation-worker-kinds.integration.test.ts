@@ -31,12 +31,13 @@ vi.mock("ai", () => ({
 
 import type * as DomainModule from "@breatic/domain";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
-import { coverKeyFor, createPgClient, getTimelineConfig, initCore, loadLocales } from "@breatic/core";
+import { coverKeyFor, createPgClient, getTimelineConfig, getWorkerConfig, initCore, loadLocales } from "@breatic/core";
 import { createUsageRecorder, initProvider, timelineOperationKey, toChargeCredits, uploadGrantService, webAnimationSourceRepo, timelineExecutionRepo } from "@breatic/domain";
 import { durationToFrames } from "@breatic/shared";
+import { openModelKeys } from "@breatic/shared/space-content";
 import {
-  WEB_ANIMATION_CONTAINER_CLASS, WEB_ANIMATION_RENDER_CONTAINER_CLASS, openModelKeys, webAnimationJobRequestSchema, webAnimationRenderJobRequestSchema,
-} from "@breatic/shared/space-content";
+  WEB_ANIMATION_CONTAINER_CLASS, WEB_ANIMATION_RENDER_CONTAINER_CLASS, webAnimationJobRequestSchema, webAnimationRenderJobRequestSchema,
+} from "@breatic/shared/web-animation-job";
 import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
 import {
   asJob, installFakeIngest, isWaiting, jobFor, json, read, seedExecution, usageRows, type ExecutionFixture,
@@ -200,6 +201,10 @@ describe("an export", () => {
       quality: getTimelineConfig().web_animation.render_quality,
       videoKey,
       coverKey: coverKeyFor(videoKey),
+      // The export's own timeline job, whose completion messages wake it (inner#2072 design 4.8).
+      waiter: { queue: "timeline", jobId: fx.execution.id },
+      // How long the ingest Worker keeps its messages, as every job submit names it (inner#2072 design 4.4).
+      retentionMs: getWorkerConfig().completion_retention_ms,
     });
     expect(await read(fx.execution.id)).toMatchObject({ status: "running" });
   });
@@ -296,14 +301,16 @@ describe("an export", () => {
     expect(await read(fx.execution.id)).toMatchObject({ status: "failed", failureReason: "save_failed", resultAssetId: null });
   });
 
-  it("sends a cancel to the render container class", async () => {
+  // The server sent the user's cancel once (inner#2072 design 4.8); the task only reads the render's report.
+  it("reads a cancelling export's render report, sends no cancel, and ends it cancelled once the render ended", async () => {
     const { fx } = await seedExport("running");
     await timelineExecutionRepo.transition({ id: fx.execution.id, event: { type: "cancel" } });
     const ingest = installFakeIngest(fx);
-    ingest.read = () => json(renderReport("running"));
-    ingest.cancel = () => json(renderReport("cancelled", { container: null }));
+    ingest.read = () => json(renderReport("cancelled", { container: null }));
     await pickUp(fx);
-    expect(ingest.calls.filter((call) => call.route === "cancel").map((call) => call.containerClass)).toEqual([WEB_ANIMATION_RENDER_CONTAINER_CLASS]);
+    expect(ingest.calls.filter((call) => call.route === "read").map((call) => call.containerClass)).toEqual([WEB_ANIMATION_RENDER_CONTAINER_CLASS]);
+    expect(ingest.calls.filter((call) => call.route === "cancel")).toEqual([]);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "cancelled" });
   });
 });
 

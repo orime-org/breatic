@@ -7,8 +7,6 @@
  * changes; only the handles answer the zoom, to stay draggable.
  */
 
-import type { CropRect } from '@web/lib/crop-math';
-
 /** A size in layout pixels. */
 export interface BoxSize {
   readonly width: number;
@@ -41,36 +39,6 @@ export function offsetWithin(el: HTMLElement, ancestor: HTMLElement): { x: numbe
     }
   }
   return at === ancestor ? { x, y } : null;
-}
-
-/**
- * A rect in box pixels as fractions of the box.
- * @param rect - The rect in box pixels.
- * @param box - The box.
- * @returns The rect as fractions (0 to 1).
- */
-export function toFraction(rect: CropRect, box: BoxSize): CropRect {
-  return {
-    x: rect.x / box.width,
-    y: rect.y / box.height,
-    width: rect.width / box.width,
-    height: rect.height / box.height,
-  };
-}
-
-/**
- * Fractions of a box as a rect in its pixels.
- * @param frac - The rect as fractions.
- * @param box - The box.
- * @returns The rect in box pixels.
- */
-export function fromFraction(frac: CropRect, box: BoxSize): CropRect {
-  return {
-    x: frac.x * box.width,
-    y: frac.y * box.height,
-    width: frac.width * box.width,
-    height: frac.height * box.height,
-  };
 }
 
 /**

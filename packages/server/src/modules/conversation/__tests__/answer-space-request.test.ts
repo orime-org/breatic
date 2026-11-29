@@ -25,7 +25,6 @@ vi.mock("@server/modules/conversation/conversation-message.repo.js", () => ({
 }));
 vi.mock("@server/modules/conversation/conversation.repo.js", () => ({}));
 vi.mock("@server/modules/project/project.service.js", () => ({}));
-vi.mock("@server/modules/project/project.repo.js", () => ({}));
 
 const conversationService = await import("@server/modules/conversation/conversation.service.js");
 

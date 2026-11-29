@@ -114,10 +114,13 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+// inner#2072 design 4.6a, F13: the backend points the project at its cover
+// in the transaction that registers the upload, so the page only uploads and
+// then reads the project again. `setCover` stays mocked here only to prove it
+// is never called.
 describe('useProjectCover', () => {
-  it('uploads the crop as a cover, points the project at it, and refreshes every listing', async () => {
+  it('uploads the crop as a cover and refreshes every listing, pointing nothing itself', async () => {
     uploadPicture.mockResolvedValue('asset-1');
-    setCover.mockResolvedValue({ id: 'p1' });
     const { result } = setup();
     const invalidate = vi.spyOn(qc, 'invalidateQueries');
     const blob = new Blob(['x'], { type: 'image/jpeg' });
@@ -126,12 +129,12 @@ describe('useProjectCover', () => {
       result.current.upload(blob);
     });
 
-    await waitFor(() => expect(setCover).toHaveBeenCalledWith('p1', 'asset-1'));
+    await waitFor(() => expect(result.current.done).toBe(true));
     expect(uploadPicture).toHaveBeenCalledWith(blob, {
       projectId: 'p1',
       purpose: 'project_cover',
     });
-    await waitFor(() => expect(result.current.done).toBe(true));
+    expect(setCover).not.toHaveBeenCalled();
     const studioList = invalidate.mock.calls.find(([filters]) => filters?.predicate);
     expect(
       studioList?.[0]?.predicate?.({ queryKey: studioProjectsListKey('acme', { archived: false, sort: 'opened', locale: 'en' }) } as never),
@@ -168,9 +171,8 @@ describe('useProjectCover', () => {
     );
   });
 
-  it('asks for a retry on any other failure, including pointing at the row', async () => {
-    uploadPicture.mockResolvedValue('asset-1');
-    setCover.mockRejectedValue(new Error('network'));
+  it('asks for a retry on any other failure', async () => {
+    uploadPicture.mockRejectedValue(new Error('network'));
     const { result } = setup();
 
     await act(async () => {
@@ -180,11 +182,11 @@ describe('useProjectCover', () => {
     await waitFor(() =>
       expect(result.current.error).toBe('studio.container.cover.error.upload'),
     );
+    expect(setCover).not.toHaveBeenCalled();
   });
 
   it('stays uploading until the live list refetch shows the new cover', async () => {
     uploadPicture.mockResolvedValue('asset-1');
-    setCover.mockResolvedValue({ id: 'p1' });
     const { result, live, archived } = await setupBesideHeldLists();
 
     act(() => result.current.upload(new Blob(['x'], { type: 'image/jpeg' })));
@@ -195,11 +197,11 @@ describe('useProjectCover', () => {
     expect(result.current.done).toBe(false);
     live.land();
     await waitFor(() => expect(result.current.done).toBe(true));
+    expect(setCover).not.toHaveBeenCalled();
   });
 
   it('is done once the live list lands, without waiting for the archived list', async () => {
     uploadPicture.mockResolvedValue('asset-1');
-    setCover.mockResolvedValue({ id: 'p1' });
     const { result, live, archived } = await setupBesideHeldLists();
 
     act(() => result.current.upload(new Blob(['x'], { type: 'image/jpeg' })));

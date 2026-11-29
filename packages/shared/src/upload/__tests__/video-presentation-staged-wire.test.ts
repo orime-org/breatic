@@ -414,10 +414,22 @@ describe('E2-3 the worker-only prepare answer (§5.1 step 1 「worker 从 DO 的
     ['a plan without the source keyframe statistics', { plan: { ...answer.plan, source: { ...PLAN_FACTS.source, keyframes: undefined } } }],
     ['a plan without the source alpha fact', { plan: { ...answer.plan, source: { ...PLAN_FACTS.source, alpha: undefined } } }],
     ['an edit route without its edit tier', { ...EDIT, plan: { ...EDIT.plan, source: PLAN_FACTS.source } }],
-    ['a deadline outside the capability', { deadlineAt: D }],
+    ['a top-level deadline that is not an instant', { deadlineAt: 'soon' }],
   ])('PA03 rejects an answer with %s', (_name, change) => {
     expect(parse(answer)).toBe(true);
     expect(parse(JSON.parse(JSON.stringify({ ...answer, ...change })))).toBe(false);
+  });
+
+  // inner#2072 design 4.14 等待 row: the answer carries the job's D at its top level while ingest still holds the job, so a
+  // job that ended (no capability) and its settle pickup still sleep to the right final check.
+  it('PA06 the prepare answer carries the job deadline at its top level, during the job and after it ended', () => {
+    const schema = exported<{ parse: (v: unknown) => Record<string, unknown> }>('videoPresentationPrepareAnswerSchema');
+    const ended = { ...answer, preparation: { ...answer.preparation, stage: 'publish', failure: 'failed' }, capability: null, plan: null, work: { kind: 'none' }, deadlineAt: D };
+    // The ended fixture is a valid answer apart from the deadline, so only the deadline can fail the next line.
+    expect(parse(JSON.parse(JSON.stringify({ ...ended, deadlineAt: undefined })))).toBe(true);
+    expect(parse(answer)).toBe(true);
+    expect(schema.parse({ ...answer, deadlineAt: D })).toMatchObject({ deadlineAt: D, capability: { deadlineAt: D } });
+    expect(schema.parse(ended)).toMatchObject({ deadlineAt: D, capability: null });
   });
 
   // §3.2 item 6: the worker adopts the plan content only when its canonical digest is the answer's planSha256.
@@ -471,7 +483,7 @@ describe('E2-5 one key per sub-job and the grid recipe shapes (§5.4 「job id�
    */
   function jobOf(recipe: Record<string, unknown>, inputs: { inputId: string; storageKey: string }[] = []): Record<string, unknown> {
     return {
-      schemaVersion: 2, jobId: chunkJob, containerClass: 'MiniToolContainerStd4', deadlineAt: D,
+      schemaVersion: 2, jobId: chunkJob, containerClass: 'MiniToolContainerStd4', deadlineAt: D, waiter: { queue: 'video-presentation', jobId: 'video-presentation-a' },
       limits: { probeStdoutBytes: 1, analysisStdoutBytes: 1, stderrTailBytes: 1 },
       inputs: [{ inputId: INPUT, storageKey: KEY }, ...inputs],
       outputs: [{ outputIndex: 0, storageKey: `${KEY}.${chunkJob}`, contentType: 'video/mp4', recipe }],
@@ -534,8 +546,6 @@ describe('E2-5 one key per sub-job and the grid recipe shapes (§5.4 「job id�
     ['an edit-file tool source', { ...frameRecipe, source: { kind: 'edit' } }],
     ['a hold frame past the real frames', { ...frameRecipe, frameIndex: 49 }],
     ['a 16-bit, alpha-keeping target', { ...frameRecipe, target: { ...FRAME_TARGET, pngBitDepth: 16, alpha: 'straight' } }],
-    // The display crop (the video focus crop §5.5), in the display geometry of the target.
-    ['a display crop', { ...frameRecipe, crop: { sourceWidth: 320, sourceHeight: 180, rect: { x: 2, y: 2, width: 100, height: 80 } } }],
   ])('FR01 admits a frame recipe with %s', (_name, recipe) => {
     expect(miniToolPlanRecipeSchema.parse(recipe)).toEqual(recipe);
   });

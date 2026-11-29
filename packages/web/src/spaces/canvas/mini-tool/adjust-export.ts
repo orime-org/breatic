@@ -9,8 +9,8 @@
 
 import type { AdjustValue } from '@breatic/shared';
 
-import { pngOf, prepareCropSource, type CropSource } from '@web/spaces/canvas/focus/crop-export';
-import { intrinsicSize, type CropSourceEl } from '@web/spaces/canvas/focus/crop-source';
+import { pngOf, prepareCropSource, type CropSource } from '@web/spaces/canvas/crop/crop-export';
+import { intrinsicSize, type CropSourceEl } from '@web/spaces/canvas/crop/crop-source';
 
 /** The picture's long side is past what this device's graphics can filter in one go. */
 export class ImageTooLargeError extends Error {

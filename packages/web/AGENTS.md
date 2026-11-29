@@ -157,7 +157,7 @@ ICU placeholders (`{studio}`) and URLs never change. repo-lint `no-translated-pr
 | move, rename, edit, upload, generate | blocked | allowed |
 | delete | blocked | blocked |
 
-**A blocked command entry (keyboard or menu delete, upload picker, panel run, double-click to edit, dragging a locked node or group) shows `toast.warning` through `NODE_GATE_TOAST_KEY`; it never silently does nothing.** The generation panel still opens on a locked node and only the run is blocked. A node with a task in flight cannot be a focus-crop source (`isFocusCandidate`). Check: does this change a node's content, position or existence? → `evaluateNodeGate`. Canvas details are in `/canvas-reactflow` ([skill](../../.claude/skills/canvas-reactflow/SKILL.md)).
+**A blocked command entry (keyboard or menu delete, upload picker, panel run, double-click to edit, dragging a locked node or group) shows `toast.warning` through `NODE_GATE_TOAST_KEY`; it never silently does nothing.** The generation panel still opens on a locked node and only the run is blocked. Check: does this change a node's content, position or existence? → `evaluateNodeGate`. Canvas details are in `/canvas-reactflow` ([skill](../../.claude/skills/canvas-reactflow/SKILL.md)).
 
 ## Group lock scope
 **A Group lock freezes only geometry, structure (reparent-in, paste-into, ungroup, member removal) and the group's own identity; member content follows each member's own `data.locked`, and edges are never lock-gated.** The source of truth is the TSDoc at the top of `spaces/canvas/group-membership.ts`.

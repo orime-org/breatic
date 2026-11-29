@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
 import { ACCOUNT_KEY_FAILURE_REASONS } from "../../types/task-failure.js";
 
 import {
-  JOB_KEY_FAILURE_REASONS, WEB_ANIMATION_CONTAINER_CLASS, webAnimationJobCancelSchema, webAnimationJobReportSchema, webAnimationJobRequestSchema,
+  JOB_KEY_FAILURE_REASONS, WEB_ANIMATION_CONTAINER_CLASS, webAnimationJobCancelSchema,
+  webAnimationJobReportSchema, webAnimationJobRequestSchema,
 } from "../web-animation-job.js";
 
 const request = {
@@ -28,6 +29,7 @@ const request = {
   maxTokens: 32_000,
   callTimeoutMs: 300_000,
   model: "deepseek/deepseek-v4.1-flash-1017",
+  waiter: { queue: "timeline", jobId: "40000000-0000-4000-8000-000000000001" },
   messagesPlan: {
     model: "deepseek/deepseek-v4.1-flash-1017",
     candidates: [
@@ -96,6 +98,11 @@ describe("webAnimationJobRequestSchema", () => {
       const { [field]: _dropped, ...rest } = request;
       expect(webAnimationJobRequestSchema.safeParse(rest).success, field).toBe(false);
     }
+  });
+
+  it("requires the waiter its messages wake (inner#2072)", () => {
+    const { waiter: _dropped, ...rest } = request;
+    expect(webAnimationJobRequestSchema.safeParse(rest).success).toBe(false);
   });
 
   it("carries the keys of its model calls only sealed (inner#1953)", () => {

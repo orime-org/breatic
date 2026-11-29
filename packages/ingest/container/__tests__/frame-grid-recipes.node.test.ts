@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Grid recipes on real media (inner#1306 test plan §65.3 R01, R02, R06, R08, R09; frames-split design §4.1, §4.2, §4.3,
+ * Grid recipes on real media (inner#1306 test plan §65.3 R01, R02, R06, R08; frames-split design §4.1, §4.2, §4.3,
  * §5.4, §5.5, §7.16, §7.17).
  *
  * Every recipe reads its tool source by grid slot: the worker writes the grid (fps, gridStart, frameCount, the real video
@@ -54,7 +54,7 @@ function sample(name: string): { path: string; facts: GridFacts; matrix: string 
  * A `frame` recipe for one slot (§7.17 frame row).
  * @param name - The sample.
  * @param frameIndex - The slot.
- * @param extra - Other fields (alpha target, crop).
+ * @param extra - Other fields (an alpha target).
  * @returns The recipe.
  */
 function frameRecipe(name: string, frameIndex: number, extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -361,20 +361,4 @@ describe.concurrent("edit_encode and its stitch: the edit-friendly file (§4.2)"
     expect(frames).toHaveLength(facts.grid.frameCount);
     frames.forEach((frame, at) => expectSlot(frame, oracle, at, `ProRes edit slot ${at}`));
   }, 180_000);
-});
-
-describe.concurrent("R09 the video focus crop: frame plus crop (§5.5 配方 row)", () => {
-  it.each([["negcts.mp4", 65], ["vlate.mp4", 3], ["negcts.mp4", 150]] as const)("R09 %s slot %i: the PNG is the tool source's frame cut to the box", async (name, slot) => {
-    const { path, facts } = sample(name);
-    const oracle = await oracleFrames(path, facts.grid);
-    const rect = { x: 50, y: 30, width: 101, height: 77 };
-    const [png] = await produce({ [SOURCE]: path }, [{
-      recipe: frameRecipe(name, slot, { crop: { sourceWidth: facts.width, sourceHeight: facts.height, rect } }), contentType: "image/png",
-    }]);
-    const picture = (await decoded(png!, ".png"))[0]!;
-    const row = facts.width * 3;
-    const expected = Buffer.concat(Array.from({ length: rect.height }, (_, y) => oracle[slot]!.subarray((rect.y + y) * row + rect.x * 3, (rect.y + y) * row + (rect.x + rect.width) * 3)));
-    expect(picture.length, "the PNG is the box's size").toBe(expected.length);
-    expect(mad(picture, expected), `slot ${slot} cut to the box`).toBeLessThanOrEqual(NOISE);
-  }, 120_000);
 });

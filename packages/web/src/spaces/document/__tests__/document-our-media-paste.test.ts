@@ -7,11 +7,12 @@
  * `canvasApi.paste` for this Project's address and the relation is written then.
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import * as Y from 'yjs';
 import { documentBodyFragment } from '@breatic/shared';
 
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
+import type { UploadSource } from '@web/spaces/document/document-upload-controller';
 
 import { drop, pasteFormats, type Editor } from './paste-harness';
 
@@ -23,12 +24,15 @@ afterEach(() => {
   mounted.splice(0).forEach((editor) => editor.unmount());
 });
 
+/** How the editor starts an upload. */
+type StartUpload = (uploadId: string, source: UploadSource) => void;
+
 /**
  * An editor on one empty line, handing uploads to `start`.
  * @param start - Where uploads go.
  * @returns The editor.
  */
-function open(start: ReturnType<typeof vi.fn>): Editor {
+function open(start: Mock<StartUpload>): Editor {
   const editor = buildDocumentEditor({
     fragment: documentBodyFragment(new Y.Doc()),
     media: { assetUrlPrefix: () => OURS, onLeftOut: vi.fn(), start, docName: HOME, onStillUploading: vi.fn() },
@@ -64,7 +68,7 @@ async function settled(): Promise<void> {
 
 describe('our media pasted into a body (inner#2171)', () => {
   it('becomes a pending block whose upload carries our address', async () => {
-    const start = vi.fn();
+    const start = vi.fn<StartUpload>();
     const editor = open(start);
     const url = `${OURS}image/2026-11-26/a.png`;
 
@@ -78,7 +82,7 @@ describe('our media pasted into a body (inner#2171)', () => {
   });
 
   it('does the same for a drop', async () => {
-    const start = vi.fn();
+    const start = vi.fn<StartUpload>();
     const editor = open(start);
     const url = `${OURS}image/2026-11-26/b.png`;
 
@@ -91,7 +95,7 @@ describe('our media pasted into a body (inner#2171)', () => {
   });
 
   it('hands our addresses as ours and an outside one as an address to fetch', async () => {
-    const start = vi.fn();
+    const start = vi.fn<StartUpload>();
     const editor = open(start);
     const ours = [1, 2, 3].map((n) => `${OURS}image/2026-11-26/${n}.png`);
     const outside = 'https://elsewhere.example/x.png';

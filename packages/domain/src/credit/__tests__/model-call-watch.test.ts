@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import type { Cost, PendingCost } from "@breatic/provider";
 
 const handOffLookups = vi.hoisted(() => vi.fn(async () => undefined));
@@ -32,7 +32,7 @@ const LOOKUP = { upstream: "openrouter", generationId: "gen-8" };
  * @param awaiting - What it says is waiting for the lookup.
  * @returns The recorder.
  */
-function recorder(awaiting: ReturnType<UsageRecorder["awaitingLookup"]> = []): UsageRecorder & { recordModelCall: ReturnType<typeof vi.fn> } {
+function recorder(awaiting: ReturnType<UsageRecorder["awaitingLookup"]> = []): UsageRecorder & { recordModelCall: Mock } {
   return {
     operation: OPERATION,
     recordModelCall: vi.fn(),

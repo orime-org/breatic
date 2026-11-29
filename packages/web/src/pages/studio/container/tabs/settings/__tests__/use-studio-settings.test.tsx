@@ -37,7 +37,6 @@ vi.mock('react-router-dom', () => ({
 vi.mock('@web/data/api/studios', () => ({
   studiosApi: {
     update: vi.fn(),
-    setAvatar: vi.fn(),
     removeAvatar: vi.fn(),
     leave: vi.fn(),
   },
@@ -272,9 +271,6 @@ describe('useStudioSettings — every other read that shows the studio', () => {
   it('marks them stale after a new avatar', async () => {
     seedElsewhere();
     uploadPicture.mockResolvedValue('asset-1');
-    vi.mocked(studiosApi.setAvatar).mockResolvedValue(
-      updated(TEAM, { avatarUrl: 'https://cdn.test/a.png' }),
-    );
     const { result } = renderHook(() => useStudioSettings(TEAM), { wrapper });
 
     result.current.uploadAvatar(new Blob(['x']));
@@ -418,12 +414,23 @@ describe('useStudioSettings — changing the slug', () => {
       personalStudio: { name: 'Alice', slug: 'alice', avatarUrl: null },
       membershipTier: 'base',
     });
-    vi.mocked(studiosApi.setAvatar).mockResolvedValue(
-      updated(PERSONAL, { avatarUrl: 'https://cdn/a.webp' }),
+    // The backend points the studio at the picture when the upload registers;
+    // the page reads the studio again and takes the avatar from that read.
+    let reads = 0;
+    const { result } = renderHook(
+      () => {
+        useQuery({
+          queryKey: ['studio', 'alice'],
+          queryFn: () => {
+            reads += 1;
+            return Promise.resolve(reads === 1 ? PERSONAL : { ...PERSONAL, avatarUrl: 'https://cdn/a.webp' });
+          },
+        });
+        return useStudioSettings(PERSONAL);
+      },
+      { wrapper },
     );
-    const { result } = renderHook(() => useStudioSettings(PERSONAL), {
-      wrapper,
-    });
+    await waitFor(() => expect(reads).toBe(1));
 
     result.current.uploadAvatar(new Blob(['x'], { type: 'image/png' }));
 
@@ -440,9 +447,6 @@ describe('useStudioSettings — a new avatar waits for the studio to show it (in
     // The crop dialog's Confirm spins for exactly as long as this flag, and a
     // successful upload closes the dialog only once it drops.
     uploadPicture.mockResolvedValue('asset-1');
-    vi.mocked(studiosApi.setAvatar).mockResolvedValue(
-      updated(TEAM, { avatarUrl: 'https://cdn.test/a.png' }),
-    );
     let landRefetch: (() => void) | null = null;
     const fetchStudio = vi.fn(
       (): Promise<StudioDetail> =>
@@ -475,21 +479,21 @@ describe('useStudioSettings — the avatar is an asset', () => {
     uploadPicture.mockReset();
   });
 
-  it('uploads the crop to the studio\'s own assets and points the studio at the row', async () => {
+  // inner#2072 design 4.6a, F13: the backend points the studio at the row
+  // when the upload registers, so the page makes no second call.
+  it('uploads the crop to the studio\'s own assets and leaves pointing at it to the backend', async () => {
     uploadPicture.mockResolvedValue('asset-1');
-    vi.mocked(studiosApi.setAvatar).mockResolvedValue(
-      updated(TEAM, { avatarUrl: 'https://cdn/a.png' }),
-    );
     const { result } = renderHook(() => useStudioSettings(TEAM), { wrapper });
     const image = new Blob(['x'], { type: 'image/png' });
 
     result.current.uploadAvatar(image);
 
-    await waitFor(() => expect(studiosApi.setAvatar).toHaveBeenCalledWith('acme', 'asset-1'));
+    await waitFor(() => expect(result.current.uploadingAvatar).toBe(false));
     expect(uploadPicture).toHaveBeenCalledWith(image, {
       studioId: 's1',
       purpose: 'studio_avatar',
     });
+    expect(result.current.avatarError).toBeNull();
   });
 
   it('says the storage is full when the account has no room', async () => {
@@ -503,7 +507,6 @@ describe('useStudioSettings — the avatar is an asset', () => {
         'Storage is full. The avatar was not uploaded.',
       ),
     );
-    expect(studiosApi.setAvatar).not.toHaveBeenCalled();
   });
 });
 
@@ -517,17 +520,12 @@ describe('useStudioSettings — avatar error lifetime', () => {
     // Clearing only on success left the message set for good: the next crop
     // dialog opened already showing an error about an upload the user had
     // moved on from.
-    vi.mocked(studiosApi.setAvatar).mockRejectedValueOnce(
-      new Error('boom'),
-    );
+    uploadPicture.mockRejectedValueOnce(new Error('boom'));
     const { result } = renderHook(() => useStudioSettings(TEAM), { wrapper });
 
     result.current.uploadAvatar(new Blob(['x'], { type: 'image/png' }));
     await waitFor(() => expect(result.current.avatarError).not.toBeNull());
 
-    vi.mocked(studiosApi.setAvatar).mockResolvedValueOnce(
-      updated(TEAM, { avatarUrl: 'https://cdn/new.webp' }),
-    );
     result.current.uploadAvatar(new Blob(['y'], { type: 'image/png' }));
 
     await waitFor(() => expect(result.current.avatarError).toBeNull());
@@ -539,7 +537,7 @@ describe('useStudioSettings — avatar error lifetime', () => {
     // different one, and is greeted by the old message — it survives until
     // they press Confirm, which is the one moment the bug never showed. The
     // error belongs to an attempt, and dismissing ends that attempt.
-    vi.mocked(studiosApi.setAvatar).mockRejectedValueOnce(new Error('boom'));
+    uploadPicture.mockRejectedValueOnce(new Error('boom'));
     const { result } = renderHook(() => useStudioSettings(TEAM), { wrapper });
 
     result.current.uploadAvatar(new Blob(['x'], { type: 'image/png' }));

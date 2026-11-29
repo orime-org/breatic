@@ -18,6 +18,7 @@
  * container would pull that base class back in.
  */
 
+import { stubNamed } from "@ingest/durable-stub.js";
 import { mediaObjectUrl, MEDIA_OBJECT_HOST } from "@ingest/media-object-route.js";
 import type { AgentPictureSpec } from "@breatic/shared";
 import {
@@ -35,11 +36,20 @@ import {
   type UprightWriteGrant,
 } from "@ingest/upright-run.js";
 import type { MediaContainer } from "@ingest/media-container.js";
+import type { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
 
 /** What reading media off a stored object needs bound. */
 export interface MediaEnv {
   BUCKET: R2Bucket;
   MEDIA: DurableObjectNamespace<MediaContainer>;
+  /** Where an Agent read request's completion message goes (inner#2072). */
+  COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
+}
+
+/** What a read is sent through: a media object's stub, or the object itself. */
+export interface MediaReader {
+  setOutboundByHost(host: string, method: string, params: unknown): Promise<void>;
+  fetch(request: Request): Promise<Response>;
 }
 
 /** Which key one instance may read, handed to its outbound handler. */
@@ -107,11 +117,24 @@ export async function readMediaAtEdge(
     upright?: { order: UprightOrder; grant: UprightWriteGrant };
   },
 ): Promise<MediaRead> {
+  return readMediaWith(stubNamed(env.MEDIA, about.storageKey), about);
+}
+
+/**
+ * Read one stored object through a given media object: the edge goes through
+ * the object's stub, an Agent read request running inside the object goes
+ * through the object itself.
+ * @param instance - The media object.
+ * @param about - What to read, as for {@link readMediaAtEdge}.
+ * @returns What the container answered.
+ */
+export async function readMediaWith(
+  instance: MediaReader,
+  about: Parameters<typeof readMediaAtEdge>[1],
+): Promise<MediaRead> {
   if (!PROBEABLE.test(about.contentType)) return { ...UNREAD_ANSWER, missed: "not_media" };
   const left = about.deadlineAt - Date.now();
   if (left <= 0) return { ...UNREAD_ANSWER, missed: "unfinished" };
-
-  const instance = env.MEDIA.get(env.MEDIA.idFromName(about.storageKey));
   const asked: ProbeRequest = {
     objectUrl: mediaObjectUrl(about.storageKey),
     wantCover: about.wantCover,

@@ -183,7 +183,8 @@ const MATRIX: Record<Setup, readonly TimelineExecutionStatus[]> = {
   awaiting_landing: [S.AL, S.AL, S.AL, S.AL, S.X, S.AL, S.E],
   queued: [S.R, S.Q, S.Q, S.Q, S.X, S.Q, S.E],
   running: [S.R, S.R, S.OK, S.F, S.C, S.R, S.E],
-  cancelling: [S.C, S.C, S.X, S.X, S.C, S.X, S.E],
+  // The user asked for the cancel: every terminal event the run's own attempt or deadline sends ends it cancelled.
+  cancelling: [S.C, S.C, S.X, S.X, S.C, S.X, S.X],
   succeeded: [S.OK, S.OK, S.OK, S.OK, S.OK, S.OK, S.OK],
   failed: [S.F, S.F, S.F, S.F, S.F, S.F, S.F],
   cancelled: [S.X, S.X, S.X, S.X, S.X, S.X, S.X],
@@ -323,10 +324,35 @@ describe("timelineExecutionRepo.transition — fence, deadline and payloads", ()
     expect(await read(other.id)).toMatchObject({ status: "failed", failureReason: "dsh_failed" });
   });
 
+  it("ends a cancelling row cancelled on its deadline, keeping no fence and no failure reason", async () => {
+    const cancelling = await reach("cancelling");
+    await passDeadline(cancelling.id);
+    const result = await timelineExecutionRepo.transition({ id: cancelling.id, event: { type: "deadline" } });
+    expect(result).toMatchObject({ applied: true, row: { status: "cancelled", fence: null, failureReason: null } });
+  });
+
   it("ignores a deadline event before the original deadline", async () => {
     const running = await reach("running");
     const result = await timelineExecutionRepo.transition({ id: running.id, event: { type: "deadline" } });
     expect(result.applied).toBe(false);
+    expect((await read(running.id)).status).toBe("running");
+  });
+
+  // The Durable Object's alarm fires up to a second before the deadline, so the job's own expired report can be read
+  // while the database clock is still short of it (design 4.8 settlement table, acceptance item 2).
+  it("ends a running row expired on its attempt's expired report before the stored deadline, once", async () => {
+    const running = await reach("running");
+    const first = await timelineExecutionRepo.transition({ id: running.id, event: { type: "deadline", fence: running.fence } });
+    expect(first).toMatchObject({ applied: true, row: { status: "expired", fence: null } });
+    const again = await timelineExecutionRepo.transition({ id: running.id, event: { type: "deadline", fence: running.fence } });
+    expect(again.applied).toBe(false);
+  });
+
+  it("ignores an expired report from an attempt that no longer holds the row", async () => {
+    const running = await reach("running");
+    await timelineExecutionRepo.transition({ id: running.id, event: { type: "retry" } });
+    const stale = await timelineExecutionRepo.transition({ id: running.id, event: { type: "deadline", fence: running.fence } });
+    expect(stale.applied).toBe(false);
     expect((await read(running.id)).status).toBe("running");
   });
 

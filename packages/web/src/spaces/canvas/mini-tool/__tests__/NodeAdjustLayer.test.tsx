@@ -22,7 +22,7 @@ vi.mock('@web/spaces/canvas/mini-tool/adjust-export', () => drawing);
 // The node's own picture is not CORS-loaded; the preview draws from a copy that is.
 const loaded = vi.hoisted(() => ({ el: { tagName: 'IMG', copy: true } as unknown as HTMLImageElement }));
 const loader = vi.hoisted(() => ({ prepareCropSource: vi.fn(() => Promise.resolve(loaded.el)) }));
-vi.mock('@web/spaces/canvas/focus/crop-export', async (original) => ({ ...(await original<object>()), ...loader }));
+vi.mock('@web/spaces/canvas/crop/crop-export', async (original) => ({ ...(await original<object>()), ...loader }));
 
 import { defaultAdjustValue } from '@breatic/shared';
 

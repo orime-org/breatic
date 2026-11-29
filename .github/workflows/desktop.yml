@@ -45,9 +45,11 @@ jobs:
       REDIS_QUEUE_URL: redis://localhost:6379/1
       REDIS_STREAM_URL: redis://localhost:6379/2
       REDIS_COLLAB_URL: redis://localhost:6379/3
-      # The login page shows the Google button only when built with a client id; the client's
-      # Google path signs in through the system browser, so this id never reaches Google.
+      # The login page shows the Google button only when the server has both a client id and a
+      # secret (`googleSignInAvailable`); the client's Google path signs in through the system
+      # browser, so neither value ever reaches Google.
       GOOGLE_CLIENT_ID: desktop-e2e.apps.googleusercontent.com
+      GOOGLE_CLIENT_SECRET: desktop-e2e-secret
     steps:
       - uses: actions/checkout@v6
 

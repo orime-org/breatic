@@ -460,6 +460,26 @@ describe("relayMessages: what reaches the harness, and how the call ends", () =>
     expect(ended[0]).toMatchObject({ outcome: "completed", tokens: { input: 25, output: 1, reasoning: 0, cacheRead: 0 } });
   });
 
+  it("reads every counter from message_delta when message_start states no usage", async () => {
+    const { usage: _none, ...bareMessage } = MESSAGE_START.message;
+    fakes.deepseek.answer(() => stream([{ ...MESSAGE_START, message: bareMessage }, CONTENT_DELTA, { ...MESSAGE_DELTA, usage: { input_tokens: 10, output_tokens: 2 } }, MESSAGE_STOP]));
+    const { ended } = await relay({ model: "m", candidates: [candidates().deepseek] });
+    expect(ended).toEqual([{
+      outcome: "completed",
+      upstream: "deepseek",
+      tokens: { input: 10, output: 2, reasoning: 0, cacheRead: 0 },
+      cost: { state: "known", usd: (10 * 1.32 + 2 * 3.96) / 1_000_000, source: "price_table", tokens: { input: 10, cachedInput: 0, output: 2, reasoning: 0 } },
+    }]);
+  });
+
+  it("never reports a start for a message_start that names no message, and still ends the call it completed", async () => {
+    const { id: _none, ...anonymous } = MESSAGE_START.message;
+    fakes.openrouter.answer(() => stream([{ ...MESSAGE_START, message: anonymous }, CONTENT_DELTA, { ...MESSAGE_DELTA, usage: { input_tokens: 1, output_tokens: 1 } }, MESSAGE_STOP]));
+    const { started, ended } = await relay({ model: "m", candidates: [candidates().openrouter] });
+    expect(started).toEqual([]);
+    expect(ended).toEqual([{ outcome: "completed", upstream: "openrouter", tokens: { input: 1, output: 1, reasoning: 0, cacheRead: 0 }, cost: { state: "missing", reason: expect.any(String) } }]);
+  });
+
   it("costs a direct upstream's call as missing when the plan carries no price", async () => {
     fakes.deepseek.answer(() => stream(COMPLETE));
     const { prices: _dropped, ...unpriced } = candidates().deepseek;
@@ -582,6 +602,24 @@ describe("relayMessages: the stream's edges", () => {
     await new Promise((done) => setTimeout(done, 50));
     expect(ended).toHaveLength(1);
     expect(ended[0]!.outcome).toBe("interrupted");
+  });
+
+  it("lets the caller stop reading after the upstream broke unread, ending the call as interrupted, once", async () => {
+    fakes.openrouter.answer(() => stream([MESSAGE_START, CONTENT_DELTA], "cut"));
+    const ended: MessagesCallEnd[] = [];
+    const response = await relayMessages({ model: "m", candidates: [candidates().openrouter] }, BODY, {
+      keyOf: (name) => KEYS[name], maxTokens: 32_000, signal: new AbortController().signal,
+      onStarted: async () => undefined,
+      onEnded: async (end) => {
+        ended.push(end);
+      },
+    });
+    const reader = response.body!.getReader();
+    await reader.read();
+    // The fake cuts the connection 20ms after writing; nothing reads the upstream meanwhile.
+    await new Promise((done) => setTimeout(done, 200));
+    await expect(reader.cancel("the harness left")).resolves.toBeUndefined();
+    expect(ended).toEqual([{ outcome: "interrupted", upstream: "openrouter", tokens: null, cost: { state: "pending", lookup: { upstream: "openrouter", generationId: "gen-1762500000-abc" } } }]);
   });
 
   it("costs OpenRouter's call as missing when it names no generation and reports no cost", async () => {

@@ -8,8 +8,8 @@
  */
 
 import type { CropRect } from '@web/lib/crop-math';
-import { pngOf, prepareCropSource, type CropSource } from '@web/spaces/canvas/focus/crop-export';
-import { intrinsicSize } from '@web/spaces/canvas/focus/crop-source';
+import { pngOf, prepareCropSource, type CropSource } from '@web/spaces/canvas/crop/crop-export';
+import { intrinsicSize } from '@web/spaces/canvas/crop/crop-source';
 
 /**
  * Where a side is cut into equal parts: the i-th cut at round(i × side /

@@ -2,54 +2,39 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Finishing a browser upload (inner#1367 §4.2a). The route took the
- * permission to finish and queued this; what finishing does is the domain's,
- * and this writes down how it ended.
+ * Finishing a browser upload (inner#2072 design 4.6). The route took the
+ * permission to finish and queued this; the up_ instance assembles, hashes
+ * and reads the object, and its completion message registers it.
  */
 
 import type { Job } from "bullmq";
-import { logger } from "@breatic/core";
-import { uploadFinishService, type UploadFinishJob } from "@breatic/domain";
-import { noteSideEffects } from "@worker/handlers/side-effects.js";
+import { env } from "@breatic/core";
+import type { UploadFinishJob } from "@breatic/domain";
+import { startUploadFinishAtIngest } from "@breatic/shared";
+
+import { runGrantInstance } from "@worker/handlers/grant-instance.js";
 
 /**
- * Finish one upload and log how it ended.
+ * Run one pickup of a finish.
  * @param job - The queued finish.
- * @returns Nothing once the grant and the row are settled.
+ * @param token - The job's lock token.
+ * @returns Nothing once the grant is settled.
+ * @throws {DelayedError} When the job goes back to sleep.
  * @throws {Error} When the ledger cannot be read or written, so the queue
  *   tries again.
  */
-export async function runUploadFinish(job: Job<UploadFinishJob>): Promise<void> {
-  const { storageKey, assetSource } = job.data;
-  const result = await uploadFinishService.finishUpload(job.data);
-  noteSideEffects(result.outcome, { key: storageKey });
-
-  const { refused } = result;
-  if (refused !== undefined) {
-    if (refused.contentType !== undefined) {
-      logger.info(
-        { key: storageKey, contentType: refused.contentType, source: assetSource },
-        "upload_purpose_type_refused",
-      );
-    } else if (refused.reason === "unsupported_type") {
-      // The Worker's 415: the bytes the person sent are a kind we do not
-      // take, which the Worker itself files as the sender's input.
-      logger.info({ key: storageKey, source: assetSource }, "upload_stored_type_refused");
-    } else {
-      logger.error(
-        { err: refused.cause, key: storageKey, reason: refused.reason },
-        "upload_finish_failed",
-      );
-    }
-    return;
-  }
-  if (result.mediaReadNotQueued !== undefined) {
-    logger.error({ err: result.mediaReadNotQueued, key: storageKey }, "media_read_enqueue_failed");
-  }
-  const { outcome } = result;
-  if (outcome.status === "rejected") {
-    logger.info({ key: storageKey, reason: outcome.reason }, `ingest_report_${outcome.reason}`);
-  } else {
-    logger.info({ key: storageKey, status: outcome.status }, "upload_finished");
-  }
+export async function runUploadFinish(job: Job<UploadFinishJob>, token?: string): Promise<void> {
+  const { data } = job;
+  await runGrantInstance(job, token, {
+    storageKey: data.storageKey,
+    prefix: "up",
+    deadlineAt: data.deadlineAt,
+    create: () =>
+      startUploadFinishAtIngest(
+        env.INGEST_BASE_URL,
+        { uploadId: data.uploadId, token: data.token, parts: data.parts },
+        env.INGEST_SHARED_SECRET,
+        { ...data.run, deadlineAt: data.deadlineAt },
+      ),
+  });
 }

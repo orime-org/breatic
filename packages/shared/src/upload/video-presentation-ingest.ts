@@ -192,6 +192,9 @@ export const videoPresentationPrepareAnswerSchema = z.strictObject({
   preparation: videoPresentationIngestPreparationSchema.nullable(),
   usageFact: z.strictObject({ jobId: z.string().min(1), actorUserId: z.uuid(), projectId: z.uuid().nullable(), usage, pricing: videoPresentationPricingSchema }).optional(),
   capability: z.strictObject({ token: z.string().min(1), deadlineAt }).nullable(),
+  // The asked preparation's deadline while ingest still keeps its record, after the job ended too: an ended job and its
+  // settle pickup sleep to its final check.
+  deadlineAt: deadlineAt.optional(),
   // toolInputId is null until an edit file is written and measured (§3.2 item 3). The plan object itself, adopted only when
   // its digest is planSha256, and the probe facts each unit recipe is written from (§5.1 2a row, §7.17): the candidate's
   // display grid (the probe's estimate until the count makes it exact), the colour inputs, source keyframe statistics and
