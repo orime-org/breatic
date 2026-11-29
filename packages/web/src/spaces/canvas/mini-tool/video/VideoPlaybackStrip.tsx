@@ -6,9 +6,9 @@ import { FilmStrip } from '@web/spaces/canvas/mini-tool/FilmStrip';
 import { Slider } from '@web/components/ui/slider';
 import type { VideoPresentationSource } from '@web/spaces/canvas/video-presentation/types';
 
-/** The source player's live clock, which the strip reads every animation frame while the source plays. */
+/** The source player's live clock, which the playback views (the strip, the cut button, the tracked box) read every animation frame while the source plays. */
 export interface VideoPlaybackLiveClock {
-  /** The source player's element, whose play, pause and end start and stop the strip's reading. */
+  /** The source player's element, whose play, pause and end start and stop each view's reading. */
   element: HTMLVideoElement;
   /** The presented time now, null while no frame is shown. */
   read: () => number | null;
@@ -65,8 +65,8 @@ function percent(seconds: number, duration: number): string {
 }
 
 /**
- * The time the strip shows: the live clock read every animation frame while the source plays, otherwise the given
- * presented time, so only the strip re-renders per frame and the panel keeps its pause-and-seek cadence.
+ * The time a playback view shows: the live clock read every animation frame while the source plays, otherwise the given
+ * presented time, so only the playback views re-render per frame and the panel keeps its pause-and-seek cadence.
  * @param clock - The source player's live clock.
  * @param presentedTime - The presented time the panel last rendered with.
  * @returns The time to show, null while no frame is shown.

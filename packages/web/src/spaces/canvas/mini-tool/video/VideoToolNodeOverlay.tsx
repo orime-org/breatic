@@ -18,7 +18,7 @@ export interface VideoToolNodeOverlayProps {
   trackedBoxAt?: TrackedBoxAt | null;
   /** The presented time the panel last rendered with. */
   presentedTime?: number | null;
-  /** The source player's live clock, read every animation frame while it plays so only this layer re-renders. */
+  /** The source player's live clock, read every animation frame while it plays and a tracked box is shown, so only this layer re-renders. */
   liveClock?: VideoPlaybackLiveClock;
   /** Whether the tracking applies to the current selection, which the chip on the video says. */
   tracked?: boolean;
@@ -50,7 +50,8 @@ export function VideoToolNodeOverlay(props: VideoToolNodeOverlayProps): React.JS
   const latest = React.useRef(props);
   latest.current = props;
   const region = preview ?? props.region;
-  const shownTime = useShownTime(props.liveClock, props.presentedTime ?? null);
+  // Only a tracked box moves with playback, so the layer reads the clock only while there is one.
+  const shownTime = useShownTime(props.trackedBoxAt ? props.liveClock : undefined, props.presentedTime ?? null);
   const trackedBox = props.trackedBoxAt?.(shownTime) ?? null;
   // After tracking the selection box is drawn where the object is on the presented frame, in the success colour, and an
   // edit starts from there (execution design §10.3; demo SelectionOverlay); a preview is the user's edit in progress.
