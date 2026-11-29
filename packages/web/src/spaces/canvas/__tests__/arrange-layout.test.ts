@@ -1,0 +1,201 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * inner#2226 — arranging a selection into a grid, a row or a column: which
+ * nodes move as one unit, where each lands, how a selected Group fits its
+ * members, and the frame the drag-stop planner is handed for a marquee.
+ */
+
+import { describe, it, expect } from 'vitest';
+
+import {
+  arrangeFrame,
+  arrangeUnits,
+  planArrange,
+  planGroupFit,
+  type ArrangeUnit,
+} from '@web/spaces/canvas/arrange-layout';
+import { COUNTS_PX, GAP_PX } from '@web/spaces/canvas/drop-layout';
+import { planGroupDrag, type DragNode } from '@web/spaces/canvas/group-drag';
+import { GROUP_PADDING } from '@web/spaces/canvas/group-geometry';
+
+/**
+ * A unit at a place.
+ * @param id - Its id.
+ * @param x - Left.
+ * @param y - Top.
+ * @param width - Width.
+ * @param height - Height.
+ * @returns The unit.
+ */
+function unit(id: string, x: number, y: number, width = 100, height = 100): ArrangeUnit {
+  return { id, x, y, width, height };
+}
+
+/**
+ * A node in the planner's absolute form.
+ * @param id - Its id.
+ * @param type - Its type.
+ * @param x - Absolute left.
+ * @param y - Absolute top.
+ * @param extra - Parent, size or lock.
+ * @returns The node.
+ */
+function node(
+  id: string,
+  type: string,
+  x: number,
+  y: number,
+  extra: Partial<Pick<DragNode, 'parentId' | 'size' | 'locked'>> = {},
+): DragNode {
+  return { id, type, absPos: { x, y }, size: extra.size ?? { width: 100, height: 100 }, ...extra };
+}
+
+describe('planArrange — where each unit lands', () => {
+  it('lays a row in reading order from the selection top-left, stepping past each node and its counts', () => {
+    // b sits above a's bottom, so it shares a's row and comes after it by x.
+    const units = [unit('b', 500, 30, 200, 80), unit('a', 100, 10, 120, 100), unit('c', 50, 400)];
+
+    const at = planArrange(units, 'row');
+
+    expect(at.get('a')).toEqual({ x: 50, y: 10 });
+    expect(at.get('b')).toEqual({ x: 50 + 120 + COUNTS_PX + GAP_PX, y: 10 });
+    expect(at.get('c')).toEqual({ x: 50 + 120 + COUNTS_PX + GAP_PX + 200 + COUNTS_PX + GAP_PX, y: 10 });
+  });
+
+  it('lays a column left-aligned, each node one gap below the last', () => {
+    const units = [unit('a', 0, 0, 100, 150), unit('b', 300, 400, 100, 60), unit('c', 40, 900)];
+
+    const at = planArrange(units, 'column');
+
+    expect(at.get('a')).toEqual({ x: 0, y: 0 });
+    expect(at.get('b')).toEqual({ x: 0, y: 150 + GAP_PX });
+    expect(at.get('c')).toEqual({ x: 0, y: 150 + GAP_PX + 60 + GAP_PX });
+  });
+
+  it('lays a grid ceil(sqrt(n)) wide, each column as wide as its widest and each row as tall as its tallest', () => {
+    // Five units read a, b, c / d, e: three columns, two rows.
+    const units = [
+      unit('a', 0, 0, 100, 50),
+      unit('b', 200, 0, 300, 40),
+      unit('c', 600, 0, 80, 200),
+      unit('d', 0, 500, 150, 70),
+      unit('e', 200, 500, 60, 60),
+    ];
+
+    const at = planArrange(units, 'grid');
+
+    const col1 = 0 + 150 + COUNTS_PX + GAP_PX;
+    const col2 = col1 + 300 + COUNTS_PX + GAP_PX;
+    const row1 = 0 + 200 + GAP_PX;
+    expect(at.get('a')).toEqual({ x: 0, y: 0 });
+    expect(at.get('b')).toEqual({ x: col1, y: 0 });
+    expect(at.get('c')).toEqual({ x: col2, y: 0 });
+    expect(at.get('d')).toEqual({ x: 0, y: row1 });
+    expect(at.get('e')).toEqual({ x: col1, y: row1 });
+  });
+
+  it('starts from the origin it is given instead of the selection top-left', () => {
+    const at = planArrange([unit('a', 300, 300), unit('b', 600, 300)], 'row', { x: 24, y: 72 });
+
+    expect(at.get('a')).toEqual({ x: 24, y: 72 });
+  });
+});
+
+describe('arrangeUnits — what moves', () => {
+  it('arranges the members of a lone selected Group', () => {
+    const nodes = [
+      node('g', 'group', 0, 0, { size: { width: 600, height: 400 } }),
+      node('m1', 'image', 50, 50, { parentId: 'g' }),
+      node('m2', 'text', 300, 60, { parentId: 'g' }),
+      node('x', 'image', 900, 900),
+    ];
+
+    const result = arrangeUnits(['g'], nodes, new Set(), new Set());
+
+    expect(result.groupId).toBe('g');
+    expect(result.units.map((u) => u.id).sort()).toEqual(['m1', 'm2']);
+  });
+
+  it('moves a selected Group whole and drops its members from the units', () => {
+    const nodes = [
+      node('g', 'group', 0, 0, { size: { width: 600, height: 400 } }),
+      node('m1', 'image', 50, 50, { parentId: 'g' }),
+      node('a', 'image', 900, 0),
+    ];
+
+    const result = arrangeUnits(['g', 'm1', 'a'], nodes, new Set(), new Set());
+
+    expect(result.groupId).toBeUndefined();
+    expect(result.units.map((u) => u.id).sort()).toEqual(['a', 'g']);
+    expect(result.units.find((u) => u.id === 'g')).toMatchObject({ width: 600, height: 400 });
+  });
+
+  it('leaves notes out', () => {
+    const nodes = [node('a', 'image', 0, 0), node('n', 'annotation', 200, 0), node('b', 'image', 400, 0)];
+
+    expect(arrangeUnits(['a', 'n', 'b'], nodes, new Set(), new Set()).units.map((u) => u.id)).toEqual(['a', 'b']);
+  });
+
+  it('keeps a locked unit and a remotely held unit in place and says so', () => {
+    const nodes = [node('a', 'image', 0, 0), node('l', 'image', 200, 0), node('r', 'image', 400, 0), node('b', 'image', 600, 0)];
+
+    const result = arrangeUnits(['a', 'l', 'r', 'b'], nodes, new Set(['l']), new Set(['r']));
+
+    expect(result.units.map((u) => u.id)).toEqual(['a', 'b']);
+    expect(result.skippedLocked).toBe(true);
+    expect(result.skippedRemote).toBe(true);
+  });
+
+  it('moves nothing in a locked Group: its members are all frozen', () => {
+    const nodes = [
+      node('g', 'group', 0, 0, { size: { width: 600, height: 400 }, locked: true }),
+      node('m1', 'image', 50, 50, { parentId: 'g' }),
+      node('m2', 'image', 300, 50, { parentId: 'g' }),
+    ];
+
+    const result = arrangeUnits(['g'], nodes, new Set(['g', 'm1', 'm2']), new Set());
+
+    expect(result.units).toEqual([]);
+    expect(result.skippedLocked).toBe(true);
+  });
+});
+
+describe('planGroupFit — a selected Group after its members are arranged', () => {
+  it('shrinks and grows to the members plus the padding, positions relative to its new corner', () => {
+    const fit = planGroupFit(new Map([
+      ['m1', { x: 124, y: 172, width: 100, height: 80 }],
+      ['m2', { x: 258, y: 172, width: 50, height: 300 }],
+    ]));
+
+    expect(fit.rect).toEqual({
+      x: 124 - GROUP_PADDING,
+      y: 172 - GROUP_PADDING,
+      width: 258 + 50 - 124 + 2 * GROUP_PADDING,
+      height: 300 + 2 * GROUP_PADDING,
+    });
+    expect(fit.positions.get('m1')).toEqual({ x: GROUP_PADDING, y: GROUP_PADDING });
+    expect(fit.positions.get('m2')).toEqual({ x: 258 - 124 + GROUP_PADDING, y: GROUP_PADDING });
+  });
+});
+
+describe('arrangeFrame — the canvas as it stands once a marquee is arranged', () => {
+  it('carries a moved Group\'s members with it, so a loose unit arranged into the Group\'s old place stays loose', () => {
+    const nodes = [
+      node('g', 'group', 0, 0, { size: { width: 300, height: 300 } }),
+      node('m', 'image', 100, 100, { parentId: 'g' }),
+      node('a', 'image', 1000, 0),
+    ];
+    // The Group moves far right; `a` lands where the Group used to be.
+    const moved = new Map([['g', { x: 2000, y: 0 }], ['a', { x: 50, y: 50 }]]);
+
+    const frame = arrangeFrame(nodes, moved);
+    const ops = planGroupDrag(frame.filter((n) => moved.has(n.id)), frame);
+
+    expect(frame.find((n) => n.id === 'm')?.absPos).toEqual({ x: 2100, y: 100 });
+    expect(ops.reparents).toEqual([]);
+    expect(ops.positions).toContainEqual({ id: 'a', position: { x: 50, y: 50 }, parentId: null });
+    expect(ops.expansions).toEqual([]);
+  });
+});

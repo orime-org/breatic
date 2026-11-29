@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from 'vitest';
 
-import { computeGroupToolbar } from '@web/spaces/canvas/group-toolbar';
+import { computeGroupToolbar, computeSelectionToolbar } from '@web/spaces/canvas/group-toolbar';
 import type { NodeGroupInfo } from '@web/spaces/canvas/group-toolbar';
 
 /** Build a loose (un-grouped) content node info. */
@@ -84,5 +84,37 @@ describe('computeGroupToolbar — selection → floating-toolbar offer', () => {
   it('offers no ungroup for a LOCKED Group — a locked Group cannot be ungrouped', () => {
     const nodes = [group('g1', true), member('a', 'g1'), member('b', 'g1')];
     expect(computeGroupToolbar(['g1'], nodes)).toEqual({ kind: 'none' });
+  });
+});
+
+describe('computeSelectionToolbar — arrange, download and insert (inner#2226)', () => {
+  it('offers them, with ungroup, for one unlocked Group', () => {
+    expect(computeSelectionToolbar(['g1'], [group('g1'), member('m', 'g1')])).toEqual({
+      group: { kind: 'ungroup', groupId: 'g1' },
+      actions: true,
+    });
+  });
+
+  it('offers them without ungroup for one locked Group', () => {
+    expect(computeSelectionToolbar(['g1'], [group('g1', true)])).toEqual({ group: { kind: 'none' }, actions: true });
+  });
+
+  it('offers them, with group, for two loose nodes', () => {
+    expect(computeSelectionToolbar(['a', 'b'], [loose('a'), loose('b')])).toEqual({ group: { kind: 'group' }, actions: true });
+  });
+
+  it('offers them alone for a mix of a Group and a loose node', () => {
+    expect(computeSelectionToolbar(['g1', 'a'], [group('g1'), loose('a')])).toEqual({ group: { kind: 'none' }, actions: true });
+  });
+
+  it('offers them alone for two members of a Group', () => {
+    const nodes = [group('g1'), member('m1', 'g1'), member('m2', 'g1')];
+
+    expect(computeSelectionToolbar(['m1', 'm2'], nodes)).toEqual({ group: { kind: 'none' }, actions: true });
+  });
+
+  it('offers nothing for one loose node, nor for one node plus a note', () => {
+    expect(computeSelectionToolbar(['a'], [loose('a')])).toEqual({ group: { kind: 'none' }, actions: false });
+    expect(computeSelectionToolbar(['a', 'n'], [loose('a'), note('n')])).toEqual({ group: { kind: 'none' }, actions: false });
   });
 });
