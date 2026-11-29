@@ -478,7 +478,7 @@ export const generationModels: Tool<z.infer<typeof inputSchema>, PricedModelsFor
       answer.models.map(async (model): Promise<PricedModelInfo> => {
         const taken = params === undefined || nodeType === undefined ? undefined : takenParams(model, nodeType, mode, params);
         const payer = payerKeyRun(plan, model.name, taken?.kept ?? {});
-        if (payer === undefined) return priceModel(model, await lowestValues(model), taken);
+        if (payer === undefined) return priceModel(model, await lowestValues(model, taken?.kept), taken);
         // Runnable on the payer's key wherever the deployment holds none of its keys.
         const { missingKeys: _deploymentKeys, ...runnable } = model;
         return {

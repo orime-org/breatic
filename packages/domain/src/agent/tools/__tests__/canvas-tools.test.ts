@@ -277,6 +277,15 @@ function entryHead(rendered: string, name: string): string {
   return entry.split("\n  parameters:")[0] ?? "";
 }
 
+describe("list_generation_models naming the lowest value of a setting (inner#2160)", () => {
+  it("keeps the value the call sent when it ties for the lowest price, as a take of a template does", async () => {
+    const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "t2v", params: { aspect_ratio: "9:16" } });
+    if (!answer.available) throw new Error("t2v has models");
+    const entry = renderGenerationModelsForModel(answer).split(/\n(?=- )/).find((one) => one.includes("(seedance-2.5-text-to-video)")) ?? "";
+    expect(entry).toMatch(/aspect_ratio[^\n]*lowest at "9:16"/);
+  });
+});
+
 describe("list_generation_models with params a model does not take (breatic#1361)", () => {
   it("prices every model at its defaults and names the param when the value is of the wrong type", async () => {
     const PARAMS = { duration: "5" };
