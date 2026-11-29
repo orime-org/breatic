@@ -79,7 +79,9 @@ describe("a pending cost looked up later is rated once (critical path)", () => {
             expect(rawCharged(found, { [kind]: fee })).toBe(usd);
             return;
           }
-          expect(found.state).toBe(lastAttempt ? "missing" : "pending");
+          // A refused query was already sent three times by the transport, so it is missing at once; an amount the
+          // upstream has not recorded yet stays pending until the last attempt.
+          expect(found.state).toBe(answer === "refused" || lastAttempt ? "missing" : "pending");
           if (found.state === "missing") expect(found.upstream).toBe(kind);
           if (found.state === "pending") expect(found.lookup.upstream).toBe(kind);
         },
