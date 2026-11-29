@@ -200,10 +200,27 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the media test image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: packages/ingest/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: breatic-ingest-media-test:local
+          provenance: false
+          cache-from: type=gha,scope=ingestMedia-amd64
+          cache-to: type=gha,mode=max,scope=ingestMedia-amd64
+
       - name: Test the media container with the production image's FFmpeg
-        # Builds packages/ingest/Dockerfile unchanged and runs the ingest tests that call FFmpeg inside it, so they
-        # read the FFmpeg build users' videos go through (packages/ingest/AGENTS.md#tests).
+        # The preceding build loads the current checkout's unchanged Dockerfile under the script's default tag.
+        # Reuse its image, including cached compiler layers, and run the complete original media test set.
         run: packages/ingest/scripts/test-container-in-image.sh
+        env:
+          BUILD: "0"
 
   test-web:
     name: Test (web, shard ${{ matrix.shard }}/4)
