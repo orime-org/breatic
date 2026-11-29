@@ -11,7 +11,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import type { CoreConfig } from "@core/config/schema.js";
 import { getSecretsConfig } from "@core/config/secrets.js";
-import { registerAccountKey } from "@core/secrets/account-key-registry.js";
+import { registerAccountKey } from "@core/secrets/recent-secret-registry.js";
 
 /** The master keys: `current` seals, every entry of `keys` (32 bytes each) opens. */
 export interface ProviderKeyRing {

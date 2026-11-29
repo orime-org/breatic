@@ -109,7 +109,7 @@ function looksRandom(value: string): boolean {
 
 /** Credentials with a known format, replaced wherever they appear. */
 /** The prefix each kind of token we issue starts with; the redactor replaces any text that carries one. */
-export const OWN_TOKEN_PREFIXES = { session: "bsess_", reset: "breset_", share: "bshare_", handoff: "bhand_" } as const;
+export const OWN_TOKEN_PREFIXES = { session: "bsess_", reset: "breset_", share: "bshare_" } as const;
 
 const KNOWN_FORMATS: readonly RegExp[] = [
   // A JSON Web Token: three base64url parts, the first two encoded JSON.

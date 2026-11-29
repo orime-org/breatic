@@ -139,7 +139,7 @@ describe("redactText", () => {
   });
 
   it("replaces our own prefixed tokens wherever they appear", () => {
-    for (const token of ["bsess_Xk9pQ2mZ7vR4tL8wN3sB5yH1aaaa", "breset_0f9e8d7c6b5a49382716abcd", "bshare_a1b2c3d4e5f6a7b8c9d0e1f2", "bhand_Zz9Yy8Xx7Ww6Vv5Uu4Tt3Ss2"]) {
+    for (const token of ["bsess_Xk9pQ2mZ7vR4tL8wN3sB5yH1aaaa", "breset_0f9e8d7c6b5a49382716abcd", "bshare_a1b2c3d4e5f6a7b8c9d0e1f2"] ) {
       for (const text of [`{ cookie: 'breatic_session=${token}' }`, `{"shareToken":"${token}"}`, `GET /x?share_token=${token}`, token]) {
         expect(redactText(text), text).not.toContain(token);
       }

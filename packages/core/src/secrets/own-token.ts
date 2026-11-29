@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Tokens we issue (sessions, password resets, share links, desktop handoffs).
+ * Tokens we issue (sessions, password resets, share links).
  *
  * Each starts with its kind's prefix from `OWN_TOKEN_PREFIXES`, so the
  * redactor finds it in any text by that prefix (inner#2244). 32 random bytes

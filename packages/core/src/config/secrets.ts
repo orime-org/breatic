@@ -11,6 +11,7 @@ import { MONOREPO_ROOT } from "@core/config/env.js";
 /** Runtime parameters for keeping secrets out of every output. */
 export const secretsConfigSchema = z.object({
   account_keys_registered_max: z.number().int().positive().default(1000),
+  handoff_codes_registered_max: z.number().int().positive().default(1000),
 });
 
 /** Validated secrets configuration. */

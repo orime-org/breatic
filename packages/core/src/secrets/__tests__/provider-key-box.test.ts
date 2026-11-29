@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import { clearRegisteredSecrets, redactText } from "@breatic/shared";
-import { registerAccountKey } from "../account-key-registry.js";
+import { registerAccountKey } from "../recent-secret-registry.js";
 import {
   InvalidProviderKey,
   ProviderKeySealBroken,
