@@ -75,17 +75,20 @@ export function redactRegistered(text: string): string {
 }
 
 /**
- * `Bearer <token>` and `Basic <credentials>`: the scheme as written in a
- * header, followed by something credential-shaped (eight or more token
- * characters, at least one a digit or symbol), so prose such as "basic plan"
- * or "Bearer of news" stays as it is. A header line in any case is
- * {@link CREDENTIAL_HEADER}'s.
+ * `Bearer <token>` and `Basic <credentials>` in any case, followed by
+ * something credential-shaped: eight or more token characters with a digit or
+ * symbol among them, or sixteen or more. Prose such as "basic plan" or
+ * "Bearer of news" stays as it is, because no English word after it has that
+ * shape.
  */
-const AUTH_SCHEME = /\b(Bearer|Basic) +(?=[A-Za-z0-9\-._~+/]*[0-9\-._~+/])[A-Za-z0-9\-._~+/]{8,}=*/g;
+const AUTH_SCHEME = /\b(Bearer|Basic)\s+(?=[A-Za-z0-9\-._~+/]*[0-9\-._~+/]|[A-Za-z0-9\-._~+/]{16})[A-Za-z0-9\-._~+/]{8,}=*/gi;
 
-/** A credential header written as a line or a pair: its value up to the end of the line or the enclosing string. */
+/**
+ * A credential header written as a line, a pair or a JSON member: its value up
+ * to the end of the line or the enclosing string.
+ */
 const CREDENTIAL_HEADER =
-  /\b(proxy-authorization|authorization|set-cookie|cookie|x-api-key|api-key|x-goog-api-key|x-auth-token)(\s*[:=]\s*)[^\r\n"\\]+/gi;
+  /\b(proxy-authorization|authorization|set-cookie|cookie|x-api-key|api-key|x-goog-api-key|x-auth-token)("?\s*[:=]\s*"?)[^\r\n"\\]+/gi;
 
 /**
  * The password of `scheme://user:password@host`. The scheme starts only where

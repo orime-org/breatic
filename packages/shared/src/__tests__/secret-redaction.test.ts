@@ -113,8 +113,23 @@ describe("redactText", () => {
     expect(out).toContain("db.internal:5432/breatic");
   });
 
+  it("replaces bearer and basic credentials in any case, after any space, and in a JSON header map", () => {
+    for (const text of [
+      `BEARER ${SESSION_TOKEN}`,
+      `bearer ${SESSION_TOKEN}`,
+      `Bearer\t${SESSION_TOKEN}`,
+      "Bearer ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh",
+      `{"authorization":"bearer ${SESSION_TOKEN}"}`,
+      `{"x-api-key": "${SESSION_TOKEN}"}`,
+    ]) {
+      expect(redactText(text), text).not.toContain(SESSION_TOKEN);
+      expect(redactText(text), text).not.toContain("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh");
+    }
+    expect(redactText("Basic dXNlcjpwYXNzd29yZA")).toBe("Basic [Redacted]");
+  });
+
   it("leaves the words basic and bearer in ordinary prose alone", () => {
-    const text = "The basic plan allows 3 runs; Bearer of bad news; a basic sketch of a cat";
+    const text = "The basic plan allows 3 runs; Bearer of bad news; a basic sketch of a cat; Basic Membership includes 4K";
     expect(redactText(text)).toBe(text);
   });
 
