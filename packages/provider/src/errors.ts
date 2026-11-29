@@ -13,7 +13,15 @@ export type UnavailableReason =
    * or could not be checked or priced there (`evaluationError` then holds the evaluator's message).
    */
   | ({ upstream: string; kind: "unsupported_input" } & RejectedInput)
-  | { upstream: string; kind: "failed"; failure: string; /** The status, for an `http_status` failure. */ status?: number };
+  | {
+    upstream: string;
+    kind: "failed";
+    failure: string;
+    /** The status, for an `http_status` failure. */
+    status?: number;
+    /** The start of the upstream's own answer, for a failure read from one: what it said, for the log. */
+    said?: string;
+  };
 
 /** No upstream of a model could serve the call; each one says why. */
 export class NoUpstreamAvailable extends Error {

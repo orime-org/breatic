@@ -316,7 +316,7 @@ describe("send", () => {
     const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
     const failed = expectState(await r.send(stored(planned.ticket), live()), "failed");
     expect(failed.reason).toBeInstanceOf(NoUpstreamAvailable);
-    expect((failed.reason as NoUpstreamAvailable).reasons).toContainEqual({ upstream: "ws_a", kind: "failed", failure: "model_not_found" });
+    expect((failed.reason as NoUpstreamAvailable).reasons).toContainEqual({ upstream: "ws_a", kind: "failed", failure: "model_not_found", said: JSON.stringify(MODEL_NOT_FOUND.body) });
   });
 
   it("names the status of an earlier upstream's failure among the reasons", async () => {
@@ -327,8 +327,8 @@ describe("send", () => {
     const moved = expectState(await r.send(stored(planned.ticket), live()), "send");
     const failed = expectState(await r.send(stored(moved.ticket), live()), "failed");
     expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([
-      { upstream: "ws_a", kind: "failed", failure: "http_status", status: 503 },
-      { upstream: "ws_b", kind: "failed", failure: "model_not_found" },
+      { upstream: "ws_a", kind: "failed", failure: "http_status", status: 503, said: "{}" },
+      { upstream: "ws_b", kind: "failed", failure: "model_not_found", said: JSON.stringify(MODEL_NOT_FOUND.body) },
     ]);
   });
 
@@ -1515,8 +1515,8 @@ describe("a ticket stored before tickets carried the upstreams they left", () =>
     const moved = expectState(await r.send(older, live()), "send");
     const failed = expectState(await r.send(stored(moved.ticket), live()), "failed");
     expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([
-      { upstream: "ws_a", kind: "failed", failure: "model_not_found" },
-      { upstream: "ws_b", kind: "failed", failure: "model_not_found" },
+      { upstream: "ws_a", kind: "failed", failure: "model_not_found", said: JSON.stringify(MODEL_NOT_FOUND.body) },
+      { upstream: "ws_b", kind: "failed", failure: "model_not_found", said: JSON.stringify(MODEL_NOT_FOUND.body) },
     ]);
   });
 });

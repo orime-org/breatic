@@ -1059,7 +1059,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
           const said = (error as Error).message + (error instanceof HttpStatus ? `: ${error.bodySnippet}` : /* v8 ignore next -- @preserve */ "");
           return endStep(ticket, at.index, bounds, new UpstreamRequestRejected(ticket.model, ticket.upstream, said, [], refusal));
         }
-        const reasons: UnavailableReason[] = [...(ticket.reasons ?? []), failedReason(ticket.upstream, failure)];
+        const reasons: UnavailableReason[] = [...(ticket.reasons ?? []), failedReason(ticket.upstream, failure, error)];
         const [to, ...rest] = ticket.next;
         if (ticket.accepted || to === undefined) {
           if (lasting(failure.kind)) return endStep(ticket, at.index, bounds, new NoUpstreamAvailable(ticket.model, reasons));

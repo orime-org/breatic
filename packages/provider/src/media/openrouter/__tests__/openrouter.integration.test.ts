@@ -518,6 +518,9 @@ describe("a model OpenRouter alone serves", () => {
   it("refused for want of balance fails the run with no upstream left", async () => {
     const { run } = runner();
     or.answer(() => refused(402, "Insufficient credits"));
-    expect(expectState(await sent(run, "veo"), "failed").reason).toBeInstanceOf(NoUpstreamAvailable);
+    const reason = expectState(await sent(run, "veo"), "failed").reason;
+    expect(reason).toBeInstanceOf(NoUpstreamAvailable);
+    // What OpenRouter said stays on the reason, for the log to tell which refusal it was.
+    expect((reason as NoUpstreamAvailable).reasons).toEqual([expect.objectContaining({ upstream: "openrouter", kind: "failed", failure: "insufficient_balance", said: expect.stringContaining("Insufficient credits") })]);
   });
 });

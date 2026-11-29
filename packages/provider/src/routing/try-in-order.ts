@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { NoUpstreamAvailable, type UnavailableReason } from "@provider/errors.js";
+import { HttpStatus } from "@provider/http/errors.js";
 import { decide, type Failure, type Phase } from "@provider/routing/decide.js";
 import type { Candidate, RoutePlan } from "@provider/routing/route.js";
 
@@ -29,10 +30,17 @@ export interface Attempts<T> {
  * The reason entry of an upstream that failed in a way that moves the call on.
  * @param upstream - The upstream.
  * @param failure - How it failed.
- * @returns The entry, with the status for an `http_status` failure.
+ * @param error - What the attempt threw.
+ * @returns The entry, with the status for an `http_status` failure and the start of the answer it was read from.
  */
-export function failedReason(upstream: string, failure: Failure): UnavailableReason {
-  return { upstream, kind: "failed", failure: failure.kind, ...(failure.kind === "http_status" ? { status: failure.status } : {}) };
+export function failedReason(upstream: string, failure: Failure, error: unknown): UnavailableReason {
+  return {
+    upstream,
+    kind: "failed",
+    failure: failure.kind,
+    ...(failure.kind === "http_status" ? { status: failure.status } : {}),
+    ...(error instanceof HttpStatus ? { said: error.bodySnippet } : {}),
+  };
 }
 
 /**
@@ -58,7 +66,7 @@ export async function tryInOrder<T>(plan: RoutePlan, attempts: Attempts<T>): Pro
         if (decision === "stop") throw error;
         if (decision === "retry" && attempts.pause !== undefined) decision = await attempts.pause(error, retries + 1);
         if (decision === "retry") continue;
-        reasons.push(failedReason(candidate.upstream, failure));
+        reasons.push(failedReason(candidate.upstream, failure, error));
         break;
       }
     }
