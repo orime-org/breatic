@@ -1509,6 +1509,8 @@
       "empty": "No templates",
       "unavailable": "Unavailable",
       "styleLoadFailed": "Styles didn't load. Refresh the page and try again.",
+      "styleRemove": "Remove style",
+      "styleEdited": "{name} · Edited",
       "goal": {
         "character": "Character design & consistency",
         "comics-storyboards": "Comics & storyboards",
@@ -3578,7 +3580,8 @@
       "description": "Refresh to use the new version.",
       "busy": "An upload or another operation is in progress. Refreshing will interrupt it. We recommend waiting until it finishes.",
       "later": "Later",
-      "refresh": "Update"
+      "refresh": "Update",
+      "changelog": "Changelog"
     },
     "archived": {
       "banner": "This project is archived and can only be viewed",
@@ -4895,7 +4898,8 @@
     "help": {
       "trigger": "Help",
       "manual": "User manual",
-      "contact": "Contact support"
+      "contact": "Contact support",
+      "changelog": "Changelog"
     }
   },
   "projectJoin": {

@@ -1509,6 +1509,8 @@
       "empty": "暫無範本",
       "unavailable": "目前無法使用",
       "styleLoadFailed": "風格沒有載入，請重新整理頁面後再試。",
+      "styleRemove": "移除畫風",
+      "styleEdited": "{name} · 已修改",
       "goal": {
         "character": "角色設定與一致性",
         "comics-storyboards": "漫畫與分鏡",
@@ -3578,7 +3580,8 @@
       "description": "新版本已上線，重新整理後即可使用。",
       "busy": "有上傳或其他操作正在進行，重新整理會中斷操作。建議完成後再重新整理。",
       "later": "稍後更新",
-      "refresh": "更新"
+      "refresh": "更新",
+      "changelog": "更新記錄"
     },
     "archived": {
       "banner": "這個 Project 已封存，只能檢視",
@@ -4895,7 +4898,8 @@
     "help": {
       "trigger": "說明",
       "manual": "使用手冊",
-      "contact": "聯絡支援"
+      "contact": "聯絡支援",
+      "changelog": "更新記錄"
     }
   },
   "projectJoin": {

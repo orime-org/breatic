@@ -42,7 +42,7 @@ import {
   projectsRepo,
   type MemberChangeListener,
 } from "@breatic/core";
-import { getTimelineConfig, onDatabaseWaitTimeout, publishSceneLookSettled } from "@breatic/core";
+import { getTimelineConfig, loadLocales, onDatabaseWaitTimeout, publishSceneLookSettled } from "@breatic/core";
 import { collabPostgresHint } from "@collab/collab-core-env.js";
 import { getCollabConfig, getReassemblyLimits } from "@collab/config.js";
 import { buildCollabHealthChecks } from "@collab/infra/health-checks.js";
@@ -346,6 +346,10 @@ async function main(): Promise<void> {
     await exitProcess(1);
     return;
   }
+
+  // Every locale's catalog, the template style words with it: the load-time
+  // style upgrade reads prompts in whatever language they were written (inner#2196).
+  loadLocales();
 
   await server.listen();
   logger.info({ port: env.COLLAB_PORT, ...getReassemblyLimits() }, "Hocuspocus collaboration server started");
