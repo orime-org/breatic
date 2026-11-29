@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Setting card names and the Project's style settings (inner#2142 design 7.1, 9.1).
+ * The Project's style settings (inner#2142 design 9.1).
  *
  * Every client and collab read the style list with the same function, so two
  * collab instances that each add an entry at once leave every client seeing

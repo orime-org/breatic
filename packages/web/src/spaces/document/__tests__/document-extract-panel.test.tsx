@@ -5,7 +5,7 @@
  * The extract panel on screen (inner#2142 design 6): while on screen it hears
  * Escape typed in the body (the order against the AI dialog is pinned in
  * document-escape-order.test.ts); Escape inside the panel closes it; and its
- * items, tags and insert buttons follow the session.
+ * items and insert buttons follow the session.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';

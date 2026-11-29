@@ -255,7 +255,7 @@ function EntryRow({ entry, index, onToggle, kind }: { entry: ExtractEntry; index
         <span className='text-sm font-semibold'>{item.name}</span>
         {item.scenes === '' ? null : <span className='text-xs text-muted-foreground'>{t('spaces.document.extract.scenes', { scenes: item.scenes })}</span>}
       </span>
-      <NewFields item={item} kind={kind} label={label} />
+      <ItemFields item={item} kind={kind} label={label} />
     </label>
   );
 }
@@ -268,7 +268,7 @@ function EntryRow({ entry, index, onToggle, kind }: { entry: ExtractEntry; index
  * @param props.label - A field's name.
  * @returns The fields.
  */
-function NewFields({ item, kind, label }: { item: ExtractItem; kind: SettingKind; label: (field: string) => string }): React.JSX.Element {
+function ItemFields({ item, kind, label }: { item: ExtractItem; kind: SettingKind; label: (field: string) => string }): React.JSX.Element {
   const t = useTranslation();
   const fields = item.fields as Readonly<Record<string, string>>;
   return (

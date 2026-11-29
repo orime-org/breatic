@@ -3,9 +3,10 @@
 
 /**
  * The extract panel's session (inner#2142 design 13.2), one case per cell of
- * its table that the reducer decides. E12 to E14 (switching tabs, the editor
- * going away, the snapshot panel or table fullscreen hiding the panel) leave
- * the session as it is and are the panel component's: no event reaches here.
+ * its table that the reducer decides. E11 to E14 (the document changing,
+ * switching tabs, the editor going away, the snapshot panel or table
+ * fullscreen hiding the panel) leave the session as it is: no event reaches
+ * here.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -181,7 +182,7 @@ describe('E5 stop, E6 retry, E7 close', () => {
   });
 });
 
-describe('E8 toggle, E9 style, E11 the document changed', () => {
+describe('E8 toggle, E9 style', () => {
   it('toggles one entry while streaming or finished', () => {
     const session = run(streamingWithTwo(), { type: 'toggle', index: 1 }).session!;
     expect(session.entries.map((e) => e.checked)).toEqual([true, true]);

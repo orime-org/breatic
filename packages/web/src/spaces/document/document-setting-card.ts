@@ -21,15 +21,6 @@ import { DOC_TABLE, isSettingCard, isTableCell } from '@web/spaces/document/docu
 import type { CardField, CardFieldKey, CardModel } from '@web/spaces/document/document-setting-model';
 
 /**
- * The card attributes a field's cell holds.
- * @param field - The field.
- * @returns The attributes, by their cell attribute names.
- */
-export function cardFieldAttrs(field: CardField): Record<string, unknown> {
-  return { suggestion: field.suggestion, suggestionBasis: field.suggestionBasis };
-}
-
-/**
  * A field read from its cell.
  * @param cell - The cell.
  * @returns The field.
@@ -65,7 +56,7 @@ function cellBlock(key: CardFieldKey, field: CardField, colspan: 1 | 2): Record<
   const lines = field.text === '' ? [''] : field.text.split('\n');
   return {
     type: 'docTableCell',
-    props: { field: key, ...cardFieldAttrs(field), colspan },
+    props: { field: key, suggestion: field.suggestion, suggestionBasis: field.suggestionBasis, colspan },
     children: lines.map((line) => (line === '' ? { type: 'paragraph' } : { type: 'paragraph', content: line })),
   };
 }
@@ -109,8 +100,8 @@ function fieldFormula(node: PMNode): string {
 /**
  * A field's value: what each block in its cell says, lines apart. A line reads
  * as its words; a formula block as its source; a picture, video or audio as its
- * caption, else the name a quote gives it, so a field holding one is filled and
- * a merge sees the user put it there.
+ * caption, else the name a quote gives it, so a field holding one is not
+ * missing.
  * @param cell - The cell.
  * @returns The value.
  */
