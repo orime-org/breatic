@@ -3,13 +3,15 @@
 
 /**
  * A picture or video node's result row, bound to its canvas (inner#2037): a click on a result puts it on the node,
- * the split square splits them, both behind the node's lock; a viewer sees the row and changes nothing.
+ * the split square splits them, both behind the node's lock, and puts the group it built in front of the user; a
+ * viewer sees the row and changes nothing. The row waits while a run is in flight on the node.
  */
 
 import * as React from 'react';
-import { t } from '@breatic/shared';
+import { t, type NodeTaskCounts } from '@breatic/shared';
 import { selectNodeResult } from '@web/data/yjs/canvas-space';
 import type { RunResultsView } from '@web/data/yjs/node-view';
+import { useCanvasActions } from '@web/spaces/canvas/canvas-actions';
 import { useCanvasContext } from '@web/spaces/canvas/canvas-context';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
 import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
@@ -19,18 +21,19 @@ import { useCurrentUserStore } from '@web/stores/current-user';
 
 interface NodeResultStripHostProps {
   nodeId: string;
-  data: RunResultsView & { locked?: boolean };
+  data: RunResultsView & { locked?: boolean; taskCounts?: NodeTaskCounts };
 }
 
 /**
  * The row under a picture or video node, hung just below its frame.
  * @param props - The node.
  * @param props.nodeId - Its id.
- * @param props.data - Its view: its results and its lock.
+ * @param props.data - Its view: its results, its lock and its task counts.
  * @returns The row, or nothing when the node holds no run of several results.
  */
 export const NodeResultStripHost = React.memo(function NodeResultStripHost({ nodeId, data }: NodeResultStripHostProps): React.JSX.Element | null {
   const { projectId, spaceId, readOnly } = useCanvasContext();
+  const { showSplitGroup } = useCanvasActions();
   const userId = useCurrentUserStore((s) => s.user?.id) ?? '';
   const locked = data.locked === true;
   /**
@@ -47,8 +50,10 @@ export const NodeResultStripHost = React.memo(function NodeResultStripHost({ nod
     if (mayChange()) selectNodeResult(projectId, spaceId, nodeId, index);
   }, [mayChange, nodeId, projectId, spaceId]);
   const onSplit = React.useCallback((): void => {
-    if (mayChange()) splitNodeResults(projectId, spaceId, nodeId, userId);
-  }, [mayChange, nodeId, projectId, spaceId, userId]);
+    if (!mayChange()) return;
+    const group = splitNodeResults(projectId, spaceId, nodeId, userId);
+    if (group !== undefined) showSplitGroup?.(nodeId, group);
+  }, [mayChange, nodeId, projectId, spaceId, userId, showSplitGroup]);
   if (data.results === undefined) return null;
   return (
     <NodeResultStrip
@@ -56,10 +61,11 @@ export const NodeResultStripHost = React.memo(function NodeResultStripHost({ nod
       results={data.results}
       selectedResult={data.selectedResult}
       split={data.resultsSplit === true}
+      running={(data.taskCounts?.running ?? 0) > 0}
       onPick={onPick}
       onSplit={onSplit}
-      // 8px under the frame, outside it.
-      className='absolute left-0 top-full mt-2'
+      // Under the frame, outside it; the row keeps its own gap.
+      className='absolute left-0 top-full'
     />
   );
 });
