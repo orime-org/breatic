@@ -151,9 +151,11 @@ export {
   openAigcOutputs,
   startAigcOutputFetch,
   startAigcOutputUpload,
+  startDerivedOutputFetch,
   type AigcOutputKind,
   type AigcOutputState,
   type AigcOutputStore,
+  type DerivedOutputStore,
 } from "@domain/asset/aigc-outputs.service.js";
 export * as mediaReadService from "@domain/asset/media-read.service.js";
 export * as videoPresentationService from "@domain/asset/video-presentation.service.js";
@@ -372,6 +374,9 @@ export type {
 
 // ── Mail (notification mail sent by the worker) ──
 export { MAIL_QUEUE, enqueueMail, type MailJob } from "@domain/mail/mail-queue.js";
+export {
+  recordModelStepOutput, type ModelStepOutputMessage, type ModelStepOutputOutcome,
+} from "@domain/mini-tool/model-step-output.service.js";
 export { recordMiniToolStepResult, type MiniToolStepJson, type MiniToolStepResultParser, type RecordMiniToolStepResultInput } from "@domain/mini-tool/upstream-step.service.js";
 export {
   getStepTicket, storeStepTicket, markStepSending, clearStepSending, appendMiniToolStepDeliveredCosts, recordStepSendNotAccepted,

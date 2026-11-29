@@ -40,38 +40,49 @@ export interface RecordMiniToolStepResultInput {
  * @throws {Error} When parsing, identity, ownership or persistence fails.
  */
 export async function recordMiniToolStepResult(input: RecordMiniToolStepResultInput, parser: MiniToolStepResultParser): Promise<UpstreamStep> {
+  const answer = await db.transaction((tx) => storeMiniToolStepResult(input, parser, tx));
+  if (answer instanceof Error) throw answer;
+  return answer;
+}
+
+/**
+ * Save an operation-validated terminal result inside a transaction that may already hold the task lock, so a caller that
+ * judges the run and the step under that lock writes the result in the same commit.
+ * @param input - The original identity and operation result.
+ * @param parser - A pure decoder for that operation and step kind.
+ * @param tx - The transaction.
+ * @returns The current step, or the conflict a second different result is.
+ * @throws {Error} When parsing, identity, ownership or persistence fails.
+ */
+export async function storeMiniToolStepResult(input: RecordMiniToolStepResultInput, parser: MiniToolStepResultParser, tx: DbTx): Promise<UpstreamStep | Error> {
   const request = resultSchema.parse(input);
   const result = jsonObject.parse(parser.parse(request.result));
   if (request.outcome === "failed" && request.error === undefined) throw new Error("Failed execution result requires its original error");
-  const answer = await db.transaction(async (tx): Promise<UpstreamStep | Error> => {
-    const { task, step, state } = await ownedStep(request.taskId, request.stepId, tx);
-    if (step.kind !== parser.kind) throw new Error("Result parser differs from its owning step kind");
-    const consumption = miniToolConsumptionRecordSchema.parse(step.output.miniToolConsumption);
-    if (canonicalMiniToolValue(consumption.identity) !== canonicalMiniToolValue(request.identity)) throw new Error("Execution result differs from its stored consumption identity");
-    if (request.identity.kind === "provider") {
-      if (step.kind !== "generate" || request.identity.stepId !== step.id) throw new Error("Execution result differs from its model step");
-    } else {
-      const plan = miniToolPlanJobRequestSchema.parse(step.output.miniToolPlanJob);
-      if (step.kind !== "container_job" || step.endpoint !== request.identity.containerClass || plan.containerClass !== request.identity.containerClass || plan.jobId !== request.identity.jobId) throw new Error("Execution result differs from its complete original plan");
-    }
-    const incoming = { outcome: request.outcome, result, error: request.error ?? null };
-    if (state.result !== null) {
-      if (canonicalMiniToolValue(state.result) === canonicalMiniToolValue(incoming)) return step;
-      if (appendConflict(state, { kind: "result", result })) await stepRepo.storeMiniToolStepExecution(task.id, step.id, state, {}, tx);
-      return new Error("Execution result conflicts with its first canonical result");
-    }
-    state.result = incoming;
-    const terminal = step.status === "done" || step.status === "failed";
-    if (request.outcome === "failed" && !terminal) state.error = request.error!;
-    await stepRepo.storeMiniToolStepExecution(task.id, step.id, state, terminal ? {} : { status: request.outcome }, tx);
-    const pins = request.presentation;
-    const holderKind = task.taskType === "mini_tool_analysis" ? "analysis" : "execution";
-    if (pins?.retire !== undefined) await presentationPinService.retire({ holderKind, holderId: task.id }, pins.retire, tx);
-    if (pins?.pin !== undefined) await pinRepo.appendPinObjects(holderKind, task.id, pins.pin, tx);
-    return reread(task.id, step.id, tx);
-  });
-  if (answer instanceof Error) throw answer;
-  return answer;
+  const { task, step, state } = await ownedStep(request.taskId, request.stepId, tx);
+  if (step.kind !== parser.kind) throw new Error("Result parser differs from its owning step kind");
+  const consumption = miniToolConsumptionRecordSchema.parse(step.output.miniToolConsumption);
+  if (canonicalMiniToolValue(consumption.identity) !== canonicalMiniToolValue(request.identity)) throw new Error("Execution result differs from its stored consumption identity");
+  if (request.identity.kind === "provider") {
+    if (step.kind !== "generate" || request.identity.stepId !== step.id) throw new Error("Execution result differs from its model step");
+  } else {
+    const plan = miniToolPlanJobRequestSchema.parse(step.output.miniToolPlanJob);
+    if (step.kind !== "container_job" || step.endpoint !== request.identity.containerClass || plan.containerClass !== request.identity.containerClass || plan.jobId !== request.identity.jobId) throw new Error("Execution result differs from its complete original plan");
+  }
+  const incoming = { outcome: request.outcome, result, error: request.error ?? null };
+  if (state.result !== null) {
+    if (canonicalMiniToolValue(state.result) === canonicalMiniToolValue(incoming)) return step;
+    if (appendConflict(state, { kind: "result", result })) await stepRepo.storeMiniToolStepExecution(task.id, step.id, state, {}, tx);
+    return new Error("Execution result conflicts with its first canonical result");
+  }
+  state.result = incoming;
+  const terminal = step.status === "done" || step.status === "failed";
+  if (request.outcome === "failed" && !terminal) state.error = request.error!;
+  await stepRepo.storeMiniToolStepExecution(task.id, step.id, state, terminal ? {} : { status: request.outcome }, tx);
+  const pins = request.presentation;
+  const holderKind = task.taskType === "mini_tool_analysis" ? "analysis" : "execution";
+  if (pins?.retire !== undefined) await presentationPinService.retire({ holderKind, holderId: task.id }, pins.retire, tx);
+  if (pins?.pin !== undefined) await pinRepo.appendPinObjects(holderKind, task.id, pins.pin, tx);
+  return reread(task.id, step.id, tx);
 }
 
 

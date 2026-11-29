@@ -340,6 +340,23 @@ export async function appendStepDeliveredCosts(taskId: string, stepId: string, c
 }
 
 /**
+ * Merge fields into a step's output inside the transaction that holds its task lock.
+ * @param taskId - The owning task.
+ * @param stepId - The step.
+ * @param patch - The output fields to merge.
+ * @param tx - The transaction holding the task lock.
+ * @returns Nothing.
+ * @throws {Error} When the task owns no such step.
+ */
+export async function mergeStepOutput(taskId: string, stepId: string, patch: Record<string, unknown>, tx: DbTx): Promise<void> {
+  const rows = await tx.update(taskUpstreamSteps).set({
+    output: sql`coalesce(${taskUpstreamSteps.output}, '{}'::jsonb) || ${sql.param(patch, taskUpstreamSteps.output)}`,
+    updatedAt: sql`clock_timestamp()`,
+  }).where(and(eq(taskUpstreamSteps.taskId, taskId), eq(taskUpstreamSteps.id, stepId))).returning({ id: taskUpstreamSteps.id });
+  if (rows.length !== 1) throw new Error("Model step no longer belongs to its task");
+}
+
+/**
  * Write a model step's end: its status and output fields, its send mark cleared.
  * @param taskId - The owning task.
  * @param stepId - The step.

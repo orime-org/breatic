@@ -237,7 +237,7 @@ describe("handing a model step's output to storage", () => {
     h.findGrantByKey.mockResolvedValue({ ...GRANT, storageKey: "video/out/REMOVE_BG.webm" });
     const stepOutput = { kind: "staged", taskId: TASK, stepId: STEP } as const;
 
-    await startAigcOutputFetch({ storageKey: "video/out/REMOVE_BG.webm", contentType: "video/webm", waiter: WAITER, deadlineAt: RUN.deadlineAt, stepOutput } as never,
+    await startAigcOutputFetch({ storageKey: "video/out/REMOVE_BG.webm", contentType: "video/webm", waiter: WAITER, deadlineAt: RUN.deadlineAt, stepOutput },
       "https://vendor.example/removed.webm");
 
     expect(h.signTicketFor).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ storageKey: "video/out/REMOVE_BG.webm", studioId: "s1", userId: "u1", contentType: "video/webm" }));
