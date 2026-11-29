@@ -99,10 +99,9 @@ describe("a dialogue its upstream cannot take (#1521)", () => {
     expect((await checkedAnswerFor(lines(100), NO_MATERIAL)).placed).toBe(true);
   });
 
-  it("refuses a single voice past WaveSpeed's 8000 characters", async () => {
+  it("places a single voice past WaveSpeed's 8000 characters, which OpenRouter takes (inner#2160)", async () => {
     const one: Sent = { nodes: [{ role: "generate", type: "audio", name: "Read", mode: "tts", model: DUO, params: {}, prompt: [{ text: "x".repeat(8001) }] }], edges: [], rationale: "A reading." };
-    const answer = await checkedAnswerFor(one, NO_MATERIAL);
-    expect(answer.placed === false && answer.reason).toMatch(/"Read".*8000 characters/);
+    expect((await checkedAnswerFor(one, NO_MATERIAL)).placed).toBe(true);
   });
 
   it("asks about a single voice as it is sent, without the speakers it keeps for the dialogue side", async () => {
