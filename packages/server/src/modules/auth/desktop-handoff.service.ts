@@ -16,7 +16,7 @@
  */
 
 import crypto from "node:crypto";
-import { env, getRedis, getSession } from "@breatic/core";
+import { env, getRedis, getSession, mintOwnToken } from "@breatic/core";
 import type { UserEntity } from "@breatic/shared";
 import { getDesktopHandoffTtlSeconds } from "@server/config/auth.js";
 import { createSession, getUserById } from "@server/modules/auth/auth.service.js";
@@ -56,7 +56,7 @@ function keyOf(code: string): string {
  * @throws {Error} if Redis is unreachable.
  */
 export async function issueDesktopHandoff(userId: string, challenge: string, session: string): Promise<string> {
-  const code = crypto.randomBytes(32).toString("base64url");
+  const code = mintOwnToken("handoff");
   const record: HandoffRecord = { userId, challenge, session };
   await getRedis().set(keyOf(code), JSON.stringify(record), "EX", getDesktopHandoffTtlSeconds());
   return code;

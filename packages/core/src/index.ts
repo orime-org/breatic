@@ -368,6 +368,7 @@ export {
   sealProviderKey,
   type ProviderKeyRing,
 } from "@core/secrets/provider-key-box.js";
+export { mintOwnToken } from "@core/secrets/own-token.js";
 
 // HTTP building blocks shared by every service that answers HTTP.
 export { validate, RequestShapeError } from "@core/http/validate.js";

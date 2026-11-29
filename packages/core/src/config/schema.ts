@@ -144,7 +144,7 @@ export const coreConfigSchema = z.object({
 
   // ── Auth ──────────────────────────────────────────
   // `SESSION_SECRET_KEY` used to be declared (and required) here. Removed
-  // 2026-07-27 (#1831): session tokens are opaque `crypto.randomUUID()` values
+  // 2026-07-27 (#1831): session tokens are opaque random values (`mintOwnToken`)
   // looked up in Redis — nothing ever signed anything, so no code read this
   // variable. A required setting with zero consumers is worse than none: every
   // deployment had to invent a value, and `.env.docker` told operators to

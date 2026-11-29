@@ -8,7 +8,6 @@
  * and logout. Sessions are stored in Redis via the session store.
  */
 
-import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 
 import * as userRepo from "@server/modules/auth/user.repo.js";
@@ -20,7 +19,7 @@ import {
 } from "@server/modules/auth/recovery-code.service.js";
 import { buildPasswordResetMail } from "@server/modules/auth/auth-mail.js";
 import { isUniqueViolation } from "@server/utils/pg-error.js";
-import { getRedis } from "@breatic/core";
+import { getRedis, mintOwnToken } from "@breatic/core";
 import { sendMail, type SendMailResult } from "@breatic/core";
 import {
   commerceOutboxRepo,
@@ -219,7 +218,7 @@ export async function register(
  * @returns The opaque session token for the cookie.
  */
 export async function createSession(userId: string): Promise<string> {
-  const token = crypto.randomUUID();
+  const token = mintOwnToken("session");
   await setSession(getRedis(), token, userId);
   return token;
 }
@@ -457,7 +456,7 @@ export async function forgotPassword(
     return { status: "unknown_email" };
   }
 
-  const token = crypto.randomBytes(32).toString("hex");
+  const token = mintOwnToken("reset");
   const redis = getRedis();
   const key = `${env.ENV}:password-reset:${token}`;
   await redis.set(key, user.id, "EX", RESET_TOKEN_TTL);

@@ -108,10 +108,13 @@ function looksRandom(value: string): boolean {
 }
 
 /** Credentials with a known format, replaced wherever they appear. */
+/** The prefix each kind of token we issue starts with; the redactor replaces any text that carries one. */
+export const OWN_TOKEN_PREFIXES = { session: "bsess_", reset: "breset_", share: "bshare_", handoff: "bhand_" } as const;
+
 const KNOWN_FORMATS: readonly RegExp[] = [
   // A JSON Web Token: three base64url parts, the first two encoded JSON.
-  // Our own tokens: session, password reset, share and desktop handoff carry a fixed prefix (inner#2244).
-  /\bb(?:sess|reset|share|hand)_[A-Za-z0-9_-]{20,}/g,
+  // Our own tokens, which carry a fixed prefix so they are found exactly.
+  new RegExp(`\\b(?:${Object.values(OWN_TOKEN_PREFIXES).join("|")})[A-Za-z0-9_-]{20,}`, "g"),
   // A JSON Web Token: three base64url parts, the first two encoded JSON. It starts only where a run of
   // token characters starts, or a long run would be tried from every position.
   /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
