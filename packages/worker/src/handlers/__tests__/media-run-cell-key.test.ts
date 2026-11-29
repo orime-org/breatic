@@ -60,7 +60,7 @@ describe("the key a run opens under", () => {
   it("is the run's own idempotency key when it names one, not its task id", async () => {
     const d = deps();
 
-    await runMedia({ ...RUN, idempotencyKey: "task-1:cell-2" } as MediaRun, d);
+    await runMedia({ ...RUN, idempotencyKey: "task-1:cell-2" }, d);
 
     expect(d.runner.plan).toHaveBeenCalledWith("nano-banana-2", { prompt: "a cat", params: {} }, RUN.route, expect.objectContaining({ idempotencyKey: "task-1:cell-2" }));
   });

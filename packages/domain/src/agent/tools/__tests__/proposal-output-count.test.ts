@@ -53,7 +53,7 @@ const KLING = "kling-v3.0-4k-text-to-video";
 function alone(node: Partial<ProposalNode> & { outputCount?: unknown }): CanvasProposal {
   return {
     nodes: [
-      { role: "generate", type: "video", name: "The clip", mode: "t2v", model: KLING, params: { duration: 5 }, prompt: [{ text: "a paper boat" }], ...node } as ProposalNode,
+      { role: "generate", type: "video", name: "The clip", mode: "t2v", model: KLING, params: { duration: 5 }, prompt: [{ text: "a paper boat" }], ...node },
     ],
     edges: [],
     modelNote: "",
