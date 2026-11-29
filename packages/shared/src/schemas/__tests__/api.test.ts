@@ -9,6 +9,7 @@ import {
   emailSchema,
   projectCreateSchema,
   sceneGenerationBodySchema,
+  spaceRequestAnswerSchema,
   taskCreateSchema,
 } from "@shared/schemas/api.js";
 import { REQUEST_SHAPE_PARAMS } from "@shared/api/error-reason.js";
@@ -396,5 +397,116 @@ describe("F08 chatAttachedChipSchema — name", () => {
     const result = chatAttachedChipSchema.safeParse({ ...chip, name: "n".repeat(256) });
     expect(result.success).toBe(false);
     expect(codesOf(result)).toEqual(["too_big"]);
+  });
+});
+
+describe("chatMessageSchema — the current Space by id and the selected nodes (inner#2258)", () => {
+  const message = {
+    id: "33333333-3333-4333-8333-333333333333",
+    message: "how should these change",
+    project_id: "11111111-1111-4111-8111-111111111111",
+    conversation_id: "22222222-2222-4222-8222-222222222222",
+  };
+  const cast = { id: "c1", name: "Cast", kind: "canvas" as const };
+  const script = { id: "d1", name: "Script", kind: "document" as const };
+  const spaces = [cast, script];
+  const hero = { id: "n1", name: "Hero", type: "image" };
+  const brief = { id: "n2", name: "Brief", type: "text" };
+
+  it("takes the current Space's id and the selected nodes' id, name and type", () => {
+    const parsed = chatMessageSchema.parse({ ...message, spaces, spaces_total: 2, current_space_id: "c1", selected_nodes: [hero, brief] });
+
+    expect(parsed).toMatchObject({ current_space_id: "c1", selected_nodes: [hero, brief] });
+  });
+
+  it("keeps only the id, name and type of a selected node, never its content", () => {
+    const parsed = chatMessageSchema.parse({
+      ...message,
+      spaces,
+      current_space_id: "c1",
+      selected_nodes: [{ ...hero, data: { prompt: "a red coat" }, content: "x" }],
+    });
+
+    expect((parsed as { selected_nodes?: unknown }).selected_nodes).toEqual([hero]);
+  });
+
+  it("refuses a current Space id that is not in the Space list", () => {
+    expect(chatMessageSchema.safeParse({ ...message, spaces, current_space_id: "c404" }).success).toBe(false);
+    expect(chatMessageSchema.safeParse({ ...message, current_space_id: "c1" }).success).toBe(false);
+  });
+
+  it("refuses selected nodes when the current Space is not a canvas, or there is none", () => {
+    expect(chatMessageSchema.safeParse({ ...message, spaces, current_space_id: "d1", selected_nodes: [hero] }).success).toBe(false);
+    expect(chatMessageSchema.safeParse({ ...message, spaces, selected_nodes: [hero] }).success).toBe(false);
+  });
+
+  it("refuses a selected node without an id, a name or a type", () => {
+    for (const bad of [{ name: "Hero", type: "image" }, { id: "n1", type: "image" }, { id: "n1", name: "Hero" }, { ...hero, id: "" }]) {
+      expect(chatMessageSchema.safeParse({ ...message, spaces, current_space_id: "c1", selected_nodes: [bad] }).success).toBe(false);
+    }
+  });
+
+  it("refuses a body that still carries the open Space's content, as a request from a page that predates the release", () => {
+    const parsed = chatMessageSchema.safeParse({
+      ...message,
+      spaces,
+      current_space: { ...script, state: "loaded", content: "# Scene 1", total_chars: 9, blocks: [] },
+    });
+
+    expect(parsed.success).toBe(false);
+    const issue = parsed.error?.issues.find((i) => i.path[0] === "current_space");
+    expect(issue).toMatchObject({ code: "custom", params: REQUEST_SHAPE_PARAMS });
+  });
+});
+
+describe("spaceRequestAnswerSchema — the page reads without asking the user (inner#2258)", () => {
+  const WHOLE = {
+    selected_total: 0,
+    selected_attached: 0,
+    selected_whole: 0,
+    slim: false,
+    texts_cut: 0,
+    names_only: 0,
+    edges_not_listed: 0,
+    nodes_not_listed: 0,
+    groups_not_listed: 0,
+  };
+  const block = { id: "b-2", type: "paragraph", text: "She turns.", lossy: false, partial: false };
+  const readDoc = {
+    id: "d1",
+    name: "Script",
+    kind: "document" as const,
+    state: "read" as const,
+    part: { blocks: { from: 2, to: 2 } },
+    content: "<!-- b:2 -->\nShe turns.",
+    total_chars: 23,
+    blocks_total: 4,
+  };
+
+  it("refuses a declined answer, since there is no card to decline any more", () => {
+    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "req-1", decision: "declined" }).success).toBe(false);
+    expect(
+      chatMessageSchema.safeParse({
+        message: "",
+        project_id: "11111111-1111-4111-8111-111111111111",
+        conversation_id: "22222222-2222-4222-8222-222222222222",
+        shared_spaces: { toolCallId: "req-1", decision: "declined" },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("carries a read document's blocks beside its content, for a proposal to be checked against", () => {
+    const parsed = spaceRequestAnswerSchema.parse({ toolCallId: "req-1", decision: "shared", spaces: [{ ...readDoc, blocks: [block] }] });
+
+    expect(parsed).toMatchObject({ spaces: [{ id: "d1", blocks: [block] }] });
+  });
+
+  it("refuses a read canvas that carries blocks", () => {
+    const readCanvas = { id: "c1", name: "Cast", kind: "canvas" as const, state: "read" as const, content: "{}", total_chars: 2, detail: WHOLE };
+
+    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "req-1", decision: "shared", spaces: [readCanvas] }).success).toBe(true);
+    expect(
+      spaceRequestAnswerSchema.safeParse({ toolCallId: "req-1", decision: "shared", spaces: [{ ...readCanvas, blocks: [block] }] }).success,
+    ).toBe(false);
   });
 });
