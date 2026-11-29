@@ -105,7 +105,7 @@ function fieldFormula(node: PMNode): string {
  * @param cell - The cell.
  * @returns The value.
  */
-export function fieldValue(cell: PMNode): string {
+function fieldValue(cell: PMNode): string {
   const lines: string[] = [];
   cell.descendants((node) => {
     if (isFormula(node)) {

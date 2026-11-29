@@ -100,25 +100,6 @@ function Tag({ className, children }: { className: string; children: React.React
   return <span className={cn('whitespace-nowrap rounded-chrome-sm px-1.5 py-0.5 text-xs', className)}>{children}</span>;
 }
 
-/**
- * A tag that says more on hover.
- * @param props - The tag.
- * @param props.className - Its colours.
- * @param props.hint - What hovering shows.
- * @param props.children - Its words.
- * @returns The tag.
- */
-function HintTag({ className, hint, children }: { className: string; hint: string; children: React.ReactNode }): React.JSX.Element {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className={cn('whitespace-nowrap rounded-chrome-sm px-1 text-xs', className)}>{children}</span>
-      </TooltipTrigger>
-      <TooltipContent className='max-w-xs'>{hint}</TooltipContent>
-    </Tooltip>
-  );
-}
-
 interface DocumentSettingCardsProps {
   /** The document editor. */
   readonly editor: CardsEditor;
@@ -269,7 +250,12 @@ function CardFoot({ card }: { card: DocumentCard }): React.JSX.Element {
           <span className='text-muted-foreground'>{t('spaces.document.settings.noStyle')}</span>
         ) : (
           <>
-            <HintTag className='bg-status-selected-bg py-0.5 text-status-selected-foreground' hint={styleText}>{styleName}</HintTag>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className='whitespace-nowrap rounded-chrome-sm bg-status-selected-bg px-1 py-0.5 text-xs text-status-selected-foreground'>{styleName}</span>
+              </TooltipTrigger>
+              <TooltipContent className='max-w-xs'>{styleText}</TooltipContent>
+            </Tooltip>
             <span className='text-muted-foreground'>{t('spaces.document.settings.styleNote')}</span>
           </>
         )}

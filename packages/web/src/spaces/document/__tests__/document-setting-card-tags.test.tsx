@@ -29,17 +29,15 @@ afterEach(() => {
 });
 
 /**
- * A document holding one character card, its Look cell holding the given
- * blocks.
- * @param look - The blocks in the Look cell.
+ * A document holding one character card.
+ * @param look - What its Look field says.
  * @returns The mounted editor.
  */
-function cardWithLook(...look: Record<string, unknown>[]): Editor {
+function cardWithLook(look: string): Editor {
   const suggestions = [{ field: 'look' as const, value: 'short hair', basis: 'scene 3' }];
-  const item = { name: 'Lin Xia', skipped: false, skipReason: '', scenes: '1', fields: { age: '', gender: '', identity: '', look: 'scar', outfit: '', personality: '' }, suggestions };
+  const item = { name: 'Lin Xia', skipped: false, skipReason: '', scenes: '1', fields: { age: '', gender: '', identity: '', look, outfit: '', personality: '' }, suggestions };
   const [card] = newSettingCards([item], 'character', { name: '', text: '' }, { spaceId: 'sp-1' });
-  const block = settingCardBlock(card!) as { children: { children: { props: { field: string }; children: unknown[] }[] }[] };
-  block.children.flatMap((row) => row.children).find((cell) => cell.props.field === 'look')!.children = look;
+  const block = settingCardBlock(card!);
   const editor = buildDocumentEditor({ fragment: documentBodyFragment(new Y.Doc()) });
   const host = document.createElement('div');
   document.body.appendChild(host);
@@ -59,14 +57,14 @@ function lookHead(): HTMLElement {
 
 describe('the "missing" tag', () => {
   it('stays away from a field that holds words', () => {
-    const editor = cardWithLook({ type: 'paragraph', content: 'scar' });
+    const editor = cardWithLook('scar');
     render(<DocumentSettingCards editor={editor as never} readOnly={false} />);
 
     expect(within(lookHead()).queryByText('Missing')).toBeNull();
   });
 
   it('shows for a field left empty', () => {
-    const editor = cardWithLook({ type: 'paragraph' });
+    const editor = cardWithLook('');
     render(<DocumentSettingCards editor={editor as never} readOnly={false} />);
 
     expect(within(lookHead()).getByText('Missing')).toBeInTheDocument();
@@ -75,7 +73,7 @@ describe('the "missing" tag', () => {
 
 describe('an empty field\'s suggestion', () => {
   it('shows with its basis, and Use writes it in', () => {
-    const editor = cardWithLook({ type: 'paragraph' });
+    const editor = cardWithLook('');
     render(<DocumentSettingCards editor={editor as never} readOnly={false} />);
     const foot = screen.getAllByTestId('doc-card-field-foot').find((el) => el.textContent?.includes('short hair'))!;
     expect(foot).toHaveTextContent('AI suggestion: short hair');
