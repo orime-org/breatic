@@ -18,7 +18,9 @@ import { getMiniToolsConfig } from "@breatic/core";
 import type * as domainModule from "@breatic/domain";
 import type { miniToolAnalysisService } from "@breatic/domain";
 import { miniToolAnalysisRecordSchema } from "@breatic/shared/mini-tools";
-import { UNOPENED } from "@worker/handlers/mini-tool/advance-plan-job.js";
+import { UNOPENED, planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
+import { resumeAtFor } from "@worker/handlers/final-check.js";
+import { StillRunning } from "@worker/handlers/still-running.js";
 import { FROZEN_PRESENTATION } from "./frozen-presentation.js";
 
 const h = vi.hoisted(() => ({ clip: vi.fn(), generate: vi.fn(), join: vi.fn(), list: vi.fn() }));
@@ -153,5 +155,61 @@ describe("the tracker's route is the one frozen at admission (§12.4)", () => {
     const routes = h.generate.mock.calls.map((call) => (call[1] as { route: unknown }).route);
     expect(routes.length).toBeGreaterThan(0);
     for (const route of routes) expect(route).toEqual(frozen);
+  });
+});
+
+// inner#2048 (ingest completion design 4.15 "一次取件睡到哪"; execution design §12.4 等待 row): no SAM3 call opens while
+// either side's preparation still runs, so a container job and a SAM3 call never run side by side; a pickup sleeps to the
+// earliest wait on the upstream side (a running SAM3 call's next question), and with none to the final check, where the
+// ingest-side waits (a preparation job, a hand-over ft_) are read; their completion messages wake the analysis earlier.
+describe("when a tracked mask pickup comes back (ingest completion design 4.15)", () => {
+  /** The final check of the analysis's reporting window. */
+  const finalCheck = (): number => resumeAtFor(planReportingEnd(DEADLINE), Date.now());
+
+  it("TR06 opens no SAM3 call while one side's preparation still runs, even for the side already prepared", async () => {
+    h.clip.mockImplementation(async (_run: unknown, planned: Clip) => {
+      if (planned.order === "forward") throw new StillRunning(finalCheck());
+      return REVERSE_READY;
+    });
+    h.generate.mockResolvedValue({ key: "rle" });
+    const thrown = await runMiniToolTrackedMaskAnalysis(execution(), DEADLINE).catch((error: unknown) => error);
+    expect(h.generate).not.toHaveBeenCalled();
+    expect(thrown).toBeInstanceOf(StillRunning);
+    expect((thrown as StillRunning).resumeAt).toBe(finalCheck());
+    expect(h.join).not.toHaveBeenCalled();
+  });
+
+  it("TR07 opens both SAM3 calls once both preparations ended", async () => {
+    h.clip.mockImplementation(async (_run: unknown, planned: Clip) => (planned.order === "forward" ? FORWARD_READY : REVERSE_READY));
+    h.generate.mockImplementation(async (_run: unknown, _planned: Track, _user: string, _deadline: number, open: boolean) => {
+      if (!open) return UNOPENED;
+      throw new StillRunning(Date.now() + 3000);
+    });
+    await runMiniToolTrackedMaskAnalysis(execution(), DEADLINE).catch(() => undefined);
+    const openedSides = opened(h.generate, () => true).map((call) => (call[1] as Track).itemIndex).sort();
+    expect(openedSides).toEqual([0, 1]);
+  });
+
+  it("TR08 sleeps to the earliest upstream wait when one SAM3 call runs at the upstream and the other waits on its ft_", async () => {
+    h.clip.mockImplementation(async (_run: unknown, planned: Clip) => (planned.order === "forward" ? FORWARD_READY : REVERSE_READY));
+    const askAgainAt = Date.now() + 3000;
+    h.generate.mockImplementation(async (_run: unknown, planned: Track) => {
+      throw new StillRunning(planned.itemIndex === 0 ? askAgainAt : finalCheck());
+    });
+    const thrown = await runMiniToolTrackedMaskAnalysis(execution(), DEADLINE).catch((error: unknown) => error);
+    expect(thrown).toBeInstanceOf(StillRunning);
+    expect((thrown as StillRunning).resumeAt).toBe(askAgainAt);
+  });
+
+  it("TR09 sleeps to the final check when no wait is on the upstream side", async () => {
+    h.clip.mockImplementation(async (_run: unknown, planned: Clip) => (planned.order === "forward" ? FORWARD_READY : REVERSE_READY));
+    h.generate.mockImplementation(async (_run: unknown, planned: Track) => {
+      if (planned.itemIndex === 0) return { key: "rle/fwd" };
+      throw new StillRunning(finalCheck());
+    });
+    const thrown = await runMiniToolTrackedMaskAnalysis(execution(), DEADLINE).catch((error: unknown) => error);
+    expect(thrown).toBeInstanceOf(StillRunning);
+    expect((thrown as StillRunning).resumeAt).toBe(finalCheck());
+    expect(h.join).not.toHaveBeenCalled();
   });
 });

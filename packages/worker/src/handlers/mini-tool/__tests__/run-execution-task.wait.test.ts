@@ -67,6 +67,15 @@ describe("a planned run waits for its sub-jobs' completion messages", () => {
     expect(h.delay).toHaveBeenCalledExactlyOnceWith(FINAL_CHECK, "token");
   });
 
+  // inner#2048 (ingest completion design 4.15 "一次取件睡到哪"): a model step still running at the upstream asks again
+  // after `poll_interval` (or when the upstream said); the pickup carries that time and the run sleeps only until then.
+  it("sleeps only until a model step's upstream wait when the pickup carries one, never on to the final check", async () => {
+    const askAgainAt = Date.now() + 3000;
+    h.run.mockResolvedValue({ results: new Map(), waiting: true, resumeAt: askAgainAt });
+    await expect(runMiniToolExecutionTask(job(), "token")).rejects.toBeInstanceOf(DelayedError);
+    expect(h.delay).toHaveBeenCalledExactlyOnceWith(askAgainAt, "token");
+  });
+
   it("settles the run failed at once when a sub-job's read or submission fails, without a queue retry", async () => {
     h.run.mockRejectedValue(new ContainerJobFailed("internal"));
     expect(await runMiniToolExecutionTask(job(), "token")).toEqual({ runId: TASK, status: "failed" });
