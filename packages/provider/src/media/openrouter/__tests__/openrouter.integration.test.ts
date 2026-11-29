@@ -438,6 +438,16 @@ describe("OpenRouter speech, made in the one request", () => {
     expect(done.costs).toEqual([{ state: "pending", lookup: { upstream: "openrouter", generationId: "gen-tts-3" } }]);
   });
 
+  it("fails the step on audio with no bytes in it, billed by the generation its header names", async () => {
+    const { run } = runner();
+    or.answer(({ path }) => {
+      if (path === "/api/v1/audio/speech") return { status: 200, raw: Buffer.alloc(0), contentType: "audio/wav", headers: { "x-generation-id": "gen-tts-4" } };
+      return path === "/api/v1/generation" ? generation(null) : undefined;
+    });
+    const failed = expectState(await sent(run, "tts"), "failed");
+    expect(failed.costs).toEqual([{ state: "pending", lookup: { upstream: "openrouter", predictionId: "gen-tts-4" } }]);
+  });
+
   it("an answer without a link fails the step, billed by its generation", async () => {
     const { run } = runner();
     or.answer(() => ({ status: 200, body: { expires_at: 1 }, headers: { "x-generation-id": "gen-tts-2" } }));

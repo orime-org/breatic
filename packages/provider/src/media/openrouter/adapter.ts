@@ -211,9 +211,9 @@ async function atOnce(reach: Reach, url: string, request: Record<string, unknown
     const body = Buffer.from(await readBody(url, response, maxBodyBytes, idleMs, options));
     const type = String(response.headers.get("content-type"));
     // Speech asked for a link answers the audio itself when the account keeps no data or has no workspace.
-    made = type.startsWith("audio/")
-      ? { predictionId: named, outputs: [`data:${type.split(";")[0]!.trim()};base64,${body.toString("base64")}`] }
-      : read(body.toString("utf8"), named);
+    // An audio answer with no bytes made nothing, as an empty music stream does.
+    const audio = body.length === 0 ? [] : [`data:${type.split(";")[0]!.trim()};base64,${body.toString("base64")}`];
+    made = type.startsWith("audio/") ? { predictionId: named, outputs: audio } : read(body.toString("utf8"), named);
   } catch (error) {
     if (error instanceof HttpStatus) throw error;
     if (error instanceof BodyTooLarge) return { predictionId: named, outputs: undefined, error: OVER_LIMIT };
