@@ -162,17 +162,18 @@ export interface MediaRunner {
 
 /**
  * Where a stored ticket stands: waiting to send its next step (and which kind it is, so a caller can take a reading
- * place before a description), or waiting on an upstream. The rest of a ticket stays provider's.
+ * place before a description, and whether it is one synchronous call, so a caller can make it without holding its own
+ * place), or waiting on an upstream. The rest of a ticket stays provider's.
  * @param raw - The ticket as stored.
  * @returns Its phase, and a send ticket's next step.
  * @throws {Error} When the ticket is not one provider wrote.
  */
-export function ticketState(raw: MediaTicket): { phase: "send"; step: StepKind } | { phase: "running" } {
+export function ticketState(raw: MediaTicket): { phase: "send"; step: StepKind; sync?: true } | { phase: "running" } {
   const ticket = raw as unknown as Partial<Ticket>;
   if (ticket.phase === "running") return { phase: "running" };
   const step = ticket.steps?.find((s) => s.status !== "done");
   if (ticket.phase !== "send" || step === undefined) throw new Error("Not a ticket provider wrote");
-  return { phase: "send", step: step.kind };
+  return { phase: "send", step: step.kind, ...(ticket.syncSend === true ? { sync: true as const } : {}) };
 }
 
 /** Limits on the media provider reads itself. */
@@ -212,6 +213,8 @@ interface Ticket extends TicketOwners {
   sourceKeys: Record<string, string>;
   clones: MediaClone[];
   upstream: string;
+  /** Set while the step the ticket sends next is one synchronous call (`sync` on its send answer), so a caller that stored the ticket knows it again. */
+  syncSend?: true;
   /** Upstreams the run may move to before a step is accepted, in order. */
   next: string[];
   /** Why the upstreams before this one could not take the run. */
@@ -655,7 +658,9 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     }
     const { kind } = at.step;
     const sync = kind !== "describe" && adapterFor(ticket.upstream).sync(bindingOf(ticket), kind);
-    return { state: "send", ticket: { ...ticket, phase: "send" } as unknown as MediaTicket, step: { kind, ...(sync ? { sync: true as const } : {}) }, ...common(extra) };
+    const { syncSend: _was, ...rest } = ticket;
+    const sending: Ticket = { ...rest, phase: "send", ...(sync ? { syncSend: true as const } : {}) };
+    return { state: "send", ticket: sending as unknown as MediaTicket, step: { kind, ...(sync ? { sync: true as const } : {}) }, ...common(extra) };
   };
 
   /**

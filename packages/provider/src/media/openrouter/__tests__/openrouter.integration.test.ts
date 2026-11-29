@@ -7,7 +7,7 @@ import { costsOf, NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFail
 import { NoAnswer } from "../../../http/errors.js";
 import { createProvider, type Provider } from "../../../provider.js";
 import { accountKeys } from "../../../__tests__/keys-harness.js";
-import { createMediaRunner, type MediaAnswer, type MediaRunner, type MediaTicket } from "../../runner.js";
+import { createMediaRunner, ticketState, type MediaAnswer, type MediaRunner, type MediaTicket } from "../../runner.js";
 import { billing, fakeUpstream, finishedAtOnce, submits, type FakeUpstream, type Reply, type Route } from "../../__tests__/fake-upstream.js";
 
 const pricing = { kind: "formula", base_price: 100_000, formula: "", discount_rate: 100 };
@@ -274,6 +274,8 @@ describe("an OpenRouter image, made in the one request", () => {
     or.answer(({ path }) => (path === "/api/v1/images" ? images([{ url: "https://storage.example/i.png", media_type: "image/png" }], 0.04) : undefined));
     const first = await planned(run, "image", { aspect_ratio: "16:9" });
     expect(first.step).toEqual({ kind: "generate", sync: true });
+    // The stored ticket says so too, for a caller that picks the send up again from what it stored.
+    expect(ticketState(stored(first.ticket))).toEqual({ phase: "send", step: "generate", sync: true });
     const done = expectState(await run.send(stored(first.ticket), live()), "done");
     expect(submits(or.seen)[0]!.body).toEqual({ model: "google/gemini-3-pro-image", prompt: "a fox", aspect_ratio: "16:9", response_format: "url", provider: { sort: "price" } });
     expect(done.outputs).toEqual([{ kind: "url", url: "https://storage.example/i.png" }]);
