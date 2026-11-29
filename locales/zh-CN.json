@@ -609,7 +609,7 @@
     "download": {
       "nothing": "选中的节点里没有可以下载的内容。",
       "partial": "{count} 个文件没能下载。",
-      "parts": "已存成 {count} 个 zip 文件。",
+      "parts": "正在分成 {count} 个 zip 文件下载。浏览器询问时，请允许下载多个文件。",
       "failed": "下载失败。"
     },
     "insertDocument": {
