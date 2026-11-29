@@ -342,7 +342,7 @@ describe("a synchronous step (inner#2160)", () => {
 
     await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
 
-    expect(place).toHaveBeenCalledWith(planned, expect.any(Function));
+    expect(place).toHaveBeenCalledWith(planned);
     expect(deps.runner.send).not.toHaveBeenCalled();
     expect(store.log).toEqual(["store 1", "store 2", "clear"]);
   });
@@ -355,7 +355,7 @@ describe("a synchronous step (inner#2160)", () => {
 
     await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
 
-    expect(place).toHaveBeenCalledWith(held, expect.any(Function));
+    expect(place).toHaveBeenCalledWith(held);
     expect(deps.runner.recover).not.toHaveBeenCalled();
     expect(deps.runner.send).not.toHaveBeenCalled();
   });
@@ -387,6 +387,18 @@ describe("a synchronous step (inner#2160)", () => {
 
     expect(seen[1]).toBeNull();
     expect(store.log).toEqual(["store 4", "clear", "store 5", "clear"]);
+  });
+
+  it("is still handed to the sync place past the deadline, which alone knows whether its child already answered", async () => {
+    const held = syncTicket(3);
+    const { run, deps } = setup({ ticket: held, sendingAt: new Date() });
+    const answered = new MediaRunFailed(new Error("openrouter task failed: blocked"), [], "GPT Image 2.5");
+    const place = vi.fn(async () => Promise.reject(answered));
+    deps.syncPlace = place;
+
+    await expect(runMedia({ ...run, deadlineAt: Date.now() - 1 }, deps)).rejects.toBe(answered);
+
+    expect(place).toHaveBeenCalledWith(held);
   });
 
   it("is sent in place, its mark written first, when the run is given no sync place", async () => {

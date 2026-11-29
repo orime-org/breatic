@@ -85,8 +85,12 @@ async function endedAt(key: string, withinMs: number): Promise<number> {
   throw new Error(`${key} did not end within ${withinMs} ms`);
 }
 
+/** How many times each child was run, by task. */
+const runs = new Map<string, number>();
+
 // The child answers after a moment, so the tasks job is certainly waiting on it.
 workers.push(createWorker<ProviderSyncJobData>(SYNC, async (job): Promise<SyncOutcome> => {
+  runs.set(job.data.task.taskId, (runs.get(job.data.task.taskId) ?? 0) + 1);
   await new Promise((resolve) => setTimeout(resolve, 200));
   ended.set(`child:${job.data.task.taskId}`, Date.now());
   return { state: "answer", answer: NEXT };
@@ -101,9 +105,7 @@ workers.push(createWorker<{ taskId: string; delayFirst: boolean; delayed?: boole
     throw new DelayedError();
   }
   const place = syncPlaceFor({ job, token: token! }, { ...CHILD, taskId: data.taskId }, () => sync);
-  const answer = await place({ version: 4, phase: "send", steps: [] }, async () => {
-    throw new Error("the send is not made in the tasks job");
-  });
+  const answer = await place({ version: 4, phase: "send", steps: [] });
   ended.set(`parent:${data.taskId}`, Date.now());
   return answer;
 }));
@@ -133,5 +135,19 @@ describe("a tasks job waiting on its provider-sync child", () => {
     expect(parentEnd - childEnd).toBeLessThan(1_000);
     const hash = await getQueueRedis().hget(`bull:${TASKS}:${job.id!}`, "delay");
     expect(Number(hash ?? 0)).toBe(0);
+  });
+
+  it("sends once when the same child is added again after it ended", async () => {
+    const taskId = `again-${RUN}`;
+    await tasks.add("run", { taskId, delayFirst: false });
+    await endedAt(`parent:${taskId}`, 10_000);
+
+    // A pickup that read no outcome adds the child again, under the id it was given before.
+    const parent = (await tasks.getJobs(["completed"])).find((j) => (j.data as { taskId: string }).taskId === taskId)!;
+    const jobId = `provider-sync-${taskId}-4-0`;
+    await sync.add(SYNC, { ...CHILD, taskId, version: 4, parentJobId: parent.id!, task: { taskId } }, { jobId });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    expect(runs.get(taskId)).toBe(1);
   });
 });

@@ -87,11 +87,11 @@ export interface MediaRunDeps {
   readingPlace<T>(work: () => Promise<T>): Promise<T>;
   /**
    * Make a send that is one synchronous upstream call outside this pickup (inner#2160): the queue's provider-sync job
-   * sends it while this job waits, holding no place. Absent, the send is made here.
+   * sends it while this job waits, holding no place. Absent, the send is made here. It checks the deadline itself
+   * before it adds a job, since only it knows whether a job already answered for this ticket.
    * @param ticket - The stored send ticket.
-   * @param send - The send as this process would make it.
    */
-  syncPlace?(ticket: MediaTicket, send: () => Promise<MediaAnswer>): Promise<MediaAnswer>;
+  syncPlace?(ticket: MediaTicket): Promise<MediaAnswer>;
   /** How long a run that cannot store its ticket waits before its next pickup. */
   pollIntervalMs: number;
 }
@@ -374,9 +374,15 @@ export async function runMedia(run: MediaRun, deps: MediaRunDeps): Promise<Media
           storedVersion = answer.ticket.version;
           // A mark belongs to the send of the ticket stored before; one a sync job wrote for this ticket stays its own.
           if (newer || !viaSync) await unmark();
+          const ticket = answer.ticket;
+          if (viaSync) {
+            // The sync job writes the mark; it stays on the row until the answer it gave is stored.
+            marked = true;
+            answer = await syncPlace(ticket);
+            break;
+          }
           // Nothing new goes out past the deadline; a step already sent is still asked about.
           assertBeforeDeadline(run.deadlineAt);
-          const ticket = answer.ticket;
           /**
            * Send the ticket, the mark written first.
            * @returns provider's answer.
@@ -385,13 +391,7 @@ export async function runMedia(run: MediaRun, deps: MediaRunDeps): Promise<Media
             marked = true;
             return sendOnce(run, deps, ticket);
           };
-          if (viaSync) {
-            // The sync job writes the mark; it stays on the row until the answer it gave is stored.
-            marked = true;
-            answer = await syncPlace(ticket, sent);
-          } else {
-            answer = answer.step.kind === "describe" ? await deps.readingPlace(sent) : await sent();
-          }
+          answer = answer.step.kind === "describe" ? await deps.readingPlace(sent) : await sent();
           break;
         }
       }

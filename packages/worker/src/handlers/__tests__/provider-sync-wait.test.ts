@@ -9,9 +9,14 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@breatic/core", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() }, createQueue: vi.fn() }));
+vi.mock("@breatic/core", () => ({
+  logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() },
+  createQueue: vi.fn(),
+  defaultJobOpts: () => ({ removeOnComplete: { age: 3600, count: 1000 }, removeOnFail: { age: 86_400, count: 1000 } }),
+}));
 
 import { WaitingChildrenError, type Job } from "bullmq";
+import { DeadlinePassed } from "@breatic/shared";
 import { costsOf, DeadlinePassed as ProviderDeadlinePassed, SendNotAccepted, accountKeyFailureIn, AccountKeyFailure, type Cost } from "@breatic/provider";
 import type { MediaAnswer, MediaTicket } from "@breatic/provider/media";
 
@@ -68,23 +73,16 @@ function parent(pending = true): Parent {
 
 /** A fake provider-sync queue. */
 interface Queue extends SyncQueue {
-  jobs: Map<string, { state: string; remove: ReturnType<typeof vi.fn<() => Promise<void>>> }>;
   added: { data: ProviderSyncJobData; opts: Record<string, unknown> }[];
 }
 
 /**
- * A provider-sync queue holding the given jobs.
- * @param jobs - Each job id and its state.
+ * A provider-sync queue that records what is added to it.
  * @returns The queue.
  */
-function queueOf(jobs: Record<string, string> = {}): Queue {
+function queueOf(): Queue {
   const q: Queue = {
-    jobs: new Map(Object.entries(jobs).map(([id, state]) => [id, { state, remove: vi.fn(async (): Promise<void> => undefined) }])),
     added: [],
-    getJob: async (id) => {
-      const job = q.jobs.get(id);
-      return job === undefined ? undefined : { getState: async () => job.state, remove: job.remove };
-    },
     add: async (_name, data, opts) => {
       q.added.push({ data, opts });
       return undefined;
@@ -99,10 +97,8 @@ function queueOf(jobs: Record<string, string> = {}): Queue {
  * @param q - The queue.
  * @returns The place.
  */
-const placeOf = (p: Parent, q: Queue): ((t: MediaTicket) => Promise<MediaAnswer>) => {
-  const place = syncPlaceFor({ job: p.job, token: "lock-1" }, CHILD, () => q);
-  return (t) => place(t, async () => { throw new Error("the send is not made here"); });
-};
+const placeOf = (p: Parent, q: Queue, child = CHILD): ((t: MediaTicket) => Promise<MediaAnswer>) =>
+  syncPlaceFor({ job: p.job, token: "lock-1" }, child, () => q);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -143,23 +139,26 @@ describe("a synchronous send with no child yet", () => {
     await expect(placeOf(p, q)(TICKET)).resolves.toEqual(next);
   });
 
-  it("adds no second child while the first is still on the queue", async () => {
+  it("adds its child under the one id each time and keeps it a while once ended, so a second add is the same job", async () => {
     const p = parent();
-    const q = queueOf({ [CHILD_ID]: "active" });
+    const q = queueOf();
 
     await expect(placeOf(p, q)(TICKET)).rejects.toBeInstanceOf(WaitingChildrenError);
+    await expect(placeOf(p, q)(TICKET)).rejects.toBeInstanceOf(WaitingChildrenError);
 
-    expect(q.added).toHaveLength(0);
+    expect(q.added.map((a) => a.opts.jobId)).toEqual([CHILD_ID, CHILD_ID]);
+    expect(q.added[0]!.opts.removeOnComplete).toMatchObject({ age: expect.any(Number) });
+    expect(q.added[0]!.opts.removeOnFail).toMatchObject({ age: expect.any(Number) });
   });
 
-  it("replaces a failed child the tasks job holds no record of", async () => {
+  it("adds no child past the task's deadline", async () => {
     const p = parent();
-    const q = queueOf({ [CHILD_ID]: "failed" });
+    const q = queueOf();
 
-    await expect(placeOf(p, q)(TICKET)).rejects.toBeInstanceOf(WaitingChildrenError);
+    await expect(placeOf(p, q, { ...CHILD, deadlineAt: Date.now() - 1 })(TICKET)).rejects.toBeInstanceOf(DeadlinePassed);
 
-    expect(q.jobs.get(CHILD_ID)!.remove).toHaveBeenCalledOnce();
-    expect(q.added).toHaveLength(1);
+    expect(q.added).toHaveLength(0);
+    expect(p.wait).not.toHaveBeenCalled();
   });
 });
 
@@ -248,6 +247,16 @@ describe("a tasks job woken by its child", () => {
     expect((error as Error).message).toMatch(/stalled more than allowable limit/);
     expect(costsOf(error)).toEqual([]);
     expect(accountKeyFailureIn(error)).toBeUndefined();
+  });
+
+  it("reads what its child answered past the task's deadline, so the run ends the way the child said", async () => {
+    const p = parent();
+    p.values[CHILD_KEY] = { state: "failed", message: "openrouter task failed: blocked", costs: [COST] };
+
+    const error = await placeOf(p, queueOf(), { ...CHILD, deadlineAt: Date.now() - 1 })(TICKET).then(() => undefined, (e: unknown) => e);
+
+    expect(error).toBeInstanceOf(MediaRunFailed);
+    expect((error as MediaRunFailed).costs).toEqual([COST]);
   });
 
   it("reads the child's return value before a failure recorded under the same id", async () => {

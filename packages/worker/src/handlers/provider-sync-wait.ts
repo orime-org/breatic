@@ -9,7 +9,8 @@
  */
 
 import { WaitingChildrenError, type Job } from "bullmq";
-import { createQueue } from "@breatic/core";
+import { createQueue, defaultJobOpts } from "@breatic/core";
+import { assertBeforeDeadline } from "@breatic/shared";
 import {
   DeadlinePassed as ProviderDeadlinePassed,
   SendNotAccepted,
@@ -71,7 +72,6 @@ export interface SyncParent {
 
 /** The parts of a queue the wait uses. */
 export interface SyncQueue {
-  getJob(jobId: string): Promise<{ getState(): Promise<string>; remove(): Promise<void> } | undefined>;
   add(name: string, data: ProviderSyncJobData, opts: Record<string, unknown>): Promise<unknown>;
 }
 
@@ -144,13 +144,14 @@ function thrownFor(
 }
 
 /**
- * The sync place a tasks job's media run sends through: the child job for this ticket is added once, the tasks job
- * waits on it, and the child's outcome is read when the job is picked up again, or at once when the child had already
- * ended.
+ * The sync place a tasks job's media run sends through: the tasks job reads its child's outcome first, and only while
+ * there is none adds the child (before the task's deadline) and waits on it. The child is added under one id per
+ * ticket version and attempt and kept a while once it ends, so adding it again is the same job and sends nothing new.
  * @param parent - The tasks job and its lock token.
  * @param child - What the child job is handed besides the ticket version.
  * @param sync - The queue to add to; this process's provider-sync queue by default.
  * @returns The sync place.
+ * @throws {DeadlinePassed} A child would be added past the task's deadline.
  */
 export function syncPlaceFor(
   parent: SyncParent,
@@ -163,24 +164,22 @@ export function syncPlaceFor(
     const jobId = syncJobId(child.taskId, version, job.attemptsMade);
     let outcome = await childOutcome(job, jobId);
     if (outcome === undefined) {
-      const existing = await sync().getJob(jobId);
-      const state = existing === undefined ? undefined : await existing.getState();
-      if (existing !== undefined && state === "failed") await existing.remove();
-      if (existing === undefined || state === "failed") {
-        await sync().add(PROVIDER_SYNC_QUEUE, {
-          ...child,
-          version,
-          parentJobId: job.id ?? child.taskId,
-          task: job.data as ProviderSyncJobData["task"],
-        }, {
-          jobId,
-          parent: { id: job.id ?? child.taskId, queue: job.queueQualifiedName },
-          ignoreDependencyOnFailure: true,
-          attempts: 1,
-          removeOnComplete: true,
-          removeOnFail: true,
-        });
-      }
+      // Nothing new goes out past the deadline; a child already added has its outcome read above.
+      assertBeforeDeadline(child.deadlineAt);
+      const { removeOnComplete, removeOnFail } = defaultJobOpts();
+      await sync().add(PROVIDER_SYNC_QUEUE, {
+        ...child,
+        version,
+        parentJobId: job.id ?? child.taskId,
+        task: job.data as ProviderSyncJobData["task"],
+      }, {
+        jobId,
+        parent: { id: job.id ?? child.taskId, queue: job.queueQualifiedName },
+        ignoreDependencyOnFailure: true,
+        attempts: 1,
+        removeOnComplete,
+        removeOnFail,
+      });
       if (await job.moveToWaitingChildren(token)) throw new WaitingChildrenError();
       outcome = await childOutcome(job, jobId);
     }
