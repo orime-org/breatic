@@ -63,6 +63,9 @@ describe("checkInfraReady", () => {
     const err = await checkInfraReady({ general: client("g") }).catch((e) => e);
     expect(err).toBeInstanceOf(InfraNotReadyError);
     expect((err as InfraNotReadyError).component).toBe("PostgreSQL");
+    // The hint names the variable, never its value (inner#2244).
+    expect((err as InfraNotReadyError).hint).toContain("DATABASE_URL");
+    expect((err as InfraNotReadyError).hint).not.toContain("postgres://test/db");
     // PG fails first, so no Redis probe is attempted.
     expect(pingRedisMock).not.toHaveBeenCalled();
   });

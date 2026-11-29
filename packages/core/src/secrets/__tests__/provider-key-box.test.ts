@@ -110,8 +110,8 @@ describe("normalizeProviderKey", () => {
 });
 
 describe("displayHintOf", () => {
-  it("shows the first six and last four characters", () => {
-    expect(displayHintOf("sk-or-v1-0123456789a1B2")).toBe("sk-or-…a1B2");
+  it("shows only the last four characters of a long key (inner#2244)", () => {
+    expect(displayHintOf("sk-or-v1-0123456789a1B2")).toBe("…a1B2");
   });
 
   it("shows only the last four of a key too short to show both ends apart", () => {

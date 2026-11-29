@@ -14,10 +14,10 @@ describe("describeMailResult", () => {
     expect(describeMailResult({ status: "skipped", reason: "backend_disabled" })).toBeNull();
   });
 
-  it("dumps the whole mail at info on the console backend", () => {
+  it("logs only the recipient and subject on the console backend, never the body that carries a code or link", () => {
     expect(
-      describeMailResult({ status: "backend_console", to: "a@example.test", subject: "S", html: "<p>h</p>" }),
-    ).toEqual({ level: "info", msg: "[console] email", fields: { to: "a@example.test", html: "<p>h</p>" } });
+      describeMailResult({ status: "backend_console", to: "a@example.test", subject: "S", html: "<p>123456</p>" }),
+    ).toEqual({ level: "info", msg: "[console] email", fields: { to: "a@example.test", subject: "S" } });
   });
 
   it("warns when SMTP is not configured", () => {
