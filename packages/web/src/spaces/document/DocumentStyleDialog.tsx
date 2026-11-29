@@ -19,7 +19,6 @@ import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Textarea } from '@web/components/ui/textarea';
 import { TemplateStylePicker } from '@web/features/template-styles/TemplateStylePicker';
 import { useTranslation } from '@web/i18n/use-translation';
-import { toast } from '@web/lib/toast';
 import { reduceStyleField, type StyleField, type StyleFieldEmpty, type StyleFieldEvent } from '@web/spaces/document/document-style-field';
 import type { DocumentStyles, ShownStyle } from '@web/spaces/document/use-document-styles';
 
@@ -41,7 +40,13 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
   const { open, onOpenChange, styles, readOnly } = props;
   const t = useTranslation();
   const [picking, setPicking] = React.useState(false);
-  const [pending, setPending] = React.useState<string | null>(null);
+  // Each button waits for its own request only (design 9.3).
+  const [pending, setPending] = React.useState<ReadonlySet<string>>(new Set());
+  // The style the user just wrote, whose description takes the caret.
+  const [justWritten, setJustWritten] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!open) setJustWritten(null);
+  }, [open]);
   // Rows whose boxes hold the user's words, kept when their style goes away.
   const [held, setHeld] = React.useState<ReadonlyMap<string, ShownStyle>>(new Map());
   const present = new Set(styles.styles.map((style) => style.stored.id));
@@ -58,8 +63,8 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
    * @returns When it settles.
    */
   const run = async (key: string, request: Parameters<NonNullable<typeof send>>[0]): Promise<boolean> => {
-    if (send === null || pending !== null) return false;
-    setPending(key);
+    if (send === null || pending.has(key)) return false;
+    setPending((before) => new Set(before).add(key));
     try {
       await send(request);
       return true;
@@ -67,7 +72,11 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
       // The page has told the user.
       return false;
     } finally {
-      setPending(null);
+      setPending((before) => {
+        const next = new Set(before);
+        next.delete(key);
+        return next;
+      });
     }
   };
 
@@ -84,8 +93,11 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
   /** Adds a style the user writes, named in order. */
   const writeOwn = (): void => {
     const n = styles.styles.filter((style) => style.stored.presetId === null).length + 1;
-    void run('own', { type: 'documentStyle:add', payload: { id: newId(), presetId: null, name: t('spaces.document.styles.customName', { n }), text: '' } }).then((ok) => {
-      if (ok) setPicking(false);
+    const id = newId();
+    void run('own', { type: 'documentStyle:add', payload: { id, presetId: null, name: t('spaces.document.styles.customName', { n }), text: '' } }).then((ok) => {
+      if (!ok) return;
+      setJustWritten(id);
+      setPicking(false);
     });
   };
 
@@ -99,21 +111,21 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
         <ScrollArea className='min-h-0 flex-1'>
           <DialogBody>
             {styles.words === 'failed' ? <p className='text-xs text-status-error-foreground'>{t('spaces.document.styles.failed')}</p> : null}
-            {styles.styles.map((style) => (
+            {/* One list, so a row a collaborator deletes stays the same row and keeps its words. */}
+            {[...styles.styles.map((style) => ({ style, gone: false })), ...gone.map((style) => ({ style, gone: true }))].map(({ style, gone: isGone }) => (
               <StyleRow
                 key={style.stored.id}
                 style={style}
-                isDefault={style.stored.id === styles.defaultId}
-                gone={false}
+                isDefault={!isGone && style.stored.id === styles.defaultId}
+                gone={isGone}
                 disabled={disabled}
                 pending={pending}
-                loading={styles.words === 'loading' && style.stored.presetId !== null}
+                loading={!isGone && styles.words === 'loading' && style.stored.presetId !== null}
+                open={open}
+                focusText={style.stored.id === justWritten}
                 run={run}
                 hold={hold}
               />
-            ))}
-            {gone.map((style) => (
-              <StyleRow key={style.stored.id} style={style} isDefault={false} gone disabled={disabled} pending={pending} loading={false} run={run} hold={hold} />
             ))}
             {full ? (
               <p className='text-xs text-muted-foreground'>{t('spaces.document.styles.full', { max: DOCUMENT_STYLES_MAX })}</p>
@@ -132,7 +144,7 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
           onOpenChange={setPicking}
           words={styles.words}
           added={added}
-          pending={pending === 'own' ? 'own' : pending !== null && FILM_IDS.has(pending) ? pending : null}
+          pending={pending.has('own') ? 'own' : ([...pending].find((key) => FILM_IDS.has(key)) ?? null)}
           onPick={(presetId) => {
             void run(presetId, { type: 'documentStyle:add', payload: { id: newId(), presetId, name: null, text: null } }).then((ok) => {
               if (ok) setPicking(false);
@@ -151,9 +163,14 @@ interface StyleRowProps {
   /** Whether a collaborator deleted it while the user was editing it. */
   readonly gone: boolean;
   readonly disabled: boolean;
-  readonly pending: string | null;
+  /** The buttons waiting for their requests. */
+  readonly pending: ReadonlySet<string>;
   /** Whether its film style's words are still loading. */
   readonly loading: boolean;
+  /** Whether the dialog is open; closing it saves what is being typed (design 13.6). */
+  readonly open: boolean;
+  /** Whether its description takes the caret, for a style the user just wrote. */
+  readonly focusText: boolean;
   readonly run: (key: string, request: Parameters<NonNullable<DocumentStyles['send']>>[0]) => Promise<boolean>;
   readonly hold: (style: ShownStyle, holding: boolean) => void;
 }
@@ -164,7 +181,7 @@ interface StyleRowProps {
  * @returns The row.
  */
 function StyleRow(props: StyleRowProps): React.JSX.Element {
-  const { style, isDefault, gone, disabled, pending, loading, run, hold } = props;
+  const { style, isDefault, gone, disabled, pending, loading, open, focusText, run, hold } = props;
   const t = useTranslation();
   const { id, presetId } = style.stored;
   const [drafts, setDrafts] = React.useState<{ name: boolean; text: boolean }>({ name: false, text: false });
@@ -198,6 +215,7 @@ function StyleRow(props: StyleRowProps): React.JSX.Element {
           empty='restore'
           max={DOCUMENT_STYLE_NAME_MAX}
           gone={gone}
+          open={open}
           disabled={disabled || loading}
           onDraft={onNameDraft}
           send={(value) => run(`name:${id}`, { type: 'documentStyle:update', payload: { id, name: value } })}
@@ -210,6 +228,8 @@ function StyleRow(props: StyleRowProps): React.JSX.Element {
           max={DOCUMENT_STYLE_TEXT_MAX}
           multiline
           gone={gone}
+          open={open}
+          focus={focusText}
           disabled={disabled || loading}
           onDraft={onTextDraft}
           send={(value) => run(`text:${id}`, { type: 'documentStyle:update', payload: { id, text: value } })}
@@ -223,7 +243,7 @@ function StyleRow(props: StyleRowProps): React.JSX.Element {
                 size='sm'
                 className='ml-auto'
                 disabled={disabled}
-                loading={pending === `readd:${id}`}
+                loading={pending.has(`readd:${id}`)}
                 onClick={() => {
                   void run(`readd:${id}`, {
                     type: 'documentStyle:add',
@@ -245,7 +265,7 @@ function StyleRow(props: StyleRowProps): React.JSX.Element {
                   variant='ghost'
                   size='sm'
                   disabled={disabled}
-                  loading={pending === `default:${id}`}
+                  loading={pending.has(`default:${id}`)}
                   onClick={() => void run(`default:${id}`, { type: 'documentStyle:makeDefault', payload: { id } })}
                 >
                   {t('spaces.document.styles.makeDefault')}
@@ -256,7 +276,7 @@ function StyleRow(props: StyleRowProps): React.JSX.Element {
                 size='sm'
                 className='ml-auto text-muted-foreground'
                 disabled={disabled}
-                loading={pending === `remove:${id}`}
+                loading={pending.has(`remove:${id}`)}
                 onClick={() => void run(`remove:${id}`, { type: 'documentStyle:remove', payload: { id } })}
                 data-testid='doc-style-remove'
               >
@@ -280,6 +300,10 @@ interface StyleBoxProps {
   readonly max: number;
   readonly multiline?: boolean;
   readonly gone: boolean;
+  /** Whether the dialog is open. */
+  readonly open: boolean;
+  /** Whether the box takes the caret when it appears. */
+  readonly focus?: boolean;
   readonly disabled: boolean;
   /** Says whether the box holds the user's words, and what they are. */
   readonly onDraft: (draft: boolean, value: string) => void;
@@ -293,8 +317,7 @@ interface StyleBoxProps {
  * @returns The input.
  */
 function StyleBox(props: StyleBoxProps): React.JSX.Element {
-  const { label, stored, shown, empty, max, multiline = false, gone, disabled, onDraft, send } = props;
-  const t = useTranslation();
+  const { label, stored, shown, empty, max, multiline = false, gone, open, focus = false, disabled, onDraft, send } = props;
   const [field, setField] = React.useState<StyleField>({ state: 'shown' });
   const fieldRef = React.useRef(field);
   fieldRef.current = field;
@@ -309,13 +332,10 @@ function StyleBox(props: StyleBoxProps): React.JSX.Element {
       fieldRef.current = step.field;
       setField(step.field);
       for (const effect of step.effects) {
-        if (effect.kind === 'toastFailure') toast.error(t('spaces.document.styles.failed'));
-        if (effect.kind === 'send') {
-          void send(effect.value).then((ok) => dispatch({ type: 'reply', ok }));
-        }
+        void send(effect.value).then((ok) => dispatch({ type: 'reply', ok }));
       }
     },
-    [send, t],
+    [send],
   );
 
   const storedRef = React.useRef(stored);
@@ -329,6 +349,18 @@ function StyleBox(props: StyleBoxProps): React.JSX.Element {
 
   const editing = field.state === 'typing' || field.state === 'saving' || field.state === 'deleted';
   const value = editing ? field.draft : shown;
+  // An unchanged box compares with what it shows; an emptied one with what
+  // is stored, so a film style's own words emptied again send nothing.
+  const against = editing && field.draft === shown ? shown : stored;
+  const againstRef = React.useRef(against);
+  againstRef.current = against;
+  React.useEffect(() => {
+    if (!open) dispatch({ type: 'close', stored: againstRef.current, empty });
+  }, [open, dispatch, empty]);
+  const box = React.useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  React.useEffect(() => {
+    if (focus) box.current?.focus();
+  }, [focus]);
   React.useEffect(() => {
     onDraft(editing, value);
   }, [onDraft, editing, value]);
@@ -341,15 +373,14 @@ function StyleBox(props: StyleBoxProps): React.JSX.Element {
     autoComplete: 'off',
     className: 'text-sm',
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => dispatch({ type: 'type', draft: event.target.value }),
-    // An unchanged box compares with what it shows; an emptied one with what
-    // is stored, so a film style's own words emptied again send nothing.
-    onBlur: () => dispatch({ type: 'commit', stored: editing && field.draft === shown ? shown : stored, empty }),
+    onBlur: () => dispatch({ type: 'commit', stored: against, empty }),
   };
   return multiline ? (
-    <Textarea {...boxProps} rows={3} />
+    <Textarea {...boxProps} ref={box} rows={3} />
   ) : (
     <Input
       {...boxProps}
+      ref={box}
       onKeyDown={(event) => {
         if (event.key === 'Enter') event.currentTarget.blur();
       }}

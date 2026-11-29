@@ -92,8 +92,8 @@ describe('saving', () => {
     expect(run(saving, { type: 'reply', ok: true })).toEqual({ field: SHOWN, effects: [] });
   });
 
-  it('a failure shows the stored value again and toasts', () => {
-    expect(run(saving, { type: 'reply', ok: false })).toEqual({ field: SHOWN, effects: [{ kind: 'toastFailure' }] });
+  it('a failure shows the stored value again; the page that sent it has said so', () => {
+    expect(run(saving, { type: 'reply', ok: false })).toEqual({ field: SHOWN, effects: [] });
   });
 
   it('a remote change waits for the reply; a remote delete marks it deleted', () => {

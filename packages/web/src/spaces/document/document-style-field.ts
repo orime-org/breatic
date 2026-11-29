@@ -25,7 +25,7 @@ export type StyleFieldEvent =
   | { readonly type: 'close'; readonly stored?: string | null; readonly empty?: StyleFieldEmpty };
 
 /** What the dialog carries out for a box. */
-export type StyleFieldEffect = { readonly kind: 'send'; readonly value: string | null } | { readonly kind: 'toastFailure' };
+export type StyleFieldEffect = { readonly kind: 'send'; readonly value: string | null };
 
 /** A box and what to carry out. */
 export interface StyleFieldStep {
@@ -80,7 +80,8 @@ export function reduceStyleField(field: StyleField, event: StyleFieldEvent): Sty
         case 'type':
           return { field: { state: 'saving', draft: event.draft }, effects: [] };
         case 'reply':
-          return { field: { state: 'shown' }, effects: event.ok ? [] : [{ kind: 'toastFailure' }] };
+          // A failed save was told by the page that sent it; the box shows the stored value again.
+          return { field: { state: 'shown' }, effects: [] };
         case 'remoteDeleted':
           return { field: { state: 'deleted', draft: field.draft }, effects: [] };
         default:
