@@ -487,6 +487,27 @@ export async function assertWritable(
 }
 
 /**
+ * The project of a conversation whose owner asks to upload its avatar
+ * (inner#2250 design 7): the owner alone, while they may still edit the
+ * project. The id comes from the client and the ticket names no project.
+ * @param conversationId - The conversation, as the client named it
+ * @param userId - The signed-in user
+ * @returns The conversation's project
+ * @throws {NotFoundError} if it is missing, deleted or someone else's, or the user is no longer a member
+ * @throws {ForbiddenError} if the user may only read the project
+ * @throws {ConflictError} when the project is archived
+ */
+export async function avatarUploadProject(conversationId: string, userId: string): Promise<string> {
+  const conversation = await conversationRepo.getConversation(conversationId);
+  if (!conversation || conversation.userId !== userId || conversation.projectId === null) {
+    throw new NotFoundError(t("server.error.not_found"));
+  }
+  await projectService.assertAccess(conversation.projectId, userId, "editor");
+  await projectService.assertNotArchived(conversation.projectId);
+  return conversation.projectId;
+}
+
+/**
  * List one page of a user's conversations, in their own order.
  * @param userId - Owner user UUID
  * @param opts - Project scope and the window to return

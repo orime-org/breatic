@@ -3060,8 +3060,8 @@ export const studioAssets = pgTable(
      * 'ai' (worker-generated) | 'upload' (user upload) | 'cover' (#1826 §4.5:
      * a video's first-class cover asset — a normal row that counts toward
      * storage, kind judged from the cover itself) | 'project_cover' /
-     * 'studio_avatar' (a picture uploaded to be a project's cover or a
-     * studio's avatar) | 'agent' (a link the chat agent saved for the user,
+     * 'studio_avatar' / 'conversation_avatar' (a picture uploaded to be a
+     * project's cover, a studio's avatar or an Agent's avatar, inner#2250) | 'agent' (a link the chat agent saved for the user,
      * inner#1315; usually a picture, but the row keeps whatever uploadable
      * type the link held). A dedup hit keeps the first uploader's value, so this
      * does not say what a row is used as. varchar, no schema change.
@@ -3280,8 +3280,8 @@ export const uploadGrants = pgTable(
     /**
      * What the asset this grant produces is, in the ledger's own values (see
      * `studio_assets.source`). Null means an ordinary upload; a browser-issued
-     * grant carries `project_cover` or `studio_avatar` when it was asked for
-     * one of those pictures.
+     * grant carries `project_cover`, `studio_avatar` or `conversation_avatar`
+     * when it was asked for one of those pictures.
      *
      * Deliberately not named `source`: that column above is a different
      * vocabulary (it holds `mini_tool`, read by node_history and the activity

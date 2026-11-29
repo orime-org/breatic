@@ -74,6 +74,7 @@ import type { AuthVariables } from "@server/middleware/auth.js";
 import { rateLimitFor, rateLimitForAll } from "@server/middleware/rate-limit.js";
 import {
   assertStudioStorageAllowance,
+  conversationService,
   projectService,
 } from "@server/modules";
 import { recordProjectActivity } from "@server/modules/activity/projectActivity.service.js";
@@ -216,6 +217,22 @@ const uploadTicketSchema = z
       studio_id: z.string().uuid(),
       project_id: z.never().optional(),
       purpose: z.literal("studio_avatar"),
+      node_id: z.never().optional(),
+      space_id: z.never().optional(),
+      upload_id: z.never().optional(),
+      upload_target: z.never().optional(),
+      label: z.never().optional(),
+      object_id: z.never().optional(),
+      part: z.never().optional(),
+      start_map: z.never().optional(),
+    }),
+    // An Agent's avatar (inner#2250): filed under the studio that owns the
+    // conversation's project, like a studio avatar, and in no project's media.
+    uploadTicketFields.extend({
+      conversation_id: z.string().uuid(),
+      project_id: z.never().optional(),
+      studio_id: z.never().optional(),
+      purpose: z.literal("conversation_avatar"),
       node_id: z.never().optional(),
       space_id: z.never().optional(),
       upload_id: z.never().optional(),
@@ -451,18 +468,20 @@ assets.post(
 
     // Upload is a write — edit-or-above can ask for a ticket. A project's
     // cover follows the cover rule (the studio admin may set it without being
-    // on the project); a studio's own picture is its admin's to change.
-    if (body.project_id !== undefined && body.purpose === "project_cover") {
-      await projectService.assertMayManage(body.project_id, user.id);
+    // on the project); a studio's own picture is its admin's to change; an
+    // Agent's picture is its owner's, while they may still edit its project.
+    let studioId: string;
+    if (body.purpose === "conversation_avatar") {
+      const projectId = await conversationService.avatarUploadProject(body.conversation_id, user.id);
+      studioId = await assetService.resolveOwnerStudioId(projectId);
     } else if (body.project_id !== undefined) {
-      await projectService.assertAccess(body.project_id, user.id, "editor");
+      if (body.purpose === "project_cover") await projectService.assertMayManage(body.project_id, user.id);
+      else await projectService.assertAccess(body.project_id, user.id, "editor");
+      studioId = await assetService.resolveOwnerStudioId(body.project_id);
     } else {
       await studioAuthService.assertStudioRole(user.id, body.studio_id, "admin");
+      studioId = body.studio_id;
     }
-    const studioId =
-      body.project_id !== undefined
-        ? await assetService.resolveOwnerStudioId(body.project_id)
-        : body.studio_id;
 
     const outcome = await issueUploadTicket(
       { userId: user.id, studioId, projectId: body.project_id },

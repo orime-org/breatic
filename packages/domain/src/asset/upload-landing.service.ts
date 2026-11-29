@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A project's cover and a studio's avatar, pointed at by the backend once
- * their upload registers (inner#2072 design 4.6a, F13).
+ * A project's cover, a studio's avatar and an Agent's avatar (inner#2250),
+ * pointed at by the backend once their upload registers (inner#2072 design
+ * 4.6a, F13).
  *
  * The ticket makes its upload the one the target waits for; the registration
  * of that upload points the target at the registered row only while the
@@ -25,7 +26,8 @@ import {
 } from "@breatic/core";
 import { t } from "@breatic/shared";
 import { resolveOwnerStudioId } from "@domain/asset/asset.service.js";
-import type { PictureLanding, UploadGrant } from "@domain/asset/upload-grant.repo.js";
+import { isPictureLanding, type PictureLanding, type UploadGrant } from "@domain/asset/upload-grant.repo.js";
+import * as conversationAvatarRepo from "@domain/agent/conversation-avatar.repo.js";
 import * as projectRepo from "@domain/project/project.repo.js";
 import * as studioRepo from "@domain/studio/studio.repo.js";
 
@@ -51,7 +53,7 @@ async function pictureUrl(studioId: string, assetId: string, tx: DbTx): Promise<
  * @param storageKey - The upload's key.
  * @param tx - The ticket's transaction.
  * @throws {ConflictError} When the project was archived since its check.
- * @throws {NotFoundError} When the studio is gone.
+ * @throws {NotFoundError} When the studio or the conversation is gone.
  */
 export async function markPendingPicture(landing: PictureLanding, storageKey: string, tx: DbTx): Promise<void> {
   if (landing.kind === "project_cover") {
@@ -60,9 +62,10 @@ export async function markPendingPicture(landing: PictureLanding, storageKey: st
     }
     return;
   }
-  if (!await studioRepo.markAvatarPending(landing.studioId, storageKey, tx)) {
-    throw new NotFoundError(t("server.error.not_found"));
-  }
+  const marked = landing.kind === "studio_avatar"
+    ? await studioRepo.markAvatarPending(landing.studioId, storageKey, tx)
+    : await conversationAvatarRepo.markAvatarPending(landing.conversationId, landing.userId, storageKey, tx);
+  if (!marked) throw new NotFoundError(t("server.error.not_found"));
 }
 
 /**
@@ -79,9 +82,13 @@ export async function markPendingPicture(landing: PictureLanding, storageKey: st
  */
 export async function landPicture(grant: UploadGrant, assetId: string, tx: DbTx): Promise<"archived" | null> {
   const landing = grant.landing;
-  if (landing?.kind !== "project_cover" && landing?.kind !== "studio_avatar") return null;
+  if (!isPictureLanding(landing)) return null;
   const asset = await assetRepo.findLiveInStudio(grant.studioId, assetId, tx);
   if (asset === null || asset.kind !== "image") return null;
+  if (landing.kind === "conversation_avatar") {
+    await conversationAvatarRepo.landAvatar(landing.conversationId, landing.userId, grant.storageKey, asset.id, tx);
+    return null;
+  }
   if (landing.kind === "studio_avatar") {
     await studioRepo.landAvatar(landing.studioId, grant.storageKey, asset.fileUrl, tx);
     return null;
@@ -102,6 +109,22 @@ export async function releasePendingPicture(grant: UploadGrant, tx: DbTx): Promi
   const landing = grant.landing;
   if (landing?.kind === "project_cover") await projectRepo.releaseCoverPending(landing.projectId, grant.storageKey, tx);
   else if (landing?.kind === "studio_avatar") await studioRepo.releaseAvatarPending(landing.studioId, grant.storageKey, tx);
+  else if (landing?.kind === "conversation_avatar") await conversationAvatarRepo.releaseAvatarPending(landing.conversationId, grant.storageKey, tx);
+}
+
+/**
+ * The studio whose pictures a landing may point at: the studio itself, or the
+ * one that owns the project of the cover or of the Agent's conversation.
+ * @param landing - The cover or the avatar.
+ * @returns The studio id.
+ * @throws {NotFoundError} When the Agent's conversation is gone.
+ */
+async function landingStudioId(landing: PictureLanding): Promise<string> {
+  if (landing.kind === "studio_avatar") return landing.studioId;
+  if (landing.kind === "project_cover") return resolveOwnerStudioId(landing.projectId);
+  const projectId = await conversationAvatarRepo.projectOf(landing.conversationId, landing.userId);
+  if (projectId === null) throw new NotFoundError(t("server.error.not_found"));
+  return resolveOwnerStudioId(projectId);
 }
 
 /**
@@ -116,9 +139,15 @@ export async function releasePendingPicture(grant: UploadGrant, tx: DbTx): Promi
  * @throws {ConflictError} When the project was archived since its check.
  */
 export async function pointAtPicture(landing: PictureLanding, assetId: string): Promise<string> {
-  const studioId = landing.kind === "studio_avatar" ? landing.studioId : await resolveOwnerStudioId(landing.projectId);
+  const studioId = await landingStudioId(landing);
   return db.transaction(async (tx) => {
     const url = await pictureUrl(studioId, assetId, tx);
+    if (landing.kind === "conversation_avatar") {
+      if (!await conversationAvatarRepo.pointAvatar(landing.conversationId, landing.userId, assetId, tx)) {
+        throw new NotFoundError(t("server.error.not_found"));
+      }
+      return url;
+    }
     if (landing.kind === "studio_avatar") {
       if (await studioRepo.pointAvatar(landing.studioId, url, tx) === null) {
         throw new NotFoundError(t("server.error.not_found"));
