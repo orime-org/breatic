@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { useDocumentProposalRouting } from '@web/pages/project/use-document-proposal-routing';
-import type { ClipboardPayload } from '@web/spaces/canvas/node-clipboard';
+import { serializeClipboard, type ClipboardPayload } from '@web/spaces/canvas/node-clipboard';
 import { useDocumentCanvasInserts } from '@web/stores/document-canvas-inserts';
 
 const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn() }));
@@ -21,7 +21,7 @@ vi.mock('@web/lib/toast', () => ({ toast }));
 
 const DOC: ProjectSpace = { id: 'd1', name: 'Storyboard', type: 'document', createdAt: 1 };
 const CANVAS: ProjectSpace = { id: 'c1', name: 'Cast', type: 'canvas', createdAt: 2 };
-const PAYLOAD = { version: 2, picked: [], nodes: [], edges: [] } as unknown as ClipboardPayload;
+const CLIPBOARD = serializeClipboard({ version: 2, picked: [], nodes: [], edges: [] } as unknown as ClipboardPayload);
 
 interface Props {
   spaces: readonly ProjectSpace[];
@@ -56,19 +56,19 @@ describe('a canvas insert into a document', () => {
 
     let id = '';
     act(() => {
-      id = useDocumentCanvasInserts.getState().queue('d1', PAYLOAD);
+      id = useDocumentCanvasInserts.getState().queue('d1', CLIPBOARD);
     });
     rerender({ spaces: [DOC, CANVAS], openIds: ['c1', 'd1'], activeId: 'd1' });
 
     expect(open.mock.calls).toEqual([['d1']]);
-    expect(pending()[id]).toEqual({ insertId: id, spaceId: 'd1', payload: PAYLOAD });
+    expect(pending()[id]).toEqual({ insertId: id, spaceId: 'd1', clipboard: CLIPBOARD });
   });
 
   it('says the document is gone when the Space is not in the project', () => {
     run({ spaces: [CANVAS], openIds: ['c1'], activeId: 'c1' });
 
     act(() => {
-      useDocumentCanvasInserts.getState().queue('d1', PAYLOAD);
+      useDocumentCanvasInserts.getState().queue('d1', CLIPBOARD);
     });
 
     expect(pending()).toEqual({});
@@ -78,7 +78,7 @@ describe('a canvas insert into a document', () => {
   it('fails when its tab is closed before the document took it up', () => {
     const { rerender } = run({ spaces: [DOC], openIds: ['d1'], activeId: 'd1' });
     act(() => {
-      useDocumentCanvasInserts.getState().queue('d1', PAYLOAD);
+      useDocumentCanvasInserts.getState().queue('d1', CLIPBOARD);
     });
 
     rerender({ spaces: [DOC], openIds: [], activeId: null });

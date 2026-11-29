@@ -12,7 +12,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { WriteAccess } from '@web/data/yjs/collab-socket';
-import type { ClipboardPayload } from '@web/spaces/canvas/node-clipboard';
+import { serializeClipboard, type ClipboardPayload } from '@web/spaces/canvas/node-clipboard';
 import { useDocumentCanvasInserts } from '@web/stores/document-canvas-inserts';
 
 const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn() }));
@@ -26,6 +26,7 @@ const { useDocumentCanvasInsertPickup } = await import('@web/spaces/document/use
 const SINK = { start: vi.fn(), notPasted: vi.fn() };
 const HANDLE = { editor: { isEditable: true }, undoManager: {}, canvasInsert: SINK } as never;
 const PAYLOAD = { version: 2, picked: [], nodes: [], edges: [] } as unknown as ClipboardPayload;
+const CLIPBOARD = serializeClipboard(PAYLOAD);
 
 interface Props {
   handle: unknown;
@@ -53,7 +54,7 @@ function run(initial: Props): (next: Props) => void {
 function queue(): string {
   let id = '';
   act(() => {
-    id = useDocumentCanvasInserts.getState().queue('d1', PAYLOAD);
+    id = useDocumentCanvasInserts.getState().queue('d1', CLIPBOARD);
   });
   return id;
 }
@@ -90,7 +91,7 @@ describe('a canvas insert waiting on its document', () => {
   it('only waits for a document that is not its own', () => {
     run({ handle: HANDLE, writeAccess: 'granted', unbuildable: false });
     act(() => {
-      useDocumentCanvasInserts.getState().queue('d2', PAYLOAD);
+      useDocumentCanvasInserts.getState().queue('d2', CLIPBOARD);
     });
 
     expect(insertCanvasAtEnd).not.toHaveBeenCalled();
@@ -103,6 +104,17 @@ describe('a canvas insert waiting on its document', () => {
     expect(insertCanvasAtEnd).not.toHaveBeenCalled();
     expect(pending()).toEqual({});
     expect(toast.warning).toHaveBeenCalledWith('You can only view this Document right now.');
+  });
+
+  it('fails when what was queued is not a canvas selection', () => {
+    run({ handle: HANDLE, writeAccess: 'granted', unbuildable: false });
+    act(() => {
+      useDocumentCanvasInserts.getState().queue('d1', 'not a clipboard');
+    });
+
+    expect(insertCanvasAtEnd).not.toHaveBeenCalled();
+    expect(pending()).toEqual({});
+    expect(toast.error).toHaveBeenCalledWith('Could not insert. Try again.');
   });
 
   it('fails when the editor cannot be built, or the body has no uploads for its media', () => {

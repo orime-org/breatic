@@ -598,6 +598,23 @@
       "backgroundPink": "ピンク",
       "backgroundTeal": "ティール"
     },
+    "toolbar": {
+      "arrange": "整列",
+      "arrangeGrid": "グリッドに並べる",
+      "arrangeRow": "横に並べる",
+      "arrangeColumn": "縦に並べる",
+      "download": "一括ダウンロード",
+      "insertDocument": "Document に挿入"
+    },
+    "download": {
+      "nothing": "選択したノードにダウンロードできる内容がありません。",
+      "partial": "{count} 件のファイルをダウンロードできませんでした。",
+      "failed": "ダウンロードに失敗しました。"
+    },
+    "insertDocument": {
+      "none": "この Project にはまだ Document がありません",
+      "nothing": "選択したノードに挿入できる内容がありません。"
+    },
     "handle": {
       "nodeText": "テキスト",
       "nodeImage": "画像",

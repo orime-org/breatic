@@ -7,10 +7,11 @@
  * the body's uploads the way a canvas paste hands them.
  */
 
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi, type Mock } from 'vitest';
 
 import type { ClipboardNode, ClipboardPayload } from '@web/spaces/canvas/node-clipboard';
 import { insertCanvasAtEnd } from '@web/spaces/document/document-canvas-insert';
+import type { CanvasPasteSink } from '@web/spaces/document/document-canvas-paste-handler';
 
 import { open, shape, type, caretIn, unmountAll } from './paste-harness';
 
@@ -40,8 +41,8 @@ function payload(...nodes: ClipboardNode[]): ClipboardPayload {
  * The sink the body hands canvas media to.
  * @returns Its spies.
  */
-function sink(): { start: ReturnType<typeof vi.fn>; notPasted: ReturnType<typeof vi.fn> } {
-  return { start: vi.fn(), notPasted: vi.fn() };
+function sink(): { start: Mock<CanvasPasteSink['start']>; notPasted: Mock<CanvasPasteSink['notPasted']> } {
+  return { start: vi.fn<CanvasPasteSink['start']>(), notPasted: vi.fn<CanvasPasteSink['notPasted']>() };
 }
 
 const TEXT: ClipboardNode = { id: 't', type: 'text', position: { x: 0, y: 0 }, height: 100, data: { body: body('one', 'two') } };
@@ -54,7 +55,7 @@ describe('insertCanvasAtEnd', () => {
 
     const result = insertCanvasAtEnd({ editor, undoManager: manager }, payload(TEXT), sink());
 
-    expect(result).toEqual({ outcome: 'inserted' });
+    expect(result).toMatchObject({ outcome: 'inserted' });
     expect(shape(editor)).toEqual(['paragraph:first', 'paragraph:last', 'paragraph:one', 'paragraph:two']);
   });
 

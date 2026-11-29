@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Handing one stored asset to the browser to download.
+ * Handing a file to the browser to download: a stored asset by its address,
+ * or bytes the page made.
  *
  * A link the page clicks for the user, so the request is the browser's own
  * navigation and the file lands in its download list. The element is removed
@@ -44,4 +45,21 @@ export function downloadAsset(assetUrl: string): void {
   document.body.appendChild(link);
   link.click();
   link.remove();
+}
+
+/**
+ * Hand bytes made in the page to the browser as a file to save.
+ * @param blob - The bytes.
+ * @param fileName - The name the file is saved under.
+ */
+export function saveBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }

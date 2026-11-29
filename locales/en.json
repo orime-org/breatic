@@ -598,6 +598,23 @@
       "backgroundPink": "Pink",
       "backgroundTeal": "Teal"
     },
+    "toolbar": {
+      "arrange": "Arrange",
+      "arrangeGrid": "Grid",
+      "arrangeRow": "Row",
+      "arrangeColumn": "Column",
+      "download": "Download",
+      "insertDocument": "Insert into Document"
+    },
+    "download": {
+      "nothing": "Nothing in the selection can be downloaded.",
+      "partial": "{count, plural, one {# file} other {# files}} could not be downloaded.",
+      "failed": "Download failed."
+    },
+    "insertDocument": {
+      "none": "This Project has no Document yet",
+      "nothing": "Nothing in the selection can be inserted."
+    },
     "handle": {
       "nodeText": "Text",
       "nodeImage": "Image",

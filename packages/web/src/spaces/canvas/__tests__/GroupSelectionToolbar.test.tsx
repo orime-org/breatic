@@ -79,10 +79,11 @@ describe('GroupSelectionToolbar', () => {
       render(<GroupSelectionToolbar {...baseProps} offer='none' actions onArrange={onArrange} />);
 
       await user.click(screen.getByTestId('group-toolbar-arrange'));
-      await user.click(await screen.findByTestId('group-toolbar-arrange-column'));
+      expect(await screen.findByTestId('group-toolbar-arrange-grid')).toBeDefined();
+      expect(screen.getByTestId('group-toolbar-arrange-row')).toBeDefined();
+      await user.click(screen.getByTestId('group-toolbar-arrange-column'));
 
       expect(onArrange).toHaveBeenCalledWith('column');
-      expect(screen.getByTestId('group-toolbar-arrange-grid')).toBeDefined();
     });
 
     it('downloads on press, and holds still while a download is being built', () => {
@@ -93,7 +94,9 @@ describe('GroupSelectionToolbar', () => {
       expect(onDownload).toHaveBeenCalledTimes(1);
 
       rerender(<GroupSelectionToolbar {...baseProps} offer='none' actions onDownload={onDownload} downloading />);
-      expect(screen.getByTestId('group-toolbar-download')).toBeDisabled();
+      fireEvent.click(screen.getByTestId('group-toolbar-download'));
+      expect(onDownload).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('group-toolbar-download')).toHaveAttribute('aria-busy', 'true');
     });
 
     it('lists the Project\'s documents and inserts into the one picked', async () => {

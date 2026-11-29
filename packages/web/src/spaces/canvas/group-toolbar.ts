@@ -80,3 +80,31 @@ export function computeGroupToolbar(
 
   return { kind: 'none' };
 }
+
+/** The whole floating toolbar for a selection (inner#2226). */
+export interface SelectionToolbar {
+  /** Group a fresh selection, ungroup a selected Group, or neither. */
+  group: GroupToolbar;
+  /** Whether arrange, download and insert into Document are offered. */
+  actions: boolean;
+}
+
+/**
+ * Decide the floating toolbar for a selection: the group offer, plus arrange,
+ * download and insert into Document for one Group or two or more nodes.
+ * Notes are stepped over first, as {@link computeGroupToolbar} does.
+ * @param selectedIds - Ids of the currently selected nodes.
+ * @param nodes - Group-membership info for every node on the canvas.
+ * @returns What the toolbar offers.
+ */
+export function computeSelectionToolbar(
+  selectedIds: ReadonlyArray<string>,
+  nodes: ReadonlyArray<NodeGroupInfo>,
+): SelectionToolbar {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const picked = selectedIds
+    .map((id) => byId.get(id))
+    .filter((n): n is NodeGroupInfo => n !== undefined && n.isNote !== true);
+  const actions = picked.length >= 2 || (picked.length === 1 && picked[0].isGroup);
+  return { group: computeGroupToolbar(selectedIds, nodes), actions };
+}

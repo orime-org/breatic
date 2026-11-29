@@ -257,9 +257,15 @@ import { pickedSlotUrl } from '@web/spaces/canvas/generate/slot-pick';
 import { readSlotPicks, slotForPurpose, slotSpec } from '@web/spaces/canvas/generate/slots';
 import { planResizeJoin } from '@web/spaces/canvas/group-reparent';
 import {
-  computeGroupToolbar,
+  computeSelectionToolbar,
   type NodeGroupInfo,
 } from '@web/spaces/canvas/group-toolbar';
+import { arrangeFrame, arrangeUnits, planArrange, planGroupFit, type ArrangeLayout } from '@web/spaces/canvas/arrange-layout';
+import { downloadEntries, planDownload, zipName } from '@web/spaces/canvas/batch-download';
+import { planGroupDrag, type GroupDragOps } from '@web/spaces/canvas/group-drag';
+import { useProjectSpaceList } from '@web/data/yjs/project-meta';
+import { planCanvasPaste } from '@web/spaces/document/document-canvas-paste';
+import { useDocumentCanvasInserts } from '@web/stores/document-canvas-inserts';
 import { EDGE_TYPES } from '@web/spaces/canvas/edges/edge-types';
 import { CanvasContextMenu } from '@web/spaces/canvas/CanvasContextMenu';
 import { CanvasMiniMap } from '@web/spaces/canvas/CanvasMiniMap';
@@ -279,7 +285,7 @@ import type { FrameMode } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 import { mergeCanvasNodes } from '@web/spaces/canvas/merge-canvas-nodes';
 import { useRemoteGesture } from '@web/spaces/canvas/use-remote-gesture';
 import { useGestureBroadcast } from '@web/spaces/canvas/use-gesture-broadcast';
-import { planDragStop } from '@web/spaces/canvas/drag-node';
+import { planDragStop, toPlacedDragNode } from '@web/spaces/canvas/drag-node';
 import { heldIds } from '@web/spaces/canvas/gesture-table';
 import { useBufferAccess } from '@web/spaces/canvas/use-buffer-access';
 import { useGestureRelease } from '@web/spaces/canvas/use-gesture-release';
@@ -2896,10 +2902,11 @@ function CanvasSpaceInner({
     (info) =>
       `${info.id}:${info.type}:${info.isGroup ? 1 : 0}:${info.isNote === true ? 1 : 0}:${info.parentId ?? ''}:${info.locked ? 1 : 0}`,
   );
-  const groupOffer = React.useMemo(
-    () => computeGroupToolbar(selectedIds, groupInfos),
+  const selectionToolbar = React.useMemo(
+    () => computeSelectionToolbar(selectedIds, groupInfos),
     [selectedIds, groupInfos],
   );
+  const groupOffer = selectionToolbar.group;
   // xyflow marks nodes selected while a marquee is still being dragged; the
   // chrome a selection brings shows once the marquee is released, as xyflow
   // draws its own selection rect only then.
@@ -3042,6 +3049,41 @@ function CanvasSpaceInner({
   // drag-start snapshot — onNodeDragStop alone resolves the whole result
   // (reparent + position + Group auto-expand). See planDragStop.
   /**
+   * Write what a move planned as one undo step: reparents, positions and
+   * Group growth. A drag release, an arrow-key nudge and an arrange
+   * (inner#2226) all end here.
+   * @param ops - The planned writes.
+   * @param joinStep - The undo step the write joins, when it is still on top.
+   * @returns The undo step the write landed in.
+   */
+  const writeMoveOps = React.useCallback(
+    (ops: GroupDragOps, joinStep?: CanvasUndoStep): CanvasUndoStep | undefined => {
+      let step: CanvasUndoStep | undefined;
+      // An edit for the size cap; a refused move leaves the document as it
+      // was, and the nodes are drawn back where it has them.
+      const written = runCanvasUndoBatch(
+        projectId,
+        spaceId,
+        { kind: 'edit', joinStep, onStep: (landed) => { step = landed; } },
+        () => {
+          for (const r of ops.reparents) {
+            setNodeParent(projectId, spaceId, r.id, r.parentId, r.position);
+          }
+          for (const p of ops.positions) {
+            setNodePosition(projectId, spaceId, p.id, p.position, p.parentId);
+          }
+          for (const e of ops.expansions) {
+            resizeGroup(projectId, spaceId, e.groupId, e.position, e.width, e.height);
+          }
+        },
+      );
+      if (!written.ok) redrawFromDocument();
+      return step;
+    },
+    [projectId, spaceId],
+  );
+
+  /**
    * Plan where moved nodes land and write it as one undo step. A drag release
    * and an arrow-key nudge both end here, so a nudge lands exactly where a
    * drag to the same place would.
@@ -3076,29 +3118,9 @@ function CanvasSpaceInner({
       // half-applied state. Every member position already reads against the
       // origin an expansion is moving its Group to, so each node takes one
       // write and the Group's own geometry is all the expansion writes.
-      let step: CanvasUndoStep | undefined;
-      // An edit for the size cap; a refused move leaves the document as it
-      // was, and the nodes are drawn back where it has them.
-      const written = runCanvasUndoBatch(
-        projectId,
-        spaceId,
-        { kind: 'edit', joinStep, onStep: (landed) => { step = landed; } },
-        () => {
-          for (const r of ops.reparents) {
-            setNodeParent(projectId, spaceId, r.id, r.parentId, r.position);
-          }
-          for (const p of ops.positions) {
-            setNodePosition(projectId, spaceId, p.id, p.position, p.parentId);
-          }
-          for (const e of ops.expansions) {
-            resizeGroup(projectId, spaceId, e.groupId, e.position, e.width, e.height);
-          }
-        },
-      );
-      if (!written.ok) redrawFromDocument();
-      return step;
+      return writeMoveOps(ops, joinStep);
     },
-    [projectId, spaceId, buffer, getInternalNode],
+    [buffer, getInternalNode, writeMoveOps],
   );
 
   // Typed by ReactFlow's own `OnNodeDrag` rather than by spelling the
@@ -3174,6 +3196,73 @@ function CanvasSpaceInner({
     if (readOnly || groupOffer.kind !== 'ungroup') return;
     removeNode(projectId, spaceId, groupOffer.groupId);
   }, [readOnly, groupOffer, projectId, spaceId]);
+
+  // ---- Arrange, download, insert into Document (inner#2226) ----
+  const projectSpaces = useProjectSpaceList(projectId);
+  const insertTargets = React.useMemo(
+    () => projectSpaces.filter((space) => space.type === 'document').map((space) => ({ id: space.id, name: space.name })),
+    [projectSpaces],
+  );
+  const spaceName = projectSpaces.find((space) => space.id === spaceId)?.name ?? '';
+
+  // Arrange the selection: a lone Group's members inside it, the Group then
+  // fitted to them; otherwise each selected node (a Group with its members)
+  // as a move would land it. Locked and remotely held units stay put.
+  const arrangeSelection = React.useCallback((layout: ArrangeLayout): void => {
+    if (readOnly) return;
+    const settled = buffer.settled();
+    const byId = new Map(settled.map((node) => [node.id, node]));
+    const placed = settled.map((node) => toPlacedDragNode(node, byId));
+    const held = buffer.heldByRemote();
+    const picked = arrangeUnits(selectedIds, placed, lockedNodeIds(settled), held);
+    if (picked.skippedLocked) warnNodeGate(t(NODE_GATE_TOAST_KEY.locked));
+    else if (picked.skippedRemote) warnNodeGate(t('canvas.gate.remote'));
+    if (picked.units.length < 2) return;
+    const group = picked.groupId === undefined ? undefined : byId.get(picked.groupId);
+    if (group !== undefined) {
+      const origin = { x: group.position.x + GROUP_PADDING, y: group.position.y + GROUP_PADDING };
+      const at = planArrange(picked.units, layout, origin);
+      const members = new Map<string, Rect>();
+      for (const node of placed) {
+        if (node.parentId !== group.id || !canJoinGroup(node.type)) continue;
+        members.set(node.id, { ...(at.get(node.id) ?? node.absPos), width: node.size.width, height: node.size.height });
+      }
+      const fit = planGroupFit(members);
+      const written = runCanvasUndoBatch(projectId, spaceId, { kind: 'edit' }, () => {
+        resizeGroup(projectId, spaceId, group.id, { x: fit.rect.x, y: fit.rect.y }, fit.rect.width, fit.rect.height);
+        for (const [id, position] of fit.positions) setNodePosition(projectId, spaceId, id, position, group.id);
+      });
+      if (!written.ok) redrawFromDocument();
+      return;
+    }
+    const at = planArrange(picked.units, layout);
+    const frame = arrangeFrame(placed, at);
+    writeMoveOps(planGroupDrag(frame.filter((node) => at.has(node.id)), frame, held, placed, buffer.resizedByRemote()));
+  }, [readOnly, buffer, selectedIds, t, projectId, spaceId, writeMoveOps]);
+
+  // The selection's media and words as files: one as itself, several in a zip
+  // named after the lone Group or this Space.
+  const [downloading, setDownloading] = React.useState(false);
+  const downloadSelection = React.useCallback((): void => {
+    if (readOnly || downloading) return;
+    const payload = captureClipboardFor(selectedIds, buffer.settled());
+    const lone = selectedIds.length === 1 ? payload.nodes.find((node) => node.id === selectedIds[0] && node.type === 'group') : undefined;
+    const groupName = typeof lone?.data['name'] === 'string' ? lone.data['name'] : '';
+    setDownloading(true);
+    void downloadEntries(planDownload(payload.nodes), zipName(groupName, spaceName)).finally(() => setDownloading(false));
+  }, [readOnly, downloading, captureClipboardFor, selectedIds, buffer, spaceName]);
+
+  // Send the selection to the end of a Document: the project page opens it
+  // and the document lands it there (document-canvas-inserts).
+  const insertSelection = React.useCallback((targetId: string): void => {
+    if (readOnly) return;
+    const payload = captureClipboardFor(selectedIds, buffer.settled());
+    if (planCanvasPaste(payload).items.length === 0) {
+      toast.warning(t('canvas.insertDocument.nothing'));
+      return;
+    }
+    useDocumentCanvasInserts.getState().queue(targetId, serializeClipboard(payload));
+  }, [readOnly, captureClipboardFor, selectedIds, buffer, t]);
 
   // Background-color picker for the selected group (only the ungroup offer has
   // a single group). Its current tint seeds the picker; a pick writes through
@@ -4811,8 +4900,10 @@ function CanvasSpaceInner({
             {/* Bird's-eye minimap (#1548) — toolbar-toggled via the canvas
               store; safe for read-only viewers (viewport navigation only). */}
             {minimapVisible ? <CanvasMiniMap /> : null}
-            {/* Floating selection toolbar: group a fresh selection, or ungroup
-              a selected group (mirrors the Cmd/Ctrl+G shortcuts). */}
+            {/* Floating selection toolbar: arrange, download and insert into
+              Document for a Group or a multi-selection (inner#2226), plus group
+              a fresh selection or ungroup a selected group (mirrors the
+              Cmd/Ctrl+G shortcuts). */}
             <NodeToolbar
               nodeId={selectedIds}
               // Hidden during a reference pick (adversarial round-1): floating
@@ -4820,7 +4911,7 @@ function CanvasSpaceInner({
               // group/ungroup actions mutate mid-session — same concealment
               // rule as the left menu / viewport toolbar (item 13).
               isVisible={
-                groupOffer.kind !== 'none' &&
+                (groupOffer.kind !== 'none' || selectionToolbar.actions) &&
               !readOnly &&
               pickForNodeId == null &&
               !marqueeDragging
@@ -4828,13 +4919,19 @@ function CanvasSpaceInner({
               position={Position.Top}
             >
               <GroupSelectionToolbar
-                offer={groupOffer.kind === 'ungroup' ? 'ungroup' : 'group'}
+                offer={groupOffer.kind}
                 onGroup={groupSelection}
                 onUngroup={ungroupSelection}
                 bgOpen={bgMenuOpen}
                 onBgOpenChange={setBgMenuOpen}
                 bgValue={selectedGroupBg}
                 onPickBg={pickGroupBackground}
+                actions={selectionToolbar.actions}
+                onArrange={arrangeSelection}
+                onDownload={downloadSelection}
+                downloading={downloading}
+                documents={insertTargets}
+                onInsert={insertSelection}
               />
             </NodeToolbar>
             {/* Selection plus (inner#2216): right of a multi-selection or a
