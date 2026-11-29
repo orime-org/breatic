@@ -246,7 +246,8 @@ canvas.post(
   // leaves nothing behind. From here until the job is queued, every way out
   // releases the hold; once queued, the worker charges or releases it.
   // The run as it is priced, and asked about before anything is held.
-  const estimateInput = { params: body.params, prompt: extractPromptText(body.params.prompt ?? body.params.text) };
+  const outputCount = body.output_count ?? 1;
+  const estimateInput = { params: body.params, prompt: extractPromptText(body.params.prompt ?? body.params.text), outputCount };
   const { taskId, checked: { runKeys: keys, route } } = await holdRun({
     projectId,
     userId: user.id,
@@ -341,7 +342,9 @@ canvas.post(
     await assertStorageAllowance(projectId, "generate");
 
     // The run is held, priced and served on one route: the task row and the job both carry the one the estimate used.
-    const runParams = route === undefined ? body.params : { ...body.params, route };
+    // The count rides to the worker, which sends one request per result (inner#2037).
+    const counted = body.output_count === undefined ? body.params : { ...body.params, output_count: body.output_count };
+    const runParams = route === undefined ? counted : { ...counted, route };
     task = await admitGeneration(
       user.id,
       projectId,
