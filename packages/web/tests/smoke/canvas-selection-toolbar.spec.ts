@@ -74,7 +74,16 @@ async function seed(id: string, type: string, x: number, y: number): Promise<voi
     },
     [at, projectId, sid, id, type, x, y] as [string, string, string, string, string, number, number],
   );
-  await expect(nodeOf(id)).toBeVisible({ timeout: 15_000 });
+}
+
+/**
+ * Frames everything and waits for these nodes to be drawn: the canvas draws
+ * only the nodes in view.
+ * @param ids - The nodes.
+ */
+async function fitAround(ids: readonly string[]): Promise<void> {
+  await fit();
+  for (const id of ids) await expect(nodeOf(id)).toBeVisible({ timeout: 15_000 });
 }
 
 /**
@@ -184,7 +193,7 @@ test('a marquee arranged in a row lines up from its top-left corner, and one und
   await seed(ids[0]!, 'image', 0, 0);
   await seed(ids[1]!, 'image', 700, 260);
   await seed(ids[2]!, 'image', 300, 600);
-  await fit();
+  await fitAround(ids);
   const before = await stored();
   await marquee(ids);
 
@@ -212,7 +221,7 @@ test('a group arranged in a column stacks its members inside and fits around the
   const ids = [randomUUID(), randomUUID()];
   await seed(ids[0]!, 'image', 0, 0);
   await seed(ids[1]!, 'image', 900, 500);
-  await fit();
+  await fitAround(ids);
   await marquee(ids);
   await page.getByTestId('group-toolbar-group').click();
   await expect(page.getByTestId('group-toolbar-ungroup')).toBeVisible();
@@ -258,7 +267,7 @@ test('inserting a picture and an empty node into a Document opens it and adds th
   const picture = await dropPhoto();
   const other = randomUUID();
   await seed(other, 'image', 600, 0);
-  await fit();
+  await fitAround([picture, other]);
   await marquee([picture, other]);
 
   const registered = page.waitForRequest((r) => r.url().includes('/canvas/paste') && r.method() === 'POST');
@@ -267,6 +276,7 @@ test('inserting a picture and an empty node into a Document opens it and adds th
 
   await expect(visibleSpace(page)).toHaveAttribute('data-space-outlet', doc, { timeout: 15_000 });
   await registered;
-  const image = visibleSpace(page).locator('[data-testid="document-space"] [data-content-type="image"] img');
-  await expect(image).toHaveAttribute('src', /^https?:\/\//, { timeout: 60_000 });
+  const blocks = visibleSpace(page).locator('[data-testid="document-space"] .bn-block-content[data-content-type="image"]');
+  await expect(blocks).toHaveCount(1, { timeout: 30_000 });
+  await expect(blocks.locator('img')).toHaveAttribute('src', /^https?:\/\//, { timeout: 60_000 });
 });

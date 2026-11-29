@@ -45,7 +45,10 @@ export function useDocumentCanvasInsertPickup(
   const pending = useDocumentCanvasInserts((s) => s.pending);
 
   React.useEffect(() => {
-    const mine = Object.values(pending).filter((insert) => insert?.spaceId === spaceId);
+    // Read from the store, not the render's `pending`: an effect that runs
+    // again before the next render (a remount) would land what the run
+    // before it already ended.
+    const mine = Object.values(useDocumentCanvasInserts.getState().pending).filter((insert) => insert?.spaceId === spaceId);
     if (mine.length === 0) return;
     const { end } = useDocumentCanvasInserts.getState();
     if (unbuildable) {

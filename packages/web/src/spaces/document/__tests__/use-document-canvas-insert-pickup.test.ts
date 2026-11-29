@@ -88,6 +88,26 @@ describe('a canvas insert waiting on its document', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  it('lands each insert once, however often the effect runs again', () => {
+    renderHook(
+      () => useDocumentCanvasInsertPickup('d1', HANDLE as never, 'granted', false),
+      { reactStrictMode: true },
+    );
+    queue();
+
+    expect(insertCanvasAtEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('lands an insert waiting before the document mounts once, however often the mount effect runs', () => {
+    queue();
+    renderHook(
+      () => useDocumentCanvasInsertPickup('d1', HANDLE as never, 'granted', false),
+      { reactStrictMode: true },
+    );
+
+    expect(insertCanvasAtEnd).toHaveBeenCalledTimes(1);
+  });
+
   it('only waits for a document that is not its own', () => {
     run({ handle: HANDLE, writeAccess: 'granted', unbuildable: false });
     act(() => {
