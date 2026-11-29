@@ -200,9 +200,12 @@ export async function createGenerationSuccessIfAbsent(data: {
   content: string;
   thumbnailUrl?: string;
   taskId: string;
+  /** The result's place in its run; 0 for a run of one result. */
+  resultIndex?: number;
   metadata?: Record<string, unknown>;
   media: NodeMediaNumbers;
 }): Promise<NodeHistoryEntity> {
+  const resultIndex = data.resultIndex ?? 0;
   const inserted = await db
     .insert(nodeHistory)
     .values({
@@ -214,6 +217,7 @@ export async function createGenerationSuccessIfAbsent(data: {
       content: data.content,
       thumbnailUrl: data.thumbnailUrl ?? null,
       taskId: data.taskId,
+      resultIndex,
       metadata: data.metadata ?? {},
       ...mediaColumns(data.media),
     })
@@ -227,6 +231,7 @@ export async function createGenerationSuccessIfAbsent(data: {
       and(
         eq(nodeHistory.taskId, data.taskId),
         eq(nodeHistory.nodeId, data.nodeId),
+        eq(nodeHistory.resultIndex, resultIndex),
         eq(nodeHistory.entryType, "generation"),
         eq(nodeHistory.status, "success"),
         isNull(nodeHistory.deletedAt),

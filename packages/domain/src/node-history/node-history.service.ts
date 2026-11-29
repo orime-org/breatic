@@ -44,6 +44,8 @@ export async function recordGenerationSuccess(opts: {
   content: string;
   thumbnailUrl?: string;
   taskId: string;
+  /** The result's place in its run (inner#2037); 0 for a run of one result. */
+  resultIndex?: number;
   metadata: {
     model?: string;
     credits?: number;
@@ -60,6 +62,7 @@ export async function recordGenerationSuccess(opts: {
     content: opts.content,
     thumbnailUrl: opts.thumbnailUrl,
     taskId: opts.taskId,
+    resultIndex: opts.resultIndex,
     metadata: opts.metadata,
     media: opts.media,
   });

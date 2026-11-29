@@ -1019,6 +1019,12 @@ export const nodeHistory = pgTable(
     durationSeconds: numeric("duration_seconds", { precision: 12, scale: 3, mode: "number" }),
     mimeType: varchar("mime_type", { length: 100 }),
     sizeBytes: bigint("size_bytes", { mode: "number" }),
+    /**
+     * The result's place in its run (inner#2037): a run asking for several
+     * results records one success row per result on the same node. Zero for a
+     * run of one and for every row other than a generation's.
+     */
+    resultIndex: smallint("result_index").default(0).notNull(),
 
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -1033,12 +1039,12 @@ export const nodeHistory = pgTable(
       table.nodeId,
       table.createdAt,
     ),
-    // Generation idempotency (#1618): a partial UNIQUE (task_id, node_id)
-    // WHERE entry_type='generation' AND status='success' AND deleted_at IS
-    // NULL lives in migration 0036 (Drizzle's builder does not emit partial
-    // unique indexes — same note as project_activities / project_invitations).
-    // Double-live executions and a billed-redelivery re-record of one task
-    // collapse to one row through it.
+    // Generation idempotency (#1618): a partial UNIQUE (task_id, node_id,
+    // result_index) WHERE entry_type='generation' AND status='success' AND
+    // deleted_at IS NULL lives in migration 0149 (Drizzle's builder does not
+    // emit partial unique indexes — same note as project_activities /
+    // project_invitations). Double-live executions and a billed-redelivery
+    // re-record of one result collapse to one row through it.
     //
     // Content uniqueness (#2186): a partial UNIQUE (project_id, node_id,
     // md5(content)) WHERE status='success' AND content IS NOT NULL AND
