@@ -947,8 +947,7 @@
       "usesOwnKey": "用你的 key，不扣點數",
       "usesStudioKey": "用 Studio 的 key，不扣點數",
       "usesOwnKeyDescribing": "用你的 key；描述元素用點數",
-      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用點數",
-      "outputCount": "數量"
+      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用點數"
     },
     "nodeMenu": {
       "generate": "生成",

@@ -926,8 +926,9 @@ export function renderProductGuide(): string {
       "was clicked, Esc deselects the node and the panel closes with it. When the model list cannot be loaded, the panel " +
       `does not open and a message says why: ${quoted(t("canvas.generatePanel.catalogUnavailable"))}, or ` +
       `${quoted(t("canvas.generatePanel.catalogOffline"))}`,
-    `A picture or video panel has ${quoted(t("canvas.generatePanel.outputCount"))} with 1, 2 and 4: the run makes that ` +
-      "many results as one task, and its price is that many times one result's; a result that fails is not charged. " +
+    "In a picture or video panel's bottom row, beside the other pills, a pill shows a number, 1 unless changed; " +
+      "clicking it opens a list of 1, 2 and 4, and the number picked is how many results the run makes as one task. " +
+      "The run's price is that many times one result's; a result that fails is not charged. " +
       "When a run made more than one, the node shows the first that succeeded and a row of small pictures hangs just " +
       "below the node, one per result, a failed one marked and saying why when pointed at; clicking a picture puts " +
       "that result on the node, which is also what connected nodes then use. With two or more results, the last " +

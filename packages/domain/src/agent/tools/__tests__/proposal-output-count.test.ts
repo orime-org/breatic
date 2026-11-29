@@ -80,12 +80,6 @@ describe("a proposed generation's output count", () => {
 });
 
 describe("the product guide on the count", () => {
-  it("quotes the count control's name", () => {
-    rendered.clear();
-    renderProductGuide();
-    expect(rendered.has("canvas.generatePanel.outputCount")).toBe(true);
-  });
-
   it("quotes the result row's split tip and its done tip", () => {
     rendered.clear();
     renderProductGuide();

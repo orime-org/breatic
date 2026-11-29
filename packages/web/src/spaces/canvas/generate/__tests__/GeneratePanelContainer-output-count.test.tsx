@@ -77,7 +77,8 @@ function mountOn(data: Record<string, unknown>): void {
             <GeneratePanelContainer
               projectId='p'
               spaceId='s'
-              nodes={[{ id: 'target', type: 'image', data: { handling: false } }] as never}
+              // The panel reads the held count from the nodes ReactFlow is given, as the canvas feeds them from the document.
+              nodes={[{ id: 'target', type: 'image', data: { handling: false, ...data } }] as never}
               edges={[]}
               getLastWriteWasLocal={() => true}
               placeTemplate={() => ({ nodeIds: [], rects: [] })}
@@ -118,12 +119,12 @@ describe('the image panel writes the count on the node', () => {
     fireEvent.click(await screen.findByTestId('generate-output-count'));
     fireEvent.click(await screen.findByTestId('generate-output-count-4'));
     expect(nodeDataMap(getDoc(docName.canvasSpace('p', 's')), 'target')?.get('outputCount')).toBe(4);
-    expect(screen.getByTestId('generate-output-count')).toHaveTextContent(/^4$/);
   });
 
   it('leaves the node alone when the held count is picked', async () => {
     mountOn({ outputCount: 2 });
-    fireEvent.click(await screen.findByTestId('generate-output-count'));
+    expect(await screen.findByTestId('generate-output-count')).toHaveTextContent(/^2$/);
+    fireEvent.click(screen.getByTestId('generate-output-count'));
     const map = nodeDataMap(getDoc(docName.canvasSpace('p', 's')), 'target');
     const writes = vi.fn();
     map?.observe(writes);

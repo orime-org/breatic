@@ -7,44 +7,37 @@
 
 import * as React from 'react';
 import { OUTPUT_COUNTS, type OutputCount } from '@breatic/shared';
-import { Button } from '@web/components/ui/button';
-import { useTranslation } from '@web/i18n/use-translation';
-import { cn } from '@web/lib/utils';
-import { PARAM_OPTION_CLASS } from '@web/spaces/canvas/generate/ParamOptionGroup';
+import { ChoiceMenu, type ChoiceMenuOption } from '@web/spaces/canvas/generate/ChoiceMenu';
+import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 
 interface OutputCountControlProps {
   value: OutputCount;
   onChange: (count: OutputCount) => void;
 }
 
+/** One row per count, showing only the number, as the mode, model and params pills show only their values. */
+const OPTIONS: readonly ChoiceMenuOption[] = OUTPUT_COUNTS.map((count) => ({
+  value: count,
+  label: String(count),
+  testId: `generate-output-count-${String(count)}`,
+}));
+
 /**
- * The count control: its name, then one option per count, the node's marked.
+ * The count pill: the held number, which opens a list of the counts.
  * @param props - The count and what a pick does.
  * @param props.value - The count the node holds.
- * @param props.onChange - Called with the picked count.
- * @returns The control.
+ * @param props.onChange - Called with a newly picked count.
+ * @returns The pill.
  */
 export const OutputCountControl = React.memo(function OutputCountControl({ value, onChange }: OutputCountControlProps): React.JSX.Element {
-  const t = useTranslation();
+  const [open, setOpen] = React.useState(false);
+  // Radix does not follow the canvas's CSS-transform pan and zoom.
+  useFollowCanvasViewport(open);
+  const select = React.useCallback((next: string | number): void => onChange(next as OutputCount), [onChange]);
   return (
-    <div data-testid='generate-output-count' className='flex shrink-0 items-center gap-1.5'>
-      <span className='whitespace-nowrap text-xs text-muted-foreground'>{t('canvas.generatePanel.outputCount')}</span>
-      <div className='flex items-center gap-1'>
-        {OUTPUT_COUNTS.map((count) => (
-          <Button
-            key={count}
-            type='button'
-            variant={null}
-            size={null}
-            data-testid={`generate-output-count-${String(count)}`}
-            aria-current={value === count}
-            onClick={() => onChange(count)}
-            className={cn(PARAM_OPTION_CLASS, 'min-w-0 grow-0 px-2')}
-          >
-            {count}
-          </Button>
-        ))}
-      </div>
-    </div>
+    <ChoiceMenu value={value} options={OPTIONS} onSelect={select} triggerTestId='generate-output-count'
+      triggerClassName='shrink-0 rounded-full'
+      // Clipped at a screen edge rather than flipped, as the other pickers on the canvas are.
+      side='top' avoidCollisions={false} onOpenChange={setOpen} />
   );
 });
