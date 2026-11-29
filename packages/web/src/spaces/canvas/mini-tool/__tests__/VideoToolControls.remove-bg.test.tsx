@@ -58,7 +58,8 @@ describe('remove background panel (canvas design §4 remove-background row)', ()
     render(<VideoToolControls {...common} presentedTime={0} />);
     const row = screen.getByText(t('canvas.miniTool.videoUI.preserveAudio')).parentElement!;
     // Visual adversary round 1 item 17: the check is drawn in the text colour; success green means a finished task.
-    expect(row.querySelector('svg')).not.toBeNull();
+    // Visual adversary round 2 item 6: the check leads the words, so the row reads as a fact, not as a switch.
+    expect(row.firstElementChild?.tagName.toLowerCase()).toBe('svg');
     expect(row.querySelector('svg.text-status-success')).toBeNull();
     expect(screen.getByText(t('canvas.miniTool.videoUI.transparentOutput'))).toBeInTheDocument();
     expect(t('canvas.miniTool.videoUI.preserveAudio')).toBe('Keep audio');

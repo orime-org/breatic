@@ -108,8 +108,6 @@ describe('the selection status chip (D5)', () => {
     [{ tracked: true, selection: 'rectangle' as const }, 'tracked', true],
     [{ tracked: false, selection: 'point' as const }, 'point', false],
     [{ tracked: false, selection: 'rectangle' as const }, 'drawBox', false],
-    // Visual adversary round 1 item 7: once a box is drawn the chip names the shape instead of asking for a drawing.
-    [{ tracked: false, selection: 'rectangle' as const, region: { box: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 }, points: [] } }, 'rectangle', false],
   ])('reads %o as %s', (state, key, check) => {
     render(<VideoToolNodeOverlay {...props} {...state} />);
     const chip = screen.getByTestId('video-tool-selection-status');
@@ -119,14 +117,30 @@ describe('the selection status chip (D5)', () => {
 });
 
 // The node player's control bar covers the bottom of the video while shown; the chip rises above it then.
-// Visual adversary round 1 item 9: the chip sits at the top left, clear of where boxes are drawn and of the control bar.
+// Visual adversary round 2 item 8: a drawn selection that is not tracked shows no chip; the panel's pressed mode says it.
+describe('the selection status chip once a selection is drawn', () => {
+  it('shows nothing for a drawn box or placed points until they are tracked', () => {
+    const { rerender } = render(<VideoToolNodeOverlay {...props} selection='rectangle' region={{ box: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 }, points: [] }} />);
+    expect(screen.queryByTestId('video-tool-selection-status')).toBeNull();
+    rerender(<VideoToolNodeOverlay {...props} selection='point' region={{ box: null, points: [{ x: 0.5, y: 0.5, label: 'positive' }] }} />);
+    expect(screen.queryByTestId('video-tool-selection-status')).toBeNull();
+  });
+});
+
+// Visual adversary round 1 item 9, round 2 item 4: the chip sits at the top left in the expand size label's style.
 describe('the selection status chip position', () => {
-  it('sits at the top left of the video', () => {
+  it('sits at the top left of the video with the size label\'s border and padding', () => {
     render(<VideoToolNodeOverlay {...props} />);
     const chip = screen.getByTestId('video-tool-selection-status');
-    expect(chip.className).toContain('top-2');
-    expect(chip.className).toContain('left-2');
-    expect(chip.className).not.toContain('bottom-2');
+    for (const name of ['top-1', 'left-1', 'border', 'border-border', 'px-1.5', 'py-0.5']) expect(chip.className.split(' ')).toContain(name);
+  });
+});
+
+// Visual adversary round 2 item 2: a point keeps its 12 px dot and takes presses over a larger area.
+describe('the point markers', () => {
+  it('take presses over an area around the visible dot', () => {
+    render(<VideoToolNodeOverlay {...props} selection='point' region={{ box: null, points: [{ x: 0.5, y: 0.5, label: 'positive' }] }} onRegion={() => undefined} />);
+    expect(screen.getByRole('button', { name: '+' }).className).toContain('before:-inset-2');
   });
 });
 

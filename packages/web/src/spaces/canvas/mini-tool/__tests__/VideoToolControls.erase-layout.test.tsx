@@ -71,19 +71,23 @@ describe('the erase range strip (D1)', () => {
 });
 
 describe('the erase selection row (D2, D3)', () => {
-  // Visual adversary round 1 item 15: Track selection and its cost sit on the status line's right, the modes and the clear
-  // icon on the row under it.
-  it('puts the cost and Track selection right of the status line, the modes and the clear icon under it, and the prompt last', () => {
+  // Visual adversary round 2 items 3, 7: the status reads on a line of its own, then the two equal mode cells and the clear
+  // icon, then the cost and Track selection on the right.
+  it('puts the status alone, then the equal modes and the clear icon, then the cost and Track selection, and the prompt last', () => {
     const container = mount();
-    const status = screen.getByTestId('video-tracking-row');
-    expect(status.contains(screen.getByTestId('video-tracking-status'))).toBe(true);
-    expect(status.contains(screen.getByText(t('canvas.miniTool.videoUI.trackingEstimate', { credits: '8' })))).toBe(true);
-    expect(status.contains(screen.getByRole('button', { name: t('canvas.miniTool.videoUI.trackObject') }))).toBe(true);
+    const status = screen.getByTestId('video-tracking-status');
     const row = screen.getByTestId('video-selection-row');
+    const tracking = screen.getByTestId('video-tracking-row');
+    expect(status.contains(screen.getByRole('button', { name: t('canvas.miniTool.videoUI.trackObject') }))).toBe(false);
+    expect(tracking.contains(screen.getByText(t('canvas.miniTool.videoUI.trackingEstimate', { credits: '8' })))).toBe(true);
+    expect(tracking.contains(screen.getByRole('button', { name: t('canvas.miniTool.videoUI.trackObject') }))).toBe(true);
+    expect(tracking.className).toContain('justify-end');
     expect(row.contains(screen.getByTestId('video-region-selection-rectangle'))).toBe(true);
     expect(row.contains(screen.getByTestId('video-region-selection-point'))).toBe(true);
     expect(row.contains(screen.getByRole('button', { name: t('canvas.miniTool.videoUI.clearSelection') }))).toBe(true);
+    expect(row.className).toContain('grid-cols-[1fr_1fr_auto]');
     expect(status.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(row.compareDocumentPosition(tracking) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(container.lastElementChild).toBe(screen.getByPlaceholderText(t('canvas.miniTool.videoUI.trackingPrompt')));
   });
 
