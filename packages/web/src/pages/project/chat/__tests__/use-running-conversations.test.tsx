@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Which rows of the conversation list are marked running (#1394).
+ * What each Agent on the rail is marked as doing (#1394, inner#2250).
  *
  * Two sources: turns running on this page, held in `stores/running-turns`,
- * and what the server says is running anywhere for this user in this project.
- * The server's answer only counts when it was fetched during the current open
- * of the list and the last fetch did not fail; a cached answer from an earlier
+ * and what the server says about this user's Agents in this project --
+ * running, waiting for the user, or holding a result not yet seen. The
+ * server's answer only counts when it was fetched during the current open of
+ * the rail and the last fetch did not fail; a cached answer from an earlier
  * open can name turns that ended long ago.
  *
  * The client here carries the app's own defaults (30 s stale time, no refetch
@@ -22,7 +23,7 @@ import * as React from 'react';
 const POLL_MS = 7000;
 
 const { running } = vi.hoisted(() => ({
-  running: vi.fn<(projectId: string) => Promise<string[]>>(),
+  running: vi.fn<(projectId: string) => Promise<ChatRunningAnswer>>(),
 }));
 
 vi.mock('@web/data/api/chat', () => ({
@@ -40,8 +41,19 @@ vi.mock('@web/data/api/chat', () => ({
   },
 }));
 
-import { useRunningConversations } from '@web/pages/project/chat/use-running-conversations';
-import { clearRunningTurns, noteTurnRunning, noteTurnSettled } from '@web/stores/running-turns';
+import type { ChatRunningAnswer } from '@breatic/shared';
+import { useRunningConversations, type AgentMark } from '@web/pages/project/chat/use-running-conversations';
+import { clearRunningTurns, noteReadAdvanced, noteTurnRunning, noteTurnSettled } from '@web/stores/running-turns';
+
+/**
+ * A server answer naming these conversations as running.
+ * @param ids - The running conversations.
+ * @param more - The other two groups.
+ * @returns The answer.
+ */
+function ran(ids: string[], more: Partial<ChatRunningAnswer> = {}): ChatRunningAnswer {
+  return { running_ids: ids, awaiting_ids: [], unread_ids: [], ...more };
+}
 
 /** A promise the case settles when it chooses. */
 interface Deferred<T> {
@@ -72,24 +84,34 @@ let unmount: (() => void) | undefined;
 
 /**
  * Mount the hook for project p-1.
- * @param open - Whether the list starts open.
- * @returns The hook's latest answer and a way to open or close the list.
+ * @param open - Whether the rail starts open.
+ * @param shown - The Agent on screen at first.
+ * @returns The hook's latest answer, a way to open or close the rail, and a way to switch Agent.
  */
-function mount(open: boolean): {
-  marked: () => ReadonlySet<string>;
+function mount(open: boolean, shown?: string): {
+  marked: () => ReadonlyMap<string, AgentMark>;
   setOpen: (next: boolean) => void;
+  show: (id: string | undefined) => void;
 } {
   const wrapper = ({ children }: { children: React.ReactNode }): React.JSX.Element => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  const view = renderHook(({ isOpen }: { isOpen: boolean }) => useRunningConversations('p-1', isOpen), {
-    initialProps: { isOpen: open },
-    wrapper,
-  });
+  const view = renderHook(
+    ({ isOpen, shownId }: { isOpen: boolean; shownId: string | undefined }) => useRunningConversations('p-1', isOpen, shownId),
+    { initialProps: { isOpen: open, shownId: shown }, wrapper },
+  );
   unmount = view.unmount;
+  let props = { isOpen: open, shownId: shown };
   return {
     marked: () => view.result.current,
-    setOpen: (next) => view.rerender({ isOpen: next }),
+    setOpen: (next) => {
+      props = { ...props, isOpen: next };
+      view.rerender(props);
+    },
+    show: (id) => {
+      props = { ...props, shownId: id };
+      view.rerender(props);
+    },
   };
 }
 
@@ -161,18 +183,18 @@ afterEach(() => {
 
 describe('asking the server', () => {
   it('asks for this project when the list opens and marks what comes back, under the shared key', async () => {
-    running.mockResolvedValueOnce(['c-1']);
+    running.mockResolvedValueOnce(ran(['c-1']));
     const { marked } = mount(true);
     await flush();
 
     expect(running).toHaveBeenCalledTimes(1);
     expect(running).toHaveBeenCalledWith('p-1');
     expect(marked().has('c-1')).toBe(true);
-    expect(client.getQueryData(['chat', 'running', 'p-1'])).toEqual(['c-1']);
+    expect(client.getQueryData(['chat', 'running', 'p-1'])).toEqual(ran(['c-1']));
   });
 
   it('asks again every time the list opens, even with an answer cached from the last open', async () => {
-    running.mockResolvedValue(['c-1']);
+    running.mockResolvedValue(ran(['c-1']));
     const { setOpen } = mount(true);
     await flush();
     expect(running).toHaveBeenCalledTimes(1);
@@ -186,14 +208,14 @@ describe('asking the server', () => {
   });
 
   it('does not mark what the last open was told until this open has its own answer', async () => {
-    running.mockResolvedValueOnce(['c-1']);
+    running.mockResolvedValueOnce(ran(['c-1']));
     const { marked, setOpen } = mount(true);
     await flush();
     expect(marked().has('c-1')).toBe(true);
 
     act(() => setOpen(false));
     await wait(1000);
-    const now = deferred<string[]>();
+    const now = deferred<ChatRunningAnswer>();
     running.mockReturnValueOnce(now.promise);
     act(() => setOpen(true));
     await flush();
@@ -202,7 +224,7 @@ describe('asking the server', () => {
     expect(running).toHaveBeenCalledTimes(2);
     expect(marked().has('c-1')).toBe(false);
 
-    await act(async () => now.resolve(['c-2']));
+    await act(async () => now.resolve(ran(['c-2'])));
     await flush();
 
     expect(marked().has('c-2')).toBe(true);
@@ -212,7 +234,7 @@ describe('asking the server', () => {
 
 describe('coming back to the window', () => {
   it('asks again when the window regains focus while the tab stayed visible', async () => {
-    running.mockResolvedValue([]);
+    running.mockResolvedValue(ran([]));
     mount(true);
     await flush();
     expect(running).toHaveBeenCalledTimes(1);
@@ -223,7 +245,7 @@ describe('coming back to the window', () => {
   });
 
   it('asks again when the tab becomes visible', async () => {
-    running.mockResolvedValue([]);
+    running.mockResolvedValue(ran([]));
     mount(true);
     await flush();
     act(() => becomes('hidden'));
@@ -237,12 +259,12 @@ describe('coming back to the window', () => {
   });
 
   it('asks once when the tab becomes visible and the window takes focus in the same moment', async () => {
-    running.mockResolvedValue([]);
+    running.mockResolvedValue(ran([]));
     mount(true);
     await flush();
     act(() => becomes('hidden'));
     await flush();
-    const back = deferred<string[]>();
+    const back = deferred<ChatRunningAnswer>();
     running.mockReturnValueOnce(back.promise);
 
     // In the order a browser delivers them: React Query's refetch for the
@@ -263,7 +285,7 @@ describe('coming back to the window', () => {
   });
 
   it('does not ask on focus while the list is closed', async () => {
-    running.mockResolvedValue([]);
+    running.mockResolvedValue(ran([]));
     const { setOpen } = mount(true);
     await flush();
     act(() => setOpen(false));
@@ -278,9 +300,9 @@ describe('coming back to the window', () => {
 describe('polling', () => {
   it('asks again every configured interval while the last answer names a running conversation, and stops once it names none', async () => {
     running
-      .mockResolvedValueOnce(['c-1'])
-      .mockResolvedValueOnce(['c-1'])
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce(ran(['c-1']))
+      .mockResolvedValueOnce(ran(['c-1']))
+      .mockResolvedValueOnce(ran([]));
     const { marked } = mount(true);
     await flush();
     expect(running).toHaveBeenCalledTimes(1);
@@ -299,7 +321,7 @@ describe('polling', () => {
   });
 
   it('does not poll when the answer names nothing', async () => {
-    running.mockResolvedValue([]);
+    running.mockResolvedValue(ran([]));
     mount(true);
     await flush();
 
@@ -311,7 +333,7 @@ describe('polling', () => {
 
 describe('a failed ask', () => {
   it('stops marking what the last good answer named, and marks it again once an ask succeeds', async () => {
-    running.mockResolvedValueOnce(['c-1']);
+    running.mockResolvedValueOnce(ran(['c-1']));
     const { marked } = mount(true);
     await flush();
     expect(marked().has('c-1')).toBe(true);
@@ -321,7 +343,7 @@ describe('a failed ask', () => {
     expect(running).toHaveBeenCalledTimes(2);
     expect(marked().has('c-1')).toBe(false);
 
-    running.mockResolvedValueOnce(['c-1']);
+    running.mockResolvedValueOnce(ran(['c-1']));
     await windowFocus();
     expect(running).toHaveBeenCalledTimes(3);
     expect(marked().has('c-1')).toBe(true);
@@ -330,7 +352,7 @@ describe('a failed ask', () => {
 
 describe('turns of this page', () => {
   it('marks a conversation running on this page whatever the server says', async () => {
-    running.mockResolvedValue([]);
+    running.mockResolvedValue(ran([]));
     const { marked } = mount(true);
     await flush();
 
@@ -341,14 +363,14 @@ describe('turns of this page', () => {
   });
 
   it('asks again the moment a turn of this page ends, after this open already has its answer', async () => {
-    running.mockResolvedValueOnce(['c-1']);
+    running.mockResolvedValueOnce(ran(['c-1']));
     const { marked } = mount(true);
     await flush();
     act(() => noteTurnRunning('c-1'));
     await flush();
     const before = running.mock.calls.length;
 
-    running.mockResolvedValueOnce([]);
+    running.mockResolvedValueOnce(ran([]));
     act(() => noteTurnSettled('c-1'));
     await flush();
 
@@ -357,15 +379,15 @@ describe('turns of this page', () => {
   });
 
   it('drops the ask in flight and asks again when a turn ends before this open has its first answer', async () => {
-    running.mockResolvedValueOnce(['c-1']);
+    running.mockResolvedValueOnce(ran(['c-1']));
     const { marked, setOpen } = mount(true);
     await flush();
     act(() => setOpen(false));
     await wait(1000);
 
     // Reopened with the last open's answer cached; this open's first ask is out.
-    const first = deferred<string[]>();
-    const second = deferred<string[]>();
+    const first = deferred<ChatRunningAnswer>();
+    const second = deferred<ChatRunningAnswer>();
     running.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     act(() => setOpen(true));
     await flush();
@@ -377,8 +399,8 @@ describe('turns of this page', () => {
     expect(running).toHaveBeenCalledTimes(3);
 
     await act(async () => {
-      first.resolve(['c-1']);
-      second.resolve([]);
+      first.resolve(ran(['c-1']));
+      second.resolve(ran([]));
     });
     await flush();
 
@@ -386,9 +408,67 @@ describe('turns of this page', () => {
   });
 });
 
-describe('what the list is handed', () => {
-  it('keeps the same set when a poll brings back the same ids, so the memoized list does not redraw', async () => {
-    running.mockResolvedValue(['c-1']);
+describe('the three marks (inner#2250)', () => {
+  it('gives each Agent one mark: running before waiting, waiting before a new result', async () => {
+    running.mockResolvedValueOnce(ran(['c-1'], { awaiting_ids: ['c-1', 'c-2'], unread_ids: ['c-1', 'c-2', 'c-3'] }));
+    const { marked } = mount(true);
+    await flush();
+
+    expect([...marked()].sort()).toEqual([['c-1', 'running'], ['c-2', 'awaiting'], ['c-3', 'unread']]);
+  });
+
+  it('does not mark a new result on the Agent on screen', async () => {
+    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-1', 'c-2'] }));
+    const { marked } = mount(true, 'c-1');
+    await flush();
+
+    expect(marked().get('c-1')).toBeUndefined();
+    expect(marked().get('c-2')).toBe('unread');
+  });
+
+  it('drops the new result of an Agent the user looked at since the answer, until a later answer says otherwise', async () => {
+    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-2'] }));
+    const { marked, show } = mount(true, 'c-1');
+    await flush();
+    expect(marked().get('c-2')).toBe('unread');
+
+    act(() => show('c-2'));
+    act(() => show('c-1'));
+    expect(marked().get('c-2')).toBeUndefined();
+
+    // A finished turn after the look is a new result again.
+    running.mockResolvedValueOnce(ran([], { unread_ids: ['c-2'] }));
+    await wait(5);
+    await windowFocus();
+    expect(marked().get('c-2')).toBe('unread');
+  });
+
+  it('asks again when a sync marked a result seen', async () => {
+    running.mockResolvedValue(ran([]));
+    mount(true);
+    await flush();
+    expect(running).toHaveBeenCalledTimes(1);
+
+    act(() => noteReadAdvanced());
+    await flush();
+
+    expect(running).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not poll while only waiting and new results are named', async () => {
+    running.mockResolvedValue(ran([], { awaiting_ids: ['c-1'], unread_ids: ['c-2'] }));
+    mount(true);
+    await flush();
+
+    await wait(POLL_MS * 3);
+
+    expect(running).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('what the rail is handed', () => {
+  it('keeps the same map when a poll brings back the same ids, so the memoized rail does not redraw', async () => {
+    running.mockResolvedValue(ran(['c-1']));
     const { marked } = mount(true);
     await flush();
     const first = marked();
