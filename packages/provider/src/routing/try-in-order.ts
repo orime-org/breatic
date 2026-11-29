@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { NoUpstreamAvailable, type UnavailableReason } from "@provider/errors.js";
-import { HttpStatus } from "@provider/http/errors.js";
+import { HttpStatus, snippetOf } from "@provider/http/errors.js";
 import { decide, type Failure, type Phase } from "@provider/routing/decide.js";
 import type { Candidate, RoutePlan } from "@provider/routing/route.js";
 
@@ -39,8 +39,19 @@ export function failedReason(upstream: string, failure: Failure, error: unknown)
     kind: "failed",
     failure: failure.kind,
     ...(failure.kind === "http_status" ? { status: failure.status } : {}),
-    ...(error instanceof HttpStatus ? { said: error.bodySnippet } : {}),
+    ...(saidIn(error) === undefined ? {} : { said: saidIn(error) }),
   };
+}
+
+/**
+ * The start of the answer an attempt's error carries: ours (HttpStatus) or the AI SDK's (APICallError's responseBody).
+ * @param error - What the attempt threw.
+ * @returns The start, or undefined when the error carries no answer.
+ */
+function saidIn(error: unknown): string | undefined {
+  if (error instanceof HttpStatus) return error.bodySnippet;
+  const body = (error as { responseBody?: unknown } | null)?.responseBody;
+  return typeof body === "string" ? snippetOf(body) : undefined;
 }
 
 /**
