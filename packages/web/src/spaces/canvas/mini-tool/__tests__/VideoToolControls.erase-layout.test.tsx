@@ -40,8 +40,8 @@ describe('the erase range strip (D1)', () => {
     expect(screen.getByTestId('video-playback-after').style.width).toBe('40%');
     expect(screen.getByTestId('video-playback-range').style).toMatchObject({ left: '20%', width: '40%' });
     expect(screen.getByTestId('video-playback-head')).toBeInTheDocument();
-    const times = screen.getByTestId('video-playback-times').children;
-    expect([...times].map((cell) => cell.textContent)).toEqual(['1.00 s', `${t('canvas.miniTool.videoUI.timeRange')} · 2.00 s`, '3.00 s']);
+    // Visual adversary round 1 item 14: the Start and End fields hold the ends, so the strip reads only the length.
+    expect(screen.getByTestId('video-playback-times').textContent).toBe(`${t('canvas.miniTool.videoUI.timeRange')} · 2.00 s`);
   });
 
   it('seeks when the strip is pressed', () => {
@@ -71,18 +71,28 @@ describe('the erase range strip (D1)', () => {
 });
 
 describe('the erase selection row (D2, D3)', () => {
-  it('puts the modes and the clear icon left, the cost and Track selection right, under the status line, and the prompt last', () => {
+  // Visual adversary round 1 item 15: Track selection and its cost sit on the status line's right, the modes and the clear
+  // icon on the row under it.
+  it('puts the cost and Track selection right of the status line, the modes and the clear icon under it, and the prompt last', () => {
     const container = mount();
-    const row = screen.getByTestId('video-selection-row');
-    const [left, right] = [...row.children];
-    expect(left!.contains(screen.getByTestId('video-region-selection-rectangle'))).toBe(true);
-    expect(left!.contains(screen.getByTestId('video-region-selection-point'))).toBe(true);
-    expect(left!.contains(screen.getByRole('button', { name: t('canvas.miniTool.videoUI.clearSelection') }))).toBe(true);
-    expect(right!.contains(screen.getByText(t('canvas.miniTool.videoUI.trackingEstimate', { credits: '8' })))).toBe(true);
-    expect(right!.contains(screen.getByRole('button', { name: t('canvas.miniTool.videoUI.trackObject') }))).toBe(true);
     const status = screen.getByTestId('video-tracking-status');
+    expect(status.contains(screen.getByText(t('canvas.miniTool.videoUI.trackingEstimate', { credits: '8' })))).toBe(true);
+    expect(status.contains(screen.getByRole('button', { name: t('canvas.miniTool.videoUI.trackObject') }))).toBe(true);
+    const row = screen.getByTestId('video-selection-row');
+    expect(row.contains(screen.getByTestId('video-region-selection-rectangle'))).toBe(true);
+    expect(row.contains(screen.getByTestId('video-region-selection-point'))).toBe(true);
+    expect(row.contains(screen.getByRole('button', { name: t('canvas.miniTool.videoUI.clearSelection') }))).toBe(true);
     expect(status.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(container.lastElementChild).toBe(screen.getByPlaceholderText(t('canvas.miniTool.videoUI.trackingPrompt')));
+  });
+
+  // Visual adversary round 1 items 12, 13: the field names and the prompt match the image mini-tool panels.
+  it('draws Start and End as muted field names and the prompt three lines tall without a resize grip', () => {
+    mount();
+    for (const key of ['rangeStart', 'rangeEnd']) expect(screen.getByText(t(`canvas.miniTool.videoUI.${key}`)).className).toContain('text-muted-foreground');
+    const prompt = screen.getByPlaceholderText(t('canvas.miniTool.videoUI.trackingPrompt'));
+    expect(prompt.getAttribute('rows')).toBe('3');
+    expect(prompt.className).toContain('resize-none');
   });
 
   it('marks the chosen mode', () => {

@@ -35,13 +35,14 @@ describe('remove background panel (canvas design §4 remove-background row)', ()
     const strip = screen.getByTestId('video-playback-strip');
     expect(strip.querySelector('[data-testid="mini-tool-filmstrip"]')).not.toBeNull();
     expect(screen.getByTestId('video-playback-head').style.left).toBe('25%');
-    expect(screen.getByTestId('video-playback-times').textContent).toBe('0.00 s1.25 s5.00 s');
+    // Visual adversary round 1 item 6: the middle time names the playhead.
+    expect(screen.getByTestId('video-playback-times').textContent).toBe(`0.00 s${t('canvas.miniTool.videoUI.playhead')} · 1.25 s5.00 s`);
   });
 
   it('reads the length off the selected version\'s grid once there is one', () => {
     render(<VideoToolControls {...common} grid={{ fps: { numerator: 25, denominator: 1 }, frameCount: 100 }} presentedTime={1} />);
     expect(screen.getByTestId('video-playback-head').style.left).toBe('25%');
-    expect(screen.getByTestId('video-playback-times').textContent).toBe('0.00 s1.00 s4.00 s');
+    expect(screen.getByTestId('video-playback-times').textContent).toBe(`0.00 s${t('canvas.miniTool.videoUI.playhead')} · 1.00 s4.00 s`);
   });
 
   it('seeks the source to the clicked place on the strip', () => {
@@ -56,7 +57,9 @@ describe('remove background panel (canvas design §4 remove-background row)', ()
   it('shows the fixed Keep audio row with its check beside the transparent-output line', () => {
     render(<VideoToolControls {...common} presentedTime={0} />);
     const row = screen.getByText(t('canvas.miniTool.videoUI.preserveAudio')).parentElement!;
-    expect(row.querySelector('svg.text-status-success')).not.toBeNull();
+    // Visual adversary round 1 item 17: the check is drawn in the text colour; success green means a finished task.
+    expect(row.querySelector('svg')).not.toBeNull();
+    expect(row.querySelector('svg.text-status-success')).toBeNull();
     expect(screen.getByText(t('canvas.miniTool.videoUI.transparentOutput'))).toBeInTheDocument();
     expect(t('canvas.miniTool.videoUI.preserveAudio')).toBe('Keep audio');
     expect(t('canvas.miniTool.videoUI.transparentOutput')).toBe('Transparent source stays available for download and downstream tools.');

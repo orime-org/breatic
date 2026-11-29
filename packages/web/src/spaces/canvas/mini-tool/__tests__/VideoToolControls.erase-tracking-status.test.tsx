@@ -27,6 +27,7 @@ describe('the erase tracking status line', () => {
   it.each([
     ['tracked', 'trackingReview'],
     ['stale', 'trackingStale'],
+    ['ready', 'trackingReady'],
     ['draw', 'drawBox'],
   ] as const)('reads %s as %s', (status, key) => {
     render(<VideoToolControls toolId='video.erase' draft={draft} analyses={[]} grid={grid} presentedTime={0} disabled={false}
@@ -43,12 +44,13 @@ describe('eraseTrackingStatus', () => {
   it('is stale once the draft was tracked but no tracking matches the current selection', () => {
     expect(eraseTrackingStatus({ selected: true, matched: false, judged: true, records: [done] })).toBe('stale');
   });
-  it('asks to draw while the draft was never tracked, or failed, or was cancelled, or is still being judged', () => {
-    expect(eraseTrackingStatus({ selected: true, matched: false, judged: true, records: [] })).toBe('draw');
-    expect(eraseTrackingStatus({ selected: true, matched: false, judged: true, records: [{ ...done, status: 'failed' }] })).toBe('draw');
+  // Visual adversary round 1 item 7: a drawn selection that was never tracked asks for the next step, not for a drawing.
+  it('asks to track a selection that was never tracked, or whose tracking failed, was cancelled or is still being judged', () => {
+    expect(eraseTrackingStatus({ selected: true, matched: false, judged: true, records: [] })).toBe('ready');
+    expect(eraseTrackingStatus({ selected: true, matched: false, judged: true, records: [{ ...done, status: 'failed' }] })).toBe('ready');
     // Main's analysis record has a cancelled state (frames-split §7.19): a cancelled tracking is no tracking.
-    expect(eraseTrackingStatus({ selected: true, matched: false, judged: true, records: [{ ...done, status: 'cancelled' }] })).toBe('draw');
-    expect(eraseTrackingStatus({ selected: true, matched: false, judged: false, records: [done] })).toBe('draw');
+    expect(eraseTrackingStatus({ selected: true, matched: false, judged: true, records: [{ ...done, status: 'cancelled' }] })).toBe('ready');
+    expect(eraseTrackingStatus({ selected: true, matched: false, judged: false, records: [done] })).toBe('ready');
   });
   it('asks to draw once the selection is cleared, whatever was tracked before (demo SelectionOverlay reset)', () => {
     expect(eraseTrackingStatus({ selected: false, matched: false, judged: true, records: [done] })).toBe('draw');

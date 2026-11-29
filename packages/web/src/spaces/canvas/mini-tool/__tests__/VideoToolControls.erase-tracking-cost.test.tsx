@@ -60,7 +60,10 @@ function sequence(line: HTMLElement): string[] {
 describe('erase tracking cost beside Track selection (canvas design §4 erase)', () => {
   it('shows the tracking estimate beside the button before tracking runs', () => {
     render(<VideoToolControls {...base} analysisCreditText='8' />);
-    besideTrack(screen.getByText(t('canvas.miniTool.videoUI.trackingEstimate', { credits: '8' })));
+    const cost = screen.getByText(t('canvas.miniTool.videoUI.trackingEstimate', { credits: '8' }));
+    besideTrack(cost);
+    // Visual adversary round 1 item 10: the estimate carries the credits star the panel footer shows.
+    expect(cost.querySelector('[data-icon="credits"]')).not.toBeNull();
   });
 
   it('shows what the finished tracking actually used in the same place, instead of the estimate', () => {
