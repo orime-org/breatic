@@ -962,12 +962,10 @@ describe("what the guide says about each surface", () => {
     const chat = section("The chat panel");
     expect(chat).toContain(`up to ${CHAT_MESSAGE_MAX_CHARS.toLocaleString("en")} characters`);
     expect(chat).toContain(`attaches up to ${String(getAgentConfig().attachment_max_items)} pictures`);
-    expect(chat).toContain(`the ${String(getAgentConfig().space_list_max_items)} newest Spaces`);
-    expect(chat).toContain(
-      `at most ${getAgentConfig().current_space_max_chars.toLocaleString("en")} characters of the open Space's content`,
-    );
+    expect(chat).toContain(`then the newest others, ${String(getAgentConfig().space_list_max_items)} in all`);
+    expect(chat).toContain(`One read takes at most ${getAgentConfig().space_read_max_chars.toLocaleString("en")} characters in all`);
     expect(chat).toContain("then without their links, and on the largest canvases some nodes are left out");
-    expect(chat).toContain("the nodes the user has selected go last at every step");
+    expect(chat).toContain("the nodes the user has selected going last at every step");
     expect(chat).toContain(`the user adds them with "${t("canvas.contextMenu.addToAgent")}"`);
     expect(renderProductGuide()).not.toMatch(/at most 50 connections/);
     // Written out by hand, the numbers would stay behind when their sources change.
@@ -1277,7 +1275,7 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
     expect(spaces).not.toMatch(new RegExp(`or ${q("spaces.kind.webAnimation")} card`));
   });
 
-  it("names every Space type whose content the chat chip cannot read, as the chip decides it", () => {
+  it("names every Space type whose content the Agent cannot read, as the page decides it", () => {
     expect(webSource("pages/project/space-type.ts")).toContain("return type === 'canvas' || type === 'document';");
     expect(renderProductGuide()).toContain("A Timeline's, a Motion Space's or a 3D Space's content cannot be read");
   });

@@ -48,20 +48,20 @@ const DOC: OpenDocument = {
 /**
  * The answer for one input.
  * @param input - What the agent sent.
- * @param open - The open document, or null.
+ * @param open - The document as last read.
  * @returns The answer.
  */
-function answer(input: Parameters<typeof answerDocumentEdit>[0], open: OpenDocument | null = DOC): ReturnType<typeof answerDocumentEdit> {
+function answer(input: Parameters<typeof answerDocumentEdit>[0], open: OpenDocument = DOC): ReturnType<typeof answerDocumentEdit> {
   return answerDocumentEdit(input, open, PROPOSAL_ID);
 }
 
 /**
  * Why an answer was refused.
  * @param input - What the agent sent.
- * @param open - The open document, or null.
+ * @param open - The document as last read.
  * @returns The reason.
  */
-function refusal(input: Parameters<typeof answerDocumentEdit>[0], open: OpenDocument | null = DOC): string {
+function refusal(input: Parameters<typeof answerDocumentEdit>[0], open: OpenDocument = DOC): string {
   const got = answer(input, open);
   if (got.placed) throw new Error("expected a refusal");
   return got.reason;
@@ -124,11 +124,27 @@ describe("a proposal that holds together", () => {
   });
 });
 
-describe("a refused proposal says what is wrong and the facts to fix it", () => {
-  it("when the user has no readable document open", () => {
-    expect(refusal({ kind: "insert", body: "x", title: "t" }, null)).toMatch(/no document open/i);
+describe("a proposal on what was not read is turned away, saying to read it first (inner#2258)", () => {
+  it("when the conversation has not read the document it names", async () => {
+    const tool = makeProposeDocumentEdit();
+    const run = tool.execute?.({ space_id: "never-read", kind: "insert", body: "x", title: "t" }, {
+      toolCallId: "c1",
+      messages: [],
+      context: { readDocuments: [DOC] },
+    });
+
+    await expect(Promise.resolve(run)).rejects.toThrow(/read[^.]*first/i);
   });
 
+  it("when only a range was read and the block is outside it, with the range there is", () => {
+    const range: OpenDocument = { ...DOC, blocks: DOC.blocks.slice(1, 3), first: 2 };
+
+    expect(() => answer({ kind: "rewrite", block: 5, body: "x", title: "t" }, range)).toThrow(/block 5\b.*2 to 3.*read[^.]*first/i);
+    expect(answer({ kind: "rewrite", block: 2, body: "x", title: "t" }, range)).toMatchObject({ placed: true, blockId: "p1" });
+  });
+});
+
+describe("a refused proposal says what is wrong and the facts to fix it", () => {
   it("when a comment or a rewrite names no block", () => {
     expect(refusal({ kind: "rewrite", body: "x", title: "t" })).toMatch(/rewrite names the block/i);
     expect(refusal({ kind: "comment", quote: "gate", body: "x", title: "t" })).toMatch(/comment names the block/i);
@@ -175,14 +191,14 @@ describe("what the model reads back", () => {
 });
 
 describe("the tool", () => {
-  it("reads the open document from its context and gives each proposal its own id", async () => {
+  it("reads the document it names from the documents read in its context and gives each proposal its own id", async () => {
     const tool = makeProposeDocumentEdit();
     const run = (): Promise<unknown> =>
       Promise.resolve(
-        tool.execute?.({ kind: "insert", body: "x", title: "t" }, {
+        tool.execute?.({ space_id: DOC.spaceId, kind: "insert", body: "x", title: "t" }, {
           toolCallId: "c1",
           messages: [],
-          context: { openDocument: DOC },
+          context: { readDocuments: [DOC] },
         }),
       );
 
