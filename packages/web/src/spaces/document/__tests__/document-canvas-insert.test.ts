@@ -11,9 +11,11 @@ import { describe, it, expect, afterEach, vi, type Mock } from 'vitest';
 
 import type { ClipboardNode, ClipboardPayload } from '@web/spaces/canvas/node-clipboard';
 import { insertCanvasAtEnd } from '@web/spaces/document/document-canvas-insert';
+import { setTableFullscreen, tableFullscreenIn } from '@web/spaces/document/document-table-fullscreen';
 import type { CanvasPasteSink } from '@web/spaces/document/document-canvas-paste-handler';
 
 import { open, shape, type, caretIn, unmountAll } from './paste-harness';
+import { tableBlock } from './table-fixtures';
 
 const OURS = 'https://cdn.example/2026-11-29/a.png';
 
@@ -89,6 +91,20 @@ describe('insertCanvasAtEnd', () => {
     manager.undo();
 
     expect(shape(editor)).toEqual(['paragraph:first typed']);
+  });
+
+  it('ends a table full screen first, so what it writes reaches the body before its uploads start', () => {
+    const { editor, manager } = open([{ type: 'paragraph', content: 'first' }, tableBlock({ rows: [{ cells: ['a1', 'b1'] }] })]);
+    const table = (editor.document as { id: string; type: string }[]).find((block) => block.type === 'docTable')!.id;
+    setTableFullscreen(editor, { table, scrollTop: 0, offset: 0 });
+    const to = sink();
+
+    const result = insertCanvasAtEnd({ editor, undoManager: manager }, payload(IMAGE), to);
+
+    expect(result).toMatchObject({ outcome: 'inserted' });
+    expect(tableFullscreenIn(editor.prosemirrorState).table).toBeNull();
+    expect(shape(editor)).toContain('image[pending|Shot]');
+    expect(to.start).toHaveBeenCalledTimes(1);
   });
 
   it('tells how many nodes could not go in', () => {

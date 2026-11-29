@@ -78,11 +78,10 @@ export function useDocumentCanvasInsertPickup(
       if (result.outcome === 'inserted') firstBlockId ??= result.firstBlockId;
       end(insert.insertId, endingOf(result));
     }
-    const surface = (handle as Partial<DocumentEditorHandle>).surface;
-    if (firstBlockId !== null && surface instanceof HTMLElement) {
+    if (firstBlockId !== null) {
       const at = firstBlockId;
       requestAnimationFrame(() => {
-        blockLine(surface, at, true)?.scrollIntoView({ block: 'center' });
+        blockLine(handle.surface, at, true)?.scrollIntoView({ block: 'center' });
       });
     }
   }, [handle, pending, spaceId, unbuildable, writeAccess]);

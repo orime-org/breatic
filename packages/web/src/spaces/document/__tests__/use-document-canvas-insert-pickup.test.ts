@@ -24,7 +24,7 @@ vi.mock('@web/spaces/document/document-canvas-insert', () => ({ insertCanvasAtEn
 const { useDocumentCanvasInsertPickup } = await import('@web/spaces/document/use-document-canvas-insert-pickup');
 
 const SINK = { start: vi.fn(), notPasted: vi.fn() };
-const HANDLE = { editor: { isEditable: true }, undoManager: {}, canvasInsert: SINK } as never;
+const HANDLE = { editor: { isEditable: true }, undoManager: {}, canvasInsert: SINK, surface: document.createElement('div') } as never;
 const PAYLOAD = { version: 2, picked: [], nodes: [], edges: [] } as unknown as ClipboardPayload;
 const CLIPBOARD = serializeClipboard(PAYLOAD);
 
