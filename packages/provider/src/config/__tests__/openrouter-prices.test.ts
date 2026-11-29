@@ -134,8 +134,11 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "gemini-3.8-flash-text-to-speech": [
     // 126 ASCII characters read as 10 seconds of audio (a real run read 48 in 3.8 s) and 31.5 input tokens (four characters a token)...
     { input: { input: "x".repeat(126) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 31.5 * Number((f.pricing as Record<string, string>).prompt) },
-    // ...and 40 other characters as 10 seconds and 40 input tokens.
+    // ...40 Han, Kana or Hangul characters as 10 seconds and 40 input tokens...
     { input: { input: "狐".repeat(40) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 40 * Number((f.pricing as Record<string, string>).prompt) },
+    { input: { input: "きつね".repeat(10) + "여우".repeat(5) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 40 * Number((f.pricing as Record<string, string>).prompt) },
+    // ...and every other script read as Latin text is: 126 Cyrillic characters as 10 seconds, each an input token.
+    { input: { input: "ж".repeat(126) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 126 * Number((f.pricing as Record<string, string>).prompt) },
   ],
   "lyria-3-pro-music": [{ input: {}, usd: (f) => Number(/\$(\d+(?:\.\d+)?) per song/.exec(f.price_text ?? "")?.[1]) }],
 };
