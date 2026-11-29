@@ -110,9 +110,13 @@ function looksRandom(value: string): boolean {
 /** Credentials with a known format, replaced wherever they appear. */
 const KNOWN_FORMATS: readonly RegExp[] = [
   // A JSON Web Token: three base64url parts, the first two encoded JSON.
-  /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+  // Our own tokens: session, password reset, share and desktop handoff carry a fixed prefix (inner#2244).
+  /\bb(?:sess|reset|share|hand)_[A-Za-z0-9_-]{20,}/g,
+  // A JSON Web Token: three base64url parts, the first two encoded JSON. It starts only where a run of
+  // token characters starts, or a long run would be tried from every position.
+  /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
   // A PEM private key block, with real or escaped line breaks inside.
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:(?!-----BEGIN )[\s\S])*?-----END [A-Z ]*PRIVATE KEY-----/g,
   // Vendor-prefixed keys: OpenAI and OpenRouter and Anthropic, GitHub, AWS, Google, Slack.
   /\b(?:sk-(?:or-v1-|ant-|proj-)?[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,})/g,
 ];

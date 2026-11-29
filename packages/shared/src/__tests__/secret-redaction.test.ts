@@ -138,6 +138,21 @@ describe("redactText", () => {
     }
   });
 
+  it("replaces our own prefixed tokens wherever they appear", () => {
+    for (const token of ["bsess_Xk9pQ2mZ7vR4tL8wN3sB5yH1aaaa", "breset_0f9e8d7c6b5a49382716abcd", "bshare_a1b2c3d4e5f6a7b8c9d0e1f2", "bhand_Zz9Yy8Xx7Ww6Vv5Uu4Tt3Ss2"]) {
+      for (const text of [`{ cookie: 'breatic_session=${token}' }`, `{"shareToken":"${token}"}`, `GET /x?share_token=${token}`, token]) {
+        expect(redactText(text), text).not.toContain(token);
+      }
+    }
+  });
+
+  it("stays fast on long runs shaped like tokens and key blocks", () => {
+    const started = performance.now();
+    redactText("eyJ-".repeat(50_000));
+    redactText("-----BEGIN PRIVATE KEY-----".repeat(8_000));
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it("keeps the lines after a credential header whose value is empty", () => {
     const dump = "POST /v1 HTTP/1.1\r\nAuthorization:\r\nHost: api.example.com\r\n";
     expect(redactText(dump)).toBe(dump);
