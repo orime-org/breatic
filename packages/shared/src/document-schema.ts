@@ -150,8 +150,8 @@ export const DOCUMENT_SCHEMA: DocumentSchema = {
     docColumn: ["id", "width"],
     docColumnList: ["id"],
     docTable: ["id", "quoted", "scenes", "settingKind", "sourceSpaceId", "styleName", "styleText", "textColor"],
-    docTableCell: ["aiValue", "backgroundColor", "colspan", "colwidth", "field", "id", "revised", "revisedFrom", "rowspan", "suggestion", "suggestionBasis"],
-    docTableHeader: ["aiValue", "backgroundColor", "colspan", "colwidth", "field", "id", "revised", "revisedFrom", "rowspan", "suggestion", "suggestionBasis"],
+    docTableCell: ["backgroundColor", "colspan", "colwidth", "field", "id", "rowspan", "suggestion", "suggestionBasis"],
+    docTableHeader: ["backgroundColor", "colspan", "colwidth", "field", "id", "rowspan", "suggestion", "suggestionBasis"],
     docTableRow: ["id"],
     hardBreak: [],
     image: [

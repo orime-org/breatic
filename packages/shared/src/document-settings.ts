@@ -26,12 +26,6 @@ export const SETTING_FIELDS = {
 /** A field of a kind of setting card. */
 export type SettingField<K extends SettingKind = SettingKind> = (typeof SETTING_FIELDS)[K][number];
 
-/** The most names of existing cards one extract request carries. */
-export const EXTRACT_EXISTING_MAX = 200;
-
-/** The longest name of an existing card one extract request carries. */
-export const EXTRACT_EXISTING_NAME_MAX = 80;
-
 /** One item the extract tool returns for one kind. */
 export interface ExtractItemOf<K extends SettingKind> {
   /** What the script calls it. */
@@ -105,16 +99,6 @@ export interface DocumentStyles {
   defaultId: string | null;
   /** The stored positions the reading leaves out, which collab deletes on its next write. */
   dropped: number[];
-}
-
-/**
- * A name as two names are compared (inner#2142 design 7.1): NFKC, trimmed,
- * runs of white space as one space, lower case.
- * @param name - The name.
- * @returns The key it compares by.
- */
-export function matchKey(name: string): string {
-  return name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 /**

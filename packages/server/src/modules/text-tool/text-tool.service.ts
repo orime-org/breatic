@@ -96,13 +96,8 @@ function buildUserMessage(tool: string, params: Record<string, unknown>): string
       if (document) msg += `\n\nReference document:\n---\n${document}\n---`;
       return msg;
     }
-    case "extract": {
-      const existing = params.existing as string[];
-      let msg = EXTRACT_RULES[params.kind as SettingKind];
-      // JSON keeps a name that holds a comma one name.
-      if (existing.length > 0) msg += `\nExisting names (JSON): ${JSON.stringify(existing)}`;
-      return `${msg}\n\nThe document:\n---\n${document ?? ""}\n---`;
-    }
+    case "extract":
+      return `${EXTRACT_RULES[params.kind as SettingKind]}\n\nThe document:\n---\n${document ?? ""}\n---`;
     case "script": {
       let msg = `Scene: ${params.scene_description as string}`;
       const chars = params.characters as string[] | undefined;

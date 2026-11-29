@@ -38,8 +38,6 @@ export type TextToolRequest =
     readonly kind: SettingKind;
     /** The whole document as Markdown, its setting cards left out. */
     readonly document: string;
-    /** The names of this document's cards of the kind. */
-    readonly existing: readonly string[];
   };
 
 /** One frame of the stream, as the caller hears it. */

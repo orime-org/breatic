@@ -223,9 +223,9 @@ describe('extract (inner#2142 design 5.1, 5.5)', () => {
     fields: { age: '17', gender: 'female', identity: '', look: '', outfit: '', personality: '' },
     suggestions: [],
   };
-  const BODY = { tool: 'extract', project_id: 'p-1', kind: 'character', document: '# Scene 1', existing: ['Old Zhou'] } as const;
+  const BODY = { tool: 'extract', project_id: 'p-1', kind: 'character', document: '# Scene 1' } as const;
 
-  it('posts the kind, the document and the existing names', async () => {
+  it('posts the kind and the document', async () => {
     await textToolsApi.stream(BODY, { onEvent: () => undefined });
     expect(JSON.parse(lastOptions().body ?? 'null')).toEqual(BODY);
   });

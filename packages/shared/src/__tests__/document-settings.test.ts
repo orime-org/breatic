@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { DOCUMENT_STYLES_MAX, matchKey, readDocumentStyles } from "@shared/document-settings.js";
+import { DOCUMENT_STYLES_MAX, readDocumentStyles } from "@shared/document-settings.js";
 
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -28,14 +28,6 @@ const E = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 function entry(id: string, presetId: string | null): Record<string, unknown> {
   return { id, presetId, name: null, text: null };
 }
-
-describe("matchKey", () => {
-  it("compares names after NFKC, trimming, collapsing spaces and lower-casing", () => {
-    expect(matchKey("  Ｌin \t  XIA ")).toBe("lin xia");
-    expect(matchKey("林夏")).toBe("林夏");
-    expect(matchKey("")).toBe("");
-  });
-});
 
 describe("readDocumentStyles", () => {
   it("reads nothing from nothing", () => {

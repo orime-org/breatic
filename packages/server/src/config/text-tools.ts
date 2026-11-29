@@ -139,9 +139,8 @@ const PROMPTS: Record<string, string> = {
     "empty field, add a suggestion with a value and its basis: quote the document, or say what the " +
     "suggestion is inferred from. Apply the rule the request gives for the kind: an item that does " +
     "not meet it is still listed, with skipped true and skipReason saying why, such as the one scene " +
-    "it appears in. scenes lists the scene numbers it appears in, such as \"1, 3, 5\". When the " +
-    "request lists existing names and an item is the same character, scene or prop as one of them, " +
-    "use that existing name exactly. Write every value in the language of the document.",
+    "it appears in. scenes lists the scene numbers it appears in, such as \"1, 3, 5\". Write " +
+    "every value in the language of the document.",
 
   script:
     "You are a professional screenwriter. Write dialogue and stage directions in " +
