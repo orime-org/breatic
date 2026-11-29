@@ -5,7 +5,7 @@
 -- the key of an upload still on its way), its role (a default role's key or the user's own words), the colour of
 -- its default avatar, its place in the user's order, and the newest turn the user has seen.
 ALTER TABLE conversations ADD COLUMN avatar_emoji varchar(16);--> statement-breakpoint
-ALTER TABLE conversations ADD COLUMN avatar_asset_id uuid REFERENCES studio_assets(id) ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE conversations ADD COLUMN avatar_asset_id uuid CONSTRAINT conversations_avatar_asset_id_fk REFERENCES studio_assets(id) ON DELETE RESTRICT;--> statement-breakpoint
 ALTER TABLE conversations ADD COLUMN avatar_pending_key text;--> statement-breakpoint
 ALTER TABLE conversations ADD COLUMN role_preset varchar(32);--> statement-breakpoint
 ALTER TABLE conversations ADD COLUMN role_prompt text;--> statement-breakpoint

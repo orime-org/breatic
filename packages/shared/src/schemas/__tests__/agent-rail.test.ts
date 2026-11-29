@@ -48,7 +48,7 @@ describe("agentAvatarSchema", () => {
 
   it("accepts a single emoji, including one joined from several code points", () => {
     expect(agentAvatarSchema.parse({ kind: "emoji", emoji: "😀" })).toEqual({ kind: "emoji", emoji: "😀" });
-    expect(agentAvatarSchema.safeParse({ kind: "emoji", emoji: "👨‍👩‍👧‍👦" }).success).toBe(true);
+    expect(agentAvatarSchema.safeParse({ kind: "emoji", emoji: "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}\u200D\u{1F466}" }).success).toBe(true);
     expect(agentAvatarSchema.safeParse({ kind: "emoji", emoji: "❤️" }).success).toBe(true);
   });
 
