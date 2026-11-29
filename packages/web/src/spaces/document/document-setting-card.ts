@@ -194,6 +194,16 @@ export function isSettingCardBlock(block: CardBlockLike): boolean {
 }
 
 /**
+ * Blocks with every setting card left out, at any depth: a card indented under
+ * another block is still a card, not part of the script (design 4.4).
+ * @param blocks - The blocks, as the block API hands them.
+ * @returns The blocks without cards.
+ */
+export function withoutSettingCards<B extends CardBlockLike>(blocks: readonly B[]): B[] {
+  return blocks.filter((block) => !isSettingCardBlock(block)).map((block) => ({ ...block, children: withoutSettingCards(block.children ?? []) }));
+}
+
+/**
  * A field's value as one Markdown table cell: one line, pipes escaped.
  * @param cell - The field's cell, as the block API hands it.
  * @returns The value.

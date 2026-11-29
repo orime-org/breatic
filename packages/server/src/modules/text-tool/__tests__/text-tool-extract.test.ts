@@ -12,7 +12,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ModelStreamPart } from "../../../__tests__/helpers/model-double.js";
 
-const modelRun = vi.hoisted(() => ({ parts: [] as unknown[] }));
+const modelRun = vi.hoisted(() => ({ parts: [] as unknown[], prompt: undefined as unknown }));
 const charge = vi.hoisted(() => ({ calls: [] as unknown[][] }));
 
 vi.mock("@breatic/core", async (importOriginal) => {
@@ -33,7 +33,8 @@ vi.mock("@breatic/domain", async () => {
       llm: {
         prepare: () => ({
           model: new MockLanguageModelV4({
-            doStream: async () => ({
+            doStream: async (options: { prompt: unknown }) => ({
+              ...((modelRun.prompt = options.prompt), {}),
               stream: new ReadableStream({
                 start(controller) {
                   for (const part of modelRun.parts) controller.enqueue(part as never);
@@ -101,16 +102,17 @@ function textParts(json: string): ModelStreamPart[] {
 
 /**
  * Run the extract tool to its end.
+ * @param existing - The names of the cards already in the document.
  * @returns Every event it yields.
  */
-async function run(): Promise<Record<string, unknown>[]> {
+async function run(existing: string[] = []): Promise<Record<string, unknown>[]> {
   const { executeTextTool } = await import("@server/modules/text-tool/text-tool.service.js");
   const events: Record<string, unknown>[] = [];
   for await (const event of executeTextTool(
     "u-1",
     PROJECT,
     "extract",
-    { kind: "character", document: "# Scene 1\nLin Xia and Old Zhou meet.", existing: [] },
+    { kind: "character", document: "# Scene 1\nLin Xia and Old Zhou meet.", existing },
     new AbortController().signal,
     "key-1",
     { keys: { owner: "deployment", keyOf: () => undefined }, route: { mode: "default" }, keyId: null, payerUserId: null },
@@ -122,6 +124,7 @@ async function run(): Promise<Record<string, unknown>[]> {
 
 beforeEach(() => {
   modelRun.parts = [];
+  modelRun.prompt = undefined;
   charge.calls = [];
 });
 
@@ -169,5 +172,16 @@ describe("extract tool", () => {
 
     expect(events.map((e) => e.type)).toEqual(["item", "error"]);
     expect(events[0]).toEqual({ type: "item", item: LIN });
+  });
+});
+
+describe("the names already in the document", () => {
+  it("reach the model as a JSON list, so a name holding a comma stays one name", async () => {
+    const { finishing } = await import("../../../__tests__/helpers/model-double.js");
+    modelRun.parts = [...textParts(JSON.stringify({ elements: [] })), finishing("stop", 10)];
+
+    await run(["Rooftop, night", "Kitchen"]);
+
+    expect(JSON.stringify(modelRun.prompt)).toContain(JSON.stringify(JSON.stringify(["Rooftop, night", "Kitchen"])).slice(1, -1));
   });
 });

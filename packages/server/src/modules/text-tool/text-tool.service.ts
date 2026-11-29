@@ -99,7 +99,8 @@ function buildUserMessage(tool: string, params: Record<string, unknown>): string
     case "extract": {
       const existing = params.existing as string[];
       let msg = EXTRACT_RULES[params.kind as SettingKind];
-      if (existing.length > 0) msg += `\nExisting names: ${existing.join(", ")}`;
+      // JSON keeps a name that holds a comma one name.
+      if (existing.length > 0) msg += `\nExisting names (JSON): ${JSON.stringify(existing)}`;
       return `${msg}\n\nThe document:\n---\n${document ?? ""}\n---`;
     }
     case "script": {

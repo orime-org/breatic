@@ -18,7 +18,7 @@ import { documentBodyFragment } from '@breatic/shared';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { isSettingCard } from '@web/spaces/document/document-table-nodes';
-import { readSettingCards, settingCardBlock } from '@web/spaces/document/document-setting-card';
+import { readSettingCards, settingCardBlock, withoutSettingCards } from '@web/spaces/document/document-setting-card';
 import { blocksMarkdown } from '@web/spaces/document/document-table-markdown';
 import { applySettingMerge, type CardModel } from '@web/spaces/document/document-setting-merge';
 
@@ -310,5 +310,20 @@ describe('reading a card as Markdown', () => {
         '| Personality | quiet |',
       ].join('\n'),
     );
+  });
+});
+
+describe('the document text an extraction reads (design 4.4)', () => {
+  it('leaves out every card, also one indented under another block', () => {
+    const editor = open(
+      { type: 'paragraph', content: 'Scene 1. Lin Xia waits.', children: [settingCardBlock(character('Lin Xia'))] },
+      settingCardBlock(character('Old Zhou')),
+    );
+
+    const text = blocksMarkdown(editor as never, withoutSettingCards(editor.document as never) as never);
+
+    expect(text).toContain('Scene 1. Lin Xia waits.');
+    expect(text).not.toContain('short hair');
+    expect(text).not.toContain('Old Zhou');
   });
 });

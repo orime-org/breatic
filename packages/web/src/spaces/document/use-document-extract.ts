@@ -27,7 +27,7 @@ import {
   type ExtractSessionEvent,
   type ExtractTarget,
 } from '@web/spaces/document/document-extract-session';
-import { isSettingCardBlock, readSettingCards } from '@web/spaces/document/document-setting-card';
+import { readSettingCards, withoutSettingCards } from '@web/spaces/document/document-setting-card';
 import { landSettingCards } from '@web/spaces/document/document-setting-landing';
 import { compareItem } from '@web/spaces/document/document-setting-merge';
 import { blocksMarkdown } from '@web/spaces/document/document-table-markdown';
@@ -69,8 +69,7 @@ let budgets: ReturnType<typeof textToolsApi.config> | null = null;
  * @returns The Markdown.
  */
 function documentWithoutCards(editor: ExtractContext['handle']['editor']): string {
-  const blocks = (editor.document as unknown as { type: string; props?: Record<string, unknown> }[]).filter((block) => !isSettingCardBlock(block));
-  return blocksMarkdown(editor as never, blocks as never);
+  return blocksMarkdown(editor as never, withoutSettingCards(editor.document as unknown as { type: string }[]) as never);
 }
 
 /**
