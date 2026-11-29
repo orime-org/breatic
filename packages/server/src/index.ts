@@ -36,6 +36,7 @@ import {
   runGracefulShutdown,
   logger,
   initLogger,
+  isIgnoredRejection,
   loadLocales,
   getCommerceConfig,
 } from "@breatic/core";
@@ -62,6 +63,24 @@ import { textToolModels } from "@server/config/text-tools.js";
 const monitoring = initSentry();
 
 initLogger("server");
+
+// Last-resort process handlers, as collab registers them: a crash is logged
+// through the logger, which redacts secrets, and then ends the process for a
+// clean restart. Left to Node or the SDK, the raw error (a query's
+// parameters, a Redis command's arguments) would be printed to stderr as
+// itself (inner#2244).
+process.on("uncaughtException", (err) => {
+  logger.fatal({ err }, "uncaught_exception");
+  void exitProcess(1);
+});
+process.on("unhandledRejection", (reason) => {
+  if (isIgnoredRejection(reason)) {
+    logger.warn({ err: reason }, "unhandled_rejection_ignored");
+    return;
+  }
+  logger.fatal({ err: reason }, "unhandled_rejection");
+  void exitProcess(1);
+});
 onDatabaseWaitTimeout((event) => logger.error(event, "db_wait_timeout"));
 if (monitoring === "invalid_dsn") logger.error({}, "sentry_dsn_invalid");
 const analytics = initServerAnalytics({
