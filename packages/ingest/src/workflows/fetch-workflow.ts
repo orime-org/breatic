@@ -14,7 +14,7 @@
 
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 
-import type { CompletionWaiter, MediaLimits, UploadTicketPayload } from "@breatic/shared";
+import type { CompletionWaiter, MediaLimits, ModelStepOutput, UploadTicketPayload } from "@breatic/shared";
 import type { Env } from "@ingest/index.js";
 import { pullIntoUpload } from "@ingest/fetch-into-upload.js";
 import { finishUpload } from "@ingest/stored-finish.js";
@@ -47,6 +47,8 @@ export interface FetchParams {
   limits: MediaLimits | null;
   /** An Agent turn's inbox; absent for a canvas paste, which the pull loop registers. */
   waiter?: CompletionWaiter;
+  /** The planned tool's model step this pull lands on, written back unchanged into the message. */
+  stepOutput?: ModelStepOutput;
   /** How long the outbox keeps its message unacknowledged. */
   retentionMs?: number;
 }
@@ -74,6 +76,7 @@ export async function runFetch(
     objectId: storageKey,
     source: instanceId,
     ...(params.waiter !== undefined && { waiter: params.waiter }),
+    ...(params.stepOutput !== undefined && { stepOutput: params.stepOutput }),
   };
   let body: MessageBody;
   try {

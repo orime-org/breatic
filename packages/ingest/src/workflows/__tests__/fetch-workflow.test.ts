@@ -192,7 +192,7 @@ describe("a pull for a model step writes the step it lands on into its message",
   it("writes stepOutput unchanged beside the waiter on the done message and the instance output", async () => {
     serve(200, head("png"));
     const wf = workflowEnv();
-    const { params, storageKey } = paramsFor({}, { waiter: QUEUE_WAITER, stepOutput: STEP_OUTPUT } as Partial<FetchParams>);
+    const { params, storageKey } = paramsFor({}, { waiter: QUEUE_WAITER, stepOutput: STEP_OUTPUT });
 
     const output = await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), new FakeStep() as never);
 
@@ -203,7 +203,7 @@ describe("a pull for a model step writes the step it lands on into its message",
   it("writes stepOutput on a refused message too, so the step can be failed", async () => {
     serve(404, new Uint8Array());
     const wf = workflowEnv();
-    const { params, storageKey } = paramsFor({}, { waiter: QUEUE_WAITER, stepOutput: { ...STEP_OUTPUT, kind: "staged" } } as Partial<FetchParams>);
+    const { params, storageKey } = paramsFor({}, { waiter: QUEUE_WAITER, stepOutput: { ...STEP_OUTPUT, kind: "staged" } });
 
     const output = await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), new FakeStep() as never);
 
@@ -223,7 +223,7 @@ describe("a pull for a model step writes the step it lands on into its message",
   it("runs the same steps for a model step's pull, with no pk_ for the video it stores", async () => {
     serve(200, head("png"));
     const wf = workflowEnv();
-    const { params, storageKey } = paramsFor({}, { waiter: QUEUE_WAITER, stepOutput: STEP_OUTPUT } as Partial<FetchParams>);
+    const { params, storageKey } = paramsFor({}, { waiter: QUEUE_WAITER, stepOutput: STEP_OUTPUT });
     const step = new FakeStep();
 
     await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), step as never);
