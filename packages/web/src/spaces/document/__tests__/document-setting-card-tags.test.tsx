@@ -61,6 +61,7 @@ describe('the "missing" tag', () => {
     render(<DocumentSettingCards editor={editor as never} readOnly={false} />);
 
     expect(within(lookHead()).queryByText('Missing')).toBeNull();
+    expect(lookHead()).not.toHaveAttribute('data-card-missing');
   });
 
   it('shows for a field left empty', () => {
@@ -68,6 +69,7 @@ describe('the "missing" tag', () => {
     render(<DocumentSettingCards editor={editor as never} readOnly={false} />);
 
     expect(within(lookHead()).getByText('Missing')).toBeInTheDocument();
+    expect(lookHead()).toHaveAttribute('data-card-missing');
   });
 });
 
@@ -78,6 +80,7 @@ describe('an empty field\'s suggestion', () => {
     const foot = screen.getAllByTestId('doc-card-field-foot').find((el) => el.textContent?.includes('short hair'))!;
     expect(foot).toHaveTextContent('AI suggestion: short hair');
     expect(foot).toHaveTextContent('(scene 3)');
+    expect(within(foot).getByText('short hair').tagName).toBe('STRONG');
 
     fireEvent.click(within(foot).getByTestId('doc-card-adopt'));
 

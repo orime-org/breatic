@@ -31,6 +31,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
 import { onExtractEscape } from '@web/spaces/document/document-ai-range';
 import type { ExtractEntry } from '@web/spaces/document/document-extract-session';
+import { Suggestion } from '@web/spaces/document/DocumentSettingCards';
 import type { DocumentExtract } from '@web/spaces/document/use-document-extract';
 import { chosenStyle, type DocumentStyles } from '@web/spaces/document/use-document-styles';
 
@@ -280,9 +281,9 @@ function ItemFields({ item, kind, label }: { item: ExtractItem; kind: SettingKin
           <span key={field} className='flex gap-1.5'>
             <span className='w-16 shrink-0 text-muted-foreground'>{label(field)}</span>
             {value === '' ? (
-              <span className='text-status-warning-foreground'>
-                {t('spaces.document.settings.missing')}
-                {suggested === undefined ? null : ` · ${t('spaces.document.settings.suggestion', { value: suggested.value })}`}
+              <span className='text-muted-foreground'>
+                <span className='text-status-warning-foreground'>{t('spaces.document.settings.missing')}</span>
+                {suggested === undefined ? null : <> · <Suggestion value={suggested.value} /></>}
               </span>
             ) : (
               <span className='min-w-0 break-words'>{value}</span>

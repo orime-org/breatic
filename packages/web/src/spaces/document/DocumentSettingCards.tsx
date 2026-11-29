@@ -90,14 +90,29 @@ function cellOf(view: EditorView, slot: HTMLElement): { node: PMNode; pos: numbe
 }
 
 /**
- * A small tag.
+ * A small tag. It passes its other props and ref on, so a tooltip can use it
+ * as its trigger.
  * @param props - The tag.
  * @param props.className - Its colours.
- * @param props.children - Its words.
  * @returns The tag.
  */
-function Tag({ className, children }: { className: string; children: React.ReactNode }): React.JSX.Element {
-  return <span className={cn('whitespace-nowrap rounded-chrome-sm px-1.5 py-0.5 text-xs', className)}>{children}</span>;
+function Tag({ className, ...props }: React.ComponentProps<'span'> & { className: string }): React.JSX.Element {
+  return <span {...props} className={cn('whitespace-nowrap rounded-chrome-sm px-1.5 py-0.5 text-xs', className)} />;
+}
+
+/** Stands for the suggested value while its sentence is formatted. */
+const VALUE_MARK = '\u0000';
+
+/**
+ * An empty field's suggestion, its value in bold wherever the language puts it.
+ * @param props - The sentence.
+ * @param props.value - The suggested value.
+ * @returns The sentence.
+ */
+export function Suggestion({ value }: { value: string }): React.JSX.Element {
+  const t = useTranslation();
+  const [before = '', after = ''] = t('spaces.document.settings.suggestion', { value: VALUE_MARK }).split(VALUE_MARK);
+  return <>{before}<strong className='font-medium text-foreground'>{value}</strong>{after}</>;
 }
 
 interface DocumentSettingCardsProps {
@@ -203,7 +218,7 @@ function CardHead({ card, editor, readOnly, source }: { card: DocumentCard; edit
   const missing = Object.entries(fields).filter(([key, field]) => key !== 'name' && field.text.trim() === '').length;
   const sourceText = cardSourceText(scenes, source);
   return (
-    <div className='doc-card-head flex items-center gap-2 pb-1 text-xs text-muted-foreground' data-testid='doc-card-head'>
+    <div className='doc-card-head flex items-center gap-2 text-xs text-muted-foreground' data-testid='doc-card-head'>
       <Tag className={KIND_TAG[kind]}>{t(`spaces.document.settings.kind.${kind}`)}</Tag>
       {sourceText === null ? null : <span>{sourceText}</span>}
       {missing > 0 ? (
@@ -212,8 +227,8 @@ function CardHead({ card, editor, readOnly, source }: { card: DocumentCard; edit
       {readOnly ? null : (
         <Button
           variant='ghost'
-          size='sm'
-          className='doc-card-delete ml-auto h-6 px-1.5 text-xs text-muted-foreground'
+          size='compact'
+          className='doc-card-delete ml-auto text-xs text-muted-foreground'
           data-testid='doc-card-delete'
           onClick={() => editor.removeBlocks([card.id])}
         >
@@ -244,7 +259,7 @@ function CardFoot({ card }: { card: DocumentCard }): React.JSX.Element {
   };
   return (
     <div className='doc-card-foot space-y-2 pt-2 text-xs' data-testid='doc-card-foot'>
-      <div className='flex items-center gap-2'>
+      <div className='flex items-center gap-2 px-1.5'>
         <span className='w-14 shrink-0 text-muted-foreground'>{t('spaces.document.settings.style')}</span>
         {styleName === '' ? (
           <span className='text-muted-foreground'>{t('spaces.document.settings.noStyle')}</span>
@@ -252,7 +267,7 @@ function CardFoot({ card }: { card: DocumentCard }): React.JSX.Element {
           <>
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className='whitespace-nowrap rounded-chrome-sm bg-status-selected-bg px-1 py-0.5 text-xs text-status-selected-foreground'>{styleName}</span>
+                <Tag className='bg-status-selected-bg text-status-selected-foreground'>{styleName}</Tag>
               </TooltipTrigger>
               <TooltipContent className='max-w-xs'>{styleText}</TooltipContent>
             </Tooltip>
@@ -266,7 +281,7 @@ function CardFoot({ card }: { card: DocumentCard }): React.JSX.Element {
           {styleName === '' ? null : (
             <Tag className='bg-status-selected-bg text-status-selected-foreground'>{t('spaces.document.settings.promptStyle', { style: styleName })}</Tag>
           )}
-          <Button variant='ghost' size='sm' className='ml-auto h-6 gap-1 px-1.5 text-xs' data-testid='doc-card-copy' onClick={copy}>
+          <Button variant='ghost' size='compact' className='ml-auto gap-1 text-xs' data-testid='doc-card-copy' onClick={copy}>
             <Copy className='size-3.5' />
             {t('spaces.document.settings.copy')}
           </Button>
@@ -303,9 +318,9 @@ function FieldHead({ field, value }: { field: CardFieldKey; value: CardField }):
   if (field === 'name') return null;
   const missing = value.text.trim() === '';
   return (
-    <div className='flex items-center gap-1 text-xs text-muted-foreground' data-testid='doc-card-field-head'>
+    <div className='flex items-center gap-1 text-xs text-muted-foreground' data-testid='doc-card-field-head' data-card-missing={missing ? '' : undefined}>
       <span>{t(`spaces.document.settings.field.${field}`)}</span>
-      {missing ? <Tag className='bg-status-warning-bg px-1 py-0 text-status-warning-foreground'>{t('spaces.document.settings.missing')}</Tag> : null}
+      {missing ? <Tag className='bg-status-warning-bg py-0 text-status-warning-foreground'>{t('spaces.document.settings.missing')}</Tag> : null}
     </div>
   );
 }
@@ -331,15 +346,15 @@ function FieldFoot({ field, cellPos, view, readOnly, name }: { field: CardField;
     view.dispatch(view.state.tr.replaceWith(cellPos + 1, cellPos + cell.nodeSize - 1, paragraph));
   };
   return (
-    <div className='mt-1 text-xs text-status-warning-foreground' data-testid='doc-card-field-foot'>
+    <div className='mt-1 text-xs text-muted-foreground' data-testid='doc-card-field-foot'>
       {field.suggestion === '' ? (
         <span>{t('spaces.document.settings.noSuggestion')}</span>
       ) : (
         <span>
-          {t('spaces.document.settings.suggestion', { value: field.suggestion })}
-          {field.suggestionBasis === '' ? null : <span className='opacity-80'>{t('spaces.document.settings.basis', { basis: field.suggestionBasis })}</span>}
+          <Suggestion value={field.suggestion} />
+          {field.suggestionBasis === '' ? null : t('spaces.document.settings.basis', { basis: field.suggestionBasis })}
           {readOnly ? null : (
-            <Button variant='outline' size='sm' className='ml-1 h-5 px-1.5 text-xs' data-testid='doc-card-adopt' onClick={adopt}>
+            <Button variant='outline' size='compact' className='ml-1 text-xs text-foreground' data-testid='doc-card-adopt' onClick={adopt}>
               {t('spaces.document.settings.adopt')}
             </Button>
           )}

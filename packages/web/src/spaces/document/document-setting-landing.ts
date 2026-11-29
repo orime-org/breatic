@@ -66,7 +66,7 @@ export function landSettingCards(
     editor.transact(() => {
       const blocks = [
         { type: 'heading', props: { level: 1 }, content: words.heading },
-        { type: 'paragraph', content: words.note },
+        { type: 'paragraph', content: [{ type: 'text', text: words.note, styles: { italic: true } }] },
         ...cards.map(settingCardBlock),
       ];
       const last = editor.document[editor.document.length - 1] as { id: string; type: string; content?: unknown; children?: unknown[] };

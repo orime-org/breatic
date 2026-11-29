@@ -114,6 +114,17 @@ describe('landSettingCards', () => {
     expect(cards.map((c) => c.card.fields.name!.text)).toEqual(['Lin Xia', 'Old Zhou']);
     expect(cards[0]!.card).toMatchObject({ styleName: 'Noir', styleText: 'ink', scenes: '1, 2', sourceSpaceId: 'sp-1' });
     expect(cards[0]!.card.fields.age!.text).toBe('17');
+    const note = (handle.editor.document as { content?: { styles?: Record<string, unknown> }[] }[])[2]!;
+    expect(note.content?.[0]?.styles).toEqual({ italic: true });
+  });
+
+  it('shows "Not filled" in an empty field and nowhere else', () => {
+    const handle = open();
+    landSettingCards(handle, MAY_WRITE, 'character', [item('Lin Xia', { age: '17' })], STYLE, SOURCE, WORDS);
+    const root = handle.editor.domElement!;
+    expect(root.querySelector('td[data-card-field="look"] [data-block-placeholder]')?.getAttribute('data-block-placeholder')).toBe('Not filled');
+    expect(root.querySelector('td[data-card-field="age"] [data-block-placeholder]')).toBeNull();
+    expect(root.querySelector('td[data-card-field="name"] [data-block-placeholder]')).toBeNull();
   });
 
   it('puts a fresh card at the end on a second insert and leaves the card already here as it was', () => {
