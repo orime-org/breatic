@@ -18,7 +18,40 @@
  */
 import { basename, extname } from 'node:path';
 
-import { expect, type Page } from 'playwright/test';
+import { expect, type Locator, type Page } from 'playwright/test';
+
+/** What the "+" dialog is filled with; every field is left as it opens when not given. */
+export interface NewAgent {
+  /** The name typed into the dialog. */
+  name?: string;
+  /** The role card picked: a preset key, such as `director`. */
+  role?: string;
+}
+
+/**
+ * Create an Agent from the rail's "+" and its dialog, and wait until its
+ * conversation is open and the composer takes input.
+ * @param page - A page with the Agent column showing.
+ * @param agent - The name and role to fill in.
+ * @returns The new Agent's conversation id.
+ */
+export async function createAgent(page: Page, agent: NewAgent = {}): Promise<string> {
+  const created = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/chat/conversations',
+  );
+  await page.getByTestId('rail-new').click();
+  const dialog = page.getByTestId('agent-dialog');
+  if (agent.name !== undefined) await dialog.getByTestId('dialog-name').fill(agent.name);
+  if (agent.role !== undefined) await dialog.getByTestId(`role-${agent.role}`).click();
+  await dialog.getByTestId('dialog-submit').click();
+  const answer = await created;
+  expect(answer.ok(), 'the new Agent was created').toBe(true);
+  const id = ((await answer.json()) as { data: { id: string } }).data.id;
+  await expect(page.getByTestId('chat-composer-box')).toHaveAttribute('contenteditable', 'true', {
+    timeout: 20_000,
+  });
+  return id;
+}
 
 /**
  * Create a General Agent from the rail's "+" and wait until its conversation
@@ -26,15 +59,51 @@ import { expect, type Page } from 'playwright/test';
  * @param page - A page with the Agent column showing.
  */
 export async function startNewConversation(page: Page): Promise<void> {
-  const created = page.waitForResponse(
-    (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/chat/conversations',
-  );
-  await page.getByTestId('rail-new').click();
-  await page.getByTestId('dialog-submit').click();
-  await created;
-  await expect(page.getByTestId('chat-composer-box')).toHaveAttribute('contenteditable', 'true', {
-    timeout: 20_000,
-  });
+  await createAgent(page);
+}
+
+/**
+ * One Agent's place on the rail.
+ * @param page - A page with the Agent column showing.
+ * @param id - The Agent's conversation id.
+ * @returns Its rail item.
+ */
+export function railItem(page: Page, id: string): Locator {
+  return page.locator(`[data-testid="rail-item"][data-id="${id}"]`);
+}
+
+/**
+ * The Agent on screen, read off the rail's selected avatar.
+ * @param page - A page with the Agent column showing.
+ * @returns Its conversation id.
+ */
+export async function currentAgent(page: Page): Promise<string> {
+  const selected = page.locator('[data-testid="rail-item"][data-selected="true"]');
+  await expect(selected).toHaveCount(1, { timeout: 15_000 });
+  return (await selected.getAttribute('data-id')) ?? '';
+}
+
+/**
+ * Switch to an Agent by clicking its avatar on the rail, and wait until it is
+ * the one selected.
+ * @param page - A page with the Agent column showing.
+ * @param id - The Agent's conversation id.
+ */
+export async function openAgent(page: Page, id: string): Promise<void> {
+  const item = railItem(page, id);
+  await item.getByTestId('rail-avatar').click();
+  await expect(item).toHaveAttribute('data-selected', 'true', { timeout: 15_000 });
+}
+
+/**
+ * Delete an Agent a case made, through the endpoint the rail's delete calls;
+ * an Agent already gone counts as deleted.
+ * @param page - Any page signed in as its owner.
+ * @param id - The Agent's conversation id.
+ */
+export async function deleteAgent(page: Page, id: string): Promise<void> {
+  const res = await page.request.delete(`/api/v1/chat/conversations/${id}`);
+  expect([200, 404], `delete Agent ${id}`).toContain(res.status());
 }
 
 /** How long the send button may take to light up while attachments upload. */
@@ -81,7 +150,7 @@ export interface StoredMessage {
 }
 
 /**
- * The newest conversation's messages once the reply to its newest message is
+ * The messages of the Agent on screen once the reply to its newest message is
  * stored: the turn's end on screen can come before the server writes the
  * reply, which it writes whole, while the user's message is stored as the
  * turn starts.
@@ -93,8 +162,8 @@ export async function storedMessages(page: Page): Promise<StoredMessage[]> {
   await expect
     .poll(async () => {
       messages = await page.evaluate(async () => {
-        const list = await (await fetch('/api/v1/chat/conversations?limit=1', { credentials: 'include' })).json();
-        const id = list?.data?.conversations?.[0]?.id as string;
+        // The Agent on screen, the one the rail marks selected (inner#2250).
+        const id = document.querySelector('[data-testid="rail-item"][data-selected="true"]')?.getAttribute('data-id') as string;
         const read = await (await fetch(`/api/v1/chat/conversations/${id}`, { credentials: 'include' })).json();
         return (read?.data?.messages ?? []) as StoredMessage[];
       });

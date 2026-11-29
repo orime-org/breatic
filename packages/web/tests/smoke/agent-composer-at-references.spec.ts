@@ -234,6 +234,9 @@ test('keys typed while a new conversation opens land in the box', async ({ page 
   // eslint-disable-next-line no-restricted-syntax -- this case focuses the box while the new conversation is still opening, the window startNewConversation waits out.
   await page.getByTestId('rail-new').click();
   await page.getByTestId('dialog-submit').click();
+  // The dialog covers the box until the server has made the Agent; the
+  // earliest the user can reach the box is as it closes.
+  await expect(page.getByTestId('agent-dialog')).toHaveCount(0, { timeout: 20_000 });
   await box.focus();
   await expect(box).toHaveAttribute('contenteditable', 'true', { timeout: 20_000 });
 

@@ -281,6 +281,9 @@ test('a new-Agent press keeps waiting after the Agent column is hidden', async (
   await plus.click();
   await create.click();
   await sentOnce(held);
+  // The dialog covers the page while it waits; the user closes it to reach the toggle.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('agent-dialog')).toHaveCount(0);
 
   await page.getByTestId('agent-toggle').click();
   await expect(column).toHaveCount(0);
