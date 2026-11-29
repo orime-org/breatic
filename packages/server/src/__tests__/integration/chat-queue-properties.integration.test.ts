@@ -271,6 +271,40 @@ const opArb: fc.Arbitrary<Op> = fc.oneof(
 
 const opsArb = fc.array(opArb, { minLength: 1, maxLength: 60 });
 
+// Required branch witnesses are deterministic; the random cases below still explore new interleavings.
+const REQUIRED_BRANCHES = [
+  "enqueue start", "enqueue queued", "enqueue duplicate", "enqueue full", "claim start", "forget answered",
+  "opening reused", "empty settle opened next", "settle opened next", "card run", "give back freed", "give back opened run",
+  "crash", "remove removed", "remove taken", "remove gone", "stale head", "stale drain", "stale ack", "stale settle",
+  "stale forget", "drained left unrecorded", "ending done", "ending unsaved", "ending awaiting", "ending shutdown",
+];
+
+const STEP: Op = { t: "step", pick: 1 };
+const SEND: Op = { t: "send" };
+const CRASH: Op = { t: "crash" };
+const CLAIM: Op = { t: "claim" };
+const RESUME: Op = { t: "resume", pick: 1 };
+const DETERMINISTIC_SCENARIOS: readonly { name: string; operations: readonly Op[]; stored: readonly number[] }[] = [
+  {
+    name: "capacity, withdrawal, draining and stale holders",
+    operations: [RESUME, SEND, SEND, SEND, SEND, { t: "resend", pick: 1 }, { t: "remove", pick: 0, unknown: false },
+      STEP, { t: "remove", pick: 1, unknown: false }, { t: "remove", pick: 0, unknown: true }, STEP,
+      { t: "step", pick: 0 }, STEP, STEP, STEP,
+      ...(["head", "drain", "ack", "settle", "forget"] as const).map((call): Op => ({ t: "stale", call, pick: 0, random: false }))],
+    stored: [1, 2],
+  },
+  {
+    name: "answered crash and empty-head handoff",
+    operations: [SEND, STEP, STEP, STEP, CRASH, CLAIM, STEP, STEP, STEP, STEP, SEND, STEP],
+    stored: [0, 1],
+  },
+  { name: "reuse an unanswered opening", operations: [SEND, STEP, STEP, CRASH, CLAIM, STEP, STEP], stored: [0] },
+  { name: "unsaved ending", operations: [SEND, STEP, STEP, { t: "step", pick: 4 }, STEP], stored: [0] },
+  { name: "shutdown and give back to waiting work", operations: [SEND, STEP, STEP, { t: "step", pick: 10 }, STEP, SEND, STEP, RESUME], stored: [0, 1] },
+  { name: "resume an awaiting card", operations: [SEND, STEP, STEP, { t: "step", pick: 7 }, STEP, STEP, RESUME], stored: [0] },
+];
+
+
 /**
  * A fresh conversation with nothing in it.
  * @returns The case's world.
@@ -716,6 +750,52 @@ async function property(pb: Pb): Promise<void> {
 }
 
 describe("chat queue properties (inner#1717)", () => {
+  it.each(["PB-01", "PB-02", "PB-03", "PB-04", "PB-06", "PB-07"] as const)("deterministically exercises every branch for %s before random exploration", async (pb) => {
+    const before = new Map(seen);
+    for (const scenario of DETERMINISTIC_SCENARIOS) {
+      const w = freshWorld();
+      const handoffsBefore = seen.get("empty settle opened next") ?? 0;
+      let waitingHolder: string | undefined;
+      try {
+        for (const [index, operation] of scenario.operations.entries()) {
+          await checked(pb, w, `${scenario.name}#${String(index)}`, () => apply(w, operation));
+          if (scenario.name === "answered crash and empty-head handoff") {
+            if (index === 7) {
+              expect(w.runner?.at).toBe("head2");
+              expect(await listIds(w.k.taken)).toEqual([]);
+            }
+            if (index === 9) {
+              expect(w.runner?.at).toBe("emptySettle");
+              waitingHolder = w.runner?.runId;
+              expect(waitingHolder).toMatch(/^[a-f0-9-]{36}$/);
+            }
+            if (index === 10) {
+              expect(await lists(w.k)).toEqual({ queue: [w.used[1]], taken: [], active: waitingHolder });
+            }
+            if (index === 11) {
+              const nextHolder = w.runner?.runId;
+              expect(nextHolder).toMatch(/^[a-f0-9-]{36}$/);
+              expect(nextHolder).not.toBe(waitingHolder);
+              expect(w.runner?.at).toBe("head");
+              expect(await lists(w.k)).toEqual({ queue: [w.used[1]], taken: [], active: nextHolder });
+              expect(seen.get("empty settle opened next")).toBe(handoffsBefore + 1);
+            }
+          }
+        }
+        await finish(pb, w);
+        await checkEnd(pb, w);
+        const stored = scenario.stored.map((index) => w.used[index]!);
+        expect(w.store.order()).toEqual(stored);
+        for (const id of w.used) expect(w.store.count.get(id) ?? 0).toBe(stored.includes(id) ? 1 : 0);
+        expect(await lists(w.k)).toEqual({ queue: [], taken: [], active: null });
+      } finally {
+        await q.clear(w.c);
+      }
+    }
+    expect(REQUIRED_BRANCHES.filter((branch) => (seen.get(branch) ?? 0) <= (before.get(branch) ?? 0)), JSON.stringify(Object.fromEntries(seen))).toEqual([]);
+  });
+
+
   it("puts every accepted message in exactly one place at every step, and stores it once in the end (PB-01)", async () => {
     await property("PB-01");
   }, 600_000);
@@ -741,12 +821,6 @@ describe("chat queue properties (inner#1717)", () => {
   }, 600_000);
 
   it("reached every branch the properties are about across the cases above", () => {
-    const branches = [
-      "enqueue start", "enqueue queued", "enqueue duplicate", "enqueue full", "claim start", "forget answered",
-      "opening reused", "empty settle opened next", "settle opened next", "card run", "give back freed", "give back opened run",
-      "crash", "remove removed", "remove taken", "remove gone", "stale head", "stale drain", "stale ack", "stale settle",
-      "stale forget", "drained left unrecorded", "ending done", "ending unsaved", "ending awaiting", "ending shutdown",
-    ];
-    expect(branches.filter((b) => (seen.get(b) ?? 0) === 0), JSON.stringify(Object.fromEntries(seen))).toEqual([]);
+    expect(REQUIRED_BRANCHES.filter((b) => (seen.get(b) ?? 0) === 0), JSON.stringify(Object.fromEntries(seen))).toEqual([]);
   });
 });
