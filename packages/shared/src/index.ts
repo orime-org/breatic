@@ -418,7 +418,7 @@ export type {
   SpaceRequestAnswer,
   ChatAttachedChip,
   ChatSpace,
-  ChatCurrentSpace,
+  ChatSelectedNode,
   ChatCanvasDetail,
   ChatDocumentBlock,
   TaskCreateInput,

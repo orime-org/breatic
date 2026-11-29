@@ -136,29 +136,20 @@ describe("chatMessageSchema — the user's Spaces (inner#1413)", () => {
   };
   const space = { id: "s1", name: "Storyboard", kind: "document" as const };
 
-  it("takes the Space list, its total and the open Space", () => {
+  it("takes the Space list and its total", () => {
     const parsed = chatMessageSchema.parse({
       ...message,
       spaces: [space, { id: "s2", name: "Cast", kind: "canvas" }],
       spaces_total: 2,
-      current_space: { ...space, state: "loaded", content: "# Scene 1", total_chars: 9, blocks: [] },
     });
     expect(parsed.spaces).toHaveLength(2);
     expect(parsed.spaces_total).toBe(2);
-    expect(parsed.current_space).toMatchObject({ state: "loaded", content: "# Scene 1", total_chars: 9 });
   });
 
   it("takes a message that carries none of them", () => {
     const parsed = chatMessageSchema.parse(message);
     expect(parsed.spaces).toBeUndefined();
-    expect(parsed.current_space).toBeUndefined();
-  });
-
-  it("takes an open Space whose content has not loaded or cannot be read", () => {
-    expect(chatMessageSchema.safeParse({ ...message, current_space: { ...space, state: "loading" } }).success).toBe(true);
-    expect(
-      chatMessageSchema.safeParse({ ...message, current_space: { ...space, kind: "timeline", state: "unreadable" } }).success,
-    ).toBe(true);
+    expect(parsed.current_space_id).toBeUndefined();
   });
 
   it("refuses a kind there is no Space type for", () => {
@@ -170,14 +161,17 @@ describe("chatMessageSchema — the user's Spaces (inner#1413)", () => {
   });
 });
 
-describe("chatMessageSchema — how much of an open canvas is shown (inner#1413)", () => {
-  const message = {
-    id: "33333333-3333-4333-8333-333333333333",
-    message: "what is on this canvas",
-    project_id: "11111111-1111-4111-8111-111111111111",
-    conversation_id: "22222222-2222-4222-8222-222222222222",
-  };
-  const canvas = { id: "s2", name: "Cast", kind: "canvas" as const, state: "loaded" as const, content: "{}", total_chars: 2 };
+/**
+ * A read answer carrying one Space, as the page sends it.
+ * @param space - The Space as read.
+ * @returns Whether the answer parses.
+ */
+function readAnswerParses(space: Record<string, unknown>): boolean {
+  return spaceRequestAnswerSchema.safeParse({ toolCallId: "req-1", decision: "shared", spaces: [space] }).success;
+}
+
+describe("a read canvas says how much of it is shown (inner#1413)", () => {
+  const canvas = { id: "s2", name: "Cast", kind: "canvas" as const, state: "read" as const, content: "{}", total_chars: 2 };
   const detail = {
     selected_total: 3,
     selected_attached: 1,
@@ -190,93 +184,63 @@ describe("chatMessageSchema — how much of an open canvas is shown (inner#1413)
     groups_not_listed: 0,
   };
 
-  it("takes a loaded canvas with what was done to fit it", () => {
-    const parsed = chatMessageSchema.parse({ ...message, current_space: { ...canvas, detail } });
-    expect(parsed.current_space).toMatchObject({ detail });
+  it("takes a read canvas with what was done to fit it", () => {
+    expect(readAnswerParses({ ...canvas, detail })).toBe(true);
   });
 
-  it("refuses a loaded canvas that does not say what was done to fit it", () => {
-    expect(chatMessageSchema.safeParse({ ...message, current_space: canvas }).success).toBe(false);
+  it("refuses a read canvas that does not say what was done to fit it", () => {
+    expect(readAnswerParses(canvas)).toBe(false);
   });
 
   it("refuses a document that carries a canvas's fitting", () => {
     const document = { ...canvas, kind: "document" as const, blocks: [] };
-    expect(chatMessageSchema.safeParse({ ...message, current_space: { ...document, detail } }).success).toBe(false);
-    expect(chatMessageSchema.safeParse({ ...message, current_space: document }).success).toBe(true);
+    expect(readAnswerParses({ ...document, detail })).toBe(false);
+    expect(readAnswerParses(document)).toBe(true);
   });
 
   it("refuses counts that are negative or fractional", () => {
     for (const bad of [{ texts_cut: -1 }, { names_only: 1.5 }, { nodes_not_listed: -2 }]) {
-      expect(chatMessageSchema.safeParse({ ...message, current_space: { ...canvas, detail: { ...detail, ...bad } } }).success).toBe(false);
+      expect(readAnswerParses({ ...canvas, detail: { ...detail, ...bad } })).toBe(false);
     }
   });
 
   it("refuses more selected nodes whole or attached than were selected", () => {
     const over = { ...detail, selected_total: 2, selected_attached: 1, selected_whole: 2 };
-    expect(chatMessageSchema.safeParse({ ...message, current_space: { ...canvas, detail: over } }).success).toBe(false);
+    expect(readAnswerParses({ ...canvas, detail: over })).toBe(false);
   });
 });
 
-describe("chatMessageSchema — an open document's blocks (inner#1509)", () => {
-  const message = {
-    id: "33333333-3333-4333-8333-333333333333",
-    message: "comment on scene 2",
-    project_id: "11111111-1111-4111-8111-111111111111",
-    conversation_id: "22222222-2222-4222-8222-222222222222",
-  };
+describe("a read document's blocks (inner#1509)", () => {
   const document = {
     id: "s1",
     name: "Storyboard",
     kind: "document" as const,
-    state: "loaded" as const,
+    state: "read" as const,
     content: "<!-- b:1 -->\n# Scene 2\n\n<!-- b:2 -->\nShe turns.",
     total_chars: 40,
   };
   const heading = { id: "b-1", type: "heading", text: "Scene 2", lossy: false, partial: false };
   const paragraph = { id: "b-2", type: "paragraph", text: "She turns.", lossy: true, partial: false };
 
-  it("takes a loaded document with the blocks its content shows", () => {
-    const parsed = chatMessageSchema.parse({ ...message, current_space: { ...document, blocks: [heading, paragraph] } });
-    expect(parsed.current_space).toMatchObject({ blocks: [heading, paragraph] });
+  it("takes a read document with the blocks its content shows", () => {
+    const parsed = spaceRequestAnswerSchema.parse({ toolCallId: "req-1", decision: "shared", spaces: [{ ...document, blocks: [heading, paragraph] }] });
+    expect(parsed.spaces[0]).toMatchObject({ blocks: [heading, paragraph] });
   });
 
-  it("refuses a loaded document without blocks", () => {
-    expect(chatMessageSchema.safeParse({ ...message, current_space: document }).success).toBe(false);
-  });
-
-  it("refuses a canvas that carries blocks", () => {
-    const canvas = {
-      ...document,
-      kind: "canvas" as const,
-      content: "{}",
-      detail: {
-        selected_total: 0,
-        selected_attached: 0,
-        selected_whole: 0,
-        slim: false,
-        texts_cut: 0,
-        names_only: 0,
-        edges_not_listed: 0,
-        nodes_not_listed: 0,
-        groups_not_listed: 0,
-      },
-    };
-    expect(chatMessageSchema.safeParse({ ...message, current_space: canvas }).success).toBe(true);
-    expect(chatMessageSchema.safeParse({ ...message, current_space: { ...canvas, blocks: [] } }).success).toBe(false);
+  it("refuses a read document without blocks", () => {
+    expect(readAnswerParses(document)).toBe(false);
   });
 
   it("refuses a block without an id or a type", () => {
     for (const bad of [{ ...heading, id: "" }, { ...heading, type: "" }]) {
-      expect(chatMessageSchema.safeParse({ ...message, current_space: { ...document, blocks: [bad] } }).success).toBe(false);
+      expect(readAnswerParses({ ...document, blocks: [bad] })).toBe(false);
     }
   });
 
   it("refuses a partial block that still carries its text", () => {
     const partial = { ...paragraph, partial: true };
-    expect(chatMessageSchema.safeParse({ ...message, current_space: { ...document, blocks: [partial] } }).success).toBe(false);
-    expect(
-      chatMessageSchema.safeParse({ ...message, current_space: { ...document, blocks: [{ ...partial, text: "" }] } }).success,
-    ).toBe(true);
+    expect(readAnswerParses({ ...document, blocks: [partial] })).toBe(false);
+    expect(readAnswerParses({ ...document, blocks: [{ ...partial, text: "" }] })).toBe(true);
   });
 });
 

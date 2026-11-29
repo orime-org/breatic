@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The agent's request to read Spaces and the user's answer to it
- * (inner#1552). Whether an answer fits the request it answers is checked by
- * the server (`space-answer-mismatch.ts`).
+ * The agent's request to read Spaces and the page's answer to it
+ * (inner#1552, inner#2258). Whether an answer fits the request it answers is
+ * checked by the server (`space-answer-mismatch.ts`).
  *
  * Shared because three places read one shape: the tool that takes the model's
- * call, the card that draws it in the browser, and the route that takes the
- * user's answer. What only the turn can know -- whether an id is in this
- * turn's Space list, whether `blocks` names a document and `node_ids` a canvas,
- * and the configured caps on how many Spaces and node ids -- is checked by the
- * tool in domain, not here (`request-space-content-contract.test.ts`).
+ * call, the page that reads the Spaces and answers, and the route that takes
+ * that answer. What only the turn can know -- whether an id is in this turn's
+ * Space list, whether `blocks` names a document and `node_ids` a canvas, and
+ * the configured cap on node ids -- is checked by the tool in domain, not here
+ * (`request-space-content-contract.test.ts`).
  * Content length is checked by the route (`assertSayable`), since this package
  * reads no config.
  */
@@ -47,6 +47,7 @@ const READ_DOCUMENT = {
   state: "read",
   content: "<!-- b:1 -->\n# Scene 1",
   total_chars: 22,
+  blocks: [{ id: "b1", type: "heading", text: "Scene 1", lossy: false, partial: false }],
 };
 
 /** A whole canvas, read. */
@@ -149,16 +150,18 @@ describe("one Space as the browser read it", () => {
     expect(takesSpace({ ...READ_DOCUMENT, detail: WHOLE_CANVAS })).toBe(false);
   });
 
+  it("carries the blocks its content shows if and only if it is a document (inner#2258)", () => {
+    const { blocks: _blocks, ...documentWithout } = READ_DOCUMENT;
+    expect(keeps(READ_DOCUMENT, "blocks")).toBe(true);
+    expect(takesSpace(documentWithout)).toBe(false);
+    expect(takesSpace({ ...READ_CANVAS, blocks: READ_DOCUMENT.blocks })).toBe(false);
+  });
+
   it("marks a canvas without its record as a structural refusal", () => {
     const { detail: _detail, ...canvasWithout } = READ_CANVAS;
     const parsed = sharedSpaceSchema.safeParse(canvasWithout);
     expect(parsed.success).toBe(false);
     expect(parsed.error?.issues.some((issue) => issue.code === "custom" && issue.params?.requestShape === true)).toBe(true);
-  });
-
-  it("carries no blocks for a document, so nothing outside the open Space reaches a document proposal", () => {
-    const blocks = [{ id: "b1", type: "heading", text: "Scene 1", lossy: false, partial: false }];
-    expect(keeps({ ...READ_DOCUMENT, blocks }, "blocks")).toBe(false);
   });
 
   it("carries a block count if and only if it was asked for a range of blocks", () => {
@@ -200,13 +203,12 @@ describe("one Space as the browser read it", () => {
   });
 });
 
-describe("the user's answer", () => {
-  it("is the Spaces shared, or a refusal, for one call", () => {
+describe("the page's answer", () => {
+  it("is the Spaces read, for one call (inner#2258: nothing to decline)", () => {
     expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "r1", decision: "shared", spaces: [READ_DOCUMENT] }).success).toBe(
       true,
     );
-    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "r1", decision: "declined" }).success).toBe(true);
-    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "", decision: "declined" }).success).toBe(false);
+    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "", decision: "shared", spaces: [] }).success).toBe(false);
     expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "r1", decision: "maybe" }).success).toBe(false);
     expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "r1", decision: "shared" }).success).toBe(false);
   });
@@ -223,9 +225,6 @@ describe("a chat request carries words, an answer, or shared Spaces: exactly one
   it("takes shared Spaces with an empty message, and keeps them", () => {
     const parsed = chatMessageSchema.parse({ ...base, message: "", shared_spaces: shared });
     expect((parsed as Record<string, unknown>).shared_spaces).toEqual(shared);
-    expect(chatMessageSchema.safeParse({ ...base, message: "", shared_spaces: { toolCallId: "r1", decision: "declined" } }).success).toBe(
-      true,
-    );
   });
 
   it("refuses shared Spaces beside words, as a structural refusal", () => {
