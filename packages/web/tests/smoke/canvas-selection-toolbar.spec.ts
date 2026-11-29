@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { expect, type Locator, type Page } from 'playwright/test';
+import { devices, expect, type Locator, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
@@ -24,6 +24,15 @@ import { createSpace, deleteSpace, openSpaceById, visibleSpace } from '../helper
 import { dropFile, uniquePicture } from '../helpers/upload';
 
 const PHOTO = readFileSync(join(__dirname, '../fixtures/dish.jpg'));
+
+/**
+ * The browser's user agent for this file, as `selection-add-node.spec.ts` sets
+ * it: the suite's Desktop Chrome agent says Windows, so the canvas takes
+ * Control for undo, and on a Mac host Playwright's ControlOrMeta presses Cmd.
+ */
+const USER_AGENT = process.platform === 'darwin'
+  ? devices['Desktop Chrome'].userAgent.replace(/\(Windows[^)]*\)/, '(Macintosh; Intel Mac OS X 10_15_7)')
+  : devices['Desktop Chrome'].userAgent;
 
 /** The step across a row: the node, the task counts beside it and the gap (`drop-layout.ts`). */
 const ACROSS = 34 + 24;
@@ -83,6 +92,10 @@ async function seed(id: string, type: string, x: number, y: number): Promise<voi
  */
 async function fitAround(ids: readonly string[]): Promise<void> {
   await fit();
+  // Zoomed out from the fit, so the toolbar above the selection clears the tab bar.
+  await page.getByTestId('zoom-readout-trigger').click();
+  await page.getByTestId('zoom-preset-50').click();
+  await page.waitForTimeout(400);
   for (const id of ids) await expect(nodeOf(id)).toBeVisible({ timeout: 15_000 });
 }
 
@@ -144,6 +157,9 @@ async function fit(): Promise<void> {
 async function arrange(layout: 'grid' | 'row' | 'column'): Promise<void> {
   await page.getByTestId('group-toolbar-arrange').click();
   await page.getByTestId(`group-toolbar-arrange-${layout}`).click();
+  // The menu hands the keyboard back to the toolbar once it has closed.
+  await expect(page.getByTestId(`group-toolbar-arrange-${layout}`)).toHaveCount(0);
+  await expect(page.getByTestId('group-toolbar-arrange')).toBeFocused();
 }
 
 /**
@@ -176,7 +192,7 @@ function zipEntryNames(bytes: Buffer): string[] {
 }
 
 test.beforeEach(async ({ browser }) => {
-  page = await browser.newPage({ viewport: { width: 1680, height: 950 } });
+  page = await browser.newPage({ viewport: { width: 1680, height: 950 }, userAgent: USER_AGENT });
   await openSmokeProject(page);
   projectId = smokeProjectId();
   spaces.push(await createSpace(page, 'canvas', `toolbar-e2e-${Date.now()}`));
@@ -244,7 +260,7 @@ test('a group arranged in a column stacks its members inside and fits around the
 test('downloading two pictures saves one zip holding both under their names', async () => {
   const first = await dropPhoto();
   const second = await dropPhoto();
-  await fit();
+  await fitAround([first, second]);
   await marquee([first, second]);
 
   const saved = page.waitForEvent('download');
