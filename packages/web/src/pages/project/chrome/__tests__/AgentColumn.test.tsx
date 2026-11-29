@@ -40,6 +40,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
   };
 });
 
+import { t } from '@breatic/shared';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { chatApi } from '@web/data/api/chat';
 import { AgentColumn } from '@web/pages/project/chrome/AgentColumn';
@@ -394,5 +395,92 @@ describe('the new conversation button', () => {
     await act(async () => {
       settle();
     });
+  });
+});
+
+describe('the Agent icon rail in the column (inner#2250)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    _resetForTests();
+  });
+
+  /**
+   * A list row as `GET /chat/conversations` answers it after inner#2250 (design 7).
+   * @param id - The conversation.
+   * @param over - Fields that differ.
+   * @returns The row.
+   */
+  function agentRow(id: string, over: Record<string, unknown> = {}): Record<string, unknown> & { id: string; title: string | null } {
+    return {
+      id,
+      title: `Agent ${id}`,
+      avatar: { kind: 'default' },
+      role: { kind: 'general' },
+      uploadingAvatar: false,
+      avatarColor: 'violet',
+      sortOrder: 0,
+      ...over,
+    } as Record<string, unknown> & { id: string; title: string | null };
+  }
+
+  it('sits inside the column, so collapsing the column or hiding it from a Viewer takes the rail with it', async () => {
+    opensWith([agentRow('c-1')]);
+    renderColumn();
+
+    const rail = await screen.findByTestId('agent-rail');
+    expect(screen.getByTestId('agent-column')).toContainElement(rail);
+    // Beside the header and the chat, not inside the header.
+    expect(within(screen.getByTestId('agent-col-header')).queryByTestId('agent-rail')).toBeNull();
+  });
+
+  it('takes the history and new-conversation buttons out of the header', async () => {
+    opensWith([agentRow('c-1')]);
+    renderColumn();
+    await screen.findByTestId('agent-rail');
+
+    expect(screen.queryByTestId('open-conversation-history')).toBeNull();
+    expect(screen.queryByTestId('new-conversation')).toBeNull();
+    expect(screen.queryByTestId('conversation-history-sheet')).toBeNull();
+  });
+
+  it('shows the current Agent\'s avatar and its role in the header', async () => {
+    opensWith([agentRow('c-1', { role: { kind: 'preset', key: 'director' }, avatar: { kind: 'emoji', emoji: '🎬' } })]);
+    renderColumn();
+
+    const header = await screen.findByTestId('agent-col-header');
+    await waitFor(() => {
+      expect(within(header).getByTestId('agent-avatar')).toHaveAttribute('data-kind', 'emoji');
+    });
+    expect(within(header).getByTestId('role-tag')).toHaveTextContent(t('chat.agent.role.director'));
+  });
+
+  it('shows no role tag in the header for a General Agent', async () => {
+    opensWith([agentRow('c-1')]);
+    renderColumn();
+    const header = await screen.findByTestId('agent-col-header');
+    await waitFor(() => {
+      expect(within(header).getByTestId('agent-avatar')).toBeInTheDocument();
+    });
+
+    expect(within(header).queryByTestId('role-tag')).toBeNull();
+  });
+
+  it('calls an unnamed Agent by the untitled-Agent name in the header', async () => {
+    opensWith([agentRow('c-1', { title: null })]);
+    renderColumn();
+
+    const header = await screen.findByTestId('agent-col-header');
+    await waitFor(() => {
+      expect(header).toHaveTextContent(t('chat.agent.untitled'));
+    });
+  });
+
+  it('is covered by the scrim with the rest of the column when the Agents cannot be read', async () => {
+    vi.mocked(chatApi.openChat).mockRejectedValue(new Error('offline'));
+    renderColumn();
+    await screen.findByTestId('chat-unreachable');
+
+    const rail = screen.getByTestId('agent-rail');
+    expect(rail.closest('[inert]')).not.toBeNull();
   });
 });

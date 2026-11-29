@@ -137,6 +137,14 @@ describe('ProjectPage — the two columns and the handle between them', () => {
 
     expect(screen.queryByTestId('agent-column')).toBeNull();
     expect(screen.queryByRole('separator')).toBeNull();
+    // The Agent icon rail folds away with the column (inner#2250).
+    expect(screen.queryByTestId('agent-rail')).toBeNull();
+  });
+
+  it('brings the Agent icon rail back with the column (inner#2250)', async () => {
+    setup('owner');
+    const column = await screen.findByTestId('agent-column');
+    expect(column).toContainElement(await screen.findByTestId('agent-rail'));
   });
 
   it('takes the handle away with the column for a viewer', async () => {
