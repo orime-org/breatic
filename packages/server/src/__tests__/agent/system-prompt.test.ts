@@ -422,12 +422,12 @@ describe("how the prompt says to co-create (breatic#1361)", () => {
   });
 
   it("opens what only the user knows with who a character of theirs is, robots and creatures having these too, never assumed", () => {
-    expect(text()).toContain("- What only the user knows: who a character of theirs is (age, gender, role in their story; a robot or a creature has these too), which you never assume");
+    expect(text()).toContain("- What only the user knows: who a character of theirs is (age, gender, role in their story; a robot or a creature has these too;");
     expect(onlyTheUserKnows()).not.toContain("a robot or a creature too)");
   });
 
   it("reads a word like little girl as leaving a character's age open (inner#2217)", () => {
-    expect(text()).toContain("which you never assume; a word such as \"little girl\" or \"old man\" still leaves the age open;");
+    expect(text()).toContain("a robot or a creature has these too; a word such as \"little girl\" or \"old man\" still leaves the age open), which you never assume; material of their own");
     expect(text()).not.toContain("never settle by takes that differ in it");
   });
 
