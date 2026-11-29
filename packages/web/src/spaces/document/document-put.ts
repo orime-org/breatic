@@ -34,7 +34,7 @@ import type { Read, ReadBlock } from '@web/spaces/document/document-paste-read';
 import { isWordsLine, rowsOf, WORDS, type Rows } from '@web/spaces/document/document-paste-slice';
 import { DOC_TABLE, isTableCell, keepTablesWhole, settingCardAround, squareSelectedTable, unfoldTables } from '@web/spaces/document/document-table-nodes';
 import { heldTables, swapHeldTables } from '@web/spaces/document/document-table-leave-selection';
-import { leafWords } from '@web/spaces/document/document-math';
+import { textblockWords } from '@web/spaces/document/document-math';
 import { HOLD_PRE_EDIT_SELECTION } from '@web/spaces/document/document-undo-selection';
 
 /** How a medium lands: its props as they go in, or null when it is left out. */
@@ -169,7 +169,7 @@ function carriedId(node: PMNode): string | null {
  * @returns The words.
  */
 function wordsIn(textblock: PMNode): string {
-  return textblock.textBetween(0, textblock.content.size, '', leafWords((leaf) => (leaf.type.name === 'hardBreak' ? '\n' : '')));
+  return textblockWords(textblock);
 }
 
 /**

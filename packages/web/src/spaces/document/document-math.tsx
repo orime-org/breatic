@@ -222,6 +222,16 @@ export function leafWords(other: (leaf: PMNode) => string): (leaf: PMNode) => st
 }
 
 /**
+ * The words of a line: its text, a soft line break as a line break and a
+ * formula as its source, the way the Agent and the setting cards read a line.
+ * @param textblock - The line.
+ * @returns The words.
+ */
+export function textblockWords(textblock: PMNode): string {
+  return textblock.textBetween(0, textblock.content.size, '', leafWords((leaf) => (leaf.type.name === 'hardBreak' ? '\n' : '')));
+}
+
+/**
  * Whether a node is a formula with a source, which counts as content for the
  * Agent and the bubble bar.
  * @param node - The node.

@@ -10,9 +10,11 @@
  * in its cell, lines apart.
  */
 
-import type { Node as PMNode } from '@tiptap/pm/model';
+import { blockToNode } from '@blocknote/core';
+import type { Node as PMNode, Schema } from '@tiptap/pm/model';
 import { SETTING_FIELDS, SETTING_KINDS, t, type SettingKind } from '@breatic/shared';
 
+import { textblockWords } from '@web/spaces/document/document-math';
 import { DOC_TABLE, isSettingCard, isTableCell } from '@web/spaces/document/document-table-nodes';
 import type { CardField, CardFieldKey, CardModel } from '@web/spaces/document/document-setting-merge';
 
@@ -110,7 +112,7 @@ export function fieldValue(cell: PMNode): string {
   const lines: string[] = [];
   cell.descendants((node) => {
     if (!node.isTextblock) return true;
-    lines.push(node.textContent);
+    lines.push(textblockWords(node));
     return false;
   });
   return lines.join('\n');
@@ -194,33 +196,6 @@ interface CardBlockLike {
 }
 
 /**
- * The words of inline content as the block API hands it: a text run's text, a
- * link's words (it holds its runs in `content`), nothing for a formula. The
- * same words `fieldValue` reads from the body, so the Markdown says what the
- * card shows.
- * @param runs - The inline content.
- * @returns The words.
- */
-function runsText(runs: readonly { text?: unknown; content?: unknown }[]): string {
-  return runs.map((run) => (typeof run.text === 'string' ? run.text : Array.isArray(run.content) ? runsText(run.content as typeof runs) : '')).join('');
-}
-
-/**
- * The plain text of blocks as the block API hands them, lines apart.
- * @param blocks - The blocks.
- * @returns The text.
- */
-function blocksText(blocks: readonly CardBlockLike[]): string {
-  return blocks
-    .map((block) => {
-      const own = Array.isArray(block.content) ? runsText(block.content as { text?: unknown; content?: unknown }[]) : '';
-      const nested = blocksText(block.children ?? []);
-      return nested === '' ? own : `${own}\n${nested}`;
-    })
-    .join('\n');
-}
-
-/**
  * Whether a block, as the block API hands it, is a setting card.
  * @param block - The block.
  * @returns True for a card.
@@ -241,29 +216,29 @@ export function withoutSettingCards<B extends CardBlockLike>(blocks: readonly B[
 
 /**
  * A field's value as one Markdown table cell: one line, pipes escaped.
- * @param cell - The field's cell, as the block API hands it.
- * @returns The value.
+ * @param text - The value.
+ * @returns The cell.
  */
-function cellValue(cell: CardBlockLike): string {
-  return blocksText(cell.children ?? []).replace(/\s*\n\s*/g, ' ').replaceAll('|', '\\|').trim();
+function cellText(text: string): string {
+  return text.replace(/\s*\n\s*/g, ' ').replaceAll('|', '\\|').trim();
 }
 
 /**
  * A card as Markdown (inner#2142 design 4.4): its name in bold and its kind,
- * then a two-column table of every field, an empty one as missing.
+ * then a two-column table of every field, an empty one as missing. The card
+ * is read through the body's own nodes, so every field says what fieldValue
+ * says.
  * @param block - The card's table, as the block API hands it.
+ * @param schema - The body's schema.
  * @returns The Markdown.
  */
-export function settingCardMarkdown(block: CardBlockLike): string {
-  const cells = (block.children ?? []).flatMap((row) => row.children ?? []);
-  const name = cells.find((cell) => cell.props?.['field'] === 'name');
-  const rows = cells
-    .filter((cell) => cell.props?.['field'] !== 'name' && typeof cell.props?.['field'] === 'string' && cell.props['field'] !== '')
-    .map((cell) => {
-      const field = cell.props!['field'] as string;
-      const value = cellValue(cell);
-      return `| ${FIELD_LABELS[field] ?? field} | ${value === '' ? '(missing)' : value} |`;
+export function settingCardMarkdown(block: CardBlockLike, schema: Schema): string {
+  const card = cardOf(blockToNode(block as never, schema));
+  const rows = Object.entries(card.fields)
+    .filter(([field]) => field !== 'name')
+    .map(([field, value]) => {
+      const text = cellText(value.text);
+      return `| ${FIELD_LABELS[field] ?? field} | ${text === '' ? '(missing)' : text} |`;
     });
-  const heading = `**${name === undefined ? '' : cellValue(name)}** (${String(block.props?.['settingKind'])})`;
-  return [heading, '', '| Field | Value |', '| --- | --- |', ...rows].join('\n');
+  return [`**${cellText(card.fields.name?.text ?? '')}** (${card.kind})`, '', '| Field | Value |', '| --- | --- |', ...rows].join('\n');
 }

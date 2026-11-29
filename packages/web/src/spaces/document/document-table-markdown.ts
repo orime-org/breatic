@@ -24,7 +24,7 @@ import { DOC_TABLE, DOC_TABLE_HEADER } from '@web/spaces/document/document-table
 import { isSettingCardBlock, settingCardMarkdown } from '@web/spaces/document/document-setting-card';
 
 /** The editor, as far as writing Markdown needs it. */
-type MarkdownEditor = Pick<BlockNoteEditor<never, never, never>, 'blocksToMarkdownLossy' | 'blocksToHTMLLossy'>;
+type MarkdownEditor = Pick<BlockNoteEditor<never, never, never>, 'blocksToMarkdownLossy' | 'blocksToHTMLLossy' | 'pmSchema'>;
 
 /** A block, as far as these writers read one. */
 export interface BlockLike {
@@ -200,7 +200,7 @@ export function blocksMarkdown(editor: MarkdownEditor, blocks: readonly BlockLik
   for (const block of blocks) {
     if (isSettingCardBlock(block)) {
       flush();
-      parts.push(settingCardMarkdown(block));
+      parts.push(settingCardMarkdown(block, editor.pmSchema));
     } else if (block.type === DOC_TABLE) {
       flush();
       parts.push(tableMarkdown(editor, block, escape));

@@ -343,6 +343,33 @@ describe('where a card says it came from (design 4.2)', () => {
   });
 });
 
+/**
+ * A Lin Xia card whose Look field holds the given inline content.
+ * @param content - The field's one line.
+ * @returns The card block.
+ */
+function withLook(content: unknown): Record<string, unknown> {
+  const block = settingCardBlock(character('Lin Xia')) as { children: { children: { props: { field: string }; children: unknown[] }[] }[] };
+  const look = block.children.flatMap((r) => r.children).find((cell) => cell.props.field === 'look')!;
+  look.children = [{ type: 'paragraph', content }];
+  return block;
+}
+
+describe('a field read as one value everywhere (design 4.1)', () => {
+  it('reads a soft line break as a line break', () => {
+    const editor = open(withLook('Long black hair\nRed scarf'));
+
+    expect(readSettingCards(editor.prosemirrorState.doc)[0]!.card.fields.look!.text).toBe('Long black hair\nRed scarf');
+  });
+
+  it('reads an inline formula as its source, in the card and in its Markdown alike', () => {
+    const editor = open(withLook([{ type: 'text', text: 'scar ', styles: {} }, { type: 'math', props: { source: 'x^2' } }]));
+
+    expect(readSettingCards(editor.prosemirrorState.doc)[0]!.card.fields.look!.text).toBe('scar $$x^2$$');
+    expect(blocksMarkdown(editor as never, editor.document as never)).toContain('| Look | scar $$x^2$$ |');
+  });
+});
+
 describe('a card read as Markdown (design 4.4)', () => {
   it('keeps the words of a link in a field, as the card shows them', () => {
     const block = settingCardBlock(character('Lin Xia')) as { children: { children: { props: { field: string }; children: unknown[] }[] }[] };
