@@ -126,10 +126,10 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "1080p", aspect_ratio: "9:16", duration: 30 }, usd: (f) => 30 * seedanceTokens(1080, 1920) * sku("video_tokens_1080p")(f) },
   ],
   "seedance-2.5-image-to-video": [
-    // The image decides the shape; the estimate takes the 16:9 size OpenRouter lists for the resolution.
-    { input: { resolution: "480p", duration: 4 }, usd: (f) => 4 * seedanceTokens(864, 480) * sku("video_tokens")(f) },
-    { input: { resolution: "720p", duration: 5 }, usd: (f) => 5 * seedanceTokens(1280, 720) * sku("video_tokens")(f) },
-    { input: { resolution: "1080p", duration: 12 }, usd: (f) => 12 * seedanceTokens(1920, 1080) * sku("video_tokens_1080p")(f) },
+    // The image decides the shape; the estimate takes the largest size OpenRouter lists for the resolution, an upper bound.
+    { input: { resolution: "480p", duration: 4 }, usd: (f) => 4 * (428544 * 24 / 1024) * sku("video_tokens")(f) },
+    { input: { resolution: "720p", duration: 5 }, usd: (f) => 5 * (927408 * 24 / 1024) * sku("video_tokens")(f) },
+    { input: { resolution: "1080p", duration: 12 }, usd: (f) => 12 * seedanceTokens(2520, 1080) * sku("video_tokens_1080p")(f) },
   ],
   "gemini-3.8-flash-text-to-speech": [
     // 126 ASCII characters read as 10 seconds of audio (a real run read 48 in 3.8 s) and 31.5 input tokens (four characters a token)...
@@ -176,6 +176,14 @@ describe("OpenRouter's prices in the shipped configuration", () => {
       if (binding.api !== "video") return;
       expect(binding.fixed?.["provider.only"]).toEqual([factOf(binding).provider_slug]);
     });
+  });
+});
+
+describe("a Seedance 2.5 image-to-video run on OpenRouter, whose shape the input image decides (inner#2160)", () => {
+  it("is quoted as an upper bound", async () => {
+    const run: EstimateInput = { params: { resolution: "1080p", duration: 5, image: "https://a/x.png" }, prompt: "a fox", durations: {}, placeholders: [], durationsMissing: [] };
+    const estimate = await estimateCost(provider.pricingRules("seedance-2.5-image-to-video"), provider.availability("seedance-2.5-image-to-video"), run, { mode: "upstream", upstream: "openrouter" });
+    expect(estimate).toMatchObject({ upstream: "openrouter", bound: "at_most" });
   });
 });
 

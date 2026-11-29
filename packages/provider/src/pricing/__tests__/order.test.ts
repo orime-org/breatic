@@ -118,6 +118,21 @@ describe("orderByPrice and estimateCost", () => {
     }
   });
 
+  it("quotes a price its rule declares the dearest case of as an upper bound (inner#2160)", async () => {
+    const p = createProvider({
+      config: {
+        upstreams: { up_a: { kind: "wavespeed", base_url: "https://x.example", key_env: "UP_A_KEY" } },
+        media: { models: { m: { upstreams: [{ upstream: "up_a", weight: 1, model_id: "m", pricing: { kind: "formula", base_price: 300_000, formula: "", discount_rate: 100, bound: "at_most" } }] } } },
+      },
+      keyOf: () => "k",
+      llmMaxRetries: 0,
+      cleanText: (t) => t,
+    });
+    expect(await estimateCost(p.pricingRules("m"), p.availability("m"), input, { mode: "default" })).toEqual({ usd: 0.3, bound: "at_most", upstream: "up_a" });
+    const wire = parsePricingRules(JSON.parse(JSON.stringify(p.pricingRules("m"))) as unknown);
+    expect(await estimateCost(wire, p.availability("m"), input, { mode: "default" })).toMatchObject({ bound: "at_most" });
+  });
+
   it("answers the named upstream's estimate in upstream mode, and null when that one has no key", async () => {
     const p = priced([300_000, 100_000, 200_000], [true, false, true]);
     expect(await estimateCost(p.pricingRules("m"), p.availability("m"), input, { mode: "upstream", upstream: "up_c" })).toMatchObject({ upstream: "up_c", usd: 0.2 });

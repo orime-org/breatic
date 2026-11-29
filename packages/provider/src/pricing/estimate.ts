@@ -194,6 +194,11 @@ export const pricingRuleSchema = z.strictObject({
   base_price: z.number(),
   formula: z.string(),
   discount_rate: z.number(),
+  /**
+   * `at_most` when the formula prices the dearest case of something the run cannot know before it is sent (the shape
+   * an input image gives the output), so its price is an upper bound.
+   */
+  bound: z.literal("at_most").optional(),
 });
 
 /** How one call on one upstream is priced. */
@@ -440,7 +445,7 @@ async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields,
   }
   if (unknown) return { usd: everyRun, bound: "at_least", upstream: rule.upstream };
   // Only a caller that does not know its clones leaves a clone call in doubt.
-  return { usd, bound: known === undefined && (ownClones || stepClones) ? "at_most" : "exact", upstream: rule.upstream };
+  return { usd, bound: rule.pricing.bound === "at_most" || (known === undefined && (ownClones || stepClones)) ? "at_most" : "exact", upstream: rule.upstream };
 }
 
 /**

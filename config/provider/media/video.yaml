@@ -847,14 +847,15 @@ models:
           provider.only:
             - seed
         # OpenRouter's price per video token, 1080p apart (videos/models pricing_skus for bytedance/seedance-2.5), times
-        # the tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at the 16:9
-        # size it lists for each resolution (supported_sizes), 480p at the 864x480 a real 2.5 run was billed for, the image
-        # deciding the shape (inner#2160).
+        # the tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output. The input
+        # image decides the output's shape, so each resolution is priced at its largest size (supported_sizes: 21:9 at
+        # 480p and 1080p, 4:3 at 720p) and the price is an upper bound (inner#2160).
         pricing:
           kind: formula
           base_price: 10.7
-          formula: '{"total_price": duration * (resolution = "1080p" ? 2073600 * 11.7 : (resolution = "480p" ? 414720 : 921600) * base_price) * 24 / 1024}'
+          formula: '{"total_price": duration * (resolution = "1080p" ? 2721600 * 11.7 : (resolution = "480p" ? 428544 : 927408) * base_price) * 24 / 1024}'
           discount_rate: 100
+          bound: at_most
   kling-video-o3-4k-image-to-video:
     rejects:
       - when: $length(prompt) > 3072
