@@ -186,7 +186,7 @@ const LANGUAGE_INSTRUCTION =
  * Get the system prompt for a text tool.
  *
  * Appends the language-matching instruction, except for the tools whose
- * request names the output language (translate, custom, extract).
+ * prompt or request sets the output language (translate, custom, extract).
  * @param toolName - Tool name (e.g. "polish", "generate")
  * @returns System prompt string
  */

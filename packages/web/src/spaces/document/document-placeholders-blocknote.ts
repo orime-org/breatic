@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The document's one hint: "start writing", shown while the document LOOKS
- * empty.
+ * The document's two hints: "start writing", shown while the document LOOKS
+ * empty, and "Not filled" in each empty field of a setting card (inner#2142).
  *
  * What counts as empty is what the USER sees rather than what the node count
  * says (user 2026-08-18). An empty code block shows its background, an empty
@@ -171,7 +171,7 @@ function placeholderHints(state: EditorState): DecorationSet | null {
 }
 
 /**
- * Builds the extension that draws the hint.
+ * Builds the extension that draws the hints.
  * @returns The extension, for the assembly to register.
  */
 export function documentPlaceholderExtension(): ExtensionFactoryInstance {

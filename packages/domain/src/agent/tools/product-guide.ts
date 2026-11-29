@@ -80,7 +80,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Document columns", "putting lines side by side in columns, resizing and leaving columns"],
       ["Document proposal cards", "applying a comment, rewrite or insert proposed in this chat"],
       ["Document snapshots", "saving, previewing, comparing, restoring, renaming and deleting snapshots of a document"],
-      ["Document setting cards", "extracting characters, scenes and props from a whole document into setting cards at its end, editing them, the Project's style settings and each card's generation prompt"],
+      ["Document setting cards", "extracting characters, scenes and props from a whole document into setting cards at the end of that document or another one, editing them, the Project's style settings and each card's generation prompt"],
     ],
   },
   { group: "Timeline", sections: [["Timeline spaces", "adding videos and copies of web animations made in Motion to a timeline and arranging them"]] },
