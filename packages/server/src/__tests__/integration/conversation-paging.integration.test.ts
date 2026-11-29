@@ -292,18 +292,11 @@ describe("the conversation an open lands on", () => {
     const { userId, projectId, cookie } = await seedTwoProjects();
     const ids = await seedConversations(userId, projectId, ["oldest", "middle", "newest"]);
 
-    // Speak in the oldest one, through the real route: it is the act of
-    // speaking whose effect is under test.
-    const said = await app.request("/api/v1/chat/message", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Cookie: cookie },
-      body: JSON.stringify({
-        message: "just spoke here",
-        project_id: projectId,
-        conversation_id: ids[0]!,
-      }),
-    });
-    await said.text();
+    // Speak in the oldest one: storing a message stamps its conversation's
+    // `updated_at` (conversation-message.repo.ts). Stamped directly, because
+    // a message sent through the route is stored by the run it opens, which
+    // this suite does not wait for.
+    await sql`UPDATE conversations SET updated_at = now() + interval '1 minute' WHERE id = ${ids[0]!}`;
 
     const page = await listPage(projectId, cookie, { limit: 10 });
     const res = await app.request("/api/v1/chat/open", {

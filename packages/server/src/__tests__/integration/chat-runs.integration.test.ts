@@ -313,7 +313,7 @@ describe("POST /chat/conversations/:id/sync", () => {
     await getRedis().rpush(keysOf(who.conversationId).queue, queued(who, id, "left waiting"));
     const res = await sync(app, who);
     const body = (await res.json()) as { data: Record<string, unknown> };
-    expect(body.data).toEqual({ pending: [], running: true, awaiting: false, next_sync_ms: expect.any(Number) });
+    expect(body.data).toEqual({ pending: [], running: true, awaiting: false, next_sync_ms: expect.any(Number), read_advanced: false });
     expect((await rowsOf(who.conversationId)).find((r) => r.id === id)?.role).toBe("user");
     await untilIdle(who.conversationId);
   });

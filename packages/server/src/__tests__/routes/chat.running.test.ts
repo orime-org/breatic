@@ -25,7 +25,13 @@ vi.mock("ai", () => ({
 
 const { PROJECT_ID, statuses } = vi.hoisted(() => ({
   PROJECT_ID: "11111111-1111-4111-8111-111111111111",
-  statuses: vi.fn(async (_userId: string, _projectId: string) => ({ running_ids: [], awaiting_ids: [], unread_ids: [] })),
+  statuses: vi.fn(
+    async (_userId: string, _projectId: string): Promise<{ running_ids: string[]; awaiting_ids: string[]; unread_ids: string[] }> => ({
+      running_ids: [],
+      awaiting_ids: [],
+      unread_ids: [],
+    }),
+  ),
 }));
 
 vi.mock("@breatic/core", async (importOriginal) => {
