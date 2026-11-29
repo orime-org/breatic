@@ -47,6 +47,9 @@ export function downloadAsset(assetUrl: string): void {
   link.remove();
 }
 
+/** How long an object URL handed to a download stays valid, as FileSaver.js keeps it. */
+const OBJECT_URL_LIFETIME_MS = 40_000;
+
 /**
  * Hand bytes made in the page to the browser as a file to save.
  * @param blob - The bytes.
@@ -61,5 +64,7 @@ export function saveBlob(blob: Blob, fileName: string): void {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // WebKit starts the download after `click()` returns, and an address
+  // revoked by then saves nothing; FileSaver.js waits as long before letting go.
+  setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_LIFETIME_MS);
 }
