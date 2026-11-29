@@ -154,13 +154,16 @@ A legacy account whose raw tier is `enterprise` and whose agreement information 
 
 ### Enterprise information management
 
-Enterprise information is managed on the signed internal listener. The pure schemas in `auth/enterprise-membership-contract.ts` define the request, current profile and stored operation result.
+Enterprise information is managed on the signed internal listener. The pure schemas in `auth/enterprise-membership-contract.ts` define the request, current profile, enterprise account page and stored operation result.
 
 | Method and path | Result |
 |---|---|
+| `GET /internal/v1/enterprise-memberships` | A strict `{ page, pageSize, accounts, hasMore }` page of complete profiles whose effective tier is `enterprise`, ordered by account creation time and UUID descending. |
 | `GET /internal/v1/accounts/:userId/enterprise-membership` | Current raw `snapshot` and effective `reading` from one membership statement; `404` for an absent live account. |
 | `POST /internal/v1/accounts/:userId/enterprise-membership` | Atomic save with an immutable `applied` or `refused` result, both HTTP `200`. |
 | `GET /internal/v1/enterprise-membership-operations/:key` | The originally committed result, including its original operator and raw before/after snapshots; `404` for an unknown key. |
+
+The list query accepts optional positive decimal `page` and `pageSize`, with safe offset and probe arithmetic. Page defaults to 1. `config/limits.yaml` sets `enterprise_account_page_default: 25`, `enterprise_account_page_max: 100` and `enterprise_account_scan_batch: 100`; the loader requires the default to fit the maximum. Core reads one page inside a read-only repeatable-read transaction, fixes one database clock instant and reuses canonical membership facts and interpretation. It scans live candidates using microsecond creation timestamps and UUIDs, counts effective-enterprise matches, and takes one further match for `hasMore`. The scan batch controls each query's size; a page can scan several batches. Each HTTP page has its own snapshot. A missing agreement can still produce an enterprise reading according to the existing rules. The shared page schema checks unique account IDs, one reading instant and the relationship between page size, account count and `hasMore`. Deployment brings up this route before the consuming console version.
 
 The save request contains `targetTier: "enterprise"`, `expiresAt`, `entryTimezone`, `contractNumber`, `limits`, `expectedStoredTier` and `expectedRevision`. The expiry is an ISO instant with an offset that parses to a finite time within UTC years 0001 through 9999. Requests that fail schema validation return HTTP `422` with `invalid_body` before the transaction. The accepted request keeps its submitted instant representation for fingerprinting; persisted timestamps are serialized in UTC. Limit keys use snake case. Six count limits are integers: `team_studios`, `projects_per_studio`, `concurrent_editors`, `studio_members` and `project_members` are non-negative PostgreSQL integers, and the optional `running_tasks_per_user` is 1–30, keeps the agreed value when absent and defaults to 10 on a first save; storage is a non-negative JavaScript safe integer. The contract number is trimmed, contains 1–128 characters and rejects NUL. `expectedRevision` is null when no live agreement record exists and otherwise matches its positive revision. The signed administrator identity supplies the operator metadata.
 
