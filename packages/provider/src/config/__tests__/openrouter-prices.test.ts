@@ -137,6 +137,9 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     // ...40 Han, Kana or Hangul characters as 10 seconds and 40 input tokens...
     { input: { input: "狐".repeat(40) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 40 * Number((f.pricing as Record<string, string>).prompt) },
     { input: { input: "きつね".repeat(10) + "여우".repeat(5) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 40 * Number((f.pricing as Record<string, string>).prompt) },
+    // ...the iteration and closing marks, Katakana's small and halfwidth forms, compatibility ideographs and Hangul's
+    // compatibility jamo among them...
+    { input: { input: "々〆〇ㇰｷﾟ豈ㄱ".repeat(5) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 40 * Number((f.pricing as Record<string, string>).prompt) },
     // ...and every other script read as Latin text is: 126 Cyrillic characters as 10 seconds, each an input token.
     { input: { input: "ж".repeat(126) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 126 * Number((f.pricing as Record<string, string>).prompt) },
   ],

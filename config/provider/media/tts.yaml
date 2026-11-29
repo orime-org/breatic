@@ -137,12 +137,13 @@ models:
         # OpenRouter's prices per input and output token (models/google/gemini-3.8-flash-tts/endpoints) times the 25
         # output tokens Google states a second of audio takes (https://ai.google.dev/gemini-api/docs/pricing, Gemini 3.8
         # Flash TTS), the seconds read at 12.6 characters a second (measured on a real run: 48 ASCII characters, 3.8 s),
-        # 4 a second for Han, Kana and Hangul, each a syllable; the input counted as four ASCII or one other character a
-        # token (inner#2160).
+        # 4 a second for Han, Kana and Hangul, each a syllable (with the iteration and closing marks, Katakana's small and
+        # halfwidth forms, compatibility ideographs and Hangul's compatibility jamo); the input counted as four ASCII or
+        # one other character a token (inner#2160).
         pricing:
           kind: formula
           base_price: 9
-          formula: '{"total_price": ($ascii := $length($replace(input, /[^\x00-\x7F]/, "")); $cjk := $length($replace(input, /[^\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/, "")); base_price * 25 * (($length(input) - $cjk) / 12.6 + $cjk / 4) + 0.5 * ($ascii / 4 + $length(input) - $ascii))}'
+          formula: '{"total_price": ($ascii := $length($replace(input, /[^\x00-\x7F]/, "")); $cjk := $length($replace(input, /[^\u3005-\u3007\u3040-\u30FF\u3131-\u318E\u31F0-\u31FF\u3400-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF66-\uFF9F]/, "")); base_price * 25 * (($length(input) - $cjk) / 12.6 + $cjk / 4) + 0.5 * ($ascii / 4 + $length(input) - $ascii))}'
           discount_rate: 100
   minimax-speech-2.8-hd:
     rejects:
