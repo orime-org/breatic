@@ -18,7 +18,7 @@
  * reads that record back next turn.
  */
 import { InvalidToolInputError, NoSuchToolError } from "ai";
-import { FAILURE_LINES, toolFailureOf } from "@breatic/shared";
+import { FAILURE_LINES, redactErrorText, toolFailureOf } from "@breatic/shared";
 import type { ToolFailure } from "@breatic/shared";
 
 /**
@@ -114,7 +114,8 @@ export function endingOf(err: unknown): ToolFailure {
   // hand -- what the model reads while this turn runs is the SDK's own error,
   // which this does not replace. Where the sentence below is read is the next
   // turn, off the stored row.
-  const said = err instanceof Error ? err.message : String(err);
+  // With no secret in it: the model runs at an outside service (inner#2244).
+  const said = redactErrorText(err);
   // A refusal steers the model, and the user is shown nothing for it.
   if (refusedBySdk(err)) {
     return { kind: "turned_away", forModel: `${said} Correct the call and try once more.` };

@@ -32,7 +32,7 @@ function throwing(thrown: unknown): Tool {
   return tool({
     description: "throws",
     inputSchema: z.object({}),
-    execute: async () => {
+    execute: async (): Promise<unknown> => {
       throw thrown;
     },
   });
@@ -45,7 +45,7 @@ function throwing(thrown: unknown): Tool {
  */
 async function thrownBy(t: Tool): Promise<unknown> {
   try {
-    await t.execute!({}, { toolCallId: "c1", messages: [] });
+    await t.execute!({}, { toolCallId: "c1", messages: [] } as never);
   } catch (err) {
     return err;
   }
@@ -73,7 +73,7 @@ describe("withRedactedErrors", () => {
 
   it("returns what a tool answers unchanged", async () => {
     const answering = tool({ description: "ok", inputSchema: z.object({}), execute: async () => ({ ok: true }) });
-    await expect(withRedactedErrors(answering).execute!({}, { toolCallId: "c1", messages: [] })).resolves.toEqual({ ok: true });
+    await expect(withRedactedErrors(answering).execute!({}, { toolCallId: "c1", messages: [] } as never)).resolves.toEqual({ ok: true });
   });
 });
 

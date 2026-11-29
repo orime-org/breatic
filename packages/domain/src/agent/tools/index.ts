@@ -5,6 +5,7 @@
  * Tool registry — maps tool names to AI SDK tool definitions.
  */
 import type { Tool } from "ai";
+import { withRedactedErrors } from "@domain/agent/tools/redacted-errors.js";
 import { env } from "@breatic/core";
 import { UNDERSTAND_MODEL } from "@breatic/shared";
 import type { KeySet } from "@breatic/provider";
@@ -286,9 +287,9 @@ export function buildToolSet(
     if (!build || !isConfigured(name, context.keys)) continue;
     if (name === "web_search" || name === WEB_FETCH) {
       web ??= makeWebTools(context);
-      result[name] = web[name];
+      result[name] = withRedactedErrors(web[name]);
     } else {
-      result[name] = build(context);
+      result[name] = withRedactedErrors(build(context));
     }
   }
   return result;
