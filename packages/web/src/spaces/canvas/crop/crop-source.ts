@@ -56,7 +56,7 @@ export function isCropSource(el: Element | null): el is CropSourceEl {
  * A node's media as a crop reads it: the element on screen, where the box is measured and whose canonical address it
  * carries, and the element the size and the clock come from. They are one element except for a transparent video,
  * whose screen element is the packed renderer's canvas and whose clock is the binding's native video; a video's
- * pixels come from the backend, never from the screen (frames-split §7.8 focus crop row).
+ * pixels come from the backend, never from the screen.
  */
 export interface CropMedia {
   readonly shown: HTMLElement;

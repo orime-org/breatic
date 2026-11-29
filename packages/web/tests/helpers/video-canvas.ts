@@ -74,7 +74,7 @@ export async function documentNodes(c: Canvas, page: Page = c.page): Promise<Doc
       };
       return canvas.readCanvasGraph(pid, sid).nodes.map((n) => {
         const data = n.data ?? {};
-        const pick = Object.fromEntries(['state', 'taskCounts', 'errorMessage', 'duration', 'width', 'height', 'coverUrl', 'focusImages']
+        const pick = Object.fromEntries(['state', 'taskCounts', 'errorMessage', 'duration', 'width', 'height', 'coverUrl']
           .filter((key) => key in data).map((key) => [key, data[key]]));
         return { id: n.id, type: n.type, content: typeof data.content === 'string' ? data.content : '', data: pick };
       });

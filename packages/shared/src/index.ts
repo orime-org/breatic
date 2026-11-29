@@ -1068,7 +1068,6 @@ export {
   type TemplateSkeleton,
 } from "@shared/canvas/template-expansion.js";
 // Plain text in and out of a text node's body ships at
-// The one focus-image sanitizer, web and collab alike (frames-split §5.5).
 // `@breatic/shared/canvas/text-body` — that file says why it is not here.
 
 export {
