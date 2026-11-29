@@ -6,10 +6,10 @@
  * §12.4): `advanceGenerate` runs the step's ticket with `runMedia` against the step row, and per answer:
  *
  * - running (`StillRunning`): rethrown, the step not ended;
- * - done: the step ends `returned` with the link and the costs before the link is fetched into the derived key
- *   `stepObjectKey(stepKey, stepId)` by `transferUrlToDerived` (no grant, no registration), then is recorded `done` and
- *   pinned; a fetch that fails records the step `failed` with its object retired in the same write and never sends again;
- *   a step found `returned` only fetches;
+ * - done: the step ends `returned` with the link and the costs, and the link is handed to an ft_ instance that pulls it
+ *   into the derived key `stepObjectKey(stepKey, stepId)` (no grant, no registration); the step then waits for the ft_'s
+ *   completion message (advance-generate-handover.test.ts holds the hand-over and its final check); a step found
+ *   `returned` is only handed over, never sent again;
  * - `MediaRunFailed`: the step ends `failed` with its category, the error's costs and the task row code §12.3 maps it to,
  *   stored on the step; a later pickup reads that stored message back and maps nothing again;
  * - `SendNotAccepted`: counted on the step; under `job_attempts` the step comes back after `job_backoff_delay_ms × 2^n`,
@@ -18,11 +18,11 @@
  *   error is rethrown with the ticket and the send mark kept.
  *
  * A run is one whole (frames-split §7.19): no step of another run is ever reused, and with `open` false a pickup only
- * recovers tickets already stored and fetches returned steps, never appending or sending a new step. The payer's key is read
+ * recovers tickets already stored and hands returned steps over, never appending or sending a new step. The payer's key is read
  * (`keysById` by the task's key row) only when this pickup calls `runMedia`; a step that already ended never reads it, so a
  * key deleted after the last model step does not fail the run (§12.4 worker pickup).
  *
- * `runMedia` and the domain's step functions are mocked; the derived-key fetch is the mocked ingest transfer.
+ * `runMedia` and the domain's step functions are mocked; the hand-over is the mocked `startDerivedOutputFetch`.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as coreModule from "@breatic/core";
@@ -47,8 +47,8 @@ vi.mock("@breatic/domain", async (original) => {
   const actual = await original<typeof domainModule>();
   return { ...actual, endMiniToolModelStep: h.end, appendMiniToolStepDeliveredCosts: h.delivered, recordMiniToolStepResult: h.record,
     recordStepSendNotAccepted: h.refused, keysById: h.keys, keyOwnerOf: h.owner,
-    backendUploadService: { ...actual.backendUploadService, transferUrlToDerived: h.transfer },
-    upstreamStepRepo: { ...actual.upstreamStepRepo, listSteps: h.list, ensureSteps: h.ensure } };
+    startDerivedOutputFetch: h.transfer,
+    upstreamStepRepo: { ...actual.upstreamStepRepo, listSteps: h.list, ensureSteps: h.ensure, recordInline: vi.fn(async () => undefined) } };
 });
 vi.mock("@worker/handlers/media-run.js", async (original) => ({ ...await original<Record<string, unknown>>(), runMedia: h.run }));
 
@@ -129,30 +129,18 @@ describe("a model step through its ticket", () => {
     expect(sent.cloneOwner).toBe("deployment");
   });
 
-  it("G03 ends the step returned with its link and costs before fetching into its derived key, then records it done and pinned", async () => {
+  it("G03 ends the step returned with its link and costs before handing the link to the ft_ of its derived key, recording no result yet", async () => {
     const order: string[] = [];
     h.run.mockResolvedValue({ outputs: [{ kind: "url", url: LINK }], costs: [KNOWN], servedBy: "wavespeed", passedOverCosts: [] });
     h.end.mockImplementation(() => { order.push("end"); return Promise.resolve(); });
-    h.transfer.mockImplementation(() => { order.push("fetch"); return Promise.resolve(); });
-    h.record.mockImplementation(() => { order.push("record"); return Promise.resolve(); });
-    const ended = await advanceGenerate(RUN, PLANNED, "u", DEADLINE, true);
-    expect(order).toEqual(["end", "fetch", "record"]);
+    h.transfer.mockImplementation(() => { order.push("hand over"); return Promise.resolve(); });
+    await expect(advanceGenerate(RUN, PLANNED, "u", DEADLINE, true)).rejects.toBeInstanceOf(StillRunning);
+    expect(order).toEqual(["end", "hand over"]);
     expect(h.end).toHaveBeenCalledWith({ taskId: TASK, stepId: STEP, end: { kind: "returned", link: LINK }, costs: [KNOWN], servedBy: "wavespeed" });
-    // An intermediate object: pulled by the ingest Worker into the derived key, no grant and no registration (§12.4).
-    expect(h.transfer).toHaveBeenCalledExactlyOnceWith(LINK, expect.objectContaining({ storageKey: OBJECT, contentType: "video/mp4" }));
-    expect(h.record).toHaveBeenCalledWith({ taskId: TASK, stepId: STEP, identity: { kind: "provider", stepId: STEP }, outcome: "done",
-      result: { stepKey: PLANNED.stepKey, object: OBJECT, providerURL: LINK }, presentation: { pin: [OBJECT] } }, expect.anything());
-    expect(ended).toEqual({ key: OBJECT });
-  });
-
-  it("G04 records a step whose fetch failed as failed, retiring its object in the same write, and sends nothing again", async () => {
-    h.run.mockResolvedValue({ outputs: [{ kind: "url", url: LINK }], costs: [KNOWN], servedBy: "wavespeed", passedOverCosts: [] });
-    h.transfer.mockRejectedValue(new Error("fetch failed"));
-    expect(await advanceGenerate(RUN, PLANNED, "u", DEADLINE, true)).toEqual({ failed: "failed", message: "tool_failed" });
-    expect(h.record).toHaveBeenCalledWith({ taskId: TASK, stepId: STEP, identity: { kind: "provider", stepId: STEP }, outcome: "failed",
-      result: { stepKey: PLANNED.stepKey, object: OBJECT, providerURL: LINK }, error: { code: "failed", message: "tool_failed" },
-      presentation: { retire: [OBJECT] } }, expect.anything());
-    expect(h.run).toHaveBeenCalledTimes(1);
+    // An intermediate object: pulled by an ft_ instance into the derived key, no grant and no registration (§12.4).
+    expect(h.transfer).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ storageKey: OBJECT, contentType: "video/mp4" }), LINK);
+    // The result is the pull loop's to write once the ft_'s message arrives.
+    expect(h.record).not.toHaveBeenCalled();
   });
 
   it("G05 ends a step whose done answer has no link as failed", async () => {
@@ -238,15 +226,15 @@ describe("the payer's key is read only when runMedia is called (execution design
     expect(h.run).not.toHaveBeenCalled(); expect(h.end).not.toHaveBeenCalled();
   });
 
-  it("G14 a step found returned only fetches: no key read, so a key deleted after the step returned does not fail the run", async () => {
+  it("G14 a step found returned is only handed over: no key read, so a key deleted after the step returned does not fail the run", async () => {
     h.list.mockResolvedValue([row("submitted", { providerReturn: { link: LINK }, miniToolConsumption: {} })]);
     h.keys.mockRejectedValue(keyGone());
-    expect(await advanceGenerate(RUN, PLANNED, "u", DEADLINE, true)).toEqual({ key: OBJECT });
+    await expect(advanceGenerate(RUN, PLANNED, "u", DEADLINE, true)).rejects.toBeInstanceOf(StillRunning);
     expect(h.run).not.toHaveBeenCalled(); expect(h.keys).not.toHaveBeenCalled();
-    expect(h.transfer).toHaveBeenCalledWith(LINK, expect.objectContaining({ storageKey: OBJECT }));
+    expect(h.transfer).toHaveBeenCalledWith(expect.objectContaining({ storageKey: OBJECT }), LINK);
   });
 
-  it("G15 a step found done gives its object again: no key read, no send, no fetch", async () => {
+  it("G15 a step found done gives its object again: no key read, no send, no hand-over", async () => {
     h.list.mockResolvedValue([row("submitted", { providerReturn: { link: LINK }, miniToolStep: doneState() })]);
     h.keys.mockRejectedValue(keyGone());
     expect(await advanceGenerate(RUN, PLANNED, "u", DEADLINE, true)).toEqual({ key: OBJECT });
@@ -263,14 +251,9 @@ describe("after the run's first final failure no new step opens (frames-split §
 
   it("G17 with open false a stored ticket still unanswered is recovered, never left unread", async () => {
     h.run.mockResolvedValue({ outputs: [{ kind: "url", url: LINK }], costs: [KNOWN], servedBy: "wavespeed", passedOverCosts: [] });
-    expect(await advanceGenerate(RUN, PLANNED, "u", DEADLINE, false)).toEqual({ key: OBJECT });
+    await expect(advanceGenerate(RUN, PLANNED, "u", DEADLINE, false)).rejects.toBeInstanceOf(StillRunning);
     expect(h.run).toHaveBeenCalledTimes(1); expect(h.ensure).not.toHaveBeenCalled();
-  });
-
-  it("G18 with open false a returned step is still fetched", async () => {
-    h.list.mockResolvedValue([row("submitted", { providerReturn: { link: LINK }, miniToolConsumption: {} })]);
-    expect(await advanceGenerate(RUN, PLANNED, "u", DEADLINE, false)).toEqual({ key: OBJECT });
-    expect(h.transfer).toHaveBeenCalledTimes(1); expect(h.run).not.toHaveBeenCalled();
+    expect(h.transfer).toHaveBeenCalledTimes(1);
   });
 
   it("G19 with open true a step no row holds is appended and sent", async () => {
