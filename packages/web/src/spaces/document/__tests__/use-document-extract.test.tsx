@@ -17,7 +17,8 @@ import * as Y from 'yjs';
 import { documentBodyFragment } from '@breatic/shared';
 
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
-import { readSettingCards } from '@web/spaces/document/document-setting-card';
+import { readSettingCards, settingCardBlock } from '@web/spaces/document/document-setting-card';
+import { applySettingMerge } from '@web/spaces/document/document-setting-merge';
 import { createDocumentUndo } from '@web/spaces/document/document-undo-blocknote';
 import type { WriteAccess } from '@web/data/yjs/collab-socket';
 import { useDocumentExtract, type ExtractContext } from '@web/spaces/document/use-document-extract';
@@ -224,5 +225,46 @@ describe('the style written into the cards', () => {
     act(() => result.current.insert({ kind: 'here' }));
 
     expect(readSettingCards(editor.prosemirrorState.doc)[0]!.card.styleName).toBe('Noir');
+  });
+});
+
+describe('a hidden Space tab', () => {
+  it('reads the document again when it is shown, for what a collaborator changed meanwhile', async () => {
+    const { ctx, editor } = context();
+    let mode: 'visible' | 'hidden' = 'visible';
+    const { result, rerender } = renderHook(() => useDocumentExtract(ctx), {
+      wrapper: ({ children }) => <React.Activity mode={mode}>{children}</React.Activity>,
+    });
+    act(() => result.current.open('character'));
+    const { onEvent } = await request();
+    act(() => {
+      onEvent({ type: 'item', item: LIN });
+      onEvent({ type: 'done' });
+    });
+    expect(result.current.session?.entries[0]?.status).toBe('new');
+
+    mode = 'hidden';
+    rerender();
+    const [card] = applySettingMerge([], [LIN], 'character', { name: '', text: '' }, { spaceId: 'sp-1' }).added;
+    act(() => editor.insertBlocks([settingCardBlock(card!)] as never, editor.document[0]!, 'after'));
+    mode = 'visible';
+    rerender();
+
+    expect(result.current.session?.entries[0]?.status).toBe('same');
+  });
+});
+
+describe('what the hook hands the panel', () => {
+  it('keeps its actions across renders', async () => {
+    const { ctx } = context();
+    const { result, rerender } = renderHook(() => useDocumentExtract(ctx));
+    const first = result.current;
+    act(() => result.current.open('character'));
+    await request();
+    rerender();
+
+    expect(result.current.open).toBe(first.open);
+    expect(result.current.insert).toBe(first.insert);
+    expect(result.current.dispatch).toBe(first.dispatch);
   });
 });

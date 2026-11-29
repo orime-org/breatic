@@ -227,11 +227,15 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
   const active = session !== null;
   React.useEffect(() => {
     if (!active) return undefined;
-    return editor.onChange(() => {
+    /** Reads every item's status against the document now. */
+    const recompute = (): void => {
       const current = sessionRef.current;
       if (current === null) return;
       dispatchRef.current({ type: 'statuses', statuses: current.entries.map((entry) => statusOf(entry.item, current.kind)) });
-    });
+    };
+    // A tab shown again subscribes afresh: what changed while it was hidden is read now.
+    recompute();
+    return editor.onChange(recompute);
   }, [editor, active]);
 
   /**
@@ -283,5 +287,17 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
     dispatch({ type: 'insert', target, refusal });
   };
 
-  return { session, herePaused, open, dispatch, insert };
+  // The panel and the rail get actions that keep their identity; each calls
+  // this render's version.
+  const latest = React.useRef({ open, dispatch, insert });
+  latest.current = { open, dispatch, insert };
+  const actions = React.useMemo(
+    () => ({
+      open: (kind: SettingKind) => latest.current.open(kind),
+      dispatch: (event: ExtractSessionEvent) => latest.current.dispatch(event),
+      insert: (target: ExtractTarget) => latest.current.insert(target),
+    }),
+    [],
+  );
+  return React.useMemo(() => ({ session, herePaused, ...actions }), [session, herePaused, actions]);
 }

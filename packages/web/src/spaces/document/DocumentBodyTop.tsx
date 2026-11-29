@@ -11,7 +11,6 @@
  */
 
 import * as React from 'react';
-import type { SettingKind } from '@breatic/shared';
 
 import type { WriteAccess } from '@web/data/yjs/collab-socket';
 import { cn } from '@web/lib/utils';
@@ -140,7 +139,6 @@ function BodyTopInProject(props: Omit<DocumentBodyTopProps, 'handle'> & { handle
     }
   }, [waiting, writeAccess, handle, documentName, onLanded]);
 
-  const onExtract = React.useCallback((kind: SettingKind) => extract.open(kind), [extract]);
   return (
     <>
       {hidden ? null : (
@@ -149,7 +147,7 @@ function BodyTopInProject(props: Omit<DocumentBodyTopProps, 'handle'> & { handle
           onOpenComments={props.onOpenComments}
           unresolvedComments={props.unresolvedComments}
           onOpenSnapshots={props.onOpenSnapshots}
-          onExtract={readOnly ? null : onExtract}
+          onExtract={readOnly ? null : extract.open}
           extracting={extract.session?.kind ?? null}
           onOpenStyles={() => setStylesOpen(true)}
         />
