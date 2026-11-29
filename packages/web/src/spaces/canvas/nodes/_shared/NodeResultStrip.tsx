@@ -19,8 +19,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
-import { NodeScaleContext } from '@web/spaces/canvas/nodes/_shared/node-scale';
-import { miniToolOpenOn } from '@web/stores/canvas-session';
+import { ZoomCounterScaled } from '@web/spaces/canvas/nodes/_shared/ZoomCounterScaled';
 
 export interface NodeResultStripProps {
   nodeId: string;
@@ -58,14 +57,14 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
   className,
 }: NodeResultStripProps): React.JSX.Element | null {
   const t = useTranslation();
-  const scale = React.useContext(NodeScaleContext);
-  const panelOpen = useCanvasSession((s) => s.panelHostId === nodeId || miniToolOpenOn(nodeId)(s) !== null);
+  // A mini-tool open on the node is a panel hosted on it, so the host check covers both.
+  const panelOpen = useCanvasSession((s) => s.panelHostId === nodeId);
   if (results === undefined || results.length < 2 || panelOpen || running) return null;
   const done = results.filter((cell) => cell.status === 'done').length;
   return (
     // Counter-scaled from its top-left corner on the node header's factor, with the gap inside the scaled box so it
     // holds the same screen distance the row does, as the task-count column is.
-    <div className={cn('nodrag', className)} style={{ transform: `scale(${String(scale)})`, transformOrigin: 'top left' }}>
+    <ZoomCounterScaled className={cn('nodrag origin-top-left', className)}>
       <div data-testid='node-result-strip' className='flex items-center gap-1.5 pt-2'>
         {results.map((cell, index) =>
           cell.status === 'done' ? (
@@ -130,7 +129,7 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
           </Tooltip>
         )}
       </div>
-    </div>
+    </ZoomCounterScaled>
   );
 });
 
