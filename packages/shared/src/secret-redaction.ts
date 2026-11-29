@@ -74,15 +74,25 @@ export function redactRegistered(text: string): string {
   return out;
 }
 
-/** `Bearer <token>` and `Basic <credentials>` wherever they appear. */
-const AUTH_SCHEME = /\b(Bearer|Basic)\s+[A-Za-z0-9\-._~+/=:]+/gi;
+/**
+ * `Bearer <token>` and `Basic <credentials>`: the scheme as written in a
+ * header, followed by something credential-shaped (eight or more token
+ * characters, at least one a digit or symbol), so prose such as "basic plan"
+ * or "Bearer of news" stays as it is. A header line in any case is
+ * {@link CREDENTIAL_HEADER}'s.
+ */
+const AUTH_SCHEME = /\b(Bearer|Basic) +(?=[A-Za-z0-9\-._~+/]*[0-9\-._~+/])[A-Za-z0-9\-._~+/]{8,}=*/g;
 
 /** A credential header written as a line or a pair: its value up to the end of the line or the enclosing string. */
 const CREDENTIAL_HEADER =
   /\b(proxy-authorization|authorization|set-cookie|cookie|x-api-key|api-key|x-goog-api-key|x-auth-token)(\s*[:=]\s*)[^\r\n"\\]+/gi;
 
-/** The password of `scheme://user:password@host`. */
-const URL_PASSWORD = /([a-z][a-z0-9+.-]*:\/\/[^\s:@/"'\\]*):([^\s@/"'\\]+)@/gi;
+/**
+ * The password of `scheme://user:password@host`. The scheme starts only where
+ * a run of scheme characters starts, or a long run of them would be tried from
+ * every position and the match would take quadratic time.
+ */
+const URL_PASSWORD = /(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/[^\s:@/"'\\]*):([^\s@/"'\\]+)@/gi;
 
 /**
  * Redact secrets from a piece of text: registered values, bearer and basic
@@ -96,9 +106,6 @@ export function redactText(text: string): string {
     .replace(CREDENTIAL_HEADER, `$1$2${REDACTED}`)
     .replace(URL_PASSWORD, `$1:${REDACTED}@`);
 }
-
-/** The fields one error keeps the errors it wraps in. */
-const NESTED_ERRORS = ["cause", "errors", "lastError"] as const;
 
 /**
  * The parameter segment a drizzle-orm `DrizzleQueryError` appends to its message
@@ -139,8 +146,8 @@ function drizzleSegmentsIn(value: unknown): string[] {
     if (segment !== undefined && segment !== "\nparams: ") found.add(segment);
     if (Array.isArray(next)) stack.push(...next);
     else if (next instanceof Error) {
-      for (const key of NESTED_ERRORS) stack.push((next as unknown as Record<string, unknown>)[key]);
-      for (const key of Object.keys(next)) stack.push((next as unknown as Record<string, unknown>)[key]);
+      // Own names include the non-enumerable `cause`, `errors` and `stack` as well.
+      for (const key of Object.getOwnPropertyNames(next)) stack.push((next as unknown as Record<string, unknown>)[key]);
     } else if (isPlainRecord(next)) stack.push(...Object.values(next));
   }
   return [...found].sort((a, b) => b.length - a.length);
@@ -274,7 +281,7 @@ export function redactValue<T>(value: T, origin?: unknown): T {
       const out = Object.create(Object.getPrototypeOf(input) as object) as Record<string, unknown>;
       copies.set(input, out);
       const source = input as unknown as Record<string, unknown>;
-      const keys = new Set([...Object.getOwnPropertyNames(input), ...Object.keys(input)]);
+      const keys = new Set(Object.getOwnPropertyNames(input));
       copyFields(source, out, keys);
       return out;
     }
@@ -308,4 +315,29 @@ export function redactValue<T>(value: T, origin?: unknown): T {
   }
 
   return copy(value) as T;
+}
+
+/**
+ * Take the secrets out of a thrown value before it is handed on, keeping the
+ * same error object so whoever reads it next still sees its kind and fields.
+ * `message` and `stack` are defined on the object itself, which also works for
+ * an error whose prototype has only getters for them (`DOMException`); an
+ * error that cannot be changed is replaced by a plain one with its name.
+ * @param thrown - What was thrown.
+ * @returns The same error redacted, a replacement for a frozen one, or a redacted copy of anything else.
+ */
+export function redactErrorInPlace(thrown: unknown): unknown {
+  if (typeof thrown === "string") return redactText(thrown);
+  if (!(thrown instanceof Error)) return redactValue(thrown);
+  const segments = drizzleSegmentsIn(thrown);
+  const message = redactWith(thrown.message, segments);
+  const stack = thrown.stack === undefined ? undefined : redactWith(thrown.stack, segments);
+  try {
+    Object.defineProperty(thrown, "message", { value: message, writable: true, configurable: true });
+    if (stack !== undefined) Object.defineProperty(thrown, "stack", { value: stack, writable: true, configurable: true });
+    return thrown;
+  } catch {
+    // A frozen or sealed error keeps its words; a plain error with its name goes in its place.
+    return Object.assign(new Error(message), { name: thrown.name, stack });
+  }
 }

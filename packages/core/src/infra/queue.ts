@@ -10,6 +10,7 @@
 
 import { Queue, QueueEvents, Worker } from "bullmq";
 import type { Processor, ConnectionOptions } from "bullmq";
+import { redactErrorInPlace } from "@breatic/shared";
 import { env } from "@core/config/env.js";
 import { getWorkerConfig, workerConcurrencyFor } from "@core/config/worker.js";
 import { jitterBackoffStrategy } from "@core/infra/retry.js";
@@ -91,7 +92,7 @@ export function createWorker<T>(
   processor: Processor<T>,
 ): Worker<T> {
   const cfg = getWorkerConfig();
-  const worker = new Worker<T>(name, processor, {
+  const worker = new Worker<T>(name, redactedProcessor(processor), {
     connection: parseRedisUrl(),
     concurrency: workerConcurrencyFor(name),
     lockDuration: cfg.lock_duration_ms,
@@ -148,4 +149,25 @@ export async function closeQueues(): Promise<void> {
   _queues.length = 0;
   _workers.length = 0;
   _queueEvents.length = 0;
+}
+
+/**
+ * A processor whose failures reach BullMQ with no secret in them (inner#2244).
+ * BullMQ keeps a failed job's `err.message` as `failedReason` and its stack in
+ * Redis, and the crash net writes that text where users read it; by then a
+ * query's parameters cannot be found by value, so the error is redacted here,
+ * while it is still an object. Control errors (`DelayedError`, a rate limit)
+ * carry no secret and keep their words.
+ * @param processor - The processor.
+ * @returns The processor, its failures redacted.
+ * @throws {Error} Whatever the processor throws, redacted.
+ */
+export function redactedProcessor<T>(processor: Processor<T>): Processor<T> {
+  return async (job, token, signal) => {
+    try {
+      return await processor(job, token, signal);
+    } catch (err) {
+      throw redactErrorInPlace(err);
+    }
+  };
 }

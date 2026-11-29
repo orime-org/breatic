@@ -861,6 +861,7 @@ export { originMatches } from "@shared/http/origin-matches.js";
 export {
   clearRegisteredSecrets,
   isSecretEnvName,
+  redactErrorInPlace,
   redactErrorText,
   redactRegistered,
   redactText,

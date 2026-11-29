@@ -12,6 +12,7 @@ import fc from "fast-check";
 
 import {
   clearRegisteredSecrets,
+  redactErrorInPlace,
   redactErrorText,
   redactText,
   redactValue,
@@ -112,6 +113,20 @@ describe("redactText", () => {
     expect(out).toContain("db.internal:5432/breatic");
   });
 
+  it("leaves the words basic and bearer in ordinary prose alone", () => {
+    const text = "The basic plan allows 3 runs; Bearer of bad news; a basic sketch of a cat";
+    expect(redactText(text)).toBe(text);
+  });
+
+  it("stays fast on a long run of address-like characters", () => {
+    const long = "a".repeat(100_000);
+    const started = performance.now();
+    redactText(long);
+    redactText(`x://${long}`);
+    redactText(`x://u:${long}`);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
   it("leaves ordinary text alone", () => {
     const text = "upstream openrouter answered 403: forbidden; tokens used 1200";
     expect(redactText(text)).toBe(text);
@@ -121,6 +136,48 @@ describe("redactText", () => {
     registerSecret('quote"inside-secret');
     const line = JSON.stringify({ msg: 'got quote"inside-secret' });
     expect(redactText(line)).not.toContain(JSON.stringify('quote"inside-secret').slice(1, -1));
+  });
+});
+
+describe("redactErrorInPlace", () => {
+  it("redacts the same error object and keeps its kind", () => {
+    registerSecret(KEY);
+    const err = new TypeError(`bad ${KEY}`);
+    const out = redactErrorInPlace(err);
+    expect(out).toBe(err);
+    expect(err).toBeInstanceOf(TypeError);
+    expect(err.message).toBe("bad [Redacted]");
+    expect(err.stack ?? "").not.toContain(KEY);
+  });
+
+  it("redacts an abort DOMException whose message has only a getter, and it stays readable", () => {
+    registerSecret(KEY);
+    const err = new DOMException(`stopped ${KEY}`, "AbortError");
+    const out = redactErrorInPlace(err) as DOMException;
+    expect(out).toBe(err);
+    expect(out.name).toBe("AbortError");
+    expect(out.message).toBe("stopped [Redacted]");
+    expect(String(out)).toContain("AbortError");
+  });
+
+  it("drops drizzle parameters from the error itself", () => {
+    const err = drizzleQueryError([SESSION_TOKEN]);
+    redactErrorInPlace(err);
+    expect(err.message).not.toContain(SESSION_TOKEN);
+    expect(err.stack ?? "").not.toContain(SESSION_TOKEN);
+  });
+
+  it("hands back a real error for one that cannot be changed", () => {
+    registerSecret(KEY);
+    const err = Object.freeze(new Error(`frozen ${KEY}`));
+    const out = redactErrorInPlace(err) as Error;
+    expect(out).toBeInstanceOf(Error);
+    expect(out.message).toBe("frozen [Redacted]");
+  });
+
+  it("redacts a thrown string", () => {
+    registerSecret(KEY);
+    expect(redactErrorInPlace(`raw ${KEY}`)).toBe("raw [Redacted]");
   });
 });
 

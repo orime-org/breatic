@@ -28,7 +28,7 @@
 import pino from "pino";
 import pretty from "pino-pretty";
 import { resolve } from "node:path";
-import { redactRegistered, redactText, redactValue } from "@breatic/shared";
+import { redactErrorText, redactRegistered, redactText, redactValue } from "@breatic/shared";
 import { env, MONOREPO_ROOT } from "@core/config/env.js";
 
 /** Where a logger writes and how loud it is — injected so tests can redirect. */
@@ -157,7 +157,21 @@ export function buildServiceLogger(
           return err === undefined ? redacted : { ...redacted, err };
         },
       },
-      hooks: { streamWrite: (line: string): string => redactRegistered(line) },
+      hooks: {
+        // An error logged with no message would have pino take `err.message`
+        // as the message, where a query's parameters can no longer be found
+        // by value; the redacted message is handed to pino instead.
+        logMethod(args: Parameters<pino.LogFn>, method: pino.LogFn): void {
+          const [first, second] = args as unknown[];
+          const err = first instanceof Error ? first : (first as { err?: unknown } | null)?.err;
+          if (typeof second !== "string" && err instanceof Error) {
+            method.apply(this, [first as object, redactErrorText(err)]);
+            return;
+          }
+          method.apply(this, args);
+        },
+        streamWrite: (line: string): string => redactRegistered(line),
+      },
       timestamp: () =>
         `,"timestamp":"${new Date().toISOString()}","time":${Date.now()}`,
     },

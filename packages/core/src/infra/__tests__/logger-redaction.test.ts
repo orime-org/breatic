@@ -87,6 +87,24 @@ describe("service logger redaction", () => {
     expect(out).toContain("403 for [Redacted]");
   });
 
+  it("drops drizzle parameters from the message pino takes from an error logged with no message", () => {
+    const out = logged((log) => {
+      log.error({ err: drizzleQueryError([SESSION_TOKEN]) });
+      log.error(drizzleQueryError([SESSION_TOKEN]));
+    });
+    expectNoSecret(out);
+    expect(out).toContain("Failed query:");
+  });
+
+  it("drops a registered key bound to a child logger, which only the written line passes through", () => {
+    registerSecret(KEY);
+    const out = logged((log) => {
+      log.child({ note: `bound ${KEY}` }).info("bound");
+    });
+    expectNoSecret(out);
+    expect(out).toContain("bound [Redacted]");
+  });
+
   it("drops the password of a database URL in a hint", () => {
     const out = logged((log) => {
       log.error({ hint: `Check postgres://breatic:${DB_PASSWORD}@localhost:5432/breatic` }, "infra_not_ready");
