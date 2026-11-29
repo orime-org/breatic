@@ -1,0 +1,403 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The Agent reads Spaces on its own, with no card for the user to answer
+ * (inner#2258).
+ *
+ * A turn that calls `request_space_content` still stops there and resumes
+ * when the page sends what it read, but the page now answers by itself: the
+ * server keeps, per user and project, the conversations paused at a read, so
+ * a page opened later finds them in `GET /chat/running`. A read answer has no
+ * "declined" any more, and what one call reads is held to one total. A read
+ * document's blocks ride beside the answer and are stored apart from what
+ * the model reads, so a document proposal can be checked against the blocks
+ * last read of that document in the conversation.
+ *
+ * The model is a double, and everything else is real: the route, the turn,
+ * the store and Redis.
+ */
+import { describe, it, expect, beforeAll, afterAll, inject, vi } from "vitest";
+
+/** What the model says, one script per call; empty means a short reply. */
+const model = vi.hoisted(() => ({
+  queue: [] as ModelStreamPart[][],
+  calls: [] as Array<{ prompt: unknown }>,
+}));
+
+vi.mock("@breatic/domain", async (importOriginal) => {
+  const actual = await importOriginal<typeof DomainModule>();
+  actual.initProvider((await import("../helpers/fake-provider.js")).assemblyProvider());
+  const { modelProducing, saying } = await import("../helpers/model-double.js");
+  return {
+    ...actual,
+    provider: (await import("../helpers/fake-provider.js")).fakeProvider(() =>
+      modelProducing(
+        () => model.queue.shift() ?? saying("ok"),
+        (asked) => model.calls.push(asked),
+      )),
+  };
+});
+
+import type * as DomainModule from "@breatic/domain";
+import crypto from "node:crypto";
+import postgres from "postgres";
+import { initCore, loadLocales, getAgentConfig } from "@breatic/core";
+import type { Hono } from "hono";
+import { FINISHED_ASKING_FOR_A_TOOL } from "../helpers/model-double.js";
+import type { ModelStreamPart } from "../helpers/model-double.js";
+import { seedProject, type Seeded } from "./transfer-fixtures.js";
+import { sendAndRead, untilIdle, type SentAndRead } from "./chat-run-harness.js";
+
+try {
+  initCore(process.env);
+} catch {
+  // already initialised by a sibling suite in this worker — fine.
+}
+loadLocales();
+
+let sql: ReturnType<typeof postgres>;
+let app: Hono;
+
+beforeAll(async () => {
+  sql = postgres(inject("DATABASE_URL"), { max: 8, prepare: false });
+  const { createApp } = await import("@server/app.js");
+  app = createApp();
+});
+
+afterAll(async () => {
+  await sql?.end({ timeout: 1 });
+});
+
+/** A stored message row, as the assertions read it. */
+interface StoredRow {
+  role: string;
+  parts: Array<Record<string, unknown>>;
+  for_model: { messages?: Array<Record<string, unknown>> } | null;
+}
+
+/** Every canvas reduction at zero. */
+const WHOLE = {
+  selected_total: 0,
+  selected_attached: 0,
+  selected_whole: 0,
+  slim: false,
+  texts_cut: 0,
+  names_only: 0,
+  edges_not_listed: 0,
+  nodes_not_listed: 0,
+  groups_not_listed: 0,
+};
+
+const DOC = { id: crypto.randomUUID(), name: "Script", kind: "document" as const };
+const CANVAS = { id: crypto.randomUUID(), name: "Cast", kind: "canvas" as const };
+const SPACES = [DOC, CANVAS];
+
+/** Blocks 2 and 3 of the script, as the page read them. */
+const BLOCK_2 = { id: "blk-2", type: "paragraph", text: "SCENE TWO opens on the pier.", lossy: false, partial: false };
+const BLOCK_3 = { id: "blk-3", type: "paragraph", text: "SCENE THREE is at night.", lossy: false, partial: false };
+const READ_DOC = {
+  ...DOC,
+  state: "read",
+  part: { blocks: { from: 2, to: 3 } },
+  content: `<!-- b:2 -->\n${BLOCK_2.text}\n\n<!-- b:3 -->\n${BLOCK_3.text}`,
+  total_chars: 69,
+  blocks_total: 7,
+  blocks: [BLOCK_2, BLOCK_3],
+};
+const READ_CANVAS = { ...CANVAS, state: "read", content: "THE CAST LIST: Ada, Ben", total_chars: 23, detail: WHOLE };
+
+/** A request for blocks 2 to 3 of the script. */
+const READ_SCRIPT = { reason: "To read scenes two and three.", spaces: [{ id: DOC.id, blocks: { from: 2, to: 3 } }] };
+
+/** A conversation the cases below talk in. */
+interface Chat extends Seeded {
+  conversationId: string;
+}
+
+/**
+ * A fresh project and conversation.
+ * @returns Its ids and A's cookie.
+ * @throws {Error} When opening chat answers with anything but 200.
+ */
+async function newChat(): Promise<Chat> {
+  const seeded = await seedProject(sql);
+  const res = await app.request("/api/v1/chat/open", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: seeded.a.cookie },
+    body: JSON.stringify({ project_id: seeded.projectId }),
+  });
+  if (res.status !== 200) throw new Error(`open chat failed: ${String(res.status)}`);
+  const body = (await res.json()) as { data: { current: { conversation: { id: string } } } };
+  return { ...seeded, conversationId: body.data.current.conversation.id };
+}
+
+/**
+ * Post to `/chat/message` as A with the Space list every message carries and
+ * the script as the current Space, and read the run it opens to its end.
+ * @param chat - Where.
+ * @param body - What, beyond the conversation, project and Space list.
+ * @returns What it answered.
+ */
+async function post(chat: Chat, body: Record<string, unknown>): Promise<SentAndRead> {
+  return sendAndRead(app, chat.a.cookie, {
+    project_id: chat.projectId,
+    conversation_id: chat.conversationId,
+    spaces: SPACES,
+    spaces_total: SPACES.length,
+    current_space_id: DOC.id,
+    ...body,
+  });
+}
+
+/**
+ * One model call making these tool calls in one step.
+ * @param calls - Each call's id, tool and arguments.
+ * @returns The call's parts.
+ */
+function calling(...calls: Array<{ id: string; tool: string; input: unknown }>): ModelStreamPart[] {
+  return [
+    ...calls.map(
+      (call): ModelStreamPart => ({ type: "tool-call", toolCallId: call.id, toolName: call.tool, input: JSON.stringify(call.input) }),
+    ),
+    FINISHED_ASKING_FOR_A_TOOL,
+  ];
+}
+
+/**
+ * Every stored row of a conversation, oldest first.
+ * @param conversationId - The conversation.
+ * @returns The rows.
+ */
+async function storedRows(conversationId: string): Promise<StoredRow[]> {
+  return sql<StoredRow[]>`
+    SELECT role, parts, for_model
+    FROM conversation_messages
+    WHERE conversation_id = ${conversationId} AND deleted_at IS NULL
+    ORDER BY turn_index ASC, seq ASC
+  `;
+}
+
+/**
+ * The stored tool part with this id.
+ * @param rows - The conversation's rows.
+ * @param toolCallId - The call.
+ * @returns The part.
+ * @throws {Error} When no row holds it.
+ */
+function partOf(rows: StoredRow[], toolCallId: string): Record<string, unknown> {
+  for (const row of rows) {
+    const part = row.parts.find((p) => p.type === "tool" && p.toolCallId === toolCallId);
+    if (part) return part;
+  }
+  throw new Error(`no stored part for ${toolCallId}`);
+}
+
+/**
+ * Every part of every message the model was handed on one call.
+ * @param call - Which call, counting from the end.
+ * @returns The parts, in order.
+ */
+function promptParts(call = -1): Array<Record<string, unknown>> {
+  const prompt = (model.calls.at(call)?.prompt ?? []) as Array<{ role: string; content: unknown }>;
+  return prompt.flatMap((m) =>
+    Array.isArray(m.content)
+      ? (m.content as Array<Record<string, unknown>>).map((part) => ({ ...part, role: m.role }))
+      : [{ type: "text", text: m.content, role: m.role }],
+  );
+}
+
+/**
+ * The model asks to read Spaces in a fresh conversation, and the turn stops there.
+ * @param id - The call id.
+ * @param input - The request.
+ * @returns The conversation.
+ */
+async function readRequestedIn(id: string, input: unknown = READ_SCRIPT): Promise<Chat> {
+  const chat = await newChat();
+  model.queue = [calling({ id, tool: "request_space_content", input })];
+  model.calls = [];
+  const first = await post(chat, { message: "tighten scene two" });
+  expect(first.status).toBe(200);
+  expect(first.chunks).toContainEqual(expect.objectContaining({ type: "data-ask-awaiting", data: { toolCallId: id } }));
+  return chat;
+}
+
+/**
+ * The page's answer to a read.
+ * @param toolCallId - The call.
+ * @param spaces - What the page read.
+ * @returns The `shared_spaces` field.
+ */
+function readAnswer(toolCallId: string, spaces: unknown[] = [READ_DOC]): Record<string, unknown> {
+  return { toolCallId, decision: "shared", spaces };
+}
+
+/**
+ * What `GET /chat/running` answers for A in the chat's project.
+ * @param chat - Whose and which project.
+ * @returns The answer's data.
+ */
+async function running(chat: Chat): Promise<{ conversation_ids: string[]; awaiting_conversation_ids?: string[] }> {
+  const res = await app.request(`/api/v1/chat/running?project_id=${chat.projectId}`, { headers: { Cookie: chat.a.cookie } });
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { data: { conversation_ids: string[]; awaiting_conversation_ids?: string[] } }).data;
+}
+
+describe("the conversations paused at a read", () => {
+  it("are answered by GET /chat/running once the turn stopped at the read, and not as running", async () => {
+    const chat = await readRequestedIn("await-1");
+    await untilIdle(chat.conversationId);
+
+    const answer = await running(chat);
+
+    expect(answer.awaiting_conversation_ids).toEqual([chat.conversationId]);
+    expect(answer.conversation_ids).not.toContain(chat.conversationId);
+  });
+
+  it("let go of a conversation once the page's answer resumes its turn", async () => {
+    const chat = await readRequestedIn("await-2");
+    const resumed = await post(chat, { message: "", shared_spaces: readAnswer("await-2") });
+    expect(resumed.status).toBe(200);
+    await untilIdle(chat.conversationId);
+
+    expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+  });
+
+  it("let go of a conversation once a new message closes the read", async () => {
+    const chat = await readRequestedIn("await-3");
+    const next = await post(chat, { message: "never mind, just guess" });
+    expect(next.status).toBe(200);
+    await untilIdle(chat.conversationId);
+
+    expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+  });
+
+  it("let go of a conversation once it is deleted", async () => {
+    const chat = await readRequestedIn("await-4");
+    await untilIdle(chat.conversationId);
+    const res = await app.request(`/api/v1/chat/conversations/${chat.conversationId}`, {
+      method: "DELETE",
+      headers: { Cookie: chat.a.cookie },
+    });
+    expect(res.status).toBe(200);
+
+    expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+  });
+});
+
+describe("the page's answer to a read", () => {
+  it("cannot decline, and the read keeps waiting", async () => {
+    const chat = await readRequestedIn("decline-1");
+    model.calls = [];
+    const res = await post(chat, { message: "", shared_spaces: { toolCallId: "decline-1", decision: "declined" } });
+
+    expect(res.status).toBe(422);
+    expect(model.calls).toHaveLength(0);
+    expect(partOf(await storedRows(chat.conversationId), "decline-1")).toMatchObject({ status: "awaiting" });
+  });
+
+  it("is held to one total for everything one call read, each Space under it alone", async () => {
+    const both = { reason: "To read both.", spaces: [{ id: DOC.id }, { id: CANVAS.id }] };
+    const chat = await readRequestedIn("total-1", both);
+    const max = (getAgentConfig() as unknown as { space_read_max_chars?: number }).space_read_max_chars ?? 100_000;
+    const half = Math.floor(max / 2) + 1;
+    const doc = { ...DOC, state: "read", content: "d".repeat(half), total_chars: half, blocks: [] };
+    const canvas = { ...READ_CANVAS, content: "c".repeat(half), total_chars: half };
+    const res = await post(chat, { message: "", shared_spaces: readAnswer("total-1", [doc, canvas]) });
+
+    expect(res.status).toBe(422);
+    expect(partOf(await storedRows(chat.conversationId), "total-1")).toMatchObject({ status: "awaiting" });
+  });
+
+  it("hands the model a read document's content without the blocks that rode beside it", async () => {
+    const chat = await readRequestedIn("beside-1");
+    model.calls = [];
+    const resumed = await post(chat, { message: "", shared_spaces: readAnswer("beside-1") });
+    expect(resumed.status).toBe(200);
+
+    const { blocks: _blocks, ...forModel } = READ_DOC;
+    const result = promptParts().find((p) => p.type === "tool-result" && p.toolCallId === "beside-1");
+    expect(result).toMatchObject({ toolName: "request_space_content", output: { type: "json", value: { spaces: [forModel] } } });
+    expect(JSON.stringify(result)).not.toContain("blk-2");
+    const rows = await storedRows(chat.conversationId);
+    expect(JSON.stringify(rows.map((r) => r.for_model))).not.toContain("blk-2");
+    expect(JSON.stringify(rows.map((r) => r.parts))).toContain("blk-2");
+  });
+});
+
+describe("a document proposal after a read", () => {
+  /**
+   * The stored proposal part's result, as one string, for the reason it carries.
+   * @param part - The stored part.
+   * @returns Its result or failure, as JSON.
+   */
+  const said = (part: Record<string, unknown>): string => JSON.stringify(part.output ?? part.failure ?? part);
+
+  it("lands on the block read last of that document, named by its marker number", async () => {
+    const chat = await readRequestedIn("read-then-propose");
+    model.queue = [
+      calling({
+        id: "propose-1",
+        tool: "propose_document_edit",
+        input: { space_id: DOC.id, kind: "rewrite", block: 2, body: "SCENE TWO opens at dawn.", title: "Dawn" },
+      }),
+    ];
+    const resumed = await post(chat, { message: "", shared_spaces: readAnswer("read-then-propose") });
+    expect(resumed.status).toBe(200);
+
+    const part = partOf(await storedRows(chat.conversationId), "propose-1");
+    expect(part).toMatchObject({
+      status: "success",
+      output: { placed: true, spaceId: DOC.id, blockId: "blk-2", original: BLOCK_2.text },
+    });
+  });
+
+  it("is refused for a document the conversation never read, saying to read it first", async () => {
+    const chat = await newChat();
+    model.queue = [
+      calling({
+        id: "propose-unread",
+        tool: "propose_document_edit",
+        input: { space_id: DOC.id, kind: "rewrite", block: 2, body: "x", title: "t" },
+      }),
+    ];
+    const res = await post(chat, { message: "rewrite scene two" });
+    expect(res.status).toBe(200);
+
+    const part = partOf(await storedRows(chat.conversationId), "propose-unread");
+    expect((part.output as { placed?: unknown } | undefined)?.placed).not.toBe(true);
+    expect(said(part)).not.toMatch(/unrecognized|invalid input/i);
+    expect(said(part)).toMatch(/read[^.]*first/i);
+  });
+
+  it("is refused for a block outside what was read of that document", async () => {
+    const chat = await readRequestedIn("read-then-stray");
+    model.queue = [
+      calling({
+        id: "propose-stray",
+        tool: "propose_document_edit",
+        input: { space_id: DOC.id, kind: "rewrite", block: 5, body: "x", title: "t" },
+      }),
+    ];
+    await post(chat, { message: "", shared_spaces: readAnswer("read-then-stray") });
+
+    const part = partOf(await storedRows(chat.conversationId), "propose-stray");
+    expect((part.output as { placed?: unknown } | undefined)?.placed).not.toBe(true);
+    expect(said(part)).not.toMatch(/unrecognized|invalid input/i);
+    expect(said(part)).toContain("5");
+  });
+});
+
+describe("the nodes selected on the current canvas", () => {
+  it("are refused past the configured number one message may name", async () => {
+    const chat = await newChat();
+    const cap = (getAgentConfig() as unknown as { selected_nodes_max_items?: number }).selected_nodes_max_items ?? 200;
+    const selected = Array.from({ length: cap + 1 }, (_, i) => ({ id: `n${String(i)}`, name: `Node ${String(i)}`, type: "text" }));
+    model.calls = [];
+    const res = await post(chat, { message: "what are these", current_space_id: CANVAS.id, selected_nodes: selected });
+
+    expect(res.status).toBe(422);
+    expect(model.calls).toHaveLength(0);
+  });
+});
