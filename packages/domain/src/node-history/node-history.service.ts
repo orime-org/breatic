@@ -25,6 +25,7 @@ import type { NodeHistoryEntity, NodeMediaNumbers } from "@breatic/shared";
  * @param opts.content - Reference to the generated content (e.g. asset URL).
  * @param opts.thumbnailUrl - Thumbnail URL for previews, if available.
  * @param opts.taskId - ID of the task that produced this result.
+ * @param opts.resultIndex - The result's place in its run; 0 for a run of one result.
  * @param opts.metadata - Generation metadata.
  * @param opts.metadata.model - Model identifier that produced the result.
  * @param opts.metadata.credits - Credits charged for the generation. Not the

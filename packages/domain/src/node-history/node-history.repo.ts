@@ -188,6 +188,7 @@ function conflictedRow(
  * @param data.content - Reference to the generated content (e.g. asset URL).
  * @param data.thumbnailUrl - Thumbnail URL for previews, if available.
  * @param data.taskId - ID of the task that produced this result.
+ * @param data.resultIndex - The result's place in its run; 0 for a run of one result.
  * @param data.metadata - Arbitrary generation metadata (model, cost, params, etc.).
  * @param data.media - The media numbers the result landed on the node with.
  * @returns The inserted entity, or the pre-existing one on conflict.
