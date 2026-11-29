@@ -98,7 +98,9 @@ test('the entry sticks inside the scroller, not beside it', async () => {
     const trigger = document.querySelector(
       '[data-testid="doc-doc-menu-trigger"]',
     )!;
-    const layer = trigger.parentElement!;
+    // The entry stands at the top of the rail, and the rail's outer row is the
+    // sticky layer (inner#2142 design 8.1).
+    const layer = trigger.closest('[data-testid="doc-rail"]')!.parentElement!;
     return {
       shellChildren: [...scroller.parentElement!.children].map((c) => c.getAttribute('data-testid') ?? c.classList.contains('doc-body-scroller')),
       insideViewport: viewport.contains(trigger),
@@ -228,16 +230,16 @@ test('opens a menu below the trigger, uncropped', async () => {
 
   // Nothing on screen before it opens — the other half of a constant
   // resting footprint.
-  await expect(page.getByTestId('doc-doc-menu-save-snapshot')).toHaveCount(0);
+  await expect(page.getByTestId('doc-doc-menu-comments')).toHaveCount(0);
 
   await trigger.click();
-  const item = page.getByTestId('doc-doc-menu-save-snapshot');
+  const item = page.getByTestId('doc-doc-menu-comments');
   await expect(item).toBeVisible({ timeout: 5_000 });
 
   const placement = await page.evaluate(() => {
     const t = document.querySelector('[data-testid="doc-doc-menu-trigger"]')!;
     const i = document.querySelector(
-      '[data-testid="doc-doc-menu-save-snapshot"]',
+      '[data-testid="doc-doc-menu-comments"]',
     )!;
     const tb = t.getBoundingClientRect();
     const ib = i.getBoundingClientRect();
@@ -250,7 +252,7 @@ test('opens a menu below the trigger, uncropped', async () => {
         ib.bottom <= window.innerHeight,
       hitsItself: !!document
         .elementFromPoint(ib.left + ib.width / 2, ib.top + ib.height / 2)
-        ?.closest('[data-testid="doc-doc-menu-save-snapshot"]'),
+        ?.closest('[data-testid="doc-doc-menu-comments"]'),
     };
   });
 
@@ -272,13 +274,13 @@ test('clicking the body both dismisses the menu and lands the caret', async () =
   const trigger = page.getByTestId('doc-doc-menu-trigger');
   const box = (await trigger.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(page.getByTestId('doc-doc-menu-save-snapshot')).toBeVisible({
+  await expect(page.getByTestId('doc-doc-menu-comments')).toBeVisible({
     timeout: 5_000,
   });
 
   const eb = (await editor.boundingBox())!;
   await page.mouse.click(eb.x + 200, eb.y + 30);
-  await expect(page.getByTestId('doc-doc-menu-save-snapshot')).toHaveCount(0);
+  await expect(page.getByTestId('doc-doc-menu-comments')).toHaveCount(0);
 
   await page.keyboard.type('second sentence.');
   await expect(editor).toContainText('second sentence.', { timeout: 5_000 });
@@ -295,12 +297,12 @@ test('a second click on the trigger closes the menu', async () => {
   const cy = box.y + box.height / 2;
 
   await page.mouse.click(cx, cy);
-  await expect(page.getByTestId('doc-doc-menu-save-snapshot')).toBeVisible({
+  await expect(page.getByTestId('doc-doc-menu-comments')).toBeVisible({
     timeout: 5_000,
   });
 
   await page.mouse.click(cx, cy);
-  await expect(page.getByTestId('doc-doc-menu-save-snapshot')).toHaveCount(0);
+  await expect(page.getByTestId('doc-doc-menu-comments')).toHaveCount(0);
 });
 
 test('keeps a fixed gap between the page and the entry', async () => {
@@ -468,7 +470,7 @@ test('a wheel over the entry scrolls the body', async () => {
 test('Escape closes the menu', async () => {
   await openFreshDocument(page);
   await page.getByTestId('doc-doc-menu-trigger').click();
-  const item = page.getByTestId('doc-doc-menu-save-snapshot');
+  const item = page.getByTestId('doc-doc-menu-comments');
   await expect(item).toBeVisible({ timeout: 5_000 });
 
   await page.keyboard.press('Escape');
