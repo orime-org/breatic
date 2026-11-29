@@ -1,0 +1,228 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Splitting a node's results into nodes of their own (inner#2037, design 2.4
+ * and 4.2).
+ *
+ * The done results land right of the original node, one node each holding
+ * that result: two in one column, four in two rows of two filled row by row,
+ * with a failed cell's place left empty. The new nodes sit in one new group
+ * named `SPLIT-<original name>`, the way a grid tool groups its tiles
+ * (`groupResults` in `mini-tool/start-mini-tool-run.ts`), and the original
+ * node has an edge to each. The nodes, the group, the edges and the split mark
+ * are one undo step.
+ */
+
+import type { CanvasNodeFields, NodeResultCell, NodeTaskResult } from '@breatic/shared';
+import type * as Y from 'yjs';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { _resetCanvasUndoCacheForTests, addNode, getCanvasUndoManager } from '@web/data/yjs/canvas-space';
+import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
+import { EMPTY_NODE_SIZE } from '@web/spaces/canvas/group-geometry';
+import { splitNodeResults } from '@web/spaces/canvas/split-node-results';
+
+const PID = 'p-split';
+const SID = 's-split';
+const ORIGIN = { x: 100, y: 200 };
+
+/**
+ * A done cell.
+ * @param content - Its address.
+ * @returns The cell.
+ */
+function done(content: string): NodeResultCell {
+  const result: NodeTaskResult = { content, coverUrl: null, width: 1024, height: 1024, duration: null, mimeType: 'image/png', size: 4096 };
+  return { status: 'done', result };
+}
+
+const FAILED: NodeResultCell = { status: 'failed', reason: 'The model refused the prompt.' };
+
+/**
+ * Add the original image node, top-level at {@link ORIGIN}, holding these results.
+ * @param results - The run's cells.
+ * @returns The canvas document.
+ */
+function original(results: NodeResultCell[]): Y.Doc {
+  addNode(PID, SID, {
+    id: 'orig',
+    type: 'image',
+    position: ORIGIN,
+    data: {
+      name: 'IMG',
+      createdAt: 1000,
+      createdBy: 'u1',
+      locked: false,
+      attachments: [],
+      content: 'https://assets.example.test/r0.png',
+      outputCount: results.length,
+      results,
+      selectedResult: 0,
+    },
+  } as unknown as CanvasNodeFields);
+  return getDoc(docName.canvasSpace(PID, SID));
+}
+
+/** A node as the test reads it back: its id, type, absolute position, parent and data. */
+interface ReadNode {
+  id: string;
+  type: unknown;
+  abs: { x: number; y: number };
+  parentId: unknown;
+  data: Record<string, unknown>;
+}
+
+/**
+ * Every node in the document, with absolute positions resolved through its group.
+ * @param doc - The canvas document.
+ * @returns The nodes.
+ */
+function readNodes(doc: Y.Doc): ReadNode[] {
+  const nodes = doc.getMap<Y.Map<unknown>>('nodesMap');
+  const out: ReadNode[] = [];
+  nodes.forEach((node, id) => {
+    const position = node.get('position') as { x: number; y: number };
+    const parentId = node.get('parentId');
+    const parent = typeof parentId === 'string' ? nodes.get(parentId) : undefined;
+    const offset = (parent?.get('position') as { x: number; y: number } | undefined) ?? { x: 0, y: 0 };
+    out.push({
+      id,
+      type: node.get('type'),
+      abs: { x: position.x + offset.x, y: position.y + offset.y },
+      parentId,
+      data: (node.get('data') as Y.Map<unknown>).toJSON(),
+    });
+  });
+  return out;
+}
+
+/**
+ * The split nodes, keyed by the content each holds.
+ * @param doc - The canvas document.
+ * @returns Content address to node.
+ */
+function splitByContent(doc: Y.Doc): Map<string, ReadNode> {
+  return new Map(
+    readNodes(doc)
+      .filter((node) => node.id !== 'orig' && node.type !== 'group')
+      .map((node) => [node.data.content as string, node]),
+  );
+}
+
+/**
+ * The original node's data map.
+ * @param doc - The canvas document.
+ * @returns Its data.
+ */
+function originalData(doc: Y.Doc): Y.Map<unknown> {
+  return (doc.getMap<Y.Map<unknown>>('nodesMap').get('orig') as Y.Map<unknown>).get('data') as Y.Map<unknown>;
+}
+
+beforeEach(() => {
+  _resetForTests();
+  _resetCanvasUndoCacheForTests();
+});
+
+describe('splitNodeResults — where the results land', () => {
+  it('puts two results in one column right of the original, each holding its result', () => {
+    const doc = original([done('https://assets.example.test/r0.png'), done('https://assets.example.test/r1.png')]);
+
+    splitNodeResults(PID, SID, 'orig', 'u2');
+
+    const split = splitByContent(doc);
+    expect([...split.keys()].sort()).toEqual(['https://assets.example.test/r0.png', 'https://assets.example.test/r1.png']);
+    const first = split.get('https://assets.example.test/r0.png')!;
+    const second = split.get('https://assets.example.test/r1.png')!;
+    expect(first.type).toBe('image');
+    expect(first.abs.x).toBeGreaterThanOrEqual(ORIGIN.x + EMPTY_NODE_SIZE.width);
+    expect(second.abs.x).toBe(first.abs.x);
+    expect(second.abs.y).toBeGreaterThan(first.abs.y);
+    expect(first.data).toMatchObject({ mediaWidth: 1024, mediaHeight: 1024, mimeType: 'image/png', createdBy: 'u2' });
+    expect(first.data).not.toHaveProperty('results');
+    expect(first.data).not.toHaveProperty('selectedResult');
+  });
+
+  it('lays four results out two by two, row by row, leaving a failed cell empty', () => {
+    const doc = original([
+      done('https://assets.example.test/r0.png'),
+      FAILED,
+      done('https://assets.example.test/r2.png'),
+      done('https://assets.example.test/r3.png'),
+    ]);
+
+    splitNodeResults(PID, SID, 'orig', 'u2');
+
+    const split = splitByContent(doc);
+    expect(split.size).toBe(3);
+    const c0 = split.get('https://assets.example.test/r0.png')!.abs;
+    const c2 = split.get('https://assets.example.test/r2.png')!.abs;
+    const c3 = split.get('https://assets.example.test/r3.png')!.abs;
+    expect(c0.x).toBeGreaterThanOrEqual(ORIGIN.x + EMPTY_NODE_SIZE.width);
+    // Cell 2 starts the second row under cell 0; cell 3 sits beside it, in
+    // the column cell 1 would have taken.
+    expect(c2.x).toBe(c0.x);
+    expect(c2.y).toBeGreaterThan(c0.y);
+    expect(c3.y).toBe(c2.y);
+    expect(c3.x).toBeGreaterThanOrEqual(c0.x + EMPTY_NODE_SIZE.width);
+  });
+});
+
+describe('splitNodeResults — group, edges and mark', () => {
+  it('puts the new nodes in one group named SPLIT-<name> and wires the original to each', () => {
+    const doc = original([done('https://assets.example.test/r0.png'), done('https://assets.example.test/r1.png')]);
+
+    splitNodeResults(PID, SID, 'orig', 'u2');
+
+    const groups = readNodes(doc).filter((node) => node.type === 'group');
+    expect(groups).toHaveLength(1);
+    const group = groups[0]!;
+    expect(group.data.name).toBe('SPLIT-IMG');
+    const split = [...splitByContent(doc).values()];
+    expect(split.map((node) => node.parentId)).toEqual([group.id, group.id]);
+    const edges = [...doc.getMap<Y.Map<unknown>>('edgesMap').values()].map((edge) => ({
+      source: edge.get('source'),
+      target: edge.get('target'),
+    }));
+    expect(edges).toHaveLength(2);
+    expect(edges.map((edge) => edge.source)).toEqual(['orig', 'orig']);
+    expect(edges.map((edge) => edge.target).sort()).toEqual(split.map((node) => node.id).sort());
+  });
+
+  it('marks the original as split and leaves its own content and results alone', () => {
+    const results = [done('https://assets.example.test/r0.png'), done('https://assets.example.test/r1.png')];
+    const doc = original(results);
+
+    splitNodeResults(PID, SID, 'orig', 'u2');
+
+    const data = originalData(doc);
+    expect(data.get('resultsSplit')).toBe(true);
+    expect(data.get('results')).toEqual(results);
+    expect(data.get('content')).toBe('https://assets.example.test/r0.png');
+    expect(data.get('selectedResult')).toBe(0);
+  });
+});
+
+describe('splitNodeResults — one undo step', () => {
+  it('takes back the nodes, the group, the edges and the mark with a single undo', () => {
+    const doc = original([
+      done('https://assets.example.test/r0.png'),
+      done('https://assets.example.test/r1.png'),
+      done('https://assets.example.test/r2.png'),
+      done('https://assets.example.test/r3.png'),
+    ]);
+    const name = docName.canvasSpace(PID, SID);
+    const undo = getCanvasUndoManager(doc, name);
+    undo.clear();
+
+    splitNodeResults(PID, SID, 'orig', 'u2');
+    expect(readNodes(doc)).toHaveLength(6);
+    expect(undo.undoStack).toHaveLength(1);
+
+    undo.undo();
+
+    expect(readNodes(doc).map((node) => node.id)).toEqual(['orig']);
+    expect(doc.getMap('edgesMap').size).toBe(0);
+    expect(originalData(doc).has('resultsSplit')).toBe(false);
+  });
+});

@@ -1,0 +1,189 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The thumbnail strip under a node that holds several results (inner#2037,
+ * design 2.3 and 4.2, approved demo).
+ *
+ * One 40px square per cell of the last run, the selected one framed; a failed
+ * cell shows a failure icon, tells its reason in a tooltip and cannot be
+ * picked; a split button follows when two or more cells are done, and after a
+ * split it is a disabled check. A run of one result has no strip, and the
+ * strip gives way to any panel open on its node.
+ */
+
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type * as React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NodeResultCell } from '@breatic/shared';
+
+vi.mock('@web/i18n/use-translation', () => ({
+  useTranslation: () => (key: string, params?: Record<string, unknown>) =>
+    params === undefined ? key : `${key} ${JSON.stringify(params)}`,
+}));
+
+import { TooltipProvider } from '@web/components/ui/tooltip';
+import { NodeResultStrip } from '@web/spaces/canvas/nodes/_shared/NodeResultStrip';
+import { captureClipboard, cloneForPaste } from '@web/spaces/canvas/node-clipboard';
+import { canvasSessions } from '@web/stores/canvas-session';
+
+const REASON = 'The model refused the prompt.';
+
+/**
+ * A done cell.
+ * @param content - Its address.
+ * @returns The cell.
+ */
+function done(content: string): NodeResultCell {
+  return { status: 'done', result: { content, coverUrl: null, width: 512, height: 512, duration: null, mimeType: 'image/png', size: 10 } };
+}
+
+const FOUR: NodeResultCell[] = [
+  done('https://assets.example.test/a.png'),
+  { status: 'failed', reason: REASON },
+  done('https://assets.example.test/c.png'),
+  done('https://assets.example.test/d.png'),
+];
+
+/**
+ * Render the strip for node `n1` outside a canvas (the session store of Space `''`).
+ * @param props - What differs from a four-cell run with the first selected.
+ * @returns The pick and split spies.
+ */
+function mount(
+  props: Partial<React.ComponentProps<typeof NodeResultStrip>> = {},
+): { onPick: ReturnType<typeof vi.fn>; onSplit: ReturnType<typeof vi.fn> } {
+  const onPick = vi.fn();
+  const onSplit = vi.fn();
+  render(
+    <TooltipProvider>
+      <NodeResultStrip nodeId='n1' results={FOUR} selectedResult={0} split={false} onPick={onPick} onSplit={onSplit} {...props} />
+    </TooltipProvider>,
+  );
+  return { onPick, onSplit };
+}
+
+beforeEach(() => {
+  canvasSessions.of('').getState().closeActivePanel();
+});
+
+afterEach(() => {
+  canvasSessions.of('').getState().closeActivePanel();
+});
+
+describe('NodeResultStrip — whether it is drawn', () => {
+  it('draws one cell per result of the run', () => {
+    mount();
+    expect(screen.getByTestId('node-result-strip')).toBeInTheDocument();
+    for (const index of [0, 1, 2, 3]) expect(screen.getByTestId(`node-result-${String(index)}`)).toBeInTheDocument();
+    expect(screen.queryByTestId('node-result-4')).toBeNull();
+  });
+
+  it('draws nothing for a run of one result, or with no results', () => {
+    mount({ results: [done('https://assets.example.test/a.png')] });
+    expect(screen.queryByTestId('node-result-strip')).toBeNull();
+    mount({ results: undefined });
+    expect(screen.queryByTestId('node-result-strip')).toBeNull();
+    // The case would pass on a component that never renders; the four-cell
+    // strip proves this one does.
+    mount();
+    expect(screen.getByTestId('node-result-strip')).toBeInTheDocument();
+  });
+
+  it('draws nothing on a copy left with one done cell', () => {
+    const captured = captureClipboard(
+      ['n1'],
+      [{ id: 'n1', type: 'image', position: { x: 0, y: 0 } }],
+      () => ({ name: 'IMG', locked: false, content: 'https://assets.example.test/c.png', results: [FOUR[1], FOUR[2]], selectedResult: 1 }),
+      [],
+      { projectId: 'p', spaceId: 's' },
+    );
+    const clone = cloneForPaste(captured, 'u2', { dx: 0, dy: 0 }).nodes[0]!.data as Record<string, unknown>;
+
+    mount({ results: clone.results as NodeResultCell[], selectedResult: clone.selectedResult as number });
+
+    expect(screen.queryByTestId('node-result-strip')).toBeNull();
+    expect(clone.results).toEqual([FOUR[2]]);
+  });
+
+  it('gives way to any panel open on its node, and comes back when the panel closes', () => {
+    mount();
+    expect(screen.getByTestId('node-result-strip')).toBeInTheDocument();
+
+    act(() => canvasSessions.of('').getState().openGeneratePanel('n1', 'image'));
+    expect(screen.queryByTestId('node-result-strip')).toBeNull();
+
+    act(() => canvasSessions.of('').getState().openHistoryPanel('n1'));
+    expect(screen.queryByTestId('node-result-strip')).toBeNull();
+
+    act(() => canvasSessions.of('').getState().closeActivePanel());
+    expect(screen.getByTestId('node-result-strip')).toBeInTheDocument();
+  });
+
+  it('stays while a panel is open on another node', () => {
+    mount();
+    act(() => canvasSessions.of('').getState().openGeneratePanel('other', 'image'));
+    expect(screen.getByTestId('node-result-strip')).toBeInTheDocument();
+  });
+});
+
+describe('NodeResultStrip — the cells', () => {
+  it('frames the selected cell only', () => {
+    mount({ selectedResult: 2 });
+    expect(screen.getByTestId('node-result-2')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('node-result-0')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('node-result-3')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('picks a done cell when it is clicked', () => {
+    const { onPick } = mount();
+    fireEvent.click(screen.getByTestId('node-result-3'));
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(3);
+  });
+
+  it('marks a failed cell, ignores a click on it and tells its reason on hover', async () => {
+    const { onPick } = mount();
+    const failed = screen.getByTestId('node-result-1');
+    expect(failed).toHaveAttribute('data-failed', 'true');
+
+    fireEvent.click(failed);
+    expect(onPick).not.toHaveBeenCalled();
+
+    await userEvent.hover(failed);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(REASON);
+  });
+});
+
+describe('NodeResultStrip — the split button', () => {
+  it('follows the cells when two or more are done, and splits on click', () => {
+    const { onSplit } = mount();
+    const button = screen.getByTestId('node-result-split');
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(onSplit).toHaveBeenCalledOnce();
+  });
+
+  it('says how many nodes it makes', async () => {
+    mount();
+    await userEvent.hover(screen.getByTestId('node-result-split'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/canvas\.resultStrip\.split.*"count":3/);
+  });
+
+  it('is not there when fewer than two cells are done', () => {
+    mount({
+      results: [done('https://assets.example.test/a.png'), { status: 'failed', reason: REASON }],
+    });
+    expect(screen.getByTestId('node-result-strip')).toBeInTheDocument();
+    expect(screen.queryByTestId('node-result-split')).toBeNull();
+  });
+
+  it('is a disabled check once the results are split', () => {
+    const { onSplit } = mount({ split: true });
+    const button = screen.getByTestId('node-result-split');
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('data-split', 'done');
+    fireEvent.click(button);
+    expect(onSplit).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,882 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * A canvas generation asked for N results at once (inner#2037 design 2.1, 4.1; acceptance A8).
+ *
+ * One task row and one job; the N results are N result steps in `task_upstream_steps` (position = cell index), each
+ * carrying the `generationResult` type marker, its own provider ticket, its own vendor-returned fact, its output
+ * grants, its outcome and its failure reason. Each cell sends one model request; every pickup advances every cell, and
+ * while a cell has no outcome the job sleeps. Whatever a cell throws stays with that cell. Once every cell has an
+ * outcome the task joins: at least one success completes it, billed once with the sum of the successful cells' costs,
+ * `task.result.cells` written in the same commit, one history row per successful cell and one node settle carrying
+ * every cell; no success is the existing failure path with no charge. The billed re-entry and the crash net rebuild the
+ * same delivery from `task.result.cells`.
+ *
+ * The run itself stays behind `runModelTask` (answering what provider would, per cell) and the storage behind
+ * `storeOutputsAtIngest` (answering what the ingest Worker's instances would). The task row and the step table are
+ * stateful doubles: any write the dispatcher makes through a writer these doubles do not name is merged into the row's
+ * result or the named step's output, so these cases pin what is stored, not the name of the function that stores it.
+ */
+
+import { vi, describe, it, expect, beforeEach } from "vitest";
+import fc from "fast-check";
+import type * as coreModule from "@breatic/core";
+import type * as domainModule from "@breatic/domain";
+
+const { NOW, DEADLINE, LEAD, OURS, TASK, RESERVED } = vi.hoisted(() => ({
+  NOW: 1_700_000_000_000,
+  DEADLINE: 1_700_000_000_000 + 7_200_000,
+  LEAD: 60_000,
+  OURS: "https://cdn.ours.test/",
+  TASK: "task-1",
+  /** Fields of a module double that are handed out as is, never as a generic writer. */
+  RESERVED: (prop: string | symbol): boolean => typeof prop !== "string" || prop === "then" || prop.startsWith("__"),
+}));
+
+const h = vi.hoisted(() => {
+  type Row = Record<string, unknown> & { result: Record<string, unknown> | null };
+  type Step = {
+    id: string;
+    taskId: string;
+    position: number;
+    kind: string;
+    endpoint: string;
+    itemIndex: number | null;
+    status: string;
+    predictionId: string | null;
+    output: Record<string, unknown>;
+    inlineCostUsd: number;
+  };
+  const STATUSES = new Set(["pending", "submitted", "done", "failed"]);
+  const world = {
+    row: {} as Row,
+    steps: [] as Step[],
+    /** Every write worth ordering, in the order it happened. */
+    log: [] as string[],
+    /** Charge requests the completion recorded, and which of them were settled. */
+    requests: [] as { id: string; amount: number; settled: boolean }[],
+    stepSeq: 0,
+  };
+  const isPlain = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof Date);
+  /** Merge an unnamed write's fields into the row's result. */
+  const rowWrite = (args: unknown[]): boolean => {
+    for (const arg of args) {
+      if (!isPlain(arg)) continue;
+      world.row.result = { ...(world.row.result ?? {}), ...arg };
+      for (const key of Object.keys(arg)) world.log.push(`row:${key}`);
+      return true;
+    }
+    return true;
+  };
+  /** Find the step a call names: by its id, or by its task and position. */
+  const stepNamed = (args: unknown[]): Step | undefined => {
+    const strings = args.filter((a): a is string => typeof a === "string");
+    const byId = world.steps.find((s) => strings.includes(s.id));
+    if (byId !== undefined) return byId;
+    const position = args.find((a): a is number => typeof a === "number");
+    if (position === undefined) return undefined;
+    return world.steps.find((s) => strings.includes(s.taskId) && s.position === position);
+  };
+  /** Apply a patch to a step: column fields to the columns, everything else into its output. */
+  const patchStep = (step: Step, patch: Record<string, unknown>): void => {
+    const { output, status, predictionId, ...rest } = patch;
+    if (isPlain(output)) step.output = { ...step.output, ...output };
+    if (typeof status === "string" && STATUSES.has(status)) step.status = status;
+    else if (status !== undefined) step.output = { ...step.output, status };
+    if (typeof predictionId === "string") step.predictionId = predictionId;
+    if (Object.keys(rest).length > 0) step.output = { ...step.output, ...rest };
+  };
+  /** A step write or read through a function the double does not name. */
+  const stepCall = (name: string, args: unknown[]): unknown => {
+    const patch = args.find(isPlain);
+    const statusArg = args.find((a): a is string => typeof a === "string" && STATUSES.has(a));
+    let step = stepNamed(args);
+    if (step === undefined && patch === undefined && statusArg === undefined) {
+      // A read of a task's steps.
+      return structuredClone(world.steps.filter((s) => args.includes(s.taskId)).sort((a, b) => a.position - b.position));
+    }
+    if (step === undefined) {
+      const position = args.find((a): a is number => typeof a === "number");
+      const taskId = args.find((a): a is string => a === TASK);
+      if (position === undefined || taskId === undefined) return true;
+      step = { id: `step-${++world.stepSeq}`, taskId, position, kind: "generate", endpoint: "", itemIndex: null, status: "pending", predictionId: null, output: {}, inlineCostUsd: 0 };
+      world.steps.push(step);
+    }
+    if (patch === undefined && statusArg === undefined) return structuredClone(step);
+    if (patch !== undefined) patchStep(step, patch);
+    if (statusArg !== undefined) step.status = statusArg;
+    world.log.push(`step:${step.position}:${name}`);
+    return true;
+  };
+  return {
+    world,
+    rowWrite,
+    stepCall,
+    runModelTask: vi.fn(),
+    storeOutputsAtIngest: vi.fn(),
+    moveToDelayed: vi.fn(async () => undefined),
+    settleTaskForNode: vi.fn(async () => ({ landed: true })),
+    recordGenerationSuccess: vi.fn(async (entry: { resultIndex?: number }) => ({ id: `history-${entry.resultIndex ?? 0}` })),
+    recordGenerationFailure: vi.fn(async () => undefined),
+    upsertGenerationSucceeded: vi.fn(async () => ({ id: "activity-1" })),
+    insertGenerationFailedIfAbsent: vi.fn(async () => null),
+    releaseHold: vi.fn(async () => undefined),
+    failTask: vi.fn(async () => ({ publishFailures: [] })),
+    costLookup: vi.fn(),
+    updateGenerationCredits: vi.fn(async () => undefined),
+    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn(), trace: vi.fn() },
+  };
+});
+
+vi.mock("@worker/handlers/model-task.js", () => ({ runModelTask: h.runModelTask, abandonedCosts: async () => [] }));
+vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: async () => DEADLINE }));
+vi.mock("@worker/handlers/aigc/store-outputs.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  storeOutputsAtIngest: h.storeOutputsAtIngest,
+}));
+
+vi.mock("@breatic/core", async (importOriginal) => {
+  const real = await importOriginal<typeof coreModule>();
+  return {
+    ...real,
+    env: { CREDIT_MULTIPLIER: 1, ENV: "test" },
+    logger: h.logger,
+    runWithConsent: (_consent: unknown, fn: () => unknown) => fn(),
+    reportCollaboratorFirstAction: vi.fn(async () => undefined),
+    serverAnalyticsWanted: () => false,
+    trackServerEvent: vi.fn(),
+    claimFirstMilestone: vi.fn(async () => false),
+    projectsRepo: { ...real.projectsRepo, findOwnerStudioId: vi.fn(async () => "studio-1") },
+    getStreamRedis: () => ({}),
+    getWorkerConfig: () => ({ poll_interval: 3_000, lock_duration_ms: 30_000 }),
+    getNodeTaskConfig: () => ({ default_budget_ms: 7_200_000, final_check_lead_ms: LEAD, cost_wait_delay_ms: 1_000, cost_wait_attempts: 3 }),
+    getUnderstandConfig: () => ({}),
+    getAgentConfig: () => ({}),
+    projectActivitiesRepo: { upsertGenerationSucceeded: h.upsertGenerationSucceeded, insertGenerationFailedIfAbsent: h.insertGenerationFailedIfAbsent },
+    publishActivityNew: vi.fn(async () => undefined),
+    announceSpaceTasksVersion: vi.fn(async () => undefined),
+  };
+});
+
+vi.mock("@breatic/domain", async (importOriginal) => {
+  const real = await importOriginal<typeof domainModule>();
+  const row = (): Record<string, unknown> & { result: Record<string, unknown> | null } => h.world.row;
+  /** A module double whose unnamed functions are row writes. */
+  const rowModule = (known: Record<string, (...args: never[]) => Promise<unknown>>): unknown =>
+    new Proxy(known, {
+      get(target, prop, receiver) {
+        if (!RESERVED(prop) && !(prop in target)) return async (...args: unknown[]) => h.rowWrite(args);
+        return Reflect.get(target, prop, receiver);
+      },
+      has: (target, prop) => !RESERVED(prop) || prop in target,
+    });
+  const taskService = rowModule({
+    getByIdInternal: async () => structuredClone(row()),
+    markRunning: async () => row().startedAt,
+    recordProviderResult: async (_id: string, url: string) => {
+      h.world.log.push("recordProviderResult");
+      row().providerResultUrl = url;
+    },
+    markFailed: async (_id: string, error: string, options: { settles?: boolean } = {}) => {
+      if (row().billedAt !== null) return false;
+      h.world.log.push("markFailed");
+      Object.assign(row(), { status: "failed", errorMessage: error });
+      if (options.settles === true) row().result = { ...(row().result ?? {}), settledAt: new Date(NOW).toISOString() };
+      return true;
+    },
+    markCompletedAndBill: async (_id: string, result: Record<string, unknown>, credits: number, durationMs: number, charge: { amount: number } | null) => {
+      if (row().billedAt !== null) return false;
+      h.world.log.push("markCompletedAndBill");
+      Object.assign(row(), { status: "completed", result: structuredClone(result), billedAt: new Date(NOW), billedCredits: credits, durationMs });
+      if (charge !== null && charge.amount > 0) h.world.requests.push({ id: `req-${h.world.requests.length + 1}`, amount: charge.amount, settled: false });
+      return true;
+    },
+    markCompleted: async (_id: string, result: Record<string, unknown>, durationMs: number) => {
+      if (row().billedAt !== null || row().result?.costWait !== undefined) return false;
+      h.world.log.push("markCompleted");
+      Object.assign(row(), { status: "completed", result: structuredClone(result), durationMs });
+      return true;
+    },
+    markBilledAndCharge: async (_id: string, credits: number, charge: { amount: number }) => {
+      if (row().billedAt !== null) return false;
+      h.world.log.push("markBilledAndCharge");
+      Object.assign(row(), { billedAt: new Date(NOW), billedCredits: credits });
+      if (charge.amount > 0) h.world.requests.push({ id: `req-${h.world.requests.length + 1}`, amount: charge.amount, settled: false });
+      return true;
+    },
+  });
+  const taskRepo = rowModule({
+    getTaskById: async () => structuredClone(row()),
+    clearSending: async () => void h.world.log.push("clearSending"),
+    markSending: async () => void h.world.log.push("markSending"),
+    storeTicket: async () => (h.world.log.push("storeTicket"), true),
+    getProviderTicket: async () => ({ ticket: null, sendingAt: null }),
+    recordAttemptError: async (_id: string, error: string) => (row().errorMessage = error, true),
+    updateCostWait: async (_id: string, result: Record<string, unknown>) => {
+      if (row().billedAt !== null || row().result?.costWait === undefined) return false;
+      row().result = structuredClone(result);
+      return true;
+    },
+  });
+  const steps = (): typeof h.world.steps => h.world.steps;
+  const stepKnown: Record<string, (...args: never[]) => Promise<unknown>> = {
+    listSteps: async (taskId: string) => structuredClone(steps().filter((s) => s.taskId === taskId).sort((a, b) => a.position - b.position)),
+    ensureSteps: async (taskId: string, plan: Array<Record<string, unknown>>) => {
+      plan.forEach((planned, position) => {
+        if (steps().some((s) => s.taskId === taskId && s.position === position)) return;
+        const { output, ...columns } = planned;
+        steps().push({
+          id: `step-${++h.world.stepSeq}`,
+          taskId,
+          position,
+          kind: String(columns.kind ?? "generate"),
+          endpoint: String(columns.endpoint ?? ""),
+          itemIndex: (columns.itemIndex as number | null | undefined) ?? null,
+          status: "pending",
+          predictionId: null,
+          output: typeof output === "object" && output !== null ? structuredClone(output as Record<string, unknown>) : {},
+          inlineCostUsd: 0,
+        });
+      });
+      return structuredClone(steps().filter((s) => s.taskId === taskId).sort((a, b) => a.position - b.position));
+    },
+    markDone: async (stepId: string, output: Record<string, unknown>) => {
+      const step = steps().find((s) => s.id === stepId)!;
+      Object.assign(step, { status: "done", output: { ...step.output, ...output } });
+      h.world.log.push(`step:${step.position}:markDone`);
+    },
+    markFailed: async (stepId: string, reason: string) => {
+      const step = steps().find((s) => s.id === stepId)!;
+      Object.assign(step, { status: "failed", output: { ...step.output, error: reason } });
+      h.world.log.push(`step:${step.position}:markFailed`);
+    },
+    recordInline: async (stepId: string, output: Record<string, unknown>) => {
+      const step = steps().find((s) => s.id === stepId)!;
+      step.output = { ...step.output, ...output };
+      h.world.log.push(`step:${step.position}:recordInline`);
+    },
+    failOpenSteps: async (taskId: string, reason: string) => {
+      for (const step of steps()) {
+        if (step.taskId === taskId && (step.status === "pending" || step.status === "submitted")) Object.assign(step, { status: "failed", output: { ...step.output, error: reason } });
+      }
+      h.world.log.push("failOpenSteps");
+    },
+  };
+  const upstreamStepRepo = new Proxy(stepKnown, {
+    get(target, prop, receiver) {
+      if (!RESERVED(prop) && !(prop in target)) return async (...args: unknown[]) => h.stepCall(prop as string, args);
+      return Reflect.get(target, prop, receiver);
+    },
+    has: (target, prop) => !RESERVED(prop) || prop in target,
+  });
+  return {
+    ...real,
+    taskService,
+    taskRepo,
+    upstreamStepRepo,
+    creditLotService: {
+      ...real.creditLotService,
+      pendingChargeRequestId: async () => h.world.requests.find((r) => !r.settled)?.id ?? null,
+      settleCharge: async (id: string) => {
+        const request = h.world.requests.find((r) => r.id === id)!;
+        const billed = !request.settled;
+        request.settled = true;
+        h.world.log.push(`settleCharge:${id}`);
+        return { billed, charged: String(request.amount), shortfall: "0.000000", studioId: "studio-1", lotIds: [] };
+      },
+    },
+    creditHoldService: { ...real.creditHoldService, releaseHold: h.releaseHold, extendHold: vi.fn(async () => undefined) },
+    runningSlotService: { ...real.runningSlotService, failTask: h.failTask },
+    nodeHistoryService: {
+      ...real.nodeHistoryService,
+      recordGenerationSuccess: h.recordGenerationSuccess,
+      recordGenerationFailure: h.recordGenerationFailure,
+      updateGenerationCredits: h.updateGenerationCredits,
+    },
+    settleTaskForNode: h.settleTaskForNode,
+    assetService: { ...real.assetService, resolveOwnerStudioId: vi.fn(async () => "studio-1") },
+    createUsageRecorder: vi.fn(() => ({ recordModelCall: vi.fn(), recordLookedUpCall: vi.fn(), awaitingLookup: () => [], settle: async () => 0 })),
+    keysById: async (id: string | null) => (id === null ? null : { keys: { owner: "account", keyOf: () => "acct-key" } }),
+    keyOwnerOf: async (id: string | null) => (id === null ? undefined : "payer-account"),
+    // A cost still pending is looked up through provider.
+    provider: () => ({ cost: { lookup: h.costLookup } }),
+    // A dollar is a credit here.
+    creditsForUsd: (usd: number) => usd,
+    // No model declares an output type, so each output keeps its task type's.
+    modelCatalog: { ...real.modelCatalog, getModelCatalog: () => ({ image: [], video: [], audio: [], tts: [], three_d: [] }) },
+  };
+});
+
+import { DelayedError, type Job } from "bullmq";
+import { DeadlinePassed } from "@breatic/shared";
+import { UpstreamTaskFailed, type Cost } from "@breatic/provider";
+import { toChargeCredits } from "@breatic/domain";
+
+import { runTask } from "@worker/handlers/dispatch.js";
+import { cleanupFailedJobNodes } from "@worker/handlers/failed-job-cleanup.js";
+import { MediaRunFailed } from "@worker/handlers/media-run.js";
+import { StillRunning } from "@worker/handlers/still-running.js";
+import type { OutputsToStore } from "@worker/handlers/aigc/store-outputs.js";
+import type { PersistedOutput } from "@worker/handlers/persisted-output.js";
+
+/** The vendor link cell `i` answers with. */
+const vendorUrl = (i: number): string => `https://vendor.example/cell-${i}.png`;
+/** The storage key cell `i`'s output lands under. */
+const keyOf = (url: string): string => `image/${url.slice(url.lastIndexOf("/") + 1)}`;
+/** What cell `i`'s output is stored as. */
+const storedOutput = (i: number): PersistedOutput => ({
+  url: `${OURS}${keyOf(vendorUrl(i))}`,
+  asset_id: `asset-${i}`,
+  width: 64,
+  height: 64,
+  duration_seconds: null,
+  mime_type: "image/png",
+  size_bytes: 2_048,
+});
+/** What a node is handed for cell `i`. */
+const nodeResult = (i: number): Record<string, unknown> => ({
+  content: `${OURS}${keyOf(vendorUrl(i))}`,
+  coverUrl: null,
+  width: 64,
+  height: 64,
+  duration: null,
+  mimeType: "image/png",
+  size: 2_048,
+});
+
+/** What the vendor answers cell `i` when it is done, costing `usd`. */
+const done = (i: number, usd: number): Record<string, unknown> => ({
+  outputs: [{ kind: "url", url: vendorUrl(i) }],
+  costs: [{ state: "known", usd, source: "billing" }] satisfies Cost[],
+  servedBy: "fal",
+  passedOverCosts: [],
+});
+/** The reason a vendor failure of a cell is stored with. */
+const VENDOR_REASON = "fal task failed: nsfw";
+/** A vendor failure of a cell, which cost `usd` upstream. */
+const vendorFailure = (usd = 0): MediaRunFailed =>
+  new MediaRunFailed(new UpstreamTaskFailed("fal", "nsfw"), [{ state: "known", usd, source: "billing" }], "Nano Banana 2");
+/** A passing failure of the payer's own key (a 429), which today goes to another attempt. */
+const passingKeyFailure = (): Error =>
+  new Error("the call failed", { cause: Object.assign(new Error("account_key_failed"), { kind: "account_key_failed", reason: "rate_limited", upstream: "fal", lasting: false }) });
+
+/** How each cell answers its n-th send (0-based), by cell index. */
+type Script = Record<number, (n: number) => unknown>;
+
+/**
+ * Answer each cell's model request from a script; a request naming no cell is cell 0's.
+ * @param script - What each cell answers.
+ */
+function answerCells(script: Script): void {
+  const sent = new Map<number, number>();
+  h.runModelTask.mockImplementation(async (task: { cell?: number }) => {
+    const cell = task.cell ?? 0;
+    const n = sent.get(cell) ?? 0;
+    sent.set(cell, n + 1);
+    const answer = script[cell];
+    if (answer === undefined) throw new Error(`no answer scripted for cell ${cell}`);
+    const value = answer(n);
+    if (value instanceof Error) throw value;
+    return value;
+  });
+}
+
+/** The cell index of each model request sent so far, in order. */
+const cellsSent = (): number[] => h.runModelTask.mock.calls.map(([task]) => (task as { cell?: number }).cell ?? -1);
+
+/** How storage answers: every output stored at once, or every output still on its way. */
+const storage = { mode: "stored" as "stored" | "waiting" };
+
+/**
+ * A `tasks` job as the queue hands it over: a canvas image generation asking for `outputCount` results.
+ * @param outputCount - How many results it asks for.
+ * @param data - What else differs.
+ * @returns The job.
+ */
+function jobOf(outputCount: number, data: Record<string, unknown> = {}): Job {
+  return {
+    id: "job-1",
+    attemptsMade: 0,
+    stalledCounter: 0,
+    opts: { attempts: 3 },
+    moveToDelayed: h.moveToDelayed,
+    updateData: vi.fn(async () => undefined),
+    extendLock: async () => 1,
+    data: {
+      taskId: TASK,
+      taskType: "image",
+      userId: "user-1",
+      projectId: "proj-1",
+      spaceId: "space-1",
+      params: { prompt: "a cat", output_count: outputCount },
+      model: "nano-banana-2",
+      targetNodeIds: ["node-1"],
+      mode: "append",
+      ...data,
+    },
+  } as unknown as Job;
+}
+
+/** How one pickup ended: back to sleep until a moment, or returned. */
+type Pickup = { slept: number } | { returned: Record<string, unknown> };
+
+/**
+ * Run one pickup the way BullMQ does.
+ * @param job - The job.
+ * @returns How it ended.
+ */
+async function pickup(job: Job): Promise<Pickup> {
+  h.moveToDelayed.mockClear();
+  try {
+    return { returned: await runTask(job, "lock") };
+  } catch (err) {
+    if (!(err instanceof DelayedError)) throw err;
+    return { slept: (h.moveToDelayed.mock.calls.at(-1) as unknown[] | undefined)?.[0] as number };
+  }
+}
+
+/** The charge the completion recorded: its credits and the request amount, or null when none was. */
+const billed = (): { credits: unknown; amounts: number[] } | null =>
+  h.world.log.includes("markCompletedAndBill") ? { credits: h.world.row.billedCredits, amounts: h.world.requests.map((r) => r.amount) } : null;
+
+/** Each history success row's result index and content, in the order written. */
+const historyRows = (): Array<[unknown, unknown]> =>
+  h.recordGenerationSuccess.mock.calls.map(([entry]) => {
+    const e = entry as { resultIndex?: unknown; content?: unknown };
+    return [e.resultIndex, e.content];
+  });
+
+/** The task's result steps, by position. */
+const resultSteps = (): typeof h.world.steps =>
+  h.world.steps.filter((s) => s.taskId === TASK && s.output.type === "generationResult").sort((a, b) => a.position - b.position);
+
+/** Reset every double to a fresh running task. */
+function freshWorld(): void {
+  h.world.row = {
+    id: TASK,
+    userId: "user-1",
+    status: "running",
+    startedAt: new Date(NOW - 1_000),
+    createdAt: new Date(NOW - 2_000),
+    billedAt: null,
+    billedCredits: null,
+    providerResultUrl: null,
+    providerTaskId: null,
+    keyId: null,
+    llmKeyId: null,
+    errorMessage: null,
+    durationMs: null,
+    params: { prompt: "a cat" },
+    result: null,
+  };
+  h.world.steps.length = 0;
+  h.world.log.length = 0;
+  h.world.requests.length = 0;
+  h.world.stepSeq = 0;
+  storage.mode = "stored";
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(Date, "now").mockReturnValue(NOW);
+  freshWorld();
+  h.storeOutputsAtIngest.mockImplementation(async (store: OutputsToStore) => {
+    let grants = store.grants;
+    if (grants === undefined) {
+      grants = store.outputs.map((output) => ({ storageKey: keyOf("url" in output ? output.url : "inline.png"), contentType: "image/png" }));
+      await store.recordGrants([...grants]);
+    }
+    if (storage.mode === "waiting") return { state: "waiting", resumeAt: DEADLINE - LEAD };
+    return {
+      state: "stored",
+      outputs: grants.map((grant) => {
+        const i = Number(/cell-(\d+)/.exec(grant!.storageKey)![1]);
+        return storedOutput(i);
+      }),
+    };
+  });
+});
+
+// A control that passes today: one result keeps the chain as it is, which also shows the doubles above carry a run
+// from the vendor's answer to its charge and delivery.
+describe("one result", () => {
+  it.each([["asking for 1", 1], ["asking for none", undefined]])("opens no result step and keeps the fact and the provider result on the task row, %s", async (_label, outputCount) => {
+    answerCells({ 0: () => done(0, 1) });
+    const job = jobOf(1);
+    if (outputCount === undefined) delete (job.data as { params: Record<string, unknown> }).params.output_count;
+
+    await pickup(job);
+
+    expect(h.runModelTask).toHaveBeenCalledOnce();
+    expect((h.runModelTask.mock.calls[0]![0] as { cell?: number }).cell).toBeUndefined();
+    expect(resultSteps()).toEqual([]);
+    expect(h.world.log).toContain("row:runDone");
+    expect(h.world.log).toContain("recordProviderResult");
+    expect(billed()).toEqual({ credits: 1, amounts: [1] });
+    expect(historyRows().map(([, content]) => content)).toEqual([nodeResult(0).content]);
+    expect(h.settleTaskForNode).toHaveBeenCalledWith(expect.anything(), expect.any(String), expect.objectContaining({ outcome: "done", result: nodeResult(0) }));
+    expect((h.settleTaskForNode.mock.calls[0] as unknown[])[2]).not.toHaveProperty("results");
+  });
+});
+
+describe("N results, every cell succeeding", () => {
+  it("sends one request per cell, bills once with the sum, writes four history rows and one settle carrying four cells", async () => {
+    answerCells({ 0: () => done(0, 1), 1: () => done(1, 2), 2: () => done(2, 3), 3: () => done(3, 4) });
+
+    const result = await pickup(jobOf(4));
+
+    expect("returned" in result && result.returned).not.toMatchObject({ failed: true });
+    // One request per cell, each asking for one output.
+    expect(cellsSent().sort()).toEqual([0, 1, 2, 3]);
+    for (const [task] of h.runModelTask.mock.calls) expect(task).toMatchObject({ outputCount: 1, taskId: TASK });
+    // Billed once, with the sum of the four cells' costs.
+    expect(h.world.log.filter((entry) => entry === "markCompletedAndBill")).toHaveLength(1);
+    expect(billed()).toEqual({ credits: toChargeCredits(1 + 2 + 3 + 4), amounts: [toChargeCredits(10)] });
+    // The cells are written in the same commit as the completion.
+    expect(h.world.row.result?.cells).toEqual([
+      { index: 0, status: "done", output: storedOutput(0), credits: 1 },
+      { index: 1, status: "done", output: storedOutput(1), credits: 2 },
+      { index: 2, status: "done", output: storedOutput(2), credits: 3 },
+      { index: 3, status: "done", output: storedOutput(3), credits: 4 },
+    ]);
+    expect(historyRows()).toEqual([0, 1, 2, 3].map((i) => [i, nodeResult(i).content]));
+    expect(h.settleTaskForNode).toHaveBeenCalledOnce();
+    expect(h.settleTaskForNode).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      expect.objectContaining({
+        taskId: TASK,
+        nodeId: "node-1",
+        outcome: "done",
+        result: nodeResult(0),
+        results: [0, 1, 2, 3].map((i) => ({ status: "done", result: nodeResult(i) })),
+      }),
+    );
+  });
+
+  it("keeps each cell's vendor-returned fact on its own result step and writes no provider result, send mark or fact on the task row", async () => {
+    answerCells({ 0: () => done(0, 1), 1: () => done(1, 1) });
+
+    await pickup(jobOf(2));
+
+    const steps = resultSteps();
+    expect(steps.map((s) => s.position)).toEqual([0, 1]);
+    for (const step of steps) expect(JSON.stringify(step.output)).toContain(vendorUrl(step.position));
+    expect(h.world.row.providerResultUrl).toBeNull();
+    expect(h.world.log).not.toContain("recordProviderResult");
+    expect(h.world.log).not.toContain("clearSending");
+    expect(h.world.log).not.toContain("row:runDone");
+    expect(h.world.row.result?.runDone).toBeUndefined();
+  });
+});
+
+describe("N results, some cells failing", () => {
+  it("delivers the cells that succeeded and charges only their costs when one cell's vendor failed and one ran out of time", async () => {
+    answerCells({
+      0: () => done(0, 1),
+      1: () => vendorFailure(5),
+      2: () => done(2, 3),
+      3: () => new StillRunning(NOW + 5_000),
+    });
+    const job = jobOf(4);
+
+    // Cell 3 is still running: the job sleeps, and nothing is billed or failed yet.
+    const first = await pickup(job);
+    expect("slept" in first).toBe(true);
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+    expect(h.world.log).not.toContain("markFailed");
+    expect(h.world.row.status).toBe("running");
+
+    // At the deadline cell 3 has still not finished: it fails as expired, and the task joins.
+    vi.spyOn(Date, "now").mockReturnValue(DEADLINE);
+    const second = await pickup(job);
+
+    expect("returned" in second && second.returned).not.toMatchObject({ failed: true });
+    // Cells 0, 1 and 2 had an outcome after the first pickup and are never sent again.
+    expect(cellsSent().filter((c) => c !== 3).sort()).toEqual([0, 1, 2]);
+    expect(h.world.log.filter((entry) => entry === "markCompletedAndBill")).toHaveLength(1);
+    expect(billed()).toEqual({ credits: toChargeCredits(1 + 3), amounts: [toChargeCredits(4)] });
+    expect(h.world.row.result?.cells).toEqual([
+      { index: 0, status: "done", output: storedOutput(0), credits: 1 },
+      { index: 1, status: "failed", reason: VENDOR_REASON },
+      { index: 2, status: "done", output: storedOutput(2), credits: 3 },
+      { index: 3, status: "failed", reason: new DeadlinePassed().message },
+    ]);
+    expect(historyRows()).toEqual([[0, nodeResult(0).content], [2, nodeResult(2).content]]);
+    expect(h.settleTaskForNode).toHaveBeenCalledOnce();
+    expect(h.settleTaskForNode).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      expect.objectContaining({
+        outcome: "done",
+        result: nodeResult(0),
+        results: [
+          { status: "done", result: nodeResult(0) },
+          { status: "failed", reason: VENDOR_REASON },
+          { status: "done", result: nodeResult(2) },
+          { status: "failed", reason: new DeadlinePassed().message },
+        ],
+      }),
+    );
+  });
+
+  it("fails the task through the existing failure path with no charge when every cell failed", async () => {
+    answerCells({ 0: () => vendorFailure(2), 1: () => vendorFailure(3) });
+
+    const result = await pickup(jobOf(2));
+
+    expect(cellsSent().sort()).toEqual([0, 1]);
+    expect("returned" in result && result.returned).toMatchObject({ failed: true });
+    expect(h.world.row.status).toBe("failed");
+    expect(typeof h.world.row.result?.settledAt).toBe("string");
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+    expect(h.world.requests).toEqual([]);
+    expect(h.recordGenerationSuccess).not.toHaveBeenCalled();
+    expect(h.settleTaskForNode).toHaveBeenCalledWith(expect.anything(), expect.any(String), expect.objectContaining({ nodeId: "node-1", outcome: "failed" }));
+    expect(h.releaseHold).toHaveBeenCalledWith(TASK);
+  });
+});
+
+describe("each cell's own error boundary", () => {
+  it("keeps a passing key failure of one cell on that cell: the job sleeps, the task is not failed, the returned cell is not resent", async () => {
+    answerCells({ 0: () => done(0, 1), 1: (n) => (n === 0 ? passingKeyFailure() : done(1, 2)) });
+    const job = jobOf(2, {});
+    h.world.row.keyId = "55555555-5555-4555-8555-555555555555";
+
+    // Not rethrown to the queue: the job goes back to sleep instead.
+    const first = await pickup(job);
+    expect("slept" in first).toBe(true);
+    expect(h.world.row.status).toBe("running");
+    expect(h.world.log).not.toContain("markFailed");
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+
+    const second = await pickup(job);
+
+    expect("returned" in second && second.returned).not.toMatchObject({ failed: true });
+    // Cell 0's vendor had returned: it was sent once. Cell 1 was tried again on the later pickup.
+    expect(cellsSent().filter((c) => c === 0)).toHaveLength(1);
+    expect(cellsSent().filter((c) => c === 1)).toHaveLength(2);
+    expect(billed()).toEqual({ credits: toChargeCredits(3), amounts: [toChargeCredits(3)] });
+  });
+
+  it("fails the one cell whose passing failure keeps coming back once its attempts run out, delivering the other", async () => {
+    answerCells({ 0: () => done(0, 1), 1: () => passingKeyFailure() });
+    const job = jobOf(2);
+
+    let outcome: Pickup = { slept: 0 };
+    for (let i = 0; i < 10 && "slept" in outcome; i++) outcome = await pickup(job);
+
+    expect("returned" in outcome && outcome.returned).not.toMatchObject({ failed: true });
+    // The cell gets the queue's own allowance of attempts, counted on its step.
+    expect(cellsSent().filter((c) => c === 1)).toHaveLength(3);
+    expect(cellsSent().filter((c) => c === 0)).toHaveLength(1);
+    expect(billed()).toEqual({ credits: toChargeCredits(1), amounts: [toChargeCredits(1)] });
+    const cells = h.world.row.result?.cells as Array<Record<string, unknown>>;
+    expect(cells[1]).toMatchObject({ index: 1, status: "failed" });
+    expect(String(cells[1]!.reason)).toContain("account_key_failed");
+  });
+
+  it("never calls the runner again for a cell whose vendor-returned fact is on its step, handing storage the grants it recorded", async () => {
+    answerCells({ 0: () => done(0, 1), 1: () => done(1, 2), 2: () => done(2, 3), 3: () => done(3, 4) });
+    storage.mode = "waiting";
+    const job = jobOf(4);
+
+    const first = await pickup(job);
+    expect(first).toEqual({ slept: DEADLINE - LEAD });
+    expect(h.runModelTask).toHaveBeenCalledTimes(4);
+    const firstGrants = h.storeOutputsAtIngest.mock.calls.map(([store]) => (store as OutputsToStore).outputs);
+
+    storage.mode = "stored";
+    h.storeOutputsAtIngest.mockClear();
+    const second = await pickup(job);
+
+    expect("returned" in second).toBe(true);
+    expect(h.runModelTask).toHaveBeenCalledTimes(4);
+    // Each cell's storage is resumed from what its step holds: its fact's outputs and the grants it recorded.
+    const resumed = h.storeOutputsAtIngest.mock.calls.map(([store]) => store as OutputsToStore);
+    expect(resumed).toHaveLength(4);
+    expect(resumed.map((store) => store.outputs)).toEqual(expect.arrayContaining(firstGrants));
+    for (const store of resumed) {
+      const url = (store.outputs[0] as { url: string }).url;
+      expect(store.grants).toEqual([{ storageKey: keyOf(url), contentType: "image/png" }]);
+    }
+    expect(h.world.log.filter((entry) => entry === "markCompletedAndBill")).toHaveLength(1);
+    expect(billed()).toEqual({ credits: toChargeCredits(10), amounts: [toChargeCredits(10)] });
+  });
+});
+
+describe("rebuilding a billed N-result delivery", () => {
+  /** A task billed for cells 1 and 3 of four, as the completion stored it. */
+  const billedRow = (): void => {
+    Object.assign(h.world.row, {
+      status: "completed",
+      billedAt: new Date(NOW),
+      billedCredits: 4,
+      durationMs: 900,
+      result: {
+        model: "nano-banana-2",
+        outputs: [storedOutput(1), storedOutput(3)],
+        cells: [
+          { index: 0, status: "failed", reason: VENDOR_REASON },
+          { index: 1, status: "done", output: storedOutput(1), credits: 1 },
+          { index: 2, status: "failed", reason: new DeadlinePassed().message },
+          { index: 3, status: "done", output: storedOutput(3), credits: 3 },
+        ],
+      },
+    });
+  };
+  const expectedSettle = expect.objectContaining({
+    taskId: TASK,
+    nodeId: "node-1",
+    outcome: "done",
+    result: nodeResult(1),
+    results: [
+      { status: "failed", reason: VENDOR_REASON },
+      { status: "done", result: nodeResult(1) },
+      { status: "failed", reason: new DeadlinePassed().message },
+      { status: "done", result: nodeResult(3) },
+    ],
+  });
+
+  it("re-emits every cell and one history row per successful cell on a billed redelivery, charging nothing again", async () => {
+    billedRow();
+
+    await pickup(jobOf(4));
+
+    expect(h.runModelTask).not.toHaveBeenCalled();
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+    expect(historyRows()).toEqual([[1, nodeResult(1).content], [3, nodeResult(3).content]]);
+    expect(h.settleTaskForNode).toHaveBeenCalledOnce();
+    expect(h.settleTaskForNode).toHaveBeenCalledWith(expect.anything(), expect.any(String), expectedSettle);
+  });
+
+  it("rebuilds the same settle and history rows from the stored cells in the crash net's billed recovery", async () => {
+    billedRow();
+    const job = jobOf(4);
+
+    await cleanupFailedJobNodes({} as never, { data: job.data, name: "image", finishedOn: NOW }, "worker died");
+
+    expect(h.failTask).not.toHaveBeenCalled();
+    expect(historyRows()).toEqual([[1, nodeResult(1).content], [3, nodeResult(3).content]]);
+    expect(h.settleTaskForNode).toHaveBeenCalledOnce();
+    expect(h.settleTaskForNode).toHaveBeenCalledWith(expect.anything(), expect.any(String), expectedSettle);
+  });
+});
+
+describe("N results waiting on a cost the vendor has not billed yet", () => {
+  /** Cell 0's run: 1 credit known, the rest pending at fal. */
+  const PENDING_LOOKUP = { upstream: "fal", predictionId: "p-0" };
+  const pendingCell0 = (): Record<string, unknown> => ({
+    ...done(0, 1),
+    costs: [{ state: "known", usd: 1, source: "billing" }, { state: "pending", lookup: PENDING_LOOKUP }] satisfies Cost[],
+  });
+  const bothDelivered = expect.objectContaining({
+    outcome: "done",
+    result: nodeResult(0),
+    results: [{ status: "done", result: nodeResult(0) }, { status: "done", result: nodeResult(1) }],
+  });
+
+  it("delivers both cells and both history rows before billing, then bills once with both cells' costs when the lookup answers", async () => {
+    answerCells({ 0: () => pendingCell0(), 1: () => done(1, 2) });
+    h.costLookup.mockResolvedValue({ state: "known", usd: 0.5, source: "billing" });
+    const job = jobOf(2);
+
+    const first = await pickup(job);
+
+    expect(first).toEqual({ slept: NOW + 1_000 });
+    expect(h.world.log).toContain("markCompleted");
+    expect(h.world.log).not.toContain("markCompletedAndBill");
+    expect(h.world.log).not.toContain("markBilledAndCharge");
+    expect(historyRows()).toEqual([[0, nodeResult(0).content], [1, nodeResult(1).content]]);
+    expect(h.settleTaskForNode).toHaveBeenCalledOnce();
+    expect(h.settleTaskForNode).toHaveBeenCalledWith(expect.anything(), expect.any(String), bothDelivered);
+    expect(h.world.row.result?.cells).toEqual([
+      { index: 0, status: "done", output: storedOutput(0), credits: 1 },
+      { index: 1, status: "done", output: storedOutput(1), credits: 2 },
+    ]);
+
+    vi.spyOn(Date, "now").mockReturnValue(NOW + 1_000);
+    await pickup(job);
+
+    expect(h.costLookup).toHaveBeenCalledWith(PENDING_LOOKUP, expect.anything());
+    expect(h.world.log.filter((entry) => entry === "markBilledAndCharge")).toHaveLength(1);
+    const sum = toChargeCredits(1 + 0.5 + 2);
+    expect(h.world.row.billedCredits).toBe(sum);
+    expect(h.world.requests).toEqual([{ id: "req-1", amount: sum, settled: true }]);
+    expect(h.updateGenerationCredits).toHaveBeenCalledWith(TASK, sum);
+    // Delivered once, before billing.
+    expect(h.settleTaskForNode).toHaveBeenCalledOnce();
+    expect(h.runModelTask).toHaveBeenCalledTimes(2);
+  });
+
+  it("delivers both stored cells and bills once in the crash net for a task completed and waiting on its cost but never delivered", async () => {
+    Object.assign(h.world.row, {
+      status: "completed",
+      durationMs: 900,
+      result: {
+        model: "nano-banana-2",
+        outputs: [storedOutput(0), storedOutput(1)],
+        cells: [
+          { index: 0, status: "done", output: storedOutput(0), credits: 1 },
+          { index: 1, status: "done", output: storedOutput(1), credits: 2 },
+        ],
+        costWait: { credits: 3, attempts: 0, servedBy: "fal", windowEndsAt: NOW + 1_000 },
+        pendingCosts: [{ lookup: PENDING_LOOKUP, cost: { state: "known", usd: 0.5, source: "billing" } }],
+      },
+    });
+    const job = jobOf(2);
+
+    await cleanupFailedJobNodes({} as never, { data: job.data, name: "image", finishedOn: NOW }, "worker died");
+
+    expect(historyRows()).toEqual([[0, nodeResult(0).content], [1, nodeResult(1).content]]);
+    expect(h.settleTaskForNode).toHaveBeenCalledOnce();
+    expect(h.settleTaskForNode).toHaveBeenCalledWith(expect.anything(), expect.any(String), bothDelivered);
+    expect(h.world.log.filter((entry) => entry === "markBilledAndCharge")).toHaveLength(1);
+    expect(h.world.row.billedCredits).toBe(toChargeCredits(3.5));
+    expect(h.failTask).not.toHaveBeenCalled();
+  });
+});
+
+describe("what an N-result run is charged (credit critical path)", () => {
+  it("charges once, exactly the cent-rounded sum of the successful cells' costs, and nothing when no cell succeeded", async () => {
+    // Costs in 1/1024 credit steps: exact in binary, so the sum does not depend on the order it is added in.
+    const cellArb = fc.record({ ok: fc.boolean(), usd: fc.integer({ min: 0, max: 20_000 }).map((k) => k / 1024) });
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom(2, 4).chain((n) => fc.array(cellArb, { minLength: n, maxLength: n })),
+        async (cells) => {
+          vi.clearAllMocks();
+          freshWorld();
+          const script: Script = {};
+          cells.forEach((cell, i) => {
+            script[i] = () => (cell.ok ? done(i, cell.usd) : vendorFailure(cell.usd));
+          });
+          answerCells(script);
+          const job = jobOf(cells.length);
+
+          await pickup(job);
+          // A redelivery after the join changes nothing.
+          await pickup(job);
+
+          expect(cellsSent().sort()).toEqual(cells.map((_, i) => i));
+          const successes = cells.filter((cell) => cell.ok);
+          if (successes.length === 0) {
+            expect(h.world.log).not.toContain("markCompletedAndBill");
+            expect(h.world.requests).toEqual([]);
+            expect(h.world.row.status).toBe("failed");
+            return;
+          }
+          const sum = toChargeCredits(successes.reduce((total, cell) => total + cell.usd, 0));
+          expect(h.world.log.filter((entry) => entry === "markCompletedAndBill")).toHaveLength(1);
+          expect(h.world.row.billedCredits).toBe(sum);
+          expect(h.world.requests).toEqual(sum > 0 ? [{ id: "req-1", amount: sum, settled: true }] : []);
+          expect(h.world.log.filter((entry) => entry.startsWith("settleCharge:"))).toHaveLength(sum > 0 ? 1 : 0);
+          expect(historyRows().map(([index]) => index)).toEqual(cells.flatMap((cell, i) => (cell.ok ? [i] : [])));
+        },
+      ),
+      { numRuns: 60 },
+    );
+  });
+});
