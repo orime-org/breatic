@@ -598,6 +598,24 @@
       "backgroundPink": "분홍",
       "backgroundTeal": "청록"
     },
+    "toolbar": {
+      "arrange": "정렬",
+      "arrangeGrid": "격자로 배열",
+      "arrangeRow": "가로로 배열",
+      "arrangeColumn": "세로로 배열",
+      "download": "일괄 다운로드",
+      "insertDocument": "Document에 삽입"
+    },
+    "download": {
+      "nothing": "선택한 노드에 다운로드할 수 있는 내용이 없습니다.",
+      "partial": "파일 {count}개를 다운로드하지 못했습니다.",
+      "parts": "zip 파일 {count}개로 나누어 다운로드합니다. 브라우저가 물으면 여러 파일 다운로드를 허용해 주세요.",
+      "failed": "다운로드에 실패했습니다."
+    },
+    "insertDocument": {
+      "none": "이 Project에는 아직 Document가 없습니다",
+      "nothing": "선택한 노드에 삽입할 수 있는 내용이 없습니다."
+    },
     "handle": {
       "nodeText": "텍스트",
       "nodeImage": "이미지",

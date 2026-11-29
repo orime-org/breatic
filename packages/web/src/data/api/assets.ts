@@ -19,6 +19,8 @@ export interface UploadConfig extends UploadClientConfig {
    * from a server that predates it, so it is read as unknown until checked.
    */
   maxRequestBodyBytes?: unknown;
+  /** The most bytes one zip of a batch download holds (inner#2226); absent from an older server. */
+  archivePartBytes?: number;
 }
 
 /**

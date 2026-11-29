@@ -1179,6 +1179,9 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.upload.extractionFailed": { described: /leaves the node as it was, and a message on the node names the file it could not read/ },
   "canvas.upload.empty": { described: /An empty file makes no node, and a message names it/ },
   "canvas.upload.failed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  // inner#2226: a batch download that could not read some or all of its files.
+  "canvas.download.partial": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "canvas.download.failed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.upload.hashUnavailable": { excluded: REASONS.SAYS_TRY_AGAIN },
   "canvas.upload.rateLimited": { excluded: REASONS.SAYS_TRY_AGAIN },
   "canvas.upload.tooLarge": { described: /over the size limit, makes no node, and a message names it/ },

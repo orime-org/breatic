@@ -598,6 +598,24 @@
       "backgroundPink": "粉色",
       "backgroundTeal": "青色"
     },
+    "toolbar": {
+      "arrange": "整理",
+      "arrangeGrid": "網格排列",
+      "arrangeRow": "橫向排列",
+      "arrangeColumn": "縱向排列",
+      "download": "批次下載",
+      "insertDocument": "插入到 Document"
+    },
+    "download": {
+      "nothing": "選取的節點中沒有可以下載的內容。",
+      "partial": "{count} 個檔案沒能下載。",
+      "parts": "正在分成 {count} 個 zip 檔案下載。瀏覽器詢問時，請允許下載多個檔案。",
+      "failed": "下載失敗。"
+    },
+    "insertDocument": {
+      "none": "這個 Project 裡還沒有 Document",
+      "nothing": "選取的節點中沒有可以插入的內容。"
+    },
     "handle": {
       "nodeText": "文字",
       "nodeImage": "圖片",
