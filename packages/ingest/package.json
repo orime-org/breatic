@@ -28,13 +28,13 @@
     "@fontsource-variable/noto-sans-sc": "5.3.1",
     "@fontsource-variable/noto-sans-tc": "5.3.1",
     "@fontsource-variable/noto-serif-sc": "5.3.1",
+    "@cloudflare/vitest-plugin": "1.6.0",
+    "@cloudflare/workers-types": "^5.20261108.1",
     "fast-check": "catalog:",
-    "@cloudflare/vitest-pool-workers": "0.12.21",
-    "@cloudflare/workers-types": "^5.20260830.1",
     "fontkit": "2.0.4",
     "typescript": "catalog:",
     "vitest": "catalog:",
-    "wrangler": "^4.127.1",
+    "wrangler": "^4.158.0",
     "@types/node": "catalog:",
     "@types/turndown": "5.0.6"
   }

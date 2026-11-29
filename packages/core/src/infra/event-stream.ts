@@ -20,7 +20,7 @@
  */
 
 import type Redis from "ioredis";
-import type { DocumentUploadEvent, FocusImageUploadEvent, NodeEvent } from "@breatic/shared";
+import type { DocumentUploadEvent, NodeEvent } from "@breatic/shared";
 import type { TimelineUploadEvent } from "@breatic/shared/space-content";
 import { env } from "@core/config/env.js";
 
@@ -84,24 +84,6 @@ export async function publishToStream(
 export async function publishSpaceUploadEvent(
   redis: Redis,
   event: DocumentUploadEvent | TimelineUploadEvent,
-): Promise<void> {
-  await publishToStream(
-    redis,
-    taskEventsStreamKey(),
-    event as unknown as Record<string, unknown>,
-  );
-}
-
-/**
- * Publish a step of a focus crop's upload for collab to write into its node (#1580).
- * @param redis - Redis client for the stream DB.
- * @param event - The step.
- * @returns Nothing.
- * @throws {Error} When the stream rejects the entry.
- */
-export async function publishFocusImageUploadEvent(
-  redis: Redis,
-  event: FocusImageUploadEvent,
 ): Promise<void> {
   await publishToStream(
     redis,

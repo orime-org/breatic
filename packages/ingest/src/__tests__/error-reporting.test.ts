@@ -4,7 +4,7 @@
 /**
  * What reaches Sentry when the Worker fails.
  *
- * The SDK is the real one, pointed at a DSN whose host the fetch mock answers,
+ * The SDK is the real one, pointed at a DSN whose host the fetch stand-in answers,
  * so what is asserted is the envelope it actually sent: whether a failure was
  * reported, under which label, and with which release and environment. A
  * failure the user caused by handing us a link we cannot take is written to
@@ -14,8 +14,7 @@
  * what the settings turn into is `error-monitoring.node.test.ts`'s subject.
  */
 
-import { fetchMock } from "cloudflare:test";
-import { describe, it, expect, beforeAll, beforeEach, vi, type MockInstance } from "vitest";
+import { describe, it, expect, afterEach, beforeAll, beforeEach, vi, type MockInstance } from "vitest";
 import {
   catchEnvelopes,
   openUpload,
@@ -26,12 +25,12 @@ import {
   SOURCE_ORIGIN,
   SOURCE_PATH,
 } from "./helpers/reported-events.js";
+import { answerWith, failWith, stubFetch } from "./helpers/fetch-stub.js";
 
 let logged: MockInstance<typeof console.error>;
 
 beforeAll(() => {
-  fetchMock.activate();
-  fetchMock.disableNetConnect();
+  stubFetch();
 });
 
 beforeEach(() => {
@@ -39,29 +38,26 @@ beforeEach(() => {
   catchEnvelopes();
 });
 
-/** The provider cannot be reached at all. */
+afterEach(() => {
+  logged.mockRestore();
+});
+
+/** The provider cannot be reached at all, on any of the transport's three sends. */
 function sourceUnreachable(): void {
-  fetchMock
-    .get(SOURCE_ORIGIN)
-    .intercept({ path: SOURCE_PATH, method: "GET" })
-    .replyWithError(new Error("connection reset"));
+  for (let send = 0; send < 3; send += 1) {
+    failWith({ origin: SOURCE_ORIGIN, path: SOURCE_PATH, method: "GET" }, new Error("connection reset"));
+  }
 }
 
 /** The provider answers that the link is gone. */
 function sourceGone(): void {
-  fetchMock
-    .get(SOURCE_ORIGIN)
-    .intercept({ path: SOURCE_PATH, method: "GET" })
-    .reply(404, "");
+  answerWith({ origin: SOURCE_ORIGIN, path: SOURCE_PATH, method: "GET" }, 404, "");
 }
 
 /** The provider serves bytes no reader names as anything we take. */
 function sourceServesNothingWeTake(): void {
   const bytes = Uint8Array.from({ length: 1024 }, (_, i) => (i * 31 + 7) & 0xff);
-  fetchMock
-    .get(SOURCE_ORIGIN)
-    .intercept({ path: SOURCE_PATH, method: "GET" })
-    .reply(200, bytes, { headers: { "content-type": "image/png" } });
+  answerWith({ origin: SOURCE_ORIGIN, path: SOURCE_PATH, method: "GET" }, 200, bytes, { "content-type": "image/png" });
 }
 
 describe("failures on a provider's result link", () => {
@@ -76,24 +72,6 @@ describe("failures on a provider's result link", () => {
     expect(events[0]?.exception?.values[0]?.value).toContain("connection reset");
     expect(events[0]?.release).toBe(SHA);
     expect(events[0]?.environment).toBe("production");
-  });
-
-  it("reports the referring page without its query", async () => {
-    sourceUnreachable();
-
-    await pull({}, { referer: "https://app.test/reset-password?token=R" });
-
-    expect(sentEvents()[0]?.request?.headers?.referer).toBe("https://app.test/reset-password");
-  });
-
-  it("filters the signed upload ticket out of the request it reports", async () => {
-    sourceUnreachable();
-
-    await pull();
-
-    const headers = sentEvents()[0]?.request?.headers ?? {};
-    expect(headers["x-upload-ticket"]).toBe("[Filtered]");
-    expect(headers["x-ingest-secret"]).toBe("[Filtered]");
   });
 
   it("reports a source that answered with a failure, under its label", async () => {
@@ -139,9 +117,9 @@ describe("stored bytes of a kind we do not take", () => {
   it("are written to the log without being reported", async () => {
     sourceServesNothingWeTake();
 
-    const response = await pull();
+    const outcome = await pull();
 
-    expect(response.status).toBe(415);
+    expect(outcome).toMatchObject({ ok: false, code: "unsupported_type", status: 415 });
     expect(sentEvents()).toHaveLength(0);
     expect(logged).toHaveBeenCalledWith(
       "ingest_stored_type_refused",

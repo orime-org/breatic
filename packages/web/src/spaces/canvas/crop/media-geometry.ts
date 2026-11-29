@@ -4,7 +4,7 @@
 import * as React from 'react';
 
 import { offsetWithin, type BoxSize } from '@web/spaces/canvas/crop/crop-geometry';
-import { cropMediaOf, intrinsicSize, MEDIA_SELECTOR, originalSrc, type CropMedia, type CropSourceEl } from '@web/spaces/canvas/focus/crop-source';
+import { cropMediaOf, intrinsicSize, MEDIA_SELECTOR, originalSrc, type CropMedia, type CropSourceEl } from '@web/spaces/canvas/crop/crop-source';
 
 /** Where the shown media is in the node, and what it is. */
 export interface MediaGeometry {

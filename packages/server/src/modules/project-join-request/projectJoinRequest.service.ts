@@ -33,16 +33,14 @@
  * the project has a seat.
  */
 
+import { projectRepo, studioRepo, notificationRepo } from "@breatic/domain";
 import { accountActivityRepo } from "@breatic/core";
 import { db, projectMembersRepo, ConflictError, NotFoundError, getLimitsForStudio } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
 import { studioMembersRepo } from "@breatic/domain";
 import { t } from "@breatic/shared";
 import type { DecisionGrantRole, RequestFailedReason } from "@breatic/shared";
-import { notificationRepo } from "@breatic/domain";
 import * as notificationService from "@server/modules/notification/notification.service.js";
-import * as projectRepo from "@server/modules/project/project.repo.js";
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
 import * as requestsRepo from "@server/modules/project-join-request/projectJoinRequests.repo.js";
 import { recordProjectActivity } from "@server/modules/activity/projectActivity.service.js";

@@ -16,7 +16,8 @@
  *
  * A stand-in `wrangler` on `PATH` prints what it was given, so the script runs
  * for real against a minimal `wrangler.toml` in a throwaway directory that has
- * no `scripts/` of its own.
+ * no `scripts/` of its own. The directory also holds the two templates the
+ * script checks the local copies against.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -41,6 +42,10 @@ let dir = "";
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "ingest-dev-"));
   writeFileSync(join(dir, "wrangler.toml"), WITH_ASSETS);
+  // The template declares no binding, as the tracked one leaves `[assets]` commented out.
+  writeFileSync(join(dir, "wrangler.toml.template"), WITHOUT_ASSETS);
+  writeFileSync(join(dir, ".dev.vars.template"), "INGEST_SHARED_SECRET=\n");
+  writeFileSync(join(dir, ".dev.vars"), "INGEST_SHARED_SECRET=test-secret\n");
   mkdirSync(join(dir, "bin"));
   const wrangler = join(dir, "bin", "wrangler");
   writeFileSync(wrangler, '#!/bin/sh\necho "X_LOCAL_OBSERVABILITY=${X_LOCAL_OBSERVABILITY-unset}"\nexit 0\n');

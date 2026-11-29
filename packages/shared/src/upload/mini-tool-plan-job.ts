@@ -7,6 +7,7 @@ import { canonicalMiniToolValue } from "@shared/mini-tools/canonical-value.js";
 import { CONTAINER_FAILURES } from "@shared/mini-tools/types.js";
 import { EDIT_FILE_TIERS } from "@shared/mini-tools/video-encode-plan.js";
 import { ingestMeasurements } from "@shared/upload/ingest-client.js";
+import { completionWaiterSchema } from "@shared/upload/completion-waiter.js";
 import { MINI_TOOL_JOB_MAX_OUTPUTS } from "@shared/upload/mini-tool-job.js";
 import { x264PresetSchema } from "@shared/upload/video-presentation-policy.js";
 import { packedGeometrySchema } from "@shared/upload/video-presentation.js";
@@ -15,7 +16,7 @@ import { miniToolPlanRecipeInputs, type MiniToolPlanRecipe } from "@shared/uploa
 export { miniToolPlanRecipeInputs } from "@shared/upload/mini-tool-plan-types.js";
 
 export type {
-  MiniToolPlanRecipe, MiniToolPlanPixelRect, MiniToolPlanFrameCrop, MiniToolPlanFrameTarget, MiniToolPlanExact, MiniToolPlanTarget,
+  MiniToolPlanRecipe, MiniToolPlanPixelRect, MiniToolPlanFrameTarget, MiniToolPlanExact, MiniToolPlanTarget,
   MiniToolPlanAnalysisTarget, MiniToolPlanDetectorProfile, MiniToolPlanGrid, MiniToolPlanToolSource, MiniToolPlanFrames, MiniToolPlanChunkRef,
   MiniToolPlanColorInputs, MiniToolPlanEditEncode, MiniToolPlanEditStitch,
 } from "@shared/upload/mini-tool-plan-types.js";
@@ -26,8 +27,6 @@ const index = z.number().int().nonnegative();
 const count = z.number().int().positive();
 const profile = miniToolAnalysisInputSchema.options[0].shape.profile;
 const pixelRect = z.strictObject({ x: index, y: index, width: z.number().int().positive(), height: z.number().int().positive() });
-const frameCrop = z.strictObject({ sourceWidth: z.number().int().positive(), sourceHeight: z.number().int().positive(), rect: pixelRect })
-  .refine((crop) => crop.rect.x + crop.rect.width <= crop.sourceWidth && crop.rect.y + crop.rect.height <= crop.sourceHeight);
 const frames = z.strictObject({ start: index, end: index }).refine((value) => value.end > value.start);
 
 // The grid a recipe reads (§4.1, §7.17): rate, grid start in source seconds, slots and the real video slots V.
@@ -79,10 +78,9 @@ const frameTarget = z.strictObject({
   width: z.number().int().positive(), height: z.number().int().positive(), colorMatrix: z.string().min(1), toneMap: z.enum(["none", "sdr-bt709"]),
   pngBitDepth: z.union([z.literal(8), z.literal(16)]), alpha: z.enum(["none", "straight"]),
 });
-// §7.17 frame row: one grid frame of the tool source and its PNG target; a crop names the target's display geometry (§5.5).
-const gridFrame = z.strictObject({ kind: z.literal("frame"), ...stillRecipe, target: frameTarget, crop: frameCrop.optional() })
-  .refine((recipe) => recipe.frameIndex < recipe.grid.frameCount, "The frame lies on the grid")
-  .refine((recipe) => recipe.crop === undefined || (recipe.crop.sourceWidth === recipe.target.width && recipe.crop.sourceHeight === recipe.target.height));
+// §7.17 frame row: one grid frame of the tool source and its PNG target.
+const gridFrame = z.strictObject({ kind: z.literal("frame"), ...stillRecipe, target: frameTarget })
+  .refine((recipe) => recipe.frameIndex < recipe.grid.frameCount, "The frame lies on the grid");
 const analysisTarget = z.strictObject({ width: side, height: side, colorMatrix: z.string().min(1), toneMap: z.enum(["none", "sdr-bt709"]) });
 /** The explicit colour inputs the probe read (§4.3 colour/HDR row), which an edit chunk decodes with. */
 export const miniToolPlanColorInputsSchema = z.strictObject({
@@ -155,6 +153,9 @@ export const miniToolPlanJobRequestSchema = z.strictObject({
     recipe: miniToolPlanRecipeSchema,
   })).max(MINI_TOOL_JOB_MAX_OUTPUTS),
   count: gridCount.optional(),
+  // The job its completion message wakes, and how long ingest keeps that message.
+  waiter: completionWaiterSchema,
+  retentionMs: z.number().int().positive().optional(),
 }).superRefine((request, ctx) => {
   if ((request.count === undefined) === (request.outputs.length === 0)) ctx.addIssue({ code: "custom", message: "A job declares outputs, or is a grid count with none" });
   if (request.outputs.some((output) => output.recipe.kind === "grid_count")) ctx.addIssue({ code: "custom", message: "A grid count writes no output" });

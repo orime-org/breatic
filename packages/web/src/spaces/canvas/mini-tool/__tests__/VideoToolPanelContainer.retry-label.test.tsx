@@ -3,8 +3,8 @@
 
 /**
  * inner#1306 presentation states copy: the panel's Retry buttons retry a preparation or a read, not a preview, so the
- * retryable preparation box and the analysisFailed row both say Retry (`canvas.task.action.retry`, as FocusCropControls
- * does); Retry preview stays only on the node media area.
+ * retryable preparation box and the analysisFailed row both say Retry (`canvas.task.action.retry`); Retry preview stays
+ * only on the node media area.
  *
  * Fixture: a 5 s 960x540 source on a 25 fps grid of 125 frames.
  */

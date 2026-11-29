@@ -4,17 +4,15 @@
 /**
  * The platform-prepared playback file of an uploaded video, run for real (inner#1306 frames-split): every upload is
  * prepared by the ingest Worker's containers; until its presentation P publishes the node plays the original, or shows
- * "Preparing video…" when the browser cannot play the original, and once P publishes every surface plays P. Video focus
- * crop runs in the same containers against P. Extract frames and split themselves are covered by
+ * "Preparing video…" when the browser cannot play the original, and once P publishes every surface plays P. Extract
+ * frames and split themselves are covered by
  * `canvas-mini-tools-batch-6-real-run.spec.ts`; this file covers what is around them.
  *
  * Not covered here, because the real environment cannot produce it on demand:
  * - An old video's first open starting preparation. Every registration path admits preparation itself
- *   (`withPeaksQueued` in `packages/domain/src/asset/ingest-report.service.ts`), so a registered video with no preparation
+ *   (`withPresentationQueued` in `packages/domain/src/asset/ingest-report.service.ts`), so a registered video with no preparation
  *   record at ingest exists only from before the feature or after an admission that failed; the discovery read that would
  *   admit it (`readThenAdmit` in `packages/domain/src/asset/video-presentation.service.ts`) needs such a fixture.
- * - A video focus crop whose run fails: the failed task row reaches the browser only through collab writing the Space
- *   document from the worker's task events, and no request the browser makes carries it.
  *
  * The media are drawn by ffmpeg as the run starts, each carrying a mark of this run so its bytes are new to the studio.
  * Each case uploads its own source, because what it checks happens while that source is still being prepared.
@@ -30,7 +28,6 @@ import { test } from '../helpers/slot';
 
 import { dataOf } from '../helpers/api';
 import { pickFromPlus } from '../helpers/document-body';
-import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
 import { seedNode, wire } from '../helpers/mini-tool';
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
 import { createSpace, deleteSpace, DOCUMENT_EDITOR, visibleSpace } from '../helpers/space';
@@ -61,7 +58,6 @@ function prepareMedia(): string {
   playable('paused.mp4', '320x180', 90, 300);
   playable('playing.mp4', '320x180', 90, 310);
   playable('retry.mp4', '320x180', 60, 320);
-  playable('focus.mp4', '640x360', 30, 330);
   playable('refuse.mp4', '640x360', 3, 340);
   playable('frames.mp4', '640x360', 3, 350);
   playable('collab.mp4', '640x360', 6, 360);
@@ -88,9 +84,6 @@ test.beforeAll(() => {
 test.afterAll(() => {
   if (MEDIA !== '') rmSync(MEDIA, { recursive: true, force: true });
 });
-
-/** The tiny PNG the pool-full case fills a focus pool with, inline so nothing is fetched. */
-const DOT_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
 /** How long a waited-for preparation may take. */
 const PREPARED = 10 * 60_000;
@@ -164,45 +157,6 @@ async function credits(page: Page, projectId: string): Promise<Record<string, un
 async function openGenerate(page: Page, nodeId: string): Promise<void> {
   await visibleSpace(page).locator(`.react-flow__node[data-id="${nodeId}"]`).click({ button: 'right' });
   await page.getByTestId('node-menu-generate').click();
-}
-
-/**
- * Pick a source for the open Generate panel's focus crop.
- * @param c - The canvas.
- * @param file - The source.
- * @param page - The page; the canvas's own when absent.
- */
-async function pickForFocus(c: Canvas, file: string, page: Page = c.page): Promise<void> {
-  await nodeOf(c, file, page).click();
-  await expect(page.getByTestId('focus-crop-controls')).toBeVisible({ timeout: 15_000 });
-}
-
-/**
- * Draw a crop box across most of a picked node and wait until it can be confirmed.
- * @param c - The canvas.
- * @param file - The picked source.
- */
-async function drawCrop(c: Canvas, file: string): Promise<void> {
-  const layer = nodeOf(c, file).getByTestId('focus-crop-layer');
-  await expect(layer).toBeVisible();
-  const box = (await layer.boundingBox())!;
-  await c.page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2);
-  await c.page.mouse.down();
-  await c.page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.7, { steps: 8 });
-  await c.page.mouse.up();
-  await expect(c.page.getByTestId('focus-crop-confirm')).toBeEnabled();
-}
-
-/**
- * The focus images the document holds on a node, as one page sees them.
- * @param c - The canvas.
- * @param nodeId - The node.
- * @param page - The page; the canvas's own when absent.
- * @returns How many.
- */
-async function focusCount(c: Canvas, nodeId: string, page: Page = c.page): Promise<number> {
-  const node = (await documentNodes(c, page)).find((n) => n.id === nodeId);
-  return Array.isArray(node?.data.focusImages) ? node.data.focusImages.length : 0;
 }
 
 /**
@@ -471,73 +425,6 @@ test('the canvas hover preview shows the cover and Preparing video… and then p
   }
 });
 
-test('video focus crop: blocked while preparing, a waiting card at once, replaced on delivery, no credits spent @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
-  const c = await openCanvas(page, 'focus');
-  try {
-    await upload(c, 'focus.mp4');
-    const original = await contentOf(c, 'focus.mp4');
-    const host = randomUUID();
-    await seedNode(page, c, host, 'image', 800);
-    const before = await credits(page, c.projectId);
-    await openGenerate(page, host);
-    await page.getByTestId('generate-tool-focus').click();
-    await pickForFocus(c, 'focus.mp4');
-    // While the presentation is prepared there is no frame grid to crop from: Confirm cannot be pressed.
-    await stillPreparing(c, original);
-    await expect(page.getByTestId('focus-crop-source-waiting')).toHaveText('Preparing video…');
-    await expect(page.getByTestId('focus-crop-confirm')).toBeDisabled();
-    await expect(page.getByTestId('focus-crop-timeline')).toBeVisible({ timeout: PREPARED });
-    await drawCrop(c, 'focus.mp4');
-    const pending = page.locator('[data-testid^="generate-focus-pending-"]');
-    await page.getByTestId('focus-crop-confirm').click();
-    await expect(pending).toHaveCount(1, { timeout: 1_000 });
-    await expect(pending).toHaveCount(0, { timeout: 10 * 60_000 });
-    expect(await focusCount(c, host)).toBe(1);
-    await expect(page.locator('[data-testid^="generate-ref-focus-badge-"]')).toHaveCount(1);
-    await expect(toasts(page)).toHaveCount(0);
-    // A focus crop is platform funded: the Project's credits are where they were.
-    await page.waitForTimeout(10_000);
-    expect(await credits(page, c.projectId)).toEqual(before);
-  } finally {
-    await deleteSpace(page, c.spaceId);
-  }
-});
-
-test('video focus crop: an admission refusal removes the waiting card and says why @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
-  // Stands for the admission's own refusal of a focus crop whose source no longer matches what the press named, which
-  // cannot be reached on demand: `ValidationError(t("server.mini_tool.foreignSource"))` in
-  // packages/domain/src/mini-tool/execution-admission.service.ts, answered by core's error handler
-  // (packages/core/src/http/error-handler.ts) as 400 with `{ error: { code, message } }`. A rate-limit 429 would not do:
-  // run-once treats it as an unknown outcome and sends the press again.
-  await page.route((url) => url.pathname === '/api/v1/mini-tools', async (route) => {
-    const request = route.request();
-    if (request.method() !== 'POST' || (request.postDataJSON() as { tool?: string }).tool !== 'video.focus-crop') return route.fallback();
-    // Answered after a moment, as admission takes, so the waiting card is on screen first.
-    await new Promise((resolve) => { setTimeout(resolve, 2_000); });
-    await route.fulfill({ status: 400, json: { error: { code: 400, message: 'This file cannot be processed.' } } });
-  });
-  const c = await openCanvas(page, 'focus-refused');
-  try {
-    await upload(c, 'refuse.mp4');
-    await presented(c, 'refuse.mp4');
-    const host = randomUUID();
-    await seedNode(page, c, host, 'image', 800);
-    await openGenerate(page, host);
-    await page.getByTestId('generate-tool-focus').click();
-    await pickForFocus(c, 'refuse.mp4');
-    await expect(page.getByTestId('focus-crop-timeline')).toBeVisible({ timeout: PREPARED });
-    await drawCrop(c, 'refuse.mp4');
-    const pending = page.locator('[data-testid^="generate-focus-pending-"]');
-    await page.getByTestId('focus-crop-confirm').click();
-    await expect(pending).toHaveCount(1, { timeout: 1_000 });
-    await expect(toasts(page).filter({ hasText: 'This file cannot be processed.' })).toHaveCount(1, { timeout: 15_000 });
-    await expect(pending).toHaveCount(0);
-    expect(await focusCount(c, host)).toBe(0);
-  } finally {
-    await deleteSpace(page, c.spaceId);
-  }
-});
-
 test('extract frames: the panel says Free and a run spends no credits @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
   const c = await openCanvas(page, 'frames-free');
   try {
@@ -602,86 +489,3 @@ test('two sessions on one split draft see the same cut edits and the same result
   }
 });
 
-test('a focus crop result reaches the collaborator; the waiting card and the pool-full toast stay with the initiator @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
-  const c = await openCanvas(page, 'collab-focus');
-  let peer: Page | null = null;
-  try {
-    await upload(c, 'collab.mp4');
-    await presented(c, 'collab.mp4');
-    const host = randomUUID();
-    await seedNode(page, c, host, 'image', 800);
-    peer = await secondSession(c, 'collab.mp4');
-    await openGenerate(peer, host);
-    await expect(peer.getByTestId('generate-tool-focus')).toBeVisible();
-    await openGenerate(page, host);
-    await page.getByTestId('generate-tool-focus').click();
-    await pickForFocus(c, 'collab.mp4');
-    await expect(page.getByTestId('focus-crop-timeline')).toBeVisible({ timeout: PREPARED });
-    await drawCrop(c, 'collab.mp4');
-    const pending = (p: Page): Locator => p.locator('[data-testid^="generate-focus-pending-"]');
-    await page.getByTestId('focus-crop-confirm').click();
-    await expect(pending(page)).toHaveCount(1, { timeout: 1_000 });
-    await expect(pending(peer)).toHaveCount(0);
-    await expect(pending(page)).toHaveCount(0, { timeout: 10 * 60_000 });
-    await expect.poll(() => focusCount(c, host, peer!), { timeout: 30_000 }).toBe(1);
-    await expect(peer.locator('[data-testid^="generate-ref-focus-badge-"]')).toHaveCount(1);
-
-    // A crop that collab refuses because the pool filled while it ran: the toast is the initiator's alone. The
-    // collaborator fills the pool through the page's own append, which refuses at the 200-entry ceiling collab holds to;
-    // through the UI every client also holds to the smaller `canvas_reference_pool_cap`, so this race is reached when that
-    // knob is above 200.
-    await pickForFocus(c, 'collab.mp4');
-    await expect(page.getByTestId('focus-crop-timeline')).toBeVisible();
-    await drawCrop(c, 'collab.mp4');
-    await page.getByTestId('focus-crop-confirm').click();
-    await expect(pending(page)).toHaveCount(1, { timeout: 1_000 });
-    const at = await liveModuleUrl(peer, CANVAS_SPACE);
-    const filled = await peer.evaluate(async ([pid, sid, id, png, url]: [string, string, string, string, string]) => {
-      const canvas = (await import(/* @vite-ignore */ url)) as {
-        addNodeFocusImage: (p: string, s: string, n: string, image: { id: string; url: string; name: string; width: number; height: number }) => string;
-      };
-      let added = 0;
-      while (canvas.addNodeFocusImage(pid, sid, id, { id: crypto.randomUUID(), url: png, name: 'fill', width: 1, height: 1 }) === 'added') added += 1;
-      return added;
-    }, [c.projectId, c.spaceId, host, DOT_PNG, at] as [string, string, string, string, string]);
-    expect(filled).toBe(199);
-    const poolFull = 'Reference pool is full (200 max) — remove some references or focus crops first.';
-    await expect(toasts(page).filter({ hasText: poolFull })).toHaveCount(1, { timeout: 10 * 60_000 });
-    await expect(pending(page)).toHaveCount(0);
-    await peer.waitForTimeout(2_000);
-    await expect(toasts(peer).filter({ hasText: poolFull })).toHaveCount(0);
-    expect(await focusCount(c, host, peer)).toBe(200);
-  } finally {
-    await peer?.close();
-    await deleteSpace(page, c.spaceId);
-  }
-});
-
-test('video focus crop on a video just split, in one session @needs-ingest @needs-storage @needs-ffmpeg', async ({ page }) => {
-  // The user splits a video, closes the panel, then crops a frame of the same video into a Generate panel.
-  const c = await openCanvas(page, 'focus-after-split');
-  try {
-    await upload(c, 'parked.mp4');
-    await presented(c, 'parked.mp4');
-    const host = randomUUID();
-    await seedNode(page, c, host, 'image', 800);
-    await openTool(c, 'parked.mp4', 'video.split');
-    await seek(c, 'parked.mp4', 0.5);
-    await page.getByTestId('video-add-cut').click();
-    const cut = page.getByTestId('video-cut-0');
-    await cut.fill('2');
-    await cut.press('Tab');
-    await stored(c, await run(c, 2));
-    await page.keyboard.press('Escape');
-    await openGenerate(page, host);
-    await page.getByTestId('generate-tool-focus').click();
-    await pickForFocus(c, 'parked.mp4');
-    await expect(page.getByTestId('focus-crop-timeline')).toBeVisible({ timeout: PREPARED });
-    await drawCrop(c, 'parked.mp4');
-    await page.getByTestId('focus-crop-confirm').click();
-    await expect(page.locator('[data-testid^="generate-focus-pending-"]')).toHaveCount(1, { timeout: 1_000 });
-    await expect(toasts(page)).toHaveCount(0);
-  } finally {
-    await deleteSpace(page, c.spaceId);
-  }
-});

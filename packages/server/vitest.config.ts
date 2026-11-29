@@ -26,17 +26,16 @@ export default defineConfig({
     // measurements in packages/web/vitest.config.mts, where the effect was
     // largest.
     pool: "forks",
-    poolOptions: {
-      forks: {
-        singleFork: true,
-        // Every file reloads the workspace packages' builds into this one process, and the heap grows with them:
-        // measured, the suite peaks at 3.9 GB of Node's default 4 GB and a larger build crosses it. vitest reads
-        // `execArgv` for the whole forks pool, as packages/web/vitest.config.mts does for the same reason.
-        execArgv: ["--max-old-space-size=8192"],
-      },
-    },
+    maxWorkers: 1,
+    isolate: false,
+    // The fork's heap grows with every file, because module copies a file
+    // leaves behind stay reachable after the registry is reset. Measured over
+    // the 225 files: about 3.4 GB at the end on vitest 3 and past Node's
+    // ~4 GB default on vitest 4, which crashed the run two thirds through.
+    // Same allowance as packages/web/vitest.config.mts.
+    execArgv: ["--max-old-space-size=8192"],
     globals: true,
-    setupFiles: ["./src/__tests__/setup.ts", "@breatic/integration-tests/loopback-listen"],
+    setupFiles: ["../../scripts/vitest-file-isolation.mjs", "./src/__tests__/setup.ts", "@breatic/integration-tests/loopback-listen"],
     // Scan ALL of src/ for unit tests — co-located *.test.ts next to
     // their module (src/modules/*.test.ts, src/infra/*.test.ts) AND the
     // src/__tests__/ suites. This matches the rest of the monorepo

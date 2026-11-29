@@ -26,6 +26,20 @@ export async function uploadDeadline(grant: { storageKey: string; createdAt: Dat
 }
 
 /**
+ * The deadline a registered video's presentation runs under (frames-split §3.5): a model run's output is auxiliary work
+ * of that generation and takes its deadline; anything else takes its upload's.
+ * @param grant - The upload's grant.
+ * @param grant.storageKey - The key it was opened on.
+ * @param grant.createdAt - When it was opened.
+ * @param grant.generationTaskId - The generation that produced it, if any.
+ * @returns The deadline in epoch milliseconds.
+ */
+export async function presentationDeadline(grant: { storageKey: string; createdAt: Date; generationTaskId: string | null }): Promise<number> {
+  const generation = grant.generationTaskId === null ? null : await nodeTaskService.deadlineFor(grant.generationTaskId);
+  return generation ?? uploadDeadline(grant);
+}
+
+/**
  * The same, for a caller that holds only the key.
  * @param storageKey - The key the upload's grant was opened on.
  * @returns The deadline in epoch milliseconds.

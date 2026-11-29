@@ -26,8 +26,12 @@ web_animation:
     "1:1": { width: 1080, height: 1080 }
   model: deepseek/deepseek-v4.1-flash-1017
   max_tokens: 32000
-  # One model call's limit; a cancel or the deadline waits at most this long to drain it.
+  # One model call's limit, fixed into each job when it is first submitted. A cancel or the deadline drains the
+  # job's calls for at most twice the job's own value, so its last report is due that long (plus report_grace_ms)
+  # past its deadline; calls about the job are bound by that.
   call_timeout_ms: 300000
+  # How long past the drain a job's last report may still arrive.
+  report_grace_ms: 10000
   max_package_bytes: 5000000
   font_set_version: 3
   preview_token_ttl_ms: 3600000
@@ -39,7 +43,6 @@ web_animation:
   preview_idle_instances_max: 8
   sweep_interval_ms: 30000
   sweep_batch_size: 200
-  poll_interval_ms: 5000
   # The instance a run is billed for, at the prices in mini-tools.yaml.
   container:
     vcpu: 1

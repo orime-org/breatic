@@ -9,7 +9,6 @@ import {
   MAX_TIMELINE_ASSET_PAGE_SIZE, TIMELINE_FRAME_PRESETS, TIMELINE_PREVIEW_DEFAULTS, TimelineTextClipSchema, timelineFramePresetOf,
 } from "@breatic/shared";
 import { MONOREPO_ROOT } from "@core/config/env.js";
-import { reportGraceMs } from "@core/config/mini-tools.js";
 
 const positiveInt = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const viewport = z.object({ width: positiveInt, height: positiveInt });
@@ -28,8 +27,14 @@ const webAnimationSchema = z.object({
   }).prefault({}),
   model: z.string().min(1).default("deepseek/deepseek-v4.1-flash-1017"),
   max_tokens: positiveInt.default(32_000),
-  /** One model call's limit, and so the longest a cancel or deadline waits to drain it. */
+  /**
+   * One model call's limit, fixed into each job when it is first submitted. A cancel or the deadline drains the job's
+   * calls for at most twice the job's own value, so its last report is due about that long past its deadline
+   * (`webAnimationEndsAt`).
+   */
   call_timeout_ms: positiveInt.default(300_000),
+  /** How long past the drain a job's last report may still arrive, covering how late its stop's alarm may run. */
+  report_grace_ms: positiveInt.default(10_000),
   max_package_bytes: positiveInt.default(5_000_000),
   font_set_version: positiveInt.default(3),
   /** How long a signed preview address stays readable. */
@@ -43,8 +48,6 @@ const webAnimationSchema = z.object({
   /** How often the worker sweeps executions that have not ended, and how many it reads per batch; a sweep reads them all. */
   sweep_interval_ms: positiveInt.default(30_000),
   sweep_batch_size: positiveInt.default(200),
-  /** How long a pickup waits before asking the container job again. */
-  poll_interval_ms: positiveInt.default(5_000),
   /** The container instance the cost of a run is computed for, priced by `config/mini-tools.yaml`. */
   container: z.object({
     vcpu: z.number().positive().default(1),
@@ -133,12 +136,27 @@ export function getTimelineConfig(): Readonly<TimelineConfig> {
 }
 
 /**
- * How long past a Timeline execution's deadline its last report may still
- * land: two of its poll intervals. The execution settles at its deadline plus
- * this, and the running-task count holds it that long too (inner#1968).
+ * When a web-animation job's last report is due: its Durable Object stops the job no earlier than its deadline and
+ * drains its model calls for at most twice the call limit the job was submitted with, and `report_grace_ms` covers how
+ * late that stop's alarm may run, so the last read lands after the drained report. Every call about the job is bound by
+ * it.
+ * @param deadlineAt - The job's deadline, epoch ms.
+ * @param callTimeoutMs - The job's own `callTimeoutMs`, the one its Durable Object drains on.
+ * @returns The instant, epoch ms.
+ * @throws {Error} When the tracked Timeline YAML cannot be read or validated.
+ */
+export function webAnimationEndsAt(deadlineAt: number, callTimeoutMs: number): number {
+  return deadlineAt + 2 * callTimeoutMs + getTimelineConfig().web_animation.report_grace_ms;
+}
+
+/**
+ * How long past a Timeline execution's deadline the running-task count still holds it (inner#1968; inner#2072 design 4.8):
+ * a creation job's drain of its model calls plus the report grace, the same end its task waits for
+ * (`webAnimationEndsAt` with the configured call limit). Every kind is held that long, an export included.
  * @returns The grace in milliseconds.
  * @throws {Error} When the tracked YAML cannot be read or validated.
  */
 export function timelineReportGraceMs(): number {
-  return reportGraceMs(getTimelineConfig().web_animation.poll_interval_ms);
+  const { call_timeout_ms: callTimeoutMs, report_grace_ms: reportGraceMs } = getTimelineConfig().web_animation;
+  return 2 * callTimeoutMs + reportGraceMs;
 }

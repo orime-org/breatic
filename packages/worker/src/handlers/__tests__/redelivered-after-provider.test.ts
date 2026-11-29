@@ -126,7 +126,7 @@ describe("a job redelivered after the provider was already called", () => {
   it("leaves the node a cause this product knows, not an operator sentence", async () => {
     await runTask(JOB);
 
-    expect(mockMarkFailed).toHaveBeenCalledWith("task-1", "internal");
+    expect(mockMarkFailed).toHaveBeenCalledWith("task-1", "internal", { settles: true });
     expect(mockRecordFailure).toHaveBeenCalledWith(
       expect.objectContaining({ errorMessage: "internal" }),
     );
@@ -207,5 +207,33 @@ describe("a job redelivered with its charge still pending", () => {
       "credit_charge_settle_failed",
     );
     expect(mockReleaseHold).not.toHaveBeenCalled();
+  });
+});
+
+// A failure that settled the task wrote `settledAt` with `failed` in one write
+// (inner#2072 design 4.7 re-entry guard). A pickup after that, whatever woke it,
+// only replays the closing effects: it never runs the task again.
+describe("a job redelivered after a failure settled its task", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetByIdInternal.mockResolvedValue({
+      status: "failed",
+      billedAt: null,
+      providerResultUrl: null,
+      errorMessage: "invalid_params",
+      result: { settledAt: new Date().toISOString() },
+    });
+  });
+
+  it("replays the hold release and the node's settled row, writing the task nothing", async () => {
+    await expect(runTask(JOB)).resolves.toEqual({ failed: true, reason: "invalid_params" });
+
+    expect(mockMarkFailed).not.toHaveBeenCalled();
+    expect(mockReleaseHold).toHaveBeenCalledWith("task-1");
+    expect(mockSettleTaskForNode).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      expect.objectContaining({ errorMessage: "invalid_params" }),
+    );
   });
 });

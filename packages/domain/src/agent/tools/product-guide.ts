@@ -66,7 +66,6 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Source slots", "filling a model's source slots on screen"],
       ["Connections", "wiring nodes together"],
       ["Mini-tools", "the tools on a picture, video or sound node, such as Upscale"],
-      ["Focus crops", "cropping part of a picture as a source"],
       ["Mentions", "mentioning nodes in a prompt"],
       ["Groups and undo", "groups, locking and undo"],
       ["Proposal cards", "placing a canvas proposal from this chat and what to do once it lands"],
@@ -1015,9 +1014,7 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.task.kind.upload"))} with an up arrow, followed by the file's name; ` +
       `${quoted(t("canvas.task.kind.generate"))} with a sparkle, ${quoted(t("canvas.task.kind.understand"))}, ` +
       `or ${quoted(t("canvas.task.kind.transcribe"))} with a caption icon, each ` +
-      "followed by the model's name; or a tool's own icon and name, with nothing after it. A video focus crop's row sits on the node " +
-      `whose panel made the crop and reads ${quoted(t("canvas.generatePanel.focusCropTag"))} with a crop icon, followed by the ` +
-      "source node's name. At the line's right end is who started it, " +
+      "followed by the model's name; or a tool's own icon and name, with nothing after it. At the line's right end is who started it, " +
       `${quoted(t("canvas.task.you"))} for your own. A done row offers ` +
       `${quoted(t("canvas.task.action.finish"))}, which takes the row away (its result is already on the ` +
       `node); a failed one says why and offers ${quoted(t("canvas.task.action.retry"))} for an upload still at ` +
@@ -1039,11 +1036,10 @@ export function renderProductGuide(): string {
     "",
     "## Inside the generation panel",
     "The top row holds the tool buttons, each an icon over its name, with an X at the far right that closes the " +
-      "panel. Below it, only when there are some, is a strip of chips: one for each node connected into this one " +
-      "and one for each focus crop. A chip shows a thumbnail or type icon, the source node's name (a focus crop " +
-      "adds a crop icon before the name) and a small X; a chip the current mode or model cannot use is faded, and " +
-      "hovering a chip previews it. On a connected node's chip the X deletes that connection from the canvas; on " +
-      "a focus crop's chip it deletes the crop. Then the prompt box. On a picture or video model that takes no " +
+      "panel. Below it, only when there are some, is a strip of chips: one for each node connected into this one. " +
+      "A chip shows a thumbnail or type icon, the source node's name and a small X; a chip the current mode or " +
+      "model cannot use is faded, and hovering a chip previews it. On a connected node's chip the X deletes that " +
+      "connection from the canvas. Then the prompt box. On a picture or video model that takes no " +
       `prompt, the line ${quoted(t("canvas.generatePanel.promptNotUsed"))} stands in its place; on the sound ` +
       "panel the box stays, but nothing typed in it is sent. On the music modes the box is " +
       `labelled ${quoted(t("canvas.generatePanel.musicStyleLabel"))}, and some music models add a second box ` +
@@ -1087,8 +1083,7 @@ export function renderProductGuide(): string {
       "brings the earlier ones back. Switching mode returns to the model last used in that mode, and to that " +
       "mode's own prompt: each mode keeps its own words (and, for music, its own lyrics), so a mode never typed " +
       "in shows an empty box.",
-    `- Picture panel: tools ${quoted(t("canvas.generatePanel.reference"))} and ` +
-      `${quoted(t("canvas.generatePanel.focus"))}. A model that takes style images adds, after a thin divider, ` +
+    `- Picture panel: tool ${quoted(t("canvas.generatePanel.reference"))}. A model that takes style images adds, after a thin divider, ` +
       `a ${quoted(t("canvas.generatePanel.style"))} button: click it, then up to three pictures on the canvas, ` +
       `while the banner reads ${quoted(t("canvas.generatePanel.selectStyleFromCanvas"))}; each click adds one ` +
       "and picking ends by itself with the third. A picture already in the area stays dim and cannot be " +
@@ -1122,8 +1117,8 @@ export function renderProductGuide(): string {
       `and ${quoted(t("canvas.generatePanel.cameraAngle.reset"))} puts it back to the front, at eye level, at a ` +
       "medium shot. The sliders still work when the view cannot load, which it then says in place of the view: " +
       `${quoted(t("canvas.generatePanel.cameraAngle.loadFailed"))}`,
-    `- Video panel: tools ${quoted(t("canvas.generatePanel.reference"))} and ` +
-      `${quoted(t("canvas.generatePanel.focus"))}, then after a thin divider one button for each source slot. ` +
+    `- Video panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then after a thin divider one button ` +
+      "for each source slot. " +
       "A model that takes style images adds the same style area at the end, after its own thin divider, and it " +
       "works as on the picture panel. Style pictures never count as a reference the model needs: a model that " +
       "will not run without one still needs it mentioned with @. The " +
@@ -1274,7 +1269,7 @@ export function renderProductGuide(): string {
     ...connectionLines(),
     "A text node does not generate, so nothing uses what is connected into it; into a sound node only a " +
       "connected text node can be @'d. A video or picture connected into a sound node shows faded in the strip " +
-      "above the prompt and is never @'d; a model that reads one takes it in its own slot, picked there. A node's connections and focus crops together have a limit; past it a " +
+      "above the prompt and is never @'d; a model that reads one takes it in its own slot, picked there. A node's connections have a limit; past it a " +
       "new one is refused with a message naming the limit.",
     `In a generation panel, ${quoted(t("canvas.generatePanel.reference"))} lets you click nodes on the canvas ` +
       `to connect them; ${quoted(t("canvas.generatePanel.exitSelect"))} in the bar at the top, Esc, or pressing ` +
@@ -1436,10 +1431,9 @@ export function renderProductGuide(): string {
       "and the others show an estimate. The X, Esc or a click on empty canvas closes the panel; in " +
       `${quoted(t("canvas.miniTool.image.mark.label"))}, Esc first leaves the text being typed, then lets go of ` +
       "the selected object, and only then closes the panel. While a tool that draws on the picture itself is open " +
-      "(a crop box, an expand frame, the grid's lines and tiles, markup or a drawing), and during a focus crop, the " +
+      "(a crop box, an expand frame, the grid's lines and tiles, markup or a drawing), the " +
       "arrow keys pressed on the node and Cmd or Ctrl with C, V or D do nothing, so the node stays put and the panel " +
-      "stays open; text being typed keeps its own keys. A video's player bar is hidden while a crop box is on it, " +
-      "and on every video during a focus crop. " +
+      "stays open; text being typed keeps its own keys. A video's player bar is hidden while a crop box is on it. " +
       "Pressing the arrow puts the result in new nodes to " +
       "the right of the source, joined to it by a line and named after it (such as CROP- followed by its name); " +
       `${quoted(t("canvas.miniTool.image.grid.label"))} cuts only the picked tiles and lays each out at the row and ` +
@@ -1455,40 +1449,10 @@ export function renderProductGuide(): string {
       "the crop, range and turns go back to their start, the expand frame goes back over the picture, and " +
       "anything drawn or written on it is cleared.",
     "",
-    "## Focus crops",
-    `In a picture or video panel, ${quoted(t("canvas.generatePanel.focus"))} takes a region of a picture or ` +
-      "video node as a reference: press it, click a picture or video node that holds something and is not still " +
-      "processing (only those stay lit), and drag a box over the part you want. A bar under the node offers " +
-      `fixed ratios for the box, ${quoted(t("canvas.generatePanel.focusCancel"))} and ` +
-      `${quoted(t("canvas.generatePanel.focusConfirm"))}; for a video, first drag its timeline in that bar to ` +
-      "choose the frame, and the crop is a still picture of that frame. After " +
-      `${quoted(t("canvas.generatePanel.focusConfirm"))}, the crop joins the strip above the prompt as a chip ` +
-      "with a crop icon before the source node's name (a spinner shows while it uploads); if it cannot be made, " +
-      `a message says so, such as ${quoted(t("canvas.generatePanel.focusExportFailed"))} A video crop is taken in ` +
-      "the background from the full-quality video and uses no credits: after confirming, it waits as a card in that " +
-      "strip until the frame is ready, and a message still says when it finishes into a full pool or fails, even with " +
-      "the panel closed. While the video is still being prepared, the bar shows " +
-      `${quoted(t("canvas.miniTool.videoUI.preparingVideo"))} in place of its timeline, and neither a ratio nor the crop can be ` +
-      `chosen; if preparing fails it shows ${quoted(t("canvas.miniTool.videoUI.preparationFailed"))} (or ` +
-      `${quoted(t("canvas.miniTool.videoUI.sourceUnavailable"))} when the video could not be read) with ` +
-      `${quoted(t("canvas.task.action.retry"))}, or ${quoted(t("canvas.miniTool.videoUI.tooLongToPrepare"))} or ` +
-      `${quoted(t("canvas.miniTool.videoUI.ledgerUnsupported"))} without it. If the source node ` +
-      "is replaced, starts processing or is deleted while you crop it, the bar under it closes and a " +
-      `message says what happened, such as ${quoted(t("canvas.generatePanel.focusSourceDeleted"))} Picking goes ` +
-      "on: click a source node again. If the picture changed just as you pressed " +
-      `${quoted(t("canvas.generatePanel.focusConfirm"))}, only the box is cleared, with ` +
-      `${quoted(t("canvas.generatePanel.focusSourceChanged"))} Picking goes on after ` +
-      `${quoted(t("canvas.generatePanel.focusConfirm"))} or ${quoted(t("canvas.generatePanel.focusCancel"))}, ` +
-      `so another crop can be taken. Esc steps back one stage at a time: it clears a box being drawn, then ` +
-      "closes the bar under the node, then stops picking; " +
-      `${quoted(t("canvas.generatePanel.exitSelect"))} in the bar at the top, or pressing ` +
-      `${quoted(t("canvas.generatePanel.focus"))} again, stops at once. A crop is a copy: it needs no ` +
-      "connection, and it stays if the source node changes.",
-    "",
     "## Mentions",
-    "Connected nodes and focus crops are offered but not sent until the prompt mentions them. In the prompt, type " +
-      "@ and choose from the list that opens: it holds the nodes connected into this one and this node's focus " +
-      "crops, less any the current mode and model cannot take. Letters typed after @ narrow the list, which shows " +
+    "Connected nodes are offered but not sent until the prompt mentions them. In the prompt, type " +
+      "@ and choose from the list that opens: it holds the nodes connected into this one, less any the current " +
+      "mode and model cannot take. Letters typed after @ narrow the list, which shows " +
       "up to eight rows and goes away while they match none; the arrow keys move through it, Enter picks and Esc closes it. Only choosing a row makes " +
       "a mention, and typing the name alone does not. With nothing to offer the list shows " +
       `${quoted(t("canvas.generatePanel.mentionEmpty"))}. Clicking a chip in the strip above the prompt inserts ` +
@@ -1528,7 +1492,7 @@ export function renderProductGuide(): string {
       "changes: adding, deleting and moving nodes, connections and groups, a group's size and colour, names, " +
       "locks, a node's mode, model, settings and slots, a video's shots, and notes and their replies. It does not take back what " +
       "a generation or an upload put in a node (use the node's " +
-      `${quoted(t("canvas.nodeMenu.history"))}), a focus crop (press the X on its chip), or other people's ` +
+      `${quoted(t("canvas.nodeMenu.history"))}) or other people's ` +
       "changes. Undoing a removed connection, or a deleted node with its connections, brings them back, but " +
       "the mentions of that node already taken out of a prompt stay out: mention it again with @. Words typed " +
       "in a text node or a prompt box are undone with Cmd/Ctrl+Z while the cursor is " +

@@ -24,7 +24,7 @@
 
 import { accountActivityRepo, db } from "@breatic/core";
 import { canvasSpaceDocName, type NodeTaskAction } from "@breatic/shared";
-import { nodeTaskService, sceneTaskService, uploadGrantService } from "@breatic/domain";
+import { nodeTaskService, sceneTaskService, uploadGrantService, uploadLandingService } from "@breatic/domain";
 import { publishCountsQuietly, publishSpaceTasksQuietly } from "@server/modules/task/publish-counts.js";
 
 /** What `issueUploadGrant` takes, so a lane passes its own through unchanged. */
@@ -90,8 +90,8 @@ export async function openUpload(
 /**
  * Open the grant, then the row on whatever node the grant named.
  *
- * An upload with no node behind it — a focus crop, a project cover, a studio
- * avatar — opens the grant alone: the counts live in a node's corner, and
+ * An upload with no node behind it — a project cover, a studio avatar —
+ * opens the grant alone: the counts live in a node's corner, and
  * there is no corner. Both halves of where
  * a row would go have to be present, because the space is what names the
  * document the counts are published on.
@@ -99,8 +99,8 @@ export async function openUpload(
  * @param task - The budget and the label for the row, when one is opened.
  * @param recordUserAction - Explicit user admission; transport-only uploads omit it.
  * @returns The key, the studio, and the row's id when there is a row.
- * @throws {Error} When grant, activity or node-row persistence fails; their
- *   shared product transaction rolls back.
+ * @throws {Error} When grant, pending picture, activity or node-row
+ *   persistence fails; their shared product transaction rolls back.
  */
 export async function openUpload(
   grant: GrantInput,
@@ -113,6 +113,15 @@ export async function openUpload(
     const { projectId } = grant;
     if (recordUserAction) {
       await accountActivityRepo.recordActivity({ userId: grant.actingUserId, projectId: projectId ?? null, kind: "project_action" }, tx);
+    }
+    // A cover or an avatar: the target waits for this upload, and a cover's
+    // edit is recorded here because its registration later records none.
+    const { landing } = grant.context;
+    if (landing?.kind === "project_cover" || landing?.kind === "studio_avatar") {
+      await uploadLandingService.markPendingPicture(landing, key, tx);
+      if (landing.kind === "project_cover") {
+        await accountActivityRepo.recordActivity({ userId: landing.userId, projectId: landing.projectId, kind: "project_edit" }, tx);
+      }
     }
     if (task.action === "scene_import" && projectId !== undefined && spaceId != null) {
       const sceneTaskId = await sceneTaskService.open({

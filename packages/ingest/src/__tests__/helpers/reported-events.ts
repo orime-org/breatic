@@ -2,23 +2,23 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What the real Sentry SDK sent, read back off the fetch mock.
+ * What the real Sentry SDK sent, read back off the fetch stand-in.
  *
- * The DSN points at a host the fetch mock answers, so an assertion is about
+ * The DSN points at a host the fetch stand-in (`fetch-stub.ts`) answers, so an assertion is about
  * the envelope the SDK actually posted. The SDK keeps one client per isolate,
  * made from the settings of the first request it sees, so every request a
  * test file sends carries the same settings.
  */
 
-import {
-  env,
-  createExecutionContext,
-  waitOnExecutionContext,
-  fetchMock,
-} from "cloudflare:test";
-import { signUploadTicket, type UploadTicketPayload } from "@breatic/shared";
+import { env, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import * as Sentry from "@sentry/cloudflare";
+import type { UploadTicketPayload } from "@breatic/shared";
 import worker, { type Env } from "@ingest/index.js";
+import { monitoringOptions } from "@ingest/error-monitoring.js";
+import { pullIntoUpload, type PullOutcome } from "@ingest/fetch-into-upload.js";
+import { finishUpload, type FinishOutcome } from "@ingest/stored-finish.js";
 import { ask, mint, openForTest, type OpenAnswer } from "./open-upload.js";
+import { answer } from "./fetch-stub.js";
 
 const SENTRY_ORIGIN = "https://sentry.test.example";
 const DSN = "https://publickey@sentry.test.example/1";
@@ -56,18 +56,18 @@ let seq = 0;
 
 /**
  * Start catching what the SDK posts, forgetting what earlier tests caught.
- * Call it from `beforeEach`, after the fetch mock is active.
+ * Call it from `beforeEach`, after `stubFetch()`.
  */
 export function catchEnvelopes(): void {
   envelopes = [];
-  fetchMock
-    .get(SENTRY_ORIGIN)
-    .intercept({ path: (path) => path.startsWith("/api/1/envelope/"), method: "POST" })
-    .reply((request) => {
-      envelopes.push(String(request.body));
-      return { statusCode: 200, data: "{}" };
-    })
-    .persist();
+  answer(
+    { origin: SENTRY_ORIGIN, path: (path) => path.startsWith("/api/1/envelope/"), method: "POST" },
+    async (request) => {
+      envelopes.push(await request.text());
+      return new Response("{}", { status: 200 });
+    },
+    { persist: true },
+  );
 }
 
 /**
@@ -104,37 +104,52 @@ export async function askUploads(headers: Record<string, string>): Promise<OpenA
   return ask(headers, { ...env, ...MONITORED });
 }
 
+/** How a pull and the finish after it ended. */
+export type Pulled = FinishOutcome | Extract<PullOutcome, { ok: false }>;
+
 /**
- * Ask the Worker to pull the source into a fresh key.
+ * Pull the source into a fresh key and finish what landed, as the ft_
+ * instance's `fetch` and `finish` steps do (inner#2072 design 4.6), inside the
+ * Sentry scope the Worker's fetch handler opens under the monitoring settings.
+ * `/fetch` is gone; the scope is what lets a failure the two functions note be
+ * reported, so what is asserted is which failures are reported and which are
+ * only logged.
  * @param over - Ticket fields to override.
- * @param headers - Request headers to add.
- * @returns The Worker's answer, its body already read.
+ * @returns How the pull and its finish ended.
+ * @throws {Error} When the scope ran nothing.
  */
-export async function pull(
-  over: Partial<UploadTicketPayload> = {},
-  headers: Record<string, string> = {},
-): Promise<Response> {
-  const ticket = await signUploadTicket(
-    {
-      storageKey: `image/2026-10-06/${seq++}_reported.png`,
-      studioId: "studio-1",
-      userId: "user-1",
-      totalParts: 4,
-      partSize: 5 * 1024 * 1024,
-      contentType: "image/png",
-      expiresAt: Date.now() + 300_000,
-      deadlineAt: Date.now() + 7_200_000,
-      ...over,
+export async function pull(over: Partial<UploadTicketPayload> = {}): Promise<Pulled> {
+  const ticket: UploadTicketPayload = {
+    storageKey: `image/2026-10-06/${seq++}_reported.png`,
+    studioId: "studio-1",
+    userId: "user-1",
+    totalParts: 4,
+    partSize: 5 * 1024 * 1024,
+    contentType: "image/png",
+    expiresAt: Date.now() + 300_000,
+    deadlineAt: Date.now() + 7_200_000,
+    ...over,
+  };
+  let outcome: Pulled | null = null;
+  const reporting = Sentry.withSentry((bound: Env) => monitoringOptions(bound), {
+    async fetch(_request: Request, bound: Env, _ctx: ExecutionContext): Promise<Response> {
+      const pulled = await pullIntoUpload(bound, ticket, `${SOURCE_ORIGIN}${SOURCE_PATH}`);
+      outcome = pulled.ok
+        ? await finishUpload(bound, {
+          storageKey: ticket.storageKey,
+          uploadId: pulled.uploadId,
+          contentType: pulled.contentType,
+          parts: pulled.parts,
+          deadlineAt: null,
+          limits: null,
+        })
+        : pulled;
+      return new Response("done");
     },
-    env.INGEST_SHARED_SECRET,
-  );
+  } satisfies ExportedHandler<Env>);
   const ctx = createExecutionContext();
-  const response = await worker.fetch(
-    new Request("https://ingest.example.com/fetch", {
-      method: "POST",
-      headers: { "x-ingest-secret": env.INGEST_SHARED_SECRET, "x-upload-ticket": ticket, ...headers },
-      body: JSON.stringify({ url: `${SOURCE_ORIGIN}${SOURCE_PATH}` }),
-    }),
+  const response = await reporting.fetch(
+    new Request("https://ingest.example.com/pull", { method: "POST" }),
     { ...env, ...MONITORED },
     ctx,
   );
@@ -142,7 +157,8 @@ export async function pull(
   // stream and sends its events once the body has been read.
   await response.text();
   await waitOnExecutionContext(ctx);
-  return response;
+  if (outcome === null) throw new Error("the pull did not run");
+  return outcome;
 }
 
 /**

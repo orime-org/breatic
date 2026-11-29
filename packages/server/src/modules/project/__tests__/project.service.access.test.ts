@@ -22,11 +22,6 @@ vi.mock("ai", () => ({
   stepCountIs: vi.fn(),
 }));
 
-vi.mock("@server/modules/project/project.repo.js", () => ({
-  getProjectById: vi.fn(),
-  listStudioProjectPage: vi.fn(),
-}));
-
 vi.mock("@server/modules/studio/studio.service.js", () => ({
   getStudioBySlug: vi.fn(),
   getPersonalStudio: vi.fn(),
@@ -40,14 +35,17 @@ vi.mock("@breatic/core", async (importActual: () => Promise<Record<string, unkno
   };
 });
 
-vi.mock("@breatic/domain", () => ({
+// The list cursor is pure and its real codec runs, so a page request carries
+// the cursor and collation the service really derives.
+vi.mock("@breatic/domain", async () => ({
+  ...(await import("@domain/project/project-list-cursor.js")),
   studioAuthService: { loadStudioRole: vi.fn() },
+  projectRepo: { getProjectById: vi.fn(), listStudioProjectPage: vi.fn() },
 }));
 
-import * as projectRepo from "@server/modules/project/project.repo.js";
 import * as studioService from "@server/modules/studio/studio.service.js";
 import { projectAuthService, ForbiddenError, NotFoundError } from "@breatic/core";
-import { studioAuthService } from "@breatic/domain";
+import { projectRepo, studioAuthService } from "@breatic/domain";
 import {
   loadForViewer,
   listByStudioForViewer,

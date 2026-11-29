@@ -11,16 +11,23 @@
  * A pickup takes the row with a new attempt and fence (claim from queued, retry from running). The deadline is the one
  * acceptance set, except that a row which waited for a running slot counts its two hours from the claim (inner#1968).
  * The container job is fixed once, in the row's steps, before its first submission, so every
- * attempt submits the same job; each pickup reads the job before deciding to submit it. While the job runs the
- * pickup goes back to the queue.
+ * attempt submits the same job; each pickup reads the job before deciding to submit it. The job is submitted naming
+ * this execution's own queue job as its waiter (inner#2072 design 4.8). While the job runs the pickup sleeps until its
+ * final check; the job's completion messages wake it sooner. At its deadline the Durable Object stops the job itself
+ * and drains its model calls for at most twice the job's own `callTimeoutMs`; the task's own end
+ * (`webAnimationEndsAt`) lies the report grace past that, so its last read lands after the drained report. A report
+ * that has ended settles the row by its own state whenever it is read; a job still going at or past that end ends a
+ * running row as expired and a cancelling one as cancelled (inner#2072 design 4.8 settle table). The task sends a cancel
+ * only after a call about a running row still failed (a submit answered 503 started no container and sends none): the
+ * row is failed first, then the job is asked once to stop.
  *
  * The job carries provider's plan of where its model calls go (`messagesPlan`, inner#1743), and each call in the
- * report names the upstream that served it and the `Cost` provider's relay read. Only a terminal report settles: the
- * source version (for a done report whose Manifest matches the accepted input), one usage row per priced model call
- * under `timeline:<executionId>:<seq>` and one for the container, then the `billed_at` gate decides whether this
- * writer charges, then the lookups of pending costs are queued, then the terminal transition. The job lock is re-checked
- * before each of those four writes, and the terminal transition also needs this attempt's fence, so a writer that
- * lost the job changes nothing more.
+ * report names the upstream that served it and the `Cost` provider's relay read. A terminal report, or the last report
+ * of a job still going at the container path's end, settles: the source version (for a done report whose Manifest
+ * matches the accepted input), one usage row per priced model call under `timeline:<executionId>:<seq>` and one for
+ * the container, then the `billed_at` gate decides whether this writer charges, then the lookups of pending costs are
+ * queued, then the terminal transition. The job lock is re-checked before each of those four writes, and the terminal
+ * transition also needs this attempt's fence, so a writer that lost the job changes nothing more.
  *
  * An execution accepted on the payer's own OpenRouter key (inner#1953) holds that key row's id, never the key: the job's
  * plan is made on the keys read by the id, its model calls are recorded under the row at no credits and their lookups
@@ -36,10 +43,15 @@ import {
   getMiniToolsConfig,
   getStorageAdapter,
   getTimelineConfig,
+  getWorkerConfig,
   logger,
+  ObjectMissing,
+  ObjectTooLarge,
+  webAnimationEndsAt,
 } from "@breatic/core";
 import { accountKeyFailureIn, costSchema, NoUpstreamAvailable, type Cost, type KeySet } from "@breatic/provider";
 import {
+  cancelWebAnimationJob,
   containerCostUsd,
   createUsageRecorder,
   handOffLookups,
@@ -54,36 +66,48 @@ import {
 } from "@breatic/domain";
 import { t, type TimelineExecution } from "@breatic/shared";
 import {
-  WEB_ANIMATION_CONTAINER_CLASS,
   executionInputOf,
   WEB_ANIMATION_MANIFEST_MAX_BYTES,
   WebAnimationManifestSchema,
   matchWebAnimationManifest,
   sealModelKeys,
   webAnimationDurationFrames,
-  webAnimationJobRequestSchema,
   type WebAnimationExecutionInput,
-  type WebAnimationJobReport,
-  type WebAnimationJobRequest,
   type WebAnimationManifest,
 } from "@breatic/shared/space-content";
+import {
+  WEB_ANIMATION_CONTAINER_CLASS,
+  webAnimationJobRequestSchema,
+  type WebAnimationJobReport,
+  type WebAnimationJobRequest,
+} from "@breatic/shared/web-animation-job";
+import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { move } from "@worker/handlers/timeline/timeline-transition.js";
 import { runExport } from "@worker/handlers/timeline/web-animation-export.js";
-import { chargeExecution, ended, endsAtOf, owns, storedStep, take, type Ended, type Held } from "@worker/handlers/timeline/web-animation-pickup.js";
+import { callJobRoute, chargeExecution, ended, owns, storedStep, take, timelineWaiter, type Ended, type Held } from "@worker/handlers/timeline/web-animation-pickup.js";
 import { creationJobs, type IngestAnswer } from "@worker/handlers/timeline/web-animation-ingest.js";
+
+/**
+ * The job as the row keeps it: everything but the waiter, the sealed keys and the message retention, which each
+ * submission adds, so no key is ever written to the row.
+ */
+const storedRequestSchema = webAnimationJobRequestSchema.omit({ waiter: true, sealedKeys: true, retentionMs: true });
+
+/** The job as the row keeps it. */
+type StoredRequest = Omit<WebAnimationJobRequest, "waiter" | "sealedKeys" | "retentionMs">;
 
 /** The step that fixes an execution's container job, written before its first submission. */
 interface JobStep {
   kind: "container_job";
   /** The job as it is submitted; its `deadlineAt` is the execution's deadline when the job was fixed, in epoch ms. */
-  request: WebAnimationJobRequest;
+  request: StoredRequest;
 }
 
 /** One pickup's view of the execution it holds. */
 interface Pickup extends Held {
   step: JobStep;
-  /** When the job's last report is due: two polls past the deadline. */
+  /** When the job's last report is due (`webAnimationEndsAt`, from the stored job's own deadline and call limit). */
   endsAt: number;
   /** The account key row its model calls run on, or null on ours (inner#1953). */
   llmKeyId: string | null;
@@ -125,7 +149,7 @@ async function newStep(
   keys: KeySet | undefined,
 ): Promise<JobStep> {
   const config = getTimelineConfig().web_animation;
-  let base: WebAnimationJobRequest["base"];
+  let base: StoredRequest["base"];
   if (input.kind === "web_animation_modify") {
     const version = await webAnimationSourceRepo.findById(input.baseSourceVersionId);
     if (version === undefined) throw new Error(`Base source version ${input.baseSourceVersionId} is gone`);
@@ -140,7 +164,7 @@ async function newStep(
   return {
     kind: "container_job",
     // Read through its schema as a stored step is, so the first submission sends the same bytes as every later one.
-    request: webAnimationJobRequestSchema.parse({
+    request: storedRequestSchema.parse({
       containerClass: WEB_ANIMATION_CONTAINER_CLASS,
       jobId: timelineOperationKey(row.id),
       deadlineAt: Date.parse(row.deadlineAt),
@@ -249,8 +273,9 @@ async function notConfigured(pickup: Pickup, missing: { model: string; envVars: 
  * Read the Manifest a done report wrote and check it, and the outputs, against the accepted job.
  * @param pickup - The pickup.
  * @param report - The done report.
- * @returns The Manifest with the package and Manifest outputs, or why they do not match.
- * @throws {Error} When storage cannot be read.
+ * @returns The Manifest with the package and Manifest outputs, or why they do not match, or `internal` when storage
+ *   could not be read.
+ * @throws {never} Never.
  */
 async function validated(pickup: Pickup, report: EndedReport): Promise<ValidResult | { reason: string }> {
   const { request } = pickup.step;
@@ -258,7 +283,16 @@ async function validated(pickup: Pickup, report: EndedReport): Promise<ValidResu
   const man = report.outputs.find((output) => output.key === request.manifestKey);
   if (pkg === undefined || man === undefined) return { reason: "output_missing" };
   if (pkg.bytes > request.maxPackageBytes) return { reason: "package_too_large" };
-  const bytes = await (await getStorageAdapter()).read(request.manifestKey, WEB_ANIMATION_MANIFEST_MAX_BYTES);
+  let bytes: Uint8Array;
+  try {
+    bytes = await (await getStorageAdapter()).read(request.manifestKey, WEB_ANIMATION_MANIFEST_MAX_BYTES);
+  } catch (err) {
+    if (err instanceof ObjectMissing) return { reason: "output_missing" };
+    if (err instanceof ObjectTooLarge) return { reason: "manifest_invalid" };
+    // The storage client already retried the read; the run settles as failed and the user runs it again.
+    logger.error({ err, executionId: pickup.row.id, key: request.manifestKey }, "web_animation_manifest_read_failed");
+    return { reason: "internal" };
+  }
   let json: unknown;
   try {
     json = JSON.parse(new TextDecoder().decode(bytes));
@@ -282,11 +316,11 @@ async function validated(pickup: Pickup, report: EndedReport): Promise<ValidResu
  * nothing; a pending cost writes no row and waits for its lookup; a call cut off by a crash is recorded at zero and
  * logged for reconciliation.
  * @param pickup - The pickup.
- * @param report - The terminal report.
+ * @param report - The terminal report, or the last one of a job still going at the container path's end.
  * @returns The lookups of the pending costs and the operation they belong to, once every row is written.
  * @throws {Error} When a write fails.
  */
-async function recordUsage(pickup: Pickup, report: EndedReport): Promise<{ lookups: readonly AwaitedLookup[]; operation: ReturnType<typeof createUsageRecorder>["operation"] }> {
+async function recordUsage(pickup: Pickup, report: WebAnimationJobReport): Promise<{ lookups: readonly AwaitedLookup[]; operation: ReturnType<typeof createUsageRecorder>["operation"] }> {
   const { row, step } = pickup;
   const recorder = createUsageRecorder({
     operationKey: timelineOperationKey(row.id),
@@ -326,11 +360,11 @@ async function recordUsage(pickup: Pickup, report: EndedReport): Promise<{ looku
  * Charge the run's use once, naming the model and the upstream that served its first served call, as an Agent turn
  * names the one that served it.
  * @param pickup - The pickup.
- * @param report - The terminal report.
+ * @param report - The terminal report, or the last one of a job still going at the container path's end.
  * @returns Nothing.
  * @throws {Error} When the charge cannot be written.
  */
-async function bill(pickup: Pickup, report: EndedReport): Promise<void> {
+async function bill(pickup: Pickup, report: WebAnimationJobReport): Promise<void> {
   await chargeExecution(pickup.row, {
     model: pickup.step.request.model,
     provider: report.calls.map(servedBy).find((upstream) => upstream !== "unknown") ?? "unknown",
@@ -341,12 +375,12 @@ async function bill(pickup: Pickup, report: EndedReport): Promise<void> {
  * Settle a terminal report and end the row: the source, the usage, the charge and the transition, each behind the
  * job lock.
  * @param pickup - The pickup.
- * @param report - The terminal report.
+ * @param report - The terminal report, or the last one of a job still going at the container path's end.
  * @param end - The terminal event, or the result to record and succeed with.
  * @returns Nothing.
  * @throws {Error} When a write fails.
  */
-async function settle(pickup: Pickup, report: EndedReport, end: RunEnd): Promise<void> {
+async function settle(pickup: Pickup, report: WebAnimationJobReport, end: RunEnd): Promise<void> {
   const { row } = pickup;
   let event: TimelineExecutionEvent;
   if (end.type !== "result") {
@@ -383,7 +417,7 @@ async function settle(pickup: Pickup, report: EndedReport, end: RunEnd): Promise
 }
 
 /**
- * Settle a terminal report found by a pickup of a running row.
+ * Settle a terminal report found by a pickup of a running row, before or past the container path's end.
  * @param pickup - The pickup.
  * @param report - The terminal report.
  * @returns Nothing.
@@ -391,8 +425,7 @@ async function settle(pickup: Pickup, report: EndedReport, end: RunEnd): Promise
  */
 async function finish(pickup: Pickup, report: EndedReport): Promise<void> {
   const fence = pickup.row.fence;
-  // Two polls past the deadline the run is out of time, whatever its report says.
-  if (Date.now() >= pickup.endsAt || report.state === "expired") return settle(pickup, report, { type: "deadline" });
+  if (report.state === "expired") return settle(pickup, report, { type: "deadline", fence });
   if (report.state === "done") {
     const checked = await validated(pickup, report);
     return settle(pickup, report, "manifest" in checked ? { type: "result", ...checked } : { type: "failure", fence, reason: checked.reason });
@@ -421,17 +454,54 @@ async function noteProgress(pickup: Pickup, report: WebAnimationJobReport): Prom
 }
 
 /**
- * Act on a cancel's answer for a cancelling row: a terminal report settles and acknowledges the cancel.
+ * Send one call about the job, ending the row on a call that still fails (`callJobRoute`); the one cancel goes to the
+ * creation container class.
+ * @param pickup - The pickup.
+ * @param call - Which call.
+ * @param send - Sends it.
+ * @returns The answer, or null once the row is ended.
+ * @throws {Error} When the row's write fails.
+ */
+function callIngest(pickup: Pickup, call: "read" | "submit", send: () => Promise<IngestAnswer<WebAnimationJobReport>>): Promise<IngestAnswer<WebAnimationJobReport> | null> {
+  const { jobId, deadlineAt } = pickup.step.request;
+  return callJobRoute(pickup, call, send, () => cancelWebAnimationJob(jobId, { deadlineAt }, pickup.endsAt));
+}
+
+/**
+ * End a running row whose job is still going at the container path's end: the Durable Object stopped it at its
+ * deadline and had the drain to end it, so the row settles as expired on what the report lists.
+ * @param pickup - The pickup.
+ * @param report - The job's report, or null when the Worker answered none.
+ * @returns Nothing.
+ * @throws {Error} When a write fails.
+ */
+async function expire(pickup: Pickup, report: WebAnimationJobReport | null): Promise<void> {
+  if (report !== null) return settle(pickup, report, { type: "deadline" });
+  if (await owns(pickup)) await move(pickup.row, { type: "deadline" });
+}
+
+/**
+ * Read a cancelling row's job and end the row as cancelled once the job ended. The server sent the cancel once; this
+ * pickup only reads, and a job the Worker never held ends the row at once. At or past the container path's end a job
+ * still stopping ends the row as cancelled too, on what its report lists: the Durable Object drained it, and the user
+ * asked for the cancel.
  * @param pickup - The pickup.
  * @returns Nothing.
  * @throws {StillRunning} While the job is still stopping.
  * @throws {Error} When a write fails.
  */
 async function cancelling(pickup: Pickup): Promise<void> {
-  const answer = await creationJobs.cancel(pickup.step.request.jobId, { deadlineAt: pickup.step.request.deadlineAt }, pickup.endsAt);
+  const answer = await callIngest(pickup, "read", () => creationJobs.read(pickup.step.request.jobId, pickup.endsAt));
+  if (answer === null) return;
   if (answer.kind === "disabled") return featureDisabled(pickup);
-  if (answer.kind === "report" && ended(answer.report)) return settle(pickup, answer.report, { type: "cancelAck" });
-  throw new StillRunning(Date.now() + getTimelineConfig().web_animation.poll_interval_ms);
+  if (answer.kind === "missing") {
+    // The Worker holds no job, so it never ran and cost nothing.
+    if (await owns(pickup)) await move(pickup.row, { type: "cancelAck" });
+    return;
+  }
+  if (ended(answer.report) || Date.now() >= pickup.endsAt) return settle(pickup, answer.report, { type: "cancelAck" });
+  // The Durable Object writes a message when the job ends.
+  throw new StillRunning(resumeAtFor(pickup.endsAt, Date.now()));
 }
 
 /**
@@ -466,7 +536,7 @@ async function accountKeys(row: TimelineExecution, llmKeyId: string | null): Pro
  * @returns The sealed keys, or null once the execution was failed.
  * @throws {Error} When a key cannot be read for another reason, or a write fails; the job's retry picks it up again.
  */
-async function sealedKeys(pickup: Pickup, request: WebAnimationJobRequest): Promise<string | null> {
+async function sealedKeys(pickup: Pickup, request: StoredRequest): Promise<string | null> {
   const account = await accountKeys(pickup.row, pickup.llmKeyId);
   if (account === null) return null;
   const keys = account ?? provider().deploymentKeys;
@@ -494,16 +564,33 @@ async function sealedKeys(pickup: Pickup, request: WebAnimationJobRequest): Prom
 }
 
 /**
- * Read the job, submitting it when the Worker holds none, and settle it once it ends.
+ * The job as one submission sends it: the stored request, this execution's queue job as the waiter its completion
+ * messages wake, the keys sealed for this submission only, and how long the Worker keeps its messages.
+ * @param pickup - The pickup.
+ * @param sealed - The keys, sealed to the ingest Worker's public key.
+ * @returns The request.
+ * @throws {never} Never.
+ */
+function submission(pickup: Pickup, sealed: string): WebAnimationJobRequest {
+  return {
+    ...pickup.step.request,
+    waiter: timelineWaiter(pickup),
+    sealedKeys: sealed,
+    retentionMs: getWorkerConfig().completion_retention_ms,
+  };
+}
+
+/**
+ * Read the job, submitting it when the Worker holds none, and settle it once it ends; a call that fails ends the row.
  * @param pickup - The pickup.
  * @returns Nothing.
  * @throws {StillRunning} While the job runs.
- * @throws {Error} When a write or a call fails.
+ * @throws {Error} When a write fails, or a key cannot be read for a reason other than its row being gone.
  */
 async function running(pickup: Pickup): Promise<void> {
   const { step: { request }, endsAt } = pickup;
-  const poll = getTimelineConfig().web_animation.poll_interval_ms;
-  let answer: IngestAnswer = await creationJobs.read(request.jobId, endsAt);
+  let answer = await callIngest(pickup, "read", () => creationJobs.read(request.jobId, endsAt));
+  if (answer === null) return;
   if (answer.kind === "missing") {
     // The Worker holds no job, so it never ran; past the deadline it is not started.
     if (Date.now() >= request.deadlineAt) {
@@ -513,21 +600,21 @@ async function running(pickup: Pickup): Promise<void> {
     // A job not submitted yet runs only while its account key row is live.
     const sealed = await sealedKeys(pickup, request);
     if (sealed === null) return;
-    answer = await creationJobs.submit({ ...request, sealedKeys: sealed }, endsAt);
-    if (answer.kind === "unavailable") logger.warn({ executionId: pickup.row.id, jobId: request.jobId }, "web_animation_container_start_refused");
+    const sent = submission(pickup, sealed);
+    answer = await callIngest(pickup, "submit", () => creationJobs.submit(sent, endsAt));
+    if (answer === null) return;
   }
   if (answer.kind === "disabled") return featureDisabled(pickup);
   const report = answer.kind === "report" ? answer.report : null;
+  // An ended report is the job's outcome whenever it is read; one still going at the container path's end has run
+  // out of time, since the Durable Object stopped it at its deadline and drained its calls.
   if (report !== null && ended(report)) return finish(pickup, report);
-  if (Date.now() >= endsAt) {
-    // Out of time and still going: stop it, and read its ending on a later pickup.
-    const stopped = await creationJobs.cancel(request.jobId, { deadlineAt: request.deadlineAt }, endsAt);
-    if (stopped.kind === "disabled") return featureDisabled(pickup);
-    if (stopped.kind === "report" && ended(stopped.report)) return finish(pickup, stopped.report);
-  } else if (report !== null) {
-    await noteProgress(pickup, report);
-  }
-  throw new StillRunning(Date.now() + poll);
+  if (Date.now() >= endsAt) return expire(pickup, report);
+  if (report !== null) await noteProgress(pickup, report);
+  // The user may have cancelled since this pickup read the row; a cancelling row then reads its job's ending now.
+  const current = await timelineExecutionRepo.findById(pickup.row.id);
+  if (current?.status === "cancelling") return cancelling({ ...pickup, row: current });
+  throw new StillRunning(resumeAtFor(endsAt, Date.now()));
 }
 
 /**
@@ -536,7 +623,7 @@ async function running(pickup: Pickup): Promise<void> {
  * @param token - This attempt's lock token.
  * @returns Nothing.
  * @throws {StillRunning} While the container job runs.
- * @throws {Error} When a write or a call fails; the job's retry picks it up again.
+ * @throws {Error} When a write fails; the job's retry picks it up again.
  */
 async function pickUp(job: Job<TimelineExecutionJobData>, token: string | undefined): Promise<void> {
   const read = await timelineExecutionRepo.findById(job.data.executionId);
@@ -554,7 +641,7 @@ async function pickUp(job: Job<TimelineExecutionJobData>, token: string | undefi
   // An export runs no model call, so it reads no key row (#1490 design §6.1).
   if (input.kind === "web_animation_export") return runExport({ job, token, row }, input);
   const llmKeyId = await timelineExecutionRepo.llmKeyIdOf(row.id);
-  let step = storedStep(row.steps, "container_job", webAnimationJobRequestSchema);
+  let step = storedStep(row.steps, "container_job", storedRequestSchema);
   if (step === undefined) {
     const keys = await accountKeys(row, llmKeyId);
     if (keys === null) return;
@@ -574,7 +661,7 @@ async function pickUp(job: Job<TimelineExecutionJobData>, token: string | undefi
     token,
     row,
     step,
-    endsAt: endsAtOf(step.request.deadlineAt),
+    endsAt: webAnimationEndsAt(step.request.deadlineAt, step.request.callTimeoutMs),
     llmKeyId,
   };
   if (row.status === "cancelling") return cancelling(pickup);

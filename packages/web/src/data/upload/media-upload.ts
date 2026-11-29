@@ -21,6 +21,7 @@ import {
   UNSUPPORTED_TYPE_STATUS,
 } from '@web/data/upload/upload-retry';
 import { assetsApi } from '@web/data/api/assets';
+import { ApiException } from '@web/data/api/types';
 import {
   BytesNotDelivered,
   sendFileAndFinish,
@@ -69,6 +70,8 @@ export type StoredUpload = UploadStatusResult;
  * `tooLarge` — the server refused the file as over the upload cap, which the
  * browser checks first whenever it has read the cap; sending it again changes
  * nothing.
+ * `projectArchived` — a cover registered, but its Project was archived before
+ * it landed, so the Project keeps its old cover.
  * `upload` — anything else along the way: the knobs, the ticket request, or a
  * finish that failed. A retry can fix it, and the server settles the row
  * itself whenever it answered.
@@ -80,6 +83,7 @@ export const UPLOAD_FAILURE_REASONS = [
   'unsupportedType',
   'tooLarge',
   'transfer',
+  'projectArchived',
   'upload',
 ] as const;
 
@@ -108,16 +112,20 @@ export function isUploadFailureReason(
  * upload with a node behind it does: the server then holds the row, carrying
  * the budget it will be judged against, so the browser leaves the outcome to
  * that row and only keeps the File for a retry, keyed by it. Absent — the
- * ticket was refused, or the upload has no node (a focus crop, a chat
- * attachment, a cover, an avatar) — no row exists, nobody on the server is
- * going to give it an ending, and the browser says so locally. `storageKey`
- * names such an upload's grant when its bytes never reached the edge, so the
- * caller that can end it on the server (a focus crop) can say which.
+ * ticket was refused, or the upload has no node (a chat attachment, a cover,
+ * an avatar) — no row exists, nobody on the server is going to give it an
+ * ending, and the browser says so locally.
+ *
+ * `serverMessage` is present when our server refused the ticket with a
+ * sentence of its own and the refusal has no reason of its own (a cover for a
+ * Project archived since its crop dialog opened); the caller shows that
+ * sentence as written. A full account or a rate limit carries its reason
+ * alone, which the caller words itself.
  */
 export interface UploadFailure {
   reason: UploadFailureReason;
-  storageKey?: string;
   taskId?: string;
+  serverMessage?: string;
 }
 
 /** Too Many Requests (RFC 6585 §4): a per-user limit on the upload routes. */
@@ -301,7 +309,11 @@ export async function runMediaUpload(
     signal?.throwIfAborted();
   } catch (err) {
     signal?.throwIfAborted();
-    deps.onFailure({ reason: failureOf(err) });
+    deps.onFailure({
+      reason: failureOf(err),
+      // A 5xx sentence says only that the server broke; the caller's own sentence says to try again.
+      ...(err instanceof ApiException && err.fromServer && err.status < 500 && failureOf(err) === 'upload' && { serverMessage: err.message }),
+    });
     return;
   }
 
@@ -400,7 +412,6 @@ async function deliverTicket(
     sinks.onFailure({
       reason,
       ...(taskId !== undefined && { taskId }),
-      ...(taskId === undefined && reason === 'transfer' && { storageKey: answer.storageKey }),
     });
     return;
   }
@@ -423,6 +434,11 @@ async function deliverTicket(
   signal?.throwIfAborted();
   if (end.state !== 'completed') {
     sinks.onFailure({ reason: failureOfEnding(end) });
+    return;
+  }
+  // The bytes are stored, but the cover they were for did not land.
+  if (end.notApplied === 'project_archived') {
+    sinks.onFailure({ reason: 'projectArchived' });
     return;
   }
   sinks.onSuccess(end.result);
@@ -523,9 +539,9 @@ export class UploadFailedError extends Error {
   /**
    * Name the reason the upload did not complete.
    * @param reason - The pipeline's verdict, also the message.
-   * @param storageKey - The grant of an upload with no row whose bytes never reached the edge.
+   * @param serverMessage - Our server's own sentence for a refused ticket.
    */
-  constructor(readonly reason: UploadFailureReason, readonly storageKey?: string) {
+  constructor(readonly reason: UploadFailureReason, readonly serverMessage?: string) {
     super(reason);
     this.name = 'UploadFailedError';
   }
@@ -559,7 +575,7 @@ export function uploadMedia(
       ...(onProgress !== undefined && { onProgress }),
       ...(onRegistering !== undefined && { onRegistering }),
       onSuccess: resolve,
-      onFailure: (outcome) => reject(new UploadFailedError(outcome.reason, outcome.storageKey)),
+      onFailure: (outcome) => reject(new UploadFailedError(outcome.reason, outcome.serverMessage)),
     }, signal).catch(reject);
   });
 }

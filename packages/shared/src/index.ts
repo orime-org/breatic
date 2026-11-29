@@ -62,9 +62,6 @@ export type {
   ChatConversation,
   NodeType,
   AttachRef,
-  FocusImage,
-  FocusCropOutcome,
-  FocusUpload,
   AnnotationReply,
   CanvasNodeFields,
   NodeTaskCounts,
@@ -168,6 +165,7 @@ export {
   MAX_NODE_NAME_LEN,
   canGenerate,
   CANVAS_NODES_KEY,
+  RETIRED_NODE_FIELDS,
   SPACE_TASKS_KEY,
   SPACE_TASKS_TYPES,
   SPACE_TASKS_VERSION,
@@ -1056,21 +1054,6 @@ export {
   type TemplateStyleSetId,
 } from "@shared/canvas/template-styles.js";
 export { RETIRED_MODELS, currentModelName, withCurrentModelNames, type NodeModelFields } from "@shared/canvas/retired-models.js";
-export {
-  FOCUS_IMAGE_UPLOAD_EVENT_TYPE,
-  MAX_FOCUS_DIMENSION,
-  MAX_FOCUS_ENTRIES,
-  MAX_FOCUS_ID,
-  MAX_FOCUS_NAME,
-  MAX_FOCUS_URL,
-  focusImageTicketSchema,
-  isValidFocusImage,
-  isValidFocusUpload,
-  validFocusImages,
-  validFocusUploads,
-  type FocusImageTicket,
-  type FocusImageUploadEvent,
-} from "@shared/canvas/focus-images.js";
 export { inputRefusalText, type InputLimitShape, type InputRefusalShape } from "@shared/input-refusal.js";
 export {
   STAND_IN_ON,
@@ -1108,7 +1091,6 @@ export {
   type TemplateSkeleton,
 } from "@shared/canvas/template-expansion.js";
 // Plain text in and out of a text node's body ships at
-// The one focus-image sanitizer, web and collab alike (frames-split §5.5).
 // `@breatic/shared/canvas/text-body` — that file says why it is not here.
 
 export {
@@ -1125,11 +1107,7 @@ export {
 export {
   openUploadAtIngest,
   sendBytesToIngest,
-  finishUploadAtIngest,
-  fetchUrlToIngest,
-  readPagesAtIngest,
   readStoredMediaAtIngest,
-  IngestAnswerError,
   UploadHttpError,
   type UploadClientConfig,
   type IngestTarget,
@@ -1168,7 +1146,6 @@ export {
   readMiniToolPlanJobReport,
   type MiniToolPlanRecipe,
   type MiniToolPlanPixelRect,
-  type MiniToolPlanFrameCrop,
   type MiniToolPlanExact,
   type MiniToolPlanGrid,
   type MiniToolPlanToolSource,
@@ -1187,6 +1164,53 @@ export {
 } from "@shared/upload/mini-tool-plan-job.js";
 export { submitMiniToolPlanJob, readMiniToolPlanJob, readMiniToolPlanJobById } from "@shared/upload/mini-tool-plan-client.js";
 export { containerUsageSchema, type ContainerUsage } from "@shared/upload/container-usage.js";
+// Completion messages the ingest Worker writes and our services pull (inner#2072).
+export {
+  COMPLETION_KINDS,
+  COMPLETION_STATUSES,
+  SERVER_INBOX_PREFIX,
+  SHARED_COMPLETION_OUTBOX,
+  completionAckRequestSchema,
+  completionMessageSchema,
+  completionOutboxName,
+  completionPullRequestSchema,
+  completionPullResponseSchema,
+  completionWaiterSchema,
+  storageReportSchema,
+  type CompletionAckRequest,
+  type CompletionMessage,
+  type CompletionPullRequest,
+  type CompletionWaiter,
+  type LeasedCompletion,
+  type StorageReport,
+} from "@shared/upload/completion.js";
+export {
+  ReadRequestRunning,
+  readRequestFailure,
+  ackCompletionsAtIngest,
+  cancelMediaReadAtIngest,
+  cancelPageReadAtIngest,
+  pullCompletionsAtIngest,
+  mediaReadResultOf,
+  pageReadResultOf,
+  readMediaReadAtIngest,
+  readPageReadAtIngest,
+  readWorkflowInstanceAtIngest,
+  startFetchAtIngest,
+  startMediaReadAtIngest,
+  startPageReadAtIngest,
+  startUploadFinishAtIngest,
+  terminateWorkflowInstanceAtIngest,
+  type CompletionPullResponse,
+  type FetchStart,
+  type ReadRequestRecord,
+  type WorkflowInstanceReading,
+} from "@shared/upload/completion-client.js";
+export {
+  WORKFLOW_INSTANCE_PREFIXES,
+  workflowInstanceId,
+  type WorkflowInstancePrefix,
+} from "@shared/upload/workflow-instance-id.js";
 // The encoding those credentials use, exported for the session token the
 // Worker signs with the same secret. `btoa` refuses anything outside latin1,
 // and a storage key's extension comes from a filename we let be any Unicode.

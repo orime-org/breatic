@@ -19,6 +19,9 @@ import { spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { missingDevVars } from "./dev-vars.mjs";
+import { missingBindings } from "./wrangler-bindings.mjs";
+
 const HERE = process.cwd();
 const CONFIG = join(HERE, "wrangler.toml");
 
@@ -85,6 +88,51 @@ if (!/^\s*\[assets\]/m.test(topLevel)) {
       "    [assets]",
       '    directory = "./assets"',
       "  (see packages/ingest/README.md).",
+      "",
+      "  Everything else in `pnpm dev` is unaffected.",
+      "",
+    ].join("\n"),
+  );
+  process.exit(0);
+}
+
+// A copy taken before the template gained a binding starts anyway, and every
+// route that reaches the binding then answers 500.
+const missing = missingBindings(readFileSync(join(HERE, "wrangler.toml.template"), "utf8"), readFileSync(CONFIG, "utf8"));
+if (missing.length > 0) {
+  process.stdout.write(
+    [
+      "",
+      `  ingest Worker: wrangler.toml lacks ${String(missing.length)} binding(s) the template declares, so it is not starting:`,
+      ...missing.map((name) => `    ${name}`),
+      "",
+      "  Copy their blocks from wrangler.toml.template into the top level of wrangler.toml.",
+      "",
+      "  Everything else in `pnpm dev` is unaffected.",
+      "",
+    ].join("\n"),
+  );
+  process.exit(0);
+}
+
+
+// The same holds for a secret the template gained after `.dev.vars` was
+// copied: the Worker answers every request with 500 naming it. An optional
+// secret is left out: without it only its feature answers 501.
+const OPTIONAL_DEV_VARS = new Set(["KEY_UNSEAL_PRIVATE_KEY"]);
+const DEV_VARS = join(HERE, ".dev.vars");
+const unset = missingDevVars(
+  readFileSync(join(HERE, ".dev.vars.template"), "utf8"),
+  existsSync(DEV_VARS) ? readFileSync(DEV_VARS, "utf8") : null,
+).filter((name) => !OPTIONAL_DEV_VARS.has(name));
+if (unset.length > 0) {
+  process.stdout.write(
+    [
+      "",
+      `  ingest Worker: .dev.vars leaves ${String(unset.length)} name(s) from the template unset, so it is not starting:`,
+      ...unset.map((name) => `    ${name}`),
+      "",
+      "  Set each one in .dev.vars; .dev.vars.template says what it must match.",
       "",
       "  Everything else in `pnpm dev` is unaffected.",
       "",

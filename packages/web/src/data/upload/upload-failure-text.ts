@@ -20,6 +20,7 @@ export const FILE_FAILURE_REASON: Readonly<Record<UploadFailureReason, PendingFa
   tooLarge: 'tooLarge',
   upload: 'failed',
   transfer: 'failed',
+  projectArchived: 'failed',
 };
 
 /** The message key a failed placeholder shows for each reason. */

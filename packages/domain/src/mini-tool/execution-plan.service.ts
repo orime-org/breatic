@@ -5,7 +5,7 @@ import { z } from "zod";
 import { miniToolPlanLimitsSchema, x264PresetSchema, videoPresentationVersionSchema, type TaskEntity } from "@breatic/shared";
 import {
   canonicalMiniToolValue, hashMiniToolValue, miniToolExecutionRecipeSchema, miniToolPlannedRequestSchema,
-  miniToolPresentationRefSchema, miniToolSourceBindingSchema, miniToolTaskType, videoFocusCropDraftSchema, videoToolAnalysisRefSchema, videoToolDraftSchema,
+  miniToolPresentationRefSchema, miniToolSourceBindingSchema, miniToolTaskType, videoToolAnalysisRefSchema, videoToolDraftSchema,
 } from "@breatic/shared/mini-tools";
 import type { AcceptedMiniToolExecution } from "@domain/mini-tool/execution-admission.service.js";
 import * as taskRepo from "@domain/task/task.repo.js";
@@ -37,7 +37,7 @@ const frozenToolInput = {
   // The selected version: its display grid, tool source and source keyframe statistics (frames-split §7.11).
   presentations: z.strictObject({ source: videoPresentationVersionSchema }), versionIds: z.strictObject({ source: fingerprint }),
 };
-const storedPlanSchema = z.strictObject({ ...common, ...frozenToolInput, tool: z.enum(["video.extract-frames", "video.split", "video.focus-crop"]), layout,
+const storedPlanSchema = z.strictObject({ ...common, ...frozenToolInput, tool: z.enum(["video.extract-frames", "video.split"]), layout,
   // The stage counts frozen beside the layout (§97 D12-1); plans admitted before them have none.
   stageJobs: stageJobs.optional(),
   outputSeconds: z.array(z.number().nonnegative().finite()), container: z.strictObject({ ...container, startSeconds: z.number().nonnegative().finite(),
@@ -69,8 +69,7 @@ export async function readMiniToolExecutionPlan(taskId: string): Promise<MiniToo
 export async function executionPlanFromTask(task: TaskEntity): Promise<MiniToolExecutionPlan> {
   if (task.source !== "mini_tool" || task.mode !== "append") throw new Error("Planned video execution has no owning task");
   const stored = storedPlanSchema.parse(task.params.miniToolExecution);
-  // A focus crop's draft is its request's own (frames-split §5.5); the panel tools' drafts are their node drafts.
-  const draft = stored.tool === "video.focus-crop" ? videoFocusCropDraftSchema.parse(stored.draft) : videoToolDraftSchema(stored.tool).parse(stored.draft);
+  const draft = videoToolDraftSchema(stored.tool).parse(stored.draft);
   miniToolPlannedRequestSchema.parse({ tool: stored.tool, project_id: stored.projectId, space_id: stored.spaceId, run_id: stored.taskId,
     draft, analysis_refs: stored.analysisRefs, outputs: stored.outputs, presentation_ref: stored.presentationRef });
   const execution = { ...stored, draft } as AcceptedMiniToolExecution;

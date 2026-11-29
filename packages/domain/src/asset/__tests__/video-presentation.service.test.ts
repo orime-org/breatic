@@ -36,7 +36,6 @@ vi.mock('@breatic/core', async (original) => {
     getStorageAdapter: async () => ({ keyFromUrl, publicUrl }),
     createQueue: () => ({ add: queueAdd }),
     defaultJobOpts: () => ({ attempts: 3 }),
-    getMiniToolsConfig: () => ({ ...actual.getMiniToolsConfig(), poll_interval_ms: 5000 }),
     env: { INGEST_BASE_URL: 'https://ingest.example.test', INGEST_SHARED_SECRET: 'secret' },
   };
 });

@@ -12,10 +12,17 @@ import { z } from "zod";
 import { TimelineRateSchema, type TimelineRate } from "@shared/timeline/schema.js";
 import { durationToFrames } from "@shared/timeline/time.js";
 import { decodeBase64Utf8, encodeBase64Utf8 } from "@shared/upload/base64.js";
-import { JOB_KEY_FAILURE_REASONS } from "@shared/upload/web-animation-job.js";
 import { WEB_ANIMATION_RUNTIME } from "@shared/timeline/web-animation-runtime.js";
 
 export { WEB_ANIMATION_RUNTIME };
+
+/**
+ * Why an upstream refused the payer's own key, as a job report names it (inner#1953): `ACCOUNT_KEY_FAILURE_REASONS` of
+ * the main entry, written here because this module ships through `space-content`, and importing what web calls from
+ * the main entry would move that into the chunk the Timeline schemas share with Yjs. It is not in the job protocol's
+ * module, which reads the completion waiter that must stay out of web's Timeline chunk. A test holds the two equal.
+ */
+export const JOB_KEY_FAILURE_REASONS = ["invalid", "no_balance", "model_not_found", "rate_limited"] as const;
 
 const positiveInteger = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 

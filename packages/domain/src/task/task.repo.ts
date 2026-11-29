@@ -146,7 +146,7 @@ export type MiniToolSettlementClock = {
  * @param taskId - The immutable task identity.
  * @param timing - Billing lease and retry configuration, independent of computation.
  * @param timing.lease_ms - Duration of the lookup ownership.
- * @param timing.retry_ms - Delay before another lookup attempt.
+ * @param timing.retry_ms - Delay before the next cycle after a database wait or error.
  * @param tx - The short transaction holding the task lock.
  * @returns One consistent clock sample, precise instants and due decisions.
  * @throws {Error} When the task is absent or persistence is malformed.
@@ -645,6 +645,8 @@ export async function createTask(data: {
  * @param options.error - Error message to store on failure.
  * @param options.creditsUsed - Credits consumed by the task.
  * @param options.durationMs - Wall-clock duration of the task in milliseconds.
+ * @param options.settles - Whether this failure is the last word on the task: `result.settledAt` is merged into the
+ *   result it already holds in the same write (inner#2072 design 4.7), which the worker's re-entry guard reads.
  * @returns True when the row was written; false for a task waiting on its cost, which no status write touches.
  */
 export async function updateTaskStatus(
@@ -655,6 +657,7 @@ export async function updateTaskStatus(
     error?: string;
     creditsUsed?: number;
     durationMs?: number;
+    settles?: boolean;
   },
 ): Promise<boolean> {
   const now = new Date();
@@ -664,6 +667,10 @@ export async function updateTaskStatus(
     completedAt: now,
   };
   if (options?.result !== undefined) updates.result = options.result;
+  // Merged, so what the run recorded on the result (the model) stays.
+  else if (options?.settles === true) {
+    updates.result = sql`coalesce(${tasks.result}, '{}'::jsonb) || jsonb_build_object('settledAt', ${now.toISOString()}::text)`;
+  }
   if (options?.error !== undefined) updates.errorMessage = options.error;
   if (options?.creditsUsed !== undefined) updates.creditsUsed = options.creditsUsed;
   if (options?.durationMs !== undefined) updates.durationMs = options.durationMs;
@@ -866,6 +873,22 @@ export async function updateCostWait(id: string, result: Record<string, unknown>
     .update(tasks)
     .set({ result, updatedAt: new Date() })
     .where(and(eq(tasks.id, id), waitingOnCost()))
+    .returning({ id: tasks.id });
+  return rows.length > 0;
+}
+
+/**
+ * Merge fields into a task's result, keeping every field it already holds: a model run's vendor-returned fact and
+ * its output grants (inner#2072 design F7).
+ * @param id - The task.
+ * @param fields - The fields to set.
+ * @returns True when the row was written.
+ */
+export async function mergeResult(id: string, fields: Record<string, unknown>): Promise<boolean> {
+  const rows = await db
+    .update(tasks)
+    .set({ result: sql`coalesce(${tasks.result}, '{}'::jsonb) || ${JSON.stringify(fields)}::jsonb`, updatedAt: new Date() })
+    .where(eq(tasks.id, id))
     .returning({ id: tasks.id });
   return rows.length > 0;
 }

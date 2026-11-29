@@ -8,7 +8,7 @@
  * `expandLayout`. Drawing them is checked in the browser.
  */
 
-import { pngOf, prepareCropSource } from '@web/spaces/canvas/focus/crop-export';
+import { pngOf, prepareCropSource } from '@web/spaces/canvas/crop/crop-export';
 import { expandLayout, type ExpandFrame, type PixelSize } from '@web/spaces/canvas/mini-tool/expand-frame';
 import type { ExpandExport } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
 

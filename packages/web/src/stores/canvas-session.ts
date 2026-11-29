@@ -3,8 +3,7 @@
 
 /**
  * One canvas's session: the node-anchored panel it has open, the pick or note
- * tool that owns its next click, its open note boxes and its in-flight focus
- * uploads (inner#1235 §5.2). Local UI only, never Yjs.
+ * tool that owns its next click and its open note boxes (inner#1235 §5.2). Local UI only, never Yjs.
  *
  * Every open Space tab that has been on screen keeps its canvas mounted,
  * hidden while another tab is shown, so several canvases live at once and each keeps its own session: a panel open on one
@@ -47,7 +46,6 @@ import {
 import { immer } from 'zustand/middleware/immer';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import type { CropPreset, CropRect } from '@web/lib/crop-math';
 import type { DraftState, DraftTarget } from '@web/stores/annotation-draft';
 
 import { createSpaceRegistry } from '@web/stores/space-registry';
@@ -61,9 +59,6 @@ import { createSpaceRegistry } from '@web/stores/space-registry';
  * board, two screens away and back left the box closed and half a reply gone,
  * with nothing said about it. The node is still in the document the whole
  * time, so what the user is writing has to outlive the element as well.
- *
- * Same reason the crop marquee's target sits in `CanvasSpace` rather than in
- * the node being cropped (#1782 adversarial round 8).
  */
 export interface OpenAnnotationDraft {
   readonly draft: DraftState;
@@ -74,11 +69,6 @@ export interface OpenAnnotationDraft {
  * What a canvas node-pick session wires when the user clicks a node:
  *   - `reference` — an i2i source edge (clicked → target) feeding the reference
  *     rail (a connection IS a reference).
- *   - `focus` — opens a crop marquee on the clicked image node (#1782); each
- *     confirmed crop uploads a standalone copy and APPENDS it to the target's
- *     `focusImages` (no edge, no source relationship). Continuous like
- *     reference — the user may crop several regions on the SAME node and
- *     across nodes — until manual Exit.
  *   - `firstFrame` — COPIES the clicked image node's asset URL into a video
  *     node's `firstFrameUrl` (#1896), the image-to-video first frame: a
  *     pick-time snapshot with NO relationship to the source node, then the
@@ -123,7 +113,6 @@ export interface OpenAnnotationDraft {
  */
 export type PickPurpose =
   | 'reference'
-  | 'focus'
   | 'firstFrame'
   | 'endFrame'
   | 'characterImage'
@@ -194,32 +183,6 @@ export interface MiniToolDraft {
   readonly exporting: boolean;
 }
 
-/** The target's box as the crop box last saw it in the node. */
-export interface CropFrame {
-  /** Its size in the node's own layout pixels. */
-  readonly width: number;
-  readonly height: number;
-  /** The material's own pixel size, null until the element reports it. */
-  readonly natural: { readonly width: number; readonly height: number } | null;
-}
-
-/**
- * The focus crop in progress (inner#888 §7.4.1): which node is being cropped
- * and the marquee on it. One object, so the target and its marquee cannot
- * describe two nodes.
- */
-export interface FocusCrop {
-  readonly nodeId: string;
-  /** The node's content when it was picked; a change of content ends the crop. */
-  readonly content: string;
-  /** The marquee as fractions (0 to 1) of the shown box, or null when none. */
-  readonly rect: CropRect | null;
-  /** The ratio item holding the marquee, or null when it is free. */
-  readonly preset: CropPreset | null;
-  /** The target's box while it is on screen, null while it is not. */
-  readonly frame: CropFrame | null;
-}
-
 /** One canvas's session state and its writers. */
 export interface CanvasSessionState {
   /**
@@ -279,8 +242,6 @@ export interface CanvasSessionState {
     | null;
   /** The open mini-tool panel's draft; null whenever another panel or none is open. */
   miniTool: MiniToolDraft | null;
-  /** The focus crop in progress; only ever set during a focus pick. */
-  focusCrop: FocusCrop | null;
   /**
    * The history entry a task row's View asked the history panel to find;
    * null whenever the history panel is not open, or was opened without one.
@@ -309,12 +270,6 @@ export interface CanvasSessionState {
    * session (continuous select) until Exit. Local UI only (never Yjs).
    */
   pickSession: PickSession | null;
-  /**
-   * Focus crops whose upload is still in flight (#1782) — local rail
-   * placeholders only (never Yjs): the FocusImage copy is written to the
-   * node only once the upload succeeds; a failure just drops the entry.
-   */
-  pendingFocusUploads: Array<{ id: string; nodeId: string; name: string }>;
   /**
    * The zoom the last canvas move ended at, or null before the first. A
    * drawing layer re-paints its bitmap at this zoom once a zoom has stopped.
@@ -425,12 +380,6 @@ export interface CanvasSessionState {
    * pressed in opening `session`; a later opening is left alone.
    */
   setMiniToolExporting: (exporting: boolean, session: number) => void;
-  /** Make a node the focus crop target; the current target again changes nothing, null ends it. */
-  setFocusTarget: (target: { nodeId: string; content: string } | null) => void;
-  /** Write the marquee and the ratio item holding it. */
-  setFocusMarquee: (rect: CropRect | null, preset: CropPreset | null) => void;
-  /** The crop box reports the target's box; only the target's own box is written. */
-  setFocusFrame: (nodeId: string, frame: CropFrame | null) => void;
   /** Start picking a node into a mini-tool slot. */
   startMiniToolSlotPick: (nodeId: string, slotKey: string, capacity?: number) => void;
   /**
@@ -513,12 +462,6 @@ export interface CanvasSessionState {
   startMoodImagePick: (nodeId: string) => void;
   /** Start picking style images for a node; `capacity` is the model's cap (inner#826). */
   startStylePick: (nodeId: string, capacity: number) => void;
-  /** Enter a FOCUS pick (#1782, crop marquee → focusImages append) for a generative node. */
-  startFocusPick: (nodeId: string) => void;
-  /** Add a rail placeholder for an in-flight focus-crop upload (#1782). */
-  addPendingFocusUpload: (entry: { id: string; nodeId: string; name: string }) => void;
-  /** Drop a focus-upload placeholder (success wrote Yjs, or failure toasted). */
-  removePendingFocusUpload: (id: string) => void;
   /** Exit the current pick session (after a node is picked, or on cancel). */
   endPick: () => void;
 }
@@ -555,7 +498,6 @@ function endPanel(s: CanvasSessionState): void {
   s.miniTool = null;
   s.historyFocus = null;
   s.pickSession = null;
-  s.focusCrop = null;
   s.panelSession += 1;
 }
 
@@ -577,7 +519,6 @@ function openPanel(
   s.panelHostId = nodeId;
   s.panelKind = kind;
   s.pickSession = null;
-  s.focusCrop = null;
   if (kind !== 'miniTool') s.miniTool = null;
   s.historyFocus = null;
 }
@@ -586,7 +527,6 @@ function openPanel(
 interface CanvasModeSlots {
   placingAnnotation: boolean;
   pickSession: PickSession | null;
-  focusCrop: FocusCrop | null;
 }
 
 /**
@@ -604,7 +544,6 @@ interface CanvasModeSlots {
  * @param s - The draft state being written.
  * @param s.placingAnnotation - Whether the note tool is armed.
  * @param s.pickSession - The pick in progress, if any.
- * @param s.focusCrop - The crop target of the pick in progress, if any.
  * @param mode - The pick to start, or `'annotation'` for the note tool.
  */
 function claimTheNextClick(
@@ -613,8 +552,6 @@ function claimTheNextClick(
 ): void {
   s.placingAnnotation = mode === 'annotation';
   s.pickSession = mode === 'annotation' ? null : mode;
-  // A crop target belongs to the focus pick it was made in.
-  s.focusCrop = null;
 }
 
 /**
@@ -657,13 +594,11 @@ export function createCanvasSessionStore(): CanvasSessionStore {
         const mark = get().miniTool?.mark;
         return mark == null ? null : editStyleOf(mark);
       },
-      focusCrop: null,
       historyFocus: null,
       editingTextNode: null,
       fullscreenTextNode: null,
       taskPanelStatus: null,
       pickSession: null,
-      pendingFocusUploads: [],
       settledZoom: null,
       setSettledZoom: (zoom) =>
         set((s) => {
@@ -861,24 +796,6 @@ export function createCanvasSessionStore(): CanvasSessionStore {
         set((s) => {
           if (s.miniTool !== null && s.panelSession === session) s.miniTool = { ...s.miniTool, exporting };
         }),
-      setFocusTarget: (target) =>
-        set((s) => {
-          if (target === null) {
-            s.focusCrop = null;
-            return;
-          }
-          // A click on the target itself reaches here too; it keeps the marquee.
-          if (s.focusCrop?.nodeId === target.nodeId) return;
-          s.focusCrop = { nodeId: target.nodeId, content: target.content, rect: null, preset: null, frame: null };
-        }),
-      setFocusMarquee: (rect, preset) =>
-        set((s) => {
-          if (s.focusCrop) s.focusCrop = { ...s.focusCrop, rect, preset };
-        }),
-      setFocusFrame: (nodeId, frame) =>
-        set((s) => {
-          if (s.focusCrop?.nodeId === nodeId) s.focusCrop = { ...s.focusCrop, frame };
-        }),
       startMiniToolSlotPick: (nodeId, slotKey, capacity) =>
         set((s) =>
           claimTheNextClick(s, {
@@ -933,21 +850,9 @@ export function createCanvasSessionStore(): CanvasSessionStore {
       startSoundVideoPick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'soundVideo' })),
       startMoodImagePick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'moodImage' })),
       startStylePick: (nodeId, capacity) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'style', capacity })),
-      startFocusPick: (nodeId) => set((s) => claimTheNextClick(s, { nodeId, purpose: 'focus' })),
-      addPendingFocusUpload: (entry) =>
-        set((s) => {
-          s.pendingFocusUploads.push(entry);
-        }),
-      removePendingFocusUpload: (id) =>
-        set((s) => {
-          s.pendingFocusUploads = s.pendingFocusUploads.filter(
-            (p) => p.id !== id,
-          );
-        }),
       endPick: () =>
         set((s) => {
           s.pickSession = null;
-          s.focusCrop = null;
         }),
     })),
   );
