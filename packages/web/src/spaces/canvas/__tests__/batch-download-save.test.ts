@@ -100,6 +100,14 @@ describe('downloadEntries', () => {
     expect(toast.warning).toHaveBeenCalledWith('1 file could not be downloaded.');
   });
 
+  it('says there is nothing to download, and saves and fetches nothing, when the selection holds no file', async () => {
+    await downloadEntries([], 'Scene.zip');
+
+    expect(toast.warning).toHaveBeenCalledWith('Nothing in the selection can be downloaded.');
+    expect(httpRequest).not.toHaveBeenCalled();
+    expect(saveBlob).not.toHaveBeenCalled();
+  });
+
   it('saves nothing and says the download failed when no file could be read', async () => {
     httpRequest.mockResolvedValue(new Response(null, { status: 404 }));
 
