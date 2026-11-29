@@ -131,7 +131,8 @@ describe("a valid ticket without our secret", () => {
 
     const headers = sentEvents()[0]?.request?.headers ?? {};
     expect(headers["x-upload-ticket"]).toBe("[Filtered]");
-    expect(headers["x-ingest-secret"]).toBe("[Filtered]");
+    // The SDK filters it, and our redaction then replaces the secret-named header (inner#2244).
+    expect(headers["x-ingest-secret"]).toBe("[Redacted]");
     const raw = sentEnvelopes();
     expect(raw.length).toBeGreaterThan(0);
     for (const envelope of raw) {
