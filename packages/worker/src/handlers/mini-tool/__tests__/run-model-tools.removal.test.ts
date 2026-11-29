@@ -176,7 +176,7 @@ describe("a removal's returned link is handed to an ft_ that stages it", () => {
   });
 
   it("RB04 a create that still fails voids the grant and fails the run tool_failed", async () => {
-    h.aigcFetch.mockRejectedValue(new UploadHttpError(503, "unavailable"));
+    h.aigcFetch.mockRejectedValue(new UploadHttpError(503, null));
     const pickup = await runMiniToolModelTool(removal(), USER, EARLY(), null);
     expect(h.aigcFetch).toHaveBeenCalledTimes(1);
     expect(h.abort).toHaveBeenCalledExactlyOnceWith(GRANT.storageKey, expect.any(String));
@@ -233,7 +233,7 @@ describe("a handed-over removal waits on its ft_", () => {
 
   it.each([
     ["errored", (): void => { h.read.mockResolvedValue({ found: true, status: "errored" }); }],
-    ["a read that failed after the transport's sends", (): void => { h.read.mockRejectedValue(new UploadHttpError(503, "unavailable")); }],
+    ["a read that failed after the transport's sends", (): void => { h.read.mockRejectedValue(new UploadHttpError(503, null)); }],
   ])("RB14 %s voids the grant and fails the run tool_failed", async (_label, answer) => {
     await handedOver();
     answer();

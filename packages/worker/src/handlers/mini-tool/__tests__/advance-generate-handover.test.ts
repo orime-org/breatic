@@ -204,7 +204,7 @@ describe("a returned step with no hand-over mark creates its ft_ directly", () =
   });
 
   it("HO05 a create that still fails after the transport's sends fails the step tool_failed with its object retired, and records no mark", async () => {
-    h.derivedFetch.mockRejectedValue(new UploadHttpError(503, "unavailable"));
+    h.derivedFetch.mockRejectedValue(new UploadHttpError(503, null));
     expect(await pickUp(EARLY())).toEqual({ failed: "failed", message: "tool_failed" });
     expect(h.derivedFetch).toHaveBeenCalledTimes(1);
     expect(h.record).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ taskId: TASK, stepId: STEP, outcome: "failed",
@@ -291,7 +291,7 @@ describe("a marked step at or after its final check reads its ft_ once", () => {
 
   it.each([
     ["errored", (): void => { h.read.mockResolvedValue({ found: true, status: "errored" }); }],
-    ["a read that failed after the transport's sends", (): void => { h.read.mockRejectedValue(new UploadHttpError(503, "unavailable")); }],
+    ["a read that failed after the transport's sends", (): void => { h.read.mockRejectedValue(new UploadHttpError(503, null)); }],
   ])("HO25 %s fails the step tool_failed with its object retired", async (_label, answer) => {
     h.list.mockResolvedValue([row(await markedOutput())]);
     answer();
