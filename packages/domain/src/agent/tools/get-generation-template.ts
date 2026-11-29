@@ -13,6 +13,7 @@
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
+import type { CreditEstimate } from "@breatic/shared/pricing";
 import { formatCredits, GENERATION_TEMPLATES, keyStanding, t, templateAnchor, templateSkeleton, templateStyleKey, templateStylesOf, type GenerationTemplate } from "@breatic/shared";
 
 import { templateCraft } from "@domain/agent/tools/template-craft.js";
@@ -169,12 +170,12 @@ async function nodeSettings(template: GenerationTemplate): Promise<NodeSettings[
 }
 
 /**
- * Generate nodes priced together.
+ * Each generate node's estimate.
  * @param nodes - Each node's model and the settings it is priced at.
- * @returns The credits and which way they bound the charge, or undefined when none can be summed.
+ * @returns Each node's estimate, undefined where it is unpriced.
  */
-async function priceOf(nodes: ReadonlyArray<{ model: string; params: Record<string, unknown> }>): Promise<EstimateSum | undefined> {
-  return sumEstimates(await Promise.all(nodes.map((node) => estimateModelCredits(node.model, { params: node.params }))));
+async function estimatesOf(nodes: ReadonlyArray<{ model: string; params: Record<string, unknown> }>): Promise<(CreditEstimate | undefined)[]> {
+  return Promise.all(nodes.map((node) => estimateModelCredits(node.model, { params: node.params })));
 }
 
 /**
@@ -205,24 +206,27 @@ async function applyCost(template: GenerationTemplate, studioId: string | undefi
   const plan = await payerKeyPlan(studioId);
   const payer = new Map(nodes.map((node) => [node.key, payerKeyRun(plan, node.model, node.own)] as const));
   const onCredits = nodes.filter((node) => payer.get(node.key) === undefined);
-  const final = await priceOf(onCredits.map((node) => ({ model: node.model, params: node.own })));
+  const finals = await estimatesOf(onCredits.map((node) => ({ model: node.model, params: node.own })));
+  const final = sumEstimates(finals);
   const onPayer = nodes.flatMap((node) => {
     const run = payer.get(node.key);
     return run === undefined ? [] : [`"${node.key}" (${node.model}): ${payerKeyWords(run.describedOnCredits)}.`];
   });
-  if (final === undefined && onPayer.length === 0) return "";
+  // A node priced per 1000 characters is priced, though no sum can name its credits.
+  if (finals.every((price) => price === undefined) && onPayer.length === 0) return "";
   const head = [...(final === undefined ? [] : [`At its settings this template costs ${amount(final)} credits.`]), ...onPayer].join(" ");
+  const lead = head === "" ? "" : `${head} `;
   const changed = nodes.filter((node) => Object.keys(node.cheaper).length > 0);
-  const take = changed.length === 0 || final === undefined ? undefined : await priceOf(onCredits.map((node) => ({ model: node.model, params: { ...node.own, ...node.cheaper } })));
+  const take = changed.length === 0 || final === undefined ? undefined : sumEstimates(await estimatesOf(onCredits.map((node) => ({ model: node.model, params: { ...node.own, ...node.cheaper } }))));
   // A take on the payer's key costs the payer less at the cheaper settings, though no credits show it.
   const cheaperOnPayer = changed.some((node) => payer.get(node.key) !== undefined);
   if (changed.length === 0 || (!cheaperOnPayer && (take === undefined || final === undefined || take.credits >= final.credits))) {
-    return `${head} A take of it is made keeping its mode, model and length, at these settings, which are already its cheapest, so a take of it is already its final.`;
+    return `${lead}A take of it is made keeping its mode, model and length, at these settings, which are already its cheapest, so a take of it is already its final.`;
   }
   const cheaper = JSON.stringify(Object.fromEntries(changed.map((node) => [node.key, node.cheaper])));
   const atFinal = JSON.stringify(Object.fromEntries(changed.map((node) => [node.key, node.final])));
   return (
-    `${head} A take of it is made this way, and comes before its final: apply it keeping its mode, model and length, which its prompts and wiring are written for, ` +
+    `${lead}A take of it is made this way, and comes before its final: apply it keeping its mode, model and length, which its prompts and wiring are written for, ` +
     "even once its prompts are in the user's words and its tweak segments filled, " +
     `and write these cheaper settings in its generate nodes' params: ${cheaper}; its final runs them at ${atFinal}. ${take === undefined ? "" : `A take costs ${amount(take)} credits; `}` +
     "the final is made at its settings from the take they pick, keeping it as it is, or straight away when they ask for a final."

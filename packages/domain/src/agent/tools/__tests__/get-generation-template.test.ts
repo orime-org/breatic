@@ -249,6 +249,12 @@ describe("what one apply of a template costs (inner#1816)", () => {
     expect(said).not.toContain(`${formatCredits(each[0]?.credits ?? 0, "en-US")} credits`);
   });
 
+  for (const id of ["voice-line", "voice-clone-line"]) {
+    it(`still tells that a take of ${id} is already its final when no price can be summed (inner#2160)`, async () => {
+      expect(await read(id)).toContain("A take of it is made keeping its mode, model and length, at these settings, which are already its cheapest, so a take of it is already its final.");
+    });
+  }
+
   for (const [id, count] of [["vertical-15s-quick-tip", 1]] as const) {
     it(`gives the sum of every generate node's estimate as the exact cost of ${id}`, async () => {
       const each = await estimates(id);
