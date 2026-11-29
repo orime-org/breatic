@@ -21,7 +21,7 @@
 
 import { and, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, uploadGrants, type DbTx } from "@breatic/core";
-import type { ConsentSnapshot, StudioAssetEntity } from "@breatic/shared";
+import type { StudioAssetEntity } from "@breatic/shared";
 
 /**
  * What a grant says its upload is: an asset source, or `"transfer"` for a
@@ -113,8 +113,6 @@ export interface UploadGrant {
   generationTaskId: string | null;
   /** The 3D object part a picture upload is for, and the picture it held at the start (inner#1693). */
   sceneLook: SceneLookTarget | null;
-  /** The uploading browser's analytics consent when the ticket was issued (inner#1442 §4.4.5). */
-  analyticsConsent: ConsentSnapshot | null;
   /** Where the result lands once registered; null for an ordinary upload. */
   landing?: UploadLanding | null;
   createdAt: Date;
@@ -167,7 +165,6 @@ function toEntity(row: typeof uploadGrants.$inferSelect): UploadGrant {
     sceneLook: row.sceneObjectId !== null && row.scenePart !== null
       ? { objectId: row.sceneObjectId, part: row.scenePart, startMap: row.sceneStartMap }
       : null,
-    analyticsConsent: row.analyticsConsent,
     // Only our own ticket code writes this column, with the shape above.
     landing: (row.landing ?? null) as UploadLanding | null,
     createdAt: row.createdAt,
@@ -200,8 +197,6 @@ function toEntity(row: typeof uploadGrants.$inferSelect): UploadGrant {
  *   bytes, when one did.
  * @param input.context.sceneLook - The 3D object part a picture upload is for.
  * @param input.context.landing - Where the result lands once registered.
- * @param input.analyticsConsent - The uploading browser's analytics consent;
- *   absent reads as no consent.
  * @param tx - Optional enclosing upload admission transaction.
  * @returns The persisted grant.
  * @throws {Error} When the storage key was already issued (UNIQUE violation).
@@ -227,7 +222,6 @@ export async function issueGrant(input: {
     sceneLook?: SceneLookTarget | null;
     landing?: UploadLanding | null;
   };
-  analyticsConsent?: ConsentSnapshot;
 }, tx?: DbTx): Promise<UploadGrant> {
   const rows = await (tx ?? db)
     .insert(uploadGrants)
@@ -251,7 +245,6 @@ export async function issueGrant(input: {
       sceneObjectId: input.context.sceneLook?.objectId ?? null,
       scenePart: input.context.sceneLook?.part ?? null,
       sceneStartMap: input.context.sceneLook?.startMap ?? null,
-      analyticsConsent: input.analyticsConsent ?? null,
       landing: input.context.landing ?? null,
     })
     .returning();
