@@ -2,40 +2,25 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Conversation repository — data access for the conversations table.
+ * Conversation repository — the one module that queries the `conversations`
+ * table.
  *
- * Messages live in their own table; see conversation-message.repo.ts.
+ * In domain because the server and the worker both write it: the registration
+ * that lands an uploaded Agent avatar (inner#2250 design 10.1) runs in
+ * whichever service pulls the upload's completion message, the worker
+ * included. Messages live in their own table, in the server's
+ * conversation-message repository.
  *
  * Every read/write filters on `deleted_at IS NULL` — soft-deleted
- * conversations are invisible to the rest of the app. Cascade deletion
- * of owned children lives in {@link cascadeDeleteConversations}.
+ * conversations are invisible to the rest of the app. The server's
+ * conversation-delete service cascades a deletion to the owned children, using
+ * {@link lockForDelete} and {@link stampDeleted} for the rows themselves.
  */
 
 import { and, eq, lt, asc, desc, isNull, inArray, sql, type SQL } from "drizzle-orm";
-import { db, type ActivityCursor } from "@breatic/core";
-import {
-  conversations,
-  conversationAttachments,
-  conversationMemories,
-  memoryHistoryEntries,
-  studioAssets,
-} from "@breatic/core";
-import type { DbTx } from "@breatic/core";
-import { cascadeDeleteMessages } from "@server/modules/conversation/conversation-message.repo.js";
-import { softDeleteConversationEntries } from "@server/modules/memory/memory.repo.js";
+import { db, conversations, studioAssets, type ActivityCursor, type DbTx } from "@breatic/core";
 import { CONVERSATION_TITLE_MAX_CHARS } from "@breatic/shared";
 import type { AgentAvatar, AgentAvatarColor, AgentRole, AgentRolePresetKey, ConversationEntity } from "@breatic/shared";
-
-/**
- * Transaction handle type, inferred from {@link db.transaction}'s callback.
- *
- * Used by {@link cascadeDeleteConversations} so the helper can be reused
- * across different transactions (single-conversation soft delete vs.
- * project-scoped cascade) without the helper owning its own transaction.
- */
-// Re-exported so the 5 server repos/services that compose a caller-
-// provided `tx` keep importing DbTx from here (it now lives in core).
-export type { DbTx };
 
 type ConversationRow = typeof conversations.$inferSelect;
 
@@ -471,115 +456,77 @@ export async function findMostRecentlyUsed(
 }
 
 /**
- * Cascade soft-delete: mark N conversations and their owned children as
- * deleted inside the caller-provided transaction.
+ * Lock conversation rows for a cascading delete, in id order.
  *
- * Owned children (FK `onDelete: restrict`) that are cascaded:
- *   - `conversation_messages`
- *   - `conversation_attachments`
- *   - `conversation_memories`
- *   - `memory_history_entries`
- *
- * Reference-only children (FK `onDelete: set null`) are deliberately
- * NOT touched — the row does not belong to the conversation:
- *   - `project_memory_entries.source_conversation_id` belongs to the member
- *     who wrote it, in the project it was written for
- * It keeps its link as a historical breadcrumb; list queries that
- * join `conversations WHERE deleted_at IS NULL` filter deleted sources
- * naturally.
- *
- * Every UPDATE is guarded with `isNull(deletedAt)` so re-running the
- * cascade is idempotent and never overwrites an existing timestamp.
- *
- * Must be called inside a transaction — the caller owns the atomicity
- * boundary.
- * @param tx - Transaction handle from {@link db.transaction}
- * @param convIds - Conversation UUIDs to cascade (safe with 0 entries)
- * @param now - Timestamp to stamp on every affected row (defaults to `new Date()`)
+ * An append holds this same row FOR UPDATE while it computes a turn index and
+ * inserts, and it touches a different table — so without this, the delete
+ * stamps the messages that exist at that instant, the append then inserts a
+ * live one, and the conversation ends up deleted with a live message under
+ * it. Measured at 39 of 40 attempts, because the delete's own parent UPDATE
+ * parks behind the append's lock and therefore lands after it. Taking the lock
+ * up front makes the two serialise: the append either finishes first and gets
+ * stamped with the rest, or finds the conversation gone and refuses.
+ * @param tx - The deleting transaction
+ * @param ids - Conversation UUIDs (non-empty)
+ * @throws {Error} When the database cannot be read.
  */
-export async function cascadeDeleteConversations(
-  tx: DbTx,
-  convIds: readonly string[],
-  now: Date = new Date(),
-): Promise<void> {
-  if (convIds.length === 0) return;
-
-  const ids = [...convIds];
-
-  // Lock the parents FIRST. An append holds this same row FOR UPDATE while it
-  // computes a turn index and inserts, and it touches a different table — so
-  // without this, the delete stamps the messages that exist at that instant,
-  // the append then inserts a live one, and the conversation ends up deleted
-  // with a live message under it. Measured at 39 of 40 attempts, because the
-  // delete's own parent UPDATE parks behind the append's lock and therefore
-  // lands after it. Taking the lock up front makes the two serialise: the
-  // append either finishes first and gets stamped with the rest, or finds the
-  // conversation gone and refuses.
+export async function lockForDelete(tx: DbTx, ids: readonly string[]): Promise<void> {
   await tx
     .select({ id: conversations.id })
     .from(conversations)
-    .where(inArray(conversations.id, ids))
+    .where(inArray(conversations.id, [...ids]))
     .orderBy(conversations.id)
     .for("update");
+}
 
-  await cascadeDeleteMessages(tx, ids, now);
-
-  await tx
-    .update(conversationAttachments)
-    .set({ deletedAt: now })
-    .where(
-      and(
-        inArray(conversationAttachments.conversationId, ids),
-        isNull(conversationAttachments.deletedAt),
-      ),
-    );
-
-  await tx
-    .update(conversationMemories)
-    .set({ deletedAt: now })
-    .where(
-      and(
-        inArray(conversationMemories.conversationId, ids),
-        isNull(conversationMemories.deletedAt),
-      ),
-    );
-
-  await tx
-    .update(memoryHistoryEntries)
-    .set({ deletedAt: now })
-    .where(
-      and(
-        inArray(memoryHistoryEntries.conversationId, ids),
-        isNull(memoryHistoryEntries.deletedAt),
-      ),
-    );
-
-  // The conversation's own memory entries go with it; the member's Project
-  // entries written from it stay, since they belong to the Project.
-  await softDeleteConversationEntries(tx, ids, now);
-
+/**
+ * Stamp conversation rows deleted, leaving any already-deleted one as it is.
+ * @param tx - The deleting transaction
+ * @param ids - Conversation UUIDs (non-empty)
+ * @param now - Timestamp to stamp
+ * @throws {Error} When the database rejects the write.
+ */
+export async function stampDeleted(tx: DbTx, ids: readonly string[], now: Date): Promise<void> {
   await tx
     .update(conversations)
     .set({ deletedAt: now, updatedAt: now })
     .where(
       and(
-        inArray(conversations.id, ids),
+        inArray(conversations.id, [...ids]),
         isNull(conversations.deletedAt),
       ),
     );
 }
 
 /**
- * Soft-delete a conversation and its owned children atomically.
- *
- * Wraps {@link cascadeDeleteConversations} in a single-statement
- * transaction. Safe to call on an already-deleted conversation (no-op).
- * @param id - Conversation UUID to soft-delete
+ * Lock a live conversation's row, the lock that serialises everything that
+ * numbers a turn or settles a waiting question in it.
+ * @param tx - The transaction the lock lives as long as
+ * @param id - Conversation UUID
+ * @returns Its owner, or null when it does not exist or is soft-deleted
+ * @throws {Error} When the database cannot be read.
  */
-export async function softDeleteConversation(id: string): Promise<void> {
-  await db.transaction(async (tx) => {
-    await cascadeDeleteConversations(tx, [id]);
-  });
+export async function lockLive(tx: DbTx, id: string): Promise<string | null> {
+  const owner = await tx
+    .select({ userId: conversations.userId })
+    .from(conversations)
+    .where(and(eq(conversations.id, id), isNull(conversations.deletedAt)))
+    .for("update")
+    .limit(1);
+  return owner[0]?.userId ?? null;
+}
+
+/**
+ * Mark a conversation used now: something was said in it.
+ * @param tx - The transaction that wrote the message
+ * @param id - Conversation UUID
+ * @throws {Error} When the database rejects the write.
+ */
+export async function touchUsed(tx: DbTx, id: string): Promise<void> {
+  await tx
+    .update(conversations)
+    .set({ updatedAt: new Date() })
+    .where(eq(conversations.id, id));
 }
 
 /**
@@ -738,4 +685,106 @@ export async function advanceConsolidatedTurn(
     )
     .returning({ id: conversations.id });
   return moved.length > 0;
+}
+
+// ── Uploaded avatar (inner#2250 design 10.1) ──
+// These writes touch only `avatar_pending_key` and `avatar_asset_id` (and drop
+// the emoji the picture replaces). `updated_at` is set to itself on every
+// write: it means "last spoken in", and the column's `$onUpdate` would move it
+// otherwise.
+
+/**
+ * The conditions of a live conversation of this user.
+ * @param conversationId - The conversation.
+ * @param userId - Its owner.
+ * @returns The condition.
+ * @throws {never} Never.
+ */
+function liveOwned(conversationId: string, userId: string): ReturnType<typeof and> {
+  return and(eq(conversations.id, conversationId), eq(conversations.userId, userId), isNull(conversations.deletedAt));
+}
+
+/**
+ * Make an upload the avatar the conversation waits for; a later ticket
+ * overwrites an earlier one.
+ * @param conversationId - The conversation.
+ * @param userId - Its owner.
+ * @param storageKey - The upload's key.
+ * @param tx - The ticket's transaction.
+ * @returns False when no live conversation of this user matched.
+ * @throws {Error} When the database rejects the write.
+ */
+export async function markAvatarPending(conversationId: string, userId: string, storageKey: string, tx: DbTx): Promise<boolean> {
+  const rows = await tx
+    .update(conversations)
+    .set({ avatarPendingKey: storageKey, updatedAt: sql`${conversations.updatedAt}` })
+    .where(liveOwned(conversationId, userId))
+    .returning({ id: conversations.id });
+  return rows.length > 0;
+}
+
+/**
+ * Point the conversation at a registered picture while it still waits for
+ * this upload, and stop waiting.
+ * @param conversationId - The conversation.
+ * @param userId - Its owner.
+ * @param storageKey - The registering upload's key.
+ * @param assetId - The registered row.
+ * @param tx - The registering transaction.
+ * @throws {Error} When the database rejects the write.
+ */
+export async function landAvatar(conversationId: string, userId: string, storageKey: string, assetId: string, tx: DbTx): Promise<void> {
+  await tx
+    .update(conversations)
+    .set({ avatarAssetId: assetId, avatarEmoji: null, avatarPendingKey: null, updatedAt: sql`${conversations.updatedAt}` })
+    .where(and(liveOwned(conversationId, userId), eq(conversations.avatarPendingKey, storageKey)));
+}
+
+/**
+ * Point the conversation at a picture its studio already holds, and stop
+ * waiting for any upload.
+ * @param conversationId - The conversation.
+ * @param userId - Its owner.
+ * @param assetId - The row.
+ * @param tx - The caller's transaction.
+ * @returns False when no live conversation of this user matched.
+ * @throws {Error} When the database rejects the write.
+ */
+export async function pointAvatar(conversationId: string, userId: string, assetId: string, tx: DbTx): Promise<boolean> {
+  const rows = await tx
+    .update(conversations)
+    .set({ avatarAssetId: assetId, avatarEmoji: null, avatarPendingKey: null, updatedAt: sql`${conversations.updatedAt}` })
+    .where(liveOwned(conversationId, userId))
+    .returning({ id: conversations.id });
+  return rows.length > 0;
+}
+
+/**
+ * Stop waiting for an avatar upload, only while it is still the one waited for.
+ * @param conversationId - The conversation.
+ * @param storageKey - The voided upload's key.
+ * @param tx - The voiding transaction.
+ * @throws {Error} When the database rejects the write.
+ */
+export async function releaseAvatarPending(conversationId: string, storageKey: string, tx: DbTx): Promise<void> {
+  await tx
+    .update(conversations)
+    .set({ avatarPendingKey: null, updatedAt: sql`${conversations.updatedAt}` })
+    .where(and(eq(conversations.id, conversationId), eq(conversations.avatarPendingKey, storageKey)));
+}
+
+/**
+ * The project of a live conversation of this user.
+ * @param conversationId - The conversation.
+ * @param userId - Its owner.
+ * @returns The project id, or null when there is no such conversation.
+ * @throws {Error} When the database cannot be read.
+ */
+export async function projectOf(conversationId: string, userId: string): Promise<string | null> {
+  const rows = await db
+    .select({ projectId: conversations.projectId })
+    .from(conversations)
+    .where(liveOwned(conversationId, userId))
+    .limit(1);
+  return rows[0]?.projectId ?? null;
 }

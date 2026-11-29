@@ -16,10 +16,10 @@ import { describe, it, expect, beforeAll, afterAll, inject } from "vitest";
 import fc from "fast-check";
 import postgres from "postgres";
 import { db, initCore } from "@breatic/core";
-import { MemoryRefused, type MemoryScope } from "@breatic/domain";
+import { conversationRepo, MemoryRefused, type MemoryScope } from "@breatic/domain";
 import { memoryService } from "@server/modules";
 import * as memoryRepo from "@server/modules/memory/memory.repo.js";
-import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
+import { cascadeDeleteConversations } from "@server/modules/conversation/conversation-delete.service.js";
 import { agentMemoryFor } from "@server/agent/agent-memory.js";
 
 try {
@@ -625,7 +625,7 @@ describe("a conversation that is deleted", () => {
     const own = await seedEntry(owner, { conversationId: owner.conversationId, title: "This chat only" });
     const shared = await seedEntry(owner, { title: "Project fact" });
 
-    await db.transaction(async (tx) => conversationRepo.cascadeDeleteConversations(tx, [owner.conversationId]));
+    await db.transaction(async (tx) => cascadeDeleteConversations(tx, [owner.conversationId]));
     const rows = await sql<{ id: string; deleted_at: Date | null }[]>`
       SELECT id, deleted_at FROM agent_memories WHERE id IN (${own}, ${shared})
     `;

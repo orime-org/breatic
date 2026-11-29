@@ -27,7 +27,7 @@ import { randomUUID } from "node:crypto";
 import { sql as drizzleSql } from "drizzle-orm";
 import { db, closeDb, initCore, loadLocales, migrateDatabase, projectMembersRepo, type DbTx } from "@breatic/core";
 import { studioMembersRepo } from "@breatic/domain";
-import { cascadeDeleteConversations } from "@server/modules/conversation/conversation.repo.js";
+import { cascadeDeleteConversations } from "@server/modules/conversation/conversation-delete.service.js";
 import { waitUntilBlockedOn } from "@server/__tests__/integration/lock-probe.js";
 
 let sql: ReturnType<typeof postgres>;

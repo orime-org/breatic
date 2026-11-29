@@ -18,7 +18,7 @@
 import { describe, it, expect, beforeAll, afterAll, inject } from "vitest";
 import postgres from "postgres";
 import { initCore, getAgentConfig } from "@breatic/core";
-import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
+import { conversationRepo } from "@breatic/domain";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 
 try {

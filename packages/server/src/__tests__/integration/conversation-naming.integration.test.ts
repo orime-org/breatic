@@ -27,6 +27,9 @@ vi.mock("@breatic/domain", async (importOriginal) => {
   const { modelProducing, saying } = await import("../helpers/model-double.js");
   return {
     ...actual,
+    // A plain copy: the bundle's namespace object has fixed getters, which
+    // `vi.spyOn(repo, "getConversation")` below cannot replace.
+    conversationRepo: { ...actual.conversationRepo },
     provider: (await import("../helpers/fake-provider.js")).fakeProvider(() => modelProducing(() => saying("hi"))),
   };
 });
@@ -485,7 +488,7 @@ describe("a name whose characters do not fit in one code unit each", () => {
     // 为空时写一次 —— 用户要摆脱它,只能自己去改名。
     const { projectId, cookie } = await seedProject();
     const id = await openAndGetId(projectId, cookie);
-    const repo = await import("@server/modules/conversation/conversation.repo.js");
+    const repo = (await import("@breatic/domain")).conversationRepo;
     // 上限那么多码点,而码元数几乎是两倍 —— 正是 titleForTurn 在上限调到 100
     // 以上时会交给它的东西。
     const named = "a" + "\u{1F600}".repeat(198) + "…";
@@ -509,7 +512,7 @@ describe("naming a conversation from its first message", () => {
     const { projectId, cookie } = await seedProject();
     const id = await openAndGetId(projectId, cookie);
     const service = await import("@server/modules/conversation/conversation.service.js");
-    const repo = await import("@server/modules/conversation/conversation.repo.js");
+    const repo = (await import("@breatic/domain")).conversationRepo;
 
     const renamed = await app.request(`/api/v1/chat/conversations/${id}`, {
       method: "PATCH",

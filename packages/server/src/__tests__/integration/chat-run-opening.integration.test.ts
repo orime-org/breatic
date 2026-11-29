@@ -15,7 +15,7 @@ import { describe, it, expect, beforeAll, afterAll, inject } from "vitest";
 import crypto from "node:crypto";
 import postgres from "postgres";
 import { initCore } from "@breatic/core";
-import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
+import { conversationRepo } from "@breatic/domain";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 
 try {

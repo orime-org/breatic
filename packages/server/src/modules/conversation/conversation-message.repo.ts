@@ -31,7 +31,7 @@ import {
   type ActivityCursor,
 } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
-import { ASK_USER, RECORD_TOOL_NAMES } from "@breatic/domain";
+import { ASK_USER, conversationRepo, RECORD_TOOL_NAMES } from "@breatic/domain";
 import { t } from "@breatic/shared";
 import { asStorable } from "@breatic/core";
 import type { MessageData, MessageInput, MessagePart } from "@breatic/shared";
@@ -144,14 +144,9 @@ export async function addMessage(id: string, message: MessageInput, forModel?: u
  * @throws {NotFoundError} if the conversation does not exist or is soft-deleted.
  */
 async function insertIn(tx: DbTx, id: string, message: MessageInput, forModel?: unknown, rowId?: string): Promise<number> {
-  const owner = await tx
-    .select({ userId: conversations.userId })
-    .from(conversations)
-    .where(and(eq(conversations.id, id), isNull(conversations.deletedAt)))
-    .for("update")
-    .limit(1);
+  const ownerId = await conversationRepo.lockLive(tx, id);
 
-  if (!owner[0]) {
+  if (ownerId === null) {
     throw new NotFoundError(t("server.conversation.not_found"));
   }
 
@@ -190,7 +185,7 @@ async function insertIn(tx: DbTx, id: string, message: MessageInput, forModel?: 
   await tx.insert(conversationMessages).values({
     ...(rowId === undefined ? {} : { id: rowId }),
     conversationId: id,
-    userId: owner[0].userId,
+    userId: ownerId,
     role: message.role,
     turnIndex,
     seq,
@@ -198,10 +193,7 @@ async function insertIn(tx: DbTx, id: string, message: MessageInput, forModel?: 
     ...(forModel === undefined ? {} : { forModel: asStorable(forModel) }),
   });
 
-  await tx
-    .update(conversations)
-    .set({ updatedAt: new Date() })
-    .where(eq(conversations.id, id));
+  await conversationRepo.touchUsed(tx, id);
 
   return turnIndex;
 }
@@ -381,13 +373,7 @@ export async function answerWaitingAsk(
   actor?: AnswerActor,
 ): Promise<AnswerOutcome> {
   return db.transaction(async (tx) => {
-    const owner = await tx
-      .select({ id: conversations.id })
-      .from(conversations)
-      .where(and(eq(conversations.id, id), isNull(conversations.deletedAt)))
-      .for("update")
-      .limit(1);
-    if (!owner[0]) throw new NotFoundError(t("server.conversation.not_found"));
+    if (await conversationRepo.lockLive(tx, id) === null) throw new NotFoundError(t("server.conversation.not_found"));
     const [row] = await tx
       .select({
         id: conversationMessages.id,

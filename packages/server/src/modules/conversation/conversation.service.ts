@@ -8,8 +8,8 @@
  * to the conversation repository.
  */
 
-import { projectRepo } from "@breatic/domain";
-import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
+import { conversationRepo, projectRepo } from "@breatic/domain";
+import { softDeleteConversation } from "@server/modules/conversation/conversation-delete.service.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 import * as projectService from "@server/modules/project/project.service.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
@@ -612,7 +612,7 @@ export async function deleteConversation(
 ): Promise<void> {
   const conversation = await validateOwnership(conversationId, userId);
   await projectService.assertNotArchived(conversation.projectId);
-  await conversationRepo.softDeleteConversation(conversationId);
+  await softDeleteConversation(conversationId);
 }
 
 /**
