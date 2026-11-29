@@ -390,7 +390,9 @@ export {
   chatOpenSchema,
   chatEarlierMessagesQuerySchema,
   chatCreateConversationSchema,
-  chatRenameConversationSchema,
+  chatUpdateConversationSchema,
+  chatMoveConversationSchema,
+  chatRunningAnswerSchema,
   chatSetModelSchema,
   CHAT_MESSAGE_MAX_CHARS,
   AGENT_INSTRUCTIONS_MAX_CHARS,
@@ -401,6 +403,14 @@ export {
   PROJECT_NAME_MAX_CHARS,
   projectNameSchema,
   sceneGenerationBodySchema,
+  AGENT_AVATAR_COLORS,
+  AGENT_ROLE_PRESET_KEYS,
+  AGENT_ROLE_PROMPT_MAX_CHARS,
+  AGENT_AVATAR_EMOJI_MAX_CHARS,
+  agentAvatarEmojiSchema,
+  agentAvatarSchema,
+  agentRoleSchema,
+  agentProfileSchema,
 } from "@shared/schemas/index.js";
 
 export type {
@@ -436,7 +446,8 @@ export type {
   PaginationInput,
   ChatConversationsQueryInput,
   ChatCreateConversationInput,
-  ChatRenameConversationInput,
+  ChatUpdateConversationInput,
+  ChatMoveConversationInput,
   ChatSetModelInput,
   AgentInstructionsSaveInput,
   AgentInstructionsView,
@@ -448,6 +459,11 @@ export type {
   ChatQueueRemoveAnswer,
   SceneGenerationAnswer,
   SceneGenerationBody,
+  AgentAvatarColor,
+  AgentRolePresetKey,
+  AgentAvatar,
+  AgentRole,
+  AgentProfile,
 } from "@shared/schemas/index.js";
 
 export {

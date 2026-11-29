@@ -52,7 +52,9 @@ export {
   chatOpenSchema,
   chatEarlierMessagesQuerySchema,
   chatCreateConversationSchema,
-  chatRenameConversationSchema,
+  chatUpdateConversationSchema,
+  chatMoveConversationSchema,
+  chatRunningAnswerSchema,
   chatSetModelSchema,
   CHAT_MESSAGE_MAX_CHARS,
   AGENT_INSTRUCTIONS_MAX_CHARS,
@@ -100,7 +102,8 @@ export type {
   PaginationInput,
   ChatConversationsQueryInput,
   ChatCreateConversationInput,
-  ChatRenameConversationInput,
+  ChatUpdateConversationInput,
+  ChatMoveConversationInput,
   ChatSetModelInput,
   AgentInstructionsSaveInput,
   AgentInstructionsView,
@@ -111,3 +114,20 @@ export type {
   ChatStopAnswer,
   ChatQueueRemoveAnswer,
 } from "@shared/schemas/api.js";
+export {
+  AGENT_AVATAR_COLORS,
+  AGENT_ROLE_PRESET_KEYS,
+  AGENT_ROLE_PROMPT_MAX_CHARS,
+  AGENT_AVATAR_EMOJI_MAX_CHARS,
+  agentAvatarEmojiSchema,
+  agentAvatarSchema,
+  agentRoleSchema,
+  agentProfileSchema,
+} from "@shared/schemas/agent-profile.js";
+export type {
+  AgentAvatarColor,
+  AgentRolePresetKey,
+  AgentAvatar,
+  AgentRole,
+  AgentProfile,
+} from "@shared/schemas/agent-profile.js";
