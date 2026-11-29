@@ -27,7 +27,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       readConversation: vi.fn(),
       listConversations: vi.fn(),
       createConversation: vi.fn(),
-      renameConversation: vi.fn(),
+      updateConversation: vi.fn(),
       deleteConversation: vi.fn(),
     },
   };
