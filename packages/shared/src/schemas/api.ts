@@ -502,6 +502,8 @@ export const chatMessageSchema = z.object({
    * when nothing is selected or the current Space is not a canvas.
    */
   selected_nodes: z.array(chatSelectedNodeSchema).optional(),
+  /** How many nodes were selected before the cut, beside `selected_nodes`. */
+  selected_nodes_total: z.number().int().nonnegative().optional(),
   /**
    * The open Space's content, as a page from before inner#2258 sent it. Read
    * only to be refused: an object schema drops a field it does not name, and
@@ -582,7 +584,10 @@ export type ChatDocumentBlock = z.infer<typeof chatDocumentBlockSchema>;
  * when it is a canvas. Read when they pressed send and never stored, so each
  * message says what is there now.
  */
-export type ChatSpaceContext = Pick<ChatMessageInput, "spaces" | "spaces_total" | "current_space_id" | "selected_nodes">;
+export type ChatSpaceContext = Pick<
+  ChatMessageInput,
+  "spaces" | "spaces_total" | "current_space_id" | "selected_nodes" | "selected_nodes_total"
+>;
 export type SpaceRequestInput = z.infer<typeof spaceRequestInputSchema>;
 export type SharedSpace = z.infer<typeof sharedSpaceSchema>;
 export type SpaceRequestAnswer = z.infer<typeof spaceRequestAnswerSchema>;
