@@ -1,0 +1,30 @@
+{
+  "nodes": [
+    {
+      "role": "generate",
+      "type": "audio",
+      "name": "Bed",
+      "prompt": [
+        {
+          "text": "A 30-second music bed with no lyrics, mood: bright and playful."
+        },
+        {
+          "style": {
+            "template": "style-sound-bed",
+            "set": "film-styles",
+            "style": "impasto-oil",
+            "part": "sound"
+          },
+          "text": "\nA lush, sweeping 1930s string orchestra at a slow, broad tempo, with French horns, harp arpeggios and the warm grain of an old recording. A solo violin carries a yearning theme over sustained low strings, swelling toward a big romantic climax."
+        }
+      ],
+      "mode": "t2m",
+      "model": "lyria-3-pro-music",
+      "params": {},
+      "takesPrompt": true
+    }
+  ],
+  "edges": [],
+  "rationale": "A styled music bed.",
+  "placed": true
+}

@@ -129,9 +129,15 @@ describe('template style sets', () => {
 });
 
 describe('templateNodeWords with a style', () => {
-  it('adds the absolute key of the part a node takes, and nothing without a style or a part', () => {
-    expect(templateNodeWords(STYLED, 'still', STYLE)).toEqual({ prompt: 'node.still.prompt', styleKey: templateStyleKey('film-styles', STYLE, 'still') });
-    expect(templateNodeWords(STYLED, 'shot', STYLE)).toEqual({ prompt: 'prompt', styleKey: templateStyleKey('film-styles', STYLE, 'shot') });
+  it('adds the identity of the part a node takes, and nothing without a style or a part', () => {
+    expect(templateNodeWords(STYLED, 'still', STYLE)).toEqual({
+      prompt: 'node.still.prompt',
+      style: { template: STYLED.id, set: 'film-styles', style: STYLE, part: 'still' },
+    });
+    expect(templateNodeWords(STYLED, 'shot', STYLE)).toEqual({
+      prompt: 'prompt',
+      style: { template: STYLED.id, set: 'film-styles', style: STYLE, part: 'shot' },
+    });
     expect(templateNodeWords(STYLED, 'still')).toEqual({ prompt: 'node.still.prompt' });
     expect(templateNodeWords(STYLED, 'plain', STYLE)).toEqual({ prompt: 'node.plain.prompt' });
   });
@@ -144,10 +150,10 @@ describe('templateNodeWords with a style', () => {
 describe('expandTemplate with a style', () => {
   const input = { anchorAt: 0, base: 1, inputs: new Map(), wired: [], reuse: new Map(), guide: false };
 
-  it('writes the style paragraph after each styled node\'s own words', () => {
+  it('writes the style paragraph after each styled node\'s own words, carrying its identity (inner#2196)', () => {
     const result = expandTemplate(STYLED, { ...input, style: STYLE });
-    expect(result.rewritten.get(0)?.prompt?.at(-1)).toEqual({ text: '\nShot words.' });
-    expect(result.appended.find((node) => node.name === 'Still')?.prompt?.at(-1)).toEqual({ text: '\nStill words.' });
+    expect(result.rewritten.get(0)?.prompt?.at(-1)).toEqual({ style: { template: 'styled-fixture', set: 'film-styles', style: STYLE, part: 'shot' }, text: '\nShot words.' });
+    expect(result.appended.find((node) => node.name === 'Still')?.prompt?.at(-1)).toEqual({ style: { template: 'styled-fixture', set: 'film-styles', style: STYLE, part: 'still' }, text: '\nStill words.' });
     expect(result.appended.find((node) => node.name === 'Plain')?.prompt).toEqual([{ text: 'A plain picture.' }]);
   });
 

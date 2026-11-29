@@ -221,9 +221,15 @@ describe("every styled template passes from both entries with each of its styles
             const paragraph = { text: `\n${t(key)}` };
             const agentAt = agent.at.get(`node:${node.key}`) ?? -1;
             const panelAt = [...panel.identity].find(([, who]) => who === `node:${node.key}`)?.[0] ?? -1;
+            // The agent fixture sends the style the old way, as plain words (inner#2196 design 4.3).
             expect(agent.sent.nodes[agentAt]?.prompt?.at(-1), `${style.id} ${node.key}`).toEqual(paragraph);
-            expect(panel.proposal.nodes[panelAt]?.prompt?.at(-1), `${style.id} ${node.key}`).toEqual(paragraph);
-            expect(templateSegmentsText(template, node.key, style.id), `${style.id} ${node.key}`).toContain(JSON.stringify(paragraph));
+            // The panel's paragraph carries the style's identity (inner#2196).
+            expect(panel.proposal.nodes[panelAt]?.prompt?.at(-1), `${style.id} ${node.key}`).toEqual({
+              style: { template: template.id, set: set.id, style: style.id, part: node.styleWords },
+              text: `\n${t(key)}`,
+            });
+            // get_generation_template writes it as a style segment, its words with no line break (inner#2196).
+            expect(templateSegmentsText(template, node.key, style.id), `${style.id} ${node.key}`).toContain(JSON.stringify({ style: style.id, text: t(key) }));
           }
         }
       });
