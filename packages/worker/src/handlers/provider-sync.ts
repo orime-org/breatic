@@ -12,7 +12,7 @@
  */
 
 import type { Job } from "bullmq";
-import { getStreamRedis } from "@breatic/core";
+import { getStreamRedis, logger } from "@breatic/core";
 import { keysById, taskRepo, taskService, upstreamCloneRepo } from "@breatic/domain";
 import { accountKeyFailureIn, costsOf, DeadlinePassed as ProviderDeadlinePassed, SendNotAccepted, type KeySet } from "@breatic/provider";
 
@@ -104,7 +104,9 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
     if (llmKeys !== undefined) run.llmKeys = llmKeys;
     answer = await sendSyncStep(run, deps, ticket);
   } catch (error) {
-    return thrownOutcome(error);
+    const outcome = thrownOutcome(error);
+    if (outcome.state === "unanswered") logger.error({ err: error, taskId, model: data.model }, "provider_sync_send_unanswered");
+    return outcome;
   }
   if (answer.state === "send" || answer.state === "running") return { state: "answer", answer };
   await absorb(run, deps, answer);
@@ -112,6 +114,8 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
     // As a run that fails in place: the mark comes off before the failure is told.
     await deps.tickets.clearSending(taskId);
     const failed = new MediaRunFailed(answer.reason, answer.costs, data.displayName);
+    // The tasks job reads back only the message; provider's reason (each upstream's refusal) is told here.
+    logger.error({ err: answer.reason, taskId, model: data.model }, "provider_sync_run_failed");
     const keyFailure = accountKeyFailureIn(answer.reason);
     return { state: "failed", message: failed.message, costs: answer.costs, ...(keyFailure !== undefined && { keyFailure }) };
   }

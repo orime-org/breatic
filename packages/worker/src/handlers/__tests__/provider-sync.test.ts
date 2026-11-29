@@ -210,6 +210,24 @@ describe("what goes back to the tasks job", () => {
     expect(seen.log).toEqual(["mark", "clear"]);
   });
 
+  it("logs a failed run with provider's whole reason, which the message the tasks job reads back no longer carries", async () => {
+    const reason = new UpstreamTaskFailed("openrouter", "blocked");
+    const { deps } = depsOf({ send: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [COST], ...NONE })) });
+
+    await runProviderSync(jobOf(), deps);
+
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: reason, taskId: "task-1", model: "lyria-3-pro" }), "provider_sync_run_failed");
+  });
+
+  it("logs a send with no answer with the error it ended in", async () => {
+    const lost = new Error("socket hang up");
+    const { deps } = depsOf({ send: vi.fn(async () => { throw lost; }) });
+
+    await runProviderSync(jobOf(), deps);
+
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: lost, taskId: "task-1" }), "provider_sync_send_unanswered");
+  });
+
   it("a run the account's key failed with the key's facts and the row it stores", async () => {
     const reason = new AccountKeyFailure("lyria-3-pro", "account_key_failed", { upstream: "openrouter", reason: "no_balance" });
     const { deps } = depsOf({ send: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
