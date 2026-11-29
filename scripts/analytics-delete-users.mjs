@@ -24,6 +24,7 @@
  */
 
 import { pathToFileURL } from 'node:url';
+import { redactErrorText } from '../packages/shared/dist/index.js';
 
 const ENDPOINT = 'https://amplitude.com/api/2/deletions/users';
 // Amplitude takes up to 100 ids per request and one request per second.
@@ -136,7 +137,7 @@ async function main(args) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   main(process.argv.slice(2)).catch((err) => {
-    console.error(err instanceof Error ? err.message : err);
+    console.error(redactErrorText(err));
     process.exitCode = 1;
   });
 }

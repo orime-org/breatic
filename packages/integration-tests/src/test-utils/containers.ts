@@ -11,6 +11,7 @@
 
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { GenericContainer, type StartedTestContainer } from "testcontainers";
+import { redactText } from "@breatic/shared";
 
 /** Shared state across setup / teardown. */
 let pgContainer: StartedPostgreSqlContainer;
@@ -104,9 +105,10 @@ export async function setup({ provide }: ProvideContext): Promise<void> {
   await migrateYjsDatabase(yjsUrl);
 
   console.log("[integration] Containers ready, migrations applied.");
-  console.log(`[integration] PG: ${pgUrl}`);
-  console.log(`[integration] yjs PG: ${yjsUrl}`);
-  console.log(`[integration] Redis base: ${redisBase}`);
+  // Each address with its password taken out (inner#2244).
+  console.log(`[integration] PG: ${redactText(pgUrl)}`);
+  console.log(`[integration] yjs PG: ${redactText(yjsUrl)}`);
+  console.log(`[integration] Redis base: ${redactText(redisBase)}`);
 
   // Forward URLs to test worker processes via inject() in env.ts
   provide("DATABASE_URL", urls.DATABASE_URL);
