@@ -102,24 +102,62 @@ const containerMessageSchema = z.object({
 });
 
 /**
- * A storage message from an up_ or ft_ instance: a stored object carries its
- * report, a refusal or failure carries its reason.
+ * The planned tool's model step a pulled link lands on (inner#2048): `derived`
+ * for an intermediate object pinned on the run, `staged` for a removal's
+ * product staged on its generate step until the commit point registers it.
+ * The Worker writes it back unchanged into the fetch_finished message, so the
+ * pull loop writes that step instead of registering an asset.
  */
-const storedMessageSchema = z
+export const modelStepOutputSchema = z.strictObject({
+  kind: z.enum(["derived", "staged"]),
+  taskId: z.uuid(),
+  stepId: z.uuid(),
+});
+
+/** Where a pulled model step's output lands. */
+export type ModelStepOutput = z.infer<typeof modelStepOutputSchema>;
+
+/**
+ * Check a storage message: a stored object carries its report, a refusal or
+ * failure carries its reason.
+ * @param body - The parsed message.
+ * @param body.status - Its status.
+ * @param body.report - Its storage report, when it carries one.
+ * @param body.reason - Its reason, when it names one.
+ * @param ctx - The refinement context to report on.
+ */
+function checkStored(
+  body: { status: CompletionStatus; report?: StorageReport; reason?: string },
+  ctx: z.RefinementCtx,
+): void {
+  if (body.status === "done" && body.report === undefined) {
+    ctx.addIssue({ code: "custom", path: ["report"], message: "A stored object carries its report" });
+  }
+  if ((body.status === "refused" || body.status === "failed") && body.reason === undefined) {
+    ctx.addIssue({ code: "custom", path: ["reason"], message: "A refusal or failure names its reason" });
+  }
+}
+
+/** A storage message from an up_ instance. */
+const uploadFinishedMessageSchema = z
   .object({
-    kind: z.enum(["upload_finished", "fetch_finished"]),
+    kind: z.literal("upload_finished"),
     waiter: completionWaiterSchema.optional(),
     ...common,
     report: storageReportSchema.optional(),
   })
-  .superRefine((body, ctx) => {
-    if (body.status === "done" && body.report === undefined) {
-      ctx.addIssue({ code: "custom", path: ["report"], message: "A stored object carries its report" });
-    }
-    if ((body.status === "refused" || body.status === "failed") && body.reason === undefined) {
-      ctx.addIssue({ code: "custom", path: ["reason"], message: "A refusal or failure names its reason" });
-    }
-  });
+  .superRefine(checkStored);
+
+/** A storage message from an ft_ instance; only a pull lands on a model step. */
+const fetchFinishedMessageSchema = z
+  .object({
+    kind: z.literal("fetch_finished"),
+    waiter: completionWaiterSchema.optional(),
+    ...common,
+    report: storageReportSchema.optional(),
+    stepOutput: modelStepOutputSchema.optional(),
+  })
+  .superRefine(checkStored);
 
 /** The media-info message of an up_ instance: the report plus the numbers it read. */
 const uploadMediaMessageSchema = z.object({
@@ -144,7 +182,8 @@ const peaksReadyMessageSchema = z.object({
 /** Any completion message body. */
 export const completionMessageSchema = z.union([
   containerMessageSchema,
-  storedMessageSchema,
+  uploadFinishedMessageSchema,
+  fetchFinishedMessageSchema,
   uploadMediaMessageSchema,
   peaksReadyMessageSchema,
 ]);
