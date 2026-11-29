@@ -2819,11 +2819,12 @@ describe('TimelineSpace preview layers (breatic#1410)', () => {
     // The selected clip's properties say nothing of another clip's failure.
     expect(screen.getByTestId('timeline-side-panel')).not.toHaveTextContent(t('timeline.media.readFailed', { kind: 'video' }));
     expect(screen.queryByTestId('timeline-layer-overlay')?.contains(retry) ?? false).toBe(false);
-    const failedLoad = vi.spyOn(failed, 'load').mockImplementation(() => undefined);
-    const otherLoad = vi.spyOn(other, 'load').mockImplementation(() => undefined);
+    // Every element shares the prototype's spy from beforeEach, so the element each call ran on tells them apart.
+    const load = vi.mocked(HTMLMediaElement.prototype.load);
+    load.mockClear();
     fireEvent.click(retry);
-    expect(failedLoad).toHaveBeenCalledTimes(1);
-    expect(otherLoad).not.toHaveBeenCalled();
+    expect(load.mock.contexts).toEqual([failed]);
+    expect(load.mock.contexts).not.toContain(other);
     expect(selectedOnTrack(CLIP.id)).toBe('true');
   });
 

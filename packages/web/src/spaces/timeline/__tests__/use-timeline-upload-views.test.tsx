@@ -156,7 +156,7 @@ describe('the shared failure tables (design §4.5)', () => {
   it('maps every way a file upload fails on this page to the reason the block and placeholder say', () => {
     expect(FILE_FAILURE_REASON).toEqual({
       storage: 'storageFull', hash: 'hashUnavailable', unsupportedType: 'unsupportedType', rateLimited: 'rateLimited',
-      tooLarge: 'tooLarge', upload: 'failed', transfer: 'failed',
+      tooLarge: 'tooLarge', upload: 'failed', transfer: 'failed', projectArchived: 'failed',
     });
   });
 
