@@ -34,6 +34,7 @@ import {
   setNodeMode,
   setNodeModel,
   setNodeName,
+  setNodeOutputCount,
   setNodeParent,
   setNodeShots,
   setNodeTemplateNode,
@@ -50,6 +51,7 @@ import {
 import { setStoryboardShots } from '@web/data/yjs/node-storyboard';
 import { writePlainTextIntoBody } from '@breatic/shared/canvas/text-body';
 import { catalogEntryOf } from '@breatic/shared/mini-tools';
+import { outputCountOf } from '@web/spaces/canvas/generate/output-count';
 import { writeProposalFills } from '@web/spaces/canvas/generate/proposal-fills';
 import { withStandInOn } from '@web/spaces/canvas/generate/stand-in';
 import {
@@ -564,6 +566,11 @@ export function useNodeCreation(
                 // And record it as a choice: written only as a mode switch it
                 // is forgotten the moment they look at another mode and come back.
                 setNodeModel(projectId, spaceId, id, node.mode, node.model, params);
+              }
+              // The count a picture or video generation asks for, in the same step (inner#2037); a count the panel does
+              // not offer lands as one, and other modalities make one result.
+              if (node.role === 'generate' && (node.type === 'image' || node.type === 'video') && node.outputCount !== undefined) {
+                setNodeOutputCount(projectId, spaceId, id, outputCountOf(node));
               }
             });
             // Two or more new nodes are one piece of work, and a group is how
