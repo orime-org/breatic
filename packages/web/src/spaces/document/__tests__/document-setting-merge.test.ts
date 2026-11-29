@@ -28,8 +28,8 @@ const SOURCE = { spaceId: 'sp-1' };
  * @param ai - What the AI gave.
  * @returns The field.
  */
-function field(text: string, ai: string = text): CardField {
-  return { text, ai, ownBlocks: false, revised: false, revisedFrom: '', suggestion: '', suggestionBasis: '' };
+function field(text: string, ai: string = text, ownBlocks = false): CardField {
+  return { text, ai, ownBlocks, revised: false, revisedFrom: '', suggestion: '', suggestionBasis: '' };
 }
 
 /**
@@ -86,12 +86,16 @@ describe('7.2 one field', () => {
     expect(mergeField(field('mine', '17'), '18', '', '')).toEqual({ row: 4, next: field('mine', '18') });
   });
 
+  it('row 4 keeps a field whose words match the AI\'s but whose cell holds the user\'s own blocks', () => {
+    expect(mergeField(field('scar', 'scar', true), 'blue scar', '', '')).toEqual({ row: 4, next: field('scar', 'blue scar', true) });
+  });
+
   it('hits exactly one row for any value, AI value and new value', () => {
     const words = fc.constantFrom('', 'a', 'b', 'c');
     fc.assert(
-      fc.property(words, words, words, words, (text, ai, v, s) => {
-        const { row } = mergeField(field(text, ai), v, s, '');
-        const expected = v === ai || v === '' ? 1 : text === ai ? 2 : text === v ? 3 : 4;
+      fc.property(words, words, words, words, fc.boolean(), (text, ai, v, s, own) => {
+        const { row } = mergeField(field(text, ai, own), v, s, '');
+        const expected = v === ai || v === '' ? 1 : text === ai && !own ? 2 : text === v ? 3 : 4;
         expect(row).toBe(expected);
       }),
     );
@@ -128,6 +132,17 @@ describe('7.1 finding the card and 7.2 the status', () => {
     expect(compareItem(item('Lin Xia', { age: '17' }), [card], 'character')).toMatchObject({
       status: 'same',
       lines: [{ field: 'age', change: 'kept' }],
+    });
+  });
+});
+
+describe('a field holding the user\'s own blocks under the AI\'s words', () => {
+  it('is listed as kept when the script still says the same', () => {
+    const card = cardOf(item('Lin Xia', { look: 'scar' }));
+    card.fields.look = field('scar', 'scar', true);
+    expect(compareItem(item('Lin Xia', { look: 'scar' }), [card], 'character')).toMatchObject({
+      status: 'same',
+      lines: [{ field: 'look', change: 'kept' }],
     });
   });
 });
@@ -175,11 +190,11 @@ describe('7.4 properties', () => {
   const names = fc.constantFrom('Lin Xia', 'Old Zhou', 'Su Yan');
   const anItem = fc.record({ name: names, age: words, look: words }).map(({ name, age, look }) => item(name, { age, look }));
   const aCard = fc
-    .record({ name: names, ageText: words, ageAi: words, lookText: words, lookAi: words })
-    .map(({ name, ageText, ageAi, lookText, lookAi }) => {
+    .record({ name: names, ageText: words, ageAi: words, lookText: words, lookAi: words, lookOwn: fc.boolean() })
+    .map(({ name, ageText, ageAi, lookText, lookAi, lookOwn }) => {
       const card = cardOf(item(name));
       card.fields.age = field(ageText, ageAi);
-      card.fields.look = field(lookText, lookAi);
+      card.fields.look = field(lookText, lookAi, lookOwn);
       return card;
     });
 
