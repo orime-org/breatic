@@ -18,9 +18,8 @@ vi.mock("@breatic/domain", async (original) => ({
   ...await original<typeof domainModule>(), provider: () => ({ cost: { lookup: costLookup } }), keysById,
 }));
 vi.mock("@breatic/core", async (original) => ({
-  ...await original<typeof coreModule>(), logger: { ...(await original<typeof coreModule>()).logger, warn },
+  ...await original<typeof coreModule>(), logger: { ...(await original<typeof coreModule>()).logger, warn, error: vi.fn() },
   env: { INGEST_BASE_URL: "https://ingest.test.invalid", INGEST_SHARED_SECRET: "test-secret" },
-  logger: { error: vi.fn() },
   // Prices are frozen with the consumption, never read live.
   getMiniToolsConfig: () => ({ report_grace_ms: 10_000,
     get prices(): never { throw new Error("Lookup must use frozen prices"); }, get classes(): never { throw new Error("Lookup must use frozen prices"); } }),
@@ -102,7 +101,7 @@ describe("original mini-tool expense lookup", () => {
   });
 
   it("records an ended attempt whose amount is not a finite cost as known zero, naming the invalid amount", async () => {
-    const huge = { ...container, containerPricing: { ...container.containerPricing,
+    const huge = { ...container, containerPricing: { ...container.containerPricing!,
       prices: { vcpu_second_usd: Number.MAX_VALUE, memory_gib_second_usd: 0, disk_gb_second_usd: 0 } } };
     read.mockResolvedValue({ schemaVersion: 2, state: "done", outputs: [], usage: { wallMs: 10_000, cpuUsec: 10_000_000 } });
     expect(await lookupMiniToolConsumption({ consumption: huge, plan }, bound)).toMatchObject({

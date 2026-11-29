@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { DelayedError, type Job } from "bullmq";
-import { AppError, budgetDeadlineFrom, getMiniToolsConfig, getStreamRedis, getWorkerConfig, logger } from "@breatic/core";
+import { AppError, budgetDeadlineFrom, getStreamRedis, getWorkerConfig, logger } from "@breatic/core";
 import { failureOutcome, keyOwnerOf, miniToolExecutionService, type AcceptedMiniToolExecution,
   type MiniToolExecutionCompletion, type MiniToolExecutionJob } from "@breatic/domain";
 import { accountKeyFailureIn } from "@breatic/provider";
