@@ -320,9 +320,11 @@ describe("the page's answer to a read", () => {
     const result = promptParts().find((p) => p.type === "tool-result" && p.toolCallId === "beside-1");
     expect(result).toMatchObject({ toolName: "request_space_content", output: { type: "json", value: { spaces: [forModel] } } });
     expect(JSON.stringify(result)).not.toContain("blk-2");
+    // Kept in the reply row beside what the model is sent, the way the open
+    // Space's snapshot is kept beside a user row's messages.
     const rows = await storedRows(chat.conversationId);
-    expect(JSON.stringify(rows.map((r) => r.for_model))).not.toContain("blk-2");
-    expect(JSON.stringify(rows.map((r) => r.parts))).toContain("blk-2");
+    expect(JSON.stringify(rows.map((r) => r.for_model?.messages ?? []))).not.toContain("blk-2");
+    expect(JSON.stringify(rows.map((r) => ({ ...r.for_model, messages: undefined })))).toContain("blk-2");
   });
 });
 
