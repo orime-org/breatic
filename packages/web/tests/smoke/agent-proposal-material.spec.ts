@@ -26,16 +26,14 @@ let page: Page;
 let spaceId = '';
 
 /**
- * Which tools the newest stored conversation used.
+ * Which tools the Agent on screen used.
  * @param p - The signed-in page.
  * @returns Each tool name, in the order the turn used them.
  */
 async function toolsUsed(p: Page): Promise<string[]> {
   return p.evaluate(async () => {
-    const list = await (
-      await fetch('/api/v1/chat/conversations?limit=1', { credentials: 'include' })
-    ).json();
-    const id = list?.data?.conversations?.[0]?.id as string;
+    // The Agent on screen, the one the rail marks selected (inner#2250).
+    const id = document.querySelector('[data-testid="rail-item"][data-selected="true"]')?.getAttribute('data-id') as string;
     const read = await (
       await fetch(`/api/v1/chat/conversations/${id}`, { credentials: 'include' })
     ).json();

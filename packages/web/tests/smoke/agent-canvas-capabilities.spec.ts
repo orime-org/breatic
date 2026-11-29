@@ -97,10 +97,8 @@ test('names a model this deployment can actually serve @needs-model', async () =
   // line names each tool while it runs, but it is gone by the time the reply
   // lands; the stored parts are what a finished turn can still be read off.
   const used = await page.evaluate(async () => {
-    const list = await (
-      await fetch('/api/v1/chat/conversations?limit=1', { credentials: 'include' })
-    ).json();
-    const id = list?.data?.conversations?.[0]?.id as string;
+    // The Agent on screen, the one the rail marks selected (inner#2250).
+    const id = document.querySelector('[data-testid="rail-item"][data-selected="true"]')?.getAttribute('data-id') as string;
     const read = await (
       await fetch(`/api/v1/chat/conversations/${id}`, { credentials: 'include' })
     ).json();
