@@ -35,17 +35,21 @@ export function cardFieldAttrs(field: CardField): Record<string, unknown> {
   };
 }
 
+/** The only blocks the AI writes into a cell: one row a line, each a paragraph (document-setting-landing.ts `valueNodes`). */
+const AI_CELL_BLOCKS: ReadonlySet<string> = new Set(['blockContainer', 'paragraph']);
+
 /**
- * Whether a cell holds a block the AI never writes there: a merge writes only
- * paragraphs, one a line (document-setting-landing.ts `valueNodes`).
+ * Whether a cell holds a block the AI never writes there: anything but a row
+ * holding a paragraph, a picture, a heading, a column, a line nested under
+ * another alike.
  * @param cell - The cell.
- * @returns True when some block in it is not a paragraph.
+ * @returns True when some block in it is the user's own.
  */
 function holdsOwnBlocks(cell: PMNode): boolean {
   let found = false;
   cell.descendants((node) => {
     if (found) return false;
-    if (node.type.spec.group === 'blockContent' && node.type.name !== 'paragraph') found = true;
+    if (node.isBlock && !AI_CELL_BLOCKS.has(node.type.name)) found = true;
     return !found;
   });
   return found;

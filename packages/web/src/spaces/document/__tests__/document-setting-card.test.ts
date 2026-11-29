@@ -402,6 +402,26 @@ describe('a field read as one value everywhere (design 4.1)', () => {
     expect(mergeField(field, 'short hair', '', '').row).toBe(4);
   });
 
+  it('counts any block but a plain line as the user\'s own, laid out beside or under a line too', () => {
+    const own = (...children: Record<string, unknown>[]): boolean => {
+      const block = withLook('');
+      const look = (block as { children: { children: { props: { field: string }; children: unknown[] }[] }[] }).children
+        .flatMap((r) => r.children)
+        .find((cell) => cell.props.field === 'look')!;
+      look.children = children;
+      const editor = open(block);
+      return readSettingCards(editor.prosemirrorState.doc)[0]!.card.fields.look!.ownBlocks;
+    };
+
+    expect(own({ type: 'paragraph', content: 'Black hair' }, { type: 'paragraph', content: 'Scar' })).toBe(false);
+    expect(own({ type: 'heading', content: 'Black hair' })).toBe(true);
+    expect(own({ type: 'paragraph', content: 'Black hair', children: [{ type: 'paragraph', content: 'Scar' }] })).toBe(true);
+    expect(own({ type: 'docColumnList', children: [
+      { type: 'docColumn', children: [{ type: 'paragraph', content: 'Black hair' }] },
+      { type: 'docColumn', children: [{ type: 'paragraph', content: 'Scar' }] },
+    ] })).toBe(true);
+  });
+
   it('reads a formula with no source as nothing, as the card shows it empty', () => {
     const block = withLook([{ type: 'math', props: { source: ' ' } }]);
     const look = (block as { children: { children: { props: { field: string }; children: unknown[] }[] }[] }).children
