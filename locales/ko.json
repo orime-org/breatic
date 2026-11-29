@@ -336,12 +336,7 @@
       }
     },
     "history": {
-      "title": "세션 목록",
-      "description": "이전 대화로 전환하거나 다시 확인할 수 있습니다.",
-      "empty": "이전 대화가 없습니다",
-      "moreFailed": "이전 대화를 불러오지 못했습니다",
-      "loadingMore": "이전 대화를 불러오는 중",
-      "loading": "대화 목록을 불러오는 중"
+      "moreFailed": "이전 대화를 불러오지 못했습니다"
     },
     "relative": {
       "justNow": "방금 전",
@@ -445,15 +440,9 @@
     },
     "loadEarlier": "이전 메시지 불러오기",
     "conversation": {
-      "untitled": "제목 없는 대화",
-      "rename": "이름 변경",
-      "delete": "삭제",
-      "renamePlaceholder": "이 대화의 이름 지정",
-      "deleteTitle": "이 대화를 삭제할까요?",
       "deleteBody": "대화에서 나눈 내용도 함께 삭제되며 되돌릴 수 없습니다.",
       "deleteConfirm": "삭제",
       "deleteCancel": "취소",
-      "rowActions": "이 대화 이름 바꾸기 또는 삭제",
       "gone": "이 대화는 더 이상 존재하지 않습니다"
     },
     "load": {
@@ -580,6 +569,56 @@
       "retract": "입력창으로 되돌리기",
       "delete": "삭제",
       "listAria": "Agent가 읽기를 기다리는 메시지"
+    },
+    "agent": {
+      "untitled": "이름 없는 Agent",
+      "new": "새 Agent",
+      "edit": "Agent 편집",
+      "dialog": {
+        "description": "Agent마다 채팅 기록과 기억이 따로 있으며, 나만 볼 수 있습니다.",
+        "name": "이름",
+        "namePlaceholder": "비워 두면 첫 메시지로 이름이 정해집니다",
+        "role": "역할",
+        "rolePromptPlaceholder": "이 Agent의 역할을 직접 적어 주세요",
+        "create": "만들기",
+        "save": "저장"
+      },
+      "role": {
+        "general": "일반",
+        "screenwriter": "시나리오 작가",
+        "director": "감독",
+        "art_director": "미술",
+        "storyboard_artist": "스토리보드 작가",
+        "custom": "직접 입력"
+      },
+      "roleDesc": {
+        "general": "역할을 정하지 않고 무엇이든 돕습니다",
+        "screenwriter": "스토리, 구성, 인물, 대사, 대본 형식",
+        "director": "전체 스타일, 리듬, 연기, 숏의 의도",
+        "art_director": "비주얼 스타일, 색감, 공간, 의상·소품",
+        "storyboard_artist": "숏 리스트, 숏 사이즈, 앵글, 카메라 무빙, 길이",
+        "custom": "직접 적기"
+      },
+      "status": {
+        "running": "작업 중",
+        "awaiting": "답장을 기다리는 중",
+        "unread": "새 결과 있음"
+      },
+      "menu": {
+        "edit": "편집",
+        "avatar": "아바타 변경",
+        "delete": "삭제"
+      },
+      "more": "더보기",
+      "avatar": {
+        "pickEmoji": "이모지 선택",
+        "random": "무작위로 바꾸기",
+        "upload": "이미지 업로드",
+        "reset": "기본으로 되돌리기",
+        "uploadFailed": "아바타를 바꾸지 못했습니다. 다시 시도해 주세요"
+      },
+      "moveFailed": "순서를 저장하지 못해 원래대로 되돌렸습니다",
+      "deleteTitle": "'{name}'을(를) 삭제할까요?"
     }
   },
   "canvas": {
@@ -4877,9 +4916,7 @@
       "newSpace": "새 Space",
       "revealActiveTab": "현재 Space 표시",
       "agentHide": "Agent 패널 숨기기",
-      "agentShow": "Agent 패널 표시",
-      "openHistory": "대화 기록",
-      "newConversation": "새 대화"
+      "agentShow": "Agent 패널 표시"
     },
     "aria": {
       "backToStudio": "Studio로 돌아가기",

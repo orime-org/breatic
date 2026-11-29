@@ -336,12 +336,7 @@
       }
     },
     "history": {
-      "title": "Session list",
-      "description": "Switch to or review previous conversations.",
-      "empty": "No previous conversations",
-      "moreFailed": "Could not load older conversations",
-      "loadingMore": "Loading earlier conversations",
-      "loading": "Loading conversations"
+      "moreFailed": "Could not load older conversations"
     },
     "relative": {
       "justNow": "just now",
@@ -445,15 +440,9 @@
     },
     "loadEarlier": "Load earlier messages",
     "conversation": {
-      "untitled": "Untitled conversation",
-      "rename": "Rename",
-      "delete": "Delete",
-      "renamePlaceholder": "Name this conversation",
-      "deleteTitle": "Delete this conversation?",
       "deleteBody": "Everything said in it goes with it. This cannot be undone.",
       "deleteConfirm": "Delete",
       "deleteCancel": "Cancel",
-      "rowActions": "Rename or delete this conversation",
       "gone": "This conversation no longer exists"
     },
     "load": {
@@ -580,6 +569,56 @@
       "retract": "Back to the box",
       "delete": "Delete",
       "listAria": "Messages waiting for the Agent"
+    },
+    "agent": {
+      "untitled": "Untitled Agent",
+      "new": "New Agent",
+      "edit": "Edit Agent",
+      "dialog": {
+        "description": "Each Agent keeps its own chat history and memory, visible only to you.",
+        "name": "Name",
+        "namePlaceholder": "Leave empty to name it from the first message",
+        "role": "Role",
+        "rolePromptPlaceholder": "Describe this Agent in your own words",
+        "create": "Create",
+        "save": "Save"
+      },
+      "role": {
+        "general": "General",
+        "screenwriter": "Screenwriter",
+        "director": "Director",
+        "art_director": "Art director",
+        "storyboard_artist": "Storyboard artist",
+        "custom": "Custom"
+      },
+      "roleDesc": {
+        "general": "No set role, helps with anything",
+        "screenwriter": "Story, structure, characters, dialogue, script format",
+        "director": "Look, pacing, performance, shot intent",
+        "art_director": "Visual style, colour, locations, costume and props",
+        "storyboard_artist": "Shot lists, shot sizes, angles, camera moves, timing",
+        "custom": "Your own words"
+      },
+      "status": {
+        "running": "Working",
+        "awaiting": "Waiting for your reply",
+        "unread": "New result"
+      },
+      "menu": {
+        "edit": "Edit",
+        "avatar": "Change avatar",
+        "delete": "Delete"
+      },
+      "more": "More",
+      "avatar": {
+        "pickEmoji": "Pick an emoji",
+        "random": "Random",
+        "upload": "Upload picture",
+        "reset": "Reset to default",
+        "uploadFailed": "The avatar was not updated. Try again."
+      },
+      "moveFailed": "The order was not saved and has been put back.",
+      "deleteTitle": "Delete {name}?"
     }
   },
   "canvas": {
@@ -4877,9 +4916,7 @@
       "newSpace": "New space",
       "revealActiveTab": "Show the current Space",
       "agentHide": "Hide agent panel",
-      "agentShow": "Show agent panel",
-      "openHistory": "Conversation history",
-      "newConversation": "New conversation"
+      "agentShow": "Show agent panel"
     },
     "aria": {
       "backToStudio": "Back to Studio",

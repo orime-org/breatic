@@ -42,7 +42,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       createConversation: vi.fn(),
       renameConversation: vi.fn(),
       deleteConversation: vi.fn(),
-      running: vi.fn(async () => []),
+      running: vi.fn(async () => ({ running_ids: [], awaiting_ids: [], unread_ids: [] })),
       sync: vi.fn(),
       sendMessage: vi.fn(),
       stop: vi.fn(async () => ({ stopped: true })),
@@ -100,7 +100,7 @@ const LIMITS = {
 };
 
 /** A sync answered while nothing holds the conversation. */
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 3000 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 };
 
 /** A send the server answered by opening a run for it. */
 const STARTED: ChatSendAnswer = { status: 'start', pending: [], running: true };

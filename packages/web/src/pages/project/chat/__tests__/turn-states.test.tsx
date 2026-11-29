@@ -39,7 +39,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       listConversations: vi.fn(),
       createConversation: vi.fn(),
       messagesBefore: vi.fn(),
-      running: vi.fn(async () => []),
+      running: vi.fn(async () => ({ running_ids: [], awaiting_ids: [], unread_ids: [] })),
       sync: vi.fn(),
       sendMessage: vi.fn(),
       stop: vi.fn(),
@@ -65,7 +65,7 @@ import { replyOpens, stubRunWire } from '@web/test-utils/chat-run-wire';
 import type { RunWire } from '@web/test-utils/chat-run-wire';
 
 /** A sync answered while nothing holds the conversation; asked again soon, so a case need not wait. */
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 20 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 20 };
 
 /** The run streams the page reads. */
 let wire: RunWire;

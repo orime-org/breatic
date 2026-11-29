@@ -20,7 +20,6 @@ import { chatApi } from '@web/data/api/chat';
 import type { StoredUiMessage } from '@web/data/api/chat';
 import { clipSpaceContext } from '@web/pages/project/chat/space-context';
 import type { ReadSpaces } from '@web/pages/project/chat/space-context';
-import type { ConversationOnTheWire } from '@web/data/api/chat';
 import type { ChatMessage } from '@web/pages/project/chat/types';
 
 /**
@@ -65,8 +64,6 @@ export interface ChatSession {
    * just asked for.
    */
   navigating: boolean;
-  /** A request for the next page of the conversation list is out. */
-  loadingMore: boolean;
   /** The conversation reaches back further than the messages on screen. */
   hasMore: boolean;
   /** Load the messages before the ones on screen; settles once the page has landed or failed. */
@@ -102,36 +99,11 @@ export interface ChatSession {
   waiting: WaitingArea;
   /** Take a waiting message back into the box, or delete it. */
   takeBack: (item: ChatPendingItem, how: 'retract' | 'delete') => void;
-  /** The conversations fetched so far here, most recently used first. */
-  conversations: ConversationOnTheWire[];
-  /** The project has conversations older than the ones listed. */
-  hasMoreConversations: boolean;
-  /** Fetch the page after the ones listed. */
-  loadMoreConversations: () => void;
-  /**
-   * The last attempt at that page failed.
-   *
-   * While this is true the end of the list is not watched at all; a
-   * single scroll is. A failure moves nothing, so an end still in view would
-   * have the failure asking again on its own behalf, over and over. What asks
-   * again is the user moving.
-   */
-  nextPageFailed: boolean;
-  /** The first page of the list is on its way. */
-  listLoading: boolean;
-  /** Fetch the list again from its first page. */
-  reloadList: () => void;
-  /** Which one is on screen, for the list to mark. */
+  /** Which one is on screen. */
   currentId: string | undefined;
   /** What this conversation has half-typed, and how to change it. */
   draft: string;
   setDraft: (text: string) => void;
-  /** Show a different conversation. */
-  switchTo: (conversationId: string) => void;
-  /** Name one; rejects when the name was not saved. */
-  rename: (conversationId: string, title: string) => Promise<void>;
-  /** Delete one, after the user has confirmed; settles once the attempt is over. */
-  remove: (conversationId: string) => Promise<void>;
 }
 
 /**
@@ -151,14 +123,6 @@ const UPDATE_THROTTLE_MS = 50;
 
 /** What a panel is looking at before the conversation has arrived. */
 const NO_MESSAGES: StoredUiMessage[] = [];
-
-/**
- * The list before one has arrived.
- *
- * Module-level, because an array built at each read is a changed value to
- * every subscriber -- and this one is read on every store change.
- */
-const NO_CONVERSATIONS: ConversationOnTheWire[] = [];
 
 /**
  * The chat panel's view of the conversation it is showing.
@@ -216,20 +180,9 @@ export function useChatSession(
   const waiting = useChatWaiting((s) => (conversationId === undefined ? undefined : s.byConversation[conversationId])) ?? NOTHING_WAITING;
   const turnPhase: TurnPhase = sendHeld || sending ? 'sending' : readingRun(status) ? 'running' : 'idle';
   const navigating = useConversationRuntime((s) => s.navigatingByProject[projectId] === true);
-  const loadingMore = useConversationRuntime((s) => s.listLoadingMore[projectId] === true);
   const hasMore = useConversationRuntime((s) =>
     conversationId ? (s.conversations[conversationId]?.hasMore ?? false) : false,
   );
-  const conversations = useConversationRuntime(
-    (s) => s.listByProject[projectId] ?? NO_CONVERSATIONS,
-  );
-  const hasMoreConversations = useConversationRuntime(
-    (s) => s.listHasMore[projectId] ?? false,
-  );
-  const nextPageFailed = useConversationRuntime(
-    (s) => s.listMoreFailed[projectId] ?? false,
-  );
-  const listLoading = useConversationRuntime((s) => s.listLoading[projectId] === true);
   // A draft belongs to the conversation it was typed in, and there is always
   // one: the box is read-only for the round trip before the first arrives.
   const draft = useConversationRuntime(
@@ -353,32 +306,6 @@ export function useChatSession(
     [conversationId],
   );
 
-  const switchTo = React.useCallback(
-    (id: string): void => void conversationRuntime.switchTo(projectId, id),
-    [projectId],
-  );
-
-  const loadMoreConversations = React.useCallback(
-    (): void => void conversationRuntime.loadMoreConversations(projectId),
-    [projectId],
-  );
-
-  /** Fetch the list again from its first page. */
-  const reloadList = React.useCallback(
-    (): void => void conversationRuntime.reloadConversationList(projectId),
-    [projectId],
-  );
-
-  const rename = React.useCallback(
-    (id: string, title: string): Promise<void> => conversationRuntime.rename(projectId, id, title),
-    [projectId],
-  );
-
-  const remove = React.useCallback(
-    (id: string): Promise<void> => conversationRuntime.remove(projectId, id),
-    [projectId],
-  );
-
   React.useEffect(
     () =>
       watchChatMishaps((told) => {
@@ -467,7 +394,6 @@ export function useChatSession(
     status: openStatus,
     turnPhase,
     navigating,
-    loadingMore,
     hasMore,
     loadEarlier,
     send,
@@ -477,17 +403,8 @@ export function useChatSession(
     stopping,
     waiting,
     takeBack,
-    conversations,
-    hasMoreConversations,
-    loadMoreConversations,
-    nextPageFailed,
-    listLoading,
-    reloadList,
     currentId: conversationId,
     draft,
     setDraft,
-    switchTo,
-    rename,
-    remove,
   };
 }

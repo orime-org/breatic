@@ -336,12 +336,7 @@
       }
     },
     "history": {
-      "title": "Session 列表",
-      "description": "切換或回顧之前的對話。",
-      "empty": "尚無歷史對話",
-      "moreFailed": "沒能載入更早的對話",
-      "loadingMore": "正在載入更早的對話",
-      "loading": "正在載入對話列表"
+      "moreFailed": "沒能載入更早的對話"
     },
     "relative": {
       "justNow": "剛剛",
@@ -445,15 +440,9 @@
     },
     "loadEarlier": "載入更早的訊息",
     "conversation": {
-      "untitled": "未命名對話",
-      "rename": "重新命名",
-      "delete": "刪除",
-      "renamePlaceholder": "為這個對話命名",
-      "deleteTitle": "刪除這個對話？",
       "deleteBody": "對話裡說過的內容會一起刪除，無法復原。",
       "deleteConfirm": "刪除",
       "deleteCancel": "取消",
-      "rowActions": "重新命名或刪除這條對話",
       "gone": "這條對話已經不存在了"
     },
     "load": {
@@ -580,6 +569,56 @@
       "retract": "撤回到輸入框",
       "delete": "刪除",
       "listAria": "等待 Agent 讀取的訊息"
+    },
+    "agent": {
+      "untitled": "未命名 Agent",
+      "new": "新增 Agent",
+      "edit": "編輯 Agent",
+      "dialog": {
+        "description": "每個 Agent 有自己的聊天紀錄和記憶，只有你自己看得到。",
+        "name": "名字",
+        "namePlaceholder": "可以先留空，傳送第一則訊息後自動命名",
+        "role": "角色",
+        "rolePromptPlaceholder": "用自己的話寫這個 Agent 的身分",
+        "create": "建立",
+        "save": "儲存"
+      },
+      "role": {
+        "general": "通用",
+        "screenwriter": "編劇",
+        "director": "導演",
+        "art_director": "美術",
+        "storyboard_artist": "分鏡師",
+        "custom": "自訂"
+      },
+      "roleDesc": {
+        "general": "不另外設定身分，什麼都能幫",
+        "screenwriter": "故事、結構、人物、對白、劇本格式",
+        "director": "整體風格、節奏、表演、鏡頭意圖",
+        "art_director": "視覺風格、色彩、場景、服化道",
+        "storyboard_artist": "分鏡表、景別、機位、運鏡、時長",
+        "custom": "用自己的話寫"
+      },
+      "status": {
+        "running": "執行任務中",
+        "awaiting": "等你回覆",
+        "unread": "有新結果"
+      },
+      "menu": {
+        "edit": "編輯",
+        "avatar": "更換頭像",
+        "delete": "刪除"
+      },
+      "more": "更多",
+      "avatar": {
+        "pickEmoji": "選一個表情",
+        "random": "隨機換一個",
+        "upload": "上傳圖片",
+        "reset": "恢復預設",
+        "uploadFailed": "頭像沒有更新，請重試"
+      },
+      "moveFailed": "順序沒有儲存，已恢復原來的順序",
+      "deleteTitle": "刪除「{name}」？"
     }
   },
   "canvas": {
@@ -4877,9 +4916,7 @@
       "newSpace": "新增 Space",
       "revealActiveTab": "顯示目前 Space",
       "agentHide": "收合 Agent 面板",
-      "agentShow": "展開 Agent 面板",
-      "openHistory": "對話歷史",
-      "newConversation": "新增對話"
+      "agentShow": "展開 Agent 面板"
     },
     "aria": {
       "backToStudio": "返回 Studio",

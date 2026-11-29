@@ -3,8 +3,7 @@
 
 /**
  * For functions that hand a caller an i18n key as data instead of calling
- * `t()` themselves — `relativeTime` in the conversation list and in the
- * activity feed both do this.
+ * `t()` themselves — `relativeTime` in the activity feed does this.
  *
  * Nothing static can see those keys: the repo-lint guard reads `t("literal")`
  * call shapes, and a key named as a return value never appears in one. That is

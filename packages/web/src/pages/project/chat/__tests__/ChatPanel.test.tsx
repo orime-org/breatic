@@ -22,7 +22,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       streamConfig: vi.fn(async () => ({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000, spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3_000 })),
       openChat: vi.fn(),
       messagesBefore: vi.fn(),
-      renameConversation: vi.fn(),
+      updateConversation: vi.fn(),
       deleteConversation: vi.fn(),
       listConversations: vi.fn(),
       readConversation: vi.fn(),
@@ -69,7 +69,7 @@ const UPLOADING_FILE: TrayItem = { id: 'f-1', name: 'cover.png', type: 'image', 
 const CONV = 'c1';
 
 /** A sync answered while nothing holds the conversation. */
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 3000 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 };
 
 /** A send the server answered by opening a run for it. */
 const STARTED: ChatSendAnswer = { status: 'start', pending: [], running: true };
@@ -88,7 +88,7 @@ function answerRunRoutes(): void {
   vi.mocked(chatApi.sync).mockResolvedValue(IDLE);
   vi.mocked(chatApi.sendMessage).mockResolvedValue(STARTED);
   vi.mocked(chatApi.stop).mockResolvedValue({ stopped: true });
-  vi.mocked(chatApi.running).mockResolvedValue([]);
+  vi.mocked(chatApi.running).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: [] });
 }
 
 afterEach(() => {
@@ -103,18 +103,15 @@ afterEach(() => {
  * @returns The render result
  */
 function renderPanel(
-  props: { projectId: string; historyOpen?: boolean } = { projectId: 'p1' },
+  props: { projectId: string } = { projectId: 'p1' },
 ): ReturnType<typeof render> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const { historyOpen = false, ...rest } = props;
   return render(
     <QueryClientProvider client={client}>
       <ChatPanel
-        historyOpen={historyOpen}
-        onHistoryOpenChange={() => undefined}
         activeSpace={undefined}
         spaces={[]}
-        {...rest}
+        {...props}
       />
     </QueryClientProvider>,
   );
@@ -694,28 +691,13 @@ describe('a failure about a row in the list', () => {
     } as unknown as Awaited<ReturnType<typeof chatApi.openChat>>);
   }
 
-  it('is told in a toast while the list is closed', async () => {
-    // The header can rename too, while the list is closed. A line drawn only
-    // in the list would go unseen: where it is said follows what the user can
-    // see now, not where they pressed.
+  it('is told in a toast', async () => {
+    // The header renames; a line drawn anywhere but a toast would go unseen.
     opens();
-    renderPanel({ projectId: 'p1', historyOpen: false });
+    renderPanel({ projectId: 'p1' });
     await waitFor(() => expect(screen.getByTestId('chat-panel')).toBeInTheDocument());
 
-    vi.mocked(chatApi.renameConversation).mockRejectedValue(new Error('offline'));
-    await act(async () => {
-      await expect(conversationRuntime.rename('p1', 'c-1', 'a new name')).rejects.toThrow('offline');
-    });
-
-    await waitFor(() => expect(toastSpy.error).toHaveBeenCalled());
-  });
-
-  it('is told in a toast while the list is open', async () => {
-    opens();
-    renderPanel({ projectId: 'p1', historyOpen: true });
-    await waitFor(() => expect(screen.getByTestId('conversation-history-sheet')).toBeInTheDocument());
-
-    vi.mocked(chatApi.renameConversation).mockRejectedValue(new Error('offline'));
+    vi.mocked(chatApi.updateConversation).mockRejectedValue(new Error('offline'));
     await act(async () => {
       await expect(conversationRuntime.rename('p1', 'c-1', 'a new name')).rejects.toThrow('offline');
     });
@@ -785,7 +767,7 @@ describe('a failure about a row in the list', () => {
     // button as broken. This line is its only answer, and the list cannot say
     // it: pressing "+" closes the list.
     opens();
-    renderPanel({ projectId: 'p1', historyOpen: false });
+    renderPanel({ projectId: 'p1' });
     await waitFor(() => expect(screen.getByTestId('chat-panel')).toBeInTheDocument());
 
     vi.mocked(chatApi.createConversation).mockRejectedValue(new Error('offline'));
@@ -794,123 +776,5 @@ describe('a failure about a row in the list', () => {
     });
 
     await waitFor(() => expect(toastSpy.error).toHaveBeenCalled());
-  });
-});
-
-describe('opening the list', () => {
-  beforeEach(() => {
-    answerRunRoutes();
-  });
-
-  it('fetches its first page again', async () => {
-    // Decided: every opening loads the list again from the top. The store and
-    // the list each have tests, and the wire between them breaking turns
-    // nothing red -- the list still draws, only what was left last time.
-    vi.mocked(chatApi.openChat).mockResolvedValue({
-      conversations: [{ id: 'c-1', title: 'one' }],
-      current: { conversation: { id: 'c-1', title: 'one', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false },
-      hasMoreConversations: false,
-    } as unknown as Awaited<ReturnType<typeof chatApi.openChat>>);
-    vi.mocked(chatApi.listConversations).mockResolvedValue({
-      conversations: [{ id: 'c-1', title: 'one' }],
-      hasMore: false,
-    } as unknown as Awaited<ReturnType<typeof chatApi.listConversations>>);
-
-    const { rerender } = render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <ChatPanel projectId='p-open' historyOpen={false} onHistoryOpenChange={() => undefined} activeSpace={undefined} spaces={[]} />
-      </QueryClientProvider>,
-    );
-    await waitFor(() => expect(chatApi.openChat).toHaveBeenCalled());
-    expect(chatApi.listConversations).not.toHaveBeenCalled();
-
-    rerender(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <ChatPanel projectId='p-open' historyOpen onHistoryOpenChange={() => undefined} activeSpace={undefined} spaces={[]} />
-      </QueryClientProvider>,
-    );
-
-    await waitFor(() => expect(chatApi.listConversations).toHaveBeenCalledTimes(1));
-  });
-});
-
-describe('deleting a conversation from the list', () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    _resetForTests();
-    answerRunRoutes();
-    vi.mocked(chatApi.streamConfig).mockResolvedValue({ heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000, spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000 , syncIntervalMs: 3_000});
-    vi.mocked(chatApi.openChat).mockResolvedValue({
-      conversations: [
-        { id: 'c-1', title: 'one' },
-        { id: 'c-2', title: 'two' },
-      ],
-      current: { conversation: { id: 'c-1', title: 'one', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false },
-      hasMoreConversations: false,
-    } as unknown as Awaited<ReturnType<typeof chatApi.openChat>>);
-    vi.mocked(chatApi.listConversations).mockResolvedValue({
-      conversations: [
-        { id: 'c-1', title: 'one' },
-        { id: 'c-2', title: 'two' },
-      ],
-      hasMore: false,
-    } as unknown as Awaited<ReturnType<typeof chatApi.listConversations>>);
-  });
-
-  /**
-   * Open the list, ask to delete the second row, and confirm.
-   * @returns The confirm button, pressed.
-   */
-  async function confirmDeletingTheSecondRow(): Promise<HTMLElement> {
-    renderPanel({ projectId: 'p-del', historyOpen: true });
-    await userEvent.click(await screen.findByTestId('conversation-menu-c-2'));
-    await userEvent.click(await screen.findByTestId('conversation-delete-c-2'));
-    const confirm = await screen.findByTestId('conversation-delete-confirm');
-    await userEvent.click(confirm);
-    return confirm;
-  }
-
-  it('keeps the question open and spinning until the server answers, then closes', async () => {
-    let done: () => void = () => undefined;
-    vi.mocked(chatApi.deleteConversation).mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          done = resolve;
-        }) as unknown as ReturnType<typeof chatApi.deleteConversation>,
-    );
-
-    const confirm = await confirmDeletingTheSecondRow();
-
-    expect(screen.getByTestId('conversation-delete-dialog')).toBeInTheDocument();
-    expect(confirm).toHaveAttribute('aria-busy', 'true');
-    expect(confirm).toHaveAttribute('aria-disabled', 'true');
-
-    await act(async () => {
-      done();
-    });
-    await waitFor(() =>
-      expect(screen.queryByTestId('conversation-delete-dialog')).toBeNull(),
-    );
-  });
-
-  it('closes the question once a failed delete is answered, and says so', async () => {
-    let fail: (err: Error) => void = () => undefined;
-    vi.mocked(chatApi.deleteConversation).mockImplementation(
-      () =>
-        new Promise((_resolve, reject) => {
-          fail = reject;
-        }) as unknown as ReturnType<typeof chatApi.deleteConversation>,
-    );
-
-    const confirm = await confirmDeletingTheSecondRow();
-    expect(confirm).toHaveAttribute('aria-busy', 'true');
-
-    await act(async () => {
-      fail(new Error('offline'));
-    });
-    await waitFor(() =>
-      expect(screen.queryByTestId('conversation-delete-dialog')).toBeNull(),
-    );
-    expect(toastSpy.error).toHaveBeenCalled();
   });
 });
