@@ -260,6 +260,34 @@ test('a group arranged in a column stacks its members inside and fits around the
   expect(group.height).toBeCloseTo(second!.y + memberHeight + 24, 0);
 });
 
+test('a marquee around an existing group arranges inside it, as clicking the group does', async () => {
+  const ids = [randomUUID(), randomUUID(), randomUUID()];
+  await seed(ids[0]!, 'image', 0, 0);
+  await seed(ids[1]!, 'image', 600, 300);
+  await seed(ids[2]!, 'image', 200, 700);
+  await fitAround(ids);
+  await marquee(ids);
+  await page.getByTestId('group-toolbar-group').click();
+  await expect(page.getByTestId('group-toolbar-ungroup')).toBeVisible();
+  const pane = (await visibleSpace(page).locator('.react-flow__pane').boundingBox())!;
+  await page.mouse.click(pane.x + 20, pane.y + pane.height - 20);
+  await expect(page.getByTestId('group-selection-toolbar')).toHaveCount(0);
+
+  // A box around the whole group selects its members too; it is still the group.
+  const box = (await visibleSpace(page).locator('.react-flow__node-group').first().boundingBox())!;
+  await page.mouse.move(box.x - 30, box.y - 30);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 30, box.y + box.height + 30, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.getByTestId('group-toolbar-ungroup')).toBeVisible();
+  await arrange('row');
+
+  await expect.poll(async () => {
+    const nodes = await stored();
+    return ids.map((id) => nodes.find((n) => n.id === id)!.y);
+  }).toEqual([24, 24, 24]);
+});
+
 test('downloading two pictures saves one zip holding both under their names', async () => {
   const first = await dropPhoto();
   const second = await dropPhoto();
