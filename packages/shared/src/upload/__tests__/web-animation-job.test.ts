@@ -198,8 +198,9 @@ describe("webAnimationJobReportSchema", () => {
     expect(webAnimationJobReportSchema.parse({ ...report, calls: [pending] }).calls).toEqual([pending]);
   });
 
-  it("reads a call a Worker deployed before the plan reported", () => {
-    expect(webAnimationJobReportSchema.parse({ ...report, calls: [legacyCall] }).calls).toEqual([legacyCall]);
+  it("reads a call a Worker deployed before the plan reported without the dollar figure it sent instead of a cost", () => {
+    const { generationId: _id, costUsd: _usd, ...rest } = legacyCall;
+    expect(webAnimationJobReportSchema.parse({ ...report, calls: [legacyCall] }).calls).toEqual([rest]);
   });
 });
 

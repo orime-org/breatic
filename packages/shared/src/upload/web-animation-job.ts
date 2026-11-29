@@ -159,12 +159,6 @@ const call = z.object({
   }).nullable(),
   /** provider's `Cost` as the relay gave it, read by the worker with provider's `costSchema`; null for no cost. */
   cost: z.unknown().optional(),
-  /**
-   * What a Worker deployed before the plan reports instead of the three fields above (inner#1743); remove both once
-   * every job such a Worker ran is past its deadline.
-   */
-  generationId: z.string().min(1).nullable().optional(),
-  costUsd: z.number().nonnegative().nullable().optional(),
   outcome: z.enum(["completed", "upstream_error", "interrupted", "cut_off"]),
 });
 
