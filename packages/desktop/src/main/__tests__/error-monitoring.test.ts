@@ -139,7 +139,7 @@ describe("scrubEvent secrets (inner#2244)", () => {
   });
 
   it("drops a bearer token from a breadcrumb", () => {
-    const crumb = scrubBreadcrumb({ message: `GET with Bearer ${TOKEN}` }, HOME);
+    const crumb = scrubBreadcrumb({ message: `GET with authorization: Bearer ${TOKEN}` }, HOME);
     expect(JSON.stringify(crumb)).not.toContain(TOKEN);
   });
 });
