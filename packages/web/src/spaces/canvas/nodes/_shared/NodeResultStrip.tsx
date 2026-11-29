@@ -15,6 +15,7 @@ import type { NodeResultCell } from '@breatic/shared';
 import { PreviewImg } from '@web/components/PreviewImg';
 import { Button } from '@web/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
+import { useKeyFailureWords } from '@web/features/byok/key-failure-words';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
@@ -23,6 +24,8 @@ import { ZoomCounterScaled } from '@web/spaces/canvas/nodes/_shared/ZoomCounterS
 
 export interface NodeResultStripProps {
   nodeId: string;
+  /** What the node holds, for a refusal's format list. */
+  medium: 'image' | 'video';
   /** The results of the node's last run that asked for several, in cell order. */
   results: NodeResultCell[] | undefined;
   /** The cell the node shows. */
@@ -46,6 +49,7 @@ const CELL = 'h-10 w-10 shrink-0 rounded-chrome-sm border';
  */
 export const NodeResultStrip = React.memo(function NodeResultStrip({
   nodeId,
+  medium,
   results,
   selectedResult,
   running = false,
@@ -54,6 +58,7 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
   className,
 }: NodeResultStripProps): React.JSX.Element | null {
   const t = useTranslation();
+  const keys = useKeyFailureWords();
   // A mini-tool open on the node is a panel hosted on it, so the host check covers both.
   const panelOpen = useCanvasSession((s) => s.panelHostId === nodeId);
   if (results === undefined || results.length < 2 || panelOpen || running) return null;
@@ -96,7 +101,8 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
                   <ImageOff className='h-4 w-4' />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side='bottom'>{failureSentence(cell.reason, t)}</TooltipContent>
+              {/* Through the body: the next node would cover a tip drawn inside this one. */}
+              <TooltipContent portal side='bottom'>{failureSentence(cell.reason, t, medium, keys)}</TooltipContent>
             </Tooltip>
           ),
         )}
@@ -117,7 +123,7 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
                 <Split className='h-4 w-4' />
               </Button>
             </TooltipTrigger>
-            <TooltipContent side='bottom'>{t('canvas.resultStrip.split', { count: done })}</TooltipContent>
+            <TooltipContent portal side='bottom'>{t('canvas.resultStrip.split', { count: done })}</TooltipContent>
           </Tooltip>
         )}
       </div>

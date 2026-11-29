@@ -21,6 +21,8 @@ import { useCurrentUserStore } from '@web/stores/current-user';
 
 interface NodeResultStripHostProps {
   nodeId: string;
+  /** What the node holds. */
+  medium: 'image' | 'video';
   data: RunResultsView & { locked?: boolean; taskCounts?: NodeTaskCounts };
 }
 
@@ -28,10 +30,11 @@ interface NodeResultStripHostProps {
  * The row under a picture or video node, hung just below its frame.
  * @param props - The node.
  * @param props.nodeId - Its id.
+ * @param props.medium - What it holds.
  * @param props.data - Its view: its results, its lock and its task counts.
  * @returns The row, or nothing when the node holds no run of several results.
  */
-export const NodeResultStripHost = React.memo(function NodeResultStripHost({ nodeId, data }: NodeResultStripHostProps): React.JSX.Element | null {
+export const NodeResultStripHost = React.memo(function NodeResultStripHost({ nodeId, medium, data }: NodeResultStripHostProps): React.JSX.Element | null {
   const { projectId, spaceId, readOnly } = useCanvasContext();
   const { showSplitGroup } = useCanvasActions();
   const userId = useCurrentUserStore((s) => s.user?.id) ?? '';
@@ -58,6 +61,7 @@ export const NodeResultStripHost = React.memo(function NodeResultStripHost({ nod
   return (
     <NodeResultStrip
       nodeId={nodeId}
+      medium={medium}
       results={data.results}
       selectedResult={data.selectedResult}
       running={(data.taskCounts?.running ?? 0) > 0}

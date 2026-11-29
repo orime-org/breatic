@@ -1791,7 +1791,8 @@ export function selectNodeResult(projectId: string, spaceId: string, nodeId: str
   const results = data.get('results');
   const cell = Array.isArray(results) ? (results[index] as NodeResultCell | undefined) : undefined;
   if (cell?.status !== 'done') return;
-  const { name, options } = canvasWrite(projectId, spaceId, 'edit');
+  // Another result on the node is new content, as a history restore's is: an add.
+  const { name, options } = canvasWrite(projectId, spaceId, 'add');
   writeSpaceDoc(name, options, () => doc.transact(() => {
     data.set('content', cell.result.content);
     writeNodeMedia(data, cell.result);

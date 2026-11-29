@@ -58,10 +58,14 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
   const fed = rightOfFed(doc, nodes, nodeId);
   const base = { x: Math.max(at.x + NODE_STEP.x, fed + NODE_STEP.x - EMPTY_NODE_SIZE.width + GROUP_PADDING), y: at.y };
   const cols = cells.length === 4 ? 2 : 1;
-  // Every row is as tall as its tallest tile, as a grid tool's rows are.
+  // The rows and columns before the first result that succeeded are closed up, and every row is as tall as its
+  // tallest tile, as a grid tool's are (`outputPlacementOf`).
+  const doneAt = cells.flatMap((cell, index) => (cell.status === 'done' ? [index] : []));
+  const firstRow = Math.floor(doneAt[0]! / cols);
+  const firstCol = Math.min(...doneAt.map((index) => index % cols));
   const tops: number[] = [];
   let top = 0;
-  for (let row = 0; row * cols < cells.length; row++) {
+  for (let row = firstRow; row * cols < cells.length; row++) {
     tops[row] = top;
     const heights = cells.slice(row * cols, row * cols + cols).map((cell) => nodeHeight(cell.status === 'done' ? sizeOf(cell.result) : undefined));
     top += Math.max(...heights) + GAP_PX;
@@ -69,7 +73,7 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
   const name = typeof data.get('name') === 'string' ? (data.get('name') as string) : MODALITY_LABEL[type];
   const built = cells.flatMap((cell, index) => {
     if (cell.status !== 'done') return [];
-    const position = { x: base.x + (index % cols) * NODE_STEP.x, y: base.y + tops[Math.floor(index / cols)] };
+    const position = { x: base.x + ((index % cols) - firstCol) * NODE_STEP.x, y: base.y + tops[Math.floor(index / cols)] };
     const empty = createEmptyNode(type, position, userId);
     const { result } = cell;
     return [{

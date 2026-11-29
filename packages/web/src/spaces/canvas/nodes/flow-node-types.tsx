@@ -237,7 +237,7 @@ function makeFlowNode(
                     onRename={onRename}
                     onActivate={onActivate}
                   />
-                  {type === 'image' || type === 'video' ? <NodeResultStripHost nodeId={props.id} data={data} /> : null}
+                  {type === 'image' || type === 'video' ? <NodeResultStripHost nodeId={props.id} medium={type} data={data} /> : null}
                   {/* The resize controls render AFTER the body for the same reason
                 the connection handles below do: absolutely-positioned siblings
                 paint in DOM order, and a Group's body fills the whole rect. An
