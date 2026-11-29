@@ -44,7 +44,7 @@ const HEALTH_SERVER = "startHealthServer";
  */
 export const serviceObservability = createRule<
   [],
-  "noLogger" | "noHealthServer"
+  "noLogger" | "noHealthServer" | "noCrashHandler"
 >({
   name: "service-observability",
   meta: {
@@ -56,6 +56,7 @@ export const serviceObservability = createRule<
     messages: {
       noLogger:
         "This service entry never calls a logger. A service whose logging is not wired fails silently — collab ran a fortnight that way and the only symptom was an undiagnosable banner. Call createLogger, initLogger, or a level on the shared logger.",
+      noCrashHandler: "This service entry must handle both process.on(\"uncaughtException\") and process.on(\"unhandledRejection\") through its logger.",
       noHealthServer: `This service entry never calls ${HEALTH_SERVER}(). Without /healthz a drifted connection keeps reading as healthy, so nothing replaces the instance.`,
     },
   },
