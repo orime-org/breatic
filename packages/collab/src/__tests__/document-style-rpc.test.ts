@@ -76,8 +76,8 @@ function seed(...entries: [string, string | null][]): void {
     const entry = new Y.Map<unknown>();
     entry.set("id", id);
     entry.set("presetId", presetId);
-    entry.set("name", null);
-    entry.set("text", null);
+    entry.set("name", presetId === null ? "Mine" : null);
+    entry.set("text", presetId === null ? "" : null);
     list.push([entry]);
   }
 }
@@ -108,8 +108,9 @@ async function send(request: Omit<SpaceRpcRequest, "id">, role: "editor" | "view
   return handleSpaceRpc({ hocuspocus: hocuspocus() }, PID, { userId: "u-1", role }, { id: "r1", ...request } as SpaceRpcRequest);
 }
 
+/** A film style is added with its own words (null); one the user writes carries its name and text. */
 const add = (id: string, presetId: string | null) =>
-  ({ type: "documentStyle:add", payload: { id, presetId, name: null, text: null } }) as const;
+  ({ type: "documentStyle:add", payload: { id, presetId, name: presetId === null ? "Custom style" : null, text: presetId === null ? "" : null } }) as const;
 
 beforeEach(() => {
   meta = new Y.Doc();
@@ -137,7 +138,7 @@ describe("documentStyle:add", () => {
     expect(await send(add(IDS[1], null))).toMatchObject({ ok: true });
     expect(stored()).toEqual([
       { id: IDS[0], presetId: "impasto-oil", name: null, text: null },
-      { id: IDS[1], presetId: null, name: null, text: null },
+      { id: IDS[1], presetId: null, name: "Custom style", text: "" },
     ]);
     expect(activityInsertMock).not.toHaveBeenCalled();
   });
@@ -166,6 +167,14 @@ describe("documentStyle:add", () => {
     expect(stored()).toHaveLength(4);
   });
 
+  it("refuses a style the user writes without a name or a text, before the count", async () => {
+    for (const payload of [{ name: null, text: "ink" }, { name: "Mine", text: null }]) {
+      expect(await send({ type: "documentStyle:add", payload: { id: IDS[0], presetId: null, ...payload } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    }
+    seed([IDS[0], null], [IDS[1], null], [IDS[2], null], [IDS[3], null]);
+    expect(await send({ type: "documentStyle:add", payload: { id: IDS[4], presetId: null, name: null, text: "" } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  });
+
   it("checks the preset before the count", async () => {
     seed([IDS[0], null], [IDS[1], null], [IDS[2], null], [IDS[3], null]);
     expect(await send(add(IDS[4], "no-such-style"))).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
@@ -184,6 +193,13 @@ describe("documentStyle:update and makeDefault", () => {
     await send({ type: "documentStyle:update", payload: { id: IDS[0], name: "Mine", text: "x" } });
     await send({ type: "documentStyle:update", payload: { id: IDS[0], text: null } });
     expect(stored()[0]).toEqual({ id: IDS[0], presetId: "impasto-oil", name: "Mine", text: null });
+  });
+
+  it("refuses null words on a style the user wrote, and keeps them on a film style", async () => {
+    seed([IDS[0], null]);
+    expect(await send({ type: "documentStyle:update", payload: { id: IDS[0], name: null } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await send({ type: "documentStyle:update", payload: { id: IDS[0], text: null } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(stored()[0]).toMatchObject({ name: "Mine", text: "" });
   });
 
   it("sets only the default key", async () => {

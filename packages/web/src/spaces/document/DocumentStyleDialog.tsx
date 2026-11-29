@@ -227,7 +227,7 @@ function StyleRow(props: StyleRowProps): React.JSX.Element {
                 onClick={() => {
                   void run(`readd:${id}`, {
                     type: 'documentStyle:add',
-                    payload: { id: newId(), presetId, name: readd.name.trim() === '' ? null : readd.name.slice(0, DOCUMENT_STYLE_NAME_MAX), text: readd.text },
+                    payload: { id: newId(), presetId, name: readd.name.trim() === '' ? (presetId === null ? style.stored.name : null) : readd.name.slice(0, DOCUMENT_STYLE_NAME_MAX), text: readd.text },
                   }).then((ok) => {
                     if (ok) setDrafts({ name: false, text: false });
                   });

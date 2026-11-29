@@ -1308,7 +1308,7 @@ function keptStyle(list: Y.Array<Y.Map<unknown>>, id: string, dropped: readonly 
 
 /**
  * Change the Project's style settings in meta (inner#2142 design 9.2, 13.5).
- * Caller role ≥ editor. Checks run in the order role, preset, count, then a
+ * Caller role ≥ editor. Checks run in the order role, input, count, then a
  * repeated preset. Every write first deletes the entries the shared reading
  * leaves out, which two instances writing at once can store.
  * @param ctx - Collab context providing the Hocuspocus server.
@@ -1328,6 +1328,10 @@ async function handleDocumentStyle(
   }
   if (req.type === "documentStyle:add" && req.payload.presetId !== null && !FILM_STYLE_IDS.has(req.payload.presetId)) {
     return err(req.id, "INVALID_INPUT", `Unknown film style ${req.payload.presetId}`);
+  }
+  // Null words fall back to the film style's own; a style the user wrote has none.
+  if (req.type === "documentStyle:add" && req.payload.presetId === null && (req.payload.name === null || req.payload.text === null)) {
+    return err(req.id, "INVALID_INPUT", "A style the user writes needs its name and text");
   }
   const conn = await ctx.hocuspocus.openDirectConnection(projectMetaDocName(projectId), {
     context: { user: { id: SYSTEM_USER_ID }, source: SYSTEM_SOURCE },
@@ -1363,6 +1367,9 @@ async function handleDocumentStyle(
         }
         case "documentStyle:update": {
           if (existing === undefined) return err(req.id, "NOT_FOUND", `Style ${id} not found`);
+          if (existing.get("presetId") === null && (req.payload.name === null || req.payload.text === null)) {
+            return err(req.id, "INVALID_INPUT", "A style the user writes needs its name and text");
+          }
           begin();
           if (req.payload.name !== undefined) existing.set("name", req.payload.name);
           if (req.payload.text !== undefined) existing.set("text", req.payload.text);
