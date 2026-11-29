@@ -270,7 +270,7 @@ describe("how the total bounds the charge", () => {
   });
 
   it("says neither about nor at least when every price is exact", async () => {
-    for (const node of TAKES.nodes) expect((await estimateModelCredits(node.model, { params: node.params }))?.bound, node.model).toBe("exact");
+    for (const node of TAKES.nodes) expect((await priceOf(node))?.bound, node.model).toBe("exact");
     const total = totalLine(await readBack());
     expect(total).not.toBe("");
     expect(total).not.toMatch(/about|at least/i);

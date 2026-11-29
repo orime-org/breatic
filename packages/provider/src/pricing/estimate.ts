@@ -595,8 +595,29 @@ function routePool(availability: Availability, route: Route): Availability["upst
 }
 
 /**
+ * An upstream priced by the prompt whose lower bound, with the prompt not written yet, is below the known price at
+ * the head of the order: the run, once its prompt is written, may go there. A lower bound for any other reason (a
+ * source whose length is not known) stays behind the known price, as the run's routing keeps it.
+ * @param rules - The model's pricing rules.
+ * @param input - The prepared run.
+ * @param order - The configured upstreams' estimates, by price.
+ * @returns That upstream's lower bound, or undefined.
+ */
+async function unwrittenBelow(rules: PricingRules, input: EstimateInput, order: Estimate[]): Promise<Estimate | undefined> {
+  const [head] = order;
+  if (input.prompt !== "" || head === undefined || head.bound === "at_least") return undefined;
+  for (const e of order) {
+    if (e.bound !== "at_least" || e.usd >= head.usd) continue;
+    const written = await assess(rules, e.upstream, { ...input, prompt: "a" });
+    if (written !== undefined && "estimate" in written && written.estimate.bound !== "at_least") return e;
+  }
+  return undefined;
+}
+
+/**
  * The estimate of the upstream the route would choose, its top-up fee in it: a media run's default route goes where
- * the cheapest one does (inner#2160), the cheapest after each upstream's fee and equal prices by weight.
+ * the cheapest one does (inner#2160), the cheapest after each upstream's fee and equal prices by weight. With the
+ * prompt not written yet, an upstream priced by it below that known price makes the estimate its lower bound.
  * @param rules - The model's pricing rules.
  * @param availability - Which upstreams are configured, and the fee each carries.
  * @param input - The prepared run.
@@ -605,8 +626,11 @@ function routePool(availability: Availability, route: Route): Availability["upst
  */
 export async function estimateCost(rules: PricingRules, availability: Availability, input: EstimateInput, route: Route): Promise<Estimate | null> {
   if (route.mode !== "upstream") {
-    const [head] = await orderByPrice(rules, availability, input);
-    return head === undefined ? null : { usd: head.usd, bound: head.bound, upstream: head.upstream };
+    const order = await orderByPrice(rules, availability, input);
+    const [head] = order;
+    if (head === undefined) return null;
+    const quoted = (await unwrittenBelow(rules, input, order)) ?? head;
+    return { usd: quoted.usd, bound: quoted.bound, upstream: quoted.upstream };
   }
   for (const { upstream, fee } of routePool(availability, route)) {
     const read = await assess(rules, upstream, input);

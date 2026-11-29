@@ -88,6 +88,36 @@ describe("orderByPrice and estimateCost", () => {
     }));
   });
 
+  it("quotes a run with no prompt yet at least what an upstream priced by the prompt charges, when that is below the known price the run would otherwise go to", async () => {
+    const p = createProvider({
+      config: {
+        upstreams: { up_a: { kind: "wavespeed", base_url: "https://x.example", key_env: "UP_A_KEY" }, up_b: { kind: "wavespeed", base_url: "https://x.example", key_env: "UP_B_KEY" } },
+        media: {
+          models: {
+            m: {
+              upstreams: [
+                { upstream: "up_a", weight: 1, model_id: "m", pricing: { kind: "formula", base_price: 300_000, formula: "", discount_rate: 100 } },
+                {
+                  upstream: "up_b", weight: 2, model_id: "m", prompt_field: "prompt",
+                  pricing: { kind: "formula", base_price: 1_000_000, formula: '{"total_price": base_price * (0.1 + 0.001 * $length(prompt))}', discount_rate: 100 },
+                },
+              ],
+            },
+          },
+        },
+      },
+      keyOf: () => "k",
+      llmMaxRetries: 0,
+      cleanText: (t) => t,
+    });
+    const rules = p.pricingRules("m");
+    const unwritten = { ...input, prompt: "" };
+    for (const route of [{ mode: "default" as const }, { mode: "cheapest" as const }]) {
+      expect(await estimateCost(rules, p.availability("m"), unwritten, route)).toEqual({ usd: 0.1, bound: "at_least", upstream: "up_b" });
+      expect(await estimateCost(rules, p.availability("m"), input, route)).toMatchObject({ bound: "exact", upstream: "up_b" });
+    }
+  });
+
   it("answers the named upstream's estimate in upstream mode, and null when that one has no key", async () => {
     const p = priced([300_000, 100_000, 200_000], [true, false, true]);
     expect(await estimateCost(p.pricingRules("m"), p.availability("m"), input, { mode: "upstream", upstream: "up_c" })).toMatchObject({ upstream: "up_c", usd: 0.2 });
