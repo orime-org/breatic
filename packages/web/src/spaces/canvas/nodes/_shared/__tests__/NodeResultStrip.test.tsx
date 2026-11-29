@@ -216,7 +216,8 @@ describe('NodeResultStrip — at canvas zoom', () => {
     while (scaled !== null && scaled.style.transform === '') scaled = scaled.parentElement;
     expect(scaled).not.toBeNull();
     expect(scaled!.style.transform).toBe('scale(2)');
-    expect(scaled!.style.transformOrigin).toBe('top left');
+    // The origin comes from the Tailwind class, as every other ZoomCounterScaled caller sets it.
+    expect(scaled!.classList.contains('origin-top-left')).toBe(true);
   });
 });
 
