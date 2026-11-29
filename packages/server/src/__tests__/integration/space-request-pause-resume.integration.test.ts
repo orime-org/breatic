@@ -5,11 +5,11 @@
  * A Space request pauses the turn, and the user's answer resumes it
  * (inner#1552).
  *
- * `request_space_content` waits for the user the way `ask_user` does: the
- * segment that asked stops, the call is stored as `awaiting`, and the answer
- * comes back on `/chat/message` as `shared_spaces` -- the Spaces the browser
- * read, or a refusal -- or as word that the user wrote a message instead.
- * The card keeps a summary per Space; the model's copy keeps the content.
+ * `request_space_content` waits the way `ask_user` does: the segment that
+ * asked stops, the call is stored as `awaiting`, and the answer comes back on
+ * `/chat/message` as `shared_spaces` -- the Spaces the page read by itself
+ * (inner#2258) -- or as word that the user wrote a message instead. The
+ * stored part keeps a summary per Space; the model's copy keeps the content.
  *
  * The model is a double, and everything else is real: the route, the turn,
  * the store and the SDK's own conversion of what is replayed. Storage reads
@@ -92,17 +92,15 @@ afterAll(async () => {
 });
 
 /** The configured caps this feature reads. */
-function caps(): { maxSpaces: number; maxNodeIds: number; maxChars: number; readTimeoutMs: number } {
+function caps(): { maxNodeIds: number; maxChars: number; readTimeoutMs: number } {
   const config = getAgentConfig() as unknown as {
-    space_request_max_spaces: number;
     space_request_max_node_ids: number;
     space_read_timeout_ms: number;
-    current_space_max_chars: number;
+    space_read_max_chars: number;
   };
   return {
-    maxSpaces: config.space_request_max_spaces,
     maxNodeIds: config.space_request_max_node_ids,
-    maxChars: config.current_space_max_chars,
+    maxChars: config.space_read_max_chars,
     readTimeoutMs: config.space_read_timeout_ms,
   };
 }
@@ -139,7 +137,9 @@ const REQUEST = { reason: "To read the cast list.", spaces: [{ id: CANVAS.id }, 
 
 /** What the browser read of each. */
 const READ_CANVAS = { ...CANVAS, state: "read", content: "THE CAST LIST: Ada, Ben", total_chars: 23, detail: WHOLE };
-const READ_DOC = { ...DOC, state: "read", part: { blocks: { from: 2, to: 3 } }, content: "<!-- b:2 -->\nSCENE TWO", total_chars: 21, blocks_total: 7 };
+const READ_DOC_FOR_MODEL = { ...DOC, state: "read", part: { blocks: { from: 2, to: 3 } }, content: "<!-- b:2 -->\nSCENE TWO", total_chars: 21, blocks_total: 7 };
+/** A read document carries its blocks beside its content (inner#2258), which the model is not sent. */
+const READ_DOC = { ...READ_DOC_FOR_MODEL, blocks: [{ id: "blk-2", type: "paragraph", text: "SCENE TWO", lossy: false, partial: false }] };
 
 /** What the card keeps of that. */
 const SUMMARY = {
@@ -374,7 +374,7 @@ describe("sharing the Spaces on the card", () => {
     const result = promptParts().find((p) => p.type === "tool-result" && p.toolCallId === "req-2");
     expect(result).toMatchObject({
       toolName: "request_space_content",
-      output: { type: "json", value: { spaces: [READ_CANVAS, READ_DOC] } },
+      output: { type: "json", value: { spaces: [READ_CANVAS, READ_DOC_FOR_MODEL] } },
     });
 
     const rows = await storedRows(chat.conversationId);
@@ -393,7 +393,7 @@ describe("sharing the Spaces on the card", () => {
           type: "tool-result",
           toolCallId: "req-2",
           toolName: "request_space_content",
-          output: { type: "json", value: { spaces: [READ_CANVAS, READ_DOC] } },
+          output: { type: "json", value: { spaces: [READ_CANVAS, READ_DOC_FOR_MODEL] } },
         },
       ],
     });
@@ -417,7 +417,7 @@ describe("sharing the Spaces on the card", () => {
     const chat = await requestedIn("req-4");
     await post(chat, { message: "", shared_spaces: shared("req-4") });
     model.calls = [];
-    const again = await post(chat, { message: "", shared_spaces: { toolCallId: "req-4", decision: "declined" } });
+    const again = await post(chat, { message: "", shared_spaces: shared("req-4") });
 
     expect(again.status).toBe(409);
     expect(again.json).toMatchObject({ error: { code: 409, call: { status: "success", output: SUMMARY } } });
@@ -448,7 +448,7 @@ describe("sharing the Spaces on the card", () => {
     expect(partOf(await storedRows(chat.conversationId), "req-5")).toMatchObject({ status: "awaiting" });
   });
 
-  it("refuses a Space whose content is over the open-Space limit, and the card keeps waiting", async () => {
+  it("refuses a Space whose content is over the read limit, and the card keeps waiting", async () => {
     const chat = await requestedIn("req-6");
     const { maxChars } = caps();
     const long = { ...READ_CANVAS, content: "x".repeat(maxChars + 1), total_chars: maxChars + 1 };
@@ -463,20 +463,6 @@ describe("sharing the Spaces on the card", () => {
     const res = await post(chat, { message: "", shared_spaces: shared("req-nowhere") });
 
     expect(res.status).toBe(404);
-  });
-});
-
-describe("declining on the card", () => {
-  it("resumes the same turn with the model told it was declined", async () => {
-    const chat = await requestedIn("req-8");
-    model.calls = [];
-    const { status, chunks } = await post(chat, { message: "", shared_spaces: { toolCallId: "req-8", decision: "declined" } });
-
-    expect(status).toBe(200);
-    expect(chunks.some((c) => c.type === "tool-output-available")).toBe(false);
-    const result = promptParts().find((p) => p.type === "tool-result" && p.toolCallId === "req-8");
-    expect(result).toMatchObject({ toolName: "request_space_content", output: { type: "json", value: { declined: true } } });
-    expect(partOf(await storedRows(chat.conversationId), "req-8")).toMatchObject({ status: "success", output: { declined: true } });
   });
 });
 
@@ -524,26 +510,27 @@ describe("the knobs the browser reads", () => {
 
 describe("the largest answer a browser can send", () => {
   it("fits the chat route's transfer cap, every field at its limit in characters JSON escapes to six bytes", async () => {
-    const { maxSpaces, maxNodeIds, maxChars } = caps();
+    const { maxNodeIds, maxChars } = caps();
     const config = getAgentConfig();
     // U+0001 is written by JSON.stringify as `\u0001`: six bytes for one character.
     const worst = (n: number): string => "\u0001".repeat(n);
 
-    const requested = Array.from({ length: maxSpaces }, () => ({
+    // One call reads every listed Space (inner#2258): one document whole, the
+    // rest canvases by as many nodes as one Space may be asked for.
+    const document = { id: crypto.randomUUID(), name: worst(SPACE_NAME_MAX_LEN), kind: "document" as const };
+    const requested = Array.from({ length: config.space_list_max_items - 1 }, () => ({
       id: crypto.randomUUID(),
       name: worst(SPACE_NAME_MAX_LEN),
       kind: "canvas" as const,
       nodeIds: Array.from({ length: maxNodeIds }, () => crypto.randomUUID()),
     }));
-    const listed = [
-      ...requested.map(({ id, name, kind }) => ({ id, name, kind })),
-      ...Array.from({ length: config.space_list_max_items - requested.length }, () => ({
-        id: crypto.randomUUID(),
-        name: worst(SPACE_NAME_MAX_LEN),
-        kind: "document" as const,
-      })),
-    ];
-    const open = listed[maxSpaces]!;
+    const listed = [document, ...requested.map(({ id, name, kind }) => ({ id, name, kind }))];
+    const current = requested[0]!;
+    const selected = Array.from({ length: config.selected_nodes_max_items }, () => ({
+      id: crypto.randomUUID(),
+      name: worst(255),
+      type: "text",
+    }));
     // Attachments too: the schema lets an answering request carry them, so the
     // cap has to hold them beside everything else. Their limit is measured on
     // the section, which already escapes the text, so the most bytes per
@@ -559,7 +546,10 @@ describe("the largest answer a browser can send", () => {
       calling({
         id: "req-max",
         tool: "request_space_content",
-        input: { reason: "To read them all.", spaces: requested.map(({ id, nodeIds }) => ({ id, node_ids: nodeIds })) },
+        input: {
+          reason: "To read them all.",
+          spaces: [{ id: document.id }, ...requested.map(({ id, nodeIds }) => ({ id, node_ids: nodeIds }))],
+        },
       }),
     ];
     const asked = await sendAndRead(app, chat.a.cookie, {
@@ -578,27 +568,31 @@ describe("the largest answer a browser can send", () => {
       attached_chips: chips,
       spaces: listed,
       spaces_total: listed.length,
-      current_space: {
-        ...open,
-        state: "loaded",
-        content: worst(maxChars),
-        total_chars: maxChars,
-        blocks: [{ id: crypto.randomUUID(), type: "paragraph", text: worst(maxChars), lossy: false, partial: false }],
-      },
+      current_space_id: current.id,
+      selected_nodes: selected,
       shared_spaces: {
         toolCallId: "req-max",
         decision: "shared",
-        spaces: requested.map(({ id, name, kind, nodeIds }) => ({
-          id,
-          name,
-          kind,
-          state: "read",
-          part: { node_ids: nodeIds },
-          content: worst(maxChars),
-          total_chars: maxChars,
-          detail: WHOLE,
-          nodes_missing: 0,
-        })),
+        spaces: [
+          {
+            ...document,
+            state: "read",
+            content: worst(maxChars),
+            total_chars: maxChars,
+            blocks: [{ id: crypto.randomUUID(), type: "paragraph", text: worst(maxChars), lossy: false, partial: false }],
+          },
+          ...requested.map(({ id, name, kind, nodeIds }) => ({
+            id,
+            name,
+            kind,
+            state: "read",
+            part: { node_ids: nodeIds },
+            content: "",
+            total_chars: maxChars,
+            detail: WHOLE,
+            nodes_missing: 0,
+          })),
+        ],
       },
     };
     const file = enc(body);

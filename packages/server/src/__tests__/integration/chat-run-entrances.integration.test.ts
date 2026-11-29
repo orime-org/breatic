@@ -324,6 +324,22 @@ async function idsIn(key: string): Promise<string[]> {
 }
 
 /** The two kinds of card, each asked by the model and answered on `/chat/message`. */
+/** The Space every message lists, so the model may ask to read it. */
+const SPACE = { id: crypto.randomUUID(), name: "Cast", kind: "canvas" as const };
+
+/** Every canvas reduction at zero. */
+const NOTHING_CUT = {
+  selected_total: 0,
+  selected_attached: 0,
+  selected_whole: 0,
+  slim: false,
+  texts_cut: 0,
+  names_only: 0,
+  edges_not_listed: 0,
+  nodes_not_listed: 0,
+  groups_not_listed: 0,
+};
+
 const CARDS = [
   {
     kind: "questionnaire",
@@ -349,12 +365,18 @@ const CARDS = [
       },
       FINISHED_ASKING_FOR_A_TOOL,
     ],
-    answer: (toolCallId: string) => ({ shared_spaces: { toolCallId, decision: "declined" } }),
+    // The page's read of it (inner#2258): nothing on the canvas.
+    answer: (toolCallId: string) => ({
+      shared_spaces: {
+        toolCallId,
+        decision: "shared",
+        spaces: [{ ...SPACE, state: "read", content: "", total_chars: 0, detail: NOTHING_CUT }],
+      },
+    }),
   },
 ] as const;
 
-/** The Space every message lists, so the model may ask to read it. */
-const SPACE = { id: crypto.randomUUID(), name: "Cast", kind: "canvas" as const };
+
 
 /**
  * A conversation whose run stopped at a card.

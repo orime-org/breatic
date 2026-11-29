@@ -133,7 +133,7 @@ export class MainAgent {
    *   Absent means this caller has no way to stop the turn.
    * @param attached - What the user attached to the message, in order.
    * @param timeZone - The zone the user's browser reported, if any.
-   * @param space - The project's Spaces and the one the user has open.
+   * @param space - The project's Spaces, the current one and the nodes selected on it.
    * @param modelId - The model the route resolved for this turn (#1363); the default when absent.
    * @param hooks - What the run lends the turn: the messages it takes in, its charge key, how it hears the end (inner#1717).
    * @returns The turn, as the SDK's own message chunks.
@@ -157,7 +157,7 @@ export class MainAgent {
    * @param signal - Raised when the user stops the run, the conversation is
    *   deleted or the server shuts down.
    * @param timeZone - The zone the user's browser reported, if any
-   * @param space - The project's Spaces and the one the user has open
+   * @param space - The project's Spaces, the current one and the nodes selected on it
    * @param modelId - The model the route resolved for this turn
    * @param hooks - What the run lends the turn.
    * @returns The turn, as the SDK's own message chunks.
@@ -243,7 +243,7 @@ export class MainAgent {
    * @param signal - Raised when the user stops the run, the conversation is
    *   deleted or the server shuts down.
    * @param timeZone - The zone the user's browser reported, if any.
-   * @param space - The project's Spaces and the one the user has open.
+   * @param space - The project's Spaces, the current one and the nodes selected on it.
    * @param modelId - The model the turn started on, as the route resolved it (#1363).
    * @param upstream - The upstream that served the paused segment, which the
    *   resumed one stays on so the turn's thinking reaches the same backend.
@@ -296,9 +296,8 @@ export class MainAgent {
    * user spends in front of a screen where nothing has happened, and a
    * stream that exists already has somewhere to put the name in the meantime.
    * @param opening - What opened this segment: the user's message (the
-   *   clock, Spaces, attachments and typed words, laid out with each assembly,
-   *   which knows whether the history already holds the open Space), or the
-   *   user's answer to the card the turn stopped at.
+   *   clock, Spaces, attachments and typed words, laid out with each
+   *   assembly), or the answer to the card or read the turn stopped at.
    * @param turnIndex - The turn this run answers. A parameter and not a
    *   context field: it is known one line before the call, both the reply and
    *   the charge are filed under it, and neither has anything sensible to do
@@ -506,9 +505,6 @@ export class MainAgent {
     const takenIn: Array<{ item: TakenMessage; message: ModelMessage; pictures: readonly PreparedPicture[]; position: number }> = [];
     // Taken with the opening, read in the first step.
     let alsoTaken = hooks.alsoTaken ?? [];
-    // The history the turn was assembled from, and the open Spaces this turn
-    // has sent in full, by Space, so a message taken in sends its Space again
-    // only when it changed since the last time it was sent whole.
     // What the turn's tools work against: the opening's Spaces, until a
     // message taken in carries others; each later step and stream uses the
     // latest (inner#1717).
@@ -1010,7 +1006,7 @@ export class MainAgent {
        * paying tools record their calls on this turn's recorder, the save
        * stores for this project and user, the canvas proposal check reads
        * material for this studio, the document proposal checks against the
-       * document the user has open, and the record tools read this user's
+       * documents this conversation read, and the record tools read this user's
        * records in this project. Cast because the tool set arrives as a
        * plain record, whose context type the SDK reads as absent; each tool's
        * `contextSchema` is what checks this at run time, before its `execute`.
