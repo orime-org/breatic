@@ -71,9 +71,9 @@ export async function issueDesktopHandoff(userId: string, challenge: string, ses
  * @throws {Error} if Redis or the database is unreachable.
  */
 export async function redeemDesktopHandoff(code: string, verifier: string): Promise<DesktopExchangeOutcome> {
-  registerHandoffCode(code);
   const raw = await getRedis().getdel(keyOf(code));
   if (raw === null) return { ok: false, reason: "unknown_code" };
+  registerHandoffCode(code);
   const record = JSON.parse(raw) as HandoffRecord;
   const derived = Buffer.from(crypto.createHash("sha256").update(verifier).digest("base64url"));
   const expected = Buffer.from(record.challenge);

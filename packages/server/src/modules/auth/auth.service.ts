@@ -481,7 +481,6 @@ export async function forgotPassword(
  * @throws {UnauthorizedError} if token is invalid or expired
  */
 export async function resetPassword(token: string, newPassword: string): Promise<{ userId: string } & RevokeOutcome> {
-  registerLegacyToken(token);
   const redis = getRedis();
   const key = `${env.ENV}:password-reset:${token}`;
   const userId = await redis.get(key);
@@ -489,6 +488,7 @@ export async function resetPassword(token: string, newPassword: string): Promise
   if (!userId) {
     throw new UnauthorizedError(t("server.auth.invalid_reset_token"));
   }
+  registerLegacyToken(token);
 
   const hashed = await hashPassword(newPassword);
   await userRepo.updatePassword(userId, hashed);

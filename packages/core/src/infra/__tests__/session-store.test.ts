@@ -15,6 +15,7 @@ vi.mock("@core/config/env.js", async (importOriginal) => ({
   env: envMock,
 }));
 
+import { redactText } from "@breatic/shared";
 import { getSession } from "@core/infra/session-store.js";
 
 /** The only Redis operations the session lookup may observe. */
@@ -50,6 +51,17 @@ beforeEach(() => {
 });
 
 describe("getSession", () => {
+  it("registers an old-format token for redaction only once it has been found", async () => {
+    const unknown = "3f2a9c1e-7b4d-4e8a-9c2f-1d5e6a7b8c9d";
+    const known = "4a3b2c1d-8e7f-4a6b-9c5d-0e1f2a3b4c5d";
+    const redis = sessionRedis();
+    redis.get.mockResolvedValueOnce(null).mockResolvedValueOnce("user-a");
+    await getSession(redis as unknown as Redis, unknown);
+    await getSession(redis as unknown as Redis, known);
+    expect(redactText(`session ${unknown}`)).toContain(unknown);
+    expect(redactText(`session ${known}`)).not.toContain(known);
+  });
+
   it.each(["user-a", null])("returns the stored value %s with one read and unchanged TTL", async (value) => {
     const redis = sessionRedis();
     redis.get.mockResolvedValue(value);

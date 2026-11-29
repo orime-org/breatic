@@ -26,9 +26,9 @@ const legacyTokens = new Set<string>();
  * @param max - How many values of the kind stay registered.
  */
 function registerRecent(registered: Set<string>, value: string, max: number): void {
-  registered.delete(value);
+  const known = registered.delete(value);
   registered.add(value);
-  registerSecret(value);
+  if (!known) registerSecret(value);
   for (const oldest of registered) {
     if (registered.size <= max) break;
     registered.delete(oldest);

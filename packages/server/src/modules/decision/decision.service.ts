@@ -130,9 +130,9 @@ export async function viewByToken(
   token: string,
   viewerUserId: string,
 ): Promise<DecisionView | null> {
-  registerLegacyToken(token);
   const found = await decisionRepo.resolveByToken(token);
   if (!found) return null;
+  registerLegacyToken(token);
 
   const detail = await decisionRepo.readDetail(found.kind, found.id);
   if (!detail) return null;
@@ -357,9 +357,9 @@ export async function respond(
   action: DecisionAction,
   role?: DecisionGrantRole,
 ): Promise<DecisionResult> {
-  registerLegacyToken(token);
   const found = await decisionRepo.resolveByToken(token);
   if (!found) throw new NotFoundError(t("server.error.not_found"));
+  registerLegacyToken(token);
   if (role !== undefined && !(found.kind === "project_join" && action === "confirm")) {
     throw new ValidationError(t("server.error.validation"));
   }
