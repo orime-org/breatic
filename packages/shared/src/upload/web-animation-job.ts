@@ -60,6 +60,8 @@ const messagesPlan = z.object({
     // jsonb does not keep key order, and the prices are no fixed shape a schema could restore it from: sorting them
     // makes a request read back from its stored step submit the same bytes as the first submission.
     prices: z.array(z.record(z.string(), z.unknown())).transform((entries) => entries.map((entry) => sortedKeys(entry) as Record<string, unknown>)).optional(),
+    /** A gateway's routing for the model (OpenRouter's provider object), sorted for the same reason. */
+    provider: z.record(z.string(), z.unknown()).transform((routing) => sortedKeys(routing) as Record<string, unknown>).optional(),
   })).min(1),
 });
 
