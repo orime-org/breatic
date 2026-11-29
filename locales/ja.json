@@ -609,6 +609,7 @@
     "download": {
       "nothing": "選択したノードにダウンロードできる内容がありません。",
       "partial": "{count} 件のファイルをダウンロードできませんでした。",
+      "parts": "{count} 個の zip ファイルに分けて保存しました。",
       "failed": "ダウンロードに失敗しました。"
     },
     "insertDocument": {

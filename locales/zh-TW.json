@@ -609,6 +609,7 @@
     "download": {
       "nothing": "選取的節點中沒有可以下載的內容。",
       "partial": "{count} 個檔案沒能下載。",
+      "parts": "已存成 {count} 個 zip 檔案。",
       "failed": "下載失敗。"
     },
     "insertDocument": {

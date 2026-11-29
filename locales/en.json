@@ -609,6 +609,7 @@
     "download": {
       "nothing": "Nothing in the selection can be downloaded.",
       "partial": "{count, plural, one {# file} other {# files}} could not be downloaded.",
+      "parts": "Saved as {count} zip files.",
       "failed": "Download failed."
     },
     "insertDocument": {

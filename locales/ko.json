@@ -609,6 +609,7 @@
     "download": {
       "nothing": "선택한 노드에 다운로드할 수 있는 내용이 없습니다.",
       "partial": "파일 {count}개를 다운로드하지 못했습니다.",
+      "parts": "zip 파일 {count}개로 나누어 저장했습니다.",
       "failed": "다운로드에 실패했습니다."
     },
     "insertDocument": {

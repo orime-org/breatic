@@ -230,31 +230,37 @@ export async function downloadEntries(entries: readonly DownloadEntry[], archive
   let saved = 0;
   let failed = 0;
   /**
-   * Zip the files read so far and hand the zip to the browser.
+   * Zip the files read so far and hand the zip to the browser; a zip that
+   * cannot be built leaves its files out and the download goes on.
    */
   const savePart = async (): Promise<void> => {
-    const zip = await downloadZip(part).blob();
-    saved += 1;
-    saveBlob(zip, archivePartName(archiveName, saved));
+    const files = part;
     part = [];
     partBytes = 0;
-  };
-  try {
-    for (const entry of entries) {
-      const file = await readFile(entry, taken);
-      if (file === null) {
-        failed += 1;
-        continue;
-      }
-      if (startsNewPart(partBytes, part.length, file.input.size, limit)) await savePart();
-      part.push(file);
-      partBytes += file.input.size;
+    try {
+      const zip = await downloadZip(files).blob();
+      saved += 1;
+      saveBlob(zip, archivePartName(archiveName, saved));
+    } catch {
+      failed += files.length;
     }
-    if (part.length > 0) await savePart();
-  } catch {
+  };
+  for (const entry of entries) {
+    const file = await readFile(entry, taken);
+    if (file === null) {
+      failed += 1;
+      continue;
+    }
+    if (startsNewPart(partBytes, part.length, file.input.size, limit)) await savePart();
+    part.push(file);
+    partBytes += file.input.size;
+  }
+  if (part.length > 0) await savePart();
+  if (saved === 0) {
     toast.error(t('canvas.download.failed'));
     return;
   }
-  if (saved === 0) toast.error(t('canvas.download.failed'));
-  else if (failed > 0) toast.warning(t('canvas.download.partial', { count: failed }));
+  // Each zip after the first is a download of its own, which a browser may ask about.
+  if (saved > 1) toast.info(t('canvas.download.parts', { count: saved }));
+  if (failed > 0) toast.warning(t('canvas.download.partial', { count: failed }));
 }

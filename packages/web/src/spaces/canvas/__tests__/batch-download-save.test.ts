@@ -13,10 +13,12 @@ const httpRequest = vi.hoisted(() => vi.fn());
 vi.mock('@breatic/shared', async (readActual) => ({ ...(await readActual<Record<string, unknown>>()), httpRequest }));
 
 const zipped = vi.hoisted(() => [] as string[][]);
+const zipFails = vi.hoisted(() => ({ part: 0 }));
 vi.mock('client-zip', () => ({
   downloadZip: (files: Array<{ name: string }>) => {
     zipped.push(files.map((file) => file.name));
-    return { blob: async () => new Blob(['zip']) };
+    const failing = zipped.length === zipFails.part;
+    return { blob: async () => (failing ? Promise.reject(new Error('quota')) : new Blob(['zip'])) };
   },
 }));
 
@@ -24,7 +26,7 @@ const saveBlob = vi.hoisted(() => vi.fn());
 const downloadAsset = vi.hoisted(() => vi.fn());
 vi.mock('@web/lib/download', () => ({ saveBlob, downloadAsset }));
 
-const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn() }));
+const toast = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({ toast }));
 
 const fetchUploadConfig = vi.hoisted(() => vi.fn());
@@ -58,6 +60,8 @@ beforeEach(() => {
   saveBlob.mockReset();
   toast.warning.mockReset();
   toast.error.mockReset();
+  toast.info.mockReset();
+  zipFails.part = 0;
   fetchUploadConfig.mockResolvedValue({ archivePartBytes: 1000 });
 });
 
@@ -70,6 +74,18 @@ describe('downloadEntries', () => {
     expect(zipped).toEqual([['A.png'], ['B.png'], ['C.png']]);
     expect(saveBlob.mock.calls.map((call) => call[1])).toEqual(['Scene.zip', 'Scene-2.zip', 'Scene-3.zip']);
     expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.info).toHaveBeenCalledWith('Saved as 3 zip files.');
+  });
+
+  it('keeps going past a zip that could not be built and counts its files as left out', async () => {
+    zipFails.part = 2;
+    httpRequest.mockImplementation(async (url: string) => bodyOf(url.includes('/big') ? 900 : 300));
+
+    await downloadEntries([media('A', 'https://cdn.example/a'), media('B', 'https://cdn.example/big'), media('C', 'https://cdn.example/c')], 'Scene.zip');
+
+    expect(saveBlob.mock.calls.map((call) => call[1])).toEqual(['Scene.zip', 'Scene-2.zip']);
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledWith('1 file could not be downloaded.');
   });
 
   it('leaves out a file whose body breaks off, keeps the rest and says how many were left out', async () => {
