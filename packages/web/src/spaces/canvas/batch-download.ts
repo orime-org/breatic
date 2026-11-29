@@ -18,6 +18,7 @@ import { downloadAsset, saveBlob } from '@web/lib/download';
 import { toast } from '@web/lib/toast';
 import { readingOrder } from '@web/spaces/canvas/lib/reading-order';
 import type { ClipboardNode } from '@web/spaces/canvas/node-clipboard';
+import { downloadableAsset } from '@web/spaces/canvas/node-download';
 import { bodyText } from '@web/spaces/canvas/paste-addresses';
 
 /** One file a download hands over, before it has its final name. */
@@ -127,7 +128,8 @@ export function zipName(name: string, spaceName: string): string {
  */
 export function planDownload(nodes: readonly ClipboardNode[]): DownloadEntry[] {
   const entries: DownloadEntry[] = [];
-  for (const node of readingOrder(nodes)) {
+  // Groups and notes hold no file, and a Group's height would make one row of all its members.
+  for (const node of readingOrder(nodes.filter((n) => n.type !== 'group' && n.type !== 'annotation'))) {
     const name = typeof node.data['name'] === 'string' ? node.data['name'] : '';
     const base = safeFileName(name, TYPE_NAME[node.type] ?? 'File');
     if (node.type === 'text') {
@@ -135,9 +137,8 @@ export function planDownload(nodes: readonly ClipboardNode[]): DownloadEntry[] {
       if (text.replace(/\n/g, '') !== '') entries.push({ base, extension: '.txt', source: { kind: 'text', text } });
       continue;
     }
-    if (node.type !== 'image' && node.type !== 'video' && node.type !== 'audio') continue;
-    const url = typeof node.data['content'] === 'string' ? node.data['content'] : '';
-    if (url !== '') entries.push({ base, extension: extensionOfUrl(url), source: { kind: 'url', url } });
+    const url = downloadableAsset(node);
+    if (url !== null) entries.push({ base, extension: extensionOfUrl(url), source: { kind: 'url', url } });
   }
   return entries;
 }

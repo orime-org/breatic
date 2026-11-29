@@ -61,6 +61,19 @@ describe('planDownload — which nodes become files', () => {
     ]);
   });
 
+  it('reads a Group\'s members row by row, not by the Group\'s own height', () => {
+    const group: ClipboardNode = { id: 'g', type: 'group', position: { x: -24, y: -24 }, height: 500, data: { name: 'Scene' } };
+    const files = planDownload([
+      group,
+      node('d', 'image', 300, 300, { name: 'D', content: PNG }),
+      node('c', 'image', 0, 300, { name: 'C', content: PNG }),
+      node('b', 'image', 300, 0, { name: 'B', content: PNG }),
+      node('a', 'image', 0, 0, { name: 'A', content: PNG }),
+    ]);
+
+    expect(files.map((f) => f.base)).toEqual(['A', 'B', 'C', 'D']);
+  });
+
   it('leaves out empty media, empty text, Groups and notes', () => {
     const files = planDownload([
       node('i', 'image', 0, 0, { name: 'Empty' }),
