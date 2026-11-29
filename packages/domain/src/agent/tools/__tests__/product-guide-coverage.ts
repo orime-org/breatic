@@ -89,8 +89,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   // No per-step or per-window failure lines, no *Next sentences and no trackingFailure.* keys: a failure is one task-row reason.
   "canvas.miniTool.videoUI.drawBox": { described: /mark the target on the video itself/ },
   "canvas.miniTool.videoUI.clearSelection": { excluded: REASONS.SCREEN_READER, look: /the round arrow after them in the panel/ },
-  "canvas.miniTool.videoUI.resetSelection": { excluded: REASONS.SCREEN_READER, look: /the one at the top right of the video/ },
   "canvas.miniTool.videoUI.timeRange": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.videoUI.playhead": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.videoUI.expandPrompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.videoUI.trackingPrompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.videoUI.transparentOutput": { described: /keeps the transparent source available for download and downstream tools/ },

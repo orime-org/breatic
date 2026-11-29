@@ -75,7 +75,8 @@ describe('the erase selection row (D2, D3)', () => {
   // icon on the row under it.
   it('puts the cost and Track selection right of the status line, the modes and the clear icon under it, and the prompt last', () => {
     const container = mount();
-    const status = screen.getByTestId('video-tracking-status');
+    const status = screen.getByTestId('video-tracking-row');
+    expect(status.contains(screen.getByTestId('video-tracking-status'))).toBe(true);
     expect(status.contains(screen.getByText(t('canvas.miniTool.videoUI.trackingEstimate', { credits: '8' })))).toBe(true);
     expect(status.contains(screen.getByRole('button', { name: t('canvas.miniTool.videoUI.trackObject') }))).toBe(true);
     const row = screen.getByTestId('video-selection-row');

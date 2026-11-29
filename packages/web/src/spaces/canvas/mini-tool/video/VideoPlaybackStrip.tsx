@@ -4,6 +4,7 @@
 import * as React from 'react';
 import { FilmStrip } from '@web/spaces/canvas/mini-tool/FilmStrip';
 import { Slider } from '@web/components/ui/slider';
+import { useTranslation } from '@web/i18n/use-translation';
 import type { VideoPresentationSource } from '@web/spaces/canvas/video-presentation/types';
 
 /** The source player's live clock, which the playback views (the strip, the cut button, the tracked box) read every animation frame while the source plays. */
@@ -29,7 +30,7 @@ export interface VideoPlaybackStripProps {
   liveClock?: VideoPlaybackLiveClock;
   /** Seeks the source player; without it the strip only shows. */
   onSeek?: (time: number) => void;
-  /** A range to highlight: outside it is dimmed, inside it is outlined, and the row below reads its ends and length. */
+  /** A range to highlight: outside it is dimmed, inside it is outlined, and the row below reads its length; the panel's Start and End fields hold its ends. */
   range?: { start: number; end: number };
   /** Edits the range with a two-thumb slider under the strip, committed once a thumb is released. */
   onRangeChange?: (range: { start: number; end: number }) => void;
@@ -110,13 +111,14 @@ export function useShownTime(clock: VideoPlaybackLiveClock | undefined, presente
 
 /**
  * The source's filmstrip with the shared playhead (demo video-controls.tsx PlaybackStrip): pressing the strip seeks the
- * source player, and the row below reads the start, the current time and the end.
+ * source player, and the row below reads the start, the playhead time and the end, or a range's length.
  * @param props - The source, its clock and the seek command.
  * @returns The strip.
  * @throws {never} Never.
  */
 export function VideoPlaybackStrip(props: VideoPlaybackStripProps): React.JSX.Element {
   const { src, source, duration, aspect, onSeek, onRangeChange, rangeLabel, children } = props;
+  const t = useTranslation();
   const presentedTime = useShownTime(props.liveClock, props.presentedTime);
   const track = React.useRef<HTMLDivElement>(null);
   // A thumb being dragged is shown locally and committed once on release, so a drag is one edit.
@@ -147,8 +149,9 @@ export function VideoPlaybackStrip(props: VideoPlaybackStripProps): React.JSX.El
     </div>
     {range === undefined || onRangeChange === undefined ? null : <Slider aria-label={rangeLabel} value={[range.start, range.end]} min={0} max={duration} step={props.rangeStep ?? 0.01} minStepsBetweenThumbs={1} disabled={props.disabled}
       onValueChange={([start, end]) => setDragged({ start: start!, end: end! })} onValueCommit={([start, end]) => { setDragged(null); onRangeChange({ start: start!, end: end! }); }} />}
-    <div data-testid='video-playback-times' className='flex justify-between text-xs tabular-nums text-muted-foreground'>
-      <span>{secondsLabel(range?.start ?? 0)}</span><span>{range !== undefined ? [rangeLabel, secondsLabel(range.end - range.start)].filter((part) => part !== undefined).join(' · ') : presentedTime === null ? '' : secondsLabel(presentedTime)}</span><span>{secondsLabel(range?.end ?? duration)}</span>
+    <div data-testid='video-playback-times' className={`flex text-xs tabular-nums text-muted-foreground ${range === undefined ? 'justify-between' : 'justify-center'}`}>
+      {range !== undefined ? <span>{[rangeLabel, secondsLabel(range.end - range.start)].filter((part) => part !== undefined).join(' · ')}</span>
+        : <><span>{secondsLabel(0)}</span><span>{presentedTime === null ? '' : `${t('canvas.miniTool.videoUI.playhead')} · ${secondsLabel(presentedTime)}`}</span><span>{secondsLabel(duration)}</span></>}
     </div>
   </div>;
 }

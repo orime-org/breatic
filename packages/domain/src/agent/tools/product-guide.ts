@@ -1367,11 +1367,12 @@ export function renderProductGuide(): string {
       "pressing it moves the playhead; set the range by dragging the two handles under it or with " +
       `${quoted(t("canvas.miniTool.videoUI.rangeStart"))} and ${quoted(t("canvas.miniTool.videoUI.rangeEnd"))}. Choose ` +
       `${quoted(t("canvas.miniTool.videoUI.rectangle"))} or ${quoted(t("canvas.miniTool.videoUI.point"))} and mark ` +
-      "the target on the video itself; the round arrow after them in the panel, or the one at the top right of the video, " +
-      `clears the selection. ${quoted(t("canvas.miniTool.videoUI.trackObject"))}, at the right of that row, tracks the ` +
+      "the target on the video itself; the round arrow after them in the panel clears the selection. Once a selection is " +
+      `marked, the line above the selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReady"))}, and ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}, at the right of that line, tracks the ` +
       "selection; the text box at the bottom can describe the object to track. Once tracked, the box turns green and " +
       "follows the object frame by frame, and can still be moved or resized, which changes the selection; the chip at " +
-      `the bottom left of the video reads ${quoted(t("canvas.miniTool.videoUI.tracked"))} and the line above the ` +
+      `the top left of the video reads ${quoted(t("canvas.miniTool.videoUI.tracked"))} and the line above the ` +
       `selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReview"))}; after the selection or range changes it reads ` +
       `${quoted(t("canvas.miniTool.videoUI.trackingStale"))} until the selection is tracked again. A tracking that failed ` +
       "says why on the video node's task row, and the same sentence under that row in the panel, with " +

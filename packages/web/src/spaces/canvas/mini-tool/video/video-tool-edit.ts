@@ -27,11 +27,12 @@ export function createVideoToolDraft<K extends VideoToolId>(toolId: K, source: V
 }
 
 /** What the erase panel says about tracking (canvas design §4 erase row). */
-export type EraseTrackingStatus = 'tracked' | 'stale' | 'draw';
+export type EraseTrackingStatus = 'tracked' | 'stale' | 'ready' | 'draw';
 
 /**
- * Whether the draft's tracking applies to its current selection, applied to an earlier one, or was never made; a cleared
- * selection asks to draw again, as the demo's reset does. A failed or cancelled tracking is no tracking.
+ * Whether the draft's tracking applies to its current selection, applied to an earlier one, or was never made, in which
+ * case a drawn selection asks to be tracked; a cleared selection asks to draw again, as the demo's reset does. A failed or
+ * cancelled tracking is no tracking.
  * @param state - What the panel knows.
  * @param state.selected - The draft has a selection.
  * @param state.matched - A completed tracking matches the current selection.
@@ -42,5 +43,6 @@ export type EraseTrackingStatus = 'tracked' | 'stale' | 'draw';
  */
 export function eraseTrackingStatus(state: { selected: boolean; matched: boolean; judged: boolean; records: readonly Pick<MiniToolAnalysisRecord, 'kind' | 'status' | 'artifactUnavailable'>[] }): EraseTrackingStatus {
   if (state.matched) return 'tracked';
-  return state.selected && state.judged && state.records.some((record) => record.kind === 'tracked_mask' && record.status === 'completed' && !record.artifactUnavailable) ? 'stale' : 'draw';
+  if (!state.selected) return 'draw';
+  return state.judged && state.records.some((record) => record.kind === 'tracked_mask' && record.status === 'completed' && !record.artifactUnavailable) ? 'stale' : 'ready';
 }

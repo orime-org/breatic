@@ -295,7 +295,7 @@ export function ExpandFrameOverlay({ onNodeContextMenu, videoLiveSource, videoCa
           }}
         />
       )}
-      {target !== null ? <span className='pointer-events-none absolute bottom-full left-0 mb-1 whitespace-nowrap rounded-chrome border border-border bg-popover px-1.5 py-0.5 text-xs tabular-nums text-foreground' style={{ scale: String(scale), transformOrigin: 'bottom left', zIndex: liveVideo ? VIEWPORT_TOP_Z : undefined }}>{`${ratio === 'free' ? 'Free' : ratio} · ${target.width} × ${target.height}`}</span> : null}
+      {target !== null ? <span data-testid='mini-tool-expand-size' className='pointer-events-none absolute left-1 top-1 whitespace-nowrap rounded-chrome border border-border bg-popover px-1.5 py-0.5 text-xs tabular-nums text-foreground' style={{ scale: String(scale), transformOrigin: 'top left', zIndex: liveVideo ? VIEWPORT_TOP_Z : undefined }}>{`${ratio === 'free' ? 'Free' : ratio} · ${target.width} × ${target.height}`}</span> : null}
       {CROP_HANDLES.map(({ id, className }) => (
         <div
           key={id}

@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { Check, RotateCcw } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import type { VideoToolDraftById } from '@breatic/shared/mini-tools';
 import type { TrackedBoxAt } from '@web/spaces/canvas/mini-tool/video/use-tracked-box';
 import { useShownTime, type VideoPlaybackLiveClock } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
+import { HANDLE_HIT_AREA } from '@web/spaces/canvas/crop/crop-source';
 
 export type VideoEraseRegion = VideoToolDraftById['video.erase']['params']['region'];
 export interface VideoToolNodeOverlayProps {
@@ -57,7 +58,6 @@ export function VideoToolNodeOverlay(props: VideoToolNodeOverlayProps): React.JS
   // edit starts from there (execution design §10.3; demo SelectionOverlay); a preview is the user's edit in progress.
   const following = preview === null && trackedBox !== null;
   const shownBox = following ? trackedBox : region?.box ?? null;
-  const selected = props.region !== undefined && (props.region.box !== null || props.region.points.length > 0);
   React.useEffect(() => { gesture.current = null; setPreview(null); }, [props.revision, props.sourceEpoch, props.seekEpoch, props.disabled]);
   React.useEffect(() => {
     /**
@@ -149,10 +149,8 @@ export function VideoToolNodeOverlay(props: VideoToolNodeOverlayProps): React.JS
     }
   }} className='nodrag nopan nokey nowheel pointer-events-none absolute inset-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring' data-testid='video-tool-node-overlay'>
     {props.region === undefined ? null : <div data-testid='video-tool-region-gesture' role='presentation' className='pointer-events-auto absolute inset-0 cursor-crosshair' onPointerDown={(event) => begin(event, 'draw')} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} />}
-    {shownBox === null ? null : <div data-testid='video-tool-region-box' className={`pointer-events-auto absolute cursor-move border ${following ? 'border-status-success bg-status-success/10' : 'border-status-selected bg-status-selected/10'}`} style={{ left: `${shownBox.x * 100}%`, top: `${shownBox.y * 100}%`, width: `${shownBox.width * 100}%`, height: `${shownBox.height * 100}%` }} onPointerDown={(event) => begin(event, 'move')} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish}>{['nw', 'ne', 'sw', 'se'].map((handle) => <Button key={handle} data-region-handle={handle} variant={null} size={null} disabled={props.disabled} className={`absolute size-2 rounded-none border bg-popover ${following ? 'border-status-success' : 'border-status-selected'}`} style={{ left: handle.includes('w') ? 0 : '100%', top: handle.includes('n') ? 0 : '100%', transform: 'translate(-50%,-50%)', cursor: `${handle}-resize` }} onPointerDown={(event) => begin(event, handle)} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} />)}</div>}
+    {shownBox === null ? null : <div data-testid='video-tool-region-box' className={`pointer-events-auto absolute cursor-move border ${following ? 'border-status-success bg-status-success/10' : 'border-status-selected bg-status-selected/10'}`} style={{ left: `${shownBox.x * 100}%`, top: `${shownBox.y * 100}%`, width: `${shownBox.width * 100}%`, height: `${shownBox.height * 100}%` }} onPointerDown={(event) => begin(event, 'move')} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish}>{['nw', 'ne', 'sw', 'se'].map((handle) => <Button key={handle} data-region-handle={handle} variant={null} size={null} disabled={props.disabled} className={`absolute size-2 rounded-none border bg-popover ${HANDLE_HIT_AREA} ${following ? 'border-status-success' : 'border-status-selected'}`} style={{ left: handle.includes('w') ? 0 : '100%', top: handle.includes('n') ? 0 : '100%', transform: 'translate(-50%,-50%)', cursor: `${handle}-resize` }} onPointerDown={(event) => begin(event, handle)} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} />)}</div>}
     {region?.points.map((at, index) => <Button key={index} variant={null} size={null} disabled={props.disabled} className='pointer-events-auto absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-status-selected bg-popover' style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }} onClick={() => props.onRegion?.({ ...region, points: region.points.filter((_, position) => position !== index) })}>{at.label === 'positive' ? '+' : '−'}</Button>)}
-    {/* While the player's control bar is shown it sits above it: the bar's buttons (--btn-inline) over its pb-1.5, plus this chip's bottom-2 gap. */}
-    {props.region === undefined ? null : <span data-testid='video-tool-selection-status' className='pointer-events-none absolute bottom-2 left-2 group-data-[controls=shown]/media-overlay:bottom-[calc(var(--btn-inline)+0.875rem)] flex items-center gap-1 rounded-chrome bg-popover px-2 py-1 text-xs'>{props.tracked === true ? <Check className='size-3 text-status-success' aria-hidden='true' /> : null}{t(props.tracked === true ? 'canvas.miniTool.videoUI.tracked' : props.selection === 'point' ? 'canvas.miniTool.videoUI.point' : 'canvas.miniTool.videoUI.drawBox')}</span>}
-    {selected ? <Button variant='outline' size='compact' disabled={props.disabled} aria-label={t('canvas.miniTool.videoUI.resetSelection')} className='pointer-events-auto absolute right-2 top-2' onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); props.onRegion?.({ box: null, points: [] }); }}><RotateCcw className='size-3' /></Button> : null}
+    {props.region === undefined ? null : <span data-testid='video-tool-selection-status' className='pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded-chrome bg-popover px-2 py-1 text-xs'>{props.tracked === true ? <Check className='size-3 text-status-success' aria-hidden='true' /> : null}{t(props.tracked === true ? 'canvas.miniTool.videoUI.tracked' : props.selection === 'point' ? 'canvas.miniTool.videoUI.point' : props.region?.box != null ? 'canvas.miniTool.videoUI.rectangle' : 'canvas.miniTool.videoUI.drawBox')}</span>}
   </div>;
 }

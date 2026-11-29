@@ -25,6 +25,12 @@ import { EXPAND_RATIOS, frameForRatio } from '@web/spaces/canvas/mini-tool/expan
 import type { EraseTrackingStatus } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { settledNote } from '@web/spaces/canvas/tasks/settled-note';
 
+/** The erase panel's tracking line for each tracking status. */
+const TRACKING_STATUS_KEY = {
+  tracked: 'canvas.miniTool.videoUI.trackingReview', stale: 'canvas.miniTool.videoUI.trackingStale',
+  ready: 'canvas.miniTool.videoUI.trackingReady', draw: 'canvas.miniTool.videoUI.drawBox',
+} as const satisfies Record<EraseTrackingStatus, string>;
+
 export interface VideoToolControlsProps<K extends VideoToolId = VideoToolId> {
   toolId: K;
   draft: VideoToolDraftById[K];
@@ -159,7 +165,7 @@ interface PromptProps {
 function VideoPromptInput(props: PromptProps): React.JSX.Element {
   const { onCommit } = props;
   const focus = React.useRef(Symbol('prompt-focus'));
-  return <Textarea autoComplete='off' value={props.value} disabled={props.disabled} placeholder={props.placeholder}
+  return <Textarea autoComplete='off' rows={3} className='resize-none text-sm' value={props.value} disabled={props.disabled} placeholder={props.placeholder}
     onFocus={() => { focus.current = Symbol('prompt-focus'); }} onChange={(event) => onCommit(event.currentTarget.value, focus.current)} />;
 }
 
@@ -215,30 +221,28 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
         const end = Math.min(grid.frameCount, Math.max(start + 1, Math.round(next.end * grid.fps.numerator / grid.fps.denominator)));
         props.onChange({ ...draft, params: { ...draft.params, range: { start, end } } });
       };
-      const costClass = 'whitespace-nowrap text-xs tabular-nums text-muted-foreground';
-      // Demo main.tsx erase branch: the range strip, the tracking status, one row with the selection modes and clear on the
-      // left and the tracking cost and Track selection on the right, then the failure line and the prompt.
+      // Demo main.tsx erase branch: the range strip, the tracking status with its cost and Track selection on the right, the
+      // selection modes and clear under it, then the failure line and the prompt.
       return <>
         <VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={grid === null ? draft.source.mediaInfo.duration : gridDuration(grid)}
           aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height} presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek}
           {...(shownRange === null ? {} : { range: shownRange, onRangeChange: setRange, rangeLabel: t('canvas.miniTool.videoUI.timeRange') })} {...(grid === null ? {} : { rangeStep: gridSeconds(grid, 1) })} disabled={props.disabled} />
         {shownRange === null || fieldRange === null || grid === null ? null : <div className='grid grid-cols-2 gap-2'>
-          <label className='grid gap-1 text-xs'>{t('canvas.miniTool.videoUI.rangeStart')}<VideoNumericInput value={fieldRange.start} label={t('canvas.miniTool.videoUI.rangeStart')} testId='video-range-start' exclusiveMax min={0} max={fieldRange.end} storedUnmarked marked={props.outsideMarked} disabled={props.disabled} onInvalidChange={props.onInvalidChange} onChange={(start) => setRange({ ...shownRange, start })} /></label>
-          <label className='grid gap-1 text-xs'>{t('canvas.miniTool.videoUI.rangeEnd')}<VideoNumericInput value={fieldRange.end} label={t('canvas.miniTool.videoUI.rangeEnd')} testId='video-range-end' exclusiveMin min={fieldRange.start} max={cutRowSeconds(gridDuration(grid))} storedUnmarked marked={props.outsideMarked} disabled={props.disabled} onInvalidChange={props.onInvalidChange} onChange={(end) => setRange({ ...shownRange, end })} /></label>
+          <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeStart')}</span><VideoNumericInput value={fieldRange.start} label={t('canvas.miniTool.videoUI.rangeStart')} testId='video-range-start' exclusiveMax min={0} max={fieldRange.end} storedUnmarked marked={props.outsideMarked} disabled={props.disabled} onInvalidChange={props.onInvalidChange} onChange={(start) => setRange({ ...shownRange, start })} /></label>
+          <label className='grid gap-1 text-xs'><span className='font-medium text-muted-foreground'>{t('canvas.miniTool.videoUI.rangeEnd')}</span><VideoNumericInput value={fieldRange.end} label={t('canvas.miniTool.videoUI.rangeEnd')} testId='video-range-end' exclusiveMin min={fieldRange.start} max={cutRowSeconds(gridDuration(grid))} storedUnmarked marked={props.outsideMarked} disabled={props.disabled} onInvalidChange={props.onInvalidChange} onChange={(end) => setRange({ ...shownRange, end })} /></label>
         </div>}
-        <div data-testid='video-tracking-status' className='flex items-center gap-2 text-xs text-muted-foreground'><span aria-hidden='true' className={`size-2 shrink-0 rounded-full ${props.trackingStatus === 'tracked' ? 'bg-status-success' : 'bg-muted-foreground'}`} /><span>{t(props.trackingStatus === 'tracked' ? 'canvas.miniTool.videoUI.trackingReview' : props.trackingStatus === 'stale' ? 'canvas.miniTool.videoUI.trackingStale' : 'canvas.miniTool.videoUI.drawBox')}</span></div>
-        <div data-testid='video-selection-row' className='flex flex-wrap items-center justify-between gap-2'>
-          <div className='flex items-center gap-1'>
-            {([['rectangle', Square], ['point', MousePointer2]] as const).map(([mode, Icon]) => <Button key={mode} variant={null} size={null} data-testid={`video-region-selection-${mode}`} aria-current={(props.regionSelection ?? 'rectangle') === mode} disabled={props.disabled} className={`${PARAM_OPTION_CLASS} gap-1`} onClick={() => props.onRegionSelection?.(mode)}><Icon className='size-3' aria-hidden='true' />{t(`canvas.miniTool.videoUI.${mode}`)}</Button>)}
-            <Button variant='ghost' size='compact' aria-label={t('canvas.miniTool.videoUI.clearSelection')} disabled={props.disabled || !hasSelection} onClick={() => props.onChange({ ...draft, params: { ...draft.params, region: { box: null, points: [] } } })}><RotateCcw className='size-3.5' /></Button>
-          </div>
-          <div className='ml-auto flex items-center gap-2'>
-            {props.analysisActualCreditText !== undefined ? <span className={costClass}>{t('canvas.miniTool.videoUI.trackingActual', { credits: props.analysisActualCreditText })}</span>
-              : props.analysisCreditText === undefined ? null
-                : props.analysisCreditDetail !== undefined ? <CreditLine text={props.analysisCreditText} detail={props.analysisCreditDetail} also={props.analysisCreditAlso} testId='video-tracking-cost' />
-                  : <span className={costClass}>{t('canvas.miniTool.videoUI.trackingEstimate', { credits: props.analysisCreditText })}</span>}
-            <Button variant='outline' size='sm' loading={props.analysing} icon={<Scan className='size-3.5' />} aria-disabled={props.trackBlockedReason === undefined ? undefined : true} disabled={analysisOff || !hasSelection} className='aria-disabled:opacity-50' onClick={() => { if (props.trackBlockedReason !== undefined) toast.warning(props.trackBlockedReason); else props.onAnalyse('tracked_mask'); }}>{t('canvas.miniTool.videoUI.trackObject')}</Button>
-          </div>
+        <div data-testid='video-tracking-row' className='flex items-center gap-2 text-xs text-muted-foreground'>
+          <span aria-hidden='true' className={`size-2 shrink-0 rounded-full ${props.trackingStatus === 'tracked' ? 'bg-status-success' : 'bg-muted-foreground'}`} />
+          <span data-testid='video-tracking-status' className='min-w-0 flex-1'>{t(TRACKING_STATUS_KEY[props.trackingStatus ?? 'draw'])}</span>
+          {props.analysisActualCreditText !== undefined ? <CreditLine text={t('canvas.miniTool.videoUI.trackingActual', { credits: props.analysisActualCreditText })} testId='video-tracking-cost' />
+            : props.analysisCreditText === undefined ? null
+              : props.analysisCreditDetail !== undefined ? <CreditLine text={props.analysisCreditText} detail={props.analysisCreditDetail} also={props.analysisCreditAlso} testId='video-tracking-cost' />
+                : <CreditLine text={t('canvas.miniTool.videoUI.trackingEstimate', { credits: props.analysisCreditText })} testId='video-tracking-cost' />}
+          <Button variant='outline' size='sm' loading={props.analysing} icon={<Scan className='size-3.5' />} aria-disabled={props.trackBlockedReason === undefined ? undefined : true} disabled={analysisOff || !hasSelection} className='shrink-0 aria-disabled:opacity-50' onClick={() => { if (props.trackBlockedReason !== undefined) toast.warning(props.trackBlockedReason); else props.onAnalyse('tracked_mask'); }}>{t('canvas.miniTool.videoUI.trackObject')}</Button>
+        </div>
+        <div data-testid='video-selection-row' className='flex items-center gap-1'>
+          {([['rectangle', Square], ['point', MousePointer2]] as const).map(([mode, Icon]) => <Button key={mode} variant={null} size={null} data-testid={`video-region-selection-${mode}`} aria-current={(props.regionSelection ?? 'rectangle') === mode} disabled={props.disabled} className={`${PARAM_OPTION_CLASS} gap-1`} onClick={() => props.onRegionSelection?.(mode)}><Icon className='size-3' aria-hidden='true' />{t(`canvas.miniTool.videoUI.${mode}`)}</Button>)}
+          <Button variant='ghost' size='compact' aria-label={t('canvas.miniTool.videoUI.clearSelection')} disabled={props.disabled || !hasSelection} onClick={() => props.onChange({ ...draft, params: { ...draft.params, region: { box: null, points: [] } } })}><RotateCcw className='size-3.5' /></Button>
         </div>
         {failure === null || tracking === null ? null : <div data-testid='video-tracking-failure' className='flex items-center justify-between gap-3 rounded-chrome border border-status-error-border bg-status-error-bg p-2 text-xs text-status-error-foreground'><span>{failureText}</span>{trackedMaskRetryable(failure.code) ? <Button variant='outline' size='compact' loading={props.analysing} disabled={analysisOff} onClick={() => props.onRetryTracking?.(tracking)}>{t('canvas.task.action.retry')}</Button> : null}</div>}
         <VideoPromptInput value={draft.params.trackingPrompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.trackingPrompt')} onCommit={(trackingPrompt, focus) => props.onChange({ ...draft, params: { ...draft.params, trackingPrompt } }, focus)} />
@@ -247,7 +251,7 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
     case 'video.remove-bg': {
       const draft = props.draft as VideoToolDraftById['video.remove-bg'];
       // Canvas design §4 remove-background row: the source preview, the fixed kept audio and transparent output, and the newest ready result.
-      return <><VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={props.grid === null ? draft.source.mediaInfo.duration : gridDuration(props.grid)} aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height} presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek} /><div className='flex items-center justify-between text-xs'><span>{t('canvas.miniTool.videoUI.preserveAudio')}</span><Check className='size-3.5 text-status-success' aria-hidden='true' /></div><p className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.transparentOutput')}</p>{props.onOpenResult === undefined ? null : <Button variant='outline' size='sm' className='gap-1.5' onClick={props.onOpenResult}>{t('canvas.miniTool.videoUI.resultsReady')}<ArrowUpRight className='size-3.5' aria-hidden='true' /></Button>}</>;
+      return <><VideoPlaybackStrip src={draft.source.canonicalURL} source={props.previewSource ?? null} duration={props.grid === null ? draft.source.mediaInfo.duration : gridDuration(props.grid)} aspect={draft.source.mediaInfo.width / draft.source.mediaInfo.height} presentedTime={props.presentedTime} liveClock={props.liveClock} onSeek={props.onSeek} /><div className='flex items-center justify-between text-xs'><span>{t('canvas.miniTool.videoUI.preserveAudio')}</span><Check className='size-3.5' aria-hidden='true' /></div><p className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.transparentOutput')}</p>{props.onOpenResult === undefined ? null : <Button variant='outline' size='sm' className='gap-1.5' onClick={props.onOpenResult}>{t('canvas.miniTool.videoUI.resultsReady')}<ArrowUpRight className='size-3.5' aria-hidden='true' /></Button>}</>;
     }
     case 'video.extract-frames': {
       const draft = props.draft as VideoToolDraftById['video.extract-frames'];
