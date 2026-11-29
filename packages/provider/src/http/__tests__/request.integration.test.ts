@@ -193,6 +193,17 @@ describe("reading the body", () => {
     expect(error.status).toBe(422);
     expect(error.bodySnippet).toContain("duration must be 5 or 10");
   });
+
+  it("a 2xx that is not JSON is a SyntaxError whose message holds no NUL, though V8 quotes the body", async () => {
+    const { url } = await serve((_req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0x23]));
+    });
+    const error = await fetchJson({ url, method: "GET" }, { replaySafe: true, ...read }).catch((e: unknown) => e) as SyntaxError;
+    expect(error).toBeInstanceOf(SyntaxError);
+    expect(error.message).toContain("is not valid JSON");
+    expect(error.message).not.toContain("\u0000");
+  });
 });
 
 describe("aiSdkFetch", () => {
