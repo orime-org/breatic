@@ -3390,8 +3390,7 @@
       "readOnly": "읽기 전용"
     },
     "resultStrip": {
-      "split": "{count}개의 노드로 분할",
-      "splitDone": "분할됨"
+      "split": "{count}개의 노드로 분할"
     }
   },
   "auth": {

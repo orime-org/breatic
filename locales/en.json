@@ -3390,8 +3390,7 @@
       "readOnly": "Read-only"
     },
     "resultStrip": {
-      "split": "Split into {count} nodes",
-      "splitDone": "Split"
+      "split": "Split into {count} nodes"
     }
   },
   "auth": {

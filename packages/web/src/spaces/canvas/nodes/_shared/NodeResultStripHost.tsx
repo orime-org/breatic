@@ -60,7 +60,6 @@ export const NodeResultStripHost = React.memo(function NodeResultStripHost({ nod
       nodeId={nodeId}
       results={data.results}
       selectedResult={data.selectedResult}
-      split={data.resultsSplit === true}
       running={(data.taskCounts?.running ?? 0) > 0}
       onPick={onPick}
       onSplit={onSplit}

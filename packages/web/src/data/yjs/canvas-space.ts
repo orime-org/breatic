@@ -1772,7 +1772,6 @@ export function restoreNodeMedia(
     // Another result is on the node now, so the last run's strip no longer describes it (inner#2037).
     data.delete('results');
     data.delete('selectedResult');
-    data.delete('resultsSplit');
   }, CONTENT_WRITE));
 }
 

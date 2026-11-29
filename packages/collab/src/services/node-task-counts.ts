@@ -119,13 +119,11 @@ export function applyNodeTaskCounts(
 
 
 /**
- * Put a run's results on its node (inner#2037): every cell, the first that succeeded selected, and no split mark
- * from an earlier run. A run of one result takes away what an earlier run of several left.
+ * Put a run's results on its node (inner#2037): every cell, the first that succeeded selected. A run of one result takes away what an earlier run of several left.
  * @param data - The node's data.
  * @param results - The run's cells, or undefined for a run of one.
  */
 function writeResultCells(data: Y.Map<unknown>, results: NodeTaskCountsEvent["results"]): void {
-  data.delete("resultsSplit");
   if (results === undefined) {
     data.delete("results");
     data.delete("selectedResult");

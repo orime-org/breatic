@@ -3390,8 +3390,7 @@
       "readOnly": "唯讀"
     },
     "resultStrip": {
-      "split": "拆成 {count} 個獨立節點",
-      "splitDone": "已拆分"
+      "split": "拆成 {count} 個獨立節點"
     }
   },
   "auth": {

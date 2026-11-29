@@ -6,8 +6,9 @@
  *
  * The results that succeeded land right of the node, one node each holding its result, wired from the node and
  * grouped the way a grid tool groups its tiles (`groupResults` in `mini-tool/start-mini-tool-run.ts`): two in one
- * column, four in two rows of two filled row by row, a failed cell's place left empty. The nodes, the group, the
- * edges and the node's split mark are one undo step. The media already belong to this Project, so nothing is ingested;
+ * column, four in two rows of two filled row by row, a failed cell's place left empty. The nodes, the group and the
+ * edges are one undo step. Every press splits again, into a new group right of everything already wired from the node,
+ * so a user who deleted a split's group, or wants another copy, splits once more. The media already belong to this Project, so nothing is ingested;
  * each new node's content is then recorded in its history the way a duplicate's is (`pastePayload`).
  */
 
@@ -19,7 +20,7 @@ import { addEdge, addNode, runCanvasUndoBatch } from '@web/data/yjs/canvas-space
 import { validResultCells } from '@web/data/yjs/node-view';
 import { toast } from '@web/lib/toast';
 import { NODE_STEP, GAP_PX } from '@web/spaces/canvas/drop-layout';
-import { EMPTY_NODE_SIZE } from '@web/spaces/canvas/group-geometry';
+import { EMPTY_NODE_SIZE, GROUP_PADDING } from '@web/spaces/canvas/group-geometry';
 import { groupBackgroundFor } from '@web/spaces/canvas/group-background';
 import { planGroupAround } from '@web/spaces/canvas/group-creation';
 import { writeGroup } from '@web/spaces/canvas/group-write';
@@ -33,8 +34,8 @@ import { collectAddresses, historyItems } from '@web/spaces/canvas/paste-address
 const SPLIT_PREFIX = 'SPLIT';
 
 /**
- * Put each result that succeeded in a node of its own, right of the node, in one new group wired from it. A node with
- * fewer than two such results, one already split, or one that is not a picture or video does nothing.
+ * Put each result that succeeded in a node of its own, right of the node and of what it already feeds, in one new group
+ * wired from it. A node with fewer than two such results, or one that is not a picture or video, does nothing.
  * @param projectId - The project.
  * @param spaceId - The canvas Space.
  * @param nodeId - The node holding the results.
@@ -49,11 +50,13 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
   const data = node?.get('data');
   if (node === undefined || (type !== 'image' && type !== 'video') || !(data instanceof Y.Map)) return;
   const cells = validResultCells(data.get('results'));
-  if (cells === undefined || data.get('resultsSplit') === true) return;
+  if (cells === undefined) return;
   if (cells.filter((cell) => cell.status === 'done').length < 2) return;
 
   const at = absolutePosition(nodes, node);
-  const base = { x: at.x + NODE_STEP.x, y: at.y };
+  // Clear of an earlier split's group, or anything else the node feeds, by the gap between two nodes.
+  const fed = rightOfFed(doc, nodes, nodeId);
+  const base = { x: Math.max(at.x + NODE_STEP.x, fed + NODE_STEP.x - EMPTY_NODE_SIZE.width + GROUP_PADDING), y: at.y };
   const cols = cells.length === 4 ? 2 : 1;
   // Every row is as tall as its tallest tile, as a grid tool's rows are.
   const tops: number[] = [];
@@ -98,7 +101,6 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
       writeGroup(projectId, spaceId, plan, userId, groupBackgroundFor(Math.random()), `${SPLIT_PREFIX}-${name}`);
       group = { id: plan.groupId, position: plan.position, width: plan.width, height: plan.height };
     }
-    data.set('resultsSplit', true);
   });
   if (!written.ok) return undefined;
   // The server writes a media history row only for an address the request names, as a duplicate's request does.
@@ -120,6 +122,30 @@ function sizeOf({ width, height }: NodeTaskResult): { width: number; height: num
   return typeof width === 'number' && typeof height === 'number' && Number.isFinite(width + height) && width > 0 && height > 0
     ? { width, height }
     : undefined;
+}
+
+/**
+ * The right edge of everything the node is wired to, through the group each sits in: a group's own right edge for a
+ * node inside one.
+ * @param doc - The canvas document.
+ * @param nodes - The canvas's nodes.
+ * @param nodeId - The node.
+ * @returns The furthest right edge, or -Infinity when the node feeds nothing.
+ */
+function rightOfFed(doc: Y.Doc, nodes: Y.Map<Y.Map<unknown>>, nodeId: string): number {
+  let right = -Infinity;
+  doc.getMap<Y.Map<unknown>>('edgesMap').forEach((edge) => {
+    if (edge.get('source') !== nodeId) return;
+    const target = nodes.get(edge.get('target') as string);
+    if (target === undefined) return;
+    const parentId = target.get('parentId');
+    const parent = typeof parentId === 'string' ? nodes.get(parentId) : undefined;
+    const width = parent?.get('data') instanceof Y.Map ? (parent.get('data') as Y.Map<unknown>).get('width') : undefined;
+    right = Math.max(right, parent !== undefined && typeof width === 'number'
+      ? absolutePosition(nodes, parent).x + width
+      : absolutePosition(nodes, target).x + EMPTY_NODE_SIZE.width);
+  });
+  return right;
 }
 
 /**

@@ -70,11 +70,9 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   model: 'idle',
   // How many results the next run asks for (inner#2037), picked in the panel like the model.
   outputCount: 'idle',
-  // The last run's results point at its pictures and clips; which one the node shows, and whether they were split,
-  // say nothing of their own.
+  // The last run's results point at its pictures and clips; which one the node shows says nothing of its own.
   results: 'reference',
   selectedResult: 'other',
-  resultsSplit: 'other',
   coverUrl: 'reference',
   styleImageUrls: 'reference',
   firstFrameUrl: 'reference',

@@ -207,8 +207,6 @@ export interface RunResultsView {
   results?: NodeResultCell[];
   /** The cell the node shows. */
   selectedResult?: number;
-  /** Whether the results were split into nodes of their own. */
-  resultsSplit?: boolean;
 }
 
 export interface ImageNodeView extends ContentNodeViewBase, RunResultsView {
@@ -386,7 +384,6 @@ function runResultsOf(data: CanvasNodeFields['data']): RunResultsView {
     ...(data.outputCount !== undefined && { outputCount: data.outputCount }),
     ...(results !== undefined && { results }),
     ...(results !== undefined && data.selectedResult !== undefined && { selectedResult: data.selectedResult }),
-    ...(data.resultsSplit !== undefined && { resultsSplit: data.resultsSplit }),
   };
 }
 

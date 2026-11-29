@@ -371,8 +371,6 @@ export interface CanvasNodeFields {
     results?: NodeResultCell[];
     /** The cell of `results` the node shows. */
     selectedResult?: number;
-    /** Set once the user split `results` into nodes of their own; a new run takes it away. */
-    resultsSplit?: boolean;
     /** Source node id when this data node was produced by a mini-tool from a parent node. */
     sourceNodeId?: string;
     /** Tool name when produced by mini-tool (e.g., 'image.crop'). */

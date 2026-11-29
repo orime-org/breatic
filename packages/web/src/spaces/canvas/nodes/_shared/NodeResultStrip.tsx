@@ -4,13 +4,13 @@
 /**
  * The row of a node's results under its frame (inner#2037 design 2.3): one square per result of its last run that
  * asked for several, the one the node shows framed, a failed one marked and saying why on hover; with two or more
- * that succeeded, a last square splits them into nodes of their own, and turns into a tick once it has. It gives way
+ * that succeeded, a last square splits them into nodes of their own, again on every press. It gives way
  * to any panel open on its node and to a run in flight on it, and keeps its screen size at any canvas zoom the way the
  * task-count column does (`flow-node-types.tsx`).
  */
 
 import * as React from 'react';
-import { Check, ImageOff, Split, Video } from 'lucide-react';
+import { ImageOff, Split, Video } from 'lucide-react';
 import type { NodeResultCell } from '@breatic/shared';
 import { PreviewImg } from '@web/components/PreviewImg';
 import { Button } from '@web/components/ui/button';
@@ -27,8 +27,6 @@ export interface NodeResultStripProps {
   results: NodeResultCell[] | undefined;
   /** The cell the node shows. */
   selectedResult: number | undefined;
-  /** Whether the results were already split into nodes of their own. */
-  split: boolean;
   /** Whether the node has a run in flight, whose results are still to come. */
   running?: boolean;
   /** Put a cell's result on the node. */
@@ -50,7 +48,6 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
   nodeId,
   results,
   selectedResult,
-  split,
   running = false,
   onPick,
   onSplit,
@@ -106,26 +103,21 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
         {done >= 2 && (
           <Tooltip>
             <TooltipTrigger asChild>
-              {/* A disabled button takes no pointer, so the tip hangs on its wrapper. */}
-              <span className='inline-flex'>
-                <Button
-                  variant={null}
-                  size={null}
-                  data-testid='node-result-split'
-                  data-split={split ? 'done' : undefined}
-                  disabled={split}
-                  onClick={onSplit}
-                  className={cn(
-                    CELL,
-                    'flex items-center justify-center border-border bg-card text-muted-foreground transition-colors',
-                    'hover-enabled:bg-accent hover-enabled:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
-                  )}
-                >
-                  {split ? <Check className='h-4 w-4' /> : <Split className='h-4 w-4' />}
-                </Button>
-              </span>
+              <Button
+                variant={null}
+                size={null}
+                data-testid='node-result-split'
+                onClick={onSplit}
+                className={cn(
+                  CELL,
+                  'flex items-center justify-center border-border bg-card text-muted-foreground transition-colors',
+                  'hover-enabled:bg-accent hover-enabled:text-foreground',
+                )}
+              >
+                <Split className='h-4 w-4' />
+              </Button>
             </TooltipTrigger>
-            <TooltipContent side='bottom'>{split ? t('canvas.resultStrip.splitDone') : t('canvas.resultStrip.split', { count: done })}</TooltipContent>
+            <TooltipContent side='bottom'>{t('canvas.resultStrip.split', { count: done })}</TooltipContent>
           </Tooltip>
         )}
       </div>
