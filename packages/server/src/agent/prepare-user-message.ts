@@ -5,14 +5,13 @@
  * A message the user sent, made into the user message the model is given
  * (inner#1717). The turn's opening and every message it takes in while it
  * runs go through here, so each is given the same way: its pictures
- * prepared, its open Space in full only when it changed since it was last
- * sent whole, and its links counted as the user's.
+ * prepared, its Spaces named, and its links counted as the user's.
  */
 import type { ModelMessage } from "ai";
 import type { PrepareAgentPictures } from "@breatic/domain";
 import type { PageLinks } from "@server/agent/page-links.js";
 import { pictureSourcesForTurn } from "@server/agent/prepare-pictures.js";
-import { openSpaceKey, userMessageForModel, type PreparedPicture, type UserTurn } from "@server/agent/user-turn.js";
+import { userMessageForModel, type PreparedPicture, type UserTurn } from "@server/agent/user-turn.js";
 
 /** A user message as the model is given it, and what the turn keeps of it. */
 export interface PreparedUserMessage {
@@ -21,8 +20,6 @@ export interface PreparedUserMessage {
   turn: UserTurn;
   /** The pictures it carries, for the request's picture facts and the kept copy. */
   pictures: readonly PreparedPicture[];
-  /** Its open Space as sent, and whether it went in full. */
-  snapshot?: { spaceId: string; key: string; full: boolean };
 }
 
 /** What preparing a message needs of the turn. */
@@ -30,8 +27,6 @@ export interface PrepareUserMessageWith {
   /** Whether the turn's model reads pictures. */
   seesPictures: boolean;
   preparePictures: PrepareAgentPictures;
-  /** The key the open Space was last sent whole under, by Space. */
-  lastSentInFull: (spaceId: string) => string | undefined;
   pageLinks: PageLinks;
   signal?: AbortSignal;
 }
@@ -60,14 +55,7 @@ export async function prepareUserMessage(said: { clockNote: string; turn: UserTu
       }] : []),
     };
   }
-  const open = openSpaceKey(turn.current_space);
-  const unchanged = open !== undefined && how.lastSentInFull(open.spaceId) === open.key;
-  const message: ModelMessage = { role: "user", content: userMessageForModel(said.clockNote, turn, unchanged) };
+  const message: ModelMessage = { role: "user", content: userMessageForModel(said.clockNote, turn) };
   how.pageLinks.addUserMessage(message);
-  return {
-    message,
-    turn,
-    pictures: turn.pictures ?? [],
-    ...(open === undefined ? {} : { snapshot: { ...open, full: !unchanged } }),
-  };
+  return { message, turn, pictures: turn.pictures ?? [] };
 }

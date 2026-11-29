@@ -109,3 +109,47 @@ export async function runningConversationIds(scope: RunningScope): Promise<strin
   const members = await redis.zrangebyscore(key, now, "+inf");
   return [...new Set(members.map((member) => member.slice(0, member.lastIndexOf(":"))))];
 }
+
+/**
+ * The key one user's conversations paused at a read of Spaces live under, in
+ * one project (inner#2258).
+ * @param scope - Whose and which project.
+ * @returns The Redis key.
+ * @throws {never} Never.
+ */
+function awaitingKeyOf(scope: RunningScope): string {
+  return `${env.REDIS_KEY_PREFIX}:server:chat-awaiting-read:${scope.userId}:${scope.projectId}`;
+}
+
+/**
+ * Note whether a conversation's turn is paused at a read of Spaces, for a
+ * page opened later to answer it (inner#2258). A turn that settles waiting at
+ * a read marks it; one that settles any other way, and a deleted
+ * conversation, take it off. It has no lease: a paused turn waits until the
+ * user comes back.
+ * @param scope - Whose conversation, in which project, and which one.
+ * @param scope.userId - The user the turn belongs to.
+ * @param scope.projectId - The project the conversation is in.
+ * @param scope.conversationId - The conversation.
+ * @param awaiting - Whether it is paused at a read now.
+ * @returns When Redis has it.
+ * @throws {Error} When Redis refuses or cannot be reached.
+ */
+export async function markAwaitingRead(scope: RunningScope & { conversationId: string }, awaiting: boolean): Promise<void> {
+  const key = awaitingKeyOf(scope);
+  if (awaiting) await getRedis().sadd(key, scope.conversationId);
+  else await getRedis().srem(key, scope.conversationId);
+}
+
+/**
+ * The caller's conversations in a project whose turn is paused at a read of
+ * Spaces (inner#2258).
+ * @param scope - Whose and which project.
+ * @param scope.userId - The signed-in user; only their own are read.
+ * @param scope.projectId - The project.
+ * @returns Each conversation once, in no particular order.
+ * @throws {Error} When Redis refuses or cannot be reached.
+ */
+export async function awaitingReadConversationIds(scope: RunningScope): Promise<string[]> {
+  return getRedis().smembers(awaitingKeyOf(scope));
+}

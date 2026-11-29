@@ -11,14 +11,16 @@
 import { projectRepo } from "@breatic/domain";
 import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
+import * as runningTurnsService from "@server/modules/conversation/running-turns.service.js";
 import * as projectService from "@server/modules/project/project.service.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
 import { answersMismatch, readQuestionnaire, spaceRequestInputSchema, t } from "@breatic/shared";
 import { spaceAnswerMismatch } from "@server/modules/conversation/space-answer-mismatch.js";
 import { db, NotFoundError, ForbiddenError, getAgentConfig, ValidationError } from "@breatic/core";
 import { ASK_USER, REQUEST_SPACE_CONTENT } from "@breatic/domain";
-import type { AgentModelChoice, AskUserAnswer, ChatConversation, ConversationEntity, MessageData, SpaceRequestAnswer } from "@breatic/shared";
-import { askResultForModel, cardOutputOf, type SpaceRequestResult } from "@server/agent/ask-result.js";
+import type { AgentModelChoice, AskUserAnswer, ChatConversation, ConversationEntity, MessageData, SharedSpace, SpaceRequestAnswer, SpaceRequestInput } from "@breatic/shared";
+import type { ReadDocument } from "@server/agent/history-replay.js";
+import { askResultForModel, cardOutputOf, spacesForModel, type SpaceRequestResult } from "@server/agent/ask-result.js";
 
 /**
  * Validate that a conversation exists and belongs to the given user.
@@ -455,6 +457,7 @@ export async function getMessagesForLlm(
  * @throws {NotFoundError} if conversation does not exist
  * @throws {ForbiddenError} if userId does not match the conversation owner
  * @throws {ConflictError} when the conversation's project is archived
+ * @throws {Error} When Redis cannot be reached to forget a read it was paused at.
  */
 export async function deleteConversation(
   conversationId: string,
@@ -463,6 +466,10 @@ export async function deleteConversation(
   const conversation = await validateOwnership(conversationId, userId);
   await projectService.assertNotArchived(conversation.projectId);
   await conversationRepo.softDeleteConversation(conversationId);
+  // A read it was paused at is no page's to answer any more (inner#2258).
+  if (conversation.projectId !== null) {
+    await runningTurnsService.markAwaitingRead({ userId, projectId: conversation.projectId, conversationId }, false);
+  }
 }
 
 /**
@@ -495,12 +502,28 @@ export async function answerAsk(
 }
 
 /**
- * Take the user's answer to the request to read Spaces the agent is waiting
+ * The documents a read showed, as a document proposal is checked against
+ * them: each read document with its blocks, numbered from the range's start.
+ * @param spaces - The Spaces as the page read them.
+ * @param asked - The request they answer.
+ * @returns The documents.
+ */
+function readDocumentsOf(spaces: readonly SharedSpace[], asked: SpaceRequestInput): ReadDocument[] {
+  return spaces.flatMap((space): ReadDocument[] => {
+    if (space.state !== "read" || space.kind !== "document" || space.blocks === undefined) return [];
+    const from = asked.spaces.find((one) => one.id === space.id)?.blocks?.from ?? 1;
+    return [{ spaceId: space.id, spaceName: space.name, blocks: space.blocks, ...(from > 1 ? { first: from } : {}) }];
+  });
+}
+
+/**
+ * Take the page's answer to the request to read Spaces the agent is waiting
  * on (inner#1552), once.
  *
  * Held to the request as it was made, and settled only while the call still
- * waits, as `answerAsk` is. The card keeps a summary per Space; the full
- * result, content included, goes only to the model's copy.
+ * waits, as `answerAsk` is. The stored part keeps a summary per Space; the
+ * content goes only to the model's copy, and a read document's blocks are
+ * kept beside that copy for a document proposal (inner#2258).
  * @param conversationId - The conversation, already checked writable by the caller.
  * @param answer - What the browser sent.
  * @param actor - Trusted account and Project admitting this answer.
@@ -518,8 +541,12 @@ export async function answerSpaceRequest(
     if (!asked.success) return { reason: "The call is not a request to read Spaces." };
     const reason = spaceAnswerMismatch(asked.data, answer);
     if (reason !== null) return { reason };
-    const result: SpaceRequestResult = answer.decision === "shared" ? { spaces: answer.spaces } : { declined: true };
-    return { output: cardOutputOf(result), forModel: askResultForModel(answer.toolCallId, result, REQUEST_SPACE_CONTENT) };
+    const result: SpaceRequestResult = { spaces: answer.spaces };
+    return {
+      output: cardOutputOf(result),
+      forModel: askResultForModel(answer.toolCallId, { spaces: spacesForModel(answer.spaces) }, REQUEST_SPACE_CONTENT),
+      readDocuments: readDocumentsOf(answer.spaces, asked.data),
+    };
   }, actor);
 }
 

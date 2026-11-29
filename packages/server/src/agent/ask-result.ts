@@ -5,9 +5,10 @@
  * What the result of a call that waits for the user is sent to the model
  * as: `ask_user` (inner#1542) and `request_space_content` (inner#1552).
  *
- * The call waits for the user, so its result is written later than the call
- * -- when the user answers on the card, writes a message instead, or the
- * turn turns a second card away -- and it is appended to the asking row's
+ * The call waits, so its result is written later than the call -- when the
+ * user answers on the card or the page sends what it read (inner#2258), the
+ * user writes a message instead, or the turn turns a second card away -- and
+ * it is appended to the asking row's
  * copy of what was sent, beside the call it answers. Each result is filed
  * under the call's own tool name: one filed under another is a result the
  * provider pairs with nothing.
@@ -16,8 +17,11 @@ import type { ModelMessage } from "ai";
 import { ASK_USER } from "@breatic/domain";
 import type { AskUserResult, SharedSpace } from "@breatic/shared";
 
-/** What a Space request ends with: the Spaces as read, a refusal, or a message written instead. */
-export type SpaceRequestResult = { spaces: SharedSpace[] } | { declined: true } | { repliedInChat: true };
+/**
+ * What a Space request ends with: the Spaces as read, or a message written
+ * instead. A read the user declined is in rows written before inner#2258 only.
+ */
+export type SpaceRequestResult = { spaces: SharedSpace[] } | { repliedInChat: true };
 
 /** What any call that waits for the user ends with. */
 export type CardResult = AskUserResult | SpaceRequestResult;
@@ -74,6 +78,21 @@ export function turnedAwayForModel(calls: readonly TurnedAwayCall[]): ModelMessa
       output: { type: "error-text" as const, value: SECOND_QUESTION_TURNED_AWAY },
     })),
   };
+}
+
+/**
+ * The Spaces as the model reads them: a read document's blocks ride beside
+ * its content for a proposal to be checked against (inner#2258), and the
+ * model, which reads the content, is not sent them a second time.
+ * @param spaces - The Spaces as the page read them.
+ * @returns The same Spaces without their blocks.
+ */
+export function spacesForModel(spaces: readonly SharedSpace[]): SharedSpace[] {
+  return spaces.map((space) => {
+    if (!("blocks" in space)) return space;
+    const { blocks: _beside, ...read } = space;
+    return read as SharedSpace;
+  });
 }
 
 /**

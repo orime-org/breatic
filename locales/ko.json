@@ -126,8 +126,8 @@
       "message_too_long": "이 메시지는 너무 깁니다. 최대 {limit, number}자까지이며, 이 메시지는 {actual, number}자입니다.",
       "attachments_too_long": "첨부한 내용이 너무 깁니다. 최대 {limit, number}자까지이며, 현재 {actual, number}자입니다.",
       "attachments_too_many": "첨부가 너무 많습니다. 최대 {limit, number}개까지이며, 이 메시지는 {actual, number}개입니다.",
-      "current_space_too_long": "현재 Space의 내용이 너무 깁니다. 최대 {limit, number}자까지이며, 현재 {actual, number}자입니다.",
-      "shared_space_too_long": "{name}에서 공유한 내용이 너무 깁니다. 최대 {limit, number}자까지이며, 현재 {actual, number}자입니다.",
+      "shared_spaces_too_long": "Space에서 읽은 내용이 너무 깁니다. 합계 최대 {limit, number}자까지이며, 현재 {actual, number}자입니다.",
+      "selected_nodes_too_many": "선택한 노드가 너무 많습니다. 최대 {limit, number}개까지이며, 이 메시지는 {actual, number}개입니다.",
       "spaces_too_many": "목록의 Space가 너무 많습니다. 최대 {limit, number}개까지이며, 이 메시지는 {actual, number}개입니다.",
       "references_too_many": "첨부 참조가 너무 많습니다. 메시지 하나에 최대 {limit, number}번까지이며, 이 메시지에는 {actual, number}번 있습니다.",
       "ask_not_found": "이 대화에 이 질문 카드가 없습니다.",
@@ -308,10 +308,6 @@
       "sending": "보내는 중",
       "atLimit": "{limit, number}자 제한에 도달했습니다",
       "attach": "파일 첨부",
-      "spaceContextOn": "Agent가 이 Space를 읽습니다 · 클릭하면 끕니다",
-      "spaceContextOff": "Agent가 이 Space를 읽지 않습니다 · 클릭하면 켭니다",
-      "spaceContextOnUnreadable": "Agent는 이 Space가 열려 있다는 것을 알지만 내용은 읽을 수 없습니다 · 클릭하면 끕니다",
-      "spaceContextOffUnreadable": "Agent는 이 Space가 열려 있다는 것을 모릅니다 · 클릭하면 켭니다",
       "removeAttachment": "{name} 제거",
       "attachmentUploading": "업로드 중",
       "attachmentFailed": "{reason, select, upload {업로드 실패} rate_limited {업로드가 너무 잦음, 잠시 후 다시 시도} extract {읽기 실패} too_long {너무 김} other {실패}}",
@@ -438,7 +434,7 @@
         "readMemory": "메모리 확인",
         "other": "{tool} 실행",
         "readTemplate": "템플릿 확인",
-        "requestSpace": "Space 보기 요청",
+        "requestSpace": "Space 읽기",
         "proposeScene": "3D 생성 제안 작성"
       },
       "proposingSceneGeneration": "3D 생성 제안을 작성하는 중"
@@ -537,21 +533,6 @@
       "show": "펼치기",
       "hide": "접기",
       "atLeastOne": "적어도 한 문제에 답해 주세요"
-    },
-    "spaceRequest": {
-      "title": "Agent가 다음 내용을 보려고 합니다",
-      "allow": "보기 허용",
-      "decline": "보기 거부",
-      "shared": "Agent에게 공유함",
-      "declined": "Agent에게 공유하지 않음",
-      "partBlocks": "{to, select, end {{from}번 블록부터} other {{from}–{to}번 블록}}",
-      "partNodes": "노드 {count}개",
-      "state": {
-        "unreadable": "읽을 수 없음",
-        "gone": "삭제됨",
-        "timedOut": "시간 초과",
-        "failed": "읽기 실패"
-      }
     },
     "sceneProposal": {
       "title": "3D 생성",

@@ -212,6 +212,12 @@ export interface AskSettlement {
   output: unknown;
   /** The tool result appended to the asking row's `for_model`, as sent to the model. */
   forModel: unknown;
+  /**
+   * The documents a read of Spaces showed, kept in the asking row's
+   * `for_model` under the call's id, beside the messages and never in them
+   * (inner#2258).
+   */
+  readDocuments?: unknown[];
 }
 
 /**
@@ -236,9 +242,12 @@ async function settleInRow(
   const parts = row.parts.map((part) =>
     part.type === "tool" && part.toolCallId === toolCallId ? { ...part, status: "success" as const, output: asStorable(settlement.output) } : part,
   );
-  const kept = row.forModel as { messages?: unknown[] } | null;
+  const kept = row.forModel as { messages?: unknown[]; readDocuments?: Record<string, unknown> } | null;
+  const read = settlement.readDocuments === undefined || settlement.readDocuments.length === 0
+    ? {}
+    : { readDocuments: { ...kept?.readDocuments, [toolCallId]: asStorable(settlement.readDocuments) } };
   const forModel =
-    kept && Array.isArray(kept.messages) ? { ...kept, messages: [...kept.messages, asStorable(settlement.forModel)] } : kept;
+    kept && Array.isArray(kept.messages) ? { ...kept, messages: [...kept.messages, asStorable(settlement.forModel)], ...read } : kept;
   await tx.update(conversationMessages).set({ parts, forModel }).where(eq(conversationMessages.id, row.id));
   return { id: row.id, parts, forModel };
 }

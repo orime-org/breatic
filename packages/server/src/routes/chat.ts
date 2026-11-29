@@ -54,7 +54,7 @@ import { takenMessageOf, userMessageData } from "@server/agent/taken-message.js"
 import { chatQueue, type QueueItem } from "@server/modules/chat-queue/chat-queue.service.js";
 import { toUiMessages } from "@server/modules/conversation/message-part-mapping.js";
 import { attachmentSection, getActiveLocale, messageLength, referenceCount, t } from "@breatic/shared";
-import type { ChatAttachedChip, ChatPendingItem, ChatSpaceContext, SpaceRequestAnswer } from "@breatic/shared";
+import type { ChatAttachedChip, ChatPendingItem, ChatRunningAnswer, ChatSpaceContext, SpaceRequestAnswer } from "@breatic/shared";
 import { assertLlmServable } from "@server/modules/task/model-servable.js";
 
 /**
@@ -73,12 +73,12 @@ import { assertLlmServable } from "@server/modules/task/model-servable.js";
  * skipped that reaches these checks.
  * @param message - What the user typed.
  * @param chips - What the user attached.
- * @param space - The project's Spaces and the one the user has open.
- * @param shared - The user's answer to a request to read Spaces, if this is one.
+ * @param space - The project's Spaces, the current one and the nodes selected on it.
+ * @param shared - The page's answer to a request to read Spaces, if this is one.
  * @throws {AppError} With 422 when the words, the number of references, the
- *   number of attached items, the attachments' length, the open Space's
- *   content or its blocks' text, a shared Space's content, or the number of
- *   Spaces listed is over its limit.
+ *   number of attached items, the attachments' length, the number of Spaces
+ *   listed, the number of selected nodes named, or what one read of Spaces
+ *   holds in all is over its limit.
  */
 function assertSayable(
   message: string,
@@ -91,8 +91,9 @@ function assertSayable(
     user_message_max_references,
     attachment_max_chars,
     attachment_max_items,
-    current_space_max_chars,
+    space_read_max_chars,
     space_list_max_items,
+    selected_nodes_max_items,
   } = getAgentConfig();
   // Measured the way the box shows it: a reference is the one block the
   // user sees, not the longer marker it is written as.
@@ -126,24 +127,20 @@ function assertSayable(
   if (listed > space_list_max_items) {
     throw new ValidationError(t("server.chat.spaces_too_many", { limit: space_list_max_items, actual: listed }));
   }
-  const loaded = space.current_space?.state === "loaded" ? space.current_space : undefined;
-  // The blocks' plain text rides beside the content for the document proposal
-  // to check against (inner#1509); it is held to the same limit.
-  const blocksText = loaded?.blocks?.reduce((sum, block) => sum + block.text.length, 0) ?? 0;
-  const content = Math.max(loaded?.content.length ?? 0, blocksText);
-  if (content > current_space_max_chars) {
-    throw new ValidationError(
-      t("server.chat.current_space_too_long", { limit: current_space_max_chars, actual: content }),
-    );
+  const selected = space.selected_nodes?.length ?? 0;
+  if (selected > selected_nodes_max_items) {
+    throw new ValidationError(t("server.chat.selected_nodes_too_many", { limit: selected_nodes_max_items, actual: selected }));
   }
-  // Each Space the user shared is read and cut the way the open one is
-  // (inner#1552), so each is held to the same limit.
-  for (const one of shared?.decision === "shared" ? shared.spaces : []) {
-    if (one.state === "read" && one.content.length > current_space_max_chars) {
-      throw new ValidationError(
-        t("server.chat.shared_space_too_long", { name: one.name, limit: current_space_max_chars, actual: one.content.length }),
-      );
-    }
+  // What one read holds is held to one total, all its Spaces together
+  // (inner#2258). A document's blocks ride beside its content for the
+  // document proposal to check against, and are held with it.
+  const read = (shared?.spaces ?? []).reduce((sum, one) => {
+    if (one.state !== "read") return sum;
+    const blocksText = one.blocks?.reduce((chars, block) => chars + block.text.length, 0) ?? 0;
+    return sum + Math.max(one.content.length, blocksText);
+  }, 0);
+  if (read > space_read_max_chars) {
+    throw new ValidationError(t("server.chat.shared_spaces_too_long", { limit: space_read_max_chars, actual: read }));
   }
 }
 
@@ -571,18 +568,25 @@ chat.post(
 
 /**
  * `GET /chat/running` — the caller's conversations in a project with an Agent
- * turn running now, on any tab or device (#1394).
+ * turn running now, on any tab or device (#1394), and those whose turn is
+ * paused at a read of Spaces, which a page opened later answers by itself
+ * (inner#2258).
  *
- * Reads only the caller's own leases, the same way `GET /chat/conversations`
- * lists only the caller's own conversations.
+ * Reads only the caller's own, the same way `GET /chat/conversations` lists
+ * only the caller's own conversations.
  * @param c - Hono context with `project_id` in the query
- * @returns `{ conversation_ids }`, each once, in no particular order
+ * @returns `{ conversation_ids, awaiting_conversation_ids }`, each once, in no particular order
  */
 chat.get("/running", validate("query", chatRunningQuerySchema), async (c) => {
   const user = c.get("user");
   const { project_id: projectId } = c.req.valid("query");
-  const ids = await runningTurnsService.runningConversationIds({ userId: user.id, projectId });
-  return c.json({ data: { conversation_ids: ids } });
+  const scope = { userId: user.id, projectId };
+  const [ids, awaiting] = await Promise.all([
+    runningTurnsService.runningConversationIds(scope),
+    runningTurnsService.awaitingReadConversationIds(scope),
+  ]);
+  const answer: ChatRunningAnswer = { conversation_ids: ids, awaiting_conversation_ids: awaiting };
+  return c.json({ data: answer });
 });
 
 /**
@@ -805,9 +809,9 @@ chat.delete(
 /**
  * `GET /chat/stream-config` — the chat knobs a browser needs, from
  * `config/agent.yaml`: how often a stream says it is alive, how long the
- * attachments on one message may be and how many there may be, and how much
- * of the user's Spaces one message may carry, how long reading one Space
- * the Agent asked for may take, and how often an open conversation list asks
+ * attachments on one message may be and how many there may be, how many
+ * Spaces and selected nodes one message may name, how much one read of Spaces
+ * the Agent asked for may hold and how long each Space may take, and how often an open conversation list asks
  * which conversations are running (#1394). The browser checks
  * attachments against those before sending and cuts the Spaces to them, so it
  * measures against the same limits the server enforces.
@@ -833,7 +837,8 @@ chat.get("/stream-config", (c) => {
       heartbeatIntervalMs: config.sse_heartbeat_interval_ms,
       attachmentMaxChars: config.attachment_max_chars,
       attachmentMaxItems: config.attachment_max_items,
-      currentSpaceMaxChars: config.current_space_max_chars,
+      spaceReadMaxChars: config.space_read_max_chars,
+      selectedNodesMaxItems: config.selected_nodes_max_items,
       spaceListMaxItems: config.space_list_max_items,
       spaceReadTimeoutMs: config.space_read_timeout_ms,
       runningPollIntervalMs: config.running_poll_interval_ms,

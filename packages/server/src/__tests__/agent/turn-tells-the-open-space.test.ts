@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A turn tells the model which Spaces the project has and what is in the one
- * the user has open (inner#1413). Like the clock note, it reaches the model
- * on this turn's message only and is never stored.
+ * A turn tells the model which Spaces the project has and which one is
+ * current, with none of their content (inner#1413, inner#2258). Like the
+ * clock note, it reaches the model on this turn's message only and is never
+ * stored.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as CoreModule from "@breatic/core";
 import { USER_LANGUAGE_REMINDER, userTurnForModel } from "@server/agent/user-turn.js";
-import type { ChatCurrentSpace, ChatSpace, MessageData } from "@breatic/shared";
+import type { ChatSpace, MessageData } from "@breatic/shared";
 import { saying } from "../helpers/model-double.js";
 import { userClockNote } from "@server/agent/user-clock.js";
 import type { ModelStreamPart } from "../helpers/model-double.js";
@@ -73,20 +74,18 @@ const { runWithContext } = await import("@breatic/core");
 
 const storyboard: ChatSpace = { id: "s1", name: "Storyboard", kind: "document" };
 const spaces: ChatSpace[] = [storyboard, { id: "s2", name: "Cast", kind: "canvas" }];
-const open: ChatCurrentSpace = { ...storyboard, state: "loaded", content: "# Scene 1", total_chars: 9 };
-
 /**
  * Run one turn to its end.
  * @param said - What the user typed.
- * @param current - The Space the user has open, when it is on.
+ * @param current - The current Space's id, if any.
  */
-async function runOneTurn(said: string, current: ChatCurrentSpace | undefined): Promise<void> {
+async function runOneTurn(said: string, current: string | undefined): Promise<void> {
   modelSays.parts = saying("the reply");
   await runWithContext({ userId: "u1", conversationId: "c1", projectId: "p1" }, async () => {
     const turn = await new MainAgent().chat(said, undefined, [], "Asia/Shanghai", {
       spaces,
       spaces_total: spaces.length,
-      current_space: current,
+      ...(current === undefined ? {} : { current_space_id: current }),
     });
     for await (const _chunk of turn) void _chunk;
   });
@@ -119,8 +118,8 @@ afterEach(() => {
 });
 
 describe("a turn tells the model about the user's Spaces", () => {
-  it("sends the clock note, then the Spaces and the open one, then the words", async () => {
-    await runOneTurn("summarise this", open);
+  it("sends the clock note, then the Spaces with the current one marked, then the words", async () => {
+    await runOneTurn("summarise this", storyboard.id);
 
     expect(userTextsSent().at(-1)).toBe(
       `${userClockNote(new Date(), "Asia/Shanghai")}\n\n${userTurnForModel({
@@ -128,14 +127,14 @@ describe("a turn tells the model about the user's Spaces", () => {
         message: "summarise this",
         spaces,
         spaces_total: spaces.length,
-        current_space: open,
+        current_space_id: storyboard.id,
       })}\n\n${USER_LANGUAGE_REMINDER}`,
     );
-    expect(userTextsSent().at(-1)).toContain('## The Space the user has open: "Storyboard" (document)');
+    expect(userTextsSent().at(-1)).toContain('- "Storyboard" (document, id: s1) — the current Space');
   });
 
   it("stores the words without the Spaces", async () => {
-    await runOneTurn("summarise this", open);
+    await runOneTurn("summarise this", storyboard.id);
 
     expect(addMessage).toHaveBeenCalledWith("c1", {
       role: "user",

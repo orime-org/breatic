@@ -31,8 +31,9 @@ vi.mock("@breatic/core", async (importOriginal) => {
       sse_heartbeat_interval_ms: 7000,
       attachment_max_chars: 123456,
       attachment_max_items: 7,
-      current_space_max_chars: 4321,
+      space_read_max_chars: 4321,
       space_list_max_items: 12,
+      selected_nodes_max_items: 34,
       running_poll_interval_ms: 6543,
       chat_sync_interval_ms: 3456,
     }),
@@ -80,10 +81,11 @@ describe("GET /chat/stream-config", () => {
     expect(Object.keys(data).sort()).toEqual([
       "attachmentMaxChars",
       "attachmentMaxItems",
-      "currentSpaceMaxChars",
       "heartbeatIntervalMs",
       "runningPollIntervalMs",
+      "selectedNodesMaxItems",
       "spaceListMaxItems",
+      "spaceReadMaxChars",
       "spaceReadTimeoutMs",
       "syncIntervalMs",
     ]);
@@ -99,8 +101,9 @@ describe("GET /chat/stream-config", () => {
   it("answers the Space limits from config, which the browser cuts to before sending", async () => {
     const { data } = await askForStreamConfig();
 
-    expect(data.currentSpaceMaxChars).toBe(4321);
+    expect(data.spaceReadMaxChars).toBe(4321);
     expect(data.spaceListMaxItems).toBe(12);
+    expect(data.selectedNodesMaxItems).toBe(34);
   });
 
   it("answers how often an open conversation list asks which conversations are running, from config", async () => {

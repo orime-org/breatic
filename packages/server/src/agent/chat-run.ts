@@ -17,7 +17,7 @@
  * shutdown waits for it before closing the pools it needs.
  */
 import { AppError, env, ForbiddenError, getAgentConfig, logger, NotFoundError, runWithContext, runWithLocale, SpendCapReachedError } from "@breatic/core";
-import { SMALLEST_CREDIT } from "@breatic/domain";
+import { REQUEST_SPACE_CONTENT, SMALLEST_CREDIT } from "@breatic/domain";
 import type { ChatSpaceContext } from "@breatic/shared";
 import type { UIMessageChunk } from "ai";
 import { conversationService, precheckCredits, projectService, runningTurnsService } from "@server/modules";
@@ -326,6 +326,15 @@ async function afterTurn(start: RunStart, ended: TurnEnded | undefined): Promise
   const queue = chatQueue();
   const ending = endingOf(ended);
   if (ending.kind !== "unsaved") await queue.ack(start.conversationId, start.runId, ended?.recorded ?? []);
+  // A turn that settles paused at a read of Spaces is listed for a page
+  // opened later to answer; one that settles any other way is not
+  // (inner#2258). A turn that stored nothing changed nothing it was paused at.
+  const awaitingRead = ending.kind === "awaiting" && ended?.awaitingTool === REQUEST_SPACE_CONTENT;
+  if (ending.kind !== "unsaved") {
+    await runningTurnsService
+      .markAwaitingRead({ userId: start.userId, projectId: start.projectId, conversationId: start.conversationId }, awaitingRead)
+      .catch((err: unknown) => logger.error({ err, userId: start.userId, conversationId: start.conversationId, projectId: start.projectId }, "chat_awaiting_read_mark_failed"));
+  }
   const next = await queue.settle(start.conversationId, start.runId, ending);
   if (next === null) return null;
   const { opened } = startRun({ ...start, runId: next, entrance: { kind: "head" } });

@@ -126,8 +126,8 @@
       "message_too_long": "這則訊息太長了。最多 {limit, number} 個字元，這則有 {actual, number} 個。",
       "attachments_too_long": "附帶的內容太長了。最多 {limit, number} 個字元，現在有 {actual, number} 個。",
       "attachments_too_many": "附帶的內容太多了。最多 {limit, number} 項，這則有 {actual, number} 項。",
-      "current_space_too_long": "目前 Space 的內容太長了。最多 {limit, number} 個字元，現在有 {actual, number} 個。",
-      "shared_space_too_long": "從 {name} 共享的內容太長了。最多 {limit, number} 個字元，現在有 {actual, number} 個。",
+      "shared_spaces_too_long": "從 Space 讀到的內容太長了。合計最多 {limit, number} 個字元，現在有 {actual, number} 個。",
+      "selected_nodes_too_many": "列出的選取節點太多了。最多 {limit, number} 個，這則有 {actual, number} 個。",
       "spaces_too_many": "列出的 Space 太多了。最多 {limit, number} 個，這則有 {actual, number} 個。",
       "references_too_many": "引用附件的次數太多。一則訊息最多 {limit, number} 次，這則有 {actual, number} 次。",
       "ask_not_found": "這段對話裡沒有這張問題卡片。",
@@ -308,10 +308,6 @@
       "sending": "傳送中",
       "atLimit": "已達 {limit, number} 字上限",
       "attach": "新增檔案",
-      "spaceContextOn": "Agent 會讀到這個 Space · 點擊禁止",
-      "spaceContextOff": "Agent 不會讀到這個 Space · 點擊允許",
-      "spaceContextOnUnreadable": "Agent 知道你開著這個 Space，但讀不了它的內容 · 點擊禁止",
-      "spaceContextOffUnreadable": "Agent 不知道你開著這個 Space · 點擊允許",
       "removeAttachment": "移除 {name}",
       "attachmentUploading": "上傳中",
       "attachmentFailed": "{reason, select, upload {上傳失敗} rate_limited {上傳太頻繁，請稍後再試} extract {讀取失敗} too_long {太長} other {失敗}}",
@@ -438,7 +434,7 @@
         "readMemory": "查記憶",
         "other": "呼叫 {tool}",
         "readTemplate": "讀範本",
-        "requestSpace": "請求查看 Space",
+        "requestSpace": "讀取 Space",
         "proposeScene": "擬 3D 生成建議"
       },
       "proposingSceneGeneration": "正在擬一份 3D 生成建議"
@@ -537,21 +533,6 @@
       "show": "展開",
       "hide": "收起",
       "atLeastOne": "至少回答一題"
-    },
-    "spaceRequest": {
-      "title": "Agent 想查看這些內容",
-      "allow": "同意查看",
-      "decline": "拒絕查看",
-      "shared": "已給 Agent 查看",
-      "declined": "沒有給 Agent 查看",
-      "partBlocks": "{to, select, end {第 {from} 塊起} other {第 {from}–{to} 塊}}",
-      "partNodes": "{count} 個節點",
-      "state": {
-        "unreadable": "無法讀取",
-        "gone": "已刪除",
-        "timedOut": "讀取逾時",
-        "failed": "讀取失敗"
-      }
     },
     "sceneProposal": {
       "title": "3D 生成",
