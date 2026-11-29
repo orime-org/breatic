@@ -31,7 +31,7 @@ import { cleanupFailedJobNodes } from "@worker/handlers/failed-job-cleanup.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import type { FakeUpstream, Reply } from "../../../provider/src/media/__tests__/fake-upstream.js";
 import {
-  ANALYSIS_JOB, REFUSED, configureCore, deployProvider, fetchStub, grantsOf, jobLike, modelSteps, nodeRows, pinnedKeys, post, queuedJob,
+  ANALYSIS_JOB, REFUSED, acceptedRunning, configureCore, deployProvider, fetchStub, grantsOf, jobLike, modelSteps, nodeRows, pinnedKeys, post, queuedJob,
   deliverFetches, fetchesOf, reclaimQueued, recipeOf, resetOutside, seedSource, startWaveSpeed, submitsTo, taskStatus, trackedRequest, untilEnded,
   type IngestJobs, type SourceFixture, type TrackedRequest,
 } from "./video-model-tools-fixtures.js";
@@ -149,21 +149,23 @@ describe("the tracked mask executor's intermediates (§10.3, §11.2, §12.4 中�
 });
 
 describe("the first failure of a tracked mask analysis (§12.3, §12.4 首个失败之后)", () => {
-  it("TA02 a forward clip SAM3 refuses ends the analysis as tracking_rejected, sends no reverse clip and reclaims the running preparation's work object", async () => {
-    await scriptSam3(() => REFUSED);
-    // The reverse clip's preparation is still running when the forward clip's SAM3 refuses.
-    jobs.answer = (job) => (job.jobId.includes("prepare:rev") ? "running" : "done");
+  it("TA02 a forward clip SAM3 refuses ends the analysis as tracking_rejected, after both preparations ended, and opens no join", async () => {
+    // No SAM3 call opens while either side's preparation runs (ingest completion design 4.15; execution design §12.4 等待):
+    // both preparations end, both tracks open in one pass, the forward one is refused and the reverse one still runs.
+    await scriptSam3((n) => (n === 1 ? REFUSED : acceptedRunning()));
     const fx = await seedSource(pg, outside);
     const request = await admitTracking(fx);
     expect(await untilEnded(pg, request.analysisRunId, () => pickUp(request))).toBe("failed");
-    expect(submitsTo(upstream, "sam3")).toHaveLength(1);
+    expect(jobs.submitted.some((job) => job.jobId.includes("prepare:fwd"))).toBe(true);
+    expect(jobs.submitted.some((job) => job.jobId.includes("prepare:rev"))).toBe(true);
+    expect(submitsTo(upstream, "sam3")).toHaveLength(2);
     const record = await recordOf(fx, request);
     expect(record.error).toEqual({ code: "model_rejected", message: "tracking_rejected", step: "track" });
     expect(await hostRow(request)).toEqual({ status: "failed", label: "video.erase", reason: "tracking_rejected" });
-    const reverse = jobs.submitted.filter((job) => job.jobId.includes("prepare:rev"));
-    expect(reverse.length).toBeGreaterThan(0);
-    const workKeys = reverse.flatMap((job) => job.outputs.map((output) => output.storageKey));
-    expect(await reclaimQueued(pg, workKeys)).toEqual([...new Set(workKeys)].sort());
+    // The first failure opens no new work: no join.
+    expect(jobs.submitted.filter((job) => recipeOf(job) === "rle_join")).toEqual([]);
+    // The reverse track still running at the upstream is closed at the end: no model step is left sending.
+    expect((await modelSteps(pg, request.analysisRunId)).filter((step) => step.sending)).toEqual([]);
     // No container output grant is left open once the analysis has ended.
     expect((await grantsOf(pg, request.analysisRunId)).filter((grant) => !grant.consumed && !grant.voided)).toEqual([]);
   });

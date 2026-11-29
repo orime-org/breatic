@@ -89,6 +89,8 @@ function job(recipe: Recipe, bound: readonly string[]): Recipe {
     schemaVersion: 2, jobId: "T:composite:a1", containerClass: "MiniToolContainerStd4", deadlineAt: Date.parse("2026-11-27T10:00:00Z"), limits: LIMITS,
     inputs: bound.map((inputId, at) => ({ inputId, storageKey: `fixtures/input-${at}.mp4` })),
     outputs: [{ outputIndex: 0, storageKey: "results/T/composite.mp4", contentType: "video/mp4", recipe }],
+    // Every planned job names the queue job its completion message wakes (inner#2072 design 4.14).
+    waiter: { queue: "tasks", jobId: "T" },
   };
 }
 
