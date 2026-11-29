@@ -20,7 +20,7 @@ import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { isSettingCard } from '@web/spaces/document/document-table-nodes';
 import { cardSourceText, readSettingCards, settingCardBlock, withoutSettingCards } from '@web/spaces/document/document-setting-card';
 import { blocksMarkdown } from '@web/spaces/document/document-table-markdown';
-import { applySettingMerge, type CardModel } from '@web/spaces/document/document-setting-merge';
+import { applySettingMerge, mergeField, type CardModel } from '@web/spaces/document/document-setting-merge';
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -371,6 +371,46 @@ describe('a field read as one value everywhere (design 4.1)', () => {
     const editor = open(block);
 
     expect(readSettingCards(editor.prosemirrorState.doc)[0]!.card.fields.look!.text).toBe('scar\n$$\nx^2\n$$');
+  });
+
+  it('reads a picture as its caption, else its name, else its kind, so a field holding one is not missing', () => {
+    const lines = (...children: Record<string, unknown>[]): string => {
+      const block = withLook('');
+      const look = (block as { children: { children: { props: { field: string }; children: unknown[] }[] }[] }).children
+        .flatMap((r) => r.children)
+        .find((cell) => cell.props.field === 'look')!;
+      look.children = children;
+      const editor = open(block);
+      return readSettingCards(editor.prosemirrorState.doc)[0]!.card.fields.look!.text;
+    };
+
+    expect(lines({ type: 'image', props: { url: 'https://x/a.png', name: 'a.png', caption: 'red scarf' } })).toBe('red scarf');
+    expect(lines({ type: 'image', props: { url: 'https://x/a.png', name: 'a.png' } })).toBe('a.png');
+    expect(lines({ type: 'paragraph', content: 'Long black hair' }, { type: 'video', props: { url: 'https://x/v.mp4' } })).toBe('Long black hair\nVideo');
+  });
+
+  it('counts a picture the user put under the AI words as the user\'s change, which a new value keeps', () => {
+    const block = withLook('scar');
+    const look = (block as { children: { children: { props: { field: string; aiValue?: string }; children: unknown[] }[] }[] }).children
+      .flatMap((r) => r.children)
+      .find((cell) => cell.props.field === 'look')!;
+    look.props.aiValue = 'scar';
+    look.children = [...look.children, { type: 'image', props: { url: 'https://x/a.png', caption: 'red scarf' } }];
+    const editor = open(block);
+    const field = readSettingCards(editor.prosemirrorState.doc)[0]!.card.fields.look!;
+
+    expect(mergeField(field, 'short hair', '', '').row).toBe(4);
+  });
+
+  it('reads a formula with no source as nothing, as the card shows it empty', () => {
+    const block = withLook([{ type: 'math', props: { source: ' ' } }]);
+    const look = (block as { children: { children: { props: { field: string }; children: unknown[] }[] }[] }).children
+      .flatMap((r) => r.children)
+      .find((cell) => cell.props.field === 'look')!;
+    look.children = [...look.children, { type: 'mathBlock', props: { source: '' } }];
+    const editor = open(block);
+
+    expect(readSettingCards(editor.prosemirrorState.doc)[0]!.card.fields.look!.text).toBe('\n');
   });
 
   it('reads an inline formula as its source, in the card and in its Markdown alike', () => {

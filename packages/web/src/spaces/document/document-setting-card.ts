@@ -6,15 +6,17 @@
  * written as, and the cards of a document read back into card models.
  *
  * Two columns: the name across both, then the kind's fields two to a row, an
- * odd last one across both. A field's value is the plain text of the blocks
- * in its cell, lines apart.
+ * odd last one across both. A field's value is what the blocks in its cell
+ * say, lines apart (fieldValue).
  */
 
 import { blockToNode } from '@blocknote/core';
 import type { Node as PMNode, Schema } from '@tiptap/pm/model';
 import { SETTING_FIELDS, SETTING_KINDS, t, type SettingKind } from '@breatic/shared';
 
-import { formulaLeafText, isFormula, textblockWords } from '@web/spaces/document/document-math';
+import { mediaNameOf } from '@web/spaces/document/document-comment-media';
+import { formulaLeafText, holdsFormula, isFormula, textblockWords } from '@web/spaces/document/document-math';
+import { isMediaBlockType } from '@web/spaces/document/document-media-types';
 import { DOC_TABLE, isSettingCard, isTableCell } from '@web/spaces/document/document-table-nodes';
 import type { CardField, CardFieldKey, CardModel } from '@web/spaces/document/document-setting-merge';
 
@@ -104,20 +106,38 @@ export function settingCardBlock(card: CardModel): Record<string, unknown> {
 }
 
 /**
- * A field's value: the plain text of the blocks in its cell, lines apart.
+ * A formula in a field: its source, or nothing when it has none, as the card
+ * shows an empty formula.
+ * @param node - A formula node.
+ * @returns Its words.
+ */
+function fieldFormula(node: PMNode): string {
+  return holdsFormula(node) ? formulaLeafText(node) : '';
+}
+
+/**
+ * A field's value: what each block in its cell says, lines apart. A line reads
+ * as its words; a formula block as its source; a picture, video or audio as its
+ * caption, else the name a quote gives it, so a field holding one is filled and
+ * a merge sees the user put it there.
  * @param cell - The cell.
  * @returns The value.
  */
 export function fieldValue(cell: PMNode): string {
   const lines: string[] = [];
   cell.descendants((node) => {
-    // A formula block holds no text of its own; it reads as its source, as in a line.
     if (isFormula(node)) {
-      lines.push(formulaLeafText(node));
+      lines.push(fieldFormula(node));
+      return false;
+    }
+    if (isMediaBlockType(node.type.name)) {
+      const caption = typeof node.attrs['caption'] === 'string' ? node.attrs['caption'] : '';
+      const name = typeof node.attrs['name'] === 'string' ? node.attrs['name'] : '';
+      lines.push(caption || mediaNameOf({ type: node.type.name, name, caption }, t));
       return false;
     }
     if (!node.isTextblock) return true;
-    lines.push(textblockWords(node));
+    lines.push(textblockWords(node, fieldFormula));
     return false;
   });
   return lines.join('\n');
