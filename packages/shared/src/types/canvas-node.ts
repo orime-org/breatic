@@ -362,6 +362,17 @@ export interface CanvasNodeFields {
      * with copies; it stands for the video only while `content` is still `videoUrl`. Video only.
      */
     sourceAnimation?: { spaceId: string; executionId: string; videoUrl: string };
+    /** How many results the panel's next run asks for (inner#2037); one when absent. Image and video only. */
+    outputCount?: OutputCount;
+    /**
+     * Every result of the node's last run that asked for several (inner#2037), in cell order; written by collab.
+     * Absent after a run of one, or once another result is restored onto the node.
+     */
+    results?: NodeResultCell[];
+    /** The cell of `results` the node shows. */
+    selectedResult?: number;
+    /** Set once the user split `results` into nodes of their own; a new run takes it away. */
+    resultsSplit?: boolean;
     /** Source node id when this data node was produced by a mini-tool from a parent node. */
     sourceNodeId?: string;
     /** Tool name when produced by mini-tool (e.g., 'image.crop'). */

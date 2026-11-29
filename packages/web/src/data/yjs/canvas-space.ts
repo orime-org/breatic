@@ -24,6 +24,7 @@ import {
   usableUrls,
   writeNodeMedia,
   type NodeMediaFields,
+  type NodeResultCell,
 } from '@breatic/shared';
 import { bodyFromText, bodyToPlainText, writePlainTextIntoBody } from '@breatic/shared/canvas/text-body';
 import type { TypedNodeView } from '@web/data/yjs/node-view';
@@ -1749,6 +1750,34 @@ export function restoreNodeMedia(
     // #2184 carries none, which removes the previous result's numbers rather
     // than leaving them to describe a medium the node no longer shows.
     writeNodeMedia(data, restored.media);
+    // Another result is on the node now, so the last run's strip no longer describes it (inner#2037).
+    data.delete('results');
+    data.delete('selectedResult');
+    data.delete('resultsSplit');
+  }, CONTENT_WRITE));
+}
+
+/**
+ * Put one of a node's results on it (inner#2037): what clicking a done thumbnail of its strip does. This is the user
+ * choosing which result the node shows, the same kind of write as {@link restoreNodeMedia}, so it is not undoable.
+ * A failed cell, or one the node does not hold, writes nothing.
+ * @param projectId - The project.
+ * @param spaceId - The canvas Space.
+ * @param nodeId - The node.
+ * @param index - The cell to show.
+ */
+export function selectNodeResult(projectId: string, spaceId: string, nodeId: string, index: number): void {
+  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
+  const data = doc.getMap<Y.Map<unknown>>(NODES_KEY).get(nodeId)?.get('data');
+  if (!(data instanceof Y.Map)) return;
+  const results = data.get('results');
+  const cell = Array.isArray(results) ? (results[index] as NodeResultCell | undefined) : undefined;
+  if (cell?.status !== 'done') return;
+  const { name, options } = canvasWrite(projectId, spaceId, 'edit');
+  writeSpaceDoc(name, options, () => doc.transact(() => {
+    data.set('content', cell.result.content);
+    writeNodeMedia(data, cell.result);
+    data.set('selectedResult', index);
   }, CONTENT_WRITE));
 }
 

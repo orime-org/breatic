@@ -37,6 +37,8 @@ import type {
   CanvasNodeFields,
   NodeTaskCounts,
   NodeType,
+  NodeResultCell,
+  OutputCount,
 } from '@breatic/shared';
 import { videoToolNodeAssetUrls } from '@web/data/video-tool-node-data';
 import { withCurrentModelNames } from '@breatic/shared';
@@ -197,7 +199,19 @@ interface ContentNodeViewBase extends NodeViewCommon {
 // `useTextBody`.
 export type TextNodeView = ContentNodeViewBase;
 
-export interface ImageNodeView extends ContentNodeViewBase {
+/** What a picture or video node keeps of its runs that asked for several results (inner#2037). */
+export interface RunResultsView {
+  /** How many results the panel's next run asks for. */
+  outputCount?: OutputCount;
+  /** Every result of the last such run, in cell order. */
+  results?: NodeResultCell[];
+  /** The cell the node shows. */
+  selectedResult?: number;
+  /** Whether the results were split into nodes of their own. */
+  resultsSplit?: boolean;
+}
+
+export interface ImageNodeView extends ContentNodeViewBase, RunResultsView {
   /** Image asset URL. */
   content?: string;
   /**
@@ -217,7 +231,7 @@ export interface AudioNodeView extends ContentNodeViewBase {
   duration?: number;
 }
 
-export interface VideoNodeView extends ContentNodeViewBase {
+export interface VideoNodeView extends ContentNodeViewBase, RunResultsView {
   /** Video asset URL. */
   content?: string;
   /** Poster / first-frame thumbnail URL. */
@@ -339,6 +353,20 @@ export function deriveHandling(
 }
 
 /**
+ * The run fields a picture or video node carries to its strip and its panel (inner#2037).
+ * @param data - The node's wire data.
+ * @returns The fields it holds.
+ */
+function runResultsOf(data: CanvasNodeFields['data']): RunResultsView {
+  return {
+    ...(data.outputCount !== undefined && { outputCount: data.outputCount }),
+    ...(data.results !== undefined && { results: data.results }),
+    ...(data.selectedResult !== undefined && { selectedResult: data.selectedResult }),
+    ...(data.resultsSplit !== undefined && { resultsSplit: data.resultsSplit }),
+  };
+}
+
+/**
  * Projects a wire `CanvasNodeFields` into the narrowed view its
  * component renders. Every known `type` maps to a view; returns `null`
  * only for a dirty / unknown `type` — the caller treats `null` as "skip
@@ -401,6 +429,7 @@ export function toNodeView(fields: CanvasNodeFields): TypedNodeView | null {
           content: data.content,
           width: data.mediaWidth,
           height: data.mediaHeight,
+          ...runResultsOf(data),
           ...contentCommon,
         },
       };
@@ -416,6 +445,7 @@ export function toNodeView(fields: CanvasNodeFields): TypedNodeView | null {
           width: data.mediaWidth,
           height: data.mediaHeight,
           ...(data.sourceAnimation === undefined ? {} : { sourceAnimation: data.sourceAnimation }),
+          ...runResultsOf(data),
           ...contentCommon,
         },
       };

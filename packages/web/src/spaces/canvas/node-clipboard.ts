@@ -11,7 +11,7 @@
  * the serialize / parse / clone logic is unit-testable in isolation.
  */
 
-import type { CanvasNodeFields } from '@breatic/shared';
+import type { CanvasNodeFields, NodeResultCell } from '@breatic/shared';
 import { NODE_MEDIA_KEYS, RETIRED_NODE_FIELDS, newId } from '@breatic/shared';
 import { rebindVideoToolDrafts } from '@web/data/video-tool-node-data';
 import type { CanvasEdge, SnapshotNode } from '@web/data/yjs/canvas-space';
@@ -278,7 +278,7 @@ export function canvasTakesPaste(target: EventTarget | null, text: string): bool
  * Fields that are a node's state or its running work, not its content
  * (2026-10-09), and the retired fields old documents still hold.
  */
-const NOT_COPIED = ['locked', 'taskCounts', 'taskResultEventId', 'miniToolResultOrigin', 'errorMessage', ...RETIRED_NODE_FIELDS] as const;
+const NOT_COPIED = ['locked', 'taskCounts', 'taskResultEventId', 'miniToolResultOrigin', 'errorMessage', 'resultsSplit', ...RETIRED_NODE_FIELDS] as const;
 
 /** What {@link cloneForPaste} produces. */
 export interface PastedClones {
@@ -402,6 +402,17 @@ function contentOf(data: Record<string, unknown>): Record<string, unknown> {
   // With nothing in the node, its media fields describe a result still to come
   // (inner#1303 §6.7), which is its run's, not content.
   if (typeof out.content !== 'string' || out.content === '') for (const key of NODE_MEDIA_KEYS) delete out[key];
+  // A failed result is the run's state, like `errorMessage`; the done ones are content (inner#2037). The selection
+  // keeps pointing at the result the node shows.
+  if (Array.isArray(out.results)) {
+    const cells = out.results as NodeResultCell[];
+    const picked = typeof out.selectedResult === 'number' ? cells[out.selectedResult] : undefined;
+    const kept = cells.filter((cell) => cell.status === 'done');
+    out.results = kept;
+    const at = picked === undefined ? -1 : kept.indexOf(picked);
+    if (at >= 0) out.selectedResult = at;
+    else delete out.selectedResult;
+  }
   return out;
 }
 
