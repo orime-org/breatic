@@ -74,7 +74,7 @@ describe('downloadEntries', () => {
     expect(zipped).toEqual([['A.png'], ['B.png'], ['C.png']]);
     expect(saveBlob.mock.calls.map((call) => call[1])).toEqual(['Scene.zip', 'Scene-2.zip', 'Scene-3.zip']);
     expect(toast.error).not.toHaveBeenCalled();
-    expect(toast.info).toHaveBeenCalledWith('Saved as 3 zip files.');
+    expect(toast.info).toHaveBeenCalledWith('Downloading as 3 zip files. If your browser asks, allow multiple downloads.');
   });
 
   it('keeps going past a zip that could not be built and counts its files as left out', async () => {
@@ -107,6 +107,19 @@ describe('downloadEntries', () => {
 
     expect(saveBlob).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith('Download failed.');
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it('says only that the download failed when every file was read but its zip could not be built', async () => {
+    zipFails.part = 1;
+    httpRequest.mockImplementation(async () => bodyOf(100));
+
+    await downloadEntries([media('A', 'https://cdn.example/a'), media('B', 'https://cdn.example/b')], 'Scene.zip');
+
+    expect(saveBlob).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('Download failed.');
+    expect(toast.warning).not.toHaveBeenCalled();
+    expect(toast.info).not.toHaveBeenCalled();
   });
 
   it('puts everything in one zip when the server sends no limit', async () => {
