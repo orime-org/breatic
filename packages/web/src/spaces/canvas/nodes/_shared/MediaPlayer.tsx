@@ -104,7 +104,7 @@ export interface MediaPlayerProps {
    * Slide the control bar away and take it out of reach (video only —
    * #1987 A5). Set while a crop tool's box or the erase selection is on the
    * node (`hidesVideoControls`): the bar would only cover the bottom of the
-   * picture being framed or marked, and the panel carries its own playback strip.
+   * picture being framed or marked; the erase panel carries its own playback strip.
    *
    * The bar stays mounted — `inert` rather than unmounting, so the slide-out
    * has an element to animate while keyboard, screen readers and the pointer

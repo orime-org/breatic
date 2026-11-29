@@ -51,7 +51,7 @@ export function eraseTrackingStatus(state: { selected: boolean; matched: boolean
 
 /**
  * Whether the node player's control bar slides away under the tool open on the node: the bar covers the bottom of the
- * picture, where a crop frame or an erase selection is drawn, and the panel carries its own playback strip.
+ * picture, where a crop frame or an erase selection is drawn; the erase panel carries its own playback strip.
  * @param draft - The mini-tool draft open on the node, or null.
  * @returns True for a crop frame or the erase selection.
  * @throws {never} Never.
