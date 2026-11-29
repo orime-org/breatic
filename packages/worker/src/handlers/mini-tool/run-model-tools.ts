@@ -9,20 +9,20 @@
  * reports and the removal's pulled output are staged, and `registerReportedOutputs` registers them past the commit point.
  * The first final failure fails the run with the §12.3 mapping.
  *
- * - remove-background: prepare (`prep`, or `prep` chunks and a stitch) → generate, whose link is pulled into the output its
- *   grant opened before the send;
+ * - remove-background: prepare (`prep`, or `prep` chunks and a stitch) → generate, whose link an ft_ instance pulls into the
+ *   output its grant opened before the send;
  * - erase: prepare and mask → generate → composite chunks → stitch;
  * - expand, window by window: window, window mask and (from the second window) condition → generate; then composite chunks →
  *   stitch.
  */
 import { z } from "zod";
-import { getStorageAdapter, logger } from "@breatic/core";
-import { backendUploadService, ingestReportService, openContainerOutputs, upstreamStepRepo, type AcceptedMiniToolExecution } from "@breatic/domain";
+import { getStorageAdapter } from "@breatic/core";
+import { ingestReportService, openContainerOutputs, upstreamStepRepo, type AcceptedMiniToolExecution } from "@breatic/domain";
 import { modelReadWorkKeyFor, type MiniToolPlanExact, type MiniToolPlanRecipe, type MiniToolPlanTarget } from "@breatic/shared";
 import { miniToolById, videoContainerJobId } from "@breatic/shared/mini-tools";
-import { planReadUntil, type Unopened } from "@worker/handlers/mini-tool/advance-plan-job.js";
+import { planReportingEnd, type Unopened } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { advanceAttempts, advanceChunks, advanceStaged, keyedStep, type ContainerStep, type StepEnded } from "@worker/handlers/mini-tool/container-steps.js";
-import { advanceGenerate, recordLanded, recordUnlanded, type GenerateStep, type ModelStepEnded, type ModelStepRun } from "@worker/handlers/mini-tool/model-steps.js";
+import { advanceGenerate, type GenerateStep, type ModelStepEnded, type ModelStepRun } from "@worker/handlers/mini-tool/model-steps.js";
 import { videoToolFailure, type VideoModelTool, type VideoToolFailure } from "@worker/handlers/mini-tool/run-failure.js";
 import type { VideoToolPickup } from "@worker/handlers/mini-tool/run-video-tool.js";
 import { noteSideEffects } from "@worker/handlers/side-effects.js";
@@ -35,8 +35,8 @@ type ModelTool = Extract<AcceptedMiniToolExecution, { tool: VideoModelTool }>;
 type Removal = Extract<ModelTool, { tool: "video.remove-bg" }>;
 type Erase = Extract<ModelTool, { tool: "video.erase" }>;
 type Expand = Extract<ModelTool, { tool: "video.expand" }>;
-/** Why a walk stopped before its end: it would open new work, a step still runs, or the run failed. */
-type Halt = { halt: "unopened" } | { halt: "waiting" } | { halt: "failed"; error: VideoToolFailure };
+/** Why a walk stopped before its end: it would open new work, a step still runs until a moment, or the run failed. */
+type Halt = { halt: "unopened" } | { halt: "waiting"; resumeAt: number } | { halt: "failed"; error: VideoToolFailure };
 /** How one walk of a pickup ended. */
 type Walked = Halt | { halt: "reported" };
 
@@ -97,7 +97,7 @@ async function walked<T extends object, V>(advance: () => Promise<T | Unopened>,
     const ended = await advance();
     return "unopened" in ended ? { halt: "unopened" } : read(ended);
   } catch (error) {
-    if (error instanceof StillRunning) return { halt: "waiting" };
+    if (error instanceof StillRunning) return { halt: "waiting", resumeAt: error.resumeAt };
     throw error;
   }
 }
@@ -154,14 +154,16 @@ function stitched(tool: VideoModelTool, advance: () => ReturnType<typeof advance
 }
 
 /**
- * The first halt of steps advanced side by side: a failure first, then work left unopened, then a wait.
+ * The first halt of steps advanced side by side: a failure first, then work left unopened, then the earliest wait.
  * @param values - Each step's value or halt.
  * @returns The halt, or null when every step gave its value.
  * @throws {never} Never.
  */
 function haltOf(...values: unknown[]): Halt | null {
   const halts = values.filter((value): value is Halt => typeof value === "object" && value !== null && "halt" in value);
-  return halts.find((halt) => halt.halt === "failed") ?? halts.find((halt) => halt.halt === "unopened") ?? halts[0] ?? null;
+  const waits = halts.filter((halt): halt is Extract<Halt, { halt: "waiting" }> => halt.halt === "waiting");
+  const earliest = waits.sort((a, b) => a.resumeAt - b.resumeAt)[0];
+  return halts.find((halt) => halt.halt === "failed") ?? halts.find((halt) => halt.halt === "unopened") ?? earliest ?? null;
 }
 
 /**
@@ -275,9 +277,9 @@ async function generateStepOf(taskId: string, stepId: string): Promise<upstreamS
 }
 
 /**
- * One walk of a removal: its model input prepared, then its one model call, whose link the ingest Worker pulls into the
- * output its grant opened before the send; the Worker's report is staged on the step, never registered here (§12.4), and a
- * report `ingestReportRefusal` refuses ends the run with its reason.
+ * One walk of a removal: its model input prepared, then its one model call, whose link an ft_ instance pulls into the
+ * output its grant opened before the send; the pull loop stages the Worker's report on the step, never registering it here
+ * (§12.4), and a report `ingestReportRefusal` refuses ends the run with its reason.
  * @param plan - The removal.
  * @param keyId - The payer's key row.
  * @param userId - Who ran the tool.
@@ -295,32 +297,16 @@ async function walkRemoval(plan: Removal, keyId: string | null, userId: string, 
     model: plan.model, itemIndex: 0, stepKey: "generate:0", contentType: "video/webm", route: plan.route,
     input: () => Promise.resolve({ prompt: "", params: { ...plan.body, video: storage.publicUrl(prepared) } }),
     // The output's grant is opened before the call goes out, so the pulled bytes land on a key this run was granted; it lasts
-    // as long as the pull of the returned link may (`land`).
+    // until the plan's reporting end, the end of the ft_ that pulls the returned link into it.
     beforeSend: async (stepId) => {
       if ((await generateStepOf(plan.taskId, stepId)).output[OUTPUT_GRANT] !== undefined) return;
-      const [grant] = await openContainerOutputs({ projectId: plan.projectId, actingUserId: userId, taskId: plan.taskId, deadlineAt: planReadUntil(deadlineAt),
+      const [grant] = await openContainerOutputs({ projectId: plan.projectId, actingUserId: userId, taskId: plan.taskId, deadlineAt: planReportingEnd(deadlineAt),
         outputs: [{ modality: "video", namePrefix: outputPrefix(plan.tool), container: "webm" }] });
       if (grant === undefined) throw new Error("The removal output requires its upload grant");
       await upstreamStepRepo.recordInline(stepId, { [OUTPUT_GRANT]: grant }, 0);
     },
-    // The returned link is a finished answer: pulling it starts no new upstream work, so the pull is bounded by the plan's read
-    // end, as the erase and expand steps pull theirs (`pullDerived` in model-steps.ts).
-    land: async (link, stepId) => {
-      const grant = grantSchema.parse((await generateStepOf(plan.taskId, stepId)).output[OUTPUT_GRANT]);
-      let measured: Awaited<ReturnType<typeof backendUploadService.transferUrlToGrant>>;
-      try {
-        measured = await backendUploadService.transferUrlToGrant(link, { storageKey: grant.storageKey, contentType: grant.contentType, projectId: plan.projectId,
-          actingUserId: userId, deadlineAt: planReadUntil(deadlineAt) });
-      } catch (error) {
-        logger.error({ err: error, ctx: { taskId: plan.taskId, stepId } }, "mini_tool_remove_bg_output_fetch_failed");
-        return recordUnlanded(run, step, stepId, grant.storageKey, link, { code: "failed", message: "tool_failed" }, false);
-      }
-      // A written output refused for its size is the run's final failure, never pulled again (frames-split §7.19).
-      const refused = ingestReportService.ingestReportRefusal(measured.sizeBytes);
-      if (refused !== null) return recordUnlanded(run, step, stepId, grant.storageKey, link, { code: refused, message: refused }, false);
-      await upstreamStepRepo.recordInline(stepId, { [OUTPUT_REPORT]: { ...measured, storageKey: grant.storageKey } }, 0);
-      return recordLanded(run, step, stepId, grant.storageKey, link, false);
-    },
+    // The pull loop stages the ft_'s report on the step (`removeBgReport`); the commit point registers it.
+    stagedInto: async (stepId) => grantSchema.parse((await generateStepOf(plan.taskId, stepId)).output[OUTPUT_GRANT]),
   };
   const output = await generated(plan.tool, () => advanceGenerate(run, step, userId, deadlineAt, open));
   return typeof output === "string" ? { halt: "reported" } : output;
@@ -502,7 +488,10 @@ export async function runMiniToolModelTool(execution: ModelTool, userId: string,
   const pickup: VideoToolPickup = { results: new Map(), waiting: false };
   if (ended.halt === "failed") pickup.results.set(0, { status: "failed", error: { ...ended.error } });
   else if (ended.halt === "reported") pickup.results.set(0, { status: "reported" });
-  else pickup.waiting = true;
+  else {
+    pickup.waiting = true;
+    if (ended.halt === "waiting") pickup.resumeAt = ended.resumeAt;
+  }
   return pickup;
 }
 

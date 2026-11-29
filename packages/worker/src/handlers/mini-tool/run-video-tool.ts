@@ -34,8 +34,11 @@ export type VideoToolResult = MiniToolExecutionOutput["result"];
 type FailedResult = Extract<NonNullable<VideoToolResult>, { status: "failed" }>;
 /** What one pickup observed of an output: its report staged, or its final failure. */
 export type VideoToolOutcome = { status: "reported" } | FailedResult;
-/** What one pickup observed of every output, by output index, in the order it observed them. */
-export interface VideoToolPickup { results: Map<number, VideoToolOutcome>; waiting: boolean }
+/**
+ * What one pickup observed of every output, by output index, in the order it observed them; while a step still runs, the
+ * earliest moment one asked to be read again (a model step's upstream wait), when any did.
+ */
+export interface VideoToolPickup { results: Map<number, VideoToolOutcome>; waiting: boolean; resumeAt?: number }
 /** The tool's PNG or video output, its recipe and the inputs it reads. */
 interface PlannedOutput { outputIndex: number; recipe: MiniToolPlanRecipe; inputs: ToolInput["inputs"] }
 

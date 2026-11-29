@@ -91,8 +91,9 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
         const first = firstFailure(pickup);
         if (first !== undefined) failure = first.error;
         else if (pickup.waiting || execution.outputs.some((output) => !pickup.results.has(output.outputIndex))) {
-          // A sub-job's completion message promotes the run; without one it comes back at the final check.
-          throw new StillRunning(resumeAtFor(planReportingEnd(deadlineAt), Date.now()));
+          // A sub-job's completion message promotes the run; without one it comes back when a model step's upstream wait
+          // asked, or else at the final check.
+          throw new StillRunning(pickup.resumeAt ?? resumeAtFor(planReportingEnd(deadlineAt), Date.now()));
         }
       } catch (thrown) {
         // A step still running once the reporting window has closed is never read again: the run ends expired.

@@ -19,7 +19,9 @@ import {
 import { ContainerJobFailed } from "@worker/handlers/container/run-container-job.js";
 import { advanceClip, storedRequest } from "@worker/handlers/mini-tool/container-steps.js";
 import { advanceGenerate, TrackedMaskFailed, trackedCodeOf, trackedMaskFailure, type ModelStepRun, type TrackedMaskFailure } from "@worker/handlers/mini-tool/model-steps.js";
+import { planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { advanceAnalysisJob } from "@worker/handlers/mini-tool/run-container-analysis.js";
+import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { modelInputTarget, toolInputOf } from "@worker/handlers/video-presentation-recipes.js";
 
@@ -66,7 +68,9 @@ export async function runMiniToolTrackedMaskAnalysis(execution: Execution, deadl
   const prepared = new Map<number, string>();
   const tracks = new Map<number, string>();
   let failure: TrackedMaskFailure | null = null;
-  let waiting = false;
+  // The earliest moment a running step asked to be read again: a SAM3 call's next question at the upstream, or the final
+  // check an ingest-side wait sleeps to; completion messages wake the analysis earlier.
+  let resumeAt: number | null = null;
   /**
    * One step of one side, its value kept once it has one.
    * @param advance - The step's advance.
@@ -87,12 +91,13 @@ export async function runMiniToolTrackedMaskAnalysis(execution: Execution, deadl
       return null;
     } catch (error) {
       if (!(error instanceof StillRunning)) throw error;
-      waiting = true;
+      resumeAt = Math.min(resumeAt ?? error.resumeAt, error.resumeAt);
       return null;
     }
   };
   /**
-   * One pass over both sides, stage by stage: every clip's preparation, then the track of every prepared clip.
+   * One pass over both sides, stage by stage: every clip's preparation, then, once both preparations ended, each clip's
+   * track, so no container job runs beside a SAM3 call (execution design §12.4 waiting row).
    * @param open - Whether new work may start.
    * @returns Whether some step would start new work and was left for a pass that may.
    * @throws {DeadlinePassed} When a step expired.
@@ -107,7 +112,7 @@ export async function runMiniToolTrackedMaskAnalysis(execution: Execution, deadl
         failed: (reason) => ({ failed: reason }) }, deadlineAt, open), (ended) => trackedMaskFailure("prepare", { reason: ended.failed }));
       if (key === "unopened") unopened = true; else if (key !== null) prepared.set(side.itemIndex, key);
     }
-    if (failure !== null) return false;
+    if (failure !== null || prepared.size < sides.length) return unopened;
     for (const side of sides) {
       const clip = prepared.get(side.itemIndex);
       if (clip === undefined || tracks.has(side.itemIndex)) continue;
@@ -125,7 +130,7 @@ export async function runMiniToolTrackedMaskAnalysis(execution: Execution, deadl
   // Everything already opened is read first, so a failure anywhere is known before new work starts (frames-split §7.19).
   if (await pass(false) && failure === null) await pass(true);
   if (failure !== null) throw new TrackedMaskFailed(failure);
-  if (waiting || tracks.size < sides.length) throw new StillRunning(Date.now() + config.poll_interval_ms);
+  if (tracks.size < sides.length) throw new StillRunning(resumeAt ?? resumeAtFor(planReportingEnd(deadlineAt), Date.now()));
 
   // The join is registered as the result's artifact; it keeps its step position across pickups.
   const steps = await upstreamStepRepo.listSteps(context.taskId);
