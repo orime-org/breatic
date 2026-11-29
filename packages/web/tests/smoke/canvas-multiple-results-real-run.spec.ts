@@ -225,7 +225,9 @@ test('two image results: the count doubles the price, a picked cell goes on the 
   expect(node.data.content).toBe((node.data.results![0] as { result: { content: string } }).result.content);
   await expect(nodeEl(nodeId).getByTestId('node-result-0')).toHaveAttribute('aria-pressed', 'true');
 
-  const cellPicture = await nodeEl(nodeId).getByTestId('node-result-1').locator('img').getAttribute('src');
+  // The thumbnail draws the stored preview; the node takes the result's own address.
+  const cells = (await nodeOf(nodeId)).data.results as { status: string; result?: { content: string } }[];
+  const cellPicture = cells[1]?.result?.content;
   const shownBefore = await nodeEl(nodeId).getByTestId('image-node-img').getAttribute('src');
   await nodeEl(nodeId).getByTestId('node-result-1').click();
   await expect(nodeEl(nodeId).getByTestId('node-result-1')).toHaveAttribute('aria-pressed', 'true');
