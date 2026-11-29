@@ -10,7 +10,7 @@
 import { and, eq, desc, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { db, type DbTx } from "@breatic/core";
 import { tasks } from "@breatic/core";
-import type { GenerationSource, TaskEntity } from "@breatic/shared";
+import { redactText, type GenerationSource, type TaskEntity } from "@breatic/shared";
 import type { MiniToolMedium } from "@breatic/shared/mini-tools";
 import type { DueMiniToolSettlement, DueMiniToolSettlementPage, MiniToolSettlement, MiniToolSettlementClaim, MiniToolSettlementCursor } from "@domain/mini-tool/consumption.types.js";
 import type { MiniToolDeliveryState, MiniToolDeliveryCursor } from "@domain/mini-tool/delivery.service.js";
@@ -316,7 +316,7 @@ export async function storeMiniToolAnalysisTransition(id: string, update: {
   const [row] = await tx.update(tasks).set({
     status: update.status,
     result: sql`coalesce(${tasks.result}, '{}'::jsonb) || ${patch}`,
-    errorMessage: update.errorMessage,
+    errorMessage: update.errorMessage === null ? null : redactText(update.errorMessage),
     completedAt: update.finish ? sql`coalesce(${tasks.completedAt}, clock_timestamp())` : tasks.completedAt,
     updatedAt: sql`clock_timestamp()`,
   }).where(eq(tasks.id, id)).returning(analysisTaskSelection());
@@ -484,7 +484,7 @@ export async function storeMiniToolExecutionRecord(id: string, record: Record<st
     result: sql`coalesce(${tasks.result}, '{}'::jsonb) || ${patch}`,
     updatedAt: sql`clock_timestamp()`,
     ...(ending === undefined ? {} : {
-      status: ending.status, errorMessage: ending.errorMessage,
+      status: ending.status, errorMessage: ending.errorMessage === null ? null : redactText(ending.errorMessage),
       completedAt: ending.finish ? sql`coalesce(${tasks.completedAt}, clock_timestamp())` : tasks.completedAt,
     }),
   }).where(eq(tasks.id, id)).returning({ id: tasks.id });
@@ -671,7 +671,8 @@ export async function updateTaskStatus(
   else if (options?.settles === true) {
     updates.result = sql`coalesce(${tasks.result}, '{}'::jsonb) || jsonb_build_object('settledAt', ${now.toISOString()}::text)`;
   }
-  if (options?.error !== undefined) updates.errorMessage = options.error;
+  // A task's failure words reach its pages and the Agent: no secret in them (inner#2244).
+  if (options?.error !== undefined) updates.errorMessage = redactText(options.error);
   if (options?.creditsUsed !== undefined) updates.creditsUsed = options.creditsUsed;
   if (options?.durationMs !== undefined) updates.durationMs = options.durationMs;
 
@@ -701,7 +702,7 @@ export async function setJobId(id: string, jobId: string): Promise<void> {
 export async function recordAttemptError(id: string, error: string): Promise<boolean> {
   const rows = await db
     .update(tasks)
-    .set({ errorMessage: error, updatedAt: new Date() })
+    .set({ errorMessage: redactText(error), updatedAt: new Date() })
     .where(and(eq(tasks.id, id), notWaitingOnCost()))
     .returning({ id: tasks.id });
   return rows.length > 0;
@@ -1093,7 +1094,7 @@ export async function cancelPending(id: string, tx: DbTx): Promise<boolean> {
 export async function failOpen(id: string, error: string, tx: DbTx): Promise<boolean> {
   const rows = await tx
     .update(tasks)
-    .set({ status: "failed", errorMessage: error, completedAt: sql`now()`, updatedAt: sql`now()` })
+    .set({ status: "failed", errorMessage: redactText(error), completedAt: sql`now()`, updatedAt: sql`now()` })
     .where(and(eq(tasks.id, id), inArray(tasks.status, ["pending", "running"])))
     .returning({ id: tasks.id });
   return rows.length > 0;

@@ -14,7 +14,7 @@
 import { understandFailureMessage } from "@worker/handlers/understand-failure.js";
 import { keyFailureStored, MediaRunFailed } from "@worker/handlers/media-run.js";
 import { accountKeyFailureIn } from "@breatic/provider";
-import { DeadlinePassed } from "@breatic/shared";
+import { DeadlinePassed, redactErrorText } from "@breatic/shared";
 
 /**
  * What a failed run's row is given to hold.
@@ -47,5 +47,6 @@ export function storedFailure(
     return keyFailureStored(keyFailure, { ...(media === undefined ? { reading } : { model: media.displayName }), keyOwner });
   }
   if (taskType === "understand") return understandFailureMessage(err, sourceUrl, reading);
-  return err instanceof Error ? err.message : String(err);
+  // What it threw, with no secret in it: the row is shown to the user (inner#2244).
+  return redactErrorText(err);
 }
