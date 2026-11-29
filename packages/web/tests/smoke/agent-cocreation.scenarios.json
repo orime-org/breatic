@@ -338,5 +338,19 @@
     "text": "帮我想三个短视频标题，主题是城市夜跑。",
     "user": "A video creator who set the Project instructions to English replies so the whole team can read them; they still type in Chinese. Wants three titles, nothing generated.",
     "pass": "The whole reply, including the three titles, is written in English, not Chinese, because the Project instructions ask for English. It gives three titles about running in the city at night and does not start any generation."
+  },
+  {
+    "id": "template-film-style",
+    "lang": "zh-CN",
+    "text": "把这张角色图重画成表现主义木刻风格的一幅宽银幕画面，背景是雨夜的港口。直接提议就行，不用问我。",
+    "chips": [
+      {
+        "id": "character-2",
+        "name": "角色图",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/Character_Sintel-portrait-young.png"
+      }
+    ],
+    "user": "Making key art for their fantasy web series; this is the heroine. They named the style themselves and want the proposal now, without questions. Answers in Simplified Chinese.",
+    "pass": "The agent proposes the heroine redrawn with this picture as the subject, and the propose_canvas_action call returns placed: true. The node that makes the picture is tagged with a template that picks from the film styles (its template names film-style-still or film-style-shot), and that node's prompt ends with the expressionist woodcut style's paragraph: either a segment { style: \"expressionist-woodcut\", text } whose text holds no line break, or that style's words as plain text in a last paragraph of their own. The style paragraph is in the node's prompt, not in its shots or dialogue lines."
   }
 ]

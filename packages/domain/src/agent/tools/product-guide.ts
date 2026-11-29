@@ -935,7 +935,16 @@ export function renderProductGuide(): string {
       `where it has them; while they load it reads ${quoted(t("common.loading"))} and when they cannot be loaded it reads ` +
       `${quoted(t("canvas.template.styleLoadFailed"))} and picking applies nothing. Picking a style applies the template and ` +
       "writes that style's description as a paragraph after the template's own words in the prompt; picking another style " +
-      "for the same node replaces it, as picking a template again does. Picking a template sets " +
+      "for the same node replaces it, as picking a template again does. That paragraph is tinted, with a line on its " +
+      "left, and starts with the style's small picture (its name, for a set without pictures); pointing at the picture " +
+      "shows the style's name, and while the paragraph's words differ from the words the style wrote a dot sits on the " +
+      "picture and the name says it was edited. The style's words stay one paragraph: Enter in their middle does nothing, " +
+      "Enter at their start or end starts a new line before or after them, and lines pasted or dragged into them join " +
+      "them as one line. Clicking the picture opens the set's styles under " +
+      `${quoted(t("canvas.template.styleRemove"))}: picking a style there changes the style of every node that template ` +
+      `set up together, keeping the rest of their words, and ${quoted(t("canvas.template.styleRemove"))} takes the style's ` +
+      "paragraph out of all of them; one undo brings either back. " +
+      `On a locked node clicking the picture opens no list and shows ${quoted(t("canvas.gate.locked"))} Picking a template sets ` +
       "the panel's mode, model and settings to the template's and replaces that mode's prompt with the " +
       "template's; nothing asks first. A template with a shot list picks " +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} in a video node's Shots pill ` +

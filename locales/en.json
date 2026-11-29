@@ -1509,6 +1509,8 @@
       "empty": "No templates",
       "unavailable": "Unavailable",
       "styleLoadFailed": "Styles didn't load. Refresh the page and try again.",
+      "styleRemove": "Remove style",
+      "styleEdited": "{name} · Edited",
       "goal": {
         "character": "Character design & consistency",
         "comics-storyboards": "Comics & storyboards",
