@@ -22,6 +22,7 @@ import { _resetCanvasUndoCacheForTests, addNode, getCanvasUndoManager } from '@w
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { canvasApi } from '@web/data/api/canvas';
 import { EMPTY_NODE_SIZE } from '@web/spaces/canvas/group-geometry';
+import { collectAddresses } from '@web/spaces/canvas/paste-addresses';
 import { splitNodeResults } from '@web/spaces/canvas/split-node-results';
 
 const PID = 'p-split';
@@ -177,7 +178,7 @@ describe('splitNodeResults — group, edges and mark', () => {
 
     const groups = readNodes(doc).filter((node) => node.type === 'group');
     expect(groups).toHaveLength(1);
-    const group = groups[0]!;
+    const group = groups[0];
     expect(group.data.name).toBe('SPLIT-IMG');
     const split = [...splitByContent(doc).values()];
     expect(split.map((node) => node.parentId)).toEqual([group.id, group.id]);
@@ -259,7 +260,7 @@ describe('splitNodeResults — history of the new nodes', () => {
   });
 
   it('records each new node with its content the way a duplicate does, in one paste request', async () => {
-    const paste = vi.spyOn(canvasApi, 'paste').mockResolvedValue({ map: {}, media: {} } as Awaited<ReturnType<typeof canvasApi.paste>>);
+    const paste = vi.spyOn(canvasApi, 'paste').mockResolvedValue({ map: {}, media: {} });
     const doc = original([
       done('https://assets.example.test/r0.png'),
       FAILED,
@@ -270,7 +271,7 @@ describe('splitNodeResults — history of the new nodes', () => {
 
     await vi.waitFor(() => expect(paste).toHaveBeenCalledOnce());
     const split = splitByContent(doc);
-    const body = paste.mock.calls[0]![0];
+    const body = paste.mock.calls[0][0];
     expect(body.project_id).toBe(PID);
     expect([...body.history ?? []].sort((a, b) => a.content.localeCompare(b.content))).toEqual(
       ['https://assets.example.test/r0.png', 'https://assets.example.test/r2.png'].map((content) => ({
@@ -283,5 +284,73 @@ describe('splitNodeResults — history of the new nodes', () => {
         size: 4096,
       })),
     );
+  });
+});
+
+describe('splitNodeResults — the history request names the media', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('sends the split nodes\' media addresses with their history, as a duplicate does', async () => {
+    const paste = vi.spyOn(canvasApi, 'paste').mockResolvedValue({ map: {}, media: {} });
+    const stored = (i: number): string => `https://assets.example.test/studio-1/2026-11-29/1700000000000_0000000${i}-1111-4111-8111-111111111111.png`;
+    const doc = original([done(stored(0)), done(stored(1))]);
+
+    await splitNodeResults(PID, SID, 'orig', 'u2');
+
+    await vi.waitFor(() => expect(paste).toHaveBeenCalledOnce());
+    const nodes = doc.getMap<Y.Map<unknown>>('nodesMap');
+    const split = [...splitByContent(doc).values()].map((node) => {
+      const live = nodes.get(node.id)!;
+      return { id: node.id, type: node.type, position: live.get('position'), data: node.data } as unknown as Parameters<typeof collectAddresses>[0][number];
+    });
+    const expected = collectAddresses(split);
+    expect(expected.urls.sort()).toEqual([stored(0), stored(1)]);
+    const body = paste.mock.calls[0][0];
+    expect([...body.urls].sort()).toEqual(expected.urls);
+    expect(body.pairs).toEqual(expected.pairs);
+  });
+});
+
+describe('splitNodeResults — results with no usable size', () => {
+  it.each([
+    ['undefined', undefined],
+    ['zero', 0],
+    ['null', null],
+  ])('writes finite positions and sizes when a done result\'s width and height are %s', (_label, size) => {
+    /**
+     * A done cell whose size is unusable.
+     * @param content - Its address.
+     * @returns The cell.
+     */
+    const sizeless = (content: string): NodeResultCell => {
+      const cell = done(content) as Extract<NodeResultCell, { status: 'done' }>;
+      return { status: 'done', result: { ...cell.result, width: size, height: size } as unknown as NodeTaskResult };
+    };
+    const doc = original([
+      sizeless('https://assets.example.test/r0.png'),
+      sizeless('https://assets.example.test/r1.png'),
+      sizeless('https://assets.example.test/r2.png'),
+      sizeless('https://assets.example.test/r3.png'),
+    ]);
+
+    splitNodeResults(PID, SID, 'orig', 'u2');
+
+    const nodes = doc.getMap<Y.Map<unknown>>('nodesMap');
+    const written = [...nodes.entries()].filter(([id]) => id !== 'orig');
+    expect(written).toHaveLength(5);
+    for (const [, node] of written) {
+      const position = node.get('position') as { x: unknown; y: unknown };
+      expect(Number.isFinite(position.x)).toBe(true);
+      expect(Number.isFinite(position.y)).toBe(true);
+      const data = node.get('data') as Y.Map<unknown>;
+      for (const value of [node.get('width'), node.get('height'), data.get('width'), data.get('height')]) {
+        if (value !== undefined) expect(Number.isFinite(value)).toBe(true);
+      }
+    }
+    const group = written.find(([, node]) => node.get('type') === 'group')![1].get('data') as Y.Map<unknown>;
+    expect(Number.isFinite(group.get('width'))).toBe(true);
+    expect(Number.isFinite(group.get('height'))).toBe(true);
   });
 });

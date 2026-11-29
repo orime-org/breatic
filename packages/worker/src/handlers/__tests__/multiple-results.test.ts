@@ -1115,3 +1115,32 @@ describe("one cell's step write failing", () => {
     expect(order).toEqual(["cell-1 answered", "rejected"]);
   });
 });
+
+describe("a cell's last attempt", () => {
+  it("sends a cell's third request as the last try when the queue allows three attempts", async () => {
+    answerCells({ 0: () => done(0, 1), 1: () => passingKeyFailure() });
+    const job = jobOf(2);
+
+    let outcome: Pickup = { slept: 0 };
+    for (let i = 0; i < 10 && "slept" in outcome; i++) outcome = await pickup(job);
+
+    const cell1 = h.runModelTask.mock.calls.map(([task]) => task as { cell?: number; lastAttempt?: boolean }).filter((task) => task.cell === 1);
+    expect(cell1.map((task) => task.lastAttempt)).toEqual([false, false, true]);
+    expect(resultSteps().find((s) => s.position === 1)!.output.attempts).toBe(2);
+  });
+});
+
+describe("each cell's usage under its own upstream", () => {
+  it("records a cell's known costs under the upstream that served that cell", async () => {
+    h.world.row.keyId = "55555555-5555-4555-8555-555555555555";
+    answerCells({ 0: () => ({ ...done(0, 1), servedBy: "wavespeed" }), 1: () => ({ ...done(1, 2), servedBy: "sandbase" }) });
+
+    await pickup(jobOf(2));
+
+    const { createUsageRecorder } = await import("@breatic/domain");
+    const recorded = vi.mocked(createUsageRecorder).mock.results.flatMap(
+      (result) => (result.value as { recordModelCall: ReturnType<typeof vi.fn> }).recordModelCall.mock.calls.map(([call]) => call as { upstream: string; cost: { usd: number } }),
+    );
+    expect(recorded.map((call) => [call.cost.usd, call.upstream]).sort()).toEqual([[1, "wavespeed"], [2, "sandbase"]]);
+  });
+});

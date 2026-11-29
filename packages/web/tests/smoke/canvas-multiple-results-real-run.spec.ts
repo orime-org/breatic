@@ -15,6 +15,7 @@ import { openSmokeProject } from '../helpers/project';
 import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
 import { seedNode } from '../helpers/mini-tool';
+import { historyOf } from '../helpers/request-bodies';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -167,6 +168,12 @@ async function splitAndCheck(nodeId: string, name: string, done: number): Promis
   const fromOriginal = edges.filter((e) => e.source === nodeId && members.some((m) => m.id === e.target));
   expect(fromOriginal).toHaveLength(done);
   expect((await nodeOf(nodeId)).data.resultsSplit).toBe(true);
+  // Each split node's content is in its history, read through the app's own history route; the request that writes
+  // it is not awaited by the split, so the read is polled.
+  for (const member of members) {
+    await expect.poll(async () => (await historyOf(page, projectId, member.id)).map((entry) => entry.content), { timeout: 15_000 })
+      .toEqual([member.data.content]);
+  }
 }
 
 test.beforeEach(async ({ page: given }) => {
