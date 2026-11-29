@@ -5,8 +5,8 @@
  * The extract panel (inner#2142 design 6): at the top of the body column,
  * 560px wide and as tall as the viewport allows, its items scrolling inside.
  * It looks like the AI dialog and lives beside it; it shows each item as its
- * frame arrives, what it is against this document's cards, and inserts the
- * checked ones here or into another document.
+ * frame arrives and puts the checked ones, each a new card, at the end of
+ * this document or another.
  */
 
 import { ChevronDown, FileText, Sparkles, X } from 'lucide-react';
@@ -31,17 +31,8 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
 import { onExtractEscape } from '@web/spaces/document/document-ai-range';
 import type { ExtractEntry } from '@web/spaces/document/document-extract-session';
-import { readSettingCards } from '@web/spaces/document/document-setting-card';
-import { compareItem } from '@web/spaces/document/document-setting-merge';
 import type { DocumentExtract } from '@web/spaces/document/use-document-extract';
 import { chosenStyle, type DocumentStyles } from '@web/spaces/document/use-document-styles';
-
-/** The status tags' colours. */
-const STATUS_TAG = {
-  new: 'bg-status-success-bg text-status-success-foreground',
-  changed: 'bg-status-warning-bg text-status-warning-foreground',
-  same: 'bg-muted text-muted-foreground',
-} as const;
 
 interface DocumentExtractPanelProps {
   readonly extract: DocumentExtract;
@@ -49,8 +40,8 @@ interface DocumentExtractPanelProps {
   readonly documentName: string;
   /** The Project's other document Spaces. */
   readonly otherDocuments: readonly ProjectSpace[];
-  /** The editor, for the status lines and Escape in the body. */
-  readonly editor: { readonly prosemirrorState: { readonly doc: Parameters<typeof readSettingCards>[0] } };
+  /** The body's editor, for Escape typed in the body. */
+  readonly editor: object;
   readonly onEditStyles: () => void;
   /** Whether the panel is out of sight (a table full screen, the snapshot panel): it keeps its session and leaves Escape alone. */
   readonly hidden: boolean;
@@ -81,7 +72,6 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
   // A film style's words come from the language pack: the insert waits for
   // them, and cannot go on without them (design 6.2).
   const styleWords = style !== undefined && style.stored.presetId !== null ? styles.words : 'ready';
-  const cards = readSettingCards(editor.prosemirrorState.doc).map((entry) => entry.card);
 
   return (
     // A dialog closes on Escape (the WAI-ARIA dialog pattern), as the AI
@@ -157,7 +147,6 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
                 key={`${index}:${entry.item.name}`}
                 entry={entry}
                 index={index}
-                lines={entry.status === 'new' ? [] : compareItem(entry.item, cards, kind).lines}
                 onToggle={() => dispatch({ type: 'toggle', index })}
                 kind={kind}
               />
@@ -240,16 +229,15 @@ function DisabledHint({ hint, children }: { hint: string | null; children: React
 /**
  * One item.
  * @param props - The item.
- * @param props.entry - The item, its status and whether it is checked.
+ * @param props.entry - The item and whether it is checked.
  * @param props.index - Its place in the session.
- * @param props.lines - How its fields compare with its card.
  * @param props.onToggle - Checks or unchecks it.
  * @param props.kind - What the session extracts.
  * @returns The row.
  */
-function EntryRow({ entry, index, lines, onToggle, kind }: { entry: ExtractEntry; index: number; lines: ReturnType<typeof compareItem>['lines']; onToggle: () => void; kind: SettingKind }): React.JSX.Element {
+function EntryRow({ entry, index, onToggle, kind }: { entry: ExtractEntry; index: number; onToggle: () => void; kind: SettingKind }): React.JSX.Element {
   const t = useTranslation();
-  const { item, status, checked } = entry;
+  const { item, checked } = entry;
   /**
    * A field's name.
    * @param field - The field.
@@ -261,38 +249,19 @@ function EntryRow({ entry, index, lines, onToggle, kind }: { entry: ExtractEntry
       className={cn('block cursor-pointer rounded-content-sm border p-2.5', checked ? 'border-active-border' : 'border-border opacity-70')}
       data-testid='doc-extract-item'
       data-index={index}
-      data-status={status}
     >
       <span className='flex items-center gap-2'>
         <Checkbox checked={checked} onCheckedChange={onToggle} />
         <span className='text-sm font-semibold'>{item.name}</span>
         {item.scenes === '' ? null : <span className='text-xs text-muted-foreground'>{t('spaces.document.extract.scenes', { scenes: item.scenes })}</span>}
-        <span className={cn('ml-auto whitespace-nowrap rounded-chrome-sm px-1.5 py-0.5 text-xs', STATUS_TAG[status])}>{t(`spaces.document.extract.status.${status}`)}</span>
       </span>
-      {status === 'new' ? (
-        <NewFields item={item} kind={kind} label={label} />
-      ) : (
-        <span className='mt-1 block space-y-0.5 pl-6 text-xs'>
-          {lines.map((line) =>
-            line.change === 'new' ? (
-              <span key={line.field} className='block'>
-                <span className='text-muted-foreground'>{label(line.field)}</span>{' '}
-                <s className='text-muted-foreground'>{line.from}</s> → <b>{line.to}</b>
-              </span>
-            ) : (
-              <span key={line.field} className='block text-status-info-foreground'>{t('spaces.document.extract.kept', { field: label(line.field) })}</span>
-            ),
-          )}
-          {status === 'same' && lines.length === 0 ? <span className='block text-muted-foreground'>{t('spaces.document.extract.same')}</span> : null}
-          {status === 'changed' ? <span className='block text-muted-foreground'>{t('spaces.document.extract.changedNote')}</span> : null}
-        </span>
-      )}
+      <NewFields item={item} kind={kind} label={label} />
     </label>
   );
 }
 
 /**
- * A new item's fields at a glance.
+ * An item's fields at a glance.
  * @param props - The item.
  * @param props.item - The item.
  * @param props.kind - Its kind.

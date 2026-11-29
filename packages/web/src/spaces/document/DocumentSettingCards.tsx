@@ -27,7 +27,7 @@ import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
 import { useDocumentProjectId } from '@web/spaces/document/document-project-context';
 import { cardFieldOf, cardSourceText, readSettingCards, type DocumentCard } from '@web/spaces/document/document-setting-card';
-import { fieldEdited, type CardField, type CardFieldKey } from '@web/spaces/document/document-setting-merge';
+import type { CardField, CardFieldKey } from '@web/spaces/document/document-setting-model';
 import { settingPrompt } from '@web/spaces/document/document-setting-prompt';
 import { cellDepthOf, settingCardAround } from '@web/spaces/document/document-table-nodes';
 import { useEditorSnapshot } from '@web/spaces/document/use-editor-snapshot';
@@ -316,22 +316,10 @@ function FieldHead({ field, value }: { field: CardFieldKey; value: CardField }):
   const t = useTranslation();
   if (field === 'name') return null;
   const missing = value.text.trim() === '';
-  const edited = fieldEdited(value);
-  const revised = value.revised && !edited;
   return (
     <div className='flex items-center gap-1 text-xs text-muted-foreground' data-testid='doc-card-field-head'>
       <span>{t(`spaces.document.settings.field.${field}`)}</span>
       {missing ? <Tag className='bg-status-warning-bg px-1 py-0 text-status-warning-foreground'>{t('spaces.document.settings.missing')}</Tag> : null}
-      {edited ? (
-        <HintTag className='bg-status-info-bg text-status-info-foreground' hint={t('spaces.document.settings.editedHint')}>
-          {t('spaces.document.settings.edited')}
-        </HintTag>
-      ) : null}
-      {revised ? (
-        <HintTag className='bg-status-success-bg text-status-success-foreground' hint={t('spaces.document.settings.revisedHint', { before: value.revisedFrom })}>
-          {t('spaces.document.settings.revised')}
-        </HintTag>
-      ) : null}
     </div>
   );
 }

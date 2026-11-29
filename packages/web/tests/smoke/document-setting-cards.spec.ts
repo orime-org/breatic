@@ -4,9 +4,8 @@
 /**
  * Extracting setting cards in a document (inner#2142 design 14): extract,
  * insert at the end, change a field, extract again after the script changed,
- * insert again: the card is updated in place, the field the user changed
- * keeps their words, no second card appears, and one undo brings the update
- * back. The text tool is answered with fixed frames; the editor, the panel,
+ * insert again: a fresh card goes at the end, the card already there keeps
+ * the user's words, and one undo takes the fresh card away. The text tool is answered with fixed frames; the editor, the panel,
  * the cards and the collaboration underneath are the real ones.
  */
 import { expect, type Page, type Route } from 'playwright/test';
@@ -49,16 +48,17 @@ async function answerExtract(page: Page, answers: Record<string, unknown>[][]): 
 }
 
 /**
- * The text of one field of the first card.
+ * The text of one field of a card.
  * @param page - The page.
  * @param field - The field.
+ * @param card - Which card, in document order.
  * @returns Its text.
  */
-async function fieldText(page: Page, field: string): Promise<string> {
-  return (await page.locator(`${DOCUMENT_EDITOR} td[data-card-field="${field}"] .doc-card-field-content`).first().innerText()).trim();
+async function fieldText(page: Page, field: string, card = 0): Promise<string> {
+  return (await page.locator(`${DOCUMENT_EDITOR} [data-setting-card]`).nth(card).locator(`td[data-card-field="${field}"] .doc-card-field-content`).first().innerText()).trim();
 }
 
-test('extract, insert, change a field, extract again and update the card in place', async ({ page }) => {
+test('extract, insert, change a field, extract again and put a fresh card at the end', async ({ page }) => {
   test.setTimeout(120_000);
   await openFreshDocument(page);
   await page.keyboard.type('Scene 1. Lin Xia waits at the gate.');
@@ -69,8 +69,8 @@ test('extract, insert, change a field, extract again and update the card in plac
   await visibleSpace(page).getByTestId('doc-rail-extract-character').click();
   const panel = visibleSpace(page).getByTestId('doc-extract-panel');
   await expect(panel.getByTestId('doc-extract-item')).toHaveCount(1);
-  await expect(panel.getByTestId('doc-extract-item').first()).toHaveAttribute('data-status', 'new');
-  expect(seen[0]).toMatchObject({ tool: 'extract', kind: 'character', existing: [] });
+  expect(seen[0]).toMatchObject({ tool: 'extract', kind: 'character' });
+  expect(seen[0]).not.toHaveProperty('existing');
 
   await panel.getByTestId('doc-extract-insert').click();
   await page.getByTestId('doc-extract-insert-here').click();
@@ -86,22 +86,24 @@ test('extract, insert, change a field, extract again and update the card in plac
   await page.keyboard.type(', red scarf');
   await expect.poll(() => fieldText(page, 'outfit')).toBe('uniform, red scarf');
 
-  // The script changed: the age is new, the outfit the user changed is kept.
+  // The script changed: the extract comes back checked, and goes in as a fresh card at the end.
   await visibleSpace(page).getByTestId('doc-rail-extract-character').click();
-  await expect(panel.getByTestId('doc-extract-item').first()).toHaveAttribute('data-status', 'changed');
-  expect(seen[1]).toMatchObject({ existing: ['Lin Xia'] });
+  await expect(panel.getByTestId('doc-extract-item')).toHaveCount(1);
+  await expect(panel.getByTestId('doc-extract-item').first().getByRole('checkbox')).toBeChecked();
   await panel.getByTestId('doc-extract-insert').click();
   await page.getByTestId('doc-extract-insert-here').click();
 
-  await expect(cards).toHaveCount(1);
-  await expect.poll(() => fieldText(page, 'age')).toBe('18');
-  expect(await fieldText(page, 'outfit')).toBe('uniform, red scarf');
+  await expect(cards).toHaveCount(2);
+  expect(await fieldText(page, 'age', 0)).toBe('17');
+  expect(await fieldText(page, 'outfit', 0)).toBe('uniform, red scarf');
+  expect(await fieldText(page, 'age', 1)).toBe('18');
+  expect(await fieldText(page, 'outfit', 1)).toBe('coat');
 
-  // One undo brings the update back.
+  // One undo takes the fresh card away and leaves the first as the user left it.
   await page.locator(`${DOCUMENT_EDITOR} p`).first().click();
   await page.keyboard.press('ControlOrMeta+z');
-  await expect.poll(() => fieldText(page, 'age')).toBe('17');
   await expect(cards).toHaveCount(1);
+  expect(await fieldText(page, 'outfit', 0)).toBe('uniform, red scarf');
 });
 
 test('inserts into another document as new cards at its end, switching to it', async ({ page }) => {

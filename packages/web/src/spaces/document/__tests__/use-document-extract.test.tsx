@@ -4,9 +4,10 @@
 /**
  * The extract session's life in a document (inner#2142 design 13.2): the
  * request lives until the editor goes away, not until the Space tab hides
- * (E12, E13); a failure says why, as the AI dialog's does; an insert while the
- * connection does not yet know whether it may write keeps the session (E10);
- * the panel follows every change of the document (E11) and of its size.
+ * (E12, E13); the request carries the script alone; a failure says why, as
+ * the AI dialog's does; an insert while the connection does not yet know
+ * whether it may write keeps the session (E10); the panel follows the
+ * document's size.
  */
 
 import * as React from 'react';
@@ -18,7 +19,7 @@ import { documentBodyFragment } from '@breatic/shared';
 
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { readSettingCards, settingCardBlock } from '@web/spaces/document/document-setting-card';
-import { applySettingMerge } from '@web/spaces/document/document-setting-merge';
+import { newSettingCards } from '@web/spaces/document/document-setting-model';
 import { createDocumentUndo } from '@web/spaces/document/document-undo-blocknote';
 import type { WriteAccess } from '@web/data/yjs/collab-socket';
 import { useDocumentExtract, type ExtractContext } from '@web/spaces/document/use-document-extract';
@@ -141,6 +142,19 @@ describe('the request', () => {
   });
 });
 
+describe('the extract request', () => {
+  it('sends the script alone, with no names of the cards already here', async () => {
+    const { ctx, editor } = context();
+    const [card] = newSettingCards([LIN], 'character', { name: '', text: '' }, { spaceId: 'sp-1' });
+    editor.insertBlocks([settingCardBlock(card!)] as never, editor.document[0]!, 'after');
+    const { result } = renderHook(() => useDocumentExtract(ctx));
+    act(() => result.current.open('character'));
+    await request();
+
+    expect(api.stream.mock.calls[0]![0]).not.toHaveProperty('existing');
+  });
+});
+
 describe('a failure', () => {
   it('says what the server said', async () => {
     const { ctx } = context();
@@ -174,22 +188,6 @@ describe('inserting', () => {
 });
 
 describe('following the document', () => {
-  it('draws the panel again on a change that leaves every status as it was', async () => {
-    const { ctx, editor } = context();
-    const { result } = renderHook(() => useDocumentExtract(ctx));
-    act(() => result.current.open('character'));
-    const { onEvent } = await request();
-    act(() => {
-      onEvent({ type: 'item', item: LIN });
-      onEvent({ type: 'done' });
-    });
-    const before = result.current.session;
-
-    act(() => editor.insertBlocks([{ type: 'paragraph', content: 'more' }] as never, editor.document[0]!, 'after'));
-
-    await waitFor(() => expect(result.current.session).not.toBe(before));
-  });
-
   it('offers this document again once it has room', () => {
     room.canAdd = false;
     const { ctx } = context();
@@ -225,32 +223,6 @@ describe('the style written into the cards', () => {
     act(() => result.current.insert({ kind: 'here' }));
 
     expect(readSettingCards(editor.prosemirrorState.doc)[0]!.card.styleName).toBe('Noir');
-  });
-});
-
-describe('a hidden Space tab', () => {
-  it('reads the document again when it is shown, for what a collaborator changed meanwhile', async () => {
-    const { ctx, editor } = context();
-    let mode: 'visible' | 'hidden' = 'visible';
-    const { result, rerender } = renderHook(() => useDocumentExtract(ctx), {
-      wrapper: ({ children }) => <React.Activity mode={mode}>{children}</React.Activity>,
-    });
-    act(() => result.current.open('character'));
-    const { onEvent } = await request();
-    act(() => {
-      onEvent({ type: 'item', item: LIN });
-      onEvent({ type: 'done' });
-    });
-    expect(result.current.session?.entries[0]?.status).toBe('new');
-
-    mode = 'hidden';
-    rerender();
-    const [card] = applySettingMerge([], [LIN], 'character', { name: '', text: '' }, { spaceId: 'sp-1' }).added;
-    act(() => editor.insertBlocks([settingCardBlock(card!)] as never, editor.document[0]!, 'after'));
-    mode = 'visible';
-    rerender();
-
-    expect(result.current.session?.entries[0]?.status).toBe('same');
   });
 });
 

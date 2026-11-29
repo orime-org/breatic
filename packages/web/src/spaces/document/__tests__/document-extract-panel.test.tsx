@@ -67,7 +67,7 @@ function show(session: ExtractSession, herePaused = false, hidden = false, style
   return { dispatch, insert };
 }
 
-const DONE: ExtractSession = { state: 'done', kind: 'character', seq: 1, entries: [{ item: LIN, status: 'new', checked: true }], styleId: null };
+const DONE: ExtractSession = { state: 'done', kind: 'character', seq: 1, entries: [{ item: LIN, checked: true }], styleId: null };
 
 describe('Escape', () => {
   it('in the body closes the panel while it is on screen', () => {
@@ -99,14 +99,14 @@ describe('what the panel shows', () => {
 
   it('when done with nothing found: the empty line, and the items left out with their reason', () => {
     const skipped = { ...LIN, name: 'Ajie', skipped: true, skipReason: 'only in scene 4' };
-    show({ ...DONE, entries: [{ item: skipped, status: 'new', checked: false }] });
+    show({ ...DONE, entries: [{ item: skipped, checked: false }] });
     expect(screen.getByTestId('doc-extract-empty')).toBeInTheDocument();
     expect(screen.getByTestId('doc-extract-skipped')).toHaveTextContent('Ajie (only in scene 4)');
     expect(screen.queryAllByTestId('doc-extract-item')).toHaveLength(0);
   });
 
   it('greys insert out with nothing checked', () => {
-    show({ ...DONE, entries: [{ item: LIN, status: 'same', checked: false }] });
+    show({ ...DONE, entries: [{ item: LIN, checked: false }] });
     expect(screen.getByTestId('doc-extract-insert')).toBeDisabled();
   });
 

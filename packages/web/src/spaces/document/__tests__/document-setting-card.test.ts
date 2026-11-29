@@ -20,7 +20,7 @@ import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { isSettingCard } from '@web/spaces/document/document-table-nodes';
 import { cardSourceText, readSettingCards, settingCardBlock, withoutSettingCards } from '@web/spaces/document/document-setting-card';
 import { blocksMarkdown } from '@web/spaces/document/document-table-markdown';
-import { applySettingMerge, mergeField, type CardModel } from '@web/spaces/document/document-setting-merge';
+import { newSettingCards, type CardModel } from '@web/spaces/document/document-setting-model';
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -37,22 +37,20 @@ afterEach(() => {
  * @returns The card.
  */
 function character(name: string): CardModel {
-  const [card] = applySettingMerge(
-    [],
-    [
-      {
-        name,
-        skipped: false,
-        skipReason: '',
-        scenes: '1, 3',
-        fields: { age: '17', gender: 'female', identity: '', look: 'short hair', outfit: 'uniform', personality: 'quiet' },
-        suggestions: [{ field: 'identity', value: 'student', basis: 'scene 1' }],
-      },
-    ],
-    'character',
-    { name: 'Noir', text: 'ink' },
-    { spaceId: 'sp-1' },
-  ).added;
+  const [card] = newSettingCards([
+    {
+      name,
+      skipped: false,
+      skipReason: '',
+      scenes: '1, 3',
+      fields: { age: '17', gender: 'female', identity: '', look: 'short hair', outfit: 'uniform', personality: 'quiet' },
+      suggestions: [{ field: 'identity', value: 'student', basis: 'scene 1' }],
+    },
+  ],
+  'character',
+  { name: 'Noir', text: 'ink' },
+  { spaceId: 'sp-1' },
+  );
   return card!;
 }
 
@@ -158,13 +156,11 @@ describe('layout and reading back', () => {
   });
 
   it('lets an odd last field span both columns', () => {
-    const [prop] = applySettingMerge(
-      [],
-      [{ name: 'Note', skipped: false, skipReason: '', scenes: '2', fields: { shape: '', material: '', color: '', owner: '', storyRole: '' }, suggestions: [] }],
+    const [prop] = newSettingCards([{ name: 'Note', skipped: false, skipReason: '', scenes: '2', fields: { shape: '', material: '', color: '', owner: '', storyRole: '' }, suggestions: [] }],
       'prop',
       { name: '', text: '' },
       { spaceId: 'sp-1' },
-    ).added;
+    );
     const editor = open(settingCardBlock(prop));
     expect(layouts(editor)).toEqual([[['name:2'], ['shape:1', 'material:1'], ['color:1', 'owner:1'], ['storyRole:2']]]);
   });
@@ -387,39 +383,6 @@ describe('a field read as one value everywhere (design 4.1)', () => {
     expect(lines({ type: 'image', props: { url: 'https://x/a.png', name: 'a.png', caption: 'red scarf' } })).toBe('red scarf');
     expect(lines({ type: 'image', props: { url: 'https://x/a.png', name: 'a.png' } })).toBe('a.png');
     expect(lines({ type: 'paragraph', content: 'Long black hair' }, { type: 'video', props: { url: 'https://x/v.mp4' } })).toBe('Long black hair\nVideo');
-  });
-
-  it('counts a picture the user put under the AI words as the user\'s change, which a new value keeps', () => {
-    const block = withLook('scar');
-    const look = (block as { children: { children: { props: { field: string; aiValue?: string }; children: unknown[] }[] }[] }).children
-      .flatMap((r) => r.children)
-      .find((cell) => cell.props.field === 'look')!;
-    look.props.aiValue = 'scar';
-    look.children = [...look.children, { type: 'image', props: { url: 'https://x/a.png', caption: 'red scarf' } }];
-    const editor = open(block);
-    const field = readSettingCards(editor.prosemirrorState.doc)[0]!.card.fields.look!;
-
-    expect(mergeField(field, 'short hair', '', '').row).toBe(4);
-  });
-
-  it('counts any block but a plain line as the user\'s own, laid out beside or under a line too', () => {
-    const own = (...children: Record<string, unknown>[]): boolean => {
-      const block = withLook('');
-      const look = (block as { children: { children: { props: { field: string }; children: unknown[] }[] }[] }).children
-        .flatMap((r) => r.children)
-        .find((cell) => cell.props.field === 'look')!;
-      look.children = children;
-      const editor = open(block);
-      return readSettingCards(editor.prosemirrorState.doc)[0]!.card.fields.look!.ownBlocks;
-    };
-
-    expect(own({ type: 'paragraph', content: 'Black hair' }, { type: 'paragraph', content: 'Scar' })).toBe(false);
-    expect(own({ type: 'heading', content: 'Black hair' })).toBe(true);
-    expect(own({ type: 'paragraph', content: 'Black hair', children: [{ type: 'paragraph', content: 'Scar' }] })).toBe(true);
-    expect(own({ type: 'docColumnList', children: [
-      { type: 'docColumn', children: [{ type: 'paragraph', content: 'Black hair' }] },
-      { type: 'docColumn', children: [{ type: 'paragraph', content: 'Scar' }] },
-    ] })).toBe(true);
   });
 
   it('reads a formula with no source as nothing, as the card shows it empty', () => {

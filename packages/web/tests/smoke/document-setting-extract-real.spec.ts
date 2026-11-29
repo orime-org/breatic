@@ -71,7 +71,7 @@ test('extract streams its items to the browser one by one @needs-model', async (
       }
       return { status: res.status, events, items };
     },
-    { body: { tool: 'extract', kind: 'character', document: SCRIPT, existing: [], project_id: projectId } },
+    { body: { tool: 'extract', kind: 'character', document: SCRIPT, project_id: projectId } },
   );
 
   expect(result.status).toBe(200);

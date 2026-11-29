@@ -18,7 +18,7 @@ import { mediaNameOf } from '@web/spaces/document/document-comment-media';
 import { formulaLeafText, holdsFormula, isFormula, textblockWords } from '@web/spaces/document/document-math';
 import { isMediaBlockType } from '@web/spaces/document/document-media-types';
 import { DOC_TABLE, isSettingCard, isTableCell } from '@web/spaces/document/document-table-nodes';
-import type { CardField, CardFieldKey, CardModel } from '@web/spaces/document/document-setting-merge';
+import type { CardField, CardFieldKey, CardModel } from '@web/spaces/document/document-setting-model';
 
 /**
  * The card attributes a field's cell holds.
@@ -26,33 +26,7 @@ import type { CardField, CardFieldKey, CardModel } from '@web/spaces/document/do
  * @returns The attributes, by their cell attribute names.
  */
 export function cardFieldAttrs(field: CardField): Record<string, unknown> {
-  return {
-    aiValue: field.ai,
-    revised: field.revised,
-    revisedFrom: field.revisedFrom,
-    suggestion: field.suggestion,
-    suggestionBasis: field.suggestionBasis,
-  };
-}
-
-/** The only blocks the AI writes into a cell: one row a line, each a paragraph (document-setting-landing.ts `valueNodes`). */
-const AI_CELL_BLOCKS: ReadonlySet<string> = new Set(['blockContainer', 'paragraph']);
-
-/**
- * Whether a cell holds a block the AI never writes there: anything but a row
- * holding a paragraph, a picture, a heading, a column, a line nested under
- * another alike.
- * @param cell - The cell.
- * @returns True when some block in it is the user's own.
- */
-function holdsOwnBlocks(cell: PMNode): boolean {
-  let found = false;
-  cell.descendants((node) => {
-    if (found) return false;
-    if (node.isBlock && !AI_CELL_BLOCKS.has(node.type.name)) found = true;
-    return !found;
-  });
-  return found;
+  return { suggestion: field.suggestion, suggestionBasis: field.suggestionBasis };
 }
 
 /**
@@ -63,10 +37,6 @@ function holdsOwnBlocks(cell: PMNode): boolean {
 export function cardFieldOf(cell: PMNode): CardField {
   return {
     text: fieldValue(cell),
-    ai: cell.attrs['aiValue'] as string,
-    ownBlocks: holdsOwnBlocks(cell),
-    revised: cell.attrs['revised'] === true,
-    revisedFrom: cell.attrs['revisedFrom'] as string,
     suggestion: cell.attrs['suggestion'] as string,
     suggestionBasis: cell.attrs['suggestionBasis'] as string,
   };

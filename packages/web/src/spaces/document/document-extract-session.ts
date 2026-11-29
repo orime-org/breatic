@@ -14,13 +14,9 @@ import type { ExtractItem, SettingKind } from '@breatic/shared';
 /** Where a session stands; no session means the panel is closed. */
 export type ExtractSessionState = 'streaming' | 'stopped' | 'done' | 'failed';
 
-/** How an item compares with this document's cards (design 6.3). */
-export type ExtractStatus = 'new' | 'changed' | 'same';
-
-/** One item in the panel. */
+/** One item in the panel; each becomes a new card. */
 export interface ExtractEntry {
   readonly item: ExtractItem;
-  readonly status: ExtractStatus;
   readonly checked: boolean;
 }
 
@@ -44,12 +40,11 @@ export type ExtractRefusal = 'readOnly' | 'full' | 'unavailable';
 /** What reaches the session. */
 export type ExtractSessionEvent =
   | { readonly type: 'open'; readonly kind: SettingKind; readonly styleId: string | null }
-  | { readonly type: 'item'; readonly seq: number; readonly item: ExtractItem; readonly status: ExtractStatus }
+  | { readonly type: 'item'; readonly seq: number; readonly item: ExtractItem }
   | { readonly type: 'done' | 'error'; readonly seq: number }
   | { readonly type: 'stop' | 'retry' | 'close' }
   | { readonly type: 'toggle'; readonly index: number }
   | { readonly type: 'style'; readonly styleId: string | null }
-  | { readonly type: 'statuses'; readonly statuses: readonly ExtractStatus[] }
   | { readonly type: 'insert'; readonly target: ExtractTarget; readonly refusal: ExtractRefusal | null };
 
 /** What the panel carries out. */
@@ -112,8 +107,7 @@ export function reduceExtractSession(session: ExtractSession | null, event: Extr
   switch (event.type) {
     case 'item': {
       if (!streaming || event.seq !== session.seq) return unchanged(session);
-      const checked = !event.item.skipped && event.status !== 'same';
-      return unchanged({ ...session, entries: [...session.entries, { item: event.item, status: event.status, checked }] });
+      return unchanged({ ...session, entries: [...session.entries, { item: event.item, checked: !event.item.skipped }] });
     }
     case 'done':
       return streaming && event.seq === session.seq ? unchanged({ ...session, state: 'done' }) : unchanged(session);
@@ -135,8 +129,6 @@ export function reduceExtractSession(session: ExtractSession | null, event: Extr
       });
     case 'style':
       return unchanged({ ...session, styleId: event.styleId });
-    case 'statuses':
-      return unchanged({ ...session, entries: session.entries.map((entry, at) => ({ ...entry, status: event.statuses[at] ?? entry.status })) });
     case 'insert': {
       const items = session.entries.filter((entry) => entry.checked).map((entry) => entry.item);
       if (!finished || items.length === 0) return unchanged(session);

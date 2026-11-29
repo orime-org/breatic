@@ -3,12 +3,13 @@
 
 /**
  * Writing extracted items as setting cards (inner#2142 design 6.4, 6.5):
- * new cards at the end under a heading and a note, a card already here
- * updated in place, a value the user changed kept, the whole write one undo
- * step, and a refused write writing nothing.
+ * every insert puts new cards at the end under a heading and a note, the
+ * cards already there left as they were, the whole write one undo step, and
+ * a refused write writing nothing.
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
+import fc from 'fast-check';
 import * as Y from 'yjs';
 import { Awareness } from 'y-protocols/awareness';
 import { TextSelection } from '@tiptap/pm/state';
@@ -23,7 +24,6 @@ import {
 } from '@web/spaces/document/document-editor-cache';
 import { readSettingCards } from '@web/spaces/document/document-setting-card';
 import { landSettingCards } from '@web/spaces/document/document-setting-landing';
-import { compareItem } from '@web/spaces/document/document-setting-merge';
 
 afterEach(() => {
   _resetDocumentEditorCacheForTests();
@@ -107,8 +107,8 @@ function typeInField(handle: DocumentEditorHandle, field: string, words: string)
 describe('landSettingCards', () => {
   it('puts new cards at the end under the heading and the note', () => {
     const handle = open();
-    const result = landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia', { age: '17' }), item('Old Zhou')], STYLE, SOURCE, WORDS);
-    expect(result).toMatchObject({ outcome: 'written', added: 2, updated: 0 });
+    const result = landSettingCards(handle, MAY_WRITE, 'character', [item('Lin Xia', { age: '17' }), item('Old Zhou')], STYLE, SOURCE, WORDS);
+    expect(result).toMatchObject({ outcome: 'written', added: 2 });
     expect(outline(handle).slice(0, 3)).toEqual(['paragraph:Scene 1', 'heading:Characters', `paragraph:${WORDS.note}`]);
     const cards = readSettingCards(handle.editor.prosemirrorState.doc);
     expect(cards.map((c) => c.card.fields.name!.text)).toEqual(['Lin Xia', 'Old Zhou']);
@@ -116,75 +116,50 @@ describe('landSettingCards', () => {
     expect(cards[0]!.card.fields.age!.text).toBe('17');
   });
 
-  it('updates a card here in place, keeps the value the user changed, and adds no heading', () => {
+  it('puts a fresh card at the end on a second insert and leaves the card already here as it was', () => {
     const handle = open();
-    landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia', { age: '17', outfit: 'uniform' })], STYLE, SOURCE, WORDS);
+    landSettingCards(handle, MAY_WRITE, 'character', [item('Lin Xia', { age: '17', outfit: 'uniform' })], STYLE, SOURCE, WORDS);
     typeInField(handle, 'outfit', ', red scarf');
-    const before = outline(handle).length;
-    const result = landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia', { age: '18', outfit: 'coat' })], STYLE, SOURCE, WORDS);
-    expect(result).toMatchObject({ outcome: 'written', added: 0, updated: 1 });
-    expect(outline(handle)).toHaveLength(before);
-    const [card] = readSettingCards(handle.editor.prosemirrorState.doc);
-    expect(card!.card.fields.age).toMatchObject({ text: '18', ai: '18', revised: true, revisedFrom: '17' });
-    expect(card!.card.fields.outfit).toMatchObject({ text: 'uniform, red scarf', ai: 'coat' });
+    const first = readSettingCards(handle.editor.prosemirrorState.doc)[0]!;
+    const before = handle.editor.prosemirrorState.doc.nodeAt(first.pos)!;
+
+    const result = landSettingCards(handle, MAY_WRITE, 'character', [item('Lin Xia', { age: '18', outfit: 'coat' })], STYLE, SOURCE, WORDS);
+
+    expect(result).toMatchObject({ outcome: 'written', added: 1 });
+    const cards = readSettingCards(handle.editor.prosemirrorState.doc);
+    expect(cards).toHaveLength(2);
+    expect(handle.editor.prosemirrorState.doc.nodeAt(cards[0]!.pos)!.eq(before)).toBe(true);
+    expect(cards[1]!.card.fields.age!.text).toBe('18');
+    expect(cards[1]!.card.fields.outfit!.text).toBe('coat');
+    expect(outline(handle).filter((entry) => entry === 'heading:Characters')).toHaveLength(2);
   });
 
-  it('keeps a picture the user put in place of the AI words, even when its caption reads the same', () => {
-    const handle = open();
-    landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia', { look: 'scar' })], STYLE, SOURCE, WORDS);
-    let line = '';
-    handle.editor.prosemirrorState.doc.descendants((node) => {
-      if (line !== '') return false;
-      if (node.attrs['field'] !== 'look') return true;
-      line = node.firstChild!.attrs['id'] as string;
-      return false;
-    });
-    handle.editor.replaceBlocks([line], [{ type: 'image', props: { url: 'https://x/a.png', caption: 'scar' } }] as never);
-    const next = item('Lin Xia', { look: 'blue scar' });
-
-    expect(compareItem(next, readSettingCards(handle.editor.prosemirrorState.doc).map((c) => c.card), 'character').lines).toContainEqual({ field: 'look', change: 'kept' });
-    landSettingCards(handle, MAY_WRITE, 'here', 'character', [next], STYLE, SOURCE, WORDS);
-
-    const [card] = readSettingCards(handle.editor.prosemirrorState.doc);
-    expect(card!.card.fields.look).toMatchObject({ text: 'scar', ai: 'blue scar', ownBlocks: true });
-    let pictures = 0;
-    handle.editor.prosemirrorState.doc.descendants((node) => {
-      if (node.type.name === 'image') pictures += 1;
-      return true;
-    });
-    expect(pictures).toBe(1);
-  });
-
-  it('says nothing changed when every checked item matches its card', () => {
-    const handle = open();
-    landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia', { age: '17' })], STYLE, SOURCE, WORDS);
-    expect(landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia', { age: '17' })], STYLE, SOURCE, WORDS)).toEqual({ outcome: 'nothing' });
-  });
-
-  it('counts a card whose style or scenes changed as updated, though no field text did', () => {
-    const handle = open();
-    landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia', { age: '17' })], STYLE, SOURCE, WORDS);
-
-    const result = landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia', { age: '17' })], { name: 'Ghibli', text: 'soft' }, SOURCE, WORDS);
-
-    expect(result).toMatchObject({ outcome: 'written', added: 0, updated: 1 });
-    expect(result.outcome === 'written' ? result.firstId : null).not.toBeNull();
-  });
-
-  it('into another document, puts every item at the end as a new card', () => {
-    const handle = open();
-    landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia')], STYLE, SOURCE, WORDS);
-    const result = landSettingCards(handle, MAY_WRITE, 'other', 'character', [item('Lin Xia')], STYLE, SOURCE, WORDS);
-    expect(result).toMatchObject({ outcome: 'written', added: 1, updated: 0 });
-    expect(readSettingCards(handle.editor.prosemirrorState.doc)).toHaveLength(2);
+  it('leaves every card already in the document as it was, whatever is inserted after it', () => {
+    const names = fc.constantFrom('Lin Xia', 'Old Zhou', 'Su Yan');
+    const batch = fc.array(fc.record({ name: names, age: fc.constantFrom('', '17', '18') }), { minLength: 1, maxLength: 3 });
+    fc.assert(
+      fc.property(fc.array(batch, { minLength: 1, maxLength: 3 }), (batches) => {
+        const handle = open();
+        for (const picked of batches) {
+          const before = readSettingCards(handle.editor.prosemirrorState.doc).map((card) => handle.editor.prosemirrorState.doc.nodeAt(card.pos)!);
+          landSettingCards(handle, MAY_WRITE, 'character', picked.map(({ name, age }) => item(name, { age })), STYLE, SOURCE, WORDS);
+          const after = readSettingCards(handle.editor.prosemirrorState.doc).map((card) => handle.editor.prosemirrorState.doc.nodeAt(card.pos)!);
+          expect(after).toHaveLength(before.length + picked.length);
+          before.forEach((node, at) => expect(after[at]!.eq(node)).toBe(true));
+        }
+        _resetDocumentEditorCacheForTests();
+        _resetForTests();
+      }),
+      { numRuns: 15 },
+    );
   });
 
   it('writes the whole insert as one undo step', () => {
     const handle = open();
-    landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia', { age: '17' })], STYLE, SOURCE, WORDS);
+    landSettingCards(handle, MAY_WRITE, 'character', [item('Lin Xia', { age: '17' })], STYLE, SOURCE, WORDS);
     handle.undoManager.stopCapturing();
     const once = outline(handle);
-    landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia', { age: '18' }), item('Old Zhou')], STYLE, SOURCE, WORDS);
+    landSettingCards(handle, MAY_WRITE, 'character', [item('Lin Xia', { age: '18' }), item('Old Zhou')], STYLE, SOURCE, WORDS);
     handle.undoManager.undo();
     expect(outline(handle)).toEqual(once);
     expect(readSettingCards(handle.editor.prosemirrorState.doc)[0]!.card.fields.age!.text).toBe('17');
@@ -193,8 +168,8 @@ describe('landSettingCards', () => {
   it('writes nothing when the connection may not write', () => {
     const handle = open();
     const before = outline(handle);
-    expect(landSettingCards(handle, { available: true, writeAccess: 'denied' }, 'here', 'character', [item('A')], STYLE, SOURCE, WORDS)).toEqual({ outcome: 'readOnly' });
-    expect(landSettingCards(handle, { available: true, writeAccess: 'unknown' }, 'here', 'character', [item('A')], STYLE, SOURCE, WORDS)).toEqual({ outcome: 'failed' });
+    expect(landSettingCards(handle, { available: true, writeAccess: 'denied' }, 'character', [item('A')], STYLE, SOURCE, WORDS)).toEqual({ outcome: 'readOnly' });
+    expect(landSettingCards(handle, { available: true, writeAccess: 'unknown' }, 'character', [item('A')], STYLE, SOURCE, WORDS)).toEqual({ outcome: 'failed' });
     expect(outline(handle)).toEqual(before);
   });
 });

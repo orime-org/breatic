@@ -23,7 +23,7 @@ import { copyCommand, type Editor } from '@web/spaces/document/__tests__/paste-h
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { setTableFullscreen } from '@web/spaces/document/document-table-fullscreen';
 import { settingCardBlock } from '@web/spaces/document/document-setting-card';
-import { applySettingMerge } from '@web/spaces/document/document-setting-merge';
+import { newSettingCards } from '@web/spaces/document/document-setting-model';
 
 const mounted: Editor[] = [];
 
@@ -194,13 +194,11 @@ describe('a table open full screen (#1427)', () => {
 
 describe('a setting card (inner#2142 design 4.3)', () => {
   it('shows its own strip over a field and no row or column handles', () => {
-    const [card] = applySettingMerge(
-      [],
-      [{ name: 'Lin Xia', skipped: false, skipReason: '', scenes: '1', fields: { age: '17', gender: '', identity: '', look: '', outfit: '', personality: '' }, suggestions: [] }],
+    const [card] = newSettingCards([{ name: 'Lin Xia', skipped: false, skipReason: '', scenes: '1', fields: { age: '17', gender: '', identity: '', look: '', outfit: '', personality: '' }, suggestions: [] }],
       'character',
       { name: 'Noir', text: 'ink' },
       { spaceId: 'sp-1' },
-    ).added;
+    );
     const editor = open(settingCardBlock(card!));
 
     pointAt(editor, '17');

@@ -786,9 +786,6 @@ const CELL_PROP_SCHEMA = {
   backgroundColor: { default: 'default' as const },
   // A setting card's cell (inner#2142 design 4.1); empty in an ordinary table.
   field: { default: '' },
-  aiValue: { default: '' },
-  revised: { default: false },
-  revisedFrom: { default: '' },
   suggestion: { default: '' },
   suggestionBasis: { default: '' },
   colspan: { default: 1 as const },

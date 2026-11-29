@@ -52,7 +52,7 @@ const TABLE_ATTRIBUTES = ["quoted", "textColor"] as const;
 const LINE_ATTRIBUTES = ["textAlignment", "textColor"] as const;
 
 /** A setting card's cell attributes (inner#2142), empty on every converted table. */
-const CARD_CELL_DEFAULTS = { field: "", aiValue: "", revised: false, revisedFrom: "", suggestion: "", suggestionBasis: "" };
+const CARD_CELL_DEFAULTS = { field: "", suggestion: "", suggestionBasis: "" };
 
 /**
  * The value of every attribute the editor gives a default to, per converted

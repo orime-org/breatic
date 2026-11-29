@@ -48,15 +48,17 @@ function run(start: ExtractSession | null, ...events: ExtractSessionEvent[]): Ex
 const OPEN: ExtractSessionEvent = { type: 'open', kind: 'character', styleId: 's-1' };
 
 /**
- * A session streaming its first request with two items in.
+ * A session streaming its first request with two items in, the second
+ * unchecked by the user.
  * @returns The session.
  */
 function streamingWithTwo(): ExtractSession {
   return run(
     null,
     OPEN,
-    { type: 'item', seq: 1, item: item('Lin Xia'), status: 'new' },
-    { type: 'item', seq: 1, item: item('Old Zhou'), status: 'same' },
+    { type: 'item', seq: 1, item: item('Lin Xia') },
+    { type: 'item', seq: 1, item: item('Old Zhou') },
+    { type: 'toggle', index: 1 },
   ).session!;
 }
 
@@ -100,40 +102,33 @@ describe('E1 open', () => {
 
 describe('E2 item', () => {
   it('with no session: dropped', () => {
-    expect(run(null, { type: 'item', seq: 1, item: item('A'), status: 'new' })).toEqual({ session: null, effects: [] });
+    expect(run(null, { type: 'item', seq: 1, item: item('A') })).toEqual({ session: null, effects: [] });
   });
 
-  it('while streaming with the same seq: appended, checked when new or changed, unchecked when the same', () => {
-    const session = run(
-      null,
-      OPEN,
-      { type: 'item', seq: 1, item: item('A'), status: 'new' },
-      { type: 'item', seq: 1, item: item('B'), status: 'changed' },
-      { type: 'item', seq: 1, item: item('C'), status: 'same' },
-    ).session!;
-    expect(session.entries.map((e) => [e.item.name, e.status, e.checked])).toEqual([
-      ['A', 'new', true],
-      ['B', 'changed', true],
-      ['C', 'same', false],
+  it('while streaming with the same seq: appended and checked, each a new card', () => {
+    const session = run(null, OPEN, { type: 'item', seq: 1, item: item('A') }, { type: 'item', seq: 1, item: item('B') }).session!;
+    expect(session.entries).toStrictEqual([
+      { item: item('A'), checked: true },
+      { item: item('B'), checked: true },
     ]);
   });
 
   it('leaves a skipped item unchecked', () => {
     const skipped = { ...item('A'), skipped: true, skipReason: 'only in scene 4' };
-    const session = run(null, OPEN, { type: 'item', seq: 1, item: skipped, status: 'new' }).session!;
+    const session = run(null, OPEN, { type: 'item', seq: 1, item: skipped }).session!;
     expect(session.entries[0]!.checked).toBe(false);
   });
 
   it('while streaming with another seq: dropped', () => {
     const before = streamingWithTwo();
-    expect(run(before, { type: 'item', seq: 0, item: item('X'), status: 'new' })).toEqual({ session: before, effects: [] });
+    expect(run(before, { type: 'item', seq: 0, item: item('X') })).toEqual({ session: before, effects: [] });
   });
 
   it('when finished or failed: dropped', () => {
     const done = run(streamingWithTwo(), { type: 'done', seq: 1 }).session!;
-    expect(run(done, { type: 'item', seq: 1, item: item('X'), status: 'new' }).session).toBe(done);
+    expect(run(done, { type: 'item', seq: 1, item: item('X') }).session).toBe(done);
     const failed = run(streamingWithTwo(), { type: 'error', seq: 1 }).session!;
-    expect(run(failed, { type: 'item', seq: 1, item: item('X'), status: 'new' }).session).toBe(failed);
+    expect(run(failed, { type: 'item', seq: 1, item: item('X') }).session).toBe(failed);
   });
 });
 
@@ -199,14 +194,6 @@ describe('E8 toggle, E9 style, E11 the document changed', () => {
     const failed = run(streamingWithTwo(), { type: 'error', seq: 1 }).session!;
     expect(run(failed, { type: 'style', styleId: 's-2' }).session!.styleId).toBe('s-2');
   });
-
-  it('recomputes the status tags and never the checks', () => {
-    const session = run(streamingWithTwo(), { type: 'statuses', statuses: ['same', 'changed'] }).session!;
-    expect(session.entries.map((e) => [e.status, e.checked])).toEqual([
-      ['same', true],
-      ['changed', false],
-    ]);
-  });
 });
 
 describe('E10 insert', () => {
@@ -245,7 +232,7 @@ describe('invariants', () => {
   it('a failure toast comes from the error branch alone', () => {
     const events: ExtractSessionEvent[] = [
       OPEN,
-      { type: 'item', seq: 1, item: item('A'), status: 'new' },
+      { type: 'item', seq: 1, item: item('A') },
       { type: 'stop' },
       { type: 'retry' },
       { type: 'done', seq: 2 },

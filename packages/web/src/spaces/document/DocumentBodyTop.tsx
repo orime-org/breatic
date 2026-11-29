@@ -119,7 +119,6 @@ function BodyTopInProject(props: Omit<DocumentBodyTopProps, 'handle'> & { handle
       const landed = landSettingCards(
         handle,
         { available: true, writeAccess },
-        'other',
         landing.kind,
         landing.items,
         landing.style,

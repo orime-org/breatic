@@ -3,14 +3,12 @@
 
 /**
  * The extract panel's session in a document (inner#2142 design 5.2, 6,
- * 13.2): the checks before a request, the request itself, each item's status
- * against this document's cards (again whenever the document changes), and
- * the insert. The session changes only through `reduceExtractSession`; this
+ * 13.2): the checks before a request, the request itself and the insert. The session changes only through `reduceExtractSession`; this
  * hook carries out what it says.
  */
 
 import * as React from 'react';
-import { encodeTaskFailure, EXTRACT_EXISTING_MAX, EXTRACT_EXISTING_NAME_MAX, getLocale, newId, t, type ExtractItem, type SettingKind } from '@breatic/shared';
+import { encodeTaskFailure, getLocale, newId, t, type SettingKind } from '@breatic/shared';
 
 import { ourSentence } from '@web/data/api/server-message';
 import { textToolsApi } from '@web/data/api/text-tools';
@@ -32,9 +30,8 @@ import {
   type ExtractSessionEvent,
   type ExtractTarget,
 } from '@web/spaces/document/document-extract-session';
-import { readSettingCards, withoutSettingCards } from '@web/spaces/document/document-setting-card';
+import { withoutSettingCards } from '@web/spaces/document/document-setting-card';
 import { landSettingCards } from '@web/spaces/document/document-setting-landing';
-import { compareItem } from '@web/spaces/document/document-setting-merge';
 import { blocksMarkdown } from '@web/spaces/document/document-table-markdown';
 import { chosenStyle, type DocumentStyles } from '@web/spaces/document/use-document-styles';
 
@@ -99,15 +96,6 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
   const failure = React.useRef<string | null>(null);
 
   /**
-   * The status of an item against this document's cards now.
-   * @param item - The item.
-   * @param kind - Its kind.
-   * @returns Its status.
-   */
-  const statusOf = (item: ExtractItem, kind: SettingKind): 'new' | 'changed' | 'same' =>
-    compareItem(item, readSettingCards(contextRef.current.handle.editor.prosemirrorState.doc).map((entry) => entry.card), kind).status;
-
-  /**
    * Carries out one effect.
    * @param effect - The effect.
    */
@@ -118,21 +106,16 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
         const controller = new AbortController();
         requests.current.set(effect.seq, controller);
         const { editor } = ctx.handle;
-        const existing = readSettingCards(editor.prosemirrorState.doc)
-          .filter((entry) => entry.card.kind === effect.extract)
-          .map((entry) => (entry.card.fields.name?.text ?? '').slice(0, EXTRACT_EXISTING_NAME_MAX))
-          .filter((n) => n !== '')
-          .slice(0, EXTRACT_EXISTING_MAX);
         const { seq } = effect;
         // The editor going away takes the request with it (E13); a hidden tab
         // keeps it (E12), so this is not tied to the component's effects.
         const stopHearing = ctx.handle.onEvict(() => controller.abort());
         void textToolsApi
           .stream(
-            { tool: 'extract', project_id: ctx.projectId, kind: effect.extract, document: documentWithoutCards(editor), existing },
+            { tool: 'extract', project_id: ctx.projectId, kind: effect.extract, document: documentWithoutCards(editor) },
             {
               onEvent: (event) => {
-                if (event.type === 'item') dispatchRef.current({ type: 'item', seq, item: event.item, status: statusOf(event.item, effect.extract) });
+                if (event.type === 'item') dispatchRef.current({ type: 'item', seq, item: event.item });
                 if (event.type === 'done') dispatchRef.current({ type: 'done', seq });
                 if (event.type === 'error') {
                   // A failure of the payer's own key names the key, the upstream and why (inner#1953).
@@ -191,12 +174,10 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
           });
           return;
         }
-        const landed = landSettingCards(ctx.handle, { available: true, writeAccess: ctx.writeAccess }, 'here', effect.extract, effect.items, style, { spaceId: ctx.spaceId }, { heading, note });
+        const landed = landSettingCards(ctx.handle, { available: true, writeAccess: ctx.writeAccess }, effect.extract, effect.items, style, { spaceId: ctx.spaceId }, { heading, note });
         if (landed.outcome === 'written') {
-          toast.success(t('spaces.document.extract.inserted', { added: landed.added, updated: landed.updated }));
+          toast.success(t('spaces.document.extract.inserted', { added: landed.added }));
           if (landed.firstId !== null) ctx.onLanded(landed.firstId);
-        } else if (landed.outcome === 'nothing') {
-          toast.info(t('spaces.document.extract.nothingChanged'));
         } else if (landed.outcome === 'readOnly') {
           toast.warning(t('chat.documentProposal.readOnly'));
         } else if (landed.outcome === 'refused') {
@@ -220,23 +201,6 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
     for (const effect of step.effects) run(effect);
   };
   dispatchRef.current = dispatch;
-
-  // The status tags and each item's field lines follow the document (E11);
-  // the checks stay as they are.
-  const editor = context.handle.editor;
-  const active = session !== null;
-  React.useEffect(() => {
-    if (!active) return undefined;
-    /** Reads every item's status against the document now. */
-    const recompute = (): void => {
-      const current = sessionRef.current;
-      if (current === null) return;
-      dispatchRef.current({ type: 'statuses', statuses: current.entries.map((entry) => statusOf(entry.item, current.kind)) });
-    };
-    // A tab shown again subscribes afresh: what changed while it was hidden is read now.
-    recompute();
-    return editor.onChange(recompute);
-  }, [editor, active]);
 
   /**
    * Starts extracting a kind, after the checks of design 5.2.
