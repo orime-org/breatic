@@ -75,46 +75,22 @@ export function redactRegistered(text: string): string {
 }
 
 /**
- * Text redaction follows the industry practice for free text: values that
- * are known (registered) are replaced by value, credentials with a known
- * format are replaced wherever they appear, and anything else only when a
- * credential word, a separator and a random-looking value come together,
- * as Gitleaks' generic rule does (keyword, assignment, Shannon entropy of at
- * least 3.5, all-letter values let through). Case and punctuation never
- * decide whether a word is a credential, so ordinary words, model names and
- * resolutions stay as they are.
+ * Free text is redacted by what is known, never by guessing, as log
+ * redaction products do (GitHub Actions masks registered values and fixed
+ * formats; Sentry Relay runs only format rules on log and exception
+ * messages): registered values, tokens we issue by their prefix, and
+ * credentials with a fixed format. Structured fields are redacted by name in
+ * `redactValue`.
  */
 
-/** How long a value must be, and how random, before it is taken for a credential without a known format. */
-const MIN_RANDOM_LENGTH = 16;
-const MIN_RANDOM_ENTROPY = 3.5;
-
-/**
- * Whether a value looks like a random credential: long enough, not only
- * letters, and with high Shannon entropy per character.
- * @param value - The candidate.
- * @returns True for a random-looking value.
- */
-function looksRandom(value: string): boolean {
-  if (value.length < MIN_RANDOM_LENGTH || /^[A-Za-z]+$/.test(value)) return false;
-  const counts = new Map<string, number>();
-  for (const char of value) counts.set(char, (counts.get(char) ?? 0) + 1);
-  let entropy = 0;
-  for (const count of counts.values()) {
-    const share = count / value.length;
-    entropy -= share * Math.log2(share);
-  }
-  return entropy >= MIN_RANDOM_ENTROPY;
-}
-
-/** Credentials with a known format, replaced wherever they appear. */
 /** The prefix each kind of token we issue starts with; the redactor replaces any text that carries one. */
 export const OWN_TOKEN_PREFIXES = { session: "bsess_", reset: "breset_", share: "bshare_" } as const;
 
+/** Credentials with a known format, replaced wherever they appear. */
 const KNOWN_FORMATS: readonly RegExp[] = [
-  // A JSON Web Token: three base64url parts, the first two encoded JSON.
-  // Our own tokens, which carry a fixed prefix so they are found exactly.
-  new RegExp(`\\b(?:${Object.values(OWN_TOKEN_PREFIXES).join("|")})[A-Za-z0-9_-]{20,}`, "g"),
+  // Our own tokens: a prefix and exactly 43 base64url characters (`mintOwnToken`), whatever comes
+  // right before them, since a percent-encoded or escaped link puts a letter or digit there.
+  new RegExp(`(?:${Object.values(OWN_TOKEN_PREFIXES).join("|")})[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])`, "g"),
   // A JSON Web Token: three base64url parts, the first two encoded JSON. It starts only where a run of
   // token characters starts, or a long run would be tried from every position.
   /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
@@ -123,6 +99,14 @@ const KNOWN_FORMATS: readonly RegExp[] = [
   // Vendor-prefixed keys: OpenAI and OpenRouter and Anthropic, GitHub, AWS, Google, Slack.
   /\b(?:sk-(?:or-v1-|ant-|proj-)?[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,})/g,
 ];
+
+/**
+ * `Bearer <token>` with `authorization` at most 30 characters before it on
+ * the same line, as Datadog's Bearer Token Scanner gates on that keyword.
+ * The token is RFC 6750's b64token, so it ends at a space, quote, comma or
+ * semicolon.
+ */
+const BEARER_TOKEN = /(?<=authorization[^\r\n]{0,30})\b(bearer[ \t]+)([A-Za-z0-9\-._~+/]+=*)/gi;
 
 /** `Basic <base64>`: replaced when the base64 decodes to `user:password` (RFC 7617). */
 const BASIC_CREDENTIALS = /\b([Bb][Aa][Ss][Ii][Cc][ \t]+)([A-Za-z0-9+/]{8,}={0,2})(?![A-Za-z0-9+/=])/g;
@@ -147,62 +131,6 @@ function isBasicCredentials(value: string): boolean {
 }
 
 /**
- * A credential word, alone or inside an identifier (`share_token`,
- * `sessionToken`, as Gitleaks' generic rule allows), a separator on the same
- * line, and the value after it. Only the word alone may be followed by a bare
- * space (`Bearer x`); an identifier needs `:` or `=`, as in Gitleaks.
- */
-const CREDENTIAL_ASSIGNMENT =
-  /(?<![\w.-])([\w.-]{0,40}?(bearer|token|api[-_ ]?key|secret|password|passwd|session|auth)[\w.-]{0,20})(\\?["']?(?:[ \t]*[:=][ \t]*|[ \t]+)\\?["']?)(?=([A-Za-z0-9\-._~+/]+=*))/gi;
-
-/**
- * A credential header in a header position (the start of a line, a JSON or
- * object key as JSON or `util.inspect` prints it, a `Map` entry, a curl `-H`
- * argument) with its value: a quoted string or an array up to its own end,
- * otherwise the rest of the line.
- */
-const CREDENTIAL_HEADER =
-  /(?<=(?:^|[\r\n{,[(])[ \t]{0,32}|["']|-H[ \t]{1,32}["']?)(proxy-authorization|authorization|set-cookie|cookie|x-api-key|api-key|x-goog-api-key|x-auth-token)(\\?["']?[ \t]*(?::(?!=)|=>))([ \t]*(?:\\?"(?:[^"\\\r\n]|\\.)*?\\?"|'(?:[^'\\\r\n]|\\.)*'|\[[^\]\r\n]*\]|[^\r\n]*))/gim;
-
-/** A curl cookie argument (`-b`, `--cookie`) and its value. */
-const CURL_COOKIE = /(?<![\w-])(-b|--cookie)([ \t]{1,32}["']?)([^"'\s]+)/g;
-
-/** The pieces of a header value judged one by one: cookie values, array items, scheme and token. */
-const HEADER_VALUE_PIECE = /[A-Za-z0-9\-._~+/]+=*/g;
-
-/**
- * Each random-looking value after a credential word replaced. A match takes
- * only the word and its separator, so a value that stays (the `Bearer` after
- * `Authorization:`) is itself scanned for a credential word.
- * @param text - The text.
- * @returns The text with those values replaced.
- */
-function redactAssignments(text: string): string {
-  let out = "";
-  let at = 0;
-  for (const match of text.matchAll(CREDENTIAL_ASSIGNMENT)) {
-    const [, name = "", word = "", separator = "", value = ""] = match;
-    const start = match.index + match[0].length;
-    if (start < at || !looksRandom(value)) continue;
-    if (name.length !== word.length && !/[:=]/.test(separator)) continue;
-    out += text.slice(at, start) + REDACTED;
-    at = start + value.length;
-  }
-  return out + text.slice(at);
-}
-
-/**
- * A header value with each random-looking piece replaced; the name of a
- * `name=value` pair is kept, since only its value is the credential.
- * @param value - The header value.
- * @returns The value with its credentials replaced.
- */
-function redactHeaderValue(value: string): string {
-  return value.replace(HEADER_VALUE_PIECE, (piece: string, offset: number) =>
-    (piece.endsWith("=") && /[^\s;,"'\]]/.test(value.charAt(offset + piece.length))) || !looksRandom(piece) ? piece : REDACTED);
-}
-
-/**
  * The password of `scheme://user:password@host`. The scheme starts only where
  * a run of scheme characters starts, or a long run of them would be tried from
  * every position and the match would take quadratic time.
@@ -210,19 +138,18 @@ function redactHeaderValue(value: string): string {
 const URL_PASSWORD = /(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/[^\s:@/"'\\]*):([^\s@/"'\\]+)@/gi;
 
 /**
- * Redact secrets from a piece of text: registered values, bearer and basic
- * credentials, credential headers and connection-string passwords.
+ * Redact secrets from a piece of text: registered values, our own tokens,
+ * credentials with a known format, bearer and basic credentials and
+ * connection-string passwords.
  * @param text - The text.
  * @returns The redacted text.
  */
 export function redactText(text: string): string {
   let out = redactRegistered(text);
   for (const format of KNOWN_FORMATS) out = out.replace(format, REDACTED);
+  out = out.replace(BEARER_TOKEN, `$1${REDACTED}`);
   out = out.replace(BASIC_CREDENTIALS, (whole, scheme: string, value: string) =>
     isBasicCredentials(value) ? `${scheme}${REDACTED}` : whole);
-  out = redactAssignments(out);
-  out = out.replace(CREDENTIAL_HEADER, (_whole, name: string, separator: string, value: string) => `${name}${separator}${redactHeaderValue(value)}`);
-  out = out.replace(CURL_COOKIE, (_whole, flag: string, separator: string, value: string) => `${flag}${separator}${redactHeaderValue(value)}`);
   return out.replace(URL_PASSWORD, `$1:${REDACTED}@`);
 }
 
