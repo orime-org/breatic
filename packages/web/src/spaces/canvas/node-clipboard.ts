@@ -15,6 +15,7 @@ import type { CanvasNodeFields, NodeResultCell } from '@breatic/shared';
 import { NODE_MEDIA_KEYS, RETIRED_NODE_FIELDS, newId } from '@breatic/shared';
 import { rebindVideoToolDrafts } from '@web/data/video-tool-node-data';
 import type { CanvasEdge, SnapshotNode } from '@web/data/yjs/canvas-space';
+import { validResultCells } from '@web/data/yjs/node-view';
 import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import { MENTION_LABEL_ATTR } from '@web/spaces/canvas/generate/reference-mention';
 import { regionOf, regionOwnsKeyboard } from '@web/features/active-region/keyboard-scope';
@@ -404,8 +405,12 @@ function contentOf(data: Record<string, unknown>): Record<string, unknown> {
   if (typeof out.content !== 'string' || out.content === '') for (const key of NODE_MEDIA_KEYS) delete out[key];
   // A failed result is the run's state, like `errorMessage`; the done ones are content (inner#2037). The selection
   // keeps pointing at the result the node shows.
-  if (Array.isArray(out.results)) {
-    const cells = out.results as NodeResultCell[];
+  // Results the canvas cannot draw cell by cell go nowhere, nor does a selection into them.
+  const cells = validResultCells(out.results);
+  if (cells === undefined) {
+    delete out.results;
+    delete out.selectedResult;
+  } else {
     const picked = typeof out.selectedResult === 'number' ? cells[out.selectedResult] : undefined;
     const kept: NodeResultCell[] = cells.filter((cell) => cell.status === 'done');
     out.results = kept;

@@ -353,15 +353,39 @@ export function deriveHandling(
 }
 
 /**
+ * A node's stored results when every cell is one the canvas can draw: a done cell with a content address, a failed
+ * cell with its reason (inner#2037). The view, the clipboard and a split all read the field through this one guard.
+ * @param value - The stored `results` field.
+ * @returns The cells, or undefined when the field is not an array of valid cells.
+ */
+export function validResultCells(value: unknown): NodeResultCell[] | undefined {
+  return Array.isArray(value) && value.every(isResultCell) ? value : undefined;
+}
+
+/**
+ * Whether a stored value is a result cell the canvas can draw.
+ * @param cell - One stored cell.
+ * @returns True for a done cell holding a content string or a failed cell holding a reason string.
+ */
+function isResultCell(cell: unknown): cell is NodeResultCell {
+  if (typeof cell !== 'object' || cell === null) return false;
+  const { status, result, reason } = cell as { status?: unknown; result?: unknown; reason?: unknown };
+  if (status === 'failed') return typeof reason === 'string';
+  return status === 'done' && typeof result === 'object' && result !== null && typeof (result as { content?: unknown }).content === 'string';
+}
+
+/**
  * The run fields a picture or video node carries to its strip and its panel (inner#2037).
  * @param data - The node's wire data.
  * @returns The fields it holds.
  */
 function runResultsOf(data: CanvasNodeFields['data']): RunResultsView {
+  // A stored run the canvas cannot draw cell by cell is no run of results at all, and nothing points into it.
+  const results = validResultCells(data.results);
   return {
     ...(data.outputCount !== undefined && { outputCount: data.outputCount }),
-    ...(data.results !== undefined && { results: data.results }),
-    ...(data.selectedResult !== undefined && { selectedResult: data.selectedResult }),
+    ...(results !== undefined && { results }),
+    ...(results !== undefined && data.selectedResult !== undefined && { selectedResult: data.selectedResult }),
     ...(data.resultsSplit !== undefined && { resultsSplit: data.resultsSplit }),
   };
 }
