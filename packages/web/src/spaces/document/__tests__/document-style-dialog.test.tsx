@@ -92,6 +92,47 @@ describe('a style a collaborator deletes', () => {
   });
 });
 
+describe('the deleted notice', () => {
+  it('shows for a style deleted while its change is still saving', async () => {
+    send.mockImplementationOnce(() => new Promise(() => undefined));
+    const { update } = show(settings(MINE, SOFT));
+    const name = within(row('st-2')).getByRole('textbox', { name: 'Name' });
+    fireEvent.change(name, { target: { value: 'Mine 2' } });
+    await act(async () => {
+      fireEvent.blur(name);
+    });
+
+    update(settings(SOFT));
+
+    expect(screen.getByTestId('doc-style-deleted-notice')).toBeInTheDocument();
+  });
+
+  it('stays away for a style whose change was saved before it was deleted', async () => {
+    const { update } = show(settings(MINE, SOFT));
+    const name = within(row('st-2')).getByRole('textbox', { name: 'Name' });
+    fireEvent.change(name, { target: { value: 'Mine 2' } });
+    await act(async () => {
+      fireEvent.blur(name);
+    });
+
+    update(settings(SOFT));
+
+    expect(screen.queryByTestId('doc-style-deleted-notice')).toBeNull();
+  });
+
+  it('is gone when the dialog opens again', () => {
+    const { update } = show(settings(MINE, SOFT));
+    fireEvent.change(within(row('st-2')).getByRole('textbox', { name: 'Description' }), { target: { value: 'half written' } });
+    update(settings(SOFT));
+    expect(screen.getByTestId('doc-style-deleted-notice')).toBeInTheDocument();
+
+    update(settings(SOFT), false);
+    update(settings(SOFT), true);
+
+    expect(screen.queryByTestId('doc-style-deleted-notice')).toBeNull();
+  });
+});
+
 describe('a description of a style the user wrote', () => {
   it('is saved empty when the user empties it', async () => {
     show(settings(MINE));

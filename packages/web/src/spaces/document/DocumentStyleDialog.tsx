@@ -5,8 +5,9 @@
  * The Project's style settings (inner#2142 design 9.3): up to four styles,
  * each a film style or one the user wrote, its name and description editable,
  * one of them the default. Every change goes to collab, which writes meta;
- * the dialog shows meta. A box being edited when a collaborator deletes its
- * style keeps what the user typed and offers to add it again (design 13.6).
+ * the dialog shows meta. A style a collaborator deletes while the user edits it
+ * leaves with its row and draft, and the dialog says so until dismissed
+ * (design 13.6).
  */
 
 import { X } from 'lucide-react';
@@ -249,32 +250,30 @@ function StyleRow(props: StyleRowProps): React.JSX.Element {
           send={(value) => run(`text:${id}`, { type: 'documentStyle:update', payload: { id, text: value } })}
         />
         <div className='flex items-center gap-1'>
-          <>
-            {isDefault ? (
-              <span className='rounded-chrome-sm bg-status-selected-bg px-1.5 py-0.5 text-xs text-status-selected-foreground'>{t('spaces.document.styles.default')}</span>
-            ) : (
-              <Button
-                variant='ghost'
-                size='sm'
-                disabled={disabled}
-                loading={pending.has(`default:${id}`)}
-                onClick={() => void run(`default:${id}`, { type: 'documentStyle:makeDefault', payload: { id } })}
-              >
-                {t('spaces.document.styles.makeDefault')}
-              </Button>
-            )}
+          {isDefault ? (
+            <span className='rounded-chrome-sm bg-status-selected-bg px-1.5 py-0.5 text-xs text-status-selected-foreground'>{t('spaces.document.styles.default')}</span>
+          ) : (
             <Button
               variant='ghost'
               size='sm'
-              className='ml-auto text-muted-foreground'
               disabled={disabled}
-              loading={pending.has(`remove:${id}`)}
-              onClick={() => void run(`remove:${id}`, { type: 'documentStyle:remove', payload: { id } })}
-              data-testid='doc-style-remove'
+              loading={pending.has(`default:${id}`)}
+              onClick={() => void run(`default:${id}`, { type: 'documentStyle:makeDefault', payload: { id } })}
             >
-              {t('spaces.document.styles.remove')}
+              {t('spaces.document.styles.makeDefault')}
             </Button>
-          </>
+          )}
+          <Button
+            variant='ghost'
+            size='sm'
+            className='ml-auto text-muted-foreground'
+            disabled={disabled}
+            loading={pending.has(`remove:${id}`)}
+            onClick={() => void run(`remove:${id}`, { type: 'documentStyle:remove', payload: { id } })}
+            data-testid='doc-style-remove'
+          >
+            {t('spaces.document.styles.remove')}
+          </Button>
         </div>
       </div>
     </div>

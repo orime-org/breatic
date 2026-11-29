@@ -39,7 +39,7 @@ describe('shown', () => {
   });
 
   it('a commit, a remote change and closing leave it showing the stored value', () => {
-    for (const event of [NAME_COMMIT, { type: 'remoteChanged' }, { type: 'close' }] as StyleFieldEvent[]) {
+    for (const event of [NAME_COMMIT, { type: 'remoteChanged' }, { type: 'close', stored: 'Noir', empty: 'restore' }] as StyleFieldEvent[]) {
       expect(run(SHOWN, event)).toEqual({ field: SHOWN, effects: [] });
     }
   });

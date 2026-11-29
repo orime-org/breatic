@@ -23,7 +23,7 @@ export type StyleFieldEvent =
   | { readonly type: 'commit'; readonly stored: string | null; readonly empty: StyleFieldEmpty }
   | { readonly type: 'reply'; readonly ok: boolean }
   | { readonly type: 'remoteChanged' }
-  | { readonly type: 'close'; readonly stored?: string | null; readonly empty?: StyleFieldEmpty };
+  | { readonly type: 'close'; readonly stored: string | null; readonly empty: StyleFieldEmpty };
 
 /** What the dialog carries out for a box. */
 export type StyleFieldEffect = { readonly kind: 'send'; readonly value: string | null };
@@ -65,9 +65,8 @@ export function reduceStyleField(field: StyleField, event: StyleFieldEvent): Sty
         case 'type':
           return { field: { state: 'typing', draft: event.draft }, effects: [] };
         case 'commit':
-          return commit(field.draft, event.stored, event.empty);
         case 'close':
-          return event.stored === undefined || event.empty === undefined ? same : commit(field.draft, event.stored, event.empty);
+          return commit(field.draft, event.stored, event.empty);
         default:
           return same;
       }
