@@ -14,7 +14,7 @@ import { blockToNode } from '@blocknote/core';
 import type { Node as PMNode, Schema } from '@tiptap/pm/model';
 import { SETTING_FIELDS, SETTING_KINDS, t, type SettingKind } from '@breatic/shared';
 
-import { textblockWords } from '@web/spaces/document/document-math';
+import { formulaLeafText, isFormula, textblockWords } from '@web/spaces/document/document-math';
 import { DOC_TABLE, isSettingCard, isTableCell } from '@web/spaces/document/document-table-nodes';
 import type { CardField, CardFieldKey, CardModel } from '@web/spaces/document/document-setting-merge';
 
@@ -111,6 +111,11 @@ export function settingCardBlock(card: CardModel): Record<string, unknown> {
 export function fieldValue(cell: PMNode): string {
   const lines: string[] = [];
   cell.descendants((node) => {
+    // A formula block holds no text of its own; it reads as its source, as in a line.
+    if (isFormula(node)) {
+      lines.push(formulaLeafText(node));
+      return false;
+    }
     if (!node.isTextblock) return true;
     lines.push(textblockWords(node));
     return false;

@@ -362,6 +362,17 @@ describe('a field read as one value everywhere (design 4.1)', () => {
     expect(readSettingCards(editor.prosemirrorState.doc)[0]!.card.fields.look!.text).toBe('Long black hair\nRed scarf');
   });
 
+  it('reads a formula block as its source', () => {
+    const block = withLook('scar');
+    const look = (block as { children: { children: { props: { field: string }; children: unknown[] }[] }[] }).children
+      .flatMap((r) => r.children)
+      .find((cell) => cell.props.field === 'look')!;
+    look.children = [...look.children, { type: 'mathBlock', props: { source: 'x^2' } }];
+    const editor = open(block);
+
+    expect(readSettingCards(editor.prosemirrorState.doc)[0]!.card.fields.look!.text).toBe('scar\n$$\nx^2\n$$');
+  });
+
   it('reads an inline formula as its source, in the card and in its Markdown alike', () => {
     const editor = open(withLook([{ type: 'text', text: 'scar ', styles: {} }, { type: 'math', props: { source: 'x^2' } }]));
 
