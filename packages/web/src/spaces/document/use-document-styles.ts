@@ -35,6 +35,18 @@ export interface ShownStyle {
   readonly text: string;
 }
 
+/**
+ * The style an extraction applies: the chosen one, or the default once the
+ * chosen one is gone (design 6.2); none when the user chose none.
+ * @param styles - The Project's styles.
+ * @param id - The chosen style's id, null for no style.
+ * @returns The style, undefined for none.
+ */
+export function chosenStyle(styles: Pick<DocumentStyles, 'styles' | 'defaultId'>, id: string | null): ShownStyle | undefined {
+  if (id === null) return undefined;
+  return styles.styles.find((style) => style.stored.id === id) ?? styles.styles.find((style) => style.stored.id === styles.defaultId);
+}
+
 /** Whether the film styles' words of the interface language are in. */
 export type StyleWordsState = 'loading' | 'ready' | 'failed';
 

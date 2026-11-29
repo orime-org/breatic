@@ -34,7 +34,7 @@ import type { ExtractEntry } from '@web/spaces/document/document-extract-session
 import { readSettingCards } from '@web/spaces/document/document-setting-card';
 import { compareItem } from '@web/spaces/document/document-setting-merge';
 import type { DocumentExtract } from '@web/spaces/document/use-document-extract';
-import type { DocumentStyles } from '@web/spaces/document/use-document-styles';
+import { chosenStyle, type DocumentStyles } from '@web/spaces/document/use-document-styles';
 
 /** The status tags' colours. */
 const STATUS_TAG = {
@@ -77,7 +77,10 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
   const shown = entries.filter((entry) => !entry.item.skipped);
   const skipped = entries.filter((entry) => entry.item.skipped);
   const picked = entries.filter((entry) => entry.checked).length;
-  const style = styles.styles.find((entry) => entry.stored.id === session.styleId);
+  const style = chosenStyle(styles, session.styleId);
+  // A film style's words come from the language pack: the insert waits for
+  // them, and cannot go on without them (design 6.2).
+  const styleWords = style !== undefined && style.stored.presetId !== null ? styles.words : 'ready';
   const cards = readSettingCards(editor.prosemirrorState.doc).map((entry) => entry.card);
 
   return (
@@ -176,9 +179,11 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
             {state === 'failed' ? null : (
               <>
                 <span className='text-xs text-muted-foreground'>{t('spaces.document.extract.picked', { count: picked })}</span>
+                {styleWords === 'loading' ? <span className='text-xs text-muted-foreground'>{t('spaces.document.extract.stylesLoading')}</span> : null}
+                {styleWords === 'failed' ? <span className='text-xs text-status-error-foreground'>{t('spaces.document.extract.stylesFailed')}</span> : null}
                 <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
-                    <Button size='sm' className='ml-auto gap-1' disabled={picked === 0} data-testid='doc-extract-insert'>
+                    <Button size='sm' className='ml-auto gap-1' disabled={picked === 0 || styleWords !== 'ready'} data-testid='doc-extract-insert'>
                       {t('spaces.document.extract.insert')}
                       <ChevronDown className='size-3.5' />
                     </Button>

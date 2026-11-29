@@ -49,14 +49,14 @@ const STYLES: DocumentStyles = { styles: [], defaultId: null, words: 'ready', se
  * @param hidden - Whether the panel is out of sight.
  * @returns The dispatch and insert doubles.
  */
-function show(session: ExtractSession, herePaused = false, hidden = false): { dispatch: ReturnType<typeof vi.fn>; insert: ReturnType<typeof vi.fn> } {
+function show(session: ExtractSession, herePaused = false, hidden = false, styles: DocumentStyles = STYLES): { dispatch: ReturnType<typeof vi.fn>; insert: ReturnType<typeof vi.fn> } {
   const dispatch = vi.fn();
   const insert = vi.fn();
   const extract: DocumentExtract = { session, herePaused, open: vi.fn(), dispatch, insert };
   render(
     <DocumentExtractPanel
       extract={extract}
-      styles={STYLES}
+      styles={styles}
       documentName='Episode 1'
       otherDocuments={[]}
       editor={{ prosemirrorState: { doc: { descendants: () => undefined } as never } }}
@@ -114,5 +114,35 @@ describe('what the panel shows', () => {
     show({ ...DONE, state: 'failed', entries: [] });
     expect(screen.getByTestId('doc-extract-retry')).toBeInTheDocument();
     expect(screen.queryByTestId('doc-extract-insert')).toBeNull();
+  });
+});
+
+describe('the style it applies (design 6.2)', () => {
+  const film = { stored: { id: 'st-1', presetId: 'impasto-oil', name: null, text: null }, name: 'Palette-knife impasto oil', text: 'thick paint' };
+  const mine = { stored: { id: 'st-2', presetId: null, name: 'Mine', text: 'ink' }, name: 'Mine', text: 'ink' };
+
+  it('falls back to the default when the chosen style was deleted', () => {
+    show({ ...DONE, styleId: 'gone' }, false, false, { ...STYLES, styles: [film, mine], defaultId: 'st-1' });
+    expect(screen.getByTestId('doc-extract-style')).toHaveTextContent('Palette-knife impasto oil');
+  });
+
+  it('keeps no style when the user chose none', () => {
+    show({ ...DONE, styleId: null }, false, false, { ...STYLES, styles: [film], defaultId: 'st-1' });
+    expect(screen.getByTestId('doc-extract-style')).not.toHaveTextContent('Palette-knife impasto oil');
+  });
+
+  it('waits for a film style\'s words before inserting', () => {
+    show({ ...DONE, styleId: 'st-1' }, false, false, { ...STYLES, styles: [film], defaultId: 'st-1', words: 'loading' });
+    expect(screen.getByTestId('doc-extract-insert')).toBeDisabled();
+  });
+
+  it('greys insert out when a film style\'s words failed', () => {
+    show({ ...DONE, styleId: 'st-1' }, false, false, { ...STYLES, styles: [film, mine], defaultId: 'st-1', words: 'failed' });
+    expect(screen.getByTestId('doc-extract-insert')).toBeDisabled();
+  });
+
+  it('lets a style the user wrote through while film words fail', () => {
+    show({ ...DONE, styleId: 'st-2' }, false, false, { ...STYLES, styles: [film, mine], defaultId: 'st-1', words: 'failed' });
+    expect(screen.getByTestId('doc-extract-insert')).not.toBeDisabled();
   });
 });

@@ -17,6 +17,8 @@ import * as Y from 'yjs';
 import { documentBodyFragment } from '@breatic/shared';
 
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
+import { readSettingCards } from '@web/spaces/document/document-setting-card';
+import { createDocumentUndo } from '@web/spaces/document/document-undo-blocknote';
 import type { WriteAccess } from '@web/data/yjs/collab-socket';
 import { useDocumentExtract, type ExtractContext } from '@web/spaces/document/use-document-extract';
 
@@ -33,7 +35,7 @@ vi.mock('@web/data/yjs/manager', () => ({ docNameOf: () => 'space-doc' }));
 vi.mock('@web/features/byok/key-failure-words', () => ({ useKeyFailureWords: () => undefined }));
 vi.mock('@web/data/yjs/space-write', () => ({
   canAdd: () => room.canAdd,
-  checkAdd: vi.fn(),
+  checkAdd: () => (room.canAdd ? { ok: true } : { ok: false, reason: 'full' }),
   spaceRefusalMessage: () => 'full',
 }));
 vi.mock('@web/data/yjs/doc-size', async (importOriginal) => ({
@@ -80,7 +82,8 @@ afterEach(() => {
  */
 function context(writeAccess: WriteAccess = 'granted'): { ctx: ExtractContext; evict: () => void; editor: ReturnType<typeof buildDocumentEditor> } {
   const doc = new Y.Doc();
-  const editor = buildDocumentEditor({ fragment: documentBodyFragment(doc) });
+  const { manager, extension } = createDocumentUndo(doc);
+  const editor = buildDocumentEditor({ fragment: documentBodyFragment(doc), extensions: [extension] });
   const root = document.createElement('div');
   document.body.appendChild(root);
   editor.mount(root);
@@ -90,7 +93,7 @@ function context(writeAccess: WriteAccess = 'granted'): { ctx: ExtractContext; e
   const ctx: ExtractContext = {
     handle: {
       editor,
-      undoManager: { doc } as never,
+      undoManager: manager,
       onEvict: (listener) => {
         evicted.add(listener);
         return () => evicted.delete(listener);
@@ -198,5 +201,28 @@ describe('following the document', () => {
     });
 
     expect(result.current.herePaused).toBe(false);
+  });
+});
+
+describe('the style written into the cards', () => {
+  it('is the default one when the chosen style was deleted while the panel was open', async () => {
+    const { ctx, editor } = context();
+    const noir = { stored: { id: 'st-1', presetId: null, name: 'Noir', text: 'ink' }, name: 'Noir', text: 'ink' };
+    const soft = { stored: { id: 'st-2', presetId: null, name: 'Soft', text: 'pastel' }, name: 'Soft', text: 'pastel' };
+    let live: ExtractContext = { ...ctx, styles: { ...ctx.styles, styles: [noir, soft], defaultId: 'st-1' } };
+    const { result, rerender } = renderHook(() => useDocumentExtract(live));
+    act(() => result.current.open('character'));
+    const { onEvent } = await request();
+    act(() => {
+      onEvent({ type: 'item', item: LIN });
+      onEvent({ type: 'done' });
+      result.current.dispatch({ type: 'style', styleId: 'st-2' });
+    });
+
+    live = { ...live, styles: { ...live.styles, styles: [noir] } };
+    rerender();
+    act(() => result.current.insert({ kind: 'here' }));
+
+    expect(readSettingCards(editor.prosemirrorState.doc)[0]!.card.styleName).toBe('Noir');
   });
 });
