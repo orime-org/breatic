@@ -181,16 +181,21 @@ export class UpstreamTaskFailed extends Error {
   /** The upstream's own words. */
   readonly upstreamError: string;
 
+  /** The upstream's own error fields (such as its code and error), when it answered any; declared so an error without one has no such own property. */
+  declare readonly detail?: unknown;
+
   /**
    * Record what the error carries.
    * @param upstream - The upstream.
    * @param upstreamError - What it said.
+   * @param detail - Its own error fields, when it answered any.
    */
-  constructor(upstream: string, upstreamError: string) {
+  constructor(upstream: string, upstreamError: string, detail?: unknown) {
     super(`${upstream} failed the task: ${upstreamError}`);
     this.name = "UpstreamTaskFailed";
     this.upstream = upstream;
     this.upstreamError = upstreamError;
+    if (detail !== undefined) this.detail = detail;
   }
 }
 

@@ -51,18 +51,23 @@ export interface ModelTask {
 /** Fields a task carries in its params that are not the model's. */
 const TASK_FIELDS = ["node_ids", "project_id", "model", "route"] as const;
 
-let runner: MediaRunner | undefined;
+let runner: { built: MediaRunner; on: unknown } | undefined;
 
 /**
- * This process's media runner, built once: it holds each upstream's concurrency.
+ * This process's media runner, built once per provider configuration: it holds each upstream's concurrency, and a
+ * provider initialised again with another configuration gets a runner of its own rather than one sending to the old
+ * upstreams.
  * @returns The runner.
  */
 export function mediaRunner(): MediaRunner {
-  runner ??= createMediaRunner(provider(), {
-    mediaLimits: { maxMediaBytes: getUnderstandConfig().max_media_bytes },
-    pollIntervalMs: getWorkerConfig().poll_interval,
-  });
-  return runner;
+  const current = provider();
+  if (runner === undefined || runner.on !== current.config) {
+    runner = { on: current.config, built: createMediaRunner(current, {
+      mediaLimits: { maxMediaBytes: getUnderstandConfig().max_media_bytes },
+      pollIntervalMs: getWorkerConfig().poll_interval,
+    }) };
+  }
+  return runner.built;
 }
 
 /**
@@ -71,7 +76,7 @@ export function mediaRunner(): MediaRunner {
  * @param url - A source url.
  * @returns Its hash and length, or null for a url that is not ours or that no live asset is stored under.
  */
-async function sourceOf(url: string): Promise<{ sha256: string; durationSeconds: number | null } | null> {
+export async function sourceOf(url: string): Promise<{ sha256: string; durationSeconds: number | null } | null> {
   const key = (await getStorageAdapter()).keyFromUrl(url);
   const asset = key === null ? null : await assetRepo.findLiveByStorageKey(key);
   return asset === null ? null : { sha256: asset.contentHash, durationSeconds: asset.durationSeconds };

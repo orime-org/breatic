@@ -58,6 +58,36 @@ const UPLOADABLE_MEDIA_TYPES = [
 const UPLOADABLE: ReadonlySet<string> = new Set(UPLOADABLE_MEDIA_TYPES);
 
 /**
+ * The extension an object of each uploadable type is stored under. Typed against
+ * the list above, so a type added there fails to compile until it has one.
+ */
+const EXTENSION_OF_TYPE: Readonly<Record<(typeof UPLOADABLE_MEDIA_TYPES)[number], string>> = {
+  "image/png": ".png",
+  "image/jpeg": ".jpg",
+  "image/webp": ".webp",
+  "video/mp4": ".mp4",
+  "video/webm": ".webm",
+  "video/quicktime": ".mov",
+  "audio/mpeg": ".mp3",
+  "audio/wav": ".wav",
+  "audio/mp4": ".m4a",
+  "audio/webm": ".webm",
+};
+
+/** Every extension in that table, for a reader that recognises a key by its end. */
+export const MEDIA_EXTENSIONS: ReadonlySet<string> = new Set(Object.values(EXTENSION_OF_TYPE));
+
+/**
+ * The extension an object of this type is stored under.
+ * @param contentType - A media type, as listed above.
+ * @returns The extension with its dot, or undefined for a type that is not listed.
+ * @throws {never} Never.
+ */
+export function extensionOfMediaType(contentType: string): string | undefined {
+  return (EXTENSION_OF_TYPE as Readonly<Record<string, string>>)[contentType];
+}
+
+/**
  * Reduce a declared media type to the one essence a gate can judge.
  *
  * Cut at a comma as well as a semicolon: a browser honours the LAST parsable

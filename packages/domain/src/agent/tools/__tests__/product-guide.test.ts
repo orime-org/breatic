@@ -21,6 +21,7 @@ import { MINI_TOOLS } from "@breatic/shared/mini-tools";
 import { CANVAS_TOOLS, TOOL_MAP } from "@domain/agent/tools/index.js";
 import { GET_PRODUCT_GUIDE } from "@domain/agent/tools/tool-names.js";
 import { CREATABLE, documentPasteRules, productGuide, renderProductGuide } from "@domain/agent/tools/product-guide.js";
+import { initGuideProvider } from "./guide-provider.js";
 
 /**
  * One section of the guide, as the model reads it.
@@ -114,6 +115,7 @@ function messageIds(): string[] {
 }
 
 beforeAll(() => {
+  initGuideProvider();
   loadLocales();
 });
 

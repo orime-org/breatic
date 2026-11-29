@@ -23,7 +23,7 @@ import { runMiniToolExecutionTask } from "@worker/handlers/mini-tool/run-executi
 import { runMiniToolContainerAnalysis } from "@worker/handlers/mini-tool/run-container-analysis.js";
 import { runMiniToolDeliveryJob } from "@worker/handlers/mini-tool/delivery-worker.js";
 import { MINI_TOOL_DELIVERY_JOB, MINI_TOOL_DELIVERY_DISCOVERY_JOB, type MiniToolDeliveryWake, type MiniToolDeliveryDiscovery } from "@breatic/core";
-import { assertBeforeDeadline, DeadlinePassed, type CompletionWaiter } from "@breatic/shared";
+import { assertBeforeDeadline, DeadlinePassed, extensionOfMediaType, type CompletionWaiter } from "@breatic/shared";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
@@ -2164,24 +2164,6 @@ export function declaredOutputType(model: string | undefined, toolId: string | u
 }
 
 /**
- * The extension a result is stored under when its model declares the type it
- * returns (inner#1305), one per media type an upload may be.
- */
-const EXTENSION_OF_TYPE: Readonly<Record<string, string>> = {
-  "image/png": ".png",
-  "image/jpeg": ".jpg",
-  "image/webp": ".webp",
-  "video/mp4": ".mp4",
-  "video/webm": ".webm",
-  "video/quicktime": ".mov",
-  "audio/mpeg": ".mp3",
-  "audio/wav": ".wav",
-  "audio/mp4": ".m4a",
-  "audio/webm": ".webm",
-};
-
-
-/**
  * What one of a task's outputs is stored as: the key's segment and extension, and the type its ticket declares. A
  * model that declares what it returns (inner#1305 §7.4) names both; inline bytes keep the type they were answered
  * as.
@@ -2193,7 +2175,7 @@ const EXTENSION_OF_TYPE: Readonly<Record<string, string>> = {
 export function outputKindOf(taskType: string, outputType: string | undefined, contentType?: string): AigcOutputKind {
   return {
     taskType,
-    ext: (outputType === undefined ? undefined : EXTENSION_OF_TYPE[outputType]) ?? OUTPUT_EXTENSIONS[taskType] ?? ".bin",
+    ext: (outputType === undefined ? undefined : extensionOfMediaType(outputType)) ?? OUTPUT_EXTENSIONS[taskType] ?? ".bin",
     contentType: contentType ?? outputType ?? OUTPUT_CONTENT_TYPES[taskType] ?? "application/octet-stream",
   };
 }

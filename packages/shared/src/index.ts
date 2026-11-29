@@ -1153,6 +1153,7 @@ export {
   type MiniToolPlanRecipe,
   type MiniToolPlanPixelRect,
   type MiniToolPlanExact,
+  type MiniToolPlanInterval,
   type MiniToolPlanGrid,
   type MiniToolPlanToolSource,
   type MiniToolPlanFrames,
@@ -1182,9 +1183,11 @@ export {
   completionPullRequestSchema,
   completionPullResponseSchema,
   completionWaiterSchema,
+  modelStepOutputSchema,
   storageReportSchema,
   type CompletionAckRequest,
   type CompletionMessage,
+  type ModelStepOutput,
   type CompletionPullRequest,
   type CompletionWaiter,
   type LeasedCompletion,
@@ -1244,7 +1247,10 @@ export {
   uploadableSpellings,
   uploadableFormatList,
   hasCoverFrame,
+  extensionOfMediaType,
 } from "@shared/upload/media-type.js";
+// A video tool's work object a model reads is keyed with its extension (inner#2048 §12.4).
+export { modelReadWorkKeyFor, isWorkKeyOf } from "@shared/upload/model-read-work-key.js";
 // Where a stored image's preview lives: one rule for the Worker that writes it
 // and every page that shows it.
 export {

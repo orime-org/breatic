@@ -6,15 +6,17 @@ import { DelayedError, type Job } from "bullmq";
 import type * as coreModule from "@breatic/core";
 import type * as domainModule from "@breatic/domain";
 import type { MiniToolAnalysisJob, miniToolAnalysisService } from "@breatic/domain";
-import { DeadlinePassed } from "@breatic/shared";
+import { AccountKeyFailure } from "@breatic/provider";
+import { DeadlinePassed, readTaskFailure } from "@breatic/shared";
 import { miniToolAnalysisRecordSchema, type MiniToolAnalysisResult } from "@breatic/shared/mini-tools";
 import { ContainerJobFailed } from "@worker/handlers/container/run-container-job.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
+import { planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { runMiniToolAnalysisTask } from "../run-analysis-task.js";
 import { FROZEN_PRESENTATION } from "./frozen-presentation.js";
 
 const h = vi.hoisted(() => ({ gate: vi.fn(), start: vi.fn(), finish: vi.fn(), deadline: vi.fn(), execute: vi.fn(),
-  extend: vi.fn(), delay: vi.fn(), error: vi.fn(), warn: vi.fn(), stream: {} }));
+  extend: vi.fn(), delay: vi.fn(), error: vi.fn(), warn: vi.fn(), owner: vi.fn(), abandon: vi.fn(), stream: {} }));
 vi.mock("@breatic/core", async (original) => {
   const actual = await original<typeof coreModule>();
   return { ...actual, getStreamRedis: () => h.stream, getWorkerConfig: () => ({ lock_duration_ms: 600000 }),
@@ -22,11 +24,12 @@ vi.mock("@breatic/core", async (original) => {
 });
 vi.mock("@breatic/domain", async (original) => {
   const actual = await original<typeof domainModule>();
-  return { ...actual, runningSlotService: { ...actual.runningSlotService, startWithinLimit: h.gate },
+  return { ...actual, keyOwnerOf: h.owner, runningSlotService: { ...actual.runningSlotService, startWithinLimit: h.gate },
     miniToolAnalysisService: { ...actual.miniToolAnalysisService, startMiniToolAnalysisExecution: h.start } };
 });
 vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: h.deadline }));
 vi.mock("@worker/handlers/mini-tool/analysis-completion.js", () => ({ finishMiniToolAnalysisAndNotify: h.finish }));
+vi.mock("@worker/handlers/mini-tool/run-end.js", () => ({ abandonUnresolvedModelSteps: h.abandon }));
 
 const TASK = "10000000-0000-4000-8000-000000000001";
 const DEADLINE = 1792927200000;
@@ -67,6 +70,7 @@ beforeEach(() => {
   h.start.mockResolvedValue(structuredClone(execution)); h.execute.mockResolvedValue(result); h.deadline.mockResolvedValue(DEADLINE);
   h.extend.mockResolvedValue(1); h.finish.mockResolvedValue(undefined);
   h.gate.mockResolvedValue({ outcome: "started", started: STARTED, publishFailures: [] });
+  h.abandon.mockResolvedValue(undefined); h.owner.mockResolvedValue(undefined);
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -115,11 +119,13 @@ describe("original analysis task pickup", () => {
     expect(h.finish).not.toHaveBeenCalled(); expect(h.error).toHaveBeenCalled();
   });
 
-  it("ends an exhausted container-only computation with its error", async () => {
+  // Execution design §12.3: every writer of analysis_failed stores the tool_failed task row code; the thrown text only goes to the log.
+  it("ends an exhausted container-only computation as analysis_failed with the tool_failed sentence, its error text logged", async () => {
     const error = new Error("registered JSON is invalid"); h.execute.mockRejectedValue(error);
     expect(await runMiniToolAnalysisTask(job(2), "token", h.execute)).toEqual({ failed: true, reason: "analysis_failed" });
     expect(h.finish).toHaveBeenCalledExactlyOnceWith(TASK,
-      { kind: "error", error: { code: "analysis_failed", message: error.message } }, h.stream);
+      { kind: "error", error: { code: "analysis_failed", message: "tool_failed" } }, h.stream);
+    expect(h.error).toHaveBeenCalledWith(expect.objectContaining({ err: error }), "mini_tool_analysis_computation_failed");
   });
 
   it("ends a known failed original container without starting another error retry", async () => {
@@ -131,7 +137,7 @@ describe("original analysis task pickup", () => {
   it.each([new DeadlinePassed(), new Error("read failed at the original deadline")])("projects original expiry through the shared completion owner", async (error) => {
     vi.mocked(Date.now).mockReturnValue(DEADLINE); h.execute.mockRejectedValue(error);
     expect(await runMiniToolAnalysisTask(job(), "token", h.execute)).toEqual({ failed: true, reason: "expired" });
-    expect(h.finish.mock.calls[0]?.[1]).toMatchObject({ kind: "error", error: { code: "expired" } });
+    expect(h.finish.mock.calls[0]?.[1]).toEqual({ kind: "error", error: { code: "expired", message: "expired" } });
   });
 
   it.each([false, true])("keeps a reclaimed pickup out of terminal writes after failure=%s", async (failed) => {
@@ -191,5 +197,115 @@ describe("original analysis task pickup", () => {
     (stage === "start" ? h.start : h.deadline).mockRejectedValue(error);
     await expect(runMiniToolAnalysisTask(job(), "token", h.execute)).rejects.toBe(error);
     expect(h.execute).not.toHaveBeenCalled(); expect(h.finish).not.toHaveBeenCalled();
+  });
+});
+
+// Execution design §10.3 as completed by §12.3: a tracking analysis stores `{ code, message, step? }`, `code` for the panel and
+// `message` the task row code the host node's task row and the panel's failure line both show; the thrown text only goes to
+// the log. The tracked mask executor throws a typed failure naming its code, message and step, stored as it is on the first
+// attempt; the catch reads a bare key failure first, then `expired`, else `analysis_failed` with `tool_failed`.
+describe("tracked mask failures (execution design §10.3, §12.3)", () => {
+  const STEPS = "@worker/handlers/mini-tool/model-steps.js";
+  const KEY_ROW = "90000000-0000-4000-8000-000000000001";
+  const OWNER = "a0000000-0000-4000-8000-000000000001";
+  /** The typed failure, loaded by name so the cases above run before it exists. @returns Its constructor. */
+  const failed = async (): Promise<new (failure: { code: string; message: string; step: string }) => Error> =>
+    ((await import(/* @vite-ignore */ STEPS)) as { TrackedMaskFailed: new (failure: { code: string; message: string; step: string }) => Error }).TrackedMaskFailed;
+
+  /** Build a tracked analysis on the payer's key row. @returns The original execution. @throws {Error} When the fixture is invalid. */
+  function trackedFixture(): miniToolAnalysisService.MiniToolAnalysisExecution {
+    const original = structuredClone(execution);
+    const input = { schemaVersion: 1, kind: "tracked_mask", sourceURL: record.binding.canonicalURL, profile: record.analysisInput.profile,
+      anchor: { frameIndex: 1 }, range: { start: 0, end: 4 },
+      region: { box: { x: 0.1, y: 0.1, width: 0.2, height: 0.3 }, points: [] }, trackingPrompt: "selected object" } as const;
+    original.record = miniToolAnalysisRecordSchema.parse({ ...record, kind: "tracked_mask", analysisInput: input });
+    original.params.analysis = { ...original.params.analysis, kind: "tracked_mask", analysisInput: original.record.analysisInput };
+    // The key row admission wrote on the analysis's task row (§12.4 "taskKeyRows").
+    (original.context as typeof original.context & { keyId: string | null }).keyId = KEY_ROW;
+    return original;
+  }
+
+  it.each([
+    [{ code: "empty_foreground", message: "tracking_empty", step: "join" }],
+    [{ code: "model_rejected", message: "tracking_rejected", step: "track" }],
+    [{ code: "failed", message: "tool_failed", step: "prepare" }],
+    [{ code: "tracking_output_mismatch", message: "tool_failed", step: "join" }],
+  ] as const)("TA01 stores %j as the analysis error without another attempt", async (failure) => {
+    h.start.mockResolvedValue(trackedFixture());
+    h.execute.mockRejectedValue(new (await failed())(failure));
+    expect(await runMiniToolAnalysisTask(job(), "token", h.execute)).toEqual({ failed: true, reason: failure.code });
+    expect(h.finish.mock.calls[0]?.[1]).toEqual({ kind: "error", error: failure });
+  });
+
+  it("TA02 a passed deadline ends a tracked mask analysis expired, as every analysis does", async () => {
+    h.start.mockResolvedValue(trackedFixture());
+    h.execute.mockRejectedValue(new DeadlinePassed());
+    expect(await runMiniToolAnalysisTask(job(), "token", h.execute)).toEqual({ failed: true, reason: "expired" });
+    expect(h.finish.mock.calls[0]?.[1]).toEqual({ kind: "error", error: { code: "expired", message: "expired" } });
+  });
+
+  it("TA03 a tracking step still running after the reporting window ends the analysis expired instead of waiting", async () => {
+    h.start.mockResolvedValue(trackedFixture());
+    vi.mocked(Date.now).mockReturnValue(planReportingEnd(DEADLINE) + 1);
+    h.execute.mockRejectedValue(new StillRunning(planReportingEnd(DEADLINE) + 5000));
+    expect(await runMiniToolAnalysisTask(job(), "token", h.execute)).toEqual({ failed: true, reason: "expired" });
+    expect(h.delay).not.toHaveBeenCalled();
+    expect(h.finish.mock.calls[0]?.[1]).toEqual({ kind: "error", error: { code: "expired", message: "expired" } });
+  });
+
+  it("TA04 a key row deleted after admission (keysById throws at pickup) ends it account_key_missing with the key's sentence", async () => {
+    h.start.mockResolvedValue(trackedFixture()); h.owner.mockResolvedValue(OWNER);
+    h.execute.mockRejectedValue(new AccountKeyFailure("", "account_key_missing", { upstream: "wavespeed" }));
+    expect(await runMiniToolAnalysisTask(job(), "token", h.execute)).toEqual({ failed: true, reason: "account_key_missing" });
+    expect(h.owner).toHaveBeenCalledExactlyOnceWith(KEY_ROW);
+    const stored = (h.finish.mock.calls[0]?.[1] as { error: { code: string; message: string } }).error;
+    expect(stored.code).toBe("account_key_missing");
+    expect(readTaskFailure(stored.message)).toMatchObject({ reason: "account_key_missing", upstream: "wavespeed", keyOwner: OWNER });
+  });
+
+  it("TA05 a key the upstream turned down for good ends it account_key_failed naming why", async () => {
+    h.start.mockResolvedValue(trackedFixture()); h.owner.mockResolvedValue(OWNER);
+    h.execute.mockRejectedValue(new AccountKeyFailure("sam3-video-rle", "account_key_failed", { upstream: "wavespeed", reason: "no_balance" }));
+    expect(await runMiniToolAnalysisTask(job(), "token", h.execute)).toEqual({ failed: true, reason: "account_key_failed" });
+    const stored = (h.finish.mock.calls[0]?.[1] as { error: { code: string; message: string } }).error;
+    expect(readTaskFailure(stored.message)).toMatchObject({ reason: "account_key_failed", upstream: "wavespeed", keyReason: "no_balance", keyOwner: OWNER });
+  });
+});
+
+// Execution design §11.4 run end: every model step still unresolved is abandoned before the final state is written.
+describe("an analysis run's end", () => {
+  it("TE01 abandons its unresolved model steps before writing a failure, as its deadline when it ran out of time", async () => {
+    const order: string[] = [];
+    h.abandon.mockImplementation(() => { order.push("abandon"); return Promise.resolve(); });
+    h.finish.mockImplementation(() => { order.push("finish"); return Promise.resolve(); });
+    vi.mocked(Date.now).mockReturnValue(DEADLINE); h.execute.mockRejectedValue(new DeadlinePassed());
+    await runMiniToolAnalysisTask(job(2), "token", h.execute);
+    expect(order).toEqual(["abandon", "finish"]);
+    expect(h.abandon).toHaveBeenCalledExactlyOnceWith(TASK, "deadline");
+  });
+
+  it("TE02 abandons them before writing a result", async () => {
+    await runMiniToolAnalysisTask(job(), "token", h.execute);
+    expect(h.abandon).toHaveBeenCalledExactlyOnceWith(TASK, "failed");
+  });
+
+  it("TE03 abandons nothing while a step still runs", async () => {
+    h.execute.mockRejectedValue(new StillRunning(DEADLINE - 1)); h.delay.mockResolvedValue(undefined);
+    await expect(runMiniToolAnalysisTask(job(), "token", h.execute)).rejects.toBeInstanceOf(DelayedError);
+    expect(h.abandon).not.toHaveBeenCalled();
+  });
+
+  it("TE05 a failing pickup that lost its job lock abandons nothing and is discarded", async () => {
+    h.extend.mockResolvedValue(0);
+    vi.mocked(Date.now).mockReturnValue(DEADLINE); h.execute.mockRejectedValue(new DeadlinePassed());
+    expect(await runMiniToolAnalysisTask(job(2), "old-token", h.execute)).toEqual({ discarded: true });
+    expect(h.abandon).not.toHaveBeenCalled(); expect(h.finish).not.toHaveBeenCalled();
+  });
+
+  it("TE04 abandons nothing when it replays an analysis already ended", async () => {
+    const original = structuredClone(execution); original.record = miniToolAnalysisRecordSchema.parse({ ...record, status: "failed", error: { code: "expired" } });
+    h.start.mockResolvedValue(original);
+    await runMiniToolAnalysisTask(job(), "token", h.execute);
+    expect(h.abandon).not.toHaveBeenCalled();
   });
 });

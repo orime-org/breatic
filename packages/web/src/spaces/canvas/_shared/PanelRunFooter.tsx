@@ -21,6 +21,8 @@ export interface PanelRunFooterProps {
   creditText: string;
   /** On the payer's key, the full sentence its short name stands for (inner#1953). */
   creditDetail?: string;
+  /** On the payer's key, the credits the run takes as well, drawn after a plus behind the credits star. */
+  creditAlso?: string;
   /** Run's accessible name. */
   runLabel: string;
   /** Whether Run takes no press. */
@@ -53,6 +55,7 @@ export interface PanelRunFooterProps {
  * @param props - What the row shows and what Run does.
  * @param props.creditText - What the run costs.
  * @param props.creditDetail - On the payer's key, the full sentence its short name stands for.
+ * @param props.creditAlso - On the payer's key, the credits the run takes as well.
  * @param props.runLabel - Run's accessible name.
  * @param props.disabled - Whether Run takes no press.
  * @param props.blockedReason - Why a press cannot run now, shown as a warning instead of running.
@@ -69,6 +72,7 @@ export interface PanelRunFooterProps {
 export function PanelRunFooter({
   creditText,
   creditDetail,
+  creditAlso,
   runLabel,
   disabled,
   blockedReason,
@@ -84,7 +88,7 @@ export function PanelRunFooter({
   const cost = (
     <div className='flex items-center gap-3'>
       {beforeCost}
-      <CreditLine text={creditText} detail={creditDetail} testId={creditTestId} />
+      <CreditLine text={creditText} detail={creditDetail} also={creditAlso} testId={creditTestId} />
       {children}
     </div>
   );

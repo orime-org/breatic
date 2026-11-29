@@ -108,6 +108,9 @@ COPY packages/shared/src/upload/frame-grid.ts /shared/src/upload/frame-grid.ts
 COPY packages/shared/src/upload/mini-tool-plan-types.ts /shared/src/upload/mini-tool-plan-types.ts
 COPY packages/shared/src/media/long-media-job-types.ts /shared/src/media/long-media-job-types.ts
 COPY packages/shared/src/upload/video-presentation-types.ts /shared/src/upload/video-presentation-types.ts
+# The erase and expand recipes read the model grid and decode the RLE tracks with these (container/model-recipes.ts).
+COPY packages/shared/src/mini-tools/model-grid.ts /shared/src/mini-tools/model-grid.ts
+COPY packages/shared/src/mini-tools/coco-rle.ts /shared/src/mini-tools/coco-rle.ts
 COPY scripts/release.mjs ./scripts/release.mjs
 ARG RELEASE_VERSION=0.0.0-dev
 ARG VCS_REF=unknown

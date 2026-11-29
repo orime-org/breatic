@@ -224,7 +224,14 @@
       "clipsTooLarge": "これらのクリップは合計サイズが大きすぎるため、つなげられません。",
       "joinClipCount": "結合できるクリップは 2〜{max} 本です。",
       "runTooLong": "この動画は1回の実行で処理するには長すぎます（エンコードジョブが {max} 個を超えます）。出力を減らすか短くしてください。",
-      "tooManyOutputs": "1回の実行で作成できる結果は最大 {max} 個です。"
+      "tooManyOutputs": "1回の実行で作成できる結果は最大 {max} 個です。",
+      "eraseRange": "消去する範囲は {min}～{max} 秒にしてください。",
+      "anchorOutsideRange": "選択したフレームが消去範囲の外にあります。範囲内のフレームで選択してください。",
+      "trackingRunning": "トラッキングはまだ実行中です。完了してから再度お試しください。",
+      "trackingStale": "トラッキング結果が現在の選択と一致しなくなりました。選択範囲をもう一度トラッキングしてください。",
+      "transparentSource": "このツールは透明部分のある動画には使えません。",
+      "expandTooLong": "拡張できるのは {max} 秒以内の動画です。",
+      "expandTooLarge": "拡張後の動画の長辺は最大 {max} px です。拡張範囲を小さくしてください。"
     },
     "idempotency": {
       "missing": "ページが更新されました。再読み込みしてからもう一度お試しください。",
@@ -265,13 +272,17 @@
         "item_characters_max": "{model} の{field}は1件あたり最大 {max, number} 文字です。",
         "lines_max": "{model} の{field}は最大 {max, number} 行です。",
         "chinese_characters_max": "{model} の{field}は漢字最大 {max, number} 文字です。",
+        "seconds_max": "{model} の{field}は1回あたり最大 {max, number} 秒です。",
+        "seconds_min": "{model} の{field}は1回あたり {min, number} 秒以上必要です。",
         "unsupported": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。"
       },
       "input_field": {
         "prompt": "テキスト",
         "negative_prompt": "ネガティブプロンプト",
         "lyrics": "歌詞",
-        "multi_prompt": "ショットのプロンプト"
+        "multi_prompt": "ショットのプロンプト",
+        "video": "動画",
+        "audio": "音声"
       }
     },
     "document": {
@@ -965,7 +976,9 @@
       "usesOwnKey": "あなたのキーを使用、クレジット消費なし",
       "usesStudioKey": "Studio のキーを使用、クレジット消費なし",
       "usesOwnKeyDescribing": "あなたのキーを使用、要素の説明はクレジットを消費",
-      "usesStudioKeyDescribing": "Studio のキーを使用、要素の説明はクレジットを消費"
+      "usesStudioKeyDescribing": "Studio のキーを使用、要素の説明はクレジットを消費",
+      "usesOwnKeyProcessing": "あなたのキーを使用、動画の処理はクレジットを消費",
+      "usesStudioKeyProcessing": "Studio のキーを使用、動画の処理はクレジットを消費"
     },
     "nodeMenu": {
       "generate": "生成",
@@ -1115,7 +1128,12 @@
         "model_not_configured": "このデプロイでは {model} がまだ設定されていません。{envVars} の設定が必要です。",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} があなたのキーを無効として拒否しました。BYOK 設定でキーを変更してください。} no_balance {あなたの {upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はあなたのキーでこのモデルを提供していません。BYOK 設定で別のアップストリームを選んでください。} rate_limited {{upstream} があなたのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {あなたの {upstream} のキーでエラーが発生しました。BYOK 設定で確認してください。}}} admin {{keyReason, select, invalid {{upstream} が Studio Admin のキーを無効として拒否しました。Studio Admin にキーの変更を依頼してください。} no_balance {Studio Admin の {upstream} のキーの残高が不足しています。Studio Admin に {upstream} でのチャージを依頼してください。} model_not_found {{upstream} は Studio Admin のキーでこのモデルを提供していません。Studio Admin に別のアップストリームの選択を依頼してください。} rate_limited {{upstream} が Studio Admin のキーのリクエストを制限しています。しばらくしてから再試行してください。} other {Studio Admin の {upstream} のキーでエラーが発生しました。Studio Admin に確認を依頼してください。}}} other {{keyReason, select, invalid {{upstream} がキーを無効として拒否しました。BYOK 設定でキーを変更してください。} no_balance {{upstream} のキーの残高が不足しています。{upstream} でチャージしてください。} model_not_found {{upstream} はこのキーでこのモデルを提供していません。BYOK 設定で別のアップストリームを選んでください。} rate_limited {{upstream} がこのキーのリクエストを制限しています。しばらくしてから再試行してください。} other {{upstream} のキーでエラーが発生しました。BYOK 設定で確認してください。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {この実行で使ったあなたのキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使ったあなたの {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} admin {{upstream, select, none {この実行で使った Studio Admin のキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った Studio Admin の {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}} other {{upstream, select, none {この実行で使ったキーは置き換えまたは削除されました。もう一度実行してください。} other {この実行で使った {upstream} のキーは置き換えまたは削除されました。もう一度実行してください。}}}}",
-        "upstream_unavailable": "{upstream} に接続できません。しばらくしてから再試行してください。"
+        "upstream_unavailable": "{upstream} に接続できません。しばらくしてから再試行してください。",
+        "erase_rejected": "モデルがこの範囲または選択範囲を受け付けませんでした。範囲か選択範囲を変えて、もう一度実行してください。",
+        "erase_mismatch": "モデルが返したフレーム数が範囲と合いません。別の範囲を選んで、もう一度実行してください。",
+        "expand_rejected": "モデルがこの拡張を受け付けませんでした。拡張範囲か説明を変えて、もう一度実行してください。",
+        "tracking_empty": "選択した対象が動画内で見つかりませんでした。選択範囲か説明を変えて、もう一度追跡してください。",
+        "tracking_rejected": "モデルがこの選択範囲を受け付けませんでした。選択範囲か説明を変えて、もう一度追跡してください。"
       },
       "kind": {
         "upload": "アップロード",
@@ -1263,6 +1281,15 @@
         },
         "hdr": {
           "label": "HDR"
+        },
+        "expand": {
+          "label": "拡張"
+        },
+        "erase": {
+          "label": "消去"
+        },
+        "remove-bg": {
+          "label": "背景を削除"
         },
         "extract-frames": {
           "label": "フレーム抽出"
@@ -1490,21 +1517,42 @@
         "currentFrameUnavailable": "現在のフレームを取得できません",
         "cutPoint": "カット位置",
         "detectScenes": "シーン検出",
+        "drawBox": "ドラッグして領域を指定",
+        "expandPrompt": "補う内容を入力。空欄なら動画に合わせて自然に広げます",
         "first": "最初",
         "last": "最後",
         "ledgerUnsupported": "この動画はまだこのツールで使えません",
         "mediaError": "動画を読み込めません",
+        "rangeEnd": "終了",
+        "rangeStart": "開始",
         "rebuildDraft": "設定をリセット",
         "removeCut": "削除",
         "retryPreview": "プレビューを再試行",
         "sourceUnavailable": "元の動画を利用できません",
+        "trackObject": "選択領域を追跡",
+        "trackingPrompt": "追跡する対象を説明します。空欄なら選択範囲だけで追跡します",
+        "transparentOutput": "透過した元の動画をダウンロードや後続ツールで利用できます。",
         "unsupportedDraft": "保存した設定を更新してください。",
         "invalidNumber": "有効な数値を入力してください。",
         "sourceChanged": "元の素材が変更されました。",
         "useCurrentSource": "現在の素材を使用",
+        "rectangle": "矩形",
+        "point": "ポイント",
+        "trackingEstimate": "見積 {credits}",
+        "trackingActual": "使用 {credits}",
+        "eraseRange": "消去する範囲は {min}～{max} 秒にしてください。",
+        "anchorOutsideRange": "範囲内のフレームで選択してください。",
+        "expandTooLong": "拡張できるのは {max} 秒以内の動画です。",
+        "expandTooLarge": "拡張後の動画の長辺は最大 {max} px です。",
         "tooManyOutputs": "1回の実行で作成できる結果は最大 {max} 個です。",
+        "transparentSource": "このツールは透明部分のある動画には使えません。",
+        "trackingStale": "選択内容が変わりました。再度追跡してください。",
+        "trackingReady": "選択領域を追跡してください",
+        "trackingReview": "追跡結果を確認",
         "noCuts": "カット位置を追加するかシーンを検出してください。",
         "detectAgain": "再検出",
+        "preserveAudio": "音声を保持",
+        "resultsReady": "結果の準備完了",
         "cutSummary": "{cuts} カット位置 · {segments} 区間",
         "segmentPreview": "プレビュー · {start} – {end}",
         "stopPreview": "プレビューを停止",
@@ -1514,6 +1562,10 @@
         "applyToVideo": "現在の動画に適用",
         "settingsOutOfRange": "一部の設定が更新後の動画の範囲外です。先に調整してください。",
         "outputCapExceeded": "最大 {cap} 件、現在 {count} 件",
+        "tracked": "追跡済み",
+        "clearSelection": "選択をクリア",
+        "timeRange": "適用範囲",
+        "playhead": "再生位置",
         "outputCount": "{count} 出力",
         "viewerMode": "Viewer モード",
         "connectionUnavailable": "接続できません",

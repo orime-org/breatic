@@ -90,6 +90,12 @@ html[data-theme='light'] {
      tree-shake it. Lighter than border so dots read on the mid-gray canvas. */
   --color-canvas-grid: #c4c4c4;
 
+  /* Transparency checkerboard tiles (`checkerboard.ts`) · kept in :root for the
+     same reason as the dot grid: consumed only inline via var(). Close to the
+     canvas tone, so a transparent area reads as empty, not as a dark panel. */
+  --color-checker-a: var(--color-muted);
+  --color-checker-b: var(--color-background);
+
   /* Brand raw · logo SVG only (chrome / canvas / studio forbidden →
      fails the no-brand-usage check). The check reads this file like any
      other and exempts only the logo token by name, so a brand value used
@@ -597,6 +603,8 @@ html[data-theme='dark'] {
   --color-accent-strong: #3c3c3c; /* chosen, one step above hover */
   --color-secondary: #242424; /* secondary-button fill */
   --color-canvas-grid: #404040;
+  --color-checker-a: #282828;
+  --color-checker-b: #343434;
 
   /* Foreground · derived. */
   --color-foreground: var(--neutral-900);

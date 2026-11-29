@@ -149,7 +149,7 @@ export function useRunCheck(
   if (onKey !== undefined) {
     // The media is on the payer's key; describing its inputs is charged while the language model runs on ours.
     const describedOnCredits = describes && plan.data?.llm.usesAccountKey !== true;
-    ({ text: creditText, detail: creditDetail, also: creditAlso } = ownKeyCredit(plan.data?.payer ?? 'self', t, describedOnCredits));
+    ({ text: creditText, detail: creditDetail, also: creditAlso } = ownKeyCredit(plan.data?.payer ?? 'self', t, describedOnCredits ? 'describing' : undefined));
   } else if (project === undefined || !plan.isPending) {
     // Nothing prints until the plan says whose key runs it, so a figure never flashes before "no credits". A plan
     // that failed to load prices on the platform key; the server still runs the call on the keys it resolves.

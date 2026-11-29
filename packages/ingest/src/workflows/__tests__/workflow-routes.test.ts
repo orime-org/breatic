@@ -290,6 +290,47 @@ describe("creating an ft_ instance for a link", () => {
     expect(wf.fetch.created).toEqual([]);
   });
 
+  // inner#2048 (ingest completion design 4.15): a pull for a planned tool's model step names the step it lands on; the
+  // route checks it with the shared schema, as it checks the waiter, and hands it to the instance unchanged.
+  describe("a pull for a model step (stepOutput)", () => {
+    const STEP_OUTPUT = { kind: "derived", taskId: "0198f0c2-aaaa-7c3d-8e4f-5a6b7c8d9e01", stepId: "0198f0c2-bbbb-7c3d-8e4f-5a6b7c8d9e02" };
+    const QUEUE_WAITER = { queue: "tasks", jobId: STEP_OUTPUT.taskId };
+
+    it.each(["derived", "staged"])("passes a %s stepOutput into the instance params unchanged, beside the waiter", async (kind) => {
+      const wf = workflowEnv();
+
+      const { response } = await createFetch(wf.env, {
+        url: "https://a.example/x.mp4", deadlineAt: Date.now() + 7_200_000, waiter: QUEUE_WAITER, stepOutput: { ...STEP_OUTPUT, kind },
+      });
+
+      expect(response.status).toBe(202);
+      expect(wf.fetch.created[0]?.params).toMatchObject({ waiter: QUEUE_WAITER, stepOutput: { ...STEP_OUTPUT, kind } });
+    });
+
+    it("hands no stepOutput to an instance whose request names none", async () => {
+      const wf = workflowEnv();
+
+      await createFetch(wf.env, { url: "https://a.example/x.png", deadlineAt: Date.now() + 7_200_000 });
+
+      expect(wf.fetch.created[0]?.params).not.toHaveProperty("stepOutput");
+    });
+
+    it.each([
+      ["another kind", { ...STEP_OUTPUT, kind: "registered" }],
+      ["a task id that is not a uuid", { ...STEP_OUTPUT, taskId: "task-1" }],
+      ["a step id that is not a uuid", { ...STEP_OUTPUT, stepId: "generate:0" }],
+      ["no kind", { taskId: STEP_OUTPUT.taskId, stepId: STEP_OUTPUT.stepId }],
+      ["a string", "derived"],
+    ])("refuses a stepOutput with %s with 400 and creates nothing", async (_label, stepOutput) => {
+      const wf = workflowEnv();
+
+      const { response } = await createFetch(wf.env, { url: "https://a.example/x.mp4", deadlineAt: Date.now() + 7_200_000, waiter: QUEUE_WAITER, stepOutput });
+
+      expect(response.status).toBe(400);
+      expect(wf.fetch.created).toEqual([]);
+    });
+  });
+
   it("refuses a body that names no task budget with 400, since the Worker reads no configuration", async () => {
     const wf = workflowEnv();
 
