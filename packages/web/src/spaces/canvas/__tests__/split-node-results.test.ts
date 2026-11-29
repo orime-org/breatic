@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _resetCanvasUndoCacheForTests, addNode, getCanvasUndoManager } from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { canvasApi } from '@web/data/api/canvas';
+import { NODE_STEP } from '@web/spaces/canvas/drop-layout';
 import { EMPTY_NODE_SIZE } from '@web/spaces/canvas/group-geometry';
 import { collectAddresses } from '@web/spaces/canvas/paste-addresses';
 import { splitNodeResults } from '@web/spaces/canvas/split-node-results';
@@ -167,6 +168,33 @@ describe('splitNodeResults — where the results land', () => {
     expect(c2.y).toBeGreaterThan(c0.y);
     expect(c3.y).toBe(c2.y);
     expect(c3.x).toBeGreaterThanOrEqual(c0.x + EMPTY_NODE_SIZE.width);
+  });
+});
+
+describe('splitNodeResults — no empty row or column before the first result', () => {
+  it('closes up a first row whose cells both failed', () => {
+    const doc = original([FAILED, FAILED, done('https://assets.example.test/r2.png'), done('https://assets.example.test/r3.png')]);
+
+    splitNodeResults(PID, SID, 'orig', 'u2');
+
+    const split = splitByContent(doc);
+    const c2 = split.get('https://assets.example.test/r2.png')!.abs;
+    const c3 = split.get('https://assets.example.test/r3.png')!.abs;
+    expect(c2).toEqual({ x: ORIGIN.x + NODE_STEP.x, y: ORIGIN.y });
+    expect(c3).toEqual({ x: ORIGIN.x + 2 * NODE_STEP.x, y: ORIGIN.y });
+  });
+
+  it('closes up a first column whose cells both failed', () => {
+    const doc = original([FAILED, done('https://assets.example.test/r1.png'), FAILED, done('https://assets.example.test/r3.png')]);
+
+    splitNodeResults(PID, SID, 'orig', 'u2');
+
+    const split = splitByContent(doc);
+    const c1 = split.get('https://assets.example.test/r1.png')!.abs;
+    const c3 = split.get('https://assets.example.test/r3.png')!.abs;
+    expect(c1).toEqual({ x: ORIGIN.x + NODE_STEP.x, y: ORIGIN.y });
+    expect(c3.x).toBe(c1.x);
+    expect(c3.y).toBeGreaterThan(c1.y);
   });
 });
 

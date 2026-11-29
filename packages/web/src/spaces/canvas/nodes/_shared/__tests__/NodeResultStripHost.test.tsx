@@ -61,7 +61,7 @@ function mount(data: Record<string, unknown>): ReturnType<typeof vi.fn> {
     <TooltipProvider>
       <CanvasContext.Provider value={{ projectId: 'p1', spaceId: 's1', readOnly: false, myRole: 'editor', caretProvider: null }}>
         <CanvasActionsContext.Provider value={{ ...ACTIONS, showSplitGroup } as CanvasActions}>
-          <NodeResultStripHost nodeId='orig' data={data as never} />
+          <NodeResultStripHost nodeId='orig' medium='image' data={data as never} />
         </CanvasActionsContext.Provider>
       </CanvasContext.Provider>
     </TooltipProvider>,

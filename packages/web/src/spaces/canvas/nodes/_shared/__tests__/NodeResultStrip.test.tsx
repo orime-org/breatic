@@ -23,6 +23,18 @@ vi.mock('@web/i18n/use-translation', () => ({
     params === undefined ? key : `${key} ${JSON.stringify(params)}`,
 }));
 
+// The words a key failure is said with on this page, as the Project page's provider hands them out.
+const { KEY_WORDS, failureSentence } = vi.hoisted(() => ({
+  KEY_WORDS: { payer: 'account', payerUserId: 'u1', viewerUserId: 'u1', upstreamNames: {} },
+  failureSentence: vi.fn(),
+}));
+vi.mock('@web/features/byok/key-failure-words', () => ({ useKeyFailureWords: () => KEY_WORDS }));
+vi.mock('@web/spaces/canvas/failure-sentence', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@web/spaces/canvas/failure-sentence')>();
+  failureSentence.mockImplementation(actual.failureSentence);
+  return { ...actual, failureSentence };
+});
+
 // Marks every picture drawn through the preview image, with the address it was handed.
 vi.mock('@web/components/PreviewImg', () => ({
   PreviewImg: ({ src }: { src: string }) => <img data-testid='preview-img' data-src={src} alt='' />,
@@ -64,7 +76,7 @@ function mount(
   const onSplit = vi.fn();
   render(
     <TooltipProvider>
-      <NodeResultStrip nodeId='n1' results={FOUR} selectedResult={0} onPick={onPick} onSplit={onSplit} {...props} />
+      <NodeResultStrip nodeId='n1' medium='video' results={FOUR} selectedResult={0} onPick={onPick} onSplit={onSplit} {...props} />
     </TooltipProvider>,
   );
   return { onPick, onSplit };
@@ -157,7 +169,22 @@ describe('NodeResultStrip — the cells', () => {
     expect(onPick).not.toHaveBeenCalled();
 
     await userEvent.hover(failed);
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(REASON);
+    const tip = await screen.findByRole('tooltip');
+    expect(tip).toHaveTextContent(REASON);
+    // Said the way the task list says it: with the node's medium and the page's key words.
+    expect(failureSentence).toHaveBeenCalledWith(REASON, expect.any(Function), 'video', KEY_WORDS);
+  });
+
+  it('draws its tips through the body, so the next node does not cover them', async () => {
+    mount();
+    await userEvent.hover(screen.getByTestId('node-result-1'));
+    const failedTip = await screen.findByRole('tooltip');
+    expect(screen.getByTestId('node-result-strip').contains(failedTip)).toBe(false);
+    await userEvent.unhover(screen.getByTestId('node-result-1'));
+
+    await userEvent.hover(screen.getByTestId('node-result-split'));
+    const splitTip = await screen.findByRole('tooltip');
+    expect(screen.getByTestId('node-result-strip').contains(splitTip)).toBe(false);
   });
 });
 
@@ -211,7 +238,7 @@ describe('NodeResultStrip — at canvas zoom', () => {
     render(
       <TooltipProvider>
         <NodeScaleContext.Provider value={2}>
-          <NodeResultStrip nodeId='n1' results={FOUR} selectedResult={0} onPick={vi.fn()} onSplit={vi.fn()} />
+          <NodeResultStrip nodeId='n1' medium='image' results={FOUR} selectedResult={0} onPick={vi.fn()} onSplit={vi.fn()} />
         </NodeScaleContext.Provider>
       </TooltipProvider>,
     );
