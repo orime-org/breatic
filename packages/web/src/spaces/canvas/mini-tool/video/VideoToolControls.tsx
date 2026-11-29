@@ -28,7 +28,11 @@ import { settledNote } from '@web/spaces/canvas/tasks/settled-note';
 export interface VideoToolControlsProps<K extends VideoToolId = VideoToolId> {
   toolId: K;
   draft: VideoToolDraftById[K];
-  onChange: (draft: VideoToolDraftById[K]) => void;
+  /**
+   * Writes an edited draft; a prompt keystroke also passes its field's current focus, so the keystrokes of one focus
+   * can join one undo step.
+   */
+  onChange: (draft: VideoToolDraftById[K], typingFocus?: symbol) => void;
   analyses: readonly MiniToolAnalysisRecord[];
   previewSource?: VideoPresentationSource | null;
   /** The selected version's grid while the source is usable, otherwise null (frames-split §7.12). */
@@ -139,26 +143,24 @@ interface PromptProps {
   value: string;
   placeholder: string;
   disabled: boolean;
-  /** Writes the typed text to the draft. */
-  onCommit: (text: string) => void;
+  /** Writes the field's whole text to the draft, with the field's current focus. */
+  onCommit: (text: string, focus: symbol) => void;
 }
 
 /**
- * A prompt field whose typing is one edit: the typed text stays in the field and is written to the draft once, when the
- * field is left and only when it changed, as `VideoNumericInput` settles a typed number (`onSettle`), so the canvas undo
- * takes the whole prompt back in one step; a draft changed elsewhere shows in the field.
+ * A prompt field that shows the stored text and writes the whole text to the draft on every keystroke, so the draft
+ * revision is always the current one and a selection or Escape right after typing acts on it. Each keystroke carries the
+ * field's current focus, a new one each time the field is entered, so the canvas undo can take back the keystrokes of
+ * one focus as one step; a draft changed elsewhere shows in the field.
  * @param props - The stored text and the callback that writes it.
  * @returns The field.
  * @throws {never} Never.
  */
 function VideoPromptInput(props: PromptProps): React.JSX.Element {
-  const { value, onCommit } = props;
-  const [text, setText] = React.useState(value);
-  React.useEffect(() => {
-    setText(value);
-  }, [value]);
-  return <Textarea autoComplete='off' value={text} disabled={props.disabled} placeholder={props.placeholder} onChange={(event) => setText(event.currentTarget.value)}
-    onBlur={() => { if (text !== value) onCommit(text); }} />;
+  const { onCommit } = props;
+  const focus = React.useRef(Symbol('prompt-focus'));
+  return <Textarea autoComplete='off' value={props.value} disabled={props.disabled} placeholder={props.placeholder}
+    onFocus={() => { focus.current = Symbol('prompt-focus'); }} onChange={(event) => onCommit(event.currentTarget.value, focus.current)} />;
 }
 
 /**
@@ -181,7 +183,7 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
     case 'video.expand': {
       const draft = props.draft as VideoToolDraftById['video.expand'];
       // Demo outpaint-controls.tsx: the image Expand panel's structure, its ratio heading over the grid.
-      return <><div><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.param.aspect.label')}</p><div className='grid grid-cols-4 gap-1.5' data-testid='video-expand-ratios'>{EXPAND_RATIOS.map((ratio) => <Button key={ratio} variant={null} size={null} disabled={props.disabled} aria-current={draft.params.ratio === ratio} className={PARAM_OPTION_CLASS} onClick={() => props.onChange({ ...draft, params: { ...draft.params, ratio, frame: frameForRatio(ratio, props.expandSize ?? draft.source.mediaInfo, draft.params.frame) } })}>{ratio === 'free' ? 'Free' : ratio}</Button>)}</div></div><VideoPromptInput value={draft.params.prompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.expandPrompt')} onCommit={(prompt) => props.onChange({ ...draft, params: { ...draft.params, prompt } })} /></>;
+      return <><div><p className='mb-1.5 text-xs font-medium text-muted-foreground'>{t('canvas.miniTool.param.aspect.label')}</p><div className='grid grid-cols-4 gap-1.5' data-testid='video-expand-ratios'>{EXPAND_RATIOS.map((ratio) => <Button key={ratio} variant={null} size={null} disabled={props.disabled} aria-current={draft.params.ratio === ratio} className={PARAM_OPTION_CLASS} onClick={() => props.onChange({ ...draft, params: { ...draft.params, ratio, frame: frameForRatio(ratio, props.expandSize ?? draft.source.mediaInfo, draft.params.frame) } })}>{ratio === 'free' ? 'Free' : ratio}</Button>)}</div></div><VideoPromptInput value={draft.params.prompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.expandPrompt')} onCommit={(prompt, focus) => props.onChange({ ...draft, params: { ...draft.params, prompt } }, focus)} /></>;
     }
     case 'video.erase': {
       const draft = props.draft as VideoToolDraftById['video.erase'];
@@ -239,7 +241,7 @@ export function VideoToolControls(props: VideoToolControlsProps): React.JSX.Elem
           </div>
         </div>
         {failure === null || tracking === null ? null : <div data-testid='video-tracking-failure' className='flex items-center justify-between gap-3 rounded-chrome border border-status-error-border bg-status-error-bg p-2 text-xs text-status-error-foreground'><span>{failureText}</span>{trackedMaskRetryable(failure.code) ? <Button variant='outline' size='compact' loading={props.analysing} disabled={analysisOff} onClick={() => props.onRetryTracking?.(tracking)}>{t('canvas.task.action.retry')}</Button> : null}</div>}
-        <VideoPromptInput value={draft.params.trackingPrompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.trackingPrompt')} onCommit={(trackingPrompt) => props.onChange({ ...draft, params: { ...draft.params, trackingPrompt } })} />
+        <VideoPromptInput value={draft.params.trackingPrompt} disabled={props.disabled} placeholder={t('canvas.miniTool.videoUI.trackingPrompt')} onCommit={(trackingPrompt, focus) => props.onChange({ ...draft, params: { ...draft.params, trackingPrompt } }, focus)} />
       </>;
     }
     case 'video.remove-bg': {

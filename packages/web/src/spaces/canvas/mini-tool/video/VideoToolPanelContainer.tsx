@@ -13,7 +13,7 @@ import { anchorInTrackingRange, canonicalMiniToolValue, eraseRangeCheck, fingerp
 import { Button } from '@web/components/ui/button';
 import { miniToolAnalysesApi, miniToolAnalysisQuery, latestMiniToolAnalysis } from '@web/data/api/mini-tool-analyses';
 import { docName, getDoc } from '@web/data/yjs/manager';
-import { nodeDataMap, readEdges, type CanvasNodeView } from '@web/data/yjs/canvas-space';
+import { nodeDataMap, readEdges, runCanvasUndoBatch, type CanvasNodeView, type CanvasUndoStep } from '@web/data/yjs/canvas-space';
 import { commitVideoSceneAnalysis, commitVideoToolAnalysisRef, commitVideoToolDraft, clearVideoToolDraft, readVideoToolDraft, rebindVideoToolDraft } from '@web/data/yjs/video-tool-drafts';
 import { useVideoToolDraft } from '@web/data/yjs/use-video-tool-draft';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -345,6 +345,8 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
   // Why the panel cannot write, said in red under its controls (demo main.tsx guard-message).
   const guard = viewer ? t('canvas.miniTool.videoUI.viewerMode') : offline ? t('canvas.miniTool.videoUI.connectionUnavailable') : locked !== null ? t(locked.toastKey) : null;
   const initialized = React.useRef(false);
+  // The prompt focus whose keystrokes are being written and the undo step they landed in.
+  const typing = React.useRef<{ focus: symbol; step: CanvasUndoStep | undefined } | null>(null);
   React.useEffect(() => {
     if (initialized.current) return;
     // The draft a tool opens with is not the user's edit, so it is no undo step.
@@ -354,18 +356,26 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
    * Rechecks the current gate and publishes one complete atomic edit.
    * @throws {Error} When the changed snapshot fails its tool schema.
    * @param next - The complete next snapshot or sequence.
-   * @param undoable - Whether the edit is the user's own, an undo step; false for one the panel makes by itself.
+   * @param undo - True for the user's own edit, an undo step; false for one the panel makes by itself; a prompt field's
+   *   focus for a keystroke, which joins the step the previous keystroke of that focus landed in while it is still on top,
+   *   as a held arrow-key nudge does (`use-keyboard-nudge.ts`).
    * @returns Whether the current authoritative revision accepted the edit.
    */
-  const change = React.useCallback((next: VideoToolDraft, undoable = true): boolean => {
+  const change = React.useCallback((next: VideoToolDraft, undo: boolean | symbol = true): boolean => {
     if (readOnly) return false;
     const gate = evaluateNodeGate({ locked: nodeDataMap(doc, nodeId)?.get('locked') === true });
     if (gate !== null) { toast.warning(t(gate.toastKey)); return false; }
     const latest = readVideoToolDraft(doc, nodeId, toolId);
     if (latest.state === 'supported') { if (next.draftId !== latest.draft.draftId || next.revision !== latest.draft.revision) return false; }
     else if (latest.state !== 'absent' || initial?.presentationRef === undefined || next.draftId !== initial.draftId || next.revision !== initial.revision) return false;
-    return commitVideoToolDraft(doc, nodeId, toolId, { ...next, revision: newId() }, undoable);
-  }, [readOnly, t, doc, nodeId, toolId, initial]);
+    const draft = { ...next, revision: newId() };
+    if (typeof undo !== 'symbol') return commitVideoToolDraft(doc, nodeId, toolId, draft, undo);
+    const held = typing.current;
+    let written = false;
+    const batch = runCanvasUndoBatch(projectId, spaceId, { kind: 'add', joinStep: held?.focus === undo ? held.step : undefined, onStep: (step) => { typing.current = { focus: undo, step }; } },
+      () => { written = commitVideoToolDraft(doc, nodeId, toolId, draft); });
+    return batch.ok && written;
+  }, [readOnly, t, doc, nodeId, toolId, initial, projectId, spaceId]);
   const intent = `video-analysis:${projectId}:${spaceId}:${nodeId}:${toolId}`;
   const analysisPressRunning = Boolean(useRunning(intent));
   const analysing = analysisPressRunning || analysisReadings.pending || matchingRecords.some((record) => record.status === 'pending' || record.status === 'running');
