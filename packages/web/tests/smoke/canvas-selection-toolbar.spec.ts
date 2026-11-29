@@ -15,10 +15,13 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { devices, expect, type Locator, type Page } from 'playwright/test';
-import { test } from '../helpers/slot';
+import { devices, expect, type BrowserContext, type Locator, type Page } from 'playwright/test';
+import { stateFile, test } from '../helpers/slot';
 
+import { dataOf } from '../helpers/api';
+import { credentialsFor } from '../helpers/credentials';
 import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
+import { cleanMembership, inviteMember } from '../helpers/project-members';
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
 import { createSpace, deleteSpace, openSpaceById, visibleSpace } from '../helpers/space';
 import { dropFile, uniquePicture } from '../helpers/upload';
@@ -295,4 +298,38 @@ test('inserting a picture and an empty node into a Document opens it and adds th
   const blocks = visibleSpace(page).locator('[data-testid="document-space"] .bn-block-content[data-content-type="image"]');
   await expect(blocks).toHaveCount(1, { timeout: 30_000 });
   await expect(blocks.locator('img')).toHaveAttribute('src', /^https?:\/\//, { timeout: 60_000 });
+});
+
+test('someone who can only view sees no toolbar over the same selection', async ({ browser, baseURL }) => {
+  const ids = [randomUUID(), randomUUID()];
+  await seed(ids[0]!, 'image', 0, 0);
+  await seed(ids[1]!, 'image', 500, 0);
+  await fitAround(ids);
+  // The same marquee shows the toolbar to the editor, so an empty viewer
+  // screen is about the role, not the selection.
+  await marquee(ids);
+  const spaceId = await canvasId();
+
+  let viewer: BrowserContext | undefined;
+  let viewerId: string | undefined;
+  try {
+    viewer = await browser.newContext({ baseURL, storageState: stateFile('B'), userAgent: USER_AGENT, viewport: { width: 1680, height: 950 } });
+    viewerId = (await dataOf<{ id: string }>(await viewer.request.get('/api/v1/auth/me'), 'read the viewer identity')).id;
+    const seen = await inviteMember(page, viewer, projectId, credentialsFor('B').email, 'viewer');
+    await seen.goto(page.url());
+    await openSpaceById(seen, spaceId);
+    const viewerNode = (id: string): Locator => visibleSpace(seen).locator(`.react-flow__node[data-id="${id}"]`);
+    await expect(viewerNode(ids[1]!)).toBeVisible({ timeout: 30_000 });
+    const boxes = await Promise.all(ids.map(async (id) => (await viewerNode(id).boundingBox())!));
+    await seen.mouse.move(Math.min(...boxes.map((b) => b.x)) - 30, Math.min(...boxes.map((b) => b.y)) - 30);
+    await seen.mouse.down();
+    await seen.mouse.move(Math.max(...boxes.map((b) => b.x + b.width)) + 30, Math.max(...boxes.map((b) => b.y + b.height)) + 30, { steps: 10 });
+    await seen.mouse.up();
+    await expect.poll(() => visibleSpace(seen).locator('.react-flow__node.selected').count()).toBe(2);
+    await seen.waitForTimeout(500);
+    await expect(seen.getByTestId('group-selection-toolbar')).toHaveCount(0);
+  } finally {
+    await viewer?.close();
+    if (viewerId !== undefined) await cleanMembership(page, projectId, viewerId);
+  }
 });
