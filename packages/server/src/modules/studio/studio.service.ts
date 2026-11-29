@@ -19,7 +19,7 @@
  * a second consumer actually needs it.
  */
 
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
+import { studioRepo } from "@breatic/domain";
 import * as studioInvitationsRepo from "@server/modules/studio/studioInvitations.repo.js";
 import { isUniqueViolation } from "@server/utils/pg-error.js";
 import { db, ConflictError, NotFoundError, lockLimitsForUser, env } from "@breatic/core";

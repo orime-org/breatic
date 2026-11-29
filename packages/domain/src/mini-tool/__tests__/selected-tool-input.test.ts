@@ -40,21 +40,7 @@ describe("selectedToolInput refusal copy (§5.5 界面状态)", () => {
     await expect(selectedToolInput(REF, binding, "video/k.mp4", config)).resolves.toEqual(selected);
   });
 
-  it.each([
-    ["a different toolInputId", { sourceFingerprint: HASH, ...REF, toolInputId: "d".repeat(64) }],
-    ["a different plan", { sourceFingerprint: HASH, ...REF, planSha256: "d".repeat(64) }],
-    ["no selected version", null],
-  ])("says presentationChanged for %s of the same source when the caller asks for it", async (_case, selected) => {
-    select(selected);
-    await expect(selectedToolInput(REF, binding, "video/k.mp4", config, "server.mini_tool.presentationChanged")).rejects.toThrow("server.mini_tool.presentationChanged");
-  });
-
-  it("says foreignSource for a version of another source even when the caller asks for presentationChanged", async () => {
-    select({ sourceFingerprint: "e".repeat(64), ...REF, toolInputId: "d".repeat(64) });
-    await expect(selectedToolInput(REF, binding, "video/k.mp4", config, "server.mini_tool.presentationChanged")).rejects.toThrow("server.mini_tool.foreignSource");
-  });
-
-  it("says foreignSource for every mismatch when the caller does not ask (extract frames, split, scene detection)", async () => {
+  it("says foreignSource for every mismatch of the selected version", async () => {
     select({ sourceFingerprint: HASH, ...REF, toolInputId: "d".repeat(64) });
     await expect(selectedToolInput(REF, binding, "video/k.mp4", config)).rejects.toThrow("server.mini_tool.foreignSource");
   });

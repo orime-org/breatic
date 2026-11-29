@@ -355,17 +355,28 @@ describe("fal costs", () => {
     expect(await provider.cost.lookup({ upstream: "fal", generationId: "gen-9" }, { lastAttempt: false })).toEqual({ state: "missing", reason: "the lookup names nothing to ask" });
   });
 
-  it("leaves a cost pending, with a warning, when the billing events cannot be read, and missing on the last lookup", async () => {
-    const { done, provider } = await finished({ status: 200, body: { billing_events: [{ request_id: "r7", cost_total: "a lot", quantity: 1 }], has_more: false } });
-    expect(done.costs).toEqual([{ state: "pending", lookup: { upstream: "fal", predictionId: "r7" } }]);
-    expect(done.warnings.map((w) => w.code)).toContain("billing_query_empty");
-    expect((await provider.cost.lookup({ upstream: "fal", predictionId: "r7" }, { lastAttempt: true })).state).toBe("missing");
+  it("makes a cost missing at once, with a warning, when the billing events cannot be read", async () => {
+    const { done } = await finished({ status: 200, body: { billing_events: [{ request_id: "r7", cost_total: "a lot", quantity: 1 }], has_more: false } });
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_unreadable" }]);
+    expect(done.warnings.map((w) => w.code)).toContain("billing_query_unreadable");
   });
 
-  it("leaves a cost pending, with a warning, when billing answers 503", async () => {
+  it("makes a cost missing at once, with a warning, when billing answers 503", async () => {
     const { done } = await finished({ status: 503, body: { detail: "busy" } });
-    expect(done.costs).toEqual([{ state: "pending", lookup: { upstream: "fal", predictionId: "r7" } }]);
-    expect(done.warnings.map((w) => w.code)).toContainEqual(expect.stringMatching(/^billing_query_/));
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_rejected" }]);
+    expect(done.warnings.map((w) => w.code)).toContain("billing_query_rejected");
+  });
+
+  // The transport already sent the query three times; a lookup that still failed is not asked again later.
+  it.each([
+    ["the connection resets", "reset" as const, "billing_query_failed"],
+    ["billing answers 500", { status: 500, body: { detail: "boom" } }, "billing_query_rejected"],
+    ["billing answers a body that is not JSON", { status: 200, raw: "<html>", contentType: "text/html" }, "billing_query_failed"],
+    ["billing answers JSON that is not a list of events", { status: 200, body: { billing_events: "none" } }, "billing_query_unreadable"],
+  ] as const)("answers a lookup missing on a non-last attempt when %s", async (_label, reply, reason) => {
+    const { provider } = runner();
+    fal.answer(({ path }) => (path === "/v1/models/billing-events" ? reply : undefined));
+    expect(await provider.cost.lookup({ upstream: "fal", predictionId: "r7" }, { lastAttempt: false })).toEqual({ state: "missing", reason });
   });
 
   it("asks billing without a key when none is configured, and makes the refused cost missing", async () => {

@@ -35,7 +35,7 @@ vi.mock('@web/i18n/use-translation', () => ({
         vars ? `${key}(${JSON.stringify(vars)})` : key,
 }));
 
-/** 四类行 + 一条聚焦裁剪行 —— 后者是独立副本，没有边可以重连。 */
+/** 四类行。 */
 const ROWS: ReferenceRailItem[] = [
   {
     refId: 'e-text',
@@ -66,17 +66,9 @@ const ROWS: ReferenceRailItem[] = [
     thumbnail: 'https://cdn/clip.jpg',
     mediaUrl: 'https://cdn/clip.mp4',
   },
-  {
-    refId: 'focus:c1',
-    sourceNodeId: 'focus:c1',
-    sourceNodeType: 'image',
-    sourceNodeName: 'Crop',
-    thumbnail: 'https://cdn/crop.png',
-    focus: true,
-  },
 ];
 
-const ALL_IDS = ['e-text', 'e-image', 'e-audio', 'e-video', 'focus:c1'];
+const ALL_IDS = ['e-text', 'e-image', 'e-audio', 'e-video'];
 
 /**
  * 渲染轨道。
@@ -163,9 +155,9 @@ describe('✕ 跟内容解耦：任何状态下都能删', () => {
 });
 
 describe('内容的亮暗 = 这一行现在能不能用', () => {
-  it('吃参考的档：图片和裁剪行亮，音频和视频行暗（它们插不进去）', () => {
+  it('吃参考的档：图片行亮，音频和视频行暗（它们插不进去）', () => {
     renderRail({ referenceKinds: ['image'] });
-    for (const id of ['e-text', 'e-image', 'focus:c1']) {
+    for (const id of ['e-text', 'e-image']) {
       expect(dimmed(insertBtn(id))).toBe(false);
     }
     for (const id of ['e-audio', 'e-video']) {
@@ -182,7 +174,7 @@ describe('内容的亮暗 = 这一行现在能不能用', () => {
   it('不吃参考的档：参考素材行全暗，文本行仍亮', () => {
     renderRail({ referenceKinds: [] });
     expect(dimmed(insertBtn('e-text'))).toBe(false);
-    for (const id of ['e-image', 'e-audio', 'e-video', 'focus:c1']) {
+    for (const id of ['e-image', 'e-audio', 'e-video']) {
       expect(dimmed(insertBtn(id))).toBe(true);
     }
   });

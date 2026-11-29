@@ -8,7 +8,9 @@ export default defineConfig({
   test: {
     // One process for the package, as in every other package (see packages/web/vitest.config.mts).
     pool: "forks",
-    poolOptions: { forks: { singleFork: true } },
+    maxWorkers: 1,
+    isolate: false,
+    setupFiles: ["../../scripts/vitest-file-isolation.mjs"],
     testTimeout: 15_000,
     include: ["src/**/*.test.ts"],
   },

@@ -4,7 +4,7 @@
 /**
  * Annotation replies survive concurrent posting (#1881).
  *
- * `replies` is born with the node for the reason `focusImages` is: two
+ * `replies` is born with the node: two
  * clients replying to an annotation that has none yet would each create
  * their own container under the key, and the merge keeps one — the race
  * `buildDataMap` already records for `prompt` (#1880), observed rather

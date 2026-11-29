@@ -175,6 +175,22 @@ describe("a completion whose cost is still being looked up", () => {
   });
 });
 
+// inner#2072 design F7: the vendor-returned fact and the output grants are merged into the result, each keeping the rest.
+describe("a model run's vendor-returned fact and output grants", () => {
+  it("merges each into the result, keeping every field already there", async () => {
+    const { taskId } = await seedTask();
+    const runDone = { outputs: [{ url: "https://vendor.example/out.png" }], model: "m", servedBy: "fal", credits: 2, pending: [], passedOverCosts: [] };
+
+    expect(await taskRepo.mergeResult(taskId, { runDone })).toBe(true);
+    expect(await taskRepo.mergeResult(taskId, { outputGrants: [{ storageKey: "image/k.png", contentType: "image/png" }, null] })).toBe(true);
+
+    expect((await rowOf(taskId)).result).toEqual({
+      runDone,
+      outputGrants: [{ storageKey: "image/k.png", contentType: "image/png" }, null],
+    });
+  });
+});
+
 describe("the hold of a task waiting on its cost", () => {
   it("is extended to a later expiry and never shortened", async () => {
     const { userId, studioId, taskId } = await seedTask();

@@ -74,6 +74,10 @@ vi.mock("@breatic/core", async (importOriginal) => {
   };
 });
 // The email is queued for the worker; the job carries the built mail.
+// The project and notification repositories live in domain beside it. The
+// outcome notification's project label is read from the project repository
+// with the transaction's own handle — reading it through the service would
+// reach for a second pooled connection while the first is still held.
 vi.mock("@breatic/domain", async () => ({
   ...(await import("../../../../../domain/src/mail/mail-shell.js")),
   enqueueMail: vi.fn(async () => {}),
@@ -83,6 +87,11 @@ vi.mock("@breatic/domain", async () => ({
     markRead: vi.fn(),
     retire: vi.fn(),
   },
+  projectRepo: {
+    getProjectById: vi.fn(),
+    lockLiveProject: vi.fn(),
+  },
+  studioRepo: { getPersonalProfilesByCreators: vi.fn() },
 }));
 vi.mock("../roleUpgradeRequests.repo.js", () => ({
   createPending: vi.fn(),
@@ -108,13 +117,6 @@ vi.mock("../../notification/notification.service.js", async (importOriginal) => 
 vi.mock("../../studio/studio.service.js", () => ({
   getPersonalStudioProfilesByUserIds: vi.fn(),
 }));
-// The outcome notification's project label is read from the repo with the
-// transaction's own handle — reading it through the service would reach for a
-// second pooled connection while the first is still held.
-vi.mock("../../project/project.repo.js", () => ({
-  getProjectById: vi.fn(),
-  lockLiveProject: vi.fn(),
-}));
 // The deadline comes from `config/limits.yaml`; pinning it here keeps this
 // file away from the YAML loader and makes "both carry the SAME instant" an
 // exact assertion rather than an approximate one.
@@ -131,14 +133,12 @@ vi.mock("@server/modules/auth/user.repo.js", () => ({
   getUserById: vi.fn(),
 }));
 
-import { notificationRepo } from "@breatic/domain";
 import * as notificationService from "../../notification/notification.service.js";
 import * as studioService from "../../studio/studio.service.js";
-import * as projectRepo from "../../project/project.repo.js";
 import * as requestsRepo from "../roleUpgradeRequests.repo.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
 import { projectMembersRepo, NotFoundError, ForbiddenError, ConflictError } from "@breatic/core";
-import { enqueueMail } from "@breatic/domain";
+import { enqueueMail, notificationRepo, projectRepo } from "@breatic/domain";
 import * as roleUpgradeRequestService from "../roleUpgradeRequest.service.js";
 
 // The mocked core above keeps only what this file uses, so the catalogs the

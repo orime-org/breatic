@@ -16,7 +16,7 @@
 export class StillRunning extends Error {
   /**
    * Work that cannot finish on this pickup.
-   * @param resumeAt - When to ask again, in epoch milliseconds.
+   * @param resumeAt - When to ask again, in epoch milliseconds (`resumeAtFor` for a wait on work).
    * @param publishFailures - Signals to the canvas that did not go out, for the caller to log.
    */
   constructor(readonly resumeAt: number, readonly publishFailures: readonly unknown[] = []) {

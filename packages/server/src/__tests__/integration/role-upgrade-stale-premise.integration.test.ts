@@ -52,7 +52,7 @@ import * as roleUpgradeService from "@server/modules/role-upgrade-request/roleUp
 // deliberately does not call initCore itself — a setup file runs for every
 // suite, so importing the core barrel there would pull the application into
 // every module graph.
-// Guarded because the worker process is shared (singleFork) with sibling suites.
+// Guarded because the worker process is shared (one process) with sibling suites.
 try {
   initCore(process.env);
 } catch {

@@ -37,8 +37,10 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<typeof coreModule>()),
   env: { INGEST_BASE_URL: "https://ingest.test", INGEST_SHARED_SECRET: "s", CREDIT_MULTIPLIER: 2 },
   logger: { warn: vi.fn(), error: vi.fn() },
+  // The real getter reads core's own config, not this mock's.
+  reportGraceMs: () => 2000,
   getMiniToolsConfig: () => ({
-    poll_interval_ms: 1000,
+    report_grace_ms: 2000,
     prices: { vcpu_second_usd: 0.00002, memory_gib_second_usd: 0.0000025, disk_gb_second_usd: 0.00000007 },
     classes: { Std1: { instance_type: "standard-1", vcpu: 0.5, memory_gib: 4, disk_gb: 8 } },
     ops: {
@@ -49,6 +51,8 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 }));
 
 vi.mock("@breatic/domain", async () => ({
+  // The real wake-up time, driven by the config mock above.
+  ...(await import("@domain/agent/completion-waits.js")),
   // The real names, so a flag's line is the one the worker writes.
   INGEST_SIDE_EFFECT_EVENTS: (await import("@domain/asset/ingest-report.service.js")).INGEST_SIDE_EFFECT_EVENTS,
   // The billing formula itself, so the charge these cases assert is the real one.
@@ -87,6 +91,7 @@ const INPUT = {
   params: { range: { start: 0, end: 2 } },
   sourceKey: "v/src.mp4",
   deadlineAt: 1_800_000_000_000,
+  waiter: { queue: "tasks", jobId: "t1" },
 };
 const OUT = { storageKey: "video/out.mp4", contentType: "video/mp4", coverKey: "video/out.cover.jpg" };
 const USAGE = { wallMs: 10_000, cpuUsec: 4_000_000 };
@@ -143,15 +148,14 @@ describe("runContainerJob", () => {
     expect(h.markDone).toHaveBeenCalledWith("s1", { state: "done" });
   });
 
-  // Registering an output can raise flags of its own (a reclaim or a peaks
-  // job that could not be queued); this caller is their only account.
+  // Registering an output can raise flags of its own (a reclaim that could
+  // not be queued); this caller is their only account.
   it("writes down every side effect an output's registration raised", async () => {
     h.readMiniToolJob.mockResolvedValueOnce({ state: "done", outputs: [MEASURED], usage: USAGE });
-    h.applyIngestReport.mockResolvedValueOnce({ ...REGISTERED, peaksQueueFailed: true, reclaimQueueFailed: true });
+    h.applyIngestReport.mockResolvedValueOnce({ ...REGISTERED, reclaimQueueFailed: true });
 
     await runContainerJob(CUT, "cut", INPUT);
 
-    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ key: MEASURED.storageKey }), "audio_peaks_queue_failed");
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ key: MEASURED.storageKey }),
       "ingest_report_reclaim_queue_failed",
@@ -233,14 +237,14 @@ describe("runContainerJob", () => {
   });
 
   // The read and the submit wait as long as the job has, plus the room for its
-  // last report: two poll intervals past the deadline (inner#1367 §4.8c).
+  // last report: `report_grace_ms` past the deadline (inner#1367 §4.8c).
   it("bounds the read and the submit by the job's deadline and the room for its report", async () => {
     h.readMiniToolJob.mockResolvedValueOnce(null);
     h.submitMiniToolJob.mockResolvedValueOnce({ state: "starting" });
 
     await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toBeInstanceOf(StillRunning);
 
-    const left = DEADLINE + 2 * 1000 - h.now.value;
+    const left = DEADLINE + 2000 - h.now.value;
     const read = h.readMiniToolJob.mock.calls[0]![4] as { signal: AbortSignal; timeoutMs: number };
     const submit = h.submitMiniToolJob.mock.calls[0]![3] as { signal: AbortSignal; timeoutMs: number };
     for (const bound of [read, submit]) {
@@ -251,14 +255,6 @@ describe("runContainerJob", () => {
   });
 
   // One read per pickup: the job sits delayed in the queue between reads, not in a worker slot.
-  it("reads a running job once and asks to come back one poll interval later", async () => {
-    h.steps[0]!.output = { jobId: "task:t1", containerClass: "Std1", deadlineAt: DEADLINE, outputs: [OUT] };
-    h.readMiniToolJob.mockResolvedValueOnce({ state: "running" });
-
-    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toMatchObject({ resumeAt: h.now.value + 1000 });
-    expect(h.readMiniToolJob).toHaveBeenCalledTimes(1);
-  });
-
   // A pickup that arrives after the deadline still takes a report the job left before it.
   it("files a job that ended even when it is read after the deadline", async () => {
     h.steps[0]!.output = { jobId: "task:t1", containerClass: "Std1", deadlineAt: h.now.value - 60_000, outputs: [OUT] };
@@ -304,18 +300,13 @@ describe("runContainerJob", () => {
     expect(h.submitMiniToolJob).not.toHaveBeenCalled();
   });
 
-  it("submits again on the next pickup when the container could not start", async () => {
-    h.readMiniToolJob
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ state: "done", outputs: [MEASURED], usage: USAGE });
-    h.submitMiniToolJob.mockRejectedValueOnce(new UploadHttpError(503, null)).mockResolvedValueOnce({ state: "starting" });
+  // The transport already resent the submit three times; the run fails and the user starts it again.
+  it("fails the run when the container could not start, submitting once and never again", async () => {
+    h.readMiniToolJob.mockResolvedValueOnce(null);
+    h.submitMiniToolJob.mockRejectedValueOnce(new UploadHttpError(503, null));
 
-    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toBeInstanceOf(StillRunning);
-    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toBeInstanceOf(StillRunning);
-    await runContainerJob(CUT, "cut", INPUT);
-
-    expect(h.submitMiniToolJob).toHaveBeenCalledTimes(2);
+    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toEqual(new ContainerJobFailed("internal"));
+    expect(h.submitMiniToolJob).toHaveBeenCalledOnce();
   });
 
   it("charges nothing for a failed job, and still writes its usage row", async () => {
@@ -352,20 +343,11 @@ describe("runContainerJob", () => {
     expect(h.readMiniToolJob).toHaveBeenCalledTimes(1);
   });
 
-  it("ends as the deadline's when the container refused to start on every pickup until past the grace", async () => {
-    h.steps[0]!.output = { jobId: "task:t1", containerClass: "Std1", deadlineAt: h.now.value - 10_000, outputs: [OUT] };
-    h.readMiniToolJob.mockResolvedValueOnce(null);
-    h.submitMiniToolJob.mockRejectedValueOnce(new UploadHttpError(503, null));
-
-    await expect(runContainerJob(CUT, "cut", INPUT)).rejects.toBeInstanceOf(DeadlinePassed);
-  });
-
-  it("spends an attempt when submitting fails for a reason other than the container not starting", async () => {
+  it("fails the run at once when submitting fails for any other reason", async () => {
     h.readMiniToolJob.mockResolvedValueOnce(null);
     h.submitMiniToolJob.mockRejectedValueOnce(new UploadHttpError(400, null));
 
     const err = await runContainerJob(CUT, "cut", INPUT).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(UploadHttpError);
-    expect(err).not.toBeInstanceOf(StillRunning);
+    expect(err).toEqual(new ContainerJobFailed("internal"));
   });
 });

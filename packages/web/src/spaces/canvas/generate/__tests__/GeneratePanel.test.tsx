@@ -75,8 +75,6 @@ function setup(
         onAddReference={() => {}}
         referencePicking={false}
         onRemoveReference={() => {}}
-        onFocus={() => {}}
-        focusPicking={false}
         onExecute={() => {}}
         {...overrides}
       />
@@ -171,22 +169,6 @@ describe('GeneratePanel — the collaborative image-node Generate panel shell (s
   it('enables the reference add-button in i2i', () => {
     setup({ mode: 'i2i', referenceKinds: ['image'] });
     expect(screen.getByTestId('generate-tool-reference')).not.toBeDisabled();
-  });
-
-  it('keeps Focus ENABLED in t2i — collecting a crop is never refused at the entry (#1986)', () => {
-    // Same shape as the reference button above, and for the same reason: what
-    // a mode cannot use is refused on the ROW, which dims and explains itself
-    // (#1952). This one was turned off in t2i by #1782 itself, the slice that
-    // added focus — leaving a button that swallowed the click and said
-    // nothing. User 2026-08-19 ruled both panels behave alike, and the video
-    // one has been live in every mode since #1978.
-    setup({ mode: 't2i' });
-    expect(screen.getByTestId('generate-tool-focus')).not.toBeDisabled();
-  });
-
-  it('enables Focus in i2i (#1782)', () => {
-    setup({ mode: 'i2i', referenceKinds: ['image'] });
-    expect(screen.getByTestId('generate-tool-focus')).not.toBeDisabled();
   });
 
   it('模式选择器只列出这个部署能服务的档 (#1951)', () => {

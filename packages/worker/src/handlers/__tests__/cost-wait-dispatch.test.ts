@@ -77,7 +77,7 @@ vi.mock("@breatic/domain", async () => ({
     markFailed: h.markFailed,
     recordProviderResult: h.recordProviderResult,
   },
-  taskRepo: { updateCostWait: h.updateCostWait, clearSending: h.clearSending },
+  taskRepo: { updateCostWait: h.updateCostWait, clearSending: h.clearSending, mergeResult: vi.fn() },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: { settleCharge: h.settleCharge, pendingChargeRequestId: h.pendingChargeRequestId },
@@ -228,9 +228,39 @@ describe("a generation that finishes before its upstream billed it", () => {
     // The wait now says the result was delivered, so a later pickup does not deliver it again.
     expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ delivered: true }) }));
   });
+
+  it("writes on the wait when its first lookup is due, the time it sleeps until", async () => {
+    await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);
+
+    expect(h.updateCostWait).toHaveBeenLastCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 0, nextAt: NOW + 1_000 }) }));
+    expect(h.moveToDelayed).toHaveBeenCalledWith(NOW + 1_000, "lock-token");
+  });
 });
 
 describe("a pickup of a task waiting on its cost", () => {
+  // A completion message that names the job (a long-media round, a container tool) promotes it; that changes nothing
+  // the wait knows, so the job sleeps again until the lookup it was due for, spending no lookup.
+  it("sleeps again until its next lookup when a wake reaches it early, looking nothing up", async () => {
+    h.getByIdInternal.mockResolvedValue(waitingRow({ attempts: 1, nextAt: NOW + 2_000 }));
+
+    await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);
+
+    expect(h.lookup).not.toHaveBeenCalled();
+    expect(h.updateCostWait).not.toHaveBeenCalled();
+    expect(h.markBilledAndCharge).not.toHaveBeenCalled();
+    expect(h.moveToDelayed).toHaveBeenCalledExactlyOnceWith(NOW + 2_000, "lock-token");
+  });
+
+  it("looks the cost up when its next lookup is due, writing when the one after is", async () => {
+    h.getByIdInternal.mockResolvedValue(waitingRow({ attempts: 1, nextAt: NOW }));
+    h.lookup.mockResolvedValue({ state: "pending", lookup: LOOKUP });
+
+    await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);
+
+    expect(h.lookup).toHaveBeenCalledOnce();
+    expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 2, nextAt: NOW + 4_000 }) }));
+  });
+
   it("comes back later when the lookup finds nothing yet, delivering and billing nothing", async () => {
     h.getByIdInternal.mockResolvedValue(waitingRow());
     h.lookup.mockResolvedValue({ state: "pending", lookup: LOOKUP });
@@ -238,7 +268,7 @@ describe("a pickup of a task waiting on its cost", () => {
     await expect(runTask(jobOf(), "lock-token")).rejects.toBeInstanceOf(DelayedError);
 
     expect(h.lookup).toHaveBeenCalledWith(LOOKUP, { lastAttempt: false });
-    expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 1 }) }));
+    expect(h.updateCostWait).toHaveBeenCalledWith("task-1", expect.objectContaining({ costWait: expect.objectContaining({ attempts: 1, nextAt: NOW + 2_000 }) }));
     expect(h.moveToDelayed).toHaveBeenCalledWith(NOW + 2_000, "lock-token");
     expect(h.extendHold).toHaveBeenCalledWith("task-1", new Date(NOW + 7_000 + 4_000));
     expect(h.runModelTask).not.toHaveBeenCalled();

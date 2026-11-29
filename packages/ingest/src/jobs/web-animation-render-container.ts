@@ -9,17 +9,24 @@
  * through `r2.local`, and reports through `jobs.local`, each answered by an outbound handler here. Each write is
  * streamed to R2 and the stored bytes are hashed, measured and typed here, as a mini-tool's outputs are; the report
  * joins those with the media numbers the runner measured, which is what registration files.
+ *
+ * Each change the export's task shows is written as a completion message to the waiter the export named (inner#2072 design
+ * 4.5, 4.8): a new phase, a whole percent of render progress (the container reports whole percents, so at most 100
+ * per export), and the end, whatever ended it.
  */
 
 import { Container } from "@cloudflare/containers";
 import type { OutboundHandlerContext, StopParams } from "@cloudflare/containers";
-import type { WebAnimationRenderJobReport, WebAnimationRenderJobRequest } from "@breatic/shared/space-content";
+import type { WebAnimationRenderJobReport, WebAnimationRenderJobRequest } from "@breatic/shared/web-animation-job";
 
+import { callbackStubWithId } from "@ingest/durable-stub.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { askedKey } from "@ingest/object-url.js";
 import { MEDIA_OBJECT_HOST, mediaObjectUrl } from "@ingest/media-object-route.js";
 import { JOB_REPORT_HOST } from "@ingest/jobs/mini-tool-container.js";
-import { readWebAnimationPackage } from "@ingest/jobs/web-animation-container.js";
+import { announceWebAnimationJob, readWebAnimationPackage } from "@ingest/jobs/web-animation-container.js";
+import type { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
+import { ANNOUNCE_RETRY_SECONDS, retryAnnouncement } from "@ingest/completions/source-announcer.js";
 import {
   WEB_ANIMATION_PORT,
   WEB_ANIMATION_PROGRESS_PATH,
@@ -33,6 +40,8 @@ import { hashStoredObject, sniffStoredObject, writeStreamedObject } from "@inges
 /** What this class needs bound; the binding is optional, and its absence turns exports off. */
 export interface WebAnimationRenderEnv {
   BUCKET: R2Bucket;
+  /** Where a job's completion messages go (inner#2072). */
+  COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
   WEB_ANIMATION_RENDER?: DurableObjectNamespace<WebAnimationRenderContainer>;
 }
 
@@ -141,6 +150,27 @@ function end(record: RenderRecord, state: Terminal, failureReason: string | null
 }
 
 /**
+ * A progress value as the whole percent the task shows.
+ * @param progress - 0 to 1, or null.
+ * @returns The whole percent, or null.
+ */
+function percentOf(progress: number | null): number | null {
+  // Rounding gives back the whole percent the container sent (0.29 * 100 is 28.999999999999996).
+  return progress === null ? null : Math.round(progress * 100);
+}
+
+/**
+ * Whether a change is one the export's task shows: an end, or a new phase or whole percent while it runs.
+ * @param before - The job before.
+ * @param after - The job after.
+ * @returns True when a message is due.
+ */
+function shown(before: RenderRecord, after: RenderRecord): boolean {
+  if (before.state !== after.state && TERMINAL.has(after.state)) return true;
+  return after.state === "running" && (before.phase !== after.phase || percentOf(before.progress) !== percentOf(after.progress));
+}
+
+/**
  * What a job answers.
  * @param record - The job, or null.
  * @param now - Epoch ms.
@@ -220,19 +250,22 @@ export class WebAnimationRenderContainer extends Container<WebAnimationRenderEnv
    * @returns The report after the cancel.
    */
   async cancel(deadlineAt: number): Promise<WebAnimationRenderJobReport> {
-    const record = await this.ctx.blockConcurrencyWhile(async () => {
+    const [record, cancelledNow] = await this.ctx.blockConcurrencyWhile(async () => {
       const held = await this.load();
       if (held === null) {
         const marker = { ...blank("cancelled_before_submit", null), markerUntil: deadlineAt };
         await this.ctx.storage.put(RECORD, marker);
-        return marker;
+        return [marker, false] as const;
       }
-      if (held.state !== "running") return held;
+      if (held.state !== "running") return [held, false] as const;
       const ended = end(held, "cancelled", null, Date.now());
       await this.ctx.storage.put(RECORD, ended);
-      return ended;
+      return [ended, true] as const;
     });
-    if (record.state === "cancelled") await this.stopContainer();
+    if (cancelledNow) {
+      await this.stopContainer();
+      await this.announce(record);
+    }
     if (record.state === "cancelled_before_submit" && deadlineAt > Date.now()) await this.schedule(new Date(deadlineAt), "expireMarker");
     return reportOf(record, Date.now())!;
   }
@@ -384,13 +417,35 @@ export class WebAnimationRenderContainer extends Container<WebAnimationRenderEnv
    * @returns The job after the change, or null when there is none.
    */
   private async update(change: (record: RenderRecord) => RenderRecord): Promise<RenderRecord | null> {
-    return this.ctx.blockConcurrencyWhile(async () => {
+    const [before, after] = await this.ctx.blockConcurrencyWhile(async () => {
       const record = await this.load();
-      if (record === null) return null;
+      if (record === null) return [null, null] as const;
       const next = change(record);
       if (next !== record) await this.ctx.storage.put(RECORD, next);
-      return next;
+      return [record, next] as const;
     });
+    if (before !== null && after !== null && shown(before, after)) await this.announce(after);
+    return after;
+  }
+
+  /**
+   * Try a completion message whose write failed again.
+   * @returns Nothing.
+   */
+  async retryAnnounce(): Promise<void> {
+    const settled = await retryAnnouncement(this.ctx.storage, this.env, { source: this.ctx.id.toString(), scope: "" });
+    if (!settled) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
+  }
+
+  /**
+   * Tell the export's waiter that its job changed; a write that fails is tried again on a schedule.
+   * @param record - The job after the change.
+   * @returns Nothing.
+   */
+  private async announce(record: RenderRecord): Promise<void> {
+    if (record.request === null) return;
+    const written = await announceWebAnimationJob(this.ctx.storage, this.env, this.ctx.id.toString(), { ...record, request: record.request });
+    if (!written) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
   }
 
   /**
@@ -412,7 +467,7 @@ export class WebAnimationRenderContainer extends Container<WebAnimationRenderEnv
 function jobObject(env: WebAnimationRenderEnv, ctx: OutboundHandlerContext<unknown>): DurableObjectStub<WebAnimationRenderContainer> {
   const namespace = env.WEB_ANIMATION_RENDER;
   if (namespace === undefined) throw new Error("WEB_ANIMATION_RENDER is not bound");
-  return namespace.get(namespace.idFromString(ctx.containerId));
+  return callbackStubWithId(namespace, ctx.containerId);
 }
 
 /**

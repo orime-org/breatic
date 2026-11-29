@@ -74,7 +74,7 @@ const REFUSALS: ReadonlySet<UploadFailure['reason']> = new Set([
  *
  * `transfer` is absent, and the compiler holds it out: with a task row it
  * leaves through the reporting arm below, which carries no sentence; where it
- * does need one (no task row, a document placeholder, the focus crop),
+ * does need one (no task row, a document placeholder),
  * `uploadFailureMessageKey` reads it as the catch-all.
  */
 const TOAST_KEY: Readonly<
@@ -88,6 +88,8 @@ const TOAST_KEY: Readonly<
   unsupportedType: 'canvas.upload.unsupportedType',
   // The window passes; the user retries after it.
   rateLimited: 'canvas.upload.rateLimited',
+  // An archived Project can only be viewed.
+  projectArchived: 'server.project.archived',
   // The same bytes are over the same cap the next time.
   tooLarge: 'canvas.upload.tooLarge',
   upload: 'canvas.upload.failed',

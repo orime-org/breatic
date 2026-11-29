@@ -9,10 +9,9 @@
  */
 
 import { getStudioPageConfig } from "@breatic/core";
-import { studioAuthService, uploadStatusService } from "@breatic/domain";
+import { projectRepo, studioAuthService, uploadStatusService } from "@breatic/domain";
 import type { StudioRole, UploadStatus } from "@breatic/shared";
 import * as notificationService from "@server/modules/notification/notification.service.js";
-import * as projectRepo from "@server/modules/project/project.repo.js";
 import * as studioService from "@server/modules/studio/studio.service.js";
 import * as studioTransfersRepo from "@server/modules/studio/studioTransfers.repo.js";
 

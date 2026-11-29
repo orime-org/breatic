@@ -27,7 +27,11 @@ export type TimelineExecutionEvent =
   | { type: "failure"; fence: string | null; reason: string; upstream?: string | null; keyReason?: AccountKeyFailureReason | null }
   | { type: "cancel" }
   | { type: "cancelAck" }
-  | { type: "deadline" }
+  /**
+   * `fence`: the attempt whose own report says its job expired. The Durable Object's alarm may fire before the stored
+   * deadline, so such a report ends that attempt with no clock check; without one the deadline must have passed.
+   */
+  | { type: "deadline"; fence?: string | null }
   /** `progress`: a running export's render as a whole percent; null in a phase that has none. */
   | { type: "progress"; fence: string | null; phase: NonNullable<TimelineExecution["phase"]>; progress?: number | null };
 
@@ -261,10 +265,14 @@ function plan(event: TimelineExecutionEvent): { where: SQL | undefined; set: PgU
     case "cancelAck":
       return { where: eq(t.status, "cancelling"), set: { status: "cancelled", fence: null } };
     case "deadline":
-      // A queued row waiting for a running slot has no deadline yet (inner#1968).
+      // A queued row waiting for a running slot has no deadline yet (inner#1968). The user asked for the cancel, so a
+      // cancelling row ends cancelled as `failure` and `success` end it. A job's own expired report carries its fence
+      // and is believed as `success` and `failure` are: the alarm that wrote it may fire before the stored deadline.
       return {
-        where: and(inArray(t.status, WEB_ANIMATION_OPEN_STATUSES), lte(t.deadlineAt, sql`now()`), sql`NOT (${t.status} = 'queued' AND ${t.slotWaitSince} IS NOT NULL)`),
-        set: { status: "expired", fence: null },
+        where: event.fence !== undefined
+          ? fenced(event.fence)
+          : and(inArray(t.status, WEB_ANIMATION_OPEN_STATUSES), lte(t.deadlineAt, sql`now()`), sql`NOT (${t.status} = 'queued' AND ${t.slotWaitSince} IS NOT NULL)`),
+        set: { status: sql`CASE WHEN ${t.status} = 'cancelling' THEN 'cancelled' ELSE 'expired' END`, fence: null },
       };
     case "progress":
       return { where: and(eq(t.status, "running"), event.fence === null ? sql`false` : eq(t.fence, event.fence)), set: { phase: event.phase, progress: event.progress ?? null } };

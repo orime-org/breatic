@@ -4,7 +4,7 @@
 /**
  * What a page carries across the reload Update starts, and only that reload.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 const KEY = 'breatic.reloadDrafts';
 
@@ -22,10 +22,16 @@ function unload(): void {
   window.dispatchEvent(new Event('pagehide'));
 }
 
+let consoleError: MockInstance<typeof console.error>;
+
 beforeEach(() => {
   sessionStorage.clear();
   // jsdom has no navigation; reloading only reports that.
-  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  consoleError.mockRestore();
 });
 
 describe('saving across an update', () => {

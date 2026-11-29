@@ -4,13 +4,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance, type Mock } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { modelsApi } from '@web/data/api';
-import { videoPresentationQuery } from '@web/spaces/canvas/video-presentation/video-presentation-query';
-import type { VideoPresentationResponse } from '@breatic/shared';
 import { toast } from 'sonner';
 import { Awareness } from 'y-protocols/awareness';
 import type * as React from 'react';
@@ -61,19 +59,6 @@ vi.mock('@web/data/yjs/space-connection', async (importOriginal) => {
   };
 });
 
-
-// #1987: the pass-through test reads what the BOTTOM of the confirm chain
-// receives, so the orchestrator is a spy. Nothing else in this file touches
-// the real module.
-vi.mock('@web/spaces/canvas/focus/run-focus-crop', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('@web/spaces/canvas/focus/run-focus-crop')>();
-  // Resolves like the real one: the canvas tracks the crop as an operation
-  // until it settles.
-  // A video crop is a backend run (frames-split §5.5): its press is recorded, nothing is sent.
-  return { ...actual, runFocusCrop: vi.fn(() => Promise.resolve()), runVideoFocusCrop: vi.fn(() => Promise.resolve({ kind: 'released' as const })) };
-});
-
 // The upload pipeline's network steps, passed through unless a case stands
 // one in (inner#1367 A10).
 vi.mock('@web/data/upload/hash', async (importOriginal) => {
@@ -115,18 +100,12 @@ import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import { bodyToPlainText, writePlainTextIntoBody } from '@breatic/shared/canvas/text-body';
 import { addNode, getTextBody } from '@web/data/yjs/canvas-space';
 import type { TypedNodeView } from '@web/data/yjs/node-view';
-import { runFocusCrop, runVideoFocusCrop } from '@web/spaces/canvas/focus/run-focus-crop';
-import { clearDocSize } from '@web/data/yjs/doc-size';
-import { toast as sizeToast } from '@web/lib/toast';
-import { P_FULL, P_OVER, SIZE_COPY_EN, pushSize } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
 import * as downloadLib from '@web/lib/download';
 import { canvasSessions } from '@web/stores/canvas-session';
-import { installLayout, relayout } from '@web/spaces/canvas/crop/__tests__/crop-harness';
 import { hashFile } from '@web/data/upload/hash';
 import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { waitForUploadEnding, type UploadEnding } from '@web/data/upload/upload-status';
 import { hasRetryFile, resetRetryFilesForTests } from '@web/spaces/canvas/upload-retry-files';
-import { PRESENTED, presentedBinding, presentedBundle, presentedDisplay, presentedResponse } from '@web/test-utils/video-presentation';
 
 const mockUseCanvasSpace = vi.mocked(canvasSpace.useCanvasSpace);
 
@@ -137,6 +116,9 @@ const mockUseCanvasSpace = vi.mocked(canvasSpace.useCanvasSpace);
 // test that opens a pick session. File level, so no describe can be ordered
 // into a dirty start.
 beforeEach(() => {
+  // vitest 4 returns the existing spy, calls and all, when a method is spied
+  // on again; restoring first gives each case a fresh one.
+  vi.restoreAllMocks();
   canvasSessions.of('s').setState({ panelHostId: null, panelKind: null, pickSession: null });
   // The active region is a module singleton for the same reason, and the
   // canvas gates read it on every key.
@@ -147,11 +129,9 @@ vi.mock('@web/data/api/users', () => ({
   usersApi: { getByIds: (ids: readonly string[]) => getUsersByIds(ids) },
 }));
 
-const mockRunFocusCrop = vi.mocked(runFocusCrop);
-const mockRunVideoFocusCrop = vi.mocked(runVideoFocusCrop);
 
-let undoSpy: ReturnType<typeof vi.fn>;
-let redoSpy: ReturnType<typeof vi.fn>;
+let undoSpy: Mock;
+let redoSpy: Mock;
 
 /**
  * Build a full `useCanvasSpace` return, defaulting the undo controls so each
@@ -413,8 +393,6 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     // Y.Doc later tests destroy via _resetForTests — into every test after
     // it, making the file order-dependent (round-5).
     vi.mocked(useSocket).mockReset();
-    mockRunFocusCrop.mockClear();
-    mockRunVideoFocusCrop.mockClear();
     undoSpy = vi.fn();
     redoSpy = vi.fn();
     useCanvasStore.setState({
@@ -3657,412 +3635,6 @@ describe('CanvasSpace (ReactFlow mount)', () => {
       genSpy.mockRestore();
       lockedSpy.mockRestore();
       canvasSessions.of('s').setState({ panelHostId: null, panelKind: null });
-    }
-  });
-
-  // ── #1987 视频节点也能被聚焦 ──────────────────────────────────────
-  // 聚焦的类型判据是一个函数 isFocusCandidate，变暗规则（哪些节点看起来能选）
-  // 和点击处理（点下去生不生效）各调它一次。两处各有测试，缺一不可 —— 只钉变暗
-  // 那半，对「看着能选、点了没反应」是瞎的，而 round-4 修过的正是这个病（病史
-  // 见该函数的 TSDoc）。
-
-  it('聚焦挑选：视频节点是候选，不变暗（#1987 A1/A6）', () => {
-    mockUseCanvasSpace.mockReturnValue(
-      mockSpace({
-        nodes: [
-          {
-            id: 'target',
-            type: 'image',
-            position: { x: 0, y: 0 },
-            data: { handling: false },
-          },
-          {
-            id: 'src-video',
-            type: 'video',
-            position: { x: 300, y: 0 },
-            data: { content: 'v.mp4', handling: false },
-          },
-          {
-            id: 'src-image',
-            type: 'image',
-            position: { x: 600, y: 0 },
-            data: { content: 'x.png', handling: false },
-          },
-        ],
-      }),
-    );
-    renderSpace();
-    act(() => {
-      canvasSessions.of('s').getState().startFocusPick('target');
-    });
-    const cls = (id: string): string =>
-      document.querySelector(`.react-flow__node[data-id="${id}"]`)?.className ??
-      '';
-    expect(cls('src-video')).toContain('canvas-pick-selectable');
-    expect(cls('src-video')).not.toContain('canvas-pick-dimmed');
-    // 图片仍然是候选（这次是加类型，不是换类型）
-    expect(cls('src-image')).toContain('canvas-pick-selectable');
-  });
-
-  it('聚焦挑选：点中视频节点之后裁剪浮层挂上（#1987 A1）', () => {
-    // 判据的另一半。浮层的渲染门是 pickSession.purpose === 'focus' &&
-    // focusCropTargetId !== null，而 focusCropTargetId 是 CanvasSpace 的本地
-    // state，测试看不到它 —— 看得到的是浮层出没出来。
-    mockUseCanvasSpace.mockReturnValue(
-      mockSpace({
-        nodes: [
-          {
-            id: 'target',
-            type: 'image',
-            position: { x: 0, y: 0 },
-            data: { handling: false },
-          },
-          {
-            id: 'src-video',
-            type: 'video',
-            position: { x: 300, y: 0 },
-            data: { content: 'v.mp4', handling: false },
-          },
-        ],
-      }),
-    );
-    renderSpace();
-    act(() => {
-      canvasSessions.of('s').getState().startFocusPick('target');
-    });
-    expect(canvasSessions.of('s').getState().focusCrop).toBeNull();
-    act(() => {
-      fireEvent.click(
-        document.querySelector('.react-flow__node[data-id="src-video"]')!,
-      );
-    });
-    expect(canvasSessions.of('s').getState().focusCrop?.nodeId).toBe('src-video');
-  });
-
-  it('聚焦挑选：音频节点两道都被拒（#1987）', () => {
-    // 音频的 <audio> 跟视频共用 media-element 这个 testid，所以判类型不能靠
-    // testid。这条钉的是候选那一道：音频不该变成候选。
-    mockUseCanvasSpace.mockReturnValue(
-      mockSpace({
-        nodes: [
-          {
-            id: 'target',
-            type: 'image',
-            position: { x: 0, y: 0 },
-            data: { handling: false },
-          },
-          {
-            id: 'src-audio',
-            type: 'audio',
-            position: { x: 300, y: 0 },
-            data: { content: 'a.m4a', handling: false },
-          },
-        ],
-      }),
-    );
-    renderSpace();
-    act(() => {
-      canvasSessions.of('s').getState().startFocusPick('target');
-    });
-    const cls = (id: string): string =>
-      document.querySelector(`.react-flow__node[data-id="${id}"]`)?.className ??
-      '';
-    expect(cls('src-audio')).toContain('canvas-pick-dimmed');
-    expect(cls('src-audio')).not.toContain('canvas-pick-selectable');
-    // 点它也不该挂上浮层
-    act(() => {
-      fireEvent.click(
-        document.querySelector('.react-flow__node[data-id="src-audio"]')!,
-      );
-    });
-    expect(canvasSessions.of('s').getState().focusCrop).toBeNull();
-  });
-
-  it('聚焦挑选：正在生成的视频和空视频不是候选（#1987 A1）', () => {
-    // A task writing to the node may replace the media the crop anchors to;
-    // round-4 of #1782 fixed the "looks pickable, click does nothing" that a
-    // predicate drifting between dimming and click causes.
-    mockUseCanvasSpace.mockReturnValue(
-      mockSpace({
-        nodes: [
-          {
-            id: 'target',
-            type: 'image',
-            position: { x: 0, y: 0 },
-            data: { handling: false },
-          },
-          {
-            id: 'busy-video',
-            type: 'video',
-            position: { x: 300, y: 0 },
-            data: { content: 'v.mp4', handling: true },
-          },
-          {
-            id: 'empty-video',
-            type: 'video',
-            position: { x: 900, y: 0 },
-            data: { handling: false },
-          },
-        ],
-      }),
-    );
-    renderSpace();
-    act(() => {
-      canvasSessions.of('s').getState().startFocusPick('target');
-    });
-    const cls = (id: string): string =>
-      document.querySelector(`.react-flow__node[data-id="${id}"]`)?.className ??
-      '';
-    for (const id of ['busy-video', 'empty-video']) {
-      expect(cls(id)).toContain('canvas-pick-dimmed');
-      expect(cls(id)).not.toContain('canvas-pick-selectable');
-    }
-    // And the click side agrees — the two predicates are the same function.
-    for (const id of ['busy-video', 'empty-video']) {
-      act(() => {
-        fireEvent.click(
-          document.querySelector(`.react-flow__node[data-id="${id}"]`)!,
-        );
-      });
-      expect(canvasSessions.of('s').getState().focusCrop).toBeNull();
-    }
-  });
-
-  it('聚焦挑选：目标节点自己不是候选（#1987 A1）', () => {
-    // Cropping the node you are filling would feed it its own content.
-    mockUseCanvasSpace.mockReturnValue(
-      mockSpace({
-        nodes: [
-          {
-            id: 'target',
-            type: 'video',
-            position: { x: 0, y: 0 },
-            data: { content: 'self.mp4', handling: false },
-          },
-        ],
-      }),
-    );
-    renderSpace();
-    act(() => {
-      canvasSessions.of('s').getState().startFocusPick('target');
-    });
-    const cls =
-      document.querySelector('.react-flow__node[data-id="target"]')?.className ??
-      '';
-    expect(cls).toContain('canvas-pick-dimmed');
-    act(() => {
-      fireEvent.click(document.querySelector('.react-flow__node[data-id="target"]')!);
-    });
-    expect(canvasSessions.of('s').getState().focusCrop).toBeNull();
-  });
-
-  /**
-   * Picks a video source for `target`, draws a crop at 4.375s and confirms it.
-   * The media gets a layout box, which jsdom lacks, so the node's crop box
-   * and its bar are drawn.
-   * @returns Restores the stubbed layout.
-   */
-  // A video source's node id is a uuid, as every canvas node's is: the backend press's source reference requires it.
-  const VIDEO_SOURCE_ID = 'a0000000-0000-4000-8000-00000000000a';
-  const confirmVideoCrop = async (): Promise<() => void> => {
-    installLayout();
-    // Each new frame subscription is answered once with the frame the paused player presents at 4.375 s; the bar reads its
-    // requestVideoFrameCallback mediaTime (§4.3). The subscription a callback renews waits for a next frame that never comes.
-    let answering = false;
-    Object.defineProperty(HTMLVideoElement.prototype, 'requestVideoFrameCallback', { configurable: true, writable: true, value: (callback: VideoFrameRequestCallback): number => {
-      if (!answering) queueMicrotask(() => { answering = true; callback(0, { mediaTime: 4.375 } as VideoFrameCallbackMetadata); answering = false; });
-      return 1;
-    } });
-    Object.defineProperty(HTMLVideoElement.prototype, 'cancelVideoFrameCallback', { configurable: true, writable: true, value: (): void => undefined });
-    mockUseCanvasSpace.mockReturnValue(
-      mockSpace({
-        nodes: [
-          {
-            id: 'target',
-            type: 'image',
-            position: { x: 0, y: 0 },
-            data: { handling: false },
-          },
-          {
-            id: VIDEO_SOURCE_ID,
-            type: 'video',
-            position: { x: 300, y: 0 },
-            data: {
-              content: 'https://cdn/clip.mp4',
-              name: 'Video Node 3',
-              handling: false,
-            },
-          },
-        ],
-      }),
-    );
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const queryKey = videoPresentationQuery({ projectId: 'p', canonicalURL: 'https://cdn/clip.mp4', active: true }).queryKey;
-    const sourceFingerprint = 'a'.repeat(64);
-    // The selected bundle on a 250-frame 25 fps grid (10 s).
-    const selected = presentedBundle('https://cdn/clip.mp4', { sourceFingerprint, display: presentedDisplay(800, 600, 250) });
-    const source: VideoPresentationResponse = presentedResponse(presentedBinding('https://cdn/clip.mp4', { width: 800, height: 600, duration: 10, mimeType: 'video/mp4' }, sourceFingerprint),
-      { presentation: selected });
-    client.setQueryDefaults(queryKey, { staleTime: Infinity });
-    client.setQueryData(queryKey, source);
-    renderSpace(false, client);
-    act(() => {
-      canvasSessions.of('s').getState().startFocusPick('target');
-    });
-    act(() => {
-      fireEvent.click(
-        document.querySelector(`.react-flow__node[data-id="${VIDEO_SOURCE_ID}"]`)!,
-      );
-    });
-    await waitFor(() => expect(document.querySelector(`.react-flow__node[data-id="${VIDEO_SOURCE_ID}"] video`)).toBeInstanceOf(HTMLVideoElement));
-    const video = document.querySelector<HTMLVideoElement>(`.react-flow__node[data-id="${VIDEO_SOURCE_ID}"] video`)!;
-    Object.defineProperty(video, 'videoWidth', { value: 800, configurable: true });
-    Object.defineProperty(video, 'videoHeight', { value: 600, configurable: true });
-    act(() => { fireEvent.loadedMetadata(video); });
-    await waitFor(() => expect(screen.getByTestId('media-element')).toBe(video));
-    // 用户拖时间轴停在的那一帧，故意不是整秒。
-    Object.defineProperty(video, 'currentTime', {
-      value: 4.375,
-      writable: true,
-      configurable: true,
-    });
-    await relayout();
-    const layer = screen.getByTestId('focus-crop-layer');
-    act(() => {
-      fireEvent.pointerDown(layer, { clientX: 150, clientY: 100, button: 0 });
-      fireEvent.pointerMove(layer, { clientX: 250, clientY: 180 });
-      fireEvent.pointerUp(layer);
-    });
-    // Async, so a crop run that settles at once drops its local entry inside act.
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('focus-crop-confirm'));
-    });
-    return () => {
-      delete (HTMLVideoElement.prototype as Partial<HTMLVideoElement>).requestVideoFrameCallback;
-      delete (HTMLVideoElement.prototype as Partial<HTMLVideoElement>).cancelVideoFrameCallback;
-      vi.unstubAllGlobals();
-      vi.restoreAllMocks();
-    };
-  };
-
-  it('贯通：浮层交出的帧号原样到达 runVideoFocusCrop 的入参（#1987 A9, frames-split §5.5）', async () => {
-    // The whole chain, as A9 asks: a real node click, a real marquee and a real Confirm, then what the backend press
-    // receives. A video crop is cut by the backend, so the press carries the grid frame the player presented,
-    // round(4.375 × 25) = 109, and the box in P.display pixels; the browser crop never runs.
-    const restore = await confirmVideoCrop();
-    try {
-      expect(mockRunFocusCrop).not.toHaveBeenCalled();
-      expect(mockRunVideoFocusCrop).toHaveBeenCalledTimes(1);
-      expect(mockRunVideoFocusCrop.mock.calls[0]![0]).toMatchObject({
-        projectId: 'p', spaceId: 's', panelNodeId: 'target',
-        source: { nodeId: VIDEO_SOURCE_ID, canonicalURL: 'https://cdn/clip.mp4', mediaInfo: { width: 800, height: 600 } },
-        presentationRef: { source: { toolInputId: PRESENTED.toolInputId, planSha256: PRESENTED.planSha256 } },
-        frameIndex: 109,
-      });
-    } finally {
-      restore();
-    }
-  });
-
-  // RQ-06 (inner#1790 v2): the crop's upload is a request to the server before
-  // the Yjs write, so `canAdd` is asked first: a full Space uploads nothing
-  // and says why with the toast its state calls for (spec answer Q4).
-  it.each([
-    ['F', P_FULL, SIZE_COPY_EN.T_ADD],
-    ['O', P_OVER, SIZE_COPY_EN.T_OVER],
-  ] as const)('RQ-06 uploads no crop while the Space is full [%s]', async (_code, sizePush, sentence) => {
-    const name = docName.canvasSpace('p', 's');
-    pushSize(name, sizePush);
-    const warning = vi.spyOn(sizeToast, 'warning');
-    const restore = await confirmVideoCrop();
-    try {
-      expect(mockRunFocusCrop).not.toHaveBeenCalled();
-      expect(screen.getByTestId('focus-crop-layer')).toBeInTheDocument();
-      expect(warning.mock.calls.map(([message]) => message)).toEqual([sentence]);
-    } finally {
-      clearDocSize(name);
-      restore();
-    }
-  });
-
-  /**
-   * Picks an image source for `target`, draws a crop and confirms it.
-   * @returns Restores the stubbed layout.
-   */
-  const confirmImageCrop = async (): Promise<() => void> => {
-    installLayout();
-    mockUseCanvasSpace.mockReturnValue(
-      mockSpace({
-        nodes: [
-          { id: 'target', type: 'image', position: { x: 0, y: 0 }, data: { handling: false } },
-          { id: 'src-image', type: 'image', position: { x: 300, y: 0 }, data: { content: 'https://cdn/still.png', name: 'Image Node 3', handling: false } },
-        ],
-      }),
-    );
-    renderSpace(false);
-    act(() => { canvasSessions.of('s').getState().startFocusPick('target'); });
-    act(() => { fireEvent.click(document.querySelector('.react-flow__node[data-id="src-image"]')!); });
-    const image = await waitFor(() => {
-      const found = document.querySelector<HTMLImageElement>('.react-flow__node[data-id="src-image"] img');
-      expect(found).toBeInstanceOf(HTMLImageElement);
-      return found!;
-    });
-    Object.defineProperty(image, 'naturalWidth', { value: 800, configurable: true });
-    Object.defineProperty(image, 'naturalHeight', { value: 600, configurable: true });
-    act(() => { fireEvent.load(image); });
-    await relayout();
-    const layer = screen.getByTestId('focus-crop-layer');
-    act(() => {
-      fireEvent.pointerDown(layer, { clientX: 150, clientY: 100, button: 0 });
-      fireEvent.pointerMove(layer, { clientX: 250, clientY: 180 });
-      fireEvent.pointerUp(layer);
-    });
-    act(() => { fireEvent.click(screen.getByTestId('focus-crop-confirm')); });
-    return () => { vi.restoreAllMocks(); };
-  };
-
-  // The page holds a crop only until its bytes are sent; the node's `focusUploads` shows the rest (#1580).
-  it('drops the crop from this page once its run is over', async () => {
-    let finish: () => void = () => {};
-    mockRunFocusCrop.mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-    );
-    const restore = await confirmImageCrop();
-    try {
-      expect(canvasSessions.of('s').getState().pendingFocusUploads).toHaveLength(1);
-      await act(async () => {
-        finish();
-      });
-      expect(canvasSessions.of('s').getState().pendingFocusUploads).toEqual([]);
-    } finally {
-      restore();
-    }
-  });
-
-  // An image crop's upload is front-end work like any other upload on the
-  // canvas: while it is out, closing this Space's tab is held back, so the
-  // image it brings back has the document to land in (inner#1235 A17). A video
-  // crop is a backend run whose result collab writes (frames-split §5.5).
-  it('holds the Space as busy while a confirmed crop is uploading', async () => {
-    let finish: () => void = () => {};
-    mockRunFocusCrop.mockImplementationOnce(
-      () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-    );
-    const restore = await confirmImageCrop();
-    try {
-      expect(useSpaceOperationsStore.getState().hasOperations('s')).toBe(true);
-      await act(async () => {
-        finish();
-      });
-      expect(useSpaceOperationsStore.getState().hasOperations('s')).toBe(false);
-    } finally {
-      restore();
     }
   });
 

@@ -4,9 +4,9 @@
 /**
  * How long something ran, written the way the canvas writes it.
  *
- * Three places on the canvas put a duration on screen — the counter on a
- * running task's row, the media player's position and running time, and the
- * focus crop timeline's — and a user sees them in the same session. One
+ * Two places on the canvas put a duration on screen — the counter on a
+ * running task's row and the media player's position and running time — and a
+ * user sees them in the same session. One
  * definition, because two would eventually
  * disagree about where the hour goes: the media player's used to say `60:00`
  * for an hour-long video while a task's counter said `1:00:00`.

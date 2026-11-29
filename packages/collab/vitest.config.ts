@@ -19,16 +19,13 @@ const SIZE_CAP_TESTS = [
 
 export default defineConfig({
   test: {
-    setupFiles: ["@breatic/integration-tests/loopback-listen"],
     // One process for this package instead of one per file — rationale and
     // measurements in packages/web/vitest.config.mts, where the effect was
     // largest.
     pool: "forks",
-    poolOptions: {
-      forks: {
-        singleFork: true,
-      },
-    },
+    maxWorkers: 1,
+    isolate: false,
+    setupFiles: ["../../scripts/vitest-file-isolation.mjs", "@breatic/integration-tests/loopback-listen"],
     testTimeout: 15_000,
     // Integration suites are excluded here and run via
     // vitest.integration.config.ts. They hold a real server open for real

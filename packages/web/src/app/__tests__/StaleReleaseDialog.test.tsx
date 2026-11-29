@@ -3,7 +3,7 @@
 
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 const stale = vi.hoisted(() => ({ value: true }));
 vi.mock('@web/data/deployment/stale-release', () => ({ useStaleRelease: () => stale.value }));
@@ -22,12 +22,18 @@ vi.mock('@web/stores/reload-for-update', async (importOriginal) => {
 
 import { StaleReleaseDialog } from '@web/app/StaleReleaseDialog';
 
+let consoleError: MockInstance<typeof console.error>;
+
 beforeEach(() => {
   stale.value = true;
   reloadForUpdate.mockReset();
   // Leave no Update pending from the test before; jsdom reports the reload it cannot do.
   window.dispatchEvent(new Event('pointerdown'));
-  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  consoleError.mockRestore();
 });
 
 describe('the dialog an out-of-date page cannot dismiss', () => {
