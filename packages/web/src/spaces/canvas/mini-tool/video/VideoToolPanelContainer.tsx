@@ -528,7 +528,6 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
   const splitOverCap = splitCount !== null && maxOutputs !== undefined && splitCount > maxOutputs;
   // The header counts the outputs a run plans (demo main.tsx): one per split segment, one for every other tool.
   const outputCount = toolId === 'video.split' ? splitCount ?? splitCuts(gridFrames ?? Infinity, (current as VideoToolDraftById['video.split']).params.cuts).length + 1 : 1;
-  // The expand panel keeps the image Expand panel's header (demo outpaint-controls.tsx).
   const header = <span className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.outputCount', { count: outputCount })}</span>;
   const runBlockedReason = !canRun ? undefined
     : eraseDraft !== null ? eraseBlock(eraseDraft.params.range, eraseDraft.params.anchor, grid, eraseLimits, transparent, t)

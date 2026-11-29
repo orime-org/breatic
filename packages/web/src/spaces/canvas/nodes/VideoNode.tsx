@@ -149,7 +149,7 @@ export const VideoNode = React.memo(function VideoNode({
   const presented = useQuery(videoPresentationQuery({ projectId, canonicalURL: data.content ?? '', active: Boolean(projectId && nodeId && data.content) }));
   const { resolution, setResolution } = useNodeResolution(data.content, data.width, data.height, presented.data?.presentation?.display ?? null);
   const fullPoster = useZoomedPastPreview(data.coverUrl);
-  // A crop box over the node takes every press inside it, so the player's bar would only hide the frame being framed.
+  // A crop box or the erase selection on the node slides the player's bar away (`hidesVideoControls`).
   const controlsHidden = useCanvasSession((s) => hidesVideoControls(miniToolOpenOn(nodeId ?? null)(s)));
   const demanded = useCanvasSession((s) => videoSurfaceDemanded(s, nodeId ?? ''));
   const player = React.useRef<MediaPlayerHandle>(null);

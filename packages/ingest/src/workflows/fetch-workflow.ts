@@ -4,11 +4,13 @@
 /**
  * The ft_ instance: pulling a link into storage (inner#2072 design 4.6, F10).
  *
- * Our url-ingest task (a canvas paste) or a server process (an Agent saving a
- * link) creates it through `POST /workflows/ft`. It pulls the link into a
- * multipart upload, finishes the object the way an upload is finished, and
- * writes the `fetch_finished` message: to the shared outbox for the pull loop
- * to register, or to the Agent turn's inbox. A link that cannot be stored is
+ * Our url-ingest task (a canvas paste), our worker storing the link a model
+ * run or a planned video tool's model step returned, or a server process (an
+ * Agent saving a link) creates it through `POST /workflows/ft`. It pulls the
+ * link into a multipart upload, finishes the object the way an upload is
+ * finished, and writes the `fetch_finished` message: to the shared outbox,
+ * where the pull loop registers it or, when it carries `stepOutput`, writes it
+ * on that model step, or to the Agent turn's inbox. A link that cannot be stored is
  * refused at once, with the reason the old route answered in its status.
  */
 

@@ -10,7 +10,7 @@
  * - the object of a SAM3 step that has `returned` but has no `done` result (`stepObjectKey(stepKey, stepId)`, a key that
  *   ends with `:<stepId>`) is registered as a `derived` reclaim row;
  * - the work object of a container step (`prepare:fwd`, `prepare:rev` and their chunks) that has a job request and no
- *   result, whose key `workObjectKeyOf` recognises, is registered too, by the same condition as `runningChunkKeys`;
+ *   result, whose key `workObjectKeyOf` recognises, is registered too, by the same condition `inFlightObjectKeys` applies;
  * - every container output grant the analysis issued that nothing consumed is voided as `cancelled`.
  *
  * scene_cuts opens grants too (`run-container-analysis.ts:61`), so the fixture is a scene_cuts analysis; the rule holds
