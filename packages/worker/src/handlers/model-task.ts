@@ -17,7 +17,7 @@ import { paramsToSend, routeSchema, type SendableModel } from "@breatic/shared";
 import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breatic/provider";
 import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
-import { runMedia, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
+import { runMedia, type MediaRun, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
 import { syncPlaceFor, type SyncParent } from "@worker/handlers/provider-sync-wait.js";
 import { entryOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
 import { takePromptAndValidate } from "@worker/handlers/prompt-params.js";
@@ -147,31 +147,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     return { ...sent, prompt: rewrite.prompt };
   };
 
-  const deps: MediaRunDeps = {
-    runner: mediaRunner(),
-    tickets: taskRepo,
-    clones: upstreamCloneRepo,
-    sourceOf,
-    legacy: legacyRows,
-    readingPlace: withUnderstandSlot,
-    pollIntervalMs: getWorkerConfig().poll_interval,
-    ...(task.sync !== undefined && {
-      syncPlace: syncPlaceFor(task.sync, {
-        taskId: task.taskId,
-        model: task.model,
-        displayName: declared.display_name ?? declared.name,
-        deadlineAt: task.deadlineAt,
-        lastAttempt: task.lastAttempt,
-        outputCount: task.outputCount,
-        feature: task.feature,
-        studioId,
-        cloneOwner: task.keyId ?? "deployment",
-        keyId: task.keyId ?? null,
-        llmKeyId: task.llmKeyId ?? null,
-      }),
-    }),
-  };
-  return runMedia({
+  const run: MediaRun = {
     taskId: task.taskId,
     studioId,
     model: entry.name,
@@ -185,7 +161,33 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     ...(llm !== null && { llmKeys: llm.keys }),
     // A clone lives on the upstream account the key belongs to, so the key row names it: a replaced key starts afresh.
     cloneOwner: task.keyId ?? "deployment",
-  }, deps);
+  };
+  const deps: MediaRunDeps = {
+    runner: mediaRunner(),
+    tickets: taskRepo,
+    clones: upstreamCloneRepo,
+    sourceOf,
+    legacy: legacyRows,
+    readingPlace: withUnderstandSlot,
+    pollIntervalMs: getWorkerConfig().poll_interval,
+    ...(task.sync !== undefined && {
+      syncPlace: syncPlaceFor(task.sync, {
+        taskId: run.taskId,
+        // The fact names the model as the task does, the way the run made in place names it.
+        model: task.model,
+        displayName: run.displayName,
+        deadlineAt: run.deadlineAt,
+        lastAttempt: run.lastAttempt,
+        outputCount: run.outputCount,
+        feature: task.feature,
+        studioId: run.studioId,
+        cloneOwner: run.cloneOwner,
+        keyId: task.keyId ?? null,
+        llmKeyId: task.llmKeyId ?? null,
+      }),
+    }),
+  };
+  return runMedia(run, deps);
 }
 
 /**
