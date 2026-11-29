@@ -62,11 +62,11 @@ ENV=dev
 COOKIE_DOMAIN=
 ALLOWED_ORIGINS=http://localhost
 CHARGING_ENABLED=false
-EMAIL_BACKEND=console
+EMAIL_BACKEND=disabled
 REDIS_KEY_PREFIX=personal
 ```
 
-In the current application, `ENV=dev` permits session cookies over HTTP. **It does not start development servers**: these containers still run compiled application code. Use `ENV=prod` after switching to HTTPS. Disabling credit charging does not eliminate external AI charges. `console` writes email to logs rather than delivering it. Real email, Google sign-in and search can be configured separately using the template. Without written authorization from Orime, Inc., an instance must run in Self-Deployment Mode with `COMMERCE_API_URL` blank, selling no credits or memberships (LICENSE sections 10 and 11).
+In the current application, `ENV=dev` permits session cookies over HTTP. **It does not start development servers**: these containers still run compiled application code. Use `ENV=prod` after switching to HTTPS. Disabling credit charging does not eliminate external AI charges. `disabled` sends no email: signing up needs no code and shows a recovery code instead. Real email, Google sign-in and search can be configured separately using the template. Without written authorization from Orime, Inc., an instance must run in Self-Deployment Mode with `COMMERCE_API_URL` blank, selling no credits or memberships (LICENSE sections 10 and 11).
 
 Keep container-internal connection addresses:
 
@@ -307,7 +307,7 @@ docker compose logs --tail=100 migrate
 
 Startup order is infrastructure health, migrations for both databases, application services, then web. A successful `migrate` exit (`Exited (0)`) is expected; it is not a long-running service. Other services should run, with server, collab, worker, postgres and redis healthy.
 
-Open **http://localhost**, register your own account and complete your personal Studio setup. With `EMAIL_BACKEND=console` the six-digit sign-up code is printed in `docker compose logs server` (the `[console] email` line); with `EMAIL_BACKEND=disabled` you save the recovery code shown instead. Do not bypass a failed migration to start the application.
+Open **http://localhost**, register your own account and complete your personal Studio setup. With `EMAIL_BACKEND=disabled` there is no sign-up code; save the recovery code shown after you register. Do not bypass a failed migration to start the application.
 
 For an older PostgreSQL volume missing the second database, confirm that it is absent before creating it:
 
@@ -420,7 +420,7 @@ Repeat section 6. If rollback requires database recovery, stop the application a
 | Video has no cover | Check the Cloudflare media container's deployment, runtime and logs; do not disable it |
 | Uploads or generations stay running until they time out | Check that the Worker was deployed with `COMPLETIONS` and the three Workflows, and look for `completion_pull_failed` in `docker compose logs worker` and `completion_inbox_pull_failed` in `docker compose logs server` |
 | AI errors | Check the selected provider, credentials, quota and connectivity; the credit charging switch (`CHARGING_ENABLED`) cannot fix provider access |
-| No email arrives | Console mode writes to `docker compose logs server`; real delivery needs SMTP |
+| No email arrives | `disabled` and `console` deliver nothing (`console` logs only each mail's recipient and subject); real delivery needs SMTP |
 
 On the publishing machine, inspect cloud logs with `pnpm --filter @breatic/ingest exec wrangler tail --env production`. Remove credentials, cookies and signed tokens before sharing logs.
 

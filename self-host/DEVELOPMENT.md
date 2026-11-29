@@ -69,10 +69,10 @@ REDIS_STREAM_URL=redis://localhost:6379/2
 REDIS_COLLAB_URL=redis://localhost:6379/3
 REDIS_KEY_PREFIX=local-breatic
 CHARGING_ENABLED=false
-EMAIL_BACKEND=console
+EMAIL_BACKEND=disabled
 ```
 
-`CHARGING_ENABLED=false` turns off credit recording and the corresponding credit checks; **external model charges still apply**. `EMAIL_BACKEND=console` prints email content to local logs without delivering it. Email/password registration works without Google OAuth. Signing up asks for a six-digit code; with `console` it is in the server log line `[console] email`. With `EMAIL_BACKEND=disabled` there is no code step and a recovery code is shown instead; save it.
+`CHARGING_ENABLED=false` turns off credit recording and the corresponding credit checks; **external model charges still apply**. `EMAIL_BACKEND=disabled` sends no email. Email/password registration works without Google OAuth; with `disabled` there is no code step and a recovery code is shown instead; save it. To receive sign-up and password-reset mail locally, start the stack with `pnpm dev:mailpit` instead of `pnpm dev` and read the mail at http://127.0.0.1:8025 (`MAILPIT_HTTP_PORT`).
 
 This guide assumes one local instance. Required free ports are `5432`, `6379`, `3000`, `3001`, `1234`, `1235`, `9101`, `8000` and, for local Ingest, `8787`; with `INTERNAL_API_ENABLED=true`, also `3002`. Do not accidentally connect to another instance's data. See the `.env.dev` header for multi-instance isolation.
 
@@ -326,7 +326,7 @@ After an update that changes `wrangler.toml.template` or `.dev.vars.template`, c
 | ffmpeg/ffprobe not found during media verification or voice-sample work | Verify both host commands in the same terminal used for development checks |
 | Model credentials/quota errors | Check the selected provider, clear unused fake keys and inspect API/Worker logs |
 | Login returns to the sign-in screen | Keep `ENV=dev`, empty `COOKIE_DOMAIN` and consistent `localhost:8000` access |
-| No email arrives | Console mode only prints logs; delivery needs SMTP |
+| No email arrives | `disabled` and `console` deliver nothing (`console` logs only each mail's recipient and subject); run `pnpm dev:mailpit` to read mail locally, or configure SMTP |
 
 Infrastructure logs: `docker compose logs --tail=100 postgres redis`. For application logs, start with the `pnpm dev` terminal and `logs/`. Remove secrets, cookies and signed upload tokens before sharing logs.
 
