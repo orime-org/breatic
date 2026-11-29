@@ -10,8 +10,8 @@
  * with a failed cell's place left empty. The new nodes sit in one new group
  * named `SPLIT-<original name>`, the way a grid tool groups its tiles
  * (`groupResults` in `mini-tool/start-mini-tool-run.ts`), and the original
- * node has an edge to each. The nodes, the group, the edges and the split mark
- * are one undo step.
+ * node has an edge to each. The nodes, the group and the edges are one undo
+ * step. Every press splits again, into a new group right of the ones before.
  */
 
 import type { CanvasNodeFields, NodeResultCell, NodeTaskResult } from '@breatic/shared';
@@ -191,14 +191,14 @@ describe('splitNodeResults — group, edges and mark', () => {
     expect(edges.map((edge) => edge.target).sort()).toEqual(split.map((node) => node.id).sort());
   });
 
-  it('marks the original as split and leaves its own content and results alone', () => {
+  it('writes nothing on the original, leaving its own content and results alone', () => {
     const results = [done('https://assets.example.test/r0.png'), done('https://assets.example.test/r1.png')];
     const doc = original(results);
 
     splitNodeResults(PID, SID, 'orig', 'u2');
 
     const data = originalData(doc);
-    expect(data.get('resultsSplit')).toBe(true);
+    expect(data.has('resultsSplit')).toBe(false);
     expect(data.get('results')).toEqual(results);
     expect(data.get('content')).toBe('https://assets.example.test/r0.png');
     expect(data.get('selectedResult')).toBe(0);
@@ -206,7 +206,7 @@ describe('splitNodeResults — group, edges and mark', () => {
 });
 
 describe('splitNodeResults — one undo step', () => {
-  it('takes back the nodes, the group, the edges and the mark with a single undo', () => {
+  it('takes back the nodes, the group and the edges with a single undo', () => {
     const doc = original([
       done('https://assets.example.test/r0.png'),
       done('https://assets.example.test/r1.png'),
@@ -225,7 +225,62 @@ describe('splitNodeResults — one undo step', () => {
 
     expect(readNodes(doc).map((node) => node.id)).toEqual(['orig']);
     expect(doc.getMap('edgesMap').size).toBe(0);
-    expect(originalData(doc).has('resultsSplit')).toBe(false);
+  });
+});
+
+/**
+ * A group's footprint on the canvas.
+ * @param doc - The canvas document.
+ * @param id - The group's id.
+ * @returns Its left, right, top and bottom edges.
+ */
+function groupBounds(doc: Y.Doc, id: string): { left: number; right: number; top: number; bottom: number } {
+  const group = doc.getMap<Y.Map<unknown>>('nodesMap').get(id)!;
+  const position = group.get('position') as { x: number; y: number };
+  const data = group.get('data') as Y.Map<unknown>;
+  return { left: position.x, right: position.x + (data.get('width') as number), top: position.y, bottom: position.y + (data.get('height') as number) };
+}
+
+describe('splitNodeResults — splitting again', () => {
+  it('puts a second press in a second group right of the first, with its own nodes and edges', () => {
+    const doc = original([done('https://assets.example.test/r0.png'), done('https://assets.example.test/r1.png')]);
+
+    const first = splitNodeResults(PID, SID, 'orig', 'u2');
+    const second = splitNodeResults(PID, SID, 'orig', 'u2');
+
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+    const groups = readNodes(doc).filter((node) => node.type === 'group');
+    expect(groups.map((group) => group.id).sort()).toEqual([first!.id, second!.id].sort());
+    expect(groups.map((group) => group.data.name)).toEqual(['SPLIT-IMG', 'SPLIT-IMG']);
+    const a = groupBounds(doc, first!.id);
+    const b = groupBounds(doc, second!.id);
+    expect(b.left).toBeGreaterThan(a.right);
+    const members = (id: string): string[] => readNodes(doc).filter((node) => node.parentId === id).map((node) => node.id);
+    expect(members(first!.id)).toHaveLength(2);
+    expect(members(second!.id)).toHaveLength(2);
+    expect(members(first!.id).filter((id) => members(second!.id).includes(id))).toEqual([]);
+    const targets = [...doc.getMap<Y.Map<unknown>>('edgesMap').values()].map((edge) => edge.get('target') as string);
+    expect(targets.sort()).toEqual([...members(first!.id), ...members(second!.id)].sort());
+  });
+
+  it('splits a node an earlier split marked, as any other', () => {
+    const doc = original([done('https://assets.example.test/r0.png'), done('https://assets.example.test/r1.png')]);
+    originalData(doc).set('resultsSplit', true);
+
+    expect(splitNodeResults(PID, SID, 'orig', 'u2')).toBeDefined();
+    expect(splitByContent(doc).size).toBe(2);
+  });
+
+  it('puts the next group right of a group the user moved away from, whichever is further right', () => {
+    const doc = original([done('https://assets.example.test/r0.png'), done('https://assets.example.test/r1.png')]);
+    const first = splitNodeResults(PID, SID, 'orig', 'u2')!;
+    const moved = doc.getMap<Y.Map<unknown>>('nodesMap').get(first.id)!;
+    moved.set('position', { x: first.position.x + 2000, y: first.position.y });
+
+    const second = splitNodeResults(PID, SID, 'orig', 'u2')!;
+
+    expect(groupBounds(doc, second.id).left).toBeGreaterThan(groupBounds(doc, first.id).right);
   });
 });
 

@@ -7,8 +7,8 @@
  *
  * One 40px square per cell of the last run, the selected one framed; a failed
  * cell shows a failure icon, tells its reason in a tooltip and cannot be
- * picked; a split button follows when two or more cells are done, and after a
- * split it is a disabled check. A run of one result has no strip, and the
+ * picked; a split button follows when two or more cells are done, and stays
+ * pressable after a split, each press splitting again. A run of one result has no strip, and the
  * strip gives way to any panel open on its node.
  */
 
@@ -64,7 +64,7 @@ function mount(
   const onSplit = vi.fn();
   render(
     <TooltipProvider>
-      <NodeResultStrip nodeId='n1' results={FOUR} selectedResult={0} split={false} onPick={onPick} onSplit={onSplit} {...props} />
+      <NodeResultStrip nodeId='n1' results={FOUR} selectedResult={0} onPick={onPick} onSplit={onSplit} {...props} />
     </TooltipProvider>,
   );
   return { onPick, onSplit };
@@ -184,13 +184,16 @@ describe('NodeResultStrip — the split button', () => {
     expect(screen.queryByTestId('node-result-split')).toBeNull();
   });
 
-  it('is a disabled check once the results are split', () => {
-    const { onSplit } = mount({ split: true });
+  it('stays pressable after a split, each press splitting again under the same tip', async () => {
+    const { onSplit } = mount();
     const button = screen.getByTestId('node-result-split');
-    expect(button).toBeDisabled();
-    expect(button).toHaveAttribute('data-split', 'done');
     fireEvent.click(button);
-    expect(onSplit).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(onSplit).toHaveBeenCalledTimes(2);
+    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute('data-split');
+    await userEvent.hover(button);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/canvas\.resultStrip\.split.*"count":3/);
   });
 });
 
@@ -208,7 +211,7 @@ describe('NodeResultStrip — at canvas zoom', () => {
     render(
       <TooltipProvider>
         <NodeScaleContext.Provider value={2}>
-          <NodeResultStrip nodeId='n1' results={FOUR} selectedResult={0} split={false} onPick={vi.fn()} onSplit={vi.fn()} />
+          <NodeResultStrip nodeId='n1' results={FOUR} selectedResult={0} onPick={vi.fn()} onSplit={vi.fn()} />
         </NodeScaleContext.Provider>
       </TooltipProvider>,
     );

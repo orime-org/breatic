@@ -9,6 +9,7 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NodeResultCell } from '@breatic/shared';
 
@@ -92,6 +93,22 @@ describe('NodeResultStripHost', () => {
 
     expect(splitNodeResults).toHaveBeenCalledExactlyOnceWith('p1', 's1', 'orig', 'u-9');
     await vi.waitFor(() => expect(showSplitGroup).toHaveBeenCalledExactlyOnceWith('orig', GROUP));
+  });
+
+  it('splits again on every press, the button never giving way to a done mark', async () => {
+    splitNodeResults.mockReturnValue(GROUP);
+    // A node an earlier split left a mark on reads the same as any other.
+    const showSplitGroup = mount({ results: TWO, selectedResult: 0, resultsSplit: true });
+    const button = screen.getByTestId('node-result-split');
+
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    expect(button).toBeEnabled();
+    expect(splitNodeResults).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(showSplitGroup).toHaveBeenCalledTimes(2));
+    await userEvent.hover(button);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('canvas.resultStrip.split');
   });
 
   it('frames nothing when the split built nothing', async () => {

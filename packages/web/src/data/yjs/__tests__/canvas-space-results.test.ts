@@ -146,9 +146,8 @@ describe('selectNodeResult — clicking a done thumbnail', () => {
 });
 
 describe('restoreNodeMedia — a history restore clears the strip', () => {
-  it('takes away the cells, the selection and the split mark', () => {
+  it('takes away the cells and the selection', () => {
     const data = nodeWithResults();
-    data.set('resultsSplit', true);
 
     restoreNodeMedia(PID, SID, 'n1', {
       content: 'https://assets.example.test/history.png',
@@ -158,12 +157,11 @@ describe('restoreNodeMedia — a history restore clears the strip', () => {
     expect(data.get('content')).toBe('https://assets.example.test/history.png');
     expect(data.has('results')).toBe(false);
     expect(data.has('selectedResult')).toBe(false);
-    expect(data.has('resultsSplit')).toBe(false);
   });
 });
 
 describe('toNodeView carries the run fields the strip and the panel read', () => {
-  it('passes outputCount, results, selectedResult and resultsSplit through for image and video', () => {
+  it('passes outputCount, results and selectedResult through for image and video', () => {
     for (const type of ['image', 'video'] as const) {
       const fields = {
         id: 'v1',
@@ -171,13 +169,13 @@ describe('toNodeView carries the run fields the strip and the panel read', () =>
         position: { x: 0, y: 0 },
         data: {
           name: 'N', createdAt: 1, createdBy: 'u1', locked: false, attachments: [],
-          outputCount: 4, results: RESULTS, selectedResult: 2, resultsSplit: true,
+          outputCount: 4, results: RESULTS, selectedResult: 2,
         },
       } as unknown as CanvasNodeFields;
 
       const view = toNodeView(fields);
 
-      expect(view?.data).toMatchObject({ outputCount: 4, results: RESULTS, selectedResult: 2, resultsSplit: true });
+      expect(view?.data).toMatchObject({ outputCount: 4, results: RESULTS, selectedResult: 2 });
     }
   });
 });

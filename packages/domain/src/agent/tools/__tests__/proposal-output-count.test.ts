@@ -80,10 +80,9 @@ describe("a proposed generation's output count", () => {
 });
 
 describe("the product guide on the count", () => {
-  it("quotes the result row's split tip and its done tip", () => {
+  it("quotes the result row's split tip", () => {
     rendered.clear();
     renderProductGuide();
     expect(rendered.has("canvas.resultStrip.split")).toBe(true);
-    expect(rendered.has("canvas.resultStrip.splitDone")).toBe(true);
   });
 });

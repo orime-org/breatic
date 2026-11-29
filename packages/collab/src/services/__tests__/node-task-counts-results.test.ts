@@ -113,17 +113,15 @@ describe("a run of several results lands every cell on the node", () => {
     expect(data.get("results")).toEqual(results);
   });
 
-  it("clears the split mark the previous run left", () => {
+  it("replaces the cells and the selection the previous run left", () => {
     const nodeId = crypto.randomUUID();
     const { doc, data } = docWithNode(nodeId);
     data.set("results", [done("https://example.invalid/old-a.png"), done("https://example.invalid/old-b.png")]);
     data.set("selectedResult", 1);
-    data.set("resultsSplit", true);
     const results = [done("https://example.invalid/new-a.png"), done("https://example.invalid/new-b.png")];
 
     applyNodeTaskCounts(doc, severalEvent(nodeId, results), { version: "1700-1", countsVersion: undefined });
 
-    expect(data.has("resultsSplit")).toBe(false);
     expect(data.get("results")).toEqual(results);
     expect(data.get("selectedResult")).toBe(0);
   });
@@ -149,7 +147,7 @@ describe("a run of several results lands every cell on the node", () => {
 });
 
 describe("a run of one result takes away what a run of several left", () => {
-  it("clears the cells, the selection and the split mark", () => {
+  it("clears the cells and the selection", () => {
     const nodeId = crypto.randomUUID();
     const { doc, data } = docWithNode(nodeId);
     applyNodeTaskCounts(
@@ -158,7 +156,6 @@ describe("a run of one result takes away what a run of several left", () => {
       { version: "1700-1", countsVersion: undefined },
     );
     data.set("selectedResult", 1);
-    data.set("resultsSplit", true);
     expect(data.get("results")).toHaveLength(2);
 
     applyNodeTaskCounts(
@@ -170,7 +167,6 @@ describe("a run of one result takes away what a run of several left", () => {
     expect(data.get("content")).toBe("https://example.invalid/single.png");
     expect(data.has("results")).toBe(false);
     expect(data.has("selectedResult")).toBe(false);
-    expect(data.has("resultsSplit")).toBe(false);
   });
 });
 

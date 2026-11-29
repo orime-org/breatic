@@ -60,16 +60,15 @@ afterEach(() => {
 });
 
 describe('copying a node with several results', () => {
-  it('carries the done cells and the selection, and drops the split mark', () => {
+  it('carries the done cells and the selection', () => {
     const results = [done('https://assets.example.test/a.png'), done('https://assets.example.test/b.png')];
-    const data = source({ content: 'https://assets.example.test/b.png', outputCount: 2, results, selectedResult: 1, resultsSplit: true });
+    const data = source({ content: 'https://assets.example.test/b.png', outputCount: 2, results, selectedResult: 1 });
 
     const clone = copyPaste(data);
 
     expect(clone.results).toEqual(results);
     expect(clone.selectedResult).toBe(1);
     expect(clone.outputCount).toBe(2);
-    expect(clone).not.toHaveProperty('resultsSplit');
   });
 
   it('leaves the failed cells behind, and the selection still points at the result the node shows', () => {

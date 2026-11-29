@@ -46,7 +46,6 @@ interface NodeView {
     content?: string;
     results?: ({ status: 'done'; result: { content: string } } | { status: 'failed'; reason: string })[];
     selectedResult?: number;
-    resultsSplit?: boolean;
     taskCounts?: { running: number; done: number; failed: number };
   };
 }
@@ -159,24 +158,32 @@ function doneIndexes(node: NodeView): number[] {
   return (node.data.results ?? []).flatMap((cell, index) => (cell.status === 'done' ? [index] : []));
 }
 
-/** Split the node's results and check the group, its members, their edges and the spent split button. */
-async function splitAndCheck(nodeId: string, name: string, done: number): Promise<void> {
+/**
+ * Press the node's split button `times` times and check each press built a group of its own, with its members and
+ * their edges, the button staying pressable.
+ */
+async function splitAndCheck(nodeId: string, name: string, done: number, times = 1): Promise<void> {
   const split = nodeEl(nodeId).getByTestId('node-result-split');
+  for (let press = 1; press <= times; press++) {
+    await expect(split).toBeEnabled();
+    await split.click();
+    await expect.poll(async () => (await graph()).nodes.filter((n) => n.type === 'group' && n.data.name === `SPLIT-${name}`).length)
+      .toBe(press);
+  }
   await expect(split).toBeEnabled();
-  await split.click();
-  await expect(split).toHaveAttribute('data-split', 'done');
-  await expect(split).toBeDisabled();
   const { nodes, edges } = await graph();
   const groups = nodes.filter((n) => n.type === 'group' && n.data.name === `SPLIT-${name}`);
-  expect(groups).toHaveLength(1);
-  const members = nodes.filter((n) => n.parentId === groups[0].id);
-  expect(members).toHaveLength(done);
+  expect(groups).toHaveLength(times);
   const original = nodes.find((n) => n.id === nodeId)!;
   const doneContents = (original.data.results ?? []).flatMap((cell) => (cell.status === 'done' ? [cell.result.content] : []));
-  expect(members.map((m) => m.data.content).sort()).toEqual([...doneContents].sort());
+  const members = groups.flatMap((group) => {
+    const inGroup = nodes.filter((n) => n.parentId === group.id);
+    expect(inGroup).toHaveLength(done);
+    expect(inGroup.map((m) => m.data.content).sort()).toEqual([...doneContents].sort());
+    return inGroup;
+  });
   const fromOriginal = edges.filter((e) => e.source === nodeId && members.some((m) => m.id === e.target));
-  expect(fromOriginal).toHaveLength(done);
-  expect((await nodeOf(nodeId)).data.resultsSplit).toBe(true);
+  expect(fromOriginal).toHaveLength(done * times);
   // Each split node's content is in its history, read through the app's own history route; the request that writes
   // it is not awaited by the split, so the read is polled.
   for (const member of members) {
@@ -250,7 +257,7 @@ test('two image results: the count doubles the price, a picked cell goes on the 
   await expect.poll(async () => (await nodeOf(nodeId)).data.content).toBe(cellPicture);
   await expect.poll(() => nodeEl(nodeId).getByTestId('image-node-img').getAttribute('src')).not.toBe(shownBefore);
 
-  await splitAndCheck(nodeId, name, 2);
+  await splitAndCheck(nodeId, name, 2, 2);
 });
 
 test('four image results: four cells, at least one done, split groups every done one @needs-model', async () => {
