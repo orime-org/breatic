@@ -130,6 +130,47 @@ function firstBlockHint(state: EditorState): DecorationSet | null {
 }
 
 /**
+ * The hint in each empty field of a setting card (inner#2142 design 4.2): a
+ * field cell holding one block that paints nothing shows "Not filled" where
+ * the user types. The card's name takes none.
+ * @param doc - The document node.
+ * @returns One decoration per empty field.
+ */
+function emptyFieldHints(doc: PMNode): Decoration[] {
+  const hints: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    const field = node.attrs['field'];
+    if (typeof field !== 'string' || field === '') return true;
+    if (field === 'name') return false;
+    const containers: { node: PMNode; pos: number }[] = [];
+    node.descendants((inner, rel) => {
+      if (inner.type.name !== 'blockContainer') return true;
+      containers.push({ node: inner, pos: pos + 1 + rel });
+      return false;
+    });
+    const only = containers.length === 1 ? containers[0]! : null;
+    if (only !== null && only.node.childCount === 1 && paintsNothing(only.node.child(0))) {
+      const at = only.pos + 1;
+      hints.push(Decoration.node(at, at + only.node.child(0).nodeSize, { 'data-block-placeholder': t('spaces.document.settings.notFilled') }));
+    }
+    return false;
+  });
+  return hints;
+}
+
+/**
+ * Every hint the document draws: the looks-empty hint and the empty fields'.
+ * @param state - The editor state to read.
+ * @returns The decoration set, or null when there is none.
+ */
+function placeholderHints(state: EditorState): DecorationSet | null {
+  const page = firstBlockHint(state);
+  if (page !== null) return page;
+  const fields = emptyFieldHints(state.doc);
+  return fields.length === 0 ? null : DecorationSet.create(state.doc, fields);
+}
+
+/**
  * Builds the extension that draws the hint.
  * @returns The extension, for the assembly to register.
  */
@@ -139,7 +180,7 @@ export function documentPlaceholderExtension(): ExtensionFactoryInstance {
     prosemirrorPlugins: [
       new Plugin({
         key: new PluginKey('documentPlaceholder'),
-        props: { decorations: firstBlockHint },
+        props: { decorations: placeholderHints },
       }),
     ],
   }) as never)();

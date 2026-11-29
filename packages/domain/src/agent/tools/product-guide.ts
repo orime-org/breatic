@@ -2475,7 +2475,8 @@ export function renderProductGuide(): string {
     "- A setting card is a two-column table: the name across the top, then the fields. Its header shows the kind, the " +
       `scenes and ${quoted(t("spaces.document.settings.missingCount", { count: 2 }))} when fields are empty, and ` +
       `${quoted(t("spaces.document.settings.delete"))} on hover, which removes the card. Each field is edited like a table cell; its name is above it, ` +
-      `with ${quoted(t("spaces.document.settings.missing"))} while it is empty. ` +
+      `with ${quoted(t("spaces.document.settings.missing"))} while it is empty; an empty field is tinted orange and shows ` +
+      `${quoted(t("spaces.document.settings.notFilled"))} where the user types. ` +
       `An empty field shows the AI's suggestion and ${quoted(t("spaces.document.settings.adopt"))}, which writes it in, or a line ` +
       "saying the script does not say. A card's rows and columns " +
       "cannot be changed: it has no row or column handles, no cell menu and no full screen, and a table pasted into a " +

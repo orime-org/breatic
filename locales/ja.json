@@ -4056,6 +4056,7 @@
         "missingCount": "{count, plural, other {# 項目不足}}",
         "delete": "削除",
         "missing": "不足",
+        "notFilled": "未入力",
         "suggestion": "AI の提案：{value}",
         "basis": "（{basis}）",
         "adopt": "使う",

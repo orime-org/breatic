@@ -4056,6 +4056,7 @@
         "missingCount": "{count, plural, other {缺 # 項}}",
         "delete": "刪除",
         "missing": "缺",
+        "notFilled": "未填",
         "suggestion": "AI 建議：{value}",
         "basis": "（{basis}）",
         "adopt": "採用",

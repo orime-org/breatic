@@ -4056,6 +4056,7 @@
         "missingCount": "{count, plural, other {# missing}}",
         "delete": "Delete",
         "missing": "Missing",
+        "notFilled": "Not filled",
         "suggestion": "AI suggestion: {value}",
         "basis": " ({basis})",
         "adopt": "Use",

@@ -4056,6 +4056,7 @@
         "missingCount": "{count, plural, other {#개 항목 비어 있음}}",
         "delete": "삭제",
         "missing": "비어 있음",
+        "notFilled": "미입력",
         "suggestion": "AI 제안: {value}",
         "basis": " ({basis})",
         "adopt": "사용",
