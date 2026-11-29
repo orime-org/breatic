@@ -7,21 +7,27 @@
  * The results that succeeded land right of the node, one node each holding its result, wired from the node and
  * grouped the way a grid tool groups its tiles (`groupResults` in `mini-tool/start-mini-tool-run.ts`): two in one
  * column, four in two rows of two filled row by row, a failed cell's place left empty. The nodes, the group, the
- * edges and the node's split mark are one undo step. The media already belong to this Project, so nothing is ingested.
+ * edges and the node's split mark are one undo step. The media already belong to this Project, so nothing is ingested;
+ * each new node's content is then recorded in its history the way a duplicate's is (`pastePayload`).
  */
 
 import * as Y from 'yjs';
-import { newId, type NodeResultCell, type NodeTaskResult } from '@breatic/shared';
+import { newId, nodeMediaEntries, t, type NodeTaskResult } from '@breatic/shared';
+import { canvasApi } from '@web/data/api/canvas';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import { addEdge, addNode, runCanvasUndoBatch } from '@web/data/yjs/canvas-space';
+import { validResultCells } from '@web/data/yjs/node-view';
+import { toast } from '@web/lib/toast';
 import { NODE_STEP, GAP_PX } from '@web/spaces/canvas/drop-layout';
 import { EMPTY_NODE_SIZE } from '@web/spaces/canvas/group-geometry';
 import { groupBackgroundFor } from '@web/spaces/canvas/group-background';
 import { planGroupAround } from '@web/spaces/canvas/group-creation';
 import { writeGroup } from '@web/spaces/canvas/group-write';
 import { nodeHeight } from '@web/spaces/canvas/mini-tool/output-placement';
+import type { BuiltGroup } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
 import { MODALITY_LABEL } from '@web/spaces/canvas/nodes/_shared/modality';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
+import { historyItems } from '@web/spaces/canvas/paste-addresses';
 
 /** The group name's prefix, as a grid tool's prefix names its tiles' group. */
 const SPLIT_PREFIX = 'SPLIT';
@@ -33,17 +39,17 @@ const SPLIT_PREFIX = 'SPLIT';
  * @param spaceId - The canvas Space.
  * @param nodeId - The node holding the results.
  * @param userId - Who splits them, the new nodes' creator.
+ * @returns The group the results went into, or undefined when nothing was split.
  */
-export function splitNodeResults(projectId: string, spaceId: string, nodeId: string, userId: string): void {
+export function splitNodeResults(projectId: string, spaceId: string, nodeId: string, userId: string): BuiltGroup | undefined {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
   const nodes = doc.getMap<Y.Map<unknown>>('nodesMap');
   const node = nodes.get(nodeId);
   const type = node?.get('type');
   const data = node?.get('data');
   if (node === undefined || (type !== 'image' && type !== 'video') || !(data instanceof Y.Map)) return;
-  const results = data.get('results');
-  if (!Array.isArray(results) || data.get('resultsSplit') === true) return;
-  const cells = results as NodeResultCell[];
+  const cells = validResultCells(data.get('results'));
+  if (cells === undefined || data.get('resultsSplit') === true) return;
   if (cells.filter((cell) => cell.status === 'done').length < 2) return;
 
   const at = absolutePosition(nodes, node);
@@ -69,19 +75,17 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
         ...empty.data,
         name: `${name}-${index + 1}`,
         content: result.content,
-        ...(result.width !== null && { mediaWidth: result.width }),
-        ...(result.height !== null && { mediaHeight: result.height }),
-        ...(result.duration !== null && { duration: result.duration }),
-        ...(result.mimeType !== null && { mimeType: result.mimeType }),
-        ...(result.size !== null && { size: result.size }),
-        // Only a video carries a cover.
-        ...(type === 'video' && result.coverUrl !== null && { coverUrl: result.coverUrl }),
+        // The fields a settle puts on a node, through the same keys; only a video carries a cover.
+        ...Object.fromEntries(
+          nodeMediaEntries({ ...result, coverUrl: type === 'video' ? result.coverUrl : null }).filter(([, value]) => value !== null),
+        ),
       },
       height: nodeHeight(sizeOf(result)),
     }];
   });
 
-  runCanvasUndoBatch(projectId, spaceId, { kind: 'add' }, () => {
+  let group: BuiltGroup | undefined;
+  const written = runCanvasUndoBatch(projectId, spaceId, { kind: 'add' }, () => {
     for (const { height: _height, ...each } of built) {
       addNode(projectId, spaceId, each);
       addEdge(projectId, spaceId, { id: `${nodeId}->${each.id}`, source: nodeId, target: each.id });
@@ -90,9 +94,18 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
       built.map((each) => ({ id: each.id, type: each.type, position: each.position, width: EMPTY_NODE_SIZE.width, height: each.height, data: {} })),
       newId(),
     );
-    if (plan !== null) writeGroup(projectId, spaceId, plan, userId, groupBackgroundFor(Math.random()), `${SPLIT_PREFIX}-${name}`);
+    if (plan !== null) {
+      writeGroup(projectId, spaceId, plan, userId, groupBackgroundFor(Math.random()), `${SPLIT_PREFIX}-${name}`);
+      group = { id: plan.groupId, position: plan.position, width: plan.width, height: plan.height };
+    }
     data.set('resultsSplit', true);
   });
+  if (!written.ok) return undefined;
+  const history = historyItems(built.map(({ height: _height, ...each }) => each));
+  void canvasApi.paste({ project_id: projectId, urls: [], pairs: [], history }).catch(() => {
+    toast.error(t('canvas.history.snapshotFailed'));
+  });
+  return group;
 }
 
 /**

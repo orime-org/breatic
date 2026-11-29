@@ -4343,6 +4343,8 @@ function CanvasSpaceInner({
         else writeDocument();
       },
       activateNodeUpload,
+      // A split's group is put in front of the user the way a mini-tool's result group is (inner#2037).
+      showSplitGroup: (sourceId, group): void => showMiniToolResults(sourceId, [], group),
     }),
     [
       graphStore,
@@ -4358,6 +4360,7 @@ function CanvasSpaceInner({
       videoRuntime.onVideoFrame,
       sessionStore,
       selectOnlyNode,
+      showMiniToolResults,
     ],
   );
 
