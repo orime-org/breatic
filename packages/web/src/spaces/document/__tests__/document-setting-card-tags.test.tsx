@@ -2,19 +2,20 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The tag above a card field (inner#2142 design 4.2): "missing" shows for an
- * empty field and for no other.
+ * What a card field shows (inner#2142 design 4.2): "missing" for an empty
+ * field and no other; an empty field's AI suggestion with its basis, which
+ * Use writes in.
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import * as Y from 'yjs';
 
 import { documentBodyFragment } from '@breatic/shared';
 
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
-import { settingCardBlock } from '@web/spaces/document/document-setting-card';
+import { readSettingCards, settingCardBlock } from '@web/spaces/document/document-setting-card';
 import { newSettingCards } from '@web/spaces/document/document-setting-model';
 import { DocumentSettingCards } from '@web/spaces/document/DocumentSettingCards';
 
@@ -34,7 +35,8 @@ afterEach(() => {
  * @returns The mounted editor.
  */
 function cardWithLook(...look: Record<string, unknown>[]): Editor {
-  const item = { name: 'Lin Xia', skipped: false, skipReason: '', scenes: '1', fields: { age: '', gender: '', identity: '', look: 'scar', outfit: '', personality: '' }, suggestions: [] };
+  const suggestions = [{ field: 'look' as const, value: 'short hair', basis: 'scene 3' }];
+  const item = { name: 'Lin Xia', skipped: false, skipReason: '', scenes: '1', fields: { age: '', gender: '', identity: '', look: 'scar', outfit: '', personality: '' }, suggestions };
   const [card] = newSettingCards([item], 'character', { name: '', text: '' }, { spaceId: 'sp-1' });
   const block = settingCardBlock(card!) as { children: { children: { props: { field: string }; children: unknown[] }[] }[] };
   block.children.flatMap((row) => row.children).find((cell) => cell.props.field === 'look')!.children = look;
@@ -68,5 +70,20 @@ describe('the "missing" tag', () => {
     render(<DocumentSettingCards editor={editor as never} readOnly={false} />);
 
     expect(within(lookHead()).getByText('Missing')).toBeInTheDocument();
+  });
+});
+
+describe('an empty field\'s suggestion', () => {
+  it('shows with its basis, and Use writes it in', () => {
+    const editor = cardWithLook({ type: 'paragraph' });
+    render(<DocumentSettingCards editor={editor as never} readOnly={false} />);
+    const foot = screen.getAllByTestId('doc-card-field-foot').find((el) => el.textContent?.includes('short hair'))!;
+    expect(foot).toHaveTextContent('AI suggestion: short hair');
+    expect(foot).toHaveTextContent('(scene 3)');
+
+    fireEvent.click(within(foot).getByTestId('doc-card-adopt'));
+
+    expect(readSettingCards(editor.prosemirrorState.doc)[0]!.card.fields.look!.text).toBe('short hair');
+    expect(within(lookHead()).queryByText('Missing')).toBeNull();
   });
 });
