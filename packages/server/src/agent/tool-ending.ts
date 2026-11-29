@@ -18,7 +18,7 @@
  * reads that record back next turn.
  */
 import { InvalidToolInputError, NoSuchToolError } from "ai";
-import { FAILURE_LINES, redactErrorText, toolFailureOf } from "@breatic/shared";
+import { FAILURE_LINES, redactErrorText, redactText, toolFailureOf } from "@breatic/shared";
 import type { ToolFailure } from "@breatic/shared";
 
 /**
@@ -101,7 +101,8 @@ export function endingWithNothingRun(stopped: boolean): ToolFailure {
  */
 export function endingOf(err: unknown): ToolFailure {
   const carried = toolFailureOf(err);
-  if (carried !== undefined) return carried;
+  // A tool's own description can quote the vendor; it is replayed to the model on every later turn (inner#2244).
+  if (carried !== undefined) return { ...carried, forModel: redactText(carried.forModel) };
 
   // The message goes to the model and nowhere else. It is the SDK's own
   // wording for a call it would not make -- "invalid input", the schema it

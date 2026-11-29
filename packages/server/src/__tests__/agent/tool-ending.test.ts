@@ -155,6 +155,14 @@ describe("endingOf redaction (inner#2244)", () => {
     clearRegisteredSecrets();
   });
 
+  it("takes the secrets out of a failure the tool described itself", () => {
+    registerSecret(KEY);
+    const own: ToolFailure = { kind: "tool_failed", forModel: `The service would not take this media: 401 for ${KEY}.`, userKey: FAILURE_LINES.ourFault };
+    const ending = endingOf(carrying(new Error("refused"), own));
+    expect(ending.forModel).toBe("The service would not take this media: 401 for [Redacted].");
+    expect(ending.kind).toBe("tool_failed");
+  });
+
   it("tells the model why a call failed with no secret in the words", () => {
     registerSecret(KEY);
     const ending = endingOf(new Error(`upstream 401 for ${KEY}`));
