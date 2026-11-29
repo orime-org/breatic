@@ -244,6 +244,15 @@ describe("what goes back to the tasks job", () => {
     await expect(runProviderSync(jobOf(), deps)).resolves.toEqual({ state: "not_accepted", upstream: "openrouter" });
   });
 
+  it("logs why the upstream did not take the send, which the tasks job reads back only as the upstream's name", async () => {
+    const refused = new SendNotAccepted("openrouter", new Error("503"));
+    const { deps } = depsOf({ send: vi.fn(async () => { throw refused; }) });
+
+    await runProviderSync(jobOf(), deps);
+
+    expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: refused, taskId: "task-1" }), "provider_sync_send_not_accepted");
+  });
+
   it("a deadline that cut the call, with what the cut answer cost", async () => {
     const cut = new ProviderDeadlinePassed(DATA.deadlineAt, new BilledAnswerLost("cut mid-body"));
     const { deps } = depsOf({ send: vi.fn(async () => { throw cut; }) });

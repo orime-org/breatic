@@ -105,7 +105,8 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
     answer = await sendSyncStep(run, deps, ticket);
   } catch (error) {
     const outcome = thrownOutcome(error);
-    if (outcome.state === "unanswered") logger.error({ err: error, taskId, model: data.model }, "provider_sync_send_unanswered");
+    // The tasks job reads back only the outcome's state and upstream; why the send ended is told here.
+    if (outcome.state !== "deadline") logger.error({ err: error, taskId, model: data.model }, `provider_sync_send_${outcome.state}`);
     return outcome;
   }
   if (answer.state === "send" || answer.state === "running") return { state: "answer", answer };
