@@ -11,19 +11,20 @@
  * of owned children lives in {@link cascadeDeleteConversations}.
  */
 
-import { and, or, eq, lt, desc, isNull, inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, lt, asc, desc, isNull, inArray, sql, type SQL } from "drizzle-orm";
 import { db, type ActivityCursor } from "@breatic/core";
 import {
   conversations,
   conversationAttachments,
   conversationMemories,
   memoryHistoryEntries,
+  studioAssets,
 } from "@breatic/core";
 import type { DbTx } from "@breatic/core";
 import { cascadeDeleteMessages } from "@server/modules/conversation/conversation-message.repo.js";
 import { softDeleteConversationEntries } from "@server/modules/memory/memory.repo.js";
 import { CONVERSATION_TITLE_MAX_CHARS } from "@breatic/shared";
-import type { ConversationEntity } from "@breatic/shared";
+import type { AgentAvatar, AgentAvatarColor, AgentRole, AgentRolePresetKey, ConversationEntity } from "@breatic/shared";
 
 /**
  * Transaction handle type, inferred from {@link db.transaction}'s callback.
@@ -36,12 +37,43 @@ import type { ConversationEntity } from "@breatic/shared";
 // provided `tx` keep importing DbTx from here (it now lives in core).
 export type { DbTx };
 
+type ConversationRow = typeof conversations.$inferSelect;
+
+/**
+ * The Agent's picture a row stands for: an uploaded picture over an emoji over
+ * the default (inner#2250).
+ * @param row - The row.
+ * @param pictureUrl - The address of its uploaded picture, when it has a live one.
+ * @returns The avatar.
+ * @throws {never} Never.
+ */
+function avatarOf(row: ConversationRow, pictureUrl: string | null): AgentAvatar {
+  if (pictureUrl !== null) return { kind: "image", url: pictureUrl };
+  if (row.avatarEmoji !== null) return { kind: "emoji", emoji: row.avatarEmoji };
+  return { kind: "default" };
+}
+
+/**
+ * The Agent's role a row stands for; the migration's CHECKs keep the two
+ * columns from both holding and the preset among the known keys.
+ * @param row - The row.
+ * @returns The role.
+ * @throws {never} Never.
+ */
+function roleOf(row: ConversationRow): AgentRole {
+  if (row.rolePreset !== null) return { kind: "preset", key: row.rolePreset as AgentRolePresetKey };
+  if (row.rolePrompt !== null) return { kind: "custom", prompt: row.rolePrompt };
+  return { kind: "general" };
+}
+
 /**
  * Convert a Drizzle row to a ConversationEntity.
  * @param row - Raw `conversations` table row from a Drizzle select
+ * @param pictureUrl - The address of its uploaded avatar, from the joined asset row
  * @returns The mapped domain entity (keeps `$inferSelect` out of callers)
+ * @throws {never} Never.
  */
-function toEntity(row: typeof conversations.$inferSelect): ConversationEntity {
+function toEntity(row: ConversationRow, pictureUrl: string | null = null): ConversationEntity {
   return {
     id: row.id,
     userId: row.userId,
@@ -49,31 +81,136 @@ function toEntity(row: typeof conversations.$inferSelect): ConversationEntity {
     projectId: row.projectId,
     lastConsolidatedTurn: row.lastConsolidatedTurn,
     agentModel: row.agentModel,
+    sortOrder: row.sortOrder,
+    avatar: avatarOf(row, pictureUrl),
+    role: roleOf(row),
+    // The migration's CHECK keeps the column inside the palette.
+    avatarColor: row.avatarColor as AgentAvatarColor,
+    uploadingAvatar: row.avatarPendingKey !== null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     deletedAt: row.deletedAt,
   };
 }
 
+/** What every read here selects: the row, and the address of its uploaded avatar for {@link toEntity}. */
+const withPicture = { row: conversations, pictureUrl: studioAssets.fileUrl };
+
 /**
- * Create a new conversation, with no name yet.
- *
- * A name arrives later, from the first thing said in it or from its owner. It
- * is not given one here, because a placeholder stored in the column would be
- * indistinguishable from a title someone chose.
- * @param userId - Owner of the new conversation (conversations are user-scoped)
- * @param agentModel - The model it starts on (#1363): the owner's last pick, or the default.
- * @param tx - Optional transaction handle, so opening chat can create the
- *   conversation and stamp its project as one unit under the locks it holds
- * @returns The newly created conversation entity
+ * The join to a conversation's uploaded avatar, when it has a live one.
+ * @returns The join condition.
+ * @throws {never} Never.
  */
-export async function createConversation(
-  userId: string,
-  agentModel: string,
-  tx?: DbTx,
-): Promise<ConversationEntity> {
-  const rows = await (tx ?? db).insert(conversations).values({ userId, agentModel }).returning();
+function pictureJoin(): SQL | undefined {
+  return and(eq(studioAssets.id, conversations.avatarAssetId), isNull(studioAssets.deletedAt));
+}
+
+/** What a new conversation is created with (inner#2250). */
+export interface NewConversation {
+  userId: string;
+  projectId: string;
+  /** The model it starts on (#1363): the owner's last pick, or the default. */
+  agentModel: string;
+  /** Its place in the owner's order. */
+  sortOrder: number;
+  avatarColor: AgentAvatarColor;
+  /** The name chosen in the new-Agent dialog; absent leaves it to the first message. */
+  title?: string | undefined;
+  avatarEmoji?: string | undefined;
+  role?: AgentRole | undefined;
+}
+
+/**
+ * The role columns for a role: a default role's key, the user's own words, or
+ * neither for the general Agent.
+ * @param role - The role.
+ * @returns The two columns.
+ * @throws {never} Never.
+ */
+function roleColumns(role: AgentRole): { rolePreset: string | null; rolePrompt: string | null } {
+  if (role.kind === "preset") return { rolePreset: role.key, rolePrompt: null };
+  if (role.kind === "custom") return { rolePreset: null, rolePrompt: role.prompt };
+  return { rolePreset: null, rolePrompt: null };
+}
+
+/**
+ * Create a new conversation.
+ *
+ * Without a title it has no name yet: one arrives later, from the first thing
+ * said in it or from its owner. A placeholder stored in the column would be
+ * indistinguishable from a title someone chose.
+ * @param fields - What it is created with
+ * @param tx - The transaction holding the owner's order ({@link lockOrder})
+ * @returns The newly created conversation entity
+ * @throws {Error} When the database rejects the insert.
+ */
+export async function createConversation(fields: NewConversation, tx?: DbTx): Promise<ConversationEntity> {
+  const { title, avatarEmoji, role, ...rest } = fields;
+  const rows = await (tx ?? db)
+    .insert(conversations)
+    .values({
+      ...rest,
+      ...(title === undefined ? {} : { title: [...title].slice(0, CONVERSATION_TITLE_MAX_CHARS).join("") }),
+      ...(avatarEmoji === undefined ? {} : { avatarEmoji }),
+      ...(role === undefined ? {} : roleColumns(role)),
+    })
+    .returning();
   return toEntity(rows[0]!);
+}
+
+/** One live conversation's place in its owner's order, as {@link lockOrder} reads it. */
+export interface OrderedConversation {
+  id: string;
+  sortOrder: number;
+  avatarColor: AgentAvatarColor;
+}
+
+/**
+ * Lock every one of a user's conversations in a project and read the live
+ * ones in their order, top first (inner#2250 design 7, the move lock).
+ *
+ * The lock's condition names only the owner and the project, which no writer
+ * changes, so a row is never skipped by the re-check after a wait; deleted
+ * rows are locked too and left out of the answer. Rows are locked by id, so
+ * two lockers take them in one order. The order is read by a second statement,
+ * after every lock is held, so a conversation a concurrent create committed
+ * while this one waited is in it.
+ * @param tx - The transaction the locks live as long as
+ * @param userId - Their owner
+ * @param projectId - Their project
+ * @returns The live conversations, by `sort_order` then id
+ * @throws {Error} When the database cannot be read.
+ */
+export async function lockOrder(tx: DbTx, userId: string, projectId: string): Promise<OrderedConversation[]> {
+  await tx
+    .select({ id: conversations.id })
+    .from(conversations)
+    .where(and(eq(conversations.userId, userId), eq(conversations.projectId, projectId)))
+    .orderBy(conversations.id)
+    .for("update");
+  const rows = await tx
+    .select({ id: conversations.id, sortOrder: conversations.sortOrder, avatarColor: conversations.avatarColor })
+    .from(conversations)
+    .where(and(...liveInProject(userId, projectId)))
+    .orderBy(asc(conversations.sortOrder), asc(conversations.id));
+  return rows.map((r) => ({ ...r, avatarColor: r.avatarColor as AgentAvatarColor }));
+}
+
+/**
+ * Number the given conversations 0, 1, 2… in the order given. `updated_at`
+ * stays: moving an Agent is not using it.
+ * @param tx - The transaction holding {@link lockOrder}
+ * @param ids - Every live conversation of the set, top first
+ * @throws {Error} When the database rejects the write.
+ */
+export async function rewriteOrder(tx: DbTx, ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const list = sql.join(ids.map((id) => sql`${id}`), sql`, `);
+  await tx.execute(sql`
+    UPDATE conversations c SET sort_order = (v.ord - 1)::int, updated_at = c.updated_at
+    FROM unnest(ARRAY[${list}]::uuid[]) WITH ORDINALITY AS v(id, ord)
+    WHERE c.id = v.id AND c.sort_order IS DISTINCT FROM (v.ord - 1)::int
+  `);
 }
 
 /**
@@ -113,12 +250,10 @@ export async function setAgentModel(
  * @returns The conversation entity, or null if not found or soft-deleted
  */
 export async function getConversation(id: string): Promise<ConversationEntity | null> {
-  const rows = await db
-    .select()
-    .from(conversations)
+  const rows = await db.select(withPicture).from(conversations).leftJoin(studioAssets, pictureJoin())
     .where(and(eq(conversations.id, id), isNull(conversations.deletedAt)))
     .limit(1);
-  return rows[0] ? toEntity(rows[0]) : null;
+  return rows[0] ? toEntity(rows[0].row, rows[0].pictureUrl) : null;
 }
 
 /**
@@ -136,20 +271,21 @@ export interface ConversationPage {
 /**
  * The position a page of conversations continues from.
  *
- * A position rather than a count of rows to skip: this list is ordered by when
- * each conversation was last used, so it moves while a user pages through
- * it. Counting rows then lands somewhere else than where the last page ended
- * -- a conversation comes back twice, or one is stepped over and cannot be
- * reached at all. Both columns are needed because both are in the order.
+ * A position rather than a count of rows to skip: this list is in the user's
+ * own order, which moves while they page through it (a new Agent goes on top,
+ * one is dragged). Counting rows then lands somewhere else than where the
+ * last page ended -- a conversation comes back twice, or one is stepped over
+ * and cannot be reached at all. Both columns are needed because both are in
+ * the order.
  */
 export interface ConversationCursor {
-  updatedAt: Date;
+  sortOrder: number;
   id: string;
 }
 
 /**
- * List active (non-deleted) conversations for a user, optionally
- * scoped to a single project.
+ * List active (non-deleted) conversations for a user in their own order,
+ * optionally scoped to a single project.
  * @param userId - Conversations are user-owned; this is the auth boundary.
  * @param opts - Optional project scope and pagination window
  * @param opts.projectId - When set, restricts to conversations belonging
@@ -170,35 +306,24 @@ export async function listConversations(
     conditions.push(eq(conversations.projectId, projectId));
   }
   if (after !== undefined) {
-    // Everything ordered after the row the last page ended on. Written as two
-    // comparisons because the order is over two columns: past that instant,
-    // or at that instant but past that row. The second half is what stops a
-    // batch of conversations sharing a timestamp -- which is what happens when
-    // a project is seeded, or when two answers land in the same millisecond --
-    // from either repeating for ever or being skipped as a block.
-    conditions.push(
-      or(
-        lt(conversations.updatedAt, after.updatedAt),
-        and(eq(conversations.updatedAt, after.updatedAt), lt(conversations.id, after.id)),
-      )!,
-    );
+    // Everything ordered after the row the last page ended on, compared as a
+    // pair: rows sharing an order (from before a move rewrote it) are told
+    // apart by id rather than repeated or skipped as a block.
+    conditions.push(sql`(${conversations.sortOrder}, ${conversations.id}) > (${after.sortOrder}::int, ${after.id}::uuid)`);
   }
   // One past the page, which is the only way to answer "is there more" without
   // a second query. A full page is not evidence of more and a short one is not
   // evidence of the end -- both are what a page exactly the size of the
   // remainder looks like.
-  const rows = await db
-    .select()
-    .from(conversations)
+  const rows = await db.select(withPicture).from(conversations).leftJoin(studioAssets, pictureJoin())
     .where(and(...conditions))
     // Two keys, and the second is not decoration: it is what makes the order
-    // total. Ordering by the timestamp alone leaves rows that share one in
-    // whatever order the database feels like, and a cursor into an order that
-    // is not stable points at nothing in particular.
-    .orderBy(desc(conversations.updatedAt), desc(conversations.id))
+    // total, and a cursor into an order that is not stable points at nothing
+    // in particular.
+    .orderBy(asc(conversations.sortOrder), asc(conversations.id))
     .limit(limit + 1);
   return {
-    conversations: rows.slice(0, limit).map(toEntity),
+    conversations: rows.slice(0, limit).map((r) => toEntity(r.row, r.pictureUrl)),
     hasMore: rows.length > limit,
   };
 }
@@ -253,6 +378,7 @@ export async function listWithTurnCounts(
   const rows = await db
     .select({
       row: conversations,
+      pictureUrl: studioAssets.fileUrl,
       cursorAt: sql<string>`${conversations.updatedAt}::text`,
       // Written out rather than interpolated: drizzle renders a column bare
       // inside a subquery, where `id` would name the message's own id.
@@ -262,11 +388,12 @@ export async function listWithTurnCounts(
       )`,
     })
     .from(conversations)
+    .leftJoin(studioAssets, pictureJoin())
     .where(and(...conditions))
     .orderBy(desc(conversations.updatedAt), desc(conversations.id))
     .limit(limit + 1);
   return {
-    rows: rows.slice(0, limit).map((r) => ({ conversation: toEntity(r.row), turns: r.turns, cursorAt: r.cursorAt })),
+    rows: rows.slice(0, limit).map((r) => ({ conversation: toEntity(r.row, r.pictureUrl), turns: r.turns, cursorAt: r.cursorAt })),
     hasMore: rows.length > limit,
   };
 }
@@ -316,11 +443,10 @@ export async function lockChatCreation(
 /**
  * The conversation this user spoke in most recently in this project.
  *
- * The same order the list is in, and the same column: `updated_at` is set when
- * something is said and left alone by a rename, so it already means "last
- * spoken in, or created if never spoken in". Reading it two ways would let the
- * panel open on one conversation while the list puts another at the top -- the
- * same words on screen pointing at two different things.
+ * `updated_at` is set when something is said and left alone by a rename, a
+ * move or a profile change, so it already means "last spoken in, or created
+ * if never spoken in". The list is in the user's own order instead
+ * (inner#2250), and the page scrolls to this one wherever it sits.
  *
  * The id is the final ordering key so the answer never wobbles between two
  * conversations sharing a timestamp — without it, the same user refreshing
@@ -336,20 +462,12 @@ export async function findMostRecentlyUsed(
   projectId: string,
   tx?: DbTx,
 ): Promise<ConversationEntity | null> {
-  const rows = await (tx ?? db)
-    .select()
-    .from(conversations)
-    .where(
-      and(
-        eq(conversations.userId, userId),
-        eq(conversations.projectId, projectId),
-        isNull(conversations.deletedAt),
-      ),
-    )
+  const rows = await (tx ?? db).select(withPicture).from(conversations).leftJoin(studioAssets, pictureJoin())
+    .where(and(...liveInProject(userId, projectId)))
     .orderBy(desc(conversations.updatedAt), desc(conversations.id))
     .limit(1);
 
-  return rows[0] ? toEntity(rows[0]) : null;
+  return rows[0] ? toEntity(rows[0].row, rows[0].pictureUrl) : null;
 }
 
 /**
@@ -499,53 +617,85 @@ export async function nameIfUnnamed(id: string, title: string): Promise<string |
   return held?.title ?? null;
 }
 
-/**
- * Update conversation title. No-op when the conversation is soft-deleted
- * — filtering on `isNull(deletedAt)` means concurrent deletion wins.
- * @param id - Conversation UUID to rename
- * @param title - New display title; cut to what the column stores before update
- */
-export async function updateTitle(id: string, title: string): Promise<void> {
-  // Counted in characters, because that is what the column counts. `slice`
-  // counts UTF-16 code units, and anything outside the basic plane takes two
-  // of them -- so a name well inside the limit could still be cut, and the cut
-  // landed between the halves of one character. What went into the column then
-  // was a replacement mark, which the user can only get rid of by renaming
-  // the conversation themselves.
-  const cut = [...title].slice(0, CONVERSATION_TITLE_MAX_CHARS).join("");
-  // The title only. `updated_at` is what orders the list and what each row
-  // shows as when the conversation was last used, and renaming one is not
-  // using it: touching the column would send a conversation nobody has spoken
-  // in for months to the top of the list, labelled "just now".
-  //
-  // Set to itself, and that is load-bearing. The column carries `$onUpdate`,
-  // which drizzle applies to every update that does not name the column --
-  // leaving it out of `set` is what makes it move, not what keeps it still.
-  // Naming it is the only way to say "leave this one alone" in one round trip.
-  await db
-    .update(conversations)
-    .set({
-      title: cut,
-      updatedAt: sql`${conversations.updatedAt}`,
-    })
-    .where(and(eq(conversations.id, id), isNull(conversations.deletedAt)));
+/** What an edit of an Agent changes; a field left out stays as it is (inner#2250). */
+export interface ProfilePatch {
+  title?: string | undefined;
+  /** An emoji, or null for the default avatar; either drops an uploaded picture and any upload on its way. */
+  avatarEmoji?: string | null | undefined;
+  role?: AgentRole | undefined;
 }
 
 /**
- * Set the project_id on a conversation. No-op if soft-deleted.
- * @param id - Conversation UUID to link
- * @param projectId - Project UUID to associate the conversation with
- * @param tx - Optional transaction handle; see {@link createConversation}
+ * Change a conversation's name, emoji or role. No-op when the conversation is
+ * soft-deleted -- filtering on `isNull(deletedAt)` means concurrent deletion
+ * wins.
+ * @param id - Conversation UUID
+ * @param patch - What changes; the title is cut to what the column stores
+ * @returns The conversation as it now stands, or null when it is gone
+ * @throws {Error} When the database rejects the write.
  */
-export async function setProjectId(
-  id: string,
-  projectId: string,
-  tx?: DbTx,
-): Promise<void> {
-  await (tx ?? db)
+export async function updateProfile(id: string, patch: ProfilePatch): Promise<ConversationEntity | null> {
+  const { title, avatarEmoji, role } = patch;
+  // `updated_at` is what decides which conversation an open lands on, and
+  // editing one is not using it. Set to itself, and that is load-bearing: the
+  // column carries `$onUpdate`, which drizzle applies to every update that
+  // does not name the column.
+  const updated = await db
     .update(conversations)
-    .set({ projectId, updatedAt: new Date() })
-    .where(and(eq(conversations.id, id), isNull(conversations.deletedAt)));
+    .set({
+      updatedAt: sql`${conversations.updatedAt}`,
+      // Counted in characters, because that is what the column counts:
+      // `slice` counts UTF-16 code units and could cut between the halves of
+      // one character.
+      ...(title === undefined ? {} : { title: [...title].slice(0, CONVERSATION_TITLE_MAX_CHARS).join("") }),
+      ...(avatarEmoji === undefined ? {} : { avatarEmoji, avatarAssetId: null, avatarPendingKey: null }),
+      ...(role === undefined ? {} : roleColumns(role)),
+    })
+    .where(and(eq(conversations.id, id), isNull(conversations.deletedAt)))
+    .returning({ id: conversations.id });
+  return updated.length === 0 ? null : getConversation(id);
+}
+
+/**
+ * A user's live conversations in a project, each with whether a turn was
+ * answered after the newest turn the user has seen (inner#2250).
+ * @param userId - Their owner
+ * @param projectId - The project
+ * @returns Each conversation's id and whether it holds a new result
+ * @throws {Error} When the database cannot be read.
+ */
+export async function readMarks(userId: string, projectId: string): Promise<Array<{ id: string; unread: boolean }>> {
+  return db
+    .select({
+      id: conversations.id,
+      // Written out rather than interpolated, as in `listWithTurnCounts`.
+      unread: sql<boolean>`coalesce((
+        SELECT max(m.turn_index) FROM conversation_messages m
+        WHERE m.conversation_id = conversations.id AND m.role = 'assistant' AND m.deleted_at IS NULL
+      ), 0) > ${conversations.readTurnIndex}`,
+    })
+    .from(conversations)
+    .where(and(...liveInProject(userId, projectId)));
+}
+
+/**
+ * Mark a conversation read up to its newest answered turn, and say whether
+ * that moved the mark. Never moves it back; `updated_at` stays.
+ * @param id - Conversation UUID
+ * @returns True when the mark moved
+ * @throws {Error} When the database rejects the write.
+ */
+export async function markReadToNewestAnswer(id: string): Promise<boolean> {
+  const newest = sql`coalesce((
+    SELECT max(m.turn_index) FROM conversation_messages m
+    WHERE m.conversation_id = conversations.id AND m.role = 'assistant' AND m.deleted_at IS NULL
+  ), 0)`;
+  const moved = await db
+    .update(conversations)
+    .set({ readTurnIndex: sql`${newest}`, updatedAt: sql`${conversations.updatedAt}` })
+    .where(and(eq(conversations.id, id), isNull(conversations.deletedAt), sql`${newest} > ${conversations.readTurnIndex}`))
+    .returning({ id: conversations.id });
+  return moved.length > 0;
 }
 
 /**

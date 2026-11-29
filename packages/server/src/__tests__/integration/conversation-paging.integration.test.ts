@@ -9,8 +9,8 @@
  * So every answer here says whether anything comes after it, and the position
  * that fetches what does is part of the contract rather than a default buried
  * in the repository. A position and not a count of rows to skip: this list is
- * ordered by when each conversation was last used, so it moves while a user
- * pages through it.
+ * in the user's own order (inner#2250), which moves while a user pages
+ * through it when a new Agent goes on top or one is dragged.
  *
  * The project filter is checked here too. It travels as `project_id`, and a
  * caller that spells it any other way gets no filter at all -- which is not an
@@ -109,11 +109,8 @@ async function seedTwoProjects(): Promise<{
 }
 
 /**
- * Put conversations in a project, oldest first, one second apart.
- *
- * Spaced in time on purpose: the list is ordered by when each was last used,
- * and rows written in the same tick would come back in an order the database
- * is free to choose.
+ * Put conversations in a project, oldest first, one second apart, each placed
+ * in the user's order above the one before it, as creating each on top does.
  * @param userId - Who owns them.
  * @param projectId - Where they live.
  * @param names - A title per conversation, oldest first.
@@ -127,8 +124,8 @@ async function seedConversations(
   const ids: string[] = [];
   for (const [i, name] of names.entries()) {
     const [row] = await sql<{ id: string }[]>`
-      INSERT INTO conversations (user_id, title, project_id, updated_at)
-      VALUES (${userId}, ${name}, ${projectId}, now() - ${`${names.length - i} seconds`}::interval)
+      INSERT INTO conversations (user_id, title, project_id, updated_at, sort_order)
+      VALUES (${userId}, ${name}, ${projectId}, now() - ${`${names.length - i} seconds`}::interval, ${names.length - 1 - i})
       RETURNING id
     `;
     ids.push(row!.id);
@@ -139,7 +136,7 @@ async function seedConversations(
 interface ListedRow {
   id: string;
   title: string | null;
-  updatedAt: string;
+  sortOrder: number;
 }
 
 interface ListResponse {
@@ -161,7 +158,7 @@ async function listPage(
   page: { limit: number; after?: ListedRow },
 ): Promise<ListResponse> {
   const cursor = page.after
-    ? `&before_updated_at=${encodeURIComponent(page.after.updatedAt)}&before_id=${page.after.id}`
+    ? `&after_sort_order=${page.after.sortOrder}&after_id=${page.after.id}`
     : "";
   const query = `project_id=${projectId}&limit=${page.limit}${cursor}`;
   const res = await app.request(`/api/v1/chat/conversations?${query}`, {
@@ -204,8 +201,8 @@ describe("a page of a project's conversations", () => {
 
     const first = await listPage(projectId, cookie, { limit: 2 });
     await sql`
-      INSERT INTO conversations (user_id, title, project_id, updated_at)
-      VALUES (${userId}, 'just started', ${projectId}, now())
+      INSERT INTO conversations (user_id, title, project_id, updated_at, sort_order)
+      VALUES (${userId}, 'just started', ${projectId}, now(), -1)
     `;
     const second = await listPage(projectId, cookie, {
       limit: 2,
@@ -217,15 +214,14 @@ describe("a page of a project's conversations", () => {
     expect(new Set(seen.map((c) => c.id)).size).toBe(seen.length);
   });
 
-  it("keeps its place through a batch of conversations sharing one timestamp", async () => {
-    // 同一刻写进去的一批,按时间分不出先后。游标只带时间的话,这一批要么
-    // 整批重复、要么整批被跳过。
+  it("keeps its place through a batch of conversations sharing one place in the order", async () => {
+    // A batch with one order cannot be told apart by it. A cursor carrying
+    // only the order would repeat the whole batch or skip it as a block.
     const { userId, projectId, cookie } = await seedTwoProjects();
-    const at = new Date().toISOString();
     for (const name of ["a", "b", "c", "d"]) {
       await sql`
-        INSERT INTO conversations (user_id, title, project_id, updated_at)
-        VALUES (${userId}, ${name}, ${projectId}, ${at}::timestamptz)
+        INSERT INTO conversations (user_id, title, project_id, sort_order)
+        VALUES (${userId}, ${name}, ${projectId}, 0)
       `;
     }
 
@@ -290,15 +286,14 @@ describe("the first page, the one that arrives with the panel", () => {
 });
 
 describe("the conversation an open lands on", () => {
-  it("is the one at the top of the list", async () => {
-    // 「最近用过的那条」和「列表最上面那条」必须是同一条。两处各排各的,用户
-    // 打开 project 落在 A、列表却把 B 排在最前,而删掉当前那条时挑的又是列表
-    // 那一份 —— 同一个词在同一个界面上指两个东西。
+  it("is the one spoken in last, and speaking does not move it in the list", async () => {
+    // The list is in the user's own order (inner#2250); the open still lands
+    // on the conversation last spoken in, wherever it sits in that order.
     const { userId, projectId, cookie } = await seedTwoProjects();
     const ids = await seedConversations(userId, projectId, ["oldest", "middle", "newest"]);
 
-    // 在最老的那条里说一句话:它成了「最近用过的」,列表也该把它排到最前。
-    // 走真实路由而不是裸 SQL —— 要测的正是「说话」这个动作带来的排序变化。
+    // Speak in the oldest one, through the real route: it is the act of
+    // speaking whose effect is under test.
     const said = await app.request("/api/v1/chat/message", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: cookie },
@@ -318,11 +313,12 @@ describe("the conversation an open lands on", () => {
     });
     const opened = (await res.json()) as { data: { current: { conversation: { id: string } } } };
 
-    expect(opened.data.current.conversation.id).toBe(page.data.conversations[0]!.id);
+    expect(opened.data.current.conversation.id).toBe(ids[0]);
+    expect(page.data.conversations.map((c) => c.id)).toEqual([ids[2], ids[1], ids[0]]);
   });
 
   it("does not move when a conversation is renamed", async () => {
-    // 改名不是说话。它不该把一条会话顶到列表最前,也不该改变下次打开落在哪。
+    // Renaming is not speaking: it moves nothing in the list.
     const { userId, projectId, cookie } = await seedTwoProjects();
     const ids = await seedConversations(userId, projectId, ["oldest", "newest"]);
 

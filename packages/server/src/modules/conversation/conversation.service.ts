@@ -13,12 +13,24 @@ import * as conversationRepo from "@server/modules/conversation/conversation.rep
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 import * as projectService from "@server/modules/project/project.service.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
-import { answersMismatch, readQuestionnaire, spaceRequestInputSchema, t } from "@breatic/shared";
+import { AGENT_AVATAR_COLORS, answersMismatch, readQuestionnaire, spaceRequestInputSchema, t } from "@breatic/shared";
 import { spaceAnswerMismatch } from "@server/modules/conversation/space-answer-mismatch.js";
-import { db, NotFoundError, ForbiddenError, getAgentConfig, ValidationError } from "@breatic/core";
+import { db, NotFoundError, ForbiddenError, getAgentConfig, ValidationError, type DbTx } from "@breatic/core";
 import { ASK_USER, REQUEST_SPACE_CONTENT } from "@breatic/domain";
-import type { AgentModelChoice, AskUserAnswer, ChatConversation, ConversationEntity, MessageData, SpaceRequestAnswer } from "@breatic/shared";
+import type {
+  AgentAvatarColor,
+  AgentModelChoice,
+  AgentRole,
+  AskUserAnswer,
+  ChatConversation,
+  ChatRunningAnswer,
+  ConversationEntity,
+  MessageData,
+  SpaceRequestAnswer,
+} from "@breatic/shared";
 import { askResultForModel, cardOutputOf, type SpaceRequestResult } from "@server/agent/ask-result.js";
+import { chatQueue } from "@server/modules/chat-queue/chat-queue.service.js";
+import { runningConversationIds } from "@server/modules/conversation/running-turns.service.js";
 
 /**
  * Validate that a conversation exists and belongs to the given user.
@@ -130,10 +142,9 @@ export async function openChat(
       throw new NotFoundError(t("server.error.not_found"));
     }
 
-    // A new conversation starts on the model the user last picked.
-    const created = await conversationRepo.createConversation(userId, resolveAgentModel(null, userModel).id, tx);
-    await conversationRepo.setProjectId(created.id, projectId, tx);
-    return { ...created, projectId };
+    // A new conversation starts on the model the user last picked, on top
+    // of the order like any new Agent.
+    return createOnTop(tx, { userId, projectId, agentModel: resolveAgentModel(null, userModel).id });
   });
 
   const page = await messageRepo.getMessages(conversation.id);
@@ -219,6 +230,49 @@ export async function titleForTurn(
   return conversationRepo.nameIfUnnamed(conversationId, named);
 }
 
+/** What the new-Agent dialog chose; each may be left out (inner#2250). */
+export interface AgentProfileChoice {
+  title?: string | undefined;
+  avatarEmoji?: string | undefined;
+  role?: AgentRole | undefined;
+}
+
+/**
+ * The default avatar's colour for an Agent going on top of `below`: the hue
+ * before it in the palette, continuing the cycle the migration handed out
+ * downwards, so it differs from the Agent next to it.
+ * @param below - The colour of the Agent that will sit under it, if any.
+ * @returns The colour.
+ * @throws {never} Never.
+ */
+function colourAbove(below: AgentAvatarColor | undefined): AgentAvatarColor {
+  if (below === undefined) return AGENT_AVATAR_COLORS[0];
+  const n = AGENT_AVATAR_COLORS.length;
+  return AGENT_AVATAR_COLORS[(AGENT_AVATAR_COLORS.indexOf(below) + n - 1) % n]!;
+}
+
+/**
+ * Create a conversation at the top of its owner's order in the project: one
+ * above the current top, in a colour unlike it (inner#2250 design 3, 7).
+ * @param tx - The caller's transaction; the owner's order is locked in it.
+ * @param fields - Whose, where, the model and what the dialog chose.
+ * @param fields.userId - The owner.
+ * @param fields.projectId - The project.
+ * @param fields.agentModel - The model it starts on.
+ * @returns The conversation.
+ * @throws {Error} When the database rejects the write.
+ */
+async function createOnTop(
+  tx: DbTx,
+  fields: AgentProfileChoice & { userId: string; projectId: string; agentModel: string },
+): Promise<ConversationEntity> {
+  const [top] = await conversationRepo.lockOrder(tx, fields.userId, fields.projectId);
+  return conversationRepo.createConversation(
+    { ...fields, sortOrder: top === undefined ? 0 : top.sortOrder - 1, avatarColor: colourAbove(top?.avatarColor) },
+    tx,
+  );
+}
+
 /**
  * Start a conversation because the user asked for one.
  *
@@ -237,15 +291,20 @@ export async function titleForTurn(
  * Access is judged as a WRITE, same as opening: a member who may only read
  * must not leave a conversation behind in someone else's project.
  *
- * Only one lock, where {@link openChat} takes two. The second lock there makes
- * "is there one?" and "then make one" indivisible, so two tabs racing cannot
- * each leave an empty conversation behind. There is no such pair here — this
- * asks nothing before creating, so two presses producing two conversations is
- * the correct answer to two presses, not a race to be closed. One press sent
- * again carries the same `Idempotency-Key` and is answered by the route's
- * `runOnce` with the conversation it already made (inner#1490).
+ * This asks nothing before creating, so two presses producing two
+ * conversations is the correct answer to two presses, not a race to be
+ * closed. One press sent again carries the same `Idempotency-Key` and is
+ * answered by the route's `runOnce` with the conversation it already made
+ * (inner#1490).
+ *
+ * It goes on top of the user's order with what the new-Agent dialog chose
+ * (inner#2250). It takes {@link openChat}'s pair lock as well as the project
+ * row: the row lock on the user's order cannot hold back a second create on a
+ * project with no live conversation, and two such creates would otherwise
+ * both take order 0.
  * @param userId - The signed-in user
  * @param projectId - Project the new conversation belongs to
+ * @param profile - The name, emoji and role chosen, each optional
  * @returns The conversation that was just created
  * @throws {NotFoundError} if the caller is not a member, or the project is gone
  * @throws {ForbiddenError} if they are a member but may only read
@@ -253,12 +312,14 @@ export async function titleForTurn(
 export async function createConversation(
   userId: string,
   projectId: string,
+  profile: AgentProfileChoice = {},
 ): Promise<ChatConversation> {
   await projectService.assertAccess(projectId, userId, "editor");
   // A new conversation starts on the model the user last picked.
   const model = resolveAgentModel(null, await userRepo.getAgentModel(userId));
 
   return db.transaction(async (tx) => {
+    await conversationRepo.lockChatCreation(tx, userId, projectId);
     // Same reason as in `openChat`: without holding the project row, this
     // insert's foreign key takes FOR KEY SHARE while a delete takes FOR NO KEY
     // UPDATE, and those two do not conflict — so a live conversation can commit
@@ -268,14 +329,15 @@ export async function createConversation(
       throw new NotFoundError(t("server.error.not_found"));
     }
 
-    const created = await conversationRepo.createConversation(userId, model.id, tx);
-    await conversationRepo.setProjectId(created.id, projectId, tx);
-    return { ...created, projectId, agentModel: model };
+    const created = await createOnTop(tx, { ...profile, userId, projectId, agentModel: model.id });
+    return { ...created, agentModel: model };
   });
 }
 
 /**
- * Give a conversation the name its owner chose.
+ * Change an Agent's name, emoji or role as its owner chose (inner#2250); an
+ * emoji, or null for the default, replaces an uploaded picture and drops an
+ * upload still on its way.
  *
  * Guarded by {@link assertWritable} rather than by an ownership check, because
  * the id arrives from the client: it has to be this user's, in this project,
@@ -285,20 +347,87 @@ export async function createConversation(
  * @param conversationId - Conversation id as supplied by the client
  * @param userId - The signed-in user
  * @param projectId - Project the request claims to be in
- * @param title - The new name, already trimmed and length-checked at the edge
- * @returns The conversation as it now stands
+ * @param patch - What changes, already checked at the edge
+ * @returns The conversation as it now stands, with the model it is answered by
  * @throws {NotFoundError} if it is missing, deleted, owned by someone else, or
  *   belongs to a different project
+ * @throws {ConflictError} when the conversation's project is archived
  */
-export async function rename(
+export async function update(
   conversationId: string,
   userId: string,
   projectId: string,
-  title: string,
-): Promise<ConversationEntity> {
-  const conversation = await assertWritable(conversationId, userId, projectId);
-  await conversationRepo.updateTitle(conversationId, title);
-  return { ...conversation, title };
+  patch: conversationRepo.ProfilePatch,
+): Promise<ChatConversation> {
+  await assertWritable(conversationId, userId, projectId);
+  const updated = await conversationRepo.updateProfile(conversationId, patch);
+  if (updated === null) throw new NotFoundError(t("server.error.not_found"));
+  return { ...updated, agentModel: resolveAgentModel(updated.agentModel, await userRepo.getAgentModel(userId)) };
+}
+
+/**
+ * Move an Agent in its owner's order: in front of `beforeId`, or to the
+ * bottom for null (inner#2250 design 7, 10.2).
+ *
+ * The whole order is rewritten 0, 1, 2… under a lock on every one of the
+ * user's conversations in the project, so two moves, or a move and a create,
+ * run one after the other and the order stays strict.
+ * @param conversationId - The conversation that moves, as the client named it
+ * @param userId - The signed-in user
+ * @param projectId - Project the request claims to be in
+ * @param beforeId - The conversation it goes in front of, or null
+ * @throws {NotFoundError} if either is missing, deleted, someone else's or in another project
+ * @throws {ConflictError} when the project is archived
+ */
+export async function move(conversationId: string, userId: string, projectId: string, beforeId: string | null): Promise<void> {
+  await assertWritable(conversationId, userId, projectId);
+  await db.transaction(async (tx) => {
+    const order = (await conversationRepo.lockOrder(tx, userId, projectId)).map((r) => r.id);
+    const rest = order.filter((id) => id !== conversationId);
+    const at = beforeId === null ? rest.length : rest.indexOf(beforeId);
+    // Checked against the locked order: one deleted since `assertWritable`, or
+    // a `beforeId` that is not among this user's live Agents here, is not there.
+    if (rest.length === order.length || at < 0 || beforeId === conversationId) {
+      throw new NotFoundError(t("server.error.not_found"));
+    }
+    await conversationRepo.rewriteOrder(tx, [...rest.slice(0, at), conversationId, ...rest.slice(at)]);
+  });
+}
+
+/**
+ * The status each of the caller's Agents in a project shows on the rail
+ * (inner#2250 design 7, 10.3): a turn running, a card waiting for the
+ * user's answer, or a turn answered since the user last looked. One
+ * conversation is in one group at most, in that order of precedence.
+ * @param userId - The signed-in user; only their own conversations are read
+ * @param projectId - The project
+ * @returns The three groups
+ * @throws {Error} When Redis or the database cannot be read
+ */
+export async function agentStatuses(userId: string, projectId: string): Promise<ChatRunningAnswer> {
+  const [running, marks] = await Promise.all([
+    runningConversationIds({ userId, projectId }),
+    conversationRepo.readMarks(userId, projectId),
+  ]);
+  const runningSet = new Set(running);
+  const awaiting = await chatQueue().awaitingAmong(marks.map((m) => m.id).filter((id) => !runningSet.has(id)));
+  return {
+    running_ids: running,
+    awaiting_ids: [...awaiting],
+    unread_ids: marks.filter((m) => m.unread && !runningSet.has(m.id) && !awaiting.has(m.id)).map((m) => m.id),
+  };
+}
+
+/**
+ * Mark what the user has seen of the conversation the page shows, while no
+ * turn runs and no card waits in it (inner#2250 design 7).
+ * @param conversationId - The conversation, already checked writable
+ * @param idle - Whether the sync found it neither running nor awaiting
+ * @returns True when this moved the mark, so the rail's statuses are worth reading again
+ * @throws {Error} When the database rejects the write
+ */
+export async function markSeen(conversationId: string, idle: boolean): Promise<boolean> {
+  return idle && conversationRepo.markReadToNewestAnswer(conversationId);
 }
 
 /**
@@ -358,7 +487,7 @@ export async function assertWritable(
 }
 
 /**
- * List one page of a user's conversations, most recently updated first.
+ * List one page of a user's conversations, in their own order.
  * @param userId - Owner user UUID
  * @param opts - Project scope and the window to return
  * @param opts.projectId - Optional project scope; when set, returns only

@@ -100,8 +100,13 @@ async function seedProject(): Promise<{ userId: string; projectId: string }> {
  * @returns The created conversation.
  */
 async function seedConversation(userId: string, projectId: string) {
-  const conv = await conversationRepo.createConversation(userId, "deepseek/deepseek-v4.1-flash-1017");
-  await conversationRepo.setProjectId(conv.id, projectId);
+  const conv = await conversationRepo.createConversation({
+    userId: userId,
+    projectId: projectId,
+    agentModel: "deepseek/deepseek-v4.1-flash-1017",
+    sortOrder: 0,
+    avatarColor: "red",
+  });
   return { ...conv, projectId };
 }
 

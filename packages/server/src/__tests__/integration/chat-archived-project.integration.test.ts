@@ -100,7 +100,7 @@ describe("on an archived project", () => {
     const s = await seedScene();
     await archive(s.projectId, s.ownerId);
     await expect(
-      conversationService.rename(s.conversationId, s.ownerId, s.projectId, "new"),
+      conversationService.update(s.conversationId, s.ownerId, s.projectId, { title: "new" }),
     ).rejects.toBeInstanceOf(ConflictError);
   });
 
@@ -131,7 +131,7 @@ describe("on an archived project", () => {
 describe("on a live project", () => {
   it("renames, deletes an attachment and deletes the conversation as before", async () => {
     const s = await seedScene();
-    await conversationService.rename(s.conversationId, s.ownerId, s.projectId, "new");
+    await conversationService.update(s.conversationId, s.ownerId, s.projectId, { title: "new" });
     await attachmentService.softDelete(s.attachmentId, s.ownerId);
     await conversationService.deleteConversation(s.conversationId, s.ownerId);
     const [row] = await sql<{ deleted_at: Date | null }[]>`SELECT deleted_at FROM conversations WHERE id = ${s.conversationId}`;

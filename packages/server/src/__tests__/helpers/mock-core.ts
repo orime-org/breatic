@@ -175,7 +175,9 @@ export const mocks = {
     getWithMessages: vi.fn(),
     deleteConversation: vi.fn(),
     createConversation: vi.fn(),
-    rename: vi.fn(),
+    update: vi.fn(),
+    move: vi.fn(),
+    agentStatuses: vi.fn(),
     // Read by the turn for the links web_fetch may read (inner#1664).
     getMessagesForLlm: vi.fn().mockResolvedValue([]),
   },

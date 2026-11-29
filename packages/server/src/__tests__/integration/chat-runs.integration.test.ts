@@ -526,7 +526,7 @@ describe("the running list (#1394)", () => {
     await send(app, who, { message: "first" });
     const listed = async (): Promise<string[]> => {
       const res = await app.request(`/api/v1/chat/running?project_id=${who.projectId}`, { headers: { Cookie: who.cookie } });
-      return ((await res.json()) as { data: { conversation_ids: string[] } }).data.conversation_ids;
+      return ((await res.json()) as { data: { running_ids: string[] } }).data.running_ids;
     };
     await until(async () => (await listed()).includes(who.conversationId));
     release();

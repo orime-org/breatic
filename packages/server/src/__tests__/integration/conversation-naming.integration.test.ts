@@ -489,7 +489,7 @@ describe("a name whose characters do not fit in one code unit each", () => {
     // 上限那么多码点,而码元数几乎是两倍 —— 正是 titleForTurn 在上限调到 100
     // 以上时会交给它的东西。
     const named = "a" + "\u{1F600}".repeat(198) + "…";
-    await repo.updateTitle(id, named);
+    await repo.updateProfile(id, { title: named });
 
     const [row] = await sql<{ title: string | null }[]>`
       SELECT title FROM conversations WHERE id = ${id}

@@ -51,8 +51,13 @@ async function seedConversation(): Promise<string> {
     INSERT INTO projects (studio_id, created_by_user_id, name, slug)
     VALUES (${studio!.id}, ${user!.id}, ${tag}, ${`${tag}-p`}) RETURNING id
   `;
-  const conv = await conversationRepo.createConversation(user!.id, "deepseek/deepseek-v4.1-flash-1017");
-  await conversationRepo.setProjectId(conv.id, project!.id);
+  const conv = await conversationRepo.createConversation({
+    userId: user!.id,
+    projectId: project!.id,
+    agentModel: "deepseek/deepseek-v4.1-flash-1017",
+    sortOrder: 0,
+    avatarColor: "red",
+  });
   return conv.id;
 }
 

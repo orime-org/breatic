@@ -257,8 +257,8 @@ async function seedOwner(): Promise<Seeded> {
 async function running(projectId: string, cookie: string): Promise<{ status: number; ids: string[] | undefined }> {
   const res = await app.request(`/api/v1/chat/running?project_id=${projectId}`, { headers: { Cookie: cookie } });
   if (res.status !== 200) return { status: res.status, ids: undefined };
-  const body = (await res.json()) as { data: { conversation_ids: string[] } };
-  return { status: res.status, ids: body.data.conversation_ids };
+  const body = (await res.json()) as { data: { running_ids: string[] } };
+  return { status: res.status, ids: body.data.running_ids };
 }
 
 /**

@@ -75,6 +75,7 @@ describe("Conversation write routes", () => {
       expect(mocks.conversationService.createConversation).toHaveBeenCalledWith(
         "user-1",
         PROJECT,
+        { title: undefined, avatarEmoji: undefined, role: undefined },
       );
     });
 
@@ -116,7 +117,7 @@ describe("Conversation write routes", () => {
 
   describe("PATCH /chat/conversations/:id — give it a name", () => {
     it("renames it and answers with the conversation", async () => {
-      mocks.conversationService.rename.mockResolvedValue({
+      mocks.conversationService.update.mockResolvedValue({
         id: "22222222-2222-4222-8222-222222222222",
         title: "Storyboard notes",
         projectId: PROJECT,
@@ -132,11 +133,11 @@ describe("Conversation write routes", () => {
       expect(res.status).toBe(200);
       const body = (await res.json()) as { data: { title: string } };
       expect(body.data.title).toBe("Storyboard notes");
-      expect(mocks.conversationService.rename).toHaveBeenCalledWith(
+      expect(mocks.conversationService.update).toHaveBeenCalledWith(
         "22222222-2222-4222-8222-222222222222",
         "user-1",
         PROJECT,
-        "Storyboard notes",
+        { title: "Storyboard notes", avatarEmoji: undefined, role: undefined },
       );
     });
 
@@ -151,7 +152,7 @@ describe("Conversation write routes", () => {
       });
 
       expect(res.status).toBe(422);
-      expect(mocks.conversationService.rename).not.toHaveBeenCalled();
+      expect(mocks.conversationService.update).not.toHaveBeenCalled();
     });
 
     it("refuses an empty name", async () => {
@@ -163,7 +164,7 @@ describe("Conversation write routes", () => {
       });
 
       expect(res.status).toBe(422);
-      expect(mocks.conversationService.rename).not.toHaveBeenCalled();
+      expect(mocks.conversationService.update).not.toHaveBeenCalled();
     });
 
     it("refuses a name that is only spaces", async () => {
@@ -177,7 +178,7 @@ describe("Conversation write routes", () => {
       });
 
       expect(res.status).toBe(422);
-      expect(mocks.conversationService.rename).not.toHaveBeenCalled();
+      expect(mocks.conversationService.update).not.toHaveBeenCalled();
     });
 
     it("rejects an unauthenticated rename with 401", async () => {
@@ -251,7 +252,7 @@ describe("A conversation id that is not an id", () => {
       const res = await route.send(app);
 
       expect(res.status).toBe(422);
-      expect(mocks.conversationService.rename).not.toHaveBeenCalled();
+      expect(mocks.conversationService.update).not.toHaveBeenCalled();
       expect(mocks.conversationService.deleteConversation).not.toHaveBeenCalled();
       expect(mocks.conversationService.getWithMessages).not.toHaveBeenCalled();
     });

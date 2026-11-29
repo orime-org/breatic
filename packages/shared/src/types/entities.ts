@@ -14,6 +14,7 @@ import type { ChatAttachedChip } from "@shared/schemas/api.js";
 import type { CreditSourceKind } from "@shared/types/credit.js";
 import type { MembershipTier } from "@shared/types/membership.js";
 import type { ProjectRole } from "@shared/types/role.js";
+import type { AgentProfile } from "@shared/schemas/agent-profile.js";
 import type { AccountKeyFailureKind, AccountKeyFailureReason } from "@shared/types/task-failure.js";
 import type { TimelineRate } from "@shared/timeline/time.js";
 import type {
@@ -51,7 +52,7 @@ export interface UserEntity {
 }
 
 /** Conversation entity (without inline messages). */
-export interface ConversationEntity {
+export interface ConversationEntity extends AgentProfile {
   id: string;
   userId: string;
   /** Null until the conversation has been named, by its first message or by its owner. */
@@ -61,6 +62,8 @@ export interface ConversationEntity {
   lastConsolidatedTurn: number;
   /** The Agent model this conversation is answered by, as stored; null before its first pick (#1363). */
   agentModel: string | null;
+  /** Its place in the user's own order within the project, smallest on top (inner#2250). */
+  sortOrder: number;
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
