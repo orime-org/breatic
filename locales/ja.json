@@ -3580,7 +3580,8 @@
       "description": "再読み込みすると新しいバージョンを利用できます。",
       "busy": "アップロードなどの操作が進行中です。再読み込みすると中断されるため、完了するまでお待ちください。",
       "later": "後で更新",
-      "refresh": "更新"
+      "refresh": "更新",
+      "changelog": "更新履歴"
     },
     "archived": {
       "banner": "この Project はアーカイブ済みのため閲覧のみです",
@@ -4897,7 +4898,8 @@
     "help": {
       "trigger": "ヘルプ",
       "manual": "ユーザーマニュアル",
-      "contact": "サポートに連絡"
+      "contact": "サポートに連絡",
+      "changelog": "更新履歴"
     }
   },
   "projectJoin": {

@@ -18,3 +18,26 @@ export const TUTORIALS_URL = new URL('tutorials/', OFFICIAL_HOME_URL).href;
 
 /** The mailbox users write to for help. */
 export const SUPPORT_EMAIL = 'support@breatic.ai';
+
+/**
+ * Read a stable release identifier used by the public changelog pages.
+ * Prereleases and custom deployment identifiers use the changelog index.
+ * @param value - An untrusted manifest field.
+ * @returns The stable identifier, or null when no detail page is defined.
+ */
+export function readReleaseVersion(value: unknown): string | null {
+  return typeof value === 'string' && value.length <= 64 && value === value.trim()
+    && /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(value) ? value : null;
+}
+
+/**
+ * Link to curated updates on the official website without leaving a creative page.
+ * @param locale - The active product language.
+ * @param releaseVersion - A display version from the same manifest as the target hash.
+ * @returns An official localized index or a stable-version detail URL.
+ */
+export function changelogUrl(locale: string, releaseVersion?: unknown): string {
+  const prefix = ['zh-CN', 'zh-TW', 'ja', 'ko'].includes(locale) ? `${locale}/` : '';
+  const version = readReleaseVersion(releaseVersion);
+  return new URL(`${prefix}changelog/${version === null ? '' : `v${version}/`}`, OFFICIAL_HOME_URL).href;
+}

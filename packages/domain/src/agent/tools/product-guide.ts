@@ -356,8 +356,9 @@ export function renderProductGuide(): string {
       `${quoted(t("server.project.already_member"))} or ` +
       `${quoted(t("server.project.already_invited"))} (a full project says how many collaborators its plan ` +
       "allows: the plan of the studio's admin, so only their upgrade raises it). Next is a question-mark icon " +
-      `with two entries: ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
-      `in a new tab, and ${quoted(t("chrome.help.contact"))}, which shows the support email address and starts an ` +
+      `with three entries: ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
+      `in a new tab; ${quoted(t("chrome.help.changelog"))}, which opens the localized product update history in a new tab; ` +
+      `and ${quoted(t("chrome.help.contact"))}, which shows the support email address and starts an ` +
       "email to it; the Studio page has the same icon beside its bell. Last is a " +
       `bell, with a red dot while anything in it is unread, which opens ${quoted(t("notifications.title"))}. ` +
       "An item someone is waiting on, such as an invitation or a transfer, shows how long is left and " +
@@ -369,7 +370,10 @@ export function renderProductGuide(): string {
     `When a new version of the site is out, ${quoted(t("project.update.title"))} opens by itself with ` +
       `${quoted(t("project.update.description"))} (${quoted(t("project.update.busy"))} while an upload runs) ` +
       `and asks whether to refresh now (${quoted(t("project.update.refresh"))}) or ` +
-      `${quoted(t("project.update.later"))}. After ${quoted(t("project.update.later"))}, a ` +
+      `${quoted(t("project.update.later"))}. Its ${quoted(t("project.update.changelog"))} link opens the target version's ` +
+      "update notes on the official website in a separate tab without refreshing or postponing this page; " +
+      "when that deployment has no supported release version, the link opens the update history instead. " +
+      `After ${quoted(t("project.update.later"))}, a ` +
       `${quoted(t("project.update.available"))} button with a blue dot stays on the right and opens it again; the ` +
       "same version does not open by itself a second time in that tab. When something the user did fails because " +
       `the page is older than the site, ${quoted(t("app.staleRelease.title"))} opens; it cannot be closed, its ` +

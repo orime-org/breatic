@@ -1040,6 +1040,23 @@ The original Studio or Project stays open,
 so following the brand link does not interrupt editing or uploads.
 The separate return-to-Studio control still navigates to `/studio`.
 
+### Product release notes
+
+The shared Studio and Project Help menu links to the official website's localized
+`changelog/` index. The Project update notice links to `changelog/v<releaseVersion>/`
+when the deployed `/app-version.json` supplies a stable display version. The target
+hash and display version come from one response and are kept in one hook state;
+rollback targets retain their own notes. Missing or unsupported display versions
+fall back to the localized index. Update detection and tab-session postponement
+continue to compare the deployment hash alone. The stale-page refusal probe keeps
+its hash-only return contract.
+
+Both entries open a separate tab with `noopener noreferrer` and leave the creative
+page open. The homepage repository owns curated multilingual release content and
+builds it into static pages; the product does not fetch GitHub releases at runtime.
+English uses the bare path and the other supported languages use the site's locale
+prefix. Destinations are derived from `OFFICIAL_HOME_URL` by `changelogUrl`.
+
 ### Media transport and source changes (#499)
 
 `useMediaPlayer` mirrors the actual audio or owned video element; React does
