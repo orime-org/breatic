@@ -16,7 +16,7 @@ import type { MediaBinding } from "@provider/config/schema.js";
 import { charge, type UpstreamCharge } from "@provider/cost.js";
 import { BilledAnswerLost } from "@provider/errors.js";
 import { BodyTooLarge, HttpStatus, NoAnswer } from "@provider/http/errors.js";
-import { answerText, fetchJson, isSuccess, parsed, send } from "@provider/http/request.js";
+import { answerText, fetchJson, isSuccess, parsed, readBody, send } from "@provider/http/request.js";
 import { costedOf } from "@provider/llm/understand/openrouter.js";
 import { messageOf } from "@provider/llm/upstreams/common.js";
 import { openRouterCosts } from "@provider/llm/upstreams/openrouter.js";
@@ -207,9 +207,13 @@ async function atOnce(reach: Reach, url: string, request: Record<string, unknown
   let made: Submitted | undefined;
   let lost: unknown;
   try {
-    const text = await answerText(url, response, maxBodyBytes, idleMs, options);
-    if (!isSuccess(response.status)) throw new HttpStatus(url, response.status, text);
-    made = read(text, named);
+    if (!isSuccess(response.status)) throw new HttpStatus(url, response.status, await answerText(url, response, maxBodyBytes, idleMs, options));
+    const body = Buffer.from(await readBody(url, response, maxBodyBytes, idleMs, options));
+    const type = String(response.headers.get("content-type"));
+    // Speech asked for a link answers the audio itself when the account keeps no data or has no workspace.
+    made = type.startsWith("audio/")
+      ? { predictionId: named, outputs: [`data:${type.split(";")[0]!.trim()};base64,${body.toString("base64")}`] }
+      : read(body.toString("utf8"), named);
   } catch (error) {
     if (error instanceof HttpStatus) throw error;
     if (error instanceof BodyTooLarge) return { predictionId: named, outputs: undefined, error: OVER_LIMIT };

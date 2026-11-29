@@ -423,6 +423,19 @@ describe("OpenRouter speech, made in the one request", () => {
     expect(found).toMatchObject({ state: "known", usd: 0.015, upstreamUsd: 0.01, source: "billing", upstream: "openrouter" });
   });
 
+  it("takes the audio bytes OpenRouter streams instead of a link, billed by the generation its header names", async () => {
+    // OpenRouter falls back to the raw audio when the account keeps no data or has no workspace (POST /audio/speech).
+    const { run } = runner();
+    const audio = Buffer.concat([Buffer.from("RIFF\x24\x00\x00\x00WAVEfmt ", "latin1"), Buffer.from([0xff, 0x01, 0x80, 0x7f])]);
+    or.answer(({ path }) => {
+      if (path === "/api/v1/audio/speech") return { status: 200, raw: audio, contentType: "audio/wav", headers: { "x-generation-id": "gen-tts-3" } };
+      return path === "/api/v1/generation" ? generation(null) : undefined;
+    });
+    const done = expectState(await sent(run, "tts"), "done");
+    expect(done.outputs).toEqual([{ kind: "bytes", bytes: new Uint8Array(audio), contentType: "audio/wav" }]);
+    expect(done.costs).toEqual([{ state: "pending", lookup: { upstream: "openrouter", generationId: "gen-tts-3" } }]);
+  });
+
   it("an answer without a link fails the step, billed by its generation", async () => {
     const { run } = runner();
     or.answer(() => ({ status: 200, body: { expires_at: 1 }, headers: { "x-generation-id": "gen-tts-2" } }));
