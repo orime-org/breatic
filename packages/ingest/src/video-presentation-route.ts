@@ -3,6 +3,7 @@
 
 import { videoPresentationIngestRequestSchema } from '@breatic/shared';
 import { fromOurBackend } from '@ingest/backend-secret.js';
+import { stubNamed } from '@ingest/durable-stub.js';
 import { noteFailure } from '@ingest/error-monitoring.js';
 import type { MediaEnv } from '@ingest/media-read.js';
 import { presentationSnapshot, type PresentationView, type VideoPresentationAdmission } from '@ingest/video-presentation-store.js';
@@ -25,7 +26,7 @@ export async function videoPresentationRoute(request: Request, env: VideoPresent
   const { storageKey, sourceFingerprint } = body;
   const answer = (view: Partial<PresentationView>): Response => Response.json(presentationSnapshot(view, storageKey, sourceFingerprint));
   try {
-    const instance = env.MEDIA.get(env.MEDIA.idFromName(storageKey));
+    const instance = stubNamed(env.MEDIA, storageKey);
     switch (body.action) {
       case 'read': return answer(await instance.readPresentation(storageKey, sourceFingerprint));
       case 'accept': {

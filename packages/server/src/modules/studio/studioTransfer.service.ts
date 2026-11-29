@@ -32,9 +32,8 @@
  *      still be a non-guest member
  */
 
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
+import { studioRepo, notificationRepo } from "@breatic/domain";
 import * as userRepo from "@server/modules/auth/user.repo.js";
-import { notificationRepo } from "@breatic/domain";
 import * as notificationService from "@server/modules/notification/notification.service.js";
 import * as transfersRepo from "@server/modules/studio/studioTransfers.repo.js";
 import { buildStudioTransferMail } from "@server/utils/notification-mail.js";

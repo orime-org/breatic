@@ -12,6 +12,7 @@
  * (inner#1953): a submit's keys are opened here and handed to the job object beside the job, never inside it. The
  * worker reads 501 as a terminal answer, while every other endpoint keeps working. 503 keeps its meaning: the container
  * could not start this time.
+ * A job names the waiter its completion messages wake (inner#2072 design 4.8).
  *
  * The pool has no container runtime, so the namespace here is a stand-in that records what the route asked of the
  * job object; the object's own behaviour is specified in `web-animation-transition.node.test.ts`.
@@ -40,6 +41,7 @@ const JOB: WebAnimationJobRequest = {
   maxTokens: 32_000,
   callTimeoutMs: 300_000,
   model: "deepseek/deepseek-v4.1-flash-1017",
+  waiter: { queue: "timeline", jobId: "40000000-0000-4000-8000-000000000001" },
   messagesPlan: {
     model: "deepseek/deepseek-v4.1-flash-1017",
     candidates: [
@@ -196,7 +198,7 @@ describe("POST /jobs for WebAnimationContainer", () => {
     expect(res.status).toBe(410);
   });
 
-  it("answers 503 when the container could not start, so the worker submits again later", async () => {
+  it("answers 503 when the container could not start, which ends the execution as failed", async () => {
     const { namespace } = standIn({
       submit: async () => ({ kind: "start_failed", reason: "the container could not start" }),
     });

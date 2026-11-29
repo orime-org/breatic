@@ -35,19 +35,12 @@ vi.mock('@web/i18n/use-translation', () => ({
   useTranslation: () => (key: string): string => key,
 }));
 
-/** 连接规则允许连到视频节点的四类行，外加一条聚焦裁剪行。 */
+/** 连接规则允许连到视频节点的四类行。 */
 const ROWS: ReferenceRailItem[] = [
   { refId: 'r-text', sourceNodeId: 't', sourceNodeType: 'text', sourceNodeName: 'Script' },
   { refId: 'r-image', sourceNodeId: 'i', sourceNodeType: 'image', sourceNodeName: 'Pic' },
   { refId: 'r-audio', sourceNodeId: 'a', sourceNodeType: 'audio', sourceNodeName: 'Voice' },
   { refId: 'r-video', sourceNodeId: 'v', sourceNodeType: 'video', sourceNodeName: 'Clip' },
-  {
-    refId: 'focus:c1',
-    sourceNodeId: 'focus:c1',
-    sourceNodeType: 'image',
-    sourceNodeName: 'Crop',
-    focus: true,
-  },
 ];
 
 /**

@@ -16,6 +16,14 @@ import {
 import { mediaObjectUrl, MEDIA_OBJECT_HOST } from "@ingest/media-object-route.js";
 import { LONG_MEDIA_PROBE_PATH, LONG_MEDIA_SEGMENT_PATH, PROBE_PORT } from "@ingest/probe-answer.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
+import type { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
+import { ANNOUNCE_RETRY_SECONDS } from "@ingest/completions/source-announcer.js";
+import {
+  LongMediaAnnouncer,
+  announcingStore,
+  type LongMediaDelivery,
+  type LongMediaFacts,
+} from "@ingest/jobs/long-media-announcer.js";
 import { hashStoredObject, sniffStoredObject } from "@ingest/stored-object.js";
 import {
   computeLongMediaInputsDigest,
@@ -53,6 +61,8 @@ import {
 export interface LongMediaEnv {
   BUCKET: R2Bucket;
   LONG_MEDIA: DurableObjectNamespace<LongMediaContainer>;
+  /** Where a job's completion messages go (inner#2072). */
+  COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
 }
 
 /** State storage accepted by both the container DO and its workerd protocol test DO. */
@@ -233,6 +243,15 @@ const PROBE_TABLE = `
   )
 `;
 
+/** Where each job's completion messages go (inner#2072), kept outside the digested request. */
+const DELIVERY_TABLE = `
+  CREATE TABLE IF NOT EXISTS long_media_deliveries (
+    job_id TEXT PRIMARY KEY,
+    waiter_json TEXT NOT NULL,
+    retention_ms INTEGER
+  )
+`;
+
 const SEGMENT_TABLES = `
   CREATE TABLE IF NOT EXISTS long_media_segment_plans (
     job_id TEXT PRIMARY KEY NOT NULL,
@@ -290,6 +309,8 @@ const SEGMENT_TABLES = `
 export class LongMediaContainer extends Container<LongMediaEnv> {
   private readonly jobStore: LongMediaJobStore;
 
+  private readonly announcer: LongMediaAnnouncer;
+
   defaultPort = PROBE_PORT;
 
   enableInternet = false;
@@ -303,7 +324,17 @@ export class LongMediaContainer extends Container<LongMediaEnv> {
    */
   constructor(ctx: LongMediaState, env: LongMediaEnv) {
     super(ctx, env);
-    this.jobStore = new LongMediaJobStore(ctx);
+    const store = new LongMediaJobStore(ctx);
+    this.announcer = new LongMediaAnnouncer(
+      ctx,
+      env,
+      ctx.id.toString(),
+      () => store.announcementFacts(),
+      async () => {
+        await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
+      },
+    );
+    this.jobStore = announcingStore(store, () => this.announcer.poke());
   }
 
   /**
@@ -312,8 +343,37 @@ export class LongMediaContainer extends Container<LongMediaEnv> {
    * @returns The durable job summary and whether this was a replay.
    * @throws {Error} When the stored request identity is corrupt.
    */
-  submit(request: LongMediaJobRequest): LongMediaJobSubmitResult {
-    return this.jobStore.submit(request);
+  async submit(request: LongMediaJobRequest, delivery: LongMediaDelivery): Promise<LongMediaJobSubmitResult> {
+    const result = this.jobStore.submit(request);
+    if (result.kind === "accepted" || result.kind === "replayed") {
+      this.jobStore.setDelivery(request.jobId, delivery);
+      // The job's own deadline (inner#2072 design 4.5): a job still under way then
+      // is ended and its waiter told.
+      if (result.kind === "accepted") await this.schedule(new Date(request.deadlineAt), "expireJob");
+    }
+    return result;
+  }
+
+  /**
+   * End a job its deadline reached, as a cancel ends one.
+   * @returns Nothing.
+   */
+  async expireJob(): Promise<void> {
+    const transition = this.jobStore.transition({ type: "deadline" }, Date.now());
+    if (transition === null) return;
+    if (transition.effects.includes("stopContainer")) {
+      await this.destroy();
+    } else if (transition.snapshot.phase === "stopping") {
+      this.jobStore.transition({ type: "stopped" }, Date.now());
+    }
+  }
+
+  /**
+   * Try a completion message whose write failed again.
+   * @returns Nothing.
+   */
+  async retryAnnounce(): Promise<void> {
+    await this.announcer.retry();
   }
 
   /**
@@ -494,8 +554,15 @@ export class LongMediaContainer extends Container<LongMediaEnv> {
    * @param value - The untrusted Node plan mutation.
    * @returns The persisted revision or a replay/conflict result.
    */
-  applyLongMediaPlan(value: unknown): Promise<LongMediaPlanMutationResult> {
-    return this.jobStore.applyLongMediaPlan(value);
+  async applyLongMediaPlan(value: unknown): Promise<LongMediaPlanAnswer> {
+    const result = await this.jobStore.applyLongMediaPlan(value);
+    if (result.kind === "accepted" && isSplitPlan(value)) {
+      // A split while segments encode stops the container first (inner#2072 design
+      // 4.5): the stopped message wakes the waiter, which runs the job again.
+      const transition = this.jobStore.transition({ type: "needNode" }, Date.now());
+      if (transition?.effects.includes("stopContainer")) await this.destroy();
+    }
+    return withContainerState(result, this.jobStore.announcementFacts());
   }
 
   /**
@@ -755,6 +822,9 @@ export class LongMediaContainer extends Container<LongMediaEnv> {
    * @returns Nothing.
    */
   override async onStop(_params: StopParams): Promise<void> {
+    // Close the routes before the attempt reads stopped: that change wakes the
+    // waiter, whose next run sets the routes of a new container.
+    await this.setOutboundByHosts({});
     const snapshot = this.jobStore.report();
     if (snapshot !== null && (snapshot.phase === "planning" || snapshot.phase === "running") &&
       snapshot.terminalIntent === null) {
@@ -772,7 +842,6 @@ export class LongMediaContainer extends Container<LongMediaEnv> {
       }
     }
     this.jobStore.transition({ type: "stopped" }, Date.now());
-    await this.setOutboundByHosts({});
   }
 
   /**
@@ -811,6 +880,8 @@ export class LongMediaContainer extends Container<LongMediaEnv> {
 export class LongMediaJobTestObject extends DurableObject<LongMediaEnv> {
   private readonly jobStore: LongMediaJobStore;
 
+  private readonly announcer: LongMediaAnnouncer;
+
   /**
    * Initialize the protocol test object.
    * @param ctx - The Durable Object state.
@@ -818,7 +889,16 @@ export class LongMediaJobTestObject extends DurableObject<LongMediaEnv> {
    */
   constructor(ctx: LongMediaState, env: LongMediaEnv) {
     super(ctx, env);
-    this.jobStore = new LongMediaJobStore(ctx);
+    const store = new LongMediaJobStore(ctx);
+    this.announcer = new LongMediaAnnouncer(
+      ctx,
+      env,
+      ctx.id.toString(),
+      () => store.announcementFacts(),
+      // The protocol test object writes once; a failed write is written down by the announcer.
+      async () => undefined,
+    );
+    this.jobStore = announcingStore(store, () => this.announcer.poke());
   }
 
   /**
@@ -827,8 +907,23 @@ export class LongMediaJobTestObject extends DurableObject<LongMediaEnv> {
    * @returns The durable job summary and whether this was a replay.
    * @throws {Error} When the stored request identity is corrupt.
    */
-  submit(request: LongMediaJobRequest): LongMediaJobSubmitResult {
-    return this.jobStore.submit(request);
+  async submit(request: LongMediaJobRequest, delivery: LongMediaDelivery): Promise<LongMediaJobSubmitResult> {
+    const result = this.jobStore.submit(request);
+    if (result.kind === "accepted" || result.kind === "replayed") {
+      this.jobStore.setDelivery(request.jobId, delivery);
+      if (result.kind === "accepted") await this.armAlarm(request.deadlineAt);
+    }
+    return result;
+  }
+
+  /**
+   * Point the alarm at the earlier of what it already waits for and a time.
+   * @param at - Epoch ms.
+   * @returns Nothing.
+   */
+  private async armAlarm(at: number): Promise<void> {
+    const current = await this.ctx.storage.getAlarm();
+    if (current === null || current > at) await this.ctx.storage.setAlarm(at);
   }
 
   /**
@@ -921,8 +1016,14 @@ export class LongMediaJobTestObject extends DurableObject<LongMediaEnv> {
    * @param value - The untrusted Node plan mutation.
    * @returns The persisted revision or a replay/conflict result.
    */
-  applyLongMediaPlan(value: unknown): Promise<LongMediaPlanMutationResult> {
-    return this.jobStore.applyLongMediaPlan(value);
+  async applyLongMediaPlan(value: unknown): Promise<LongMediaPlanAnswer> {
+    const result = await this.jobStore.applyLongMediaPlan(value);
+    if (result.kind === "accepted" && isSplitPlan(value)) {
+      const transition = this.jobStore.transition({ type: "needNode" }, Date.now());
+      // No platform container runs here, so the stop it asks for is at once.
+      if (transition?.effects.includes("stopContainer")) this.jobStore.transition({ type: "stopped" }, Date.now());
+    }
+    return withContainerState(result, this.jobStore.announcementFacts());
   }
 
   /**
@@ -1078,6 +1179,11 @@ export class LongMediaJobTestObject extends DurableObject<LongMediaEnv> {
    * @returns Nothing after that marker and its stored alarm key are removed.
    */
   override async alarm(): Promise<void> {
+    const job = this.jobStore.report();
+    if (job !== null && Date.now() >= job.deadlineAt) {
+      const transition = this.jobStore.transition({ type: "deadline" }, Date.now());
+      if (transition?.snapshot.phase === "stopping") this.jobStore.transition({ type: "stopped" }, Date.now());
+    }
     const jobId = await this.ctx.storage.get<string>("cancelledBeforeSubmitJobId");
     const deadlineAt = await this.ctx.storage.get<number>("cancelledBeforeSubmitDeadlineAt");
     if (jobId !== undefined && deadlineAt !== undefined && Date.now() < deadlineAt) {
@@ -1169,6 +1275,31 @@ export type LongMediaPlanMutationResult =
   | { kind: "accepted" | "replayed"; revision: number; complete: boolean }
   | { kind: "stale" | "conflict" | "invalid" };
 
+/** A plan's answer, saying whether the job's container still runs once it is applied. */
+export type LongMediaPlanAnswer = LongMediaPlanMutationResult & { containerRunning?: boolean };
+
+/**
+ * Whether a plan replaces an oversize segment with its halves.
+ * @param value - The plan as submitted.
+ * @returns True for a split.
+ */
+function isSplitPlan(value: unknown): boolean {
+  return typeof value === "object" && value !== null && (value as { parentId?: unknown }).parentId != null;
+}
+
+/**
+ * Add whether the container runs to a plan's answer, so the planner posts
+ * /run at once when it does not and waits for the stopped message when it does.
+ * @param result - The plan's result.
+ * @param facts - The job as it stands.
+ * @returns The answer.
+ */
+function withContainerState(result: LongMediaPlanMutationResult, facts: LongMediaFacts | null): LongMediaPlanAnswer {
+  return result.kind === "accepted" || result.kind === "replayed"
+    ? { ...result, containerRunning: facts?.activeContainer ?? false }
+    : result;
+}
+
 /** Result of applying an expected-version segment lifecycle event. */
 export type LongMediaSegmentEventResult =
   | { kind: "accepted"; status: LongMediaSegmentStatus; version: number }
@@ -1207,6 +1338,55 @@ class LongMediaJobStore {
     this.ctx.storage.sql.exec(ATTEMPT_TABLES);
     this.ctx.storage.sql.exec(PROBE_TABLE);
     this.ctx.storage.sql.exec(SEGMENT_TABLES);
+    this.ctx.storage.sql.exec(DELIVERY_TABLE);
+  }
+
+  /**
+   * Record where a job's completion messages go; a replay under a new waiter
+   * (an Agent turn in a restarted process) points them at the new one.
+   * @param jobId - The job.
+   * @param delivery - The waiter and the retention.
+   * @returns Nothing.
+   */
+  setDelivery(jobId: string, delivery: LongMediaDelivery): void {
+    this.ctx.storage.sql.exec(
+      `INSERT INTO long_media_deliveries (job_id, waiter_json, retention_ms) VALUES (?, ?, ?)
+       ON CONFLICT(job_id) DO UPDATE SET waiter_json = excluded.waiter_json, retention_ms = excluded.retention_ms`,
+      jobId,
+      JSON.stringify(delivery.waiter),
+      delivery.retentionMs ?? null,
+    );
+  }
+
+  /**
+   * What a completion message is computed from: the job's phase, whether its
+   * container runs, and a fingerprint over everything the waiter acts on.
+   * @returns The facts, or null without a job.
+   */
+  announcementFacts(): LongMediaFacts | null {
+    const row = this.ctx.storage.sql.exec<LongMediaJobRow>("SELECT * FROM long_media_jobs LIMIT 1").toArray()[0];
+    if (row === undefined) return null;
+    const state = stateOf(row);
+    const delivered = this.ctx.storage.sql
+      .exec<{ waiter_json: string; retention_ms: number | null }>(
+        "SELECT waiter_json, retention_ms FROM long_media_deliveries WHERE job_id = ?",
+        row.job_id,
+      )
+      .toArray()[0];
+    const segments = this.readSegments().map((segment) => `${segment.id}:${segment.status}`).sort();
+    const attempt = this.latestAttempt();
+    return {
+      jobId: row.job_id,
+      phase: state.phase,
+      activeContainer: state.activeContainer,
+      fingerprint: JSON.stringify([state.version, state.phase, state.activeContainer, segments, attempt?.attemptId ?? null, attempt?.phase ?? null]),
+      delivery: delivered === undefined
+        ? null
+        : {
+            waiter: JSON.parse(delivered.waiter_json) as LongMediaDelivery["waiter"],
+            ...(delivered.retention_ms !== null && { retentionMs: delivered.retention_ms }),
+          },
+    };
   }
 
   /**
@@ -1852,25 +2032,7 @@ class LongMediaJobStore {
         validatedEvent = { type: "planAck", hasRunnableSegments: true };
       }
       const next = transitionLongMediaJob(current, validatedEvent, now);
-      if (next.state.version !== current.version) {
-        this.ctx.storage.sql.exec(
-          `UPDATE long_media_jobs SET phase = ?, version = ?, terminal_intent = ?, active_container = ?, updated_at = ? WHERE job_id = ?`,
-          next.state.phase,
-          next.state.version,
-          next.state.terminalIntent,
-          next.state.activeContainer ? 1 : 0,
-          now,
-          row.job_id,
-        );
-      }
-      for (const effect of next.effects) {
-        this.ctx.storage.sql.exec(
-          "INSERT OR IGNORE INTO long_media_effects (job_id, revision, effect, status) VALUES (?, ?, ?, 'pending')",
-          row.job_id,
-          next.state.version,
-          effect,
-        );
-      }
+      persistLifecycle(this.ctx, row, next, now);
       return {
         snapshot: {
           jobId: row.job_id,
@@ -1980,48 +2142,7 @@ class LongMediaJobStore {
    * @returns The committed attempt and effects, or null when no attempt exists.
    */
   applyAttemptEvent(event: LongMediaAttemptEvent, now: number): LongMediaAttemptTransitionResult | null {
-    return this.ctx.storage.transactionSync(() => {
-      const job = this.ctx.storage.sql.exec<LongMediaJobRow>("SELECT * FROM long_media_jobs LIMIT 1").toArray()[0];
-      const row = this.ctx.storage.sql
-        .exec<LongMediaAttemptRow>("SELECT * FROM long_media_attempts ORDER BY epoch DESC LIMIT 1")
-        .toArray()[0];
-      if (job === undefined || row === undefined) return null;
-      const current = attemptStateOf(row);
-      const effectiveEvent = event.type === "restart"
-        ? { ...event, jobLive: event.jobLive && jobCanRun(job, now) }
-        : event;
-      const transition = transitionLongMediaAttempt(current, effectiveEvent);
-      if (transition.state.epoch !== current.epoch) {
-        this.ctx.storage.sql.exec(
-          "INSERT INTO long_media_attempts (job_id, epoch, attempt_id, phase, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-          job.job_id,
-          transition.state.epoch,
-          transition.state.attemptId,
-          transition.state.phase,
-          now,
-          now,
-        );
-      } else if (transition.state.phase !== current.phase) {
-        this.ctx.storage.sql.exec(
-          "UPDATE long_media_attempts SET phase = ?, updated_at = ? WHERE job_id = ? AND epoch = ? AND attempt_id = ?",
-          transition.state.phase,
-          now,
-          job.job_id,
-          current.epoch,
-          current.attemptId,
-        );
-      }
-      for (const effect of transition.effects) {
-        this.ctx.storage.sql.exec(
-          "INSERT OR IGNORE INTO long_media_attempt_effects (job_id, epoch, attempt_id, effect, status) VALUES (?, ?, ?, ?, 'pending')",
-          job.job_id,
-          transition.state.epoch,
-          transition.state.attemptId,
-          effect,
-        );
-      }
-      return transition;
-    });
+    return this.ctx.storage.transactionSync(() => applyAttemptEventIn(this.ctx, event, now));
   }
 
   /**
@@ -2256,15 +2377,17 @@ function persistLifecycle(
   transition: ReturnType<typeof transitionLongMediaJob>,
   now: number,
 ): void {
-  ctx.storage.sql.exec(
-    "UPDATE long_media_jobs SET phase = ?, version = ?, terminal_intent = ?, active_container = ?, updated_at = ? WHERE job_id = ?",
-    transition.state.phase,
-    transition.state.version,
-    transition.state.terminalIntent,
-    transition.state.activeContainer ? 1 : 0,
-    now,
-    row.job_id,
-  );
+  if (transition.state.version !== row.version) {
+    ctx.storage.sql.exec(
+      "UPDATE long_media_jobs SET phase = ?, version = ?, terminal_intent = ?, active_container = ?, updated_at = ? WHERE job_id = ?",
+      transition.state.phase,
+      transition.state.version,
+      transition.state.terminalIntent,
+      transition.state.activeContainer ? 1 : 0,
+      now,
+      row.job_id,
+    );
+  }
   for (const effect of transition.effects) {
     ctx.storage.sql.exec(
       "INSERT OR IGNORE INTO long_media_effects (job_id, revision, effect, status) VALUES (?, ?, ?, 'pending')",
@@ -2273,6 +2396,65 @@ function persistLifecycle(
       effect,
     );
   }
+  // The attempt stops in the same commit as the decision to stop its
+  // container: a completion message can bring the next run before the
+  // platform reports the stop, and that run must see a dying container.
+  if (transition.effects.includes("stopContainer")) applyAttemptEventIn(ctx, { type: "stop" }, now);
+}
+
+/**
+ * Apply a fenced event to the newest attempt and persist its effects, inside
+ * the caller's transaction.
+ * @param ctx - The Durable Object state.
+ * @param event - The incoming attempt event.
+ * @param now - The event time in epoch milliseconds.
+ * @returns The committed attempt and effects, or null when no attempt exists.
+ */
+function applyAttemptEventIn(
+  ctx: LongMediaState,
+  event: LongMediaAttemptEvent,
+  now: number,
+): LongMediaAttemptTransitionResult | null {
+  const job = ctx.storage.sql.exec<LongMediaJobRow>("SELECT * FROM long_media_jobs LIMIT 1").toArray()[0];
+  const row = ctx.storage.sql
+    .exec<LongMediaAttemptRow>("SELECT * FROM long_media_attempts ORDER BY epoch DESC LIMIT 1")
+    .toArray()[0];
+  if (job === undefined || row === undefined) return null;
+  const current = attemptStateOf(row);
+  const effectiveEvent = event.type === "restart"
+    ? { ...event, jobLive: event.jobLive && jobCanRun(job, now) }
+    : event;
+  const transition = transitionLongMediaAttempt(current, effectiveEvent);
+  if (transition.state.epoch !== current.epoch) {
+    ctx.storage.sql.exec(
+      "INSERT INTO long_media_attempts (job_id, epoch, attempt_id, phase, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      job.job_id,
+      transition.state.epoch,
+      transition.state.attemptId,
+      transition.state.phase,
+      now,
+      now,
+    );
+  } else if (transition.state.phase !== current.phase) {
+    ctx.storage.sql.exec(
+      "UPDATE long_media_attempts SET phase = ?, updated_at = ? WHERE job_id = ? AND epoch = ? AND attempt_id = ?",
+      transition.state.phase,
+      now,
+      job.job_id,
+      current.epoch,
+      current.attemptId,
+    );
+  }
+  for (const effect of transition.effects) {
+    ctx.storage.sql.exec(
+      "INSERT OR IGNORE INTO long_media_attempt_effects (job_id, epoch, attempt_id, effect, status) VALUES (?, ?, ?, ?, 'pending')",
+      job.job_id,
+      transition.state.epoch,
+      transition.state.attemptId,
+      effect,
+    );
+  }
+  return transition;
 }
 
 /**

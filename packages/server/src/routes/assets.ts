@@ -39,7 +39,6 @@ import {
   SceneObjectValuesSchema,
   REQUEST_SHAPE_PARAMS,
   INGEST_NOT_STARTED,
-  focusImageTicketSchema,
   t,
 } from "@breatic/shared";
 import {
@@ -54,6 +53,8 @@ import {
   ingestReportService,
   mediaReadService,
   studioAuthService,
+  uploadDeadlineByKey,
+  uploadFinishService,
   UPLOAD_FINISH_QUEUE,
   type UploadFinishJob,
 } from "@breatic/domain";
@@ -164,7 +165,7 @@ const uploadTicketFields = z.object({
    * bytes that really landed.
    */
   client_hash: z.string().regex(SHA256_HEX),
-  /** Where the bytes land. Absent for an upload with no node: a focus crop, or a Document body block (`upload_id`). */
+  /** Where the bytes land. Absent for an upload with no node, such as a Document body block (`upload_id`). */
   node_id: z.string().uuid().optional(),
   space_id: z.string().uuid().optional(),
   /** The Document body block the bytes land in, by its `uploadId`; it names `space_id` and no node (breatic#1574). */
@@ -189,8 +190,6 @@ const uploadTicketFields = z.object({
     .refine((id) => miniToolById(id)?.run.kind === "browser")
     .optional(),
   derived: z.boolean().optional(),
-  /** The focus image a crop becomes, in the pool of the node it names on `space_id` (#1580); collab adds it once registered. */
-  focusImage: focusImageTicketSchema.optional(),
 });
 
 /**
@@ -216,7 +215,6 @@ const uploadTicketSchema = z
       space_id: z.never().optional(),
       upload_id: z.never().optional(),
       label: z.never().optional(),
-      focusImage: z.never().optional(),
       object_id: z.never().optional(),
       part: z.never().optional(),
       start_map: z.never().optional(),
@@ -231,10 +229,6 @@ const uploadTicketSchema = z
         path: ["tool_name"],
         message: "a mini-tool upload names its tool, and only a mini-tool upload does",
       });
-    }
-    // A focus crop lands in a node's pool on its canvas Space, and on nothing else.
-    if (body.focusImage !== undefined && (body.space_id === undefined || body.node_id !== undefined || body.upload_id !== undefined || body.purpose !== undefined || body.source !== undefined)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["focusImage"], message: "a focus crop names its Space and lands in the pool of the node it names, on nothing else", params: REQUEST_SHAPE_PARAMS });
     }
     // A Document block is the one place a body upload lands: its Space, and no node or purpose.
     if (body.upload_id !== undefined && (body.space_id === undefined || body.node_id !== undefined || body.purpose !== undefined || body.source !== undefined)) {
@@ -537,25 +531,6 @@ const requireUploadSession = createMiddleware<{ Variables: { uploadSession: Uplo
 });
 
 /**
- * A focus crop whose bytes never reached the edge (#1580), told by its uploader, as a node's upload is told on
- * `POST /canvas/node-tasks/:taskId/failure`: without this the crop stays uploading in its node until its deadline.
- * The grant is read off the key and must be the caller's own open focus crop; anything else is one 404.
- */
-assets.post(
-  "/focus-uploads/failure",
-  requireAuth,
-  validate("json", z.object({ storageKey: z.string().min(1).max(1024), reason: z.literal("aborted") }).strict()),
-  async (c) => {
-    const user = c.get("user");
-    const { storageKey } = c.req.valid("json");
-    const outcome = await ingestReportService.reportFocusTransferFailed(user.id, storageKey);
-    noteIngestSideEffects(storageKey, outcome);
-    logger.info({ storageKey, userId: user.id, status: outcome.status }, "focus_upload_transfer_failed");
-    return c.json({ data: { ended: true } });
-  },
-);
-
-/**
  * `POST /assets/uploads/{uploadId}/complete` — the browser handing back what
  * it holds, so this server can finish the upload for it (design §3.1).
  *
@@ -632,7 +607,8 @@ assets.post(
           uploadId,
           token: c.req.header("x-upload-token") ?? "",
           parts,
-          assetSource: claim.assetSource,
+          deadlineAt: await uploadDeadlineByKey(storageKey),
+          run: uploadFinishService.uploadFinishRun(storageKey, claim.assetSource),
         } satisfies UploadFinishJob,
         { ...defaultJobOpts(), jobId: storageKey },
       );

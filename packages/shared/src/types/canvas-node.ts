@@ -24,6 +24,14 @@ import type { VideoToolAnalysisRef, VideoToolDraftFields } from '@shared/mini-to
 export const CANVAS_NODES_KEY = 'nodesMap';
 
 /**
+ * Node-data keys of a retired feature that old documents still hold: the focus
+ * crop's crops (`focusImages`), its uploads in flight (`focusUploads`) and the
+ * video crops collab handled (`focusCropOutcomes`). They stay in the stored
+ * data but are never shown, copied or sent to a model.
+ */
+export const RETIRED_NODE_FIELDS = ['focusImages', 'focusUploads', 'focusCropOutcomes'] as const;
+
+/**
  * Node modality — semantic names (replaced the legacy numeric codes
  * `'1001'..'1004'` on 2026-06-15). The 6 content modalities (text / image /
  * audio / video / 3d / web) own a renderable payload; `annotation` is a
@@ -160,50 +168,6 @@ export interface AttachRef {
   size: number;
   uploadedAt: string;
 }
-
-/** What collab did with one video focus crop's result (frames-split §5.5). */
-export type FocusCropOutcome = 'added' | 'refused';
-
-/**
- * One focus crop stored in a node's `focusImages` Y.Array (#1782 focus
- * slice) — a standalone image cropped out of a source node's content at
- * creation time.
- *
- * COPY semantics (user decision 2026-07-16, the same as the source slots):
- * the crop is uploaded as its own asset and keeps ZERO relationship to
- * the node it was cropped from — deleting, renaming, or regenerating the
- * source never changes an existing focus image. `name` is a snapshot of
- * the source node's display name at crop time and never follows renames.
- * Collab adds an entry once the crop's upload is registered (#1580,
- * `appendFocusImageCore`); a video focus crop is appended by collab from
- * `focusImageAppend` through the same function (frames-split §5.5 delivery
- * row). The page only removes entries, and no other backend code reads the
- * field — focus images only reach a generate request when the user
- * `@`-mentions them (same explicit-selection rule as node references).
- */
-export interface FocusImage {
-  /** Stable id: a frontend-generated UUID v4 for an image crop, the run's taskId for a video focus crop; `@` mentions reference it. */
-  id: string;
-  /** Public URL of the uploaded crop asset. */
-  url: string;
-  /** Source node display name snapshotted at crop time (raw, no suffix). */
-  name: string;
-  /** Crop width in natural (source-resolution) pixels. */
-  width: number;
-  /** Crop height in natural (source-resolution) pixels. */
-  height: number;
-}
-
-/**
- * A focus crop still uploading, held in a node's `focusUploads` (#1580): the image it will become, without the address
- * its registration gives, and the upload's deadline. It is the node's state, the way `taskCounts` is: collab writes it
- * when the upload opens and takes it away when the upload ends, and copying a node leaves it behind. Like a task row it
- * carries its own budget: once `deadlineAt` has passed, readers no longer count it as uploading.
- */
-export type FocusUpload = Omit<FocusImage, "url"> & {
-  /** When the upload's two hours run out, in epoch milliseconds. */
-  deadlineAt: number;
-};
 
 /**
  * One reply under an annotation, stored in the sticky's `replies` Y.Array
@@ -598,31 +562,6 @@ export interface CanvasNodeFields {
      * the key holds, and a CRDT fragment has no plain-JSON form to state here.
      */
     lyrics?: unknown;
-    /**
-     * Focus crops created on this node's generate panel (#1782) — maintained
-     * in the doc as a `Y.Array` CRDT SEQUENCE (the one exception to the
-     * plain-values convention of the web `buildDataMap`): concurrent appends
-     * from two collaborators BOTH survive the merge and the ✕ deletes its
-     * target in place, commuting with concurrent edits — a whole-array LWW
-     * value silently dropped the loser's crop with its asset already
-     * uploaded (design adversary 2026-07-17). The container is eager-seeded
-     * empty at node birth (lazy creation is itself a whole-container LWW
-     * race); a plain-array value (a pre-encoding doc / forged wire) is
-     * converted on its first write. This WIRE type is unchanged either way:
-     * `toJSON()` serializes both encodings to the same plain array. Who writes
-     * it, and the copy semantics: {@link FocusImage}. Empty / absent = none created.
-     */
-    focusImages?: FocusImage[];
-    /**
-     * The video focus crops collab already handled, by taskId (frames-split §5.5 delivery row): `added` or `refused` when the
-     * images were full; at most `MAX_FOCUS_ENTRIES`, the oldest dropped. Task state, not content: never copied.
-     */
-    focusCropOutcomes?: Record<string, FocusCropOutcome>;
-    /**
-     * Focus crops on this node still uploading (#1580), shown in its reference list as running, the way `taskCounts`
-     * shows a task. A `Y.Array` that only collab writes; {@link FocusUpload}.
-     */
-    focusUploads?: FocusUpload[];
 
     // ─── Annotation (sticky) fields ─────────────────────────
     /**
@@ -635,8 +574,8 @@ export interface CanvasNodeFields {
     /**
      * The replies under this annotation, in the order they were posted.
      *
-     * A `Y.Array` at runtime, for the reason `focusImages` is one: appends
-     * from two collaborators both survive the merge. The container is seeded
+     * A `Y.Array` at runtime, a CRDT sequence: appends from two
+     * collaborators both survive the merge. The container is seeded
      * empty at node birth, since creating it on the first reply is itself a
      * whole-container race — replayed, one client's reply vanished outright.
      * Annotation-only; `toJSON()` serializes it to this plain array.
@@ -742,11 +681,6 @@ export interface NodeTaskCountsEvent {
   result?: NodeTaskResult;
   /** Stable business identity of a planned media result; never a Redis stream id. */
   resultOrigin?: MiniToolResultOrigin;
-  /**
-   * A video focus crop's image to append to the panel node's `focusImages` (frames-split §5.5 delivery row): present only when
-   * the settlement landed; `id` is the taskId, and collab skips a taskId `focusCropOutcomes` already records.
-   */
-  focusImageAppend?: FocusImage;
 }
 
 /**

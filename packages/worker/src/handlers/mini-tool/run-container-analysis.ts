@@ -1,14 +1,14 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { getMiniToolsConfig } from "@breatic/core";
+import { getMiniToolsConfig, logger } from "@breatic/core";
 import { miniToolSceneAnalysis, openContainerOutputs, upstreamStepRepo, type miniToolAnalysisService } from "@breatic/domain";
 import { assertBeforeDeadline, DeadlinePassed, miniToolPlanJobRequestSchema, type MiniToolPlanJobRequest, type MiniToolPlanRecipe } from "@breatic/shared";
 import { miniToolAnalysisRecordSchema, type MiniToolAnalysisResult } from "@breatic/shared/mini-tools";
 import { sceneCutsRecipeOf, toolInputOf } from "@worker/handlers/video-presentation-recipes.js";
 import { ContainerJobFailed } from "@worker/handlers/container/run-container-job.js";
 import { advanceRegisteredMiniToolPlanJob, type RegisteredMiniToolPlanJob } from "@worker/handlers/mini-tool/registered-plan-job.js";
-import { planReadUntil } from "@worker/handlers/mini-tool/advance-plan-job.js";
+import { planCompletion, planReadUntil } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { readMiniToolAnalysisJson } from "@worker/handlers/mini-tool/read-analysis-json.js";
 
 /** SQL owns the original source, accepted inputs and notification context. */
@@ -65,7 +65,7 @@ export async function advanceAnalysisJob(
     assertBeforeDeadline(deadlineAt);
     if (grants.length !== planned.length) throw new Error("Analysis outputs require their complete upload grants");
     request = miniToolPlanJobRequestSchema.parse({
-      schemaVersion: 2, jobId: `task:${context.taskId}/chunk:${position}`, containerClass, deadlineAt, limits,
+      schemaVersion: 2, jobId: `task:${context.taskId}/chunk:${position}`, containerClass, deadlineAt, limits, ...planCompletion("tasks", context.taskId),
       inputs: inputs === undefined ? [{ inputId: record.binding.assetId, storageKey: params.sourceKey }] : await inputs(),
       outputs: planned.map((output, index) => ({ ...grants[index], outputIndex: output.outputIndex, recipe: output.recipe })),
     });
@@ -87,7 +87,8 @@ export async function advanceAnalysisJob(
  * @param analysis - The original step and its registered outputs.
  * @param outputIndex - The original JSON output identity.
  * @returns The original JSON for subsequent owned content validation.
- * @throws {Error} When registration, reading or cache persistence fails.
+ * @throws {ContainerJobFailed} When the registered JSON cannot be read.
+ * @throws {Error} When registration or cache persistence fails.
  */
 async function analysisJson(analysis: AnalysisJob, outputIndex: number): Promise<unknown> {
   const registered = analysis.job.assets.find((entry) => entry.outputIndex === outputIndex);
@@ -99,7 +100,14 @@ async function analysisJson(analysis: AnalysisJob, outputIndex: number): Promise
     }
     return analysis.step.output[key];
   }
-  const read = await readMiniToolAnalysisJson(registered.asset.id, planReadUntil(analysis.job.request.deadlineAt));
+  let read: Awaited<ReturnType<typeof readMiniToolAnalysisJson>>;
+  try {
+    read = await readMiniToolAnalysisJson(registered.asset.id, planReadUntil(analysis.job.request.deadlineAt));
+  } catch (err) {
+    // The read already had the transport's three sends; the analysis fails and the user starts it again.
+    logger.error({ err, ctx: { stepId: analysis.step.id, jobId: analysis.job.request.jobId, assetId: registered.asset.id } }, "mini_tool_analysis_json_read_failed");
+    throw new ContainerJobFailed("internal");
+  }
   await upstreamStepRepo.recordInline(analysis.step.id, { [key]: read.json }, 0);
   return read.json;
 }

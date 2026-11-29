@@ -220,15 +220,12 @@ async function uploadLongMediaAsset(p: Page, filePath: string, fileName: string,
   return delivered.fileUrl;
 }
 
-test.beforeEach(async ({ browser }) => {
-  page = await browser.newPage({
-    viewport: { width: 1400, height: 900 },
-  });
-  await openSmokeProject(page);
-});
+test.use({ viewport: { width: 1400, height: 900 } });
 
-test.afterEach(async () => {
-  await page.close();
+// The fixture's page records upload endings, which `watchQueuedFinish` reads.
+test.beforeEach(async ({ page: opened }) => {
+  page = opened;
+  await openSmokeProject(page);
 });
 
 test('says what is in an image the user pasted @needs-internet @needs-model', async () => {

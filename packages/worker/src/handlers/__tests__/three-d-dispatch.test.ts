@@ -96,7 +96,7 @@ vi.mock("@breatic/domain", async () => ({
   },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   // An attempt with a retry to come keeps the task running (inner#1968 design 3.9).
-  taskRepo: { clearSending: vi.fn(), recordAttemptError: vi.fn(async () => true) },
+  taskRepo: { clearSending: vi.fn(), recordAttemptError: vi.fn(async () => true), mergeResult: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: {
     settleCharge: h.settleCharge,
@@ -116,6 +116,7 @@ vi.mock("@breatic/domain", async () => ({
   readingLimitsUntil: (await import("@domain/understand/limits-until.js")).readingLimitsUntil,
   MediaUnavailable: class extends Error {},
   UnderstandRefused: class extends Error {},
+  LongMediaBatchFailureError: class extends Error {},
   createUsageRecorder: () => ({ recordServiceCall: vi.fn(), awaitingLookup: () => [], settle: async () => 0 }),
   UNDERSTAND_PINS: {},
 }));

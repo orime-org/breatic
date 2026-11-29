@@ -3,7 +3,7 @@
 
 /**
  * inner#1306 test plan §64.4 SC08 (frames-split design §5.5 配置 row, §10.8 计费 row): who pays is written in code as one
- * shared platform-funded set: the extract-frames and focus-crop tools. Admission quotes 0,
+ * shared platform-funded set: the extract-frames tool. Admission quotes 0,
  * holds nothing and freezes `chargeTo: "platform"` for them; every other tool and analysis kind is charged to the user.
  */
 
@@ -12,12 +12,12 @@ import { MINI_TOOLS } from "../tools.js";
 import { PLATFORM_FUNDED, miniToolChargeTo } from "../platform-funded.js";
 
 describe("SC08: the platform-funded set decides chargeTo", () => {
-  it("SC08: the set is exactly video.extract-frames and video.focus-crop", () => {
-    expect([...PLATFORM_FUNDED].sort()).toEqual(["video.extract-frames", "video.focus-crop"]);
+  it("SC08: the set is exactly video.extract-frames", () => {
+    expect([...PLATFORM_FUNDED].sort()).toEqual(["video.extract-frames"]);
   });
 
   it("SC08: the members are charged to the platform", () => {
-    for (const subject of ["video.extract-frames", "video.focus-crop"]) expect(miniToolChargeTo(subject)).toBe("platform");
+    expect(miniToolChargeTo("video.extract-frames")).toBe("platform");
   });
 
   it("SC08: every other tool and analysis kind is charged to the user", () => {

@@ -12,12 +12,11 @@ vi.mock("@breatic/domain", async (importOriginal) => ({
 }));
 
 import { ConflictError, db, initCore, loadLocales, NotFoundError } from "@breatic/core";
-import { enqueueMail } from "@breatic/domain";
+import { enqueueMail, projectRepo } from "@breatic/domain";
 import { t } from "@breatic/shared";
 import { waitUntilBlockedOn } from "@server/__tests__/integration/lock-probe.js";
 import * as usersRepo from "@server/modules/auth/user.repo.js";
 import { claimEmailInvitations } from "@server/modules/invitation/claim-email-invitations.js";
-import * as projectRepo from "@server/modules/project/project.repo.js";
 import * as projectJoins from "@server/modules/project-join-request/projectJoinRequest.service.js";
 import {
   answerInvitation,

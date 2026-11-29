@@ -5,7 +5,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { miniToolPlanAccess, type MiniToolPlanJobRequest } from "@breatic/shared";
-import { MiniToolContainerStd1, type MiniToolEnv } from "@ingest/jobs/mini-tool-container.js";
+import { MiniToolContainerStd1 } from "@ingest/jobs/mini-tool-container.js";
 import { mediaObjectUrl } from "@ingest/media-object-route.js";
 import type { PlanWriteTestObject } from "./helpers/plan-write-object.js";
 import { head } from "../../__tests__/helpers/encoder-heads.js";
@@ -56,7 +56,7 @@ async function fixture(): Promise<Fixture> {
   const nonce = crypto.randomUUID();
   const key = `plan-write-claim/${nonce}/result.png`;
   const request: MiniToolPlanJobRequest = {
-    schemaVersion: 2, jobId: nonce, containerClass: "MiniToolContainerStd1", deadlineAt: Date.now() + 7200000,
+    schemaVersion: 2, jobId: nonce, containerClass: "MiniToolContainerStd1", deadlineAt: Date.now() + 7200000, waiter: { queue: "tasks", jobId: nonce },
     limits: { probeStdoutBytes: 1048576, analysisStdoutBytes: 1048576, stderrTailBytes: 8192 },
     inputs: [{ inputId: "20000000-0000-4000-8000-000000000001", storageKey: `plan-write-claim/${nonce}/source.mp4` }],
     outputs: [{ outputIndex: 8, storageKey: key, contentType: "image/png", recipe: { kind: "frame", inputId: "20000000-0000-4000-8000-000000000001", grid: { fps: { numerator: 25, denominator: 1 }, gridStart: { numerator: 0, denominator: 1 }, frameCount: 50, realFrameCount: 50 }, source: { kind: "original", keyframes: { earliestKeyframeTime: 0, maxKeyframeInterval: 1, allKeyframes: false } }, frameIndex: 30, target: { width: 32, height: 18, colorMatrix: "bt709", toneMap: "none", pngBitDepth: 8, alpha: "none" } } }],
@@ -67,7 +67,7 @@ async function fixture(): Promise<Fixture> {
   const handler = MiniToolContainerStd1.outboundHandlers?.jobObjects;
   if (!handler) throw new Error("Missing production jobObjects handler");
   const calls: string[] = [];
-  const bindings = { ...env, BUCKET: observedBucket(calls), MINI_TOOL_STD1: env.PLAN_WRITE_TEST } as unknown as MiniToolEnv;
+  const bindings = { ...env, BUCKET: observedBucket(calls), MINI_TOOL_STD1: env.PLAN_WRITE_TEST } as unknown as typeof env;
   return {
     key, stub, calls,
     invoke: async (bytes, attempt = CURRENT) => handler(

@@ -19,10 +19,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
-import {
-  focusToRailItem,
-  type ReferenceRailItem,
-} from '@web/spaces/canvas/generate/derive-references';
+import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { ReferenceRail } from '@web/spaces/canvas/generate/ReferenceRail';
 
 vi.mock('@web/spaces/canvas/nodes/_shared/HoverPreview', () => ({
@@ -190,30 +187,5 @@ describe('ReferenceRail — the hover preview gets the real modality', () => {
     for (const row of declared()) {
       expect(row.emptyHint).toBe('');
     }
-  });
-});
-
-describe('ReferenceRail — a focus crop previews the crop', () => {
-  it('shows the crop rather than calling it empty', () => {
-    // Built by the row's OTHER producer. `deriveReferences` and
-    // `focusToRailItem` both make rail rows, so a field the rail now reads
-    // has to be set by both — this test exists because the first version of
-    // mediaUrl was set by one of them, which left every crop chip previewing
-    // "not generated yet" over a crop that was right there.
-    render(
-      <ReferenceRail
-        references={[
-          focusToRailItem({ id: 'c1', url: 'https://cdn/crop.png', name: 'Face' }),
-        ]}
-        onRemove={() => {}}
-        onInsert={() => {}}
-        referenceKinds={['image']}
-      />,
-    );
-    expect(declared()[0]).toMatchObject({
-      kind: 'image',
-      src: 'https://cdn/crop.png',
-      emptyHint: '',
-    });
   });
 });

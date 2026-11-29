@@ -15,10 +15,12 @@ const JOB = {
   jobId: "job-1",
   containerClass: "MiniToolContainerStd4",
   deadlineAt: 1_900_000_000_000,
+  budgetMs: 7_200_000,
   op: "join",
   params: { crossfade: 0 },
   input: { storageKey: "assets/clip-0.mp4" },
   outputs: [{ storageKey: "assets/joined.mp4", contentType: "video/mp4" }],
+  waiter: { queue: "mini-tool", jobId: "job-1" },
 };
 
 /**

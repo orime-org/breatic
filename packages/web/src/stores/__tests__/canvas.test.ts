@@ -263,26 +263,12 @@ describe('useCanvasStore', () => {
     expect(canvasSessions.of('s').getState().pickSession).toBeNull();
   });
 
-  it('startFocusPick enters a focus pick (#1782); endPick exits', () => {
-    // Focus (#1782) is the third pick purpose: continuous like reference
-    // (manual exit — the user may crop several regions across several
-    // nodes), each confirmed crop APPENDS a standalone copy to the panel
-    // node's focusImages (no edge, no source relationship).
-    canvasSessions.of('s').getState().startFocusPick('gen-1');
-    expect(canvasSessions.of('s').getState().pickSession).toEqual({
-      nodeId: 'gen-1',
-      purpose: 'focus',
-    });
-    canvasSessions.of('s').getState().endPick();
-    expect(canvasSessions.of('s').getState().pickSession).toBeNull();
-  });
-
   it('starting a pick replaces any in-progress pick (one session at a time)', () => {
     canvasSessions.of('s').getState().startReferencePick('gen-1');
-    canvasSessions.of('s').getState().startFocusPick('gen-1');
+    canvasSessions.of('s').getState().startFirstFramePick('gen-1');
     expect(canvasSessions.of('s').getState().pickSession).toEqual({
       nodeId: 'gen-1',
-      purpose: 'focus',
+      purpose: 'firstFrame',
     });
   });
 
@@ -297,7 +283,7 @@ describe('useCanvasStore', () => {
 
   it('closeActivePanel also exits any in-progress pick', () => {
     canvasSessions.of('s').getState().openGeneratePanel('gen-1', 'image');
-    canvasSessions.of('s').getState().startFocusPick('gen-1');
+    canvasSessions.of('s').getState().startReferencePick('gen-1');
     canvasSessions.of('s').getState().closeActivePanel();
     expect(canvasSessions.of('s').getState().panelHostId).toBeNull();
     expect(canvasSessions.of('s').getState().panelKind).toBeNull();
@@ -328,20 +314,6 @@ describe('useCanvasStore', () => {
     canvasSessions.of('s').getState().openEmptyImagePanel('img-2');
     expect(canvasSessions.of('s').getState().panelHostId).toBe('img-2');
     expect(canvasSessions.of('s').getState().pickSession).toBeNull();
-  });
-
-  it('pending focus uploads: add renders a rail placeholder, remove clears it (#1782)', () => {
-    // A confirmed crop uploads asynchronously; the rail shows a local
-    // pending entry (never Yjs) until the URL lands or the upload fails.
-    canvasSessions.of('s').getState()
-      .addPendingFocusUpload({ id: 'tmp1', nodeId: 'gen-1', name: 'Img 26' });
-    canvasSessions.of('s').getState()
-      .addPendingFocusUpload({ id: 'tmp2', nodeId: 'gen-1', name: 'Img 27' });
-    expect(canvasSessions.of('s').getState().pendingFocusUploads).toHaveLength(2);
-    canvasSessions.of('s').getState().removePendingFocusUpload('tmp1');
-    expect(canvasSessions.of('s').getState().pendingFocusUploads).toEqual([
-      { id: 'tmp2', nodeId: 'gen-1', name: 'Img 27' },
-    ]);
   });
 
   it('requestRename posts a node id; consumePendingRename clears it', () => {

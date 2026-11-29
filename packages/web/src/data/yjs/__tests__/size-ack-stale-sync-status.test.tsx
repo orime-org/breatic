@@ -18,7 +18,7 @@
 
 import { act, renderHook } from '@testing-library/react';
 import * as React from 'react';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import * as Y from 'yjs';
 
 const h7 = await vi.hoisted(async () => {
@@ -265,7 +265,7 @@ function mountSocket(name: string, doc: Y.Doc): () => Connection {
  * @returns The old provider's document and the frame index of the CLOSE.
  * @throws {AssertionError} When a step does not happen.
  */
-async function refuseAndRetire(name: string): Promise<{ old: Opened; close: number; oldSends: ReturnType<typeof vi.spyOn> }> {
+async function refuseAndRetire(name: string): Promise<{ old: Opened; close: number; oldSends: MockInstance<(payload: string) => void> }> {
   const old = await open(name);
   handshake(old);
   server.push(name, P_FULL, 10);

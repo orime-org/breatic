@@ -91,7 +91,7 @@ function preserved(before: Snapshot, after: Snapshot): void {
 // A job frame recipe names a grid frame of the frozen grid, the tool source and its PNG target (frames-split §7.16).
 async function container(): Promise<{ f: Fixture; plan: MiniToolPlanJobRequest; identity: MiniToolConsumptionIdentity; parser: MiniToolStepResultParser }> {
   const f = await seed("container_job"); const inputId = crypto.randomUUID();
-  const plan = miniToolPlanJobRequestSchema.parse({ schemaVersion: 2, jobId: `task:${f.taskId}:chunk:0`, containerClass: "MiniToolContainerStd1", deadlineAt: DEADLINE,
+  const plan = miniToolPlanJobRequestSchema.parse({ schemaVersion: 2, jobId: `task:${f.taskId}:chunk:0`, containerClass: "MiniToolContainerStd1", deadlineAt: DEADLINE, waiter: { queue: "tasks", jobId: "planned-run" },
     limits: { probeStdoutBytes: 268435456, analysisStdoutBytes: 16777216, stderrTailBytes: 65536 }, inputs: [{ inputId, storageKey: "source/video.mp4" }],
     outputs: [{ outputIndex: 8, storageKey: "issued/frame-8.png", contentType: "image/png", recipe: { kind: "frame", inputId, grid: { fps: { numerator: 25, denominator: 1 }, gridStart: { numerator: 0, denominator: 1 }, frameCount: 96, realFrameCount: 96 }, source: { kind: "original", keyframes: { earliestKeyframeTime: 0, maxKeyframeInterval: 1, allKeyframes: false } }, frameIndex: 4, target: { width: 32, height: 18, colorMatrix: "bt709", toneMap: "none", pngBitDepth: 8, alpha: "none" } } }] });
   await openMiniToolPlanJob({ taskId: f.taskId, stepId: f.stepId, chunkIndex: 0, chargeTo: "platform", request: plan });

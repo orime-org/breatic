@@ -7,7 +7,6 @@
  * (features/reference-mention/MentionList).
  */
 
-import { Crop } from 'lucide-react';
 import * as React from 'react';
 
 import { useTranslation } from '@web/i18n/use-translation';
@@ -56,19 +55,6 @@ export function ReferenceRow({ item }: ReferenceRowProps): React.JSX.Element {
           <FallbackIcon className='h-3 w-3' aria-hidden='true' />
         </span>
       )}
-      {/* Crop glyph before the name marks a focus copy so a standalone focus
-          crop reads apart from a live node reference in the picker (user
-          2026-07-17, consistent with rail + chip). */}
-      {item.focus ? (
-        <>
-          <Crop
-            data-testid={`reference-mention-option-focus-badge-${item.sourceNodeId}`}
-            className='h-3 w-3 shrink-0'
-            aria-hidden='true'
-          />
-          <span className='sr-only'>{t('canvas.generatePanel.focusCropTag')}</span>
-        </>
-      ) : null}
       <span className='truncate'>{item.sourceNodeName || t('canvas.generatePanel.reference')}</span>
     </>
   );

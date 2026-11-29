@@ -24,7 +24,7 @@ import type * as ConfigModule from "@collab/config.js";
 import type * as SizeModuleNs from "@collab/services/document-size.js";
 import { Document } from "@hocuspocus/server";
 import { updateShape } from "@breatic/shared/update-shape";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import * as Y from "yjs";
 
 import {
@@ -127,12 +127,12 @@ interface FakeConnection {
   socketId: string;
   readOnly: boolean;
   context: { user: { id: string; role: string }; seatCap: null; arrivedAtMs: number };
-  sendStateless: ReturnType<typeof vi.fn>;
-  send: ReturnType<typeof vi.fn>;
-  close: ReturnType<typeof vi.fn>;
+  sendStateless: Mock;
+  send: Mock;
+  close: Mock;
   messageAddress: string;
   document: Document;
-  webSocket: EventEmitter & { send: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
+  webSocket: EventEmitter & { send: Mock; close: Mock };
   request: Request;
 }
 

@@ -10,7 +10,7 @@
 
 // MUST be first: reads process.env + initCore before any env.* read.
 import "@worker/bootstrap-config.js";
-import type { Queue, Worker } from "bullmq";
+import type { Worker } from "bullmq";
 import { exitProcess, initSentry } from "@worker/sentry.js";
 import {
   env,
@@ -18,6 +18,7 @@ import {
   loadLocales,
   createWorker,
   createQueue,
+  MINI_TOOL_SETTLEMENT_QUEUE,
   createQueueEvents,
   defaultJobOpts,
   checkInfraReady,
@@ -45,7 +46,6 @@ import {
   unscheduleAdsUploadSweep,
   adsConversionConfig,
   type AdsConversionJob,
-  MINI_TOOL_SETTLEMENT_QUEUE,
   getCommerceConfig,
 } from "@breatic/core";
 import { onDatabaseWaitTimeout } from "@breatic/core";
@@ -53,16 +53,12 @@ import { googleDataManagerSink, runAdsConversion, type AdsConversionSink } from 
 import {
   modelCatalog,
   USAGE_LOOKUP_QUEUE,
-  MEDIA_READ_QUEUE,
-  AUDIO_PEAKS_QUEUE,
   VIDEO_PRESENTATION_QUEUE,
   MAIL_QUEUE,
   UPLOAD_FINISH_QUEUE,
   initProvider,
-  type AudioPeaksJob,
   type VideoPresentationJob,
   type MailJob,
-  type MediaReadJob,
   type UploadFinishJob,
   type UsageLookupJob,
   TIMELINE_QUEUE,
@@ -154,63 +150,31 @@ import { reclaimFailedJobById } from "@worker/handlers/failed-job-cleanup.js";
 import { runUrlIngest, type UrlIngestJobData } from "@worker/handlers/url-ingest.js";
 import { settleStalledIngest } from "@worker/handlers/abort-ingest.js";
 import { runUsageLookup } from "@worker/handlers/usage-lookup.js";
-import { runMediaRead } from "@worker/handlers/media-read.js";
-import { runAudioPeaks } from "@worker/handlers/audio-peaks.js";
-import { runVideoPresentation, settleExhaustedVideoPresentation } from '@worker/handlers/video-presentation.js';
+import { runVideoPresentation, settleExhaustedVideoPresentation } from "@worker/handlers/video-presentation.js";
 import { runUploadFinish } from "@worker/handlers/upload-finish.js";
 import { runMail } from "@worker/handlers/mail.js";
-import { startMiniToolSettlementWorker } from "@worker/handlers/mini-tool/settlement-worker.js";
+import { addMiniToolSettlement, startMiniToolSettlementWorker } from "@worker/handlers/mini-tool/settlement-worker.js";
 import { startMiniToolDeliveryRecovery } from "@worker/handlers/mini-tool/delivery-worker.js";
 import {
-  LONG_MEDIA_DISPATCH_QUEUE,
-  LONG_MEDIA_OPERATIONS_QUEUE,
-  runLongMediaDispatchSweep,
-  type LongMediaOperationJob,
-} from "@worker/handlers/long-media-dispatch.js";
+  COMMERCE_LOT_MIRROR_QUEUE,
+  CREDIT_CHARGE_SWEEP_QUEUE,
+  PLANNED_RUN_SWEEP_QUEUE,
+  SLOT_WAIT_SWEEP_QUEUE,
+  TIMELINE_SWEEP_QUEUE,
+  WORKER_QUEUES,
+  removeRetiredSchedulers,
+} from "@worker/queues.js";
 import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
 import { sweepTimelineExecutions } from "@worker/handlers/timeline/timeline-sweep.js";
 import { DEADLINE_SWEEP_QUEUE, sweepDeadlines } from "@worker/handlers/deadline-sweep.js";
 import { reportTimelineJobFailed } from "@worker/handlers/timeline/timeline-failed-job.js";
 import { sweepCreditCharges } from "@worker/handlers/credit-charge-sweep.js";
+import { startCompletionPullLoop } from "@worker/completions/pull-loop.js";
+import { routeCompletion, type WakeableJob } from "@worker/completions/route-completion.js";
+import { ackCompletionsAtIngest, pullCompletionsAtIngest } from "@breatic/shared";
 import { reconcileLotMirror } from "@worker/handlers/commerce-lot-mirror.js";
 import { sweepSlotWaiters } from "@worker/handlers/slot-wait-sweep.js";
 import { sweepPlannedRuns } from "@worker/handlers/planned-run-sweep.js";
-
-/** Queue holding the recurring sweep of Timeline executions that have not ended (inner#1711). */
-const TIMELINE_SWEEP_QUEUE = "timeline-sweep";
-
-/** Queue holding the recurring sweep of charge requests still pending (inner#1617). */
-const CREDIT_CHARGE_SWEEP_QUEUE = "credit-charge-sweep";
-
-/** Queue holding the daily resend of bought lots to the billing service's mirror (inner#1993 §5.4). */
-const COMMERCE_LOT_MIRROR_QUEUE = "commerce-lot-mirror";
-
-/** Queue holding the recurring sweep of tasks waiting for a running slot whose job may be lost (inner#1968). */
-const SLOT_WAIT_SWEEP_QUEUE = "slot-wait-sweep";
-
-/** Queue holding the recurring sweep of planned video tool runs whose job may be lost (frames-split §7.19). */
-const PLANNED_RUN_SWEEP_QUEUE = "planned-run-sweep";
-
-/** Every BullMQ queue this process can run a worker for; `config/worker.yaml` may name only these. */
-const WORKER_QUEUES: readonly string[] = [
-  "tasks",
-  "url-ingest",
-  UPLOAD_FINISH_QUEUE,
-  USAGE_LOOKUP_QUEUE,
-  MEDIA_READ_QUEUE,
-  AUDIO_PEAKS_QUEUE,
-  VIDEO_PRESENTATION_QUEUE,
-  MAIL_QUEUE,
-  ADS_CONVERSION_QUEUE,
-  MINI_TOOL_SETTLEMENT_QUEUE,
-  LONG_MEDIA_DISPATCH_QUEUE,
-  TIMELINE_QUEUE,
-  TIMELINE_SWEEP_QUEUE,
-  CREDIT_CHARGE_SWEEP_QUEUE,
-  COMMERCE_LOT_MIRROR_QUEUE,
-  SLOT_WAIT_SWEEP_QUEUE,
-  PLANNED_RUN_SWEEP_QUEUE,
-];
 
 /** Cap graceful shutdown so a stuck drain can't hold the process. */
 const SHUTDOWN_DEADLINE_MS = 4000;
@@ -264,22 +228,9 @@ export async function startWorker(): Promise<void> {
   // would leave the queue it meant at the default.
   assertKnownQueues(WORKER_QUEUES);
 
-  const longMediaOperationQueue = createQueue(LONG_MEDIA_OPERATIONS_QUEUE);
-  const longMediaDispatchQueue = createQueue(LONG_MEDIA_DISPATCH_QUEUE);
-  const longMediaDispatch = createWorker<Record<string, never>>(
-    LONG_MEDIA_DISPATCH_QUEUE,
-    () => runLongMediaDispatchSweep(longMediaOperationQueue as Queue<LongMediaOperationJob>),
-  );
-  longMediaDispatch.on("failed", (job, err) => {
-    logger.error({ err, jobId: job?.id }, "long_media_dispatch_sweep_failed");
-  });
-  const longMediaSweepJob = "long-media-dispatch-sweep";
-  void longMediaDispatchQueue.upsertJobScheduler(
-    longMediaSweepJob,
-    { every: getWorkerConfig().poll_interval },
-    { name: longMediaSweepJob, data: {}, opts: defaultJobOpts() },
-  ).catch((err: unknown) => {
-    logger.error({ err }, "long_media_dispatch_sweep_schedule_failed");
+  // Schedulers of queues no longer run, removed once (inner#2072 design 4.11).
+  void removeRetiredSchedulers().catch((err: unknown) => {
+    logger.error({ err }, "retired_scheduler_remove_failed");
   });
 
   const creditChargeSweepQueue = createQueue(CREDIT_CHARGE_SWEEP_QUEUE);
@@ -407,16 +358,9 @@ export async function startWorker(): Promise<void> {
   // Its own queue, because `runTask` is a generation: past the dispatch it
   // records a provider result, bills the studio and writes a generation
   // activity row whatever ran, and none of those belong to a pasted link.
-  //
-  // Delivered once. `attempts` bounds retries after a throw; a worker judged
-  // to have died is counted separately, and a re-run there is a second full
-  // transfer of what may be two gigabytes, against a grant the first run may
-  // already have settled.
-  const urlIngest = createWorker<UrlIngestJobData>(
-    "url-ingest",
-    runUrlIngest,
-    { maxStalledCount: 0 },
-  );
+  // A pickup creates or reads the ft_ instance under the key and sleeps, so a
+  // pickup that runs again meets the same instance.
+  const urlIngest = createWorker<UrlIngestJobData>("url-ingest", runUrlIngest);
 
   urlIngest.on("failed", (job, err) => {
     logger.error(
@@ -428,13 +372,10 @@ export async function startWorker(): Promise<void> {
     settleWhenStalled(job);
   });
 
-  // Finishing a browser upload (inner#1367 §4.2a). Delivered again after a
-  // process goes away: the Worker answers a repeat of the same upload from the
-  // object it already assembled, and registration answers a registered grant
-  // as already registered.
-  const uploadFinish = createWorker<UploadFinishJob>(UPLOAD_FINISH_QUEUE, (job) =>
-    runUploadFinish(job),
-  );
+  // Finishing a browser upload (inner#1367 §4.2a, inner#2072 design 4.6). A pickup
+  // creates or reads the up_ instance under the key and sleeps, so a pickup
+  // that runs again meets the same instance.
+  const uploadFinish = createWorker<UploadFinishJob>(UPLOAD_FINISH_QUEUE, runUploadFinish);
 
   uploadFinish.on("failed", (job, err) => {
     logger.error(
@@ -465,40 +406,6 @@ export async function startWorker(): Promise<void> {
     );
   });
 
-  // A cover's or an avatar's media numbers, read after its upload returned
-  // (#299). Its retries are the shared ones; what is left after the last is a
-  // row with no numbers, which is what a container timeout leaves too.
-  const mediaRead = createWorker<MediaReadJob>(MEDIA_READ_QUEUE, (job) => runMediaRead(job));
-
-  mediaRead.on("failed", (job, err) => {
-    logger.error(
-      {
-        err,
-        assetId: job?.data.assetId,
-        attemptsMade: job?.attemptsMade,
-        attemptsAllowed: job?.opts?.attempts,
-      },
-      "media_read_job_failed",
-    );
-  });
-
-  // An audio row's peaks, read after it registered (inner#1305 §4.4). Its
-  // retries are the shared ones; what is left after the last is an audio whose
-  // cut band, until the backfill reads it, draws the browser's own decode within
-  // the waveform ceilings (config/mini-tools.yaml) and stays plain past them.
-  const audioPeaks = createWorker<AudioPeaksJob>(AUDIO_PEAKS_QUEUE, (job) => runAudioPeaks(job));
-
-  audioPeaks.on("failed", (job, err) => {
-    logger.error(
-      {
-        err,
-        assetId: job?.data.assetId,
-        attemptsMade: job?.attemptsMade,
-        attemptsAllowed: job?.opts?.attempts,
-      },
-      "audio_peaks_job_failed",
-    );
-  });
   const videoPresentation = createWorker<VideoPresentationJob>(VIDEO_PRESENTATION_QUEUE, (job, token) => runVideoPresentation(job, token));
   videoPresentation.on('failed', (job, err) => {
     logger.error({ err, ctx: job?.data, attemptsMade: job?.attemptsMade, attemptsAllowed: job?.opts?.attempts }, 'video_presentation_job_failed');
@@ -615,6 +522,23 @@ export async function startWorker(): Promise<void> {
     "BullMQ workers started",
   );
 
+  // The ingest Worker's completion messages (inner#2072 design 4.2): one loop per
+  // process, outside the queues. A message wakes the queue job its waiter
+  // names, or registers an upload or a pulled link.
+  const wakeable: Record<string, ReturnType<typeof createQueue>> = { tasks: tasksQueue, [TIMELINE_QUEUE]: timelineQueue, [VIDEO_PRESENTATION_QUEUE]: videoPresentationQueue };
+  const settlementQueue = createQueue(MINI_TOOL_SETTLEMENT_QUEUE);
+  const completionPull = startCompletionPullLoop({
+    client: {
+      pull: (request, signal) => pullCompletionsAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, request, signal),
+      ack: (request) => ackCompletionsAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, request),
+    },
+    route: (body) =>
+      routeCompletion(body, {
+        getJob: async (queue, jobId): Promise<WakeableJob | undefined> => wakeable[queue]?.getJob(jobId),
+        enqueueSettlement: (woken) => addMiniToolSettlement(settlementQueue, woken),
+      }),
+  });
+
   // Health probe - a load balancer or orchestrator replaces the
   // instance after N consecutive 503s when its Redis or Postgres pool
   // has drifted; single-host docker compose does not
@@ -649,6 +573,8 @@ export async function startWorker(): Promise<void> {
         void exitProcess(1);
       }
     },
+    // The pull loop's last success and last error; it is not a liveness check.
+    info: () => ({ completion_pull: completionPull.info() }),
     checks: [
       {
         name: "redis_general",
@@ -691,6 +617,7 @@ export async function startWorker(): Promise<void> {
     await runGracefulShutdown({
       releaseListenSocket: () => {},
       drains: [
+        () => completionPull.stop(),
         () => worker.close(),
         () => miniToolSettlement.close(),
         () => timelineWorker.close(),
@@ -700,13 +627,10 @@ export async function startWorker(): Promise<void> {
         () => lotMirror?.close() ?? Promise.resolve(),
         () => slotWaitSweep.close(),
         () => plannedRunSweep.close(),
-        () => longMediaDispatch.close(),
         () => timelineEvents.close(),
         () => urlIngest.close(),
         () => uploadFinish.close(),
         () => usageLookup.close(),
-        () => mediaRead.close(),
-        () => audioPeaks.close(),
         () => videoPresentation.close(),
         () => videoPresentationEvents.close(),
         () => mail.close(),

@@ -10,7 +10,7 @@
  * requires auth (the httpOnly session cookie rides along via `withCredentials`).
  */
 
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '@web/data/api/request';
+import { apiDelete, apiGet, apiPatch, apiPost } from '@web/data/api/request';
 // One shape for "a container has an outstanding ownership offer" — a project and
 // a studio differ in what changes hands, not in what the offer looks like.
 import type { LiveTransfer } from '@web/data/api/projects';
@@ -270,16 +270,6 @@ export const studiosApi = {
    */
   update(slug: string, body: UpdateStudioInput): Promise<Studio> {
     return apiPatch<Studio, UpdateStudioInput>(`/studio/${slug}`, body);
-  },
-  /**
-   * `PUT /api/v1/studio/:slug/avatar` — point the studio's avatar at an
-   * uploaded picture. Admin-only.
-   * @param slug the studio's URL handle.
-   * @param assetId the uploaded picture's ledger row.
-   * @returns the updated studio, carrying the new `avatarUrl`.
-   */
-  setAvatar(slug: string, assetId: string): Promise<Studio> {
-    return apiPut<Studio>(`/studio/${slug}/avatar`, { asset_id: assetId });
   },
   /**
    * `DELETE /api/v1/studio/:slug/avatar` — drop the avatar, falling the UI

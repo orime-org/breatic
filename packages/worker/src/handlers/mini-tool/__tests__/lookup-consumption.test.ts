@@ -14,19 +14,22 @@ vi.mock("@breatic/shared", async (original) => ({
 vi.mock("@breatic/core", async (original) => ({
   ...await original<typeof coreModule>(),
   env: { INGEST_BASE_URL: "https://ingest.test.invalid", INGEST_SHARED_SECRET: "test-secret" },
-  // Only the poll interval is read live: it bounds the container's reporting window; prices are frozen with the consumption.
-  getMiniToolsConfig: () => ({ poll_interval_ms: 5000,
+  logger: { error: vi.fn() },
+  // Prices are frozen with the consumption, never read live.
+  getMiniToolsConfig: () => ({ report_grace_ms: 10_000,
     get prices(): never { throw new Error("Lookup must use frozen prices"); }, get classes(): never { throw new Error("Lookup must use frozen prices"); } }),
 }));
 
 import { containerCostUsd } from "@breatic/domain";
 import { lookupMiniToolConsumption } from "../lookup-consumption.js";
+import { planReportingEnd } from "../advance-plan-job.js";
+import { resumeAtFor } from "../../final-check.js";
 
 const bound = { signal: new AbortController().signal, timeoutMs: 1234 };
 const inputId = "20000000-0000-4000-8000-000000000001";
 // §93 D5 (frames-split design §7.17 frame row 「不得把presentation ordinal当原解码n」, 「唯一写点：worker的配方构造」): a job frame recipe names a grid frame of its tool source and its PNG target (§7.16).
 const plan: MiniToolPlanJobRequest = {
-  schemaVersion: 2, jobId: "task:T/chunk:1", containerClass: "MediaContainer", deadlineAt: 1792920000000,
+  schemaVersion: 2, jobId: "task:T/chunk:1", containerClass: "MediaContainer", deadlineAt: 1792920000000, waiter: { queue: "tasks", jobId: "T" },
   limits: { probeStdoutBytes: 268435456, analysisStdoutBytes: 16777216, stderrTailBytes: 65536 },
   inputs: [{ inputId, storageKey: "source/video.mp4" }],
   outputs: [{ outputIndex: 8, storageKey: "result/frame-8.png", contentType: "image/png", recipe: { kind: "frame", inputId, grid: { fps: { numerator: 25, denominator: 1 }, gridStart: { numerator: 0, denominator: 1 }, frameCount: 96, realFrameCount: 96 }, source: { kind: "original", keyframes: { earliestKeyframeTime: 0, maxKeyframeInterval: 1.92, allKeyframes: false } }, frameIndex: 42, target: { width: 32, height: 18, colorMatrix: "bt709", toneMap: "none", pngBitDepth: 8, alpha: "none" } } }],
@@ -51,8 +54,8 @@ describe("original mini-tool expense lookup", () => {
 
   it.each([null, { schemaVersion: 2, state: "starting" }, { schemaVersion: 2, state: "running" },
   ])("keeps an unfinished original container report pending: %j", async (report) => {
-    // The last instant of the job's reporting window (its deadline plus two poll intervals).
-    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(plan.deadlineAt + 2 * 5000 - 1);
+    // The last instant of the job's reporting window (its deadline plus report_grace_ms).
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(planReportingEnd(plan.deadlineAt) - 1);
     try {
       read.mockResolvedValue(report);
       expect(await lookupMiniToolConsumption({ consumption: container, plan }, bound)).toMatchObject({ state: "pending", reason: expect.any(String) });
@@ -62,7 +65,7 @@ describe("original mini-tool expense lookup", () => {
   });
 
   it("settles a job ingest never received at zero once its reporting window has closed: the attempt never ran", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(plan.deadlineAt + 2 * 5000);
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(planReportingEnd(plan.deadlineAt));
     try {
       read.mockResolvedValue(null);
       expect(await lookupMiniToolConsumption({ consumption: container, plan }, bound)).toEqual({ state: "known", costUsd: 0, costSource: "computed", raw: null });
@@ -70,12 +73,34 @@ describe("original mini-tool expense lookup", () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it.each([{ schemaVersion: 2, state: "starting" }, { schemaVersion: 2, state: "running" }])("keeps a report still %j after the reporting window pending", async (report) => {
-    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(plan.deadlineAt + 2 * 5000);
+  it.each([{ schemaVersion: 2, state: "starting" }, { schemaVersion: 2, state: "running" }])("records a report still %j after the reporting window as known zero, naming the closed window", async (report) => {
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(planReportingEnd(plan.deadlineAt));
     try {
       read.mockResolvedValue(report);
-      expect(await lookupMiniToolConsumption({ consumption: container, plan }, bound)).toMatchObject({ state: "pending" });
+      expect(await lookupMiniToolConsumption({ consumption: container, plan }, bound)).toMatchObject({
+        state: "known", costUsd: 0, costSource: "computed", raw: { reason: "report_window_closed" },
+      });
     } finally { vi.useRealTimers(); }
+  });
+
+  it.each([{ schemaVersion: 2, state: "starting" }, { schemaVersion: 2, state: "running" }])("names the attempt's final check when a %j report is read inside the window", async (report) => {
+    const now = plan.deadlineAt - 60_000;
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(now);
+    try {
+      read.mockResolvedValue(report);
+      expect(await lookupMiniToolConsumption({ consumption: container, plan }, bound)).toMatchObject({
+        state: "pending", resumeAt: resumeAtFor(planReportingEnd(plan.deadlineAt), now),
+      });
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("records an ended attempt whose amount is not a finite cost as known zero, naming the invalid amount", async () => {
+    const huge = { ...container, containerPricing: { ...container.containerPricing,
+      prices: { vcpu_second_usd: Number.MAX_VALUE, memory_gib_second_usd: 0, disk_gb_second_usd: 0 } } };
+    read.mockResolvedValue({ schemaVersion: 2, state: "done", outputs: [], usage: { wallMs: 10_000, cpuUsec: 10_000_000 } });
+    expect(await lookupMiniToolConsumption({ consumption: huge, plan }, bound)).toMatchObject({
+      state: "known", costUsd: 0, costSource: "computed", raw: { reason: "amount_invalid" },
+    });
   });
 
   it("settles an ended attempt whose usage is unknown at zero: its container never started or vanished unmeasured", async () => {

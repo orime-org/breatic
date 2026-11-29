@@ -4,13 +4,13 @@
 /**
  * What collab may write in the product database (inner#2043): per table,
  * whether it may insert rows and which columns it may update. Migration
- * `0143_collab_writer_role.sql` grants exactly this to the role
+ * `0146_collab_writer_role.sql` grants exactly this to the role
  * `collab_writer`, an integration test holds the two equal, and collab checks
  * its own connection against it at startup (`checkWriteScope`). Changing the
  * list needs the maintainer's approval and a migration in the same change.
  */
 
-/** The NOLOGIN role migration 0143 creates; collab's login holds it and nothing else. */
+/** The NOLOGIN role migration 0146 creates; collab's login holds it and nothing else. */
 export const COLLAB_WRITER_ROLE = "collab_writer";
 
 /** Per table: whether rows may be inserted, and the columns that may be updated. */

@@ -127,7 +127,7 @@ Official references: [Public buckets](https://developers.cloudflare.com/r2/bucke
 
 ## 4. Choose the upload service
 
-If you are not modifying Ingest, you can [deploy it normally](LOCAL.md#cloudflare), set `INGEST_BASE_URL` to its HTTPS URL, use the same shared secret, and add `http://localhost:8000` to the deployed Worker's and R2's origins. Do not create a local `wrangler.toml` in this development checkout; `pnpm dev` will then skip local Ingest, which is expected for this option. Verify uploads against the actual deployed URL.
+If you are not modifying Ingest, you can [deploy it normally](LOCAL.md#cloudflare), set `INGEST_BASE_URL` to its HTTPS URL, use the same shared secret, and add `http://localhost:8000` to the deployed Worker's and R2's origins. That Worker must serve this development stack alone: every stack's `worker` service pulls its Worker's one shared completion outbox, so two stacks on one Worker (another checkout, or your LAN deployment) take each other's upload and generation results. Do not create a local `wrangler.toml` in this development checkout; `pnpm dev` will then skip local Ingest, which is expected for this option. Verify uploads against the actual deployed URL.
 
 Only follow the local steps below, using `8787`, when you need to change or debug Ingest.
 
@@ -164,7 +164,9 @@ Edit `packages/ingest/.dev.vars`:
 INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
 ```
 
-The secret must exactly match the root `.env`. Do not put bucket, port or CORS settings in `.dev.vars`.
+The secret must exactly match the root `.env`. Do not put bucket, port or CORS settings, or any model key, in `.dev.vars`.
+
+**Upgrading an existing local configuration:** a `wrangler.toml` copied from an older template needs, at the top level and again under `[env.production]`, the `COMPLETIONS` Durable Object binding, the `CompletionOutbox` `exports` entry and the three `[[workflows]]` blocks (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`, `PEAKS_WORKFLOW`) copied from `wrangler.toml.template`; delete any `HARNESS_` line in `.dev.vars`, which nothing reads. Until then `pnpm dev` does not start the local Worker: it prints `ingest Worker: wrangler.toml lacks … so it is not starting` (or `.dev.vars leaves … unset`) with the missing names, and the rest of the stack starts as usual; a Worker started directly with `wrangler dev` answers every request with 500 naming what is missing. Each checkout runs its own local Worker on its own port; never point two checkouts at one.
 
 `remote = true` makes the local Worker write to real R2. Without it, files land in simulated local storage while the application still reads from public R2 URLs, resulting in missing assets. See [R2 Worker local development](https://developers.cloudflare.com/r2/get-started/workers-api/).
 
@@ -303,7 +305,7 @@ pnpm db:check-watermark
 pnpm dev
 ```
 
-ZIP users should download the new source and preserve their `.env`, Ingest configuration and secrets. Keep the directory name/location consistent: changing the default Compose project name can make old data appear missing by selecting new volumes. Repeat section 8 after upgrading. Reverting source alone does not guarantee rollback after database migrations.
+After an update that changes `wrangler.toml.template` or `.dev.vars.template`, compare your local copies with them (section 4 lists the latest additions). ZIP users should download the new source and preserve their `.env`, Ingest configuration and secrets. Keep the directory name/location consistent: changing the default Compose project name can make old data appear missing by selecting new volumes. Repeat section 8 after upgrading. Reverting source alone does not guarantee rollback after database migrations.
 
 ## 10. Troubleshooting
 

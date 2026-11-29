@@ -13,6 +13,9 @@ import type { WebAnimationJobRequest } from "@shared/upload/web-animation-job.js
 
 const runtime = vi.hoisted(() => ({ fetchStatus: 202, destroyed: 0 }));
 
+// The container modules load the Workflows step helpers, which import the workerd-only `cloudflare:workflows`; Node has
+// no such module, and nothing here reaches it.
+vi.mock("cloudflare:workflows", () => ({ NonRetryableError: class NonRetryableError extends Error {} }));
 vi.mock("@cloudflare/containers", () => ({
   Container: class {
     constructor(readonly ctx: unknown, readonly env: unknown) {}
@@ -38,6 +41,7 @@ const JOB: WebAnimationJobRequest = {
   packageKey: "web-animation/p1/40000000-0000-4000-8000-000000000001/index.html",
   manifestKey: "web-animation/p1/40000000-0000-4000-8000-000000000001/manifest.json",
   fontSetVersion: 1,
+  waiter: { queue: "timeline", jobId: "50000000-0000-4000-8000-000000000001" },
   maxPackageBytes: 5_000_000,
   maxTokens: 32_000,
   callTimeoutMs: 300_000,

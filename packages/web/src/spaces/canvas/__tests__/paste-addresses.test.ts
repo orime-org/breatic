@@ -50,7 +50,7 @@ describe('collectAddresses', () => {
       n('b', 'video', {
         content: IMG,
         slots: { sourceVideo: { url: SLOT_VID, cover: SLOT_COVER } },
-        focusImages: { $y: 'array', items: [{ id: 'c', url: CROP }] },
+        attachments: { $y: 'array', items: [{ id: 'c', url: CROP }] },
         prompts: mentionPrompt(COVER),
       }),
       n('x', 'image', { content: 'https://example.com/cat.png' }),

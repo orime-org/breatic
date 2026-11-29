@@ -31,9 +31,8 @@ import {
 import { PromptDocument, PromptNote } from '@web/features/prompt-note/prompt-note';
 import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import {
-  deriveReferences, focusToRailItem, type ReferenceRailItem,
+  deriveReferences, type ReferenceRailItem,
 } from '@web/spaces/canvas/generate/derive-references';
-import { validFocusImages } from '@breatic/shared';
 import { readEdges, readNodes } from '@web/data/yjs/canvas-space';
 import { useDocSize } from '@web/data/yjs/doc-size';
 import { docNameOf } from '@web/data/yjs/manager';
@@ -360,7 +359,7 @@ function syncChipDisplay(editor: Editor, pool: readonly ReferenceRailItem[]): vo
 
 /**
  * Whether a transaction can change a reference pool: a top-level map entry
- * (node or edge added or removed), a node's name, or a node's focus crops.
+ * (node or edge added or removed) or a node's name.
  * Prompt and body typing (XML types only) and moves do not.
  * @param transaction - The finished transaction.
  * @returns Whether the pool may have changed.
@@ -368,7 +367,7 @@ function syncChipDisplay(editor: Editor, pool: readonly ReferenceRailItem[]): vo
  */
 function touchesPool(transaction: Y.Transaction): boolean {
   for (const [type, keys] of transaction.changed) {
-    if (type._item === null || type instanceof Y.Array) return true;
+    if (type._item === null) return true;
     if (type instanceof Y.Map && keys.has('name')) return true;
   }
   return false;
@@ -409,13 +408,9 @@ function projectChipsAfterWrite(editor: Editor, fragment: Y.XmlFragment, transac
   const host = hostNodeOf(fragment, doc.getMap(CANVAS_NODES_KEY));
   if (host === null) return;
   const nodes = readNodes(doc);
-  const hostView = nodes.find((n) => n.id === host);
-  if (hostView === undefined) return;
+  if (!nodes.some((n) => n.id === host)) return;
   const shownIds = new Set(shown.map((r) => r.sourceNodeId));
-  const live = [
-    ...deriveReferences(host, nodes, readEdges(doc), NO_TEXT),
-    ...validFocusImages((hostView.data as { focusImages?: unknown }).focusImages).map(focusToRailItem),
-  ].filter((r) => shownIds.has(r.sourceNodeId));
+  const live = deriveReferences(host, nodes, readEdges(doc), NO_TEXT).filter((r) => shownIds.has(r.sourceNodeId));
   const liveIds = new Set(live.map((r) => r.sourceNodeId));
   clearStaleChips(editor, (id) => shownIds.has(id) && !liveIds.has(id));
   syncChipDisplay(editor, live);
@@ -842,7 +837,7 @@ const PromptEditorBody = React.forwardRef<
     syncChipDisplay(editor, references);
   }, [editor, references, sizePhase, overCeiling]);
   // A local canvas write that changes the pool (rename, cut edge, delete
-  // source, remove crop, undo of a connect) gets its chip follow-up in the same
+  // source, undo of a connect) gets its chip follow-up in the same
   // task, so both leave as one Update message: collab judges the size cap per
   // message (inner#1790 design 5.6), and the effects above run only after the
   // container re-renders, past the provider's send window.
