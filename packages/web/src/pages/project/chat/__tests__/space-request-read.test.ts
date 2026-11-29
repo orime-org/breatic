@@ -647,3 +647,45 @@ describe('the open Space and a requested Space read the same way', () => {
     expect(requested.total_chars).toBe(current.total_chars);
   });
 });
+
+describe('a read the Agent made on its own (inner#2258)', () => {
+  it('carries a read document\'s blocks beside its content, for a proposal to be checked against', async () => {
+    const name = docName.documentSpace(PID, doc.id);
+    const seed = await documentSeed('One\n\nTwo');
+    holdSynced(name, seed.update);
+    editors.set(name, { editor: seed.editor });
+
+    const got = await read([{ id: 'd1' }]);
+
+    expect((got[0] as { blocks?: unknown }).blocks).toEqual([
+      { id: expect.any(String), type: 'paragraph', text: 'One', lossy: false, partial: false },
+      { id: expect.any(String), type: 'paragraph', text: 'Two', lossy: false, partial: false },
+    ]);
+    expectAnswerFor([{ id: 'd1' }], got);
+  });
+
+  it('carries only the blocks of the range it read', async () => {
+    const requested = [{ id: 'd1', blocks: { from: 2, to: 3 } }];
+    const pending = read(requested);
+    serve(await readerFor(docName.documentSpace(PID, doc.id)), (await documentSeed('One\n\nTwo\n\nThree\n\nFour')).update);
+
+    const got = await pending;
+
+    expect(((got[0] as { blocks?: Array<{ text: string }> }).blocks ?? []).map((b) => b.text)).toEqual(['Two', 'Three']);
+  });
+
+  it('holds everything one call read to one total, not each Space to it alone', async () => {
+    // Held in a variable: the limit is renamed with the implementation, and
+    // an inline literal would not compile against the limits as declared today.
+    const limits = { currentSpaceMaxChars: 30, spaceReadMaxChars: 30, spaceReadTimeoutMs: 5_000 };
+    const pending = read([{ id: 'd1' }, { id: 'd2' }], { limits });
+    serve(await readerFor(docName.documentSpace(PID, doc.id)), (await documentSeed('First paragraph here\n\nSecond paragraph here')).update);
+    serve(await readerFor(docName.documentSpace(PID, doc2.id)), (await documentSeed('Another long paragraph\n\nAnd one more')).update);
+
+    const got = (await pending) as Array<{ content: string }>;
+    const total = got.reduce((sum, space) => sum + space.content.length, 0);
+
+    expect(total).toBeGreaterThan(0);
+    expect(total).toBeLessThanOrEqual(30);
+  });
+});
