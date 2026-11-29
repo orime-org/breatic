@@ -148,4 +148,17 @@ describe("get_generation_template on the Studio payer's own keys", () => {
     expect(text).toMatch(/costs 10 credits/);
     expect(text).toContain(`"result" (seedance-2.5-image-to-video): no credits; it runs on the Studio payer's own key.`);
   });
+
+  it("names each node on credits that the sum leaves out, so a template whose other nodes are on the payer's key does not read as free (inner#2160)", async () => {
+    const { estimateModelCredits } = await import("@domain/model-catalog/model-catalog.js");
+    vi.mocked(estimateModelCredits).mockImplementation(async (model) => (model.startsWith("minimax-speech") ? { credits: 10, bound: "per_thousand_chars" } : { credits: 5, bound: "exact" }));
+    h.mediaOnPayer.add("infinitetalk-multi");
+    h.mediaOnPayer.add("nano-banana-pro-edit-ultra");
+
+    const text = String(await executeOf("get_generation_template")({ id: "two-speaker-talk" }, CONTEXT));
+    vi.mocked(estimateModelCredits).mockImplementation(async () => ({ credits: 5, bound: "exact" }));
+    expect(text).toContain(`"left-voice" (minimax-speech-2.8-hd): 10 credits per 1000 characters of prompt.`);
+    expect(text).toContain(`"right-voice" (minimax-speech-2.8-hd): 10 credits per 1000 characters of prompt.`);
+    expect(text).toContain(`"result" (infinitetalk-multi): no credits; it runs on the Studio payer's own key.`);
+  });
 });

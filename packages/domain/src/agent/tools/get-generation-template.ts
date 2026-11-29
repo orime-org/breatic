@@ -19,7 +19,7 @@ import { formatCredits, GENERATION_TEMPLATES, keyStanding, t, templateAnchor, te
 import { templateCraft } from "@domain/agent/tools/template-craft.js";
 import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
-import { lowestValues, payerKeyRun, payerKeyWords, studioToolContextSchema, sumEstimates, type EstimateSum, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
+import { lowestValues, payerKeyRun, payerKeyWords, renderPrice, studioToolContextSchema, sumEstimates, type EstimateSum, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
 import { templateSegmentsText } from "@domain/agent/tools/template-expansion.js";
 import { payerKeyPlan } from "@domain/provider/provider-keys.js";
 import { PROPOSE_CANVAS_ACTION } from "@domain/agent/tools/tool-names.js";
@@ -214,7 +214,14 @@ async function applyCost(template: GenerationTemplate, studioId: string | undefi
   });
   // A node priced per 1000 characters is priced, though no sum can name its credits.
   if (finals.every((price) => price === undefined) && onPayer.length === 0) return "";
-  const head = [...(final === undefined ? [] : [`At its settings this template costs ${amount(final)} credits.`]), ...onPayer].join(" ");
+  // A node on credits the sum leaves out (unpriced, or priced per 1000 characters) is named with its own price, as a proposal's line is.
+  const outside = onCredits.flatMap((node, i) => {
+    const price = finals[i];
+    if (price !== undefined && price.bound !== "per_thousand_chars") return [];
+    return [`"${node.key}" (${node.model}): ${price === undefined ? "no price on this deployment" : renderPrice(price)}.`];
+  });
+  const notSummed = final === undefined || final.left === 0 ? "" : `, plus ${String(final.left)} generation${final.left === 1 ? "" : "s"} not in this sum`;
+  const head = [...(final === undefined ? [] : [`At its settings this template costs ${amount(final)} credits${notSummed}.`]), ...outside, ...onPayer].join(" ");
   const lead = head === "" ? "" : `${head} `;
   const changed = nodes.filter((node) => Object.keys(node.cheaper).length > 0);
   const take = changed.length === 0 || final === undefined ? undefined : sumEstimates(await estimatesOf(onCredits.map((node) => ({ model: node.model, params: { ...node.own, ...node.cheaper } }))));

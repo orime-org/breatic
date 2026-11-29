@@ -246,7 +246,7 @@ describe("what one apply of a template costs (inner#1816)", () => {
     expect(each.map((one) => one?.bound)).toEqual(["per_thousand_chars"]);
     const said = await read("voice-line");
     expect(said).not.toMatch(/this template costs/);
-    expect(said).not.toContain(`${formatCredits(each[0]?.credits ?? 0, "en-US")} credits`);
+    expect(said).toContain(`"result" (minimax-speech-2.8-hd): ${formatCredits(each[0]?.credits ?? 0, "en-US")} credits per 1000 characters of prompt.`);
   });
 
   for (const id of ["voice-line", "voice-clone-line"]) {
