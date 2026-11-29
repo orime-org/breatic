@@ -146,6 +146,42 @@ describe("redactText", () => {
     }
   });
 
+  it("treats header names printed by util.inspect and curl cookie flags as header positions", () => {
+    const value = "d803e86d-e368-4784-919c-632e0d2eb315.Xk9pQ2mZ7vR4";
+    for (const text of [
+      `{ cookie: 'breatic_session=${value}' }`,
+      `{\n    host: 'example.test',\n    cookie: 'breatic_session=${value}'\n  }`,
+      `Map(1) { 'cookie' => 'breatic_session=${value}' }`,
+      `curl -b 'breatic_session=${value}' https://example.test`,
+      `curl --cookie "breatic_session=${value}" https://example.test`,
+    ]) {
+      expect(redactText(text), text).not.toContain(value);
+    }
+  });
+
+  it("finds a credential keyword inside an identifier", () => {
+    const value = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0";
+    for (const text of [`{"shareToken":"${value}"}`, `GET /invite?share_token=${value}`, `{"refresh_token":"${value}"}`, `client_secret=${value}`]) {
+      expect(redactText(text), text).not.toContain(value);
+    }
+  });
+
+  it("ends a quoted header value where its own string ends", () => {
+    const text = '{"cookie":"","task_id":"0f9e8d7c-6b5a-4938-a716-1234567890ab","model":"claude-sonnet-4-5-20250929","url":"https://api.example.test/v1"}';
+    expect(redactText(text)).toBe(text);
+    const withValue = '{"authorization":"Bearer Xk9pQ2mZ7vR4tL8wN3sB5yH1","task_id":"0f9e8d7c-6b5a-4938-a716-1234567890ab"}';
+    const out = redactText(withValue);
+    expect(out).not.toContain("Xk9pQ2mZ7vR4tL8wN3sB5yH1");
+    expect(out).toContain('"task_id":"0f9e8d7c-6b5a-4938-a716-1234567890ab"');
+  });
+
+  it("judges only the value of a cookie pair, keeping its name", () => {
+    const out = redactText("Cookie: breatic_session_production=Xk9pQ2mZ7vR4tL8wN3sB5yH1; breatic_consent=v2");
+    expect(out).toContain("breatic_session_production=");
+    expect(out).toContain("breatic_consent=v2");
+    expect(out).not.toContain("Xk9pQ2mZ7vR4tL8wN3sB5yH1");
+  });
+
   it("stays fast on long runs shaped like tokens and key blocks", () => {
     const started = performance.now();
     redactText("eyJ-".repeat(50_000));

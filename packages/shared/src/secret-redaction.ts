@@ -146,19 +146,59 @@ function isBasicCredentials(value: string): boolean {
   return decoded.includes(":") && /^[\x20-\x7e]+$/.test(decoded);
 }
 
-/** A credential word, a separator on the same line, and the value after it. */
+/**
+ * A credential word, alone or inside an identifier (`share_token`,
+ * `sessionToken`, as Gitleaks' generic rule allows), a separator on the same
+ * line, and the value after it.
+ */
 const CREDENTIAL_ASSIGNMENT =
-  /\b(bearer|token|api[-_ ]?key|secret|password|passwd|session|access[-_ ]?token|auth)(\\?["']?(?:[ \t]*[:=][ \t]*|[ \t]+)\\?["']?)([A-Za-z0-9\-._~+/]+=*)/gi;
+  /(?<![\w.-])([\w.-]{0,40}?(?:bearer|token|api[-_ ]?key|secret|password|passwd|session|auth)[\w.-]{0,20})(\\?["']?(?:[ \t]*[:=][ \t]*|[ \t]+)\\?["']?)(?=([A-Za-z0-9\-._~+/]+=*))/gi;
 
 /**
  * A credential header in a header position (the start of a line, a JSON or
- * object key, a curl `-H` argument) with its value to the end of the line.
+ * object key as JSON or `util.inspect` prints it, a `Map` entry, a curl `-H`
+ * argument) with its value: a quoted string or an array up to its own end,
+ * otherwise the rest of the line.
  */
 const CREDENTIAL_HEADER =
-  /(?<=^|[\r\n{,[]|["']|-H[ \t]+["']?)(proxy-authorization|authorization|set-cookie|cookie|x-api-key|api-key|x-goog-api-key|x-auth-token)(\\?["']?[ \t]*:(?!=))([^\r\n]*)/gim;
+  /(?<=(?:^|[\r\n{,[(])[ \t]{0,32}|["']|-H[ \t]{1,32}["']?)(proxy-authorization|authorization|set-cookie|cookie|x-api-key|api-key|x-goog-api-key|x-auth-token)(\\?["']?[ \t]*(?::(?!=)|=>))([ \t]*(?:\\?"(?:[^"\\\r\n]|\\.)*?\\?"|'(?:[^'\\\r\n]|\\.)*'|\[[^\]\r\n]*\]|[^\r\n]*))/gim;
+
+/** A curl cookie argument (`-b`, `--cookie`) and its value. */
+const CURL_COOKIE = /(?<![\w-])(-b|--cookie)([ \t]{1,32}["']?)([^"'\s]+)/g;
 
 /** The pieces of a header value judged one by one: cookie values, array items, scheme and token. */
 const HEADER_VALUE_PIECE = /[A-Za-z0-9\-._~+/]+=*/g;
+
+/**
+ * Each random-looking value after a credential word replaced. A match takes
+ * only the word and its separator, so a value that stays (the `Bearer` after
+ * `Authorization:`) is itself scanned for a credential word.
+ * @param text - The text.
+ * @returns The text with those values replaced.
+ */
+function redactAssignments(text: string): string {
+  let out = "";
+  let at = 0;
+  for (const match of text.matchAll(CREDENTIAL_ASSIGNMENT)) {
+    const value = match[3] ?? "";
+    const start = match.index + match[0].length;
+    if (start < at || !looksRandom(value)) continue;
+    out += text.slice(at, start) + REDACTED;
+    at = start + value.length;
+  }
+  return out + text.slice(at);
+}
+
+/**
+ * A header value with each random-looking piece replaced; the name of a
+ * `name=value` pair is kept, since only its value is the credential.
+ * @param value - The header value.
+ * @returns The value with its credentials replaced.
+ */
+function redactHeaderValue(value: string): string {
+  return value.replace(HEADER_VALUE_PIECE, (piece: string, offset: number) =>
+    (piece.endsWith("=") && /[^\s;,"'\]]/.test(value.charAt(offset + piece.length))) || !looksRandom(piece) ? piece : REDACTED);
+}
 
 /**
  * The password of `scheme://user:password@host`. The scheme starts only where
@@ -178,10 +218,9 @@ export function redactText(text: string): string {
   for (const format of KNOWN_FORMATS) out = out.replace(format, REDACTED);
   out = out.replace(BASIC_CREDENTIALS, (whole, scheme: string, value: string) =>
     isBasicCredentials(value) ? `${scheme}${REDACTED}` : whole);
-  out = out.replace(CREDENTIAL_ASSIGNMENT, (whole, word: string, separator: string, value: string) =>
-    looksRandom(value) ? `${word}${separator}${REDACTED}` : whole);
-  out = out.replace(CREDENTIAL_HEADER, (_whole, name: string, separator: string, value: string) =>
-    `${name}${separator}${value.replace(HEADER_VALUE_PIECE, (piece) => (looksRandom(piece) ? REDACTED : piece))}`);
+  out = redactAssignments(out);
+  out = out.replace(CREDENTIAL_HEADER, (_whole, name: string, separator: string, value: string) => `${name}${separator}${redactHeaderValue(value)}`);
+  out = out.replace(CURL_COOKIE, (_whole, flag: string, separator: string, value: string) => `${flag}${separator}${redactHeaderValue(value)}`);
   return out.replace(URL_PASSWORD, `$1:${REDACTED}@`);
 }
 
