@@ -90,6 +90,7 @@ import {
   pricedCosts,
   unanswered,
   keyRowOf,
+  partOf,
   payerOf,
   type CostWait,
   type LookupKeys,
@@ -1300,7 +1301,7 @@ async function recordGenerationUsage(end: RunContext, run: RunProduce, model: st
     const recorders = recordersByRow(end, recordAs.feature);
     for (const cost of run.costs) {
       const upstream = cost.state === "pending" ? cost.lookup.upstream : (cost.upstream ?? servedBy);
-      recorders.of(keyRowOf(recordAs, cost.payer, upstream)).recordModelCall({ source: "model", model: model ?? "unknown", upstream, cost, requests: 1 });
+      recorders.of(keyRowOf(recordAs, cost.payer, upstream, cost.part)).recordModelCall({ source: "model", model: model ?? "unknown", upstream, cost, requests: 1 });
     }
     for (const recorder of recorders.all()) await recorder.settle();
   } catch (err) {
@@ -1443,7 +1444,7 @@ async function recordLookedUpCalls(runEnd: RunContext, pending: readonly Waiting
   // Each call under the key row that paid it, as at completion.
   const recorders = recordersByRow(runEnd, first.recordAs.feature);
   for (const { lookup, cost, recordAs } of calls) {
-    recorders.of(keyRowOf(recordAs, payerOf(cost, lookup), lookup.upstream))
+    recorders.of(keyRowOf(recordAs, payerOf(cost, lookup), lookup.upstream, partOf(cost, lookup)))
       .recordLookedUpCall({ source: "model", model: recordAs.model, upstream: lookup.upstream, cost: cost ?? { state: "pending", lookup } });
   }
   // The task is billed; a usage row that fails to land is logged, never the billing undone.

@@ -272,6 +272,27 @@ describe("a model generation on an account's key", () => {
     expect(rows[LLM_KEY_ID]).toEqual([expect.objectContaining({ upstream: "openrouter", cost: DESCRIPTION })]);
   });
 
+  it("records a media cost OpenRouter billed on the account's key under the media row, by the part its cost names", async () => {
+    const rows: Record<string, unknown[]> = {};
+    h.createUsageRecorder.mockImplementation((options: Record<string, unknown>) => ({
+      operation: { operationKey: options.operationKey, feature: options.feature, actorUserId: options.actorUserId, projectId: options.projectId },
+      recordServiceCall: vi.fn(),
+      recordModelCall: (call: unknown) => void (rows[String(options.keyId)] ??= []).push(call),
+      recordLookedUpCall: vi.fn(),
+      awaitingLookup: () => [],
+      settle: async () => 0,
+      settleForCharge: async () => ({ credits: 0, writeFailures: [] }),
+    }));
+    const MEDIA = { state: "known", usd: 0.04, source: "reported", payer: "account", upstream: "openrouter", part: "media" };
+    const DESCRIPTION = { state: "known", usd: 0.01, source: "reported", payer: "account", upstream: "openrouter", part: "llm" };
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [MEDIA, DESCRIPTION], servedBy: "openrouter", passedOverCosts: [] });
+
+    await runTask(jobOf({}), "lock-token");
+
+    expect(rows[MEDIA_KEY_ID]).toEqual([expect.objectContaining({ upstream: "openrouter", cost: MEDIA })]);
+    expect(rows[LLM_KEY_ID]).toEqual([expect.objectContaining({ upstream: "openrouter", cost: DESCRIPTION })]);
+  });
+
   it.each([
     ["account_key_failed", { reason: "no_balance", upstream: "fal" }],
     ["account_key_missing", {}],
