@@ -3,8 +3,8 @@
 
 /**
  * inner#1306 the source player's camera menu (tools design §4 camera menu; canvas design §27; demo video-controls.tsx
- * SourcePlayer): hovering a video node's player shows a camera button whose menu offers First frame, Last frame and Current
- * frame, each opening Extract frames in that mode.
+ * SourcePlayer): a video node's full player shows a camera button at the end of its control bar whose menu offers First
+ * frame, Last frame and Current frame, each opening Extract frames in that mode.
  */
 
 import * as React from 'react';
