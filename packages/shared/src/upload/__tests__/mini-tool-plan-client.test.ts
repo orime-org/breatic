@@ -25,7 +25,7 @@ const request = {
     kind: "frame", inputId, grid: { fps: { numerator: 25, denominator: 1 }, gridStart: { numerator: 0, denominator: 1 }, frameCount: 125, realFrameCount: 125 },
     source: { kind: "original", keyframes: { earliestKeyframeTime: 0, maxKeyframeInterval: 2, allKeyframes: false } }, frameIndex: 42,
     target: { width: 32, height: 18, colorMatrix: "bt709", toneMap: "none", pngBitDepth: 8, alpha: "none" },
-  } }],
+  } }],  waiter: { queue: "tasks", jobId: "T" },
 };
 const output = {
   outputIndex: 8, storageKey: "result/frame-8.png", sha256: "c".repeat(64), sizeBytes: 123,

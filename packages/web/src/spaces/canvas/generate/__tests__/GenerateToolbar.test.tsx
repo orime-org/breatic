@@ -21,7 +21,6 @@ function setup(
     <TooltipProvider delayDuration={100}>
       <GenerateToolbar
         onReference={() => {}}
-        onFocus={() => {}}
         styleCap={undefined}
         styleImages={[]}
         onStylePick={() => {}}
@@ -37,30 +36,19 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('GenerateToolbar — Reference / Focus are the live tools', () => {
-  it('renders exactly the two live tool buttons — Mark was cut (user 2026-07-17, decision C)', () => {
+describe('GenerateToolbar — Reference is the live tool', () => {
+  it('renders the live tool button — Mark was cut (user 2026-07-17, decision C)', () => {
     setup();
-    expect(screen.getByTestId('generate-tool-focus')).toBeInTheDocument();
     expect(screen.getByTestId('generate-tool-reference')).toBeInTheDocument();
     expect(screen.queryByTestId('generate-tool-mark')).toBeNull();
   });
 
-  it('leaves Reference and Focus enabled (#1986)', () => {
+  it('leaves Reference enabled (#1986)', () => {
     // Not a default the caller can flip: since #1986 the toolbar accepts no
-    // flag for either of these two, so nothing it renders can turn them off.
-    // The refusal for what a mode cannot use lives on the reference row.
+    // flag for it, so nothing it renders can turn it off. The refusal for
+    // what a mode cannot use lives on the reference row.
     setup();
-    expect(screen.getByTestId('generate-tool-focus')).not.toBeDisabled();
     expect(screen.getByTestId('generate-tool-reference')).not.toBeDisabled();
-  });
-
-  it('fires onFocus when Focus is clicked; highlights while active (#1782)', () => {
-    const onFocus = vi.fn();
-    setup({ onFocus, focusActive: true });
-    const btn = screen.getByTestId('generate-tool-focus');
-    fireEvent.click(btn);
-    expect(onFocus).toHaveBeenCalledTimes(1);
-    expect(btn.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('fires onReference when Reference is clicked', () => {
@@ -90,7 +78,6 @@ describe('GenerateToolbar — Reference / Focus are the live tools', () => {
       <TooltipProvider delayDuration={5}>
         <GenerateToolbar
           onReference={() => {}}
-          onFocus={() => {}}
           styleCap={undefined}
           styleImages={[]}
           onStylePick={() => {}}
@@ -99,7 +86,7 @@ describe('GenerateToolbar — Reference / Focus are the live tools', () => {
         />
       </TooltipProvider>,
     );
-    const btn = screen.getByTestId('generate-tool-focus');
+    const btn = screen.getByTestId('generate-tool-reference');
     fireEvent.pointerMove(btn, { pointerType: 'mouse' });
     act(() => {
       vi.advanceTimersByTime(50);
@@ -115,7 +102,7 @@ describe('GenerateToolbar — Reference / Focus are the live tools', () => {
     // tooltip-wrapped chrome button is suppressTooltipFocusOpen on the
     // trigger (ViewportToolbar & co) — hover still opens the tip.
     setup();
-    for (const id of ['generate-tool-focus', 'generate-tool-reference']) {
+    for (const id of ['generate-tool-reference']) {
       fireEvent.focus(screen.getByTestId(id));
       expect(screen.queryByRole('tooltip')).toBeNull();
       expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull();

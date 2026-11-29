@@ -5,8 +5,7 @@ import type { Edge, Node } from '@xyflow/react';
 
 /**
  * `Object.is` with ONE array-aware level (encoding adversary 2026-07-17):
- * the Yjs mirror serializes a nested `Y.Array` (`focusImages`, eager-seeded
- * on EVERY node) to a FRESH plain array on each `toJSON()` call, so
+ * the Yjs mirror serializes a nested `Y.Array` (`replies`, `attachments`) to a FRESH plain array on each `toJSON()` call, so
  * whole-array identity is false on every doc change even when nothing
  * changed — which would hand all nodes fresh merged objects and revert the
  * #1647 R1 reference-stability fix canvas-wide. `Y.Array.toJSON` returns
@@ -283,8 +282,7 @@ function reconcileRenderNodes(
 
 /**
  * Reference-reconcile freshly-flagged plain render nodes against the previous
- * pass. `renderNodes` builds a new object for a locked node and for the focus
- * target on every run, and during a gesture that run happens every frame — so
+ * pass. `renderNodes` builds a new object for a locked node on every run, and during a gesture that run happens every frame — so
  * without reuse those nodes hand their `React.memo` a new reference 30 times a
  * second while nothing about them changed (#2010, acceptance 10).
  *

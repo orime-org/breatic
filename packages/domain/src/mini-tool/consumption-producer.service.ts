@@ -99,7 +99,7 @@ async function produceConsumption(request: OpenMiniToolConsumptionInput, tx: DbT
   await taskRepo.storeMiniToolSettlement(task.id, miniToolSettlementSchema.parse({
     ...previous, version: previous.version + 1, state: "waiting", consumptionSetComplete: false,
     pendingConsumptionKeys: await pendingKeys(task.id, tx), nextAttemptAt: await taskRepo.miniToolSettlementDatabaseNow(task.id, tx),
-    leaseToken: null, leaseUntil: null, lastError: null,
+    leaseToken: null, leaseUntil: null, lastError: null, wakeRequested: false,
   }), tx);
   await mirrorMiniToolExecutionConsumption(task, fact, tx);
   return fact;
@@ -135,13 +135,13 @@ export async function completeMiniToolConsumptionSet(taskId: string, transaction
       }
     }
     // A terminal notification adds no identity and cannot revoke an in-flight
-    // lookup. Its existing lease will accept the answer or expire normally.
+    // lookup: its lease end schedules the next read now.
     const next = miniToolSettlementSchema.parse(previous.state === "checking"
-      ? { ...previous, consumptionSetComplete: true }
+      ? { ...previous, consumptionSetComplete: true, wakeRequested: true }
       : {
         ...previous, version: previous.version + 1, state: "waiting", consumptionSetComplete: true,
         pendingConsumptionKeys: await pendingKeys(id, tx), nextAttemptAt: await taskRepo.miniToolSettlementDatabaseNow(id, tx),
-        leaseToken: null, leaseUntil: null, lastError: null,
+        leaseToken: null, leaseUntil: null, lastError: null, wakeRequested: false,
       });
     await taskRepo.storeMiniToolSettlement(id, next, tx);
     return next;

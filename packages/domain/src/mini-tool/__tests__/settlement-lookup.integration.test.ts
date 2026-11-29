@@ -52,7 +52,7 @@ async function seed(taskId: string = crypto.randomUUID()): Promise<Fixture> {
   const stepId = crypto.randomUUID();
   const userId = crypto.randomUUID(); const studioId = crypto.randomUUID(); const projectId = crypto.randomUUID();
   const inputId = crypto.randomUUID();
-  const plan = { schemaVersion: 2, jobId: `original:${taskId}`, containerClass: "MiniToolContainerStd1", deadlineAt: Date.parse("2026-10-24T11:03:03.100001Z"),
+  const plan = { schemaVersion: 2, jobId: `original:${taskId}`, containerClass: "MiniToolContainerStd1", deadlineAt: Date.parse("2026-10-24T11:03:03.100001Z"), waiter: { queue: "tasks", jobId: "planned-run" },
     limits: { probeStdoutBytes: 268435456, analysisStdoutBytes: 16777216, stderrTailBytes: 65536 },
     inputs: [{ inputId, storageKey: "original/input.mp4" }],
     outputs: [{ outputIndex: 0, storageKey: "original/frame.png", contentType: "image/png", recipe: { kind: "frame", inputId, grid: { fps: { numerator: 25, denominator: 1 }, gridStart: { numerator: 0, denominator: 1 }, frameCount: 96, realFrameCount: 96 }, source: { kind: "original", keyframes: { earliestKeyframeTime: 0, maxKeyframeInterval: 1, allKeyframes: false } }, frameIndex: 42, target: { width: 32, height: 18, colorMatrix: "bt709", toneMap: "none", pngBitDepth: 8, alpha: "none" } } }] };
@@ -536,16 +536,6 @@ describe("durable expense recovery orchestration", () => {
     expect(result).toMatchObject({ charge: null, nextWake: { taskId: f.taskId, settlementVersion: 8 } });
   });
 
-  it("retains a lookup failure and its original pending expense for a later cycle", async () => {
-    const f = await seed(); const error = new Error("billing transport unavailable"); const lookup = vi.fn(async () => { throw error; });
-    const result = await domain.runMiniToolSettlement({ taskId: f.taskId, settlementVersion: 7 }, lookup);
-    expect(result.failure).toBe(error); expect(result.nextWake).toMatchObject({ taskId: f.taskId, settlementVersion: 8 });
-    const after = await snapshot(f); expect(after.fact).toEqual(f.fact); expect(after.usage).toBe(0);
-    expect(after.task.result.settlement).toMatchObject({ state: "waiting", version: 8, lastError: error.message });
-    // The failed cycle waits its retry delay rather than coming back at once.
-    expect(Date.parse(after.task.result.settlement.nextAttemptAt!)).toBeGreaterThan(Date.now());
-  });
-
   it("commits the lease before external IO and ignores an answer invalidated during that IO", async () => {
     const f = await seed(); let entered!: () => void; let release!: (answer: domain.MiniToolConsumptionLookup) => void;
     const started = new Promise<void>((resolve) => { entered = resolve; });
@@ -618,7 +608,7 @@ describe("durable expense recovery orchestration", () => {
   // A job frame recipe names a grid frame of the frozen grid, the tool source and its PNG target (frames-split §7.16).
   it("reads a container through its complete original plan after computation ended", async () => {
     const f = await seed(); const inputId = crypto.randomUUID();
-    const plan = { schemaVersion: 2, jobId: `original:${f.taskId}`, containerClass: "MediaContainer", deadlineAt: Date.parse("2026-10-24T11:03:03.100001Z"),
+    const plan = { schemaVersion: 2, jobId: `original:${f.taskId}`, containerClass: "MediaContainer", deadlineAt: Date.parse("2026-10-24T11:03:03.100001Z"), waiter: { queue: "tasks", jobId: "planned-run" },
       limits: { probeStdoutBytes: 268435456, analysisStdoutBytes: 16777216, stderrTailBytes: 65536 },
       inputs: [{ inputId, storageKey: "original/input.mp4" }],
       outputs: [{ outputIndex: 8, storageKey: "original/frame.png", contentType: "image/png", recipe: { kind: "frame", inputId, grid: { fps: { numerator: 25, denominator: 1 }, gridStart: { numerator: 0, denominator: 1 }, frameCount: 96, realFrameCount: 96 }, source: { kind: "original", keyframes: { earliestKeyframeTime: 0, maxKeyframeInterval: 1, allKeyframes: false } }, frameIndex: 42, target: { width: 32, height: 18, colorMatrix: "bt709", toneMap: "none", pngBitDepth: 8, alpha: "none" } } }] };
@@ -653,7 +643,7 @@ describe("durable expense recovery orchestration", () => {
     }), { numRuns: 6 });
   });
 
-  it("keeps the SQL lease recoverable when persisting a failed lookup's retry also fails", async () => {
+  it("keeps the SQL lease recoverable when recording a failed lookup's zero also fails", async () => {
     const f = await seed(); const lookup = vi.fn(async () => { throw new Error("upstream unavailable"); });
     await pg.unsafe(`CREATE OR REPLACE FUNCTION fail_runner_defer() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
       IF NEW.id='${f.taskId}'::uuid AND NEW.result->'settlement'->>'state'='waiting' THEN RAISE EXCEPTION 'forced retry persistence failure'; END IF;
@@ -663,7 +653,9 @@ describe("durable expense recovery orchestration", () => {
     finally {
       await pg.unsafe("DROP TRIGGER fail_runner_defer ON tasks"); await pg.unsafe("DROP FUNCTION fail_runner_defer()");
     }
-    const retained = await snapshot(f); expect(retained.fact).toEqual(f.fact); expect(retained.usage).toBe(0);
+    // The zero the failed read was confirmed at is kept, so the recovered cycle records it without reading again.
+    const retained = await snapshot(f); expect(retained.usage).toBe(0);
+    expect(retained.fact).toEqual({ ...f.fact, state: "known", costUsd: 0, costSource: "computed", raw: { reason: "lookup_failed" } });
     expect(retained.task.result.settlement).toMatchObject({ state: "checking", version: 7, pendingConsumptionKeys: [f.fact.consumptionKey], leaseToken: expect.any(String) });
     expect(retained.task.result.manifest).toEqual(MANIFEST); expect(retained.task.billed_at).toBeNull();
     await pg`UPDATE tasks SET result=jsonb_set(result,'{settlement,leaseUntil}',to_jsonb(${PAST}::text)) WHERE id=${f.taskId}`;

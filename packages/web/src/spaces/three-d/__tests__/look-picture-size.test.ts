@@ -3,7 +3,7 @@
 
 /** Part picture sizes (inner#1693 design 3.5): read from file headers, cached per address, one set per Project. */
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import * as sizeModule from '@web/spaces/three-d/look-picture-size';
 
@@ -20,7 +20,7 @@ function pngHeader(width: number, height: number): Uint8Array<ArrayBuffer> {
 }
 
 /** A stream serving a PNG header, recording whether the stream was cancelled. */
-function deps(width = 512, height = 256): { open: ReturnType<typeof vi.fn>; cancelled: () => boolean } {
+function deps(width = 512, height = 256): { open: Mock<sizeModule.LookPictureSizeDeps['open']>; cancelled: () => boolean } {
   let cancelled = false;
   const stream = (): ReadableStream<Uint8Array> => new ReadableStream({
     pull(controller) { controller.enqueue(pngHeader(width, height)); },

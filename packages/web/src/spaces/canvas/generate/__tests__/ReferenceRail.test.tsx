@@ -29,99 +29,26 @@ const REFS: ReferenceRailItem[] = [
   },
 ];
 
-const FOCUS_ROW: ReferenceRailItem = {
-  refId: 'focus:f1',
-  sourceNodeId: 'focus:f1',
-  sourceNodeType: 'image',
-  sourceNodeName: 'Hero',
-  thumbnail: 'https://cdn/crop.png',
-  focus: true,
-};
-
-describe('ReferenceRail — focus rows and pending placeholders (#1782)', () => {
-  it('renders a crop badge on focus rows only', () => {
-    render(
-      <ReferenceRail
-        referenceKinds={['image']}
-        references={[...REFS, FOCUS_ROW]}
-        onRemove={() => {}}
-        onInsert={() => {}}
-      />,
-    );
-    expect(
-      screen.getByTestId('generate-ref-focus-badge-focus:f1'),
-    ).toBeInTheDocument();
-    expect(screen.queryByTestId('generate-ref-focus-badge-a->me')).toBeNull();
-  });
-
-  it('crop badge is the same colour as the name it prefixes, not muted grey (#1801)', () => {
-    render(
-      <ReferenceRail
-        referenceKinds={['image']}
-        references={[FOCUS_ROW]}
-        onRemove={() => {}}
-        onInsert={() => {}}
-      />,
-    );
-    const badge = screen.getByTestId('generate-ref-focus-badge-focus:f1');
-    const name = screen.getByText('Hero');
-    // The crop glyph reads at the name's full strength (text-foreground), not as
-    // a de-emphasised adornment — matching the name span it sits beside. The
-    // badge is an <svg> (className is an SVGAnimatedString) — read the attribute.
-    const badgeClass = badge.getAttribute('class') ?? '';
-    expect(badgeClass).toContain('text-foreground');
-    expect(badgeClass).not.toContain('text-muted-foreground');
-    expect(name.className).toContain('text-foreground');
-  });
-
-  it('focus row order is thumbnail → crop badge → name (user 2026-07-17 #4)', () => {
-    render(
-      <ReferenceRail
-        referenceKinds={['image']}
-        references={[FOCUS_ROW]}
-        onRemove={() => {}}
-        onInsert={() => {}}
-      />,
-    );
-    const badge = screen.getByTestId('generate-ref-focus-badge-focus:f1');
-    const img = screen.getByAltText('Hero');
-    const name = screen.getByText('Hero');
-    // DOM order: img precedes badge precedes name.
-    expect(
-      img.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      badge.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
-
-  it('insert AND remove ACCESSIBLE NAMES carry the row name + crop tag (adversarial r2/r3)', () => {
+describe('ReferenceRail — accessible names', () => {
+  it('insert AND remove ACCESSIBLE NAMES carry the row name (adversarial r2/r3)', () => {
     // aria-label overrides name-from-content, so an sr-only span INSIDE the
     // button is dead and a bare action label announces every row (and every
     // ✕) identically. The labels are ICU messages (locale owns order and
-    // punctuation) carrying the row name, plus the crop tag on focus rows.
+    // punctuation) carrying the row name.
     render(
       <ReferenceRail
         referenceKinds={['image']}
-        references={[REFS[0], FOCUS_ROW]}
+        references={REFS}
         onRemove={() => {}}
         onInsert={() => {}}
       />,
     );
     const label = (id: string): string | null =>
       screen.getByTestId(id).getAttribute('aria-label');
-    // Both rows are named 'Hero' — exactly the collision the tag resolves.
-    const insertPlain = label('generate-ref-insert-a->me');
-    const insertFocus = label('generate-ref-insert-focus:f1');
-    expect(insertPlain).toContain('Hero');
-    expect(insertFocus).toContain('Hero');
-    expect(insertFocus).not.toBe(insertPlain);
-    // The destructive ✕ resolves the same collision (r3 MEDIUM).
-    const removePlain = label('generate-ref-remove-a->me');
-    const removeFocus = label('generate-ref-remove-focus:f1');
-    expect(removePlain).toContain('Hero');
-    expect(removeFocus).toContain('Hero');
-    expect(removeFocus).not.toBe(removePlain);
+    expect(label('generate-ref-insert-a->me')).toContain('Hero');
+    expect(label('generate-ref-insert-b->me')).toContain('Notes');
+    expect(label('generate-ref-remove-a->me')).toContain('Hero');
+    expect(label('generate-ref-remove-b->me')).toContain('Notes');
   });
 
   it('an EMPTY source name falls back to the localized "Reference" in the labels (r3)', () => {
@@ -139,37 +66,6 @@ describe('ReferenceRail — focus rows and pending placeholders (#1782)', () => 
       .getByTestId('generate-ref-insert-a->me')
       .getAttribute('aria-label');
     expect(insert).toContain('Reference');
-  });
-
-  it('a focus row ✕ fires onRemove with the ROW (focus flag routes to the crop)', () => {
-    const onRemove = vi.fn();
-    render(
-      <ReferenceRail
-        referenceKinds={['image']}
-        references={[FOCUS_ROW]}
-        onRemove={onRemove}
-        onInsert={() => {}}
-      />,
-    );
-    fireEvent.click(screen.getByTestId('generate-ref-remove-focus:f1'));
-    expect(onRemove).toHaveBeenCalledWith(FOCUS_ROW);
-  });
-
-  it('renders pending focus placeholders (dashed, non-interactive) and shows the rail with only them', () => {
-    render(
-      <ReferenceRail
-        referenceKinds={['image']}
-        references={[]}
-        onRemove={() => {}}
-        onInsert={() => {}}
-        pendingFocus={[{ id: 'tmp1', name: 'Uploading crop' }]}
-      />,
-    );
-    const pending = screen.getByTestId('generate-focus-pending-tmp1');
-    expect(pending).toBeInTheDocument();
-    expect(screen.getByText('Uploading crop')).toBeInTheDocument();
-    // Placeholder carries no insert / remove controls.
-    expect(pending.querySelector('button')).toBeNull();
   });
 });
 

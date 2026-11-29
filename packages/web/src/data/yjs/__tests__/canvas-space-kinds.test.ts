@@ -41,7 +41,6 @@ import {
   removeEdge,
   removeElements,
   removeNode,
-  removeNodeFocusImage,
   removeNodeSlotItem,
   removeReply,
   resizeGroup,
@@ -79,15 +78,6 @@ const URL_A = 'https://cdn.example.test/a.png';
 const URL_B = 'https://cdn.example.test/b.png';
 
 /**
- * A focus crop entry.
- * @param id - Its id.
- * @returns The entry.
- */
-function focus(id: string): { id: string; url: string; name: string; width: number; height: number } {
-  return { id, url: `https://cdn.example.test/${id}.png`, name: 'A', width: 64, height: 64 };
-}
-
-/**
  * Writes one node in the wire layout (node map with a nested data map).
  * @param source - The source document.
  * @param id - Node id.
@@ -117,16 +107,12 @@ function putNode(
 
 /**
  * Builds `C0` of spec section 3 (plus `tb`, a text node without a body,
- * `lkf` with `locked: false` stored, and `img2` with focus crops in the old
- * plain-array form).
+ * and `lkf` with `locked: false` stored).
  * @param source - The source document.
  */
 function buildC0(source: Y.Doc): void {
   source.transact(() => {
-    const crops = new Y.Array<unknown>();
-    crops.push([focus('f1'), focus('f2')]);
-    putNode(source, 'img1', 'image', { name: 'A', content: URL_A, styleImages: ['u1', 'u2'], focusImages: crops, one: ['x'], k: 'old' });
-    putNode(source, 'img2', 'image', { content: URL_B, focusImages: [focus('f1'), focus('f2')] });
+    putNode(source, 'img1', 'image', { name: 'A', content: URL_A, styleImages: ['u1', 'u2'], one: ['x'], k: 'old' });
     putNode(source, 'txt1', 'text', { body: bodyFromText('hello') });
     putNode(source, 'tb', 'text', {});
     const replies = new Y.Array<Y.Map<unknown>>();
@@ -543,24 +529,6 @@ describe('section 3: remove and delete writes', () => {
     });
   });
 
-  describe('E-15', () => {
-    kindRows({
-      ...ROW,
-      id: 'E-15',
-      title: 'removeNodeFocusImage f1 from the Y.Array',
-      kind: 'delete',
-      run: () => removeNodeFocusImage(PID, SID, 'img1', 'f1'),
-      written: (result, doc) => {
-        expect(result).toBe(true);
-        expect((dataOf(doc, 'img1').get('focusImages') as Y.Array<{ id: string }>).toArray().map((f) => f.id)).toEqual(['f2']);
-      },
-      refused: (result, doc) => {
-        expect(result).toBe(false);
-        expect((dataOf(doc, 'img1').get('focusImages') as Y.Array<{ id: string }>).toArray().map((f) => f.id)).toEqual(['f1', 'f2']);
-      },
-    });
-  });
-
   describe('E-16', () => {
     const removes: ReadonlyArray<{ title: string; run: () => unknown; gone: (doc: Y.Doc) => boolean }> = [
       { title: 'removeNode img1', run: () => removeNode(PID, SID, 'img1'), gone: (d) => !d.getMap('nodesMap').has('img1') },
@@ -644,22 +612,6 @@ describe('section 3: remove and delete writes', () => {
       run: () => removeNodeSlotItem(PID, SID, 'img1', 'styleImages', 'u1'),
       written: (_result, doc) => expect(dataOf(doc, 'img1').get('styleImages')).toEqual(['u2']),
       refused: (_result, doc) => expect(dataOf(doc, 'img1').get('styleImages')).toEqual(['u1', 'u2']),
-    });
-  });
-
-  describe('E-20', () => {
-    kindRows({
-      ...ROW,
-      id: 'E-20',
-      title: 'removeNodeFocusImage on the old plain-array form',
-      kind: 'compound',
-      run: () => removeNodeFocusImage(PID, SID, 'img2', 'f1'),
-      written: (result) => expect(result).toBe(true),
-      refused: (_result, doc) => {
-        const crops = dataOf(doc, 'img2').get('focusImages');
-        expect(Array.isArray(crops)).toBe(true);
-        expect(crops).toEqual([focus('f1'), focus('f2')]);
-      },
     });
   });
 

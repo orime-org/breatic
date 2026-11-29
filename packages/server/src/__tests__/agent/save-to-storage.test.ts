@@ -3,30 +3,25 @@
 
 /**
  * The agent's save, as the server runs it (inner#1315): the gates the canvas
- * paste goes through, in its order, then the transfer in the request; every
- * refusal handed to the tool as the kind it tells the model about.
+ * paste goes through, in its order, then the link's pull; every refusal handed
+ * to the tool as the kind it tells the model about. How the pull is started
+ * and waited for on the process inbox is `save-to-storage-inbox.test.ts`'s.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { INGEST_NO_ANSWER } from "@breatic/shared";
 import type * as CoreModule from "@breatic/core";
 import type * as DomainModule from "@breatic/domain";
+import type { CompletionWaits } from "@breatic/domain";
 
 const checkRateLimit = vi.fn();
 const assertAccess = vi.fn();
 const assertStorageAllowance = vi.fn();
-const transferUserUrlToStorage = vi.fn();
+const startUserLinkFetch = vi.fn();
+const abortUserLinkFetch = vi.fn();
+const settleMeasuredUpload = vi.fn();
 const noteIngestSideEffects = vi.fn();
 const log = { warn: vi.fn(), error: vi.fn(), info: vi.fn() };
-
-class UserUrlTransferError extends Error {
-  constructor(
-    readonly reason: string,
-    readonly reported?: string,
-  ) {
-    super(reason);
-  }
-}
 
 vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<typeof CoreModule>()),
@@ -36,7 +31,8 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 }));
 vi.mock("@breatic/domain", async (importOriginal) => ({
   ...(await importOriginal<typeof DomainModule>()),
-  backendUploadService: { transferUserUrlToStorage, UserUrlTransferError },
+  backendUploadService: { startUserLinkFetch, abortUserLinkFetch },
+  settleMeasuredUpload,
 }));
 vi.mock("@server/config/rate-limits.js", () => ({ getRateLimit: () => ({ max: 30, windowSeconds: 60 }) }));
 vi.mock("@server/modules/project/project.service.js", () => ({ assertAccess }));
@@ -48,12 +44,14 @@ const { SaveRefused } = await import("@breatic/domain");
 const { saveToStorageFor } = await import("@server/agent/save-to-storage.js");
 
 const LINK = "https://imgs.example/cat.jpg";
+const KEY = "url/2026-10-08/k.jpg";
 const STORED = {
-  storageKey: "url/2026-10-08/k.jpg",
+  status: "registered",
   assetId: "a1",
   fileUrl: "https://resource.example/url/k.jpg",
   kind: "image",
   coverUrl: null,
+  ownRow: true,
   width: 500,
   height: 375,
   durationSeconds: null,
@@ -61,15 +59,58 @@ const STORED = {
   sizeBytes: 400,
 };
 
+/** What the next wait on the inbox answers: the pull's message, or a stop. */
+let nextMessage: (waiter: unknown) => Promise<unknown>;
+
+/**
+ * The pull's message, as the ingest Worker writes it.
+ * @param waiter - Who it is for.
+ * @param status - How the pull ended.
+ * @param reason - Why, when it did not land.
+ * @returns The message.
+ */
+function fetched(waiter: unknown, status: "done" | "refused" | "failed", reason?: string): Record<string, unknown> {
+  return {
+    kind: "fetch_finished",
+    waiter,
+    objectId: KEY,
+    source: "ft_0123456789abcdef0123456789abcdef01234567",
+    status,
+    ...(status === "done"
+      ? { report: { storageKey: KEY, sha256: "a".repeat(64), sizeBytes: 400, contentType: "image/jpeg" } }
+      : { reason }),
+  };
+}
+
+/** The process inbox, whose waits answer with `nextMessage`. */
+const waits: CompletionWaits = {
+  register: (key) => {
+    const waiter = { inbox: "0198f0c2-1a2b-4c3d-8e4f-5a6b7c8d9e0f", key };
+    return { waiter, next: async () => nextMessage(waiter), close: () => undefined };
+  },
+};
+
+/**
+ * Have the pull's message say it did not land.
+ * @param reason - Why.
+ */
+function pullFails(reason: string): void {
+  nextMessage = async (waiter) => fetched(waiter, "failed", reason);
+  settleMeasuredUpload.mockResolvedValue({ outcome: { status: "voided" }, refused: { reason } });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   checkRateLimit.mockResolvedValue({ allowed: true });
   assertAccess.mockResolvedValue(undefined);
   assertStorageAllowance.mockResolvedValue(undefined);
-  transferUserUrlToStorage.mockResolvedValue(STORED);
+  startUserLinkFetch.mockResolvedValue({ storageKey: KEY, deadlineAt: Date.now() + 7_200_000 });
+  abortUserLinkFetch.mockResolvedValue(undefined);
+  settleMeasuredUpload.mockResolvedValue({ outcome: STORED });
+  nextMessage = async (waiter) => fetched(waiter, "done");
 });
 
-const save = saveToStorageFor({ projectId: "p1", userId: "u1" });
+const save = saveToStorageFor({ projectId: "p1", userId: "u1", waits });
 
 /**
  * The refusal a save ended with.
@@ -94,10 +135,10 @@ describe("saveToStorageFor", () => {
     expect(checkRateLimit).toHaveBeenCalledWith(expect.anything(), [{ key: "ingest-url:u1", max: 30, windowSeconds: 60 }]);
     expect(assertAccess).toHaveBeenCalledWith("p1", "u1", "editor");
     expect(assertStorageAllowance).toHaveBeenCalledWith("p1", "upload");
-    expect(transferUserUrlToStorage).toHaveBeenCalledWith(LINK, { projectId: "p1", actingUserId: "u1" }, stop.signal);
-    expect(noteIngestSideEffects).toHaveBeenCalledWith(STORED.storageKey, STORED);
+    expect(startUserLinkFetch).toHaveBeenCalledWith(LINK, { projectId: "p1", actingUserId: "u1" }, expect.anything());
+    expect(noteIngestSideEffects).toHaveBeenCalledWith(KEY, STORED);
     expect(saved).toEqual({ url: STORED.fileUrl, mimeType: "image/jpeg", width: 500, height: 375 });
-    const order = [checkRateLimit, assertAccess, assertStorageAllowance, transferUserUrlToStorage].map(
+    const order = [checkRateLimit, assertAccess, assertStorageAllowance, startUserLinkFetch].map(
       (fn) => fn.mock.invocationCallOrder[0] ?? 0,
     );
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -119,7 +160,7 @@ describe("saveToStorageFor", () => {
     expect(err).toBeInstanceOf(SaveRefused);
     expect((err as InstanceType<typeof SaveRefused>).kind).toBe("rate_limited");
     expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({ action: "ingest-url", key: "u1" }), "rate_limit_hit");
-    expect(transferUserUrlToStorage).not.toHaveBeenCalled();
+    expect(startUserLinkFetch).not.toHaveBeenCalled();
   });
 
   it.each([403, 404])("refuses a user with no edit access (%s)", async (status) => {
@@ -136,11 +177,11 @@ describe("saveToStorageFor", () => {
     const err = await refusalOf(save(LINK));
 
     expect((err as InstanceType<typeof SaveRefused>).kind).toBe("storage_full");
-    expect(transferUserUrlToStorage).not.toHaveBeenCalled();
+    expect(startUserLinkFetch).not.toHaveBeenCalled();
   });
 
   it("refuses a link that did not land, at warn for the user's own link", async () => {
-    transferUserUrlToStorage.mockRejectedValue(new UserUrlTransferError("source_unreachable"));
+    pullFails("source_unreachable");
 
     const err = await refusalOf(save(LINK));
 
@@ -151,37 +192,28 @@ describe("saveToStorageFor", () => {
 
   // No answer from the Worker is the Worker or the line to it going away (inner#1367).
   it("lets no answer from the Worker through as a failure on our side", async () => {
-    const failure = new UserUrlTransferError(INGEST_NO_ANSWER);
-    transferUserUrlToStorage.mockRejectedValue(failure);
+    pullFails(INGEST_NO_ANSWER);
 
     const err = await refusalOf(save(LINK));
 
-    expect(err).toBe(failure);
+    expect(err).not.toBeInstanceOf(SaveRefused);
+    expect(err).toBeInstanceOf(Error);
     expect(log.error).toHaveBeenCalledWith(expect.objectContaining({ reason: INGEST_NO_ANSWER }), "agent_save_failed");
   });
 
   it("logs a failure on our side as an error and lets it through, never as a refusal of the link", async () => {
-    const failure = new UserUrlTransferError("store_failed");
-    transferUserUrlToStorage.mockRejectedValue(failure);
+    pullFails("store_failed");
 
     const err = await refusalOf(save(LINK));
 
-    expect(err).toBe(failure);
+    expect(err).not.toBeInstanceOf(SaveRefused);
     expect(log.error).toHaveBeenCalledWith(expect.objectContaining({ reason: "store_failed" }), "agent_save_failed");
     expect(log.warn).not.toHaveBeenCalled();
   });
 
-  it("logs the type the Worker reported with a failure over it", async () => {
-    transferUserUrlToStorage.mockRejectedValue(new UserUrlTransferError("type_not_reported", "text/html"));
-
-    await refusalOf(save(LINK));
-
-    expect(log.error).toHaveBeenCalledWith(expect.objectContaining({ reason: "type_not_reported", reported: "text/html" }), "agent_save_failed");
-  });
-
-  it("logs anything else as an error and rethrows it", async () => {
+  it("logs a pull that could not be started as an error and rethrows it", async () => {
     const boom = new Error("db down");
-    transferUserUrlToStorage.mockRejectedValue(boom);
+    startUserLinkFetch.mockRejectedValue(boom);
 
     const err = await refusalOf(save(LINK));
 
@@ -189,11 +221,39 @@ describe("saveToStorageFor", () => {
     expect(log.error).toHaveBeenCalledWith(expect.objectContaining({ err: boom }), "agent_save_failed");
   });
 
+  it("rethrows a pull start the turn already stopped without logging it as a failure", async () => {
+    const stop = new AbortController();
+    const aborted = new DOMException("aborted", "AbortError");
+    startUserLinkFetch.mockImplementation(async () => {
+      stop.abort(aborted);
+      throw aborted;
+    });
+
+    const err = await refusalOf(save(LINK, stop.signal));
+
+    expect(err).toBe(aborted);
+    expect(log.error).not.toHaveBeenCalled();
+  });
+
+  it("logs the type the Worker reported when it refused the link's type", async () => {
+    settleMeasuredUpload.mockResolvedValue({
+      outcome: { status: "voided" },
+      refused: { reason: "unsupported_type", contentType: "video/mp4" },
+    });
+
+    await refusalOf(save(LINK));
+
+    const logged = [...log.warn.mock.calls, ...log.error.mock.calls].find(([, msg]) => msg === "agent_save_failed");
+    expect(logged?.[0]).toMatchObject({ reason: "unsupported_type", reported: "video/mp4" });
+  });
+
   it("rethrows a stop without logging it as a failure", async () => {
     const stop = new AbortController();
-    stop.abort();
     const aborted = new DOMException("aborted", "AbortError");
-    transferUserUrlToStorage.mockRejectedValue(aborted);
+    nextMessage = async () => {
+      stop.abort(aborted);
+      throw aborted;
+    };
 
     const err = await refusalOf(save(LINK, stop.signal));
 

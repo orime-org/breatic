@@ -3,14 +3,9 @@
 
 import { z } from "zod";
 
-import { MAX_FOCUS_NAME } from "@shared/canvas/focus-images.js";
-
 /** The panel tools: each has a collaborative `miniToolDraft:<id>` field (frames-split §5.5 plan shape row). */
 export const VIDEO_TOOL_IDS = ["video.extract-frames", "video.split"] as const;
 export type VideoToolId = typeof VIDEO_TOOL_IDS[number];
-/** Every tool a planned request may name: the panel tools and the video focus crop, which has no draft field. */
-export const PLANNED_VIDEO_TOOL_IDS = [...VIDEO_TOOL_IDS, "video.focus-crop"] as const;
-export type PlannedVideoToolId = typeof PLANNED_VIDEO_TOOL_IDS[number];
 
 const mediaInfoShape = {
   width: z.number().int().positive(),
@@ -41,10 +36,6 @@ export const miniToolPresentationRefSchema = z.strictObject({ source: toolInputR
 export type MiniToolPresentationRef = z.infer<typeof miniToolPresentationRefSchema>;
 
 const gridFrame = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
-/** A video focus crop's rectangle in P.display pixels (frames-split §5.5 admission row). */
-export const focusCropRectSchema = z.strictObject({
-  x: z.number().int().nonnegative(), y: z.number().int().nonnegative(), width: z.number().int().positive(), height: z.number().int().positive(),
-});
 
 const commonDraftShape = {
   version: z.literal(1),
@@ -73,17 +64,6 @@ const draftSchemas = {
     params: z.strictObject({ cuts: z.array(gridFrame), sensitivity: z.number().optional() }),
   }),
 } satisfies Record<VideoToolId, z.ZodType>;
-
-/**
- * The video focus crop's request draft (frames-split §5.5 admission row): the boxed video node as `source`, no inputs, the grid
- * frame, the crop in P.display and the source node's name cut to `MAX_FOCUS_NAME`. It is never stored on a node.
- */
-export const videoFocusCropDraftSchema = z.strictObject({
-  ...commonDraftShape,
-  inputs: z.array(videoToolInputSchema).max(0),
-  params: z.strictObject({ frameIndex: gridFrame, crop: focusCropRectSchema, sourceName: z.string().max(MAX_FOCUS_NAME) }),
-});
-export type VideoFocusCropDraft = z.infer<typeof videoFocusCropDraftSchema>;
 
 export type VideoToolDraftById = { [K in VideoToolId]: z.infer<typeof draftSchemas[K]> };
 const typedDraftSchemas: { [K in VideoToolId]: z.ZodType<VideoToolDraftById[K]> } = draftSchemas;

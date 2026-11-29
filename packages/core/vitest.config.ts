@@ -21,17 +21,14 @@ export default defineConfig({
     // measurements in packages/web/vitest.config.mts, where the effect was
     // largest.
     pool: "forks",
-    poolOptions: {
-      forks: {
-        singleFork: true,
-      },
-    },
+    maxWorkers: 1,
+    isolate: false,
     testTimeout: 120_000,
     // core no longer reads process.env itself; this setup file
     // stands in for the application entry, loading .env (best-effort)
     // and running initCore(process.env) before any test imports
     // library code that reads env.* through the runtime Proxy.
-    setupFiles: ["./vitest.setup.ts"],
+    setupFiles: ["../../scripts/vitest-file-isolation.mjs", "./vitest.setup.ts"],
   },
   resolve: {
     alias: {

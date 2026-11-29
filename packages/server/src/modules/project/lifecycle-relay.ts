@@ -29,7 +29,7 @@ import {
   type RelayLoop,
   type RelayLoopEvent,
 } from "@breatic/core";
-import { forwardNextUnsent } from "@server/modules/project/lifecycle-outbox.repo.js";
+import { lifecycleOutboxRepo } from "@breatic/domain";
 
 /** How often the relay scans the outbox for unsent rows. */
 const POLL_INTERVAL_MS = 1000;
@@ -63,7 +63,7 @@ export function startLifecycleRelay(): LifecycleRelay {
   const redis = getStreamRedis();
   return startRelayLoop({
     forwardNext: () =>
-      forwardNextUnsent((event) =>
+      lifecycleOutboxRepo.forwardNextUnsent((event) =>
         publishToStream(redis, lifecycleStreamKey(), event as unknown as Record<string, unknown>).then(() => undefined),
       ),
     intervalMs: POLL_INTERVAL_MS,

@@ -1,6 +1,6 @@
 # ── Canvas reference pool ──────────────────────────────
 # canvas_reference_pool_cap: max entries in ONE node's reference pool —
-#   incoming reference edges + focus crops combined (#1782). A UI sanity
+#   incoming reference edges (#1782). A UI sanity
 #   cap enforced by the frontend at add time (the pool lives in Yjs; the
 #   server never gates collaborative writes). Distinct from the per-model
 #   `images.max_items` payload cap enforced at execute time (#1735).

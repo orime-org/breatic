@@ -31,7 +31,7 @@ function afterRecorded(
   return miniToolSettlementSchema.parse({
     ...previous, version: previous.version + 1, state: waiting ? "waiting" : "idle",
     pendingConsumptionKeys, nextAttemptAt: waiting ? databaseNow : null,
-    leaseToken: null, leaseUntil: null, lastError: null,
+    leaseToken: null, leaseUntil: null, lastError: null, wakeRequested: false,
   });
 }
 

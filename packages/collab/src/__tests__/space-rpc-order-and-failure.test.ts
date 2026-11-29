@@ -36,7 +36,7 @@
  * read-only enforcement) are §10.2 / §10.4 and live elsewhere.
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import * as Y from "yjs";
 import type { Hocuspocus } from "@hocuspocus/server";
 
@@ -185,8 +185,8 @@ const DELETED_ROW = {
 const metaBroadcastMock = vi.fn();
 
 let metaDoc: Y.Doc;
-let disconnectMock: ReturnType<typeof vi.fn>;
-let broadcastStatelessMock: ReturnType<typeof vi.fn>;
+let disconnectMock: Mock;
+let broadcastStatelessMock: Mock;
 
 /**
  * How many times `transact` ran in the current test, across every direct

@@ -4,6 +4,7 @@
 import { logger, type getStreamRedis } from "@breatic/core";
 import { miniToolAnalysisService, settleTaskForNode } from "@breatic/domain";
 import { canvasSpaceDocName } from "@breatic/shared";
+import { queueMiniToolSettlement } from "@worker/handlers/mini-tool/settlement-worker.js";
 
 /**
  * Commit the observed analysis outcome and publish its original host's task counts.
@@ -21,6 +22,7 @@ export async function finishMiniToolAnalysisAndNotify(
   let ctx: Record<string, unknown> = { taskId, phase: "commit" };
   try {
     const finished = await miniToolAnalysisService.finishMiniToolAnalysis(taskId, completion);
+    await queueMiniToolSettlement(taskId);
     const { record, context } = finished;
     ctx = { ...context, phase: "notify" };
     const error = record.error;

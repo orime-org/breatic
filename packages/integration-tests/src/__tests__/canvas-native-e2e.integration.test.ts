@@ -10,7 +10,12 @@
  *   - Real @breatic/core modules: taskService, DB schema
  *   - Real @breatic/collab: startTaskListener (consumer group, document lease)
  *   - In-process Hocuspocus: DirectConnection for Yjs doc pre-population + assertion
- *   - Mocked provider boundary: runContainerJob (synthetic), reached through the registry's container tool
+ *   - Mocked provider boundary: runContainerJob (synthetic), reached through the registry's container tool,
+ *     answering with outputs registered in the ledger the way a real container's are
+ *   - Mocked model-run boundary: runModelTask answers a vendor's output link; storing it is the worker's own
+ *     output storage (inner#2072 design 4.7), driven for real against an ingest Worker double answered over `fetch`
+ *     (Test 5): the ft_ create is checked against its ticket, and the instance's message is routed by the real
+ *     pull-loop router
  *   - Mocked media-reading boundary: understandMediaAt supplies model text and reported cost
  *
  * What this catches that unit tests can't:
@@ -31,7 +36,6 @@ import {
   expect,
   beforeAll,
   afterAll,
-  afterEach,
   vi,
   inject,
 } from "vitest";
@@ -65,11 +69,13 @@ vi.mock("ai", () => ({
 //
 // Strategy:
 //   1. The job names a container tool, so runMiniTool reaches runContainerJob
-//   2. Mock runContainerJob → return values from a per-test controller object
-//   3. Mock getStorageAdapter + backendUploadService → no-op URL passthrough
-//   4. Everything else (DB, Redis, BullMQ) is real
+//   2. Mock runContainerJob → return values from a per-test controller object;
+//      its outputs are registered media, as a real container's are once its
+//      ingest report is filed (`registeredOutput` below)
+//   3. A model run (inner#2072 design 4.7) calls no vendor: runModelTask answers the
+//      link `modelCtrl.url`, which the worker's output storage stores
+//   4. Everything else (DB, Redis, BullMQ, the ledger) is real
 //
-// This intercepts at the highest-level boundary: the provider call in runMiniTool.
 // runTask, taskService, publishNodeEvent, and the Collab consumer all run for real.
 
 // Controller mutated per test to drive success / failure / multi-output scenarios
@@ -78,8 +84,7 @@ const providerCtrl = {
     | "success"
     | "failure"
     | "multi"
-    | "fail-once"
-    | "buffer",
+    | "fail-once",
   outputs: [{ url: "https://oss/result.png", cover_url: "https://oss/thumb.png" }],
   error: new Error("Synthetic provider error"),
   // fail-once mode: first invocation throws (retryable), later ones succeed.
@@ -113,14 +118,6 @@ async function syntheticRun(): Promise<Record<string, unknown>> {
       providerCtrl.calls += 1;
       if (providerCtrl.calls === 1) throw providerCtrl.error;
     }
-    if (providerCtrl.mode === "buffer") {
-      // Raw bytes with no output URL, as a run that answered bytes hands them on (`produced` in dispatch.ts):
-      // persistOutputs stores them through Case 1.
-      return {
-        outputs: [{ extra: { buffer: Buffer.from("synthetic-audio-bytes"), contentType: "audio/mp3" } }],
-        cost: 0,
-      };
-    }
     return {
       outputs: providerCtrl.outputs.map((o) => ({
         url: o.url,
@@ -131,26 +128,15 @@ async function syntheticRun(): Promise<Record<string, unknown>> {
   }
 }
 
-// Controllable storage stub (asset-layer hardening).
-//   failDownload → the re-host throws (hole #4: a persist failure must
-//     propagate so Stage 2 markFailed + NO charge; before the fix Case 2
-//     swallowed it and billed).
-//   contentKey → forces the sha256 so two DIFFERENT provider URLs can
-//     share a content hash (hole #1: dedup-hit node-URL reconciliation).
-// Default: sha256 derived from the URL, so distinct outputs get distinct
-// hashes and multi-output fan-out never falsely dedups/collapses.
-const storageCtrl: { failDownload: boolean; contentKey: string | null } = {
-  failDownload: false,
-  contentKey: null,
-};
+// The vendor's answer to a model run: one output link, nothing billed.
+const modelCtrl = { url: "https://vendor.example/result.png" };
+vi.mock("@worker/handlers/model-task.js", () => ({
+  runModelTask: async () => ({ outputs: [{ kind: "url", url: modelCtrl.url }], costs: [], servedBy: "fal", passedOverCosts: [] }),
+  abandonedCosts: async () => [],
+}));
 
-// Storage: passthrough — URLs look like permanent storage already.
-// Keys are UNIQUE per mint (like the real `storageKey`) and the stub keeps a
-// key→url map so `publicUrl(key)` answers with the object actually stored under
-// that key. That makes the canonical-pin reconcile (§0 rule 2 / §4.4) observable
-// end-to-end: on a dedup hit the registry returns the WINNER's key, so
-// publicUrl resolves to the FIRST generation's object — the second upload's own
-// key is an orphan and must never reach the node.
+// Storage: the stub keeps a key→url map so `publicUrl(key)` answers with the
+// object actually stored under that key.
 const keyToUrl = new Map<string, string>();
 let keySeq = 0;
 
@@ -178,62 +164,11 @@ vi.mock("@breatic/core", async (importOriginal) => {
   };
 });
 
-// The backend's own trip to R2 (#181, lanes ② and ③). In production the bytes
-// reach the ingest Worker, which reports them to our server, and that report is
-// what registers the asset -- so the double registers, which is what keeps the
-// dedup reconcile below observable end to end. Only this one export is
-// replaced; everything else this suite reaches through `@breatic/domain` (the
-// task service, the node-task settle) stays real.
+// Only the media-reading boundary is replaced; everything else this suite
+// reaches through `@breatic/domain` (the task service, the ledger, the
+// node-task settle) stays real.
 vi.mock("@breatic/domain", async (importOriginal) => {
   const orig = await importOriginal<typeof domain>();
-  const { createHash } = await import("node:crypto");
-
-  /**
-   * File one stored object the way the report handler would.
-   * @param hashInput - What the edge would have hashed.
-   * @param url - Where the object is readable.
-   * @param sizeBytes - What it weighs.
-   * @param ctx - What the grant said this upload is.
-   * @returns The registered row, as the Worker hands it back.
-   */
-  const fileIt = async (
-    hashInput: string,
-    url: string,
-    sizeBytes: number,
-    ctx: Parameters<typeof orig.backendUploadService.uploadBytesToStorage>[1],
-  ): Promise<{
-    assetId: string;
-    fileUrl: string;
-    kind: string;
-    coverUrl: string | null;
-  }> => {
-    const key = `test/key-${++keySeq}.png`;
-    keyToUrl.set(key, url);
-    const { asset } = await orig.assetService.register({
-      ownerStudioId: await orig.assetService.resolveOwnerStudioId(ctx.projectId),
-      actingUserId: ctx.actingUserId,
-      contentHash: createHash("sha256").update(hashInput).digest("hex"),
-      storageKey: key,
-      fileUrl: url,
-      sizeBytes,
-      mimeType: ctx.contentType,
-      kind: orig.assetService.detectAssetKind(ctx.contentType),
-      source: ctx.assetSource,
-      ...(ctx.generationTaskId !== undefined && {
-        generationTaskId: ctx.generationTaskId,
-      }),
-    });
-    return {
-      // Nothing here cuts a frame: the media container does, and these tests
-      // reach no Worker. An output's own cover_url is what they assert on.
-      coverUrl: null,
-      assetId: asset.id,
-      // The winner's object on a dedup hit, which is a different key from the
-      // one this upload just wrote.
-      fileUrl: keyToUrl.get(asset.storageKey) ?? `https://oss/${asset.storageKey}`,
-      kind: asset.kind,
-    };
-  };
 
   return {
     ...orig,
@@ -249,37 +184,6 @@ vi.mock("@breatic/domain", async (importOriginal) => {
         kind,
         kinds: [kind],
       };
-    },
-    backendUploadService: {
-      // A Blob, the way the real one takes it: what a caller hands over may be
-      // backed by a file rather than resident bytes.
-      uploadBytesToStorage: async (
-        bytes: Blob,
-        ctx: Parameters<typeof orig.backendUploadService.uploadBytesToStorage>[1],
-      ) => {
-        const key = `test/key-${++keySeq}.png`;
-        const resident = Buffer.from(await bytes.arrayBuffer());
-        return fileIt(
-          storageCtrl.contentKey ?? resident.toString("base64"),
-          `https://oss/uploaded/${key}`,
-          resident.length,
-          ctx,
-        );
-      },
-      transferUrlToStorage: async (
-        sourceUrl: string,
-        ctx: Parameters<typeof orig.backendUploadService.transferUrlToStorage>[1],
-      ) => {
-        if (storageCtrl.failDownload) {
-          throw new Error("Synthetic transfer failure (test): the Worker could not store the source");
-        }
-        return fileIt(
-          storageCtrl.contentKey ?? sourceUrl,
-          sourceUrl,
-          Math.max(1, sourceUrl.length),
-          ctx,
-        );
-      },
     },
   };
 });
@@ -301,7 +205,8 @@ import { assetService, creditLotService, taskService } from "@breatic/domain";
 import { startTaskListener } from "@collab/services/task-listener.js";
 import type { GroupConsumer } from "@collab/services/stream-group-consumer.js";
 import { holdRowedRun, openGenerationTasks, startRowedRun } from "@server/modules/task/generation-task.js";
-import { canvasSpaceDocName } from "@breatic/shared";
+import { canvasSpaceDocName, verifyUploadTicket, workflowInstanceId } from "@breatic/shared";
+import { routeCompletion } from "@worker/completions/route-completion.js";
 import { bodyToPlainText } from "@breatic/shared/canvas/text-body";
 import { eq } from "drizzle-orm";
 import crypto from "node:crypto";
@@ -341,6 +246,45 @@ const FIXTURE_STUDIO_ID = "00000000-0000-0000-0000-000000000003";
 // to `project-{pid}/canvas-{spaceId}`. Spaces have no PG table, so
 // this is just a stable UUID we reuse across tasks in the test.
 const FIXTURE_SPACE_ID = "00000000-0000-0000-0000-000000000004";
+
+/**
+ * A container output as it reaches the worker: a video already stored and
+ * registered in the fixture studio, with the frame its media container cut
+ * registered as its cover. The ledger, not the run, owns both.
+ * @param name - What tells this output apart; its keys and hashes come from it.
+ * @returns Its url and its cover's url, as a container run answers them.
+ */
+async function registeredOutput(name: string): Promise<{ url: string; cover_url: string }> {
+  const core = await vi.importActual<typeof coreModule>("@breatic/core");
+  const adapter = await core.getStorageAdapter();
+  const hash = (input: string): string => crypto.createHash("sha256").update(input).digest("hex");
+  const coverKey = `${name}_cover.png`;
+  const { asset: cover } = await assetService.register({
+    ownerStudioId: FIXTURE_STUDIO_ID,
+    actingUserId: FIXTURE_USER_ID,
+    contentHash: hash(`${name}-cover`),
+    storageKey: coverKey,
+    fileUrl: adapter.publicUrl(coverKey),
+    sizeBytes: 100,
+    mimeType: "image/png",
+    kind: "image",
+    source: "cover",
+  });
+  const key = `${name}.mp4`;
+  const { asset } = await assetService.register({
+    ownerStudioId: FIXTURE_STUDIO_ID,
+    actingUserId: FIXTURE_USER_ID,
+    contentHash: hash(name),
+    storageKey: key,
+    fileUrl: adapter.publicUrl(key),
+    sizeBytes: 12345,
+    mimeType: "video/mp4",
+    kind: "video",
+    source: "ai",
+    coverAssetId: cover.id,
+  });
+  return { url: asset.fileUrl, cover_url: cover.fileUrl };
+}
 // ── Polling helpers ──────────────────────────────────────────────────────────
 
 /**
@@ -600,6 +544,13 @@ beforeAll(async () => {
   // 4. Start Collab task-listener on the dev task-events stream
   //    (`taskEventsStreamKey()`, `${ENV}:stream:task-events`, ENV="dev").
   coordination = createRedisClient(inject("REDIS_COLLAB_URL"), { name: "itest-e2e-coord" });
+  // Every file in this package shares one Redis. The listener's group starts
+  // at the head of the stream, so events an earlier file appended for Spaces
+  // no document here hands over (Timeline executions) would hold its slots
+  // while this file's events wait; start from an empty stream instead.
+  const streamClient = createRedisClient(REDIS_STREAM_URL, { name: "itest-e2e-stream-reset" });
+  await streamClient.del(taskEventsStreamKey());
+  await streamClient.quit();
   taskConsumer = startTaskListener({
     hocuspocus,
     streamUrl: REDIS_STREAM_URL,
@@ -688,10 +639,8 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
     const docName = canvasSpaceDocName(FIXTURE_PROJECT_ID, FIXTURE_SPACE_ID);
 
     providerCtrl.mode = "success";
-    providerCtrl.outputs = [{
-      url: "https://oss/result-t1.png",
-      cover_url: "https://oss/thumb-t1.png",
-    }];
+    const output = await registeredOutput("result-t1");
+    providerCtrl.outputs = [output];
 
     await seedNode(hocuspocus, docName, nodeId, {
       name: "Success Node",
@@ -761,8 +710,8 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
       expired: 0,
     });
     // Content fields
-    expect(data!["content"]).toBe("https://oss/result-t1.png");
-    expect(data!["coverUrl"]).toBe("https://oss/thumb-t1.png");
+    expect(data!["content"]).toBe(output.url);
+    expect(data!["coverUrl"]).toBe(output.cover_url);
     // Completing is billing: the row is marked billed in the same step that
     // marks it completed (inner#977 removed the write that sat just before it).
     expect((await taskService.getByIdInternal(taskId))?.billedAt).not.toBeNull();
@@ -959,10 +908,8 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
     providerCtrl.mode = "fail-once";
     providerCtrl.calls = 0;
     providerCtrl.error = new Error("Synthetic transient provider error (attempt 1)");
-    providerCtrl.outputs = [{
-      url: "https://oss/result-t2b-retry.png",
-      cover_url: "https://oss/thumb-t2b.png",
-    }];
+    const output = await registeredOutput("result-t2b-retry");
+    providerCtrl.outputs = [output];
 
     await seedNode(hocuspocus, docName, nodeId, {
       name: "Retry Node",
@@ -1011,7 +958,7 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
         return (
           data != null &&
           settled(data) &&
-          data["content"] === "https://oss/result-t2b-retry.png"
+          data["content"] === output.url
         );
       },
       30_000,
@@ -1019,7 +966,7 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
     );
 
     const data = await readNodeData(hocuspocus, docName, nodeId);
-    expect(data!["content"]).toBe("https://oss/result-t2b-retry.png");
+    expect(data!["content"]).toBe(output.url);
     // One row, settled once: the non-terminal attempt must not have settled
     // anything, or the retry would have had nothing left to land on.
     expect(data!["taskCounts"]).toEqual({
@@ -1045,9 +992,9 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
 
     providerCtrl.mode = "multi";
     providerCtrl.outputs = [
-      { url: "https://oss/fanout-1.png", cover_url: "https://oss/fanout-thumb-1.png" },
-      { url: "https://oss/fanout-2.png", cover_url: "https://oss/fanout-thumb-2.png" },
-      { url: "https://oss/fanout-3.png", cover_url: "https://oss/fanout-thumb-3.png" },
+      await registeredOutput("fanout-1"),
+      await registeredOutput("fanout-2"),
+      await registeredOutput("fanout-3"),
     ];
 
     // Seed all 3 nodes
@@ -1126,10 +1073,6 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
   });
 
   // ── Asset-layer hardening (adversarial holes #4 / #1 / #2) ──────────────
-  afterEach(() => {
-    storageCtrl.failDownload = false;
-    storageCtrl.contentKey = null;
-  });
 
   /**
    * Drive one successful-provider generation end to end: seed the node,
@@ -1191,8 +1134,9 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
   it("Test 4 (asset #4): a primary-output re-host failure fails the task and does NOT bill", async () => {
     const nodeId = crypto.randomUUID();
     const docName = canvasSpaceDocName(FIXTURE_PROJECT_ID, FIXTURE_SPACE_ID);
+    // A run's outputs are stored and registered before they reach the worker;
+    // one at an address that is not ours cannot be filed, so it fails the task.
     const tempUrl = "https://cdn.tmp/expiring-t4.png";
-    storageCtrl.failDownload = true; // the re-host to permanent storage throws
 
     const taskId = await runGeneration({ nodeId, url: tempUrl });
 
@@ -1228,142 +1172,212 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
     expect(data["content"]).not.toBe(tempUrl);
   });
 
-  it("Test 5 (asset #1): a within-studio dedup hit collapses to one registry row AND reconciles the node to that row's canonical (§0 rule 2)", async () => {
+  /**
+   * Run one image generation whose vendor answers `url`; the worker stores the
+   * output and registers it (inner#2072 design 4.7).
+   * @param nodeId - Target canvas node id.
+   * @param url - The vendor's output link.
+   * @returns The task's id.
+   */
+  async function runModelGeneration(nodeId: string, url: string): Promise<string> {
     const docName = canvasSpaceDocName(FIXTURE_PROJECT_ID, FIXTURE_SPACE_ID);
-    // Force both generations to hash to the same content (a genuine dedup).
-    storageCtrl.contentKey = "asset-1-dedup-content";
-    const nodeA = crypto.randomUUID();
-    const nodeB = crypto.randomUUID();
-
-    const urlA = "https://oss/dedup-first-t5.png";
-    const taskA = await runGeneration({ nodeId: nodeA, url: urlA });
-    await waitForCondition(
-      async () => (await taskService.getByIdInternal(taskA))?.status === "completed",
-      30_000,
-      `task ${taskA} (first dedup gen) completed`,
-    );
-    const first = await waitForNodeData(
-      hocuspocus,
-      docName,
-      nodeA,
-      settled,
-      10_000,
-      "first dedup node idle",
-    );
-    expect(first["content"]).toBe(urlA);
-
-    // Second gen: same content hash, DIFFERENT provider URL → the registry
-    // dedups to the FIRST row (usage counted once) and the second upload's own
-    // key becomes an orphan with no live row. The node must therefore be
-    // RECONCILED to the winning row's canonical (§0 rule 2 / §4.4) — pinning
-    // its own key would 404 once the offline GC (§7) reclaims it. (This used to
-    // assert the opposite, justified by "reconciling leaks cross-project
-    // identifiers"; that rationale died with the tenant-neutral key, which
-    // carries no user/project id, and dedup is within a single studio anyway.)
-    const urlB = "https://oss/dedup-second-t5.png";
-    const taskB = await runGeneration({ nodeId: nodeB, url: urlB });
-    await waitForCondition(
-      async () => (await taskService.getByIdInternal(taskB))?.status === "completed",
-      30_000,
-      `task ${taskB} (second dedup gen) completed`,
-    );
-    await waitForCondition(
-      async () => {
-        const d = await readNodeData(hocuspocus, docName, nodeB);
-        return d != null && settled(d) && typeof d["content"] === "string";
-      },
-      5_000,
-      "second dedup node idle with content",
-    );
-
-    const second = await readNodeData(hocuspocus, docName, nodeB);
-    // RECONCILED to the surviving row's object — NOT its own orphaned upload.
-    expect(second!["content"]).toBe(urlA);
-    expect(second!["content"]).not.toBe(urlB);
-    // Registry collapsed to exactly one row for the shared content hash.
-    const rows = await db
-      .select()
-      .from(schema.studioAssets)
-      .where(eq(schema.studioAssets.studioId, FIXTURE_STUDIO_ID));
-    expect(rows.filter((r) => r.fileUrl === urlA).length).toBe(1);
-    expect(rows.some((r) => r.fileUrl === urlB)).toBe(false);
-  });
-
-  it("Test 7 (asset #A HIGH): a sync-transport buffer output is NOT re-hosted by Case 2 (no fall-through / no fail on a Case-2 blip)", async () => {
-    const docName = canvasSpaceDocName(FIXTURE_PROJECT_ID, FIXTURE_SPACE_ID);
-    const nodeId = crypto.randomUUID();
-
-    // Provider returns raw bytes (audio/tts) → Case 1 uploads them to
-    // permanent storage. storageCtrl.failDownload makes any Case-2 re-host
-    // throw. Pre-fix, Case 1's own (non-/uploads/) URL fell through into
-    // Case 2 → the failing re-download marked the task failed. With the fix
-    // Case 2 is skipped (storedFromBuffer), so the task COMPLETES.
-    storageCtrl.failDownload = true;
-    providerCtrl.mode = "buffer";
-
-    await seedNode(hocuspocus, docName, nodeId, {
-      name: "Buffer Node",
-      attachments: [],
-    });
+    await seedNode(hocuspocus, docName, nodeId, { name: "Gen Node", attachments: [] });
     const [taskRow] = await db
       .insert(schema.tasks)
       .values({
         userId: FIXTURE_USER_ID,
         projectId: FIXTURE_PROJECT_ID,
         spaceId: FIXTURE_SPACE_ID,
-        taskType: "audio",
+        taskType: "image",
         mode: "append",
-        source: "mini_tool",
-        params: {},
+        model: "nano-banana-2",
+        params: { prompt: "a cat" },
       })
       .returning();
     const taskId = taskRow!.id;
-    await openTaskRows(taskId, [nodeId], FIXTURE_USER_ID);
+    await openGenerationTasks({
+      projectId: FIXTURE_PROJECT_ID,
+      spaceId: FIXTURE_SPACE_ID,
+      nodeIds: [nodeId],
+      startedByUserId: FIXTURE_USER_ID,
+      taskId,
+      action: "generate",
+      label: "nano-banana-2",
+    });
+    modelCtrl.url = url;
     await tasksQueue.add(
       "run-task",
       {
         taskId,
-        taskType: "audio",
+        taskType: "image",
         userId: FIXTURE_USER_ID,
         projectId: FIXTURE_PROJECT_ID,
         spaceId: FIXTURE_SPACE_ID,
-        source: "mini_tool",
-        toolId: "video.cut",
-        sourceKey: "video/source.mp4",
-        params: {},
+        params: { prompt: "a cat" },
+        model: "nano-banana-2",
         targetNodeIds: [nodeId],
         mode: "append" as const,
       },
       { attempts: 1 },
     );
+    return taskId;
+  }
 
-    // Wait on the NODE, not just the task row. The task row flips to
-    // `completed` in the worker; the node only settles once the done event has
-    // travelled Redis stream → Collab → Yjs. Asserting on the node right after
-    // the task row races that hop — the exact CI flake recorded on 2026-07-16
-    // for the sibling test, which was fixed the same way.
-    await waitForCondition(
-      async () => {
-        const d = await readNodeData(hocuspocus, docName, nodeId);
-        return d != null && settled(d) && typeof d["content"] === "string";
-      },
-      30_000,
-      `node ${nodeId} settled idle (buffer output) despite Case-2 failDownload`,
+  /**
+   * Answer the ingest Worker's ft_ route in this process (inner#2072 design 4.7), as
+   * `url-ingest-worker.integration.test.ts` doubles it: each create is checked
+   * against its signed ticket and remembered with the waiter it names, and
+   * nothing is written; the test plays the instance's completion message.
+   * @returns The instances created, by the storage key their ticket names.
+   */
+  function stubIngestFetch(): Map<string, { waiter: unknown; contentType: string; url: unknown }> {
+    const created = new Map<string, { waiter: unknown; contentType: string; url: unknown }>();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init: RequestInit = {}) => {
+        const path = new URL(String(input)).pathname;
+        if ((init.method ?? "GET") === "POST" && path === "/workflows/ft") {
+          const ticket = new Headers(init.headers).get("x-upload-ticket") ?? "";
+          const read = await verifyUploadTicket(ticket, process.env.INGEST_SHARED_SECRET ?? "", Date.now());
+          if (!read.ok) return new Response("bad ticket", { status: 401 });
+          const body = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>;
+          created.set(read.payload.storageKey, { waiter: body.waiter, contentType: read.payload.contentType, url: body.url });
+          return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+        }
+        return new Response(`no route ${path}`, { status: 404 });
+      }),
     );
-    // The task itself must have COMPLETED — the point of the test is that a
-    // Case-2 blip does not fail a Case-1 buffer output.
-    expect((await taskService.getByIdInternal(taskId))?.status).toBe("completed");
-    const data = await readNodeData(hocuspocus, docName, nodeId);
-    expect(data!["taskCounts"]).toMatchObject({ running: 0, done: 1 });
-    // Node points at the Case-1 permanent URL (our own upload, keyed), never
-    // re-hosted by Case 2 — which would have thrown under failDownload.
-    expect(data!["content"]).toMatch(/^https:\/\/oss\/uploaded\/test\/key-\d+\.png$/);
+    return created;
+  }
+
+  /**
+   * Route the `fetch_finished` message an ft_ instance writes once its object
+   * landed, as the worker's pull loop does, until the router acknowledges it:
+   * it registers the object and promotes the generation job the waiter names.
+   * @param storageKey - The grant the instance stored into.
+   * @param made - What the create named.
+   * @param made.waiter - The job waiting on it.
+   * @param made.contentType - The type its ticket declared.
+   * @param sha256 - The hash of the bytes that landed.
+   */
+  async function deliverFetched(storageKey: string, made: { waiter: unknown; contentType: string }, sha256: string): Promise<void> {
+    const message = {
+      kind: "fetch_finished",
+      objectId: storageKey,
+      source: await workflowInstanceId("ft", storageKey),
+      waiter: made.waiter,
+      status: "done",
+      report: { storageKey, sha256, sizeBytes: 2048, contentType: made.contentType, width: 64, height: 64 },
+    };
+    const jobs = { getJob: async (_queue: string, jobId: string) => tasksQueue.getJob(jobId), enqueueSettlement: async () => undefined };
+    await waitForCondition(async () => (await routeCompletion(message, jobs)).ack, 30_000, `message for ${storageKey} acknowledged`);
+  }
+
+  /**
+   * Wait for the one ft_ instance a generation creates for its output, after
+   * the vendor answered and its grant was opened.
+   * @param created - The instances created so far.
+   * @param before - The keys created before this generation.
+   * @returns Its storage key and what the create named.
+   */
+  async function createdFor(
+    created: Map<string, { waiter: unknown; contentType: string; url: unknown }>,
+    before: ReadonlySet<string>,
+  ): Promise<[string, { waiter: unknown; contentType: string; url: unknown }]> {
+    await waitForCondition(async () => [...created.keys()].some((key) => !before.has(key)), 30_000, "the output's ft_ instance created");
+    return [...created.entries()].find(([key]) => !before.has(key))!;
+  }
+
+  it("Test 5 (asset #1): a within-studio dedup hit collapses to one registry row AND reconciles the node to that row's canonical (§0 rule 2)", async () => {
+    const docName = canvasSpaceDocName(FIXTURE_PROJECT_ID, FIXTURE_SPACE_ID);
+    // Two vendor links serving the same bytes: the objects their ft_ instances
+    // store hash the same (a genuine dedup).
+    const nodeA = crypto.randomUUID();
+    const nodeB = crypto.randomUUID();
+    const urlA = "https://vendor.example/dedup-first-t5.png";
+    const urlB = "https://vendor.example/dedup-second-t5.png";
+    const sha256 = crypto.randomBytes(32).toString("hex");
+    const created = stubIngestFetch();
+    try {
+      // First gen: the worker writes the vendor-returned fact, opens the
+      // output's grant, creates its ft_ instance naming the job as waiter and
+      // sleeps; the instance's message registers the object and wakes the job,
+      // which bills and delivers.
+      const taskA = await runModelGeneration(nodeA, urlA);
+      const [keyA, madeA] = await createdFor(created, new Set());
+      expect(madeA).toMatchObject({ url: urlA, contentType: "image/png", waiter: { queue: "tasks" } });
+      expect((await taskService.getByIdInternal(taskA))?.status).toBe("running");
+      await deliverFetched(keyA, madeA, sha256);
+      await waitForCondition(
+        async () => (await taskService.getByIdInternal(taskA))?.status === "completed",
+        30_000,
+        `task ${taskA} (first dedup gen) completed`,
+      );
+      const firstData = await waitForNodeData(
+        hocuspocus,
+        docName,
+        nodeA,
+        settled,
+        10_000,
+        "first dedup node idle",
+      );
+      const [rowA] = await db
+        .select()
+        .from(schema.studioAssets)
+        .where(eq(schema.studioAssets.generationTaskId, taskA));
+      const canonical = rowA!.fileUrl;
+      expect(rowA!.storageKey).toBe(keyA);
+      expect(firstData["content"]).toBe(canonical);
+
+      // Second gen: same content hash, its OWN storage key → the registry
+      // dedups to the FIRST row (usage counted once) and the second upload's own
+      // key becomes an orphan with no live row. The node must therefore be
+      // RECONCILED to the winning row's canonical (§0 rule 2 / §4.4) — pinning
+      // its own key would 404 once the offline GC (§7) reclaims it.
+      const taskB = await runModelGeneration(nodeB, urlB);
+      const [keyB, madeB] = await createdFor(created, new Set([keyA]));
+      expect(keyB).not.toBe(keyA);
+      await deliverFetched(keyB, madeB, sha256);
+      await waitForCondition(
+        async () => (await taskService.getByIdInternal(taskB))?.status === "completed",
+        30_000,
+        `task ${taskB} (second dedup gen) completed`,
+      );
+      await waitForCondition(
+        async () => {
+          const d = await readNodeData(hocuspocus, docName, nodeB);
+          return d != null && settled(d) && typeof d["content"] === "string";
+        },
+        5_000,
+        "second dedup node idle with content",
+      );
+
+      const secondData = await readNodeData(hocuspocus, docName, nodeB);
+      // RECONCILED to the surviving row's object — NOT its own orphaned upload.
+      expect(secondData!["content"]).toBe(canonical);
+      // Registry collapsed to exactly one row for the shared content hash.
+      const rows = await db
+        .select()
+        .from(schema.studioAssets)
+        .where(eq(schema.studioAssets.studioId, FIXTURE_STUDIO_ID));
+      expect(rows.filter((r) => r.fileUrl === canonical).length).toBe(1);
+      expect(rows.filter((r) => r.generationTaskId === taskB).length).toBe(0);
+      // Each generation charged once, from its fact, after its output registered.
+      const [billedA] = await db.select().from(schema.tasks).where(eq(schema.tasks.id, taskA));
+      const [billedB] = await db.select().from(schema.tasks).where(eq(schema.tasks.id, taskB));
+      expect(billedA!.billedAt).not.toBeNull();
+      expect(billedB!.billedAt).not.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("Test 6 (asset #2): a node-bound generation whose registration FAILS is fail-closed (no charge, no orphan node key)", async () => {
     const docName = canvasSpaceDocName(FIXTURE_PROJECT_ID, FIXTURE_SPACE_ID);
     const nodeId = crypto.randomUUID();
-    const url = "https://oss/register-fail-t6.png";
+    // Registered as a real container output is, so what fails is accepting it
+    // into the soft-deleted Project, not the address.
+    const { url } = await registeredOutput("register-fail-t6");
 
     // TRIGGER (changed by #1839, assertions unchanged): make the PRIMARY node
     // output's registration throw. Attribution now resolves from the project
@@ -1446,7 +1460,6 @@ describe("canvas-native flow: BullMQ → runTask → Redis stream → Collab →
       kind: "video",
       source: "upload",
     });
-    storageCtrl.failDownload = true;
     const taskId = await runGeneration({
       nodeId,
       url: fileUrl,

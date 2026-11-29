@@ -685,6 +685,17 @@ describe("every exit of an understand call carries what was billed", () => {
     expect((error as Error).cause).toBeDefined();
   });
 
+  it("words the refusal from the carried error itself when that error states no message", async () => {
+    fakes.openrouter.answer(() => ({
+      status: 200,
+      body: { ...CHAT_REPLY, choices: [{ index: 0, message: { role: "assistant", content: "" }, finish_reason: "error", error: { code: 400 } }] },
+    }));
+    const error = await ask({ OPENROUTER_API_KEY: "or" }, 0);
+    expect(error).toBeInstanceOf(UpstreamRequestRejected);
+    expect((error as UpstreamRequestRejected).status).toBe(400);
+    expect((error as Error).message).toBe('The answer carried an error before its content: {"code":400}');
+  });
+
   it("names the code of a refusing choice error as the status", async () => {
     fakes.openrouter.answer(() => billedChoiceError(400));
     const error = await ask({ OPENROUTER_API_KEY: "or" }, 0);

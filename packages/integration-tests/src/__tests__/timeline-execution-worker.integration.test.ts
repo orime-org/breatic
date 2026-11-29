@@ -58,12 +58,13 @@ vi.mock("ai", () => ({
 import type * as DomainModule from "@breatic/domain";
 import fc from "fast-check";
 import { createHash, generateKeyPairSync } from "node:crypto";
-import { createPgClient, createQueue, env, getStreamRedis, getTimelineConfig, initCore, loadLocales } from "@breatic/core";
+import { createPgClient, createQueue, env, getStreamRedis, getTimelineConfig, getWorkerConfig, initCore, loadLocales } from "@breatic/core";
 import { initProvider, provider, toChargeCredits, USAGE_LOOKUP_QUEUE, timelineExecutionRepo } from "@breatic/domain";
 import { NoUpstreamAvailable, type CostLookup } from "@breatic/provider";
 import { t } from "@breatic/shared";
 import { webAnimationSpaceDocName } from "@breatic/shared";
-import { WEB_ANIMATION_CONTAINER_CLASS, openModelKeys, webAnimationJobRequestSchema } from "@breatic/shared/space-content";
+import { openModelKeys } from "@breatic/shared/space-content";
+import { WEB_ANIMATION_CONTAINER_CLASS, webAnimationJobRequestSchema } from "@breatic/shared/web-animation-job";
 import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
 import {
   CALLS,
@@ -86,6 +87,7 @@ import {
   usageRows,
   type ExecutionFixture,
   type FakeIngest,
+  type IngestCall,
   type StartState,
 } from "@integration-tests/__tests__/timeline-worker-fixtures.js";
 
@@ -330,6 +332,16 @@ async function expectNothingHeld(fx: ExecutionFixture): Promise<void> {
   expect(await holdsFor(sql, fx.execution.id)).toEqual([]);
 }
 
+/**
+ * A submission's body without the keys sealed for it alone.
+ * @param body - The body the Worker received.
+ * @returns The rest of it.
+ */
+function withoutSealedKeys(body: unknown): Record<string, unknown> {
+  const { sealedKeys: _sealed, ...rest } = body as Record<string, unknown>;
+  return rest;
+}
+
 describe("picking up a queued execution", () => {
   it("claims it with a new fence, records the job before submitting it, and submits the fixed job under the original deadline", async () => {
     const fx = await seed("queued");
@@ -365,7 +377,11 @@ describe("picking up a queued execution", () => {
       callTimeoutMs: config.call_timeout_ms,
       model: config.model,
       messagesPlan: provider().llm.messagesPlan(config.model),
+      // Each submission names this execution's queue job as its waiter (inner#2072 design 4.8) and carries the keys
+      // sealed for itself (inner#1953).
+      waiter: { queue: "timeline", jobId: fx.execution.id },
       sealedKeys: expect.any(String),
+      retentionMs: getWorkerConfig().completion_retention_ms,
     });
     // Our key for the plan's upstreams travels sealed with the submit, never in the stored step (inner#1953).
     expect(await openModelKeys(submitted.sealedKeys!, PAIR.privateKey)).toEqual({ openrouter: DEPLOYMENT_KEY });
@@ -512,30 +528,32 @@ describe("picking up a running execution again", () => {
       ["read", `timeline:${fx.execution.id}`],
       ["submit", `timeline:${fx.execution.id}`],
     ]);
-    // The job is the same; its keys are sealed afresh at each submit (inner#1953).
-    const unsealed = (body: unknown): unknown => ({ ...(body as Record<string, unknown>), sealedKeys: undefined });
-    expect(unsealed(submits[1]!.body)).toEqual(unsealed(submits[0]!.body));
+    // The keys are sealed afresh for each submission; the job is the same.
+    expect(withoutSealedKeys(submits[1]!.body)).toEqual(withoutSealedKeys(submits[0]!.body));
   });
 
-  it("submits again on the next pickup after the Worker answered 503", async () => {
+  // The transport already resent the submit; a container that still could not start fails the run, which the user
+  // starts again.
+  it("fails the execution as internal when the Worker still answers 503 to the submit, charging nothing", async () => {
     const fx = await seed("queued");
     const ingest = installFakeIngest(fx);
     ingest.submit = () => new Response("container unavailable", { status: 503 });
-    await pickUp(fx);
-    expect((await read(fx.execution.id)).status).toBe("running");
+    const job = await pickUp(fx);
+    const row = await read(fx.execution.id);
+    expect(row.status).toBe("failed");
+    expect(row.failureReason).toBe("internal");
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(ingest.calls.filter((call) => call.route === "submit").length).toBeLessThanOrEqual(3);
+    // No container started, so there is no job to cancel (inner#2072 design 4.8).
+    expect(ingest.calls.filter((call) => call.route === "cancel")).toEqual([]);
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
     await expectNothingHeld(fx);
-    ingest.submit = () => json(report(fx, "running", { calls: [], outputs: [] }));
-    await pickUp(fx);
-    const submits = ingest.calls.filter((call) => call.route === "submit");
-    expect(submits.length).toBeGreaterThanOrEqual(2);
-    // The same job each time; its keys are sealed afresh at each submit (inner#1953).
-    expect(new Set(submits.map((call) => JSON.stringify({ ...(call.body as Record<string, unknown>), sealedKeys: undefined }))).size).toBe(1);
-    expect((await read(fx.execution.id)).status).toBe("running");
   });
 });
 
 describe("picking up a cancelling execution", () => {
-  it("cancels the container job and acknowledges the cancelled report, settling what it spent", async () => {
+  // The server sent the cancel once; the pickup only reads the job's report.
+  it("reads the cancelled report and acknowledges it, sending no cancel and settling what it spent", async () => {
     const fx = await seed("cancelling");
     const ingest = installFakeIngest(fx);
     const cancelled = report(fx, "cancelled", { calls: [CALLS.completed, CALLS.interrupted] });
@@ -544,7 +562,7 @@ describe("picking up a cancelling execution", () => {
     await pickUp(fx);
     const row = await read(fx.execution.id);
     expect(row).toMatchObject({ status: "cancelled", fence: null });
-    expect(ingest.calls.filter((call) => call.route === "cancel").map((call) => call.jobId)).toEqual([`timeline:${fx.execution.id}`]);
+    expect(ingest.calls.filter((call) => call.route === "cancel")).toEqual([]);
     expect(ingest.calls.filter((call) => call.route === "submit")).toEqual([]);
     expect((await usageRows(sql, fx.execution.id)).filter((r) => r.source === "model")).toEqual(modelRows(fx.execution.id));
     expect(await chargesFor(fx.execution.id)).toEqual([await expectedCharge(fx)]);
@@ -633,6 +651,19 @@ describe("settling a terminal report", () => {
     await pickUp(fx);
     expect(await chargesFor(fx.execution.id)).toEqual([]);
     expect(await queuedLookup(fx)).toEqual(expect.objectContaining({ lookup: INTERRUPTED_LOOKUP }));
+  });
+
+  // The Durable Object expires a job at its deadline, which is the row's own; the drain then still lies ahead.
+  it("settles an expired report on a running row within the drain and ends the execution expired, still settling what it spent", async () => {
+    const fx = await seed("running");
+    await sql`UPDATE timeline_executions SET deadline_at = now() - interval '10 milliseconds' WHERE id = ${fx.execution.id}`;
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => json(report(fx, "expired"));
+    await pickUp(fx);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "expired", fence: null, resultSourceVersionId: null });
+    expect((await usageRows(sql, fx.execution.id)).filter((r) => r.source === "model")).toEqual(modelRows(fx.execution.id));
+    expect(await chargesFor(fx.execution.id)).toEqual([await expectedCharge(fx)]);
+    await expectNothingHeld(fx);
   });
 
   it("settles a failed report, recording a call the crash cut off at zero, and fails with the report's reason", async () => {
@@ -895,34 +926,268 @@ describe("an ingest Worker without web-animation execution", () => {
   });
 });
 
+describe("a call to the ingest Worker that fails", () => {
+  // The transport already sent it as many times as it does; the row ends now and the user starts it again.
+  it("fails the execution as internal on the first failed read, reading once and charging nothing", async () => {
+    const fx = await seed("queued");
+    const ingest = installFakeIngest(fx);
+    await pickUp(fx);
+    ingest.read = () => new Response("bad request", { status: 400 });
+    const reads = ingest.calls.filter((call) => call.route === "read").length;
+
+    const job = await pickUp(fx);
+
+    const row = await read(fx.execution.id);
+    expect(row.status).toBe("failed");
+    expect(row.failureReason).toBe("internal");
+    expect(ingest.calls.filter((call) => call.route === "read").length).toBe(reads + 1);
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
+
+  /**
+   * The cancels the stand-in Worker received.
+   * @param ingest - The stand-in.
+   * @returns Their calls.
+   */
+  function cancels(ingest: FakeIngest): IngestCall[] {
+    return ingest.calls.filter((call) => call.route === "cancel");
+  }
+
+  /**
+   * Answer the cancel with a report listing a completed call, noting the row's status when the cancel arrived.
+   * @param fx - The execution.
+   * @param ingest - The stand-in.
+   * @param answer - What the cancel answers after the row is read.
+   * @returns The statuses seen, one per cancel.
+   */
+  function noteStatusAtCancel(fx: ExecutionFixture, ingest: FakeIngest, answer: () => Response): string[] {
+    const seen: string[] = [];
+    ingest.cancel = async () => {
+      seen.push((await read(fx.execution.id)).status);
+      return answer();
+    };
+    return seen;
+  }
+
+  // inner#2072 design 4.8: the job may still be running in its container, so once the row is failed the pickup asks the
+  // Worker once to stop it, with the deadline the server's cancel sends. What the job spent is not charged.
+  it("fails a running execution whose read fails, then sends one cancel for its job, charging nothing", async () => {
+    const fx = await seed("running");
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => new Response("bad request", { status: 400 });
+    const seen = noteStatusAtCancel(fx, ingest, () => json(report(fx, "cancelled", { calls: [CALLS.completed] })));
+
+    const job = await pickUp(fx);
+
+    expect(await read(fx.execution.id)).toMatchObject({ status: "failed", failureReason: "internal" });
+    expect(cancels(ingest)).toEqual([
+      expect.objectContaining({ jobId: `timeline:${fx.execution.id}`, body: { deadlineAt: Date.parse(fx.execution.deadlineAt) } }),
+    ]);
+    // The failure committed before the cancel was sent.
+    expect(seen).toEqual(["failed"]);
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+    expect(await usageRows(sql, fx.execution.id)).toEqual([]);
+  });
+
+  // The cancel relies on the transport's sends alone; one that still fails is logged and nothing sends it again.
+  it("keeps the execution failed and logs a cancel that also fails, sending it no more", async () => {
+    const fx = await seed("running");
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => new Response("bad request", { status: 400 });
+    noteStatusAtCancel(fx, ingest, () => new Response("bad request", { status: 400 }));
+
+    const job = await pickUp(fx);
+
+    expect(await read(fx.execution.id)).toMatchObject({ status: "failed", failureReason: "internal" });
+    expect(cancels(ingest)).toHaveLength(1);
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(errorLogs()).toContainEqual(expect.objectContaining({ executionId: fx.execution.id, msg: "web_animation_cancel_send_failed" }));
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
+
+  // A refused submit that is not a 503 may still have started the job, so it is cancelled like a failed read.
+  it("fails an execution whose submit fails with other than 503, then sends one cancel for its job", async () => {
+    const fx = await seed("queued");
+    const ingest = installFakeIngest(fx);
+    ingest.submit = () => new Response("bad request", { status: 400 });
+    const seen = noteStatusAtCancel(fx, ingest, () => json(report(fx, "cancelled", { calls: [], container: null })));
+
+    const job = await pickUp(fx);
+
+    const row = await read(fx.execution.id);
+    expect(row).toMatchObject({ status: "failed", failureReason: "internal" });
+    expect(cancels(ingest)).toEqual([
+      expect.objectContaining({ jobId: `timeline:${fx.execution.id}`, body: { deadlineAt: Date.parse(row.deadlineAt) } }),
+    ]);
+    expect(seen).toEqual(["failed"]);
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
+
+  // The server already sent the cancel for a cancelling row; a failed read there ends it cancelled.
+  it("cancels a cancelling execution whose read fails, sending no cancel of its own", async () => {
+    const fx = await seed("cancelling");
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => new Response("bad request", { status: 400 });
+
+    const job = await pickUp(fx);
+
+    expect((await read(fx.execution.id)).status).toBe("cancelled");
+    expect(cancels(ingest)).toEqual([]);
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
+
+  // The user cancels while the read is failing: the server sent that cancel, and the failure writes the row cancelled,
+  // so the pickup decides from what it wrote and sends no cancel of its own.
+  it("cancels a running execution the user cancels while its read fails, sending no cancel of its own", async () => {
+    const fx = await seed("running");
+    const ingest = installFakeIngest(fx);
+    ingest.read = async () => {
+      const cancelled = await timelineExecutionRepo.transition({ id: fx.execution.id, event: { type: "cancel" } });
+      expect(cancelled.row.status).toBe("cancelling");
+      return new Response("bad request", { status: 400 });
+    };
+
+    const job = await pickUp(fx);
+
+    expect((await read(fx.execution.id)).status).toBe("cancelled");
+    expect(cancels(ingest)).toEqual([]);
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
+
+  // Only the submit route answers 503 for a container that could not start; a 503 on the read is the platform's, the
+  // job may be running, so the failed row's job is asked once to stop.
+  it("fails a running execution whose read is still answered 503, then sends one cancel for its job", async () => {
+    const fx = await seed("running");
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => new Response("service unavailable", { status: 503 });
+    const seen = noteStatusAtCancel(fx, ingest, () => json(report(fx, "cancelled", { calls: [] })));
+
+    const job = await pickUp(fx);
+
+    expect(await read(fx.execution.id)).toMatchObject({ status: "failed", failureReason: "internal" });
+    expect(cancels(ingest)).toEqual([
+      expect.objectContaining({ jobId: `timeline:${fx.execution.id}`, body: { deadlineAt: Date.parse(fx.execution.deadlineAt) } }),
+    ]);
+    expect(seen).toEqual(["failed"]);
+    expect(errorLogs()).toContainEqual(expect.objectContaining({ executionId: fx.execution.id, call: "read", msg: "web_animation_call_failed" }));
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
+});
+
 describe("the original deadline", () => {
-  it("settles a terminal report found two polls past the deadline and ends the execution expired", async () => {
+  // An ended report is the job's outcome whenever it is read: the user gets the animation the job finished.
+  it("settles a done report found past the container path's end by its Manifest and succeeds", async () => {
     const fx = await seed("running");
     await sql`UPDATE timeline_executions SET deadline_at = now() - interval '1 hour' WHERE id = ${fx.execution.id}`;
     const ingest = installFakeIngest(fx);
     ingest.read = () => json(report(fx, "done"));
     await serveManifest(fx, manifest());
     await pickUp(fx);
-    expect((await read(fx.execution.id)).status).toBe("expired");
+    const sources = await sourceRows(sql, fx.execution.id);
+    expect(sources).toEqual([expectedSource(fx, getTimelineConfig().web_animation.font_set_version)]);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "succeeded", resultSourceVersionId: sources[0]!.id, fence: null });
+    expect((await usageRows(sql, fx.execution.id)).filter((r) => r.source === "model")).toEqual(modelRows(fx.execution.id));
+    expect(await chargesFor(fx.execution.id)).toEqual([await expectedCharge(fx)]);
+    expect(await settlesFor(fx.execution.id)).toBe(1);
+    await expectNothingHeld(fx);
+  });
+
+  it.each([
+    ["failed", "dsh_failed"],
+    ["cancelled", "container_cancelled"],
+  ] as const)("settles a %s report found past the container path's end by the report and fails as %s", async (state, reason) => {
+    const fx = await seed("running");
+    await sql`UPDATE timeline_executions SET deadline_at = now() - interval '1 hour' WHERE id = ${fx.execution.id}`;
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => json(report(fx, state));
+    await pickUp(fx);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "failed", failureReason: reason, resultSourceVersionId: null, fence: null });
+    expect(await sourceRows(sql, fx.execution.id)).toEqual([]);
     expect((await usageRows(sql, fx.execution.id)).filter((r) => r.source === "model")).toEqual(modelRows(fx.execution.id));
     expect(await chargesFor(fx.execution.id)).toEqual([await expectedCharge(fx)]);
     await expectNothingHeld(fx);
   });
 
-  it("cancels a job still running two polls past the deadline and settles nothing yet", async () => {
+  it("expires a running execution whose Worker holds no job past its deadline, submitting and charging nothing", async () => {
     const fx = await seed("running");
     await sql`UPDATE timeline_executions SET deadline_at = now() - interval '1 hour' WHERE id = ${fx.execution.id}`;
     const ingest = installFakeIngest(fx);
-    ingest.read = () => json(report(fx, "running"));
-    ingest.cancel = () => json(report(fx, "stopping"));
-    await pickUp(fx);
-    expect(ingest.calls.filter((call) => call.route === "cancel").map((call) => call.jobId)).toEqual([`timeline:${fx.execution.id}`]);
-    expect((await read(fx.execution.id)).status).toBe("running");
+    const job = await pickUp(fx);
+    expect(ingest.calls.map((call) => call.route)).toEqual(["read"]);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "expired", fence: null });
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
     expect(await usageRows(sql, fx.execution.id)).toEqual([]);
     expect(await chargesFor(fx.execution.id)).toEqual([]);
   });
 
-  it("leaves a running job alone within two polls of the deadline", async () => {
+  it("cancels a cancelling execution whose Worker holds no job past the container path's end, charging nothing", async () => {
+    const fx = await seed("cancelling");
+    await sql`UPDATE timeline_executions SET deadline_at = now() - interval '1 hour' WHERE id = ${fx.execution.id}`;
+    const ingest = installFakeIngest(fx);
+    const job = await pickUp(fx);
+    expect(ingest.calls.map((call) => call.route)).toEqual(["read"]);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "cancelled", fence: null });
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect(await chargesFor(fx.execution.id)).toEqual([]);
+  });
+
+  // The server's cancel commits between this pickup's read of the row and its terminal write: the user asked for the
+  // cancel, so the row ends cancelled, and what the job spent is still recorded and charged.
+  it("cancels a running execution the user cancels while its pickup expires it past the container path's end", async () => {
+    const fx = await seed("running");
+    await sql`UPDATE timeline_executions SET deadline_at = now() - interval '1 hour' WHERE id = ${fx.execution.id}`;
+    const ingest = installFakeIngest(fx);
+    ingest.read = async () => {
+      const cancelled = await timelineExecutionRepo.transition({ id: fx.execution.id, event: { type: "cancel" } });
+      expect(cancelled.row.status).toBe("cancelling");
+      return json(report(fx, "running"));
+    };
+    const job = await pickUp(fx);
+    expect(ingest.calls.map((call) => call.route)).toEqual(["read"]);
+    expect(await read(fx.execution.id)).toMatchObject({ status: "cancelled", fence: null });
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect((await usageRows(sql, fx.execution.id)).filter((r) => r.source === "model")).toEqual(modelRows(fx.execution.id));
+    expect(await chargesFor(fx.execution.id)).toEqual([await expectedCharge(fx)]);
+    await expectNothingHeld(fx);
+  });
+
+  // The Durable Object stops the job at its deadline and drains its calls; a job still going after that has expired.
+  it("expires a job still running past the container path's end on one read, sending no cancel and settling what it spent", async () => {
+    const fx = await seed("running");
+    await sql`UPDATE timeline_executions SET deadline_at = now() - interval '1 hour' WHERE id = ${fx.execution.id}`;
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => json(report(fx, "running"));
+    const job = await pickUp(fx);
+    expect(ingest.calls.map((call) => call.route)).toEqual(["read"]);
+    expect((await read(fx.execution.id)).status).toBe("expired");
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect((await usageRows(sql, fx.execution.id)).filter((r) => r.source === "model")).toEqual(modelRows(fx.execution.id));
+    expect(await chargesFor(fx.execution.id)).toEqual([await expectedCharge(fx)]);
+    await expectNothingHeld(fx);
+  });
+
+  // The user asked for the cancel, so a job the Durable Object is still draining then ends as the cancel it is.
+  it("settles a cancelling execution still stopping past the container path's end as cancelled, settling what it spent", async () => {
+    const fx = await seed("cancelling");
+    await sql`UPDATE timeline_executions SET deadline_at = now() - interval '1 hour' WHERE id = ${fx.execution.id}`;
+    const ingest = installFakeIngest(fx);
+    ingest.read = () => json(report(fx, "stopping"));
+    const job = await pickUp(fx);
+    expect(ingest.calls.map((call) => call.route)).toEqual(["read"]);
+    expect((await read(fx.execution.id)).status).toBe("cancelled");
+    expect(job.moveToDelayed).not.toHaveBeenCalled();
+    expect((await usageRows(sql, fx.execution.id)).filter((r) => r.source === "model")).toEqual(modelRows(fx.execution.id));
+    expect(await chargesFor(fx.execution.id)).toEqual([await expectedCharge(fx)]);
+    await expectNothingHeld(fx);
+  });
+
+  it("leaves a running job alone within the drain past its deadline", async () => {
     const fx = await seed("running");
     await sql`UPDATE timeline_executions SET deadline_at = now() - interval '10 milliseconds' WHERE id = ${fx.execution.id}`;
     const ingest = installFakeIngest(fx);

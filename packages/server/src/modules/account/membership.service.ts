@@ -21,6 +21,7 @@
  */
 
 import { env, getCommerceConfig, getMembershipForUser, getMembershipLimits, logger, membershipPanelAnswerSchema } from "@breatic/core";
+import { studioRepo } from "@breatic/domain";
 import {
   COMPARABLE_MEMBERSHIP_TIERS,
   type AccountMembership,
@@ -31,7 +32,6 @@ import {
 
 import * as assetUsageService from "@server/modules/asset/assetUsage.service.js";
 import { requestCommerce, userPath } from "@server/modules/commerce/commerce-client.js";
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
 import { readStoredSubscriptionSummary } from "@server/modules/account/subscription-panel.js";
 
 type Prices = Readonly<Record<string, Readonly<Record<BillingPeriod, TierPrice | null>>>>;

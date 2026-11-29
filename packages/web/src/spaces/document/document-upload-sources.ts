@@ -74,6 +74,7 @@ const FILE_FAILURE_REASON: Readonly<Record<UploadFailureReason, PendingFailureRe
   tooLarge: 'tooLarge',
   upload: 'failed',
   transfer: 'failed',
+  projectArchived: 'failed',
 };
 
 /** The server has the upload: it announces the ending and collab writes the block. */

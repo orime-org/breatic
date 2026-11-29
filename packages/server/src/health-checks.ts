@@ -5,8 +5,9 @@
  * What the server's `/healthz` probes: every Postgres and Redis connection
  * the server uses (AGENTS.md#health-checks).
  */
-import { getRedis, pingDb, pingRedis, yjsRawPg, type HealthCheck } from "@breatic/core";
+import { getRedis, pingDb, pingRedis, yjsRawPg, type CompletionPullInfo, type HealthCheck } from "@breatic/core";
 import { getChatSubscriberRedis } from "@server/agent/run-stream.js";
+import { getCompletionInbox } from "@server/modules/completion-inbox/completion-inbox.js";
 
 /**
  * The server's health checks.
@@ -24,4 +25,13 @@ export function serverHealthChecks(): HealthCheck[] {
     // (inner#1717); without it no run can be stopped or attached to.
     { name: "redis_chat_subscriber", check: () => pingRedis(getChatSubscriberRedis()) },
   ];
+}
+
+/**
+ * What `/healthz` adds beside the checks: the completion inbox's last pull
+ * success and last error, which do not turn the status unhealthy.
+ * @returns The fields.
+ */
+export function serverHealthInfo(): { completion_pull: CompletionPullInfo } {
+  return { completion_pull: getCompletionInbox().info() };
 }

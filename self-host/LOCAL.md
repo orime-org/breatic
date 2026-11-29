@@ -23,7 +23,7 @@ This is not an offline installation: storage requires R2 and generation uses ext
 
 - Install and start Docker Engine or Docker Desktop with Compose v2. Published releases up to v0.0.3 are AMD64-only. This source prepares v0.0.4; use it for deployment only after that GitHub Release has completed. For native Apple Silicon / ARM64 use, confirm the selected Release's schema 2 `release.json` lists both architectures for backend and web, and obtain that release’s Compose file. Docker selects the host architecture from the same version tag. Do not assume old tags gained ARM64 support. On Windows, use a WSL2 terminal with Docker Desktop integration.
 - Allow access to GitHub, GHCR, container registries, Cloudflare and the model providers you need.
-- Enable R2 and ensure your Cloudflare account can use Containers. Check the [Cloudflare prerequisites](https://developers.cloudflare.com/containers/get-started/) for plan and billing requirements.
+- Enable R2 and subscribe the Cloudflare account to the Workers Paid plan: the upload service runs Containers, which have no Free allowance, and Workflows, whose Free limits are far lower. Check the [Cloudflare prerequisites](https://developers.cloudflare.com/containers/get-started/) for plan and billing requirements.
 - Prepare your own model API keys and quota. Text chat needs a text provider; media generation needs the selected model's provider.
 - On the machine publishing cloud components, install Node.js 24.15 or later in the 24 line (the `engines` range in `package.json`) and pnpm 9.15.0. This can be the application host or a separate computer. Docker must run while building the media container.
 - Start single-computer use at `http://localhost`. For LAN sharing, use a fixed private IP and HTTPS trusted by every client; see section 7.
@@ -223,11 +223,37 @@ class_name = "WebReaderContainer"
 [env.production.exports.WebReaderContainer]
 type = "durable-object"
 storage = "sqlite"
+
+[[env.production.durable_objects.bindings]]
+name = "COMPLETIONS"
+class_name = "CompletionOutbox"
+
+[env.production.exports.CompletionOutbox]
+type = "durable-object"
+storage = "sqlite"
+
+[[env.production.workflows]]
+name = "creator-ingest-personal-upload-finish"
+binding = "UPLOAD_FINISH_WORKFLOW"
+class_name = "UploadFinishWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[env.production.workflows]]
+name = "creator-ingest-personal-fetch"
+binding = "FETCH_WORKFLOW"
+class_name = "FetchWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[env.production.workflows]]
+name = "creator-ingest-personal-peaks"
+binding = "PEAKS_WORKFLOW"
+class_name = "PeaksWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
 ```
 
-`compatibility_flags` is required: without `nodejs_compat` the Worker fails to load (`No such module "node:async_hooks"`), and `enable_request_signal` lets the page reader stop when the Agent's request ends. Every container class above is required as well: a Worker missing one of the bindings `MEDIA`, `MINI_TOOL_STD1`, `MINI_TOOL_STD4`, `LONG_MEDIA` or `WEB_READER` answers every request with 500 naming it. A configuration created before these lines were added needs them before the next deploy. `max_instances` caps how many instances of each class run at once; raise it for more simultaneous users, except `LongMediaContainer`, which stays at the `container_max_instances` that `config/understand.yaml` sets. No error-reporting settings are needed; with no `SENTRY_DSN` the Worker reports nothing.
+`compatibility_flags` is required: without `nodejs_compat` the Worker fails to load (`No such module "node:async_hooks"`), and `enable_request_signal` lets a web-animation model call stop when its container drops the request. Every container class, the completion outbox and the three Workflows above are required as well: a Worker missing one of the bindings `MEDIA`, `MINI_TOOL_STD1`, `MINI_TOOL_STD4`, `LONG_MEDIA`, `WEB_READER`, `COMPLETIONS`, `UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW` or `PEAKS_WORKFLOW`, or the secret `INGEST_SHARED_SECRET`, answers every request with 500 naming it. A configuration created before these lines were added needs them before the next deploy: when upgrading, copy the `COMPLETIONS` binding, the `[env.production.exports.CompletionOutbox]` entry and the three `[[env.production.workflows]]` blocks into your existing `wrangler.toml`. The Workflows keep finished instances for one day; leave `default_retention` as it is. `max_instances` caps how many instances of each class run at once; raise it for more simultaneous users, except `LongMediaContainer`, which stays at the `container_max_instances` that `config/understand.yaml` sets. No error-reporting settings are needed; with no `SENTRY_DSN` the Worker reports nothing.
 
-For multiple instances in one Cloudflare account, give each a distinct production `name`, bucket and shared secret. Do not overwrite an existing Worker. This deployment configuration has no `[dev].port`, `remote=true` or `.dev.vars`.
+Each application stack needs its own Worker: every stack's `worker` service pulls the Worker's one shared completion outbox, so two stacks on one Worker take each other's upload and generation results. For multiple instances in one Cloudflare account, give each a distinct production `name`, Workflow `name`s, bucket and shared secret. Do not overwrite an existing Worker. This deployment configuration has no `[dev].port`, `remote=true` or `.dev.vars`.
 
 Generate and securely save a random shared secret:
 
@@ -265,7 +291,7 @@ Replace every `YOUR_...` value. The shared secret must exactly match the Cloudfl
 
 If you enable web animation, also set `WEB_ANIMATION_PREVIEW_BASE_URL` to the HTTPS address that serves the Worker's preview route, ideally a domain of its own, and `INGEST_KEY_SEAL_PUBLIC_KEY` to the public half of a key pair whose private half goes into the Worker with `wrangler secret put KEY_UNSEAL_PRIVATE_KEY --env production` (`.env.docker` shows how to make it). The Worker holds no model key: each run's keys travel sealed with the job, so the model key (such as `OPENROUTER_API_KEY`) is set only in the application's `.env`, which the worker reads at each submit, and never in the Worker.
 
-The Worker does not need to call back into the local application. Personal use therefore does not require router port forwarding, a tunnel or a public domain for the application.
+The Worker does not need to call back into the local application: it keeps each finished upload, link fetch and generation as a completion message that the `server` and `worker` services pull from it. Personal use therefore does not require router port forwarding, a tunnel or a public domain for the application.
 
 ## 5. Start the application
 
@@ -392,6 +418,7 @@ Repeat section 6. If rollback requires database recovery, stop the application a
 | Upload CORS error | Update the deployed Worker's origin list and redeploy; a LAN setup must not still name only localhost |
 | Image returns 404 or cropping fails | Check the R2 bucket, public read URL and GET CORS; upload CORS does not replace read CORS |
 | Video has no cover | Check the Cloudflare media container's deployment, runtime and logs; do not disable it |
+| Uploads or generations stay running until they time out | Check that the Worker was deployed with `COMPLETIONS` and the three Workflows, and look for `completion_pull_failed` in `docker compose logs worker` and `completion_inbox_pull_failed` in `docker compose logs server` |
 | AI errors | Check the selected provider, credentials, quota and connectivity; the credit charging switch (`CHARGING_ENABLED`) cannot fix provider access |
 | No email arrives | Console mode writes to `docker compose logs server`; real delivery needs SMTP |
 

@@ -3,7 +3,8 @@
 
 /**
  * A picture with an EXIF orientation is turned upright when its upload
- * finishes (inner#1367 §4.2, §4.4).
+ * finishes (inner#1367 §4.2, §4.4). Finishing is `finishUpload`, the up_ and
+ * ft_ instances' `finish` step (inner#2072 design 4.6).
  *
  * The bytes as received stay at the ticket's key; the container turns them,
  * measures and previews the turned picture, and writes it back beside them
@@ -15,21 +16,24 @@ import {
   env,
   createExecutionContext,
   waitOnExecutionContext,
-  fetchMock,
 } from "cloudflare:test";
-import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, type MockInstance } from "vitest";
 import {
-  INGEST_FAILURE_HEADER,
   previewKeyFor,
   signUploadTicket,
   uprightKeyFor,
+  type IngestMeasurements,
+  type UploadTicketPayload,
 } from "@breatic/shared";
 import worker, { type Env } from "@ingest/index.js";
 import { writeUpright } from "@ingest/media-container.js";
+import { pullIntoUpload } from "@ingest/fetch-into-upload.js";
+import { finishUpload, limitsOf, type FinishOutcome } from "@ingest/stored-finish.js";
 import { buildProbeAnswer, type ProbeRequest } from "@ingest/probe-answer.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 import { UPRIGHT_OBJECT_HOST, type UprightOutcome } from "@ingest/upright-run.js";
 import { openForTest } from "./helpers/open-upload.js";
+import { answerWith, stubFetch } from "./helpers/fetch-stub.js";
 
 let seq = 0;
 
@@ -207,43 +211,54 @@ function brokenContainer(answer: "throws" | number): Env["MEDIA"] {
   } as unknown as Env["MEDIA"];
 }
 
-/** Ask the Worker to finish, the way our server does. */
+/**
+ * Finish the upload the way the up_ instance's `finish` step does (inner#2072
+ * design 4.6), with the limits read the way the route reads them off the body
+ * our upload-finish task sends.
+ * @param held - What the browser holds.
+ * @param run - Bindings to replace and what the finish carries.
+ * @param run.media - The container namespace.
+ * @param run.bucket - The bucket.
+ * @param run.limits - The limits as sent; LIMITS when left out.
+ * @param run.deadlineAt - The deadline the finish names; null for none.
+ * @returns How the finish ended.
+ */
 async function finish(
   held: Awaited<ReturnType<typeof uploaded>>,
   run: {
     media?: Env["MEDIA"];
     bucket?: Env["BUCKET"];
     limits?: unknown;
-    /** The deadline the finish names; null leaves it out of the body. */
     deadlineAt?: number | null;
   } = {},
-): Promise<Response> {
-  const deadlineAt = run.deadlineAt === undefined ? DEADLINE_AT : run.deadlineAt;
-  const ctx = createExecutionContext();
-  const response = await worker.fetch(
-    new Request(`https://ingest.example.com/uploads/${held.uploadId}/complete`, {
-      method: "POST",
-      headers: {
-        "x-upload-token": held.token,
-        "x-ingest-secret": env.INGEST_SHARED_SECRET,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        parts: held.parts,
-        coverKey: held.storageKey.replace(/\.jpg$/, "_cover.png"),
-        ...(deadlineAt !== null && { deadlineAt }),
-        ...("limits" in run ? { limits: run.limits } : { limits: LIMITS }),
-      }),
-    }),
+): Promise<FinishOutcome> {
+  return finishUpload(
     {
       ...env,
       ...(run.media !== undefined && { MEDIA: run.media }),
       ...(run.bucket !== undefined && { BUCKET: run.bucket }),
     },
-    ctx,
+    {
+      storageKey: held.storageKey,
+      uploadId: held.uploadId,
+      contentType: "image/jpeg",
+      parts: held.parts,
+      coverKey: held.storageKey.replace(/\.jpg$/, "_cover.png"),
+      deadlineAt: run.deadlineAt === undefined ? DEADLINE_AT : run.deadlineAt,
+      limits: limitsOf("limits" in run ? run.limits : LIMITS),
+    },
   );
-  await waitOnExecutionContext(ctx);
-  return response;
+}
+
+/**
+ * What a finish measured.
+ * @param outcome - How it ended.
+ * @returns The measurements.
+ * @throws {Error} When the finish was refused.
+ */
+function measured(outcome: FinishOutcome): IngestMeasurements {
+  if (!outcome.ok) throw new Error(`finish refused: ${outcome.code}`);
+  return outcome.measurements;
 }
 
 /** SHA-256 of `bytes`, as lowercase hex. */
@@ -259,10 +274,10 @@ describe("a picture with an EXIF orientation", () => {
     const turned = jpeg(1);
     const run = uprightContainer(turned);
 
-    const response = await finish(held, { media: run.media });
+    const outcome = await finish(held, { media: run.media });
 
-    expect(response.status).toBe(200);
-    const answer = await response.json<Record<string, unknown>>();
+    expect(outcome.ok).toBe(true);
+    const answer = measured(outcome);
     expect(answer).toMatchObject({
       sha256: await sha256(original),
       sizeBytes: original.byteLength,
@@ -329,10 +344,10 @@ describe("a picture with an EXIF orientation", () => {
     await env.BUCKET.put(previewKeyFor(uprightKeyFor(held.storageKey)), new Uint8Array([1]));
     const run = uprightContainer(jpeg(1));
 
-    const response = await finish(held, { media: run.media });
+    const outcome = await finish(held, { media: run.media });
 
     expect(run.asked).toBeNull();
-    expect(await response.json()).toMatchObject({
+    expect(measured(outcome)).toMatchObject({
       upright: { storageKey: uprightKeyFor(held.storageKey), width: 3000, height: 4000 },
     });
   });
@@ -349,34 +364,32 @@ describe("a picture with an EXIF orientation", () => {
     const preview = new Uint8Array([0x52, 0x49, 0x46, 0x46, 7]);
     const run = uprightContainer(jpeg(1), PORTRAIT, preview);
 
-    const response = await finish(held, { media: run.media });
+    const outcome = await finish(held, { media: run.media });
 
     expect(run.asked?.upright).toBeUndefined();
     expect(run.asked?.wantPreview).toBe(true);
     expect(decodeURIComponent(new URL(run.asked!.objectUrl).pathname).slice(1)).toBe(uprightKey);
     const stored = await env.BUCKET.get(previewKeyFor(uprightKey));
     expect(new Uint8Array(await stored!.arrayBuffer())).toEqual(preview);
-    expect(await response.json()).toMatchObject({ upright: { storageKey: uprightKey } });
+    expect(measured(outcome)).toMatchObject({ upright: { storageKey: uprightKey } });
   });
 
   it("fails the upload, naming upright_failed, when the container could not turn it", async () => {
     const held = await uploaded(jpeg(6));
     const run = uprightContainer(null);
 
-    const response = await finish(held, { media: run.media });
+    const outcome = await finish(held, { media: run.media });
 
-    expect(response.status).toBe(502);
-    expect(response.headers.get(INGEST_FAILURE_HEADER)).toBe("upright_failed");
+    expect(outcome).toMatchObject({ ok: false, code: "upright_failed", status: 502 });
   });
 
   it("fails the upload when the finish carries no limits to turn it under", async () => {
     const held = await uploaded(jpeg(6));
     const run = uprightContainer(jpeg(1));
 
-    const response = await finish(held, { media: run.media, limits: undefined });
+    const outcome = await finish(held, { media: run.media, limits: undefined });
 
-    expect(response.status).toBe(502);
-    expect(response.headers.get(INGEST_FAILURE_HEADER)).toBe("upright_failed");
+    expect(outcome).toMatchObject({ ok: false, code: "upright_failed", status: 502 });
     expect(run.asked).toBeNull();
   });
 
@@ -388,10 +401,9 @@ describe("a picture with an EXIF orientation", () => {
     const held = await uploaded(jpeg(6));
     const run = uprightContainer(jpeg(1));
 
-    const response = await finish(held, { media: run.media, limits });
+    const outcome = await finish(held, { media: run.media, limits });
 
-    expect(response.status).toBe(502);
-    expect(response.headers.get(INGEST_FAILURE_HEADER)).toBe("upright_failed");
+    expect(outcome).toMatchObject({ ok: false, code: "upright_failed", status: 502 });
     expect(run.asked).toBeNull();
   });
 
@@ -412,10 +424,9 @@ describe("a picture with an EXIF orientation", () => {
     const held = await uploaded(jpeg(6));
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const response = await finish(held, setup());
+    const outcome = await finish(held, setup());
 
-    expect(response.status).toBe(502);
-    expect(response.headers.get(INGEST_FAILURE_HEADER)).toBe("upright_failed");
+    expect(outcome).toMatchObject({ ok: false, code: "upright_failed", status: 502 });
     const noted = logged.mock.calls.find(([label]) => label === "ingest_upright_failed");
     expect(noted?.[1]).toMatchObject({ storageKey: held.storageKey, reason });
     expect(await env.BUCKET.head(uprightKeyFor(held.storageKey))).toBeNull();
@@ -439,10 +450,9 @@ describe("a picture with an EXIF orientation", () => {
 
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const response = await finish(held, { media: uprightContainer(jpeg(1)).media, bucket });
+    const outcome = await finish(held, { media: uprightContainer(jpeg(1)).media, bucket });
 
-    expect(response.status).toBe(502);
-    expect(response.headers.get(INGEST_FAILURE_HEADER)).toBe("upright_failed");
+    expect(outcome).toMatchObject({ ok: false, code: "upright_failed", status: 502 });
     // The log carries R2's own error, so the cause can be told apart.
     const unread = logged.mock.calls.find(([label]) => label === "ingest_orientation_unread");
     expect(String((unread?.[1] as { err?: unknown } | undefined)?.err)).toContain("R2 range read failed");
@@ -455,9 +465,9 @@ describe("a picture with an EXIF orientation", () => {
     const run = uprightContainer(jpeg(1));
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    const response = await finish(held, { media: run.media });
+    const outcome = await finish(held, { media: run.media });
 
-    expect(response.status).toBe(200);
+    expect(outcome.ok).toBe(true);
     expect(run.asked?.upright).toBeUndefined();
     expect(logged.mock.calls.some(([label]) => label === "ingest_orientation_out_of_bounds")).toBe(true);
     logged.mockRestore();
@@ -471,77 +481,72 @@ describe("a picture shown as it is stored", () => {
     const held = await uploaded(animatedPng(6));
     const run = uprightContainer(jpeg(1));
 
-    const response = await finish(held, { media: run.media });
+    const outcome = await finish(held, { media: run.media });
 
-    expect(response.status).toBe(200);
+    expect(outcome.ok).toBe(true);
     expect(run.asked?.upright).toBeUndefined();
-    expect(await response.json()).toMatchObject({ contentType: "image/png", upright: null });
+    expect(measured(outcome)).toMatchObject({ contentType: "image/png", upright: null });
   });
 
   it("is answered as received when it carries orientation 1", async () => {
     const held = await uploaded(jpeg(1));
     const run = uprightContainer(jpeg(1));
 
-    const response = await finish(held, { media: run.media });
+    const outcome = await finish(held, { media: run.media });
 
-    expect(response.status).toBe(200);
+    expect(outcome.ok).toBe(true);
     expect(run.asked?.upright).toBeUndefined();
-    expect(await response.json()).toMatchObject({ upright: null });
+    expect(measured(outcome)).toMatchObject({ upright: null });
   });
 });
 
-// A3: a link handed to /fetch ends in the same finishUpload, and the limits it
-// is turned under are read from that request's own body.
+// A3: a pulled link ends in the same finishUpload (the ft_ instance's fetch
+// and finish steps), and the limits it is turned under are its own.
 describe("a picture fetched from a link", () => {
+  let fetched: MockInstance<typeof fetch>;
   beforeAll(() => {
-    fetchMock.activate();
-    fetchMock.disableNetConnect();
+    fetched = stubFetch();
   });
   afterAll(() => {
-    fetchMock.deactivate();
+    fetched.mockRestore();
   });
 
   it("is turned upright the same way, and answered as its upright copy", async () => {
     const bytes = jpeg(6);
-    fetchMock
-      .get("https://provider.test.example")
-      .intercept({ path: "/out.jpg", method: "GET" })
-      .reply(200, bytes, { headers: { "content-type": "image/jpeg" } });
+    answerWith(
+      { origin: "https://provider.test.example", path: "/out.jpg", method: "GET" },
+      200,
+      bytes,
+      { "content-type": "image/jpeg" },
+    );
     const storageKey = `image/2026-10-10/${seq++}_fetched.jpg`;
-    const ticket = await signUploadTicket(
-      {
-        storageKey,
-        studioId: "studio-1",
-        userId: "user-1",
-        totalParts: 1,
-        partSize: 5 * 1024 * 1024,
-        contentType: "image/jpeg",
-        expiresAt: Date.now() + 300_000,
-        deadlineAt: DEADLINE_AT,
-      },
-      env.INGEST_SHARED_SECRET,
-    );
+    const ticket: UploadTicketPayload = {
+      storageKey,
+      studioId: "studio-1",
+      userId: "user-1",
+      totalParts: 1,
+      partSize: 5 * 1024 * 1024,
+      contentType: "image/jpeg",
+      expiresAt: Date.now() + 300_000,
+      deadlineAt: DEADLINE_AT,
+    };
     const run = uprightContainer(jpeg(1));
-    const ctx = createExecutionContext();
+    const e = { ...env, MEDIA: run.media };
 
-    const response = await worker.fetch(
-      new Request("https://ingest.example.com/fetch", {
-        method: "POST",
-        headers: { "x-ingest-secret": env.INGEST_SHARED_SECRET, "x-upload-ticket": ticket },
-        body: JSON.stringify({
-          url: "https://provider.test.example/out.jpg",
-          coverKey: storageKey.replace(/\.jpg$/, "_cover.png"),
-          deadlineAt: DEADLINE_AT,
-          limits: LIMITS,
-        }),
-      }),
-      { ...env, MEDIA: run.media },
-      ctx,
-    );
-    await waitOnExecutionContext(ctx);
+    const pulled = await pullIntoUpload(e, ticket, "https://provider.test.example/out.jpg");
+    if (!pulled.ok) throw new Error(`pull failed: ${pulled.code}`);
+    const outcome = await finishUpload(e, {
+      storageKey,
+      uploadId: pulled.uploadId,
+      contentType: pulled.contentType,
+      parts: pulled.parts,
+      coverKey: storageKey.replace(/\.jpg$/, "_cover.png"),
+      deadlineAt: DEADLINE_AT,
+      limits: LIMITS,
+    });
 
-    expect(response.status).toBe(200);
-    const answer = await response.json<{ sha256: string; upright: { storageKey: string } | null }>();
+    expect(outcome.ok).toBe(true);
+    const answer = measured(outcome);
     expect(answer.upright?.storageKey).toBe(uprightKeyFor(storageKey));
     expect(answer.sha256).toBe(await sha256(bytes));
   });

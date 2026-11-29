@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { validFocusImages } from '@breatic/shared';
 import { videoToolNodeAssetUrls } from '@web/data/video-tool-node-data';
 import {
   isUploadableMediaType,
@@ -396,7 +395,6 @@ export interface AssetNodeLike {
   data?: {
     content?: unknown;
     coverUrl?: unknown;
-    focusImages?: unknown;
     miniToolAssetUrls?: string[];
   };
 }
@@ -485,19 +483,14 @@ export function computeDeletedAssetEntries(
     if (typeof n.data?.content === 'string') survivingUrls.add(n.data.content);
     if (typeof n.data?.coverUrl === 'string') survivingUrls.add(n.data.coverUrl);
     // Every source slot on either generative panel (#1896 onward) holds a
-    // copied URL — dedup can make it equal a crop's asset URL, so it keeps
-    // the asset alive too. Read off the registries
+    // copied URL — dedup can make it equal another node's asset URL, so it
+    // keeps the asset alive too. Read off the registries
     // rather than listed here: the first two were added one PR at a time, and
     // a slot left out of a hand-kept list reports an asset the node is still
     // generating from — silently, until someone deletes the node it was
     // picked from (#1918).
     for (const url of slotUrls(n.data)) survivingUrls.add(url);
     for (const url of videoToolNodeAssetUrls(n.data)) survivingUrls.add(url);
-    // Focus crops (#1782) are uploaded assets too — a crop URL held by a
-    // surviving node keeps the asset alive (adversarial round-2).
-    for (const crop of validFocusImages(n.data?.focusImages)) {
-      survivingUrls.add(crop.url);
-    }
   }
   const mediaTypes = new Set(['image', 'video', 'audio']);
   return deletedNodes.flatMap((node) => {
@@ -513,25 +506,17 @@ export function computeDeletedAssetEntries(
         }
       }
     }
-    // A deleted node takes its focus crops with it — report each crop asset
-    // unless the same URL survives elsewhere (dedup can share URLs). Crops
-    // are always images regardless of the holding node's type.
-    for (const crop of validFocusImages(node.data?.focusImages)) {
-      if (isReportableAssetUrl(crop.url) && !survivingUrls.has(crop.url)) {
-        out.push({ fileUrl: crop.url, kind: 'image', nodeId: node.id, spaceId });
-      }
-    }
     return out;
   });
 }
 
 /**
- * Whether an asset URL is still referenced by any node — content, cover,
- * focus crop (#1782), or anything held in a
- * source slot on either generative panel (#1896 onward, read off the
- * registries rather than listed here). The rail's crop ✕ reports the asset deleted only when this is
+ * Whether an asset URL is still referenced by any node — content, cover, an
+ * output a video tool holds, or anything held in a source slot on either
+ * generative panel (#1896 onward, read off the registries rather than listed
+ * here). A removed reference row reports its asset deleted only when this is
  * false; call it AFTER the removal write so the removed instance is
- * naturally excluded (adversarial round-2).
+ * naturally excluded.
  * @param url - The asset URL to check.
  * @param nodes - The current canvas nodes (post-removal).
  * @returns True when any node still references the URL.
@@ -555,9 +540,6 @@ export function assetUrlSurvives(
       return true;
     }
     if (videoToolNodeAssetUrls(data).includes(url)) return true;
-    if (validFocusImages(data?.focusImages).some((c) => c.url === url)) {
-      return true;
-    }
   }
   return false;
 }
