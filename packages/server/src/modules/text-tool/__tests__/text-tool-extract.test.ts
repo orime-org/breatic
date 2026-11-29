@@ -12,7 +12,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ModelStreamPart } from "../../../__tests__/helpers/model-double.js";
 
-const modelRun = vi.hoisted(() => ({ parts: [] as unknown[], prompt: undefined as unknown }));
+const modelRun = vi.hoisted((): { parts: unknown[]; prompt: unknown } => ({ parts: [], prompt: undefined }));
 const charge = vi.hoisted(() => ({ calls: [] as unknown[][] }));
 
 vi.mock("@breatic/core", async (importOriginal) => {
