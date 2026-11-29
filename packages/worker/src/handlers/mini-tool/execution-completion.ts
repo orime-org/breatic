@@ -5,6 +5,7 @@ import { logger, type getStreamRedis } from "@breatic/core";
 import { miniToolDeliveryService, miniToolExecutionService, settleTaskForNode, type MiniToolExecution, type MiniToolExecutionCompletion } from "@breatic/domain";
 import { canvasSpaceDocName } from "@breatic/shared";
 import { deliverMiniToolOutput, wakePendingMiniToolDelivery } from "@worker/handlers/mini-tool/delivery-worker.js";
+import { queueMiniToolSettlement } from "@worker/handlers/mini-tool/settlement-worker.js";
 
 /**
  * Commit indexed execution media before restoring history and original target notifications.
@@ -22,6 +23,7 @@ export async function finishMiniToolExecutionAndNotify(taskId: string, completio
     logger.error({ err, ctx: { taskId, phase: "execution-commit" } }, "mini_tool_execution_commit_failed");
     throw err;
   }
+  await queueMiniToolSettlement(taskId);
   const { execution, record } = finished;
   const docName = canvasSpaceDocName(execution.projectId, execution.spaceId);
   try {

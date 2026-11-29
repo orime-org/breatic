@@ -89,7 +89,7 @@ canvas.use("*", requireAuth);
  * `config/mini-tools.yaml`.
  *
  * `referencePoolCap`: max entries in one node's reference pool (incoming
- * reference edges + focus crops combined) — enforced by the frontend at
+ * reference edges) — enforced by the frontend at
  * add time (the pool lives in Yjs; the server never gates collaborative
  * writes). Distinct from the per-model `images.max_items` payload cap
  * enforced at execute time (#1735).

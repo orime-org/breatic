@@ -778,7 +778,7 @@ test('choosing Generate again on the open panel keeps what was typed undoable', 
   await expect(prompt).not.toContainText('a red cat');
 });
 
-test('a focus pick left on a canvas is still on when the canvas is shown again', async ({
+test('a reference pick left on a canvas is still on when the canvas is shown again', async ({
   page,
 }) => {
   // A15: switching away and back is not the pick ending, and says nothing.
@@ -790,7 +790,7 @@ test('a focus pick left on a canvas is still on when the canvas is shown again',
   await seedPicture(page, projectId, first, 'pick-host', { x: 0, y: 0 });
   await seedPicture(page, projectId, first, 'pick-source', { x: 520, y: 0 });
   await openGenerate(page, 'pick-host');
-  await page.getByTestId('generate-tool-focus').click();
+  await page.getByTestId('generate-tool-reference').click();
   const banner = visibleSpace(page).getByTestId('reference-pick-banner');
   await expect(banner).toBeVisible();
 
@@ -802,34 +802,7 @@ test('a focus pick left on a canvas is still on when the canvas is shown again',
   await visibleSpace(page)
     .locator('.react-flow__node[data-id="pick-source"] [data-testid="image-node-img"]')
     .click();
-  await expect(page.getByTestId('focus-crop-controls')).toBeVisible({ timeout: 10_000 });
-});
-
-test('a tab with a focus crop still uploading cannot be closed', async ({ page }) => {
-  // A17: closing is held back while the cropped picture is on its way.
-  const projectUrl = await openFreshProject(page);
-  const [space] = (await stripIds(page)) as [string];
-  const projectId = projectIdOf(projectUrl);
-  await seedPicture(page, projectId, space, 'crop-host', { x: 0, y: 0 });
-  await seedPicture(page, projectId, space, 'crop-source', { x: 520, y: 0 });
-  await openGenerate(page, 'crop-host');
-  await page.getByTestId('generate-tool-focus').click();
-  await visibleSpace(page)
-    .locator('.react-flow__node[data-id="crop-source"] [data-testid="image-node-img"]')
-    .click();
-  await expect(page.getByTestId('focus-crop-controls')).toBeVisible({ timeout: 10_000 });
-  await page.getByTestId('focus-ratio-original').click();
-  // The upload is held so that it is still on its way when the tab is closed.
-  await page.route('**/assets/upload-ticket**', () => undefined);
-  await page.getByTestId('focus-crop-confirm').click();
-
-  await page.locator(`[data-testid="space-tab-${space}"]`).hover();
-  await page.locator(`[data-testid="space-tab-close-${space}"]`).click();
-
-  await expect(
-    page.getByText('An operation is still in progress — finish it before closing this Space.'),
-  ).toBeVisible();
-  expect(await stripIds(page)).toContain(space);
+  await expect(page.getByTestId('generate-ref-insert-pick-source->pick-host')).toBeVisible({ timeout: 10_000 });
 });
 
 test('a panel whose node a collaborator deleted while hidden closes and says so', async ({

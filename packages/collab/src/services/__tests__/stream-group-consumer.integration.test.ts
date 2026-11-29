@@ -561,10 +561,10 @@ describe("startGroupConsumer", () => {
     let yRunning = false;
     const tinyTimers: number[] = [];
     const realSetTimeout = globalThis.setTimeout;
-    const spy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, ms?: number) => {
+    const spy = vi.spyOn(globalThis, "setTimeout").mockImplementation((fn: () => void, ms?: number) => {
       if (yRunning && (ms ?? 0) <= 1) tinyTimers.push(Date.now());
       return realSetTimeout(fn, ms);
-    }) as typeof setTimeout);
+    });
     try {
       // y1 fails once and comes back through the backoff queue, which bypasses
       // the read limit, so it takes the only slot while x1 is held back and due.

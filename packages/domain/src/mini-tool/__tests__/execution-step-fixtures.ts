@@ -42,7 +42,7 @@ export async function executionIdentity(f: ExecutionFixture): Promise<{ stepId: 
   const [s] = await upstreamStepRepo.ensureSteps(f.taskId, [{ kind: "container_job", endpoint: "MiniToolContainerStd4", itemIndex: 0 }]);
   if (!s) throw new Error("Fixture step disappeared");
   const inputId = randomUUID();
-  const request = miniToolPlanJobRequestSchema.parse({ schemaVersion: 2, jobId: `${f.taskId}:batch:0:a1`, containerClass: "MiniToolContainerStd4", deadlineAt: 4070908800000,
+  const request = miniToolPlanJobRequestSchema.parse({ schemaVersion: 2, jobId: `${f.taskId}:batch:0:a1`, containerClass: "MiniToolContainerStd4", deadlineAt: 4070908800000, waiter: { queue: "tasks", jobId: "planned-run" },
     limits: { probeStdoutBytes: 268435456, analysisStdoutBytes: 16777216, stderrTailBytes: 65536 }, inputs: [{ inputId, storageKey: "video/source.mp4" }],
     outputs: [{ outputIndex: 0, storageKey: `planned/${f.taskId}/0.mp4`, contentType: "video/mp4", recipe: { kind: "segment", inputId,
       grid: { fps: { numerator: 25, denominator: 1 }, gridStart: { numerator: 0, denominator: 1 }, frameCount: 96, realFrameCount: 96 },

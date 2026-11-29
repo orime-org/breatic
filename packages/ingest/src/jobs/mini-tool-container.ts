@@ -16,9 +16,10 @@
 
 import { Container } from "@cloudflare/containers";
 import type { OutboundHandlerContext, StopParams } from "@cloudflare/containers";
-import { miniToolPlanAccess, sameMiniToolPlanJob, readMiniToolPlanJobReport, type MiniToolJobReport, type MiniToolJobRequest, type MiniToolPlanJobRequest, type MiniToolPlanJobReport } from "@breatic/shared";
+import { workflowInstanceId, miniToolPlanAccess, sameMiniToolPlanJob, readMiniToolPlanJobReport, type MiniToolJobReport, type MiniToolJobRequest, type MiniToolPlanJobRequest, type MiniToolPlanJobReport } from "@breatic/shared";
 
 import { canonicalMiniToolValue } from "@shared/mini-tools/canonical-value.js";
+import { callbackStubWithId } from "@ingest/durable-stub.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { MEDIA_OBJECT_HOST, mediaObjectUrl } from "@ingest/media-object-route.js";
 import { readContainerReport, type ContainerReportBody, type MediaOfOutput, type PlanContainerReportBody } from "@ingest/jobs/container-report.js";
@@ -28,6 +29,10 @@ import { transition, type JobEffect, type JobEvent, type JobState } from "@inges
 import { serveJobObjects, type JobObjectAccess } from "@ingest/jobs/job-objects.js";
 import { JOB_RECORD_KEY, type JobWritten as Written, type StoredMiniToolJob as JobRecord, type PlannedStartFacts } from "@ingest/jobs/job-record.js";
 import { recordJobWrite, claimJobWrite } from "@ingest/jobs/job-write.js";
+import type { CompletionOutbox } from "@ingest/completions/completion-outbox.js";
+import { ANNOUNCE_RETRY_SECONDS, announceChange, retryAnnouncement } from "@ingest/completions/source-announcer.js";
+import { createInstance, isAudio } from "@ingest/workflows/steps.js";
+import type { PeaksParams } from "@ingest/workflows/peaks-workflow.js";
 
 /** Where the container reports how its run went. */
 export const JOB_REPORT_HOST = "jobs.local";
@@ -37,6 +42,10 @@ export interface MiniToolEnv {
   BUCKET: R2Bucket;
   MINI_TOOL_STD1: DurableObjectNamespace<MiniToolContainerStd1>;
   MINI_TOOL_STD4: DurableObjectNamespace<MiniToolContainerStd4>;
+  /** Where a job's completion messages go (inner#2072). */
+  COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
+  /** Reads the waveform of an audio output. */
+  PEAKS_WORKFLOW: Workflow<PeaksParams>;
 }
 
 /** The binding each class is reached through, by class name. */
@@ -51,6 +60,12 @@ export type MiniToolClass = keyof typeof CLASS_BINDINGS;
 const RECORD = JOB_RECORD_KEY;
 /** Initial absence of observations does not assert zero consumption or that a VM never ran. */
 const NO_START_FACTS: PlannedStartFacts = { startRequested: false, startResolved: false, runningObserved: false, runDispatchAttempted: false, runAcknowledged: false };
+
+/**
+ * What one outbound handler is told about its job: its object access and the budget an audio output's waveform read is
+ * held to. A planned job has none: its outputs are video, pictures and counts, never audio.
+ */
+type JobObjects = JobObjectAccess & { budgetMs?: number };
 
 /** The outbound handlers' names. */
 const JOB_OBJECTS = "jobObjects";
@@ -191,10 +206,10 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
       if (output.coverKey !== undefined) writes[output.coverKey] = "image/png";
     }
     const planned = isPlan(request);
-    const objects: JobObjectAccess = planned
+    const objects: JobObjects = planned
       ? { ...miniToolPlanAccess(request), attemptId: state.attemptId }
       // A join reads its further clips beside the source (inner#1825 §6.4).
-      : { reads: [request.input.storageKey, ...(request.extra ?? []).map((input) => input.storageKey)], writes };
+      : { reads: [request.input.storageKey, ...(request.extra ?? []).map((input) => input.storageKey)], writes, budgetMs: request.budgetMs };
     try {
       await this.setOutboundByHosts({
         [MEDIA_OBJECT_HOST]: { method: JOB_OBJECTS, params: objects },
@@ -316,6 +331,15 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
   }
 
   /**
+   * Try a completion message whose write failed again.
+   * @returns Nothing.
+   */
+  async retryAnnounce(): Promise<void> {
+    const settled = await retryAnnouncement(this.ctx.storage, this.env, { source: this.ctx.id.toString(), scope: "" });
+    if (!settled) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
+  }
+
+  /**
    * The job's deadline.
    * @param payload - Which start the deadline was set for.
    * @param payload.attemptId - That start.
@@ -386,6 +410,9 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
       destroy: () => this.destroy(),
       cancelSchedule: async () => this.deleteSchedules("expireJob"),
       clearOverrides: () => this.setOutboundByHosts({}),
+      announce: async () => {
+        if (record && next.state !== null) await this.announce({ ...record, state: next.state });
+      },
     };
     for (const effect of next.effects) {
       // A refused effect must not replace the event that asked for it, such as a start failure, nor stop the next one.
@@ -394,6 +421,33 @@ abstract class MiniToolContainer extends Container<MiniToolEnv> {
       });
     }
     return next.state === null || !record ? null : { ...record, state: next.state };
+  }
+
+  /**
+   * Tell the job's waiter how it ended (inner#2072 design 4.5); a write that fails
+   * is tried again on a schedule.
+   * @param record - The ended job.
+   * @returns Nothing.
+   */
+  private async announce(record: JobRecord): Promise<void> {
+    const { state, request } = record;
+    const written = await announceChange(
+      this.ctx.storage,
+      this.env,
+      { source: this.ctx.id.toString(), scope: "" },
+      {
+        body: {
+          kind: "mini_tool",
+          waiter: request.waiter,
+          objectId: request.jobId,
+          source: this.ctx.id.toString(),
+          status: state.phase === "done" ? "done" : "failed",
+          ...(state.phase === "failed" && state.reason !== null && { reason: state.reason }),
+        },
+        ...(request.retentionMs !== undefined && { retentionMs: request.retentionMs }),
+      },
+    );
+    if (!written) await this.schedule(ANNOUNCE_RETRY_SECONDS, "retryAnnounce");
   }
 
   /**
@@ -429,7 +483,7 @@ export class MiniToolContainerStd4 extends MiniToolContainer {}
 function jobObject(env: MiniToolEnv, ctx: OutboundHandlerContext): DurableObjectStub<MiniToolContainer> {
   const binding = CLASS_BINDINGS[ctx.className as MiniToolClass];
   const namespace = env[binding] as unknown as DurableObjectNamespace<MiniToolContainer>;
-  return namespace.get(namespace.idFromString(ctx.containerId));
+  return callbackStubWithId(namespace, ctx.containerId);
 }
 
 /**
@@ -439,10 +493,32 @@ function jobObject(env: MiniToolEnv, ctx: OutboundHandlerContext): DurableObject
  * @param ctx - The handler's context, carrying the job's keys.
  * @returns The object, a refusal, or the write's acknowledgement.
  */
-async function jobObjects(request: Request, env: MiniToolEnv, ctx: OutboundHandlerContext<JobObjectAccess>): Promise<Response> {
+async function jobObjects(request: Request, env: MiniToolEnv, ctx: OutboundHandlerContext<JobObjects>): Promise<Response> {
   return serveJobObjects(request, env.BUCKET, ctx.params,
-    (key, written, attemptId, token) => jobObject(env, ctx).noteWritten(key, written, attemptId, token),
+    async (key, written, attemptId, token) => {
+      await jobObject(env, ctx).noteWritten(key, written, attemptId, token);
+      if (isAudio(written.contentType) && ctx.params.budgetMs !== undefined) {
+        await startPeaks(env, key, written.contentType, ctx.params.budgetMs);
+      }
+    },
     (key, attemptId) => jobObject(env, ctx).claimOutputWrite(key, attemptId));
+}
+
+/**
+ * Start the waveform read of an audio output. Best effort (design 4.5): a
+ * create that fails is written down and the job goes on.
+ * @param env - The bindings.
+ * @param storageKey - The output.
+ * @param contentType - Its stored type.
+ * @param budgetMs - The budget the read is held to from its own start.
+ * @returns Nothing.
+ */
+async function startPeaks(env: MiniToolEnv, storageKey: string, contentType: string, budgetMs: number): Promise<void> {
+  try {
+    await createInstance(env.PEAKS_WORKFLOW, await workflowInstanceId("pk", storageKey), { storageKey, contentType, budgetMs });
+  } catch (err) {
+    noteFailure("ingest_peaks_start_failed", { storageKey }, err);
+  }
 }
 
 /**

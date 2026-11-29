@@ -8,14 +8,13 @@
  * all unit-testable without React / Yjs / react-query.
  */
 
-import type { FocusImage, MissingSource, ModelEntry } from '@breatic/shared';
+import type { MissingSource, ModelEntry } from '@breatic/shared';
 
 import type { CanvasEdge } from '@web/data/yjs/canvas-space';
 import {
   deriveReferences,
   type ReferenceRailItem,
 } from '@web/spaces/canvas/generate/derive-references';
-import { validFocusImages } from '@breatic/shared';
 import {
   IMAGE_MODE_OPTIONS,
   resolveMode,
@@ -78,14 +77,6 @@ export interface GeneratePanelViewModel {
   mentionTokens: MentionTokens;
   /** Where the active model's pool takes each kind in this mode, and how many (#2156). */
   pool: ReferencePool;
-  /**
-   * The node's focus crops (#1782) — standalone copies stored on the node
-   * (`data.focusImages`, zero upstream relationship). Rendered as the rail's
-   * focus entries and offered in the @ mention pool; a crop reaches the
-   * execute payload only when @-mentioned (same explicit-selection rule as
-   * node references). Malformed entries (untrusted Yjs) are dropped.
-   */
-  focusImages: FocusImage[];
   /** The selected model's catalog entry, when the catalog has it. */
   modelEntry: ModelEntry | undefined;
   /** Whether the target node is still on the board — gates execute. */
@@ -205,12 +196,6 @@ export function buildGeneratePanelViewModel(input: {
   // i2i sends ONLY the @-picked source images (design B): a reference that is
   // connected but not @-mentioned contributes nothing; no @ at all → empty, and
   // the #1675 execute gate then blocks submitting an i2i task with no source.
-  // Focus crops (#1782): stored on the node as a plain array — collaborative
-  // Yjs data, untrusted. ONE sanitizer shared with the pool-cap count so
-  // every reader agrees on what an entry is (validFocusImages). Which of them
-  // ride the payload is `mentionedReferenceUrls`, shared with the video panel
-  // since #1978 gave that panel crops too.
-  const focusImages: FocusImage[] = validFocusImages(content?.focusImages);
 
   const atMentioned = input.atMentionedSourceIds ?? EMPTY_SOURCE_IDS;
   // The model's own pool says which kinds a run sends and under which param
@@ -218,10 +203,10 @@ export function buildGeneratePanelViewModel(input: {
   const pool = referencePool(current, mode);
   const sendsReferences = referenceKinds(pool).length > 0;
   const referenceUrls = sendsReferences
-    ? mentionedReferenceUrls({ references, focusImages, atMentioned, nodes })
+    ? mentionedReferenceUrls({ references, atMentioned, nodes })
     : NO_REFERENCE_URLS;
   const mentionTokenMap = sendsReferences
-    ? mentionTokens(pool, { references, focusImages, atMentioned, nodes })
+    ? mentionTokens(pool, { references, atMentioned, nodes })
     : NO_MENTION_TOKENS;
 
   return {
@@ -235,7 +220,6 @@ export function buildGeneratePanelViewModel(input: {
     referenceUrls,
     mentionTokens: mentionTokenMap,
     pool,
-    focusImages,
     modelEntry: current,
     nodeExists: content !== undefined,
     mode,

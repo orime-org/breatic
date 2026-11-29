@@ -103,9 +103,7 @@ function readCanvasReferences(doc: Y.Doc, urls: Set<string>): void {
       addUrl(urls, field(slot, "cover"));
     }
     for (const key of AUDIO_FIELDS) addUrl(urls, field(field(data, key), "url"));
-    for (const key of ["attachments", "focusImages"]) {
-      for (const value of poolEntries(field(data, key))) addUrl(urls, field(value, "url"));
-    }
+    for (const value of poolEntries(field(data, "attachments"))) addUrl(urls, field(value, "url"));
   }
 }
 

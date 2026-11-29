@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { verifyLongMediaJobRequest, type LongMediaJobRequest } from "@breatic/shared";
+import { completionWaiterSchema, verifyLongMediaJobRequest, type LongMediaJobRequest } from "@breatic/shared";
 import type { OutboundHandlerContext } from "@cloudflare/containers";
 
+import { callbackStubNamed, callbackStubWithId, stubNamed } from "@ingest/durable-stub.js";
 import { fromOurBackend } from "@ingest/backend-secret.js";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { buildLongMediaProbeReport } from "@ingest/long-media-probe-report.js";
@@ -84,16 +85,27 @@ const LONG_MEDIA_SEGMENT_PART_SIZE = 32 * 1024 * 1024;
  */
 export async function submitLongMediaJob(request: Request, env: LongMediaRoutesEnv): Promise<Response> {
   if (!fromOurBackend(request, env)) return new Response("Unauthorized", { status: 401 });
+  const body: unknown = await request.json().catch(() => null);
+  if (typeof body !== "object" || body === null) return new Response("Invalid long media job", { status: 400 });
+  // Where its messages go travels beside the digested request: the same job
+  // under another waiter replays (inner#2072 design 4.2).
+  const { waiter: sentWaiter, retentionMs, ...payload } = body as Record<string, unknown>;
+  const waiter = completionWaiterSchema.safeParse(sentWaiter);
+  if (!waiter.success) return new Response("Invalid long media job: no waiter", { status: 400 });
   let job: LongMediaJobRequest;
   try {
-    job = await verifyLongMediaJobRequest(await request.json());
+    job = await verifyLongMediaJobRequest(payload);
   } catch {
     return new Response("Invalid long media job", { status: 400 });
   }
+  const delivery = {
+    waiter: waiter.data,
+    ...(typeof retentionMs === "number" && Number.isInteger(retentionMs) && retentionMs > 0 && { retentionMs }),
+  };
 
   try {
-    const stub = env.LONG_MEDIA.get(env.LONG_MEDIA.idFromName(job.jobId));
-    const result = await stub.submit(job);
+    const stub = stubNamed(env.LONG_MEDIA, job.jobId);
+    const result = await stub.submit(job, delivery);
     if (result.kind === "conflict") return new Response("Long media job id conflict", { status: 409 });
     if (result.kind === "expired") return new Response("Long media job expired", { status: 410 });
     if (result.kind === "cancelled") return new Response("Long media job was cancelled before submission", { status: 410 });
@@ -125,7 +137,7 @@ export async function readLongMediaJob(request: Request, env: LongMediaRoutesEnv
   } catch {
     return new Response("No such job", { status: 404 });
   }
-  const report = await env.LONG_MEDIA.get(env.LONG_MEDIA.idFromName(decodedJobId)).report();
+  const report = await stubNamed(env.LONG_MEDIA, decodedJobId).report();
   return report === null ? new Response("No such job", { status: 404 }) : Response.json(report);
 }
 
@@ -148,7 +160,7 @@ export async function readLongMediaProbeReport(
   } catch {
     return new Response("No such job", { status: 404 });
   }
-  const report = await env.LONG_MEDIA.get(env.LONG_MEDIA.idFromName(decodedJobId)).probeReport();
+  const report = await stubNamed(env.LONG_MEDIA, decodedJobId).probeReport();
   return report === null ? new Response("Probe not ready", { status: 404 }) : Response.json(report);
 }
 
@@ -171,7 +183,7 @@ export async function readLongMediaSegments(
   } catch {
     return new Response("No such job", { status: 404 });
   }
-  const stub = env.LONG_MEDIA.get(env.LONG_MEDIA.idFromName(decodedJobId));
+  const stub = stubNamed(env.LONG_MEDIA, decodedJobId);
   if (await stub.report() === null) return new Response("No such job", { status: 404 });
   return Response.json(await stub.readSegments());
 }
@@ -198,7 +210,7 @@ export async function applyLongMediaPlan(
     return new Response("Invalid long media plan", { status: 400 });
   }
   try {
-    const result = await env.LONG_MEDIA.get(env.LONG_MEDIA.idFromName(decodedJobId)).applyLongMediaPlan(value);
+    const result = await stubNamed(env.LONG_MEDIA, decodedJobId).applyLongMediaPlan(value);
     if (result.kind === "accepted" || result.kind === "replayed") return Response.json(result);
     if (result.kind === "stale" || result.kind === "conflict") return Response.json(result, { status: 409 });
     return Response.json(result, { status: 400 });
@@ -227,7 +239,7 @@ export async function runLongMediaSegments(
   } catch {
     return new Response("No such job", { status: 404 });
   }
-  const stub = env.LONG_MEDIA.get(env.LONG_MEDIA.idFromName(decodedJobId));
+  const stub = stubNamed(env.LONG_MEDIA, decodedJobId);
   if (await stub.report() === null) return new Response("No such job", { status: 404 });
   try {
     const snapshot = await stub.startMediaSegments();
@@ -271,7 +283,7 @@ export async function cancelLongMediaJob(
   } catch {
     return new Response("No such job", { status: 404 });
   }
-  const stub = env.LONG_MEDIA.get(env.LONG_MEDIA.idFromName(decodedJobId));
+  const stub = stubNamed(env.LONG_MEDIA, decodedJobId);
   try {
     return Response.json(await stub.cancel(decodedJobId, deadlineAt));
   } catch (err) {
@@ -311,7 +323,7 @@ export async function acknowledgeLongMediaSegmentRegistration(
   } catch {
     return new Response("Invalid segment registration acknowledgement", { status: 400 });
   }
-  const result = await env.LONG_MEDIA.get(env.LONG_MEDIA.idFromName(decodedJobId))
+  const result = await stubNamed(env.LONG_MEDIA, decodedJobId)
     .applySegmentEvent(decodedSegmentId, expectedVersion, { type: "registered" });
   return result.kind === "accepted"
     ? Response.json(result)
@@ -349,7 +361,7 @@ export async function acceptLongMediaProbeReport(
   } catch {
     return new Response("Invalid probe report", { status: 400 });
   }
-  const stub = env.LONG_MEDIA.get(env.LONG_MEDIA.idFromString(context.containerId));
+  const stub = callbackStubWithId(env.LONG_MEDIA, context.containerId);
   if (failed) {
     noteFailure("ingest_long_media_probe_failed", { containerId: context.containerId });
     try {
@@ -427,7 +439,7 @@ export async function writeLongMediaSegment(
   } catch {
     return new Response("Invalid output key", { status: 400 });
   }
-  const stub = env.LONG_MEDIA.get(env.LONG_MEDIA.idFromName(context.params.jobId));
+  const stub = callbackStubNamed(env.LONG_MEDIA, context.params.jobId);
   const permit = await stub.claimSegmentWritePermit(storageKey);
   if (permit === null) return new Response("Not this output", { status: 403 });
   return storeAuthorizedLongMediaSegment(request, env.BUCKET, stub, permit, context.params.jobId);
@@ -463,7 +475,7 @@ export async function acceptLongMediaSegmentReport(
   } catch {
     return new Response("Invalid segment report", { status: 400 });
   }
-  const stub = env.LONG_MEDIA.get(env.LONG_MEDIA.idFromName(context.params.jobId));
+  const stub = callbackStubNamed(env.LONG_MEDIA, context.params.jobId);
   if (outcome === "failed") {
     noteFailure("ingest_long_media_segment_encode_failed", {
       jobId: context.params.jobId,

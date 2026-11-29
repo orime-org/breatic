@@ -8,7 +8,7 @@
  * What the unit suite cannot reach: the box laid out by a real browser inside
  * a real node — its handles at their screen size whatever the zoom — and a
  * press on Run that builds the node downstream and fills it through the real
- * upload. The focus crop shares the same box, so it is walked here too.
+ * upload.
  *
  * Needs a running dev stack (`pnpm dev`):
  *
@@ -33,21 +33,6 @@ let page: Page;
 let projectId = '';
 let spaceId = '';
 let imageNode = '';
-
-/**
- * Drag across a crop box from one fraction of it to another.
- * @param layer - The box's capture layer.
- * @param from - Start, as fractions of the box.
- * @param to - End, as fractions of the box.
- */
-async function dragAcross(layer: Locator, from: [number, number], to: [number, number]): Promise<void> {
-  const box = await layer.boundingBox();
-  if (box === null) throw new Error('the crop box has no box');
-  await page.mouse.move(box.x + box.width * from[0], box.y + box.height * from[1]);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * to[0], box.y + box.height * to[1], { steps: 8 });
-  await page.mouse.up();
-}
 
 /**
  * Drag a handle to a fraction of the crop box.
@@ -167,44 +152,6 @@ test('Run on the rotate tool fills a new node downstream @needs-internet', async
   const made = visibleSpace(page).locator(`.react-flow__node:not([data-id="${imageNode}"])`);
   await expect(made).toHaveCount(1, { timeout: 15_000 });
   await expect(made.getByTestId('image-node-img')).toHaveAttribute('src', /^https?:\/\//, { timeout: 60_000 });
-});
-
-test('the focus crop draws inside the picked node and its bar hangs under it @needs-internet', async () => {
-  const host = randomUUID();
-  await seedNode(page, { projectId, spaceId }, host, 'image', 600);
-  await visibleSpace(page).locator(`.react-flow__node[data-id="${host}"]`).click({ button: 'right' });
-  await page.getByTestId('node-menu-generate').click();
-  await page.getByTestId('generate-tool-focus').click();
-  await visibleSpace(page).locator(`.react-flow__node[data-id="${imageNode}"]`).click();
-
-  const node = visibleSpace(page).locator(`.react-flow__node[data-id="${imageNode}"]`);
-  const layer = node.getByTestId('focus-crop-layer');
-  await expect(layer).toBeVisible({ timeout: 15_000 });
-  const bar = page.getByTestId('focus-crop-controls');
-  await expect(bar).toBeVisible();
-  // Under the node it belongs to.
-  const nodeBox = await node.boundingBox();
-  const barBox = await bar.boundingBox();
-  expect(barBox!.y).toBeGreaterThan(nodeBox!.y + nodeBox!.height - 1);
-
-  await dragAcross(layer, [0.2, 0.2], [0.6, 0.7]);
-  await expect(node.getByTestId('focus-crop-rect')).toBeVisible();
-  // Handles round while free.
-  await expect(node.getByTestId('focus-crop-handle-se')).toHaveClass(/rounded-full/);
-  await page.getByTestId('focus-ratio-1:1').click();
-  await expect(node.getByTestId('focus-crop-handle-se')).not.toHaveClass(/rounded-full/);
-
-  // The marquee is held in the picture's own pixels: a zoom keeps it on the same part of it.
-  const before = await node.getByTestId('focus-crop-rect').boundingBox();
-  const pictureBefore = await node.getByTestId('image-node-img').boundingBox();
-  await zoomBy(page, -400);
-  const after = await node.getByTestId('focus-crop-rect').boundingBox();
-  const pictureAfter = await node.getByTestId('image-node-img').boundingBox();
-  const fraction = (r: { x: number }, p: { x: number; width: number }): number => (r.x - p.x) / p.width;
-  expect(fraction(after!, pictureAfter!)).toBeCloseTo(fraction(before!, pictureBefore!), 2);
-
-  await page.getByTestId('focus-crop-confirm').click();
-  await expect(bar).toHaveCount(0, { timeout: 5_000 });
 });
 
 // §7.2: the panel and its draft belong to the Space, so leaving and coming back

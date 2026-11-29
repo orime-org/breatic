@@ -7,8 +7,8 @@
  * the real-browser smoke; jsdom has no image decode or canvas raster.
  */
 
-import { intrinsicSize } from '@web/spaces/canvas/focus/crop-source';
-import { pngOf, prepareCropSource } from '@web/spaces/canvas/focus/crop-export';
+import { intrinsicSize } from '@web/spaces/canvas/crop/crop-source';
+import { pngOf, prepareCropSource } from '@web/spaces/canvas/crop/crop-export';
 import { inkShows, isInk, paintDrawing, type DrawingKind } from '@web/spaces/canvas/mini-tool/paint-drawing';
 import type { DrawOp } from '@web/stores/drawing-draft';
 

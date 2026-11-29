@@ -7,9 +7,10 @@
  *
  * What it pins: a project with no cover shows the default one; the owner's ⋯
  * menu uploads a picked image as the cover through the ordinary asset upload
- * (`POST /assets/upload-ticket`, then `PUT /projects/:id/cover`); the card and
- * the Recent page both show the stored picture, which the browser can fetch;
- * uploading another one replaces it.
+ * (`POST /assets/upload-ticket`, the bytes, then the upload's `complete`); the
+ * backend points the project at the picture when the upload registers
+ * (inner#2072), so the card and the Recent page both show the stored
+ * picture, which the browser can fetch; uploading another one replaces it.
  *
  * Needs a running dev stack (`pnpm dev`) and the smoke accounts:
  *
@@ -17,54 +18,11 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { deflateSync } from 'node:zlib';
 import { expect, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
-import { hueOf, recordRequests, storedPicture, uniquePicture } from '../helpers/upload';
-
-/**
- * A solid-colour PNG, built here so each run can use bytes of its own.
- * @param width - Pixel width.
- * @param height - Pixel height.
- * @param rgb - The colour.
- * @returns The PNG file.
- */
-function solidPng(width: number, height: number, rgb: [number, number, number]): Buffer {
-  const crcTable = Array.from({ length: 256 }, (_, n) => {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    return c >>> 0;
-  });
-  const crc = (buf: Buffer): number => {
-    let c = 0xffffffff;
-    for (const b of buf) c = crcTable[(c ^ b) & 0xff]! ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
-  };
-  const chunk = (type: string, data: Buffer): Buffer => {
-    const len = Buffer.alloc(4);
-    len.writeUInt32BE(data.length);
-    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-    const sum = Buffer.alloc(4);
-    sum.writeUInt32BE(crc(body));
-    return Buffer.concat([len, body, sum]);
-  };
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8;
-  ihdr[9] = 2;
-  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3)]);
-  for (let x = 0; x < width; x++) row.set(rgb, 1 + x * 3);
-  const raw = Buffer.concat(Array.from({ length: height }, () => row));
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(raw)),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
-}
+import { anyColour, hueOf, recordRequests, solidPng, storedPicture, uniquePhoto } from '../helpers/upload';
 
 /**
  * The slug of the studio a project lives in.
@@ -84,13 +42,25 @@ async function studioSlugOf(page: Page, projectId: string): Promise<string> {
 }
 
 /**
+ * The cover a project points at, read from the server.
+ * @param page - Any page on the signed-in session.
+ * @param projectId - The project.
+ * @returns The cover URL, or null when it has none.
+ */
+async function coverOf(page: Page, projectId: string): Promise<string | null> {
+  const res = await page.request.get(`/api/v1/projects/${projectId}`);
+  expect(res.status()).toBe(200);
+  return ((await res.json()) as { data: { thumbnailUrl: string | null } }).data.thumbnailUrl;
+}
+
+/**
  * Upload one picture through the card menu and return the URL the project now
- * points at.
+ * points at, once the backend has landed it.
  * @param page - The studio page, showing the project's card.
  * @param projectId - The project.
  * @param picture - The image to pick.
  * @param file - The picked file's name and type.
- * @returns The cover URL from the server's answer.
+ * @returns The cover URL the project points at afterwards.
  */
 async function uploadCover(
   page: Page,
@@ -106,11 +76,12 @@ async function uploadCover(
   await expect(page.getByTestId('image-crop-dialog')).toBeVisible({ timeout: 10_000 });
   await expect(page.getByTestId('image-crop-selection')).toBeVisible();
 
+  const before = await coverOf(page, projectId);
   const ticket = page.waitForRequest(
     (r) => r.url().includes('/assets/upload-ticket') && r.method() === 'POST',
   );
-  const pointed = page.waitForResponse(
-    (r) => r.url().includes(`/projects/${projectId}/cover`) && r.request().method() === 'PUT',
+  const completed = page.waitForResponse(
+    (r) => /\/assets\/uploads\/[^/]+\/complete$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST',
     { timeout: 60_000 },
   );
   await page.getByTestId('image-crop-confirm').click();
@@ -120,10 +91,15 @@ async function uploadCover(
   expect(sent.purpose).toBe('project_cover');
   expect(sent.content_type).toBe('image/jpeg');
 
-  const answer = await pointed;
-  expect(answer.status(), await answer.text()).toBe(200);
+  const answer = await completed;
+  expect(answer.ok(), await answer.text()).toBe(true);
   await expect(page.getByTestId('image-crop-dialog')).toBeHidden({ timeout: 15_000 });
-  return ((await answer.json()) as { data: { thumbnailUrl: string } }).data.thumbnailUrl;
+  // The project is pointed at the picture when the upload registers, which
+  // the finish queue does after `complete` answers.
+  await expect.poll(() => coverOf(page, projectId), { timeout: 60_000 }).not.toBe(before);
+  const cover = await coverOf(page, projectId);
+  expect(cover).toMatch(/^https?:\/\//);
+  return cover!;
 }
 
 /**
@@ -157,15 +133,15 @@ test('the owner uploads and replaces a project cover @needs-storage', async ({ p
   await expect(card).toBeVisible({ timeout: 15_000 });
   const sent = recordRequests(page);
 
-  // Colours differ per run so the second upload is never a dedup of the first.
-  const seed = Date.now() % 200;
-  const first = await uploadCover(page, projectId, solidPng(640, 480, [seed, 90, 160]));
-  await expect(card.locator('img')).toHaveAttribute('src', first);
+  // The crop re-encodes the pixels, so only a colour of this run's own keeps
+  // each upload from being a dedup of an earlier one.
+  const first = await uploadCover(page, projectId, solidPng(640, 480, anyColour()));
+  await expect(card.locator('img')).toHaveAttribute('src', first, { timeout: 15_000 });
   expect((await page.request.get(first)).status(), `GET ${first}`).toBe(200);
 
-  const second = await uploadCover(page, projectId, solidPng(480, 640, [30, seed, 60]));
+  const second = await uploadCover(page, projectId, solidPng(480, 640, anyColour()));
   expect(second).not.toBe(first);
-  await expect(card.locator('img')).toHaveAttribute('src', second);
+  await expect(card.locator('img')).toHaveAttribute('src', second, { timeout: 15_000 });
   // #1580 N-06: the Studio page's one poll carried the uploads it waited for; nothing asked for an upload's status.
   const paths = sent.map((r) => new URL(r.url));
   expect(paths.some((u) => u.pathname === '/api/v1/studio-page/poll' && (u.searchParams.get('uploads') ?? '') !== '')).toBe(true);
@@ -184,8 +160,7 @@ test('a cover cut from a phone photo is stored upright @needs-storage', async ({
   await page.goto(`/studio/${slug}`);
   await expect(page.getByTestId(`project-card-${projectId}`)).toBeVisible({ timeout: 15_000 });
 
-  const photo = uniquePicture(readFileSync(join(__dirname, '../fixtures/exif6-red-top.jpg')));
-  const url = await uploadCover(page, projectId, photo, { name: 'photo.jpg', mimeType: 'image/jpeg' });
+  const url = await uploadCover(page, projectId, await uniquePhoto(page), { name: 'photo.jpg', mimeType: 'image/jpeg' });
   const stored = await storedPicture(page, url);
   expect(stored.orientation).toBe(1);
   expect([hueOf(stored.top), hueOf(stored.bottom)]).toEqual(['red', 'blue']);

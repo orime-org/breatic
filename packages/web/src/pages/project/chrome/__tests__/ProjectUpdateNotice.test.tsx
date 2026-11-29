@@ -3,7 +3,7 @@
 
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { OFFICIAL_HOME_URL } from '@web/lib/official-home';
 import { getLocale, setLocale } from '@breatic/shared';
 import { TooltipProvider } from '@web/components/ui/tooltip';
@@ -27,6 +27,8 @@ vi.mock('@web/stores/reload-for-update', async (importOriginal) => {
   };
 });
 
+let consoleError: MockInstance<typeof console.error>;
+
 beforeEach(() => {
   release.version = 'next';
   release.releaseVersion = '0.0.36';
@@ -36,8 +38,12 @@ beforeEach(() => {
   reloadForUpdate.mockReset();
   // Leave no Update pending from the test before; jsdom reports the reload it cannot do.
   window.dispatchEvent(new Event('pointerdown'));
-  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   useSpaceOperationsStore.setState({ operations: {} });
+});
+
+afterEach(() => {
+  consoleError.mockRestore();
 });
 const renderNotice = (status: 'connected' | 'disconnected' | 'authFailed' = 'connected') =>
   render(<TooltipProvider><ProjectUpdateNotice status={status} /></TooltipProvider>);

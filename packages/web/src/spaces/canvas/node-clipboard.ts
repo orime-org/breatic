@@ -12,12 +12,11 @@
  */
 
 import type { CanvasNodeFields } from '@breatic/shared';
-import { NODE_MEDIA_KEYS, newId } from '@breatic/shared';
+import { NODE_MEDIA_KEYS, RETIRED_NODE_FIELDS, newId } from '@breatic/shared';
 import { rebindVideoToolDrafts } from '@web/data/video-tool-node-data';
 import type { CanvasEdge, SnapshotNode } from '@web/data/yjs/canvas-space';
 import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import { MENTION_LABEL_ATTR } from '@web/spaces/canvas/generate/reference-mention';
-import { FOCUS_REF_PREFIX } from '@web/spaces/canvas/generate/derive-references';
 import { regionOf, regionOwnsKeyboard } from '@web/features/active-region/keyboard-scope';
 
 import {
@@ -275,8 +274,11 @@ export function canvasTakesPaste(target: EventTarget | null, text: string): bool
   return target === document.body || regionOf(target) !== null;
 }
 
-/** Fields that are a node's state or its running work, not its content (2026-10-09). */
-const NOT_COPIED = ['locked', 'taskCounts', 'taskResultEventId', 'miniToolResultOrigin', 'errorMessage', 'focusCropOutcomes', 'focusUploads'] as const;
+/**
+ * Fields that are a node's state or its running work, not its content
+ * (2026-10-09), and the retired fields old documents still hold.
+ */
+const NOT_COPIED = ['locked', 'taskCounts', 'taskResultEventId', 'miniToolResultOrigin', 'errorMessage', ...RETIRED_NODE_FIELDS] as const;
 
 /** What {@link cloneForPaste} produces. */
 export interface PastedClones {
@@ -311,8 +313,7 @@ export interface CloneOptions {
  * pasted onto the canvas. Edges between copies are rebuilt, and an upstream
  * edge is kept when `keepUpstream` says so; their `createdAt` keeps the
  * original order. Mentions of copied nodes point at the copies, kept
- * upstream and focus mentions stay, any other mention becomes the text
- * "@name".
+ * upstream mentions stay, any other mention becomes the text "@name".
  * @param payload - The clipboard payload.
  * @param createdBy - User id minted onto every clone.
  * @param offset - Per-axis shift applied to each absolute position.
@@ -458,8 +459,8 @@ function withCopiedAnchor(data: Record<string, unknown>, idMap: ReadonlyMap<stri
 
 /**
  * Rewrite every reference mention in a snapshot value (design 5.6): a mention
- * of a copied node points at its copy; a focus mention and a mention of a kept
- * upstream node stay; any other becomes the text "@name".
+ * of a copied node points at its copy; a mention of a kept upstream node
+ * stays; any other becomes the text "@name".
  * @param value - A snapshot value (plain or tagged).
  * @param idMap - Source id → clone id.
  * @param keptUpstream - Upstream ids whose edges were kept.
@@ -477,7 +478,7 @@ function rewriteMentions(
     const attrs = record.attrs as Record<string, unknown>;
     const sourceId = attrs[MENTION_SOURCE_ID_ATTR];
     if (typeof sourceId === 'string') {
-      if (sourceId.startsWith(FOCUS_REF_PREFIX) || keptUpstream.has(sourceId)) return record;
+      if (keptUpstream.has(sourceId)) return record;
       const copy = idMap.get(sourceId);
       if (copy !== undefined) return { ...record, attrs: { ...attrs, [MENTION_SOURCE_ID_ATTR]: copy } };
     }

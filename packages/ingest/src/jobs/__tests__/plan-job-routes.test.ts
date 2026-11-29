@@ -11,7 +11,7 @@ const PLAN = {
   schemaVersion: 2,
   jobId: "plan-chunk-1",
   containerClass: "MiniToolContainerStd1",
-  deadlineAt: 2000000000000,
+  deadlineAt: 2000000000000, waiter: { queue: "tasks", jobId: "plan-run" },
   inputs: [
     { inputId: "20000000-0000-4000-8000-000000000001", storageKey: "fixtures/source-a.mp4" },
     { inputId: "20000000-0000-4000-8000-000000000002", storageKey: "fixtures/source-b.mp4" },

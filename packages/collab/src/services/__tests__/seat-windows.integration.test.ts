@@ -16,7 +16,7 @@
  * handler directly.
  */
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { randomUUID } from "node:crypto";
 import { OutgoingMessage } from "@hocuspocus/server";
 
@@ -36,7 +36,7 @@ const DOC = "doc";
 interface FakeConn {
   readOnly: boolean;
   document: object;
-  webSocket: { send: ReturnType<typeof vi.fn> };
+  webSocket: { send: Mock };
 }
 
 type LiveSocketConnections = Parameters<ReturnType<typeof createLivenessHandler>>[1];

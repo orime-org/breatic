@@ -6,7 +6,7 @@
  */
 
 import { Texture } from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import * as cacheModule from '@web/spaces/three-d/viewport/look-texture-cache';
 import * as sizeModule from '@web/spaces/three-d/look-picture-size';
@@ -23,7 +23,7 @@ function pngHeader(width: number, height: number): Uint8Array<ArrayBuffer> {
 }
 
 interface Deps {
-  open: ReturnType<typeof vi.fn>;
+  open: Mock<sizeModule.LookPictureSizeDeps['open']>;
   download: ReturnType<typeof vi.fn>;
   decode: ReturnType<typeof vi.fn>;
 }

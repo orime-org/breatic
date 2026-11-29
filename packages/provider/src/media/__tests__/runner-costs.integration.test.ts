@@ -73,6 +73,8 @@ function config(): ProviderConfigInput {
         seedance: { upstreams: [bound("ws_a", 1, { prompt_field: "prompt" }), bound("ws_b", 2, { prompt_field: "prompt" })] },
         "voice-clone": { upstreams: [bound("ws_a", 1, voiceClone), bound("ws_b", 2, voiceClone)] },
         tripo: { upstreams: [bound("ws_a", 1, tripoRig), bound("ws_b", 2, tripoRig)] },
+        // The same optional rig with no param to switch it: every run asks for it.
+        "tripo-always-rigged": { upstreams: [bound("ws_a", 1, { ...tripoRig, extra_steps: [{ kind: "rig", endpoint: "tripo3d/rig", at: "after", optional: true, pricing }] })] },
       },
     },
   };
@@ -324,14 +326,14 @@ describe("pacing and the deadline", () => {
 });
 
 describe("a billing read is a side request", () => {
-  it("hands back a finished run within the side-request limit while its billing endpoint hangs, its cost pending", async () => {
+  it("hands back a finished run within the side-request limit while its billing endpoint hangs, its cost missing", async () => {
     a.answer(({ method, path }) => (path === "/billings/search" ? "hang" : method === "POST" ? accepted("p1") : result("p1", "completed", ["https://out.example/v.mp4"])));
     const r = runner();
     const running = expectState(await submitVideo(r) as MediaAnswer, "running");
     const started = Date.now();
     const done = expectState(await r.poll(stored(running.ticket), { deadlineAt: started + 600_000 }), "done");
     expect(Date.now() - started).toBeLessThan(SIDE_REQUEST_MS + 5_000);
-    expect(done.costs).toEqual([lookupOf("p1")]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }]);
   }, 60_000);
 
   it("hands back a finished run of two predictions within one side-request limit while its billing endpoint hangs", async () => {
@@ -351,20 +353,20 @@ describe("a billing read is a side request", () => {
     }
     const done = expectState(answer, "done");
     expect(lastCallMs).toBeLessThan(SIDE_REQUEST_MS + 5_000);
-    expect(done.costs).toEqual([lookupOf("p-voice"), lookupOf("p-speak")]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }, { state: "missing", reason: "billing_query_failed" }]);
   }, 90_000);
 
-  it("stops a billing read at the call's own deadline when that comes sooner, its cost pending", async () => {
+  it("stops a billing read at the call's own deadline when that comes sooner, its cost missing", async () => {
     a.answer(({ method, path }) => (path === "/billings/search" ? "hang" : method === "POST" ? accepted("p1") : result("p1", "completed", ["https://out.example/v.mp4"])));
     const r = runner();
     const running = expectState(await submitVideo(r) as MediaAnswer, "running");
     const started = Date.now();
     const done = expectState(await r.poll(stored(running.ticket), { deadlineAt: started + 2_000 }), "done");
     expect(Date.now() - started).toBeLessThan(5_000);
-    expect(done.costs).toEqual([lookupOf("p1")]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }]);
   });
 
-  it("stops a billing read when the caller stops, its cost pending", async () => {
+  it("stops a billing read when the caller stops, its cost missing", async () => {
     a.answer(({ method, path }) => (path === "/billings/search" ? "hang" : method === "POST" ? accepted("p1") : result("p1", "completed", ["https://out.example/v.mp4"])));
     const r = runner();
     const running = expectState(await submitVideo(r) as MediaAnswer, "running");
@@ -373,7 +375,7 @@ describe("a billing read is a side request", () => {
     setTimeout(() => stop.abort(), 1_000);
     const done = expectState(await r.poll(stored(running.ticket), { deadlineAt: started + 600_000, signal: stop.signal }), "done");
     expect(Date.now() - started).toBeLessThan(5_000);
-    expect(done.costs).toEqual([lookupOf("p1")]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }]);
   });
 
   it("ends a last cost lookup within the side-request limit while the billing endpoint hangs, its cost missing", async () => {
@@ -539,7 +541,9 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
         let n = 0;
         const billedAs: string[] = [];
         let anonymous = 0;
-        const refusedBilling = new Set<string>();
+        // Whether the last billing answer each id got was a failed read (a refusal, a 503 after the transport's sends,
+        // a body the reader cannot read): such a cost is missing at once, never looked up again.
+        const billingFailed = new Map<string, boolean>();
         const falKinds = new Map<string, "upload" | "song">();
         let resultBusy = 0;
         const usdOf = (id: string): number => Number(id.slice(1));
@@ -557,12 +561,10 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
           if (path === "/v1/models/billing-events") {
             const id = new URLSearchParams(query).get("request_id") ?? "";
             const next = draw(falBilling, "events");
+            billingFailed.set(id, next === "forbidden" || next === "busy" || next === "malformed");
             if (next === "busy") return { status: 503, body: { detail: "busy" } };
             if (next === "malformed") return { status: 200, body: { billing_events: [{ request_id: id, cost_total: "a lot", quantity: 1 }], has_more: false } };
-            if (next === "forbidden") {
-              refusedBilling.add(id);
-              return { status: 403, body: { error: { type: "authorization_error", message: "forbidden" } } };
-            }
+            if (next === "forbidden") return { status: 403, body: { error: { type: "authorization_error", message: "forbidden" } } };
             return { status: 200, body: { billing_events: next === "none" ? [] : [{ request_id: id, cost_total: usdOf(id), quantity: 1 }], has_more: false } };
           }
           if (method === "POST") {
@@ -665,6 +667,7 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
           const cost = /^\/v1\/tasks\/([^/]+)\/cost$/.exec(path);
           if (cost === null) return undefined;
           const next = draw(sbCost, "settled");
+          billingFailed.set(cost[1]!, next === "busy" || next === "malformed" || next === "noCost");
           if (next === "busy") return { status: 503, body: { error: "busy" } };
           if (next === "malformed") return { status: 200, body: { id: cost[1], settled: true, currency: "USD", cost: "n/a" } };
           if (next === "noCost") return { status: 200, body: { id: cost[1], settled: true, currency: "USD" } };
@@ -714,8 +717,9 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
             identified.push(id!);
           }
         }
-        expect(identified.sort()).toEqual(billedAs.filter((id) => !refusedBilling.has(id)).sort());
-        expect(missing).toBe(anonymous + refusedBilling.size);
+        const unread = billedAs.filter((id) => billingFailed.get(id) === true);
+        expect(identified.sort()).toEqual(billedAs.filter((id) => !unread.includes(id)).sort());
+        expect(missing).toBe(anonymous + unread.length);
       }),
       { numRuns: 60 },
     );
@@ -1024,6 +1028,22 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     expect(done.notice).toBe("rig_failed");
     expect(reported([...done.costs, ...done.passedOverCosts])).toEqual(["p-gen", "p-rig"]);
     expect(done.passedOverCosts).toHaveLength(1);
+    expect(submits(a.seen)).toHaveLength(0);
+  });
+
+  it("continues a worker task whose always-asked rig was refused before any prediction by delivering the generated model", async () => {
+    a.answer(tripoUpstream("refused"));
+    const legacy = {
+      steps: [
+        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", itemIndex: null, status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
+        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", itemIndex: null, status: "failed" as const, predictionId: null, output: { error: "cannot rig this model" }, inlineCostUsd: 0 },
+      ],
+    };
+    const r = runner();
+    const done = expectState(await drive(r, await r.ticketFromLegacy("tripo-always-rigged", knight({}), DEFAULT, options, legacy)), "done");
+    expect(done.outputs).toEqual([{ kind: "url", url: MODEL }]);
+    expect(done.notice).toBe("rig_failed");
+    expect(reported([...done.costs, ...done.passedOverCosts])).toEqual(["p-gen"]);
     expect(submits(a.seen)).toHaveLength(0);
   });
 

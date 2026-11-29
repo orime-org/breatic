@@ -387,7 +387,8 @@ export class VideoPresentationStore {
 
   /**
    * The worker-only answer to `prepare` (E2-3): the snapshot plus the capability, the recorded plan and work, the job's
-   * units and the frozen pricing and attribution. D comes only from the capability.
+   * units and the frozen pricing and attribution. D comes from the capability while the job runs; the top-level
+   * deadlineAt carries the asked job's D while this DO still holds its record, after it ended too.
    * @param identity - The job identity.
    * @param now - The current time.
    * @returns The answer.
@@ -424,7 +425,7 @@ export class VideoPresentationStore {
         : { pricing: admission.pricing, actorUserId: admission.actorUserId, projectId: admission.projectId ?? null,
           carrier: { crf: admission.limits.crf, preset: admission.limits.preset, maxShortSide: admission.encoding.carrier.maxShortSide },
           edit: { crf: admission.encoding.edit.crf, preset: admission.encoding.edit.preset } };
-      return { ...snapshot, capability, plan, work: facts?.work ?? { kind: 'none' }, units, frozen };
+      return { ...snapshot, capability, ...(admission === undefined ? {} : { deadlineAt: admission.deadlineAt }), plan, work: facts?.work ?? { kind: 'none' }, units, frozen };
     });
   }
 

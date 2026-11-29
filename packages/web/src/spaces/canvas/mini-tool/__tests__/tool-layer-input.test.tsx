@@ -74,11 +74,6 @@ describe('toolLayerOpen', () => {
     expect(toolLayerOpen(session())).toBe(false);
   });
 
-  it('is true while a focus crop is on a node', () => {
-    act(() => session().setFocusTarget({ nodeId: 'n1', content: 'https://cdn/a.png' }));
-    expect(toolLayerOpen(session())).toBe(true);
-  });
-
   it('is false with nothing open', () => {
     expect(toolLayerOpen(session())).toBe(false);
   });
@@ -112,7 +107,7 @@ describe('useToolLayerArrows', () => {
   });
 
   // xyflow moves a node by the arrows pressed in it; a control outside every
-  // node (a panel's slider, the focus crop's timeline) keeps its own arrows.
+  // node (a panel's slider) keeps its own arrows.
   it('lets arrows pressed outside the nodes through', () => {
     document.addEventListener('keydown', reached);
     render(<Canvas active />);

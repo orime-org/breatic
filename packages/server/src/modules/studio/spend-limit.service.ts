@@ -7,9 +7,8 @@
  * has no such setting and answers 404.
  */
 
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
 import { NotFoundError } from "@breatic/core";
-import { creditHoldService, spendLimitRepo } from "@breatic/domain";
+import { creditHoldService, spendLimitRepo, studioRepo } from "@breatic/domain";
 import { ceilToCreditCent, parseCreditDecimal, quantizeQuotedCredits, serializeCreditMicro, t, type CreditDecimal } from "@breatic/shared";
 
 /** One person's row in the settings. */
