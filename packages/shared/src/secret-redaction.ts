@@ -23,6 +23,9 @@ const REDACTED = "[Redacted]";
 /** Shorter values are common words, not secrets (GitLab's masked-variable minimum). */
 const MIN_SECRET_LENGTH = 8;
 
+/** How many registrations hold each secret; it is forgotten when the last one lets go. */
+const holders = new Map<string, number>();
+
 /** Every form of every registered secret, by the value it came from. */
 const registered = new Map<string, readonly string[]>();
 
@@ -30,12 +33,50 @@ const registered = new Map<string, readonly string[]>();
 let forms: readonly string[] | null = null;
 
 /**
+ * Lengths of the fixed-shape tokens registered by the thousand (UUID
+ * sessions, 43-character handoff codes, 64-character hex tokens). Made of
+ * token characters only, they read the same JSON-escaped and URL-encoded, so
+ * they are kept in a set and found in one pass over the text.
+ */
+const SHAPED_LENGTHS = [64, 43, 36] as const;
+
+/** Registered fixed-shape tokens. */
+const shaped = new Set<string>();
+
+/** How many characters of a fixed-shape token are checked before the whole token. */
+const HEAD_LENGTH = 8;
+
+/** The first characters of each registered fixed-shape token, with how many tokens start that way. */
+const shapedHeads = new Map<string, number>();
+
+/** A run of token characters long enough to hold a fixed-shape token. */
+const TOKEN_RUN = /[A-Za-z0-9_-]{36,}/g;
+
+/**
+ * Whether a value is a fixed-shape token.
+ * @param value - The value.
+ * @returns True for one.
+ */
+function isShaped(value: string): boolean {
+  return (SHAPED_LENGTHS as readonly number[]).includes(value.length) && /^[A-Za-z0-9_-]+$/.test(value);
+}
+
+/**
  * Register a secret value so every later redaction replaces it, together with
  * its URL-encoded form and the form it takes inside a JSON string.
  * @param value - The secret.
  */
 export function registerSecret(value: string): void {
-  if (value.length < MIN_SECRET_LENGTH || registered.has(value)) return;
+  if (value.length < MIN_SECRET_LENGTH) return;
+  const held = holders.get(value) ?? 0;
+  holders.set(value, held + 1);
+  if (held > 0) return;
+  if (isShaped(value)) {
+    shaped.add(value);
+    const head = value.slice(0, HEAD_LENGTH);
+    shapedHeads.set(head, (shapedHeads.get(head) ?? 0) + 1);
+    return;
+  }
   const variants = new Set([value, JSON.stringify(value).slice(1, -1)]);
   try {
     variants.add(encodeURIComponent(value));
@@ -47,10 +88,24 @@ export function registerSecret(value: string): void {
 }
 
 /**
- * Forget a registered secret, for a value that is no longer held.
+ * Let go of one registration of a secret, for a value that is no longer held;
+ * the secret is forgotten once no registration holds it.
  * @param value - The secret.
  */
 export function unregisterSecret(value: string): void {
+  const held = holders.get(value);
+  if (held === undefined) return;
+  if (held > 1) {
+    holders.set(value, held - 1);
+    return;
+  }
+  holders.delete(value);
+  if (shaped.delete(value)) {
+    const head = value.slice(0, HEAD_LENGTH);
+    const left = (shapedHeads.get(head) ?? 1) - 1;
+    if (left === 0) shapedHeads.delete(head);
+    else shapedHeads.set(head, left);
+  }
   if (registered.delete(value)) forms = null;
 }
 
@@ -58,8 +113,37 @@ export function unregisterSecret(value: string): void {
  * Forget every registered secret; for tests.
  */
 export function clearRegisteredSecrets(): void {
+  holders.clear();
+  shaped.clear();
+  shapedHeads.clear();
   registered.clear();
   forms = null;
+}
+
+/**
+ * Replace the registered fixed-shape tokens inside a run of token characters,
+ * wherever in the run they start.
+ * @param run - The run.
+ * @returns The run with each registered token replaced.
+ */
+function redactShapedRun(run: string): string {
+  let out = "";
+  let kept = 0;
+  let at = 0;
+  const last = run.length - Math.min(...SHAPED_LENGTHS);
+  while (at <= last) {
+    const length = shapedHeads.has(run.slice(at, at + HEAD_LENGTH))
+      ? SHAPED_LENGTHS.find((size) => at + size <= run.length && shaped.has(run.slice(at, at + size)))
+      : undefined;
+    if (length === undefined) {
+      at += 1;
+      continue;
+    }
+    out += run.slice(kept, at) + REDACTED;
+    at += length;
+    kept = at;
+  }
+  return out + run.slice(kept);
 }
 
 /**
@@ -71,7 +155,7 @@ export function redactRegistered(text: string): string {
   forms ??= [...registered.values()].flat().sort((a, b) => b.length - a.length);
   let out = text;
   for (const form of forms) if (out.includes(form)) out = out.split(form).join(REDACTED);
-  return out;
+  return shaped.size === 0 ? out : out.replace(TOKEN_RUN, redactShapedRun);
 }
 
 /**
@@ -96,8 +180,10 @@ const KNOWN_FORMATS: readonly RegExp[] = [
   /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
   // A PEM private key block, with real or escaped line breaks inside.
   /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:(?!-----BEGIN )[\s\S])*?-----END [A-Z ]*PRIVATE KEY-----/g,
-  // Vendor-prefixed keys: OpenAI and OpenRouter and Anthropic, GitHub, AWS, Google, Slack.
-  /\b(?:sk-(?:or-v1-|ant-|proj-)?[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,})/g,
+  // Vendor keys in their published shapes (Gitleaks rules): OpenAI keys carry `T3BlbkFJ`, Anthropic
+  // `sk-ant-api03-`/`sk-ant-admin01-` + 93 characters + `AA`, OpenRouter `sk-or-v1-` + 64 hex; GitHub, AWS,
+  // Google, Slack.
+  /\b(?:sk-(?:(?:proj|svcacct|admin)-)?[A-Za-z0-9_-]{20,74}T3BlbkFJ[A-Za-z0-9_-]{20,74}|sk-ant-(?:api03|admin01)-[A-Za-z0-9_-]{93}AA|sk-or-v1-[0-9a-f]{64}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,})/g,
 ];
 
 /**

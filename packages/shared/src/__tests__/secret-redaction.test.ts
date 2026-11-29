@@ -12,6 +12,7 @@ import fc from "fast-check";
 
 import {
   clearRegisteredSecrets,
+  unregisterSecret,
   redactErrorInPlace,
   redactErrorText,
   redactText,
@@ -173,14 +174,43 @@ describe("redactText", () => {
     expect(redactText("Missing header cookie:\nRequest id 1234 failed at step 3")).toBe("Missing header cookie:\nRequest id 1234 failed at step 3");
   });
 
+  it("keeps a value registered twice until both registrations let go of it", () => {
+    registerSecret("shared_value_registered_twice_01");
+    registerSecret("shared_value_registered_twice_01");
+    unregisterSecret("shared_value_registered_twice_01");
+    expect(redactText("bad key shared_value_registered_twice_01")).toBe("bad key [Redacted]");
+    unregisterSecret("shared_value_registered_twice_01");
+    expect(redactText("bad key shared_value_registered_twice_01")).toBe("bad key shared_value_registered_twice_01");
+  });
+
+  it("stays fast with ten thousand fixed-shape tokens registered, and still finds them glued to other text", () => {
+    const tokens = Array.from({ length: 10_000 }, () => crypto.randomUUID());
+    for (const token of tokens) registerSecret(token);
+    const line = JSON.stringify({ level: 50, userId: crypto.randomUUID(), path: "/api/v1/projects", msg: "request_failed", err: { message: "x".repeat(300) } });
+    const started = performance.now();
+    for (let i = 0; i < 200; i++) redactText(line);
+    expect((performance.now() - started) / 200).toBeLessThan(0.1);
+    expect(redactText(`next=%2Fx%3Ftoken%3D${tokens[42]!}&y=1`)).not.toContain(tokens[42]!);
+  });
+
+  it("leaves file names that start with sk- alone and replaces real vendor key shapes", () => {
+    for (const text of ["file sk-landscape-mountain-sunset.png failed to upload", "see sk-learn-pipeline-examples"]) {
+      expect(redactText(text), text).toBe(text);
+    }
+    const openai = `sk-${"a1B2c3D4e5F6g7H8i9J0"}T3BlbkFJ${"k1L2m3N4o5P6q7R8s9T0"}`;
+    const anthropic = `sk-ant-api03-${"A".repeat(93)}AA`;
+    const openrouter = `sk-or-v1-${"0123456789abcdef".repeat(4)}`;
+    for (const key of [openai, anthropic, openrouter]) expect(redactText(`upstream said ${key}`), key).not.toContain(key);
+  });
+
   it("replaces the credential shapes in use: JWTs, base64, prefixed keys", () => {
     const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl";
     for (const [text, secret] of [
-      [`Bearer ${jwt}`, jwt],
+      [`Authorization: Bearer ${jwt}`, jwt],
       ["Basic dXNlcjpwYXNz", "dXNlcjpwYXNz"],
       ["Basic dXNlcjpwYXNzd29yZA==", "dXNlcjpwYXNzd29yZA=="],
       ["bearer ghp_abcdefghijklmnopqrstuvwxyz0123", "ghp_abcdefghijklmnopqrstuvwxyz0123"],
-      ["Bearer sk-or-v1-0123456789abcdef", "sk-or-v1-0123456789abcdef"],
+      ["authorization: Bearer sk-or-v1-0123456789abcdef", "sk-or-v1-0123456789abcdef"],
     ] as const) {
       expect(redactText(text), text).not.toContain(secret);
     }
