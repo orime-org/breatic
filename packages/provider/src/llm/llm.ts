@@ -647,6 +647,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
           const decl = config.upstreams[upstream]!;
           // An upstream that reports no cost of its own is priced from the model's direct prices.
           const prices = vendorOf(decl.kind).costs === undefined ? config.llm.prices[modelId] : undefined;
+          const provider = routingFor(upstream, modelId, chosen, false);
           return {
             upstream,
             kind: decl.kind,
@@ -654,6 +655,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
             vendorModel: vendorModelId(route, upstream, modelId),
             keyEnv: decl.key_env,
             ...(prices === undefined ? {} : { prices }),
+            ...(provider === undefined ? {} : { provider }),
           };
         }),
       };
