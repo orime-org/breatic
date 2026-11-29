@@ -130,6 +130,7 @@ export {
 } from "@core/infra/idle-socket-dispatcher.js";
 export type { GracefulShutdownDeps } from "@core/infra/graceful-shutdown.js";
 export { checkInfraReady } from "@core/infra/connectivity-check.js";
+export { isIgnoredRejection } from "@core/infra/ignored-rejection.js";
 export { InfraNotReadyError } from "@core/infra/errors.js";
 export { createQueue, createQueueEvents, createWorker, defaultJobOpts, closeQueues } from "@core/infra/queue.js";
 export {

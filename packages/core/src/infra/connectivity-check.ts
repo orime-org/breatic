@@ -22,7 +22,6 @@
 import type { Redis } from "ioredis";
 import { pingDb, yjsRawPg } from "@core/db/client.js";
 import { pingRedis } from "@core/infra/redis.js";
-import { env } from "@core/config/env.js";
 import { InfraNotReadyError } from "@core/infra/errors.js";
 
 /**
@@ -81,7 +80,7 @@ export async function checkInfraReady(
   } catch (err) {
     throw new InfraNotReadyError(
       "PostgreSQL",
-      `Check DATABASE_URL=${env.DATABASE_URL} or run: docker compose up -d postgres`,
+      "Check DATABASE_URL or run: docker compose up -d postgres",
       err,
     );
   }
@@ -97,7 +96,7 @@ export async function checkInfraReady(
   } catch (err) {
     throw new InfraNotReadyError(
       "yjs PostgreSQL",
-      `Check YJS_DATABASE_URL=${env.YJS_DATABASE_URL} or run: docker compose up -d postgres`,
+      "Check YJS_DATABASE_URL or run: docker compose up -d postgres",
       err,
     );
   }

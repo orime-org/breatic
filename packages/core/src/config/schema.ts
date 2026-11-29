@@ -423,8 +423,8 @@ export const coreConfigSchema = z.object({
   // `packages/core/src/infra/mailer.ts:sendMail` for routing.
   //   disabled : noop (no email, returns false). Pair with recovery-code
   //              based password reset for SMTP-less self-hosts.
-  //   console  : logs subject + html to server log (dev: lift magic
-  //              link / verify token straight out of stdout).
+  //   console  : logs recipient + subject only, never the body, which
+  //              carries codes and links (inner#2244).
   //   smtp     : dispatch via nodemailer using SMTP_* below. Any SMTP
   //              relay works (self-hosted postfix, Resend, SendGrid,
   //              AWS SES - all expose RFC 5321 SMTP).

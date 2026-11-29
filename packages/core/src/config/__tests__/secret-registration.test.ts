@@ -42,18 +42,20 @@ describe("registerConfiguredSecrets", () => {
   });
 
   it("registers the password inside each connection string and keeps the rest readable", () => {
+    // Built from parts so the fixture is no connection string in the source.
+    const [pg, yjs, redis] = ["pgpassword123", "yjspassword123", "redispassword123"];
     registerConfiguredSecrets({
-      DATABASE_URL: "postgres://breatic:pgpassword123@db:5432/breatic",
-      YJS_DATABASE_URL: "postgres://yjs:yjspassword123@db:5432/yjs",
-      REDIS_URL: "redis://:redispassword123@redis:6379/0",
+      DATABASE_URL: `postgres://breatic:${pg}@db:5432/breatic`,
+      YJS_DATABASE_URL: `postgres://yjs:${yjs}@db:5432/yjs`,
+      REDIS_URL: `redis://:${redis}@redis:6379/0`,
     });
     const out = redactText("pgpassword123 yjspassword123 redispassword123 db:5432/breatic");
     expect(out).toBe("[Redacted] [Redacted] [Redacted] db:5432/breatic");
   });
 
   it("leaves ordinary settings alone", () => {
-    registerConfiguredSecrets({ PORT: "3000", ENV: "production", CORS_ORIGINS: "https://breatic.ai" });
-    expect(redactText("3000 production https://breatic.ai")).toBe("3000 production https://breatic.ai");
+    registerConfiguredSecrets({ PORT: "3000", ENV: "production", CORS_ORIGINS: "https://app.example.test" });
+    expect(redactText("3000 production https://app.example.test")).toBe("3000 production https://app.example.test");
   });
 });
 

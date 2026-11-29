@@ -13,8 +13,9 @@ import { readFileSync } from "node:fs";
 import {
   errorMonitoringDataCollection,
   errorMonitoringRelease,
+  eventWithoutSecrets,
   isSentryDsn,
-  requestWithoutQuery,
+  redactValue,
   type ErrorMonitoringDataCollection,
   type ErrorMonitoringEnvironment,
 } from "@breatic/shared";
@@ -78,8 +79,8 @@ export interface ErrorMonitoringOptions {
   release: string | undefined;
   initialScope: { tags: { service: MonitoredService } };
   dataCollection: ErrorMonitoringDataCollection;
-  beforeSend: typeof requestWithoutQuery;
-  beforeBreadcrumb: <T>(breadcrumb: T) => T;
+  beforeSend: typeof eventWithoutSecrets;
+  beforeBreadcrumb: typeof redactValue;
 }
 
 /**
@@ -95,7 +96,7 @@ export function errorMonitoringOptions(input: ErrorMonitoringInput): ErrorMonito
     release: readBuildRelease(input.buildInfoPath),
     initialScope: { tags: { service: input.service } },
     dataCollection: errorMonitoringDataCollection(),
-    beforeSend: requestWithoutQuery,
-    beforeBreadcrumb: (breadcrumb) => breadcrumb,
+    beforeSend: eventWithoutSecrets,
+    beforeBreadcrumb: redactValue,
   };
 }

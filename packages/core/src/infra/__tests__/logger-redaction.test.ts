@@ -56,7 +56,6 @@ function drizzleQueryError(params: unknown[], cause?: Error): Error {
 /**
  * Assert a line holds neither secret.
  * @param out - What the logger wrote.
- * @returns Nothing.
  */
 function expectNoSecret(out: string): void {
   expect(out).not.toContain(KEY);

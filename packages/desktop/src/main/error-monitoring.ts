@@ -14,7 +14,8 @@ import {
   errorMonitoringDataCollection,
   errorMonitoringRelease,
   isSentryDsn,
-  requestWithoutQuery,
+  eventWithoutSecrets,
+  redactValue,
   type ErrorMonitoringDataCollection,
 } from "@breatic/shared";
 
@@ -141,7 +142,7 @@ function scrubValue(value: unknown, home: string): unknown {
  * @returns A scrubbed copy.
  */
 export function scrubEvent<T extends { request?: { url?: string; headers?: Record<string, string> } }>(event: T, home: string): T {
-  return scrubValue(requestWithoutQuery(event), home) as T;
+  return scrubValue(eventWithoutSecrets(event), home) as T;
 }
 
 /**
@@ -151,5 +152,5 @@ export function scrubEvent<T extends { request?: { url?: string; headers?: Recor
  * @returns A scrubbed copy.
  */
 export function scrubBreadcrumb<T extends object>(breadcrumb: T, home: string): T {
-  return scrubValue(breadcrumb, home) as T;
+  return scrubValue(redactValue(breadcrumb), home) as T;
 }

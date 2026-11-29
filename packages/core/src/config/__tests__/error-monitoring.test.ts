@@ -170,6 +170,11 @@ describe("errorMonitoringOptions redaction (inner#2244)", () => {
       contexts: { upstream: { authorization: `Bearer ${TOKEN}` } },
       breadcrumbs: [{ message: `GET with ${KEY}`, data: { password: "hunter2hunter2" } }],
       request: { headers: { Authorization: `Bearer ${TOKEN}`, cookie: `sid=${TOKEN}` } },
+    }, {
+      originalException: Object.assign(new Error(`Failed query: select 1\nparams: ${TOKEN}`), {
+        query: "select 1",
+        params: [TOKEN],
+      }),
     });
     const text = JSON.stringify(sent);
     expect(text).not.toContain(KEY);
