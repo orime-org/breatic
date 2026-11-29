@@ -511,9 +511,10 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
         await runOnLoad(convertStoredTablesOnLoad, getCollabConfig().doc_table_migrate_lock_ms, "doc_table_migrated", "doc_table_migrate_failed");
       }
 
-      // Stored Timeline clips become frame offsets and the document version 2
-      // (#1502), at the same point and on the same terms as the tables above;
-      // until it succeeds the editor reads pixel clips as frame offsets.
+      // A stored Timeline is brought to the current version (frame offsets,
+      // tracks without a kind, placeholders that name their kind) at the same
+      // point and on the same terms as the tables above; until it succeeds the
+      // editor reads the old records the same way.
       if (parsed?.kind === "timeline") {
         await runOnLoad(convertStoredTimelineTransformsOnLoad, getCollabConfig().timeline_transform_migrate_lock_ms, "timeline_transform_migrated", "timeline_transform_migrate_failed");
       }
