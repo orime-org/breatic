@@ -57,7 +57,7 @@ describe("the role presets", () => {
     ["art_director", "art director"],
     ["storyboard_artist", "storyboard artist"],
   ])("give %s a prompt that says who the Agent works as in this conversation", (key, noun) => {
-    const prompt = (ROLE_PRESETS as Record<string, string>)[key];
+    const prompt = (ROLE_PRESETS as Record<string, string>)[key] ?? "";
 
     expect(typeof prompt).toBe("string");
     expect(prompt.startsWith(`In this conversation you work as the user's ${noun}. `)).toBe(true);
@@ -78,7 +78,7 @@ describe("the role part of the system prompt", () => {
     expect(instructionsForAgentMemory("base", context(), undefined, { kind: "preset", key: "director" })).toEqual({
       base: "base",
       project: "## Memory Entries\n\nNo entries yet.",
-      role: roleSection((ROLE_PRESETS as Record<string, string>).director),
+      role: roleSection(ROLE_PRESETS.director),
     });
   });
 
@@ -118,7 +118,7 @@ describe("the role part of the system prompt", () => {
     );
 
     expect(instructionsText(parts)).toBe(
-      `base\n\n## Memory Entries\n\n- ${A} · t\n\n${roleSection((ROLE_PRESETS as Record<string, string>).screenwriter)}` +
+      `base\n\n## Memory Entries\n\n- ${A} · t\n\n${roleSection(ROLE_PRESETS.screenwriter)}` +
         `\n\n## Conversation So Far\n\np\n\n${projectSection(PROJECT_TEXT)}`,
     );
   });
@@ -133,7 +133,7 @@ describe("the role part of the system prompt", () => {
     const parts = instructionsForAgentMemory("base", context(), undefined, { kind: "preset", key: "storyboard_artist" });
 
     expect(instructionsText(parts)).toBe(
-      `base\n\n## Memory Entries\n\nNo entries yet.\n\n${roleSection((ROLE_PRESETS as Record<string, string>).storyboard_artist)}`,
+      `base\n\n## Memory Entries\n\nNo entries yet.\n\n${roleSection(ROLE_PRESETS.storyboard_artist)}`,
     );
   });
 });
