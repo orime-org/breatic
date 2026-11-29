@@ -160,7 +160,7 @@ async function nodeSettings(template: GenerationTemplate): Promise<NodeSettings[
       const own = node.params ?? {};
       const answer = modelsForMode(node.type, node.mode);
       const model = answer.available ? answer.models.find((one) => one.name === node.model) : undefined;
-      const { duration: _length, ...lowest } = model === undefined ? {} : await lowestValues(model);
+      const { duration: _length, ...lowest } = model === undefined ? {} : await lowestValues(model, own);
       /**
        * A setting's value on the final.
        * @param name - The setting.

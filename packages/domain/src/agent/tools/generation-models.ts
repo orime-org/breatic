@@ -412,12 +412,15 @@ function takenParams(model: ModelInfo, nodeType: GenerationNodeType, mode: strin
 
 /**
  * For each setting whose value moves the model's price, the value it is
- * lowest at, every other setting at its default; ties go to the value listed
- * first. A setting given as a range is probed at its two ends.
+ * lowest at, every other setting at its default; a tie goes to the value the
+ * caller keeps (a template's, else the model's default), so a setting already
+ * at the lowest price is not changed, then to the value listed first. A
+ * setting given as a range is probed at its two ends.
  * @param model - The model.
+ * @param kept - The values the caller has set, which win a tie.
  * @returns The settings that move the price, each with its cheapest value.
  */
-export async function lowestValues(model: ModelInfo): Promise<Record<string, unknown>> {
+export async function lowestValues(model: ModelInfo, kept: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   const settable = Object.entries(model.params).filter(([, spec]) => spec.filledBySource !== true && spec.noControl !== true);
   const found = await Promise.all(
     settable.map(async ([name, spec]) => {
@@ -427,7 +430,9 @@ export async function lowestValues(model: ModelInfo): Promise<Record<string, unk
       const credits = await Promise.all(options.map(async (value) => (await estimateModelCredits(model.name, { params: { [name]: value } }))?.credits));
       const known = credits.filter((one): one is number => one !== undefined);
       if (new Set(known).size <= 1) return [];
-      return [[name, options[credits.indexOf(Math.min(...known))]] as const];
+      const lowest = Math.min(...known);
+      const keptAt = options.findIndex((value, i) => credits[i] === lowest && value === (kept[name] ?? spec.default));
+      return [[name, options[keptAt === -1 ? credits.indexOf(lowest) : keptAt]] as const];
     }),
   );
   return Object.fromEntries(found.flat());
