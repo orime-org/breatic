@@ -107,6 +107,15 @@ describe('insertCanvasAtEnd', () => {
     expect(to.start).toHaveBeenCalledTimes(1);
   });
 
+  it('says nothing went in, and starts no upload, when the editor lets the write through to nowhere', () => {
+    const { editor, manager } = open([{ type: 'paragraph', content: 'first' }]);
+    vi.spyOn(editor, 'insertBlocks').mockImplementation(() => [] as never);
+    const to = sink();
+
+    expect(insertCanvasAtEnd({ editor, undoManager: manager }, payload(TEXT, IMAGE), to)).toEqual({ outcome: 'notWritten' });
+    expect(to.start).not.toHaveBeenCalled();
+  });
+
   it('tells how many nodes could not go in', () => {
     const { editor, manager } = open([{ type: 'paragraph', content: 'first' }]);
     const to = sink();
