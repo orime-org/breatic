@@ -79,6 +79,7 @@ export interface ErrorMonitoringOptions {
   initialScope: { tags: { service: MonitoredService } };
   dataCollection: ErrorMonitoringDataCollection;
   beforeSend: typeof requestWithoutQuery;
+  beforeBreadcrumb: <T>(breadcrumb: T) => T;
 }
 
 /**
@@ -95,5 +96,6 @@ export function errorMonitoringOptions(input: ErrorMonitoringInput): ErrorMonito
     initialScope: { tags: { service: input.service } },
     dataCollection: errorMonitoringDataCollection(),
     beforeSend: requestWithoutQuery,
+    beforeBreadcrumb: (breadcrumb) => breadcrumb,
   };
 }

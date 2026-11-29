@@ -4,7 +4,8 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect } from "vitest";
+import { clearRegisteredSecrets, registerSecret } from "@breatic/shared";
 import {
   errorMonitoringEnvironment,
   errorMonitoringOptions,
@@ -125,5 +126,61 @@ describe("errorMonitoringOptions", () => {
     expect(
       errorMonitoringOptions({ dsn: "<backend DSN>", deployment: "prod", service: "server", buildInfoPath: releasePath() }),
     ).toBeNull();
+  });
+});
+
+describe("errorMonitoringOptions redaction (inner#2244)", () => {
+  const KEY = "sk-or-v1-0123456789abcdef0123456789abcdef";
+  const TOKEN = "f3b1c0de9a8b7c6d5e4f3a2b1c0d9e8f";
+  const releasePath = (): string => buildInfo(JSON.stringify({ revision: SHA }));
+
+  afterEach(() => {
+    clearRegisteredSecrets();
+  });
+
+  /**
+   * Options for a configured backend service.
+   * @returns The options.
+   */
+  function options(): NonNullable<ReturnType<typeof errorMonitoringOptions>> {
+    const made = errorMonitoringOptions({
+      dsn: "https://key@o1.ingest.sentry.io/2",
+      deployment: "prod",
+      service: "server",
+      buildInfoPath: releasePath(),
+    });
+    if (made === null) throw new Error("expected options");
+    return made;
+  }
+
+  it("drops secrets from exception values, frames, message, extra, contexts and breadcrumbs", () => {
+    registerSecret(KEY);
+    const sent = options().beforeSend({
+      message: `failed with ${KEY}`,
+      exception: {
+        values: [
+          {
+            type: "Error",
+            value: `Failed query: select 1\nparams: ${TOKEN}`,
+            stacktrace: { frames: [{ vars: { apiKey: KEY } }] },
+          },
+        ],
+      },
+      extra: { err: { command: { name: "set", args: [TOKEN] } }, note: KEY },
+      contexts: { upstream: { authorization: `Bearer ${TOKEN}` } },
+      breadcrumbs: [{ message: `GET with ${KEY}`, data: { password: "hunter2hunter2" } }],
+      request: { headers: { Authorization: `Bearer ${TOKEN}`, cookie: `sid=${TOKEN}` } },
+    });
+    const text = JSON.stringify(sent);
+    expect(text).not.toContain(KEY);
+    expect(text).not.toContain(TOKEN);
+    expect(text).not.toContain("hunter2hunter2");
+    expect(text).toContain('"set"');
+  });
+
+  it("drops secrets from a breadcrumb before it is kept", () => {
+    registerSecret(KEY);
+    const crumb = options().beforeBreadcrumb({ message: `redis set ${KEY}`, data: { args: [KEY] } });
+    expect(JSON.stringify(crumb)).not.toContain(KEY);
   });
 });
