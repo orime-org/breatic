@@ -450,6 +450,28 @@ describe("OpenRouter music (Lyria), streamed from chat completions", () => {
     expect(or.seen.map((s) => s.path)).toEqual(["/api/v1/chat/completions"]);
   });
 
+  it("joins audio whose base64 the stream split inside a group of four characters", async () => {
+    const { run } = runner();
+    const song = Buffer.from(Array.from({ length: 1016 }, (_, i) => i % 251));
+    const text = song.toString("base64");
+    const pieces = [text.slice(0, 401), text.slice(401, 777), text.slice(777)];
+    or.answer(() => stream([
+      ...pieces.map((data) => ({ id: "gen-mus-5", choices: [{ index: 0, delta: { audio: { data, transcript: "" } } }] })),
+      { id: "gen-mus-5", choices: [], usage: { cost: 0.08 } },
+    ]));
+    const done = expectState(await sent(run, "lyria"), "done");
+    expect(done.outputs).toEqual([{ kind: "bytes", bytes: new Uint8Array(song), contentType: "audio/pcm" }]);
+  });
+
+  it("names an MP3 by its ID3 tag or its first frame header", async () => {
+    const { run } = runner();
+    for (const [id, head] of [["gen-mus-6", Buffer.from("ID3\x04\x00", "latin1")], ["gen-mus-7", Buffer.from([0xff, 0xfb, 0x90, 0x64])]] as const) {
+      or.answer(() => stream([audioChunk(id, head), { id, choices: [], usage: { cost: 0.08 } }]));
+      const done = expectState(await sent(run, "lyria"), "done");
+      expect(done.outputs).toEqual([{ kind: "bytes", bytes: new Uint8Array(head), contentType: "audio/mpeg" }]);
+    }
+  });
+
   it("raw audio that is no WAV file is PCM", async () => {
     const { run } = runner();
     or.answer(() => stream([audioChunk("gen-mus-2", Buffer.from([0, 1, 0, 2])), { id: "gen-mus-2", choices: [], usage: { cost: 0.08 } }]));

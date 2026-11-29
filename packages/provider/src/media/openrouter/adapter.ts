@@ -131,12 +131,26 @@ function speechOf(text: string, named: string | undefined): Submitted | undefine
 }
 
 /**
- * The type of audio a stream carried: a WAV file, or the raw 16-bit PCM chat completions stream by default.
+ * The type of audio a stream carried: an MP3 (what Lyria streams, read on a real call) by its ID3 tag or its first
+ * frame header, a WAV file, or raw PCM.
  * @param bytes - The audio.
  * @returns Its content type.
  */
 function audioTypeOf(bytes: Buffer): string {
-  return String.fromCharCode(...bytes.subarray(0, 4)) === "RIFF" ? "audio/wav" : "audio/pcm";
+  const head = bytes.subarray(0, 4).toString("latin1");
+  if (head.startsWith("ID3") || (head.charCodeAt(0) === 0xff && (head.charCodeAt(1) & 0xe0) === 0xe0)) return "audio/mpeg";
+  return head === "RIFF" ? "audio/wav" : "audio/pcm";
+}
+
+/**
+ * The audio a stream's base64 pieces carry: each piece decoded on its own when every one is whole groups of four
+ * characters (each may end in its own padding), the pieces joined first when the stream split one inside a group.
+ * @param pieces - The base64 of each chunk.
+ * @returns The audio.
+ */
+function audioOf(pieces: string[]): Buffer {
+  if (pieces.every((piece) => piece.length % 4 === 0)) return Buffer.concat(pieces.map((piece) => Buffer.from(piece, "base64")));
+  return Buffer.from(pieces.join(""), "base64");
 }
 
 /**
@@ -154,7 +168,7 @@ function musicOf(text: string, named: string | undefined): Submitted | undefined
   let id = named;
   let cost: number | undefined;
   let error: string | undefined;
-  const audio: Buffer[] = [];
+  const audio: string[] = [];
   for (const chunk of chunks) {
     const costed = costedOf(chunk);
     id ??= costed.id;
@@ -162,9 +176,9 @@ function musicOf(text: string, named: string | undefined): Submitted | undefined
     const failure = messageOf(chunk);
     if (failure !== "") error = failure;
     const part = audioChunkSchema.safeParse(chunk);
-    if (part.success) audio.push(Buffer.from(part.data.choices[0].delta.audio.data, "base64"));
+    if (part.success) audio.push(part.data.choices[0].delta.audio.data);
   }
-  const bytes = Buffer.concat(audio);
+  const bytes = audioOf(audio);
   if (error !== undefined) return { predictionId: id, outputs: undefined, error, ...chargeOf(cost) };
   return { predictionId: id, outputs: bytes.length === 0 ? [] : [`data:${audioTypeOf(bytes)};base64,${bytes.toString("base64")}`], ...chargeOf(cost) };
 }
