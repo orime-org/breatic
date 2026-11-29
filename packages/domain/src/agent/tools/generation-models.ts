@@ -135,7 +135,7 @@ export function renderPrice(price: CreditEstimate, at = "at its defaults"): stri
     case "at_least":
       return `at least ${credits} credits ${at}, more with more or longer sources or more text`;
     case "at_most":
-      return `up to ${credits} credits ${at}, less when a source was used before`;
+      return `up to ${credits} credits ${at}; the charge may be less`;
     case "per_thousand_chars":
       return `${credits} credits per 1000 characters of prompt`;
   }

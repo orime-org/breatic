@@ -289,7 +289,7 @@ async function priceOf(node: ProposalNode): Promise<Awaited<ReturnType<typeof es
 }
 
 describe("how the total bounds the charge when the lines bound it both ways (breatic#1361)", () => {
-  /** A model priced as a ceiling once its words are written: less when a source was used before. */
+  /** A model priced as a ceiling once its words are written: the charge may be less. */
   const CLONE = "minimax-voice-clone";
   /** A model priced as a floor: more with more or longer sources. */
   const EDIT = "gpt-image-2.5-sunburst-edit";
