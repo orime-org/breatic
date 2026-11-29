@@ -75,24 +75,83 @@ export function redactRegistered(text: string): string {
 }
 
 /**
- * `Bearer <token>` and `Basic <credentials>`, the scheme in any case,
- * followed by something credential-shaped: eight or more token characters
- * with a digit, `_`, `~` or `+` among them, or with a capital after the first
- * character. An English word has neither (a sentence's full stop, a hyphen or
- * a slash are not evidence), so "basic configuration.", "basic read/write"
- * and "Basic Membership" stay as they are. The token test is case-sensitive,
- * which is why the scheme spells out its cases instead of using a flag.
+ * Text redaction follows the industry practice for free text: values that
+ * are known (registered) are replaced by value, credentials with a known
+ * format are replaced wherever they appear, and anything else only when a
+ * credential word, a separator and a random-looking value come together,
+ * as Gitleaks' generic rule does (keyword, assignment, Shannon entropy of at
+ * least 3.5, all-letter values let through). Case and punctuation never
+ * decide whether a word is a credential, so ordinary words, model names and
+ * resolutions stay as they are.
  */
-const AUTH_SCHEME =
-  /\b([Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])\s+(?=[A-Za-z0-9\-._~+/]*[0-9_~+]|[A-Za-z0-9\-._~+/]+[A-Z])[A-Za-z0-9\-._~+/]{8,}=*/g;
+
+/** How long a value must be, and how random, before it is taken for a credential without a known format. */
+const MIN_RANDOM_LENGTH = 16;
+const MIN_RANDOM_ENTROPY = 3.5;
 
 /**
- * A credential header written as a line, a pair or a JSON member: its value up
- * to the end of the line or the enclosing string. Only spaces and tabs may
- * stand around the separator, so an empty value never takes the next line.
+ * Whether a value looks like a random credential: long enough, not only
+ * letters, and with high Shannon entropy per character.
+ * @param value - The candidate.
+ * @returns True for a random-looking value.
+ */
+function looksRandom(value: string): boolean {
+  if (value.length < MIN_RANDOM_LENGTH || /^[A-Za-z]+$/.test(value)) return false;
+  const counts = new Map<string, number>();
+  for (const char of value) counts.set(char, (counts.get(char) ?? 0) + 1);
+  let entropy = 0;
+  for (const count of counts.values()) {
+    const share = count / value.length;
+    entropy -= share * Math.log2(share);
+  }
+  return entropy >= MIN_RANDOM_ENTROPY;
+}
+
+/** Credentials with a known format, replaced wherever they appear. */
+const KNOWN_FORMATS: readonly RegExp[] = [
+  // A JSON Web Token: three base64url parts, the first two encoded JSON.
+  /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+  // A PEM private key block, with real or escaped line breaks inside.
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+  // Vendor-prefixed keys: OpenAI and OpenRouter and Anthropic, GitHub, AWS, Google, Slack.
+  /\b(?:sk-(?:or-v1-|ant-|proj-)?[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,})/g,
+];
+
+/** `Basic <base64>`: replaced when the base64 decodes to `user:password` (RFC 7617). */
+const BASIC_CREDENTIALS = /\b([Bb][Aa][Ss][Ii][Cc][ \t]+)([A-Za-z0-9+/]{8,}={0,2})(?![A-Za-z0-9+/=])/g;
+
+/**
+ * Whether a base64 string decodes to printable `user:password`.
+ * @param value - The base64 text.
+ * @returns True for Basic credentials.
+ */
+function isBasicCredentials(value: string): boolean {
+  const bare = value.replace(/=+$/, "");
+  if (bare.length % 4 === 1) return false;
+  let decoded: string;
+  try {
+    // Senders often leave the padding off; it is put back before decoding.
+    decoded = atob(bare + "=".repeat((4 - (bare.length % 4)) % 4));
+  } catch {
+    // Not base64.
+    return false;
+  }
+  return decoded.includes(":") && /^[\x20-\x7e]+$/.test(decoded);
+}
+
+/** A credential word, a separator on the same line, and the value after it. */
+const CREDENTIAL_ASSIGNMENT =
+  /\b(bearer|token|api[-_ ]?key|secret|password|passwd|session|access[-_ ]?token|auth)(\\?["']?(?:[ \t]*[:=][ \t]*|[ \t]+)\\?["']?)([A-Za-z0-9\-._~+/]+=*)/gi;
+
+/**
+ * A credential header in a header position (the start of a line, a JSON or
+ * object key, a curl `-H` argument) with its value to the end of the line.
  */
 const CREDENTIAL_HEADER =
-  /\b(proxy-authorization|authorization|set-cookie|cookie|x-api-key|api-key|x-goog-api-key|x-auth-token)("?[ \t]*[:=][ \t]*"?)[^\r\n"\\]+/gi;
+  /(?<=^|[\r\n{,[]|["']|-H[ \t]+["']?)(proxy-authorization|authorization|set-cookie|cookie|x-api-key|api-key|x-goog-api-key|x-auth-token)(\\?["']?[ \t]*:(?!=))([^\r\n]*)/gim;
+
+/** The pieces of a header value judged one by one: cookie values, array items, scheme and token. */
+const HEADER_VALUE_PIECE = /[A-Za-z0-9\-._~+/]+=*/g;
 
 /**
  * The password of `scheme://user:password@host`. The scheme starts only where
@@ -108,10 +167,15 @@ const URL_PASSWORD = /(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/[^\s:@/"'\\]*):([^\
  * @returns The redacted text.
  */
 export function redactText(text: string): string {
-  return redactRegistered(text)
-    .replace(AUTH_SCHEME, `$1 ${REDACTED}`)
-    .replace(CREDENTIAL_HEADER, `$1$2${REDACTED}`)
-    .replace(URL_PASSWORD, `$1:${REDACTED}@`);
+  let out = redactRegistered(text);
+  for (const format of KNOWN_FORMATS) out = out.replace(format, REDACTED);
+  out = out.replace(BASIC_CREDENTIALS, (whole, scheme: string, value: string) =>
+    isBasicCredentials(value) ? `${scheme}${REDACTED}` : whole);
+  out = out.replace(CREDENTIAL_ASSIGNMENT, (whole, word: string, separator: string, value: string) =>
+    looksRandom(value) ? `${word}${separator}${REDACTED}` : whole);
+  out = out.replace(CREDENTIAL_HEADER, (_whole, name: string, separator: string, value: string) =>
+    `${name}${separator}${value.replace(HEADER_VALUE_PIECE, (piece) => (looksRandom(piece) ? REDACTED : piece))}`);
+  return out.replace(URL_PASSWORD, `$1:${REDACTED}@`);
 }
 
 /**

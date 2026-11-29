@@ -118,14 +118,24 @@ describe("redactText", () => {
       `BEARER ${SESSION_TOKEN}`,
       `bearer ${SESSION_TOKEN}`,
       `Bearer\t${SESSION_TOKEN}`,
-      "Bearer ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh",
       `{"authorization":"bearer ${SESSION_TOKEN}"}`,
       `{"x-api-key": "${SESSION_TOKEN}"}`,
     ]) {
       expect(redactText(text), text).not.toContain(SESSION_TOKEN);
-      expect(redactText(text), text).not.toContain("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh");
     }
     expect(redactText("Basic dXNlcjpwYXNzd29yZA")).toBe("Basic [Redacted]");
+  });
+
+  it("replaces a session cookie after a quoted cookie value, and inside a set-cookie array", () => {
+    const session = "Xk9pQ2mZ7vR4tL8wN3sB5yH1";
+    for (const text of [
+      `Cookie: theme="dark"; breatic_session=${session}`,
+      `{"headers":{"set-cookie":["breatic_session=${session}; Path=/; HttpOnly"]}}`,
+      `curl -H "Cookie: breatic_session=${session}" https://app.example.test`,
+    ]) {
+      expect(redactText(text), text).not.toContain(session);
+      expect(redactText(text), text).toContain("breatic_session=");
+    }
   });
 
   it("keeps the lines after a credential header whose value is empty", () => {
@@ -155,6 +165,16 @@ describe("redactText", () => {
       "Grant basic read/write access",
       "a basic step-by-step guide",
       "basic internationalization; Basic Internationalization; Bearer responsibilities",
+      "Learn basic TypeScript in a week.",
+      "Generate a basic 1920x1080 landscape image",
+      "生成一张 basic 1080x1920 竖版海报",
+      "use the basic gpt-4o-mini model; Switch to basic gemini-2.5-flash.",
+      "BASIC MEMBERSHIP; a basic PostgreSQL setup; Basic README.md; basic src/App.tsx file",
+      "Authorization: pending review by admin",
+      "I love cookie: oatmeal and raisin; Accept cookie: yes",
+      "if (cookie === undefined) return;",
+      "Error: authorization=denied for user",
+      "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Bearer\r\nContent-Type: application/json\r\n",
     ]) {
       expect(redactText(text), text).toBe(text);
     }
