@@ -18,6 +18,7 @@ import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breati
 import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
 import { runMedia, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
+import { syncPlaceFor, type SyncParent } from "@worker/handlers/provider-sync-wait.js";
 import { entryOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
 import { takePromptAndValidate } from "@worker/handlers/prompt-params.js";
 import { REWRITE_MODEL, rewrittenPrompt, REWRITTEN_MODELS, type RewriteBilled } from "@worker/handlers/prompt-rewrite.js";
@@ -46,6 +47,8 @@ export interface ModelTask {
   keyId?: string | null;
   /** The account key row of a language-model step inside the run (`tasks.llm_key_id`); null or absent on ours. */
   llmKeyId?: string | null;
+  /** The tasks job the run belongs to: a synchronous send goes to its own provider-sync job while it waits (inner#2160). */
+  sync?: SyncParent;
 }
 
 /** Fields a task carries in its params that are not the model's. */
@@ -152,6 +155,21 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     legacy: legacyRows,
     readingPlace: withUnderstandSlot,
     pollIntervalMs: getWorkerConfig().poll_interval,
+    ...(task.sync !== undefined && {
+      syncPlace: syncPlaceFor(task.sync, {
+        taskId: task.taskId,
+        model: task.model,
+        displayName: declared.display_name ?? declared.name,
+        deadlineAt: task.deadlineAt,
+        lastAttempt: task.lastAttempt,
+        outputCount: task.outputCount,
+        feature: task.feature,
+        studioId,
+        cloneOwner: task.keyId ?? "deployment",
+        keyId: task.keyId ?? null,
+        llmKeyId: task.llmKeyId ?? null,
+      }),
+    }),
   };
   return runMedia({
     taskId: task.taskId,
@@ -216,7 +234,7 @@ export async function abandonedCosts(taskId: string): Promise<Cost[]> {
  * @returns The keys.
  * @throws {Error} Whatever reading the row throws other than `account_key_missing`.
  */
-async function keysWhenAsked(keyId: string): Promise<{ keys: KeySet }> {
+export async function keysWhenAsked(keyId: string): Promise<{ keys: KeySet }> {
   try {
     return (await keysById(keyId))!;
   } catch (err) {

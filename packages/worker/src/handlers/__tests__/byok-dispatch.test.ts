@@ -151,7 +151,7 @@ vi.mock("@breatic/domain", async () => ({
   extractPromptText: vi.fn(),
 }));
 
-import type { Job } from "bullmq";
+import { WaitingChildrenError, type Job } from "bullmq";
 
 import { runTask } from "@worker/handlers/dispatch.js";
 
@@ -307,6 +307,29 @@ describe("a model generation on an account's key", () => {
     expect(stored).toContain(kind);
     expect(readTaskFailure(stored).keyOwner).toBe("payer-account");
     expect(h.markCompletedAndBill).not.toHaveBeenCalled();
+  });
+});
+
+// inner#2160 design 4.1: a synchronous send goes to its provider-sync job, and the tasks job waits on it.
+describe("a model run waiting on its synchronous send's provider-sync job", () => {
+  it("hands the run its tasks job and lock token", async () => {
+    h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: "https://cdn/out.png" }], costs: [], servedBy: "openrouter", passedOverCosts: [] });
+    const job = jobOf({});
+
+    await runTask(job, "lock-token");
+
+    expect(h.runModelTask).toHaveBeenCalledWith(expect.objectContaining({ sync: { job, token: "lock-token" } }));
+  });
+
+  it("lets BullMQ's wait for children through untouched: nothing is failed, logged as failed or delayed", async () => {
+    const waiting = new WaitingChildrenError();
+    h.runModelTask.mockRejectedValue(waiting);
+
+    await expect(runTask(jobOf({}), "lock-token")).rejects.toBe(waiting);
+
+    expect(h.markFailed).not.toHaveBeenCalled();
+    expect(h.moveToDelayed).not.toHaveBeenCalled();
+    expect(h.error).not.toHaveBeenCalledWith(expect.anything(), "provider_call_failed");
   });
 });
 
