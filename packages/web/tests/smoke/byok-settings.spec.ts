@@ -230,7 +230,7 @@ test('the models tab points a model at an upstream the account holds a key for',
   let chosen: { model: string; upstream: string }[] = [];
   const settings = (): Record<string, unknown> => ({
     ...real,
-    keys: [{ upstream: 'fal', displayHint: 'fal-…beef', lastConnected: true, lastCheckedAt: new Date().toISOString(), lastBalanceState: null, lastBalanceAmount: null, lastBalanceCurrency: null, lastFailure: null, costsReadable: true }],
+    keys: [{ upstream: 'fal', displayHint: '…beef', lastConnected: true, lastCheckedAt: new Date().toISOString(), lastBalanceState: null, lastBalanceAmount: null, lastBalanceCurrency: null, lastFailure: null, costsReadable: true }],
     models: chosen,
     choices: { [model.name]: ['fal'] },
   });

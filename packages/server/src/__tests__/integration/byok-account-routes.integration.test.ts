@@ -112,11 +112,11 @@ async function signedIn(): Promise<{ userId: string; cookie: string }> {
 const freshKey = (prefix = "sk-or-v1-"): string => `${prefix}${crypto.randomBytes(16).toString("hex")}`;
 
 /**
- * The hint the account sees for a key: its first six and last four characters.
+ * The hint the account sees for a key: its last four characters (inner#2244).
  * @param key - The key.
  * @returns The hint.
  */
-const hintOf = (key: string): string => `${key.slice(0, 6)}…${key.slice(-4)}`;
+const hintOf = (key: string): string => `…${key.slice(-4)}`;
 
 /**
  * Send a request as an account.
