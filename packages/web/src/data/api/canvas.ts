@@ -21,8 +21,8 @@ export interface CanvasTask {
 /** Canvas knobs served by `GET /canvas/limits` (config/limits.yaml, #1782). */
 export interface CanvasLimits {
   /**
-   * Max entries in one node's reference pool — incoming reference edges +
-   * focus crops combined. Enforced by the frontend at add time (soft cap).
+   * Max entries in one node's reference pool — incoming reference edges.
+   * Enforced by the frontend at add time (soft cap).
    */
   referencePoolCap: number;
   /**

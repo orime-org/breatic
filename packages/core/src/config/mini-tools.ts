@@ -33,7 +33,6 @@ const opSchema = z.strictObject({
 // Initial ceilings reuse the existing per-job output contract and video cut precheck,
 // not measured Std4 throughput; capacity qualification is still outstanding.
 const executionDefaults = { container_class: "MiniToolContainerStd4" as const, precheck_seconds: 300, max_outputs: 8, max_outputs_per_job: 8 };
-const focusCropDefaults = { container_class: executionDefaults.container_class, precheck_seconds: executionDefaults.precheck_seconds };
 const containerExecutionSchema = z.strictObject({
   container_class: z.literal("MiniToolContainerStd4").default(executionDefaults.container_class),
   precheck_seconds: z.number().positive().default(executionDefaults.precheck_seconds),
@@ -170,16 +169,15 @@ const expandSchema = containerExecutionSchema.extend({
 
 export const miniToolsConfigSchema = z
   .object({
-    poll_interval_ms: z.number().int().positive(),
+    /** How long past its deadline a job's last report may still arrive; calls about the job are bound by that. */
+    report_grace_ms: z.number().int().positive(),
     executions: z.strictObject({
       "video.remove-bg": removeBackgroundSchema,
       "video.extract-frames": containerExecutionSchema.default(executionDefaults),
       "video.split": containerExecutionSchema.default(executionDefaults),
-      // A video focus crop takes one frame on standard-4, as frame extraction does (frames-split §5.5 configuration row).
-      "video.focus-crop": opSchema.extend({ container_class: z.literal("MiniToolContainerStd4") }).default(focusCropDefaults),
       "video.erase": eraseSchema.optional(),
       "video.expand": expandSchema.optional(),
-    }).default({ "video.remove-bg": removeBackgroundDefaults, "video.extract-frames": executionDefaults, "video.split": executionDefaults, "video.focus-crop": focusCropDefaults }),
+    }).default({ "video.remove-bg": removeBackgroundDefaults, "video.extract-frames": executionDefaults, "video.split": executionDefaults }),
     encoding: encodingSchema.default(encodingDefaults),
     presentation: z.strictObject({
       container_class: z.string().min(1).default("MediaContainer"),
@@ -266,7 +264,7 @@ export const miniToolsConfigSchema = z
     for (const [path, name] of [[["encoding", "encoder", "container_class"], config.encoding.encoder.container_class], [["executions", "video.remove-bg", "preparation", "container_class"], config.executions["video.remove-bg"].preparation.container_class]] as const) {
       if (!(name in config.classes)) ctx.addIssue({ code: "custom", path: [...path], message: "Names an undeclared container class" });
     }
-    for (const tool of ["video.extract-frames", "video.split", "video.focus-crop", "video.erase", "video.expand"] as const) {
+    for (const tool of ["video.extract-frames", "video.split", "video.erase", "video.expand"] as const) {
       const execution = config.executions[tool];
       if (execution !== undefined && !(execution.container_class in config.classes)) {
         ctx.addIssue({ code: "custom", path: ["executions", tool, "container_class"], message: "Execution names an undeclared container class" });
@@ -307,15 +305,14 @@ export function getMiniToolsConfig(): Readonly<MiniToolsConfig> {
 }
 
 /**
- * How long past a task's deadline its last report may still land: two poll
- * intervals. The worker waits this long before settling a container job as
- * expired, and the running-task count uses the same room (inner#1968), so
- * both agree on when a task is over.
- * @param pollIntervalMs - The poll interval; the configured one by default.
+ * How long past a task's deadline its last report may still land
+ * (`report_grace_ms`). The worker waits this long before settling a container
+ * job as expired, and the running-task count uses the same room (inner#1968),
+ * so both agree on when a task is over.
  * @returns The grace in milliseconds.
  * @throws {z.ZodError} if the config file is malformed (first read only)
  * @throws {Error} if `config/mini-tools.yaml` cannot be read (first read only)
  */
-export function reportGraceMs(pollIntervalMs: number = getMiniToolsConfig().poll_interval_ms): number {
-  return pollIntervalMs * 2;
+export function reportGraceMs(): number {
+  return getMiniToolsConfig().report_grace_ms;
 }

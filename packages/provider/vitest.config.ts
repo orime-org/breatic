@@ -5,7 +5,9 @@ export default defineConfig({
   test: {
     name: "unit",
     pool: "forks",
-    poolOptions: { forks: { singleFork: true } },
+    maxWorkers: 1,
+    isolate: false,
+    setupFiles: ["../../scripts/vitest-file-isolation.mjs"],
     globals: true,
     testTimeout: 15_000,
     include: ["src/**/*.test.ts"],

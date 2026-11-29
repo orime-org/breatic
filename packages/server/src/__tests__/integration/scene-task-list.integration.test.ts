@@ -39,10 +39,10 @@ import {
   createQueue,
 } from "@breatic/core";
 import { threeDSpaceDocName } from "@breatic/shared";
-import { uploadFinishService, UPLOAD_FINISH_QUEUE, type UploadFinishJob } from "@breatic/domain";
+import { UPLOAD_FINISH_QUEUE, type UploadFinishJob } from "@breatic/domain";
 import { resetOpenDouble } from "../helpers/ingest-open-double.js";
 import { workerAnswers } from "@server/__tests__/integration/transfer-grant-fixtures.js";
-import { closeFinishQueue, runQueuedFinish } from "@server/__tests__/helpers/queued-finish.js";
+import { closeFinishQueue, finishJob, runQueuedFinish } from "@server/__tests__/helpers/queued-finish.js";
 import { listenSpaceTaskSignals, spaceTasksVersion, type SpaceTaskSignals, type SpaceTaskSignalsRead } from "@server/__tests__/integration/helpers/space-task-signals.js";
 import type { Hono } from "hono";
 
@@ -293,8 +293,8 @@ async function finishTwice(storageKey: string): Promise<void> {
     const job = await queue.getJob(storageKey);
     if (job === undefined) throw new Error(`no finish queued for ${storageKey}`);
     const data = job.data as UploadFinishJob;
-    await uploadFinishService.finishUpload(data);
-    await uploadFinishService.finishUpload(data);
+    await finishJob(data);
+    await finishJob(data);
     await job.remove();
   } finally {
     await queue.close();

@@ -4,13 +4,12 @@
 /**
  * A project cover or a studio avatar, read after its upload returns (#299).
  *
- * The finish asks the ingest Worker for no media read; a job on the
- * `media-read` queue reads the stored object afterwards and fills the row.
- * Every other upload still reads at finish. What this pins, against the real
- * ledger and the real queue, with only the Worker stood in:
+ * The finish asks the ingest Worker for no media read at finish; its up_
+ * instance reads the stored object afterwards and its second message fills
+ * the row (inner#2072 design 4.6). Every other upload still reads at finish. What
+ * this pins, against the real ledger and the real queue, with only the Worker
+ * stood in:
  *   - which finishes ask for no read, decided off the grant (A1, A4, A5)
- *   - which rows get a job: this upload's own new row with no numbers, and
- *     never a row it deduped onto (A3, A7)
  *   - a purpose admits pictures only, at the ticket and again at the finish
  *     (A5)
  *   - the write-back fills a row with no numbers and leaves a measured one
@@ -45,30 +44,9 @@ vi.mock("@breatic/shared", async (importOriginal) =>
   (await import("../helpers/ingest-open-double.js")).sharedWithOpenDouble(importOriginal),
 );
 
-// The real scheduling, unless a case asks for it to fail: A6 is about what the
-// finish answers when the queue cannot take the job.
-const scheduling = vi.hoisted(() => ({ fails: false }));
-vi.mock("@breatic/domain", async (importOriginal) => {
-  const actual = await importOriginal<typeof domainModule>();
-  return {
-    ...actual,
-    mediaReadService: {
-      ...actual.mediaReadService,
-      scheduleMediaRead: (
-        ...args: Parameters<typeof actual.mediaReadService.scheduleMediaRead>
-      ) =>
-        scheduling.fails
-          ? Promise.reject(new Error("queue unreachable"))
-          : actual.mediaReadService.scheduleMediaRead(...args),
-    },
-  };
-});
-
 import crypto from "node:crypto";
 import postgres from "postgres";
-import type * as domainModule from "@breatic/domain";
 import {
-  createQueue,
   initCore,
   getRedis,
   setSession,
@@ -79,7 +57,6 @@ import {
 import {
   assetRepo,
   assetService,
-  MEDIA_READ_QUEUE,
   type UploadFinishResult,
 } from "@breatic/domain";
 import { closeFinishQueue, runQueuedFinish } from "@server/__tests__/helpers/queued-finish.js";
@@ -99,7 +76,6 @@ const PARTS = [{ partNumber: 1, etag: "etag-1" }];
 
 let sql: ReturnType<typeof postgres>;
 let app: Hono;
-const queue = createQueue(MEDIA_READ_QUEUE);
 
 beforeAll(async () => {
   sql = postgres(inject("DATABASE_URL"), {
@@ -292,81 +268,6 @@ describe("which finishes ask the Worker for no media read", () => {
 
     expect(sent.deferMediaRead).toBeUndefined();
   });
-});
-
-describe("which finished uploads get a read job", () => {
-  it("queues one for a cover's own new row, which has no numbers yet", async () => {
-    const admin = await seedAdmin();
-    const key = await keyFor(admin.cookie, {
-      project_id: admin.projectId,
-      purpose: "project_cover",
-    });
-
-    const { result } = await finish(admin.cookie, key, picture());
-    const data = result.outcome as { assetId: string };
-
-    expect((await rowOf(data.assetId)).width).toBeNull();
-    const job = await queue.getJob(`media-read-${data.assetId}`);
-    expect(job?.data).toEqual({ assetId: data.assetId });
-  });
-
-  // A7: the studio already held these bytes as a canvas upload whose read
-  // timed out. The cover lands on that row, and that row stays as it is.
-  it("queues none when the cover landed on a row it did not write", async () => {
-    const admin = await seedAdmin();
-    const sha256 = crypto.randomBytes(32).toString("hex");
-    const canvasKey = await keyFor(admin.cookie, {
-      project_id: admin.projectId,
-      node_id: crypto.randomUUID(),
-      space_id: crypto.randomUUID(),
-    });
-    const first = await finish(admin.cookie, canvasKey, picture(sha256));
-    const canvasRow = first.result.outcome as { assetId: string };
-    const coverKey = await keyFor(admin.cookie, {
-      project_id: admin.projectId,
-      purpose: "project_cover",
-    });
-
-    const { result } = await finish(admin.cookie, coverKey, picture(sha256));
-    const data = result.outcome as { assetId: string };
-
-    expect(data.assetId).toBe(canvasRow.assetId);
-    expect(await queue.getJob(`media-read-${canvasRow.assetId}`)).toBeUndefined();
-  });
-
-  it("queues none for a canvas upload", async () => {
-    const admin = await seedAdmin();
-    const key = await keyFor(admin.cookie, {
-      project_id: admin.projectId,
-      node_id: crypto.randomUUID(),
-      space_id: crypto.randomUUID(),
-    });
-
-    const { result } = await finish(admin.cookie, key, picture());
-    const data = result.outcome as { assetId: string };
-
-    expect(await queue.getJob(`media-read-${data.assetId}`)).toBeUndefined();
-  });
-});
-
-// A6: the row stands either way. A read that could not be queued leaves it
-// without numbers, which is how a read that failed leaves it too.
-it("answers the finish even when the read could not be queued", async () => {
-  const admin = await seedAdmin();
-  const key = await keyFor(admin.cookie, {
-    project_id: admin.projectId,
-    purpose: "project_cover",
-  });
-  scheduling.fails = true;
-  try {
-    const { result } = await finish(admin.cookie, key, picture());
-
-    expect(result.refused).toBeUndefined();
-    const data = result.outcome as { assetId: string };
-    expect((await rowOf(data.assetId)).width).toBeNull();
-  } finally {
-    scheduling.fails = false;
-  }
 });
 
 describe("a purpose admits pictures only", () => {

@@ -164,7 +164,7 @@ function plannedRequest(fixture: Fixture, storageKey = "issued/frame-8.png"): Re
   const inputId = "20000000-0000-4000-8000-000000000001";
   return {
     schemaVersion: 2, jobId: `task:${fixture.taskId}:chunk:0`, containerClass: "MediaContainer",
-    deadlineAt: 1792920000000,
+    deadlineAt: 1792920000000, waiter: { queue: "tasks", jobId: "planned-run" },
     limits: { probeStdoutBytes: 268435456, analysisStdoutBytes: 16777216, stderrTailBytes: 65536 },
     inputs: [{ inputId, storageKey: "frozen/source.mp4" }],
     outputs: [{ outputIndex: 8, storageKey, contentType: "image/png", recipe: { kind: "frame", inputId, grid: { fps: { numerator: 25, denominator: 1 }, gridStart: { numerator: 0, denominator: 1 }, frameCount: 96, realFrameCount: 96 }, source: { kind: "original", keyframes: { earliestKeyframeTime: 0, maxKeyframeInterval: 1, allKeyframes: false } }, frameIndex: 42, target: { width: 32, height: 18, colorMatrix: "bt709", toneMap: "none", pngBitDepth: 8, alpha: "none" } } }],

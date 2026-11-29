@@ -30,6 +30,26 @@ export const workerConfigSchema = z.object({
   /** Base backoff delay (ms) between job retries. */
   job_backoff_delay_ms: z.number().int().positive().default(2000),
   poll_interval: z.number().int().positive().default(3000),
+  /** How the worker service and each server process pull completion messages from the ingest Worker (inner#2072). */
+  completion_pull: z
+    .object({
+      /** How long an empty pull is held open waiting for a message. */
+      wait_ms: z.number().int().nonnegative().default(20_000),
+      /** Messages one pull leases at most (the outbox's pull route caps it at 100, as the Cloudflare Queues pull API it follows does). */
+      batch_size: z.number().int().min(1).max(100).default(50),
+      /** How long a leased message stays out of other pulls before it is handed out again. */
+      visibility_timeout_ms: z.number().int().positive().default(60_000),
+      /** How long a wake message waits before it is tried again when its job is not asleep yet. */
+      wake_retry_delay_ms: z.number().int().nonnegative().default(2_000),
+      /** How long a pull, or a message our side could not process, waits after an error. */
+      error_backoff_ms: z.number().int().positive().default(5_000),
+    })
+    .strict()
+    .prefault({}),
+  /** How long the ingest Worker keeps a completion message nobody acknowledged. */
+  completion_retention_ms: z.number().int().positive().default(7 * 24 * 3_600_000),
+  /** How long the ingest Worker keeps an Agent read request's result after it ends. */
+  request_retention_ms: z.number().int().positive().default(3_600_000),
   /** A waiting task not judged by the running-task gate for this long no longer holds its place in line (inner#1968). */
   slot_wait_stale_ms: z.number().int().positive().default(120_000),
   /** The longest a task waiting for a running-task slot is put off before it is judged again. */

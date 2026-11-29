@@ -18,8 +18,6 @@ export interface MiniToolPlanDetectorProfile {
 
 /** A nonempty integer rectangle in one selected frame's actual pixel grid. */
 export interface MiniToolPlanPixelRect { x: number; y: number; width: number; height: number }
-/** The original display geometry that owns a detector's saved pixel rectangle. */
-export interface MiniToolPlanFrameCrop { sourceWidth: number; sourceHeight: number; rect: MiniToolPlanPixelRect }
 
 /** An exact rational time in seconds or a rate, of safe integers (the frame-rate shape, frames-split §4.1). */
 export type MiniToolPlanExact = FrameRate;
@@ -79,8 +77,8 @@ interface MiniToolPlanAudioRef { audio: boolean; audioInputId?: string }
 
 /** Media recipes shared with a container that loads no validation libraries; every time is grid time (§7.17). */
 export type MiniToolPlanRecipe =
-  // One grid frame (§7.17 frame row), optionally cropped in its display geometry (the video focus crop, §5.5).
-  | ({ kind: "frame"; target: MiniToolPlanFrameTarget; crop?: MiniToolPlanFrameCrop } & MiniToolPlanStillRecipe)
+  // One grid frame (§7.17 frame row).
+  | ({ kind: "frame"; target: MiniToolPlanFrameTarget } & MiniToolPlanStillRecipe)
   // The split segment over grid frames (§7.17 segment row).
   | ({ kind: "segment" } & MiniToolPlanWindowRecipe & MiniToolPlanAudioRef)
   | { kind: "scene_cuts"; inputId: string; grid: MiniToolPlanGrid; source: MiniToolPlanToolSource; frames: MiniToolPlanFrames; profile: MiniToolPlanDetectorProfile; target: MiniToolPlanAnalysisTarget }

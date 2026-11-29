@@ -80,6 +80,8 @@ export const miniToolSettlementSchema = z.strictObject({
   nextAttemptAt: z.iso.datetime().nullable(), leaseToken: z.string().min(1).nullable(),
   leaseUntil: z.iso.datetime().nullable(), lastError: z.string().nullable(),
   consumptionSetComplete: z.boolean().optional(),
+  // A completion message for the next read arrived while a lookup held the lease: the lease end schedules the read now.
+  wakeRequested: z.boolean().optional(),
 });
 
 /** A lookup answer may commit only under its still-current database lease. */
@@ -132,11 +134,12 @@ export const recordMiniToolConsumptionLookupInputSchema = z.strictObject({
 export type RecordMiniToolConsumptionLookupInput = z.infer<typeof recordMiniToolConsumptionLookupInputSchema>;
 
 /**
- * A read-only answer: a container report that has no price yet stays pending and is never read as zero; a known
- * container cost; or, for a model step, what each of its waiting costs' lookups answered, in their order.
+ * A read-only answer: a container report still running inside its reporting window stays pending; a known container
+ * cost; or, for a model step, what each of its waiting costs' lookups answered, in their order.
  */
 export const miniToolConsumptionLookupSchema = z.discriminatedUnion("state", [
-  z.strictObject({ state: z.literal("pending"), reason: z.string().min(1) }),
+  // resumeAt: the running attempt's final check, when the next read is due unless its completion message comes first.
+  z.strictObject({ state: z.literal("pending"), reason: z.string().min(1), resumeAt: z.number().int().positive().optional() }),
   z.strictObject({ state: z.literal("known"), costUsd: z.number().nonnegative(), costSource: z.literal("computed"), raw: z.json() }),
   z.strictObject({ state: z.literal("looked_up"), costs: z.array(costSchema) }),
 ]);

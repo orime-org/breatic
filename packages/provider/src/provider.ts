@@ -190,8 +190,11 @@ function limitsOf(binding: MediaBinding): Pick<UpstreamPricing, "limits" | "voic
 
 /**
  * Ask the upstream again for a cost that was pending: an LLM upstream that reports its costs
- * by generation id, a media upstream through its adapter. Until the last attempt an
- * unanswered lookup stays pending; on it, it is missing.
+ * by generation id, a media upstream through its adapter. Until the last attempt a cost
+ * the upstream answered it has not billed yet stays pending; on it, it is missing. A
+ * query that failed, or an answer that cannot be read, is missing on every attempt: the
+ * transport already sent it three times, and asking again later would stack a second
+ * retry layer on it.
  * @param config - The validated configuration.
  * @param keys - The keys of the owner that ran the call.
  * @param lookup - The handle.

@@ -6,8 +6,9 @@
 # How long a run may take is the node task budget (config/node-tasks.yaml),
 # the one ceiling every task has.
 
-# How often the worker asks the ingest Worker how a job is doing.
-poll_interval_ms: 5000
+# How long past its deadline a job's last report may still arrive; calls about
+# the job are bound by that.
+report_grace_ms: 10000
 
 executions:
   video.remove-bg:
@@ -29,10 +30,6 @@ executions:
     precheck_seconds: 300
     max_outputs: 8
     max_outputs_per_job: 8
-  # A video focus crop takes one grid frame from the tool source, as frame extraction does; the platform pays for it.
-  video.focus-crop:
-    container_class: "MiniToolContainerStd4"
-    precheck_seconds: 300
   # Erase (inner#1306): Bria's masked eraser keeps 24-30 fps and VFR frame for frame and refuses 60 fps with code 1401, so
   # inputs above 30 fps are resampled on a 30 fps grid; the 1-5 s it takes are its provider rejects
   # (config/provider/media/video.yaml). The matte widens the tracked mask and softens its edge, in source pixels.
@@ -179,6 +176,9 @@ delivery:
   discovery_page_size: 100
 
 # A billing lookup lease and retry delay; neither changes the node task budget.
+# A settlement reads a running attempt again at that attempt's final check, or
+# sooner when its completion message arrives; retry_ms is only the wait after a
+# database error or for a parent whose consumptions are not all open yet.
 settlement:
   lease_ms: 60000
   retry_ms: 30000

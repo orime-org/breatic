@@ -10,7 +10,7 @@
  */
 
 import type {
-  MiniToolPlanChunkRef, MiniToolPlanDetectorProfile, MiniToolPlanFrameCrop, MiniToolPlanFrameTarget, MiniToolPlanFrames, MiniToolPlanGrid, MiniToolPlanRecipe,
+  MiniToolPlanChunkRef, MiniToolPlanDetectorProfile, MiniToolPlanFrameTarget, MiniToolPlanFrames, MiniToolPlanGrid, MiniToolPlanRecipe,
   MiniToolPlanTarget, MiniToolPlanToolSource, VideoPresentationVersion,
 } from '@breatic/shared';
 import { planColorOf } from '@worker/handlers/frozen-plan-facts.js';
@@ -200,18 +200,15 @@ export function frameTarget(version: VideoPresentationVersion): MiniToolPlanFram
 }
 
 /**
- * One grid frame's PNG (§7.17 frame row), cropped in the display geometry when a crop is given (the video focus crop, §5.5).
+ * One grid frame's PNG (§7.17 frame row) in the display geometry.
  * @param version - The frozen selected version.
  * @param input - The tool input it reads.
  * @param frameIndex - The grid frame.
- * @param crop - The crop rectangle in P.display, if any.
  * @returns The recipe and the input it reads.
  * @throws {never} Never.
  */
-export function frameRecipeOf(version: VideoPresentationVersion, input: ToolInput, frameIndex: number, crop?: MiniToolPlanFrameCrop['rect']): { recipe: MiniToolPlanRecipe; inputs: ToolInput['inputs'] } {
-  const { width, height } = version.display;
-  return { inputs: input.inputs.slice(0, 1), recipe: { kind: 'frame', inputId: input.inputId, grid: input.grid, source: input.source, frameIndex, target: frameTarget(version),
-    ...(crop === undefined ? {} : { crop: { sourceWidth: width, sourceHeight: height, rect: crop } }) } };
+export function frameRecipeOf(version: VideoPresentationVersion, input: ToolInput, frameIndex: number): { recipe: MiniToolPlanRecipe; inputs: ToolInput['inputs'] } {
+  return { inputs: input.inputs.slice(0, 1), recipe: { kind: 'frame', inputId: input.inputId, grid: input.grid, source: input.source, frameIndex, target: frameTarget(version) } };
 }
 
 /**

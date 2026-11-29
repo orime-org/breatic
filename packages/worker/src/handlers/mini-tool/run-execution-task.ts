@@ -10,9 +10,10 @@ import { DeadlinePassed } from "@breatic/shared";
 import { isTerminalAttempt, verifyJobLockOwnership } from "@worker/handlers/dispatch.js";
 import { finishMiniToolExecutionAndNotify } from "@worker/handlers/mini-tool/execution-completion.js";
 import { planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
+import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { firstFailure, registerReportedOutputs, runMiniToolVideoTool } from "@worker/handlers/mini-tool/run-video-tool.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
-import { verdictStands } from "@worker/handlers/understand-failure.js";
+import { settlesNow } from "@worker/handlers/understand-failure.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { passRunningGate } from "@worker/handlers/running-gate.js";
 import { MiniToolStepFailed } from "@worker/handlers/mini-tool/step-failed.js";
@@ -90,7 +91,8 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
         const first = firstFailure(pickup);
         if (first !== undefined) failure = first.error;
         else if (pickup.waiting || execution.outputs.some((output) => !pickup.results.has(output.outputIndex))) {
-          throw new StillRunning(Date.now() + getMiniToolsConfig().poll_interval_ms);
+          // A sub-job's completion message promotes the run; without one it comes back at the final check.
+          throw new StillRunning(resumeAtFor(planReportingEnd(deadlineAt), Date.now()));
         }
       } catch (thrown) {
         // A step still running once the reporting window has closed is never read again: the run ends expired.
@@ -101,7 +103,7 @@ export async function runMiniToolExecutionTask(job: Job<MiniToolExecutionJob>, t
         }
         // A throw goes back to the queue until its attempts are used.
         const error = thrown instanceof DeadlinePassed || failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed() : thrown;
-        if (!isTerminalAttempt(job) && !verdictStands(error)) throw error;
+        if (!isTerminalAttempt(job) && !settlesNow(error, false)) throw error;
         logger.error({ err: thrown, ctx: { ...ctx, phase } }, "mini_tool_execution_computation_failed");
         // The payer's key row, read when a model step sends or recovers its ticket, was replaced or deleted (§12.3 row 1).
         const keyFailure = accountKeyFailureIn(error) === undefined ? undefined : keyFailureOf(error, "generate", await keyOwnerOf(task.keyId ?? null));

@@ -8,7 +8,7 @@ import { createPgClient, getNodeTaskConfig, getStreamRedis, initCore, initLogger
 import type { MiniToolExecutionCompletion } from "@breatic/domain";
 import { canvasSpaceDocName } from "@breatic/shared";
 import { finishMiniToolExecutionAndNotify } from "@worker/handlers/mini-tool/execution-completion.js";
-import * as backendUpload from "@worker/handlers/backend-upload.js";
+import * as storeOutputs from "@worker/handlers/aigc/store-outputs.js";
 import { executionSnapshot, seedExecution, type ExecutionFixture } from "../../../domain/src/mini-tool/__tests__/execution-lifecycle-fixtures.js";
 
 let pg: ReturnType<typeof createPgClient>;
@@ -25,11 +25,11 @@ beforeAll(() => {
 beforeEach(() => {
   // Network tripwires return no fake media. Any accidental computation or transfer
   // fails locally and is also rejected by the zero-call assertion after each case.
-  vi.spyOn(backendUpload, "storeFromUrl").mockRejectedValue(new Error("Publication must not transfer media"));
+  vi.spyOn(storeOutputs, "storeOutputsAtIngest").mockRejectedValue(new Error("Publication must not transfer media"));
 });
 afterEach(() => {
   try {
-    expect(backendUpload.storeFromUrl).not.toHaveBeenCalled();
+    expect(storeOutputs.storeOutputsAtIngest).not.toHaveBeenCalled();
   } finally { vi.restoreAllMocks(); }
 });
 afterAll(async () => { await pg.end(); await yjsPg.end(); initCore(process.env); });

@@ -35,6 +35,7 @@
  * only guess.
  */
 
+import { studioRepo } from "@breatic/domain";
 import { AppError, getStudioStorageQuota, logger } from "@breatic/core";
 import { t } from "@breatic/shared";
 import { assetService } from "@breatic/domain";
@@ -44,7 +45,6 @@ import {
   releaseNoticeWindow,
 } from "@server/modules/asset/storage-notice-throttle.js";
 import * as notificationService from "@server/modules/notification/notification.service.js";
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
 import { getUserById } from "@server/modules/auth/user.repo.js";
 import { buildStorageQuotaExceededMail } from "@server/utils/notification-mail.js";
 import { sendBestEffortMail } from "@server/utils/send-best-effort-mail.js";

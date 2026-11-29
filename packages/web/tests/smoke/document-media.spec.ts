@@ -443,7 +443,9 @@ for (const kind of ['image', 'video', 'audio'] as const) {
     const bytes = await make(page);
     await pickFromPlus(page, kind, { ...file, buffer: bytes });
     const block = page.locator(`${EDITOR} [data-content-type="${kind}"]`);
-    const frame = block.locator('[data-media-frame]');
+    // The stored media's frame, not the upload placeholder's: both carry
+    // `data-media-frame`, and the block has no `url` until the upload lands.
+    const frame = block.getByTestId('doc-media-frame');
     await expect(frame).toBeVisible({ timeout: UPLOAD_TIMEOUT });
     const [stored] = await mediaAttr(page, 'url', [kind]);
 

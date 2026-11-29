@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import type { Orientation } from '@web/spaces/canvas/focus/crop-export';
+import type { Orientation } from '@web/spaces/canvas/crop/crop-export';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 
 /**

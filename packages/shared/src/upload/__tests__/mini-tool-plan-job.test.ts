@@ -23,8 +23,8 @@ const outputs = Array.from({ length: 17 }, (_, outputIndex) => ({
   ...(outputIndex % 8 === 0 ? { coverKey: `results/T/o${String(outputIndex).padStart(2, "0")}.cover.webp` } : {}),
   recipe: frameAt(outputIndex % 2 === 0 ? INPUT_A : INPUT_B, outputIndex),
 }));
-const base = { schemaVersion: 2, jobId: "task:10000000-0000-4000-8000-000000000001:chunk:0", containerClass: "MiniToolContainerStd1", deadlineAt: DEADLINE, inputs, outputs: outputs.slice(0, 8), limits };
-const legacy = { jobId: "legacy", containerClass: "MiniToolContainerStd1", deadlineAt: DEADLINE, op: "cut", params: { range: { start: 0, end: 1 } }, input: { storageKey: "fixtures/source-a.mp4" }, outputs: [{ storageKey: "results/legacy.mp4", contentType: "video/mp4" }] };
+const base = { schemaVersion: 2, jobId: "task:10000000-0000-4000-8000-000000000001:chunk:0", containerClass: "MiniToolContainerStd1", deadlineAt: DEADLINE, inputs, outputs: outputs.slice(0, 8), limits, waiter: { queue: "tasks", jobId: "10000000-0000-4000-8000-000000000001" } };
+const legacy = { jobId: "legacy", containerClass: "MiniToolContainerStd1", deadlineAt: DEADLINE, budgetMs: 7_200_000, waiter: { queue: "tasks", jobId: "legacy" }, op: "cut", params: { range: { start: 0, end: 1 } }, input: { storageKey: "fixtures/source-a.mp4" }, outputs: [{ storageKey: "results/legacy.mp4", contentType: "video/mp4" }] };
 const profile = { id: "pyscenedetect-content", version: "0.7.2", weightsHash: null, params: { threshold: 27, minSceneLength: 15 } };
 
 /**
@@ -103,43 +103,9 @@ describe("planned media job requests", () => {
     expect(sameMiniToolPlanJob(base, deeper)).toBe(false);
   });
 
-  it.each([
-    { sourceWidth: 11, sourceHeight: 9, rect: { x: 3, y: 1, width: 5, height: 3 } },
-    { sourceWidth: 7, sourceHeight: 5, rect: { x: 6, y: 4, width: 1, height: 1 } },
-  ])("retains an integer display crop and its original geometry", (crop) => {
-    // The crop names the target's display geometry (staged-wire FR02).
-    const recipe = { ...frameAt(INPUT_A, 1), target: { ...FRAME_TARGET, width: crop.sourceWidth, height: crop.sourceHeight }, crop };
-    expect(miniToolPlanRecipeSchema.parse(recipe)).toEqual(recipe);
-  });
-
-  it.each([
-    { sourceWidth: 0, sourceHeight: 9, rect: { x: 0, y: 0, width: 1, height: 1 } },
-    { sourceWidth: 11, sourceHeight: 0, rect: { x: 0, y: 0, width: 1, height: 1 } },
-    { sourceWidth: 11.5, sourceHeight: 9, rect: { x: 0, y: 0, width: 1, height: 1 } },
-    { sourceWidth: 11, sourceHeight: 9, rect: { x: -1, y: 0, width: 1, height: 1 } },
-    { sourceWidth: 11, sourceHeight: 9, rect: { x: 0, y: -1, width: 1, height: 1 } },
-    { sourceWidth: 11, sourceHeight: 9, rect: { x: 0, y: 0, width: 0, height: 1 } },
-    { sourceWidth: 11, sourceHeight: 9, rect: { x: 0, y: 0, width: 1, height: 0 } },
-    { sourceWidth: 11, sourceHeight: 9, rect: { x: 1.25, y: 1, width: 2, height: 2 } },
-    { sourceWidth: 11, sourceHeight: 9, rect: { x: 1, y: 1, width: 2.5, height: 2 } },
-    { sourceWidth: 11, sourceHeight: 9, rect: { x: 10, y: 0, width: 2, height: 1 } },
-    { sourceWidth: 11, sourceHeight: 9, rect: { x: 0, y: 8, width: 1, height: 2 } },
-    { sourceWidth: 11, sourceHeight: 9, rect: { x: 0, y: 0, width: "1", height: 1 } },
-    { sourceWidth: 11, sourceHeight: 9, rect: { x: 0, y: 0, width: Infinity, height: 1 } },
-  ])("refuses invalid saved pixel geometry", (crop) => {
-    const side = (value: unknown, fallback: number): number => (Number.isSafeInteger(value) && (value as number) > 0 ? value as number : fallback);
-    const target = { ...FRAME_TARGET, width: side(crop.sourceWidth, 11), height: side(crop.sourceHeight, 9) };
-    expect(miniToolPlanRecipeSchema.safeParse({ ...frameAt(INPUT_A, 1), target, crop }).success).toBe(false);
-  });
-
-
-  it("freezes the original pixel selection together with its source geometry", () => {
-    const original = { ...base, outputs: [{ ...outputs[1], recipe: { ...frameAt(INPUT_A, 1), target: { ...FRAME_TARGET, width: 11, height: 9 },
-      crop: { sourceWidth: 11, sourceHeight: 9, rect: { x: 3, y: 1, width: 5, height: 3 } } } }] };
-    const changed = { ...original, outputs: [{ ...original.outputs[0], recipe: { ...original.outputs[0]!.recipe,
-      crop: { sourceWidth: 11, sourceHeight: 9, rect: { x: 3, y: 1, width: 4, height: 3 } } } }] };
-    expect(sameMiniToolPlanJob(original, structuredClone(original))).toBe(true);
-    expect(sameMiniToolPlanJob(original, changed)).toBe(false);
+  it("refuses a frame recipe that carries a crop", () => {
+    const crop = { sourceWidth: 11, sourceHeight: 9, rect: { x: 3, y: 1, width: 5, height: 3 } };
+    expect(miniToolPlanRecipeSchema.safeParse({ ...frameAt(INPUT_A, 1), crop }).success).toBe(false);
   });
 
   it("grants exactly the two frozen reads and declared main and cover writes", () => {
@@ -150,7 +116,7 @@ describe("planned media job requests", () => {
   });
 
   it("recognizes semantically identical object fields without changing array order", () => {
-    const reordered = { limits: { stderrTailBytes: limits.stderrTailBytes, analysisStdoutBytes: limits.analysisStdoutBytes, probeStdoutBytes: limits.probeStdoutBytes }, outputs: base.outputs.map(({ recipe, ...output }) => ({ recipe: { target: recipe.target, frameIndex: recipe.frameIndex, source: recipe.source, grid: recipe.grid, inputId: recipe.inputId, kind: recipe.kind }, ...output })), inputs: base.inputs, deadlineAt: base.deadlineAt, containerClass: base.containerClass, jobId: base.jobId, schemaVersion: 2 };
+    const reordered = { limits: { stderrTailBytes: limits.stderrTailBytes, analysisStdoutBytes: limits.analysisStdoutBytes, probeStdoutBytes: limits.probeStdoutBytes }, outputs: base.outputs.map(({ recipe, ...output }) => ({ recipe: { target: recipe.target, frameIndex: recipe.frameIndex, source: recipe.source, grid: recipe.grid, inputId: recipe.inputId, kind: recipe.kind }, ...output })), inputs: base.inputs, deadlineAt: base.deadlineAt, containerClass: base.containerClass, jobId: base.jobId, waiter: { jobId: base.waiter.jobId, queue: base.waiter.queue }, schemaVersion: 2 };
     expect(sameMiniToolPlanJob(base, reordered)).toBe(true);
     expect(sameMiniToolPlanJob(base, { ...base, outputs: [...base.outputs].reverse() })).toBe(false);
   });
@@ -188,6 +154,28 @@ describe("planned media job requests", () => {
     { ...limits, extra: 1 },
   ])("requires complete finite positive integer limits before starting planned work: %j", (invalid) => {
     expect(miniToolPlanJobRequestSchema.safeParse({ ...base, limits: invalid }).success).toBe(false);
+  });
+});
+
+// inner#2072 design 4.14 请求 row: a planned job names the waiter its completion message wakes and how long the message is
+// kept; both are part of the frozen job, so a replay that names another waiter is a different job.
+describe("a planned job's waiter and message retention", () => {
+  const WAITER = { queue: "tasks", jobId: "30000000-0000-4000-8000-000000000001" };
+  const named = { ...base, waiter: WAITER, retentionMs: 7_200_000 };
+
+  it("refuses a planned request that names no waiter", () => {
+    const { waiter: _waiter, ...unnamed } = base;
+    expect(miniToolPlanJobRequestSchema.safeParse(unnamed).success).toBe(false);
+  });
+
+  it("accepts a planned request naming its waiter and retention, unchanged", () => {
+    expect(miniToolPlanJobRequestSchema.parse(named)).toEqual(named);
+  });
+
+  it("counts the waiter and the retention as part of the same job", () => {
+    expect(sameMiniToolPlanJob(named, structuredClone(named))).toBe(true);
+    expect(sameMiniToolPlanJob(named, { ...named, waiter: { ...WAITER, jobId: "30000000-0000-4000-8000-000000000002" } })).toBe(false);
+    expect(sameMiniToolPlanJob(named, { ...named, retentionMs: 3_600_000 })).toBe(false);
   });
 });
 

@@ -102,11 +102,8 @@ export interface MediaPlayerProps {
   onDimensions?: (resolution: NodeResolution) => void;
   /**
    * Slide the control bar away and take it out of reach (video only —
-   * #1987 A5). Set for
-   * the whole of a focus pick session: while the user is picking a video to
-   * crop, a click on the play button would both toggle playback and count as
-   * picking that node, and the frame to crop is chosen on the crop overlay's
-   * own timeline instead.
+   * #1987 A5). Set while a crop tool's box is over the node: the box takes
+   * every press inside it, so the bar would only hide the frame being framed.
    *
    * The bar stays mounted — `inert` rather than unmounting, so the slide-out
    * has an element to animate while keyboard, screen readers and the pointer

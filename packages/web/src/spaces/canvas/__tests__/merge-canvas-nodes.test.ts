@@ -500,12 +500,12 @@ describe('mergeCanvasNodes reference stability (#1647 — React.memo needs stabl
     expect(mergeCanvasNodes(nowHeld, plain(), QUIET)[0]).not.toBe(nowHeld[0]);
   });
 
-  it('a fresh-but-equal focusImages array does not defeat reference reuse (Y.Array toJSON freshness)', () => {
-    // The Yjs mirror serializes the focusImages Y.Array to a FRESH plain
+  it('a fresh-but-equal array of plain values does not defeat reference reuse (Y.Array toJSON freshness)', () => {
+    // The Yjs mirror serializes a Y.Array of plain values to a FRESH plain
     // array on every dataMap.toJSON() call (Y.Array.toJSON maps a new
     // array; its ELEMENTS keep their stored references). Whole-array
-    // Object.is would read every eager-seeded node as changed on every
-    // doc change — reverting #1647 R1 canvas-wide (encoding adversary
+    // Object.is would read every such node as changed on every doc
+    // change — reverting #1647 R1 canvas-wide (encoding adversary
     // 2026-07-17).
     const cropRef = { id: 'f1', url: 'u', name: 'n', width: 1, height: 1 };
     const prev = [
@@ -513,7 +513,7 @@ describe('mergeCanvasNodes reference stability (#1647 — React.memo needs stabl
         id: 'a',
         type: 'image',
         position: { x: 0, y: 0 },
-        data: { content: 'x.png', handling: false, focusImages: [cropRef] },
+        data: { content: 'x.png', handling: false, attachments: [cropRef] },
         selected: false,
       },
     ] as Node[];
@@ -524,19 +524,18 @@ describe('mergeCanvasNodes reference stability (#1647 — React.memo needs stabl
         position: { x: 0, y: 0 },
         // A fresh array wrapper around the SAME element references —
         // exactly what toJSON hands the mirror when nothing changed.
-        data: { content: 'x.png', handling: false, focusImages: [cropRef] },
+        data: { content: 'x.png', handling: false, attachments: [cropRef] },
       },
     ] as Node[];
     const merged = mergeCanvasNodes(prev, fresh, QUIET);
     expect(merged[0]).toBe(prev[0]);
-    // The eager-seeded EMPTY array is the canvas-wide case: every content
-    // node carries focusImages: [], rebuilt fresh each doc change.
+    // An EMPTY array, rebuilt fresh each doc change, is reused too.
     const prevEmpty = [
       {
         id: 'b',
         type: 'image',
         position: { x: 0, y: 0 },
-        data: { content: 'y.png', focusImages: [] },
+        data: { content: 'y.png', attachments: [] },
         selected: false,
       },
     ] as Node[];
@@ -545,22 +544,22 @@ describe('mergeCanvasNodes reference stability (#1647 — React.memo needs stabl
         id: 'b',
         type: 'image',
         position: { x: 0, y: 0 },
-        data: { content: 'y.png', focusImages: [] },
+        data: { content: 'y.png', attachments: [] },
       },
     ] as Node[];
     expect(mergeCanvasNodes(prevEmpty, freshEmpty, QUIET)[0]).toBe(prevEmpty[0]);
   });
 
-  it('returns a new reference when a crop was actually added / removed / replaced', () => {
+  it('returns a new reference when an element was actually added / removed / replaced', () => {
     const cropA = { id: 'f1', url: 'u1', name: 'n', width: 1, height: 1 };
     const cropB = { id: 'f2', url: 'u2', name: 'n', width: 1, height: 1 };
-    const at = (focusImages: unknown): Node[] =>
+    const at = (attachments: unknown): Node[] =>
       [
         {
           id: 'a',
           type: 'image',
           position: { x: 0, y: 0 },
-          data: { focusImages },
+          data: { attachments },
         },
       ] as Node[];
     // Added.

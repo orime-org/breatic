@@ -13,7 +13,7 @@ import type * as coreModule from "@breatic/core";
 import * as completionModule from "../execution-completion.js";
 import { finishMiniToolExecutionAndNotify } from "../execution-completion.js";
 
-const h = vi.hoisted(() => ({ finish: vi.fn(), read: vi.fn(), settle: vi.fn(), deliver: vi.fn(), wake: vi.fn(),
+const h = vi.hoisted(() => ({ finish: vi.fn(), read: vi.fn(), settle: vi.fn(), deliver: vi.fn(), wake: vi.fn(), queueSettlement: vi.fn(),
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 vi.mock("@breatic/core", async (original) => ({ ...await original<typeof coreModule>(), logger: h.logger as unknown as typeof coreModule.logger }));
 vi.mock("@breatic/domain", async (original) => {
@@ -23,6 +23,7 @@ vi.mock("@breatic/domain", async (original) => {
     miniToolDeliveryService: { ...actual.miniToolDeliveryService, readMiniToolDelivery: h.read } };
 });
 vi.mock("@worker/handlers/mini-tool/delivery-worker.js", () => ({ deliverMiniToolOutput: h.deliver, wakePendingMiniToolDelivery: h.wake }));
+vi.mock("@worker/handlers/mini-tool/settlement-worker.js", () => ({ queueMiniToolSettlement: h.queueSettlement }));
 
 const TASK = "50000000-0000-4000-8000-000000000001";
 const PLAN = "d".repeat(64);
@@ -85,5 +86,23 @@ describe("delivery after the completed commit (design §7.19)", () => {
 
   it("EC05 there is no per-output progress commit to deliver after", () => {
     expect((completionModule as Record<string, unknown>).commitMiniToolExecutionProgress).toBeUndefined();
+  });
+});
+
+describe("settlement after the terminal commit (design 4.14)", () => {
+  it("EC06 queues the run's settlement once its terminal state is committed", async () => {
+    const run = execution([registered(0), registered(1)]);
+    h.finish.mockResolvedValue({ ...run, record: { ...(run.record as object), status: "completed", resultVersion: 2 } });
+    h.read.mockResolvedValue(context(run, { 0: "published", 1: "published" }));
+    await finishMiniToolExecutionAndNotify(TASK, { planFingerprint: PLAN, expectedVersion: 1, outputs: (run.record as { outputs: never[] }).outputs, error: null }, REDIS);
+    expect(h.queueSettlement).toHaveBeenCalledExactlyOnceWith(TASK);
+    expect(h.finish.mock.invocationCallOrder[0]).toBeLessThan(h.queueSettlement.mock.invocationCallOrder[0]!);
+  });
+
+  it("EC07 queues no settlement when the terminal commit fails", async () => {
+    const run = execution([registered(0), registered(1)]);
+    h.finish.mockRejectedValue(new Error("commit failed"));
+    await expect(finishMiniToolExecutionAndNotify(TASK, { planFingerprint: PLAN, expectedVersion: 1, outputs: (run.record as { outputs: never[] }).outputs, error: null }, REDIS)).rejects.toThrow("commit failed");
+    expect(h.queueSettlement).not.toHaveBeenCalled();
   });
 });

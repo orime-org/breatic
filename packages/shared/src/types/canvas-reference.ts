@@ -20,8 +20,7 @@
  * kind is one the pool takes.
  *
  * Those lists are filled by `mentionedReferenceUrls`, which sorts each
- * mentioned row by its node's kind and appends focus crops — images by
- * construction — to the image list. So this predicate is not re-evaluating
+ * mentioned row by its node's kind. So this predicate is not re-evaluating
  * one expression the payload also evaluates; it asks for the one property the
  * producer requires.
  *

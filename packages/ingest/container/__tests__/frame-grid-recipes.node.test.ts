@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Grid recipes on real media (inner#1306 test plan §65.3 R01, R02, R06, R08, R09; frames-split design §4.1, §4.2, §4.3,
+ * Grid recipes on real media (inner#1306 test plan §65.3 R01, R02, R06, R08; frames-split design §4.1, §4.2, §4.3,
  * §5.4, §5.5, §7.16, §7.17).
  *
  * Every recipe reads its tool source by grid slot: the worker writes the grid (fps, gridStart, frameCount, the real video
@@ -54,7 +54,7 @@ function sample(name: string): { path: string; facts: GridFacts; matrix: string 
  * A `frame` recipe for one slot (§7.17 frame row).
  * @param name - The sample.
  * @param frameIndex - The slot.
- * @param extra - Other fields (alpha target, crop).
+ * @param extra - Other fields (an alpha target).
  * @returns The recipe.
  */
 function frameRecipe(name: string, frameIndex: number, extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -251,7 +251,15 @@ describe.concurrent("chunk_encode and stitch: the playback file (§5.4, §7.17)"
     const oracle = await oracleFrames(path, facts.grid);
     const out = await playback(name, cut);
     const frames = await rawFrames(out, "rgb24");
-    expect(frames).toHaveLength(facts.grid.frameCount);
+    if (frames.length !== facts.grid.frameCount) {
+      // Once on CI (inner#2212) the stitched file held every packet the stitch checks and decoded short; what the
+      // decoder said and where each packet sits is the evidence of why.
+      const decoded = await run("ffmpeg", ["-v", "error", "-i", out, "-map", "0:v:0", "-f", "null", "-"]);
+      const packets = await run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts,dts,flags,size", "-of", "csv=p=0", out]);
+      const counted = await run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-count_frames", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", out]);
+      const again = (await rawFrames(out, "rgb24")).length;
+      expect.fail(`${name} playback decoded ${frames.length} of ${facts.grid.frameCount} frames; ffprobe counts ${counted.stdout.trim()} decoded frames and a second read gave ${again}. FFmpeg: ${decoded.stderr || "(nothing)"}\nPackets (pts,dts,size,flags):\n${packets.stdout}`);
+    }
     frames.forEach((frame, at) => expectSlot(frame, oracle, at, `${name} playback slot ${at}`));
     const fps = facts.grid.fps.numerator / facts.grid.fps.denominator;
     expect(Number((await streamOf(out, "v:0"))!.duration)).toBeCloseTo(facts.grid.frameCount / fps, 4);
@@ -353,20 +361,4 @@ describe.concurrent("edit_encode and its stitch: the edit-friendly file (§4.2)"
     expect(frames).toHaveLength(facts.grid.frameCount);
     frames.forEach((frame, at) => expectSlot(frame, oracle, at, `ProRes edit slot ${at}`));
   }, 180_000);
-});
-
-describe.concurrent("R09 the video focus crop: frame plus crop (§5.5 配方 row)", () => {
-  it.each([["negcts.mp4", 65], ["vlate.mp4", 3], ["negcts.mp4", 150]] as const)("R09 %s slot %i: the PNG is the tool source's frame cut to the box", async (name, slot) => {
-    const { path, facts } = sample(name);
-    const oracle = await oracleFrames(path, facts.grid);
-    const rect = { x: 50, y: 30, width: 101, height: 77 };
-    const [png] = await produce({ [SOURCE]: path }, [{
-      recipe: frameRecipe(name, slot, { crop: { sourceWidth: facts.width, sourceHeight: facts.height, rect } }), contentType: "image/png",
-    }]);
-    const picture = (await decoded(png!, ".png"))[0]!;
-    const row = facts.width * 3;
-    const expected = Buffer.concat(Array.from({ length: rect.height }, (_, y) => oracle[slot]!.subarray((rect.y + y) * row + rect.x * 3, (rect.y + y) * row + (rect.x + rect.width) * 3)));
-    expect(picture.length, "the PNG is the box's size").toBe(expected.length);
-    expect(mad(picture, expected), `slot ${slot} cut to the box`).toBeLessThanOrEqual(NOISE);
-  }, 120_000);
 });

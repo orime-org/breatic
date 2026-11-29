@@ -272,6 +272,9 @@ export const studios = pgTable(
     // same pointer model as `name`. Set via UI upload (#1809); Google OAuth
     // never imports it.
     avatarUrl: text("avatar_url"),
+    // Storage key of the avatar upload this studio waits for (0140, inner#2072):
+    // its registration points `avatar_url` at it only while this still names it.
+    avatarPendingKey: text("avatar_pending_key"),
     // Self-description shown on the studio's front door (nullable = unset).
     // The API stores NULL for a cleared bio, so "no bio" has one representation.
     bio: varchar("bio", { length: 500 }),
@@ -316,6 +319,9 @@ export const projects = pgTable(
     name: varchar("name", { length: PROJECT_NAME_MAX_CHARS }).notNull(),
     description: text("description"),
     thumbnailUrl: text("thumbnail_url"),
+    // Storage key of the cover upload this project waits for (0140, inner#2072):
+    // its registration points `thumbnail_url` at it only while this still names it.
+    coverPendingKey: text("cover_pending_key"),
     // URL slug for /project/{slug}-{uuid}. Format-validated app-side, NOT
     // unique (same-name projects disambiguate by uuid; URL design §5.7).
     slug: varchar("slug", { length: 120 }).notNull(),
@@ -608,19 +614,12 @@ export const mediaUnderstandingOperations = pgTable(
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
     cancelRequestedAt: timestamp("cancel_requested_at", { withTimezone: true }),
     cancelAppliedAt: timestamp("cancel_applied_at", { withTimezone: true }),
-    dispatchSequence: integer("dispatch_sequence").default(1).notNull(),
-    dispatchState: varchar("dispatch_state", { length: 16 }).default("pending").notNull(),
-    dispatchDueAt: timestamp("dispatch_due_at", { withTimezone: true }).defaultNow().notNull(),
-    localAbortSequence: integer("local_abort_sequence").default(0).notNull(),
-    deliveryRevisionCursor: integer("delivery_revision_cursor").default(0).notNull(),
-    deliveryPublications: jsonb("delivery_publications").$type<Record<string, unknown>[]>().default([]).notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     uniqueIndex("media_understanding_operations_actor_action_key").on(table.actorUserId, table.userActionId, table.logicalRequestId),
     index("media_understanding_operations_recovery_group_idx").on(table.recoveryGroupId, table.createdAt),
-    index("media_understanding_operations_dispatch_idx").on(table.dispatchDueAt, table.createdAt),
   ],
 );
 
@@ -3209,6 +3208,12 @@ export const uploadGrants = pgTable(
      */
     analyticsConsent: jsonb("analytics_consent").$type<ConsentSnapshot>(),
     /**
+     * Where the upload's result lands once it registers (0140, inner#2072 design
+     * 4.6a): a project's cover or a studio's avatar.
+     * Null for every other upload. Its shape is the upload-grant repo's.
+     */
+    landing: jsonb("landing"),
+    /**
      * How long the ticket itself stays usable. The same instant is signed into
      * the ticket, and the Worker checks that copy once, when the browser asks
      * it to start; an upload already running is never cut off by it. This
@@ -3228,12 +3233,10 @@ export const uploadGrants = pgTable(
      * this would reopen the key to the very write it exists to stop.
      */
     finalizingUploadId: text("finalizing_upload_id"),
-    /** Node these bytes land on. Absent for an upload with no node: a focus crop, or a Document body block (`documentUploadId`). */
+    /** Node these bytes land on. Absent for an upload with no node, such as a Document body block (`documentUploadId`). */
     nodeId: uuid("node_id"),
     /** The Document body block these bytes land in, by its `uploadId` (breatic#1574). */
     documentUploadId: text("document_upload_id"),
-    /** A focus crop's place in its node's pool: the Space, the node and the image but for its address (#1580). */
-    focusImage: jsonb("focus_image"),
     /**
      * Project the node belongs to, checked against the user's access at ticket
      * time. Null for a studio's avatar, which belongs to no project.

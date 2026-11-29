@@ -668,13 +668,6 @@ describe("what the rendered answer tells the model", () => {
     expect(rendered).not.toMatch(/^ *images:.*choose that node from the list/m);
   });
 
-  it("names no focus crop, which a proposal cannot make", async () => {
-    // The answer shapes a proposal, and placing one never takes a focus crop;
-    // how to take one by hand is in the product guide.
-    const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "t2v" });
-    expect(renderGenerationModelsForModel(answer)).not.toMatch(/focus crop/i);
-  });
-
   it("points at the product guide once, in its description, not on every parameter", () => {
     const description: unknown = generationModels.description;
     expect(typeof description === "string" ? description : "").toContain("get_product_guide");

@@ -814,11 +814,11 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
 ];
 
 /**
- * The task type a planned tool's task row is opened with: the two frame tools produce a picture, every other planned
+ * The task type a planned tool's task row is opened with: frame extraction produces a picture, every other planned
  * tool a video (frames-split design §5.5 "plan shape" row).
  * @param tool - The planned tool id.
  * @returns The task type.
  */
 export function miniToolTaskType(tool: string): "image" | "video" {
-  return tool === "video.extract-frames" || tool === "video.focus-crop" ? "image" : "video";
+  return tool === "video.extract-frames" ? "image" : "video";
 }

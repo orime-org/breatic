@@ -64,7 +64,7 @@ export async function settleMiniToolCharge(taskId: string): Promise<MiniToolChar
     }
     await taskRepo.storeMiniToolSettlement(taskId, {
       ...settlement, version: settlement.version + 1, state: "settled",
-      pendingConsumptionKeys: [], nextAttemptAt: null, leaseToken: null, leaseUntil: null, lastError: null,
+      pendingConsumptionKeys: [], nextAttemptAt: null, leaseToken: null, leaseUntil: null, lastError: null, wakeRequested: false,
     }, tx);
     return { result: { state: "settled", credits, first: true }, requestId };
   });

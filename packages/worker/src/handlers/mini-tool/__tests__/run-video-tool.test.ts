@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The extract-frames, split and video focus crop runners (inner#1306 test plan §67.3 W01–W03, §68 F01; frames-split design
+ * The extract-frames and split runners (inner#1306 test plan §67.3 W01–W03; frames-split design
  * §5.4 用户运行的两层编码 and 作业身份, §5.5, §7.11 逐项结果, §7.15, §7.16, §7.17 「唯一写点：worker的配方构造」, §10.8 作业 and 失败与提交).
  *
- * A planned extract-frames, split or focus crop pickup enters through `runMiniToolExecutionTask` and
+ * A planned extract-frames or split pickup enters through `runMiniToolExecutionTask` and
  * runs the frozen plan: it reads the frozen version's grid, tool source and source keyframe statistics, uses the frozen
  * `layout` as it is (D5-1), writes each output's job recipe with `frameRecipeOf` / `segmentRecipesOf` and the frozen
  * `container.encode` (D5-2), and submits each batch as a `run-batch` job through `advanceRegisteredMiniToolPlanJob` with
@@ -46,8 +46,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@breatic/core", async (original) => {
   const actual = await original<typeof coreModule>();
-  return { ...actual, logger: h.logger as unknown as typeof actual.logger, getStreamRedis: () => ({}),
-    getMiniToolsConfig: (): ReturnType<typeof actual.getMiniToolsConfig> => ({ ...actual.getMiniToolsConfig(), poll_interval_ms: 5000 }) };
+  return { ...actual, logger: h.logger as unknown as typeof actual.logger, getStreamRedis: () => ({}) };
 });
 vi.mock("@breatic/domain", async (original) => {
   const actual = await original<typeof domainModule>();
@@ -81,7 +80,7 @@ const ENCODE = { crf: 23, preset: "fast" } as const;
 // The frozen version: 320x180, 25 fps, 96 grid frames, read from its original; a case may freeze another.
 let version = frozenVersion();
 
-type Tool = "video.extract-frames" | "video.split" | "video.focus-crop";
+type Tool = "video.extract-frames" | "video.split";
 type Steps = Awaited<ReturnType<typeof domainModule.upstreamStepRepo.listSteps>>;
 type StepPlan = Parameters<typeof domainModule.upstreamStepRepo.ensureSteps>[1];
 type GrantInput = Parameters<typeof domainModule.openContainerOutputs>[0];
@@ -95,18 +94,17 @@ let submissions: string[];
 // The public record the SQL lifecycle holds; the commit point and terminal mocks advance it as the domain owner would.
 let current: Record<string, unknown> & { resultVersion: number; status: string; outputs: { result: unknown }[]; commitPoint?: string };
 
-// Two outputs per tool: grid frames 0 and 48; segments over grid frames [0, 48) and [48, 96); a focus crop has one.
-type Recipe = { kind: "frame"; frameIndex: number; crop?: { x: number; y: number; width: number; height: number } } | { kind: "segment"; range: { start: number; end: number } };
+// Two outputs per tool: grid frames 0 and 48; segments over grid frames [0, 48) and [48, 96).
+type Recipe = { kind: "frame"; frameIndex: number } | { kind: "segment"; range: { start: number; end: number } };
 const RECIPES: Record<Tool, Recipe[]> = {
   "video.extract-frames": [{ kind: "frame", frameIndex: 0 }, { kind: "frame", frameIndex: 48 }],
   "video.split": [{ kind: "segment", range: { start: 0, end: 48 } }, { kind: "segment", range: { start: 48, end: 96 } }],
-  "video.focus-crop": [{ kind: "frame", frameIndex: 30, crop: { x: 10, y: 20, width: 100, height: 50 } }],
 };
 // The payer admission freezes from the platform-funded set (frames-split §5.5 configuration row).
-const PAYER: Record<Tool, "platform" | "user"> = { "video.extract-frames": "platform", "video.split": "user", "video.focus-crop": "platform" };
+const PAYER: Record<Tool, "platform" | "user"> = { "video.extract-frames": "platform", "video.split": "user" };
 
 /**
- * A frozen extract-frames, split or focus crop plan on the frozen version (shape of `execution-plan.service.ts` storedPlanSchema).
+ * A frozen extract-frames or split plan on the frozen version (shape of `execution-plan.service.ts` storedPlanSchema).
  * @param tool - The tool.
  * @param layout - The frozen layout.
  * @param chunkRetries - The frozen retry cap.
@@ -499,22 +497,6 @@ describe("the frozen tool source of a run (§67.3 W01; design §7.16)", () => {
     const request = submitted()[0]!;
     expect(request.inputs).toEqual([{ inputId: SOURCE_INPUT_ID, storageKey: "video/source.edit.mp4" }, { inputId: AUDIO_INPUT_ID, storageKey: SOURCE_KEY }]);
     expect(request.outputs[0]!.recipe).toMatchObject({ kind: "segment", source: { kind: "edit" }, audio: true, audioInputId: AUDIO_INPUT_ID });
-  });
-});
-
-// §68 F01, frames-split §5.5: a video focus crop is the frame recipe of its grid frame with its rectangle in P.display,
-// one PNG on the panel node, paid by the platform.
-describe("a video focus crop (§68; design §5.5)", () => {
-  it("VF01 runs one run-batch job of its frame recipe with the crop, registers a FOCUS image and opens it with the frozen payer", async () => {
-    serve(plan("video.focus-crop"));
-    const completion = await drive();
-    const request = submitted()[0]!;
-    expect(request.outputs).toHaveLength(1);
-    expect(request.outputs[0]!.recipe).toEqual(frameRecipeOf(version, toolInputOf(version, SOURCE_KEY), 30, { x: 10, y: 20, width: 100, height: 50 }).recipe);
-    expect(request.outputs[0]!.recipe).toMatchObject({ crop: { sourceWidth: 320, sourceHeight: 180, rect: { x: 10, y: 20, width: 100, height: 50 } } });
-    expect((h.grants.mock.calls[0]![0] as GrantInput).outputs).toEqual([{ modality: "image", namePrefix: "FOCUS" }]);
-    expect((h.advance.mock.calls[0]![0] as OpenMiniToolPlanJobInput).chargeTo).toBe("platform");
-    expect(statuses(completion)).toEqual(["registered"]);
   });
 });
 

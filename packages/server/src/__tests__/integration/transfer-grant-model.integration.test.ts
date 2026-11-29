@@ -28,7 +28,8 @@ vi.mock("ai", () => ({
 import fc from "fast-check";
 import postgres from "postgres";
 import { initCore, loadLocales } from "@breatic/core";
-import { uploadFinishService, uploadGrantRepo } from "@breatic/domain";
+import { uploadGrantRepo } from "@breatic/domain";
+import { finishJob } from "@server/__tests__/helpers/queued-finish.js";
 import {
   grantRow,
   openTransferGrant,
@@ -130,7 +131,7 @@ async function checkInvariants(model: Model, real: Real): Promise<void> {
  */
 async function runFinish(real: Real, stub: () => void): Promise<void> {
   stub();
-  await uploadFinishService.finishUpload(transferJob(real.key, SAME));
+  await finishJob(transferJob(real.key, SAME));
   vi.unstubAllGlobals();
 }
 

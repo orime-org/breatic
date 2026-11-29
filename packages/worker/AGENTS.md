@@ -6,13 +6,13 @@ Before changing any step of how a task runs in `handlers/dispatch.ts`, read the 
 
 ### No throw after the vendor has returned
 
-**Once the "vendor has returned" fact is written for a task, any later failure marks the task failed and returns; it never throws.** A throw makes BullMQ rerun the whole task, which calls the vendor again and pays for the same result twice. Before that fact is written, a thrown error is the retry path and a rerun resumes from the provider ticket stored on the task row (a task from before provider, from `task_upstream_steps`) without resubmitting.
+**Once the "vendor has returned" fact is written for a task, any later failure marks the task failed and returns; it never throws.** A throw makes BullMQ rerun the whole task, which calls the vendor again and pays for the same result twice. Before that fact is written, a thrown error is the retry path and a rerun resumes from the provider ticket stored on the task row (a task from before provider, from `task_upstream_steps`) without resubmitting. For a model run the fact is `result.runDone` (`handlers/dispatch.ts`): after it is written the run's outputs are stored through `result.outputGrants` by ft_ and up_ instances (`handlers/aigc/store-outputs.ts`), the task sleeps until their completion messages wake it, and it is billed from `runDone`; a pickup that finds `runDone` never calls the runner again.
 
 Check: does this failure fall before or after the vendor-returned fact is written?
 
 ### Waiting on upstream throws StillRunning
 
-**A handler that must wait for an upstream result throws `StillRunning` (`handlers/still-running.ts`); it never polls or sleeps.** The running-task gate throws the same class; `dispatch.ts`, `runTimelineExecution` (`handlers/timeline/web-animation-execution.ts`) for a web-animation execution (create, modify or export), the planned video tool run and analysis handlers (`handlers/mini-tool/run-execution-task.ts`, `run-analysis-task.ts`) and `handlers/video-presentation.ts` answer either by moving the job back to the delayed queue with `moveToDelayed`, which frees the slot and consumes no retry; a planned run or analysis stops waiting once its reporting window (`planReportingEnd`) has closed and ends expired.
+**A handler that must wait for an upstream result throws `StillRunning` (`handlers/still-running.ts`); it never polls or sleeps.** The running-task gate throws the same class; `dispatch.ts`, `runTimelineExecution` (`handlers/timeline/web-animation-execution.ts`) for a web-animation execution (create, modify or export), the planned video tool run and analysis handlers (`handlers/mini-tool/run-execution-task.ts`, `run-analysis-task.ts`) and `handlers/video-presentation.ts` answer either by moving the job back to the delayed queue with `moveToDelayed` until the error's `resumeAt`, which frees the slot and consumes no retry; work on the ingest Worker names the job as its waiter, and the completion pull loop (`completions/pull-loop.ts`) promotes the job when that work's message arrives. A planned run or analysis stops waiting once its reporting window (`planReportingEnd`) has closed and ends expired.
 
 ### No local media processing
 
@@ -24,4 +24,4 @@ Check: does this failure fall before or after the vendor-returned fact is writte
 
 ### Model runs go through provider
 
-**Every model run is a `@breatic/provider` ticket the worker stores on the task row and hands back on each pickup (`handlers/media-run.ts`); the worker sends our params by our names, and only each upstream's binding in `config/provider/media/` names its fields.** A second mapping in the worker would drift from the bindings, and a call the worker made itself would bypass provider's routing and cost readers.
+**Every model run is a `@breatic/provider` ticket the worker stores on the task row and hands back on each pickup (`handlers/media-run.ts`); the worker sends our params by our names, and only each upstream's binding in `config/provider/media/` names its fields.** A second mapping in the worker would drift from the bindings, and a call the worker made itself would bypass provider's routing and cost readers. Once the vendor-returned fact is written, a run's outputs are stored by `ft_` (a link) and `up_` (bytes) instances on the ingest Worker, and the task sleeps until their completion messages arrive.

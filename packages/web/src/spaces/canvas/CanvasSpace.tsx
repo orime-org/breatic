@@ -55,17 +55,11 @@ import {
   type MiniToolSpec,
   type VideoToolDraft,
   type VideoToolId,
-  videoToolSourceRefSchema,
 } from '@breatic/shared/mini-tools';
 import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 
 import { Button } from '@web/components/ui/button';
 import { assetsApi, canvasApi } from '@web/data/api';
-import {
-  MAX_FOCUS_ENTRIES,
-  MAX_FOCUS_NAME,
-  validFocusImages,
-} from '@breatic/shared';
 import {
   getCachedReferencePoolCap,
   type NodeHistoryEntry,
@@ -76,11 +70,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { historyKey } from '@web/spaces/canvas/history/use-node-history';
 import { usePrefetchModelCatalog } from '@web/spaces/canvas/generate/use-prefetch-model-catalog';
-import {
-  FocusCropControls,
-  handOffFocusToPickBanner,
-  type FocusCropConfirm,
-} from '@web/spaces/canvas/focus/FocusCropControls';
 import { docGeometryView } from '@web/spaces/canvas/doc-geometry-view';
 import { batchGroupName, batchLayoutAt } from '@web/spaces/canvas/drop-layout';
 import { documentMediaPaste, documentMediaPayload } from '@web/spaces/canvas/document-media-paste';
@@ -96,17 +85,12 @@ import {
   viewportToInspect,
   viewportToShowPlaced,
 } from '@web/spaces/canvas/frame-built-node';
-import { exportCropBlob } from '@web/spaces/canvas/focus/crop-export';
-import { cropSourceSelector, intrinsicSize, isCropSource, whenDecoded } from '@web/spaces/canvas/focus/crop-source';
+import { cropSourceSelector, intrinsicSize, isCropSource, whenDecoded } from '@web/spaces/canvas/crop/crop-source';
 import { exportDrawing } from '@web/spaces/canvas/mini-tool/export-drawing';
 import { ExpandFrameOverlay } from '@web/spaces/canvas/mini-tool/ExpandFrameOverlay';
 import { CanvasVideoExpandBridge } from '@web/spaces/canvas/video-presentation/CanvasVideoExpandBridge';
-import { ANNOTATION_PIN_Z, FOCUS_TARGET_Z, VIEWPORT_TOP_Z } from '@web/spaces/canvas/viewport-layers';
+import { ANNOTATION_PIN_Z, VIEWPORT_TOP_Z } from '@web/spaces/canvas/viewport-layers';
 import { exportExpand } from '@web/spaces/canvas/mini-tool/expand-export';
-import { focusFailureMessageKey, runFocusCrop, runVideoFocusCrop } from '@web/spaces/canvas/focus/run-focus-crop';
-import { useVideoFocusCropSettlement } from '@web/spaces/canvas/focus/use-video-focus-crop-settlement';
-import { frameIndexOfMediaTime } from '@web/spaces/canvas/video-presentation/frame-grid-time';
-import { deriveVideoToolPanelState } from '@web/spaces/canvas/video-presentation/use-canvas-video-bindings';
 import {
   addEdge,
   addNode,
@@ -162,8 +146,7 @@ import {
 } from '@web/spaces/canvas/mini-tool/drawing-history';
 import { BRUSH_SIZE } from '@web/stores/drawing-draft';
 import { steppedMarkSize } from '@web/stores/mark-draft';
-import { uploadDerivedImage, uploadFocusCrop } from '@web/spaces/canvas/upload-derived-image';
-import { uploadingFocusOf } from '@web/spaces/canvas/focus/focus-uploading';
+import { uploadDerivedImage } from '@web/spaces/canvas/upload-derived-image';
 import { failUploadIntoNode, startUploadIntoNode } from '@web/spaces/canvas/upload-into-node';
 import { useCanvasRevealReceiver } from '@web/spaces/canvas/use-canvas-reveal-receiver';
 import {
@@ -177,7 +160,7 @@ import {
   type UploadNodeSpec,
   TEXT_REFUSAL_MARK,
 } from '@web/spaces/canvas/canvas-upload';
-import { checkAdd, checkWrite, type SpaceRefusal } from '@web/data/yjs/space-write';
+import { checkWrite, type SpaceRefusal } from '@web/data/yjs/space-write';
 import {
   runMediaUpload,
   type UploadFailure,
@@ -241,7 +224,6 @@ import { pickSessionUi } from '@web/spaces/canvas/pick-purpose-ui';
 import { exportMiniToolFile } from '@web/spaces/canvas/mini-tool/export-mini-tool-file';
 import { MiniToolPanelContainer } from '@web/spaces/canvas/mini-tool/MiniToolPanelContainer';
 import { useCanvasVideoBindings } from '@web/spaces/canvas/video-presentation/use-canvas-video-bindings';
-import type { PresentedMediaFrame } from '@web/spaces/canvas/video-presentation/types';
 import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
 import { useVideoPresentationRepair } from '@web/spaces/canvas/video-presentation/video-presentation-recovery';
 import { TranscribePanelContainer } from '@web/spaces/canvas/transcribe/TranscribePanelContainer';
@@ -362,70 +344,7 @@ import { useCurrentUserStore } from '@web/stores/current-user';
 import { readSpaceViewport, writeSpaceViewport } from '@web/lib/project-tabs-storage';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { useUploadMarksStore } from '@web/stores/upload-marks';
-import { miniToolOpenOn, type CanvasSessionStore } from '@web/stores/canvas-session';
-
-/** Node types a focus pick can crop (#1782 images, #1987 video frames). */
-const FOCUS_SOURCE_TYPES: ReadonlySet<string> = new Set(['image', 'video']);
-
-/** What became of the node a focus crop is open on (#2000). */
-type FocusTargetVerdict = 'ok' | 'gone' | 'replaced' | 'busy';
-
-/**
- * The toast each ending verdict shows, by who made the write.
- *
- * Separate from the confirm-time `focusSourceChanged`, which says the crop
- * did not happen and leaves the user inside the crop — these say the crop is
- * over. The two columns exist because a user told "a collaborator deleted
- * it" learns something the local column cannot claim: this side only knows
- * the write came from this client, never which gesture produced it — an
- * undo, a redo and a plain delete all land here — so it states what happened
- * and stops (user 2026-08-23).
- *
- * `busy` says "processing" rather than "generating": an upload opens a task
- * row on the node just as a generation does, so naming the cause would be
- * wrong half the time.
- */
-const FOCUS_EXIT_TOAST_KEY: Record<
-  'local' | 'peer',
-  Record<Exclude<FocusTargetVerdict, 'ok'>, string>
-> = {
-  local: {
-    gone: 'canvas.generatePanel.focusSourceDeleted',
-    replaced: 'canvas.generatePanel.focusSourceReplaced',
-    busy: 'canvas.generatePanel.focusSourceBusy',
-  },
-  peer: {
-    gone: 'canvas.generatePanel.focusSourceDeletedByPeer',
-    replaced: 'canvas.generatePanel.focusSourceReplacedByPeer',
-    busy: 'canvas.generatePanel.focusSourceBusyByPeer',
-  },
-};
-
-/**
- * Whether a node can be picked as a focus crop source.
- *
- * ONE predicate for both halves of the decision — whether the node looks
- * pickable (the dimming) and whether clicking it does anything. They were two
- * copies of the same conditions, and round-4 already fixed one drifting from
- * the other into "looks selectable, click does nothing".
- *
- * Not `handling` because a task writing to the node may replace the media the
- * crop is anchored to.
- * @param node - The node being judged.
- * @param targetId - The node whose panel started the pick (never a source).
- * @returns Whether a focus pick accepts this node.
- */
-function isFocusCandidate(node: Node, targetId: string): boolean {
-  const data = node.data as { content?: unknown; handling?: unknown };
-  return (
-    node.id !== targetId &&
-    typeof node.type === 'string' &&
-    FOCUS_SOURCE_TYPES.has(node.type) &&
-    typeof data.content === 'string' &&
-    data.content.length > 0 &&
-    data.handling !== true
-  );
-}
+import { miniToolOpenOn } from '@web/stores/canvas-session';
 
 /**
  * File-picker `accept` per modality for the empty-node double-click /
@@ -769,7 +688,7 @@ function CanvasSpaceInner({
   // trigger is in the DOM right now (setState re-renders later), so the
   // synchronous focus lands before the banner unmounts. WHICH trigger depends
   // on WHICH PANEL is showing it: each panel carries its own tool row, and the
-  // tools both rows carry are reference and focus (#1902, focus since #1978). The two panels are never
+  // tool both rows carry is reference (#1902). The two panels are never
   // mounted together (a node's panel is one kind), so trying the purpose's
   // candidate ids and taking whichever is on screen resolves it without
   // asking the store a second question. Nothing on screen — a pick that
@@ -798,91 +717,9 @@ function CanvasSpaceInner({
       }
     }
   }, [sessionStore, endPick, spaceId]);
-  // The image or video node a focus crop is open on (#1782, video #1987), with
-  // the content it carried when picked and the marquee on it (inner#888
-  // §7.4.1). It lives in the session store, which ends it with the focus pick,
-  // so the node's crop box and the controls bar read the same one.
-  const focusTarget = useCanvasSession((s) => s.focusCrop);
-  const setFocusTarget = useCanvasSession((s) => s.setFocusTarget);
-  const focusCropTargetId = focusTarget?.nodeId ?? null;
-  // A video focus source's presentation read (Qp), which its bar state and its press take (frames-split §5.5).
-  const focusVideoNode = nodes.find((node) => node.id === focusCropTargetId);
-  const focusVideoURL = focusVideoNode?.type === 'video' && 'content' in focusVideoNode.data && typeof focusVideoNode.data.content === 'string' ? focusVideoNode.data.content : '';
-  const focusVideo = useResolvedVideoPresentation(projectId, focusVideoURL, focusVideoURL !== '');
-  const focusVideoRead = React.useRef(focusVideo.query.data);
-  focusVideoRead.current = focusVideo.query.data;
-  // The frame a node's player last drew, which a video crop names (frames-split §5.5); bound once the bindings exist below.
-  const presentedFrameOf = React.useRef<(nodeId: string, url: string) => PresentedMediaFrame | null>(() => null);
-  /**
-   * Return the focus session to its PICK state (user 2026-07-17 A): drop
-   * the crop target, but keep the session — the banner stays and another
-   * node can be picked. Cancel and the bare Esc land here; a further Esc
-   * then exits via the pick Esc handler.
-   */
-  const onFocusBackToPick = React.useCallback((): void => {
-    setFocusTarget(null);
-  }, [setFocusTarget]);
-  // What became of the crop target (#2000). Four things end a crop: the node
-  // is gone, its content was swapped, it entered handling, or it failed. Any
-  // of them can come from this client or from a peer — this selector reads
-  // the node and nothing else, and the effect below picks the wording from
-  // who wrote it. `ok` also covers "no crop open".
-  //
-  // Existence is judged on the graph mirror, which viewport CULLING never
-  // removes from (onlyRenderVisibleElements unmounts the node's DOM but the
-  // node still exists) — that keeps a marquee alive across a pan-away-and-
-  // back (adversarial round-8 of #1782, where an img-absent discard was
-  // eating careful selections on every pan).
-  const focusTargetVerdict = useStoreOf(graphStore, (st): FocusTargetVerdict => {
-    if (focusTarget === null) return 'ok';
-    const node = st.flowNodes.find((n) => n.id === focusTarget.nodeId);
-    if (!node) return 'gone';
-    if ((node.data as { content?: unknown }).content !== focusTarget.content) {
-      return 'replaced';
-    }
-    // The pick's own admission test, reapplied: it already states every
-    // condition a croppable source must hold (type, non-empty content, not
-    // handling),
-    // so a target that stops satisfying it has stopped being croppable. The
-    // host id it wants can be anything but this node's own id.
-    // Reaching past it means a task is writing to the node — the predicate's
-    // other three conditions cannot fail here. The host check gets '' (always
-    // true), a node's type never changes, and an emptied `content` is caught
-    // by `replaced` above (the snapshot is non-empty).
-    return isFocusCandidate(node, '') ? 'ok' : 'busy';
-  });
-  React.useEffect(() => {
-    if (focusTargetVerdict === 'ok') return;
-    // Keyboard-focus rescue (adversarial round-2 of #1782): a collaborator
-    // ending the crop must not orphan focus to <body>. It only fires when
-    // focus actually sits INSIDE the dying controls bar — a remote write must
-    // never grab focus from elsewhere. The effect runs while the bar is still
-    // mounted (unmount lands next render), so the containment check sees it.
-    const bar = canvasRootOf(spaceId).querySelector('[data-testid="focus-crop-controls"]');
-    if (bar?.contains(document.activeElement)) {
-      handOffFocusToPickBanner(bar, canvasRootOf(spaceId));
-    }
-    // Who wrote it decides which column speaks: a peer's delete is news, a
-    // local undo is the user's own keystroke coming back to him.
-    const author = getLastWriteWasLocal() ? 'local' : 'peer';
-    toast.warning(t(FOCUS_EXIT_TOAST_KEY[author][focusTargetVerdict]));
-    setFocusTarget(null);
-  }, [focusTargetVerdict, getLastWriteWasLocal, t, spaceId, setFocusTarget]);
-  // Esc during a focus session with NO crop target yet (round-4): the
-  // overlay owns the two-stage Esc but is unmounted until the first image
-  // is clicked, leaving Esc silently dead in the banner-only state. Same
-  // yield rules as the overlay's handler (defaultPrevented + editor /
-  // overlay-content focus win).
   // Unified pick-session Esc (user 2026-07-17 #8): EVERY pick purpose
   // exits on Escape.
-  // Active whenever a session runs WITHOUT the crop overlay mounted (the
-  // overlay owns its own two-stage Esc while it is up; its stage two
-  // peels back to this state, so the full chain is marquee → pick state →
-  // session exit).
-  const pickEscActive =
-    pickSession !== null &&
-    (pickSession.purpose !== 'focus' || focusCropTargetId === null);
-  useEscapeInSpace(pickEscActive, onExitPick);
+  useEscapeInSpace(pickSession !== null, onExitPick);
   const placingAnnotation = useCanvasSession((s) => s.placingAnnotation);
   const endAnnotationPlacement = useCanvasSession(
     (s) => s.endAnnotationPlacement,
@@ -908,7 +745,7 @@ function CanvasSpaceInner({
     window.dispatchEvent(new Event('contextmenu'));
   }, []);
 
-  // Track an in-flight front-end operation (upload / extraction / focus crop)
+  // Track an in-flight front-end operation (upload / extraction)
   // in the per-space operation registry (#1617): register on start, unregister
   // once the work settles — which for these flows is once the browser's half is over:
   // the bytes are delivered and whatever this side writes locally is written.
@@ -923,126 +760,6 @@ function CanvasSpaceInner({
     [spaceId],
   );
 
-  // A confirmed focus marquee (#1782): gate the pool cap (counting the
-  // in-flight placeholders so a burst of confirms cannot overshoot), park a
-  // pending rail entry, then run crop-export → upload → focusImages append.
-  // Everything reads FRESH store state — the upload outlives this closure.
-  const onFocusCropConfirm = React.useCallback(
-    // The overlay's own type rather than a narrower inline one (#1987): a
-    // hand-written shape here is a place fields go missing without anything
-    // noticing, and `natural` already had.
-    (result: FocusCropConfirm): boolean => {
-      const session = sessionStore.getState().pickSession;
-      if (session?.purpose !== 'focus') return false;
-      const panelNodeId = session.nodeId;
-      const graph = graphStore.getState();
-      const source = graph.flowNodes.find((n) => n.id === focusCropTargetId);
-      const data = source?.data as
-        | { content?: unknown; name?: unknown }
-        | undefined;
-      // Export EXACTLY the src the marquee was validated against (round-3):
-      // the graph store can lead the DOM by a commit after a collaborator's
-      // regenerate — exporting the store's newer URL at this marquee's
-      // coordinates would crop the wrong image. Copy semantics make the
-      // validated URL always exportable (assets are never deleted).
-      const sourceUrl = result.sourceSrc;
-      if (sourceUrl.length === 0) {
-        toast.error(t('canvas.generatePanel.focusExportFailed'));
-        return false;
-      }
-      // Clamped to the sanitizer's bound (round-5): node names are
-      // unbounded collaborative data (COPY- chains, remote writes), and an
-      // over-long snapshot would make the crop invisible to every user.
-      const sourceName = (typeof data?.name === 'string' ? data.name : '').slice(
-        0,
-        MAX_FOCUS_NAME,
-      );
-      const cap = getCachedReferencePoolCap();
-      const store = sessionStore.getState();
-      // Crops-only hard ceiling BEFORE the upload (round-9): with the knob
-      // above 200 (or unloaded), the write-side MAX_FOCUS_ENTRIES refusal
-      // used to fire only AFTER a successful upload + ledger report.
-      const panelData = graph.flowNodes.find((n) => n.id === panelNodeId)
-        ?.data as { focusImages?: unknown } | undefined;
-      if (
-        validFocusImages(panelData?.focusImages).length +
-          pendingFocusCount(sessionStore, graph.flowNodes, panelNodeId) >=
-        MAX_FOCUS_ENTRIES
-      ) {
-        toast.warning(
-          t('canvas.generatePanel.referencePoolFull', {
-            cap: MAX_FOCUS_ENTRIES,
-          }),
-        );
-        return false;
-      }
-      if (
-        cap !== null &&
-        referencePoolCount(graph.flowEdges, graph.flowNodes, panelNodeId) +
-          pendingFocusCount(sessionStore, graph.flowNodes, panelNodeId) >=
-          cap
-      ) {
-        // Rejection keeps the marquee (the overlay clears only on true) —
-        // the user can free a slot and re-confirm the same selection.
-        toast.warning(t('canvas.generatePanel.referencePoolFull', { cap }));
-        return false;
-      }
-      // The crop is uploaded (or, for a video, cut by the backend) before it is
-      // written, so the Space is asked first: one that cannot take an add
-      // spends nothing (inner#1790).
-      if (!checkAdd(docName.canvasSpace(projectId, spaceId)).ok) return false;
-      if (source?.type === 'video') {
-        // A video crop is cut by the backend from the tool source (frames-split §5.5): the press names the selected
-        // version, the grid frame the player shows and the box in P.display pixels.
-        const read = focusVideoRead.current;
-        const selected = read?.sourceBinding.canonicalURL === sourceUrl ? read.presentation : null;
-        const sourceRef = read === undefined || selected === null ? null : videoToolSourceRefSchema.safeParse({ nodeId: source.id, canonicalURL: sourceUrl, mediaInfo: {
-          width: selected.display.width, height: selected.display.height,
-          duration: read.sourceBinding.mediaInfo.duration ?? selected.display.frameCount * selected.display.fps.denominator / selected.display.fps.numerator,
-          mimeType: read.sourceBinding.mediaInfo.mimeType } });
-        // The player keeps its last drawn frame from its own mount, so a video paused before the crop opened still names it.
-        const drawn = presentedFrameOf.current(source.id, sourceUrl);
-        if (selected === null || sourceRef === null || !sourceRef.success || drawn === null) {
-          toast.error(t('canvas.generatePanel.focusExportFailed'));
-          return false;
-        }
-        void runVideoFocusCrop({ projectId, spaceId, panelNodeId, source: sourceRef.data, sourceName, presentationRef: { source: { toolInputId: selected.toolInputId, planSha256: selected.planSha256 } },
-          frameIndex: frameIndexOfMediaTime(drawn.mediaTime, selected.display), crop: result.crop });
-        return true;
-      }
-      // One id names the crop from here on: its local entry, its ticket, the node's uploading entry and the image
-      // collab adds to the pool. The local entry lasts until the bytes are sent; the node's shows the rest.
-      const cropId = newId();
-      store.addPendingFocusUpload({
-        id: cropId,
-        nodeId: panelNodeId,
-        name: sourceName,
-      });
-      trackOperation(
-        cropId,
-        runFocusCrop(
-          {
-            id: cropId,
-            sourceUrl,
-            sourceName,
-            sourceTimeSeconds: result.sourceTimeSeconds,
-            crop: result.crop,
-            projectId,
-          },
-          {
-            exportCrop: exportCropBlob,
-            uploadFile: (file, pid, image, onSent) => uploadFocusCrop(file, { projectId: pid, spaceId, nodeId: panelNodeId }, image, onSent),
-            onFailure: (stage) => {
-              sessionStore.getState().removePendingFocusUpload(cropId);
-              toast.error(t(focusFailureMessageKey(stage)));
-            },
-          },
-        ).then(() => sessionStore.getState().removePendingFocusUpload(cropId)),
-      );
-      return true;
-    },
-    [graphStore, sessionStore, trackOperation, focusCropTargetId, projectId, spaceId, t],
-  );
   // Warm the reference-pool cap knob (#1782) once per canvas mount. A
   // failure leaves the soft cap off (degrade-to-uncapped by design — no
   // client fallback constant that could drift from the yaml value); the
@@ -1893,7 +1610,7 @@ function CanvasSpaceInner({
         flowNodes.find((n) => n.id === connection.target)?.type ?? '';
       if (!canConnect(sourceKind, targetKind)) return;
       // Pool cap (#1782): a connection IS a reference, so a full pool
-      // (incoming edges + focus crops ≥ the knob) blocks the new edge with
+      // (incoming edges ≥ the knob) blocks the new edge with
       // a guard toast. Null cap = knob not loaded → soft cap stays off.
       const cap = getCachedReferencePoolCap();
       // A re-drag of an EXISTING connection overwrites the same deterministic
@@ -1910,9 +1627,7 @@ function CanvasSpaceInner({
           graphStore.getState().flowEdges,
           flowNodes,
           connection.target,
-        ) +
-          pendingFocusCount(sessionStore, flowNodes, connection.target) >=
-          cap
+        ) >= cap
       ) {
         toast.warning(t('canvas.generatePanel.referencePoolFull', { cap }));
         return;
@@ -1937,7 +1652,7 @@ function CanvasSpaceInner({
         toast.error(t('canvas.generatePanel.referenceAddFailed'));
       }
     },
-    [graphStore, sessionStore, projectId, spaceId, t],
+    [graphStore, projectId, spaceId, t],
   );
 
   // Reference-pick mode (Generate panel "add reference from canvas"): while a
@@ -1957,43 +1672,6 @@ function CanvasSpaceInner({
       const target = session.nodeId;
       // Clicking the target itself is always a no-op (dimmed for both purposes).
       if (node.id === target) return;
-
-      if (session.purpose === 'focus') {
-        // Focus (#1782, videos #1987): clicking a displayable non-empty image
-        // or video opens the crop marquee on it (the overlay does the rest);
-        // clicking another one later just switches the crop target — the
-        // session runs until Exit. Same predicate the dimming uses, so the two
-        // cannot say different things.
-        if (!isFocusCandidate(node, target)) return;
-        // Re-judge the node the VERDICT will read, with the SAME predicate.
-        // The `node` this handler receives comes from ReactFlow's render
-        // array, and the graph store can lead the DOM by a commit (see the
-        // note on onFocusCropConfirm), so a target admitted on the render
-        // copy alone could open a crop the verdict ends on its first pass —
-        // and the snapshot taken off the render copy would be compared
-        // against fresher content, ejecting the user the instant they click.
-        const fresh = graphStore.getState()
-          .flowNodes.find((n) => n.id === node.id);
-        if (!fresh || !isFocusCandidate(fresh, target)) {
-          // The node looked pickable — the dimming reads the render copy, and
-          // the store can lead it by a commit — so a bare return would be the
-          // "looks selectable, click does nothing" shape the pick predicate's
-          // own docstring says round-4 already fixed once. Before this
-          // re-judgement existed the crop opened for a frame and the verdict
-          // ejected the user with the reason. This says the crop cannot start
-          // rather than why: the reasons the verdict tells apart need a
-          // snapshot to compare against, and none exists until a target is
-          // set.
-          toast.warning(t('canvas.generatePanel.focusSourceUnavailable'));
-          return;
-        }
-        // The predicate already established this is a non-empty string.
-        const { content } = fresh.data as { content: string };
-        // The target itself again (a click on its own crop box bubbles here)
-        // keeps its marquee; the store makes that a no-op.
-        setFocusTarget({ nodeId: node.id, content });
-        return;
-      }
 
       if (session.purpose === 'miniToolSlot') {
         // A mini-tool slot (inner#888 §7.3): the pick writes into the panel's
@@ -2087,9 +1765,7 @@ function CanvasSpaceInner({
           graphStore.getState().flowEdges,
           graphStore.getState().flowNodes,
           target,
-        ) +
-          pendingFocusCount(sessionStore, graphStore.getState().flowNodes, target) >=
-          cap
+        ) >= cap
       ) {
         toast.warning(t('canvas.generatePanel.referencePoolFull', { cap }));
         return;
@@ -2107,7 +1783,7 @@ function CanvasSpaceInner({
       // Exit is the only way out (item 7).
       if (written.ok && !added) toast.error(t('canvas.generatePanel.referenceAddFailed'));
     },
-    [graphStore, sessionStore, projectId, spaceId, flowEdges, t, kindLabel, endPick, setFocusTarget],
+    [graphStore, sessionStore, projectId, spaceId, flowEdges, t, kindLabel, endPick],
   );
 
   // Where the new note goes, in canvas coordinates, while its box is open.
@@ -2518,8 +2194,7 @@ function CanvasSpaceInner({
   // browser tool's batch export. Filling an existing node goes through
   // `startUploadIntoNode`, which calls `failUploadIntoNode` itself. What
   // each reason needs (the Retry stash and the wording) is decided in
-  // `failUploadIntoNode`. The focus crop is the one upload with no node to
-  // write to: its failures are toast-only and it has its own sink further up.
+  // `failUploadIntoNode`.
   const failUploadNode = React.useCallback(
     (outcome: UploadFailure, file: File, tag?: MiniToolUploadTag): void => {
       failUploadIntoNode({ projectId, spaceId }, outcome, file, tag);
@@ -3244,7 +2919,7 @@ function CanvasSpaceInner({
   // the whole state per field.
   const publisher = usePublishPresence({
     awareness,
-    sources: { selectedIds, pickSession, focusTargetId: focusCropTargetId },
+    sources: { selectedIds, pickSession },
     synced,
     containerRef,
     toFlowPosition: publishedPoint,
@@ -4321,25 +3996,11 @@ function CanvasSpaceInner({
   const videoFacts = React.useMemo(() => ({
     response: videoResolved.query.data, readFailed: videoResolved.query.isError, retrying: videoRetrying, onRetry: retryVideoSource, previewSource: videoResolved.source,
   }), [videoResolved.query.data, videoResolved.query.isError, videoResolved.source, videoRetrying, retryVideoSource]);
-  useVideoFocusCropSettlement(projectId, spaceId, nodes);
-  const retryFocusSource = React.useCallback((): void => { repairVideoSource(focusVideoURL); }, [repairVideoSource, focusVideoURL]);
-  // A video focus source follows the panel derivation (§5.5 interface states row); the node shows its selected version.
-  const focusSourceProps = React.useMemo(() => {
-    if (focusVideoURL === '') return {};
-    const response = focusVideo.query.data;
-    const retrying = repairingVideoSources.has(focusVideoURL);
-    const shown = response?.presentation?.versionId ?? null;
-    return { sourceState: deriveVideoToolPanelState({ sourceURL: focusVideoURL, presentationStatus: focusVideo.query.isError ? 'failed' : response === undefined ? 'loading' : 'ready', response,
-      resourceVersionId: shown, toolInputId: response?.presentation?.toolInputId ?? null, retrying }), sourceFailure: response?.presentation === null ? response.preparation?.failure ?? null : null,
-    sourceReadFailed: focusVideo.query.isError && response === undefined,
-    onRetrySource: retryFocusSource, retryingSource: retrying };
-  }, [focusVideoURL, focusVideo.query.data, focusVideo.query.isError, repairingVideoSources, retryFocusSource]);
   const videoRuntime = useCanvasVideoBindings(videoHost, videoURL || null, videoFacts);
   // The selected version the expand bridge reads the draft against, one value while it names the same version (frames-split §7.13).
   const expansionSource = videoHost === null ? undefined : videoRuntime.presentations.get(videoHost)?.presentationRef?.source;
   const expansionInputId = expansionSource?.toolInputId; const expansionPlan = expansionSource?.planSha256;
   const videoExpansionRef = React.useMemo(() => expansionInputId === undefined || expansionPlan === undefined ? undefined : { source: { toolInputId: expansionInputId, planSha256: expansionPlan } }, [expansionInputId, expansionPlan]);
-  presentedFrameOf.current = videoRuntime.presentedFrameOf;
 
   /**
    * Execute the complete video draft from the current source and Canvas session.
@@ -4633,19 +4294,10 @@ function CanvasSpaceInner({
     );
     prevGroupsRef.current = reconciledGroups;
     const freshRest = rest.map((node) => {
-      // The two flags are independent: a locked node can be the focus
-      // target (isFocusCandidate never reads data.locked), and it must come
-      // out lifted AND undraggable. A non-group node's `draggable` is
-      // derived here and nowhere else (groups get theirs in the branch
-      // above), so an either/or branch would drop the lock for that node.
-      const lifted = node.id === focusCropTargetId;
-      const locked = frozen.has(node.id);
-      if (!lifted && !locked) return node;
-      return {
-        ...node,
-        ...(lifted ? { zIndex: FOCUS_TARGET_Z } : {}),
-        ...(locked ? { draggable: false } : {}),
-      };
+      // A non-group node's `draggable` is derived here and nowhere else
+      // (groups get theirs in the branch above).
+      if (!frozen.has(node.id)) return node;
+      return { ...node, draggable: false };
     });
     // A flagged node is a fresh object every pass, and a gesture runs this pass
     // every frame — reuse the previous one when nothing about it changed so its
@@ -4653,7 +4305,7 @@ function CanvasSpaceInner({
     const reconciledRest = reconcilePlainNodes(prevRestRef.current, freshRest);
     prevRestRef.current = reconciledRest;
     return [...reconciledGroups, ...reconciledRest];
-  }, [flowNodes, docPlaces, remoteGesture, readOnly, focusCropTargetId]);
+  }, [flowNodes, docPlaces, remoteGesture, readOnly]);
 
   // Pick-mode overlay (user 2026-07-10 item 7): the node whose panel is picking
   // + any node ineligible for the active purpose are dimmed + non-pickable;
@@ -4682,12 +4334,6 @@ function CanvasSpaceInner({
           className: [node.className, pickClass].filter(Boolean).join(' '),
         };
       });
-
-    if (pickSession.purpose === 'focus') {
-      // Focus takes images AND videos (#1987), so it judges on its own rather
-      // than through the slot rule below.
-      return paint((node) => !isFocusCandidate(node, target));
-    }
 
     if (pickSession.purpose === 'miniToolSlot') {
       // Judged by the same predicate the click uses (inner#888 §7.3).
@@ -5137,31 +4783,18 @@ function CanvasSpaceInner({
               readOnly={readOnly}
               onRetry={retryNodeUpload}
             />
-            {/* The focus crop's bar under its node; the marquee is drawn inside
-              the node by the node's own crop box (inner#888 §7.4.1). */}
-            <FocusCropControls onConfirm={onFocusCropConfirm} onBackToPick={onFocusBackToPick} {...focusSourceProps} />
           </ReactFlow>
           {pickForNodeId ? (
             <div
               data-testid='reference-pick-banner'
-              // Focus hand-off target (adversarial 2026-07-17): the crop
-              // overlay focuses the banner on back-to-pick so the keyboard
-              // context survives the overlay's unmount.
-              tabIndex={-1}
               // Neutral card chrome (user 2026-07-14, reversing the 2026-07-11
               // item-11 violet tint): the banner reads better in the original
               // black/white/grey; the violet pick GLOW on candidate nodes stays
               // the mode indicator.
-              // z-20: the session banner (Exit / Locate) must always win
-              // hit-testing over the z-10 crop capture layer — a zoomed image
-              // extending under the banner made Exit dead (adversarial round-4).
               // z-20 and HIT-OPAQUE (round-10, reversing round-9's
               // pointer-events-none): a visually solid card must never let a
               // click mutate hidden content beneath it (reference picks
-              // silently wired edges through the banner body). The crop
-              // controls bar follows its node (user 2026-07-17) and may pass
-              // beneath the banner like any node chrome — the banner wins the
-              // overlap by design.
+              // silently wired edges through the banner body).
               className='absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-3 rounded-md border border-border bg-card px-4 py-2 text-sm text-foreground shadow-md'
             >
               <span>
@@ -5374,24 +5007,6 @@ function CanvasSpaceInner({
       </PeerActivityContext.Provider>
     </CanvasActionsContext.Provider>
   );
-}
-
-/**
- * Focus crops uploading on a node, counted by every pool-cap gate so an uploading crop holds its slot before it lands
- * in the pool (adversarial 2026-07-16: the edge gates ignoring pending let a same-client burst overshoot the cap the
- * confirm gate guards): this page's own until sent and the node's `focusUploads` (#1580), each once.
- * @param session - The canvas's session store.
- * @param nodes - The canvas nodes, the node's data read from them.
- * @param nodeId - The pool's target node.
- * @returns How many crops are uploading on that node.
- */
-function pendingFocusCount(
-  session: CanvasSessionStore,
-  nodes: ReadonlyArray<{ id: string; data?: unknown }>,
-  nodeId: string,
-): number {
-  const data = nodes.find((n) => n.id === nodeId)?.data;
-  return uploadingFocusOf(session.getState().pendingFocusUploads, nodeId, typeof data === 'object' && data !== null ? data : undefined, Date.now()).length;
 }
 
 /**

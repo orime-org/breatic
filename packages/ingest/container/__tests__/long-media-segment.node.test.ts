@@ -7,11 +7,12 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi, type Mock } from "vitest";
 
 import {
   readLongMediaSegmentRunRequest,
   runLongMediaSegment,
+  type LongMediaSegmentRunDeps,
   type LongMediaSegmentRunRequest,
 } from "../long-media-segment.js";
 
@@ -372,12 +373,7 @@ describe("a segment whose source connection drops mid-read, encoded by the conta
 });
 
 /** Create a deterministic segment runner dependency set. */
-function dependencies(): {
-  encode: ReturnType<typeof vi.fn>;
-  write: ReturnType<typeof vi.fn>;
-  report: ReturnType<typeof vi.fn>;
-  now: ReturnType<typeof vi.fn>;
-} {
+function dependencies(): { [K in keyof LongMediaSegmentRunDeps]: Mock<LongMediaSegmentRunDeps[K]> } {
   return {
     encode: vi.fn().mockResolvedValue(Buffer.from("segment")),
     write: vi.fn().mockResolvedValue(200),

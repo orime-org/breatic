@@ -101,7 +101,7 @@ export function getCreditPageLimits(): { default: number; max: number } {
 
 /**
  * Max entries in one canvas node's reference pool — incoming reference
- * edges + focus crops combined (#1782). Served to the frontend via
+ * edges (#1782). Served to the frontend via
  * `GET /canvas/limits`; the frontend enforces it at add time (the pool
  * lives in Yjs, the server never gates collaborative writes).
  * @returns The per-node reference-pool cap.

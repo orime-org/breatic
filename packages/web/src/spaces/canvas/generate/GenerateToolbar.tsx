@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { Focus, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import * as React from 'react';
 
 import { useTranslation } from '@web/i18n/use-translation';
@@ -15,10 +15,6 @@ interface GenerateToolbarProps {
    * (highlighted) state so it reads as a toggle (user 2026-07-12 G).
    */
   referenceActive?: boolean;
-  /** Toggle the focus crop mode (#1782, marquee → focusImages append). */
-  onFocus: () => void;
-  /** Whether the focus pick is running — highlights the Focus button. */
-  focusActive?: boolean;
   /**
    * How many style images the model takes, or undefined when it takes none
    * and no style area is drawn (inner#826).
@@ -35,22 +31,17 @@ interface GenerateToolbarProps {
 }
 
 /**
- * The Generate panel's top tool row: Reference / Focus, both live canvas
- * picks, each with a hover tooltip describing what it does. Both are live in
- * BOTH modes and neither takes a disabled flag. Neither pick scopes by mode:
- * the reference one stopped in #1797, and the focus one never did — its
- * candidate rule asks only for a non-empty idle image node. So what a t2i node
- * cannot use is refused on the reference ROW, which dims and says why this
- * mode has no use for it (#1952 / #1986). Focus crops a region into a
- * standalone reference (#1782). When the model takes style images, a divider
+ * The Generate panel's top tool row: Reference, a live canvas pick with a
+ * hover tooltip describing what it does. It is live in BOTH modes and takes
+ * no disabled flag, and its pick does not scope by mode (since #1797). So what
+ * a t2i node cannot use is refused on the reference ROW, which dims and says
+ * why this mode has no use for it (#1952 / #1986). When the model takes style images, a divider
  * follows and then the style area: one thumbnail per held image, each with its
  * own X, and while there is room an add control: a palette over "Style"
  * while empty, a plus over n/cap once one is held (inner#826).
  * @param root0 - Component props.
  * @param root0.onReference - Enter the reference-pick mode.
  * @param root0.referenceActive - Whether the reference pick is running.
- * @param root0.onFocus - Enter / exit the focus crop pick.
- * @param root0.focusActive - Whether the focus pick is running.
  * @param root0.styleCap - How many style images the model takes; undefined draws no style area.
  * @param root0.styleImages - The node's style images, in pick order.
  * @param root0.onStylePick - Enter / exit the style pick.
@@ -61,8 +52,6 @@ interface GenerateToolbarProps {
 export const GenerateToolbar = React.memo(function GenerateToolbar({
   onReference,
   referenceActive = false,
-  onFocus,
-  focusActive = false,
   styleCap,
   styleImages,
   onStylePick,
@@ -79,14 +68,6 @@ export const GenerateToolbar = React.memo(function GenerateToolbar({
         Icon={Plus}
         onClick={onReference}
         active={referenceActive}
-      />
-      <ToggleTool
-        testId='generate-tool-focus'
-        label={t('canvas.generatePanel.focus')}
-        tip={t('canvas.generatePanel.focusTip')}
-        Icon={Focus}
-        onClick={onFocus}
-        active={focusActive}
       />
       <StyleArea
         dividerTestId='generate-tool-sep'

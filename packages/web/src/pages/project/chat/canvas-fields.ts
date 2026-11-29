@@ -82,9 +82,6 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   musicMelody: 'reference',
   musicVocal: 'reference',
   soundVideo: 'reference',
-  focusImages: 'each',
-  // Which video focus crops collab handled, task state rather than content (frames-split §5.5).
-  focusCropOutcomes: 'other',
   miniToolAssetUrls: 'reference',
   'miniToolDraft:video.expand': 'other',
   'miniToolDraft:video.erase': 'other',
@@ -99,7 +96,6 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
   locked: 'other',
   handling: 'other',
   taskCounts: 'other',
-  focusUploads: 'other',
   taskResultEventId: 'other',
   miniToolResultOrigin: 'other',
   // Which template node it was placed as: part of who the node is.
@@ -121,10 +117,9 @@ export const FIELD_RULES: { readonly [K in FieldKey]: FieldRule } = {
 };
 
 /** The fields of one element of each array field. */
-export const ARRAY_FIELD_RULES: Readonly<Record<'shots' | 'replies' | 'focusImages' | 'attachments', Readonly<Record<string, FieldClass>>>> = {
+export const ARRAY_FIELD_RULES: Readonly<Record<'shots' | 'replies' | 'attachments', Readonly<Record<string, FieldClass>>>> = {
   shots: { id: 'identity', prompt: 'content', duration: 'reference' },
   replies: { id: 'identity', content: 'content', createdBy: 'reference', createdAt: 'other', editedAt: 'other' },
-  focusImages: { id: 'identity', url: 'reference', name: 'content', width: 'other', height: 'other' },
   attachments: { id: 'identity', url: 'reference', name: 'content', mimeType: 'other', size: 'other', uploadedAt: 'other' },
 };
 

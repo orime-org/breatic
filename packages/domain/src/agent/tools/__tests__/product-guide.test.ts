@@ -171,7 +171,6 @@ describe("what the guide says", () => {
       "## Inside the generation panel",
       "## Source slots",
       "## Connections",
-      "## Focus crops",
       "## Mentions",
       "## Groups and undo",
       "## Proposal cards",
@@ -212,19 +211,10 @@ describe("what the guide says", () => {
     expect(mentions).toMatch(/choose from the list/i);
   });
 
-  it("says the @ list also holds focus crops, less what the mode cannot take", () => {
-    // The list is the pool the panel builds: edges in, this node's focus
-    // crops, filtered by what the current mode and model accept.
-    const mentions = section("Mentions");
-    expect(mentions).toMatch(/focus crops/i);
-    expect(mentions).toMatch(/current mode and model cannot take/i);
-  });
-
-  it("says how to take a focus crop, and that it needs no connection", () => {
-    const focus = section("Focus crops");
-    expect(focus).toContain(`"${t("canvas.generatePanel.focus")}"`);
-    expect(focus).toContain(`"${t("canvas.generatePanel.focusConfirm")}"`);
-    expect(focus).toMatch(/needs no connection/i);
+  it("says the @ list leaves out what the mode cannot take", () => {
+    // The list is the pool the panel builds: edges in, filtered by what the
+    // current mode and model accept.
+    expect(section("Mentions")).toMatch(/current mode and model cannot take/i);
   });
 
   it("describes the generate button by its look, since it has no words", () => {
@@ -398,7 +388,7 @@ describe("what the guide says", () => {
   });
 
   it("gives the picture panel one source slot, the style area holding up to three pictures (inner#826)", () => {
-    expect(section("Inside the generation panel")).toMatch(/- Picture panel: tools "Reference" and "Focus"\. A model that takes style images adds/);
+    expect(section("Inside the generation panel")).toMatch(/- Picture panel: tool "Reference"\. A model that takes style images adds/);
     expect(section("Source slots")).toMatch(/The picture panel's only one is its style area, which holds up to three pictures/);
   });
 
@@ -423,7 +413,6 @@ describe("what the guide says", () => {
     for (const id of [
       "canvas.generatePanel.audioSettings",
       "canvas.generatePanel.videoParams",
-      "canvas.generatePanel.focusCropTag",
       "spaces.document.commands.bold",
       "spaces.document.commands.italic",
       "spaces.document.commands.strike",
@@ -564,7 +553,7 @@ describe("what the guide says", () => {
   });
 
   it("says the X on a connected node's chip deletes the connection", () => {
-    expect(webSource("spaces/canvas/generate/remove-reference-row.ts")).toContain("removeEdge(projectId, spaceId, item.refId)");
+    expect(webSource("spaces/canvas/generate/GeneratePanelContainer.tsx")).toContain("removeEdge(projectId, spaceId, item.refId)");
     expect(section("Inside the generation panel")).toMatch(/On a connected node's chip the X deletes that connection from the canvas/);
   });
 
@@ -1012,7 +1001,6 @@ describe("what the guide says about each surface", () => {
     const undo = section("Groups and undo");
     expect(undo).toMatch(/after pressing a button in this chat, click empty canvas first/);
     expect(undo).toMatch(/It does not take back what a generation or an upload put in a node/);
-    expect(undo).toMatch(/a focus crop \(press the X on its chip\)/);
     expect(undo).toMatch(/Closing the space's tab clears its undo steps/);
   });
 

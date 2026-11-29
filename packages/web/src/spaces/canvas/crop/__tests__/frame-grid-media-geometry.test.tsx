@@ -13,7 +13,6 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useMediaGeometry } from '../media-geometry';
-import { fromFraction, toFraction } from '../crop-geometry';
 import { bindVideoDisplay } from '../../video-presentation/video-display-geometry';
 
 type Size = { width: number; height: number };
@@ -52,7 +51,10 @@ describe('U03 the crop tools read the source size from P.display (§7.8)', () =>
     const root = nodeWith({ width: 1920, height: 1080 });
     const { result } = renderHook(() => useGeometry(root, true, { width: 3840, height: 2160 }));
     const geometry = result.current!;
-    const pixels = fromFraction(toFraction({ x: 200, y: 0, width: 200, height: 225 }, geometry.box), geometry.natural!);
+    const { box, natural } = { box: geometry.box, natural: geometry.natural! };
+    const rect = { x: 200, y: 0, width: 200, height: 225 };
+    const pixels = { x: rect.x * natural.width / box.width, y: rect.y * natural.height / box.height,
+      width: rect.width * natural.width / box.width, height: rect.height * natural.height / box.height };
     expect(pixels).toEqual({ x: 1920, y: 0, width: 1920, height: 2160 });
   });
 

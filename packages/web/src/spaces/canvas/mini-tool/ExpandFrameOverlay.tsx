@@ -14,7 +14,7 @@ import { expandCapOf } from '@web/spaces/canvas/mini-tool/mini-tool-view';
 import { miniToolOpenOn } from '@web/stores/canvas-session';
 import { handleScale } from '@web/spaces/canvas/crop/crop-geometry';
 import { checkerboardStyle } from '@web/spaces/canvas/_shared/checkerboard';
-import { CROP_HANDLES } from '@web/spaces/canvas/focus/crop-source';
+import { CROP_HANDLES } from '@web/spaces/canvas/crop/crop-source';
 import { TOOL_LAYER_CLASS, stopNodeClick } from '@web/spaces/canvas/mini-tool/tool-layer-input';
 import { VIEWPORT_TOP_Z } from '@web/spaces/canvas/viewport-layers';
 import {

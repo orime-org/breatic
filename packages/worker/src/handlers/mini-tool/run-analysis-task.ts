@@ -9,7 +9,7 @@ import { DeadlinePassed } from "@breatic/shared";
 import type { MiniToolAnalysisResult } from "@breatic/shared/mini-tools";
 import { isTerminalAttempt, verifyJobLockOwnership } from "@worker/handlers/dispatch.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
-import { verdictStands } from "@worker/handlers/understand-failure.js";
+import { settlesNow } from "@worker/handlers/understand-failure.js";
 import { finishMiniToolAnalysisAndNotify } from "@worker/handlers/mini-tool/analysis-completion.js";
 import { planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
@@ -82,7 +82,7 @@ export async function runMiniToolAnalysisTask(
         // A tracking step that failed for good is stored with its code, task row code and step, with no other attempt (§12.3).
         const error = thrown instanceof TrackedMaskFailed ? thrown
           : thrown instanceof DeadlinePassed || failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed() : thrown;
-        if (!(error instanceof TrackedMaskFailed) && !isTerminalAttempt(job) && !verdictStands(error)) throw error;
+        if (!(error instanceof TrackedMaskFailed) && !isTerminalAttempt(job) && !settlesNow(error, false)) throw error;
         logger.error({ err: thrown, ctx }, "mini_tool_analysis_computation_failed");
         if (error instanceof DeadlinePassed) endReason = "deadline";
         // Every writer of analysis_failed stores the tool_failed task row code; the thrown text only goes to the log.

@@ -6,8 +6,10 @@
  * stored.
  */
 import { Buffer } from 'node:buffer';
-import { randomBytes } from 'node:crypto';
-import { crc32 } from 'node:zlib';
+import { randomBytes, randomInt } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 
 import { expect, type Page } from 'playwright/test';
 
@@ -86,6 +88,85 @@ export function uniquePicture(picture: Buffer): Buffer {
 
 /** One pixel's red, green and blue. */
 export type Rgb = [number, number, number];
+
+/**
+ * A solid-colour PNG, so a run can pick pixels of its own: a picture that is
+ * re-encoded before upload (the crop dialog draws it on a canvas) loses any
+ * noise `uniquePicture` adds, and only different pixels keep it unique.
+ * @param width - Pixel width.
+ * @param height - Pixel height.
+ * @param rgb - The colour.
+ * @returns The PNG file.
+ */
+export function solidPng(width: number, height: number, rgb: Rgb): Buffer {
+  /**
+   * One PNG chunk.
+   * @param type - Its four-letter type.
+   * @param data - Its body.
+   * @returns The chunk with its length and CRC.
+   */
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8; // bit depth
+  header[9] = 2; // RGB
+  const row = Buffer.alloc(1 + width * 3);
+  for (let x = 0; x < width; x += 1) row.set(rgb, 1 + x * 3);
+  const pixels = Buffer.concat(Array.from({ length: height }, () => row));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(pixels)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/**
+ * A colour of this run's own.
+ * @returns Any colour.
+ */
+export function anyColour(): Rgb {
+  return [randomInt(256), randomInt(256), randomInt(256)];
+}
+
+/**
+ * A phone photo with pixels of this run's own, for a path that re-encodes the
+ * picture before upload. Like `fixtures/exif6-red-top.jpg` it is stored
+ * sideways (1024x768, red left of blue) under that fixture's own EXIF segment
+ * (orientation 6), so it is shown red above blue; each run picks its own shade
+ * of each.
+ * @param target - A page to encode in.
+ * @returns The JPEG file.
+ */
+export async function uniquePhoto(target: Page): Promise<Buffer> {
+  const fixture = readFileSync(join(__dirname, '../fixtures/exif6-red-top.jpg'));
+  // The APP1 segment straight after SOI: marker, length, then its body.
+  const exif = fixture.subarray(2, 4 + fixture.readUInt16BE(4));
+  const red: Rgb = [200 + randomInt(56), randomInt(60), randomInt(60)];
+  const blue: Rgb = [randomInt(60), randomInt(60), 200 + randomInt(56)];
+  const encoded = await target.evaluate(async ([left, right]: [Rgb, Rgb]) => {
+    const canvas = new OffscreenCanvas(1024, 768);
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = `rgb(${left.join(',')})`;
+    ctx.fillRect(0, 0, 512, 768);
+    ctx.fillStyle = `rgb(${right.join(',')})`;
+    ctx.fillRect(512, 0, 512, 768);
+    const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.95 })).arrayBuffer());
+    let binary = '';
+    for (const b of bytes) binary += String.fromCharCode(b);
+    return btoa(binary);
+  }, [red, blue] as [Rgb, Rgb]);
+  const jpeg = Buffer.from(encoded, 'base64');
+  return Buffer.concat([jpeg.subarray(0, 2), exif, jpeg.subarray(2)]);
+}
 
 /** What a stored picture holds. */
 export interface StoredPicture {

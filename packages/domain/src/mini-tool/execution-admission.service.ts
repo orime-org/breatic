@@ -59,7 +59,7 @@ type FrozenToolInput = {
  * otherwise; its `credits` are only what we pay.
  */
 export type AcceptedMiniToolExecution = ExecutionPlan & FrozenToolInput & (
-  | { tool: "video.extract-frames" | "video.split" | "video.focus-crop"; layout: FramesExecutionLayout;
+  | { tool: "video.extract-frames" | "video.split"; layout: FramesExecutionLayout;
     /** The container jobs each stage sends, counted from `layout` at admission (§97 D12-1); absent on plans admitted before. */
     stageJobs?: MiniToolStageJobs[];
     /** The standard-4 policy and the encoder start seconds every job of the layout pays, frozen at admission. */
@@ -95,7 +95,7 @@ export interface MiniToolExecutionAdmission { taskId: string; status: TaskStatus
 /** The immutable task namespace, separate from analysis and worker-only steps. */
 export interface MiniToolExecutionTaskParams extends Record<string, unknown> { miniToolExecution: AcceptedMiniToolExecution }
 const replayIdentitySchema = z.object({
-  schemaVersion: z.literal(1), tool: z.enum(["video.remove-bg", "video.extract-frames", "video.split", "video.focus-crop", "video.erase", "video.expand"]),
+  schemaVersion: z.literal(1), tool: z.enum(["video.remove-bg", "video.extract-frames", "video.split", "video.erase", "video.expand"]),
   taskId: z.uuid(), projectId: z.uuid(), spaceId: z.uuid(), requestFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
 });
 const statusSchema = z.enum(TaskStatus);
@@ -240,12 +240,12 @@ function frameWorkSeconds(version: VideoPresentationVersion, rates: VideoEncoder
  * @throws {RangeError} When the work or the configuration is out of range.
  */
 export function runLayout(outputs: MiniToolPlannedRequest["outputs"][number][], version: VideoPresentationVersion,
-  config: MiniToolsConfig, tool: "video.extract-frames" | "video.split" | "video.focus-crop"): { layout: FramesExecutionLayout; works: number[] } {
+  config: MiniToolsConfig, tool: "video.extract-frames" | "video.split"): { layout: FramesExecutionLayout; works: number[] } {
   const rates = videoEncoderRates(config);
   const spans = outputs.map(({ recipe }) => ("frameIndex" in recipe ? { first: recipe.frameIndex, count: 1 } : "range" in recipe ? { first: recipe.range.start, count: recipe.range.end - recipe.range.start } : { first: 0, count: 1 }));
   const works = spans.map(({ count }) => estimateVideoJobSeconds(spanWork(version, count), rates) - rates.startSeconds);
   const share = shareSeconds(config);
-  const perJob = tool === "video.focus-crop" ? 1 : config.executions[tool].max_outputs_per_job;
+  const perJob = config.executions[tool].max_outputs_per_job;
   const { batches, oversized } = batchVideoRunOutputs(works, { maxOutputsPerJob: perJob, shareSeconds: share, fixedSeconds: rates.startSeconds });
   // Only a segment is encoded in chunks; any other output over one share has no layout that fits (§5.4 limit row).
   if (oversized.some((index) => outputs[index]!.recipe.kind !== "segment")) throw runTooLong(config);
@@ -541,7 +541,6 @@ async function prepare(request: MiniToolPlannedRequest): Promise<PreparedExecuti
   if (request.tool === "video.remove-bg") return prepareRemoval(request, common);
   if (request.tool === "video.erase") return prepareErase(request, common);
   if (request.tool === "video.expand") return prepareExpand(request, common);
-  if (request.tool === "video.focus-crop") return { plan: await prepareFocusCrop(request, common), keyId: null };
   const config = structuredClone(getMiniToolsConfig());
   const maxOutputs = config.executions[request.tool].max_outputs;
   if (request.outputs.length > maxOutputs) throw new ValidationError(t("server.mini_tool.tooManyOutputs", { max: maxOutputs }));
@@ -564,7 +563,7 @@ async function prepare(request: MiniToolPlannedRequest): Promise<PreparedExecuti
 }
 
 /**
- * The frames-shaped plan of extract-frames, split and the video focus crop (§5.4): the job layout, its stage counts, the
+ * The frames-shaped plan of extract-frames and split (§5.4): the job layout, its stage counts, the
  * frozen container policy and payer, and the quote (0 for a platform-funded tool, §5.5).
  * @param request - The fresh request.
  * @param common - The plan facts every tool shares.
@@ -581,7 +580,7 @@ async function prepare(request: MiniToolPlannedRequest): Promise<PreparedExecuti
  * @throws {AppError} When a stage exceeds the parallel cap.
  * @throws {RangeError} When the work is out of range.
  */
-function framesPlan(request: Extract<MiniToolPlannedRequest, { tool: "video.extract-frames" | "video.split" | "video.focus-crop" }>, common: ExecutionCommon,
+function framesPlan(request: Extract<MiniToolPlannedRequest, { tool: "video.extract-frames" | "video.split" }>, common: ExecutionCommon,
   input: { binding: MiniToolSourceBinding; sourceKey: string; version: VideoPresentationVersion; outputs: MiniToolPlannedRequest["outputs"][number][];
     settings: { container_class: string; precheck_seconds: number }; config: MiniToolsConfig }): ExecutionProjection {
   const { binding, sourceKey, version, outputs, settings, config } = input;
@@ -598,26 +597,6 @@ function framesPlan(request: Extract<MiniToolPlannedRequest, { tool: "video.extr
     versionIds: { source: version.versionId }, layout, stageJobs, outputSeconds: works, model: request.tool, container, chargeTo,
     // A platform-funded tool quotes 0 and holds nothing (frames-split §5.5 configuration row).
     credits: chargeTo === "platform" ? 0 : containerCredits(container, seconds) };
-}
-
-/**
- * Admit a video focus crop (frames-split §5.5 admission and plan shape rows): the framed video node is the draft's source,
- * checked against its selected version like every fresh admission; the one output is the panel node, a `frame` recipe on the
- * draft's grid frame with its crop inside P.display.
- * @param request - The fresh focus crop request.
- * @param common - The plan facts every tool shares.
- * @returns The plan projection.
- * @throws {ValidationError} When the source, the version, the frame or the crop does not fit.
- * @throws {Error} When ingest fails.
- */
-async function prepareFocusCrop(request: Extract<MiniToolPlannedRequest, { tool: "video.focus-crop" }>, common: ExecutionCommon): Promise<ExecutionProjection> {
-  const config = structuredClone(getMiniToolsConfig());
-  const { binding, sourceKey } = await resolveSource(request.draft.source);
-  const version = await selectedToolInput(request.presentation_ref.source, binding, sourceKey, config, "server.mini_tool.presentationChanged");
-  const { frameIndex, crop } = request.draft.params;
-  const { display } = version;
-  if (frameIndex >= display.frameCount || crop.x + crop.width > display.width || crop.y + crop.height > display.height) throw new ValidationError(t("server.mini_tool.foreignSource"));
-  return framesPlan(request, common, { binding, sourceKey, version, outputs: request.outputs, settings: config.executions["video.focus-crop"], config });
 }
 
 /**
