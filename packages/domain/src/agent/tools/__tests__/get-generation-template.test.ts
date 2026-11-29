@@ -233,7 +233,15 @@ describe("what one apply of a template costs (inner#1816)", () => {
     return Promise.all(generates.map((node) => estimateModelCredits(node.model, { params: node.params })));
   }
 
-  for (const [id, count] of [["carried-object-transition", 3], ["vertical-15s-quick-tip", 1]] as const) {
+  it("gives the sum as a ceiling when a node is priced up to, as carried-object-transition's image-to-video is on OpenRouter (inner#2160)", async () => {
+    const each = await estimates("carried-object-transition");
+    expect(each.map((one) => one?.bound)).toContain("at_most");
+    expect(each.map((one) => one?.bound)).not.toContain("at_least");
+    const sum = each.reduce((total, one) => total + (one?.credits ?? 0), 0);
+    expect(await read("carried-object-transition")).toContain(`At its settings this template costs up to ${formatCredits(sum, "en-US")} credits.`);
+  });
+
+  for (const [id, count] of [["vertical-15s-quick-tip", 1]] as const) {
     it(`gives the sum of every generate node's estimate as the exact cost of ${id}`, async () => {
       const each = await estimates(id);
       expect(each).toHaveLength(count);

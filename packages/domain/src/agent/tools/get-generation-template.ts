@@ -127,10 +127,13 @@ function styleLead(template: GenerationTemplate, style: string | undefined): str
   return `${lead}Its styles (pass style to read the words for one): ${listed.join("; ")}\n\n`;
 }
 
-/** A template's generate nodes priced together, and whether every one was priced exactly. */
+/** A template's generate nodes priced together, and which way the sum may move. */
 interface TemplatePrice {
   credits: number;
-  exact: boolean;
+  /** A node unpriced or priced at least: the charge may be more. */
+  floor: boolean;
+  /** A node priced up to: the charge may be less. */
+  ceiling: boolean;
 }
 
 /** One generate node of a template, with the settings a take of it changes. */
@@ -177,22 +180,28 @@ async function nodeSettings(template: GenerationTemplate): Promise<NodeSettings[
 /**
  * Generate nodes priced together.
  * @param nodes - Each node's model and the settings it is priced at.
- * @returns The credits and whether every node was priced exactly, or undefined when none is priced.
+ * @returns The credits and which way they bound the charge, or undefined when none is priced.
  */
 async function priceOf(nodes: ReadonlyArray<{ model: string; params: Record<string, unknown> }>): Promise<TemplatePrice | undefined> {
   const prices = await Promise.all(nodes.map((node) => estimateModelCredits(node.model, { params: node.params })));
   const priced = prices.filter((price) => price !== undefined);
   if (priced.length === 0) return undefined;
-  return { credits: priced.reduce((total, price) => total + price.credits, 0), exact: priced.length === prices.length && priced.every((price) => price.bound === "exact") };
+  return {
+    credits: priced.reduce((total, price) => total + price.credits, 0),
+    floor: priced.length < prices.length || priced.some((price) => price.bound !== "exact" && price.bound !== "at_most"),
+    ceiling: priced.some((price) => price.bound === "at_most"),
+  };
 }
 
 /**
  * A price as the agent reads it.
  * @param price - The price.
- * @returns Its credits, marked a floor when not every node was priced exactly.
+ * @returns Its credits, marked as a proposal's total is (propose-canvas-action totalLine): a floor, a ceiling, or with
+ *   both, an approximation.
  */
 function amount(price: TemplatePrice): string {
-  return `${price.exact ? "" : "at least "}${formatCredits(price.credits, "en-US")}`;
+  const marked = price.floor && price.ceiling ? "about " : price.floor ? "at least " : price.ceiling ? "up to " : "";
+  return `${marked}${formatCredits(price.credits, "en-US")}`;
 }
 
 /**
