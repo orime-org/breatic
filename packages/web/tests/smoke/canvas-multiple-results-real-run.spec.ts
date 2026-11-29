@@ -1,0 +1,287 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Real runs of a generation that asks for several results (inner#2037): the panel's count control prices the run,
+ * the run lands its results on the node, the strip under the node shows one cell per result, picking a cell puts
+ * that result on the node and splitting places one node per successful result in a group of its own. It spends
+ * credits, so every case carries @needs-model; each run uses the panel's cheapest model at its lowest resolution,
+ * quality and duration, since the assertions hold at any tier.
+ */
+import { expect, type Page } from 'playwright/test';
+import { test } from '../helpers/slot';
+
+import { openSmokeProject } from '../helpers/project';
+import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
+import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
+import { seedNode } from '../helpers/mini-tool';
+
+test.use({ viewport: { width: 1600, height: 1000 } });
+
+/** A generate node's type. */
+type Kind = 'image' | 'video';
+
+/** The cheapest model of each panel's default mode (config/provider/media/*.yaml) and its lowest settings. */
+const CHEAPEST: Record<Kind, { model: string; execute: string; credit: string }> = {
+  image: { model: 'gpt-image-2.5-sunburst-text-to-image', execute: 'generate-execute', credit: 'generate-credit' },
+  video: { model: 'gemini-omni-1.1-flash-text-to-video', execute: 'generate-video-execute', credit: 'generate-video-credit' },
+};
+
+/** How long a run may take to settle every result: the video model's generation_time is 600s per result. */
+const GENERATION_WAIT_MS = 1_200_000;
+
+let page: Page;
+let projectId = '';
+let spaceId = '';
+/** The task ids the page's generation requests were answered with. */
+const taskIds: string[] = [];
+
+interface NodeView {
+  id: string;
+  type: string;
+  parentId?: string;
+  data: {
+    name?: string;
+    content?: string;
+    results?: ({ status: 'done'; result: { content: string } } | { status: 'failed'; reason: string })[];
+    selectedResult?: number;
+    resultsSplit?: boolean;
+    taskCounts?: { running: number; done: number; failed: number };
+  };
+}
+
+/** The open Space's nodes and edges. */
+async function graph(): Promise<{ nodes: NodeView[]; edges: { source: string; target: string }[] }> {
+  const at = await liveModuleUrl(page, CANVAS_SPACE);
+  return page.evaluate(
+    async ([pid, sid, url]: [string, string, string]) => {
+      const canvas = (await import(/* @vite-ignore */ url)) as { readCanvasGraph: (p: string, s: string) => unknown };
+      return JSON.parse(JSON.stringify(canvas.readCanvasGraph(pid, sid)));
+    },
+    [projectId, spaceId, at] as [string, string, string],
+  );
+}
+
+/** One node as the document holds it. */
+async function nodeOf(nodeId: string): Promise<NodeView> {
+  const node = (await graph()).nodes.find((n) => n.id === nodeId);
+  if (!node) throw new Error(`no node ${nodeId}`);
+  return node;
+}
+
+/** Close any panel and fit every node into view. */
+async function fit(): Promise<void> {
+  await page.keyboard.press('Escape');
+  await page.getByTestId('viewport-toolbar').getByRole('button', { name: 'Fit to viewport', exact: true }).click();
+  await page.waitForTimeout(600);
+}
+
+/** The node's element on the visible canvas. */
+function nodeEl(nodeId: string): ReturnType<typeof visibleSpace> {
+  return visibleSpace(page).locator(`.react-flow__node[data-id="${nodeId}"]`);
+}
+
+/** Seed an empty node and open its generate panel on the cheapest model and tier, the prompt typed in. */
+async function openCheapestPanel(nodeId: string, kind: Kind, name: string): Promise<void> {
+  // The panel hangs below its node, so the node sits high on the canvas.
+  await seedNode(page, { projectId, spaceId }, nodeId, kind, 0, { name, state: 'idle' });
+  await fit();
+  await nodeEl(nodeId).click({ button: 'right' });
+  await page.getByTestId('node-menu-generate').click();
+  await expect(page.getByTestId(CHEAPEST[kind].execute)).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('generate-model-trigger').click();
+  await page.getByTestId(`generate-model-option-${CHEAPEST[kind].model}`).click();
+  if (kind === 'image') {
+    await page.getByTestId('generate-ratio-trigger').click();
+    await page.getByTestId('generate-resolution-option-1k').click();
+    await page.getByTestId('generate-param-quality-option-low').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('generate-ratio-trigger')).toHaveAttribute('data-state', 'closed');
+  } else {
+    await page.getByTestId('generate-video-params-trigger').click();
+    await page.getByTestId('generate-video-resolution-option-360p').click();
+    await page.getByTestId('generate-video-duration-option-3').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('generate-video-params-trigger')).toHaveAttribute('data-state', 'closed');
+  }
+  await visibleSpace(page).getByTestId('generate-prompt-editor').locator('.ProseMirror').click();
+  await page.keyboard.type('a red apple on a white table');
+}
+
+/** The numbers the credit line shows. */
+async function creditNumbers(kind: Kind): Promise<number[]> {
+  const text = await page.getByTestId(CHEAPEST[kind].credit).innerText();
+  return (text.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+}
+
+/**
+ * Pick a count on the open panel, press Generate and wait until the run's results have all settled.
+ * @returns The node as the document holds it then.
+ */
+async function runWithCount(nodeId: string, kind: Kind, count: 1 | 2 | 4): Promise<NodeView> {
+  await page.getByTestId(`generate-output-count-${String(count)}`).click();
+  await expect(page.getByTestId(`generate-output-count-${String(count)}`)).toHaveAttribute('aria-current', 'true');
+  const button = page.getByTestId(CHEAPEST[kind].execute);
+  await expect(button).toBeEnabled({ timeout: 20_000 });
+  const before = taskIds.length;
+  await button.click();
+  await expect.poll(() => taskIds.length, { timeout: 30_000 }).toBe(before + 1);
+  let node: NodeView | undefined;
+  await expect
+    .poll(
+      async () => {
+        node = await nodeOf(nodeId);
+        const running = node.data.taskCounts?.running ?? 0;
+        if (running > 0) return 'waiting';
+        if (count === 1) return node.data.content ? 'settled' : (node.data.taskCounts?.failed ?? 0) > 0 ? 'failed' : 'waiting';
+        return node.data.results?.length === count ? 'settled' : (node.data.taskCounts?.failed ?? 0) > 0 ? 'failed' : 'waiting';
+      },
+      { timeout: GENERATION_WAIT_MS, intervals: [5_000] },
+    )
+    .not.toBe('waiting');
+  console.warn(`task ${taskIds[before]} on ${kind} node ${nodeId}: ${JSON.stringify({ taskCounts: node?.data.taskCounts, results: node?.data.results?.map((c) => c.status === 'done' ? 'done' : `failed: ${c.reason}`) })}`);
+  if (!node) throw new Error('no node');
+  return node;
+}
+
+/** The indexes of a node's done cells. */
+function doneIndexes(node: NodeView): number[] {
+  return (node.data.results ?? []).flatMap((cell, index) => (cell.status === 'done' ? [index] : []));
+}
+
+/** Split the node's results and check the group, its members, their edges and the spent split button. */
+async function splitAndCheck(nodeId: string, name: string, done: number): Promise<void> {
+  const split = nodeEl(nodeId).getByTestId('node-result-split');
+  await expect(split).toBeEnabled();
+  await split.click();
+  await expect(split).toHaveAttribute('data-split', 'done');
+  await expect(split).toBeDisabled();
+  const { nodes, edges } = await graph();
+  const groups = nodes.filter((n) => n.type === 'group' && n.data.name === `SPLIT-${name}`);
+  expect(groups).toHaveLength(1);
+  const members = nodes.filter((n) => n.parentId === groups[0]!.id);
+  expect(members).toHaveLength(done);
+  const original = nodes.find((n) => n.id === nodeId)!;
+  const doneContents = (original.data.results ?? []).flatMap((cell) => (cell.status === 'done' ? [cell.result.content] : []));
+  expect(members.map((m) => m.data.content).sort()).toEqual([...doneContents].sort());
+  const fromOriginal = edges.filter((e) => e.source === nodeId && members.some((m) => m.id === e.target));
+  expect(fromOriginal).toHaveLength(done);
+  expect((await nodeOf(nodeId)).data.resultsSplit).toBe(true);
+}
+
+test.beforeEach(async ({ page: given }) => {
+  page = given;
+  taskIds.length = 0;
+  page.on('response', async (response) => {
+    const request = response.request();
+    if (request.method() !== 'POST' || !/\/canvas\/tasks(\?|$)/.test(request.url())) return;
+    const body = (await response.json().catch(() => null)) as { data?: { task_id?: string } } | null;
+    taskIds.push(body?.data?.task_id ?? `answered ${String(response.status())}`);
+  });
+  await openSmokeProject(page);
+  projectId = (/([0-9a-f-]{36})$/.exec(page.url()) ?? [])[1] ?? '';
+  if (!projectId) throw new Error(`no project id in ${page.url()}`);
+  spaceId = await createSpace(page, 'canvas', `multiple-results-${Date.now()}`);
+  await expect(visibleSpace(page).locator('.react-flow')).toBeVisible({ timeout: 20_000 });
+  const hide = page.getByTestId('viewport-toolbar').getByRole('button', { name: 'Hide minimap', exact: true });
+  if ((await hide.count()) > 0) await hide.click();
+});
+
+test.afterEach(async () => {
+  await deleteSpace(page, spaceId);
+});
+
+test('two image results: the count doubles the price, a picked cell goes on the node, split groups both @needs-model', async () => {
+  // One image run of two results at the lowest tier, plus setup.
+  test.setTimeout(GENERATION_WAIT_MS + 120_000);
+  const nodeId = crypto.randomUUID();
+  const name = 'MR-two';
+  await openCheapestPanel(nodeId, 'image', name);
+
+  await expect(page.getByTestId('generate-output-count-1')).toHaveAttribute('aria-current', 'true');
+  await expect.poll(() => creditNumbers('image'), { timeout: 15_000 }).not.toEqual([]);
+  const single = await creditNumbers('image');
+  await page.getByTestId('generate-output-count-2').click();
+  await expect.poll(() => creditNumbers('image'), { timeout: 15_000 }).toEqual(single.map((n) => n * 2));
+  console.warn(`image credit line: count 1 ${JSON.stringify(single)}, count 2 ${JSON.stringify(await creditNumbers('image'))}`);
+
+  const node = await runWithCount(nodeId, 'image', 2);
+  expect(node.data.results).toHaveLength(2);
+  const done = doneIndexes(node);
+  expect(done, 'both results of a two-result run succeed').toEqual([0, 1]);
+
+  await fit();
+  const strip = nodeEl(nodeId).getByTestId('node-result-strip');
+  await expect(strip).toBeVisible({ timeout: 15_000 });
+  // While the panel is open on the node the strip stays hidden, and comes back when it closes.
+  await nodeEl(nodeId).click({ button: 'right' });
+  await page.getByTestId('node-menu-generate').click();
+  await expect(page.getByTestId(CHEAPEST.image.execute)).toBeVisible({ timeout: 15_000 });
+  await expect(strip).toHaveCount(0);
+  await page.getByTestId('generate-exit').click();
+  await expect(strip).toBeVisible({ timeout: 15_000 });
+  await expect(strip.locator('[data-testid^="node-result-"]:not([data-testid="node-result-split"])')).toHaveCount(2);
+  // The node shows the first successful result.
+  expect(node.data.content).toBe((node.data.results![0] as { result: { content: string } }).result.content);
+  await expect(nodeEl(nodeId).getByTestId('node-result-0')).toHaveAttribute('aria-pressed', 'true');
+
+  const cellPicture = await nodeEl(nodeId).getByTestId('node-result-1').locator('img').getAttribute('src');
+  const shownBefore = await nodeEl(nodeId).getByTestId('image-node-img').getAttribute('src');
+  await nodeEl(nodeId).getByTestId('node-result-1').click();
+  await expect(nodeEl(nodeId).getByTestId('node-result-1')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => (await nodeOf(nodeId)).data.content).toBe(cellPicture);
+  await expect.poll(() => nodeEl(nodeId).getByTestId('image-node-img').getAttribute('src')).not.toBe(shownBefore);
+
+  await splitAndCheck(nodeId, name, 2);
+});
+
+test('four image results: four cells, at least one done, split groups every done one @needs-model', async () => {
+  // One image run of four results at the lowest tier, plus setup.
+  test.setTimeout(GENERATION_WAIT_MS + 120_000);
+  const nodeId = crypto.randomUUID();
+  const name = 'MR-four';
+  await openCheapestPanel(nodeId, 'image', name);
+  const node = await runWithCount(nodeId, 'image', 4);
+  expect(node.data.results).toHaveLength(4);
+  const done = doneIndexes(node);
+  expect(done.length).toBeGreaterThanOrEqual(1);
+
+  await fit();
+  const strip = nodeEl(nodeId).getByTestId('node-result-strip');
+  await expect(strip).toBeVisible({ timeout: 15_000 });
+  await expect(strip.locator('[data-testid^="node-result-"]:not([data-testid="node-result-split"])')).toHaveCount(4);
+  await expect(strip.locator('[data-failed="true"]')).toHaveCount(4 - done.length);
+  if (done.length >= 2) await splitAndCheck(nodeId, name, done.length);
+  else await expect(nodeEl(nodeId).getByTestId('node-result-split')).toHaveCount(0);
+});
+
+test('two video results: the strip shows two cells @needs-model', async () => {
+  // One video run of two 3-second 360p results; each may take the model's 600s generation_time.
+  test.setTimeout(GENERATION_WAIT_MS + 120_000);
+  const nodeId = crypto.randomUUID();
+  await openCheapestPanel(nodeId, 'video', 'MR-video');
+  await expect.poll(() => creditNumbers('video'), { timeout: 15_000 }).not.toEqual([]);
+  const single = await creditNumbers('video');
+  await page.getByTestId('generate-output-count-2').click();
+  await expect.poll(() => creditNumbers('video'), { timeout: 15_000 }).toEqual(single.map((n) => n * 2));
+  console.warn(`video credit line: count 1 ${JSON.stringify(single)}, count 2 ${JSON.stringify(await creditNumbers('video'))}`);
+
+  const node = await runWithCount(nodeId, 'video', 2);
+  expect(node.data.results).toHaveLength(2);
+  await fit();
+  const strip = nodeEl(nodeId).getByTestId('node-result-strip');
+  await expect(strip).toBeVisible({ timeout: 15_000 });
+  await expect(strip.locator('[data-testid^="node-result-"]:not([data-testid="node-result-split"])')).toHaveCount(2);
+});
+
+test('one image result shows no strip @needs-model', async () => {
+  // One image run of one result at the lowest tier, plus setup.
+  test.setTimeout(GENERATION_WAIT_MS + 120_000);
+  const nodeId = crypto.randomUUID();
+  await openCheapestPanel(nodeId, 'image', 'MR-one');
+  const node = await runWithCount(nodeId, 'image', 1);
+  expect(node.data.content).toBeTruthy();
+  await fit();
+  await expect(nodeEl(nodeId).getByTestId('image-node-img')).toBeVisible({ timeout: 15_000 });
+  await expect(nodeEl(nodeId).getByTestId('node-result-strip')).toHaveCount(0);
+});
