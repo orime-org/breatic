@@ -9,7 +9,7 @@
  * and the caller never has to know which it is holding.
  */
 
-import { apiGet, apiPost } from '@web/data/api/request';
+import { apiPost } from '@web/data/api/request';
 import type {
   DecisionAction,
   DecisionGrantRole,
@@ -24,7 +24,7 @@ export const decisionsApi = {
    * @returns What to render, including which of the dead ends it is in.
    */
   view(token: string): Promise<DecisionView> {
-    return apiGet<DecisionView>(`/decisions/${encodeURIComponent(token)}`);
+    return apiPost<DecisionView>('/decisions/view', { token });
   },
 
   /**

@@ -478,10 +478,10 @@ export async function forgotPassword(
  * Verify reset token and update password.
  * @param token - One-time reset token from the email link
  * @param newPassword - New plaintext password to hash and store
- * @returns Whether telling collab about the ended sessions failed; the caller logs it.
+ * @returns Whose password it was, and whether telling collab about the ended sessions failed; the caller logs both.
  * @throws {UnauthorizedError} if token is invalid or expired
  */
-export async function resetPassword(token: string, newPassword: string): Promise<RevokeOutcome> {
+export async function resetPassword(token: string, newPassword: string): Promise<{ userId: string } & RevokeOutcome> {
   const redis = getRedis();
   const key = `${env.ENV}:password-reset:${token}`;
   const userId = await redis.get(key);
@@ -497,7 +497,7 @@ export async function resetPassword(token: string, newPassword: string): Promise
   await redis.del(key);
 
   // Invalidate all existing sessions (security: force re-login)
-  return revokeAllSessions(redis, userId);
+  return { userId, ...(await revokeAllSessions(redis, userId)) };
 }
 
 /**
