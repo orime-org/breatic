@@ -219,6 +219,23 @@ describe("the order of estimates at its edges", () => {
     expect(await estimateCost(p.pricingRules("m"), p.availability("m"), run, { mode: "default" })).toMatchObject({ bound: "at_least" });
   });
 
+  it("is an upper bound when only an extra step's price is declared one, here and over the wire (inner#2160)", async () => {
+    const p = bound([{
+      upstream: "up_a",
+      weight: 1,
+      model_id: "m",
+      params: { song: { field: "song" } },
+      extra_steps: [{ kind: "upload_reference", endpoint: "u", at: "before", for_param: "song", pricing: { kind: "formula", base_price: 1, formula: "", discount_rate: 100, bound: "at_most" } }],
+      pricing: formula(100_000),
+    }]);
+    const run = { ...input, params: { song: "https://a/s.mp3" } };
+    expect(await estimateCost(p.pricingRules("m"), p.availability("m"), run, { mode: "default" })).toMatchObject({ bound: "at_most" });
+    const wire = parsePricingRules(JSON.parse(JSON.stringify(p.pricingRules("m"))) as unknown);
+    expect(await estimateCost(wire, p.availability("m"), run, { mode: "default" })).toMatchObject({ bound: "at_most" });
+    // A run that skips the step pays no part of its bound.
+    expect(await estimateCost(p.pricingRules("m"), p.availability("m"), input, { mode: "default" })).toMatchObject({ bound: "exact" });
+  });
+
   it("are empty for a model the configuration does not bind", () => {
     expect(priced([1, 2, 3]).pricingRules("unbound")).toEqual({ model: "unbound", upstreams: [] });
   });

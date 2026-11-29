@@ -444,8 +444,11 @@ async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields,
     unknown = true;
   }
   if (unknown) return { usd: everyRun, bound: "at_least", upstream: rule.upstream };
-  // Only a caller that does not know its clones leaves a clone call in doubt.
-  return { usd, bound: rule.pricing.bound === "at_most" || (known === undefined && (ownClones || stepClones)) ? "at_most" : "exact", upstream: rule.upstream };
+  // A price declared an upper bound, the model's own or a step's the run calls, bounds the whole; only a caller that
+  // does not know its clones leaves a clone call in doubt.
+  const declaredAtMost = rule.pricing.bound === "at_most"
+    || rule.steps.some((s) => s.pricing?.bound === "at_most" && stepCalls(s, input.params).length > 0);
+  return { usd, bound: declaredAtMost || (known === undefined && (ownClones || stepClones)) ? "at_most" : "exact", upstream: rule.upstream };
 }
 
 /**
