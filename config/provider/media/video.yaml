@@ -340,11 +340,12 @@ models:
             - seed
         # OpenRouter's price per video token, 1080p apart (videos/models pricing_skus for bytedance/seedance-2.5), times
         # the tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at the size
-        # it lists for each resolution and aspect ratio (supported_sizes); to be measured for 2.5 (inner#2160).
+        # it lists for each resolution and aspect ratio (supported_sizes), 480p 16:9 and 9:16 at the 864x480 a real 2.5
+        # run was billed for (inner#2160).
         pricing:
           kind: formula
           base_price: 10.7
-          formula: '{"total_price": ($pixels := $lookup($lookup({"480p": {"16:9": 409920, "4:3": 421120, "1:1": 409600, "3:4": 421120, "9:16": 409920, "21:9": 428544}, "720p": {"16:9": 921600, "4:3": 927408, "1:1": 921600, "3:4": 927408, "9:16": 921600, "21:9": 926100}, "1080p": {"16:9": 2073600, "4:3": 1555200, "1:1": 1166400, "3:4": 1555200, "9:16": 2073600, "21:9": 2721600}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * (resolution = "1080p" ? 11.7 : base_price))}'
+          formula: '{"total_price": ($pixels := $lookup($lookup({"480p": {"16:9": 414720, "4:3": 421120, "1:1": 409600, "3:4": 421120, "9:16": 414720, "21:9": 428544}, "720p": {"16:9": 921600, "4:3": 927408, "1:1": 921600, "3:4": 927408, "9:16": 921600, "21:9": 926100}, "1080p": {"16:9": 2073600, "4:3": 1555200, "1:1": 1166400, "3:4": 1555200, "9:16": 2073600, "21:9": 2721600}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * (resolution = "1080p" ? 11.7 : base_price))}'
           discount_rate: 100
   minimax-h3-text-to-video:
     rejects:
@@ -847,11 +848,12 @@ models:
             - seed
         # OpenRouter's price per video token, 1080p apart (videos/models pricing_skus for bytedance/seedance-2.5), times
         # the tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at the 16:9
-        # size it lists for each resolution (supported_sizes), the image deciding the shape; to be measured for 2.5 (inner#2160).
+        # size it lists for each resolution (supported_sizes), 480p at the 864x480 a real 2.5 run was billed for, the image
+        # deciding the shape (inner#2160).
         pricing:
           kind: formula
           base_price: 10.7
-          formula: '{"total_price": duration * (resolution = "1080p" ? 2073600 * 11.7 : (resolution = "480p" ? 409920 : 921600) * base_price) * 24 / 1024}'
+          formula: '{"total_price": duration * (resolution = "1080p" ? 2073600 * 11.7 : (resolution = "480p" ? 414720 : 921600) * base_price) * 24 / 1024}'
           discount_rate: 100
   kling-video-o3-4k-image-to-video:
     rejects:

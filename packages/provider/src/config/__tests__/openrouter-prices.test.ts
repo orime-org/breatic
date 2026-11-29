@@ -132,20 +132,21 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "seedream-v5.5-text-to-image": seedream(0),
   "seedream-v5.5-edit": seedream(2),
   "seedance-2.5-text-to-video": [
-    { input: { resolution: "480p", aspect_ratio: "16:9", duration: 4 }, usd: (f) => 4 * seedanceTokens(854, 480) * sku("video_tokens")(f) },
+    // A real 480p 16:9 run of 4 s was billed for 864x480 (inner#2160).
+    { input: { resolution: "480p", aspect_ratio: "16:9", duration: 4 }, usd: (f) => 4 * seedanceTokens(864, 480) * sku("video_tokens")(f) },
     { input: { resolution: "720p", aspect_ratio: "21:9", duration: 5 }, usd: (f) => 5 * seedanceTokens(1470, 630) * sku("video_tokens")(f) },
     { input: { resolution: "1080p", aspect_ratio: "1:1", duration: 10 }, usd: (f) => 10 * seedanceTokens(1080, 1080) * sku("video_tokens_1080p")(f) },
     { input: { resolution: "1080p", aspect_ratio: "9:16", duration: 30 }, usd: (f) => 30 * seedanceTokens(1080, 1920) * sku("video_tokens_1080p")(f) },
   ],
   "seedance-2.5-image-to-video": [
     // The image decides the shape; the estimate takes the 16:9 size OpenRouter lists for the resolution.
-    { input: { resolution: "480p", duration: 4 }, usd: (f) => 4 * seedanceTokens(854, 480) * sku("video_tokens")(f) },
+    { input: { resolution: "480p", duration: 4 }, usd: (f) => 4 * seedanceTokens(864, 480) * sku("video_tokens")(f) },
     { input: { resolution: "720p", duration: 5 }, usd: (f) => 5 * seedanceTokens(1280, 720) * sku("video_tokens")(f) },
     { input: { resolution: "1080p", duration: 12 }, usd: (f) => 12 * seedanceTokens(1920, 1080) * sku("video_tokens_1080p")(f) },
   ],
   "gemini-3.8-flash-text-to-speech": [
-    // 150 ASCII characters read as 10 seconds of audio and 37.5 input tokens (four characters a token)...
-    { input: { input: "x".repeat(150) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 37.5 * Number((f.pricing as Record<string, string>).prompt) },
+    // 126 ASCII characters read as 10 seconds of audio (a real run read 48 in 3.8 s) and 31.5 input tokens (four characters a token)...
+    { input: { input: "x".repeat(126) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 31.5 * Number((f.pricing as Record<string, string>).prompt) },
     // ...and 40 other characters as 10 seconds and 40 input tokens.
     { input: { input: "狐".repeat(40) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 40 * Number((f.pricing as Record<string, string>).prompt) },
   ],

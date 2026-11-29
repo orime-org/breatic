@@ -136,12 +136,12 @@ models:
           response_format: wav
         # OpenRouter's prices per input and output token (models/google/gemini-3.8-flash-tts/endpoints) times the 25
         # output tokens Google states a second of audio takes (https://ai.google.dev/gemini-api/docs/pricing, Gemini 3.8
-        # Flash TTS), the seconds read at 15 ASCII or 4 other characters a second, the input counted as four ASCII or
-        # one other character a token; to be measured (inner#2160).
+        # Flash TTS), the seconds read at 12.6 ASCII characters a second (measured on a real run: 48 characters, 3.8 s)
+        # or 4 other characters a second, the input counted as four ASCII or one other character a token (inner#2160).
         pricing:
           kind: formula
           base_price: 9
-          formula: '{"total_price": ($ascii := $length($replace(input, /[^\x00-\x7F]/, "")); $other := $length(input) - $ascii; base_price * 25 * ($ascii / 15 + $other / 4) + 0.5 * ($ascii / 4 + $other))}'
+          formula: '{"total_price": ($ascii := $length($replace(input, /[^\x00-\x7F]/, "")); $other := $length(input) - $ascii; base_price * 25 * ($ascii / 12.6 + $other / 4) + 0.5 * ($ascii / 4 + $other))}'
           discount_rate: 100
   minimax-speech-2.8-hd:
     rejects:
