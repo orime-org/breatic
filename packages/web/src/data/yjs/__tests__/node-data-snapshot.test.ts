@@ -13,6 +13,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import * as Y from 'yjs';
+import { setTemplateStyle, templateStyleOf } from '@breatic/shared';
 
 import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import {
@@ -142,6 +143,23 @@ describe('node data snapshot', () => {
     const mentions = (copy.get([...src.keys()][0] as string)?.createTreeWalker((el) => el instanceof Y.XmlElement && el.nodeName === 'referenceMention') ?? []) as Iterable<Y.XmlElement>;
     const optional: unknown[] = [...mentions].map((el) => el.getAttribute('optional'));
     expect(optional).toContain(true);
+  });
+
+  it('carries the record of a style paragraph, so a copied node keeps its template style (inner#2196)', () => {
+    seedSource('a', 'video');
+    const words = 'Grainy film, deep shadows';
+    const identity = { template: 'film-style-shot', set: 'film-styles', style: 'expressionist-woodcut', part: 'shot' };
+    const prompts = nodeDataMap(doc(), 'a')?.get('prompts') as Y.Map<Y.XmlFragment>;
+    const mode = [...prompts.keys()][0] as string;
+    const styled = paragraph({ text: words });
+    doc().transact(() => {
+      prompts.get(mode)?.push([styled]);
+      setTemplateStyle(styled, identity, words);
+    });
+    roundTrip('a', 'b', 'video');
+    const copy = (nodeDataMap(doc(), 'b')?.get('prompts') as Y.Map<Y.XmlFragment>).get(mode);
+    const last = copy?.get((copy.length ?? 1) - 1);
+    expect(templateStyleOf(last)).toEqual({ ...identity, words });
   });
 
   it('keeps a container for every mode, even one the snapshot lacks', () => {
