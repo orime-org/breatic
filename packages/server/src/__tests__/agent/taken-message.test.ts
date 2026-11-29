@@ -20,3 +20,23 @@ describe("a queued message as the turn reads it", () => {
     expect(taken.space).toEqual({ spaces, spaces_total: 300 });
   });
 });
+
+describe("a queued message names the current Space and the selected nodes (inner#2258)", () => {
+  it("keeps the current Space's id and the selected nodes it was sent with", () => {
+    const spaces = [{ id: "c1", name: "Cast", kind: "canvas" as const }];
+    const selected = [{ id: "n1", name: "Hero", type: "image" }];
+    const taken = takenMessageOf({
+      id: "m1",
+      sentAt: "2026-11-29T00:00:00.000Z",
+      userId: "u1",
+      acceptLanguage: "en",
+      message: "how should this change",
+      attached_chips: [],
+      spaces,
+      spaces_total: 1,
+      current_space_id: "c1",
+      selected_nodes: selected,
+    } as never);
+    expect(taken.space).toEqual({ spaces, spaces_total: 1, current_space_id: "c1", selected_nodes: selected });
+  });
+});
