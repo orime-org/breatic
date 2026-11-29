@@ -71,6 +71,7 @@ import {
   optionalInputRefs,
   type AnchoredInstance,
 } from "@domain/agent/tools/template-consistency.js";
+import { settleStyle } from "@domain/agent/tools/proposal-style.js";
 import { expandAt, templatePlace, type TemplatePlace } from "@domain/agent/tools/template-expansion.js";
 import { GET_GENERATION_TEMPLATE, GET_PRODUCT_GUIDE, SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { materialFacts, type MaterialTable } from "@domain/asset/material-facts.js";
@@ -291,14 +292,19 @@ function resolveSent(sent: z.infer<typeof inputSchema>, templates: readonly Gene
   const nodes: ProposalNode[] = [];
   const places: (TemplatePlace | undefined)[] = [];
   for (const [index, node] of sent.nodes.entries()) {
-    const { template: tag, ...plain } = node;
+    const { template: tag, ...sentPlain } = node;
     if (tag === undefined) {
-      nodes.push(plain);
+      const settled = settleStyle(sentPlain, undefined);
+      if (!settled.ok) return settled;
+      nodes.push(settled.node);
       places.push(undefined);
       continue;
     }
-    const place = templatePlace(tag, plain, templates);
+    const place = templatePlace(tag, sentPlain as ProposalNode, templates);
     if ("ok" in place) return place;
+    const settled = settleStyle(sentPlain, place);
+    if (!settled.ok) return settled;
+    const plain = settled.node;
     const expanded = expandAt(place, plain, nodeLabel(sent.nodes, index));
     if (!expanded.ok) return expanded;
     nodes.push(expanded.node);

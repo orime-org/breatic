@@ -1509,6 +1509,8 @@
       "empty": "暂无模板",
       "unavailable": "当前不可用",
       "styleLoadFailed": "风格没有加载出来，请刷新页面后再试。",
+      "styleRemove": "去掉画风",
+      "styleEdited": "{name} · 已改",
       "goal": {
         "character": "角色设定与一致性",
         "comics-storyboards": "漫画与分镜",
@@ -3578,7 +3580,8 @@
       "description": "新版本已上线，刷新后即可使用。",
       "busy": "有上传或其他操作正在进行，刷新会中断操作。建议完成后再刷新。",
       "later": "稍后更新",
-      "refresh": "更新"
+      "refresh": "更新",
+      "changelog": "更新记录"
     },
     "archived": {
       "banner": "该 Project 已归档，只能查看",
@@ -4895,7 +4898,8 @@
     "help": {
       "trigger": "帮助",
       "manual": "用户手册",
-      "contact": "联系支持"
+      "contact": "联系支持",
+      "changelog": "更新记录"
     }
   },
   "projectJoin": {

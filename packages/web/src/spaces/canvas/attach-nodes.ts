@@ -2,15 +2,19 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import {
+  type ChatAttachedChip,
   dialogueSideOf,
   dialogueSpeakers,
   dialogueText,
   isGenerationNodeType,
   RETIRED_NODE_FIELDS,
-  writtenMark,
-  type ChatAttachedChip,
   type ModelCatalog,
+  storedParagraphWords,
+  templateStyleEdited,
+  type TemplateStyleIdentity,
+  templateStyleOf,
   withCurrentModelNames,
+  writtenMark,
 } from '@breatic/shared';
 import { bodyToPlainText } from '@breatic/shared/canvas/text-body';
 import { catalogEntryOf } from '@breatic/shared/mini-tools';
@@ -82,6 +86,33 @@ function dialogueWords(fragment: Y.XmlFragment, speakers: readonly { speaker: st
     lines.push({ speaker: Number.isInteger(speaker) ? speaker : null, text });
   });
   return [...notes, dialogueText(lines, speakers)].join('\n');
+}
+
+/**
+ * Each mode's template style, read off its prompt's style paragraph
+ * (inner#2196): a key of its own, so the prompts stay their words and a
+ * canvas cut down by level of detail still hands the style over. Each is
+ * the style's identity and whether it was edited, read from the paragraph's
+ * words against the record's.
+ * @param stored - The node's stored data.
+ * @returns `templateStyles` by mode, or nothing for a node with no style paragraph.
+ */
+function templateStylesEntry(stored: Y.Map<unknown> | null | undefined): { templateStyles?: Record<string, TemplateStyleIdentity & { edited: boolean }> } {
+  const prompts = stored?.get('prompts');
+  if (!(prompts instanceof Y.Map)) return {};
+  const styles: Record<string, TemplateStyleIdentity & { edited: boolean }> = {};
+  prompts.forEach((fragment, mode) => {
+    if (!(fragment instanceof Y.XmlFragment)) return;
+    for (const block of fragment.toArray()) {
+      const record = templateStyleOf(block);
+      if (record !== null) {
+        const { words: _words, ...identity } = record;
+        styles[mode] = { ...identity, edited: templateStyleEdited(record, storedParagraphWords(block)) };
+        return;
+      }
+    }
+  });
+  return Object.keys(styles).length === 0 ? {} : { templateStyles: styles };
 }
 
 /**
@@ -230,6 +261,7 @@ export function snapshotOfPick(
       ...(node.data as unknown as Record<string, unknown>),
       ...(stored ? (plain(stored) as Record<string, unknown>) : {}),
       ...(stored?.has('prompts') === true ? { prompts: promptsOf(node, stored, readers.catalog) } : {}),
+      ...templateStylesEntry(stored),
     });
     // A retired feature's fields stay in old documents but are never sent to a model.
     for (const key of RETIRED_NODE_FIELDS) delete data[key];

@@ -22,6 +22,8 @@ import {
   templateMarkTargets,
   templateNodeDefaults,
   templateNodeWords,
+  templateStylePart,
+  templateStyleWords,
   type GenerationTemplate,
   type ProposalNode,
   type TemplateNodeKey,
@@ -109,7 +111,8 @@ export function templateSegmentsText(template: GenerationTemplate, key: Template
   const words = templateNodeWords(template, key, style);
   if ("prompt" in words) {
     const own = segments(words.prompt);
-    return words.styleKey === undefined ? own : `${own.slice(0, -1)}, ${JSON.stringify({ text: `\n${t(words.styleKey)}` })}]`;
+    // The style is written as the segment the agent sends back (inner#2196), its id and its words with no line break.
+    return words.style === undefined ? own : `${own.slice(0, -1)}, ${JSON.stringify({ style: words.style.style, text: templateStyleWords(words.style) })}]`;
   }
   if ("lines" in words) return `lines: [${words.lines.map((line) => `{"speaker": ${String(line.speaker)}, "prompt": ${segments(line.key)}}`).join(", ")}]`;
   return `shots: [${words.shots.map((shot) => `{"duration": ${String(shot.seconds)}, "prompt": ${segments(shot.key)}}`).join(", ")}]`;
@@ -190,7 +193,7 @@ export function expandAt(place: TemplatePlace, rest: ProposalNode, at: NodeLabel
     const words = sentWords(shotsHere && own?.role === "generate" ? { ...filled, shots: own.shots } : filled);
     const pool = keeps ? ` Each node ${words.mentions} goes into the pool. ${poolSentence(rest.name)}` : "";
     const form = own?.role !== "generate" ? "prompt" : own.shots !== undefined ? "shots" : own.lines !== undefined ? "lines" : "prompt";
-    const styled = template.styles !== undefined && own?.role === "generate" && own.styleWords !== undefined
+    const styled = templateStylePart(template, key) !== undefined
       ? ` These words are followed by one style's paragraph: read it with ${GET_GENERATION_TEMPLATE} and style.`
       : "";
     return refuse("template-no-prompt", `"${rest.name}" names template "${template.id}" and sends no ${words.name}. The template's ${form}, to rewrite in the user's language with their story or detail in it: ${templateSegmentsText(template, key)}.${styled}${pool}`, fixOn(at, words.write));

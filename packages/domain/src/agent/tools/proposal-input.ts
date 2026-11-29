@@ -35,6 +35,18 @@ const NODE_TYPES = Object.keys(GENERATION_NODE_MODES) as [
 const LABEL_BRACKET = "A label may not hold the bracket that closes its mark (} for tweak, ) for note) or a line break.";
 
 const promptSegment = z.union([
+  z
+    .object({
+      style: z
+        .string()
+        .min(1)
+        .describe(
+          "The id of the picked style of the node's template, from get_generation_template with style. Only in the " +
+            "prompt of a node of a template that picks a style, once, as the prompt's last paragraph",
+        ),
+      text: z.string().min(1).describe("That style's words for this node, rewritten in the user's language; one paragraph, no line break"),
+    })
+    .strict(),
   z.object({ text: z.string().min(1) }).strict(),
   z
     .object({

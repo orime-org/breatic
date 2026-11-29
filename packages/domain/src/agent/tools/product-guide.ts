@@ -357,8 +357,9 @@ export function renderProductGuide(): string {
       `${quoted(t("server.project.already_member"))} or ` +
       `${quoted(t("server.project.already_invited"))} (a full project says how many collaborators its plan ` +
       "allows: the plan of the studio's admin, so only their upgrade raises it). Next is a question-mark icon " +
-      `with two entries: ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
-      `in a new tab, and ${quoted(t("chrome.help.contact"))}, which shows the support email address and starts an ` +
+      `with three entries: ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
+      `in a new tab; ${quoted(t("chrome.help.changelog"))}, which opens the localized product update history in a new tab; ` +
+      `and ${quoted(t("chrome.help.contact"))}, which shows the support email address and starts an ` +
       "email to it; the Studio page has the same icon beside its bell. Last is a " +
       `bell, with a red dot while anything in it is unread, which opens ${quoted(t("notifications.title"))}. ` +
       "An item someone is waiting on, such as an invitation or a transfer, shows how long is left and " +
@@ -370,7 +371,10 @@ export function renderProductGuide(): string {
     `When a new version of the site is out, ${quoted(t("project.update.title"))} opens by itself with ` +
       `${quoted(t("project.update.description"))} (${quoted(t("project.update.busy"))} while an upload runs) ` +
       `and asks whether to refresh now (${quoted(t("project.update.refresh"))}) or ` +
-      `${quoted(t("project.update.later"))}. After ${quoted(t("project.update.later"))}, a ` +
+      `${quoted(t("project.update.later"))}. Its ${quoted(t("project.update.changelog"))} link opens the target version's ` +
+      "update notes on the official website in a separate tab without refreshing or postponing this page; " +
+      "when that deployment has no supported release version, the link opens the update history instead. " +
+      `After ${quoted(t("project.update.later"))}, a ` +
       `${quoted(t("project.update.available"))} button with a blue dot stays on the right and opens it again; the ` +
       "same version does not open by itself a second time in that tab. When something the user did fails because " +
       `the page is older than the site, ${quoted(t("app.staleRelease.title"))} opens; it cannot be closed, its ` +
@@ -663,8 +667,19 @@ export function renderProductGuide(): string {
     `- ${quoted(t("menu.item.upload"))} (an arrow pointing up out of a tray) in that menu opens a file picker ` +
       "that lists supported pictures, videos, sounds and plain text files; PDF, Word and Excel files go in by dropping or " +
       "pasting them. What you pick arrives the same way as dropped files, in the middle of the view.",
-    "- Drag from the dot on a node's right edge and let go on empty canvas: a menu lists the types that can take " +
-      "that connection, and the one you pick appears there, already connected.",
+    "- Drag from the dot on a node's right edge (a plus just outside it while that node is the only one selected) " +
+      "and let go on " +
+      "empty canvas: a menu lists the types that can take that connection, and the one you pick appears there, " +
+      "already connected.",
+    "- With two or more nodes selected (notes aside), by dragging a box or with Cmd/Ctrl-click, or with a group " +
+      "selected, a plus sits just outside the right edge of the selection or the group; after dragging a box it " +
+      "appears once the mouse is let go. Clicking it opens a menu " +
+      `of the four node types and ${quoted(t("canvas.contextMenu.addToAgent"))}; while it is open, a line runs ` +
+      "from each selected node (a group's members) to the plus. Picking a type creates that node to the right, " +
+      "already connected from every selected node that can connect into it, so they all show in its generation " +
+      "panel; the others are simply left out. A type none of them can connect into is greyed out. " +
+      `${quoted(t("canvas.contextMenu.addToAgent"))} there hands every selected node to the Agent, as it does in the ` +
+      "right-click menu inside a box selection's frame.",
     "- Paste with Cmd/Ctrl+V: a copied node, a file or screenshot, or plain text, which becomes a text node. " +
       "Pictures, videos and sounds copied in a document's body, with nothing else selected, paste as nodes of " +
       "their kind named after their caption or file name, several at once four to a row inside a new group " +
@@ -925,7 +940,16 @@ export function renderProductGuide(): string {
       `where it has them; while they load it reads ${quoted(t("common.loading"))} and when they cannot be loaded it reads ` +
       `${quoted(t("canvas.template.styleLoadFailed"))} and picking applies nothing. Picking a style applies the template and ` +
       "writes that style's description as a paragraph after the template's own words in the prompt; picking another style " +
-      "for the same node replaces it, as picking a template again does. Picking a template sets " +
+      "for the same node replaces it, as picking a template again does. That paragraph is tinted, with a line on its " +
+      "left, and starts with the style's small picture (its name, for a set without pictures); pointing at the picture " +
+      "shows the style's name, and while the paragraph's words differ from the words the style wrote a dot sits on the " +
+      "picture and the name says it was edited. The style's words stay one paragraph: Enter in their middle does nothing, " +
+      "Enter at their start or end starts a new line before or after them, and lines pasted or dragged into them join " +
+      "them as one line. Clicking the picture opens the set's styles under " +
+      `${quoted(t("canvas.template.styleRemove"))}: picking a style there changes the style of every node that template ` +
+      `set up together, keeping the rest of their words, and ${quoted(t("canvas.template.styleRemove"))} takes the style's ` +
+      "paragraph out of all of them; one undo brings either back. " +
+      `On a locked node clicking the picture opens no list and shows ${quoted(t("canvas.gate.locked"))} Picking a template sets ` +
       "the panel's mode, model and settings to the template's and replaces that mode's prompt with the " +
       "template's; nothing asks first. A template with a shot list picks " +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} in a video node's Shots pill ` +
@@ -1262,8 +1286,10 @@ export function renderProductGuide(): string {
       "click the first node; otherwise mention the first node in the prompt.",
     "",
     "## Connections",
-    "Picture, video, sound and text nodes show a small dot on their left and right edges; groups and notes have " +
-      "none. Drag from a node's right dot to another node's left dot, or click one dot and then the other; the " +
+    "Picture, video, sound and text nodes show a small dot on their left and right edges; while the node is the " +
+      "only one selected (notes aside) and no tool is open on it, a plus stands just outside each edge in its place. " +
+      "It works the same either way. " +
+      "Groups and notes have none. Drag from a node's right dot to another node's left dot, or click one dot and then the other; the " +
       "first node then shows as a chip in the second node's generation panel. A pair that is not allowed snaps " +
       "back with a message naming the two kinds. What may connect into each node:",
     ...connectionLines(),

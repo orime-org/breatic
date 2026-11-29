@@ -252,3 +252,8 @@ timeline_transform_migrate_lock_ms: 300000
 # canvas node saved on a retired model under its replacement (#1521). The lock
 # is never released, only expires; it has to outlast store_interval_ms by far.
 retired_model_migrate_lock_ms: 300000
+
+# How long one instance holds the per-document lock under which it records a
+# canvas prompt's plain style paragraph as that style (inner#2196). The lock is
+# never released, only expires; it has to outlast store_interval_ms by far.
+template_style_upgrade_lock_ms: 300000

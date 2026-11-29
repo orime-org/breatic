@@ -1509,6 +1509,8 @@
       "empty": "템플릿 없음",
       "unavailable": "사용할 수 없음",
       "styleLoadFailed": "스타일을 불러오지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.",
+      "styleRemove": "스타일 제거",
+      "styleEdited": "{name} · 수정됨",
       "goal": {
         "character": "캐릭터 설정과 일관성",
         "comics-storyboards": "만화와 스토리보드",
@@ -3578,7 +3580,8 @@
       "description": "새로고침하면 새 버전을 사용할 수 있습니다.",
       "busy": "업로드 또는 다른 작업이 진행 중입니다. 새로고침하면 중단되므로 완료될 때까지 기다리는 것이 좋습니다.",
       "later": "나중에 업데이트",
-      "refresh": "업데이트"
+      "refresh": "업데이트",
+      "changelog": "업데이트 내역"
     },
     "archived": {
       "banner": "이 Project는 보관되어 보기만 할 수 있습니다",
@@ -4895,7 +4898,8 @@
     "help": {
       "trigger": "도움말",
       "manual": "사용자 매뉴얼",
-      "contact": "지원팀에 문의"
+      "contact": "지원팀에 문의",
+      "changelog": "업데이트 내역"
     }
   },
   "projectJoin": {

@@ -20,6 +20,7 @@ import {
   templateMarkTargets,
   templateNodeWords,
   templateSkeleton,
+  templateStyleKey,
   type GenerationTemplate,
   type PromptSegment,
 } from "@breatic/shared";
@@ -520,7 +521,7 @@ export function agentShape(
       continue;
     }
     const words = templateNodeWords(template, key, options.style);
-    const styled = "styleKey" in words && words.styleKey !== undefined ? [{ text: `\n${t(words.styleKey)}` }] : [];
+    const styled = "prompt" in words && words.style !== undefined ? [{ text: `\n${t(templateStyleKey(words.style.set, words.style.style, words.style.part))}` }] : [];
     // A node with shots sends them in place of the prompt, the notes on top of the first shot.
     nodes[at_] =
       node.shots === undefined

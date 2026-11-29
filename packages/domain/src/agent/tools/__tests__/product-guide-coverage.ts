@@ -530,6 +530,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.image.relight.slot.light_reference": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.miniTool.image.restyle.slot.style": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.template.empty": { excluded: REASONS.NO_EMPTY_TEMPLATE_LIST },
+  "canvas.template.styleEdited": { described: /a dot sits on the picture and the name says it was edited/ },
   // inner#1825: the sound templates.
   "canvas.template.ambience-sfx-bed.prompt": { described: /replaces that mode's prompt with the template's/ },
   "canvas.template.voice-line.prompt": { described: /replaces that mode's prompt with the template's/ },

@@ -287,6 +287,7 @@ export {
   markReadsBack,
   markText,
   promptLines,
+  styleSegment,
   writtenMark,
   markedSegments,
   marksTypedIn,
@@ -1030,6 +1031,7 @@ export {
   templateAnchor,
   templateGoalsFor,
   templateNodeWords,
+  templateStylePart,
   templatesFor,
   type GenerationTemplate,
   type TemplateEdge,
@@ -1047,12 +1049,16 @@ export {
 export {
   TEMPLATE_STYLE_SETS,
   templateStyleKey,
+  templateStyleWords,
   templateStyleSet,
   templateStylesOf,
   type TemplateStyle,
   type TemplateStyleSet,
   type TemplateStyleSetId,
+  type TemplateStyleIdentity,
 } from "@shared/canvas/template-styles.js";
+export { matchTemplateStyle, type TemplateNodePlace } from "@shared/canvas/template-style-match.js";
+export { readTemplateStyle, setTemplateStyle, storedParagraphWords, TEMPLATE_STYLE_ATTR, templateStyleEdited, templateStyleOf, type TemplateStyleRecord } from "@shared/canvas/template-style-record.js";
 export { RETIRED_MODELS, currentModelName, withCurrentModelNames, type NodeModelFields } from "@shared/canvas/retired-models.js";
 export { inputRefusalText, type InputLimitShape, type InputRefusalShape } from "@shared/input-refusal.js";
 export {
