@@ -6,8 +6,8 @@
  * each a film style or one the user wrote, its name and description editable,
  * one of them the default. Every change goes to collab, which writes meta;
  * the dialog shows meta. A style a collaborator deletes while the user edits it
- * leaves with its row and draft, and the dialog says so until dismissed
- * (design 13.6).
+ * leaves with its row and draft, and the dialog says so until dismissed or
+ * the dialog closes (design 13.6).
  */
 
 import { X } from 'lucide-react';
