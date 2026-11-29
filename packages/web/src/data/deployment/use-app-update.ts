@@ -4,6 +4,7 @@
 import { httpRequest } from '@breatic/shared';
 import { useCallback, useEffect, useReducer, useState } from 'react';
 
+import { readReleaseVersion } from '@web/lib/official-home';
 import { STORAGE_KEYS } from '@web/lib/storage-keys';
 
 const STORAGE_KEY = STORAGE_KEYS.deferredAppVersions;
@@ -25,6 +26,22 @@ export function readAppVersion(value: unknown): string | null {
     : null;
 }
 
+/** A target hash and its display version, read from one deployment manifest. */
+export interface AppRelease { version: string; releaseVersion: string | null }
+
+/**
+ * Keep a deployment hash and its optional public release version together.
+ * @param value - Untrusted JSON payload.
+ * @returns The target identity, or null when its hash is invalid.
+ */
+export function readAppRelease(value: unknown): AppRelease | null {
+  const version = readAppVersion(value);
+  if (!version) return null;
+  const releaseVersion = typeof value === 'object' && value !== null && 'releaseVersion' in value
+    ? readReleaseVersion(value.releaseVersion) : null;
+  return { version, releaseVersion };
+}
+
 /**
  * The release this bundle was built as, in a versioned production build.
  * @returns The build's version, or null where there is nothing to compare.
@@ -42,7 +59,7 @@ export function currentAppVersion(): string | null {
  * @param signal - Aborts the request.
  * @returns The live release, or null when the answer is missing, late or not ours.
  */
-export async function fetchLatestAppVersion(signal?: AbortSignal): Promise<string | null> {
+export async function fetchLatestAppRelease(signal?: AbortSignal): Promise<AppRelease | null> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), CHECK_TIMEOUT);
   /** Pass the caller's abort on; linked by hand, `AbortSignal.any` is missing before Safari 17.4. */
@@ -54,7 +71,7 @@ export async function fetchLatestAppVersion(signal?: AbortSignal): Promise<strin
       cache: 'no-store', credentials: 'omit',
     }, { replaySafe: true, timeoutMs: CHECK_TIMEOUT, signal: controller.signal });
     if (!response.ok) return null;
-    return readAppVersion(await response.json());
+    return readAppRelease(await response.json());
   } catch {
     // Offline, timeout and malformed JSON are deliberately silent.
     return null;
@@ -62,6 +79,15 @@ export async function fetchLatestAppVersion(signal?: AbortSignal): Promise<strin
     clearTimeout(timeout);
     signal?.removeEventListener('abort', forward);
   }
+}
+
+/**
+ * Preserve the hash-only probe used when a stale page is refused by the server.
+ * @param signal - Aborts the request.
+ * @returns The live hash, or null when it cannot be read.
+ */
+export async function fetchLatestAppVersion(signal?: AbortSignal): Promise<string | null> {
+  return (await fetchLatestAppRelease(signal))?.version ?? null;
 }
 
 /** Restore this tab's choices; storage restrictions must not break Project. */
@@ -84,8 +110,9 @@ function restoreDeferred(): void {
  * @returns The live release when it differs from this bundle, whether it should
  * open by itself, and a tab-scoped postpone action.
  */
-export function useAppUpdate(): { version: string | null; autoOpen: boolean; dismiss: () => void } {
-  const [version, setVersion] = useState<string | null>(null);
+export function useAppUpdate(): { version: string | null; releaseVersion: string | null; autoOpen: boolean; dismiss: () => void } {
+  const [release, setRelease] = useState<AppRelease | null>(null);
+  const version = release?.version ?? null;
   // `deferred` lives outside React; this re-renders after Later changes it.
   const [, postponed] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
@@ -112,9 +139,9 @@ export function useAppUpdate(): { version: string | null; autoOpen: boolean; dis
       const controller = new AbortController();
       pending = controller;
       try {
-        const latest = await fetchLatestAppVersion(controller.signal);
+        const latest = await fetchLatestAppRelease(controller.signal);
         if (!stopped && !controller.signal.aborted && latest) {
-          setVersion(latest !== current ? latest : null);
+          setRelease(latest.version !== current ? latest : null);
         }
       } finally {
         pending = undefined;
@@ -149,5 +176,5 @@ export function useAppUpdate(): { version: string | null; autoOpen: boolean; dis
     catch { /* Retain the in-memory choice for this tab. */ }
     postponed();
   }, [version]);
-  return { version, autoOpen: version !== null && !deferred.has(version), dismiss };
+  return { version, releaseVersion: release?.releaseVersion ?? null, autoOpen: version !== null && !deferred.has(version), dismiss };
 }

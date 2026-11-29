@@ -4,11 +4,13 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { OFFICIAL_HOME_URL } from '@web/lib/official-home';
+import { getLocale, setLocale } from '@breatic/shared';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
 import { ProjectUpdateNotice } from '../ProjectUpdateNotice';
 
-const release = vi.hoisted(() => ({ version: 'next' as string | null, autoOpen: true, dismiss: vi.fn() }));
+const release = vi.hoisted(() => ({ version: 'next' as string | null, releaseVersion: '0.0.36' as string | null, autoOpen: true, dismiss: vi.fn() }));
 vi.mock('@web/data/deployment/use-app-update', () => ({ useAppUpdate: () => release }));
 const stale = vi.hoisted(() => ({ value: false }));
 vi.mock('@web/data/deployment/stale-release', () => ({ useStaleRelease: () => stale.value }));
@@ -27,6 +29,7 @@ vi.mock('@web/stores/reload-for-update', async (importOriginal) => {
 
 beforeEach(() => {
   release.version = 'next';
+  release.releaseVersion = '0.0.36';
   release.autoOpen = true;
   release.dismiss.mockReset();
   stale.value = false;
@@ -44,6 +47,35 @@ describe('Project update notice', () => {
     renderNotice();
     expect(screen.getByRole('alertdialog')).toHaveTextContent('A new version is available');
     expect(screen.getByTestId('project-update-trigger')).toBeVisible();
+  });
+
+  it('links the target release without reloading or postponing the current page', async () => {
+    const user = userEvent.setup();
+    renderNotice();
+    const link = screen.getByRole('link', { name: 'Changelog' });
+    expect(link).toHaveAttribute('href', `${OFFICIAL_HOME_URL}changelog/v0.0.36/`);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    await user.click(link);
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(reloadForUpdate).not.toHaveBeenCalled();
+    expect(release.dismiss).not.toHaveBeenCalled();
+  });
+  it('uses the index when the deployed target has no release version', () => {
+    release.releaseVersion = null;
+    renderNotice();
+    expect(screen.getByRole('link', { name: 'Changelog' })).toHaveAttribute('href', `${OFFICIAL_HOME_URL}changelog/`);
+  });
+
+  it('updates an open notice link when the language changes without losing the target', () => {
+    renderNotice();
+    for (const [locale, label] of [['zh-CN', '更新记录'], ['zh-TW', '更新記錄'], ['ja', '更新履歴'], ['ko', '업데이트 내역'], ['en', 'Changelog']]) {
+      act(() => setLocale(locale!));
+      const prefix = getLocale() === 'en' ? '' : `${getLocale()}/`;
+      expect(screen.getByRole('link', { name: label! })).toHaveAttribute('href', `${OFFICIAL_HOME_URL}${prefix}changelog/v0.0.36/`);
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    }
+    expect(release.dismiss).not.toHaveBeenCalled();
   });
 
   it('stays closed for a release postponed earlier, with the top-bar notice still there', () => {
