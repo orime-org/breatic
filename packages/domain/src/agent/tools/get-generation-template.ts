@@ -18,7 +18,7 @@ import { formatCredits, GENERATION_TEMPLATES, keyStanding, t, templateAnchor, te
 import { templateCraft } from "@domain/agent/tools/template-craft.js";
 import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
-import { lowestValues, payerKeyRun, payerKeyWords, studioToolContextSchema, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
+import { lowestValues, payerKeyRun, payerKeyWords, studioToolContextSchema, sumEstimates, type EstimateSum, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
 import { templateSegmentsText } from "@domain/agent/tools/template-expansion.js";
 import { payerKeyPlan } from "@domain/provider/provider-keys.js";
 import { PROPOSE_CANVAS_ACTION } from "@domain/agent/tools/tool-names.js";
@@ -127,15 +127,6 @@ function styleLead(template: GenerationTemplate, style: string | undefined): str
   return `${lead}Its styles (pass style to read the words for one): ${listed.join("; ")}\n\n`;
 }
 
-/** A template's generate nodes priced together, and which way the sum may move. */
-interface TemplatePrice {
-  credits: number;
-  /** A node unpriced or priced at least: the charge may be more. */
-  floor: boolean;
-  /** A node priced up to: the charge may be less. */
-  ceiling: boolean;
-}
-
 /** One generate node of a template, with the settings a take of it changes. */
 interface NodeSettings {
   key: string;
@@ -180,17 +171,10 @@ async function nodeSettings(template: GenerationTemplate): Promise<NodeSettings[
 /**
  * Generate nodes priced together.
  * @param nodes - Each node's model and the settings it is priced at.
- * @returns The credits and which way they bound the charge, or undefined when none is priced.
+ * @returns The credits and which way they bound the charge, or undefined when none can be summed.
  */
-async function priceOf(nodes: ReadonlyArray<{ model: string; params: Record<string, unknown> }>): Promise<TemplatePrice | undefined> {
-  const prices = await Promise.all(nodes.map((node) => estimateModelCredits(node.model, { params: node.params })));
-  const priced = prices.filter((price) => price !== undefined);
-  if (priced.length === 0) return undefined;
-  return {
-    credits: priced.reduce((total, price) => total + price.credits, 0),
-    floor: priced.length < prices.length || priced.some((price) => price.bound !== "exact" && price.bound !== "at_most"),
-    ceiling: priced.some((price) => price.bound === "at_most"),
-  };
+async function priceOf(nodes: ReadonlyArray<{ model: string; params: Record<string, unknown> }>): Promise<EstimateSum | undefined> {
+  return sumEstimates(await Promise.all(nodes.map((node) => estimateModelCredits(node.model, { params: node.params }))));
 }
 
 /**
@@ -199,7 +183,7 @@ async function priceOf(nodes: ReadonlyArray<{ model: string; params: Record<stri
  * @returns Its credits, marked as a proposal's total is (propose-canvas-action totalLine): a floor, a ceiling, or with
  *   both, an approximation.
  */
-function amount(price: TemplatePrice): string {
+function amount(price: EstimateSum): string {
   const marked = price.floor && price.ceiling ? "about " : price.floor ? "at least " : price.ceiling ? "up to " : "";
   return `${marked}${formatCredits(price.credits, "en-US")}`;
 }

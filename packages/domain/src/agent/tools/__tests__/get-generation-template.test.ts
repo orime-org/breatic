@@ -241,6 +241,14 @@ describe("what one apply of a template costs (inner#1816)", () => {
     expect(await read("carried-object-transition")).toContain(`At its settings this template costs up to ${formatCredits(sum, "en-US")} credits.`);
   });
 
+  it("leaves a per-1000-characters rate out of the sum, as a proposal's total does, so voice-line has no total built from it (inner#2160)", async () => {
+    const each = await estimates("voice-line");
+    expect(each.map((one) => one?.bound)).toEqual(["per_thousand_chars"]);
+    const said = await read("voice-line");
+    expect(said).not.toMatch(/this template costs/);
+    expect(said).not.toContain(`${formatCredits(each[0]?.credits ?? 0, "en-US")} credits`);
+  });
+
   for (const [id, count] of [["vertical-15s-quick-tip", 1]] as const) {
     it(`gives the sum of every generate node's estimate as the exact cost of ${id}`, async () => {
       const each = await estimates(id);
