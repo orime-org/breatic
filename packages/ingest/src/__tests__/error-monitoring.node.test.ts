@@ -116,3 +116,16 @@ describe("noteFailure", () => {
     logged.mockRestore();
   });
 });
+
+describe("monitoringOptions secrets (inner#2244)", () => {
+  const TOKEN = "f3b1c0de9a8b7c6d5e4f3a2b1c0d9e8f";
+
+  it("drops bearer tokens, credential headers and secret-named fields from an event", () => {
+    const sent = monitoringOptions({ SENTRY_DSN: DSN }).beforeSend({
+      exception: { values: [{ value: `upstream refused: authorization: Bearer ${TOKEN}` }] },
+      extra: { secret: TOKEN },
+      request: { headers: { authorization: `Bearer ${TOKEN}` } },
+    });
+    expect(JSON.stringify(sent)).not.toContain(TOKEN);
+  });
+});

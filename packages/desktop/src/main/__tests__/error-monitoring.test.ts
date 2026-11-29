@@ -122,3 +122,24 @@ describe("scrubBreadcrumb", () => {
     expect(JSON.stringify(crumb)).not.toContain(HOME);
   });
 });
+
+describe("scrubEvent secrets (inner#2244)", () => {
+  const TOKEN = "f3b1c0de9a8b7c6d5e4f3a2b1c0d9e8f";
+
+  it("drops bearer tokens, credential headers and secret-named fields", () => {
+    const event = scrubEvent(
+      {
+        exception: { values: [{ value: `request failed: Authorization: Bearer ${TOKEN}` }] },
+        extra: { handoffCode: { password: TOKEN }, sessionToken: TOKEN },
+        request: { headers: { Authorization: `Bearer ${TOKEN}`, cookie: `sid=${TOKEN}` } },
+      },
+      HOME,
+    );
+    expect(JSON.stringify(event)).not.toContain(TOKEN);
+  });
+
+  it("drops a bearer token from a breadcrumb", () => {
+    const crumb = scrubBreadcrumb({ message: `GET with Bearer ${TOKEN}` }, HOME);
+    expect(JSON.stringify(crumb)).not.toContain(TOKEN);
+  });
+});
