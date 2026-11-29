@@ -118,6 +118,19 @@ describe('arrangeUnits — what moves', () => {
     expect(result.units.map((u) => u.id).sort()).toEqual(['m1', 'm2']);
   });
 
+  it('arranges inside a Group a marquee caught together with its members', () => {
+    const nodes = [
+      node('g', 'group', 0, 0, { size: { width: 600, height: 400 } }),
+      node('m1', 'image', 50, 50, { parentId: 'g' }),
+      node('m2', 'text', 300, 60, { parentId: 'g' }),
+    ];
+
+    const result = arrangeUnits(['g', 'm1', 'm2'], nodes, new Set(), new Set());
+
+    expect(result.groupId).toBe('g');
+    expect(result.units.map((u) => u.id).sort()).toEqual(['m1', 'm2']);
+  });
+
   it('moves a selected Group whole and drops its members from the units', () => {
     const nodes = [
       node('g', 'group', 0, 0, { size: { width: 600, height: 400 } }),
@@ -164,19 +177,22 @@ describe('arrangeUnits — what moves', () => {
 
 describe('planGroupFit — a selected Group after its members are arranged', () => {
   it('shrinks and grows to the members plus the padding, positions relative to its new corner', () => {
-    const fit = planGroupFit(new Map([
+    const ops = planGroupFit('g', new Map([
       ['m1', { x: 124, y: 172, width: 100, height: 80 }],
       ['m2', { x: 258, y: 172, width: 50, height: 300 }],
     ]));
 
-    expect(fit.rect).toEqual({
-      x: 124 - GROUP_PADDING,
-      y: 172 - GROUP_PADDING,
+    expect(ops.expansions).toEqual([{
+      groupId: 'g',
+      position: { x: 124 - GROUP_PADDING, y: 172 - GROUP_PADDING },
       width: 258 + 50 - 124 + 2 * GROUP_PADDING,
       height: 300 + 2 * GROUP_PADDING,
-    });
-    expect(fit.positions.get('m1')).toEqual({ x: GROUP_PADDING, y: GROUP_PADDING });
-    expect(fit.positions.get('m2')).toEqual({ x: 258 - 124 + GROUP_PADDING, y: GROUP_PADDING });
+    }]);
+    expect(ops.positions).toEqual([
+      { id: 'm1', position: { x: GROUP_PADDING, y: GROUP_PADDING }, parentId: 'g' },
+      { id: 'm2', position: { x: 258 - 124 + GROUP_PADDING, y: GROUP_PADDING }, parentId: 'g' },
+    ]);
+    expect(ops.reparents).toEqual([]);
   });
 });
 

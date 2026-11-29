@@ -258,6 +258,7 @@ import { readSlotPicks, slotForPurpose, slotSpec } from '@web/spaces/canvas/gene
 import { planResizeJoin } from '@web/spaces/canvas/group-reparent';
 import {
   computeSelectionToolbar,
+  loneGroupOf,
   type NodeGroupInfo,
 } from '@web/spaces/canvas/group-toolbar';
 import { arrangeFrame, arrangeUnits, planArrange, planGroupFit, type ArrangeLayout } from '@web/spaces/canvas/arrange-layout';
@@ -3227,18 +3228,13 @@ function CanvasSpaceInner({
         if (node.parentId !== group.id || !canJoinGroup(node.type)) continue;
         members.set(node.id, { ...(at.get(node.id) ?? node.absPos), width: node.size.width, height: node.size.height });
       }
-      const fit = planGroupFit(members);
-      const written = runCanvasUndoBatch(projectId, spaceId, { kind: 'edit' }, () => {
-        resizeGroup(projectId, spaceId, group.id, { x: fit.rect.x, y: fit.rect.y }, fit.rect.width, fit.rect.height);
-        for (const [id, position] of fit.positions) setNodePosition(projectId, spaceId, id, position, group.id);
-      });
-      if (!written.ok) redrawFromDocument();
+      writeMoveOps(planGroupFit(group.id, members));
       return;
     }
     const at = planArrange(picked.units, layout);
     const frame = arrangeFrame(placed, at);
     writeMoveOps(planGroupDrag(frame.filter((node) => at.has(node.id)), frame, held, placed, buffer.resizedByRemote()));
-  }, [readOnly, buffer, selectedIds, t, projectId, spaceId, writeMoveOps]);
+  }, [readOnly, buffer, selectedIds, t, writeMoveOps]);
 
   // The selection's media and words as files: one as itself, several in a zip
   // named after the lone Group or this Space.
@@ -3246,11 +3242,12 @@ function CanvasSpaceInner({
   const downloadSelection = React.useCallback((): void => {
     if (readOnly || downloading) return;
     const payload = captureClipboardFor(selectedIds, buffer.settled());
-    const lone = selectedIds.length === 1 ? payload.nodes.find((node) => node.id === selectedIds[0] && node.type === 'group') : undefined;
+    const loneId = loneGroupOf(selectedIds, groupInfos);
+    const lone = loneId === null ? undefined : payload.nodes.find((node) => node.id === loneId);
     const groupName = typeof lone?.data['name'] === 'string' ? lone.data['name'] : '';
     setDownloading(true);
     void downloadEntries(planDownload(payload.nodes), zipName(groupName, spaceName)).finally(() => setDownloading(false));
-  }, [readOnly, downloading, captureClipboardFor, selectedIds, buffer, spaceName]);
+  }, [readOnly, downloading, captureClipboardFor, selectedIds, groupInfos, buffer, spaceName]);
 
   // Send the selection to the end of a Document: the project page opens it
   // and the document lands it there (document-canvas-inserts).

@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from 'vitest';
 
-import { computeGroupToolbar, computeSelectionToolbar } from '@web/spaces/canvas/group-toolbar';
+import { computeGroupToolbar, computeSelectionToolbar, loneGroupOf } from '@web/spaces/canvas/group-toolbar';
 import type { NodeGroupInfo } from '@web/spaces/canvas/group-toolbar';
 
 /** Build a loose (un-grouped) content node info. */
@@ -116,5 +116,25 @@ describe('computeSelectionToolbar — arrange, download and insert (inner#2226)'
   it('offers nothing for one loose node, nor for one node plus a note', () => {
     expect(computeSelectionToolbar(['a'], [loose('a')])).toEqual({ group: { kind: 'none' }, actions: false });
     expect(computeSelectionToolbar(['a', 'n'], [loose('a'), note('n')])).toEqual({ group: { kind: 'none' }, actions: false });
+  });
+});
+
+describe('loneGroupOf — a Group selected on its own, members and notes aside', () => {
+  it('is the Group when a marquee caught it with its members', () => {
+    const nodes = [group('g1'), member('m1', 'g1'), member('m2', 'g1'), note('n')];
+
+    expect(loneGroupOf(['g1', 'm1', 'm2', 'n'], nodes)).toBe('g1');
+    expect(computeSelectionToolbar(['g1', 'm1', 'm2'], nodes)).toEqual({
+      group: { kind: 'ungroup', groupId: 'g1' },
+      actions: true,
+    });
+  });
+
+  it('is nothing when another node or a second Group is in the selection', () => {
+    const nodes = [group('g1'), member('m1', 'g1'), loose('a'), group('g2')];
+
+    expect(loneGroupOf(['g1', 'm1', 'a'], nodes)).toBeNull();
+    expect(loneGroupOf(['g1', 'g2'], nodes)).toBeNull();
+    expect(loneGroupOf(['m1'], nodes)).toBeNull();
   });
 });

@@ -10,9 +10,10 @@
  */
 
 import { COUNTS_PX, GAP_PX } from '@web/spaces/canvas/drop-layout';
-import type { DragNode } from '@web/spaces/canvas/group-drag';
+import type { DragNode, GroupDragOps } from '@web/spaces/canvas/group-drag';
 import { GROUP_PADDING, groupRectForMembers, type Point, type Rect } from '@web/spaces/canvas/group-geometry';
 import { canJoinGroup } from '@web/spaces/canvas/group-membership';
+import { loneGroupOf } from '@web/spaces/canvas/group-toolbar';
 import { readingOrder } from '@web/spaces/canvas/lib/reading-order';
 
 /** How the units are laid out. */
@@ -50,8 +51,8 @@ function unitOf(node: DragNode): ArrangeUnit {
 }
 
 /**
- * The units an arrange moves. A lone selected Group arranges its members
- * inside it; otherwise each selected node moves, a Group taking its members
+ * The units an arrange moves. A Group selected on its own (`loneGroupOf`)
+ * arranges its members inside it; otherwise each selected node moves, a Group taking its members
  * along, so a member whose Group is selected too is not a unit of its own.
  * Notes are stepped over, as the selection toolbar steps over them.
  * @param selectedIds - The selected node ids.
@@ -70,7 +71,8 @@ export function arrangeUnits(
   const picked = selectedIds
     .map((id) => byId.get(id))
     .filter((node): node is DragNode => node !== undefined && node.type !== 'annotation');
-  const lone = picked.length === 1 && picked[0].type === 'group' ? picked[0] : undefined;
+  const loneId = loneGroupOf(selectedIds, nodes);
+  const lone = loneId === null ? undefined : picked.find((node) => node.id === loneId);
   const pickedIds = new Set(picked.map((node) => node.id));
   const candidates = lone
     ? nodes.filter((node) => node.parentId === lone.id && canJoinGroup(node.type))
@@ -125,27 +127,23 @@ export function planArrange(units: readonly ArrangeUnit[], layout: ArrangeLayout
   return at;
 }
 
-/** A selected Group fitted to its arranged members. */
-export interface GroupFit {
-  /** The Group's new absolute rect. */
-  rect: Rect;
-  /** Each member's new position, relative to the Group's new top-left. */
-  positions: Map<string, Point>;
-}
-
 /**
  * Fit a Group to its members: their bounds plus the padding on every side,
- * smaller or larger than before, with each member measured from the new corner.
+ * smaller or larger than before, with each member measured from the new
+ * corner. Written as a move, so it lands as one undo step like any other.
+ * @param groupId - The Group.
  * @param members - Every member's arranged absolute rect.
- * @returns The Group's rect and the members' relative positions.
+ * @returns The Group's new rect and the members' relative positions.
  * @throws {Error} When there are no members to fit.
  */
-export function planGroupFit(members: ReadonlyMap<string, Rect>): GroupFit {
+export function planGroupFit(groupId: string, members: ReadonlyMap<string, Rect>): GroupDragOps {
   const rect = groupRectForMembers([...members.values()], GROUP_PADDING);
   if (rect === null) throw new Error('A Group is fitted to at least one member');
-  const positions = new Map<string, Point>();
-  for (const [id, member] of members) positions.set(id, { x: member.x - rect.x, y: member.y - rect.y });
-  return { rect, positions };
+  return {
+    reparents: [],
+    positions: [...members].map(([id, member]) => ({ id, position: { x: member.x - rect.x, y: member.y - rect.y }, parentId: groupId })),
+    expansions: [{ groupId, position: { x: rect.x, y: rect.y }, width: rect.width, height: rect.height }],
+  };
 }
 
 /**
