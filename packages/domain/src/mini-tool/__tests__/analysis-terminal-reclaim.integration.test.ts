@@ -116,7 +116,7 @@ async function runningJob(f: Fixture, position: number, step: string): Promise<{
   const workKey = videoPresentationWorkKeyFor(f.sourceKey, jobId);
   await pg`INSERT INTO task_upstream_steps (id,task_id,position,kind,endpoint,item_index,status,output)
     VALUES (${stepId},${f.taskId},${position},'container_job','MiniToolContainerStd4',${position},'pending',${pg.json({})})`;
-  const request = miniToolPlanJobRequestSchema.parse({ schemaVersion: 2, jobId, containerClass: "MiniToolContainerStd4", deadlineAt: DEADLINE,
+  const request = miniToolPlanJobRequestSchema.parse({ schemaVersion: 2, jobId, containerClass: "MiniToolContainerStd4", deadlineAt: DEADLINE, waiter: { queue: "tasks", jobId: f.taskId },
     limits: { probeStdoutBytes: 268435456, analysisStdoutBytes: 16777216, stderrTailBytes: 65536 }, inputs: [{ inputId, storageKey: f.sourceKey }],
     outputs: [{ outputIndex: 0, storageKey: workKey, contentType: "video/mp4", recipe: { kind: "segment", inputId,
       grid: { fps: { numerator: 200, denominator: 1 }, gridStart: { numerator: 0, denominator: 1 }, frameCount: 1011, realFrameCount: 1011 },
