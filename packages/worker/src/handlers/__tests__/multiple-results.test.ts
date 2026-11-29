@@ -965,6 +965,90 @@ describe("each history row carries its own result's credits", () => {
   });
 });
 
+/**
+ * A credit figure in whole cents, failing when it is not a whole-cent figure.
+ * @param credits - The figure.
+ * @returns Its cents.
+ */
+function centsOf(credits: unknown): number {
+  expect(typeof credits).toBe("number");
+  const cents = Math.round((credits as number) * 100);
+  expect(Math.abs((credits as number) * 100 - cents)).toBeLessThan(1e-6);
+  return cents;
+}
+
+/**
+ * Each history row's credits in cents, in result order.
+ * @returns The cents of each row.
+ */
+const rowCents = (): number[] =>
+  Object.entries(rowCredits())
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([, credits]) => centsOf(credits));
+
+describe("the history rows of an N-result run add up to what it was charged (credit critical path)", () => {
+  it("splits the charged cents across the rows by each cell's share, the leftover cents going to the largest remainders", async () => {
+    answerCells({ 0: () => done(0, 0.251), 1: () => done(1, 0.251), 2: () => done(2, 0.251), 3: () => done(3, 0.247) });
+
+    await pickup(jobOf(4));
+
+    // Charged once: the sum 1.000 rounded up to the cent. Shares of 100 cents are 25.1, 25.1, 25.1 and 24.7: floors
+    // add to 99, and the one leftover cent goes to the largest remainder, cell 3's. Rounding each cell up would give 1.03.
+    expect(centsOf(h.world.row.billedCredits)).toBe(100);
+    expect(rowCents()).toEqual([25, 25, 25, 25]);
+    expect(rowCents().reduce((a, b) => a + b, 0)).toBe(centsOf(h.world.row.billedCredits));
+  });
+
+  it("splits the billed cents the same way after a cost wait, by each cell's billed share", async () => {
+    answerCells({
+      0: () => ({ ...done(0, 0.25), costs: [{ state: "known", usd: 0.25, source: "billing" }, { state: "pending", lookup: { upstream: "fal", predictionId: "p-0" } }] satisfies Cost[] }),
+      1: () => done(1, 0.251),
+      2: () => done(2, 0.251),
+      3: () => done(3, 0.247),
+    });
+    // Cell 0 ends at 0.251 once its lookup answers.
+    h.costLookup.mockResolvedValue({ state: "known", usd: 0.001, source: "billing" });
+    const job = jobOf(4);
+
+    await pickup(job);
+    vi.spyOn(Date, "now").mockReturnValue(NOW + 1_000);
+    await pickup(job);
+
+    expect(h.world.log.filter((entry) => entry === "markBilledAndCharge")).toHaveLength(1);
+    expect(centsOf(h.world.row.billedCredits)).toBe(100);
+    expect(rowCents()).toEqual([25, 25, 25, 25]);
+    expect(rowCents().reduce((a, b) => a + b, 0)).toBe(centsOf(h.world.row.billedCredits));
+  });
+
+  it("keeps the successful rows' credits summing exactly to the billed credits, each row non-negative, for any costs and outcomes", async () => {
+    // Costs in 1/1024 credit steps, so cent rounding of single cells often overshoots their rounded sum.
+    const cellArb = fc.record({ ok: fc.boolean(), usd: fc.integer({ min: 0, max: 20_000 }).map((k) => k / 1024) });
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom(2, 4).chain((n) => fc.array(cellArb, { minLength: n, maxLength: n })),
+        async (cells) => {
+          vi.clearAllMocks();
+          freshWorld();
+          const script: Script = {};
+          cells.forEach((cell, i) => {
+            script[i] = () => (cell.ok ? done(i, cell.usd) : vendorFailure(cell.usd));
+          });
+          answerCells(script);
+
+          await pickup(jobOf(cells.length));
+
+          if (!cells.some((cell) => cell.ok)) return;
+          const rows = rowCents();
+          expect(rows).toHaveLength(cells.filter((cell) => cell.ok).length);
+          for (const row of rows) expect(row).toBeGreaterThanOrEqual(0);
+          expect(rows.reduce((a, b) => a + b, 0)).toBe(centsOf(h.world.row.billedCredits));
+        },
+      ),
+      { numRuns: 60 },
+    );
+  });
+});
+
 describe("what a cell that ends without a failed answer cost upstream", () => {
   /** The cost cell 1's own ticket held when it was given up. */
   const ABANDONED = { state: "known", usd: 0.7, source: "billing" };
