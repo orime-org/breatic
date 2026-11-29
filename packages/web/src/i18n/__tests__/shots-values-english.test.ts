@@ -1,0 +1,26 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * The video panel's Shots choices are value names (what was picked), which stay
+ * English in every locale (packages/web/AGENTS.md, generation-panel text); the
+ * hints under them say what a choice does and are translated.
+ */
+
+import { describe, expect, it } from 'vitest';
+
+import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
+
+const VALUES = [
+  ['canvas.generatePanel.storyboard.single', 'Single shot'],
+  ['canvas.generatePanel.storyboard.multi', 'Multi-shot'],
+  ['canvas.generatePanel.storyboard.auto', 'Auto multi-shot'],
+] as const;
+
+describe('the Shots values', () => {
+  for (const [tag, catalog] of LOCALE_CATALOGS) {
+    it(`read in English in ${tag}`, () => {
+      for (const [key, english] of VALUES) expect(readPath(catalog, key)).toBe(english);
+    });
+  }
+});
