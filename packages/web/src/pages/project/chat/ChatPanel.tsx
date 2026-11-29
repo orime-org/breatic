@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import type { SharedSpace } from '@breatic/shared';
 
 import {
   conversationRuntime,
@@ -11,13 +9,10 @@ import {
 } from '@web/stores/conversation-runtime';
 import { chatAttachments, useTray } from '@web/stores/chat-attachments';
 import { useConsolidating } from '@web/stores/consolidating';
-import { useUIStore } from '@web/stores/ui';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
-import { chatApi } from '@web/data/api/chat';
 
 import { ChatComposer } from '@web/pages/project/chat/ChatComposer';
 import { PendingTray } from '@web/pages/project/chat/PendingTray';
-import type { SpaceContextChipProps } from '@web/pages/project/chat/SpaceContextChip';
 import { usePasteCanvas } from '@web/pages/project/chat/use-paste-canvas';
 import { ConversationHistorySheet } from '@web/pages/project/chat/ConversationHistorySheet';
 import { MessageList } from '@web/pages/project/chat/MessageList';
@@ -26,11 +21,7 @@ import { useChatSession } from '@web/pages/project/chat/use-chat-session';
 import { QuestionnaireAnswerContext } from '@web/pages/project/chat/questionnaire-answer';
 import { readSpaceContext } from '@web/pages/project/chat/space-context';
 import type { ReadSpaces } from '@web/pages/project/chat/space-context';
-import { SpaceRequestAnswerContext } from '@web/pages/project/chat/space-request-answer';
-import type { SpaceRequestAnswering } from '@web/pages/project/chat/space-request-answer';
-import { readRequestedSpaces } from '@web/pages/project/chat/space-request-read';
 import { useRunningConversations } from '@web/pages/project/chat/use-running-conversations';
-import type { ChatSpaceRequest } from '@web/pages/project/chat/types';
 
 /**
  * How long a wait goes unmentioned.
@@ -60,9 +51,9 @@ interface ChatPanelProps {
    */
   onQuickAction?: (label: string) => void;
   /**
-   * The Space whose tab is active, if any. Named on the chip beside the plus
-   * sign and sent with each message while that chip is on; pasted canvas
-   * nodes it holds are handed over from it when it is a canvas.
+   * The Space whose tab is active, if any. Each message names it as the
+   * current Space (inner#2258); pasted canvas nodes it holds are handed over
+   * from it when it is a canvas.
    */
   activeSpace: ProjectSpace | undefined;
   /** Every Space in the project, listed to the Agent with each message. */
@@ -92,20 +83,6 @@ export function ChatPanel({
   activeSpace,
   spaces,
 }: ChatPanelProps): React.JSX.Element {
-  const queryClient = useQueryClient();
-  const spaceContextEnabled = useUIStore((s) => s.spaceContextEnabled);
-  const toggleSpace = useUIStore((s) => s.toggleSpaceContext);
-  // Built from the Space's name and type, so the memoised composer is handed
-  // the same chip when the project meta is re-read with nothing changed.
-  const spaceName = activeSpace?.name;
-  const spaceType = activeSpace?.type;
-  const spaceChip = React.useMemo(
-    (): SpaceContextChipProps | undefined =>
-      spaceName === undefined || spaceType === undefined
-        ? undefined
-        : { name: spaceName, type: spaceType, enabled: spaceContextEnabled, onToggle: toggleSpace },
-    [spaceName, spaceType, spaceContextEnabled, toggleSpace],
-  );
   // Read through a ref at the press: the project meta hands over a fresh
   // array each time anything in it changes, someone going online included,
   // and a callback rebuilt for that would reach the memoised composer as a
@@ -114,14 +91,8 @@ export function ChatPanel({
   spaceSource.current = { activeSpace, spaces };
   /** The user's Spaces as they stand; called at the press. */
   const readSpaces = React.useCallback(
-    (): ReadSpaces =>
-      readSpaceContext({
-        projectId,
-        ...spaceSource.current,
-        enabled: useUIStore.getState().spaceContextEnabled,
-        queryClient,
-      }),
-    [projectId, queryClient],
+    (): ReadSpaces => readSpaceContext({ projectId, ...spaceSource.current }),
+    [projectId],
   );
   const {
     messages,
@@ -132,7 +103,6 @@ export function ChatPanel({
     loadEarlier,
     send,
     answer,
-    shareSpaces,
     abort,
     stopping,
     waiting,
@@ -162,34 +132,6 @@ export function ChatPanel({
   // waiting card a new value for the same answer.
   const busy = turnPhase !== 'idle';
   const answering = React.useMemo(() => ({ answer, busy }), [answer, busy]);
-  /**
-   * Read the Spaces a request card asks for (inner#1552), from the project's
-   * Spaces as they stand at the press. Rejects only once the card stopped
-   * waiting, or after saying why nothing could be read.
-   */
-  const readRequested = React.useCallback(
-    async (request: ChatSpaceRequest, url: string, signal: AbortSignal): Promise<SharedSpace[]> => {
-      const limits = await chatApi.streamConfig().catch(() => null);
-      if (limits === null) {
-        chatAttachments.say({ key: 'sendUnavailable' });
-        throw new Error('The chat limits could not be read.');
-      }
-      return readRequestedSpaces({
-        projectId,
-        spaces: spaceSource.current.spaces,
-        requested: request.spaces,
-        queryClient,
-        url,
-        limits,
-        signal,
-      });
-    },
-    [projectId, queryClient],
-  );
-  const spaceRequestAnswering = React.useMemo(
-    (): SpaceRequestAnswering => ({ spaces, busy, read: readRequested, answer: shareSpaces }),
-    [spaces, busy, readRequested, shareSpaces],
-  );
   // A long conversation folds its oldest part into memory before this turn is
   // answered, which is a second model call in front of the reply. Read here
   // rather than passed down the turn: the panel can be unmounted when the
@@ -298,26 +240,24 @@ export function ChatPanel({
       {/* A questionnaire card inside a message answers in the conversation
           this panel holds (inner#1542). */}
       <QuestionnaireAnswerContext.Provider value={answering}>
-        <SpaceRequestAnswerContext.Provider value={spaceRequestAnswering}>
-          <MessageList
+        <MessageList
           // The conversation travels as a prop rather than as a key. The list
           // does have to notice a switch -- it is what tells it to follow the
           // bottom again -- but keying it made React tear down the scroller and
           // every bubble to do it, and the scroller it discarded stayed in the
           // document: an empty half-column above the conversation, in every
           // project, from the moment the first one opened.
-            conversationId={currentId}
-            messages={messages}
-            consolidating={consolidating}
-            ready={ready}
-            skeleton={skeleton}
-            sentCount={sentCount}
-            hasEarlier={hasMore}
-            onLoadEarlier={loadEarlier}
-            onQuickAction={quickAction}
-            navigating={navigating}
-          />
-        </SpaceRequestAnswerContext.Provider>
+          conversationId={currentId}
+          messages={messages}
+          consolidating={consolidating}
+          ready={ready}
+          skeleton={skeleton}
+          sentCount={sentCount}
+          hasEarlier={hasMore}
+          onLoadEarlier={loadEarlier}
+          onQuickAction={quickAction}
+          navigating={navigating}
+        />
       </QuestionnaireAnswerContext.Provider>
       <PendingTray
         items={waiting.pending}
@@ -343,7 +283,6 @@ export function ChatPanel({
         onAttachFiles={attachFiles.attach}
         onPasteCanvas={pasteCanvas}
         onRemoveAttachment={removeAttachment}
-        space={spaceChip}
       />
       <ConversationHistorySheet
         open={historyOpen}

@@ -84,7 +84,6 @@ const slotSchema = z.object({
     .optional(),
   activeId: z.string().min(1).nullable().optional(),
   agentPanelOpen: z.boolean().optional().catch(undefined),
-  spaceContextEnabled: z.boolean().optional().catch(undefined),
 });
 
 type Slot = z.infer<typeof slotSchema>;
@@ -213,7 +212,7 @@ export function writeSpaceViewport(
 }
 
 /** The Agent panel preferences a slot holds beside the strip. */
-type PanelPref = 'agentPanelOpen' | 'spaceContextEnabled';
+type PanelPref = 'agentPanelOpen';
 
 /**
  * One Agent panel preference this account left in this project.
@@ -269,34 +268,4 @@ export function writeAgentPanelOpen(
   open: boolean,
 ): void {
   writePanelPref(userId, projectId, 'agentPanelOpen', open);
-}
-
-/**
- * Whether this account has the open Space sent to the Agent in this project
- * (inner#1413).
- * @param userId - The signed-in account; nothing is read without one.
- * @param projectId - The project being opened.
- * @returns The stored value, or undefined when it was never toggled here or
- *   the stored value is unusable.
- */
-export function readSpaceContextEnabled(
-  userId: string | undefined,
-  projectId: string,
-): boolean | undefined {
-  return readPanelPref(userId, projectId, 'spaceContextEnabled');
-}
-
-/**
- * Store whether the open Space goes to the Agent, keeping everything else in
- * the slot as it was.
- * @param userId - The signed-in account; nothing is written without one.
- * @param projectId - The project the preference belongs to.
- * @param enabled - Whether the open Space goes with each message.
- */
-export function writeSpaceContextEnabled(
-  userId: string | undefined,
-  projectId: string,
-  enabled: boolean,
-): void {
-  writePanelPref(userId, projectId, 'spaceContextEnabled', enabled);
 }

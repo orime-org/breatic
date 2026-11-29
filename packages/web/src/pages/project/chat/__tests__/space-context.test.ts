@@ -2,16 +2,17 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What a message says about the user's Spaces (inner#1413): read at the
- * press from what this tab already holds -- no document is created and no
- * request is made -- then cut to the limits the server reads.
+ * How a Space's content is packed for the Agent (inner#1413), now that the
+ * Agent reads it itself (inner#2258): a canvas fitted by level of detail with
+ * the selected nodes kept whole longest, a document read block by block and
+ * cut at a limit; and the Space list a message carries, cut to its limit.
  */
 
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
-import type { ChatAttachedChip, ChatSpaceContext, ModelCatalog } from '@breatic/shared';
-import { chatMessageSchema, documentBodyFragment, documentCommentThreads } from '@breatic/shared';
+import type { ModelCatalog } from '@breatic/shared';
+import { documentBodyFragment, documentCommentThreads, spaceRequestAnswerSchema } from '@breatic/shared';
 
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { COMMENT_MARK } from '@web/spaces/document/document-comment-extension';
@@ -28,14 +29,14 @@ vi.mock('@web/spaces/document/document-editor-cache', async (importOriginal) => 
   peekDocumentEditor: (name: string) => editors.get(name),
 }));
 
-const { addNode, readEdges, readNodes, setNodeName } = await import('@web/data/yjs/canvas-space');
-const { itemForPick } = await import('@web/spaces/canvas/attach-nodes');
-const { pickReaders } = await import('@web/spaces/canvas/pick-for-agent');
+const { addNode } = await import('@web/data/yjs/canvas-space');
 const { canvasGraphs } = await import('@web/stores/canvas-graph');
-const { _resetForTests, docName, getDoc, hasDoc } = await import('@web/data/yjs/manager');
+const { _resetForTests, docName, getDoc } = await import('@web/data/yjs/manager');
 const { modelCatalogQuery } = await import('@web/data/model-catalog-query');
 const { buildDocumentEditor } = await import('@web/spaces/document/build-document-editor');
-const { clipSpaceContext, readSpaceContext } = await import('@web/pages/project/chat/space-context');
+const { readTopBlocks } = await import('@web/spaces/document/document-blocks-read');
+const { anchoredMediaIds } = await import('@web/spaces/document/document-comment-media');
+const { clipDocument, clipSpaceContext, fitCanvasContent, readCanvas, readSpaceContext } = await import('@web/pages/project/chat/space-context');
 type ReadBlock = import('@web/spaces/document/document-blocks-read').ReadBlock;
 type DocumentEditor = ReturnType<typeof buildDocumentEditor>;
 
@@ -85,20 +86,17 @@ async function openDocument(markdown: string): Promise<string> {
   return name;
 }
 
+/** The open canvas as the Agent reads it, packed to a limit, as `state: 'read'`. */
+type PackedCanvas = ReturnType<typeof fitCanvasContent> & { state: 'read' };
+
 /**
- * Read with the defaults most cases share.
- * @param overrides - What this case changes.
- * @returns What was read.
+ * The open canvas read and packed to a limit, the way a read of it is.
+ * @param max - How many characters may go.
+ * @returns What goes.
  */
-function read(overrides: Partial<Parameters<typeof readSpaceContext>[0]> = {}): ReturnType<typeof readSpaceContext> {
-  return readSpaceContext({
-    projectId: PID,
-    activeSpace: canvas,
-    spaces,
-    enabled: true,
-    queryClient: warmClient(),
-    ...overrides,
-  });
+function packCanvas(max: number): PackedCanvas {
+  const read = readCanvas(getDoc(docName.canvasSpace(PID, canvas.id)), canvas.id, warmClient(), CATALOG);
+  return { state: 'read', ...fitCanvasContent(read, max) };
 }
 
 beforeEach(() => {
@@ -112,27 +110,15 @@ afterEach(() => {
 });
 
 describe('the Space list', () => {
-  it('lists every Space newest first by name and kind', () => {
-    expect(read().spaces).toEqual([
+  it('lists every Space newest first by name and kind when no tab is open, with none current', () => {
+    const got = readSpaceContext({ projectId: PID, activeSpace: undefined, spaces });
+
+    expect(got.spaces).toEqual([
       { id: 't1', name: 'Edit', kind: 'timeline' },
       { id: 'd1', name: 'Storyboard', kind: 'document' },
       { id: 'c1', name: 'Cast', kind: 'canvas' },
     ]);
-  });
-
-  it('is sent with no open Space when the user turned it off', () => {
-    openCanvas();
-    const got = read({ enabled: false });
-
-    expect(got.spaces).toHaveLength(3);
-    expect(got.current).toBeUndefined();
-  });
-
-  it('is sent with no open Space when no tab is open', () => {
-    const got = read({ activeSpace: undefined });
-
-    expect(got.spaces).toHaveLength(3);
-    expect(got.current).toBeUndefined();
+    expect(got.currentId).toBeUndefined();
   });
 });
 
@@ -153,13 +139,13 @@ describe('an open canvas', () => {
   };
 
   /**
-   * The open canvas as one message carries it, cut to a limit.
+   * The open canvas as the Agent reads it, cut to a limit.
    * @param max - How many characters may go.
    * @returns The content and its full length.
    */
   const sent = (max: number): { content: string; total: number } => {
-    const current = clipSpaceContext(read(), { currentSpaceMaxChars: max, spaceListMaxItems: 200 }, []).current_space;
-    return current?.state === 'loaded' ? { content: current.content, total: current.total_chars } : { content: '', total: -1 };
+    const packed = packCanvas(max);
+    return { content: packed.content, total: packed.total_chars };
   };
 
   it('carries its nodes and links as compact JSON', () => {
@@ -174,18 +160,11 @@ describe('an open canvas', () => {
   });
 
   /**
-   * The open canvas as one message carries it, with the attachments it goes with.
+   * The open canvas as the Agent reads it, cut to a limit.
    * @param max - How many characters may go.
-   * @param attached - The message's attachments.
-   * @param overrides - What the read changes.
-   * @returns What goes for the open Space.
+   * @returns What goes.
    */
-  const sentWith = (
-    max: number,
-    attached: readonly ChatAttachedChip[] = [],
-    overrides: Partial<Parameters<typeof readSpaceContext>[0]> = {},
-  ): ChatSpaceContext['current_space'] =>
-    clipSpaceContext(read(overrides), { currentSpaceMaxChars: max, spaceListMaxItems: 200 }, attached).current_space;
+  const sentWith = (max: number): PackedCanvas => packCanvas(max);
 
   /**
    * Mark nodes selected on a canvas, as the canvas does when the user selects them.
@@ -220,23 +199,19 @@ describe('an open canvas', () => {
    * @param id - The node.
    * @returns Its entry.
    */
-  const entryOf = (current: ChatSpaceContext['current_space'], id: string): Record<string, unknown> | undefined =>
-    current?.state === 'loaded'
-      ? (JSON.parse(current.content) as { nodes: Array<Record<string, unknown>> }).nodes.find((n) => n.id === id)
-      : undefined;
+  const entryOf = (current: PackedCanvas, id: string): Record<string, unknown> | undefined =>
+    (JSON.parse(current.content) as { nodes: Array<Record<string, unknown>> }).nodes.find((n) => n.id === id);
 
   /**
-   * Whether what went for the open Space is a message the server takes.
+   * Whether what went for the canvas is a read the server takes.
    * @param current - What went.
    * @returns True when it parses.
    */
-  const accepted = (current: ChatSpaceContext['current_space']): boolean =>
-    chatMessageSchema.safeParse({
-      id: '33333333-3333-4333-8333-333333333333',
-      message: 'hi',
-      project_id: '11111111-1111-4111-8111-111111111111',
-      conversation_id: '22222222-2222-4222-8222-222222222222',
-      current_space: current,
+  const accepted = (current: PackedCanvas): boolean =>
+    spaceRequestAnswerSchema.safeParse({
+      toolCallId: 'req-1',
+      decision: 'shared',
+      spaces: [{ id: canvas.id, name: canvas.name, kind: 'canvas', ...current }],
     }).success;
 
   it('says nothing was done when the canvas fits', () => {
@@ -245,7 +220,7 @@ describe('an open canvas', () => {
 
     const current = sentWith(100_000);
 
-    expect(current).toMatchObject({ state: 'loaded', detail: { slim: false, texts_cut: 0, nodes_not_listed: 0 } });
+    expect(current).toMatchObject({ state: 'read', detail: { slim: false, texts_cut: 0, nodes_not_listed: 0 } });
     expect(accepted(current)).toBe(true);
   });
 
@@ -256,7 +231,7 @@ describe('an open canvas', () => {
     addLongNode('c', 3);
     select(canvas.id, ['b']);
     const whole = sentWith(100_000);
-    const total = whole?.state === 'loaded' ? whole.total_chars : 0;
+    const total = whole.total_chars;
 
     const current = sentWith(total - 50);
 
@@ -291,81 +266,13 @@ describe('an open canvas', () => {
     expect(sentWith(100_000)).toMatchObject({ detail: { selected_total: 2, selected_whole: 2 } });
   });
 
-  /**
-   * A canvas attachment holding these nodes as they stand now.
-   * @param ids - The nodes.
-   * @returns The chip.
-   */
-  const attachmentOf = (ids: readonly string[]): ChatAttachedChip => {
-    const canvasDoc = getDoc(docName.canvasSpace(PID, canvas.id));
-    const item = itemForPick(
-      { nodes: readNodes(canvasDoc), edges: readEdges(canvasDoc) },
-      ids,
-      pickReaders(warmClient(), CATALOG, canvasDoc),
-    );
-    if (item?.chip === undefined) throw new Error('nothing to attach');
-    return item.chip;
-  };
-
-  it('sends a selected node the attachments already hold unchanged with the rest', () => {
-    openCanvas();
-    addLongNode('a', 1);
-    addLongNode('b', 2);
-    select(canvas.id, ['a']);
-    const chip = attachmentOf(['a']);
-    const whole = sentWith(100_000);
-    const total = whole?.state === 'loaded' ? whole.total_chars : 0;
-
-    const current = sentWith(total - 50, [chip]);
-
-    expect(current).toMatchObject({ detail: { selected_total: 1, selected_attached: 1, selected_whole: 0 } });
-    expect(entryOf(current, 'a')).not.toHaveProperty('position');
-    expect(entryOf(current, 'a')).toHaveProperty('selected', true);
-  });
-
-  it('keeps a selected node first when it changed after it was attached', () => {
-    openCanvas();
-    addLongNode('a', 1);
-    addLongNode('b', 2);
-    select(canvas.id, ['a']);
-    const chip = attachmentOf(['a']);
-    setNodeName(PID, canvas.id, 'a', 'Renamed');
-    const whole = sentWith(100_000);
-    const total = whole?.state === 'loaded' ? whole.total_chars : 0;
-
-    const current = sentWith(total - 50, [chip]);
-
-    expect(current).toMatchObject({ detail: { selected_total: 1, selected_attached: 0, selected_whole: 1 } });
-    expect(entryOf(current, 'a')).toMatchObject({ data: { name: 'Renamed' } });
-  });
-
   it('is empty, and says nothing was done, when it holds nothing that can be handed over', () => {
     openCanvas();
 
     const current = sentWith(100_000);
 
-    expect(current).toMatchObject({ state: 'loaded', content: '', total_chars: 0, detail: { selected_total: 0, slim: false } });
+    expect(current).toMatchObject({ state: 'read', content: '', total_chars: 0, detail: { selected_total: 0, slim: false } });
     expect(accepted(current)).toBe(true);
-  });
-
-  it('has not loaded while its document has not synced', () => {
-    getDoc(docName.canvasSpace(PID, canvas.id));
-
-    expect(read().current).toMatchObject({ kind: 'canvas', state: 'loading' });
-  });
-
-  it('has not loaded while the model catalog is not cached, and asks for nothing', () => {
-    openCanvas();
-    const client = new QueryClient();
-    const fetchQuery = vi.spyOn(client, 'fetchQuery');
-
-    expect(read({ queryClient: client }).current).toMatchObject({ state: 'loading' });
-    expect(fetchQuery).not.toHaveBeenCalled();
-  });
-
-  it('creates no document for a Space this tab does not hold', () => {
-    expect(read().current).toMatchObject({ state: 'loading' });
-    expect(hasDoc(docName.canvasSpace(PID, canvas.id))).toBe(false);
   });
 });
 
@@ -375,8 +282,9 @@ describe('an open document', () => {
    * @returns What each top-level block holds.
    */
   const readBlocks = (): ReadBlock[] => {
-    const got = read({ activeSpace: doc }).current;
-    return got?.state === 'loaded' && 'blocks' in got ? got.blocks : [];
+    const name = docName.documentSpace(PID, doc.id);
+    const editor = (editors.get(name) as { editor: DocumentEditor }).editor;
+    return readTopBlocks(editor, anchoredMediaIds(documentCommentThreads(getDoc(name))));
   };
 
   it('carries each top-level block as Markdown with its id, type and plain text', async () => {
@@ -493,45 +401,19 @@ describe('an open document', () => {
   it('holds no blocks when it holds only whitespace', async () => {
     await openDocument('');
 
-    expect(read({ activeSpace: doc }).current).toMatchObject({ state: 'loaded', blocks: [] });
-  });
-
-  it('has not loaded while there is no editor for it', () => {
-    const name = docName.documentSpace(PID, doc.id);
-    getDoc(name);
-    synced.add(name);
-
-    expect(read({ activeSpace: doc }).current).toMatchObject({ state: 'loading' });
-  });
-
-  it('has not loaded while its document has not synced', async () => {
-    const name = await openDocument('# Scene 1');
-    synced.delete(name);
-
-    expect(read({ activeSpace: doc }).current).toMatchObject({ state: 'loading' });
-  });
-});
-
-describe('an open timeline', () => {
-  it('cannot be read', () => {
-    expect(read({ activeSpace: timeline }).current).toEqual({
-      id: 't1',
-      name: 'Edit',
-      kind: 'timeline',
-      state: 'unreadable',
-    });
+    expect(readBlocks()).toEqual([]);
   });
 });
 
 describe('cutting what was read to the limits', () => {
-  const limits = { currentSpaceMaxChars: 4, spaceListMaxItems: 2 };
+  const limits = { spaceListMaxItems: 2, selectedNodesMaxItems: 100 };
 
   it('keeps the newest Spaces and says how many there are', () => {
-    const cut = clipSpaceContext(read({ enabled: false }), limits, []);
+    const cut = clipSpaceContext(readSpaceContext({ projectId: PID, activeSpace: undefined, spaces }), limits);
 
     expect(cut.spaces?.map((s) => s.id)).toEqual(['t1', 'd1']);
     expect(cut.spaces_total).toBe(3);
-    expect(cut).not.toHaveProperty('current_space');
+    expect(cut).not.toHaveProperty('current_space_id');
   });
 
   /**
@@ -542,18 +424,27 @@ describe('cutting what was read to the limits', () => {
    */
   const block = (id: string, markdown: string): ReadBlock => ({ id, type: 'paragraph', markdown, text: markdown, lossy: false });
 
+  /** A document as one read of it goes. */
+  interface CutDocument {
+    id: string;
+    name: string;
+    kind: 'document';
+    state: 'read';
+    content: string;
+    total_chars: number;
+    blocks: ReturnType<typeof clipDocument>['blocks'];
+  }
+
   /**
-   * A document cut to a limit.
+   * A document cut to a limit, as a read of it goes.
    * @param blocks - What the document holds.
    * @param max - The limit.
-   * @returns The open Space as it goes.
+   * @returns The document as it goes.
    */
-  const cutDocument = (blocks: ReadBlock[], max: number): ChatSpaceContext['current_space'] =>
-    clipSpaceContext(
-      { spaces: [], current: { id: 'd1', name: 'Storyboard', kind: 'document', state: 'loaded', blocks } },
-      { currentSpaceMaxChars: max, spaceListMaxItems: 2 },
-      [],
-    ).current_space;
+  const cutDocument = (blocks: ReadBlock[], max: number): CutDocument => {
+    const clipped = clipDocument(blocks, max);
+    return { id: 'd1', name: 'Storyboard', kind: 'document', state: 'read', content: clipped.content, total_chars: clipped.total, blocks: clipped.blocks };
+  };
 
   it('numbers each block in the content and lists the blocks it shows', () => {
     const got = cutDocument([block('a', 'One'), block('b', 'Two')], 1000);
@@ -562,7 +453,7 @@ describe('cutting what was read to the limits', () => {
       id: 'd1',
       name: 'Storyboard',
       kind: 'document',
-      state: 'loaded',
+      state: 'read',
       content: '<!-- b:1 -->\nOne\n\n<!-- b:2 -->\nTwo',
       total_chars: 34,
       blocks: [
@@ -576,7 +467,7 @@ describe('cutting what was read to the limits', () => {
     const got = cutDocument([block('a', 'One'), block('b', 'A long second block'), block('c', 'Three')], 33);
 
     expect(got).toMatchObject({ content: '<!-- b:1 -->\nOne\n\n<!-- b:2 -->\nA ', total_chars: 70 });
-    expect(got?.state === 'loaded' ? got.blocks : undefined).toEqual([
+    expect(got.blocks).toEqual([
       { id: 'a', type: 'paragraph', text: 'One', lossy: false, partial: false },
       { id: 'b', type: 'paragraph', text: '', lossy: false, partial: true },
     ]);
@@ -586,7 +477,7 @@ describe('cutting what was read to the limits', () => {
     const got = cutDocument([block('a', '分镜表格子很长'), block('b', 'Two')], 16);
 
     expect(got).toMatchObject({ content: '<!-- b:1 -->\n分镜表' });
-    expect(got?.state === 'loaded' ? got.blocks : undefined).toEqual([
+    expect(got.blocks).toEqual([
       { id: 'a', type: 'paragraph', text: '', lossy: false, partial: true },
     ]);
   });
@@ -595,7 +486,7 @@ describe('cutting what was read to the limits', () => {
     const got = cutDocument([block('a', 'One'), block('b', 'Two')], 20);
 
     expect(got).toMatchObject({ content: '<!-- b:1 -->\nOne', total_chars: 34 });
-    expect(got?.state === 'loaded' ? got.blocks?.map((b) => b.id) : undefined).toEqual(['a']);
+    expect(got.blocks.map((b) => b.id)).toEqual(['a']);
   });
 
   it('does not leave half of a character when the limit falls inside one', () => {
@@ -611,24 +502,6 @@ describe('cutting what was read to the limits', () => {
   it('passes the server check', () => {
     const current = cutDocument([block('a', 'One')], 1000);
 
-    expect(
-      chatMessageSchema.safeParse({
-        id: '33333333-3333-4333-8333-333333333333',
-        message: 'hi',
-        project_id: '11111111-1111-4111-8111-111111111111',
-        conversation_id: '22222222-2222-4222-8222-222222222222',
-        current_space: current,
-      }).success,
-    ).toBe(true);
-  });
-
-  it('passes an open Space that has not loaded as it is', () => {
-    const cut = clipSpaceContext(
-      { spaces: [], current: { id: 'c1', name: 'Cast', kind: 'canvas', state: 'loading' } },
-      limits,
-      [],
-    );
-
-    expect(cut.current_space).toEqual({ id: 'c1', name: 'Cast', kind: 'canvas', state: 'loading' });
+    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: 'req-1', decision: 'shared', spaces: [current] }).success).toBe(true);
   });
 });

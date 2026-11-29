@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Reading the Spaces an Agent asked to look at, once the user allowed it
- * (inner#1552, design 4.4, DD 5.3).
+ * Reading the Spaces the Agent asked to read, which the page does by itself
+ * (inner#1552, design 4.4, DD 5.3; inner#2258).
  *
  * Each requested Space ends in one of five states and the Agent is told each
  * one. A Space this tab already holds synced is read as it stands, with no
@@ -104,7 +104,6 @@ const { _resetCollabSocketForTests, acquireDocProvider, readDocProvider } = awai
 const { ChunkingWebSocket } = await import('@web/data/yjs/chunking-websocket');
 const { modelCatalogQuery } = await import('@web/data/model-catalog-query');
 const { buildDocumentEditor } = await import('@web/spaces/document/build-document-editor');
-const { clipSpaceContext, readSpaceContext } = await import('@web/pages/project/chat/space-context');
 const { readRequestedSpaces } = await import('@web/pages/project/chat/space-request-read');
 
 type Requested = Parameters<typeof readRequestedSpaces>[0]['requested'];
@@ -149,7 +148,7 @@ function read(
     requested,
     queryClient: warmClient(),
     url: URL_PATH,
-    limits: { currentSpaceMaxChars: 100_000, spaceReadTimeoutMs: 5_000 },
+    limits: { spaceReadMaxChars: 100_000, spaceReadTimeoutMs: 5_000 },
     ...overrides,
   });
 }
@@ -316,7 +315,18 @@ describe('a Space this tab already holds synced', () => {
     const got = await read([{ id: 'd1' }]);
 
     expect(got).toEqual([
-      { id: 'd1', name: 'Storyboard', kind: 'document', state: 'read', content: '<!-- b:1 -->\nOne\n\n<!-- b:2 -->\nTwo', total_chars: 34 },
+      {
+        id: 'd1',
+        name: 'Storyboard',
+        kind: 'document',
+        state: 'read',
+        content: '<!-- b:1 -->\nOne\n\n<!-- b:2 -->\nTwo',
+        total_chars: 34,
+        blocks: [
+          { id: expect.any(String), type: 'paragraph', text: 'One', lossy: false, partial: false },
+          { id: expect.any(String), type: 'paragraph', text: 'Two', lossy: false, partial: false },
+        ],
+      },
     ]);
     expect(providerInstances).toHaveLength(providersBefore);
   });
@@ -396,6 +406,10 @@ describe('a Space this tab does not hold', () => {
         state: 'read',
         content: '<!-- b:1 -->\n# Scene 1\n\n<!-- b:2 -->\nThe hero walks.',
         total_chars: '<!-- b:1 -->\n# Scene 1\n\n<!-- b:2 -->\nThe hero walks.'.length,
+        blocks: [
+          { id: expect.any(String), type: 'heading', text: 'Scene 1', lossy: false, partial: false },
+          { id: expect.any(String), type: 'paragraph', text: 'The hero walks.', lossy: false, partial: false },
+        ],
       },
     ]);
     expect(torndown(reader)).toBe(true);
@@ -427,7 +441,7 @@ describe('a Space this tab does not hold', () => {
   });
 
   it('times out when it never syncs within the read timeout', async () => {
-    const pending = read([{ id: 'c1' }], { limits: { currentSpaceMaxChars: 100_000, spaceReadTimeoutMs: 30 } });
+    const pending = read([{ id: 'c1' }], { limits: { spaceReadMaxChars: 100_000, spaceReadTimeoutMs: 30 } });
     const reader = await readerFor(docName.canvasSpace(PID, canvas.id));
 
     expect(await pending).toEqual([{ id: 'c1', name: 'Cast', kind: 'canvas', state: 'timed_out' }]);
@@ -447,7 +461,7 @@ describe('a Space this tab does not hold', () => {
   });
 
   it('ignores a sync that arrives after it timed out', async () => {
-    const pending = read([{ id: 'c1' }], { limits: { currentSpaceMaxChars: 100_000, spaceReadTimeoutMs: 30 } });
+    const pending = read([{ id: 'c1' }], { limits: { spaceReadMaxChars: 100_000, spaceReadTimeoutMs: 30 } });
     const reader = await readerFor(docName.canvasSpace(PID, canvas.id));
     const got = await pending;
 
@@ -552,8 +566,8 @@ describe('a part of a document', () => {
     expect(got.blocks_total).toBe(3);
   });
 
-  it('cuts each Space to the per-Space limit', async () => {
-    const pending = read([{ id: 'd1' }, { id: 'd2' }], { limits: { currentSpaceMaxChars: 20, spaceReadTimeoutMs: 5_000 } });
+  it('cuts what one request reads to its length, each Space cut short saying how long it was (inner#2258)', async () => {
+    const pending = read([{ id: 'd1' }, { id: 'd2' }], { limits: { spaceReadMaxChars: 20, spaceReadTimeoutMs: 5_000 } });
     const first = await readerFor(docName.documentSpace(PID, doc.id));
     serve(first, (await documentSeed('First paragraph here\n\nSecond paragraph here')).update);
     const second = await readerFor(docName.documentSpace(PID, doc2.id));
@@ -561,10 +575,8 @@ describe('a part of a document', () => {
 
     const got = (await pending) as Array<{ content: string; total_chars: number }>;
 
-    for (const space of got) {
-      expect(space.content.length).toBeLessThanOrEqual(20);
-      expect(space.total_chars).toBeGreaterThan(20);
-    }
+    expect(got.reduce((sum, space) => sum + space.content.length, 0)).toBeLessThanOrEqual(20);
+    for (const space of got) expect(space.total_chars).toBeGreaterThan(space.content.length);
   });
 });
 
@@ -604,47 +616,6 @@ describe('some nodes of a canvas', () => {
     const got = await readNodes(['b']);
 
     expect(got.nodes_missing).toBe(0);
-  });
-});
-
-describe('the open Space and a requested Space read the same way', () => {
-  it('packs a canvas identically on both paths', async () => {
-    const update = canvasUpdate(['a', 'b']);
-    const pending = read([{ id: 'c1' }]);
-    const reader = await readerFor(docName.canvasSpace(PID, canvas.id));
-    serve(reader, update);
-    const requested = (await pending)[0] as { content: string; total_chars: number; detail: unknown };
-
-    holdSynced(docName.canvasSpace(PID, canvas.id), update);
-    const current = clipSpaceContext(
-      readSpaceContext({ projectId: PID, activeSpace: canvas, spaces, enabled: true, queryClient: warmClient() }),
-      { currentSpaceMaxChars: 100_000, spaceListMaxItems: 200 },
-      [],
-    ).current_space as { content: string; total_chars: number; detail: unknown };
-
-    expect(requested.content).toBe(current.content);
-    expect(requested.total_chars).toBe(current.total_chars);
-    expect(requested.detail).toEqual(current.detail);
-  });
-
-  it('packs a document identically on both paths', async () => {
-    const seed = await documentSeed('# Scene 1\n\n* Props\n  * A map\n\n1. Wide\n2. Close');
-    const pending = read([{ id: 'd1' }]);
-    const reader = await readerFor(docName.documentSpace(PID, doc.id));
-    serve(reader, seed.update);
-    const requested = (await pending)[0] as { content: string; total_chars: number };
-
-    const name = docName.documentSpace(PID, doc.id);
-    holdSynced(name, seed.update);
-    editors.set(name, { editor: seed.editor });
-    const current = clipSpaceContext(
-      readSpaceContext({ projectId: PID, activeSpace: doc, spaces, enabled: true, queryClient: warmClient() }),
-      { currentSpaceMaxChars: 100_000, spaceListMaxItems: 200 },
-      [],
-    ).current_space as { content: string; total_chars: number };
-
-    expect(requested.content).toBe(current.content);
-    expect(requested.total_chars).toBe(current.total_chars);
   });
 });
 

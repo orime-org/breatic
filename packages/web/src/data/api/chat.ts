@@ -112,10 +112,12 @@ export interface StreamConfig {
   attachmentMaxChars: number;
   /** How many items one message may carry. */
   attachmentMaxItems: number;
-  /** How long the open Space's content one message carries may be, in characters. */
-  currentSpaceMaxChars: number;
+  /** How long everything one read of Spaces may hold, all its Spaces together, in characters (inner#2258). */
+  spaceReadMaxChars: number;
   /** How many of the project's Spaces one message may list. */
   spaceListMaxItems: number;
+  /** How many nodes selected on the current canvas one message may name (inner#2258). */
+  selectedNodesMaxItems: number;
   /** How long one requested Space may take to sync before it is given up on, in milliseconds. */
   spaceReadTimeoutMs: number;
   /** How often an open conversation list asks which conversations are running, in milliseconds (#1394). */
@@ -232,6 +234,16 @@ export const chatApi = {
   async running(projectId: string, signal?: AbortSignal): Promise<string[]> {
     const answer = await apiGet<ChatRunningAnswer>('/chat/running', { params: { project_id: projectId }, signal });
     return answer.conversation_ids;
+  },
+  /**
+   * The user's conversations in a project whose turn is paused at a read of
+   * Spaces, which the page answers by itself (inner#2258).
+   * @param projectId - The project.
+   * @returns Their ids, each once.
+   */
+  async awaitingReads(projectId: string): Promise<string[]> {
+    const answer = await apiGet<ChatRunningAnswer>('/chat/running', { params: { project_id: projectId } });
+    return answer.awaiting_conversation_ids ?? [];
   },
   /**
    * Read one conversation with the newest page of its messages.

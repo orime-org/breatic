@@ -9,7 +9,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { chatMessageSchema } from '@breatic/shared';
+import { spaceRequestAnswerSchema } from '@breatic/shared';
 import type { ChatCanvasDetail } from '@breatic/shared';
 
 import { cutText, fitCanvas, fitNodeOf } from '@web/pages/project/chat/canvas-fit';
@@ -157,12 +157,10 @@ function fit(input: FitInput, max: number): ReturnType<typeof fitCanvas> {
   const listedWholeOrSlim = parsed(out.text).nodes.filter((n) => sizes(out.text, input)[n.id] !== 'named' || input.nodes.find((x) => x.id === n.id)?.group).length;
   expect(listedWholeOrSlim + d.names_only + d.nodes_not_listed + d.groups_not_listed).toBe(input.nodes.length);
   expect(
-    chatMessageSchema.safeParse({
-      id: '33333333-3333-4333-8333-333333333333',
-      message: 'hi',
-      project_id: '11111111-1111-4111-8111-111111111111',
-      conversation_id: '22222222-2222-4222-8222-222222222222',
-      current_space: { id: 's', name: 'Cast', kind: 'canvas', state: 'loaded', content: out.text, total_chars: out.total, detail: d },
+    spaceRequestAnswerSchema.safeParse({
+      toolCallId: 'req-1',
+      decision: 'shared',
+      spaces: [{ id: 's', name: 'Cast', kind: 'canvas', state: 'read', content: out.text, total_chars: out.total, detail: d }],
     }).success,
   ).toBe(true);
   return out;

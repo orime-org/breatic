@@ -111,6 +111,7 @@ import {
   SPACE_MIN_WIDTH,
 } from '@web/pages/project/agent-column-width';
 import { useAgentColumnWidth } from '@web/pages/project/use-agent-column-width';
+import { useSpaceReadWatcher } from '@web/pages/project/use-space-read-watcher';
 import { uploadAcceptFor } from '@web/spaces/canvas/canvas-upload';
 
 /** The session the left menu reads while no canvas is on screen. */
@@ -556,6 +557,10 @@ function ProjectWorkspace({
   const activeSpace: ProjectSpace | undefined = openTabs.find(
     (s) => s.id === tabs.activeId,
   );
+
+  // The Agent's reads of Spaces are answered for as long as this page is open,
+  // the Agent column collapsed or not (inner#2258).
+  useSpaceReadWatcher(projectId, activeSpace, spaces);
 
   // The tabs that have been on screen since they opened. A tab's body mounts
   // the first time it is on screen, so restoring a strip of many tabs mounts

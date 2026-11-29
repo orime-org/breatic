@@ -11,7 +11,6 @@ import { DocumentProposalCard } from '@web/pages/project/chat/DocumentProposalCa
 import { ProposalCard } from '@web/pages/project/chat/ProposalCard';
 import { SceneGenerationProposalCard } from '@web/pages/project/chat/SceneGenerationProposalCard';
 import { QuestionnaireCard } from '@web/pages/project/chat/QuestionnaireCard';
-import { SpaceRequestCard } from '@web/pages/project/chat/SpaceRequestCard';
 import { ThinkingFold } from '@web/pages/project/chat/ThinkingFold';
 import { AssetRow } from '@web/pages/project/chat/AssetRow';
 import { AttachmentChip } from '@web/pages/project/chat/AttachmentChip';
@@ -80,6 +79,9 @@ export const MessageBubble = React.memo(function MessageBubble({
     [message.toolCalls],
   );
   const running = message.streaming === true;
+  // A read of Spaces waits with no turn running while the page reads by
+  // itself (inner#2258), and is drawn as the step it is, like a page read.
+  const reading = runningCall?.name === 'request_space_content';
   // A turn drawn as several replies offers one copy, of all of it, at its end;
   // a reply the turn goes on after keeps only where its answer came from.
   const copied = isUser
@@ -194,7 +196,7 @@ export const MessageBubble = React.memo(function MessageBubble({
             It is gone the moment the turn ends and nothing about it is
             stored, so a reload shows the answer and no trace of how it was
             assembled (A5). */}
-          {running && runningCall !== undefined ? <ToolRunLine call={runningCall} /> : null}
+          {(running || reading) && runningCall !== undefined ? <ToolRunLine call={runningCall} /> : null}
           {/* What the turn found, before where it came from: these are the
             thing itself, and the sources are the account of it. */}
           {running || message.assets === undefined ? null : (
@@ -229,13 +231,6 @@ export const MessageBubble = React.memo(function MessageBubble({
             ? null
             : message.questionnaires.map((questionnaire) => (
               <QuestionnaireCard key={questionnaire.toolCallId} questionnaire={questionnaire} />
-            ))}
-          {/* The other card a turn stops at: the Agent asking to look at
-            Spaces (inner#1552), drawn by the same rule. */}
-          {message.spaceRequests === undefined
-            ? null
-            : message.spaceRequests.map((request) => (
-              <SpaceRequestCard key={request.toolCallId} request={request} />
             ))}
           {/* A proposal stored in a shape this build can no longer place is
             named where its card would be, so the user knows to ask again

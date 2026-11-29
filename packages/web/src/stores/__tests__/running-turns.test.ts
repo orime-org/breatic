@@ -115,7 +115,7 @@ beforeEach(() => {
     heartbeatIntervalMs: BEAT_MS,
     attachmentMaxChars: 200_000,
     attachmentMaxItems: 10,
-    currentSpaceMaxChars: 100_000,
+    spaceReadMaxChars: 100_000, selectedNodesMaxItems: 100,
     spaceListMaxItems: 200,
     spaceReadTimeoutMs: 10_000,
     runningPollIntervalMs: 5000,

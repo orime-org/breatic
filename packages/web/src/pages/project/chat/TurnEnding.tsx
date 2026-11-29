@@ -155,7 +155,8 @@ export function TurnEnding({ message }: TurnEndingProps): React.JSX.Element | nu
     message.documentProposals !== undefined ||
     message.sceneProposals !== undefined ||
     message.questionnaires !== undefined ||
-    message.spaceRequests !== undefined;
+    // A read of Spaces is a step the turn took and goes on from (inner#2258).
+    message.toolCalls?.some((call) => call.name === 'request_space_content') === true;
   if (message.content === '' && !producedSomething && message.role === 'assistant') {
     return (
       <EndingLine testId='message-bubble-empty' text={t('chat.message.empty')} tone='neutral' />
