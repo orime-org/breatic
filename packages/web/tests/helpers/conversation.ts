@@ -7,8 +7,8 @@
  * for its turn to end, answering in the chat when the turn asks first, and
  * reading the conversation back once the reply is stored.
  *
- * Pressing the header's new-conversation button posts the new conversation
- * and makes the composer read-only until the answer lands
+ * Creating an Agent from the rail's "+" and its dialog posts the new
+ * conversation (inner#2250) and makes the composer read-only until the answer lands
  * (`conversationRuntime.startNew`). A paste made in that time is lost: the
  * read-only box keeps a plain-text paste out (`use-composer-editor.tsx`), and
  * pasted canvas content goes to the tray of the conversation being left
@@ -21,15 +21,16 @@ import { basename, extname } from 'node:path';
 import { expect, type Page } from 'playwright/test';
 
 /**
- * Press the new-conversation button and wait until the new conversation is
- * open and the composer takes input.
+ * Create a General Agent from the rail's "+" and wait until its conversation
+ * is open and the composer takes input.
  * @param page - A page with the Agent column showing.
  */
 export async function startNewConversation(page: Page): Promise<void> {
   const created = page.waitForResponse(
     (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/v1/chat/conversations',
   );
-  await page.getByTestId('new-conversation').click();
+  await page.getByTestId('rail-new').click();
+  await page.getByTestId('dialog-submit').click();
   await created;
   await expect(page.getByTestId('chat-composer-box')).toHaveAttribute('contenteditable', 'true', {
     timeout: 20_000,

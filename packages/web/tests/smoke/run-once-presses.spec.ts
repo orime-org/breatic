@@ -270,14 +270,16 @@ test('a mini-tool Run keeps waiting after its panel closes and builds once', asy
   await held.answer({ task_id: randomUUID(), status: 'pending' });
 });
 
-test('a new-conversation press keeps waiting after the Agent column is hidden', async ({ page }) => {
+test('a new-Agent press keeps waiting after the Agent column is hidden', async ({ page }) => {
   await openSmokeProject(page);
   const held = await holdPosts(page, '/api/v1/chat/conversations');
   const column = page.getByTestId('agent-column');
   await expect(column).toBeVisible({ timeout: 20_000 });
   // eslint-disable-next-line no-restricted-syntax -- the answer is held on purpose, and startNewConversation waits for it.
-  const newConversation = page.getByTestId('new-conversation');
-  await newConversation.click();
+  const plus = page.getByTestId('rail-new');
+  const create = page.getByTestId('dialog-submit');
+  await plus.click();
+  await create.click();
   await sentOnce(held);
 
   await page.getByTestId('agent-toggle').click();
@@ -285,7 +287,9 @@ test('a new-conversation press keeps waiting after the Agent column is hidden', 
   await page.getByTestId('agent-toggle').click();
   await expect(column).toBeVisible();
 
-  await secondPressSendsNothing(page, newConversation, held);
+  // eslint-disable-next-line no-restricted-syntax -- the press above is still held; this opens the dialog again to look at it.
+  await page.getByTestId('rail-new').click();
+  await secondPressSendsNothing(page, create, held);
 });
 
 /** The team Studio the new-project case picks; made once and kept, since a Studio cannot be deleted. */
