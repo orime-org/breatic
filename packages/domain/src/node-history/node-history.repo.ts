@@ -251,15 +251,17 @@ export async function createGenerationSuccessIfAbsent(data: {
  * Write the credits a task was billed on its generation rows, and clear the `billing: "pending"` they carried while
  * the task waited on its cost (inner#1743).
  * @param taskId - The task.
- * @param credits - What it was billed.
+ * @param credits - What it was billed, or, with `resultIndex`, what that one result was billed.
+ * @param resultIndex - The one result's place in its run (inner#2037); every row of the task when absent.
  */
-export async function updateGenerationCredits(taskId: string, credits: number): Promise<void> {
+export async function updateGenerationCredits(taskId: string, credits: number, resultIndex?: number): Promise<void> {
   await db
     .update(nodeHistory)
     .set({ metadata: sql`(coalesce(${nodeHistory.metadata}, '{}'::jsonb) - 'billing') || jsonb_build_object('credits', ${credits}::numeric)` })
     .where(
       and(
         eq(nodeHistory.taskId, taskId),
+        ...(resultIndex === undefined ? [] : [eq(nodeHistory.resultIndex, resultIndex)]),
         eq(nodeHistory.entryType, "generation"),
         eq(nodeHistory.status, "success"),
         isNull(nodeHistory.deletedAt),

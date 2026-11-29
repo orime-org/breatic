@@ -35,7 +35,6 @@ import type { TaskFailureReason } from "@breatic/shared";
 import type { getStreamRedis } from "@breatic/core";
 import { logger, projectActivitiesRepo, publishActivityNew } from "@breatic/core";
 import {
-  nodeHistoryService,
   runningSlotService,
   sceneTaskService,
   taskService,
@@ -53,6 +52,7 @@ import {
   deliverWaiting,
   mediaKindForActivity,
   recordGenerationForNodes,
+  writeBilledHistoryCredits,
   releaseRunHold,
   runContextOf,
   settleSceneRow,
@@ -294,9 +294,10 @@ export async function cleanupFailedJobNodes(
     );
     // A task billed after waiting on its cost wrote its rows with the part
     // known then (inner#1743); they carry the billed amount from here on.
-    if (costWaitOf(task.result) !== null) {
+    const waited = costWaitOf(task.result);
+    if (waited !== null) {
       try {
-        await nodeHistoryService.updateGenerationCredits(job.data.taskId, task.billedCredits ?? 0);
+        await writeBilledHistoryCredits(job.data.taskId, task.result, waited.pending, task.billedCredits ?? 0);
       } catch (err) {
         logger.error({ err, taskId: job.data.taskId }, "crash_net_billed_credits_write_failed");
       }

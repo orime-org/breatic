@@ -85,6 +85,7 @@ import { MediaRunFailed, type MediaRunDone } from "@worker/handlers/media-run.js
 import type { CatalogModality } from "@worker/handlers/model-params.js";
 import {
   billedCredits,
+  cellBilledCredits,
   costWaitOf,
   holdUntil,
   lastLookup,
@@ -122,8 +123,11 @@ export interface RunProduce {
   result: Record<string, unknown>;
   /** The credits of what is known of its cost. */
   credits: number;
-  /** Costs no upstream has billed yet; the task waits on them before it is billed. */
-  pending: Extract<Cost, { state: "pending" }>[];
+  /**
+   * Costs no upstream has billed yet; the task waits on them before it is billed. On a run of several results each
+   * names the result whose call it is (inner#2037).
+   */
+  pending: Array<Extract<Cost, { state: "pending" }> & { cell?: number }>;
   /** The upstream that served a model run, which the charge names. */
   servedBy?: string;
   /** How its pending calls are recorded once looked up. */
@@ -596,9 +600,8 @@ async function runTaskBody(
       );
       // A task billed after waiting on its cost wrote its rows with the part
       // known then (inner#1743); they carry the billed amount from here on.
-      if (costWaitOf(existing.result) !== null) {
-        await nodeHistoryService.updateGenerationCredits(taskId, existing.billedCredits ?? 0);
-      }
+      const waited = costWaitOf(existing.result);
+      if (waited !== null) await writeBilledHistoryCredits(taskId, existing.result, waited.pending, existing.billedCredits ?? 0);
     }
     // The 3D Space's row is settled from the stored output the same way.
     if (sceneRowId !== undefined) {
@@ -1008,7 +1011,7 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
   const run: RunProduce = {
     result: { outputs: done.map((cell) => cell.output), model: first.runDone.model },
     credits: done.reduce((total, cell) => total + cell.runDone.credits, 0),
-    pending: done.flatMap((cell) => cell.runDone.pending),
+    pending: done.flatMap((cell) => cell.runDone.pending.map((cost) => ({ ...cost, cell: cell.index }))),
     servedBy: first.runDone.servedBy,
     ...(done.some((cell) => cell.runDone.costs !== undefined) && { costs: done.flatMap((cell) => cell.runDone.costs ?? []) }),
     ...(first.runDone.recordAs !== undefined && { recordAs: first.runDone.recordAs }),
@@ -1320,7 +1323,11 @@ async function completeRun(stored: StoredRun): Promise<Record<string, unknown>> 
     const now = Date.now();
     // The wait keeps the known part unrounded: the bill adds what the lookups find and rounds the sum once.
     const wait = openWait(run.credits, servedBy, now);
-    const pendingCosts: WaitingCost[] = run.pending.map((cost) => ({ lookup: cost.lookup, ...(run.recordAs !== undefined && { recordAs: run.recordAs }) }));
+    const pendingCosts: WaitingCost[] = run.pending.map((cost) => ({
+      lookup: cost.lookup,
+      ...(run.recordAs !== undefined && { recordAs: run.recordAs }),
+      ...(cost.cell !== undefined && { cell: cost.cell }),
+    }));
     const waitingResult = { ...result, costWait: wait, pendingCosts };
     const wasFirst = await taskService.markCompleted(taskId, waitingResult, durationMs);
     await creditHoldService.extendHold(taskId, holdUntil(wait, now));
@@ -1742,10 +1749,36 @@ export async function billWaitingTask(
   }
   await write("charge", () => settleRunCharge({ taskId, userId, projectId: projectId ?? null, wasFirst: billed, creditsUsed: credits }));
   // The rows written while it waited carry the billed amount now.
-  if (runEnd.nodeIds.length > 0) await write("history_credits", () => nodeHistoryService.updateGenerationCredits(taskId, credits));
+  if (runEnd.nodeIds.length > 0) await write("history_credits", () => writeBilledHistoryCredits(taskId, result, pending, credits));
   await write("activity", () => recordDeliveredActivity(runEnd, taskType, delivery));
   logger.info({ taskId, taskType, credits, billed }, "task_billed_after_cost_wait");
   return billed;
+}
+
+/**
+ * Write what a task that waited on its cost was billed on its history rows: the billed total on a run of one result's
+ * rows; on a run of several (inner#2037), each result's row its own share, the part known when it finished and what
+ * its own calls' lookups found, each rounded up to the cent as every credit figure is.
+ * @param taskId - The task.
+ * @param result - The task's stored result, carrying its cells when it made several.
+ * @param pending - The costs and what their lookups found.
+ * @param credits - What the task was billed.
+ * @throws {Error} When a row could not be written.
+ */
+export async function writeBilledHistoryCredits(
+  taskId: string,
+  result: unknown,
+  pending: readonly WaitingCost[],
+  credits: number,
+): Promise<void> {
+  const cells = cellsOf(result);
+  if (cells === undefined) {
+    await nodeHistoryService.updateGenerationCredits(taskId, credits);
+    return;
+  }
+  for (const cell of cells) {
+    if (cell.status === "done") await nodeHistoryService.updateGenerationCredits(taskId, toChargeCredits(cellBilledCredits(cell, pending)), cell.index);
+  }
 }
 
 // ─── Activity feed emission ─────────────────────────────────────────
@@ -1952,11 +1985,11 @@ export async function recordGenerationForNodes(
     let historyId: string | undefined;
     // A run of several results keeps one history row per result that succeeded, each under its place in the run.
     const recorded = o.cells === undefined
-      ? (result === null ? [] : [{ index: 0, result }])
-      : o.cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: taskResultOf(cell.output) }] : []));
+      ? (result === null ? [] : [{ index: 0, result, credits: undefined }])
+      : o.cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: taskResultOf(cell.output), credits: cell.credits }] : []));
     if (recorded.length > 0) {
       try {
-        for (const { index, result: each } of recorded) {
+        for (const { index, result: each, credits } of recorded) {
           const entry = await nodeHistoryService.recordGenerationSuccess({
             projectId: ctx.projectId,
             nodeId: o.nodeId,
@@ -1965,7 +1998,8 @@ export async function recordGenerationForNodes(
             thumbnailUrl: each.coverUrl ?? (ctx.taskType === "image" ? each.content : undefined),
             taskId: ctx.taskId,
             ...(o.cells !== undefined && { resultIndex: index }),
-            metadata: ctx.metadata,
+            // Each result's row carries what that result cost, not the run's total (inner#2037).
+            metadata: credits === undefined ? ctx.metadata : { ...ctx.metadata, credits: toChargeCredits(credits) },
             media: each,
           });
           historyId ??= entry.id;

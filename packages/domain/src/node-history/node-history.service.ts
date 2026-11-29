@@ -72,10 +72,11 @@ export async function recordGenerationSuccess(opts: {
 /**
  * Write the credits a task waiting on its cost was billed on its generation rows (inner#1743).
  * @param taskId - The task.
- * @param credits - What it was billed.
+ * @param credits - What it was billed, or, with `resultIndex`, what that one result was billed.
+ * @param resultIndex - The one result's place in its run (inner#2037); every row of the task when absent.
  */
-export async function updateGenerationCredits(taskId: string, credits: number): Promise<void> {
-  await repo.updateGenerationCredits(taskId, credits);
+export async function updateGenerationCredits(taskId: string, credits: number, resultIndex?: number): Promise<void> {
+  await repo.updateGenerationCredits(taskId, credits, resultIndex);
 }
 
 /**

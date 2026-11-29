@@ -118,4 +118,20 @@ describe("node_history generation success per result index (inner#2037 A8)", () 
       { numRuns: 30 },
     );
   });
+
+  it("a credit update naming a result index writes that result's row only; one naming none writes every row", async () => {
+    const f = await seed();
+    await record(f, 0, `https://assets.test.invalid/${f.taskId}/0.png`);
+    await record(f, 1, `https://assets.test.invalid/${f.taskId}/1.png`);
+    const credits = async (): Promise<unknown[]> =>
+      (await pg<{ credits: unknown }[]>`
+        SELECT (metadata ->> 'credits')::numeric::float8 AS credits FROM node_history
+        WHERE task_id = ${f.taskId} AND node_id = ${f.nodeId} ORDER BY result_index`).map((row) => row.credits);
+
+    await nodeHistoryRepo.updateGenerationCredits(f.taskId, 1.5, 1);
+    expect(await credits()).toEqual([null, 1.5]);
+
+    await nodeHistoryRepo.updateGenerationCredits(f.taskId, 4);
+    expect(await credits()).toEqual([4, 4]);
+  });
 });

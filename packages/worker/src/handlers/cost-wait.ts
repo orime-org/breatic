@@ -55,6 +55,8 @@ export interface WaitingCost {
   cost?: Cost;
   /** The usage row the call gets once its cost is known (inner#1743). */
   recordAs?: RecordAs;
+  /** The result of a run of several that made the call (inner#2037), whose history row its cost is billed on. */
+  cell?: number;
 }
 
 /** The account key sets a task's lookups are asked with: its media keys and its language-model keys. */
@@ -215,6 +217,7 @@ export function costWaitOf(result: unknown): { wait: CostWait; pending: WaitingC
       lookup: entry.lookup,
       ...(entry.cost === undefined ? {} : { cost: costSchema.parse(entry.cost) }),
       ...(entry.recordAs === undefined ? {} : { recordAs: entry.recordAs }),
+      ...(typeof entry.cell === "number" && { cell: entry.cell }),
     });
   }
   const wait: CostWait = {
@@ -291,4 +294,20 @@ export function billedCredits(taskId: string, wait: CostWait, pending: readonly 
     else logger.warn({ taskId, upstream: lookup.upstream, reason: cost?.state === "missing" ? cost.reason : "never answered" }, "cost_unavailable");
   }
   return wait.credits + creditsFor(usd);
+}
+
+/**
+ * What one result of a run of several is billed once the wait is over (inner#2037): the part of its cost known when
+ * it finished and what its own calls' lookups found our keys paid, unrounded. The results' shares add up to
+ * {@link billedCredits}, before the rounding each figure takes.
+ * @param cell - The result: its place in the run and the credits known when it finished.
+ * @param cell.index - Its place in the run.
+ * @param cell.credits - The credits of what was known of its cost when it finished.
+ * @param pending - The run's costs and what their lookups found.
+ * @returns The credits.
+ */
+export function cellBilledCredits(cell: { index: number; credits: number }, pending: readonly WaitingCost[]): number {
+  let usd = 0;
+  for (const { cell: at, cost } of pending) if (at === cell.index && cost?.state === "known" && ours(cost)) usd += cost.usd;
+  return cell.credits + creditsFor(usd);
 }
