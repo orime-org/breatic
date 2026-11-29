@@ -129,7 +129,7 @@ describe("redactText", () => {
         `{ cookie: 'breatic_session=${token}' }`,
         `curl -b 'theme=dark; breatic_session=${token}' https://app.example.test`,
         `{"shareToken":"${token}"}`,
-        `https://breatic.ai/login?next=%2Fdecision%3Ftoken%3D${token}`,
+        `https://app.example.test/login?next=%2Fdecision%3Ftoken%3D${token}`,
         `{"msg":"copied link\\n${token}"}`,
       ]) {
         expect(redactText(text), text).not.toContain(token);
