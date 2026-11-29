@@ -369,7 +369,7 @@ export {
   type ProviderKeyRing,
 } from "@core/secrets/provider-key-box.js";
 export { mintOwnToken } from "@core/secrets/own-token.js";
-export { registerHandoffCode } from "@core/secrets/recent-secret-registry.js";
+export { registerHandoffCode, registerLegacyToken } from "@core/secrets/recent-secret-registry.js";
 
 // HTTP building blocks shared by every service that answers HTTP.
 export { validate, RequestShapeError } from "@core/http/validate.js";

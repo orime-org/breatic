@@ -13,6 +13,7 @@ import type Redis from "ioredis";
 import { env } from "@core/config/env.js";
 import { publishSessionsRevoked } from "@core/infra/control-events.js";
 import { redactSessionError } from "@core/infra/session-error.js";
+import { registerLegacyToken } from "@core/secrets/recent-secret-registry.js";
 
 /**
  * Name of the httpOnly session cookie, namespaced per deployment.
@@ -91,6 +92,7 @@ export async function setSession(redis: Redis, token: string, userId: string): P
  * @throws {Error} When Redis cannot read the session, with credential-redacted diagnostics.
  */
 export async function getSession(redis: Redis, token: string): Promise<string | null> {
+  registerLegacyToken(token);
   try {
     return await redis.get(sessionKey(token));
   } catch (error) {

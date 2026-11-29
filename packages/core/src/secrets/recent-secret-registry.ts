@@ -7,7 +7,7 @@
  * and forgets the oldest past it.
  */
 
-import { registerSecret, unregisterSecret } from "@breatic/shared";
+import { OWN_TOKEN_PREFIXES, registerSecret, unregisterSecret } from "@breatic/shared";
 import { getSecretsConfig } from "@core/config/secrets.js";
 
 /** Account keys registered for redaction, oldest opened first. */
@@ -15,6 +15,9 @@ const accountKeys = new Set<string>();
 
 /** Desktop handoff codes registered for redaction, oldest issued first. */
 const handoffCodes = new Set<string>();
+
+/** Tokens in the format before the prefixed one, oldest read first. */
+const legacyTokens = new Set<string>();
 
 /**
  * Register a value of one kind, keeping that kind's `max` most recent.
@@ -52,4 +55,19 @@ export function registerAccountKey(key: string, max: number): void {
  */
 export function registerHandoffCode(code: string): void {
   registerRecent(handoffCodes, code, getSecretsConfig().handoff_codes_registered_max);
+}
+
+/**
+ * Register a session, share or password-reset token issued before tokens
+ * carried a prefix, where it is read; a prefixed token is left to the prefix
+ * rule. Temporary: remove once no token in the old format is valid, which is
+ * 30 days after release for sessions (`SESSION_TTL_SECONDS`), one hour for
+ * resets, and for share tokens once every request row holding a 64-character
+ * hex token has been answered or has expired.
+ * @param token - The token as presented.
+ * @throws {Error} When config/secrets.yaml cannot be read or is invalid.
+ */
+export function registerLegacyToken(token: string): void {
+  if (Object.values(OWN_TOKEN_PREFIXES).some((prefix) => token.startsWith(prefix))) return;
+  registerRecent(legacyTokens, token, getSecretsConfig().legacy_tokens_registered_max);
 }

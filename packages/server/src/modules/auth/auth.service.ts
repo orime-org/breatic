@@ -19,7 +19,7 @@ import {
 } from "@server/modules/auth/recovery-code.service.js";
 import { buildPasswordResetMail } from "@server/modules/auth/auth-mail.js";
 import { isUniqueViolation } from "@server/utils/pg-error.js";
-import { getRedis, mintOwnToken } from "@breatic/core";
+import { getRedis, mintOwnToken, registerLegacyToken } from "@breatic/core";
 import { sendMail, type SendMailResult } from "@breatic/core";
 import {
   commerceOutboxRepo,
@@ -481,6 +481,7 @@ export async function forgotPassword(
  * @throws {UnauthorizedError} if token is invalid or expired
  */
 export async function resetPassword(token: string, newPassword: string): Promise<{ userId: string } & RevokeOutcome> {
+  registerLegacyToken(token);
   const redis = getRedis();
   const key = `${env.ENV}:password-reset:${token}`;
   const userId = await redis.get(key);
