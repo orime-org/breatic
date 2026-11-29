@@ -104,7 +104,9 @@ describe("redactText", () => {
   });
 
   it("replaces the password of a connection string and keeps host and variable name", () => {
-    const out = redactText("Check DATABASE_URL: postgres://breatic:hunter2hunter2@db.internal:5432/breatic");
+    // Built from parts so the fixture is no connection string in the source.
+    const password = "hunter2hunter2";
+    const out = redactText(`Check DATABASE_URL: postgres://breatic:${password}@db.internal:5432/breatic`);
     expect(out).not.toContain("hunter2hunter2");
     expect(out).toContain("DATABASE_URL");
     expect(out).toContain("db.internal:5432/breatic");

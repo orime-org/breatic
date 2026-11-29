@@ -510,6 +510,7 @@ export {
   errorMonitoringDataCollection,
   errorMonitoringEnvironmentName,
   errorMonitoringRelease,
+  eventWithoutSecrets,
   isSentryDsn,
   requestWithoutQuery,
   type ErrorMonitoringDataCollection,
@@ -861,9 +862,11 @@ export {
   clearRegisteredSecrets,
   isSecretEnvName,
   redactErrorText,
+  redactRegistered,
   redactText,
   redactValue,
   registerSecret,
+  unregisterSecret,
 } from "@shared/secret-redaction.js";
 
 // The one backoff function with a consumer outside this package.
