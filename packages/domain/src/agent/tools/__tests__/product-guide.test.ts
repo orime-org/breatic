@@ -1292,3 +1292,21 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
     expect(renderProductGuide()).toContain(q("canvas.nodeMenu.openSourceAnimation"));
   });
 });
+
+describe("what the guide says about the Agent reading Spaces (inner#2258)", () => {
+  it("describes no switch for the current Space and no card asking to look at Spaces", () => {
+    const guide = renderProductGuide();
+
+    expect(guide).not.toContain("Right of that plus sign, a chip");
+    expect(guide).not.toContain("The Agent reads this Space");
+    expect(guide).not.toContain("Agent wants to look at");
+    expect(guide).not.toMatch(/nothing is read until it is pressed/i);
+  });
+
+  it("says each message names the current Space and the nodes selected on a canvas", () => {
+    const guide = renderProductGuide();
+
+    expect(guide).toMatch(/current Space/);
+    expect(guide).toMatch(/selected/i);
+  });
+});
