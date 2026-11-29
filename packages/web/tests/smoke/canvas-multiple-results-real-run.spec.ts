@@ -159,7 +159,7 @@ async function splitAndCheck(nodeId: string, name: string, done: number): Promis
   const { nodes, edges } = await graph();
   const groups = nodes.filter((n) => n.type === 'group' && n.data.name === `SPLIT-${name}`);
   expect(groups).toHaveLength(1);
-  const members = nodes.filter((n) => n.parentId === groups[0]!.id);
+  const members = nodes.filter((n) => n.parentId === groups[0].id);
   expect(members).toHaveLength(done);
   const original = nodes.find((n) => n.id === nodeId)!;
   const doneContents = (original.data.results ?? []).flatMap((cell) => (cell.status === 'done' ? [cell.result.content] : []));
