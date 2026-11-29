@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The count on the real image panel (inner#2037, design 2.1): picking a count
- * writes `data.outputCount` on the node, as a param pick writes
+ * The count on the real image panel (inner#2037, design 2.1): the pill shows
+ * the held number, and picking a count from its list writes `data.outputCount` on the node, as a param pick writes
  * `paramsByModel` (`setNodeParams`), and a run sends the node's count as the
  * top-level `output_count` of `POST /canvas/tasks`, beside `task_type` and
  * `node_ids`. A count of 1 sends 1 or nothing.
@@ -115,8 +115,21 @@ beforeEach(() => {
 describe('the image panel writes the count on the node', () => {
   it('stores the picked count in data.outputCount', async () => {
     mountOn({});
+    fireEvent.click(await screen.findByTestId('generate-output-count'));
     fireEvent.click(await screen.findByTestId('generate-output-count-4'));
     expect(nodeDataMap(getDoc(docName.canvasSpace('p', 's')), 'target')?.get('outputCount')).toBe(4);
+    expect(screen.getByTestId('generate-output-count')).toHaveTextContent(/^4$/);
+  });
+
+  it('leaves the node alone when the held count is picked', async () => {
+    mountOn({ outputCount: 2 });
+    fireEvent.click(await screen.findByTestId('generate-output-count'));
+    const map = nodeDataMap(getDoc(docName.canvasSpace('p', 's')), 'target');
+    const writes = vi.fn();
+    map?.observe(writes);
+    fireEvent.click(await screen.findByTestId('generate-output-count-2'));
+    expect(writes).not.toHaveBeenCalled();
+    expect(map?.get('outputCount')).toBe(2);
   });
 });
 
@@ -130,7 +143,7 @@ describe('a run sends the node count as output_count', () => {
 
   it('sends 1 or nothing from a node holding 1, and still shows the count control', async () => {
     mountOn({ outputCount: 1 });
-    expect(await screen.findByTestId('generate-output-count-1')).toHaveAttribute('aria-current', 'true');
+    expect(await screen.findByTestId('generate-output-count')).toHaveTextContent(/^1$/);
     const body = await runAndReadBody();
     expect([undefined, 1]).toContain((body as Record<string, unknown>).output_count);
   });

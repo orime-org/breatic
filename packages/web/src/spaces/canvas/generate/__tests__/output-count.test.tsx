@@ -4,9 +4,10 @@
 /**
  * How many results one run makes (inner#2037, design 1 A1-A2 and 2.1).
  *
- * Every image and video model's panel offers 1, 2 and 4 (`OUTPUT_COUNTS`),
- * named by `canvas.generatePanel.outputCount`; the selected count is marked
- * and a press reports the count picked. The price beside the run button is the
+ * Every image and video model's panel offers 1, 2 and 4 (`OUTPUT_COUNTS`) as
+ * a pill in its bottom row that shows only the held number, like the mode,
+ * model and params pills beside it; pressing it lists the numbers, picking one
+ * reports it and picking the held one reports nothing. The price beside the run button is the
  * single run's estimate times the count: the count rides in the estimate
  * input, as it rides in the submit.
  */
@@ -160,11 +161,13 @@ function videoPanel(name: string, over: Record<string, unknown> = {}): ReturnTyp
 }
 
 /**
- * The count options on screen, in order.
- * @returns Their labels.
+ * Open the count pill and read its rows, in order.
+ * @returns Their text.
  */
-function countLabels(): string[] {
-  return OUTPUT_COUNTS.map((count) => screen.getByTestId(`generate-output-count-${String(count)}`).textContent ?? '');
+async function openedCountRows(): Promise<string[]> {
+  fireEvent.click(screen.getByTestId('generate-output-count'));
+  const rows = await Promise.all(OUTPUT_COUNTS.map((count) => screen.findByTestId(`generate-output-count-${String(count)}`)));
+  return rows.map((row) => row.textContent ?? '');
 }
 
 describe('the counts on offer', () => {
@@ -175,36 +178,48 @@ describe('the counts on offer', () => {
 
 describe('the image panel offers the count on every model', () => {
   for (const { name } of IMAGE_MODELS) {
-    it(`draws 1, 2 and 4 under its label on ${name}`, () => {
+    it(`shows the held number alone and lists 1, 2 and 4 on ${name}`, async () => {
       imagePanel(name);
-      expect(screen.getByTestId('generate-output-count')).toHaveTextContent('canvas.generatePanel.outputCount');
-      expect(countLabels()).toEqual(['1', '2', '4']);
+      expect(screen.getByTestId('generate-output-count')).toHaveTextContent(/^1$/);
+      expect(screen.queryByTestId('generate-output-count-1')).toBeNull();
+      expect(await openedCountRows()).toEqual(['1', '2', '4']);
     });
   }
 
-  it('marks the count the node holds and reports the one picked', () => {
+  it('shows the count the node holds and reports the one picked', async () => {
     const onChange = imagePanel('nano_banana_pro', { outputCount: 2 });
-    expect(screen.getByTestId('generate-output-count-2')).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByTestId('generate-output-count-1')).toHaveAttribute('aria-current', 'false');
+    expect(screen.getByTestId('generate-output-count')).toHaveTextContent(/^2$/);
+    await openedCountRows();
+    expect(screen.getByTestId('generate-output-count-2')).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(screen.getByTestId('generate-output-count-4'));
 
     expect(onChange).toHaveBeenCalledExactlyOnceWith(4);
   });
+
+  it('reports nothing when the held count is picked', async () => {
+    const onChange = imagePanel('nano_banana_pro', { outputCount: 2 });
+    await openedCountRows();
+
+    fireEvent.click(screen.getByTestId('generate-output-count-2'));
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });
 
 describe('the video panel offers the count on every model', () => {
   for (const { name } of VIDEO_MODELS) {
-    it(`draws 1, 2 and 4 under its label on ${name}`, () => {
+    it(`shows the held number alone and lists 1, 2 and 4 on ${name}`, async () => {
       videoPanel(name);
-      expect(screen.getByTestId('generate-output-count')).toHaveTextContent('canvas.generatePanel.outputCount');
-      expect(countLabels()).toEqual(['1', '2', '4']);
+      expect(screen.getByTestId('generate-output-count')).toHaveTextContent(/^1$/);
+      expect(await openedCountRows()).toEqual(['1', '2', '4']);
     });
   }
 
-  it('marks the count the node holds and reports the one picked', () => {
+  it('shows the count the node holds and reports the one picked', async () => {
     const onChange = videoPanel('veo-3.1', { outputCount: 4 });
-    expect(screen.getByTestId('generate-output-count-4')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('generate-output-count')).toHaveTextContent(/^4$/);
+    await openedCountRows();
 
     fireEvent.click(screen.getByTestId('generate-output-count-2'));
 

@@ -116,12 +116,21 @@ async function creditNumbers(kind: Kind): Promise<number[]> {
 }
 
 /**
+ * Open the count pill on the open panel and pick a count from its list.
+ * @param count - The count to pick.
+ */
+async function pickCount(count: 1 | 2 | 4): Promise<void> {
+  await page.getByTestId('generate-output-count').click();
+  await page.getByTestId(`generate-output-count-${String(count)}`).click();
+  await expect(page.getByTestId('generate-output-count')).toHaveText(String(count));
+}
+
+/**
  * Pick a count on the open panel, press Generate and wait until the run's results have all settled.
  * @returns The node as the document holds it then.
  */
 async function runWithCount(nodeId: string, kind: Kind, count: 1 | 2 | 4): Promise<NodeView> {
-  await page.getByTestId(`generate-output-count-${String(count)}`).click();
-  await expect(page.getByTestId(`generate-output-count-${String(count)}`)).toHaveAttribute('aria-current', 'true');
+  await pickCount(count);
   const button = page.getByTestId(CHEAPEST[kind].execute);
   await expect(button).toBeEnabled({ timeout: 20_000 });
   const before = taskIds.length;
@@ -205,10 +214,10 @@ test('two image results: the count doubles the price, a picked cell goes on the 
   const name = 'MR-two';
   await openCheapestPanel(nodeId, 'image', name);
 
-  await expect(page.getByTestId('generate-output-count-1')).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId('generate-output-count')).toHaveText('1');
   await expect.poll(() => creditNumbers('image'), { timeout: 15_000 }).not.toEqual([]);
   const single = await creditNumbers('image');
-  await page.getByTestId('generate-output-count-2').click();
+  await pickCount(2);
   await expect.poll(() => creditNumbers('image'), { timeout: 15_000 }).toEqual(single.map((n) => n * 2));
   console.warn(`image credit line: count 1 ${JSON.stringify(single)}, count 2 ${JSON.stringify(await creditNumbers('image'))}`);
 
@@ -271,7 +280,7 @@ test('two video results: the strip shows two cells @needs-model', async () => {
   await openCheapestPanel(nodeId, 'video', 'MR-video');
   await expect.poll(() => creditNumbers('video'), { timeout: 15_000 }).not.toEqual([]);
   const single = await creditNumbers('video');
-  await page.getByTestId('generate-output-count-2').click();
+  await pickCount(2);
   await expect.poll(() => creditNumbers('video'), { timeout: 15_000 }).toEqual(single.map((n) => n * 2));
   console.warn(`video credit line: count 1 ${JSON.stringify(single)}, count 2 ${JSON.stringify(await creditNumbers('video'))}`);
 
