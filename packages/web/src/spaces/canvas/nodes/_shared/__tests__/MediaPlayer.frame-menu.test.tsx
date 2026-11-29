@@ -23,8 +23,8 @@ describe('the camera menu on the video player', () => {
     const onPickFrame = vi.fn();
     render(<MediaPlayer modality='video' src='/v.mp4' onPickFrame={onPickFrame} />);
     const trigger = screen.getByTestId('frame-capture-menu');
-    expect(trigger.className).toContain('opacity-0');
-    expect(trigger.className).toContain('group-hover/player:opacity-100');
+    // Shown with the bar's other controls, so the bar has no empty slot until hovered.
+    expect(trigger.className).not.toContain('opacity-0');
     await userEvent.click(trigger);
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['First frame', 'Last frame', 'Current frame']);
     await userEvent.click(screen.getByRole('menuitem', { name: 'Last frame' }));

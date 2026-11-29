@@ -747,7 +747,7 @@ export function renderProductGuide(): string {
       "dark backdrop, a video going on from where it was, and an X at the top right of the screen, Escape or " +
       "a click on the dark area closes it. The large preview that pops up on hovering a small picture or video " +
       "anywhere (a generate panel slot, an @ reference, node history, a chat attachment) has the same button " +
-      "at its top-right corner. Hovering a video node's player also shows a camera button at the end of its controls; " +
+      "at its top-right corner. A video node's player also has a camera button at the end of its controls; " +
       `its menu offers ${quoted(t("canvas.miniTool.videoUI.first"))}, ${quoted(t("canvas.miniTool.videoUI.last"))} and ` +
       `${quoted(t("canvas.miniTool.videoUI.current"))}, and choosing one opens ${quoted(t("canvas.miniTool.video.extract-frames.label"))} ` +
       "on that node with that frame chosen.",

@@ -117,7 +117,7 @@ export interface MediaPlayerProps {
   videoControls?: VideoControlsTarget;
   /**
    * Opens Extract frames on this video in the chosen mode (tools design §4 camera menu); with it the full video player shows
-   * a camera menu on hover.
+   * a camera menu at the end of its control bar.
    */
   onPickFrame?: (mode: FrameMode) => void;
 }
@@ -141,7 +141,7 @@ function FrameCaptureMenu(props: { className: string; onPickFrame: (mode: FrameM
   return <DropdownMenu open={open} onOpenChange={setOpen}>
     <DropdownMenuTrigger asChild>
       <Button type='button' variant={null} size={null} aria-label={t('canvas.miniTool.video.extract-frames.label')} data-testid='frame-capture-menu'
-        className={`${props.className} opacity-0 group-hover/player:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100`}>
+        className={props.className}>
         <Camera className='h-4 w-4' />
       </Button>
     </DropdownMenuTrigger>
