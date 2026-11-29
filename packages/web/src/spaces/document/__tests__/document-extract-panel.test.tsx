@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The extract panel on screen (inner#2142 design 6): Escape in the body closes
- * it only once nothing else took the key, so with the AI dialog open the first
- * Escape closes the dialog and the next one the panel; Escape inside the panel
- * closes it; and its items, tags and insert buttons follow the session.
+ * The extract panel on screen (inner#2142 design 6): while on screen it hears
+ * Escape typed in the body (the order against the AI dialog is pinned in
+ * document-escape-order.test.ts); Escape inside the panel closes it; and its
+ * items, tags and insert buttons follow the session.
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 import type { ExtractItem } from '@breatic/shared';
 
@@ -17,6 +17,19 @@ import type { ExtractSession } from '@web/spaces/document/document-extract-sessi
 import { DocumentExtractPanel } from '@web/spaces/document/DocumentExtractPanel';
 import type { DocumentExtract } from '@web/spaces/document/use-document-extract';
 import type { DocumentStyles } from '@web/spaces/document/use-document-styles';
+
+const heard = vi.hoisted(() => ({ listeners: new Set<() => void>() }));
+
+vi.mock('@web/spaces/document/document-ai-range', () => ({
+  onExtractEscape: (_editor: object, listener: () => void) => {
+    heard.listeners.add(listener);
+    return () => heard.listeners.delete(listener);
+  },
+}));
+
+beforeEach(() => {
+  heard.listeners.clear();
+});
 
 const LIN: ExtractItem = {
   name: 'Lin Xia',
@@ -33,13 +46,12 @@ const STYLES: DocumentStyles = { styles: [], defaultId: null, words: 'ready', se
  * The panel over a session, with a body element of its own.
  * @param session - The session.
  * @param herePaused - Whether this document is full.
- * @returns The dispatch and insert doubles and the body.
+ * @param hidden - Whether the panel is out of sight.
+ * @returns The dispatch and insert doubles.
  */
-function show(session: ExtractSession, herePaused = false): { dispatch: ReturnType<typeof vi.fn>; insert: ReturnType<typeof vi.fn>; body: HTMLElement } {
+function show(session: ExtractSession, herePaused = false, hidden = false): { dispatch: ReturnType<typeof vi.fn>; insert: ReturnType<typeof vi.fn> } {
   const dispatch = vi.fn();
   const insert = vi.fn();
-  const body = document.createElement('div');
-  document.body.appendChild(body);
   const extract: DocumentExtract = { session, herePaused, open: vi.fn(), dispatch, insert };
   render(
     <DocumentExtractPanel
@@ -47,28 +59,26 @@ function show(session: ExtractSession, herePaused = false): { dispatch: ReturnTy
       styles={STYLES}
       documentName='Episode 1'
       otherDocuments={[]}
-      editor={{ prosemirrorState: { doc: { descendants: () => undefined } as never }, domElement: body }}
+      editor={{ prosemirrorState: { doc: { descendants: () => undefined } as never } }}
       onEditStyles={vi.fn()}
+      hidden={hidden}
     />,
   );
-  return { dispatch, insert, body };
+  return { dispatch, insert };
 }
 
 const DONE: ExtractSession = { state: 'done', kind: 'character', seq: 1, entries: [{ item: LIN, status: 'new', checked: true }], styleId: null };
 
 describe('Escape', () => {
-  it('in the body closes the panel when nothing else took it', () => {
-    const { dispatch, body } = show(DONE);
-    fireEvent.keyDown(body, { key: 'Escape' });
+  it('in the body closes the panel while it is on screen', () => {
+    const { dispatch } = show(DONE);
+    heard.listeners.forEach((listener) => listener());
     expect(dispatch).toHaveBeenCalledWith({ type: 'close' });
   });
 
-  it('in the body leaves the panel when the AI dialog took the key first', () => {
-    const { dispatch, body } = show(DONE);
-    const taken = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-    taken.preventDefault();
-    body.dispatchEvent(taken);
-    expect(dispatch).not.toHaveBeenCalled();
+  it('in the body is left alone while the panel is out of sight', () => {
+    show(DONE, false, true);
+    expect(heard.listeners.size).toBe(0);
   });
 
   it('inside the panel closes it', () => {

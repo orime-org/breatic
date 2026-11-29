@@ -29,6 +29,7 @@ import { WaitingDot } from '@web/components/WaitingDot';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
+import { onExtractEscape } from '@web/spaces/document/document-ai-range';
 import type { ExtractEntry } from '@web/spaces/document/document-extract-session';
 import { readSettingCards } from '@web/spaces/document/document-setting-card';
 import { compareItem } from '@web/spaces/document/document-setting-merge';
@@ -49,8 +50,10 @@ interface DocumentExtractPanelProps {
   /** The Project's other document Spaces. */
   readonly otherDocuments: readonly ProjectSpace[];
   /** The editor, for the status lines and Escape in the body. */
-  readonly editor: { readonly prosemirrorState: { readonly doc: Parameters<typeof readSettingCards>[0] }; readonly domElement: HTMLElement | undefined };
+  readonly editor: { readonly prosemirrorState: { readonly doc: Parameters<typeof readSettingCards>[0] } };
   readonly onEditStyles: () => void;
+  /** Whether the panel is out of sight (a table full screen, the snapshot panel): it keeps its session and leaves Escape alone. */
+  readonly hidden: boolean;
 }
 
 /**
@@ -59,25 +62,14 @@ interface DocumentExtractPanelProps {
  * @returns The panel, or nothing while it is closed.
  */
 export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JSX.Element | null {
-  const { extract, styles, documentName, otherDocuments, editor, onEditStyles } = props;
+  const { extract, styles, documentName, otherDocuments, editor, onEditStyles, hidden } = props;
   const t = useTranslation();
   const { session, dispatch, insert, herePaused } = extract;
 
-  // Escape typed in the body closes the panel once nothing else took it: the
-  // AI dialog, a suggestion menu and the link toolbar each claim theirs first.
-  React.useEffect(() => {
-    const body = editor.domElement;
-    if (session === null || body === undefined) return undefined;
-    /**
-     * Closes the panel on an Escape nothing else took.
-     * @param event - The key.
-     */
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !event.defaultPrevented) dispatch({ type: 'close' });
-    };
-    body.addEventListener('keydown', onKey);
-    return () => body.removeEventListener('keydown', onKey);
-  }, [editor, session, dispatch]);
+  // Escape typed in the body closes the panel once the AI dialog, a
+  // suggestion menu and the link toolbar have had theirs (document-ai-range).
+  const open = session !== null && !hidden;
+  React.useEffect(() => (open ? onExtractEscape(editor, () => dispatch({ type: 'close' })) : undefined), [open, editor, dispatch]);
 
   if (session === null) return null;
   const { kind, state, entries } = session;

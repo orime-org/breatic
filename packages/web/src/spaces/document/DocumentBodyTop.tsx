@@ -32,7 +32,7 @@ const LANDED_MS = 2400;
 
 interface DocumentBodyTopProps {
   /** The document; without its undo manager (a test's bare editor) the rail offers no extracting. */
-  readonly handle: Pick<DocumentEditorHandle, 'editor'> & Partial<Pick<DocumentEditorHandle, 'undoManager'>>;
+  readonly handle: Pick<DocumentEditorHandle, 'editor' | 'onEvict'> & Partial<Pick<DocumentEditorHandle, 'undoManager'>>;
   readonly readOnly: boolean;
   readonly spaceId: string | null;
   readonly writeAccess: WriteAccess;
@@ -52,8 +52,8 @@ interface DocumentBodyTopProps {
  */
 export function DocumentBodyTop(props: DocumentBodyTopProps): React.JSX.Element | null {
   const projectId = useDocumentProjectId();
-  const { editor, undoManager } = props.handle;
-  const handle = React.useMemo(() => (undoManager === undefined ? null : { editor, undoManager }), [editor, undoManager]);
+  const { editor, undoManager, onEvict } = props.handle;
+  const handle = React.useMemo(() => (undoManager === undefined ? null : { editor, undoManager, onEvict }), [editor, undoManager, onEvict]);
   if (projectId === null || props.spaceId === null || handle === null) {
     if (props.hidden) return null;
     return (
@@ -76,7 +76,7 @@ export function DocumentBodyTop(props: DocumentBodyTopProps): React.JSX.Element 
  * @param props - The document, its Project and Space, and the entries the rail opens.
  * @returns The rail, the panel and the dialog.
  */
-function BodyTopInProject(props: Omit<DocumentBodyTopProps, 'handle'> & { handle: Pick<DocumentEditorHandle, 'editor' | 'undoManager'>; projectId: string; spaceId: string }): React.JSX.Element {
+function BodyTopInProject(props: Omit<DocumentBodyTopProps, 'handle'> & { handle: Pick<DocumentEditorHandle, 'editor' | 'undoManager' | 'onEvict'>; projectId: string; spaceId: string }): React.JSX.Element {
   const { handle, readOnly, projectId, spaceId, writeAccess, hidden, viewport } = props;
   const styles = useDocumentStyles(projectId);
   const spaces = useProjectSpaceList(projectId);
@@ -165,6 +165,7 @@ function BodyTopInProject(props: Omit<DocumentBodyTopProps, 'handle'> & { handle
           otherDocuments={otherDocuments}
           editor={handle.editor}
           onEditStyles={() => setStylesOpen(true)}
+          hidden={hidden}
         />
       </div>
       <DocumentStyleDialog open={stylesOpen} onOpenChange={setStylesOpen} styles={styles} readOnly={readOnly} />

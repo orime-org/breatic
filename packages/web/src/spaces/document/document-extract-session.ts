@@ -39,7 +39,7 @@ export interface ExtractSession {
 export type ExtractTarget = { readonly kind: 'here' } | { readonly kind: 'other'; readonly spaceId: string };
 
 /** Why an insert was refused before writing. */
-export type ExtractRefusal = 'readOnly' | 'full';
+export type ExtractRefusal = 'readOnly' | 'full' | 'unavailable';
 
 /** What reaches the session. */
 export type ExtractSessionEvent =

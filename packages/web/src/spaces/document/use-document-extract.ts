@@ -10,9 +10,14 @@
  */
 
 import * as React from 'react';
-import { EXTRACT_EXISTING_MAX, EXTRACT_EXISTING_NAME_MAX, getLocale, newId, t, type ExtractItem, type SettingKind } from '@breatic/shared';
+import { encodeTaskFailure, EXTRACT_EXISTING_MAX, EXTRACT_EXISTING_NAME_MAX, getLocale, newId, t, type ExtractItem, type SettingKind } from '@breatic/shared';
 
+import { ourSentence } from '@web/data/api/server-message';
 import { textToolsApi } from '@web/data/api/text-tools';
+import { useDocSize } from '@web/data/yjs/doc-size';
+import { useKeyFailureWords } from '@web/features/byok/key-failure-words';
+import { useTranslation } from '@web/i18n/use-translation';
+import { failureSentence } from '@web/spaces/canvas/failure-sentence';
 import { canAdd, checkAdd, spaceRefusalMessage } from '@web/data/yjs/space-write';
 import type { WriteAccess } from '@web/data/yjs/collab-socket';
 import { toast } from '@web/lib/toast';
@@ -35,7 +40,7 @@ import type { DocumentStyles } from '@web/spaces/document/use-document-styles';
 
 /** What the hook needs from the document it runs in. */
 export interface ExtractContext {
-  readonly handle: Pick<DocumentEditorHandle, 'editor' | 'undoManager'>;
+  readonly handle: Pick<DocumentEditorHandle, 'editor' | 'undoManager' | 'onEvict'>;
   readonly projectId: string;
   readonly spaceId: string;
   /** This document's name, for the panel and the cards' source note. */
@@ -85,7 +90,13 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
   const requests = React.useRef(new Map<number, AbortController>());
   const dispatchRef = React.useRef<(event: ExtractSessionEvent) => void>(() => undefined);
   const name = docNameOf(context.handle.undoManager.doc);
+  // Read again whenever the document's size moves, so a freed document is offered again.
+  useDocSize(name ?? '');
   const herePaused = name !== null && !canAdd(name);
+  const translate = useTranslation();
+  const keyWords = useKeyFailureWords();
+  // Why the last request failed, said the way the AI dialog says it.
+  const failure = React.useRef<string | null>(null);
 
   /**
    * The status of an item against this document's cards now.
@@ -113,18 +124,36 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
           .filter((n) => n !== '')
           .slice(0, EXTRACT_EXISTING_MAX);
         const { seq } = effect;
-        void textToolsApi.stream(
-          { tool: 'extract', project_id: ctx.projectId, kind: effect.extract, document: documentWithoutCards(editor), existing },
-          {
-            onEvent: (event) => {
-              if (event.type === 'item') dispatchRef.current({ type: 'item', seq, item: event.item, status: statusOf(event.item, effect.extract) });
-              if (event.type === 'done') dispatchRef.current({ type: 'done', seq });
-              if (event.type === 'error') dispatchRef.current({ type: 'error', seq });
+        // The editor going away takes the request with it (E13); a hidden tab
+        // keeps it (E12), so this is not tied to the component's effects.
+        const stopHearing = ctx.handle.onEvict(() => controller.abort());
+        void textToolsApi
+          .stream(
+            { tool: 'extract', project_id: ctx.projectId, kind: effect.extract, document: documentWithoutCards(editor), existing },
+            {
+              onEvent: (event) => {
+                if (event.type === 'item') dispatchRef.current({ type: 'item', seq, item: event.item, status: statusOf(event.item, effect.extract) });
+                if (event.type === 'done') dispatchRef.current({ type: 'done', seq });
+                if (event.type === 'error') {
+                  // A failure of the payer's own key names the key, the upstream and why (inner#1953).
+                  const { keyFailure } = event;
+                  failure.current = keyFailure !== undefined
+                    ? failureSentence(encodeTaskFailure(keyFailure.reason, keyFailure), translate, undefined, keyWords)
+                    : event.message === '' ? null : event.message;
+                  dispatchRef.current({ type: 'error', seq });
+                }
+              },
+              onError: (err) => {
+                failure.current = ourSentence(err);
+                dispatchRef.current({ type: 'error', seq });
+              },
+              signal: controller.signal,
             },
-            onError: () => dispatchRef.current({ type: 'error', seq }),
-            signal: controller.signal,
-          },
-        );
+          )
+          .finally(() => {
+            stopHearing();
+            requests.current.delete(seq);
+          });
         return;
       }
       case 'abort':
@@ -132,10 +161,17 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
         requests.current.delete(effect.seq);
         return;
       case 'toastFailure':
-        toast.error(t('spaces.document.extract.failed'));
+        toast.error(failure.current ?? t('spaces.document.extract.failed'));
+        failure.current = null;
         return;
       case 'toastRefused':
-        toast.warning(effect.refusal === 'readOnly' ? t('chat.documentProposal.readOnly') : (spaceRefusalMessage('add', 'full') ?? ''));
+        toast.warning(
+          effect.refusal === 'readOnly'
+            ? t('chat.documentProposal.readOnly')
+            : effect.refusal === 'unavailable'
+              ? t('project.space.error.notSynced')
+              : (spaceRefusalMessage('add', 'full') ?? ''),
+        );
         return;
       case 'write': {
         const picked = ctx.styles.styles.find((style) => style.stored.id === effect.styleId);
@@ -185,7 +221,8 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
   };
   dispatchRef.current = dispatch;
 
-  // The status tags follow the document (E11); the checks stay as they are.
+  // The status tags and each item's field lines follow the document (E11);
+  // the checks stay as they are.
   const editor = context.handle.editor;
   const active = session !== null;
   React.useEffect(() => {
@@ -193,19 +230,9 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
     return editor.onChange(() => {
       const current = sessionRef.current;
       if (current === null) return;
-      const statuses = current.entries.map((entry) => statusOf(entry.item, current.kind));
-      if (statuses.some((status, at) => status !== current.entries[at]!.status)) dispatchRef.current({ type: 'statuses', statuses });
+      dispatchRef.current({ type: 'statuses', statuses: current.entries.map((entry) => statusOf(entry.item, current.kind)) });
     });
   }, [editor, active]);
-
-  // The editor going away takes the session and its request with it (E13).
-  React.useEffect(() => {
-    const live = requests.current;
-    return () => {
-      for (const controller of live.values()) controller.abort();
-      live.clear();
-    };
-  }, []);
 
   /**
    * Starts extracting a kind, after the checks of design 5.2.
@@ -248,7 +275,9 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
     const ctx = contextRef.current;
     let refusal: ExtractRefusal | null = null;
     if (target.kind === 'here') {
-      if (ctx.writeAccess === 'denied' || !ctx.handle.editor.isEditable) refusal = 'readOnly';
+      // The connection not yet knowing whether it may write is a wait, not a failure (E10).
+      if (ctx.writeAccess === 'unknown') refusal = 'unavailable';
+      else if (ctx.writeAccess === 'denied' || !ctx.handle.editor.isEditable) refusal = 'readOnly';
       else if (name !== null && !canAdd(name)) refusal = 'full';
     }
     dispatch({ type: 'insert', target, refusal });
