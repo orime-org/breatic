@@ -99,8 +99,12 @@ export function safeFileName(name: string, fallback: string): string {
  * @returns The name to use.
  */
 export function uniqueName(taken: Set<string>, base: string, extension: string): string {
-  let name = `${base}${extension}`;
-  for (let n = 2; taken.has(name.toLowerCase()); n += 1) name = `${base} (${n})${extension}`;
+  // A name copied from a file already carries its extension.
+  const carried = extension !== '' && base.toLowerCase().endsWith(extension.toLowerCase());
+  const stem = carried ? base.slice(0, -extension.length) : base;
+  const ending = carried ? base.slice(-extension.length) : extension;
+  let name = `${stem}${ending}`;
+  for (let n = 2; taken.has(name.toLowerCase()); n += 1) name = `${stem} (${n})${ending}`;
   taken.add(name.toLowerCase());
   return name;
 }
@@ -194,7 +198,7 @@ export async function downloadEntries(entries: readonly DownloadEntry[], archive
   if (entries.length === 1) {
     const [only] = entries;
     if (only.source.kind === 'url') downloadAsset(only.source.url);
-    else saveBlob(new Blob([only.source.text], { type: 'text/plain;charset=utf-8' }), `${only.base}${only.extension}`);
+    else saveBlob(new Blob([only.source.text], { type: 'text/plain;charset=utf-8' }), uniqueName(new Set(), only.base, only.extension));
     return;
   }
   const failed = { count: 0 };

@@ -102,6 +102,13 @@ describe('file names', () => {
     expect(uniqueName(taken, 'Shot 1', '.mp4')).toBe('Shot 1.mp4');
   });
 
+  it('keeps a name that already ends in its extension, as a file name copied from the document does', () => {
+    const taken = new Set<string>();
+
+    expect(uniqueName(taken, 'cover.PNG', '.png')).toBe('cover.PNG');
+    expect(uniqueName(taken, 'cover.png', '.png')).toBe('cover (2).png');
+  });
+
   it('names the zip after the Group or the Space', () => {
     expect(zipName('Scene: one', 'Canvas')).toBe('Scene one.zip');
     expect(zipName('', 'Canvas')).toBe('Canvas.zip');
