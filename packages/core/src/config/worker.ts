@@ -25,6 +25,8 @@ export const workerConfigSchema = z.object({
     .default({ default: 5, per_queue: {} }),
   /** BullMQ lock duration — Worker must renew within this window or the job is reclaimed. */
   lock_duration_ms: z.number().int().positive().default(600_000), // 10 min
+  /** A lock duration for a queue whose jobs need a different window, by queue name; the rest take `lock_duration_ms`. */
+  lock_duration_per_queue_ms: z.record(z.string(), z.number().int().positive()).default({}),
   /** BullMQ max attempts for a job (provider retries on transport failure). */
   job_attempts: z.number().int().positive().default(3),
   /** Base backoff delay (ms) between job retries. */
@@ -134,4 +136,14 @@ export function assertKnownQueues(queues: readonly string[]): void {
 export function workerConcurrencyFor(queue: string): number {
   const { concurrency } = getWorkerConfig();
   return concurrency.per_queue[queue] ?? concurrency.default;
+}
+
+/**
+ * How long a job of one queue holds its lock before BullMQ reclaims it as stalled.
+ * @param queue - The queue's name.
+ * @returns The figure `config/worker.yaml` names for it, or `lock_duration_ms`.
+ */
+export function workerLockDurationFor(queue: string): number {
+  const cfg = getWorkerConfig();
+  return cfg.lock_duration_per_queue_ms[queue] ?? cfg.lock_duration_ms;
 }

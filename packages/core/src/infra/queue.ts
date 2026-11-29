@@ -11,7 +11,7 @@
 import { Queue, QueueEvents, Worker } from "bullmq";
 import type { Processor, ConnectionOptions } from "bullmq";
 import { env } from "@core/config/env.js";
-import { getWorkerConfig, workerConcurrencyFor } from "@core/config/worker.js";
+import { getWorkerConfig, workerConcurrencyFor, workerLockDurationFor } from "@core/config/worker.js";
 import { jitterBackoffStrategy } from "@core/infra/retry.js";
 
 /**
@@ -94,7 +94,7 @@ export function createWorker<T>(
   const worker = new Worker<T>(name, processor, {
     connection: parseRedisUrl(),
     concurrency: workerConcurrencyFor(name),
-    lockDuration: cfg.lock_duration_ms,
+    lockDuration: workerLockDurationFor(name),
     settings: {
       // Full-jittered exponential backoff for job retries (#1625 Slice 2).
       // Paired with defaultJobOpts' `backoff: { type: "jitter" }`.
