@@ -10,6 +10,7 @@
  * way an entry ends is reported here, once, and says so to the user.
  */
 
+import * as React from 'react';
 import { create } from 'zustand';
 import { t, type ExtractItem, type SettingKind } from '@breatic/shared';
 
@@ -42,6 +43,10 @@ interface SettingLandingsState {
   readonly add: (request: SettingLandingRequest) => void;
   /** Ends one entry, telling the user how. */
   readonly report: (id: string, end: SettingLandingEnd) => void;
+  /** Ends every entry waiting for one document, telling the user how. */
+  readonly reportSpace: (spaceId: string, end: SettingLandingEnd) => void;
+  /** Forgets every entry without a word, on leaving the Project. */
+  readonly reset: () => void;
 }
 
 /**
@@ -81,4 +86,23 @@ export const useDocumentSettingLandings = create<SettingLandingsState>()((set, g
     });
     tell(end);
   },
+  reportSpace: (spaceId, end) => {
+    const { pending, report } = get();
+    for (const landing of Object.values(pending)) if (landing.spaceId === spaceId) report(landing.id, end);
+  },
+  reset: () => set({ pending: {} }),
 }));
+
+/**
+ * Ends the entries waiting for a document whose editor cannot be built (a
+ * schema too new, a refused connection), as an Agent proposal for it ends
+ * (`use-document-proposal-pickup.ts`).
+ * @param spaceId - The document.
+ * @param unbuildable - Whether its editor cannot be built.
+ */
+export function useEndSettingLandingsWhen(spaceId: string, unbuildable: boolean): void {
+  const waiting = useDocumentSettingLandings((state) => Object.values(state.pending).some((landing) => landing.spaceId === spaceId));
+  React.useEffect(() => {
+    if (waiting && unbuildable) useDocumentSettingLandings.getState().reportSpace(spaceId, { outcome: 'failed' });
+  }, [waiting, unbuildable, spaceId]);
+}
