@@ -88,9 +88,9 @@ export const META_DOCUMENT_STYLES_DEFAULT = "documentStylesDefault";
 export const documentStyleEntrySchema = z.object({
   id: z.uuid(),
   presetId: z.string().min(1).max(120).nullable(),
-  /** Null: the film style's name in the reader's interface language. */
+  /** Null: the film style's name in the user's interface language. */
   name: z.string().min(1).max(DOCUMENT_STYLE_NAME_MAX).nullable(),
-  /** Null: the film style's subject text in the reader's interface language. */
+  /** Null: the film style's subject text in the user's interface language. */
   text: z.string().max(DOCUMENT_STYLE_TEXT_MAX).nullable(),
 });
 
