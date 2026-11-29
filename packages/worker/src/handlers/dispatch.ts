@@ -1010,7 +1010,8 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
   }
   // The run is billed as one: the successful cells' costs together, rounded once, and only theirs.
   const run: RunProduce = {
-    result: { outputs: done.map((cell) => cell.output), model: first.runDone.model },
+    // The stored outputs go to completeRun on their own, as produceOf leaves them out of a run of one.
+    result: { outputs: [], model: first.runDone.model },
     credits: done.reduce((total, cell) => total + cell.runDone.credits, 0),
     pending: done.flatMap((cell) => cell.runDone.pending.map((cost) => ({ ...cost, cell: cell.index }))),
     servedBy: first.runDone.servedBy,
