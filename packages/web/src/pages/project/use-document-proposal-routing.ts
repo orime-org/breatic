@@ -51,7 +51,8 @@ function showsOnly(waiting: PendingDocumentProposal): boolean {
 }
 
 /**
- * Sends pressed document cards to their documents.
+ * Sends pressed document cards, and canvas selections inserted into a
+ * Document, to their documents.
  * @param spaces - The project's Spaces.
  * @param openIds - The Spaces whose tabs are open.
  * @param activeId - The Space in front, if any.

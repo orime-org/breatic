@@ -5,9 +5,9 @@
  * Canvas selections waiting to be inserted at the end of a Document
  * (inner#2226). The canvas toolbar `queue`s one; the project page opens its
  * document and ends it when the document is gone or its tab closes first;
- * the document Space lands it and ends it. Every ending but a landing is told
- * here with a toast, in the sentences a document card uses for the same
- * endings.
+ * the document Space lands it and ends it. Every ending but a landing and a
+ * refusal (which the size check tells itself) is told here with a toast, in
+ * the sentences a document card uses for the same endings.
  */
 
 import { newId, t } from '@breatic/shared';

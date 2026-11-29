@@ -66,7 +66,7 @@ beforeEach(() => {
 });
 
 describe('downloadEntries', () => {
-  it('saves one zip per part, named as Google Drive names its parts', async () => {
+  it('saves one zip per part, the first named as the archive and the rest -2, -3', async () => {
     httpRequest.mockImplementation(async (url: string) => bodyOf(url.includes('/big') ? 900 : 300));
 
     await downloadEntries([media('A', 'https://cdn.example/a'), media('B', 'https://cdn.example/big'), media('C', 'https://cdn.example/c')], 'Scene.zip');

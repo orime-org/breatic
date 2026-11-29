@@ -160,8 +160,8 @@ export function startsNewPart(partBytes: number, partFiles: number, nextBytes: n
 }
 
 /**
- * The file name of one zip of a download split in parts, as Google Drive
- * names them: the first as the archive, then `-2`, `-3`.
+ * The file name of one zip of a download split in parts: the first as the
+ * archive, then `-2`, `-3`.
  * @param archiveName - The archive's name, ending in `.zip`.
  * @param index - The part, from 1.
  * @returns The part's file name.
@@ -205,7 +205,8 @@ async function readFile(entry: DownloadEntry, taken: Set<string>): Promise<ReadF
 
 /**
  * Hand a selection's files to the browser: nothing to hand over is told, one
- * file goes as itself, several go as zips of at most the configured size.
+ * file goes as itself, several go as zips that start a new one before the
+ * configured size is passed (a single larger file gets a zip of its own).
  * Every way it can end is told here, so the caller only waits.
  * @param entries - The files, from {@link planDownload}.
  * @param archiveName - The zip's file name, from {@link zipName}.
