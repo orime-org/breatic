@@ -357,13 +357,13 @@ describe("fal costs", () => {
 
   it("makes a cost missing at once, with a warning, when the billing events cannot be read", async () => {
     const { done } = await finished({ status: 200, body: { billing_events: [{ request_id: "r7", cost_total: "a lot", quantity: 1 }], has_more: false } });
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_unreadable" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_unreadable", upstream: "fal" }]);
     expect(done.warnings.map((w) => w.code)).toContain("billing_query_unreadable");
   });
 
   it("makes a cost missing at once, with a warning, when billing answers 503", async () => {
     const { done } = await finished({ status: 503, body: { detail: "busy" } });
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_rejected" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_rejected", upstream: "fal" }]);
     expect(done.warnings.map((w) => w.code)).toContain("billing_query_rejected");
   });
 
@@ -376,7 +376,7 @@ describe("fal costs", () => {
   ] as const)("answers a lookup missing on a non-last attempt when %s", async (_label, reply, reason) => {
     const { provider } = runner();
     fal.answer(({ path }) => (path === "/v1/models/billing-events" ? reply : undefined));
-    expect(await provider.cost.lookup({ upstream: "fal", predictionId: "r7" }, { lastAttempt: false })).toEqual({ state: "missing", reason });
+    expect(await provider.cost.lookup({ upstream: "fal", predictionId: "r7" }, { lastAttempt: false })).toEqual({ state: "missing", reason, upstream: "fal" });
   });
 
   it("asks billing without a key when none is configured, and makes the refused cost missing", async () => {

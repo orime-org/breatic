@@ -586,6 +586,7 @@ describe("cost.lookup of answers it cannot read", () => {
     expect(await llmProvider(fakes, { OPENROUTER_API_KEY: "or" }).cost.lookup(lookup, { lastAttempt: false })).toEqual({
       state: "missing",
       reason: "the generation answer is not shaped as a generation",
+      upstream: "openrouter",
     });
   });
 

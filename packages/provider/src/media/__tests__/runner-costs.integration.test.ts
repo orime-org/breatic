@@ -340,7 +340,7 @@ describe("a billing read is a side request", () => {
     const started = Date.now();
     const done = expectState(await r.poll(stored(running.ticket), { deadlineAt: started + 600_000 }), "done");
     expect(Date.now() - started).toBeLessThan(SIDE_REQUEST_MS + 5_000);
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed", upstream: "ws_a" }]);
   }, 60_000);
 
   it("hands back a finished run of two predictions within one side-request limit while its billing endpoint hangs", async () => {
@@ -360,7 +360,7 @@ describe("a billing read is a side request", () => {
     }
     const done = expectState(answer, "done");
     expect(lastCallMs).toBeLessThan(SIDE_REQUEST_MS + 5_000);
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }, { state: "missing", reason: "billing_query_failed" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed", upstream: "ws_a" }, { state: "missing", reason: "billing_query_failed", upstream: "ws_a" }]);
   }, 90_000);
 
   it("stops a billing read at the call's own deadline when that comes sooner, its cost missing", async () => {
@@ -370,7 +370,7 @@ describe("a billing read is a side request", () => {
     const started = Date.now();
     const done = expectState(await r.poll(stored(running.ticket), { deadlineAt: started + 2_000 }), "done");
     expect(Date.now() - started).toBeLessThan(5_000);
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed", upstream: "ws_a" }]);
   });
 
   it("stops a billing read when the caller stops, its cost missing", async () => {
@@ -382,7 +382,7 @@ describe("a billing read is a side request", () => {
     setTimeout(() => stop.abort(), 1_000);
     const done = expectState(await r.poll(stored(running.ticket), { deadlineAt: started + 600_000, signal: stop.signal }), "done");
     expect(Date.now() - started).toBeLessThan(5_000);
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed", upstream: "ws_a" }]);
   });
 
   it("ends a last cost lookup within the side-request limit while the billing endpoint hangs, its cost missing", async () => {

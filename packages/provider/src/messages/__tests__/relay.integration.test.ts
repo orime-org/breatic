@@ -463,7 +463,7 @@ describe("relayMessages: what reaches the harness, and how the call ends", () =>
       outcome: "completed",
       upstream: "deepseek",
       tokens: { input: 10, output: 2, reasoning: 0, cacheRead: 0 },
-      cost: { state: "known", usd: (10 * 1.32 + 2 * 3.96) / 1_000_000, source: "price_table", tokens: { input: 10, cachedInput: 0, output: 2, reasoning: 0 } },
+      cost: { state: "known", usd: (10 * 1.32 + 2 * 3.96) / 1_000_000, source: "price_table", tokens: { input: 10, cachedInput: 0, output: 2, reasoning: 0 }, upstream: "deepseek" },
     }]);
   });
 
@@ -472,7 +472,7 @@ describe("relayMessages: what reaches the harness, and how the call ends", () =>
     fakes.openrouter.answer(() => stream([{ ...MESSAGE_START, message: anonymous }, CONTENT_DELTA, { ...MESSAGE_DELTA, usage: { input_tokens: 1, output_tokens: 1 } }, MESSAGE_STOP]));
     const { started, ended } = await relay({ model: "m", candidates: [candidates().openrouter] });
     expect(started).toEqual([]);
-    expect(ended).toEqual([{ outcome: "completed", upstream: "openrouter", tokens: { input: 1, output: 1, reasoning: 0, cacheRead: 0 }, cost: { state: "missing", reason: expect.any(String) } }]);
+    expect(ended).toEqual([{ outcome: "completed", upstream: "openrouter", tokens: { input: 1, output: 1, reasoning: 0, cacheRead: 0 }, cost: { state: "missing", reason: expect.any(String), upstream: "openrouter" } }]);
   });
 
   it("costs a direct upstream's call as missing when the plan carries no price", async () => {

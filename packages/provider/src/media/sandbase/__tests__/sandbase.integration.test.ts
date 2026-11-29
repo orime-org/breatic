@@ -444,7 +444,7 @@ describe("SandBase costs", () => {
 
   it.each(["1.5abc", "abc1.5", "1.", ".5"])("makes the cost %j missing at once, as not a decimal", async (text) => {
     const { done } = await finished(taskCost(true, text));
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_unreadable" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_unreadable", upstream: "sandbase" }]);
   });
 
   it("leaves an unsettled cost pending, and missing on the last lookup", async () => {
@@ -455,7 +455,7 @@ describe("SandBase costs", () => {
 
   it.each([["a cost that is not a number", { cost: "n/a" }], ["no cost", {}], ["a null cost", { cost: null }], ["an empty cost", { cost: "" }], ["a false cost", { cost: false }]])("makes a cost missing at once, with a warning, when the cost answer has %s", async (_label, cost) => {
     const { done } = await finished({ status: 200, body: { id: "r9", status: "completed", settled: true, currency: "USD", ...cost } });
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_unreadable" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_unreadable", upstream: "sandbase" }]);
     expect(done.warnings.map((w) => w.code)).toContain("billing_query_unreadable");
   });
 
@@ -474,7 +474,7 @@ describe("SandBase costs", () => {
 
   it("makes a cost missing at once, with a warning, when the cost endpoint answers 503", async () => {
     const { done } = await finished({ status: 503, body: { error: "busy" } });
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_rejected" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_rejected", upstream: "sandbase" }]);
     expect(done.warnings.map((w) => w.code)).toContain("billing_query_rejected");
   });
 
@@ -493,7 +493,7 @@ describe("SandBase costs", () => {
   ] as const)("answers a lookup missing on a non-last attempt when %s", async (_label, reply, reason) => {
     const { provider } = runner();
     sb.answer(({ path }) => (path === "/v1/tasks/r9/cost" ? reply : undefined));
-    expect(await provider.cost.lookup({ upstream: "sandbase", predictionId: "r9" }, { lastAttempt: false })).toEqual({ state: "missing", reason });
+    expect(await provider.cost.lookup({ upstream: "sandbase", predictionId: "r9" }, { lastAttempt: false })).toEqual({ state: "missing", reason, upstream: "sandbase" });
   });
 });
 
