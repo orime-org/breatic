@@ -52,15 +52,15 @@ transfer:
   # whole file, signature line included; the ticket's size and the read
   # cap use the same count.
   # chat_message: the agent.yaml caps summed (user_message_max_chars plus
-  #   reference markers, attachment_max_chars, current_space_max_chars x2
-  #   for content and blocks) at up to 6 bytes a character once
-  #   JSON.stringify escapes it, plus block metadata and the space list:
-  #   about 3.3 MB; plus the Spaces shared in answer to a request to read
-  #   them, space_request_max_spaces x (current_space_max_chars +
-  #   space_request_max_node_ids x 36-character node ids + an 80-character
-  #   name) x 6 bytes, about 1.87 MB, and each Space's fixed fields (id,
-  #   kind, state, counts, canvas detail), under 1 KB each: about 5.2 MB,
-  #   rounded up.
+  #   reference markers, attachment_max_chars, and what one read of Spaces
+  #   holds, space_read_max_chars x2 for content and blocks) at up to 6
+  #   bytes a character once JSON.stringify escapes it: about 2.4 MB; plus
+  #   the space list and the selected nodes (space_list_max_items 80-character
+  #   names, selected_nodes_max_items 255-character names) at 6 bytes, about
+  #   0.25 MB; plus every listed Space read in one answer, each asked for by
+  #   space_request_max_node_ids 36-character node ids with its fixed fields
+  #   (id, kind, state, counts, canvas detail): about 1.1 MB. Under the
+  #   6 MB below.
   # canvas_paste / node_history_snapshot / document_version_save: a 10 MB document
   #   (collab.yaml max_document_bytes) whose quotes, backslashes and line
   #   breaks JSON.stringify doubles, with margin.
