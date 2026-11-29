@@ -49,8 +49,12 @@ const HEAD_LENGTH = 8;
 /** The first characters of each registered fixed-shape token, with how many tokens start that way. */
 const shapedHeads = new Map<string, number>();
 
-/** A run of token characters long enough to hold a fixed-shape token. */
-const TOKEN_RUN = /[A-Za-z0-9_-]{36,}/g;
+/**
+ * A run of token characters; runs too short for a fixed-shape token are left
+ * as they are. Unbounded counted repeats (`{36,}`) overflow V8's regex stack on
+ * runs of millions of characters, so the length is checked after matching.
+ */
+const TOKEN_RUN = /[A-Za-z0-9_-]+/g;
 
 /**
  * Whether a value is a fixed-shape token.
@@ -110,6 +114,15 @@ export function unregisterSecret(value: string): void {
 }
 
 /**
+ * Whether a value is registered now.
+ * @param value - The value.
+ * @returns True while some registration holds it.
+ */
+export function isRegisteredSecret(value: string): boolean {
+  return holders.has(value);
+}
+
+/**
  * Forget every registered secret; for tests.
  */
 export function clearRegisteredSecrets(): void {
@@ -155,7 +168,7 @@ export function redactRegistered(text: string): string {
   forms ??= [...registered.values()].flat().sort((a, b) => b.length - a.length);
   let out = text;
   for (const form of forms) if (out.includes(form)) out = out.split(form).join(REDACTED);
-  return shaped.size === 0 ? out : out.replace(TOKEN_RUN, redactShapedRun);
+  return shaped.size === 0 ? out : out.replace(TOKEN_RUN, (run) => (run.length < Math.min(...SHAPED_LENGTHS) ? run : redactShapedRun(run)));
 }
 
 /**
@@ -174,16 +187,18 @@ export const OWN_TOKEN_PREFIXES = { session: "bsess_", reset: "breset_", share: 
 const KNOWN_FORMATS: readonly RegExp[] = [
   // Our own tokens: a prefix and exactly 43 base64url characters (`mintOwnToken`), whatever comes
   // right before them, since a percent-encoded or escaped link puts a letter or digit there.
-  new RegExp(`(?:${Object.values(OWN_TOKEN_PREFIXES).join("|")})[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])`, "g"),
+  new RegExp(`(?:${Object.values(OWN_TOKEN_PREFIXES).join("|")})[A-Za-z0-9_-]{43}`, "g"),
   // A JSON Web Token: three base64url parts, the first two encoded JSON. It starts only where a run of
   // token characters starts, or a long run would be tried from every position.
-  /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+  /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
   // A PEM private key block, with real or escaped line breaks inside.
   /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:(?!-----BEGIN )[\s\S])*?-----END [A-Z ]*PRIVATE KEY-----/g,
   // Vendor keys in their published shapes (Gitleaks rules): OpenAI keys carry `T3BlbkFJ`, Anthropic
   // `sk-ant-api03-`/`sk-ant-admin01-` + 93 characters + `AA`, OpenRouter `sk-or-v1-` + 64 hex; GitHub, AWS,
   // Google, Slack.
-  /\b(?:sk-(?:(?:proj|svcacct|admin)-)?[A-Za-z0-9_-]{20,74}T3BlbkFJ[A-Za-z0-9_-]{20,74}|sk-ant-(?:api03|admin01)-[A-Za-z0-9_-]{93}AA|sk-or-v1-[0-9a-f]{64}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,})/g,
+  // No left boundary: a percent-encoded or escaped text puts a letter or digit right before the key.
+  // Every repeat is bounded, since an unbounded counted repeat overflows the regex stack on huge runs.
+  /(?:sk-(?:(?:proj|svcacct|admin)-)?[A-Za-z0-9_-]{20,74}T3BlbkFJ[A-Za-z0-9_-]{20,74}|sk-ant-(?:api03|admin01)-[A-Za-z0-9_-]{93}AA|sk-or-v1-[0-9a-f]{64}|gh[pousr]_[A-Za-z0-9]{20,255}|github_pat_[A-Za-z0-9_]{20,255}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,255})/g,
 ];
 
 /**
@@ -195,7 +210,7 @@ const KNOWN_FORMATS: readonly RegExp[] = [
 const BEARER_TOKEN = /(?<=authorization[^\r\n]{0,30})\b(bearer[ \t]+)([A-Za-z0-9\-._~+/]+=*)/gi;
 
 /** `Basic <base64>`: replaced when the base64 decodes to `user:password` (RFC 7617). */
-const BASIC_CREDENTIALS = /\b([Bb][Aa][Ss][Ii][Cc][ \t]+)([A-Za-z0-9+/]{8,}={0,2})(?![A-Za-z0-9+/=])/g;
+const BASIC_CREDENTIALS = /\b([Bb][Aa][Ss][Ii][Cc][ \t]+)([A-Za-z0-9+/]+={0,2})(?![A-Za-z0-9+/=])/g;
 
 /**
  * Whether a base64 string decodes to printable `user:password`.
@@ -204,7 +219,7 @@ const BASIC_CREDENTIALS = /\b([Bb][Aa][Ss][Ii][Cc][ \t]+)([A-Za-z0-9+/]{8,}={0,2
  */
 function isBasicCredentials(value: string): boolean {
   const bare = value.replace(/=+$/, "");
-  if (bare.length % 4 === 1) return false;
+  if (bare.length < 8 || bare.length % 4 === 1) return false;
   let decoded: string;
   try {
     // Senders often leave the padding off; it is put back before decoding.

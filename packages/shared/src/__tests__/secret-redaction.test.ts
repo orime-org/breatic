@@ -203,6 +203,25 @@ describe("redactText", () => {
     for (const key of [openai, anthropic, openrouter]) expect(redactText(`upstream said ${key}`), key).not.toContain(key);
   });
 
+  it("finds vendor keys and our own tokens glued to the characters around them", () => {
+    const vendor = `sk-or-v1-${"0123456789abcdef".repeat(4)}`;
+    for (const text of [encodeURIComponent(`https://x.test/?key=${vendor}`), `API_KEY_${vendor}`, `1${vendor}`]) {
+      expect(redactText(text), text).not.toContain(vendor);
+    }
+    const first = `bsess_${"A1b2C3d4E5".repeat(4)}x9Z`;
+    const second = `bsess_${"Z9y8X7w6V5".repeat(4)}q1W`;
+    expect(redactText(first + second)).not.toContain(first);
+    expect(redactText(`${first}x`)).not.toContain(first);
+  });
+
+  it("never throws on a very long run of token characters", () => {
+    registerSecret(crypto.randomUUID());
+    const run = "a".repeat(10_000_000);
+    for (const text of [run, `ghp_${run}`, `github_pat_${run}`, `xoxb-${run}`, `Basic ${run}`, `eyJ${run}`, `authorization: Bearer ${run}`]) {
+      expect(() => redactText(text), text.slice(0, 12)).not.toThrow();
+    }
+  });
+
   it("replaces the credential shapes in use: JWTs, base64, prefixed keys", () => {
     const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl";
     for (const [text, secret] of [

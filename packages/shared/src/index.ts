@@ -868,6 +868,7 @@ export {
   redactValue,
   registerSecret,
   unregisterSecret,
+  isRegisteredSecret,
 } from "@shared/secret-redaction.js";
 
 // The one backoff function with a consumer outside this package.
