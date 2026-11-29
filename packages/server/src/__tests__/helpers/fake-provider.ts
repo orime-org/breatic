@@ -5,7 +5,7 @@
  * A provider double for the turn's model calls: `prepare` hands back the test's model, the system prompt whole as
  * one message (what the real one sends where nothing is marked), and every call it is asked about served by one
  * upstream. Its cost answers come from what the test model put in `providerMetadata.test.costUsd`: known when it
- * states one, missing otherwise. How provider really routes, marks and prices is provider's, and its tests hold it.
+ * states one, missing otherwise, and the backend it names in `providerMetadata.test.backend`. How provider really routes, marks and prices is provider's, and its tests hold it.
  */
 
 import { vi } from "vitest";
@@ -43,6 +43,10 @@ export function fakeProvider(
         : { state: "missing", reason: "the test model stated no cost", tokens };
     }),
     servedBy: vi.fn(() => TEST_UPSTREAM),
+    backendOf: vi.fn((finished: { providerMetadata?: Record<string, unknown> }) => {
+      const backend = (finished.providerMetadata?.test as { backend?: unknown } | undefined)?.backend;
+      return typeof backend === "string" ? backend : undefined;
+    }),
     assertModelsPriced: vi.fn(),
   };
   return () => ({ llm });

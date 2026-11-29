@@ -580,7 +580,7 @@ describe("§2.1 what a refusal logs (T09, T10, T12c)", () => {
 describe("§2.2 the browser learns the limit (T17)", () => {
   it("GET /assets/upload-config adds maxRequestBodyBytes and keeps every other field", async () => {
     const a = await seedOwner();
-    const { upload } = getStorageConfig();
+    const { upload, download } = getStorageConfig();
     const store = await getStorageAdapter();
 
     const res = await send("/api/v1/assets/upload-config", { method: "GET", headers: { Cookie: a.cookie } });
@@ -594,6 +594,7 @@ describe("§2.2 the browser learns the limit (T17)", () => {
         uploadIdleTimeoutMs: upload.upload_idle_timeout_seconds * 1000,
         assetUrlPrefix: store.publicUrl(""),
         maxRequestBodyBytes: 1_048_576,
+        archivePartBytes: download.archive_part_bytes,
       },
     });
     expect(getRequestBodyMaxBytes()).toBe(1_048_576);

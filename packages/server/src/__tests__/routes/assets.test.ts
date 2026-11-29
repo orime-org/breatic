@@ -86,6 +86,7 @@ describe("Assets routes", () => {
           uploadIdleTimeoutMs: number;
           assetUrlPrefix: string;
           maxRequestBodyBytes: number;
+          archivePartBytes: number;
         };
       };
       expect(body.data).toEqual({
@@ -99,6 +100,8 @@ describe("Assets routes", () => {
         // The largest body any API route reads directly; above it the browser
         // sends paste, snapshot and chat bodies as a transfer (inner#1006).
         maxRequestBodyBytes: REQUEST_BODY_MAX_BYTES,
+        // The most bytes one zip of a batch download holds (inner#2226).
+        archivePartBytes: 4096,
       });
     });
   });

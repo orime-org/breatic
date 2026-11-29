@@ -14,7 +14,7 @@ import { paidBy, type Cost } from "@provider/cost.js";
 import { NotSent } from "@provider/http/errors.js";
 import { answerText, isSuccess, parsed, send } from "@provider/http/request.js";
 import type { PriceEntries } from "@provider/llm/prices.js";
-import { counter, type MessagesSpeaker } from "@provider/llm/upstreams/common.js";
+import { counter, type MessagesSpeaker, type VendorOptions } from "@provider/llm/upstreams/common.js";
 import { messagesSpeakerOf } from "@provider/llm/upstreams/messages.js";
 import { accountFailureOf, decide, type AccountKeyFailureKind, type AccountKeyFailureReason, type Failure } from "@provider/routing/decide.js";
 
@@ -40,6 +40,8 @@ export interface MessagesCandidate {
   keyEnv: string;
   /** The model's direct prices, for an upstream priced from `llm.yaml`. */
   prices?: PriceEntries;
+  /** The gateway's routing for the model (its `provider` object), as a prepared call sends it. */
+  provider?: VendorOptions;
 }
 
 /** Where one model's Messages calls go, in order; serializable, carried with the job. */
@@ -151,6 +153,7 @@ export async function relayMessages(plan: MessagesPlan, asked: Record<string, un
     const key = options.keyOf(candidate.upstream);
     if (speaker === undefined || key === undefined || key === "") continue;
     const body = upstreamBody(asked, candidate.vendorModel, options.maxTokens);
+    if (candidate.provider !== undefined) body["provider"] = candidate.provider;
     speaker.rewrite?.(body);
     const url = speaker.url(candidate.baseUrl);
     const headers = {

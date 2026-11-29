@@ -98,6 +98,8 @@ export interface Vendor {
   inBandStatus?: (error: unknown) => number | undefined;
   /** Its answers report what they cost; without it a call is priced from `llm.yaml`'s direct prices. */
   costs?: ReportedCosts;
+  /** A gateway's name for the backend it handed a call to, read from the finish's provider metadata. */
+  backend?: (metadata: unknown) => string | undefined;
   /** The price a cheapest call ranks it by; without it the direct price in effect. */
   listedPrice?: (llm: LlmConfig, modelId: string, at: number) => LlmPrice | undefined;
   /** What it is told about where to send a call (its own routing options), or nothing. */

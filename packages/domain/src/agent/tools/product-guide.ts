@@ -1523,8 +1523,25 @@ export function renderProductGuide(): string {
     "",
     "## Groups and undo",
     "Except while nodes are being picked for a panel or a note is being placed, drag on empty canvas to draw a " +
-      "box; nodes fully inside it are selected. When, notes aside, every selected node is loose -- not a group " +
-      "and not inside one -- and there are at least two, a small bar above them shows " +
+      "box; nodes fully inside it are selected. With at least two nodes selected, notes aside, or a single group " +
+      "(a box around a whole group, catching only it and its members, counts as that group), " +
+      `a small bar above them shows ${quoted(t("canvas.toolbar.arrange"))}, ${quoted(t("canvas.toolbar.download"))} ` +
+      `and ${quoted(t("canvas.toolbar.insertDocument"))}; people who can only view see no bar. ` +
+      `${quoted(t("canvas.toolbar.arrange"))} lays the selection out as ${quoted(t("canvas.toolbar.arrangeGrid"))}, ` +
+      `${quoted(t("canvas.toolbar.arrangeRow"))} or ${quoted(t("canvas.toolbar.arrangeColumn"))}, in reading order ` +
+      "(rows from the top, left to right) from the selection's top-left corner; a single selected group lays out " +
+      "its members inside itself and then fits itself to them. Locked nodes, the members of a locked group and " +
+      "nodes someone else is dragging stay where they are, and one Cmd/Ctrl+Z takes the whole arrangement back. " +
+      `${quoted(t("canvas.toolbar.download"))} saves the images, videos and audio that show content and the words ` +
+      "of text nodes as .txt files, a group bringing its members: one file is saved as itself, several go into a " +
+      "zip named after the group or this Space, split into name-2.zip and onwards past a size limit, which " +
+      `${quoted(t("canvas.download.parts", { count: 2 }))} announces; with nothing to save it says ` +
+      `${quoted(t("canvas.download.nothing"))} ${quoted(t("canvas.toolbar.insertDocument"))} lists this ` +
+      `Project's Documents (${quoted(t("canvas.insertDocument.none"))} when there are none); picking one opens it ` +
+      "and adds the selection at the end, in reading order, each line of text as a paragraph and each medium as " +
+      "its own block, as one step Cmd/Ctrl+Z takes back; with nothing to add it says " +
+      `${quoted(t("canvas.insertDocument.nothing"))} When, notes aside, every selected node is loose -- not a ` +
+      "group and not inside one -- and there are at least two, the bar also shows " +
       `${quoted(t("canvas.group.group"))} (right-clicking the selection offers it too), or press Cmd/Ctrl+G; ` +
       "notes in the selection are left out. One group or grouped node in the selection takes the offer away: " +
       "groups do not go inside groups. Nodes someone else is dragging are left out of a new group, and a " +

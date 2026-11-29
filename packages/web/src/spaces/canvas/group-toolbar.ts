@@ -33,10 +33,36 @@ export type GroupToolbar =
   | { kind: 'ungroup'; groupId: string }
   | { kind: 'none' };
 
+/** The node facts {@link loneGroupOf} reads. */
+export interface SelectedNode {
+  id: string;
+  type: string;
+  parentId?: string;
+}
+
+/**
+ * The Group a selection is, when it is one Group on its own: notes aside, the
+ * Group and nothing but its own members. A marquee around a Group selects its
+ * members too, and that is still the Group the user picked.
+ * @param selectedIds - Ids of the selected nodes.
+ * @param nodes - Every node on the canvas.
+ * @returns The Group's id, or null.
+ */
+export function loneGroupOf(selectedIds: ReadonlyArray<string>, nodes: ReadonlyArray<SelectedNode>): string | null {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const picked = selectedIds
+    .map((id) => byId.get(id))
+    .filter((n): n is SelectedNode => n !== undefined && n.type !== 'annotation');
+  const groups = picked.filter((n) => n.type === 'group');
+  if (groups.length !== 1) return null;
+  const [group] = groups;
+  return picked.every((n) => n === group || n.parentId === group.id) ? group.id : null;
+}
+
 /**
  * Decide the floating-toolbar offer for a selection.
  *
- * - Exactly one selected node that is a group → **ungroup** (with its id).
+ * - One Group on its own, notes and its own members aside → **ungroup** (with its id).
  * - Two or more selected nodes a Group may hold, all of them loose (not a
  *   group, not already a member of any group) → **group**. A note among them
  *   is ignored: it is selectable and no Group holds it. The all-loose guard keeps the
@@ -53,13 +79,9 @@ export function computeGroupToolbar(
 ): GroupToolbar {
   const byId = new Map(nodes.map((n) => [n.id, n]));
 
-  if (selectedIds.length === 1) {
-    const only = byId.get(selectedIds[0]);
-    // A locked group's structure is frozen — no ungroup offer.
-    if (only?.isGroup && !only.locked) {
-      return { kind: 'ungroup', groupId: only.id };
-    }
-  }
+  const lone = loneGroupOf(selectedIds, nodes);
+  // A locked group's structure is frozen — no ungroup offer.
+  if (lone !== null) return byId.get(lone)?.locked ? { kind: 'none' } : { kind: 'ungroup', groupId: lone };
 
   if (selectedIds.length >= 2) {
     // All-loose guard (no-nesting + only-loose-nodes invariants): every selected
@@ -79,4 +101,32 @@ export function computeGroupToolbar(
   }
 
   return { kind: 'none' };
+}
+
+/** The whole floating toolbar for a selection (inner#2226). */
+export interface SelectionToolbar {
+  /** Group a fresh selection, ungroup a selected Group, or neither. */
+  group: GroupToolbar;
+  /** Whether arrange, download and insert into Document are offered. */
+  actions: boolean;
+}
+
+/**
+ * Decide the floating toolbar for a selection: the group offer, plus arrange,
+ * download and insert into Document for one Group or two or more nodes.
+ * Notes are stepped over first, as {@link computeGroupToolbar} does.
+ * @param selectedIds - Ids of the currently selected nodes.
+ * @param nodes - Group-membership info for every node on the canvas.
+ * @returns What the toolbar offers.
+ */
+export function computeSelectionToolbar(
+  selectedIds: ReadonlyArray<string>,
+  nodes: ReadonlyArray<NodeGroupInfo>,
+): SelectionToolbar {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const picked = selectedIds
+    .map((id) => byId.get(id))
+    .filter((n): n is NodeGroupInfo => n !== undefined && n.isNote !== true);
+  const actions = picked.length >= 2 || (picked.length === 1 && picked[0].isGroup);
+  return { group: computeGroupToolbar(selectedIds, nodes), actions };
 }
