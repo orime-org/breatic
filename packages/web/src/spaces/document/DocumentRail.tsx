@@ -89,7 +89,9 @@ export function DocumentRail(props: DocumentRailProps): React.JSX.Element | null
   return (
     // Sticky inside the scroller, zero height, and pulled into the gutter by
     // the button's width and its clearance, as the `⋯` button stood before.
-    <div className='sticky top-5 z-10 mr-[calc((var(--doc-entry-size)+var(--doc-entry-clearance))*-1)] flex h-0 justify-end'>
+    // `items-start` keeps the column at its own height: stretched to the
+    // zero-height row, it would shrink every button below its size.
+    <div className='sticky top-5 z-10 mr-[calc((var(--doc-entry-size)+var(--doc-entry-clearance))*-1)] flex h-0 items-start justify-end'>
       <div className='flex w-[var(--doc-entry-size)] flex-col items-center gap-0.5' data-testid='doc-rail'>
         <DocumentMenuEntry commentsOpen={false} onOpenComments={onOpenComments} unresolvedComments={unresolvedComments} />
         {onOpenSnapshots === null ? null : (
