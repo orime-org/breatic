@@ -122,6 +122,16 @@ describe("original analysis task pickup", () => {
       { kind: "error", error: { code: "analysis_failed", message: error.message } }, h.stream);
   });
 
+  it("ends with the failure's words but not a database query's parameters (inner#2244)", async () => {
+    const token = "f3b1c0de9a8b7c6d5e4f3a2b1c0d9e8f";
+    const query = 'select * from "tasks" where "id" = $1';
+    h.execute.mockRejectedValue(Object.assign(new Error(`Failed query: ${query}\nparams: ${token}`), { query, params: [token] }));
+    expect(await runMiniToolAnalysisTask(job(2), "token", h.execute)).toEqual({ failed: true, reason: "analysis_failed" });
+    const stored = JSON.stringify(h.finish.mock.calls[0]?.[1]);
+    expect(stored).not.toContain(token);
+    expect(stored).toContain("Failed query:");
+  });
+
   it("ends a known failed original container without starting another error retry", async () => {
     h.execute.mockRejectedValue(new ContainerJobFailed("tool_failed"));
     expect(await runMiniToolAnalysisTask(job(), "token", h.execute)).toEqual({ failed: true, reason: "analysis_failed" });

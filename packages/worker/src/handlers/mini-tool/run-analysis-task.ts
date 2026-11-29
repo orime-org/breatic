@@ -4,7 +4,7 @@
 import { DelayedError, type Job } from "bullmq";
 import { getStreamRedis, getWorkerConfig, logger } from "@breatic/core";
 import { failureOutcome, miniToolAnalysisService, type MiniToolAnalysisJob } from "@breatic/domain";
-import { DeadlinePassed } from "@breatic/shared";
+import { DeadlinePassed, redactErrorText } from "@breatic/shared";
 import type { MiniToolAnalysisResult } from "@breatic/shared/mini-tools";
 import { isTerminalAttempt, verifyJobLockOwnership } from "@worker/handlers/dispatch.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
@@ -60,7 +60,8 @@ export async function runMiniToolAnalysisTask(
         if (!isTerminalAttempt(job) && !settlesNow(error, false)) throw error;
         logger.error({ err: thrown, ctx }, "mini_tool_analysis_computation_failed");
         const code = error instanceof DeadlinePassed ? "expired" : "analysis_failed";
-        completion = { kind: "error", error: { code, message: error instanceof Error ? error.message : String(error) } };
+        // Redacted while it is still an error: a query's parameters cannot be found once it is text (inner#2244).
+        completion = { kind: "error", error: { code, message: redactErrorText(error) } };
         marker = { failed: true, reason: code };
       }
     }
