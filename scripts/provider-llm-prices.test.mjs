@@ -102,6 +102,12 @@ test("ranks a pinned model only over the endpoints of the providers it is pinned
   assert.deepEqual(problems, []);
 });
 
+test("ranks a model over no endpoint of a provider the deployment ignores for it, the list read as llm.yaml writes it (inner#2217)", () => {
+  const endpoints = new Map([["m", [endpoint("open-inference/fp4", "0.0000001", "0.000001"), endpoint("open-inference", "0.0000002", "0.000002"), endpoint("open-inference-x", "0.0000003", "0.000003"), endpoint("wafer", "0.0000004", "0.000004")]]]);
+  const { prices } = openRouterPrices(endpoints, new Map([["m", "m"]]), TAKEN, levels, {}, { m: ["open-inference"] });
+  assert.deepEqual(prices, { m: { input_cache_miss_per_mtok: 0.3, output_per_mtok: 3 } });
+});
+
 test("rewrites openrouter_prices from the values the schema reads, its defaults filled, and keeps the file's comments", async () => {
   const text = "# Where LLM calls go.\nprices:\n  m:\n    - input_cache_miss_per_mtok: 1\n      output_per_mtok: 2\nvendor_ids:\n  m:\n    openrouter: vendor/m\n";
   const asked = [];

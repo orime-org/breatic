@@ -31,28 +31,28 @@ function perMtok(perToken) {
 }
 
 /**
- * Whether an endpoint is served by one of the providers a model is pinned to: its tag is the provider or
- * begins with `provider/`.
+ * Whether an endpoint is served by one of the providers named: its tag is the provider or begins with `provider/`.
  * @param {unknown} tag - The endpoint's tag.
- * @param {readonly string[] | undefined} only - The providers the model is pinned to; undefined when it is not.
- * @returns {boolean} True when the endpoint can serve the model's call.
+ * @param {readonly string[]} providers - The providers.
+ * @returns {boolean} True when one of them serves the endpoint.
  */
-function pinnedTo(tag, only) {
-  return only === undefined || (typeof tag === "string" && only.some((p) => tag === p || tag.startsWith(`${p}/`)));
+function servedByOneOf(tag, providers) {
+  return typeof tag === "string" && providers.some((p) => tag === p || tag.startsWith(`${p}/`));
 }
 
 /**
  * Our models' OpenRouter token prices: per model, its cheapest standard-tier endpoint with a fixed price, a
- * quantization among the model's levels and, for a pinned model, a pinned provider, by input then output; and the
+ * quantization among the model's levels, a provider it is not ignored on and, for a pinned model, a pinned provider, by input then output; and the
  * models one of whose listed endpoints states a level other than `unknown`, priced or not.
  * @param {ReadonlyMap<string, readonly { tag?: unknown; service_tier?: unknown; quantization?: unknown; pricing?: { prompt?: unknown; completion?: unknown } }[]>} endpoints - The endpoints OpenRouter lists, by OpenRouter's model id; a model it does not list is absent.
  * @param {ReadonlyMap<string, string>} ids - Our model id to the id OpenRouter lists it under.
  * @param {readonly string[]} quantizations - `openrouter_quantizations`, which `levels` narrows per model; an endpoint naming none is `unknown`.
  * @param {(quantizations: readonly string[], statesQuantization: boolean) => readonly string[]} levels - A model's levels, `openRouterLevels` of the provider's OpenRouter adapter.
  * @param {Readonly<Record<string, { only: readonly string[]; allow_fallbacks: boolean }>>} [backends] - `openrouter_backends` as llm.yaml writes it: by our model id, the providers it is pinned to.
+ * @param {Readonly<Record<string, readonly string[]>>} [ignore] - `openrouter_ignore` as llm.yaml writes it: by our model id, the providers its calls skip.
  * @returns {{ prices: Record<string, { input_cache_miss_per_mtok: number; output_per_mtok: number }>; statesQuantization: string[]; problems: string[] }} The prices by our model id, the models that state a level in the order of `ids`, and a problem for each model given no price.
  */
-export function openRouterPrices(endpoints, ids, quantizations, levels, backends = {}) {
+export function openRouterPrices(endpoints, ids, quantizations, levels, backends = {}, ignore = {}) {
   /** @type {Record<string, { input_cache_miss_per_mtok: number; output_per_mtok: number }>} */
   const prices = {};
   /** @type {string[]} */
@@ -69,13 +69,14 @@ export function openRouterPrices(endpoints, ids, quantizations, levels, backends
     if (states) statesQuantization.push(ours);
     const taken = levels(quantizations, states);
     const fixed = listed
-      .filter((e) => e.service_tier == null && pinnedTo(e.tag, backends[ours]?.only))
+      .filter((e) => e.service_tier == null && !servedByOneOf(e.tag, ignore[ours] ?? []))
+      .filter((e) => { const only = backends[ours]?.only; return only === undefined || servedByOneOf(e.tag, only); })
       .filter((e) => taken.includes(typeof e.quantization === "string" ? e.quantization : "unknown"))
       .map((e) => ({ input: perMtok(e.pricing?.prompt), output: perMtok(e.pricing?.completion) }))
       .filter((p) => p.input !== undefined && p.output !== undefined)
       .sort((a, b) => a.input - b.input || a.output - b.output);
     if (fixed.length === 0) {
-      problems.push(`${ours}: none of the ${listed.length} endpoints of ${theirs} states a fixed token price at the standard tier, a quantization a cheapest call takes and a provider it is pinned to`);
+      problems.push(`${ours}: none of the ${listed.length} endpoints of ${theirs} states a fixed token price at the standard tier, a quantization a cheapest call takes, a provider it is not ignored on and a provider it is pinned to`);
       continue;
     }
     prices[ours] = { input_cache_miss_per_mtok: fixed[0].input, output_per_mtok: fixed[0].output };
@@ -141,7 +142,7 @@ export async function syncedLlmYaml(text, parse, levels, fetchEndpoints, now = D
     const listed = await fetchEndpoints(id);
     if (listed !== undefined) endpoints.set(id, listed);
   }
-  const { prices, statesQuantization, problems } = openRouterPrices(endpoints, ids, llm.openrouter_quantizations, levels, llm.openrouter_backends);
+  const { prices, statesQuantization, problems } = openRouterPrices(endpoints, ids, llm.openrouter_quantizations, levels, llm.openrouter_backends, llm.openrouter_ignore);
   doc.set("openrouter_prices", doc.createNode(prices));
   doc.set("openrouter_states_quantization", doc.createNode(statesQuantization));
   doc.set("openrouter_prices_at", new Date(now).toISOString());

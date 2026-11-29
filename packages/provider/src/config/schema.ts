@@ -208,6 +208,8 @@ const llmSchema = z.strictObject({
   understand_routes: z.array(llmRouteSchema).optional(),
   vendor_ids: z.record(z.string(), z.record(z.string(), z.string())).optional(),
   openrouter_backends: z.record(z.string(), z.strictObject({ only: z.array(z.string()), allow_fallbacks: z.boolean() })).optional(),
+  /** OpenRouter provider slugs every call of a model skips, by our model id: backends measured to serve it broken. */
+  openrouter_ignore: z.record(z.string(), z.array(z.string().min(1))).optional(),
   /**
    * Direct token prices in USD per million tokens, by our model id: a list whose first price has no `from`, so a listed
    * model always has a price in effect, and each later one takes effect at its `from` (an ISO 8601 UTC time, strictly
@@ -494,6 +496,7 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
     understand_routes: (raw.llm?.understand_routes ?? []).map((r) => llmRoute(r, `LLM understand route "${r.prefix}"`, raw.routing?.understand)),
     vendor_ids: raw.llm?.vendor_ids ?? {},
     openrouter_backends: raw.llm?.openrouter_backends ?? {},
+    openrouter_ignore: raw.llm?.openrouter_ignore ?? {},
     prices: raw.llm?.prices ?? {},
     openrouter_prices: raw.llm?.openrouter_prices ?? {},
     openrouter_states_quantization: raw.llm?.openrouter_states_quantization ?? [],

@@ -202,6 +202,13 @@ describe("relayMessages: what reaches each upstream", () => {
     expect(sent["stream"]).toBe(true);
   });
 
+  it("sends the candidate's routing as the provider object, never the harness's (inner#2217)", async () => {
+    fakes.openrouter.answer(() => stream(COMPLETE));
+    const candidate = { ...candidates().openrouter, provider: { ignore: ["open-inference"] } };
+    await relay({ model: "deepseek/deepseek-v4.1-flash-1017", candidates: [candidate] }, { ...BODY, provider: { only: ["elsewhere"] } });
+    expect(received(fakes.openrouter)["provider"]).toEqual({ ignore: ["open-inference"] });
+  });
+
   it.each([
     ["above the job's limit", 64_000, 32_000],
     ["at the job's limit", 32_000, 32_000],
