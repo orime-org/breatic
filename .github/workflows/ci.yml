@@ -229,7 +229,7 @@ jobs:
     # It passes only when every job it gathers passed; `always()` makes it
     # report a failure, rather than be skipped, when one of them did not.
     if: always()
-    needs: [lint, build-checks, typecheck, test-packages, test-web]
+    needs: [lint, build-checks, typecheck, test-packages, test-web, test-media-container]
     runs-on: ubuntu-latest
     steps:
       - name: Every lint, typecheck and test job passed
