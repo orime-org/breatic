@@ -83,7 +83,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     ],
   },
   { group: "Timeline", sections: [["Timeline spaces", "adding videos, pictures, sounds, texts and copies of web animations made in Motion to a timeline and arranging them"]] },
-  { group: "Motion", sections: [["Motion spaces", "making, modifying and exporting web animations, annotating them and putting their videos on a canvas"]] },
+  { group: "Motion", sections: [["Motion spaces", "working in a Motion Space a Project already has: making, modifying and exporting web animations, annotating them and putting their videos on a canvas"]] },
   { group: "3D", sections: [["3D spaces", "importing and generating models and their proposal card, objects, transforms, locks, the view and the viewfinder that sends a still to the Agent, a Canvas or the clipboard, and the director console's cameras, lights and ambient light in a 3D space"],
     ["3D appearance", "changing each part of a 3D object: colour, finish presets, gloss, metallic, opacity, transmission, glow, images and their tiling, and resetting"]] },
 ];
@@ -404,12 +404,12 @@ export function renderProductGuide(): string {
       "already in view.",
     "To the right of the tabs, past a thin divider, are three icon buttons. The first, a plus sign, opens " +
       `${quoted(t("spaces.create.title"))}: pick the ${quoted(t("spaces.kind.canvas"))}, ${quoted(t("spaces.kind.document"))}, ` +
-      `${quoted(t("spaces.kind.threeD"))}, ${quoted(t("spaces.kind.timeline"))} or ${quoted(t("spaces.kind.webAnimation"))} card (${quoted(t("spaces.kind.canvas"))} is selected when it opens). ` +
-      "The five cards show an icon and name in one row that starts at the left and scrolls sideways: a faded edge with an arrow button shows on a side that has more cards, " +
+      `${quoted(t("spaces.kind.threeD"))} or ${quoted(t("spaces.kind.timeline"))} card (${quoted(t("spaces.kind.canvas"))} is selected when it opens). ` +
+      "The four cards show an icon and name in one row that starts at the left and scrolls sideways: a faded edge with an arrow button shows on a side that has more cards, " +
       "and the mouse wheel scrolls the row. " +
       `Hovering them shows ${quoted(t("spaces.kind.canvasSub"))}, ` +
-      `${quoted(t("spaces.kind.documentSub"))}, ${quoted(t("spaces.kind.threeDSub"))}, ${quoted(t("spaces.kind.timelineSub"))} and ${quoted(t("spaces.kind.webAnimationSub"))}, respectively. ` +
-      `The ${quoted(t("spaces.kind.threeD"))}, ${quoted(t("spaces.kind.timeline"))} and ${quoted(t("spaces.kind.webAnimation"))} cards have a ${quoted(t("spaces.kind.developmentBadge"))} badge at their top right to mark them as in development. ` +
+      `${quoted(t("spaces.kind.documentSub"))}, ${quoted(t("spaces.kind.threeDSub"))} and ${quoted(t("spaces.kind.timelineSub"))}, respectively. ` +
+      `The ${quoted(t("spaces.kind.threeD"))} and ${quoted(t("spaces.kind.timeline"))} cards have a ${quoted(t("spaces.kind.developmentBadge"))} badge at their top right to mark them as in development. ` +
       `Type a name under ${quoted(t("spaces.create.nameLabel"))} ` +
       "(a counter shows how many characters are left) and press " +
       `${quoted(t("spaces.create.submit"))}, which stays greyed until there is a name, or ` +
@@ -1758,22 +1758,22 @@ export function renderProductGuide(): string {
       "Pressing a row places a separate copy at the playhead, on the lowest track above the main track and above every video, picture and text there that is free for its length, or on a new top track, and closes the list; " +
       "open it again and press the same row to place another copy. " +
       `${quoted(t("timeline.webAnimation.picker.loadMore"))} reads more, and with none it says ${quoted(t("timeline.webAnimation.picker.empty"))}. ` +
-      `${quoted(t("timeline.webAnimation.goMake"))} at its bottom opens the newest Motion Space, or makes one named Motion when the Project has none. ` +
       "Web animation copies are violet with a code icon and are edited like video clips (move, trim, split, duplicate, delete); changing or removing one copy leaves the " +
       "other copies and the web animation itself as they are. A copy is named by its request; a modification's copy is named after the request it was modified from " +
       "followed by its own change. The selected copy's panel shows the whole request and, for a modification, a line naming the request it was modified from. " +
       "A copy placed in a Timeline before Motion existed can be bound to a web animation that never finished; while it runs the copy is dashed, " +
       "and once it failed, was cancelled or expired the copy is red, and its panel says why and offers " +
-      `${quoted(t("timeline.webAnimation.openInMotion"))}, which opens the newest Motion Space (one named Motion is made when the Project has none) with that run ` +
+      `${quoted(t("timeline.webAnimation.openInMotion"))} when the Project has a Motion Space, which opens the newest Motion Space with that run ` +
       `highlighted under ${quoted(t("spaces.webAnimation.failed"))} in ${quoted(t("spaces.webAnimation.madeInTimeline"))}, where ` +
       `${quoted(t("timeline.webAnimation.retry"))} opens the dialog filled in as before. ` +
       "In the preview copies stack by track with the other clips, so a copy wholly covered by a higher layer is not seen. A copy bound to a web animation that has not finished, or ended without a result, is noted at the top right of the " +
       "preview with its track and its status, a copy whose page is still loading shows nothing and is noted there as loading, " +
       "and a copy whose page cannot be loaded is noted there as unavailable with " +
-      `${quoted(t("timeline.retry"))}. Viewers see the copies and their panels, without ${quoted(t("timeline.webAnimation.add"))}, and see ` +
-      `${quoted(t("timeline.webAnimation.openInMotion"))} only when the Project already has a Motion Space.`,
+      `${quoted(t("timeline.retry"))}. Viewers see the copies and their panels, without ${quoted(t("timeline.webAnimation.add"))}.`,
     "## Motion spaces",
     `A Space of the ${quoted(t("spaces.kind.webAnimation"))} type makes web animations: animated web pages written by a model, played on a clock and exported as video. ` +
+      "A new one cannot be made on the web for now: New Space and New Project show no such card, and a Timeline offers no way to make one; " +
+      "a Motion Space a Project already has opens from its tab or the Space list and works the same way. " +
       "The selected web animation fills the Space. Every control is on one floating bar at the bottom, as icon buttons named on hover: play and the time first, then a " +
       "slider with a small mark for each annotation (hovering a mark shows what it says, pressing it opens it), then what the shown result offers, then a details button (three dots), and at the right end " +
       `${quoted(t("spaces.webAnimation.executions"))}, ${quoted(t("spaces.webAnimation.annotations"))} and ${quoted(t("spaces.webAnimation.new"))}. ` +

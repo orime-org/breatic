@@ -39,6 +39,7 @@ export const REASONS = {
   NOT_DRAWN: "Carried with a reply's data, but nothing on screen draws it.",
   NO_EMPTY_TEMPLATE_LIST: "The empty template list; picture, video and sound nodes all have templates now, so no generation panel shows it.",
   OLD_REPLIES: "Drawn only on replies stored before the feature that replaced it; nothing new shows it.",
+  MOTION_NOT_OFFERED: "Shown only by a way to make a Motion Space, which the web does not offer for now (inner#2246).",
 } as const;
 
 /** The guide describes the message: this phrase, which restates it, is in the guide. */
@@ -137,6 +138,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "timeline.errors.track_not_empty": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "timeline.errors.missing_source": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "timeline.errors.source_unresolved": { excluded: REASONS.SAYS_TRY_AGAIN },
+  "timeline.webAnimation.goMake": { excluded: REASONS.MOTION_NOT_OFFERED },
+  "spaces.kind.webAnimationSub": { excluded: REASONS.MOTION_NOT_OFFERED },
   "timeline.webAnimation.durationShort": { excluded: REASONS.FILLS_A_VALUE },
   "timeline.webAnimation.dialog.title": { described: /opens a dialog: / },
   "timeline.webAnimation.dialog.retryTitle": { described: /opens the dialog filled in as before/ },

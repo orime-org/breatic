@@ -60,6 +60,10 @@ vi.mock('@web/data/api/timeline', async (importOriginal) => {
   };
 });
 // The player module as the preview loads it; a case sets `fail` to make the import reject.
+// Make in Motion and Open in Motion are tested as they are while the web offers Motion; the hidden entries have their own cases.
+const motion = vi.hoisted(() => ({ offered: true }));
+vi.mock('@web/spaces/motion-offered', () => ({ isMotionOffered: () => motion.offered }));
+
 const playerModule = vi.hoisted(() => ({ fail: false, imports: 0 }));
 vi.mock('@hyperframes/player', () => {
   playerModule.imports += 1;
@@ -179,6 +183,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  motion.offered = true;
   cleanup();
   clearAllDocSizes();
   useCurrentUserStore.setState({ user: null });
@@ -623,6 +628,24 @@ describe('a copy whose execution failed', () => {
     expect(screen.queryByTestId('timeline-web-open-in-motion')).toBeNull();
   });
 
+  it('hides Open in Motion from an Editor when the Project has no Motion Space while the web offers no Motion (inner#2246)', async () => {
+    motion.offered = false;
+    seed([webClip(failed, 'v2', 0, 48, waitingFor(EXEC_FAILED))]);
+    showTimeline();
+    await userEvent.click(await screen.findByTestId(`timeline-clip-${failed}`));
+    await waitFor(() => expect(screen.getByTestId('timeline-side-panel')).toHaveTextContent(t('timeline.webAnimation.failure.stopped')));
+    expect(screen.queryByTestId('timeline-web-open-in-motion')).toBeNull();
+  });
+
+  it('still shows an Editor Open in Motion when the Project has a Motion Space while the web offers no Motion (inner#2246)', async () => {
+    motion.offered = false;
+    withMotionSpace();
+    seed([webClip(failed, 'v2', 0, 48, waitingFor(EXEC_FAILED))]);
+    showTimeline();
+    await userEvent.click(await screen.findByTestId(`timeline-clip-${failed}`));
+    expect(await screen.findByTestId('timeline-web-open-in-motion')).toBeInTheDocument();
+  });
+
   it('shows a Viewer Open in Motion when the Project has a Motion Space', async () => {
     withMotionSpace();
     seed([webClip(failed, 'v2', 0, 48, waitingFor(EXEC_FAILED))]);
@@ -753,6 +776,15 @@ describe('Add web animation', () => {
     expect(await within(picker).findByText(t('timeline.webAnimation.picker.empty'))).toBeInTheDocument();
     await userEvent.click(within(picker).getByTestId('timeline-web-animation-go-make'));
     expect(useSpaceOpenRequestStore.getState().state).toEqual({ status: 'requesting', request: { type: 'web_animation' } });
+  });
+
+  it('shows the empty state with no Make in Motion while the web offers no Motion (inner#2246)', async () => {
+    motion.offered = false;
+    seed();
+    showTimeline();
+    const picker = await openPicker();
+    expect(await within(picker).findByText(t('timeline.webAnimation.picker.empty'))).toBeInTheDocument();
+    expect(within(picker).queryByTestId('timeline-web-animation-go-make')).toBeNull();
   });
 
   it('closes the picker once the Motion Space opens, even when that Space handles the request at once', async () => {

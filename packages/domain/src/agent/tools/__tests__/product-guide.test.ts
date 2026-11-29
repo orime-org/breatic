@@ -1259,12 +1259,22 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
     expect(motion).toContain(q("spaces.webAnimation.addAnnotation"));
   });
 
-  it("has the Timeline add web animations from the Project's results and send making them to Motion", () => {
+  it("has the Timeline add web animations from the Project's results, with no way to make one while the web offers no Motion (inner#2246)", () => {
+    expect(webSource("spaces/motion-offered.ts")).toContain("return false;");
     const timeline = section("Timeline spaces");
     expect(timeline).toContain(q("timeline.webAnimation.add"));
-    expect(timeline).toContain(q("timeline.webAnimation.goMake"));
+    expect(timeline).not.toContain(q("timeline.webAnimation.goMake"));
     expect(timeline).not.toContain(q("timeline.webAnimation.dialog.execute"));
     expect(timeline).not.toContain(q("spaces.webAnimation.executions"));
+  });
+
+  it("lists four Space type cards with no Motion while the web offers no Motion, as the picker shows them (inner#2246)", () => {
+    expect(webSource("spaces/motion-offered.ts")).toContain("return false;");
+    expect(webSource("spaces/SpaceKindPicker.tsx")).toContain("return card.type !== 'web_animation' || isMotionOffered();");
+    const spaces = section("Spaces");
+    expect(spaces).toContain("The four cards show");
+    expect(spaces).not.toContain(q("spaces.kind.webAnimationSub"));
+    expect(spaces).not.toMatch(new RegExp(`or ${q("spaces.kind.webAnimation")} card`));
   });
 
   it("names every Space type whose content the chat chip cannot read, as the chip decides it", () => {
@@ -1272,9 +1282,10 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
     expect(renderProductGuide()).toContain("A Timeline's, a Motion Space's or a 3D Space's content cannot be read");
   });
 
-  it("offers a Viewer Open in Motion only where the Timeline shows it: when the Project has a Motion Space", () => {
-    expect(webSource("spaces/timeline/TimelineSpace.tsx")).toContain("const canOpenInMotion = !readOnly || hasMotionSpace;");
-    expect(section("Timeline spaces")).toContain(`and see ${q("timeline.webAnimation.openInMotion")} only when the Project already has a Motion Space`);
+  it("offers Open in Motion only where the Timeline shows it: when the Project has a Motion Space (inner#2246)", () => {
+    expect(webSource("spaces/motion-offered.ts")).toContain("return false;");
+    expect(webSource("spaces/timeline/TimelineSpace.tsx")).toContain("const canOpenInMotion = hasMotionSpace || (!readOnly && isMotionOffered());");
+    expect(section("Timeline spaces")).toContain(`offers ${q("timeline.webAnimation.openInMotion")} when the Project has a Motion Space`);
   });
 
   it("names the canvas menu item that opens a video's source animation", () => {
