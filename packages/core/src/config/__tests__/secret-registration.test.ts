@@ -61,12 +61,23 @@ describe("registerConfiguredSecrets", () => {
 });
 
 describe("secrets held as JSON", () => {
-  it("registers every string inside, so a single key of a key ring is replaced", () => {
+  it("registers every key of a key ring, and only the secret fields of other JSON", () => {
     const ring = JSON.stringify({ k1: "a1b2c3d4e5f6a7b8c9d0", k2: "0f9e8d7c6b5a49382716" });
-    const account = JSON.stringify({ type: "service_account", private_key: "-----BEGIN PRIVATE KEY-----\nMIIEabcdefgh\n-----END PRIVATE KEY-----\n" });
+    const account = JSON.stringify({
+      type: "service_account",
+      project_id: "breatic-ads-project",
+      private_key_id: "0123456789abcdef0123",
+      private_key: "-----BEGIN PRIVATE KEY-----\nMIIEabcdefgh\n-----END PRIVATE KEY-----\n",
+      client_email: "ads@breatic-ads-project.iam.gserviceaccount.com",
+      token_uri: "https://oauth2.googleapis.com/token",
+      universe_domain: "googleapis.com",
+    });
     registerConfiguredSecrets({ PROVIDER_KEY_SECRETS: ring, GOOGLE_DATA_MANAGER_CREDENTIALS: account });
     expect(redactText("k1 is a1b2c3d4e5f6a7b8c9d0, k2 is 0f9e8d7c6b5a49382716")).toBe("k1 is [Redacted], k2 is [Redacted]");
     expect(redactText("-----BEGIN PRIVATE KEY-----\nMIIEabcdefgh\n-----END PRIVATE KEY-----\n")).toBe("[Redacted]");
+    // The rest of a service account names hosts and kinds that ordinary logs carry too.
+    const ordinary = "POST https://generativelanguage.googleapis.com/v1beta failed; token at https://oauth2.googleapis.com/token; type service_account";
+    expect(redactText(ordinary)).toBe(ordinary);
   });
 });
 
