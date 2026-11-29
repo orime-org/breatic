@@ -906,10 +906,10 @@
         "shotPlaceholder": "描述這個鏡頭，@ 引用參考",
         "shotCapReached": "最多 {max, number} 個鏡頭",
         "noSecondToSpare": "加長總時長才能再加鏡頭",
-        "single": "單鏡頭",
-        "multi": "多鏡頭",
+        "single": "Single shot",
+        "multi": "Multi-shot",
         "multiHint": "逐個鏡頭自己寫",
-        "auto": "自動多鏡頭",
+        "auto": "Auto multi-shot",
         "autoHint": "由模型自行拆分鏡頭"
       },
       "refuseStoryboardShotEmpty": "鏡頭 {shot, number} 沒有內容",

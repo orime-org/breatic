@@ -906,10 +906,10 @@
         "shotPlaceholder": "이 샷을 설명하세요. @ 로 참조 추가",
         "shotCapReached": "최대 {max, number}개 샷",
         "noSecondToSpare": "샷을 추가하려면 영상 길이를 늘리세요",
-        "single": "단일 샷",
-        "multi": "멀티 샷",
+        "single": "Single shot",
+        "multi": "Multi-shot",
         "multiHint": "샷마다 직접 작성",
-        "auto": "자동 멀티 샷",
+        "auto": "Auto multi-shot",
         "autoHint": "모델이 샷을 나눔"
       },
       "refuseStoryboardShotEmpty": "샷 {shot, number}이(가) 비어 있습니다",

@@ -906,10 +906,10 @@
         "shotPlaceholder": "このショットを説明してください。@ で参照を追加",
         "shotCapReached": "最大 {max, number} ショット",
         "noSecondToSpare": "ショットを追加するには動画を長くしてください",
-        "single": "シングルショット",
-        "multi": "マルチショット",
+        "single": "Single shot",
+        "multi": "Multi-shot",
         "multiHint": "ショットごとに自分で書く",
-        "auto": "自動マルチショット",
+        "auto": "Auto multi-shot",
         "autoHint": "モデルがショットを分割"
       },
       "refuseStoryboardShotEmpty": "ショット {shot, number} が空です",
