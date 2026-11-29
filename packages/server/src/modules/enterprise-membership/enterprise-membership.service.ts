@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { changeMembershipTier, db, enterpriseMembershipResultSchema, getEnterpriseMembershipProfile, lockRawMembershipSnapshot, writeEnterpriseMembershipRecord } from "@breatic/core";
-import type { EnterpriseMembershipProfile, EnterpriseMembershipResult, EnterpriseMembershipWrite } from "@breatic/core";
+import { changeMembershipTier, db, enterpriseMembershipResultSchema, getEnterpriseMembershipProfile, getEnterpriseMembershipList, lockRawMembershipSnapshot, writeEnterpriseMembershipRecord } from "@breatic/core";
+import type { EnterpriseMembershipProfile, EnterpriseMembershipList, EnterpriseMembershipResult, EnterpriseMembershipWrite } from "@breatic/core";
 import * as operationRepo from "@server/modules/enterprise-membership/enterprise-membership.repo.js";
+import { getEnterpriseAccountPageLimits } from "@server/config/limits.js";
 
 /** The signed identity and validated facts of one save. */
 export interface MembershipSaveRequest {
@@ -29,6 +30,19 @@ export type MembershipAnswer<T> =
 export async function profile(userId: string): Promise<MembershipAnswer<EnterpriseMembershipProfile>> {
   const body = await getEnterpriseMembershipProfile(userId);
   return body === null ? { status: 404, body: { code: "not_found" } } : { status: 200, body };
+}
+
+/**
+ * Read a page of accounts interpreted as enterprise by the canonical membership repository.
+ * @param query - Validated matching-account paging.
+ * @param query.page - The one-based page of matching accounts.
+ * @param query.pageSize - Matching accounts to return.
+ * @returns Complete membership profiles and the next-page indicator.
+ * @throws {Error} When membership data, paging configuration or the database is invalid.
+ */
+export async function list(query: { page: number; pageSize: number }): Promise<MembershipAnswer<EnterpriseMembershipList>> {
+  const limits = getEnterpriseAccountPageLimits();
+  return { status: 200, body: await getEnterpriseMembershipList(query.page, query.pageSize, limits.scanBatch) };
 }
 
 /**
