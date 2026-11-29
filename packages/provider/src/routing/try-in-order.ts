@@ -34,12 +34,13 @@ export interface Attempts<T> {
  * @returns The entry, with the status for an `http_status` failure and the start of the answer it was read from.
  */
 export function failedReason(upstream: string, failure: Failure, error: unknown): UnavailableReason {
+  const said = saidIn(error);
   return {
     upstream,
     kind: "failed",
     failure: failure.kind,
     ...(failure.kind === "http_status" ? { status: failure.status } : {}),
-    ...(saidIn(error) === undefined ? {} : { said: saidIn(error) }),
+    ...(said === undefined ? {} : { said }),
   };
 }
 

@@ -49,8 +49,8 @@ export class NoAnswer extends Error {
 /** How much of a failed body a message or log line carries. */
 const SNIPPET_CHARS = 500;
 
-/** Half of a UTF-16 surrogate pair standing alone, as String.prototype.toWellFormed finds it. */
-const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+/** Half of a UTF-16 surrogate pair standing alone: with the u flag a well-formed pair is one code point, so only a lone half matches. */
+const LONE_SURROGATE = /\p{Cs}/gu;
 
 /**
  * The start of an upstream's answer, storable as it is in a jsonb column or a text field: a NUL, which Postgres
