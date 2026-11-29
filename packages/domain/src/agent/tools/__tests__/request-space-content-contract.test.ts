@@ -174,3 +174,32 @@ describe("what only this turn can check", () => {
     expect(accepts(asking({ id: "d1", blocks: { from: 1 }, node_ids: ["n1"] }))).toBe(false);
   });
 });
+
+describe("reading Spaces without asking the user (inner#2258)", () => {
+  /** The caps as they stand once a read needs no consent. */
+  const config = getAgentConfig() as unknown as Record<string, unknown>;
+
+  it("names any number of the listed Spaces in one call", () => {
+    expect(accepts(asking({ id: "d1" }, { id: "c1" }, { id: "t1" }, { id: "x1" }, { id: "d2" }))).toBe(true);
+  });
+
+  it("has no cap on how many Spaces one call names, and one cap on what one call reads in total", () => {
+    expect(config).not.toHaveProperty("space_request_max_spaces");
+    expect(config).not.toHaveProperty("current_space_max_chars");
+    expect(config.space_read_max_chars).toBe(100000);
+  });
+
+  it("caps how many selected nodes one message names", () => {
+    expect(config.selected_nodes_max_items).toEqual(expect.any(Number));
+    expect(Number.isInteger(config.selected_nodes_max_items) && (config.selected_nodes_max_items as number) > 0).toBe(true);
+  });
+
+  it("tells the model it reads any listed Canvas or Document, the current one included, without the user's consent", () => {
+    expect(tool.description).toMatch(/current/i);
+    expect(tool.description).toMatch(/canvas/i);
+    expect(tool.description).toMatch(/document/i);
+    expect(tool.description).not.toMatch(/declin/i);
+    expect(tool.description).not.toMatch(/ask the user|let you read|the card/i);
+    expect(tool.description).not.toMatch(/other than the one they have open/i);
+  });
+});

@@ -218,3 +218,23 @@ describe("the tool's description", () => {
     expect(makeProposeDocumentEdit().description).toMatch(/headings? .*levels? 1 to 3|#, ## and ###/i);
   });
 });
+
+describe("a proposal names the document it goes to (inner#2258)", () => {
+  const insert = { kind: "insert" as const, body: "x", title: "t" };
+
+  it("takes the document's Space id", () => {
+    expect(documentEditInputSchema.safeParse({ ...insert, space_id: DOC.spaceId }).success).toBe(true);
+  });
+
+  it("refuses a proposal that names no document", () => {
+    expect(documentEditInputSchema.safeParse(insert).success).toBe(false);
+  });
+
+  it("tells the model to read the document first and to name it by its id, not to look for the Space the user has open", () => {
+    const description = makeProposeDocumentEdit().description ?? "";
+
+    expect(description).toContain("space_id");
+    expect(description).toMatch(/read/i);
+    expect(description).not.toContain("The Space the user has open");
+  });
+});
