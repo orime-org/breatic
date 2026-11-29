@@ -559,6 +559,17 @@ function refuseRouteInParams(params: Readonly<Record<string, unknown>>, ctx: z.R
   ctx.addIssue({ code: z.ZodIssueCode.custom, message: "a run's route is its own field, not a param", path: ["params", "route"], params: REQUEST_SHAPE_PARAMS });
 }
 
+/**
+ * Refuse a run's params that carry `output_count`: the server prices and holds a run by the request's own count and
+ * writes that count into the params, so one a caller put there itself would be run without being priced.
+ * @param params - The run's params.
+ * @param ctx - The refinement context.
+ */
+function refuseCountInParams(params: Readonly<Record<string, unknown>>, ctx: z.RefinementCtx): void {
+  if (!("output_count" in params)) return;
+  ctx.addIssue({ code: z.ZodIssueCode.custom, message: "a run's output_count is its own field, not a param", path: ["params", "output_count"], params: REQUEST_SHAPE_PARAMS });
+}
+
 export const taskCreateSchema = z
   .object({
     /** `tasks.task_type` is varchar(50). */
@@ -618,6 +629,7 @@ export const taskCreateSchema = z
   })
   .superRefine((val, ctx) => {
     refuseRouteInParams(val.params, ctx);
+    refuseCountInParams(val.params, ctx);
     if (val.output_count !== undefined && val.output_count !== 1 && val.task_type !== "image" && val.task_type !== "video") {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: "output_count above 1 is for image and video runs", path: ["output_count"] });
     }

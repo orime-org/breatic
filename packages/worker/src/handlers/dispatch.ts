@@ -113,6 +113,9 @@ import { passRunningGate } from "@worker/handlers/running-gate.js";
 /** The task types that run a catalog model. */
 const MODEL_TASK_TYPES: ReadonlySet<string> = new Set(["image", "audio", "video", "tts", "three_d"]);
 
+/** The task types whose run may ask for several results, one cell each (inner#2037). */
+const CELL_TASK_TYPES: ReadonlySet<string> = new Set(["image", "video"]);
+
 /** What a run produced and what it cost, as the completion reads it. */
 export interface RunProduce {
   /** The outputs and whatever else the run reported. */
@@ -699,9 +702,10 @@ async function runTaskBody(
     startedAt = gate.started;
   }
 
-  // A canvas generation asking for several results runs them as cells of this one task (inner#2037).
+  // A canvas picture or video generation asking for several results runs them as cells of this one task (inner#2037);
+  // any other run makes one result, whatever its params say.
   const cellCount = outputCountOf(params);
-  if (cellCount > 1 && source !== "mini_tool" && MODEL_TASK_TYPES.has(taskType)) {
+  if (cellCount > 1 && source !== "mini_tool" && CELL_TASK_TYPES.has(taskType)) {
     if (!model) throw new Error(`a ${taskType} task names no model`);
     return await runCells({ job, token, runEnd, taskType, model, startedAt, cellCount, keyId, llmKeyId });
   }
