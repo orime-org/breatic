@@ -1491,6 +1491,28 @@ describe("an optional step before the model's own call that fails for good", () 
   });
 });
 
+describe("an optional step whose task the upstream fails with words Postgres cannot store", () => {
+  it("is passed over with the upstream's words cleaned on the ticket and in the warning (inner#2160)", async () => {
+    const r = runnerWith({
+      "song-optional-reference": {
+        model_id: "mureka-ai/song",
+        prompt_field: "prompt",
+        params: { song: { field: "reference_id" } },
+        extra_steps: [{ kind: "upload_reference", endpoint: "mureka-ai/create-upload-id", at: "before", for_param: "song", optional: true }],
+      },
+    });
+    a.answer(({ method }) => (method === "POST" ? accepted("p-ref") : result("p-ref", "failed", [], "bad\u0000reference\ud83d")));
+    const planned = expectState(await r.plan("song-optional-reference", { prompt: "a song", params: { song: "https://cdn.example/a.mp3" } }, DEFAULT, options()), "send");
+    const running = expectState(await r.send(stored(planned.ticket), live()), "running");
+    const next = expectState(await r.poll(stored(running.ticket), live()), "send");
+    expect(next.step.kind).toBe("generate");
+    const said = "ws_a failed the task: badreference\uFFFD";
+    expect(JSON.stringify(next.ticket)).toContain(JSON.stringify({ error: said }));
+    expect(next.warnings).toEqual([{ code: "optional_step_failed", detail: { upstream: "ws_a", step: "upload_reference", error: said } }]);
+    expect(() => encodeURIComponent(JSON.stringify(next.ticket))).not.toThrow();
+  });
+});
+
 describe("a run resumed where the upstream's key is gone", () => {
   it("still asks about its prediction, without a key, and throws the refusal it reads", async () => {
     a.answer(({ method }) => (method === "POST" ? accepted("p1") : { status: 401, body: { code: 401, message: "Unauthorized" } }));

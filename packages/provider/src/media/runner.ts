@@ -5,7 +5,7 @@ import { candidateOf, candidatesOf, type MediaBinding } from "@provider/config/s
 import { feeOf, termsOf } from "@provider/config/fee.js";
 import { charge, rate, type Cost } from "@provider/cost.js";
 import { AccountKeyFailure, costsOf, DeadlinePassed, markCostsOf, NoUpstreamAvailable, SendNotAccepted, UpstreamRequestRejected, UpstreamTaskFailed, type UnavailableReason } from "@provider/errors.js";
-import { Aborted, HttpStatus, NoAnswer, NotSent } from "@provider/http/errors.js";
+import { Aborted, HttpStatus, NoAnswer, NotSent, snippetOf } from "@provider/http/errors.js";
 import { fetchMedia, MediaRefused } from "@provider/http/fetch-media.js";
 import { boundSignal, sideBounds } from "@provider/http/request.js";
 import { billedCost, outputUrls, type MediaAdapter, type Reach, type RequestBounds, type StepCodec, type StepContext, type StepOutput } from "@provider/media/adapter.js";
@@ -770,10 +770,12 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @returns The next answer.
    */
   const passOver = async (ticket: Ticket, index: number, bounds: Run, reason: Error): Promise<MediaAnswer> => {
-    const steps = ticket.steps.map((s, i) => (i === index ? { ...s, status: "failed" as const, output: { error: reason.message } } : s));
+    // The ticket is stored as jsonb, and the reason may carry an upstream's own words.
+    const said = snippetOf(reason.message);
+    const steps = ticket.steps.map((s, i) => (i === index ? { ...s, status: "failed" as const, output: { error: said } } : s));
     const lost = costsOf(reason).map(paidInRun(ticket, "media"));
     const moved = next(ticket, { steps, ...(lost.length === 0 ? {} : { passedOverCosts: [...(ticket.passedOverCosts ?? []), ...lost] }) });
-    const warnings = [{ code: "optional_step_failed", detail: { upstream: ticket.upstream, step: ticket.steps[index]!.kind, error: reason.message } }];
+    const warnings = [{ code: "optional_step_failed", detail: { upstream: ticket.upstream, step: ticket.steps[index]!.kind, error: said } }];
     return current(moved) === undefined ? finish(moved, bounds, { warnings }) : waiting(moved, { warnings });
   };
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { Cost } from "@provider/cost.js";
+import { snippetOf } from "@provider/http/errors.js";
 import type { RejectedInput } from "@provider/pricing/estimate.js";
 import type { AccountKeyFailureKind, AccountKeyFailureReason } from "@provider/routing/decide.js";
 
@@ -71,7 +72,8 @@ export class UpstreamRequestRejected extends Error {
    * @param refusal.reason - What the refusal was about, when the upstream said.
    */
   constructor(model: string, upstream: string, message: string, costs: Cost[] = [], refusal: { status?: number; cause?: unknown; reason?: "content_blocked" } = {}) {
-    super(message, refusal.cause === undefined ? undefined : { cause: refusal.cause });
+    // The message often carries the upstream's own words, which the application stores as text.
+    super(snippetOf(message), refusal.cause === undefined ? undefined : { cause: refusal.cause });
     this.name = "UpstreamRequestRejected";
     this.model = model;
     this.upstream = upstream;
@@ -186,7 +188,7 @@ export class SendNotAccepted extends Error {
 /** The upstream ran the work and said it failed. */
 export class UpstreamTaskFailed extends Error {
   readonly upstream: string;
-  /** The upstream's own words. */
+  /** The start of the upstream's own words, storable as text or jsonb (`snippetOf`). */
   readonly upstreamError: string;
 
   /**
@@ -195,10 +197,11 @@ export class UpstreamTaskFailed extends Error {
    * @param upstreamError - What it said.
    */
   constructor(upstream: string, upstreamError: string) {
-    super(`${upstream} failed the task: ${upstreamError}`);
+    const said = snippetOf(upstreamError);
+    super(`${upstream} failed the task: ${said}`);
     this.name = "UpstreamTaskFailed";
     this.upstream = upstream;
-    this.upstreamError = upstreamError;
+    this.upstreamError = said;
   }
 }
 
