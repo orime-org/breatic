@@ -18,29 +18,55 @@
 
 import {
   verifyUploadTicket,
+  workflowInstanceId,
   signSessionToken,
   verifySessionToken,
-  reduceMediaType,
-  canonicalMediaType,
-  isUploadableMediaType,
-  hasCoverFrame,
   peaksKeyFor,
   previewKeyFor,
   agentPictureKeyFor,
   agentPictureSpecSchema,
-  type AgentPictureSpec,
-  type AgentPictureRead,
-  INGEST_FAILURE_HEADER,
-  type IngestFailureCode,
-  type MediaLimits,
+  completionWaiterSchema,
   type SessionTokenPayload,
-  type PreviewOutcome,
-  type UploadTicketPayload,
-  TRANSFER_MEDIA_TYPE,
+  originMatches,
 } from "@breatic/shared";
+import type { DurableObject } from "cloudflare:workers";
 import * as Sentry from "@sentry/cloudflare";
 import { fromOurBackend } from "@ingest/backend-secret.js";
-import { readPages, type WebReaderEnv } from "@ingest/web-reader-route.js";
+import { ackCompletions, pullCompletions, type CompletionsEnv } from "@ingest/completions/routes.js";
+import {
+  deadlineOf,
+  limitsOf,
+  peaksOutcome,
+  pictureFacts,
+  previewOutcome,
+  settleAgentPicture,
+} from "@ingest/stored-finish.js";
+import type { UploadFinishParams } from "@ingest/workflows/upload-finish-workflow.js";
+import type { FetchParams } from "@ingest/workflows/fetch-workflow.js";
+import type { PeaksParams } from "@ingest/workflows/peaks-workflow.js";
+import {
+  WORKFLOW_TERMINATE_PATH,
+  WORKFLOW_STATUS_PATH,
+  terminateWorkflowInstance,
+  createRefused,
+  isBudget,
+  readWorkflowInstance,
+  startFetchInstance,
+} from "@ingest/workflows/routes.js";
+import { createInstance } from "@ingest/workflows/steps.js";
+import {
+  MEDIA_READ_CANCEL_PATH,
+  MEDIA_READ_PATH,
+  PAGE_READ_CANCEL_PATH,
+  PAGE_READ_PATH,
+  cancelMediaRead,
+  cancelPageRead,
+  readMediaRead,
+  readPageRead,
+  startMediaRead,
+  startPageRead,
+  type WebReaderEnv,
+} from "@ingest/read-request-routes.js";
 import {
   JOB_PATH,
   WEB_ANIMATION_CANCEL_PATH,
@@ -73,43 +99,63 @@ import {
   noted,
   noteFailure,
   type MonitoringEnv,
+  type MonitoringOptions,
 } from "@ingest/error-monitoring.js";
 import { readMediaAtEdge, type MediaEnv } from "@ingest/media-read.js";
-import { turnUprightIfTagged } from "@ingest/upright-step.js";
+import { videoPresentationRoute } from "@ingest/video-presentation-route.js";
 import {
-  hasPreviewableFrame,
   mediaNumbersFor,
-  type MediaMetadata,
-  type ProbeReport,
 } from "@ingest/media-metadata.js";
 import { typeCorrectedByReport } from "@ingest/stored-media.js";
-import { peaksSampleCount } from "@ingest/peaks-step.js";
-import { pngSize } from "@ingest/png-size.js";
-import {
-  COVER_CONTENT_TYPE,
-  PEAKS_CONTENT_TYPE,
-  PREVIEW_CONTENT_TYPE,
-} from "@ingest/probe-command.js";
 import { partLayoutRefusal, partListRefusal } from "@ingest/part-layout.js";
-import { SOURCE_USER_AGENT } from "@ingest/source-request.js";
 import {
-  assembleObject,
-  hashStoredObject,
-  sniffStoredObject,
-  SourceReadError,
-  storeWholeObject,
-  writeStreamAsParts,
   type RecordedPart,
 } from "@ingest/stored-object.js";
 
 export { ContainerProxy } from "@cloudflare/containers";
-export { MediaContainer } from "@ingest/media-container.js";
-export { MiniToolContainerStd1, MiniToolContainerStd4 } from "@ingest/jobs/mini-tool-container.js";
-export { LongMediaContainer } from "@ingest/jobs/long-media-container.js";
+import { MediaContainer as MediaObject } from "@ingest/media-container.js";
+import {
+  MiniToolContainerStd1 as MiniToolObjectStd1,
+  MiniToolContainerStd4 as MiniToolObjectStd4,
+} from "@ingest/jobs/mini-tool-container.js";
+import { LongMediaContainer as LongMediaObject } from "@ingest/jobs/long-media-container.js";
 export { LongMediaJobTestObject } from "@ingest/jobs/long-media-container.js";
-export { WebReaderContainer } from "@ingest/web-reader-container.js";
-export { WebAnimationContainer } from "@ingest/jobs/web-animation-container.js";
-export { WebAnimationRenderContainer } from "@ingest/jobs/web-animation-render-container.js";
+import { WebReaderContainer as WebReaderObject } from "@ingest/web-reader-container.js";
+import { WebAnimationContainer as WebAnimationObject } from "@ingest/jobs/web-animation-container.js";
+import { WebAnimationRenderContainer as WebAnimationRenderObject } from "@ingest/jobs/web-animation-render-container.js";
+import { CompletionOutbox as OutboxObject } from "@ingest/completions/completion-outbox.js";
+import { UploadFinishWorkflow as UploadFinishSteps } from "@ingest/workflows/upload-finish-workflow.js";
+import { FetchWorkflow as FetchSteps } from "@ingest/workflows/fetch-workflow.js";
+import { PeaksWorkflow as PeaksSteps } from "@ingest/workflows/peaks-workflow.js";
+
+// A Durable Object and a Workflow run outside the fetch handler; this gives
+// their code (an alarm, an RPC call, a step) the Sentry client that
+// noteFailure reports through.
+/**
+ * A Durable Object class that reports through Sentry. Every object is handed
+ * the Worker's whole env, whatever bindings its class declares. The
+ * `@cloudflare/containers` base types its state as `DurableObjectState<{}>`
+ * where Sentry's wrapper expects `DurableObjectState<unknown>`; both are the
+ * same object at runtime, so the class passes through as its own type.
+ * @param objectClass - The class.
+ * @returns The class, instrumented.
+ */
+function monitored<C extends abstract new (...args: never[]) => object>(objectClass: C): C {
+  type Plain = new (state: DurableObjectState, env: object) => DurableObject<object>;
+  const options = (env: object): MonitoringOptions => monitoringOptions(env);
+  return Sentry.instrumentDurableObjectWithSentry(options, objectClass as unknown as Plain) as unknown as C;
+}
+export const MediaContainer = monitored(MediaObject);
+export const MiniToolContainerStd1 = monitored(MiniToolObjectStd1);
+export const MiniToolContainerStd4 = monitored(MiniToolObjectStd4);
+export const LongMediaContainer = monitored(LongMediaObject);
+export const WebReaderContainer = monitored(WebReaderObject);
+export const WebAnimationContainer = monitored(WebAnimationObject);
+export const WebAnimationRenderContainer = monitored(WebAnimationRenderObject);
+export const CompletionOutbox = monitored(OutboxObject);
+export const UploadFinishWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), UploadFinishSteps);
+export const FetchWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), FetchSteps);
+export const PeaksWorkflow = Sentry.instrumentWorkflowWithSentry((env: Env) => monitoringOptions(env), PeaksSteps);
 
 /**
  * `/uploads/{uploadId}/parts/{n}`. The part number is captured as digits so
@@ -133,19 +179,26 @@ const ALLOWED_METHODS = "PUT, OPTIONS";
 const COMPLETE_PATH = /^\/uploads\/([^/]+)\/complete$/;
 
 /** What wrangler binds into the Worker. */
-export interface Env extends MediaEnv, MonitoringEnv, JobsEnv, LongMediaRoutesEnv, WebReaderEnv {
+export interface Env extends MediaEnv, MonitoringEnv, JobsEnv, LongMediaRoutesEnv, WebReaderEnv, CompletionsEnv {
   BUCKET: R2Bucket;
   /** Signs the ticket we verify, and authenticates what we send back. */
   INGEST_SHARED_SECRET: string;
   /** Comma-separated origins the browser may send parts from. */
   ALLOWED_ORIGINS: string;
+  /** The up_ instances: finishing a browser upload. */
+  UPLOAD_FINISH_WORKFLOW: Workflow<UploadFinishParams>;
+  /** The ft_ instances: pulling a link into storage. */
+  FETCH_WORKFLOW: Workflow<FetchParams>;
+  /** The pk_ instances: reading an audio object's waveform. */
+  PEAKS_WORKFLOW: Workflow<PeaksParams>;
 }
 
 /**
  * The settings this Worker cannot run without, each filled in by hand: the
- * vars and the bucket binding from `wrangler.toml` (copied from its template),
- * the secret from `.dev.vars` locally and `wrangler secret put` on a
- * deployment.
+ * vars and the bindings (bucket, Durable Objects, Workflows) from
+ * `wrangler.toml` (copied from its template), and the secret
+ * `INGEST_SHARED_SECRET` from `.dev.vars` locally and `wrangler secret put` on
+ * a deployment.
  *
  * The binding is in here for the same reason the vars are: a binding whose
  * name was typed differently in `wrangler.toml` than the code expects arrives
@@ -161,6 +214,10 @@ const REQUIRED_SETTINGS = [
   "MINI_TOOL_STD4",
   "LONG_MEDIA",
   "WEB_READER",
+  "COMPLETIONS",
+  "UPLOAD_FINISH_WORKFLOW",
+  "FETCH_WORKFLOW",
+  "PEAKS_WORKFLOW",
 ] as const;
 
 /**
@@ -335,8 +392,8 @@ async function uploadPart(
   const session = await authorizedSession(request, env, uploadId);
   if (session === null) return new Response("Unauthorized", { status: 401 });
 
-  // The sender is where these bytes come from (a browser, or our own backend
-  // through sendBytesToIngest), so a body that fails to arrive is the sender's
+  // The sender is where these bytes come from (a browser, through
+  // sendBytesToIngest), so a body that fails to arrive is the sender's
   // connection dropping, and the sender sees that failure itself.
   const body = await request
     .arrayBuffer()
@@ -387,41 +444,25 @@ interface FinishBody {
   coverKey?: string;
   /** When the upload's task runs out, in epoch ms (inner#1367). */
   deadlineAt?: number;
+  /** The task budget the reads after the first message are held to from their own start (inner#1367). */
+  budgetMs?: unknown;
   /** What a picture with an EXIF orientation is turned upright under. */
   limits?: unknown;
   /**
-   * True when the caller reads the media numbers after this upload returns
-   * (#299: covers and avatars). Its own field: a finish whose deadline is
-   * missing is a caller's mistake and is written down, this one is not.
+   * True for a cover or an avatar (#299): the up_ instance writes its first
+   * message without the media numbers, then reads them and writes them in a
+   * second `upload_media` message.
    */
   deferMediaRead?: boolean;
+  /** How long the outbox keeps the instance's messages unacknowledged. */
+  retentionMs?: number;
+  /** The queue job a model run's output wakes (inner#2072 design 4.7); absent for a browser upload. */
+  waiter?: unknown;
 }
 
 /**
- * Refuse, naming which failure this was.
- *
- * The status is what HTTP requires; the name is what the caller settles a task
- * row on. Four of these answer 502, and reporting a storage failure of ours as
- * the source being unreachable is a false statement about somebody else.
- * @param code - Which refusal this is.
- * @param message - What a person reading the response sees.
- * @param status - The HTTP status.
- * @returns The answer.
- */
-function refused(
-  code: IngestFailureCode,
-  message: string,
-  status: number,
-): Response {
-  return new Response(message, {
-    status,
-    headers: { [INGEST_FAILURE_HEADER]: code },
-  });
-}
-
-/**
- * Finish the upload: check the list, take the permission, assemble, hash and
- * report.
+ * Finish the upload: check the list against the session, then create the up_
+ * instance that assembles, hashes and measures it (inner#2072 design 4.6).
  *
  * The list comes back from the browser, so it is judged against the layout
  * this Worker's own token signed — every part inside the bound, and as many of
@@ -436,7 +477,9 @@ function refused(
  *   token and the parts.
  * @param env - The Worker's bindings.
  * @param uploadId - The upload from the path.
- * @returns The outcome, or why it was refused.
+ * @returns 202 `{ instanceId }` once the up_ instance exists; 400 or 409 for a
+ *   bad part list or a missing deadline or budget, 401 without the secret or token, 429
+ *   or 503 when the platform refused the create.
  */
 async function completeUpload(
   request: Request,
@@ -464,658 +507,38 @@ async function completeUpload(
     );
   }
 
-  return finishUpload(env, {
+  const deadlineAt = deadlineOf(body.deadlineAt);
+  if (deadlineAt === null) return new Response("deadlineAt is required", { status: 400 });
+  if (!isBudget(body.budgetMs)) return new Response("budgetMs is required", { status: 400 });
+  const waiter = body.waiter === undefined ? undefined : completionWaiterSchema.safeParse(body.waiter);
+  if (waiter !== undefined && !waiter.success) return new Response("Bad waiter", { status: 400 });
+  const params: UploadFinishParams = {
     storageKey: session.storageKey,
     uploadId,
     contentType: session.contentType,
     parts,
-    deadlineAt: deadlineOf(body.deadlineAt),
+    deadlineAt,
+    budgetMs: body.budgetMs,
     limits: limitsOf(body.limits),
     deferMediaRead: body.deferMediaRead === true,
     ...(typeof body.coverKey === "string" && { coverKey: body.coverKey }),
-  });
-}
-
-/**
- * Take the permission, assemble, hash and report.
- *
- * Both ways bytes reach R2 end here — the browser sending parts, and this
- * Worker fetching a URL — because everything after the last byte lands is the
- * same for either: what the ledger records is computed over the stored object,
- * so how it got there stops mattering.
- *
- * The permission is taken before R2 is touched, because what it stops is a
- * write: a replayed ticket opening a second multipart upload over a key the
- * ledger already describes.
- * @param env - The Worker's bindings.
- * @param upload - What was written.
- * @param upload.storageKey - The key it was written to.
- * @param upload.uploadId - R2's id for the multipart upload.
- * @param upload.contentType - What the ticket signed for these bytes.
- * @param upload.parts - Every part R2 accepted.
- * @param upload.coverKey - Where to write a cut frame, when the caller wants
- *   one. Derived by the caller from the object's own key; whether the medium
- *   has a frame worth showing is judged here, off the type the object was
- *   stored under, because the lane that takes an address does not know that
- *   type until the transfer has already happened.
- * @param upload.deadlineAt - When the upload's task runs out, which every
- *   container run is held to, or null when the caller named none.
- * @param upload.limits - What a picture with an EXIF orientation is turned
- *   upright under, or null when the caller named none.
- * @param upload.deferMediaRead - True when the caller reads the numbers later,
- *   so no container is started here. A picture that has to be turned upright
- *   is turned all the same.
- * @returns What the server registered, or why this could not finish.
- */
-async function finishUpload(
-  env: Env,
-  upload: {
-    storageKey: string;
-    uploadId: string;
-    contentType: string;
-    parts: RecordedPart[];
-    coverKey?: string;
-    deadlineAt: number | null;
-    limits: MediaLimits | null;
-    deferMediaRead?: boolean;
-  },
-): Promise<Response> {
-  const { storageKey, uploadId, contentType, parts, deadlineAt } = upload;
-
-  const assembled = await assembleObject(env.BUCKET, storageKey, uploadId, parts)
-    .then((sizeBytes) => ({ sizeBytes }))
-    .catch(noted("ingest_assemble_failed", {
-      storageKey,
-      uploadId,
-      parts: parts.length,
-    }));
-  if (assembled === null) {
-    return refused("assemble_failed", "Could not assemble the object", 502);
-  }
-
-  const sha256 = await hashStoredObject(env.BUCKET, storageKey).catch(
-    noted("ingest_hash_failed", { storageKey }),
-  );
-  if (sha256 === null) {
-    return refused("assemble_failed", "Could not hash the object", 502);
-  }
-
-  // What the object is, read off the object. Every type that got this far is
-  // a claim by whoever opened the upload, and this is the one place bytes have
-  // been seen — so what the ledger records comes from here (#240).
-  //
-  // A read that failed says nothing about the bytes, so it leaves the signed
-  // type standing rather than turning a stored, hashed upload into a failed
-  // one: the object above this line is already the truth, and a moment of R2
-  // being unreadable is not the caller's fault.
-  // Nothing is asked of an object of no bytes: R2 answers a ranged read of one
-  // with an error, which would be logged as the object being unreadable, and a
-  // reader asked about zero bytes answers `application/octet-stream` — a name
-  // no lane stores, which every caller downstream turns into a failure of its
-  // own. What happened is that nothing arrived, and the ledger settles that off
-  // the size. So an empty object keeps the type it was opened under.
-  const sniffed =
-    assembled.sizeBytes === 0
-      ? null
-      : await sniffStoredObject(env.BUCKET, storageKey).catch(
-          noted("ingest_stored_type_unread", { storageKey, signed: contentType }),
-        );
-  // One spelling, whether it came off the bytes or off the ticket: a format
-  // goes by more than one name (`audio/x-m4a` is what a reader, a browser and
-  // an operating system all call an `audio/mp4`), and the ledger records the
-  // listed one.
-  const storedType = canonicalMediaType(sniffed ?? contentType);
-  // Uploadable, or exactly what the ticket named. The second clause is what
-  // lets a format nobody uploads through: our own generators sign the type
-  // they wrote, so a `three_d` run naming `model/gltf-binary` and bytes that
-  // read as one are the same statement twice. A browser's ticket carries a
-  // guess off an extension, so the two agreeing there means the guess was
-  // right.
-  //
-  // Refusing here is an answer, not an undoing. The object stands — nothing
-  // in this Worker deletes at runtime — and what becomes of one nobody
-  // registered belongs to the ledger that granted the key.
-  if (
-    !isUploadableMediaType(storedType) &&
-    storedType !== canonicalMediaType(contentType)
-  ) {
-    noteFailure("ingest_stored_type_refused", { storageKey, storedType }, undefined, {
-      userInput: true,
-    });
-    return refused(
-      "unsupported_type",
-      "The stored bytes are not a kind we take",
-      415,
-    );
-  }
-  // The other direction (inner#1006): a transfer ticket takes only our own
-  // transfer file, so bytes that are anything else never reach the upright
-  // turn or a media read below.
-  if (contentType === TRANSFER_MEDIA_TYPE && storedType !== TRANSFER_MEDIA_TYPE) {
-    noteFailure("ingest_stored_type_refused", { storageKey, storedType }, undefined, {
-      userInput: true,
-    });
-    return refused(
-      "unsupported_type",
-      "The stored bytes are not a transfer file",
-      415,
-    );
-  }
-
-  // A picture shown at an EXIF orientation is turned upright and answered as
-  // its upright copy, beside the bytes as received (inner#1367 §4.2). The hash
-  // and the type stay the received bytes'. One that cannot be turned fails the
-  // upload: filed as it is, it would be shown sideways.
-  const turned = await turnUprightIfTagged(env, {
-    storageKey,
-    contentType: storedType,
-    sizeBytes: assembled.sizeBytes,
-    deadlineAt,
-    limits: upload.limits,
-  });
-  if (turned.kind === "failed") {
-    return refused("upright_failed", "Could not turn the picture upright", 502);
-  }
-  if (turned.kind === "upright") {
-    if (turned.preview !== null) await storePreview(env, turned.copy.storageKey, turned.preview);
-    return Response.json({
-      sha256,
-      sizeBytes: assembled.sizeBytes,
-      contentType: storedType,
-      width: turned.copy.width,
-      height: turned.copy.height,
-      durationSeconds: null,
-      cover: null,
-      upright: turned.copy,
-    });
-  }
-
-  // Read after the object stands, and never allowed to unmake it. The three
-  // above are what the ledger keys on, charges for and serves; what follows
-  // decides whether a node shows a resolution and a poster, so a container
-  // that could not answer leaves a stored, hashed object alone.
-  // One guard over the whole read rather than one per call inside it: what
-  // this step decides is whether a node shows a resolution and a poster, so
-  // every way it can go wrong has the same answer, and a way added later is
-  // covered without being found first.
-  const measured = upload.deferMediaRead === true
-    ? { media: NO_MEASUREMENT, cover: null, contentType: storedType }
-    : (await measureMedia(env, {
-      storageKey,
-      contentType: storedType,
-      deadlineAt,
-      ...(upload.coverKey !== undefined && { coverKey: upload.coverKey }),
-    }).catch(noted("ingest_media_measure_failed", { storageKey }))) ??
-    { media: NO_MEASUREMENT, cover: null, contentType: storedType };
-
-  // The caller took the permission to finish this key before it asked, and it
-  // is the caller that records the outcome — this Worker reaches nothing but
-  // its own container and remembers nothing.
-  return Response.json({
-    sha256,
-    sizeBytes: assembled.sizeBytes,
-    contentType: measured.contentType,
-    ...measured.media,
-    cover: measured.cover,
-    upright: null,
-  });
-}
-
-/**
- * The task deadline one run is held to, or nothing when the caller named none.
- *
- * It travels on the request because this Worker reads no configuration of its
- * own and decides no time of its own (inner#1367). A body that names none gets
- * no container run at all: a run with no bound would hold a stored, hashed
- * upload open for as long as the container took.
- * @param sent - What the request carried.
- * @returns The deadline in epoch ms, or null when none usable arrived.
- */
-function deadlineOf(sent: unknown): number | null {
-  return typeof sent === "number" && Number.isFinite(sent) && sent > 0 ? sent : null;
-}
-
-/**
- * What the caller named to turn a picture upright under, or null when it named
- * none usable. Read rather than trusted: only our backend sends it, and a
- * value nothing can encode with is the same as none.
- * @param sent - What the request carried.
- * @returns The limits, or null.
- */
-function limitsOf(sent: unknown): MediaLimits | null {
-  if (typeof sent !== "object" || sent === null) return null;
-  const { uprightJpegQuality: quality, uprightMaxBytes: maxBytes } = sent as Partial<
-    Record<keyof MediaLimits, unknown>
-  >;
-  if (typeof quality !== "number" || !Number.isInteger(quality) || quality < 1 || quality > 100) return null;
-  if (typeof maxBytes !== "number" || !Number.isInteger(maxBytes) || maxBytes < 1) return null;
-  return { uprightJpegQuality: quality, uprightMaxBytes: maxBytes };
-}
-
-/**
- * Whether a stored object of this type gets a preview: a picture of its own,
- * a video of the cover cut from it.
- * @param contentType - What the stored bytes read as.
- * @param coverKey - Where a cover goes, when the caller asked for one.
- * @returns Whether to ask the container for a preview.
- */
-function wantsPreview(contentType: string, coverKey: string | undefined): boolean {
-  if (contentType.startsWith("image/")) return true;
-  return coverKey !== undefined && hasCoverFrame(contentType);
-}
-
-/**
- * Store a preview the container cut beside what it was cut from.
- *
- * Failing to store one is not the upload's failure: the page shows the
- * original when no preview answers (inner#1320).
- * @param env - The Worker's bindings.
- * @param sourceKey - The key of the picture or cover it was cut from.
- * @param bytes - The WebP.
- * @returns Whether it was stored.
- */
-async function storePreview(
-  env: Env,
-  sourceKey: string,
-  bytes: Uint8Array,
-): Promise<boolean> {
-  const previewKey = previewKeyFor(sourceKey);
-  const stored = await env.BUCKET.put(previewKey, bytes, {
-    httpMetadata: { contentType: PREVIEW_CONTENT_TYPE },
-  }).catch(noted("ingest_preview_store_failed", { previewKey }));
-  return stored !== null;
-}
-
-/**
- * Store an audio object's peaks beside it (inner#1305 §4.4).
- * @param env - The Worker's bindings.
- * @param audioKey - The key of the audio they were read from.
- * @param bytes - The peaks file.
- * @returns Whether they landed.
- */
-async function storePeaks(env: Env, audioKey: string, bytes: Uint8Array): Promise<boolean> {
-  const peaksKey = peaksKeyFor(audioKey);
-  const stored = await env.BUCKET.put(peaksKey, bytes, {
-    httpMetadata: { contentType: PEAKS_CONTENT_TYPE },
-  }).catch(noted("ingest_peaks_store_failed", { peaksKey }));
-  return stored !== null;
-}
-
-/** What one finish answers about the media it stored. */
-interface MediaAnswer {
-  media: MediaMetadata;
-  cover: StoredCover | null;
-  /**
-   * The type to register. It leaves here rather than being settled before the
-   * run, because the one thing the bytes cannot say is whether a container
-   * holding film is holding any.
-   */
-  contentType: string;
-}
-
-/** What a medium with no numbers to read answers with. */
-const NO_MEASUREMENT: MediaMetadata = {
-  width: null,
-  height: null,
-  durationSeconds: null,
-};
-
-/** A cover as the ledger files it. */
-interface StoredCover {
-  storageKey: string;
-  sha256: string;
-  sizeBytes: number;
-  contentType: string;
-  /**
-   * The frame's own pixel size. The cut is capped on both edges, so a 4K
-   * video's cover is smaller than the video — and the row that states these is
-   * about the frame, not about what it was cut from.
-   */
-  width: number | null;
-  height: number | null;
-}
-
-/**
- * Measure the stored object, cutting a cover when one was asked for.
- *
- * A finish is replay-safe and does get re-delivered. Every delivery of one
- * names the same cover key, so a frame standing there was cut by an earlier
- * delivery of this very request — and answering out of it is what keeps the
- * container from running a second time over bytes it has already read.
- * @param env - The Worker's bindings.
- * @param about - The stored object and where its cover goes.
- * @param about.storageKey - The object to read.
- * @param about.contentType - What the stored bytes read as.
- * @param about.coverKey - Where a cut frame goes, when one was asked for.
- * @param about.deadlineAt - When the task runs out, or null when unnamed.
- * @returns The numbers and the cover, each absent when there is none.
- */
-async function measureMedia(
-  env: Env,
-  about: {
-    storageKey: string;
-    contentType: string;
-    coverKey?: string;
-    deadlineAt: number | null;
-  },
-): Promise<MediaAnswer> {
-  // Asked unconditionally, and judged by what comes back. A delivery that
-  // could not read the bytes falls back to the signed type, so deciding from
-  // the type whether to even look is what makes a re-delivery's account differ
-  // from the first one's. What stands there carries its own account of what
-  // this upload is, and that is what says whether it is a frame at all.
-  const { coverKey } = about;
-  if (coverKey !== undefined) {
-    const standing = await readStandingCover(env, coverKey);
-    if (standing !== null && hasCoverFrame(standing.contentType)) return standing;
-  }
-
-  // No deadline named, no run: the request that starts one carries the
-  // instant it is held to, so a body without it is a caller that cannot be
-  // waited on.
-  if (about.deadlineAt === null) {
-    noteFailure("ingest_media_deadline_missing", { storageKey: about.storageKey });
-    return { media: NO_MEASUREMENT, cover: null, contentType: about.contentType };
-  }
-  const read = await readMediaAtEdge(env, {
-    storageKey: about.storageKey,
-    contentType: about.contentType,
-    // What the bytes read as decides whether to ask for a frame at all: a
-    // still picture has none, and running the container for one costs a run.
-    wantCover: coverKey !== undefined && hasCoverFrame(about.contentType),
-    wantPreview: wantsPreview(about.contentType, coverKey),
-    deadlineAt: about.deadlineAt,
-  });
-  const contentType = typeCorrectedByReport(about.contentType, read.report);
-  const media = mediaNumbersFor(contentType, read.report);
-  const cover =
-    coverKey === undefined || read.cover === null
-      ? null
-      : await settleCover(env, coverKey, read.cover, media, contentType);
-  if (read.preview !== null) {
-    // A video's preview is cut from its cover and named after it.
-    await storePreview(
-      env,
-      read.cover !== null && coverKey !== undefined ? coverKey : about.storageKey,
-      read.preview,
-    );
-  }
-  return { media, cover, contentType };
-}
-
-/**
- * What an earlier delivery of this finish left at the cover's key.
- *
- * Everything the first delivery settled rides on the object, because nothing
- * else here remembers it: the Worker keeps no state between requests, and a
- * re-delivery has to give the same account — the caller may never have
- * recorded the first one. The type rides along with the numbers so that one
- * read answers the whole of what was settled, rather than half of it here and
- * half derived again below.
- * @param env - The Worker's bindings.
- * @param coverKey - Where a frame for this upload goes.
- * @returns The earlier answer, or null when no frame stands there.
- */
-async function readStandingCover(
-  env: Env,
-  coverKey: string,
-): Promise<MediaAnswer | null> {
-  const head = await env.BUCKET.head(coverKey).catch(
-    noted("ingest_cover_head_failed", { coverKey }),
-  );
-  if (head === null) return null;
-  const sha256 = await hashStoredObject(env.BUCKET, coverKey).catch(
-    noted("ingest_cover_rehash_failed", { coverKey }),
-  );
-  if (sha256 === null) return null;
-  const written = head.customMetadata ?? {};
-  return {
-    media: {
-      width: numberOrNull(written["width"]),
-      height: numberOrNull(written["height"]),
-      durationSeconds: numberOrNull(written["durationSeconds"]),
-    },
-    cover: {
-      storageKey: coverKey,
-      sha256,
-      sizeBytes: head.size,
-      contentType: COVER_CONTENT_TYPE,
-      width: numberOrNull(written["coverWidth"]),
-      height: numberOrNull(written["coverHeight"]),
-    },
-    contentType: written["sourceType"] ?? "application/octet-stream",
+    ...(typeof body.retentionMs === "number" && { retentionMs: body.retentionMs }),
+    ...(waiter?.success === true && { waiter: waiter.data }),
   };
+  const instanceId = await workflowInstanceId("up", session.storageKey);
+  try {
+    await createInstance(env.UPLOAD_FINISH_WORKFLOW, instanceId, params);
+  } catch (err) {
+    return createRefused(err, { storageKey: session.storageKey, instanceId });
+  }
+  // The object is assembled by the instance; its result comes back to our
+  // services as a completion message.
+  return Response.json({ instanceId }, { status: 202 });
 }
 
-/**
- * Read one number back off a stored object.
- * @param written - What was put there, when anything was.
- * @returns The number, or null when there is none to read.
- */
-function numberOrNull(written: string | undefined): number | null {
-  if (written === undefined) return null;
-  const value = Number(written);
-  return Number.isFinite(value) ? value : null;
-}
 
-/**
- * Store the frame the container cut, and measure it.
- *
- * A cover is its own asset with its own row, so it carries its own hash and
- * size. Failing to store one is not the upload's failure: the video stands and
- * is shown without a poster.
- * The numbers ride along on the object. A re-delivery of this finish reads
- * them back off it, which is how it answers what this run answered without
- * running the container again.
- * @param env - The Worker's bindings.
- * @param coverKey - The key the caller derived for it.
- * @param bytes - The frame.
- * @param media - What the same container run measured.
- * @param contentType - What this upload settled as, which a re-delivery reads
- *   back off the frame.
- * @returns What was stored, or null when it could not be.
- */
-async function settleCover(
-  env: Env,
-  coverKey: string,
-  bytes: Uint8Array,
-  media: MediaMetadata,
-  contentType: string,
-): Promise<StoredCover | null> {
-  const frame = pngSize(bytes);
-  const stored = await storeWholeObject(
-    env.BUCKET,
-    coverKey,
-    bytes,
-    COVER_CONTENT_TYPE,
-    {
-      ...numbersToWrite({
-        ...media,
-        coverWidth: frame?.width ?? null,
-        coverHeight: frame?.height ?? null,
-      }),
-      // What this upload was settled as, so the standing answer a re-delivery
-      // reads is the whole of it rather than numbers with a type derived
-      // alongside them.
-      sourceType: contentType,
-    },
-  ).catch(noted("ingest_cover_store_failed", { coverKey }));
-  if (stored === null) return null;
-  return {
-    storageKey: coverKey,
-    contentType: COVER_CONTENT_TYPE,
-    ...stored,
-    width: frame?.width ?? null,
-    height: frame?.height ?? null,
-  };
-}
 
-/**
- * The measured numbers as an object's metadata holds them.
- *
- * Only what was measured is written: a key absent reads back as no such
- * number, which is what it is. The frame's own size rides here with the
- * video's, because a re-delivery answers out of this object and has to give
- * the same account of both.
- * @param numbers - What the container measured, and the frame it cut.
- * @returns The pairs to store.
- */
-function numbersToWrite(numbers: Record<string, number | null>): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(numbers)
-      .filter(([, value]) => value !== null)
-      .map(([name, value]) => [name, String(value)]),
-  );
-}
-
-/** What the backend hands us to fetch. */
-interface FetchBody {
-  url?: string;
-  /** Where a cut frame goes, present only when the caller wants one. */
-  coverKey?: string;
-  /**
-   * When the task this transfer serves runs out, in epoch ms (inner#1367).
-   * The transfer and the container that reads the result are both held to it.
-   */
-  deadlineAt?: number;
-  /** What a picture with an EXIF orientation is turned upright under. */
-  limits?: unknown;
-}
-
-/**
- * What this object will be stored and served as, or null when it may not be
- * stored at all.
- *
- * A ticket that asks for the source's own type is one a caller opened with
- * nothing but an address: it had no bytes to declare a type from, so the type
- * on the ticket is a placeholder and only the source's answer is truthful.
- * Every other ticket keeps what it signed — a task type's output is decided
- * before a byte moves, and the key's extension comes from the same place.
- *
- * It returns the type rather than judging in place so that the refusal cannot
- * drift past the write: `createMultipartUpload` needs this value, and the only
- * way to hold it is to have handled the null.
- * @param ticket - The verified ticket.
- * @param upstream - The source's response, headers already in.
- * @returns The type to store under, or null to refuse the transfer.
- */
-function storedTypeFor(
-  ticket: UploadTicketPayload,
-  upstream: Response,
-): string | null {
-  if (ticket.typeFromSource !== true) return ticket.contentType;
-  const declared = reduceMediaType(upstream.headers.get("content-type"));
-  return isUploadableMediaType(declared) ? declared : null;
-}
-
-/**
- * Fetch a URL straight into R2 (#181, lane ③).
- *
- * An AIGC provider hands back a link that expires, and the bytes behind it
- * never need to touch our servers: pulling them here keeps them inside
- * Cloudflare's network, where the wait costs no CPU time and the egress is
- * free. Waiting is nearly all this does.
- *
- * It takes the shared secret as well as a ticket: it makes the Worker fetch
- * whatever address the body names, and like opening an upload it is ours
- * alone to ask for. The secret is what only our own backend has.
- * @param request - The backend's request, carrying the ticket and the URL.
- * @param env - The Worker's bindings.
- * @returns What the server registered, or why the transfer did not finish.
- */
-async function fetchIntoUpload(request: Request, env: Env): Promise<Response> {
-  if (!fromOurBackend(request, env)) {
-    return new Response("Unauthorized", { status: 401 });
-  }
-  const ticket = request.headers.get("x-upload-ticket");
-  if (ticket === null) return new Response("Unauthorized", { status: 401 });
-  const verified = await verifyUploadTicket(
-    ticket,
-    env.INGEST_SHARED_SECRET,
-    Date.now(),
-  );
-  if (!verified.ok) return new Response("Unauthorized", { status: 401 });
-  const { storageKey, partSize, totalParts } = verified.payload;
-  // A link the user handed us rather than one a provider answered with. Its
-  // failures are the user's to act on and are logged without being reported.
-  const fromUser = { userInput: verified.payload.typeFromSource === true };
-
-  const body = await request.json<FetchBody>().catch(() => null);
-  const source = body?.url;
-  if (typeof source !== "string" || !source.startsWith("https://")) {
-    return new Response("A https source url is required", { status: 400 });
-  }
-
-  const upstream = await fetch(source, { headers: { "user-agent": SOURCE_USER_AGENT } }).catch(
-    noted("ingest_source_unreachable", { storageKey }, fromUser),
-  );
-  if (upstream === null || !upstream.ok || upstream.body === null) {
-    if (upstream !== null && !upstream.ok) {
-      noteFailure(
-        "ingest_source_refused",
-        { storageKey, status: upstream.status },
-        undefined,
-        fromUser,
-      );
-    }
-    // Nothing was written. The caller drove this transfer, so it is the caller
-    // that voids the grant and settles the task on this answer.
-    return refused("source_unreachable", "Could not read the source", 502);
-  }
-
-  const storedType = storedTypeFor(verified.payload, upstream);
-  if (storedType === null) {
-    noteFailure(
-      "ingest_source_type_refused",
-      { storageKey, declared: upstream.headers.get("content-type") },
-      undefined,
-      fromUser,
-    );
-    return refused("unsupported_type", "The source is not an uploadable kind", 415);
-  }
-
-  const created = await env.BUCKET.createMultipartUpload(storageKey, {
-    httpMetadata: { contentType: storedType },
-  }).catch(noted("ingest_source_open_failed", { storageKey }));
-  if (created === null) {
-    return refused("store_failed", "Could not store the source", 502);
-  }
-  const written = await writeStreamAsParts(
-    env.BUCKET,
-    storageKey,
-    created.uploadId,
-    upstream.body,
-    partSize,
-    totalParts,
-  ).catch((err: unknown) => {
-    if (err instanceof SourceReadError) {
-      noteFailure("ingest_source_read_failed", { storageKey }, err.cause, fromUser);
-      return "source_failed" as const;
-    }
-    noteFailure("ingest_source_write_failed", { storageKey }, err);
-    return null;
-  });
-  if (written === "source_failed") {
-    return refused("source_unreachable", "Could not read the source", 502);
-  }
-  if (written === null || written === "over_cap") {
-    return written === "over_cap"
-      ? refused("over_cap", "The source is larger than this ticket allows", 413)
-      : refused("store_failed", "Could not store the source", 502);
-  }
-
-  return finishUpload(env, {
-    storageKey,
-    uploadId: created.uploadId,
-    contentType: storedType,
-    parts: written,
-    deadlineAt: deadlineOf(body?.deadlineAt),
-    limits: limitsOf(body?.limits),
-    ...(typeof body?.coverKey === "string" && { coverKey: body.coverKey }),
-  });
-}
-
-/** What our worker hands us to read an object already in storage. */
+/** What a backfill script hands us to read an object already in storage. */
 interface MediaReadBody {
   agentPicture?: unknown;
   storageKey?: unknown;
@@ -1130,8 +553,9 @@ interface MediaReadBody {
 /**
  * Read the media numbers of an object already in storage (#299).
  *
- * A project cover or a studio avatar is finished without a read, and our
- * worker asks for one once the upload has returned. The object itself is left
+ * The backfill scripts (`scripts/backfill-peaks.ts`,
+ * `scripts/backfill-previews.ts`) ask for one for objects stored before their
+ * numbers, previews or peaks were read at upload. The object itself is left
  * as it stands; requested previews, audio peaks and model-readable JPEGs are
  * written beside it, and the caller files the numbers on the ledger row.
  *
@@ -1180,9 +604,8 @@ async function readStoredMedia(request: Request, env: Env): Promise<Response> {
   const askedForPreview = body?.wantPreview === true;
   const askedForPeaks = body?.wantPeaks === true;
   // A preview or peaks standing there are left as they are; the numbers are
-  // read either way, except for a read of peaks alone: its callers (the peaks
-  // job and the backfill) read only the outcome, so standing peaks start no
-  // container.
+  // read either way, except for a read of peaks alone: its caller (the peaks
+  // backfill) reads only the outcome, so standing peaks start no container.
   const standing =
     askedForPreview && (await env.BUCKET.head(previewKeyFor(storageKey))) !== null;
   const peaksStanding =
@@ -1216,120 +639,6 @@ async function readStoredMedia(request: Request, env: Env): Promise<Response> {
 }
 
 /**
- * Read measured facts from an existing immutable derived JPEG.
- * @param object - R2's actual object metadata.
- * @param outcome - Whether this request created it or found it.
- * @returns Valid JPEG facts, or a failed preparation.
- * @throws {never} Never.
- */
-function pictureFacts(object: R2Object | null, outcome: "generated" | "existing"): AgentPictureRead {
-  return object !== null && object.size > 0 && object.httpMetadata?.contentType === "image/jpeg"
-    ? { outcome, sizeBytes: object.size, mediaType: "image/jpeg" }
-    : { outcome: "failed" };
-}
-
-/**
- * Create a JPEG once and reread the winner's facts after concurrent creation.
- * @param env - Worker storage bindings.
- * @param storageKey - Registered canonical source key.
- * @param spec - Requested versioned encoding specification.
- * @param standing - Object present before the container ran.
- * @param read - Container result.
- * @returns The stored object's measured facts or failure outcome.
- * @throws {never} Storage failures are reported at this application boundary.
- */
-async function settleAgentPicture(
-  env: Env,
-  storageKey: string,
-  spec: AgentPictureSpec,
-  standing: R2Object | null,
-  read: { agentPicture: Uint8Array | null; answered: boolean; report: ProbeReport },
-): Promise<AgentPictureRead> {
-  if (standing !== null) return pictureFacts(standing, "existing");
-  if (read.agentPicture === null) {
-    return { outcome: read.answered && !foundNothing(read.report) && !hasPreviewableFrame(read.report) ? "none" : "failed" };
-  }
-  const key = agentPictureKeyFor(storageKey, spec);
-  try {
-    const created = await env.BUCKET.put(key, read.agentPicture, {
-      onlyIf: { etagDoesNotMatch: "*" },
-      httpMetadata: { contentType: "image/jpeg" },
-    });
-    return pictureFacts(await env.BUCKET.head(key), created === null ? "existing" : "generated");
-  } catch (err) {
-    noteFailure("ingest_agent_picture_write_failed", { storageKey, err: err instanceof Error ? err.message : String(err) });
-    return { outcome: "failed" };
-  }
-}
-
-/**
- * Whether a read found no stream at all: what ffprobe answers when it could
- * not read the object, which says nothing about what the object holds.
- * @param report - What the container answered.
- * @returns True for an empty report.
- */
-function foundNothing(report: ProbeReport): boolean {
-  return report.streams.length === 0;
-}
-
-/**
- * Settle the peaks a read was asked for (inner#1305 §4.4).
- * @param env - The Worker's bindings.
- * @param storageKey - The audio object they were read from.
- * @param standing - Whether they already stood.
- * @param read - What the container answered.
- * @param read.answered - Whether a container answered at all.
- * @param read.report - What ffprobe found.
- * @param read.peaks - The peaks it read, when it read them.
- * @returns What became of them: `none` for an object read as not audio with
- *   a length (no sound, a picture of its own, or no length), `failed` for audio
- *   with a length that came back without peaks and for a read that found
- *   nothing, so the job tries again.
- */
-async function peaksOutcome(
-  env: Env,
-  storageKey: string,
-  standing: boolean,
-  read: { answered: boolean; report: ProbeReport; peaks: Uint8Array | null },
-): Promise<PreviewOutcome> {
-  if (standing) return "existing";
-  if (!read.answered) return "failed";
-  if (read.peaks === null) {
-    return foundNothing(read.report) || peaksSampleCount({ wantPeaks: true, report: read.report }) !== null
-      ? "failed"
-      : "none";
-  }
-  return (await storePeaks(env, storageKey, read.peaks)) ? "generated" : "failed";
-}
-
-/**
- * Settle a preview a read was asked for.
- * @param env - The Worker's bindings.
- * @param storageKey - The object it was cut from.
- * @param standing - Whether one already stood.
- * @param read - What the container answered.
- * @param read.answered - Whether a container answered at all.
- * @param read.report - What ffprobe found.
- * @param read.preview - The preview it cut, when it cut one.
- * @returns What became of it: `none` only for a picture read as having no
- *   frame to cut from, `failed` for one that had a frame and came back without
- *   a preview and for a read that found nothing.
- */
-async function previewOutcome(
-  env: Env,
-  storageKey: string,
-  standing: boolean,
-  read: { answered: boolean; report: ProbeReport; preview: Uint8Array | null },
-): Promise<PreviewOutcome> {
-  if (standing) return "existing";
-  if (!read.answered) return "failed";
-  if (read.preview === null) {
-    return foundNothing(read.report) || hasPreviewableFrame(read.report) ? "failed" : "none";
-  }
-  return (await storePreview(env, storageKey, read.preview)) ? "generated" : "failed";
-}
-
-/**
  * The origin to echo back, or null when the caller is not one we serve.
  *
  * Echoed rather than answered with `*`, because `*` and a specific origin are
@@ -1344,8 +653,10 @@ function allowedOrigin(request: Request, env: Env): string | null {
   const origin = request.headers.get("origin");
   if (origin === null) return null;
   // Absent when that is the very setting missing; nothing is then allowed.
+  // An entry may be `https://*.<domain>`, admitting one label below it: every
+  // influencer site is let in at once, since parts are authorised by ticket.
   const allowed = (env.ALLOWED_ORIGINS ?? "").split(",").map((o) => o.trim());
-  return allowed.includes(origin) ? origin : null;
+  return originMatches(origin, allowed) ? origin : null;
 }
 
 /**
@@ -1376,10 +687,10 @@ export default Sentry.withSentry((env: Env) => monitoringOptions(env), {
    * Route one request.
    * @param request - The incoming request.
    * @param env - The bound resources and configuration.
-   * @param ctx - The execution context, for work that outlives the response.
+   * @param _ctx - The request's execution context, which no route uses.
    * @returns The response.
    */
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
     const origin = allowedOrigin(request, env);
 
     // Answered before the configuration is judged. A refused preflight is a
@@ -1412,7 +723,7 @@ export default Sentry.withSentry((env: Env) => monitoringOptions(env), {
       );
     }
 
-    return withCors(await answer(request, env, ctx), origin);
+    return withCors(await answer(request, env), origin);
   },
 } satisfies ExportedHandler<Env>);
 
@@ -1425,12 +736,11 @@ export default Sentry.withSentry((env: Env) => monitoringOptions(env), {
  * this was ours to fix never arrives.
  * @param request - The incoming request.
  * @param env - The bound resources and configuration.
- * @param ctx - The execution context, for work that outlives the response.
  * @returns The endpoint's response, or a 500.
  */
-async function answer(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+async function answer(request: Request, env: Env): Promise<Response> {
   try {
-    return await route(request, env, ctx);
+    return await route(request, env);
   } catch (err) {
     // Written here because catching it is what takes it off Cloudflare's own
     // error reporting: what that shows is the exceptions nobody handled. A 500
@@ -1448,30 +758,72 @@ async function answer(request: Request, env: Env, ctx: ExecutionContext): Promis
  * Match one request to its endpoint.
  * @param request - The incoming request.
  * @param env - The bound resources and configuration.
- * @param ctx - The execution context, for work that outlives the response.
  * @returns The endpoint's response.
  */
-async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+async function route(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
 
   if (request.method === "POST" && pathname === "/uploads") {
     return startUpload(request, env);
   }
 
-  if (request.method === "POST" && pathname === "/fetch") {
-    return fetchIntoUpload(request, env);
+  if (request.method === "POST" && pathname === "/workflows/ft") {
+    return startFetchInstance(request, env, limitsOf);
+  }
+
+  const workflowStatus = WORKFLOW_STATUS_PATH.exec(pathname);
+  if (request.method === "GET" && workflowStatus) {
+    return readWorkflowInstance(request, env, workflowStatus[1] ?? "");
+  }
+
+  const workflowTerminate = WORKFLOW_TERMINATE_PATH.exec(pathname);
+  if (request.method === "POST" && workflowTerminate) {
+    return terminateWorkflowInstance(request, env, workflowTerminate[1] ?? "");
+  }
+
+  if (request.method === "POST" && pathname === "/completions/pull") {
+    return pullCompletions(request, env);
+  }
+
+  if (request.method === "POST" && pathname === "/completions/ack") {
+    return ackCompletions(request, env);
   }
 
   if (request.method === "POST" && pathname === "/media") {
     return readStoredMedia(request, env);
   }
+  if (request.method === 'POST' && pathname === '/video-presentation') return videoPresentationRoute(request, env);
 
   if (request.method === "POST" && pathname === "/jobs") {
     return submitJob(request, env);
   }
 
-  if (request.method === "POST" && pathname === "/read-pages") {
-    return readPages(request, env, ctx);
+  if (request.method === "POST" && pathname === "/page-reads") {
+    return startPageRead(request, env);
+  }
+
+  const pageRead = PAGE_READ_PATH.exec(pathname);
+  if (request.method === "GET" && pageRead) {
+    return readPageRead(request, env, pageRead[1] ?? "");
+  }
+
+  const pageReadCancel = PAGE_READ_CANCEL_PATH.exec(pathname);
+  if (request.method === "POST" && pageReadCancel) {
+    return cancelPageRead(request, env, pageReadCancel[1] ?? "");
+  }
+
+  if (request.method === "POST" && pathname === "/media-reads") {
+    return startMediaRead(request, env);
+  }
+
+  const mediaRead = MEDIA_READ_PATH.exec(pathname);
+  if (request.method === "GET" && mediaRead) {
+    return readMediaRead(request, env, mediaRead[1] ?? "");
+  }
+
+  const mediaReadCancel = MEDIA_READ_CANCEL_PATH.exec(pathname);
+  if (request.method === "POST" && mediaReadCancel) {
+    return cancelMediaRead(request, env, mediaReadCancel[1] ?? "");
   }
 
   if (request.method === "POST" && pathname === "/long-media/jobs") {

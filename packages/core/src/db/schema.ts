@@ -139,14 +139,54 @@ export const users = pgTable(
     // First-touch and last-touch campaign source, written at sign-up from
     // what the browser kept after consent (0097, inner#1442).
     attribution: jsonb("attribution").$type<Attribution>(),
+    // The influencer whose site this account signed up on (0142, inner#2157),
+    // `official` for the official site. Written once at sign-up and never
+    // changed; revenue share is settled by it.
+    influencerCode: varchar("influencer_code", { length: 32 })
+      .default("official")
+      .notNull()
+      .references(() => influencers.code, { onDelete: "restrict" }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     uniqueIndex("users_email_idx").on(table.email),
     uniqueIndex("users_google_id_idx").on(table.googleId),
+    index("users_influencer_code_idx").on(table.influencerCode),
   ],
 );
+
+// ── 1a. Influencers ──────────────────────────────────────────────────
+
+/**
+ * One influencer code per row (0142, inner#2157): the site it owns
+ * (`<label>.partner.<COOKIE_DOMAIN>`, lower case; null for `official`) and
+ * whether it is disabled. The code and host CHECKs live in the migration.
+ *
+ * Never deleted: every account points at a code with a RESTRICT foreign key,
+ * and disabling is `disabled_at`.
+ */
+export const influencers = pgTable(
+  "influencers",
+  {
+    code: varchar("code", { length: 32 }).primaryKey(),
+    host: varchar("host", { length: 253 }),
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex("influencers_host_idx").on(table.host)],
+);
+
+/** Every decision of the influencer internal endpoints, kept under its key (0142). */
+export const influencerOperations = pgTable("influencer_operations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  key: text("key").notNull().unique(),
+  requestHash: varchar("request_hash", { length: 64 }).notNull(),
+  requestedBy: varchar("requested_by", { length: 255 }).notNull(),
+  requestBody: jsonb("request_body").$type<Record<string, unknown>>().notNull(),
+  result: jsonb("result").$type<Record<string, unknown>>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 // ── 1b. Membership Tier Changes ──────────────────────────────────────
 
@@ -232,6 +272,9 @@ export const studios = pgTable(
     // same pointer model as `name`. Set via UI upload (#1809); Google OAuth
     // never imports it.
     avatarUrl: text("avatar_url"),
+    // Storage key of the avatar upload this studio waits for (0140, inner#2072):
+    // its registration points `avatar_url` at it only while this still names it.
+    avatarPendingKey: text("avatar_pending_key"),
     // Self-description shown on the studio's front door (nullable = unset).
     // The API stores NULL for a cleared bio, so "no bio" has one representation.
     bio: varchar("bio", { length: 500 }),
@@ -276,6 +319,9 @@ export const projects = pgTable(
     name: varchar("name", { length: PROJECT_NAME_MAX_CHARS }).notNull(),
     description: text("description"),
     thumbnailUrl: text("thumbnail_url"),
+    // Storage key of the cover upload this project waits for (0140, inner#2072):
+    // its registration points `thumbnail_url` at it only while this still names it.
+    coverPendingKey: text("cover_pending_key"),
     // URL slug for /project/{slug}-{uuid}. Format-validated app-side, NOT
     // unique (same-name projects disambiguate by uuid; URL design §5.7).
     slug: varchar("slug", { length: 120 }).notNull(),
@@ -292,6 +338,10 @@ export const projects = pgTable(
     archivedByUserId: uuid("archived_by_user_id").references(() => users.id, {
       onDelete: "restrict",
     }),
+    // Copy status (0138, inner#1706): the duplicate request writes the source, collab writes the completion once the
+    // documents are copied. A source with no completion means the copy is still being copied and does not open.
+    duplicatedFromId: uuid("duplicated_from_id").references((): AnyPgColumn => projects.id, { onDelete: "restrict" }),
+    duplicateCompletedAt: timestamp("duplicate_completed_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [index("projects_studio_id_idx").on(table.studioId, table.deletedAt)],
@@ -564,19 +614,12 @@ export const mediaUnderstandingOperations = pgTable(
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
     cancelRequestedAt: timestamp("cancel_requested_at", { withTimezone: true }),
     cancelAppliedAt: timestamp("cancel_applied_at", { withTimezone: true }),
-    dispatchSequence: integer("dispatch_sequence").default(1).notNull(),
-    dispatchState: varchar("dispatch_state", { length: 16 }).default("pending").notNull(),
-    dispatchDueAt: timestamp("dispatch_due_at", { withTimezone: true }).defaultNow().notNull(),
-    localAbortSequence: integer("local_abort_sequence").default(0).notNull(),
-    deliveryRevisionCursor: integer("delivery_revision_cursor").default(0).notNull(),
-    deliveryPublications: jsonb("delivery_publications").$type<Record<string, unknown>[]>().default([]).notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     uniqueIndex("media_understanding_operations_actor_action_key").on(table.actorUserId, table.userActionId, table.logicalRequestId),
     index("media_understanding_operations_recovery_group_idx").on(table.recoveryGroupId, table.createdAt),
-    index("media_understanding_operations_dispatch_idx").on(table.dispatchDueAt, table.createdAt),
   ],
 );
 
@@ -833,6 +876,17 @@ export const tasks = pgTable(
     index("tasks_project_space_idx").on(table.projectId, table.spaceId),
     index("tasks_task_type_idx").on(table.taskType),
     index("tasks_status_idx").on(table.status),
+    index("tasks_mini_tool_delivery_pending_idx").on(table.id)
+      .where(sql`${table.source} = 'mini_tool' AND ${table.status} IN ('completed', 'failed')
+        AND ${table.params}->'miniToolExecution' IS NOT NULL
+        AND jsonb_path_exists(${table.result}, '$.miniToolExecution.outputs[*] ? (@.result.status == "registered")')
+        AND (${table.result}->'miniToolDelivery' IS NULL
+          OR jsonb_path_exists(${table.result}, '$.miniToolDelivery.outputs[*] ? (@.state == "pending")'))`),
+    index("tasks_mini_tool_settlement_due_idx")
+      .on(sql`mini_tool_settlement_due_at(${table.result})`, table.id)
+      .where(sql`${table.source} = 'mini_tool' AND ${table.billedAt} IS NULL
+        AND jsonb_typeof(${table.result}->'settlement'->'version') = 'number'
+        AND ${table.result}->'settlement'->>'state' IN ('waiting', 'checking')`),
   ],
 );
 
@@ -3161,6 +3215,12 @@ export const uploadGrants = pgTable(
      */
     analyticsConsent: jsonb("analytics_consent").$type<ConsentSnapshot>(),
     /**
+     * Where the upload's result lands once it registers (0140, inner#2072 design
+     * 4.6a): a project's cover or a studio's avatar.
+     * Null for every other upload. Its shape is the upload-grant repo's.
+     */
+    landing: jsonb("landing"),
+    /**
      * How long the ticket itself stays usable. The same instant is signed into
      * the ticket, and the Worker checks that copy once, when the browser asks
      * it to start; an upload already running is never cut off by it. This
@@ -3180,12 +3240,10 @@ export const uploadGrants = pgTable(
      * this would reopen the key to the very write it exists to stop.
      */
     finalizingUploadId: text("finalizing_upload_id"),
-    /** Node these bytes land on. Absent for an upload with no node: a focus crop, or a Document body block (`documentUploadId`). */
+    /** Node these bytes land on. Absent for an upload with no node, such as a Document body block (`documentUploadId`). */
     nodeId: uuid("node_id"),
     /** The Document body block these bytes land in, by its `uploadId` (breatic#1574). */
     documentUploadId: text("document_upload_id"),
-    /** A focus crop's place in its node's pool: the Space, the node and the image but for its address (#1580). */
-    focusImage: jsonb("focus_image"),
     /**
      * Project the node belongs to, checked against the user's access at ticket
      * time. Null for a studio's avatar, which belongs to no project.
@@ -3277,23 +3335,30 @@ export const storageReclaimQueue = pgTable(
      * the same key without `_upright` go with it (inner#1367).
      */
     storageKey: text("storage_key").notNull(),
+    /**
+     * `dedup_loser` (a redundant upload copy, with the four columns below) or
+     * `derived` (an object no live pin references, inner#1306 §7.15:
+     * content_hash, studio_id and source are null; kept_storage_key holds the
+     * canonical key of a presentation-derived object and is null for a run's or
+     * an analysis's intermediate).
+     */
+    kind: text("kind").$type<"dedup_loser" | "derived">().notNull().default("dedup_loser"),
     /** Its content fingerprint — identical to the surviving row's. */
-    contentHash: varchar("content_hash", { length: 64 }).notNull(),
+    contentHash: varchar("content_hash", { length: 64 }),
     /** Owning studio (quota / reconciliation audits). */
     studioId: uuid("studio_id")
-      .notNull()
       .references(() => studios.id, { onDelete: "restrict" }),
     /**
      * The key that WON dedup and stays live. A safety rail: the offline job can
      * confirm the winner still exists before deleting this one, so it can never
      * reclaim the last copy of a content.
      */
-    keptStorageKey: text("kept_storage_key").notNull(),
+    keptStorageKey: text("kept_storage_key"),
     /**
      * Mirrors `studio_assets.source` exactly — the column is written straight
      * from the registered asset's own source.
      */
-    source: varchar("source", { length: 16 }).notNull(),
+    source: varchar("source", { length: 16 }),
     /**
      * Null while pending; set once the offline job has reclaimed the object.
      * The row is MARKED, never deleted (same shape as upload_grants.consumed_at
@@ -3310,11 +3375,64 @@ export const storageReclaimQueue = pgTable(
     // One row per redundant object — a retry of the same report must not queue
     // it twice (the INSERT is ON CONFLICT DO NOTHING against this).
     uniqueIndex("storage_reclaim_queue_storage_key_unique").on(table.storageKey),
+    check("storage_reclaim_queue_kind_check", sql`${table.kind} IN ('dedup_loser', 'derived')`),
+    check("storage_reclaim_queue_dedup_loser_check", sql`${table.kind} = 'derived' OR (${table.contentHash} IS NOT NULL AND ${table.studioId} IS NOT NULL AND ${table.keptStorageKey} IS NOT NULL AND ${table.source} IS NOT NULL)`),
     // The offline job's driving query: the pending backlog, oldest first.
     index("storage_reclaim_queue_pending_idx").on(
       table.reclaimedAt,
       table.createdAt,
     ),
+  ],
+);
+
+// ── Presentation pins (0133, inner#1306 §7.15) ───────────────────────
+
+/**
+ * One holder's reference to derived presentation objects of one toolInputId
+ * (`execution`, `analysis`, `prepared`, `candidate`, `selected`). Live while
+ * `deletedAt` is null; written only by domain's presentation pin repository.
+ */
+export const presentationPins = pgTable(
+  "presentation_pins",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    holderKind: text("holder_kind").$type<"execution" | "analysis" | "prepared" | "candidate" | "selected">().notNull(),
+    /** A task id, a presentation job id, or the canonical key of a `selected` pin. */
+    holderId: text("holder_id").notNull(),
+    /** Recorded only, never a release key; a `candidate` pin may not know it yet (§7.15). */
+    toolInputId: varchar("tool_input_id", { length: 64 }),
+    /** The prepared model input a `prepared` pin keeps. */
+    preparedKey: text("prepared_key"),
+    /** The selected version of a `selected` pin. */
+    versionId: varchar("version_id", { length: 64 }),
+    ...timestamps,
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    check("presentation_pins_holder_kind_check", sql`${table.holderKind} IN ('execution', 'analysis', 'prepared', 'candidate', 'selected')`),
+    check("presentation_pins_prepared_key_check", sql`(${table.holderKind} = 'prepared') = (${table.preparedKey} IS NOT NULL)`),
+    check("presentation_pins_version_check", sql`(${table.holderKind} = 'selected') = (${table.versionId} IS NOT NULL)`),
+    check("presentation_pins_tool_input_check", sql`${table.holderKind} = 'candidate' OR ${table.toolInputId} IS NOT NULL`),
+    uniqueIndex("presentation_pins_selected_live_unique").on(table.holderId).where(sql`holder_kind = 'selected' AND deleted_at IS NULL`),
+    uniqueIndex("presentation_pins_holder_live_unique").on(table.holderKind, table.holderId, table.toolInputId)
+      .where(sql`holder_kind IN ('execution', 'analysis') AND deleted_at IS NULL`),
+    uniqueIndex("presentation_pins_candidate_live_unique").on(table.holderKind, table.holderId).where(sql`holder_kind = 'candidate' AND deleted_at IS NULL`),
+    uniqueIndex("presentation_pins_prepared_live_unique").on(table.holderId, table.preparedKey).where(sql`holder_kind = 'prepared' AND deleted_at IS NULL`),
+  ],
+);
+
+/** The object keys a pin references now (Add appends, Mv replaces, Drop removes); whether they are live is the parent's `deletedAt`. */
+export const presentationPinObjects = pgTable(
+  "presentation_pin_objects",
+  {
+    pinId: uuid("pin_id").notNull().references(() => presentationPins.id, { onDelete: "restrict" }),
+    storageKey: text("storage_key").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ name: "presentation_pin_objects_pkey", columns: [table.pinId, table.storageKey] }),
+    // The reclaim consumer's check: is this key referenced by a live pin.
+    index("presentation_pin_objects_storage_key_idx").on(table.storageKey),
   ],
 );
 

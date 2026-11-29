@@ -69,14 +69,13 @@ export {
   MAX_NODE_NAME_LEN,
   canGenerate,
   CANVAS_NODES_KEY,
+  RETIRED_NODE_FIELDS,
 } from "@shared/types/canvas-node.js";
 export { SPACE_TASKS_KEY, SPACE_TASKS_TYPES, SPACE_TASKS_VERSION } from "@shared/types/space-tasks.js";
 export type { SpaceTasksVersionEvent } from "@shared/types/space-tasks.js";
 export type {
   NodeType,
   AttachRef,
-  FocusImage,
-  FocusUpload,
   AnnotationReply,
   CanvasNodeFields,
   NodeTaskCounts,
@@ -245,6 +244,7 @@ export {
   ACTIVITY_NEW_SIGNAL,
   CREDITS_CHANGED_SIGNAL,
   ASSET_PEAKS_READY_SIGNAL,
+  VIDEO_PRESENTATION_CHANGED_SIGNAL,
   NOTIFICATIONS_CHANGED_SIGNAL,
   PROJECT_TRANSFER_CHANGED_SIGNAL,
   UPLOAD_ENDED_SIGNAL,
@@ -265,6 +265,7 @@ export type {
   ActivityNewSignal,
   CreditsChangedSignal,
   AssetPeaksReadySignal,
+  VideoPresentationChangedSignal,
   NotificationsChangedSignal,
   ProjectTransferChangedSignal,
   UploadEndedSignal,
@@ -298,6 +299,7 @@ export {
   activityNewChannel,
   uploadEndedChannel,
   assetPeaksReadyChannel,
+  videoPresentationChangedChannel,
   sceneLookSettledChannel,
   projectConnectionsCloseChannel,
   allProjectChannelsPattern,
@@ -307,6 +309,7 @@ export type {
   ActivityNewControlEvent,
   UploadEndedEvent,
   AssetPeaksReadyControlEvent,
+  VideoPresentationChangedControlEvent,
   SceneLookSettledControlEvent,
   ProjectConnectionsCloseEvent,
   SessionsRevokedEvent,

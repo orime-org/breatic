@@ -16,7 +16,6 @@ import { Plugin } from '@tiptap/pm/state';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import type { NodeViewProps } from '@tiptap/react';
 import { Suggestion, type SuggestionOptions } from '@tiptap/suggestion';
-import { Crop } from 'lucide-react';
 import * as React from 'react';
 import type * as Y from 'yjs';
 
@@ -24,7 +23,6 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { PROMPT_NOTE_NODE } from '@web/features/prompt-note/prompt-note';
 import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import { blockMentions, heldBackBy, MENTION_OPTIONAL_ATTR } from '@web/spaces/canvas/generate/optional-paragraph';
-import { FOCUS_REF_PREFIX } from '@web/spaces/canvas/generate/derive-references';
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { NO_MENTION_TOKENS, type MentionTokens } from '@web/spaces/canvas/generate/reference-urls';
 import { createReferenceMentionCaret } from '@web/features/reference-mention/reference-mention-caret';
@@ -33,6 +31,7 @@ import { createReferenceMentionRangeHighlight } from '@web/features/reference-me
 import { SPEAKER_ATTR } from '@web/spaces/canvas/generate/dialogue-line';
 import { getNodeIcon } from '@web/spaces/canvas/lib/node-icon';
 import { HoverPreview } from '@web/spaces/canvas/nodes/_shared/HoverPreview';
+import { useCanvasContext } from '@web/spaces/canvas/canvas-context';
 import type { MediaFullscreenSource } from '@web/spaces/canvas/nodes/_shared/MediaFullscreen';
 import { dialogueText, type NodeType } from '@breatic/shared';
 import { PreviewImg } from '@web/components/PreviewImg';
@@ -291,11 +290,8 @@ function ReferenceMentionChip({
   // default to image (the historical @-picker was image-centric).
   const FallbackIcon = getNodeIcon(kind ?? 'image');
   const sourceId = node.attrs[MENTION_SOURCE_ID_ATTR] as string | null;
-  // A focus crop's sourceNodeId lives in the `focus:` namespace — show the
-  // same crop glyph the rail / @-suggestion use so a standalone focus copy
-  // reads apart from a live node reference everywhere (user 2026-07-17).
-  const isFocus = sourceId != null && sourceId.startsWith(FOCUS_REF_PREFIX);
   const options = extension.options as ReferenceMentionOptions;
+  const { projectId } = useCanvasContext();
   const isVisual = kind === 'image' || kind === 'video';
   // A visual chip with no thumbnail shows a static "not yet filled" hint. It is
   // attr-backed (the F sync writes the live thumbnail, so this re-computes on the
@@ -346,6 +342,7 @@ function ReferenceMentionChip({
       emptyHint={staticEmptyHint}
       resolveOnOpen={kind === 'text' ? resolveTextHover : undefined}
       fullscreen={isVisual ? resolveFullscreen : undefined}
+      projectId={projectId}
       // The preview is NOT dimmed, in either mode. Its job is to say what this
       // chip IS; whether the mode can use it is said by the chip body's own
       // grey-out and by the rail (user 2026-08-13). Greying it made the one
@@ -390,22 +387,6 @@ function ReferenceMentionChip({
         ) : (
           <FallbackIcon className='h-3 w-3 shrink-0' aria-hidden='true' />
         )}
-        {/* Crop glyph before the name marks a focus copy (user 2026-07-17,
-            consistent with the rail + @-suggestion). */}
-        {isFocus ? (
-          <>
-            <Crop
-              data-testid='reference-mention-focus-badge'
-              className='h-2.5 w-2.5 shrink-0'
-              aria-hidden='true'
-            />
-            {/* SR counterpart (adversarial 2026-07-17): a crop shares its
-                source node's name — announce the distinction. */}
-            <span className='sr-only'>
-              {t('canvas.generatePanel.focusCropTag')}
-            </span>
-          </>
-        ) : null}
         <span className='truncate pr-1.5'>{label}</span>
       </NodeViewWrapper>
     </HoverPreview>

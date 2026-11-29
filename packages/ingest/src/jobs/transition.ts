@@ -43,7 +43,7 @@ export type JobEvent =
   | { type: "startFailed" };
 
 /** What the object does to the container after a transition. */
-export type JobEffect = "destroy" | "cancelSchedule" | "clearOverrides";
+export type JobEffect = "destroy" | "cancelSchedule" | "clearOverrides" | "announce";
 
 /** A transition's result. */
 export interface Transition {
@@ -54,7 +54,8 @@ export interface Transition {
 const STAY = (state: JobState | null): Transition => ({ state, effects: [] });
 
 /**
- * End a job, stopping its container and its deadline in the same write.
+ * End a job, stopping its container and its deadline in the same write, and
+ * telling its waiter through a completion message (inner#2072).
  * @param state - The job.
  * @param phase - Where it ends.
  * @param now - Epoch ms.
@@ -64,7 +65,7 @@ const STAY = (state: JobState | null): Transition => ({ state, effects: [] });
 function end(state: JobState, phase: "done" | "failed", now: number, reason: ContainerFailure = "tool_failed"): Transition {
   return {
     state: { ...state, phase, endedAt: now, reason: phase === "failed" ? reason : null },
-    effects: ["destroy", "cancelSchedule"],
+    effects: ["destroy", "cancelSchedule", "announce"],
   };
 }
 
@@ -94,7 +95,8 @@ export function transition(state: JobState | null, event: JobEvent, now: number)
       // A stop that reaches a starting job is one the start already answers for.
       return live === "running" ? end(state, "failed", now) : STAY(state);
     case "expired":
-      return event.attemptId === state.attemptId ? end(state, "failed", now) : STAY(state);
+      // Named so the worker tells a job ended at its deadline from one its tool broke on.
+      return event.attemptId === state.attemptId ? end(state, "failed", now, "expired") : STAY(state);
     case "startFailed":
       return live === "starting" ? { state: null, effects: ["destroy", "clearOverrides", "cancelSchedule"] } : STAY(state);
   }

@@ -65,19 +65,19 @@ import {
   uploadEndedChannelName,
 } from "@breatic/core";
 import {
-  backendUploadService,
   ingestReportService,
+  openAigcOutputs,
+  settleMeasuredUpload,
   uploadGrantService,
   uploadStatusService,
   UPLOAD_FINISH_QUEUE,
-  AUDIO_PEAKS_QUEUE,
+  uploadDeadlineByKey,
   type UploadFinishResult,
 } from "@breatic/domain";
 import { Queue } from "bullmq";
 import { closeFinishQueue, runQueuedFinish } from "@server/__tests__/helpers/queued-finish.js";
 import {
   canvasSpaceDocName,
-  FOCUS_IMAGE_UPLOAD_EVENT_TYPE,
   INGEST_FAILURE_HEADER,
   readTaskFailure,
   signSessionToken,
@@ -195,6 +195,7 @@ const FINISH_UPLOAD_ID = "r2-upload-id";
 
 /** What the last finish request asked the Worker for. */
 let lastFinishBody: Record<string, unknown> = {};
+let presentationBodies: Record<string, unknown>[] = [];
 const ONE_PART = [{ partNumber: 1, etag: "etag-1" }];
 
 /**
@@ -213,6 +214,8 @@ async function report(
   body: Record<string, unknown>,
   cookie?: string,
 ): Promise<UploadFinishResult> {
+  lastFinishBody = {};
+  presentationBodies = [];
   const storageKey = body.storage_key as string;
   const contentType = (body.content_type as string) ?? "image/png";
   const token = await signSessionToken(
@@ -228,12 +231,20 @@ async function report(
   );
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (_url: string, init: RequestInit) => {
-      lastFinishBody = JSON.parse(String(init.body ?? "{}")) as Record<
+    vi.fn(async (url: string, init: RequestInit) => {
+      const requestBody = JSON.parse(String(init.body ?? "{}")) as Record<
         string,
         unknown
       >;
-      if (body.unreachable === true) throw new TypeError("fetch failed");
+      const pathname = new URL(String(url)).pathname;
+      if (pathname === '/video-presentation') {
+        presentationBodies.push(requestBody);
+        // The S6c ingest snapshot (inner#1306 §3.5): the accepted job, not started.
+        return Response.json({ sourceBinding: { storageKey: requestBody.storageKey, sourceFingerprint: requestBody.sourceFingerprint },
+          presentation: null, ledger: null,
+          preparation: { targetPolicyVersion: requestBody.targetPolicyVersion, jobId: requestBody.jobId, stage: null, failure: null } });
+      }
+      if (/^\/uploads\/[^/]+\/complete$/.test(pathname)) lastFinishBody = requestBody;
       if (typeof body.refusal === "string") {
         return new Response("Refused", {
           status: 415,
@@ -672,104 +683,6 @@ describe("a finish this server drove — a completed upload", () => {
     expect(Number(rows[0]!.duration_seconds)).toBe(5.043);
   });
 
-  // inner#1305 §4.4: the peaks of an audio row are read after it registers,
-  // on their own queue, keyed by the row.
-  describe("the peaks read of an audio upload", () => {
-    /**
-     * The peaks jobs queued for one row.
-     * @param assetId - The row.
-     * @returns The jobs waiting for it.
-     */
-    async function peaksJobsFor(assetId: string): Promise<{ data: unknown }[]> {
-      const queue = createQueue(AUDIO_PEAKS_QUEUE);
-      return (await queue.getJobs(["waiting", "delayed", "active"])).filter(
-        (job) => job.id === `audio-peaks-${assetId}`,
-      );
-    }
-
-    /**
-     * Upload these audio bytes and register them.
-     * @param seed - Whose upload.
-     * @param sha - The bytes' hash.
-     * @returns How the finish ended.
-     */
-    async function uploadSong(seed: Awaited<ReturnType<typeof seedEditor>>, sha: string): Promise<UploadFinishResult> {
-      const key = await mintTicket(seed, { content_type: "audio/mpeg", filename: "take.mp3" });
-      return report(completed(key, { sha256: sha, content_type: "audio/mpeg", duration_seconds: 61 }));
-    }
-
-    it("queues one for the upload's own row, however often it is reported", async () => {
-      const seed = await seedEditor();
-      const sha = crypto.randomBytes(32).toString("hex");
-      const key = await mintTicket(seed, { content_type: "audio/mpeg", filename: "take.mp3" });
-      const body = completed(key, { sha256: sha, content_type: "audio/mpeg", duration_seconds: 61 });
-
-      const first = await report(body);
-      await report(body);
-
-      if (first.outcome.status !== "registered") throw new Error(`registered as ${first.outcome.status}`);
-      const jobs = await peaksJobsFor(first.outcome.assetId);
-      expect(jobs).toHaveLength(1);
-      expect(jobs[0]!.data).toEqual({ assetId: first.outcome.assetId });
-      expect(first.outcome.peaksQueueFailed).toBeUndefined();
-    });
-
-    it("queues none for a picture", async () => {
-      const seed = await seedEditor();
-      const key = await mintTicket(seed);
-
-      const done = await report(completed(key));
-
-      if (done.outcome.status !== "registered") throw new Error(`registered as ${done.outcome.status}`);
-      expect(await peaksJobsFor(done.outcome.assetId)).toHaveLength(0);
-    });
-
-    it("queues nothing more when the bytes land on a row the studio already held", async () => {
-      const seed = await seedEditor();
-      const sha = crypto.randomBytes(32).toString("hex");
-      const first = await uploadSong(seed, sha);
-      if (first.outcome.status !== "registered") throw new Error(`registered as ${first.outcome.status}`);
-      const queuedTo: string[] = [];
-      const original = Queue.prototype.add;
-      const add = vi.spyOn(Queue.prototype, "add").mockImplementation(function (
-        this: Queue,
-        ...args: Parameters<Queue["add"]>
-      ) {
-        queuedTo.push(this.name);
-        return original.apply(this, args);
-      });
-
-      try {
-        const second = await uploadSong(seed, sha);
-
-        expect(second.outcome).toMatchObject({ assetId: first.outcome.assetId, ownRow: false });
-        expect(queuedTo).not.toContain(AUDIO_PEAKS_QUEUE);
-      } finally {
-        add.mockRestore();
-      }
-    });
-
-    it("registers the audio anyway and flags it when its read could not be queued", async () => {
-      const seed = await seedEditor();
-      const original = Queue.prototype.add;
-      const add = vi.spyOn(Queue.prototype, "add").mockImplementation(function (
-        this: Queue,
-        ...args: Parameters<Queue["add"]>
-      ) {
-        if (this.name === AUDIO_PEAKS_QUEUE) return Promise.reject(new Error("the queue's Redis is unreachable"));
-        return original.apply(this, args);
-      });
-
-      try {
-        const done = await uploadSong(seed, crypto.randomBytes(32).toString("hex"));
-
-        expect(done.outcome).toMatchObject({ status: "registered", peaksQueueFailed: true });
-      } finally {
-        add.mockRestore();
-      }
-    });
-  });
-
   it("registers the asset anyway when the container answered no numbers", async () => {
     const seed = await seedEditor();
     const key = await mintTicket(seed);
@@ -1179,16 +1092,18 @@ describe("a finish this server drove — a picture uploaded for a 3D part (inner
   it("tells collab which part to put the stored picture on, and the picture it held at the start", async () => {
     const seed = await seedEditor();
     const objectId = crypto.randomUUID();
-    const startMap = crypto.randomUUID();
+    const startMap = "https://cdn.example.com/assets/before.png";
     const key = await mintTicket(seed, { purpose: "scene_look", object_id: objectId, part: "3", start_map: startMap });
 
     await report(completed(key));
 
-    const [grant] = await sql<{ asset_id: string }[]>`SELECT asset_id FROM upload_grants WHERE storage_key = ${key}`;
+    const [stored] = await sql<{ file_url: string }[]>`
+      SELECT a.file_url FROM upload_grants g JOIN studio_assets a ON a.id = g.asset_id WHERE g.storage_key = ${key}
+    `;
     const docName = `project-${seed.projectId}/3d-${seed.spaceId}`;
     expect(await sceneLookEventsFor(docName)).toEqual([{
       type: "scene-look-picture", docName, objectId, part: "3", startMap,
-      picture: grant!.asset_id, userId: seed.userId, uploadKey: key,
+      picture: stored!.file_url, userId: seed.userId, uploadKey: key,
     }]);
     // A part picture lands on no canvas node, so nothing is counted on one.
     expect(await eventsFor(`project-${seed.projectId}/canvas-${seed.spaceId}`)).toEqual([]);
@@ -1964,6 +1879,34 @@ describe("a video, whose cover comes back with the rest of the answer", () => {
     expect(rows[0]!.n).toBe("1");
   });
 
+  // §93 D6-3 (frames-split design §3.5 web→server row): a dedup winner is not a new upload: registration marks it, and its
+  // presentation admission reads the snapshot first and admits only under the first or readmit condition. Here the
+  // snapshot already names the first upload's preparation, so the second upload reads and admits nothing.
+  it("a video whose bytes dedup onto a registered row reads its presentation and admits nothing while it is prepared", async () => {
+    const seed = await seedEditor();
+    const sharedHash = crypto.randomBytes(32).toString("hex");
+    for (const _upload of [0, 1]) {
+      const key = await mintTicket(seed, { filename: "clip.mp4", content_type: "video/mp4", node_id: crypto.randomUUID() });
+      await report(completed(key, { content_type: "video/mp4", size_bytes: 200_000, sha256: sharedHash, cover: coverAnswer() }));
+    }
+    // `report()` starts each upload's request list afresh: these are the second (dedup-hit) upload's requests only.
+    expect(presentationBodies.map((request) => request.action)).toEqual(["read"]);
+  });
+
+  // §93 D6-3 (design §3.5 web→server row 「只有新上传后的初始化…不带expect」): a replayed terminal of this upload's own report
+  // (`already_registered`, ownRow true) is not an initialization either, so it reads first and admits only under the first or
+  // readmit condition; admitting unconditionally would archive the job its first report started.
+  it("a replayed terminal of the same upload reads its presentation and admits nothing while it is prepared", async () => {
+    const seed = await seedEditor();
+    const key = await mintTicket(seed, { filename: "clip.mp4", content_type: "video/mp4", node_id: crypto.randomUUID() });
+    const body = completed(key, { content_type: "video/mp4", size_bytes: 200_000, cover: coverAnswer() });
+    await report(body);
+    expect(presentationBodies.map((request) => request.action)).toEqual(["accept"]);
+    const replay = await report(body);
+    expect(replay.outcome.status).toBe("already_registered");
+    expect(presentationBodies.map((request) => request.action)).toEqual(["read"]);
+  });
+
   // Within a studio the same bytes are one row. The second upload's node has
   // to come back showing the cover the first one already has — the window
   // where it could not was #187.
@@ -2062,6 +2005,17 @@ describe("a video, whose cover comes back with the rest of the answer", () => {
     await uploadVideo(seed);
 
     expect(lastFinishBody.coverKey).toMatch(/^video\/\d{4}-\d{2}-\d{2}\/.+_cover\.png$/);
+    expect(presentationBodies).toHaveLength(1);
+    expect(presentationBodies[0]).toMatchObject({ action: 'accept' });
+  });
+
+  // inner#1306 §90 E1 D04 (design §5.1 step 1): the prep an upload triggers
+  // inherits that upload task's deadline as its own admission deadline.
+  it("admits the uploaded video's presentation under the upload task's own deadline", async () => {
+    const seed = await seedEditor();
+    const { key } = await uploadVideo(seed);
+    expect(presentationBodies).toHaveLength(1);
+    expect(presentationBodies[0]).toMatchObject({ action: 'accept', deadlineAt: await uploadDeadlineByKey(key) });
   });
 
   // Named on every upload, including the ones this side believes have no frame
@@ -2246,22 +2200,6 @@ describe("a finish this server drove — the task it settles", () => {
     const rows = await tasksOn(nodeId);
     expect(rows[0]!.status).toBe("failed");
     expect(rows[0]!.error_message).toBe("unsupported_type");
-  });
-
-  // The no-answer arm. A file picked off a disk has no address, so the token
-  // the URL lane settles on there would describe something that does not exist
-  // on this one — what did happen is that the transfer did not finish.
-  it("says the transfer stopped when the finish call answered nothing", async () => {
-    const seed = await seedEditor();
-    const nodeId = crypto.randomUUID();
-    const key = await mintTicket(seed, { node_id: nodeId });
-
-    const res = await report({ storage_key: key, unreachable: true });
-
-    expect(res.refused).toBeDefined();
-    const rows = await tasksOn(nodeId);
-    expect(rows[0]!.status).toBe("failed");
-    expect(rows[0]!.error_message).toBe("aborted");
   });
 
   // A source that answers 200 with no body produces a completed report of
@@ -2740,73 +2678,67 @@ describe("POST /assets/uploads/:uploadId/complete", () => {
 });
 
 /**
- * A backend lane reaching the ledger (#181 lane ②, #206 design §6).
+ * A generation's output reaching the ledger (inner#2072 design 4.7).
  *
  * The browser's lane registers through an endpoint, so the cases above drive
- * it over HTTP. A backend lane has no endpoint: our worker calls the domain
- * service directly, in its own process. Everything below the ingest client is
- * the same code either way, and the point here is that it really is — that a
- * generation's own output lands in `studio_assets` under the hash the Worker
- * measured, against the studio the grant names.
+ * it over HTTP. A generation has no endpoint: our worker opens its output
+ * grants once the vendor has returned, and registers what was stored from the
+ * storing instance's completion message, in its own process. The point
+ * here is that this really is the same ledger code — that a generation's own
+ * output lands in `studio_assets` under the hash the Worker measured, against
+ * the studio the grant names.
  *
- * Only the network is stood in for. The grant, the ticket, the signature the
- * Worker verifies, the registration and the ledger are all the real ones.
+ * Nothing is stood in for: the grant and the registration are the real ones,
+ * and the report is what the instance's message carries.
  */
 describe("an upload our own worker drove", () => {
   const MEASURED_SIZE = 4096;
 
-  /** Answer the three calls a backend lane makes to the Worker. */
-  function workerAnswersEveryStep(sha256: string): ReturnType<typeof vi.fn> {
-    const stub = vi.fn(async (input: unknown) => {
-      const url = String(input);
-      if (url.endsWith("/uploads")) {
-        return new Response(
-          JSON.stringify({ uploadId: "worker-upload-1", token: "token-0" }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        );
-      }
-      if (url.includes("/parts/")) {
-        return new Response(
-          JSON.stringify({ token: "token-1", partNumber: 1, etag: "etag-1" }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        );
-      }
-      return new Response(
-        JSON.stringify({
-          sha256,
-          sizeBytes: MEASURED_SIZE,
-          contentType: "image/png",
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
+  /**
+   * Open a generation's one output grant and register what its instance stored there.
+   * @param seed - The editor whose project owns the output.
+   * @param sha256 - What the Worker measured over the stored bytes.
+   * @returns The registration's outcome.
+   */
+  async function generateAndRegister(
+    seed: Awaited<ReturnType<typeof seedEditor>>,
+    sha256: string,
+  ): Promise<UploadFinishResult> {
+    const [task] = await sql<{ id: string }[]>`
+      INSERT INTO tasks (user_id, project_id, space_id, task_type, mode, status)
+      VALUES (${seed.userId}, ${seed.projectId}, ${seed.spaceId}, 'image', 'append', 'running') RETURNING id
+    `;
+    const [grant] = await openAigcOutputs({
+      projectId: seed.projectId,
+      actingUserId: seed.userId,
+      taskId: task!.id,
+      deadlineAt: Date.now() + 3_600_000,
+      outputs: [{ taskType: "image", ext: ".png", contentType: "image/png" }],
     });
-    vi.stubGlobal("fetch", stub);
-    return stub;
+    return settleMeasuredUpload({
+      storageKey: grant!.storageKey,
+      status: "done",
+      report: {
+        storageKey: grant!.storageKey,
+        sha256,
+        sizeBytes: MEASURED_SIZE,
+        contentType: "image/png",
+        width: null,
+        height: null,
+        durationSeconds: null,
+        cover: null,
+        upright: null,
+      },
+    });
   }
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
 
   it("files what a generation produced against the grant's studio", async () => {
     const seed = await seedEditor();
     const sha256 = crypto.randomBytes(32).toString("hex");
-    workerAnswersEveryStep(sha256);
 
-    const stored = await backendUploadService.uploadBytesToStorage(
-      new Blob([new Uint8Array(MEASURED_SIZE)]),
-      {
-        projectId: seed.projectId,
-        actingUserId: seed.userId,
-        assetSource: "ai",
-        taskType: "image",
-        ext: ".png",
-        contentType: "image/png",
-        deadlineAt: Date.now() + 3_600_000,
-      },
-    );
+    const { outcome } = await generateAndRegister(seed, sha256);
 
-    expect(stored.fileUrl).toBeTruthy();
+    expect(outcome.status === "registered" ? outcome.fileUrl : null).toBeTruthy();
     const rows = (await sql`
       SELECT studio_id, content_hash, size_bytes FROM studio_assets
       WHERE content_hash = ${sha256}
@@ -2823,20 +2755,8 @@ describe("an upload our own worker drove", () => {
   it("consumes the grant it opened, so a replay finds nothing to do", async () => {
     const seed = await seedEditor();
     const sha256 = crypto.randomBytes(32).toString("hex");
-    workerAnswersEveryStep(sha256);
 
-    await backendUploadService.uploadBytesToStorage(
-      new Blob([new Uint8Array(MEASURED_SIZE)]),
-      {
-        projectId: seed.projectId,
-        actingUserId: seed.userId,
-        assetSource: "ai",
-        taskType: "image",
-        ext: ".png",
-        contentType: "image/png",
-        deadlineAt: Date.now() + 3_600_000,
-      },
-    );
+    await generateAndRegister(seed, sha256);
 
     const grants = (await sql`
       SELECT g.consumed_at FROM upload_grants g
@@ -2852,20 +2772,8 @@ describe("an upload our own worker drove", () => {
   // one act twice.
   it("writes no project feed row, because the worker announces its own work", async () => {
     const seed = await seedEditor();
-    workerAnswersEveryStep(crypto.randomBytes(32).toString("hex"));
 
-    await backendUploadService.uploadBytesToStorage(
-      new Blob([new Uint8Array(MEASURED_SIZE)]),
-      {
-        projectId: seed.projectId,
-        actingUserId: seed.userId,
-        assetSource: "ai",
-        taskType: "image",
-        ext: ".png",
-        contentType: "image/png",
-        deadlineAt: Date.now() + 3_600_000,
-      },
-    );
+    await generateAndRegister(seed, crypto.randomBytes(32).toString("hex"));
 
     const feed = (await sql`
       SELECT id FROM project_activities WHERE project_id = ${seed.projectId}
@@ -2898,8 +2806,8 @@ describe("the upload status read", () => {
 
     const { items } = await statusOf(seed.userId, [key]);
 
-    const asset = await sql<{ id: string; file_url: string }[]>`
-      SELECT id, file_url FROM studio_assets WHERE storage_key = ${key}
+    const asset = await sql<{ id: string; file_url: string; mime_type: string; size_bytes: string }[]>`
+      SELECT id, file_url, mime_type, size_bytes::text FROM studio_assets WHERE storage_key = ${key}
     `;
     expect(items).toEqual([
       {
@@ -2911,6 +2819,10 @@ describe("the upload status read", () => {
           kind: "image",
           width: 800,
           height: 600,
+          coverUrl: null,
+          durationSeconds: null,
+          mimeType: asset[0]!.mime_type,
+          sizeBytes: Number(asset[0]!.size_bytes),
         },
       },
     ]);
@@ -3146,6 +3058,7 @@ describe("Project association and upload terminal arbitration", () => {
       expect(await uploadStatusService.statusOf(seed.userId, [key])).toEqual([{
         key, state: "completed", result: {
           assetId: canonical, fileUrl: expect.any(String), kind: "image", width: null, height: null,
+          coverUrl: null, durationSeconds: null, mimeType: "image/png", sizeBytes: 4096,
         },
       }]);
       expect(await eventsFor(canvasSpaceDocName(seed.projectId, seed.spaceId))).toEqual(before);
@@ -3296,7 +3209,7 @@ describe("the upload's ending, told to its uploader (#1580)", () => {
     expect(ended!.type).toBe("upload:ended");
     expect(ended!.userId).toBe(seed.userId);
     expect(ended!.status).toMatchObject({ key, state: "completed" });
-    expect(Object.keys(ended!.status.result as object).sort()).toEqual(["assetId", "fileUrl", "height", "kind", "width"]);
+    expect(Object.keys(ended!.status.result as object).sort()).toEqual(["assetId", "coverUrl", "durationSeconds", "fileUrl", "height", "kind", "mimeType", "sizeBytes", "width"]);
     const [read] = await uploadStatusService.statusOf(seed.userId, [key]);
     expect(ended!.status).toEqual(read);
   });
@@ -3396,87 +3309,5 @@ describe("the upload's ending, told to its uploader (#1580)", () => {
     expect(ended!.status).toMatchObject({ key, state: "completed" });
     const events = (await eventsFor(`project-${seed.projectId}/canvas-${seed.spaceId}`)).filter((e) => e.nodeId === nodeId);
     expect(events.length).toBeGreaterThan(0);
-  });
-});
-
-
-// #1580 test spec D-12 to D-15: a registered focus crop is handed to collab
-// with the address off the registered record; nothing else is.
-describe("a focus crop's registration, handed to collab (#1580)", () => {
-  /** Every focus-image event on the stream for `docName`, oldest first. */
-  async function focusEvents(docName: string): Promise<Record<string, unknown>[]> {
-    const raw = (await getStreamRedis().xrange(taskEventsStreamKey(), "-", "+")) as [string, string[]][];
-    return raw
-      .map(([, fields]) => {
-        const idx = fields.indexOf("payload");
-        return idx === -1 ? null : (JSON.parse(fields[idx + 1]!) as Record<string, unknown>);
-      })
-      .filter((e): e is Record<string, unknown> => e !== null && e.type === FOCUS_IMAGE_UPLOAD_EVENT_TYPE && e.docName === docName);
-  }
-
-  /** A focus-crop ticket on the seed's Space. */
-  async function cropTicket(seed: Awaited<ReturnType<typeof seedEditor>>, over: Record<string, unknown> = {}): Promise<{
-    key: string; focus: Record<string, unknown>;
-  }> {
-    const focus = { nodeId: crypto.randomUUID(), id: crypto.randomUUID(), name: "Source", width: 640, height: 480 };
-    const key = await mintTicket(seed, { derived: true, focusImage: focus, ...over });
-    return { key, focus };
-  }
-
-  it("D-12 hands a registered crop to collab with the registered address", async () => {
-    const seed = await seedEditor();
-    const { key, focus } = await cropTicket(seed);
-    await report(completed(key));
-    const events = await focusEvents(canvasSpaceDocName(seed.projectId, seed.spaceId));
-    expect(events.map((e) => e.state)).toEqual(["uploading", "completed"]);
-    const [asset] = await sql<{ file_url: string }[]>`
-      SELECT a.file_url FROM upload_grants g JOIN studio_assets a ON a.id = g.asset_id WHERE g.storage_key = ${key}
-    `;
-    expect(events[0]).toMatchObject({
-      nodeId: focus.nodeId,
-      image: { id: focus.id, name: focus.name, width: focus.width, height: focus.height },
-    });
-    expect(events[1]).toMatchObject({
-      nodeId: focus.nodeId,
-      image: { id: focus.id, name: focus.name, width: focus.width, height: focus.height, url: asset!.file_url },
-    });
-  });
-
-  it("D-13 uses the address of the row a duplicate landed on", async () => {
-    const seed = await seedEditor();
-    const sha = crypto.randomBytes(32).toString("hex");
-    const first = await mintTicket(seed);
-    await report(completed(first, { sha256: sha }));
-    const { key } = await cropTicket(seed);
-    await report(completed(key, { sha256: sha }));
-    const [winner] = await sql<{ file_url: string }[]>`
-      SELECT a.file_url FROM upload_grants g JOIN studio_assets a ON a.id = g.asset_id WHERE g.storage_key = ${first}
-    `;
-    const events = await focusEvents(canvasSpaceDocName(seed.projectId, seed.spaceId));
-    expect(events.at(-1)).toMatchObject({ image: { url: winner!.file_url } });
-  });
-
-  it("D-14 ends a voided crop's upload in its node as failed", async () => {
-    const seed = await seedEditor();
-    const { key, focus } = await cropTicket(seed);
-    await report({ storage_key: key, outcome: "aborted" });
-    const events = await focusEvents(canvasSpaceDocName(seed.projectId, seed.spaceId));
-    expect(events.map((e) => e.state)).toEqual(["uploading", "failed"]);
-    expect(events[1]).toMatchObject({ nodeId: focus.nodeId, id: focus.id });
-  });
-
-  it("ends as failed a crop whose bytes registered as something other than a picture", async () => {
-    const seed = await seedEditor();
-    const { key, focus } = await cropTicket(seed);
-    await report(completed(key, { content_type: "video/mp4" }));
-    const events = await focusEvents(canvasSpaceDocName(seed.projectId, seed.spaceId));
-    expect(events.at(-1)).toMatchObject({ state: "failed", nodeId: focus.nodeId, id: focus.id });
-  });
-
-  it("D-15 hands nothing to collab for an upload that is not a focus crop", async () => {
-    const seed = await seedEditor();
-    const key = await mintTicket(seed);
-    await report(completed(key));
-    expect(await focusEvents(canvasSpaceDocName(seed.projectId, seed.spaceId))).toEqual([]);
   });
 });

@@ -8,7 +8,7 @@ const exporter = vi.hoisted(() => ({
   exportCropBlob: vi.fn(() => Promise.resolve(new Blob(['c'], { type: 'image/png' }))),
   exportOrientedBlob: vi.fn(() => Promise.resolve(new Blob(['o'], { type: 'image/png' }))),
 }));
-vi.mock('@web/spaces/canvas/focus/crop-export', async (original) => ({
+vi.mock('@web/spaces/canvas/crop/crop-export', async (original) => ({
   ...(await original<object>()),
   ...exporter,
 }));
@@ -34,7 +34,7 @@ vi.mock('@web/spaces/canvas/mini-tool/grid-export', async (original) => ({
   ...grid,
 }));
 
-import { orientedSize } from '@web/spaces/canvas/focus/crop-export';
+import { orientedSize } from '@web/spaces/canvas/crop/crop-export';
 import { exportMiniToolFile } from '@web/spaces/canvas/mini-tool/export-mini-tool-file';
 
 /**

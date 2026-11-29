@@ -829,6 +829,36 @@ describe("ticketFromLegacy for an element step not yet sent", () => {
   });
 });
 
+describe("a describe step and a deployment that changed under it", () => {
+  const legacyOptions = { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations: {} };
+
+  it("is refused at its send when the binding no longer describes its elements, and nothing is read or asked", async () => {
+    const planned = expectState(await runner().plan("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, legacyOptions), "send");
+    expect(planned.step.kind).toBe("describe");
+    const raw = config();
+    delete raw.media.models["kling-elements"]!.upstreams[0]!.extra_steps![0]!.describe;
+    await expect(runner(raw).send(stored(planned.ticket), live())).rejects.toThrow("kling-elements has no description step on wavespeed");
+    expect([...openrouter.seen, ...wavespeed.seen]).toHaveLength(0);
+  });
+
+  it("refuses to describe a legacy element whose binding names no param, naming the empty param", async () => {
+    const raw = config();
+    const { for_param: _none, per_item: _each, ...unnamed } = raw.media.models["kling-elements"]!.upstreams[0]!.extra_steps![0]!;
+    raw.media.models["kling-elements"]!.upstreams[0]!.extra_steps = [unnamed];
+    const legacy = {
+      steps: [
+        { position: 0, kind: "element" as const, endpoint: "kwaivgi/kling-elements", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+        { position: 1, kind: "generate" as const, endpoint: "kwaivgi/kling-video", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+      ],
+    };
+    const r = runner(raw);
+    const answer = expectState(await r.ticketFromLegacy("kling-elements", { prompt: "go", params: { elements: [imageUrl] } }, { mode: "default" }, legacyOptions, legacy), "send");
+    expect(answer.step.kind).toBe("describe");
+    await expect(r.send(stored(answer.ticket), live())).rejects.toThrow("The describe step needs a source in ''");
+    expect([...openrouter.seen, ...wavespeed.seen]).toHaveLength(0);
+  });
+});
+
 describe("a run with describe steps: every billed answer reaches the caller once (critical path)", () => {
   /** What a description reports, and what WaveSpeed bills a prediction: powers of two, so every product is exact. */
   const DESCRIBED_USD = 2 ** -11;

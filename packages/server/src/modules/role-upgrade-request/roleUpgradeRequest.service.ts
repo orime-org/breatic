@@ -37,13 +37,11 @@
  * this path cannot join the deadlock the other writers on that table form.
  */
 
+import { projectRepo, studioRepo, notificationRepo } from "@breatic/domain";
 import { accountActivityRepo } from "@breatic/core";
 import { db } from "@breatic/core";
-import { notificationRepo } from "@breatic/domain";
 import * as notificationService from "@server/modules/notification/notification.service.js";
 import * as studioService from "@server/modules/studio/studio.service.js";
-import * as projectRepo from "@server/modules/project/project.repo.js";
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
 import * as requestsRepo from "@server/modules/role-upgrade-request/roleUpgradeRequests.repo.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
 import { recordProjectActivity } from "@server/modules/activity/projectActivity.service.js";

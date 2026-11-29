@@ -28,7 +28,7 @@ describe("job transition", () => {
     const next = transition(at("running", ["out/a.mp4"]), { type: "reported", ok: true }, 9_000);
     expect(next.state?.phase).toBe("done");
     expect(next.state?.endedAt).toBe(9_000);
-    expect(next.effects).toEqual(["destroy", "cancelSchedule"]);
+    expect(next.effects).toEqual(["destroy", "cancelSchedule", "announce"]);
   });
 
   it("fails a completion report that arrives before every main output is written", () => {
@@ -68,6 +68,11 @@ describe("job transition", () => {
   it("expires only the attempt the schedule was set for", () => {
     expect(transition(at("running"), { type: "expired", attemptId: "att-0" }, 7_000).state?.phase).toBe("running");
     expect(transition(at("running"), { type: "expired", attemptId: "att-1" }, 7_000).state?.phase).toBe("failed");
+  });
+
+  it("names a job ended at its deadline expired, so the worker shows the tool's timeout reason", () => {
+    expect(transition(at("starting"), { type: "expired", attemptId: "att-1" }, 7_000).state).toMatchObject({ phase: "failed", reason: "expired" });
+    expect(transition(at("running"), { type: "expired", attemptId: "att-1" }, 7_000).state).toMatchObject({ phase: "failed", reason: "expired" });
   });
 
   it("clears the job when the start fails, so a resubmission starts afresh", () => {

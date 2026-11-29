@@ -3,18 +3,19 @@
 
 import { useStore } from '@xyflow/react';
 import * as React from 'react';
+import { useShallow } from 'zustand/react/shallow';
 
 import { isModelTool, miniToolById, type RectParam } from '@breatic/shared/mini-tools';
 
 import type { CropRect } from '@web/lib/crop-math';
-import { presetRatio } from '@web/lib/crop-math';
-import { useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
+import { useQuery } from '@tanstack/react-query';
+import { useCanvasContext, useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
+import { videoPresentationQuery } from '@web/spaces/canvas/video-presentation/video-presentation-query';
 import { miniToolOpenOn } from '@web/stores/canvas-session';
-import { fromFraction, toFraction } from '@web/spaces/canvas/crop/crop-geometry';
-import { useMediaGeometry, type MediaGeometry } from '@web/spaces/canvas/crop/media-geometry';
+import { useMediaGeometry } from '@web/spaces/canvas/crop/media-geometry';
 import { NodeCropFrame } from '@web/spaces/canvas/crop/NodeCropFrame';
 import { aspectRatioOf, type CropRect as SourceRect } from '@web/spaces/canvas/mini-tool/mini-tool-view';
-import type { FocusCrop, MiniToolDraft } from '@web/stores/canvas-session';
+import type { MiniToolDraft } from '@web/stores/canvas-session';
 
 /**
  * Count the writes to a marquee made by anyone but its crop box. The box
@@ -42,8 +43,9 @@ function useWrittenElsewhere<T>(stored: T): { count: number; wrote: (value: T) =
  * The crop param of the open tool, when it has one.
  * @param draft - The open mini-tool draft.
  * @returns The rect param, or undefined.
+ * @throws {never} Never.
  */
-function rectParamOf(draft: MiniToolDraft | null): RectParam | undefined {
+export function rectParamOf(draft: MiniToolDraft | null): RectParam | undefined {
   if (draft === null) return undefined;
   const spec = miniToolById(draft.toolId);
   if (spec === undefined || isModelTool(spec)) return undefined;
@@ -62,11 +64,21 @@ interface NodeCropLayerProps {
 }
 
 /**
- * The crop box of one node (inner#888 §7.4.1): the focus crop when this node
- * is the focus target, the crop tool's box when a crop tool's panel is open
- * on it. It reads the media's place in the node and reports what it sees —
- * the focus target's box to the focus crop, the source's own pixel size to
- * the tool's draft — and is the only writer of both.
+ * A video node's registered size.
+ * @param node - The node.
+ * @returns The size, or null for a node that is no video or carries no positive size.
+ */
+function registeredSizeOf(node: { type?: string; data: unknown } | undefined): { width: number; height: number } | null {
+  if (node?.type !== 'video') return null;
+  const { width, height } = node.data as { width?: unknown; height?: unknown };
+  return typeof width === 'number' && typeof height === 'number' && width > 0 && height > 0 ? { width, height } : null;
+}
+
+/**
+ * The crop box of one node (inner#888 §7.4.1): the crop tool's box when a
+ * crop tool's panel is open on it. It reads the media's place in the node and
+ * reports the source's own pixel size to the tool's draft, and is its only
+ * writer.
  * @param root0 - Component props.
  * @param root0.nodeId - The node.
  * @param root0.wrapper - The node's outer wrapper.
@@ -74,32 +86,25 @@ interface NodeCropLayerProps {
  */
 export function NodeCropLayer({ nodeId, wrapper }: NodeCropLayerProps): React.JSX.Element | null {
   const store = useCanvasSessionStore();
-  const focus = useCanvasSession((s) => (s.focusCrop?.nodeId === nodeId ? s.focusCrop : null));
   const draft = useCanvasSession(miniToolOpenOn(nodeId));
   const rectParam = rectParamOf(draft);
   // Read only while the layer shows, so a zoom does not re-render it on every node.
-  const zoom = useStore((s) => (focus === null && rectParam === undefined ? 1 : s.transform[2]));
-  const geometry = useMediaGeometry(wrapper, focus !== null || rectParam !== undefined);
-  const focusWrites = useWrittenElsewhere(focus?.rect ?? null);
+  const zoom = useStore((s) => (rectParam === undefined ? 1 : s.transform[2]));
+  const cropping = rectParam !== undefined;
+  // A video's source size is its selected version's display geometry, not the played file's (frames-split §7.8).
+  const { projectId } = useCanvasContext();
+  const videoURL = useStore((s) => {
+    const node = s.nodeLookup.get(nodeId);
+    const content = (node?.data as { content?: unknown } | undefined)?.content;
+    return cropping && node?.type === 'video' && typeof content === 'string' ? content : '';
+  });
+  const presented = useQuery(videoPresentationQuery({ projectId, canonicalURL: videoURL, active: videoURL !== '' }));
+  // With no selected version the node plays the original, whose element size skips a container crop FFmpeg applies, so the
+  // source is framed in the size the upload was registered at, the decoded display the tools cut (frames-split §7.8, D07).
+  const registeredSize = useStore(useShallow((s) => (cropping ? registeredSizeOf(s.nodeLookup.get(nodeId)) : null)));
+  const geometry = useMediaGeometry(wrapper, cropping, presented.data?.presentation?.display ?? registeredSize);
   const toolWrites = useWrittenElsewhere<unknown>(
     rectParam === undefined || draft === null ? null : (draft.params[rectParam.key] ?? null),
-  );
-
-  // The focus target's box, for the controls bar under the node and for Esc.
-  const focusing = focus !== null;
-  React.useEffect(() => {
-    if (!focusing) return;
-    const state = store.getState();
-    state.setFocusFrame(
-      nodeId,
-      geometry === null ? null : { width: geometry.box.width, height: geometry.box.height, natural: geometry.natural },
-    );
-  }, [focusing, geometry, nodeId, store]);
-  React.useEffect(
-    () => () => {
-      store.getState().setFocusFrame(nodeId, null);
-    },
-    [nodeId, store],
   );
 
   // The tool's source size, read off the element the export crops.
@@ -111,26 +116,13 @@ export function NodeCropLayer({ nodeId, wrapper }: NodeCropLayerProps): React.JS
   const toBoxPoint = React.useCallback(
     (clientX: number, clientY: number): { x: number; y: number } => {
       if (geometry === null) return { x: 0, y: 0 };
-      const shown = geometry.el.getBoundingClientRect();
+      const shown = geometry.shown.getBoundingClientRect();
       return {
         x: ((clientX - shown.left) * geometry.box.width) / shown.width,
         y: ((clientY - shown.top) * geometry.box.height) / shown.height,
       };
     },
     [geometry],
-  );
-
-  const onFocusChange = React.useCallback(
-    (rect: CropRect | null): void => {
-      const state = store.getState();
-      const current = state.focusCrop;
-      // A box going away after the target moved on must not write onto the next one.
-      if (current?.nodeId !== nodeId || geometry === null) return;
-      const frac = rect === null ? null : toFraction(rect, geometry.box);
-      focusWrites.wrote(frac);
-      state.setFocusMarquee(frac, frac === null ? null : current.preset);
-    },
-    [focusWrites, geometry, nodeId, store],
   );
 
   const rectKey = rectParam?.key;
@@ -162,21 +154,6 @@ export function NodeCropLayer({ nodeId, wrapper }: NodeCropLayerProps): React.JS
 
   if (geometry === null) return null;
 
-  if (focus !== null) {
-    return (
-      <FocusFrame
-        // A different picture under the same node is a fresh box.
-        key={geometry.src ?? ''}
-        focus={focus}
-        geometry={geometry}
-        zoom={zoom}
-        toBoxPoint={toBoxPoint}
-        onChange={onFocusChange}
-        writtenElsewhere={focusWrites.count}
-      />
-    );
-  }
-
   if (rectParam === undefined || draft === null || toolNatural === null) return null;
   const held = draft.params[rectParam.key] as SourceRect | null | undefined;
   const sx = geometry.box.width / toolNatural.width;
@@ -199,47 +176,6 @@ export function NodeCropLayer({ nodeId, wrapper }: NodeCropLayerProps): React.JS
       toBoxPoint={toBoxPoint}
       onChange={onToolChange}
       writtenElsewhere={toolWrites.count}
-    />
-  );
-}
-
-interface FocusFrameProps {
-  writtenElsewhere: number;
-  focus: FocusCrop;
-  geometry: MediaGeometry;
-  zoom: number;
-  toBoxPoint: (clientX: number, clientY: number) => { x: number; y: number };
-  onChange: (rect: CropRect | null) => void;
-}
-
-/**
- * The focus crop's box: the marquee held as fractions, drawn in box pixels.
- * @param root0 - Component props.
- * @param root0.focus - The focus crop.
- * @param root0.geometry - The media's place in the node.
- * @param root0.zoom - The canvas zoom.
- * @param root0.toBoxPoint - Maps a pointer into box pixels.
- * @param root0.onChange - Receives the marquee in box pixels.
- * @param root0.writtenElsewhere - Counts the writes made by others.
- * @returns The box.
- */
-function FocusFrame({ focus, geometry, zoom, toBoxPoint, onChange, writtenElsewhere }: FocusFrameProps): React.JSX.Element {
-  const rect = React.useMemo(
-    () => (focus.rect === null ? null : fromFraction(focus.rect, geometry.box)),
-    [focus.rect, geometry.box],
-  );
-  return (
-    <NodeCropFrame
-      testIdPrefix='focus-crop'
-      at={geometry.at}
-      box={geometry.box}
-      rect={rect}
-      ratio={presetRatio(focus.preset, geometry.natural)}
-      natural={geometry.natural}
-      zoom={zoom}
-      toBoxPoint={toBoxPoint}
-      onChange={onChange}
-      writtenElsewhere={writtenElsewhere}
     />
   );
 }

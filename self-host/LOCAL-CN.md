@@ -23,7 +23,7 @@ API / 后台任务 ────→ Ingest Worker / AI 供应商
 
 - 主机安装并启动 Docker Engine / Docker Desktop，带 Compose v2。已发布的 v0.0.3 及更早版本仅支持 AMD64。本份源码准备 v0.0.4，必须等该 GitHub Release 正式完成后再用于部署。Apple Silicon / ARM64 原生运行需确认所选 Release 的 schemaVersion 2 清单对 backend/web 声明双架构，并使用该版本的 Compose。Docker 根据主机自动选择同一标签下的架构；旧标签不会自动获得 ARM64 支持。Windows 在启用 Docker Desktop 集成的 WSL2 终端执行。
 - 能访问 GitHub、GHCR、Docker 镜像源、Cloudflare 和所需模型服务。
-- Cloudflare 账户已开通 R2，并具备 Containers 使用资格。按 [Cloudflare 前置条件](https://developers.cloudflare.com/containers/get-started/) 确认账户计划及计费。
+- Cloudflare 账户已开通 R2，并订阅 Workers Paid 计划：上传服务要运行 Containers（Free 计划没有额度）和 Workflows（Free 计划的上限低得多）。按 [Cloudflare 前置条件](https://developers.cloudflare.com/containers/get-started/) 确认账户计划及计费。
 - 准备自己的模型 API 密钥和额度。至少配置文本模型才能使用 AI 聊天，媒体生成还需对应供应商。
 - 发布云端组件的机器安装 Node.js 24（24.15 或更新，即 `package.json` 里 `engines` 的范围）和 pnpm 9.15.0。它可以是应用主机，也可以是另一台电脑；构建媒体容器时 Docker 必须运行。
 - 单机首次体验使用 `http://localhost`；局域网共享使用固定内网 IP 和所有客户端信任的 HTTPS 证书，见第 7 节。
@@ -109,7 +109,7 @@ REDIS_COLLAB_URL=redis://redis:6379/3
 ```json
 [
   {
-    "AllowedOrigins": ["http://localhost"],
+    "AllowedOrigins": ["*"],
     "AllowedMethods": ["GET", "HEAD"],
     "AllowedHeaders": ["*"],
     "ExposeHeaders": ["ETag"],
@@ -118,7 +118,7 @@ REDIS_COLLAB_URL=redis://redis:6379/3
 ]
 ```
 
-R2 的 GET CORS 用于读取、裁剪图片；上传 Worker 另有一份来源配置，两者都要维护。操作参考 [R2 CORS](https://developers.cloudflare.com/r2/buckets/cors/)。
+R2 的 GET CORS 用于读取、裁剪图片。读取不带凭证，文件本来就公开，所以允许任意来源读取；同一条规则对所有站点和所有缓存副本都适用。上传 Worker 有自己的来源配置（`wrangler.toml` 的 `ALLOWED_ORIGINS`）。操作参考 [R2 CORS](https://developers.cloudflare.com/r2/buckets/cors/)。
 
 ### 4.2 准备正式发布配置
 
@@ -223,11 +223,37 @@ class_name = "WebReaderContainer"
 [env.production.exports.WebReaderContainer]
 type = "durable-object"
 storage = "sqlite"
+
+[[env.production.durable_objects.bindings]]
+name = "COMPLETIONS"
+class_name = "CompletionOutbox"
+
+[env.production.exports.CompletionOutbox]
+type = "durable-object"
+storage = "sqlite"
+
+[[env.production.workflows]]
+name = "creator-ingest-personal-upload-finish"
+binding = "UPLOAD_FINISH_WORKFLOW"
+class_name = "UploadFinishWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[env.production.workflows]]
+name = "creator-ingest-personal-fetch"
+binding = "FETCH_WORKFLOW"
+class_name = "FetchWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[env.production.workflows]]
+name = "creator-ingest-personal-peaks"
+binding = "PEAKS_WORKFLOW"
+class_name = "PeaksWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
 ```
 
-`compatibility_flags` 必须有：缺了 `nodejs_compat`，Worker 加载失败（`No such module "node:async_hooks"`）；`enable_request_signal` 让 Agent 的请求结束时网页读取跟着停下。上面每个容器类也都必须有：缺了 `MEDIA`、`MINI_TOOL_STD1`、`MINI_TOOL_STD4`、`LONG_MEDIA`、`WEB_READER` 任何一个绑定，Worker 对每个请求都回 500 并写出缺的名字。在加这些行之前建的配置，下次部署前要补上。`max_instances` 是每个类同时运行的实例上限，同时使用的人多就调大；`LongMediaContainer` 除外，它保持 `config/understand.yaml` 里 `container_max_instances` 的值。不需要配置错误上报；没有 `SENTRY_DSN` 时 Worker 什么都不上报。
+`compatibility_flags` 必须有：缺了 `nodejs_compat`，Worker 加载失败（`No such module "node:async_hooks"`）；`enable_request_signal` 让网页动画的容器断开请求时，那次模型调用跟着停下。上面每个容器类、完成消息 DO 和三个 Workflows 也都必须有：缺了 `MEDIA`、`MINI_TOOL_STD1`、`MINI_TOOL_STD4`、`LONG_MEDIA`、`WEB_READER`、`COMPLETIONS`、`UPLOAD_FINISH_WORKFLOW`、`FETCH_WORKFLOW`、`PEAKS_WORKFLOW` 任何一个绑定，或缺了 `INGEST_SHARED_SECRET` 密钥，Worker 对每个请求都回 500 并写出缺的名字。在加这些行之前建的配置，下次部署前要补上：升级时把 `COMPLETIONS` 绑定、`[env.production.exports.CompletionOutbox]` 条目和三个 `[[env.production.workflows]]` 块抄进已有的 `wrangler.toml`。Workflows 的已结束实例保留一天，`default_retention` 照原样保留。`max_instances` 是每个类同时运行的实例上限，同时使用的人多就调大；`LongMediaContainer` 除外，它保持 `config/understand.yaml` 里 `container_max_instances` 的值。不需要配置错误上报；没有 `SENTRY_DSN` 时 Worker 什么都不上报。
 
-同一 Cloudflare 账户安装多套实例时，为每套使用不同的 production `name`、bucket 和密钥；不要覆盖已有 Worker。正式配置没有 `[dev].port`、`remote=true` 或 `.dev.vars`。
+每套应用都要有自己的 Worker：每套的 `worker` 服务都从 Worker 唯一的共用完成消息收件箱拉取，两套共用一个 Worker 会互相拿走对方的上传和生成结果。同一 Cloudflare 账户安装多套实例时，为每套使用不同的 production `name`、Workflow `name`、bucket 和密钥；不要覆盖已有 Worker。正式配置没有 `[dev].port`、`remote=true` 或 `.dev.vars`。
 
 生成一份随机共享密钥并安全保存：
 
@@ -265,7 +291,7 @@ INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
 
 开启网页动画时，再把 `WEB_ANIMATION_PREVIEW_BASE_URL` 设为提供 Worker 预览路由的 HTTPS 地址，最好是单独的域名；生成一对密钥，公钥填 `INGEST_KEY_SEAL_PUBLIC_KEY`，私钥用 `wrangler secret put KEY_UNSEAL_PRIVATE_KEY --env production` 放进 Worker（生成方法见 `.env.docker`）。Worker 不存任何模型 key：每次运行用的 key 加密后随任务带过去，所以模型 key（如 `OPENROUTER_API_KEY`）只配在应用的 `.env` 里，由 worker 每次提交时读取，不配进 Worker。
 
-Cloudflare Worker 不需要回调你的本机主站，因此个人使用不需要端口映射、内网穿透或公网主站域名。
+Cloudflare Worker 不需要回调你的本机主站：上传收尾、拉取链接、生成的结果都存成完成消息，由 `server` 和 `worker` 服务从 Worker 拉取。因此个人使用不需要端口映射、内网穿透或公网主站域名。
 
 ## 5. 启动主站
 
@@ -339,7 +365,7 @@ ALLOWED_ORIGINS=https://192.168.1.50,https://localhost
 
 `0.0.0.0` 监听主机所有 IPv4 网卡；在主机防火墙中仅允许可信局域网访问 80/443，不做路由器公网端口转发。如果只需一个网卡，也可以将 `WEB_BIND_ADDRESS` 设为该网卡内网 IP。
 
-在 `wrangler.toml` 的 `[env.production.vars]` 中把 `ALLOWED_ORIGINS` 更新为同样的来源列表并重新执行 `pnpm --filter @breatic/ingest deploy:worker`。同时把 R2 CORS 的 `AllowedOrigins` 更新为这两个 HTTPS 来源。域名、协议和端口要精确一致，没有末尾 `/`，不需要把每位用户电脑的 IP 加进去。
+在 `wrangler.toml` 的 `[env.production.vars]` 中把 `ALLOWED_ORIGINS` 更新为同样的来源列表并重新执行 `pnpm --filter @breatic/ingest deploy:worker`。R2 CORS 已允许任意来源读取，不用改。域名、协议和端口要精确一致，没有末尾 `/`，不需要把每位用户电脑的 IP 加进去。
 
 让容器读取新 `.env`，并让 Nginx 重新选择证书配置：
 
@@ -390,6 +416,7 @@ docker compose ps -a
 | 上传跨域失败 | 更新正式 Worker 的来源并重新发布；局域网地址不能仍填写 localhost |
 | 图片 404 或裁剪失败 | 核对 R2 bucket、公开读取地址和 GET CORS；上传 CORS 无法代替读取 CORS |
 | 视频无封面 | 检查 Cloudflare 媒体容器发布、运行及日志，不要禁用容器 |
+| 上传或生成一直在跑直到超时 | 确认 Worker 发布时带了 `COMPLETIONS` 和三个 Workflows，并在 `docker compose logs worker` 里查 `completion_pull_failed`，在 `docker compose logs server` 里查 `completion_inbox_pull_failed` |
 | AI 报错 | 核对所选模型供应商、密钥、额度及网络；积分扣费开关（`CHARGING_ENABLED`）不解决供应商问题 |
 | 收不到邮件 | console 只写 `docker compose logs server`；真实发送需 SMTP |
 
@@ -397,6 +424,6 @@ Cloudflare 日志可在发布机器运行 `pnpm --filter @breatic/ingest exec wr
 
 ## Google 登录（可选）
 
-创建 Google OAuth「Web 应用」Client ID，将前端的完整来源（协议、域名、端口，不含路径）添加到授权 JavaScript 来源；开发通常为 `http://localhost:8000`。在 `.env` 设置 `GOOGLE_CLIENT_ID`，前端和后端必须相同。官方按钮使用弹窗返回 ID Token，后端验签后发会话 Cookie；不需要 Client Secret，也不需要后端 redirect URI。未配置时隐藏按钮。
+创建 Google OAuth「Web 应用」Client，在「已获授权的重定向 URI」里每个部署登记一个：设了 `COOKIE_DOMAIN` 时是 `<ALLOWED_ORIGINS 第一项>/api/v1/auth/google/callback`，没设时是每个要用 Google 登录的来源各一个 `<来源>/api/v1/auth/google/callback`（API 单独一个主机时，用 `API_PUBLIC_URL` 代替 `<来源>/api/v1`）。本地部署登记 `http://localhost/api/v1/auth/google/callback`。在 `.env` 设置 `GOOGLE_CLIENT_ID` 和 `GOOGLE_CLIENT_SECRET`，两项都只给服务端读，两项都设了登录页和注册页才显示按钮。
 
-开发修改变量后重启前后端。Docker 前端必须重新构建，例如 `docker build -f Dockerfile.web --build-arg GOOGLE_CLIENT_ID=YOUR_ID.apps.googleusercontent.com -t breatic-web:google .`，然后将 Compose 的 web 服务镜像改为该镜像再启动；只修改容器环境不会改变已构建页面。Google 在线 SDK/账号页面需要客户端网络可访问；无法访问时仍可使用邮箱登录。普通 HTTP 局域网 IP 不符合 Google Web 来源要求，请用允许的 localhost 或 HTTPS 来源。
+Google 登录经服务端整页跳转，改这两项只需重启服务端，不用重新构建前端。Google 不接受裸 IP 作重定向地址（localhost 除外），请用 localhost 或 HTTPS 域名。Google 不可达时仍可用邮箱登录。

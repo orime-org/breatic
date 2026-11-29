@@ -317,7 +317,7 @@ describe('GeneratePanelContainer — catalog failure gate', () => {
   // sources dim, text stays pickable), so a reference pick started in i2i stays
   // valid after a flip to t2i. Ending it would strand the user mid-pick. The
   // pre-#1788-batch-3 guard killed it here on the (now-false) premise that t2i
-  // disables references; Focus is the one that still ends (next test).
+  // disables references.
   it('KEEPS a running reference pick when the node mode becomes t2i (references are text-scoped, #1788 batch-3 #1)', async () => {
     // 目录得有模型：面板只在这个模态有档可服务时才打开（#1951）。空目录会让
     // 面板压根不挂载，而 CatalogGatedFrame 关面板时顺手清掉 pickSession ——
@@ -342,120 +342,6 @@ describe('GeneratePanelContainer — catalog failure gate', () => {
       expect(canvasSessions.of('s').getState().pickSession?.nodeId).toBe('target'),
     );
     expect(canvasSessions.of('s').getState().pickSession?.purpose).toBe('reference');
-    listSpy.mockRestore();
-  });
-
-  // Focus pick still ENDS on a t2i switch: a focus crop IS an image source, so
-  // the Focus button stays disabled in t2i — a focus pick left running would
-  // strand its banner + keyboard focus (the original zombie-guard case). Driven
-  // by vm.mode so a collaborator's setNodeMode ends it too.
-  it('ends a running FOCUS pick when the node mode becomes t2i (focus stays image-only)', async () => {
-    // 目录得有模型（#1951）：空目录会让面板压根不挂载，而关面板本身就会清掉
-    // pickSession —— 断言照样绿，测的却不再是这条守卫。
-    const listSpy = vi
-      .spyOn(modelsApi, 'list')
-      .mockResolvedValue(imageCatalog([T2I_MODEL, I2I_MODEL]));
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    const { rerender } = render(modeTree(client, 'i2i'));
-    act(() => {
-      canvasSessions.of('s').getState().openGeneratePanel('target', 'image');
-    });
-    // The panel has to be up in i2i before the pick starts, or the change to
-    // t2i below is the panel's first render rather than a change of mode.
-    await screen.findByTestId('generate-tool-focus');
-    act(() => {
-      canvasSessions.of('s').getState().startFocusPick('target');
-    });
-    await waitFor(() =>
-      expect(canvasSessions.of('s').getState().pickSession?.purpose).toBe('focus'),
-    );
-    rerender(modeTree(client, 't2i'));
-    await waitFor(() =>
-      expect(canvasSessions.of('s').getState().pickSession).toBeNull(),
-    );
-    // Ending it silently leaves the canvas dimming candidates for a pick the
-    // user never cancelled, with no word about what happened — the whole
-    // point of the mode toggle being writable by a collaborator. The message
-    // is asserted through the catalog so a key that stops resolving is caught
-    // here rather than reaching a user as raw dots.
-    expect(vi.mocked(toast.warning).mock.calls.at(-1)?.[0]).toBe(
-      en.canvas.generatePanel.pickEnded,
-    );
-    listSpy.mockRestore();
-  });
-
-  // A Space switched away from is hidden, and showing it again runs every
-  // effect once more (inner#1235). The mode did not change across that, so a
-  // focus pick the user left running in t2i is still theirs when they come
-  // back, the way a reference or style pick is.
-  it('keeps a focus pick running in t2i across a hide and a show', async () => {
-    const listSpy = vi
-      .spyOn(modelsApi, 'list')
-      .mockResolvedValue(imageCatalog([T2I_MODEL, I2I_MODEL]));
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    const inSpace = (mode: 'visible' | 'hidden'): React.JSX.Element => (
-      <Activity mode={mode}>{modeTree(client, 't2i')}</Activity>
-    );
-    const { rerender } = render(inSpace('visible'));
-    act(() => {
-      canvasSessions.of('s').getState().openGeneratePanel('target', 'image');
-      canvasSessions.of('s').getState().startFocusPick('target');
-    });
-    await waitFor(() =>
-      expect(canvasSessions.of('s').getState().pickSession?.purpose).toBe('focus'),
-    );
-    vi.mocked(toast.warning).mockClear();
-
-    await act(async () => {
-      rerender(inSpace('hidden'));
-    });
-    await act(async () => {
-      rerender(inSpace('visible'));
-    });
-
-    expect(canvasSessions.of('s').getState().pickSession?.purpose).toBe('focus');
-    expect(toast.warning).not.toHaveBeenCalled();
-    listSpy.mockRestore();
-  });
-
-  // The same ending, worded for the other author. A mode change reaching this
-  // client through the document is either its own write coming back or news
-  // from a collaborator, and the message differs: one is "you did this", the
-  // other names someone else. Only the local wording was ever asserted, so
-  // both call sites could have passed a constant and stayed green.
-  it('says a collaborator ended the pick when the mode change was theirs', async () => {
-    const listSpy = vi
-      .spyOn(modelsApi, 'list')
-      .mockResolvedValue(imageCatalog([T2I_MODEL, I2I_MODEL]));
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    const byPeer = (): boolean => false;
-    const { rerender } = render(modeTree(client, 'i2i', byPeer));
-    act(() => {
-      canvasSessions.of('s').getState().openGeneratePanel('target', 'image');
-    });
-    // The panel has to be up in i2i before the pick starts, or the change to
-    // t2i below is the panel's first render rather than a change of mode.
-    await screen.findByTestId('generate-tool-focus');
-    act(() => {
-      canvasSessions.of('s').getState().startFocusPick('target');
-    });
-    await waitFor(() =>
-      expect(canvasSessions.of('s').getState().pickSession?.purpose).toBe('focus'),
-    );
-    rerender(modeTree(client, 't2i', byPeer));
-    await waitFor(() =>
-      expect(canvasSessions.of('s').getState().pickSession).toBeNull(),
-    );
-
-    expect(vi.mocked(toast.warning).mock.calls.at(-1)?.[0]).toBe(
-      en.canvas.generatePanel.pickEndedByPeer,
-    );
     listSpy.mockRestore();
   });
 
@@ -508,6 +394,85 @@ describe('GeneratePanelContainer — catalog failure gate', () => {
     rerender(tree('nano-banana'));
     await waitFor(() => expect(canvasSessions.of('s').getState().pickSession).toBeNull());
     expect(vi.mocked(toast.warning).mock.calls.at(-1)?.[0]).toBe(en.canvas.generatePanel.pickEnded);
+    listSpy.mockRestore();
+  });
+
+  // The panel closes full screen when its box goes away and unmounts the box
+  // in the same render, so the editor's end belongs to the panel (inner#2115).
+  it('opens a new full-screen editor after the panel closed full screen for a model that takes no prompt', async () => {
+    const silent: ModelEntry = { ...T2I_MODEL, name: 'silent', takes_prompt: false };
+    const listSpy = vi.spyOn(modelsApi, 'list').mockResolvedValue(imageCatalog([T2I_MODEL, silent]));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (model: string): React.JSX.Element => (
+      <QueryClientProvider client={client}>
+        <CanvasContext.Provider value={MODE_TREE_CANVAS}>
+          <ReactFlow nodes={[{ id: 'target', position: { x: 0, y: 0 }, data: {} }]} edges={[]}>
+            <GeneratePanelContainer
+              projectId='p'
+              spaceId='s'
+              nodes={[{ id: 'target', type: 'image', data: { handling: false, mode: 't2i', model } }]}
+              edges={[]}
+              getLastWriteWasLocal={LAST_WRITE_LOCAL}
+              placeTemplate={() => ({ nodeIds: [], rects: [] })}
+            />
+          </ReactFlow>
+        </CanvasContext.Provider>
+      </QueryClientProvider>
+    );
+    /**
+     * Opens full screen and returns its editor's element.
+     * @returns The editor's element.
+     */
+    const openFullscreen = async (): Promise<Element> => {
+      fireEvent.click(await screen.findByTestId('prompt-fullscreen-button'));
+      return waitFor(() => {
+        const view = screen.getByTestId('prompt-fullscreen').querySelector('.ProseMirror');
+        expect(view).not.toBeNull();
+        return view as Element;
+      });
+    };
+    seedImageNode({ mode: 't2i', model: 'nano-banana' });
+    const { rerender } = render(tree('nano-banana'));
+    act(() => {
+      canvasSessions.of('s').getState().openGeneratePanel('target', 'image');
+    });
+    const first = await openFullscreen();
+    rerender(tree('silent'));
+    await waitFor(() => expect(screen.queryByTestId('prompt-fullscreen')).toBeNull());
+    rerender(tree('nano-banana'));
+    expect(await openFullscreen()).not.toBe(first);
+    listSpy.mockRestore();
+  });
+
+  // A hidden Space runs every effect cleanup; full screen and its editor come
+  // back as they were, caret and undo history included (inner#2115).
+  it('keeps the full-screen editor across a hidden Space', async () => {
+    const listSpy = vi.spyOn(modelsApi, 'list').mockResolvedValue(imageCatalog([T2I_MODEL]));
+    seedImageNode({ mode: 't2i', model: 'nano-banana' });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(containerTree(client));
+    act(() => {
+      canvasSessions.of('s').getState().openGeneratePanel('target', 'image');
+    });
+    fireEvent.click(await screen.findByTestId('prompt-fullscreen-button'));
+    /**
+     * The full-screen editor's element.
+     * @returns The element, once it is there.
+     */
+    const editor = (): Promise<Element> =>
+      waitFor(() => {
+        const view = screen.getByTestId('prompt-fullscreen').querySelector('.ProseMirror');
+        expect(view).not.toBeNull();
+        return view as Element;
+      });
+    const first = await editor();
+    await act(async () => {
+      rerender(containerTree(client, undefined, 'hidden'));
+    });
+    await act(async () => {
+      rerender(containerTree(client, undefined, 'visible'));
+    });
+    expect(await editor()).toBe(first);
     listSpy.mockRestore();
   });
 

@@ -24,6 +24,7 @@ import { FAILURE_LINES, toolFailureOf } from "@breatic/shared";
 import type * as coreModule from "@breatic/core";
 import type * as understandModule from "@domain/understand/index.js";
 import type { UsageRecorder } from "@domain/credit/usage-recorder.js";
+import { idleWaits } from "@domain/agent/__tests__/helpers/idle-waits.js";
 
 const understandMediaAtMock = vi.fn();
 
@@ -311,6 +312,7 @@ describe("understand_media — a call that worked", () => {
         projectId: "project-1",
         actorUserId: "user-1",
         resolveCanonicalMediaSource,
+        completionWaits: idleWaits(),
       } }) as never,
     );
 
@@ -367,6 +369,7 @@ describe("understand_media — a call that worked", () => {
         projectId: "project-1",
         actorUserId: "user-1",
         resolveCanonicalMediaSource,
+        completionWaits: idleWaits(),
       } }) as never,
     )).rejects.toHaveProperty("toolFailure");
     expect(cancelLongMediaSegmentation).toHaveBeenCalledWith(expect.any(String), expect.any(Number));
@@ -397,6 +400,7 @@ describe("understand_media — a call that worked", () => {
         projectId: "project-1",
         actorUserId: "user-1",
         resolveCanonicalMediaSource,
+        completionWaits: idleWaits(),
       } }) as never,
     )).rejects.toHaveProperty("toolFailure");
 
@@ -438,6 +442,7 @@ describe("understand_media — a call that worked", () => {
         projectId: "project-1",
         actorUserId: "user-1",
         resolveCanonicalMediaSource,
+        completionWaits: idleWaits(),
       } }) as never,
     )).rejects.toThrow("Cancellation cleanup could not be confirmed.");
   });

@@ -39,9 +39,8 @@
  * grant off a week-old row.
  */
 
+import { projectRepo, studioRepo } from "@breatic/domain";
 import { accountActivityRepo } from "@breatic/core";
-import * as projectRepo from "@server/modules/project/project.repo.js";
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
 import * as notificationService from "@server/modules/notification/notification.service.js";
 import { recordProjectActivity } from "@server/modules/activity/projectActivity.service.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";

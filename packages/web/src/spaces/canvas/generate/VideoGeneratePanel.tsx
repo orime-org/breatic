@@ -5,7 +5,7 @@ import { CreditLine } from '@web/spaces/canvas/_shared/CreditLine';
 import { ArrowUp, X } from 'lucide-react';
 import * as React from 'react';
 
-import type { GenerationTemplate, ModelEntry, ReferenceKind } from '@breatic/shared';
+import type { GenerationTemplate, ModelEntry, ReferenceKind, ShotsChoice } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -18,8 +18,10 @@ import { CameraCommandPicker } from '@web/spaces/canvas/generate/CameraCommandPi
 import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
 import { ModeToggle } from '@web/spaces/canvas/generate/ModeToggle';
 import { ReferenceRail } from '@web/spaces/canvas/generate/ReferenceRail';
+import { ShotsPicker } from '@web/spaces/canvas/generate/ShotsPicker';
 import { VideoGenerateToolbar } from '@web/spaces/canvas/generate/VideoGenerateToolbar';
 import { TemplateMenu } from '@web/spaces/canvas/generate/TemplateMenu';
+import { TextFullscreenButton } from '@web/spaces/canvas/nodes/_shared/TextFullscreenButton';
 import { GENERATE_PANEL_WIDTH_STYLE } from '@web/spaces/canvas/generate/panel-width';
 import type {
   VideoSlot,
@@ -75,30 +77,17 @@ interface VideoGeneratePanelProps {
    * differently for each — which no table keyed by mode alone can do.
    */
   referenceKinds: readonly ReferenceKind[];
-  /** Rail rows: this node's incoming edges, then its focus crops (#1978). */
+  /** Rail rows: this node's incoming edges. */
   references: ReferenceRailItem[];
-  /**
-   * Crops whose upload is still in flight (#1978), rendered as placeholder
-   * rows so the rail says something between the confirmed marquee and the
-   * landed asset.
-   */
-  pendingFocus?: ReadonlyArray<{ id: string; name: string }>;
   /** Enter / exit the canvas reference pick. */
   onAddReference: () => void;
-  /** Toggle the focus crop pick (#1978). */
-  onFocus: () => void;
-  /** Whether the focus pick is running. */
-  focusPicking: boolean;
   /** Whether the reference pick is running. */
   referencePicking: boolean;
-  /**
-   * Remove one rail row: an edge row cuts the edge, a crop row deletes the
-   * stored crop and reports the asset (#1978).
-   */
+  /** Remove one rail row: cuts its edge. */
   onRemoveReference: (item: ReferenceRailItem) => void;
   /** Insert one reference as an `@` chip in the prompt. */
   onInsertReference: (item: ReferenceRailItem) => void;
-  /** Writes bracketed camera commands into the prompt box (Multi-Shot: the open shot). */
+  /** Writes bracketed camera commands into the prompt box (on Multi-shot, the open shot). */
   onInsertCameraCommands: (text: string) => void;
   /** The source slots the active mode collects, in display order. */
   slots: readonly VideoSlot[];
@@ -135,12 +124,20 @@ interface VideoGeneratePanelProps {
   /** The collaborative prompt editor, injected by the container (TipTap + Yjs). */
   promptSlot: React.ReactNode;
   /**
-   * The fewest seconds the total may be set to in the multi-shot mode: one
-   * per shot. Undefined outside that mode.
+   * The fewest seconds the total may be set to on Multi-shot: one per shot.
+   * Undefined otherwise.
    */
   durationFloor?: number;
+  /** The Shots choice the node is on; undefined where the model takes no shots in the mode, and no control is drawn. */
+  shots: ShotsChoice | undefined;
+  /** Whether the model can plan the shots itself, which offers Auto multi-shot. */
+  shotsAuto: boolean;
+  /** Pick a Shots choice. */
+  onSelectShots: (choice: ShotsChoice) => void;
   /** Close the panel without generating. */
   onExit: () => void;
+  /** Opens the shown prompt box full screen (inner#2115); none while the panel shows no box. */
+  onOpenPromptFullscreen?: () => void;
   /** Every model served for the node type: the template menu greys out templates it cannot run (inner#977). */
   catalogModels: readonly ModelEntry[];
   /** Applies a template picked from the corner menu. */
@@ -184,10 +181,7 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
   promptRequired,
   referenceKinds,
   references,
-  pendingFocus,
   onAddReference,
-  onFocus,
-  focusPicking,
   referencePicking,
   onRemoveReference,
   onInsertReference,
@@ -206,7 +200,11 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
   executeRefusal,
   promptSlot,
   durationFloor,
+  shots,
+  shotsAuto,
+  onSelectShots,
   onExit,
+  onOpenPromptFullscreen,
   catalogModels,
   onPickTemplate,
   onSelectModel,
@@ -220,8 +218,6 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
       <div className='flex items-start justify-between'>
         <VideoGenerateToolbar
           onReference={onAddReference}
-          onFocus={onFocus}
-          focusActive={focusPicking}
           referenceActive={referencePicking}
           slots={slots}
           slotUrls={slotUrls}
@@ -237,6 +233,13 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
         />
         <div className='flex items-center gap-1.5'>
           <TemplateMenu nodeType='video' models={catalogModels} onPick={onPickTemplate} />
+          {onOpenPromptFullscreen ? (
+            <TextFullscreenButton
+              label={t('canvas.textFullscreen.editPrompt')}
+              onOpen={onOpenPromptFullscreen}
+              testId='prompt-fullscreen-button'
+            />
+          ) : null}
           <Button
             type='button'
             variant={null}
@@ -253,7 +256,6 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
 
       <ReferenceRail
         references={references}
-        pendingFocus={pendingFocus}
         onRemove={onRemoveReference}
         onInsert={onInsertReference}
         // Reference-to-video is the only mode that reads the pool — the other
@@ -288,6 +290,7 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
             durationFloor={durationFloor}
           />
         ) : null}
+        {shots !== undefined ? <ShotsPicker value={shots} auto={shotsAuto} onSelect={onSelectShots} /> : null}
         {currentModel?.camera_commands && currentModel.camera_commands.length > 0 ? (
           <CameraCommandPicker commands={currentModel.camera_commands} onInsert={onInsertCameraCommands} />
         ) : null}

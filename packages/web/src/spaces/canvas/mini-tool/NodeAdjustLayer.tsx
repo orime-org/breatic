@@ -10,8 +10,8 @@ import { isModelTool, miniToolById } from '@breatic/shared/mini-tools';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { miniToolOpenOn } from '@web/stores/canvas-session';
 import { useMediaGeometry } from '@web/spaces/canvas/crop/media-geometry';
-import { prepareCropSource } from '@web/spaces/canvas/focus/crop-export';
-import type { CropSourceEl } from '@web/spaces/canvas/focus/crop-source';
+import { prepareCropSource } from '@web/spaces/canvas/crop/crop-export';
+import type { CropSourceEl } from '@web/spaces/canvas/crop/crop-source';
 import { cn } from '@web/lib/utils';
 import { drawAdjustedPreview, releasePreviewBackend } from '@web/spaces/canvas/mini-tool/adjust-export';
 

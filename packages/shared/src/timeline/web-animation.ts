@@ -12,10 +12,17 @@ import { z } from "zod";
 import { TimelineRateSchema, type TimelineRate } from "@shared/timeline/schema.js";
 import { durationToFrames } from "@shared/timeline/time.js";
 import { decodeBase64Utf8, encodeBase64Utf8 } from "@shared/upload/base64.js";
-import { JOB_KEY_FAILURE_REASONS } from "@shared/upload/web-animation-job.js";
 import { WEB_ANIMATION_RUNTIME } from "@shared/timeline/web-animation-runtime.js";
 
 export { WEB_ANIMATION_RUNTIME };
+
+/**
+ * Why an upstream refused the payer's own key, as a job report names it (inner#1953): `ACCOUNT_KEY_FAILURE_REASONS` of
+ * the main entry, written here because this module ships through `space-content`, and importing what web calls from
+ * the main entry would move that into the chunk the Timeline schemas share with Yjs. It is not in the job protocol's
+ * module, which reads the completion waiter that must stay out of web's Timeline chunk. A test holds the two equal.
+ */
+export const JOB_KEY_FAILURE_REASONS = ["invalid", "no_balance", "model_not_found", "rate_limited"] as const;
 
 const positiveInteger = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER);
 
@@ -185,7 +192,16 @@ const rowCommon = {
   usageCredits: z.number().nonnegative(),
   createdAt: isoTime,
   resultSourceVersionId: z.uuid().nullable(),
-  resultAssetId: z.uuid().nullable(),
+  /** An export's video, by its address with its media facts, or null (inner#2171 design §4). */
+  resultAsset: z.object({
+    url: z.string().url(),
+    coverUrl: z.string().url().nullable(),
+    width: z.number().int().positive().nullable(),
+    height: z.number().int().positive().nullable(),
+    durationSeconds: z.number().nonnegative().nullable(),
+    mimeType: z.string().min(1),
+    sizeBytes: z.number().int().nonnegative(),
+  }).strict().nullable(),
   /** Who started it, so a run waiting for a running slot can say whose limit it waits under (inner#1968). */
   actorUserId: z.uuid(),
   /** When it started waiting for a running slot, or null when it never waited (inner#1968). */

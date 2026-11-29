@@ -86,7 +86,7 @@ This guide assumes one local instance. Required free ports are `5432`, `6379`, `
 ```json
 [
   {
-    "AllowedOrigins": ["http://localhost:8000"],
+    "AllowedOrigins": ["*"],
     "AllowedMethods": ["GET", "HEAD"],
     "AllowedHeaders": ["*"],
     "ExposeHeaders": ["ETag"],
@@ -126,7 +126,7 @@ Official references: [Public buckets](https://developers.cloudflare.com/r2/bucke
 
 ## 4. Choose the upload service
 
-If you are not modifying Ingest, you can [deploy it normally](LOCAL.md#cloudflare), set `INGEST_BASE_URL` to its HTTPS URL, use the same shared secret, and add `http://localhost:8000` to the deployed Worker's and R2's origins. Do not create a local `wrangler.toml` in this development checkout; `pnpm dev` will then skip local Ingest, which is expected for this option. Verify uploads against the actual deployed URL.
+If you are not modifying Ingest, you can [deploy it normally](LOCAL.md#cloudflare), set `INGEST_BASE_URL` to its HTTPS URL, use the same shared secret, and add `http://localhost:8000` to the deployed Worker's and R2's origins. That Worker must serve this development stack alone: every stack's `worker` service pulls its Worker's one shared completion outbox, so two stacks on one Worker (another checkout, or your LAN deployment) take each other's upload and generation results. Do not create a local `wrangler.toml` in this development checkout; `pnpm dev` will then skip local Ingest, which is expected for this option. Verify uploads against the actual deployed URL.
 
 Only follow the local steps below, using `8787`, when you need to change or debug Ingest.
 
@@ -163,7 +163,9 @@ Edit `packages/ingest/.dev.vars`:
 INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
 ```
 
-The secret must exactly match the root `.env`. Do not put bucket, port or CORS settings in `.dev.vars`.
+The secret must exactly match the root `.env`. Do not put bucket, port or CORS settings, or any model key, in `.dev.vars`.
+
+**Upgrading an existing local configuration:** a `wrangler.toml` copied from an older template needs, at the top level and again under `[env.production]`, the `COMPLETIONS` Durable Object binding, the `CompletionOutbox` `exports` entry and the three `[[workflows]]` blocks (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`, `PEAKS_WORKFLOW`) copied from `wrangler.toml.template`; delete any `HARNESS_` line in `.dev.vars`, which nothing reads. Until then `pnpm dev` does not start the local Worker: it prints `ingest Worker: wrangler.toml lacks … so it is not starting` (or `.dev.vars leaves … unset`) with the missing names, and the rest of the stack starts as usual; a Worker started directly with `wrangler dev` answers every request with 500 naming what is missing. Each checkout runs its own local Worker on its own port; never point two checkouts at one.
 
 `remote = true` makes the local Worker write to real R2. Without it, files land in simulated local storage while the application still reads from public R2 URLs, resulting in missing assets. See [R2 Worker local development](https://developers.cloudflare.com/r2/get-started/workers-api/).
 
@@ -302,7 +304,7 @@ pnpm db:check-watermark
 pnpm dev
 ```
 
-ZIP users should download the new source and preserve their `.env`, Ingest configuration and secrets. Keep the directory name/location consistent: changing the default Compose project name can make old data appear missing by selecting new volumes. Repeat section 8 after upgrading. Reverting source alone does not guarantee rollback after database migrations.
+After an update that changes `wrangler.toml.template` or `.dev.vars.template`, compare your local copies with them (section 4 lists the latest additions). ZIP users should download the new source and preserve their `.env`, Ingest configuration and secrets. Keep the directory name/location consistent: changing the default Compose project name can make old data appear missing by selecting new volumes. Repeat section 8 after upgrading. Reverting source alone does not guarantee rollback after database migrations.
 
 ## 10. Troubleshooting
 
@@ -330,6 +332,6 @@ Infrastructure logs: `docker compose logs --tail=100 postgres redis`. For applic
 
 ## Google sign-in (optional)
 
-Create a Google OAuth **Web application** client and register the frontend origin (scheme, hostname and port, without a path) in Authorized JavaScript origins; development normally uses `http://localhost:8000`. Set `GOOGLE_CLIENT_ID` in `.env` and use the same ID for the frontend build and backend runtime. The official button returns an ID token through a popup callback; the backend verifies it and issues the session cookie. No client secret or backend redirect URI is required. An empty ID hides the button.
+Create a Google OAuth **Web application** client and add one **Authorized redirect URI** per deployment: `<first ALLOWED_ORIGINS item>/api/v1/auth/google/callback` when `COOKIE_DOMAIN` is set, otherwise `<origin>/api/v1/auth/google/callback` for each origin that offers Google sign-in (when the API has its own host, `API_PUBLIC_URL` takes the place of `<origin>/api/v1`). Development registers `http://localhost:8000/api/v1/auth/google/callback`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`; the server reads both, and the sign-in and sign-up pages show the button only when both are set.
 
-Restart both development processes after changing the ID. For Docker, rebuild the frontend, for example `docker build -f Dockerfile.web --build-arg GOOGLE_CLIENT_ID=YOUR_ID.apps.googleusercontent.com -t breatic-web:google .`, and point the Compose web service at that image. Runtime container variables cannot change an existing frontend build. The browser must reach Google's SDK and account pages; email sign-in remains available when Google is unreachable. Plain HTTP LAN IPs do not meet Google's Web origin requirements; use an allowed localhost or HTTPS origin.
+Sign-in is a full-page redirect through the server, so changing these values needs a server restart and no frontend rebuild. Google does not accept a bare IP address as a redirect URI (localhost excepted); use localhost or an HTTPS host name. Email sign-in remains available when Google is unreachable.

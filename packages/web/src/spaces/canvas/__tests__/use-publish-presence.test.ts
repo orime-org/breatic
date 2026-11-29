@@ -174,7 +174,6 @@ function sendPointer(
 const NOTHING: ActiveNodeSources = {
   selectedIds: [],
   pickSession: null,
-  focusTargetId: null,
 };
 
 /** Screen to canvas: the identity shifted, so the two are told apart. */

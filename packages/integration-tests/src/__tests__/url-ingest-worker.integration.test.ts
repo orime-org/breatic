@@ -5,8 +5,11 @@
  * The worker half of an address someone handed us (task #207, design §7.6).
  *
  * The route opened a grant and a task row and stopped; everything that moves
- * bytes happens here, in a job. What this pins is the two ends of that job —
- * what it asks the ingest Worker for, and what the node is left showing.
+ * bytes happens here, in a job. The job creates an ft_ instance on the ingest
+ * Worker and sleeps; the instance's `fetch_finished` message, routed by the
+ * worker's pull loop, registers what landed (inner#2072 design 4.6). What this
+ * pins is the two ends of that job — what it asks the ingest Worker for, and
+ * what the node is left showing.
  *
  * The failures are the larger half. Four of them answer the same status at the
  * edge and one never reaches it at all, so the row a person opens has to say
@@ -49,14 +52,16 @@ import {
   sessionCookieName,
   loadLocales,
   coverKeyFor,
+  createQueue,
 } from "@breatic/core";
 import {
-  INGEST_FAILURE_HEADER,
   verifyUploadTicket,
+  workflowInstanceId,
   type UploadTicketPayload,
 } from "@breatic/shared";
 import { assetService } from "@breatic/domain";
-import type { Job } from "bullmq";
+import { DelayedError, type Job } from "bullmq";
+import { routeCompletion } from "@worker/completions/route-completion.js";
 import type { createApp } from "@server/app.js";
 import {
   runUrlIngest,
@@ -86,8 +91,11 @@ beforeAll(async () => {
   app = createApp();
 });
 
+const urlIngestQueue = createQueue("url-ingest");
+
 afterAll(async () => {
   vi.unstubAllGlobals();
+  await urlIngestQueue.close();
   await sql?.end({ timeout: 1 });
 });
 
@@ -161,21 +169,33 @@ async function submitted(): Promise<UrlIngestJobData & { nodeId: string }> {
   const grants = await sql<{ storage_key: string }[]>`
     SELECT storage_key FROM upload_grants WHERE project_id = ${seed.projectId}
   `;
-  return {
-    storageKey: grants[0]!.storage_key,
-    studioId: seed.studioId,
-    url: SOURCE,
-    userId: seed.userId,
-    projectId: seed.projectId,
-    spaceId,
-    nodeId,
-  };
+  // The job the route queued, keyed by the storage key; this suite runs it.
+  const queued = await urlIngestQueue.getJob(grants[0]!.storage_key);
+  if (queued === undefined) throw new Error("the route queued no url ingest");
+  await queued.remove();
+  return { ...(queued.data as UrlIngestJobData), nodeId };
 }
 
-/** Drive the job the route queued. */
+/**
+ * Drive one pickup of the job the route queued, then route the message its
+ * ft_ instance wrote, as the pull loop does.
+ * @param data - The queued job's data.
+ */
 async function run(data: UrlIngestJobData): Promise<void> {
-  await runUrlIngest({ data } as Job<UrlIngestJobData>);
+  const job = { data, moveToDelayed: async () => undefined } as unknown as Job<UrlIngestJobData>;
+  await runUrlIngest(job).catch((err: unknown) => {
+    if (!(err instanceof DelayedError)) throw err;
+  });
+  const message = written;
+  written = undefined;
+  if (message !== undefined) await routeCompletion(message, { getJob: async () => undefined, enqueueSettlement: async () => undefined });
 }
+
+/** How the ft_ instance ends: the report of what landed, or why nothing did. */
+type Pulled = { status: "done"; report: Record<string, unknown> } | { status: "refused" | "failed"; reason: string };
+
+/** The message the last ft_ instance created wrote, until it is routed. */
+let written: Record<string, unknown> | undefined;
 
 /** What the Worker answered, and what it was asked. */
 let asked: { url: string; ticket: string; body: Record<string, unknown> } = {
@@ -183,48 +203,69 @@ let asked: { url: string; ticket: string; body: Record<string, unknown> } = {
   ticket: "",
   body: {},
 };
+let presentationAsked: { url: string; body: Record<string, unknown> }[] = [];
 
 /**
- * Answer the one call this job makes with what `answer` describes.
- * @param answer - The Worker's response, or a failure to reach it at all.
+ * Answer the call that creates the ft_ instance: created, with the message
+ * `answer` says the instance writes; or the create's own answer, or a failure
+ * to reach the Worker at all. The presentation a landed video admits is
+ * observed apart from the transfer.
+ * @param answer - How the instance ends, the create's refusal, or no answer.
  */
-function workerAnswers(answer: Response | Error): void {
+function workerAnswers(answer: Pulled | Response | Error): void {
   asked = { url: "", ticket: "", body: {} };
+  written = undefined;
+  presentationAsked = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
-      const headers = (init.headers ?? {}) as Record<string, string>;
-      asked = {
+      const headers = new Headers(init.headers);
+      const call = {
         url: String(url),
-        ticket: headers["x-upload-ticket"] ?? "",
+        ticket: headers.get("x-upload-ticket") ?? "",
         body: JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>,
       };
+      const pathname = new URL(call.url).pathname;
+      if (pathname === '/video-presentation') {
+        presentationAsked.push({ url: call.url, body: call.body });
+        return Response.json({ presentation: null, attempt: {
+          jobId: call.body.jobId, deadlineAt: call.body.deadlineAt, status: 'accepted', usage: null,
+        } });
+      }
+      if (pathname === "/workflows/ft") asked = call;
       if (answer instanceof Error) throw answer;
-      return answer.clone();
+      if (answer instanceof Response) return answer.clone();
+      const read = await verifyUploadTicket(asked.ticket, INGEST_SECRET, Date.now());
+      if (!read.ok) return new Response("bad ticket", { status: 401 });
+      const objectId = read.payload.storageKey;
+      written = {
+        kind: "fetch_finished",
+        objectId,
+        source: await workflowInstanceId("ft", objectId),
+        ...(answer.status === "done" ? { status: "done", report: { ...answer.report, storageKey: objectId } } : answer),
+      };
+      return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
     }),
   );
 }
 
-/** A Worker answer for an object that landed. */
-function landed(over: Record<string, unknown> = {}): Response {
-  return new Response(
-    JSON.stringify({
+/** An ft_ instance whose object landed. */
+function landed(over: Record<string, unknown> = {}): Pulled {
+  return {
+    status: "done",
+    report: {
       sha256: crypto.randomBytes(32).toString("hex"),
       sizeBytes: 2048,
       contentType: "video/mp4",
       cover: null,
       ...over,
-    }),
-    { status: 200, headers: { "content-type": "application/json" } },
-  );
+    },
+  };
 }
 
-/** A Worker refusal naming `code`. */
-function refusal(status: number, code: string): Response {
-  return new Response("no", {
-    status,
-    headers: { [INGEST_FAILURE_HEADER]: code },
-  });
+/** An ft_ instance that ended `status` for `code`. */
+function refusal(status: "refused" | "failed", code: string): Pulled {
+  return { status, reason: code };
 }
 
 /** The task row on this node. */
@@ -255,7 +296,10 @@ describe("the url ingest job — what it asks the Worker for", () => {
 
     await run(job);
 
-    expect(asked.url).toMatch(/\/fetch$/);
+    expect(asked.body.url).toBe(job.url);
+    expect(asked.url).toMatch(/\/workflows\/ft$/);
+    expect(presentationAsked).toHaveLength(1);
+    expect(presentationAsked[0]!.body).toMatchObject({ action: "accept", storageKey: job.storageKey });
   });
 
   it("signs a ticket that tells the Worker to take the source's own type", async () => {
@@ -339,50 +383,18 @@ describe("the url ingest job — when the transfer lands", () => {
   });
 });
 
-describe("the url ingest job — what it logs when it does not land", () => {
-  /** A refusal of the user's own link is a warning; one on our side stays an error. */
-  const LEVELS: [number, string, "warn" | "error"][] = [
-    [502, "source_unreachable", "warn"],
-    [415, "unsupported_type", "warn"],
-    [413, "over_cap", "warn"],
-    [502, "store_failed", "error"],
-    [502, "assemble_failed", "error"],
-  ];
-
-  it.each(LEVELS)("logs %i %s at %s", async (status, code, level) => {
-    const job = await submitted();
-    workerAnswers(refusal(status, code));
-    vi.clearAllMocks();
-
-    await run(job);
-
-    expect(logged[level]).toHaveBeenCalledWith(expect.objectContaining({ reason: code, key: job.storageKey }), "url_ingest_failed");
-    expect(logged[level === "warn" ? "error" : "warn"]).not.toHaveBeenCalledWith(expect.anything(), "url_ingest_failed");
-  });
-
-  it("logs a type the Worker did not judge as an error, with the type it reported", async () => {
-    const job = await submitted();
-    workerAnswers(landed({ contentType: "text/html" }));
-    vi.clearAllMocks();
-
-    await run(job);
-
-    expect(logged.error).toHaveBeenCalledWith(expect.objectContaining({ reported: "text/html", key: job.storageKey }), "url_ingest_type_not_reported");
-  });
-});
-
 describe("the url ingest job — when it does not", () => {
   /** Every refusal the Worker names, and what the node is left showing. */
-  const NAMED: [number, string][] = [
-    [502, "source_unreachable"],
-    [415, "unsupported_type"],
-    [413, "over_cap"],
-    [502, "store_failed"],
-    [502, "assemble_failed"],
+  const NAMED: ["refused" | "failed", string][] = [
+    ["refused", "source_unreachable"],
+    ["refused", "unsupported_type"],
+    ["refused", "over_cap"],
+    ["failed", "store_failed"],
+    ["failed", "assemble_failed"],
   ];
 
   it.each(NAMED)(
-    "shows %i as the reason the Worker named: %s",
+    "shows a pull %s as the reason the Worker named: %s",
     async (status, code) => {
       const job = await submitted();
       workerAnswers(refusal(status, code));
@@ -397,31 +409,18 @@ describe("the url ingest job — when it does not", () => {
     },
   );
 
-  // The Worker answers 500 for anything its own route threw, and a deployment
-  // missing a binding answers 500 too. Neither is the source, and reading a
-  // missing name as "no answer arrived" points the user at a third party.
+  // A create the Worker refuses for good without naming why is not the
+  // source's doing, and reading a missing name as "no answer arrived" points
+  // the user at a third party.
   it("says the Worker refused when it answered without naming a reason", async () => {
     const job = await submitted();
-    workerAnswers(new Response("no", { status: 500 }));
+    workerAnswers(new Response("no", { status: 400 }));
 
     await run(job);
 
     expect(await taskOn(job.nodeId)).toMatchObject({
       status: "failed",
       error_message: "ingest_refused",
-    });
-  });
-
-  it("records a Worker that never answered as ingest_no_answer", async () => {
-    // No response at all: the Worker or the line to it went away, which is ours.
-    const job = await submitted();
-    workerAnswers(new Error("http request to https://ingest.example timed out"));
-
-    await run(job);
-
-    expect(await taskOn(job.nodeId)).toMatchObject({
-      status: "failed",
-      error_message: "ingest_no_answer",
     });
   });
 

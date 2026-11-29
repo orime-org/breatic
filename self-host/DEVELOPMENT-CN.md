@@ -86,7 +86,7 @@ EMAIL_BACKEND=console
 ```json
 [
   {
-    "AllowedOrigins": ["http://localhost:8000"],
+    "AllowedOrigins": ["*"],
     "AllowedMethods": ["GET", "HEAD"],
     "AllowedHeaders": ["*"],
     "ExposeHeaders": ["ETag"],
@@ -126,7 +126,7 @@ Cloudflare 官方操作说明：[R2 公开访问](https://developers.cloudflare.
 
 ## 4. 选择上传服务
 
-如果不修改上传服务，可以按 [使用部署指南](LOCAL-CN.md#cloudflare) 正式部署它，将根目录 `.env` 的 `INGEST_BASE_URL` 指向其 HTTPS 地址，共享密钥保持一致，并将 `http://localhost:8000` 加入正式 Worker 与 R2 的 CORS。不要创建本机 `wrangler.toml`，这样 `pnpm dev` 会略过本地 Ingest；这种情况下略过是预期行为，按实际 HTTPS 地址验收上传。
+如果不修改上传服务，可以按 [使用部署指南](LOCAL-CN.md#cloudflare) 正式部署它，将根目录 `.env` 的 `INGEST_BASE_URL` 指向其 HTTPS 地址，共享密钥保持一致，并将 `http://localhost:8000` 加入正式 Worker 与 R2 的 CORS。这个 Worker 只能给这一套开发环境用：每套环境的 `worker` 服务都从所连 Worker 唯一的共用完成消息收件箱拉取，两套环境（另一个检出目录，或你的局域网部署）共用一个 Worker 会互相拿走对方的上传和生成结果。不要创建本机 `wrangler.toml`，这样 `pnpm dev` 会略过本地 Ingest；这种情况下略过是预期行为，按实际 HTTPS 地址验收上传。
 
 只有要修改、调试 Ingest 时，继续下面的本地步骤，使用 `8787`。
 
@@ -163,7 +163,9 @@ pnpm --filter @breatic/ingest exec wrangler whoami
 INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
 ```
 
-必须与根目录 `.env` 中刚生成的密钥完全相同。`.dev.vars` 不放 bucket、端口或 CORS 配置。
+必须与根目录 `.env` 中刚生成的密钥完全相同。`.dev.vars` 不放 bucket、端口、CORS 配置，也不放任何模型 key。
+
+**升级已有的本地配置：** 从旧模板复制的 `wrangler.toml` 要在顶层和 `[env.production]` 下各补一份 `COMPLETIONS` Durable Object 绑定、`CompletionOutbox` 的 `exports` 条目和三个 `[[workflows]]` 块（`UPLOAD_FINISH_WORKFLOW`、`FETCH_WORKFLOW`、`PEAKS_WORKFLOW`），照 `wrangler.toml.template` 抄；`.dev.vars` 里已无人读取的 `HARNESS_` 行删掉。补齐之前，`pnpm dev` 不会启动本地 Worker：它打印 `ingest Worker: wrangler.toml lacks … so it is not starting`（或 `.dev.vars leaves … unset`）并列出缺的名字，其余服务照常启动；直接用 `wrangler dev` 启动的 Worker 对每个请求都回 500 并写出缺的名字。每个检出目录在自己的端口上跑自己的本地 Worker，不要让两个检出目录连同一个。
 
 `remote = true` 表示本机 Worker 写入真实 R2。去掉它会写进本地模拟存储，而应用仍用公开 R2 地址读取，导致文件无法显示。相关机制见 [Cloudflare R2 Worker 本地运行说明](https://developers.cloudflare.com/r2/get-started/workers-api/)。
 
@@ -302,7 +304,7 @@ pnpm db:check-watermark
 pnpm dev
 ```
 
-ZIP 用户需下载新版本并保留自己的 `.env`、Ingest 配置与密钥；仓库目录名变化会改变默认 Compose 项目名，应保持目录位置和名称一致，避免误以为旧数据消失。升级后重复第 8 节验收。数据库迁移后不能仅靠切回旧代码保证回滚。
+更新带来 `wrangler.toml.template` 或 `.dev.vars.template` 的改动时，拿本地副本与它们比对（第 4 节列出最近新增的项）。ZIP 用户需下载新版本并保留自己的 `.env`、Ingest 配置与密钥；仓库目录名变化会改变默认 Compose 项目名，应保持目录位置和名称一致，避免误以为旧数据消失。升级后重复第 8 节验收。数据库迁移后不能仅靠切回旧代码保证回滚。
 
 ## 10. 常见问题
 
@@ -330,6 +332,6 @@ ZIP 用户需下载新版本并保留自己的 `.env`、Ingest 配置与密钥�
 
 ## Google 登录（可选）
 
-创建 Google OAuth「Web 应用」Client ID，将前端的完整来源（协议、域名、端口，不含路径）添加到授权 JavaScript 来源；开发通常为 `http://localhost:8000`。在 `.env` 设置 `GOOGLE_CLIENT_ID`，前端和后端必须相同。官方按钮使用弹窗返回 ID Token，后端验签后发会话 Cookie；不需要 Client Secret，也不需要后端 redirect URI。未配置时隐藏按钮。
+创建 Google OAuth「Web 应用」Client，在「已获授权的重定向 URI」里每个部署登记一个：设了 `COOKIE_DOMAIN` 时是 `<ALLOWED_ORIGINS 第一项>/api/v1/auth/google/callback`，没设时是每个要用 Google 登录的来源各一个 `<来源>/api/v1/auth/google/callback`（API 单独一个主机时，用 `API_PUBLIC_URL` 代替 `<来源>/api/v1`）。开发登记 `http://localhost:8000/api/v1/auth/google/callback`。在 `.env` 设置 `GOOGLE_CLIENT_ID` 和 `GOOGLE_CLIENT_SECRET`，两项都只给服务端读，两项都设了登录页和注册页才显示按钮。
 
-开发修改变量后重启前后端。Docker 前端必须重新构建，例如 `docker build -f Dockerfile.web --build-arg GOOGLE_CLIENT_ID=YOUR_ID.apps.googleusercontent.com -t breatic-web:google .`，然后将 Compose 的 web 服务镜像改为该镜像再启动；只修改容器环境不会改变已构建页面。Google 在线 SDK/账号页面需要客户端网络可访问；无法访问时仍可使用邮箱登录。普通 HTTP 局域网 IP 不符合 Google Web 来源要求，请用允许的 localhost 或 HTTPS 来源。
+Google 登录经服务端整页跳转，改这两项只需重启服务端，不用重新构建前端。Google 不接受裸 IP 作重定向地址（localhost 除外），请用 localhost 或 HTTPS 域名。Google 不可达时仍可用邮箱登录。

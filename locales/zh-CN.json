@@ -10,7 +10,8 @@
       "rate_limited": "请求过于频繁，请稍后再试",
       "payload_too_large": "请求内容超过 {limit}，请缩短提示词或减少引用的文字。",
       "transfer_invalid": "上传的内容无法使用，请重试。",
-      "internal": "服务器内部错误"
+      "internal": "服务器内部错误",
+      "project_copying": "这个 Project 正在复制，暂时不能复制。"
     },
     "credit": {
       "not_studio_admin": "只能指定给你管理的 Studio。",
@@ -43,7 +44,6 @@
       "logout_success": "已退出登录",
       "logout_others_success": "已登出其他设备",
       "not_authenticated": "未登录",
-      "google_oauth_unconfigured": "本服务器未开启 Google 登录",
       "invalid_google_credential": "无法验证你的 Google 账号",
       "desktop_exchange_invalid": "这个登录链接已失效，请重新登录。",
       "google_email_unverified": "你的 Google 账号邮箱未验证",
@@ -222,7 +222,9 @@
       "sourceTooLong": "这个工具只处理 {minutes} 分钟以内的音频。",
       "sourceTooLarge": "这个工具只处理 {size} 以内的文件。",
       "clipsTooLarge": "这些片段加起来太大，无法拼接。",
-      "joinClipCount": "拼接需要 2 到 {max} 段。"
+      "joinClipCount": "拼接需要 2 到 {max} 段。",
+      "runTooLong": "这个视频太长，一次运行处理不了（需要超过 {max} 个编码作业）。请减少或缩短输出。",
+      "tooManyOutputs": "一次运行最多生成 {max} 个结果。"
     },
     "idempotency": {
       "missing": "页面已更新，请刷新后重试。",
@@ -666,9 +668,7 @@
       "sourceGone": "被转写的节点已不存在。这次转写没有连线。"
     },
     "generatePanel": {
-      "focus": "聚焦",
       "reference": "参考",
-      "focusTip": "取节点上的一块区域作为参考",
       "referenceTip": "从 Canvas 选图作为参考",
       "referenceTipAudio": "从 Canvas 选文字作为参考",
       "emptyImageReference": "尚未生成或上传",
@@ -725,33 +725,16 @@
       "errorNoSourceImage": "该模型需要源图 —— 在提示词里输入 @ 选择一张已连线的图。",
       "errorTooManyReferences": "该模型最多接受 {limit} {kind, select, video {段参考视频} audio {段参考音频} other {张参考图}} —— 移除一些再生成。",
       "referenceAddFailed": "无法添加参考——该节点已不存在。",
-      "referencePoolFull": "参考池已满(上限 {cap})——请先移除一些参考或聚焦图。",
+      "referencePoolFull": "参考池已满(上限 {cap})——请先移除一些参考。",
       "modelUnavailable": "该模型已不可用——请另选一个。",
       "voiceModelChanged": "模型已变更，请重新选择音色。",
       "catalogUnavailable": "模型列表加载失败,请稍后再试",
       "catalogOffline": "你现在离线，取不到模型列表。连上网络再试。",
       "catalogNoModels": "没有可用模型，请配置 provider 的 API key",
-      "selectFocusFromCanvas": "选一个节点，再从它上面取一块",
-      "focusCancel": "取消",
-      "focusConfirm": "确认",
-      "focusTimelineLabel": "时间轴",
-      "focusCropTag": "聚焦裁剪",
       "insertReferenceNamed": "插入到提示词:{name}",
-      "insertFocusCropNamed": "插入到提示词:{name}(聚焦裁剪)",
       "removeReferenceNamed": "移除参考:{name}",
-      "removeFocusCropNamed": "移除参考:{name}(聚焦裁剪)",
-      "focusExportFailed": "无法裁剪——请重试。",
-      "focusUploadFailed": "聚焦图上传失败——请重试。",
-      "focusSourceChanged": "源素材已变更——选区已清除。",
-      "focusSourceUnavailable": "素材当前不可用。",
-      "focusSourceDeleted": "素材已被删除。",
-      "focusSourceReplaced": "素材已更换。",
-      "focusSourceBusy": "素材正在处理。",
-      "focusSourceDeletedByPeer": "协作者删除了素材。",
-      "focusSourceReplacedByPeer": "协作者更换了素材。",
       "pickEnded": "已退出选择。",
       "pickEndedByPeer": "协作者结束了选择。",
-      "focusSourceBusyByPeer": "协作者正在处理素材。",
       "duration": "生成时长",
       "durationSeconds": "{n} 秒",
       "generateAudio": "生成音频",
@@ -868,7 +851,6 @@
         "horizontal_angle": "水平角度",
         "vertical_angle": "垂直角度",
         "negative_prompt": "反向提示词",
-        "auto_shots": "自动分镜",
         "motion": "运动幅度",
         "order": "顺序",
         "model_mode": "区域",
@@ -923,7 +905,12 @@
         "addShot": "添加镜头",
         "shotPlaceholder": "描述这个镜头，@ 引用参考",
         "shotCapReached": "最多 {max, number} 个镜头",
-        "noSecondToSpare": "加长总时长才能再加镜头"
+        "noSecondToSpare": "加长总时长才能再加镜头",
+        "single": "单镜头",
+        "multi": "多镜头",
+        "multiHint": "逐个镜头自己写",
+        "auto": "自动多镜头",
+        "autoHint": "由模型自己拆分镜头"
       },
       "refuseStoryboardShotEmpty": "镜头 {shot, number} 没有内容",
       "refuseStoryboardTooMany": "最多 {limit, number} 个镜头",
@@ -1258,6 +1245,12 @@
         },
         "hdr": {
           "label": "HDR"
+        },
+        "extract-frames": {
+          "label": "抽帧"
+        },
+        "split": {
+          "label": "分割"
         }
       },
       "audio": {
@@ -1310,7 +1303,9 @@
           "label": "比例"
         },
         "rect": {
-          "label": "尺寸（px）"
+          "label": "尺寸（px）",
+          "width": "宽",
+          "height": "高"
         },
         "orient": {
           "label": "朝向"
@@ -1469,6 +1464,44 @@
         "attack": "启动",
         "release": "释放",
         "makeup": "补偿增益"
+      },
+      "videoUI": {
+        "analysisFailed": "分析失败，请重试。",
+        "atCursor": "在当前位置添加",
+        "current": "当前帧",
+        "currentFrameUnavailable": "当前帧不可用",
+        "cutPoint": "切点",
+        "detectScenes": "场景检测",
+        "first": "首帧",
+        "last": "尾帧",
+        "ledgerUnsupported": "该视频暂不支持此工具",
+        "mediaError": "媒体不可用",
+        "rebuildDraft": "重置设置",
+        "removeCut": "移除",
+        "retryPreview": "重试预览",
+        "sourceUnavailable": "源视频不可用",
+        "unsupportedDraft": "已保存设置需要更新。",
+        "invalidNumber": "请输入有效数值。",
+        "sourceChanged": "源素材已更改。",
+        "useCurrentSource": "使用当前素材",
+        "tooManyOutputs": "一次运行最多生成 {max} 个结果。",
+        "noCuts": "添加切点或执行场景检测。",
+        "detectAgain": "重新检测",
+        "cutSummary": "{cuts} 个切点 · {segments} 段",
+        "segmentPreview": "预览 · {start} – {end}",
+        "stopPreview": "停止预览",
+        "detectionError": "场景检测失败，请重新检测。",
+        "detectionSuperseded": "场景检测已在之前的编辑上完成。如需使用，请重新检测。",
+        "videoUpdated": "视频已更新。",
+        "applyToVideo": "应用到当前视频",
+        "settingsOutOfRange": "部分设置超出更新后的视频，请先调整。",
+        "outputCapExceeded": "最多 {cap} 个产物，当前 {count} 个",
+        "outputCount": "{count} 个产物",
+        "viewerMode": "Viewer 模式",
+        "connectionUnavailable": "连接不可用",
+        "preparingVideo": "正在准备视频…",
+        "preparationFailed": "视频准备失败",
+        "tooLongToPrepare": "超出可准备时长"
       }
     },
     "template": {
@@ -3345,12 +3378,27 @@
         "pinch": "双指捏合",
         "wheel": "滚轮"
       }
+    },
+    "textFullscreen": {
+      "edit": "全屏编辑",
+      "view": "全屏查看",
+      "editPrompt": "全屏编辑提示词",
+      "exit": "退出全屏",
+      "inProgress": "正在全屏编辑",
+      "readOnly": "只读"
     }
   },
   "auth": {
     "email": "邮箱",
     "password": "密码",
     "or": "或",
+    "google": {
+      "continue": "使用 Google 账号继续",
+      "cancelled": "已取消 Google 登录。请重试或使用邮箱。",
+      "expired": "Google 登录已过期，请重试。",
+      "rateLimited": "尝试次数过多，请稍后再试。",
+      "unavailable": "Google 登录暂不可用，请使用邮箱。"
+    },
     "invalidEmail": "请输入有效的邮箱地址。",
     "passwordTooShort": "密码至少 8 个字符。",
     "passwordShow": "显示密码",
@@ -3363,8 +3411,6 @@
       "signUp": "注册",
       "noAccount": "还没有账号?",
       "forgotPassword": "忘记密码?",
-      "googleLoading": "正在加载 Google 登录…",
-      "googleFailed": "Google 登录暂不可用，请刷新页面或使用邮箱登录。",
       "failed": "登录失败,请重试。"
     },
     "register": {
@@ -3456,7 +3502,6 @@
       "googleOnly": "用 Google 新注册时使用"
     },
     "desktop": {
-      "continueWithGoogle": "通过 Google 继续操作",
       "waitingBrowser": "请在浏览器中完成登录",
       "cancel": "取消",
       "exchangeFailed": "登录没有完成，请重试。",
@@ -3551,6 +3596,10 @@
       "title": "仍有未完成的工作，要刷新吗？",
       "refresh": "仍然刷新",
       "failed": "刷新失败，请重试。"
+    },
+    "copying": {
+      "title": "这个 Project 正在复制，完成后在 Studio 打开。",
+      "backToStudio": "返回 Studio"
     }
   },
   "common": {
@@ -4543,7 +4592,8 @@
         "openedAt": "打开于 {time}",
         "editedAt": "修改于 {time}",
         "archivedAt": "归档于 {time}",
-        "neverOpened": "从未打开"
+        "neverOpened": "从未打开",
+        "copying": "正在复制"
       },
       "projects": {
         "new": "新建 Project",
@@ -5567,7 +5617,6 @@
     },
     "preview": {
       "playBlocked": "浏览器阻止了有声播放，请按播放开始。",
-      "videoLoading": "{track}：视频加载中…",
       "videoUnavailable": "{track}：视频不可用"
     }
   },

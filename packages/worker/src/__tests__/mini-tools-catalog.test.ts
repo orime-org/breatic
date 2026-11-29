@@ -15,7 +15,7 @@ import {
   LIGHT_INTENSITIES,
   LIGHT_QUALITIES,
 } from "@breatic/shared";
-import { initCore } from "@breatic/core";
+import { getMiniToolsConfig, initCore } from "@breatic/core";
 import { getFullModelConfig } from "@breatic/domain";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -41,8 +41,23 @@ function catalog(): Map<string, FullModel> {
 }
 
 const modelTools = MINI_TOOLS.filter((tool) => tool.run.kind === "model");
+const plannedContainerClasses = {
+  "video.extract-frames": "MiniToolContainerStd4",
+  "video.split": "MiniToolContainerStd4",
+} as const;
 
 describe("model tools against the catalog", () => {
+  it("binds every planned container execution to its declared registry and Std4 class", () => {
+    const config = getMiniToolsConfig();
+    const executions = Object.entries(config.executions);
+    expect(executions.map(([operation]) => operation).sort()).toEqual(Object.keys(plannedContainerClasses).sort());
+    for (const [operation, execution] of executions) {
+      expect(MINI_TOOLS.find((tool) => tool.id === operation)?.run.kind).toBe("planned");
+      expect(execution).toMatchObject({ container_class: plannedContainerClasses[operation as keyof typeof plannedContainerClasses],
+        precheck_seconds: expect.any(Number), max_outputs: expect.any(Number) });
+    }
+    expect(config.classes.MiniToolContainerStd4).toMatchObject({ vcpu: 4, memory_gib: 12 });
+  });
   it.each(modelTools.map((tool) => [tool.id, tool] as const))(
     "%s names a served model whose params it declares",
     (_id, tool) => {

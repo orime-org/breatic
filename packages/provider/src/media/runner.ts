@@ -353,6 +353,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
          */
         const leave = (): void => {
           const at = slot.waiting.indexOf(woken);
+          // woken leaves the queue and drops this listener in one step, so a leave that fires is still queued.
+          /* v8 ignore next -- @preserve */
           if (at >= 0) slot.waiting.splice(at, 1);
           reject(new Aborted(upstream));
         };
@@ -571,7 +573,9 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @throws {Error} When the upstream does not speak the kind.
    */
   const codecOf = (ticket: Ticket, kind: StepKind): StepCodec => {
-    const codec = kind === "generate" || kind === "describe" ? undefined : adapterFor(ticket.upstream).steps[kind];
+    // Callers never ask for generate, send handles describe first, and the configuration load refuses a step the adapter does not speak.
+    const codec = kind === "generate" || kind === "describe" ? /* v8 ignore next -- @preserve */ undefined : adapterFor(ticket.upstream).steps[kind];
+    /* v8 ignore next -- @preserve */
     if (codec === undefined) throw new Error(`${ticket.upstream} has no ${kind} step`);
     return codec;
   };
@@ -707,7 +711,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     const done = carried(ticket);
     if (done.urls === undefined || done.urls.length === 0) return failed(ticket, new Error("The run produced no output"), extra.warnings);
     const costs = [...ticket.costs];
-    const warnings = [...(extra.warnings ?? [])];
+    // Every caller of finish hands its warnings, an empty list when it has none.
+    const warnings = [.../* v8 ignore next -- @preserve */ (extra.warnings ?? [])];
     const up = reach(ticket.upstream, bounds.keys);
     // Outside the cap, as the worker read it: a run that finished must not queue behind new submits. The reads share
     // one side request's bounds, so a hung billing endpoint holds the outputs for SIDE_REQUEST_MS at most.
@@ -1016,6 +1021,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       const ticket = read(raw, "send");
       const bounds: SendOptions & Run = { ...given, keys: mediaKeys(ticket, given.keys) };
       const at = current(ticket);
+      // A send ticket comes only from waiting(), which answers send only while a step is left to send.
+      /* v8 ignore next -- @preserve */
       if (at === undefined) throw new Error("The ticket has no step to send");
       if (at.step.kind === "describe") return describe(ticket, at.index, bounds);
       const body = bodyOf(ticket, at.step);
@@ -1042,8 +1049,9 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
           throw new SendNotAccepted(ticket.upstream, error);
         }
         if (decide(failure, "media_submit", 0, 0) === "stop") {
-          const refusal = error instanceof HttpStatus ? { status: error.status, cause: error } : { cause: error };
-          const said = (error as Error).message + (error instanceof HttpStatus ? `: ${error.bodySnippet}` : "");
+          // decide stops a media submit only on a status or a refusal read from one, so the error is an HttpStatus here.
+          const refusal = error instanceof HttpStatus ? { status: error.status, cause: error } : /* v8 ignore next -- @preserve */ { cause: error };
+          const said = (error as Error).message + (error instanceof HttpStatus ? `: ${error.bodySnippet}` : /* v8 ignore next -- @preserve */ "");
           return endStep(ticket, at.index, bounds, new UpstreamRequestRejected(ticket.model, ticket.upstream, said, [], refusal));
         }
         const reasons: UnavailableReason[] = [...(ticket.reasons ?? []), failedReason(ticket.upstream, failure)];
@@ -1098,7 +1106,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       };
       if (pollOptions.finalAsk !== true && Date.now() >= pollOptions.deadlineAt) throw new DeadlinePassed(pollOptions.deadlineAt);
       const at = current(ticket);
-      if (at === undefined) return finish(ticket, bounds, {});
+      if (at === undefined) return finish(ticket, bounds, { warnings: [] });
       let asked;
       try {
         asked = await capped(ticket.upstream, bounds, () => adapterFor(ticket.upstream).ask(reach(ticket.upstream, bounds.keys), at.step.predictionId!, bounds, { binding: bindingOf(ticket), handle: at.step.handle, kind: at.step.kind }));

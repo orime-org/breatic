@@ -26,7 +26,7 @@ import {
   clickNode,
   mockSpace,
   renderSpace,
-} from '@web/spaces/canvas/__tests__/focus-harness';
+} from '@web/spaces/canvas/__tests__/canvas-harness';
 
 vi.mock('@web/data/yjs/canvas-space', async (importOriginal) => {
   const actual =

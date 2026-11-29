@@ -23,6 +23,7 @@ import { ReferenceRail } from '@web/spaces/canvas/generate/ReferenceRail';
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import type { ImageGenMode } from '@web/spaces/canvas/generate/image-mode-selection';
 import { TemplateMenu } from '@web/spaces/canvas/generate/TemplateMenu';
+import { TextFullscreenButton } from '@web/spaces/canvas/nodes/_shared/TextFullscreenButton';
 import { GENERATE_PANEL_WIDTH_STYLE } from '@web/spaces/canvas/generate/panel-width';
 
 interface GeneratePanelProps {
@@ -78,6 +79,8 @@ interface GeneratePanelProps {
   promptSlot: React.ReactNode;
   /** Close the panel without generating (exit button). */
   onExit: () => void;
+  /** Opens the shown prompt box full screen (inner#2115); none while the panel shows no box. */
+  onOpenPromptFullscreen?: () => void;
   /** Every model served for the node type: the template menu greys out templates it cannot run (inner#977). */
   catalogModels: readonly ModelEntry[];
   /** Applies a template picked from the corner menu. */
@@ -92,14 +95,10 @@ interface GeneratePanelProps {
   onAddReference: () => void;
   /** Whether THIS node's reference pick is running — highlights the button. */
   referencePicking: boolean;
-  /** Remove a rail row (routed by the row's identity — crop vs edge). */
+  /** Remove a rail row: deletes its edge. */
   onRemoveReference: (item: ReferenceRailItem) => void;
   /** Insert a reference's @-mention into the prompt at the cursor (rail click). */
   onInsertReference: (item: ReferenceRailItem) => void;
-  /** Toggle the canvas focus-crop mode (#1782 — enter, or exit when already picking). */
-  onFocus: () => void;
-  /** Whether THIS node's focus pick is running — highlights the Focus button. */
-  focusPicking: boolean;
   /** How many style images the model takes, or undefined for none (inner#826). */
   styleCap: number | undefined;
   /** The node's style images, in pick order. */
@@ -110,8 +109,6 @@ interface GeneratePanelProps {
   stylePicking: boolean;
   /** Take one style image out. */
   onRemoveStyle: (url: string) => void;
-  /** In-flight focus-crop uploads shown as rail placeholders (#1782). */
-  pendingFocus?: ReadonlyArray<{ id: string; name: string }>;
   /**
    * Execute: submit the task in overwrite mode (the panel closes on success).
    * The node does NOT enter handling here — the server publishes handling only
@@ -147,6 +144,7 @@ export const GeneratePanel = React.memo(function GeneratePanel({
   executeRefusal,
   promptSlot,
   onExit,
+  onOpenPromptFullscreen,
   catalogModels,
   onPickTemplate,
   onSelectModel,
@@ -156,22 +154,18 @@ export const GeneratePanel = React.memo(function GeneratePanel({
   referencePicking,
   onRemoveReference,
   onInsertReference,
-  onFocus,
-  focusPicking,
   styleCap,
   styleImages,
   onStylePick,
   stylePicking,
   onRemoveStyle,
-  pendingFocus,
   onExecute,
 }: GeneratePanelProps): React.JSX.Element {
   const t = useTranslation();
   const currentModel = models.find((m) => m.name === model);
   // Text-to-image generates from scratch and ignores SOURCE IMAGES (§2.5).
-  // Nothing that COLLECTS one is refused for it: the Reference and Focus
-  // buttons are live in both modes, and neither pick scopes by mode — the
-  // reference one stopped in #1797, the focus one never did. The scoping
+  // Nothing that COLLECTS one is refused for it: the Reference button is live
+  // in both modes, and its pick does not scope by mode (since #1797). The scoping
   // happens where the image would be USED — the rail dims the CONTENT of its
   // reference rows and refuses their insert (#1952 — their ✕ stays live), and
   // the @-picker hides them. Every refusal therefore sits on the row, which
@@ -184,8 +178,6 @@ export const GeneratePanel = React.memo(function GeneratePanel({
         <GenerateToolbar
           onReference={onAddReference}
           referenceActive={referencePicking}
-          onFocus={onFocus}
-          focusActive={focusPicking}
           styleCap={styleCap}
           styleImages={styleImages}
           onStylePick={onStylePick}
@@ -194,6 +186,13 @@ export const GeneratePanel = React.memo(function GeneratePanel({
         />
         <div className='flex items-center gap-1.5'>
           <TemplateMenu nodeType='image' models={catalogModels} onPick={onPickTemplate} />
+          {onOpenPromptFullscreen ? (
+            <TextFullscreenButton
+              label={t('canvas.textFullscreen.editPrompt')}
+              onOpen={onOpenPromptFullscreen}
+              testId='prompt-fullscreen-button'
+            />
+          ) : null}
           <Button
             type='button'
             variant={null}
@@ -223,7 +222,6 @@ export const GeneratePanel = React.memo(function GeneratePanel({
         // `remove_bg`, neither of which is in `IMAGE_MODE_OPTIONS`.
         referenceKinds={referenceKinds}
         modelTakesPrompt={promptRequired}
-        pendingFocus={pendingFocus}
       />
 
       {promptSlot}

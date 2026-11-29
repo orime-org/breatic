@@ -12,21 +12,38 @@
 
 import type { StudioAssetEntity, UploadStatus } from "@breatic/shared";
 import * as assetRepo from "@domain/asset/asset.repo.js";
+import * as projectRepo from "@domain/project/project.repo.js";
 import { findOwnGrants, type UploadGrant } from "@domain/asset/upload-grant.repo.js";
 import { uploadDeadline } from "@domain/asset/upload-deadline.js";
 import { failureOutcome } from "@domain/node-task/failure-outcome.js";
 import { referenceUploadAsset } from "@domain/asset/upload-terminal.service.js";
 
 /**
- * How a settled grant ended: voided, a transfer, or registered as `asset` (null when its row is gone). Reads and writes
- * nothing, so the finish that settled the grant tells its uploader with it.
+ * Whether a cover upload registered but never landed because its Project was
+ * archived first: the archived Project still waits for this key (design 4.6a).
+ * @param grant - The grant.
+ * @returns True when the cover did not land for that reason.
+ * @throws {Error} When the Project cannot be read.
+ */
+async function coverNotApplied(grant: UploadGrant): Promise<boolean> {
+  if (grant.landing?.kind !== "project_cover") return false;
+  const wait = await projectRepo.getCoverWait(grant.landing.projectId);
+  return wait !== null && wait.archivedAt !== null && wait.coverPendingKey === grant.storageKey;
+}
+
+/**
+ * How a settled grant ended: voided, a transfer, or registered as `asset` (null when its row is gone), with the media
+ * facts a Space stores beside the address (inner#2171 design §4). Reads and writes nothing, so the finish that settled
+ * the grant tells its uploader with it.
  * @param grant - A grant already consumed or voided.
  * @param asset - The live row a consumed grant registered as, or null.
+ * @param coverUrl - The video's cover address the caller read with `findCoverUrlOf`, or null.
  * @returns Its status.
  */
 export function settledUploadStatus(
   grant: Pick<UploadGrant, "storageKey" | "voidedAt" | "failureReason" | "assetSource">,
-  asset: Pick<StudioAssetEntity, "id" | "fileUrl" | "kind" | "width" | "height" | "deletedAt"> | null,
+  asset: Pick<StudioAssetEntity, "id" | "fileUrl" | "kind" | "width" | "height" | "durationSeconds" | "mimeType" | "sizeBytes" | "deletedAt"> | null,
+  coverUrl: string | null = null,
 ): UploadStatus {
   const key = grant.storageKey;
   if (grant.voidedAt !== null) return { key, state: "failed", reason: grant.failureReason ?? "aborted" };
@@ -37,7 +54,10 @@ export function settledUploadStatus(
   return {
     key,
     state: "completed",
-    result: { assetId: asset.id, fileUrl: asset.fileUrl, kind: asset.kind, width: asset.width, height: asset.height },
+    result: {
+      assetId: asset.id, fileUrl: asset.fileUrl, kind: asset.kind, width: asset.width, height: asset.height,
+      coverUrl, durationSeconds: asset.durationSeconds, mimeType: asset.mimeType, sizeBytes: asset.sizeBytes,
+    },
   };
 }
 
@@ -58,8 +78,12 @@ export async function statusOfGrant(grant: UploadGrant): Promise<UploadStatus> {
   }
   if (grant.consumedAt !== null) {
     const asset = grant.assetId === null ? null : await assetRepo.findLiveInStudio(grant.studioId, grant.assetId);
-    if (asset !== null && asset.deletedAt === null) await referenceUploadAsset(grant, asset.id);
-    return settledUploadStatus(grant, asset);
+    if (asset === null || asset.deletedAt !== null) return settledUploadStatus(grant, asset);
+    await referenceUploadAsset(grant, asset.id);
+    const status = settledUploadStatus(grant, asset, await assetRepo.findCoverUrlOf(asset));
+    return status.state === "completed" && (await coverNotApplied(grant))
+      ? { ...status, notApplied: "project_archived" }
+      : status;
   }
   return failureOutcome(await uploadDeadline(grant)) === "expired"
     ? { key, state: "failed", reason: "expired" }

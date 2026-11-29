@@ -24,6 +24,7 @@ import {
   outputField,
   resellerVoiceClone,
   submitText,
+  billingMissing,
   unbilled,
   type AskContext,
   type Asked,
@@ -161,9 +162,10 @@ async function ask(reach: Reach, _predictionId: string, bounds: RequestBounds, c
 }
 
 /**
- * What a request cost, from its billing events over the last 30 days. A key
- * without billing permission makes the cost missing at once: asking again
- * cannot change that.
+ * What a request cost, from its billing events over the last 30 days. Only an
+ * answer with no event yet is asked again later; a failed query or an answer
+ * it cannot read is missing at once, since the transport already sent it three
+ * times, and so is a key without billing permission.
  * @param reach - The upstream.
  * @param predictionId - The request id.
  * @param bounds - The deadline and signal.
@@ -185,11 +187,13 @@ async function billed(reach: Reach, predictionId: string, bounds: RequestBounds,
     if (error instanceof HttpStatus && (error.status === 401 || error.status === 403)) {
       return { cost: charge.missing(NO_BILLING_PERMISSION[reach.owner]), warnings: [{ code: "billing_query_rejected", detail }] };
     }
-    const code = billingFailure(error);
-    return { cost: unbilled(reach, predictionId, lastAttempt, code), warnings: [{ code, detail }] };
+    return billingMissing(billingFailure(error), detail);
   }
   const read = eventsSchema.safeParse(body);
-  if (!read.success || read.data.billing_events.length === 0) {
+  if (!read.success) {
+    return billingMissing("billing_query_unreadable", { upstream: reach.name, predictionId });
+  }
+  if (read.data.billing_events.length === 0) {
     return { cost: unbilled(reach, predictionId, lastAttempt, "billing_query_empty"), warnings: [{ code: "billing_query_empty", detail: { upstream: reach.name, predictionId } }] };
   }
   return { cost: charge.known(read.data.billing_events.reduce((sum, e) => sum + e.cost_total, 0), "billing"), warnings: [] };

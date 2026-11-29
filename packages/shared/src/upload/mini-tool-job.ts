@@ -14,8 +14,9 @@
 import { z } from "zod";
 import type { UntilDeadline } from "@shared/http/deadline.js";
 import { containerUsageSchema, type ContainerUsage } from "@shared/upload/container-usage.js";
+import { completionWaiterSchema, type CompletionWaiter } from "@shared/upload/completion-waiter.js";
 
-import { CONTAINER_FAILURES, CONTAINER_OPS, type ContainerFailure, type ContainerOp } from "@shared/mini-tools/types.js";
+import { CONTAINER_FAILURES, CONTAINER_OPS, MINI_TOOL_JOB_MAX_OUTPUTS, type ContainerFailure, type ContainerOp } from "@shared/mini-tools/types.js";
 import {
   askWorker,
   ingestMeasurements,
@@ -37,6 +38,11 @@ export interface MiniToolJobRequest {
   containerClass: string;
   /** Epoch ms; the job fails when it is reached. */
   deadlineAt: number;
+  /**
+   * The two-hour budget (`default_budget_ms`, inner#1367) an audio output's
+   * waveform read is held to from its own start, not the job's deadline.
+   */
+  budgetMs: number;
   op: ContainerOp;
   params: Record<string, unknown>;
   input: { storageKey: string };
@@ -47,6 +53,10 @@ export interface MiniToolJobRequest {
    */
   extra?: { storageKey: string }[];
   outputs: MiniToolJobOutput[];
+  /** The queue job its completion messages wake (inner#2072). */
+  waiter: CompletionWaiter;
+  /** How long the ingest Worker keeps its messages unacknowledged. */
+  retentionMs?: number;
 }
 
 /** What a job answers. */
@@ -55,8 +65,8 @@ export type MiniToolJobReport =
   | { state: "done"; outputs: (IngestMeasurements & { storageKey: string })[]; usage: ContainerUsage }
   | { state: "failed"; reason: ContainerFailure; usage: ContainerUsage | null };
 
-/** The most outputs one container job may write; every container tool's result count stays within it. */
-export const MINI_TOOL_JOB_MAX_OUTPUTS = 8;
+// Declared beside the container ops so zod-free code the media container bundles can read it too.
+export { MINI_TOOL_JOB_MAX_OUTPUTS };
 
 /**
  * The most inputs one container job may read after its first (inner#1825):
@@ -71,9 +81,11 @@ export const MINI_TOOL_JOB_MAX_EXTRA_INPUTS = 19;
  * object and nothing more.
  */
 export const miniToolJobRequestSchema = z.object({
+  schemaVersion: z.never().optional(),
   jobId: z.string().min(1).max(200),
   containerClass: z.string().min(1).max(100),
   deadlineAt: z.number().int().positive(),
+  budgetMs: z.number().int().positive(),
   op: z.enum(CONTAINER_OPS),
   params: z.record(z.string(), z.unknown()),
   input: z.object({ storageKey: z.string().min(1).max(500) }),
@@ -88,6 +100,8 @@ export const miniToolJobRequestSchema = z.object({
     )
     .min(1)
     .max(MINI_TOOL_JOB_MAX_OUTPUTS),
+  waiter: completionWaiterSchema,
+  retentionMs: z.number().int().positive().optional(),
 });
 
 

@@ -13,10 +13,18 @@
  * param value reader all serve both.
  */
 
-import { referenceKinds, referencePool, VIDEO_GENERATION_MODES, type ReferencePool } from '@breatic/shared';
-import type { FocusImage, ModelEntry } from '@breatic/shared';
+import {
+  effectiveShots,
+  referenceKinds,
+  referencePool,
+  storyboardSpec,
+  VIDEO_GENERATION_MODES,
+  type ReferencePool,
+  type ShotsChoice,
+  type StoryboardSpec,
+} from '@breatic/shared';
+import type { ModelEntry } from '@breatic/shared';
 
-import { validFocusImages } from '@breatic/shared';
 import type { CanvasEdge } from '@web/data/yjs/canvas-space';
 import {
   deriveReferences,
@@ -109,19 +117,9 @@ export interface VideoPanelViewModel {
   slotThumbnails: VideoSlotUrls;
   /**
    * Reference rail rows derived from incoming edges — everything connected,
-   * whether or not the prompt mentions it. HALF of what the rail shows: the
-   * container appends this node's crops (below) to build the rail's rows.
+   * whether or not the prompt mentions it.
    */
   references: ReferenceRailItem[];
-  /**
-   * The node's focus crops (#1978) — standalone copies stored on the node
-   * itself (`data.focusImages`), with no upstream edge behind them. The
-   * container appends them to the rail and the `@` pool exactly as the image
-   * panel does; a crop reaches the payload only when `@`-mentioned, the same
-   * explicit-selection rule node references follow. Malformed entries
-   * (untrusted Yjs) are dropped by the shared sanitizer.
-   */
-  focusImages: FocusImage[];
   /**
    * The reference URLs this submit sends (#1927), by kind — the
    * `@`-mentioned ones only, in rail order, and only the kinds the model's
@@ -154,6 +152,10 @@ export interface VideoPanelViewModel {
    * where nothing about its parameters can be asked.
    */
   modelEntry: ModelEntry | undefined;
+  /** How the model takes shots in this mode; undefined when it takes none here and the Shots control is not drawn. */
+  storyboard: StoryboardSpec | undefined;
+  /** The Shots choice the node is on (inner#2192): its shot list is shown and sent only on `multi`. */
+  shots: ShotsChoice;
 
   /**
    * Whether the active model takes a prompt at all — the model's own
@@ -327,15 +329,14 @@ export function buildVideoPanelViewModel(input: {
   // decides whether anything is sent: otherwise the images someone connected
   // for reference-to-video would ride into a first-last-frame task.
   const atMentioned = input.atMentionedSourceIds ?? EMPTY_SOURCE_IDS;
-  const focusImages = validFocusImages(content?.focusImages);
   const pool = referencePool(current, mode);
   const sendsReferences = referenceKinds(pool).length > 0;
   const slots = videoSlotsForModel(current, mode);
   const referenceUrls = sendsReferences
-    ? mentionedReferenceUrls({ references, focusImages, atMentioned, nodes })
+    ? mentionedReferenceUrls({ references, atMentioned, nodes })
     : NO_REFERENCE_URLS;
   const mentionTokenMap = sendsReferences
-    ? mentionTokens(pool, { references, focusImages, atMentioned, nodes })
+    ? mentionTokens(pool, { references, atMentioned, nodes })
     : NO_MENTION_TOKENS;
   // Resolved from the model's OWN record, the same way a switch resolves it
   // (#1948). It matters here too: `model` above falls back to the first
@@ -350,6 +351,8 @@ export function buildVideoPanelViewModel(input: {
     current ? resolveModelSwitch(content, current).params : {},
   );
 
+  const storyboard = current ? storyboardSpec(current.params, mode) : undefined;
+
   return {
     model,
     params: style.params,
@@ -361,22 +364,20 @@ export function buildVideoPanelViewModel(input: {
     slotUrls,
     slotThumbnails: readSlotThumbnails(VIDEO_SLOTS, content),
     references,
-    // Yjs data, untrusted — sanitized through the one shared reader so this
-    // panel, the image panel and the pool-cap count all agree on what counts
-    // as an entry (#1978).
-    focusImages,
     referenceUrls,
     mentionTokens: mentionTokenMap,
     sourceDurations: {
       ...slotSourceDurations(VIDEO_SLOTS, slots, readSlotDurations(VIDEO_SLOTS, content)),
       ...(sendsReferences
-        ? mentionDurations(pool, { references, focusImages, atMentioned, nodes })
+        ? mentionDurations(pool, { references, atMentioned, nodes })
         : {}),
     },
     // Through the shared rule, so these caps and the ones the server
     // re-checks before enqueue are the same arithmetic (#1928).
     pool,
     modelEntry: current,
+    storyboard,
+    shots: effectiveShots(storyboard, content?.multiShot, style.params),
 
     // The model states it (#1966). This used to be inferred from a `prompt`
     // entry under `params` — a per-catalog writing habit, not a rule. Four of

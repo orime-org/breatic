@@ -78,6 +78,7 @@ const assertStudioStorageAllowance = vi.fn();
 const openDone = vi.fn();
 const publishSpaceTasksQuietly = vi.fn();
 const emitSceneLookPicture = vi.fn();
+const pointAtPicture = vi.fn();
 
 vi.mock("@breatic/core", () => ({
   AppError: class AppError extends Error {},
@@ -94,6 +95,7 @@ vi.mock("@breatic/core", () => ({
     },
   }),
   logger: h.logger,
+  getStreamRedis: () => ({ stream: true }),
 }));
 
 vi.mock("@breatic/domain", () => ({
@@ -106,6 +108,8 @@ vi.mock("@breatic/domain", () => ({
   emitSceneLookPicture,
   uploadTicketService: { openSignedUpload },
   UploadOpenFailed: h.UploadOpenFailed,
+  uploadLandingService: { pointAtPicture },
+  assetRepo: { findCoverUrlOf: vi.fn().mockResolvedValue(null) },
 }));
 
 vi.mock("@server/modules/asset/assetUpload.service.js", () => ({ checkUploadDedup, settleDedupHit }));
@@ -190,6 +194,7 @@ beforeEach(() => {
   noteIngestSideEffects.mockReset();
   assertStudioStorageAllowance.mockReset().mockResolvedValue(undefined);
   emitSceneLookPicture.mockReset().mockResolvedValue(undefined);
+  pointAtPicture.mockReset().mockResolvedValue("https://cdn.test.invalid/held.png");
 });
 
 describe("T28: issueTransferTicket", () => {
@@ -389,6 +394,9 @@ describe("inner#1595: issueUploadTicket opens the upload itself", () => {
       kind: "image",
       width: 10,
       height: 20,
+      durationSeconds: null,
+      mimeType: "image/png",
+      sizeBytes: 4096,
     });
 
     const outcome = await issueUploadTicket(SCOPE, ITEM, async () => true);
@@ -400,6 +408,10 @@ describe("inner#1595: issueUploadTicket opens the upload itself", () => {
       assetKind: "image",
       width: 10,
       height: 20,
+      coverUrl: null,
+      durationSeconds: null,
+      mimeType: "image/png",
+      sizeBytes: 4096,
     });
     expect(openSignedUpload).toHaveBeenCalledTimes(0);
   });
@@ -456,7 +468,7 @@ describe("scene model upload provenance", () => {
   it("answers the registered model dedup hit with its done Space row, without opening or consuming storage", async () => {
     const assetId = "55555555-5555-4555-8555-555555555555";
     const fileUrl = "https://assets.example.test/registered-model.glb";
-    checkUploadDedup.mockResolvedValue({ assetId, fileUrl, kind: "file", width: null, height: null });
+    checkUploadDedup.mockResolvedValue({ assetId, fileUrl, kind: "file", width: null, height: null, durationSeconds: null, mimeType: "model/gltf-binary", sizeBytes: 4096 });
     openDone.mockResolvedValue("scene-task-1");
     const admitStorage = vi.fn(async () => true);
     const model = {
@@ -466,6 +478,7 @@ describe("scene model upload provenance", () => {
 
     expect(await issueUploadTicket(SCOPE, model, admitStorage)).toEqual({
       kind: "alreadyExists", assetId, fileUrl, assetKind: "file", width: null, height: null, taskId: "scene-task-1",
+      coverUrl: null, durationSeconds: null, mimeType: "model/gltf-binary", sizeBytes: 4096,
     });
     expect(openDone).toHaveBeenCalledWith({
       projectId: SCOPE.projectId, spaceId: SCENE_SPACE, startedByUserId: SCOPE.userId, label: "Lamp", assetId,
@@ -476,7 +489,7 @@ describe("scene model upload provenance", () => {
     expect(openSignedUpload).not.toHaveBeenCalled();
     expect(settleDedupHit).toHaveBeenCalledWith({
       projectId: SCOPE.projectId,
-      hit: { assetId, fileUrl, kind: "file", width: null, height: null },
+      hit: { assetId, fileUrl, kind: "file", width: null, height: null, durationSeconds: null, mimeType: "model/gltf-binary", sizeBytes: 4096 },
       userId: SCOPE.userId,
       metadata: { filename: model.filename, size: model.size, mimeType: model.content_type },
       row: { action: "scene_import", label: "Lamp" }, nodeId: undefined, spaceId: SCENE_SPACE,
@@ -527,7 +540,7 @@ describe("a picture uploaded for a 3D part (inner#1693 design 6.3)", () => {
     expect(openUpload).not.toHaveBeenCalled();
     expect(emitSceneLookPicture).toHaveBeenCalledWith({
       projectId: SCOPE.projectId, spaceId: SCENE_SPACE, target: { objectId: OBJECT, part: "3", startMap: null },
-      picture: assetId, userId: SCOPE.userId, uploadKey: expect.stringMatching(/^[0-9a-f-]{36}$/u),
+      picture: "https://assets.example.test/wood.png", userId: SCOPE.userId, uploadKey: expect.stringMatching(/^[0-9a-f-]{36}$/u),
     });
   });
 
@@ -692,5 +705,64 @@ describe("inner#1595: issueUploadTicketBatch", () => {
     const keys = openSignedUpload.mock.calls.map((call) => (call[0] as { storageKey: string }).storageKey);
     expect(new Set(keys).size).toBe(BATCH_MAX);
     expect(outcomes.every((outcome) => outcome.kind === "ticket")).toBe(true);
+  });
+});
+
+describe("a cover's or an avatar's ticket", () => {
+  const COVER = { filename: "cover.png", content_type: "image/png", size: 4096, client_hash: "d".repeat(64), purpose: "project_cover" as const };
+  const AVATAR = { ...COVER, filename: "avatar.png", purpose: "studio_avatar" as const };
+  const STUDIO_SCOPE = { userId: SCOPE.userId, studioId: SCOPE.studioId };
+  const HIT = { assetId: "asset-held", fileUrl: "https://cdn.test.invalid/held.png", kind: "image", width: 10, height: 10 };
+
+  it("stores the project and the user a cover lands for", async () => {
+    await issueUploadTicket(SCOPE, COVER, async () => true);
+
+    expect(openUpload.mock.calls[0]?.[0].context).toMatchObject({
+      assetSource: "project_cover",
+      landing: { kind: "project_cover", projectId: SCOPE.projectId, userId: SCOPE.userId },
+    });
+  });
+
+  it("stores the studio an avatar lands on", async () => {
+    await issueUploadTicket(STUDIO_SCOPE, AVATAR, async () => true);
+
+    expect(openUpload.mock.calls[0]?.[0].context).toMatchObject({
+      assetSource: "studio_avatar",
+      landing: { kind: "studio_avatar", studioId: SCOPE.studioId },
+    });
+  });
+
+  it("stores no landing for an ordinary upload", async () => {
+    await issueUploadTicket(SCOPE, ITEM, async () => true);
+
+    expect(openUpload.mock.calls[0]?.[0].context.landing ?? null).toBeNull();
+  });
+
+  it.each([
+    ["cover", SCOPE, COVER, { kind: "project_cover", projectId: SCOPE.projectId, userId: SCOPE.userId }],
+    ["avatar", STUDIO_SCOPE, AVATAR, { kind: "studio_avatar", studioId: SCOPE.studioId }],
+  ] as const)("points the target at the picture the studio already holds, for a %s", async (_case, scope, item, landing) => {
+    checkUploadDedup.mockResolvedValue(HIT);
+
+    const outcome = await issueUploadTicket(scope, item, async () => true);
+
+    expect(outcome).toMatchObject({ kind: "alreadyExists", assetId: HIT.assetId });
+    expect(pointAtPicture).toHaveBeenCalledExactlyOnceWith(landing, HIT.assetId);
+    expect(openUpload).not.toHaveBeenCalled();
+  });
+
+  it("refuses a hit that is not a live picture of this studio, as before", async () => {
+    checkUploadDedup.mockResolvedValue({ ...HIT, kind: "video" });
+    pointAtPicture.mockRejectedValueOnce(Object.assign(new Error("not found"), { statusCode: 404 }));
+
+    await expect(issueUploadTicket(SCOPE, COVER, async () => true)).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it("points nothing for a dedup hit of an ordinary upload", async () => {
+    checkUploadDedup.mockResolvedValue(HIT);
+
+    await issueUploadTicket(SCOPE, ITEM, async () => true);
+
+    expect(pointAtPicture).not.toHaveBeenCalled();
   });
 });

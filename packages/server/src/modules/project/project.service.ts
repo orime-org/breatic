@@ -16,11 +16,9 @@
  * owner row in one transaction.
  */
 
-import * as projectRepo from "@server/modules/project/project.repo.js";
-import { pictureUrl } from "@server/modules/asset/picture.service.js";
-import * as studioRepo from "@server/modules/studio/studio.repo.js";
+import { projectRepo, studioRepo } from "@breatic/domain";
 import { projectAuthService, projectAssetReferenceService } from "@breatic/core";
-import * as timelineGrantRepo from "@server/modules/web-animation/web-animation-grants.repo.js";
+import { webAnimationGrantRepo as timelineGrantRepo } from "@breatic/domain";
 import * as studioService from "@server/modules/studio/studio.service.js";
 import { studioAuthService } from "@breatic/domain";
 import { accountActivityRepo, claimFirstMilestone, db, enqueueAdsConversion, getAccountAttribution, getLimitsForStudio, logger, projectEditsRepo, trackServerEvent } from "@breatic/core";
@@ -33,7 +31,7 @@ import {
   decodeProjectListCursor,
   encodeProjectListCursor,
   nameCollationFor,
-} from "@server/modules/project/project-list-cursor.js";
+} from "@breatic/domain";
 import { copyName } from "@server/modules/project/copy-name.js";
 import { mayArchive, mayManage, projectPermissions } from "@server/modules/project/projectGovernance.js";
 import type {
@@ -504,7 +502,7 @@ export async function assertMayManage(projectId: string, userId: string): Promis
 }
 
 /**
- * Write name / description / cover, unless the project was archived in the
+ * Write name / description, unless the project was archived in the
  * meantime — the write itself carries the `archived_at IS NULL` condition, so
  * it serialises with the archive on the project row.
  * @param projectId - Project UUID
@@ -525,32 +523,6 @@ async function writeMeta(
     await accountActivityRepo.recordActivity({ userId, projectId, kind: "project_edit" }, tx);
     return updated;
   });
-}
-
-/**
- * Point the project's cover at an uploaded picture.
- *
- * The URL is read off the ledger row, so the cover can only name an image the
- * project's own studio stores. The picture it replaces stays in the ledger.
- * Gated like a rename (see {@link assertMayManage}); this is the only
- * place `thumbnail_url` is written besides duplicating a project.
- * @param projectId - Project UUID
- * @param userId - Authenticated user UUID
- * @param assetId - The uploaded picture's ledger row
- * @returns The updated project entity
- * @throws {NotFoundError} if the project is gone or hidden from the caller, or
- *   its studio holds no live image row with that id
- * @throws {ForbiddenError} when the caller may not manage the project
- * @throws {ConflictError} when the project is archived
- */
-export async function setCover(
-  projectId: string,
-  userId: string,
-  assetId: string,
-): Promise<ProjectEntity> {
-  const project = await assertMayManage(projectId, userId);
-  const url = await pictureUrl(project.studioId, assetId);
-  return writeMeta(projectId, userId, { thumbnailUrl: url });
 }
 
 /**
@@ -575,8 +547,8 @@ export async function setCover(
  *   is not in its studio
  * @throws {ForbiddenError} if the caller is neither the studio's admin nor the
  *   source's owner
- * @throws {ConflictError} if the source is archived, or its studio already
- *   holds as many projects as its tier allows
+ * @throws {ConflictError} if the source is archived or is itself still being
+ *   copied, or its studio already holds as many projects as its tier allows
  */
 export async function duplicate(
   sourceId: string,
@@ -589,6 +561,8 @@ export async function duplicate(
     // beside the thing it was copied from and counts against that studio.
     const source = await projectRepo.getProjectById(sourceId, tx);
     if (!source) throw new NotFoundError(t("server.error.not_found"));
+    // A copy has none of its documents until collab has copied them (inner#1706).
+    if (source.copying) throw new ConflictError(t("server.error.project_copying"));
     await assertStudioHasProjectRoom(source.studioId, tx);
     const isFirst = await claimFirstMilestone("first-project", userId, tx);
     const copy = await projectRepo.duplicateProject(tx, userId, source, copyName(source.name));

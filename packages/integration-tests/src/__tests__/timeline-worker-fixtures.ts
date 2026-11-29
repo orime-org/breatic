@@ -18,14 +18,13 @@ import { env, getStorageAdapter, getTimelineConfig, initLogger } from "@breatic/
 import { timelineExecutionRepo } from "@breatic/domain";
 import type { createPgClient } from "@breatic/core";
 import { projectMetaDocName, spaceContentDocName, type TimelineExecution } from "@breatic/shared";
+import { initializeTimelineDocument, type WebAnimationManifest } from "@breatic/shared/space-content";
 import {
   WEB_ANIMATION_CONTAINER_CLASS,
   WEB_ANIMATION_RENDER_CONTAINER_CLASS,
-  initializeTimelineDocument,
   type WebAnimationJobCall,
   type WebAnimationJobReport,
-  type WebAnimationManifest,
-} from "@breatic/shared/space-content";
+} from "@breatic/shared/web-animation-job";
 import * as yjsRepo from "@collab/services/yjs-documents.repo.js";
 
 type Sql = ReturnType<typeof createPgClient>;
@@ -331,10 +330,10 @@ export interface FakeIngest {
   calls: IngestCall[];
   /** Answers a submit; default: the job runs. */
   submit: (body: Record<string, unknown>) => Response;
-  /** Answers a read; default: no such job. */
-  read: (jobId: string) => Response;
-  /** Answers a cancel; default: the job is cancelled with no calls. */
-  cancel: (jobId: string, body: Record<string, unknown>) => Response;
+  /** Answers a read; default: no such job. A case may first change the database, as a concurrent server write would. */
+  read: (jobId: string) => Response | Promise<Response>;
+  /** Answers a cancel; default: the job is cancelled with no calls. A case may first read the database. */
+  cancel: (jobId: string, body: Record<string, unknown>) => Response | Promise<Response>;
 }
 
 /**

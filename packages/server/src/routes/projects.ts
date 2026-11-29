@@ -17,7 +17,7 @@
 import { projectVisitRequestSchema, creditAmountFormatQuerySchema } from "@breatic/shared";
 
 import { Hono } from "hono";
-import { frontendOrigin, validate, getSceneConfig, projectAuthService, AppError, logger, NotFoundError } from "@breatic/core";
+import { frontendOriginFor, validate, getSceneConfig, projectAuthService, AppError, logger, NotFoundError } from "@breatic/core";
 import { runOnce } from "@server/middleware/run-once.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import { z } from "zod";
@@ -30,7 +30,6 @@ import {
   projectMembersService,
   projectService,
   recentService,
-  sceneAssetService,
 } from "@server/modules";
 import * as projectTransferService from "@server/modules/project/projectTransfer.service.js";
 import { projectNameSchema, t } from "@breatic/shared";
@@ -84,20 +83,6 @@ projects.get(
       },
     };
     return c.json({ data });
-  },
-);
-
-/**
- * `GET /projects/:id/three-d/assets/:assetId` — resolve a registered scene model or part picture.
- * @returns The registered asset URL, MIME type and registered size in the standard data envelope.
- */
-projects.get(
-  "/:id/three-d/assets/:assetId",
-  validate("param", z.object({ id: z.string().uuid(), assetId: z.string().uuid() })),
-  requireRoleOnParam("id", "viewer"),
-  async (c) => {
-    const { id, assetId } = c.req.valid("param");
-    return c.json({ data: await sceneAssetService.resolveSceneAsset(id, c.get("user").id, assetId) });
   },
 );
 
@@ -159,7 +144,7 @@ projects.post(
       id,
       user.id,
       toUserId,
-      frontendOrigin(c.req.header("Origin")),
+      await frontendOriginFor(c.req.header("Origin")),
     );
     return c.json({ data: { ok: true } }, 201);
   },
@@ -264,6 +249,7 @@ projects.get("/:id", async (c) => {
     canManageMeta,
     canRestore,
     canLeave,
+    copying: project.copying,
   };
   return c.json({ data: detail });
 });
@@ -386,27 +372,6 @@ projects.patch(
       name: body.name,
       description: body.description,
     });
-    return c.json({ data: updated });
-  },
-);
-
-/** Body schema for `PUT /projects/:id/cover`. */
-const projectCoverSchema = z.object({ asset_id: z.string().uuid() });
-
-/**
- * `PUT /projects/:id/cover` — point the project's cover at an uploaded
- * picture. Same gate as a rename, decided in the service.
- * @returns `200` with `{ data: ProjectEntity }`; `404` when the project's
- *   studio holds no live image row with that id
- */
-projects.put(
-  "/:id/cover",
-  validate("param", z.object({ id: z.string().uuid() })),
-  validate("json", projectCoverSchema),
-  async (c) => {
-    const { id } = c.req.valid("param");
-    const { asset_id } = c.req.valid("json");
-    const updated = await projectService.setCover(id, c.get("user").id, asset_id);
     return c.json({ data: updated });
   },
 );

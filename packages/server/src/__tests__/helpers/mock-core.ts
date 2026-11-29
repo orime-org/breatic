@@ -374,6 +374,12 @@ export const mocks = {
     resolveOwnerStudioId: vi
       .fn()
       .mockResolvedValue("s0000000-0000-4000-8000-000000000001"),
+    // What a queued up_ or ft_ instance is handed besides its deadline (inner#2072).
+    instanceRunFor: (storageKey: string) => ({
+      coverKey: `${storageKey}_cover.png`,
+      limits: { uprightJpegQuality: 85, uprightMaxBytes: 1024 },
+      retentionMs: 3_600_000,
+    }),
   },
   // Application-layer logger. Exposed on `mocks` (rather than inlined in the
   // core mock) so route tests can assert that a best-effort failure the library
@@ -519,6 +525,8 @@ export const coreMock = async (importOriginal: () => Promise<Record<string, unkn
     // Fixtures across this suite build cookie headers with the bare name;
     // the per-deployment suffix is covered by session-store's own test.
     sessionCookieName: () => "breatic_session",
+    hostOnlySessionCookieName: () => "breatic_session",
+    cookieDomainHost: () => "",
     // Config
     env: { ENV: "dev", PORT: 3000, CREDIT_MULTIPLIER: 2.5, BRAVE_SEARCH_API_KEY: "test-search-key", ALLOWED_ORIGINS: MOCK_FRONTEND_ORIGIN, COOKIE_DOMAIN: "", STORAGE_PROVIDER: "r2", GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com", PAYMENT_ENABLED: true, CHARGING_ENABLED: true, SELLING: true, EMAIL_BACKEND: "disabled", INGEST_SHARED_SECRET: "test-ingest-secret", INGEST_BASE_URL: "https://ingest.test.example" },
     // The real repository root, so a config loader the app runs on every
@@ -555,6 +563,8 @@ export const coreMock = async (importOriginal: () => Promise<Record<string, unkn
     ValidationError: actual.ValidationError,
     // Core's own copy reads core's unmocked `env`; its rule is tested in core.
     frontendOrigin: () => MOCK_FRONTEND_ORIGIN,
+    frontendOriginFor: async () => MOCK_FRONTEND_ORIGIN,
+    isTrustedFrontendOrigin: async (origin: string) => origin === MOCK_FRONTEND_ORIGIN,
     UnauthorizedError: actual.UnauthorizedError,
   };
 };
@@ -636,7 +646,7 @@ export const domainMock = async () => ({
   uploadGrantRepo: mocks.uploadGrantRepo,
   assetRepo: {
     findByStudioAndHash: vi.fn().mockResolvedValue(null),
-    findCoverOf: vi.fn().mockResolvedValue(null),
+    findCoverUrlOf: vi.fn().mockResolvedValue(null),
     setCoverAsset: vi.fn(),
     findLiveByStorageKey: vi.fn().mockResolvedValue(null),
     findLiveByKeyInStudio: vi.fn().mockResolvedValue(null),

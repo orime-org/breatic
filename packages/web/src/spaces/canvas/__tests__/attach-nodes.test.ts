@@ -130,9 +130,9 @@ function dataMaps(): (id: string) => Y.Map<unknown> | null {
 }
 
 /**
- * A video model serving text to video, with or without the multi-shot mode.
+ * A video model serving text to video, taking shots there or not.
  * @param name - Its id.
- * @param storyboard - Whether it takes shots in the multi-shot mode.
+ * @param storyboard - Whether it takes shots in text to video.
  * @returns The entry.
  */
 function videoModel(name: string, storyboard: boolean): ModelEntry {
@@ -140,7 +140,7 @@ function videoModel(name: string, storyboard: boolean): ModelEntry {
     name,
     display_name: name,
     modality: 'video',
-    mode: storyboard ? ['t2v', 'multi_shot'] : ['t2v'],
+    mode: ['t2v'],
     description: '',
     guide: '',
     tier: 'optional',
@@ -155,11 +155,11 @@ function videoModel(name: string, storyboard: boolean): ModelEntry {
             default: null,
             type: 'items',
             max_items: 6,
-            modes: ['multi_shot'],
+            modes: ['t2v'],
             fill: 'storyboard',
             fields: { prompt: { type: 'text' }, duration: { values: [1, 2, 3, 4, 5] } },
           },
-          shot_type: { description: '', default: null, values: ['customize'], modes: ['multi_shot'], fill: 'storyboard' },
+          shot_type: { description: '', default: null, values: ['customize'], modes: ['t2v'], fill: 'storyboard' },
         }
         : {}),
     },
@@ -265,6 +265,20 @@ describe('a piece of the canvas handed to the agent', () => {
     const [speech] = (item?.chip?.data_snapshot as { nodes: Array<Record<string, unknown>> }).nodes;
 
     expect(speech?.current).toMatchObject({ mode: 'tts', model: 'speech', params: { voice_id: 'first' } });
+  });
+
+  // The retired focus crop (acceptance 3b): an old node still holds its crops and uploads, which are no longer sent
+  // to a model, the Agent included.
+  it('leaves out the retired focus crop fields, read from the view or from the stored data', () => {
+    const crop = { id: 'f1', url: 'https://cdn.example/crop.png', name: 'Img', width: 10, height: 10 };
+    const old = node('o1', 'image', { name: 'Old', focusImages: [crop] });
+    const stored = ymap({ focusImages: Y.Array.from([ymap(crop)]), focusUploads: ymap({ u1: ymap({ url: crop.url }) }) });
+    const item = itemForPick({ nodes: [old], edges: [] }, ['o1'], { ...readers, dataOf: (id) => (id === 'o1' ? stored : null) });
+    const [entry] = (item?.chip?.data_snapshot as { nodes: Array<{ data: Record<string, unknown> }> }).nodes;
+
+    expect(entry?.data).toMatchObject({ name: 'Old' });
+    expect(entry?.data).not.toHaveProperty('focusImages');
+    expect(entry?.data).not.toHaveProperty('focusUploads');
   });
 
   it('gives no current generation to a node that does not generate', () => {

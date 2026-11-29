@@ -10,7 +10,9 @@
  * caller already chose a value, which then passes through untouched.
  *
  * A stand-in `wrangler` on `PATH` prints what it was given, so the script runs
- * for real against a minimal `wrangler.toml` in a throwaway directory.
+ * for real against a minimal `wrangler.toml` in a throwaway directory. The
+ * directory also holds the two templates the script checks the local copies
+ * against.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -25,8 +27,12 @@ let dir = "";
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "ingest-dev-"));
-  // No [[containers]] and no [assets], so dev.mjs goes straight to wrangler.
-  writeFileSync(join(dir, "wrangler.toml"), 'name = "ingest-dev-test"\nmain = "src/index.ts"\n');
+  // No [[containers]], no bindings and no [assets], so dev.mjs goes straight to wrangler.
+  const config = 'name = "ingest-dev-test"\nmain = "src/index.ts"\n';
+  writeFileSync(join(dir, "wrangler.toml"), config);
+  writeFileSync(join(dir, "wrangler.toml.template"), config);
+  writeFileSync(join(dir, ".dev.vars.template"), "INGEST_SHARED_SECRET=\n");
+  writeFileSync(join(dir, ".dev.vars"), "INGEST_SHARED_SECRET=test-secret\n");
   mkdirSync(join(dir, "bin"));
   const wrangler = join(dir, "bin", "wrangler");
   writeFileSync(wrangler, '#!/bin/sh\necho "X_LOCAL_OBSERVABILITY=${X_LOCAL_OBSERVABILITY-unset}"\nexit 0\n');

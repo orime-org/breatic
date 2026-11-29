@@ -20,12 +20,13 @@
  * the tests whose subject is a duration are read off Node's clock.
  */
 
-import { defineWorkersProject } from "@cloudflare/vitest-pool-workers/config";
-import { defineConfig } from "vitest/config";
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { configDefaults, defineConfig } from "vitest/config";
 import { resolve } from "node:path";
 
 /** Where both projects find this package's and shared's sources. */
 const alias = {
+  "@ingest/container": resolve(__dirname, "./container"),
   "@ingest": resolve(__dirname, "./src"),
   "@shared": resolve(__dirname, "../shared/src"),
 };
@@ -36,7 +37,77 @@ const alias = {
  */
 const NODE_TESTS = "{src,container,scripts}/**/__tests__/**/*.node.test.ts";
 
-const workers = defineWorkersProject({
+/**
+ * The tests that run real FFmpeg and read how it decodes or encodes. `INGEST_MEDIA_TESTS=image` leaves them out of
+ * this run, as CI's package job does: they run in the production image with its FFmpeg build instead
+ * (`scripts/test-container-in-image.sh`, the same paths).
+ */
+const MEDIA_TESTS = ["container/__tests__/**/*.node.test.ts", "src/__tests__/seek-landing-read.node.test.ts"];
+const mediaTestsElsewhere = process.env.INGEST_MEDIA_TESTS === "image";
+
+const workers = defineConfig({
+  plugins: [
+    cloudflareTest({
+      // The Worker's entry plus the Workflow only the tests bind
+      // (workflows/__tests__/helpers/test-entry.ts).
+      main: "./src/workflows/__tests__/helpers/test-entry.ts",
+      // Everything the Worker runs against is declared here rather than read
+      // from `wrangler.toml`: that file is one developer's own copy and is
+      // not committed, so a test that needed it would only run on the machine
+      // that happened to have one. The names are the code's own —
+      // `env.BUCKET` — so a rename that misses this file turns the suite red
+      // immediately.
+      miniflare: {
+        compatibilityDate: "2026-03-10",
+        // The Sentry SDK needs `AsyncLocalStorage`, and the web-animation
+        // model relay (`jobs/web-animation-model-relay.ts`) needs the request's
+        // signal to see its container leave; wrangler.toml.template carries
+        // the same flags for `wrangler dev` and deploys.
+        compatibilityFlags: ["nodejs_compat", "enable_request_signal"],
+        r2Buckets: ["BUCKET"],
+        // Bound, and deliberately with no image behind it. Declaring one
+        // would make every run of this suite need Docker and a built image
+        // for the sake of a step that is best-effort by design — while
+        // leaving the binding out would let a finish that never reaches a
+        // container pass for the ordinary case. What the tests exercise is
+        // therefore the degraded one: the container refuses to construct
+        // without an image, the read is written down and answers as nothing
+        // found, and the upload still stands. That the container itself
+        // works is measured against the real image.
+        durableObjects: {
+          MEDIA: { className: "MediaContainer", useSQLite: true },
+          MINI_TOOL_STD1: { className: "MiniToolContainerStd1", useSQLite: true },
+          MINI_TOOL_STD4: { className: "MiniToolContainerStd4", useSQLite: true },
+          PRESENTATION_STATE_TEST: { className: "PresentationStateTestObject", useSQLite: true },
+          PLAN_WRITE_TEST: { className: "PlanWriteTestObject", useSQLite: true },
+          LONG_MEDIA: { className: "LongMediaJobTestObject", useSQLite: true },
+          WEB_READER: { className: "WebReaderContainer", useSQLite: true },
+          COMPLETIONS: { className: "CompletionOutbox", useSQLite: true },
+        },
+        // Four Workflows and a test probe. The Workflows' routes and runs are
+        // tested against stand-in bindings (workflows/__tests__/helpers/fake-workflow.ts);
+        // these real ones make every other test's environment complete, and
+        // with the probe they show what the platform does with the calls the
+        // routes make (workflows/__tests__/platform-workflow.test.ts).
+        workflows: {
+          UPLOAD_FINISH_WORKFLOW: { name: "upload-finish", className: "UploadFinishWorkflow" },
+          FETCH_WORKFLOW: { name: "fetch", className: "FetchWorkflow" },
+          PEAKS_WORKFLOW: { name: "peaks", className: "PeaksWorkflow" },
+          PROBE_WORKFLOW: { name: "probe", className: "ProbeWorkflow" },
+        },
+        // Values, kept apart from what any deployment holds: an assertion
+        // written against a deployment's ports or domain turns every
+        // configuration change into a red test about nothing.
+        bindings: {
+          // The secret wrangler holds in production. Tests sign their own
+          // tickets with it, so what they hand the Worker is the same shape
+          // our server mints rather than a fixture that only looks like one.
+          INGEST_SHARED_SECRET: "test-ingest-secret",
+          ALLOWED_ORIGINS: "https://app.test.example",
+        },
+      },
+    }),
+  ],
   test: {
     name: "workers",
     // The page reader's service runs on Node in its own image: its project is
@@ -50,58 +121,11 @@ const workers = defineWorkersProject({
     testTimeout: 30_000,
     // workerd starts only after the two Node projects have finished. Started
     // beside them on CI, it dropped the pool's first connection to its runner
-    // in about two runs of three (#1448), and miniflare 4.20260310.0 has no
+    // in about two runs of three (#1448), and miniflare 4.20260310.0 had no
     // listener for that error, so vitest exited 1 before the workers project
-    // ran a file. Later miniflare handles it, but needs vitest 4.
+    // ran a file. The miniflare this pool brings handles it; the order stays,
+    // as it costs nothing.
     sequence: { groupOrder: 1 },
-    poolOptions: {
-      workers: {
-        main: "./src/index.ts",
-        // Every test here addresses a storage key nothing else uses, so the
-        // per-test rollback buys nothing.
-        isolatedStorage: false,
-        // Everything the Worker runs against is declared here rather than read
-        // from `wrangler.toml`: that file is one developer's own copy and is
-        // not committed, so a test that needed it would only run on the machine
-        // that happened to have one. The names are the code's own —
-        // `env.BUCKET` — so a rename that misses this file turns the suite red
-        // immediately.
-        miniflare: {
-          compatibilityDate: "2026-03-10",
-          // The Sentry SDK needs `AsyncLocalStorage`, and `/read-pages` needs
-          // the request's signal to see its caller leave; wrangler.toml.template
-          // carries the same flags for `wrangler dev` and deploys.
-          compatibilityFlags: ["nodejs_compat", "enable_request_signal"],
-          r2Buckets: ["BUCKET"],
-          // Bound, and deliberately with no image behind it. Declaring one
-          // would make every run of this suite need Docker and a built image
-          // for the sake of a step that is best-effort by design — while
-          // leaving the binding out would let a finish that never reaches a
-          // container pass for the ordinary case. What the tests exercise is
-          // therefore the degraded one: the container refuses to construct
-          // without an image, the read is written down and answers as nothing
-          // found, and the upload still stands. That the container itself
-          // works is measured against the real image.
-          durableObjects: {
-            MEDIA: { className: "MediaContainer", useSQLite: true },
-            MINI_TOOL_STD1: { className: "MiniToolContainerStd1", useSQLite: true },
-            MINI_TOOL_STD4: { className: "MiniToolContainerStd4", useSQLite: true },
-            LONG_MEDIA: { className: "LongMediaJobTestObject", useSQLite: true },
-            WEB_READER: { className: "WebReaderContainer", useSQLite: true },
-          },
-          // Values, kept apart from what any deployment holds: an assertion
-          // written against a deployment's ports or domain turns every
-          // configuration change into a red test about nothing.
-          bindings: {
-            // The secret wrangler holds in production. Tests sign their own
-            // tickets with it, so what they hand the Worker is the same shape
-            // our server mints rather than a fixture that only looks like one.
-            INGEST_SHARED_SECRET: "test-ingest-secret",
-            ALLOWED_ORIGINS: "https://app.test.example",
-          },
-        },
-      },
-    },
   },
   resolve: { alias },
 });
@@ -110,8 +134,9 @@ const node = defineConfig({
   test: {
     name: "node",
     include: [NODE_TESTS],
-    // CI runs these beside the other packages' suites, as it does the workers
-    // project above.
+    exclude: [...configDefaults.exclude, ...(mediaTestsElsewhere ? MEDIA_TESTS : [])],
+    // The media container's tests run real ffmpeg jobs of several seconds, and CI runs these beside the other
+    // packages' suites, as it does the workers project above.
     testTimeout: 30_000,
   },
   resolve: { alias },

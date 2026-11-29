@@ -12,7 +12,7 @@
  * charged for the seconds the report says it used.
  */
 
-import { env, getMiniToolsConfig, logger, reportGraceMs } from "@breatic/core";
+import { env, getMiniToolsConfig, getNodeTaskConfig, getWorkerConfig, logger } from "@breatic/core";
 import {
   containerCostUsd,
   createUsageRecorder,
@@ -24,9 +24,11 @@ import {
 import {
   readMiniToolJob,
   assertBeforeDeadline,
+  untilDeadline,
   untilDeadlineIfAhead,
   submitMiniToolJob,
   UploadHttpError,
+  type CompletionWaiter,
   type ContainerUsage,
   type MiniToolJobOutput,
   type MiniToolJobReport,
@@ -37,12 +39,14 @@ import {
   type MiniToolSpec,
 } from "@breatic/shared/mini-tools";
 
+import { planReadUntil, planReportingEnd } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { storedAsOutput } from "@worker/handlers/persisted-output.js";
 import { noteSideEffects } from "@worker/handlers/side-effects.js";
 import type { PersistedOutput } from "@worker/handlers/persisted-output.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
+import { resumeAtFor } from "@worker/handlers/final-check.js";
 
-/** A container run that ended without its outputs; the message is the row's cause code. */
+/** A container run that ended without its outputs, or whose call to the ingest Worker failed; the message is the row's cause code. */
 export class ContainerJobFailed extends Error {
   /**
    * A failed run, named by the cause code its task row shows.
@@ -79,6 +83,8 @@ export interface ContainerRunInput {
   extraKeys?: string[];
   /** When the task runs out: the job is opened with it. */
   deadlineAt: number;
+  /** The task's own queue job, which the job's completion message wakes. */
+  waiter: CompletionWaiter;
 }
 
 /**
@@ -137,52 +143,57 @@ async function jobFor(spec: MiniToolSpec, op: ContainerOp, input: ContainerRunIn
 }
 
 /**
- * Read the job once, submitting it when its class holds none.
+ * Read the job once, submitting it when its class holds none. A read or a
+ * submit that fails, a 503 to the submit (the container refused to start)
+ * included, was sent three times by the transport already, so the run fails
+ * now and spends none of the queue's attempts; the user starts it again.
  * @param op - The operation.
  * @param input - The run.
  * @param job - The job.
  * @returns The report of a job that ended.
- * @throws {StillRunning} When the job is still going.
+ * @throws {StillRunning} When the job is still going, until the final check.
  * @throws {DeadlinePassed} When the deadline has passed with the job still going.
+ * @throws {ContainerJobFailed} When a call to the ingest Worker failed.
  */
 async function checkJob(op: ContainerOp, input: ContainerRunInput, job: StoredJob): Promise<EndedReport> {
-  const { poll_interval_ms: poll } = getMiniToolsConfig();
-  // The job's own deadline and the room for its last report bound every call
-  // (inner#1367). Past it, the read that finds the ending still goes out, under
-  // the transport's own bound.
-  const endsAt = job.deadlineAt + reportGraceMs(poll);
+  // The job's own deadline and the room for its last report bound the submission (inner#1367). The read of what ingest
+  // holds starts no new work, so it is never cut at that window's end (`planReadUntil`).
+  const endsAt = planReportingEnd(job.deadlineAt);
   const bound = untilDeadlineIfAhead(endsAt);
-  let report = await readMiniToolJob(
-    env.INGEST_BASE_URL,
-    env.INGEST_SHARED_SECRET,
-    job.containerClass,
-    job.jobId,
-    bound,
-  );
+  let report: MiniToolJobReport | null;
+  try {
+    report = await readMiniToolJob(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, job.containerClass, job.jobId, untilDeadline(planReadUntil(job.deadlineAt)));
+  } catch (err) {
+    logger.error({ err, taskId: input.taskId, jobId: job.jobId }, "mini_tool_job_read_failed");
+    throw new ContainerJobFailed("internal");
+  }
   if (report === null) {
     try {
       report = await submitMiniToolJob(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, {
         jobId: job.jobId,
         containerClass: job.containerClass,
         deadlineAt: job.deadlineAt,
+        budgetMs: getNodeTaskConfig().default_budget_ms,
         op,
         params: input.params,
         input: { storageKey: input.sourceKey },
         ...(input.extraKeys !== undefined && { extra: input.extraKeys.map((storageKey) => ({ storageKey })) }),
         outputs: job.outputs,
+        waiter: input.waiter,
+        retentionMs: getWorkerConfig().completion_retention_ms,
       }, bound);
     } catch (err) {
-      // The container could not start; the next pickup submits again.
-      if (!(err instanceof UploadHttpError && err.status === 503)) throw err;
-      logger.warn({ taskId: input.taskId, jobId: job.jobId }, "mini_tool_container_start_refused");
+      const refused = err instanceof UploadHttpError && err.status === 503;
+      logger.error({ err, taskId: input.taskId, jobId: job.jobId }, refused ? "mini_tool_container_start_refused" : "mini_tool_job_submit_failed");
+      throw new ContainerJobFailed("internal");
     }
   }
-  if (report?.state === "done" || report?.state === "failed") return report;
-  // The Durable Object ends the job at its deadline; two polls leave room for
+  if (report.state === "done" || report.state === "failed") return report;
+  // The Durable Object ends the job at its deadline; `report_grace_ms` leaves room for
   // its report to land. A job still going after that ran out of time, which
   // settles as expired like any other task (inner#1367).
   assertBeforeDeadline(endsAt);
-  throw new StillRunning(Date.now() + poll);
+  throw new StillRunning(resumeAtFor(endsAt, Date.now()));
 }
 
 /**
@@ -228,7 +239,8 @@ async function recordUsage(input: ContainerRunInput, op: ContainerOp, containerC
  * @param input - The run.
  * @returns The stored outputs, in output order, and the credits to charge.
  * @throws {StillRunning} When the job is still going.
- * @throws {ContainerJobFailed} When the job failed or an output was refused.
+ * @throws {ContainerJobFailed} When the job failed, an output was refused, or a call to the ingest Worker failed after
+ *   the transport's sends.
  * @throws {DeadlinePassed} When the deadline and the grace for its last report have passed with the job still going.
  */
 export async function runContainerJob(

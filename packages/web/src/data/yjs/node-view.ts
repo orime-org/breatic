@@ -35,10 +35,10 @@
 import type {
   AnnotationReply,
   CanvasNodeFields,
-  FocusImage,
   NodeTaskCounts,
   NodeType,
 } from '@breatic/shared';
+import { videoToolNodeAssetUrls } from '@web/data/video-tool-node-data';
 import { withCurrentModelNames } from '@breatic/shared';
 
 /** The 6 content modalities that own a renderable payload. */
@@ -56,6 +56,8 @@ interface NodeViewCommon {
 
 /** Fields shared by every content-node view. */
 interface ContentNodeViewBase extends NodeViewCommon {
+  /** Media retained by persisted mini-tool drafts; derived from the wire scalars. */
+  miniToolAssetUrls?: string[];
   /**
    * What the ledger judged this node's file to be, and counted its bytes at
    * (#240). Absent for a node stored before the ledger reported them, and for
@@ -113,6 +115,8 @@ interface ContentNodeViewBase extends NodeViewCommon {
    * restores its own record rather than inheriting the outgoing model's.
    */
   paramsByModel?: Record<string, Record<string, unknown>>;
+  /** Whether a video node writes its shots out (wire `data.multiShot`, inner#2192). */
+  multiShot?: boolean;
   /**
    * Style images of an image or video node (inner#826, inner#828, wire
    * `data.styleImageUrls`):
@@ -183,15 +187,6 @@ interface ContentNodeViewBase extends NodeViewCommon {
   soundVideo?: { url: string; cover?: string };
   /** The picture music takes its mood from (#2156, wire `data.moodImageUrl`) — sent as `params.image`. */
   moodImageUrl?: string;
-  /**
-   * Focus crops (#1782, wire `data.focusImages`) — standalone copies cropped
-   * out of source nodes, zero upstream relationship. The panel renders them
-   * as the reference rail's focus entries and offers them in the @ mention
-   * pool; only @-mentioned crops reach the execute payload.
-   */
-  focusImages?: FocusImage[];
-  /** Focus crops still uploading (#1580, wire `data.focusUploads`), written by collab; shown as running in the rail. */
-  focusUploads?: unknown;
 }
 
 // No body here, on purpose (#1774). The text is a shared fragment on the
@@ -357,11 +352,13 @@ export function toNodeView(fields: CanvasNodeFields): TypedNodeView | null {
   // stores it so (#1521); every panel read and write goes through this view.
   const data = withCurrentModelNames(fields.data);
   const locked = data.locked;
+  const miniToolAssetUrls = videoToolNodeAssetUrls(data);
   // Common content-view fields: the editable name (node name header), the
   // derived handling flag, and the Generate panel inputs (model / mode /
   // modelByMode / paramsByModel) — the panel reads these via the view and
   // writes back to the wire through the canvas-space setters.
   const contentCommon = {
+    ...(miniToolAssetUrls.length > 0 ? { miniToolAssetUrls } : {}),
     name: data.name,
     handling: deriveHandling(data),
     // What the ledger judged off the bytes that landed. The Understand gate
@@ -375,6 +372,7 @@ export function toNodeView(fields: CanvasNodeFields): TypedNodeView | null {
     mode: data.mode,
     modelByMode: data.modelByMode,
     paramsByModel: data.paramsByModel,
+    multiShot: data.multiShot,
     styleImageUrls: data.styleImageUrls,
     firstFrameUrl: data.firstFrameUrl,
     endFrameUrl: data.endFrameUrl,
@@ -391,8 +389,6 @@ export function toNodeView(fields: CanvasNodeFields): TypedNodeView | null {
     musicVocal: data.musicVocal,
     soundVideo: data.soundVideo,
     moodImageUrl: data.moodImageUrl,
-    focusImages: data.focusImages,
-    focusUploads: data.focusUploads,
     templateNode: data.templateNode,
   };
   switch (type) {

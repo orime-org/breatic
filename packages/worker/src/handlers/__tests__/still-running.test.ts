@@ -65,6 +65,8 @@ vi.mock("@worker/handlers/understand-slots.js", () => ({
   },
 }));
 vi.mock("@breatic/core", () => ({
+  // The video mini-tool delivery jobs dispatch routes before any task; these cases run none of them.
+  MINI_TOOL_DELIVERY_JOB: "deliver-mini-tool-results", MINI_TOOL_DELIVERY_DISCOVERY_JOB: "discover-mini-tool-deliveries",
   // Product analytics (inner#1442) runs the job under its consent and reports
   // milestones; neither is what these cases are about.
   runWithConsent: (_consent: unknown, fn: () => unknown) => fn(),
@@ -74,6 +76,7 @@ vi.mock("@breatic/core", () => ({
   projectsRepo: { findOwnerStudioId: vi.fn(async () => undefined) },
   getStreamRedis: vi.fn(() => ({})),
   getWorkerConfig: vi.fn(() => ({})),
+  getNodeTaskConfig: vi.fn(() => ({ default_budget_ms: 7_200_000, final_check_lead_ms: 60_000 })),
   getAgentConfig: vi.fn(() => ({})),
   projectActivitiesRepo: {
     insertGenerationFailedIfAbsent: vi.fn(),
@@ -89,6 +92,8 @@ vi.mock("@breatic/core", () => ({
   logger: { info: h.info, warn: h.warn, error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
+  // The real wake-up time, driven by the config mock above.
+  ...(await import("@domain/agent/completion-waits.js")),
   // The real judgement: the case below is about the ending it gives.
   failureOutcome: (await import("@domain/node-task/failure-outcome.js")).failureOutcome,
   buildAgentConfig: vi.fn(),
@@ -100,7 +105,7 @@ vi.mock("@breatic/domain", async () => ({
     recordProviderResult: vi.fn(),
     markCompletedAndBill: h.markCompletedAndBill,
   },
-  taskRepo: { clearSending: vi.fn() },
+  taskRepo: { clearSending: vi.fn(), mergeResult: vi.fn() },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: {},
@@ -110,8 +115,16 @@ vi.mock("@breatic/domain", async () => ({
   nodeHistoryService: { recordGenerationFailure: vi.fn() },
   settleTaskForNode: h.settleTaskForNode,
   understandMediaAt: h.understandMediaAt,
+  readingLimitsUntil: (await import("@domain/understand/limits-until.js")).readingLimitsUntil,
   MediaUnavailable: class extends Error {},
-  UnderstandRefused: class extends Error {},
+  // Carries the kind the failure reading keys on, as the real class does.
+  UnderstandRefused: class extends Error {
+    readonly blocked = false;
+    constructor(readonly status: number, readonly detail: string, readonly kind: string) {
+      super(detail);
+    }
+  },
+  LongMediaBatchFailureError: class extends Error {},
   createUsageRecorder: () => ({ recordServiceCall: vi.fn(), awaitingLookup: () => [], settle: async () => 0 }),
   UNDERSTAND_PINS: {},
   extractPromptText: vi.fn(),
@@ -119,6 +132,7 @@ vi.mock("@breatic/domain", async () => ({
 
 import { DelayedError, type Job } from "bullmq";
 
+import { LongMediaBatchFailureError, UnderstandRefused } from "@breatic/domain";
 import { DeadlinePassed } from "@breatic/shared";
 import { runTask } from "@worker/handlers/dispatch.js";
 
@@ -415,6 +429,46 @@ describe("work still going at the two-hour deadline", () => {
 
     expect(result).toMatchObject({ failed: true, reason: "expired" });
     expect(h.understandMediaAt).not.toHaveBeenCalled();
+    expect(h.moveToDelayed).not.toHaveBeenCalled();
+  });
+});
+
+describe("a reading whose model call failed", () => {
+  // The model call relies only on the transport's own sends; the queue does not send it again, and the user starts it again.
+  it("settles a transient refusal on a non-terminal attempt and returns without throwing", async () => {
+    h.understandMediaAt.mockRejectedValue(new UnderstandRefused(503, "later", "transient"));
+
+    const result = await runTask(
+      jobOf({ taskType: "understand", model: undefined, params: { source_type: "image", source_url: "https://a/cat.png" } }, 0),
+      "lock-token",
+    );
+
+    expect(result).toMatchObject({ failed: true });
+    expect(h.markFailed).toHaveBeenCalledWith("task-1", expect.any(String), { settles: true });
+    expect(h.settleTaskForNode).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      expect.objectContaining({ taskId: "task-1", nodeId: "node-1", outcome: "failed" }),
+    );
+    expect(h.moveToDelayed).not.toHaveBeenCalled();
+  });
+
+  // A rerun after a batch was marked unknown cannot repeat that batch's request; the user starts the reading again.
+  it("settles a failed long-media batch on a non-terminal attempt and returns without throwing", async () => {
+    h.understandMediaAt.mockRejectedValue(new (LongMediaBatchFailureError as unknown as new (message: string) => Error)("batch failed"));
+
+    const result = await runTask(
+      jobOf({ taskType: "understand", model: undefined, params: { source_type: "image", source_url: "https://a/cat.png" } }, 0),
+      "lock-token",
+    );
+
+    expect(result).toMatchObject({ failed: true });
+    expect(h.markFailed).toHaveBeenCalledWith("task-1", expect.any(String), { settles: true });
+    expect(h.settleTaskForNode).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      expect.objectContaining({ taskId: "task-1", nodeId: "node-1", outcome: "failed" }),
+    );
     expect(h.moveToDelayed).not.toHaveBeenCalled();
   });
 });

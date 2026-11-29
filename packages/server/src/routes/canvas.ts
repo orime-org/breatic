@@ -89,7 +89,7 @@ canvas.use("*", requireAuth);
  * `config/mini-tools.yaml`.
  *
  * `referencePoolCap`: max entries in one node's reference pool (incoming
- * reference edges + focus crops combined) — enforced by the frontend at
+ * reference edges) — enforced by the frontend at
  * add time (the pool lives in Yjs; the server never gates collaborative
  * writes). Distinct from the per-model `images.max_items` payload cap
  * enforced at execute time (#1735).
@@ -109,6 +109,11 @@ canvas.use("*", requireAuth);
  * cut band decodes in the browser while its peaks file is missing; past either
  * the band stays plain; a band past either reads its peaks again when the
  * server announces them (#1580).
+ *
+ * `maxOutputs`: the frames and split `max_outputs`, which the panel checks
+ * before creating the nodes (frames-split §10.7).
+ * `quoteDebounceMs`: how long a video tool panel's priced inputs hold still before
+ * it asks for a quote.
  * `joinMaxClips`: the most clips one join takes, its source included; the
  * join panel's add tile and slot pick stop there (inner#1825 §6.3).
  * @param c - Hono context (auth required, no params)
@@ -123,6 +128,8 @@ canvas.get("/limits", (c) => {
       understandLongMediaMaxBytes: getUnderstandConfig().long_media.max_source_bytes,
       waveformMaxSeconds: getMiniToolsConfig().waveform_max_seconds,
       waveformMaxBytes: getMiniToolsConfig().waveform_max_bytes,
+      quoteDebounceMs: getMiniToolsConfig().quote_debounce_ms,
+      maxOutputs: Object.fromEntries((["video.extract-frames", "video.split"] as const).map((tool) => [tool, getMiniToolsConfig().executions[tool].max_outputs])),
       joinMaxClips: getMiniToolsConfig().join_max_clips,
     },
   });

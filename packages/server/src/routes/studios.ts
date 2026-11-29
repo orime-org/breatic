@@ -21,7 +21,7 @@
  */
 
 import { Hono } from "hono";
-import { frontendOrigin, validate, logger, NotFoundError, ValidationError } from "@breatic/core";
+import { frontendOriginFor, validate, logger, NotFoundError, ValidationError } from "@breatic/core";
 import { z } from "zod";
 import { getActiveLocale, SPEND_LIMIT_MAX_CREDITS, t } from "@breatic/shared";
 import { createTeamStudioSchema, emailSchema, updateStudioSchema } from "@breatic/shared";
@@ -211,34 +211,11 @@ studio.patch(
   },
 );
 
-/** Body schema for `PUT /api/v1/studio/:slug/avatar`. */
-const studioAvatarSchema = z.object({ asset_id: z.string().uuid() });
-
-/**
- * `PUT /api/v1/studio/:slug/avatar` — point the studio's avatar at an
- * uploaded picture. Admin-only.
- * @returns `200` with `{ data: Studio }`; `403` not the admin — also when the
- *   slug matches no studio, since `requireStudioRole` hides existence rather
- *   than answering `404`; `404` when the studio holds no live image row with
- *   that id
- */
-studio.put(
-  "/:slug/avatar",
-  requireStudioRole("admin"),
-  validate("json", studioAvatarSchema),
-  async (c) => {
-    const slug = c.req.param("slug");
-    const { asset_id } = c.req.valid("json");
-    const data = await studioAvatarService.setAvatar(slug, asset_id);
-    return c.json({ data });
-  },
-);
-
 /**
  * `DELETE /api/v1/studio/:slug/avatar` — drop the studio's avatar, falling
- * the UI back to initials. Admin-only.
+ * the UI back to initials, and stop waiting for any avatar upload. Admin-only.
  *
- * Clears the column only; the stored object is left in place, since runtime
+ * Clears the columns only; the stored object is left in place, since runtime
  * never deletes from storage.
  * @returns `200` with `{ data: Studio }`; `403` not the admin — also when the
  *   slug matches no studio, since `requireStudioRole` hides existence rather
@@ -324,7 +301,7 @@ studio.post(
       user.id,
       body.email,
       body.role,
-      frontendOrigin(c.req.header("Origin")),
+      await frontendOriginFor(c.req.header("Origin")),
     );
     return c.json({ data: { ok: true, pendingSignup: result.pendingSignup } }, 201);
   },
@@ -468,7 +445,7 @@ studio.post(
       slug,
       user.id,
       body.toUserId,
-      frontendOrigin(c.req.header("Origin")),
+      await frontendOriginFor(c.req.header("Origin")),
     );
     return c.json({ data: { ok: true } }, 201);
   },

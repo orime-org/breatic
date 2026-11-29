@@ -28,6 +28,7 @@ export * as spendLimitRepo from "@domain/credit/spendLimit.repo.js";
 export { sumCreditsByOperationKeys } from "@domain/credit/agentUsage.repo.js";
 export * as webAnimationSourceRepo from "@domain/timeline/web-animation-source.repo.js";
 export * as timelineExecutionRepo from "@domain/timeline/timeline-execution.repo.js";
+export * as webAnimationGrantRepo from "@domain/timeline/web-animation-grants.repo.js";
 export type { TimelineExecutionEvent, TimelineExecutionTransition } from "@domain/timeline/timeline-execution.repo.js";
 export {
   TIMELINE_QUEUE,
@@ -35,6 +36,8 @@ export {
   type TimelineExecutionJobData,
 } from "@domain/timeline/timeline-queue.js";
 export { timelineOperationKey } from "@domain/timeline/operation-key.js";
+export { cancelWebAnimationJob } from "@domain/timeline/web-animation-cancel.js";
+export { sendWebAnimationJobCall } from "@domain/timeline/web-animation-ask.js";
 export { SMALLEST_CREDIT, toChargeCredits } from "@domain/credit/credit-math.js";
 export {
   containerCostUsd,
@@ -68,6 +71,50 @@ export * as studioMembersRepo from "@domain/auth/studioMembers.repo.js";
 // ── Task (+ markCompletedAndBill: completion and charge request in one commit) ─
 export * as taskService from "@domain/task/task.service.js";
 export * as taskRepo from "@domain/task/task.repo.js";
+export * as miniToolAnalysisService from "@domain/mini-tool/analysis.service.js";
+export { readMiniToolExecutionPlan, type MiniToolExecutionPlan } from "@domain/mini-tool/execution-plan.service.js";
+export {
+  acceptMiniToolExecution,
+  quoteMiniToolExecution,
+  type AcceptedMiniToolExecution,
+  type MiniToolExecutionAdmission,
+  type MiniToolExecutionTaskParams,
+} from "@domain/mini-tool/execution-admission.service.js";
+export * as miniToolSceneAnalysis from "@domain/mini-tool/scene-analysis.js";
+export { recordMiniToolConsumption, confirmMiniToolConsumption } from "@domain/mini-tool/consumption.service.js";
+export { openMiniToolConsumption, completeMiniToolConsumptionSet } from "@domain/mini-tool/consumption-producer.service.js";
+export { openMiniToolPlanJob, type OpenMiniToolPlanJobInput, type OpenMiniToolPlanJobResult } from "@domain/mini-tool/planned-job.service.js";
+export { claimMiniToolSettlement, deferMiniToolSettlement, listDueMiniToolSettlements, waitingMiniToolSettlement, wakeMiniToolSettlement, type ClaimedMiniToolSettlement, type WokenMiniToolSettlement } from "@domain/mini-tool/settlement-lookup.service.js";
+export { settleMiniToolCharge, type MiniToolChargeResult } from "@domain/mini-tool/settlement.service.js";
+export { runMiniToolSettlement, type MiniToolSettlementRunResult, type MiniToolSettlementLookup } from "@domain/mini-tool/settlement-runner.service.js";
+export {
+  miniToolConsumptionRecordSchema,
+  miniToolSettlementSchema,
+  miniToolSettlementClaimSchema,
+  recordMiniToolConsumptionInputSchema,
+  openMiniToolConsumptionInputSchema,
+  type MiniToolConsumptionRecord,
+  type MiniToolContainerPricing,
+  type MiniToolSettlement,
+  type MiniToolSettlementClaim,
+  type RecordMiniToolConsumptionInput,
+  type OpenMiniToolConsumptionInput,
+  type MiniToolSettlementCursor,
+  type DueMiniToolSettlement,
+  type DueMiniToolSettlementPage,
+  miniToolConsumptionLookupSchema,
+  type MiniToolConsumptionLookup,
+  type MiniToolConsumptionLookupInput,
+} from "@domain/mini-tool/consumption.types.js";
+export {
+  miniToolAnalysisRequestSchema,
+  miniToolFrozenAnalysisSchema,
+  type MiniToolAnalysisRequest,
+  type MiniToolFrozenAnalysis,
+  type MiniToolAnalysisTaskParams,
+  type MiniToolAnalysisJob,
+  type AcceptedMiniToolAnalysis,
+} from "@domain/mini-tool/analysis.service.js";
 export * as runningSlotService from "@domain/task/running-slot.service.js";
 export * as upstreamStepRepo from "@domain/task/upstreamStep.repo.js";
 export * as upstreamCloneRepo from "@domain/task/upstreamClone.repo.js";
@@ -78,6 +125,7 @@ export * as nodeHistoryRepo from "@domain/node-history/node-history.repo.js";
 
 // ── Asset (physical asset registry: within-studio dedup + attribution + usage) ──
 export * as assetService from "@domain/asset/asset.service.js";
+export type { InstanceRun } from "@domain/asset/asset.service.js";
 export * as assetRepo from "@domain/asset/asset.repo.js";
 export * as uploadGrantRepo from "@domain/asset/upload-grant.repo.js";
 export { materialFacts, type MaterialFacts, type MaterialTable } from "@domain/asset/material-facts.js";
@@ -85,41 +133,43 @@ export * as uploadGrantService from "@domain/asset/upload-grant.service.js";
 export { createBusinessProjectMediaBackfillSources } from "@domain/asset/project-media-backfill.service.js";
 export * as uploadStatusService from "@domain/asset/upload-status.service.js";
 export * as uploadFinishService from "@domain/asset/upload-finish.service.js";
+export { measuredFromMessage } from "@domain/asset/measured-message.js";
 export {
   UPLOAD_FINISH_QUEUE,
+  settleMeasuredUpload,
+  type MeasuredUpload,
   type UploadFinishJob,
   type UploadFinishResult,
+  type UploadFinishRun,
 } from "@domain/asset/upload-finish.service.js";
 export * as uploadTicketService from "@domain/asset/upload-ticket.service.js";
 export * as backendUploadService from "@domain/asset/backend-upload.service.js";
 export { UploadOpenFailed } from "@domain/asset/upload-open-failure.js";
 export { openContainerOutputs } from "@domain/asset/container-outputs.service.js";
+export {
+  aigcOutputState,
+  openAigcOutputs,
+  startAigcOutputFetch,
+  startAigcOutputUpload,
+  type AigcOutputKind,
+  type AigcOutputState,
+  type AigcOutputStore,
+} from "@domain/asset/aigc-outputs.service.js";
 export * as mediaReadService from "@domain/asset/media-read.service.js";
+export * as videoPresentationService from "@domain/asset/video-presentation.service.js";
+export { VIDEO_PRESENTATION_QUEUE, VideoPresentationSourceChanged, type VideoPresentationJob } from "@domain/asset/video-presentation.service.js";
 export { extFromUrl, labelForUrl, userUrlSchema, safeExt } from "@domain/asset/source-url.js";
-export { isUserLinkFault, storedTypeOf, TYPE_UNKNOWN, urlIngestFailureLevel } from "@domain/asset/user-source.js";
-export {
-  MEDIA_READ_QUEUE,
-  type MediaReadJob,
-  type MediaReadResult,
-} from "@domain/asset/media-read.service.js";
-export * as audioPeaksService from "@domain/asset/audio-peaks.service.js";
-export {
-  AUDIO_PEAKS_QUEUE,
-  AudioPeaksReadFailed,
-  type AudioPeaksJob,
-  type AudioPeaksResult,
-} from "@domain/asset/audio-peaks.service.js";
-export type {
-  BackendUploadContext,
-  StoredAsset,
-} from "@domain/asset/backend-upload.service.js";
+export { isUserLinkFault, TYPE_UNKNOWN, urlIngestFailureLevel } from "@domain/asset/user-source.js";
+export type { StoredAsset } from "@domain/asset/backend-upload.service.js";
 export type {
   UploadGrant,
-  GrantFocusImage,
   SceneLookTarget,
   FinalizeClaim,
   FinalizeRefusal,
+  PictureLanding,
+  UploadLanding,
 } from "@domain/asset/upload-grant.repo.js";
+export * as uploadLandingService from "@domain/asset/upload-landing.service.js";
 
 // ── Agent (AIGC execution kernel: model / tools / prompt extraction) ──
 export { generateTextRetry, streamTextRetry } from "@domain/agent/model-call.js";
@@ -264,7 +314,6 @@ export {
 export * as ingestReportService from "@domain/asset/ingest-report.service.js";
 export { uploadDeadlineByKey } from "@domain/asset/upload-deadline.js";
 export { announceDocumentUploadAsset, announceDocumentUploadProcessing, documentTargetOf } from "@domain/asset/document-upload-events.js";
-export { announceFocusImage, announceFocusImageUploading } from "@domain/asset/focus-image-events.js";
 export type {
   IngestReport,
   IngestReportOutcome,
@@ -291,9 +340,7 @@ export {
 export {
   openUnderstandOperation,
   getUnderstandOperation,
-  listDueUnderstandDispatches,
   applyUnderstandOperationEvent,
-  applyUnderstandDispatchEvent,
   claimUnderstandOperationLease,
   renewUnderstandOperationLease,
   releaseUnderstandOperationLease,
@@ -303,7 +350,6 @@ export {
   saveUnderstandBatchAttemptResult,
 } from "@domain/understand/operation.repo.js";
 export type {
-  DueUnderstandDispatch,
   OpenUnderstandOperationInput,
   UnderstandOperationLease,
   UnderstandOperationLeaseMutation,
@@ -326,6 +372,13 @@ export type {
 
 // ── Mail (notification mail sent by the worker) ──
 export { MAIL_QUEUE, enqueueMail, type MailJob } from "@domain/mail/mail-queue.js";
+export { recordMiniToolStepResult, type MiniToolStepJson, type MiniToolStepResultParser, type RecordMiniToolStepResultInput } from "@domain/mini-tool/upstream-step.service.js";
+export { miniToolStepStateSchema } from "@domain/mini-tool/upstream-step.types.js";
+
+export * as miniToolExecutionService from "@domain/mini-tool/execution.service.js";
+export * as miniToolDeliveryService from "@domain/mini-tool/delivery.service.js";
+export type { MiniToolDeliveryOutput, MiniToolDeliveryState, MiniToolDeliveryContext, MiniToolDeliveryAck, MiniToolDeliveryAcknowledgement, MiniToolDeliveryDeferral, MiniToolDeliveryCursor, PendingMiniToolDelivery, PendingMiniToolDeliveryPage } from "@domain/mini-tool/delivery.service.js";
+export type { MiniToolExecutionJob, MiniToolExecution, MiniToolExecutionCompletion } from "@domain/mini-tool/execution.service.js";
 export { escapeHtml, renderMail, type MailMessage, type MailSpec, type RenderedMail } from "@domain/mail/mail-shell.js";
 
 export * as storageReclaimRepo from "@domain/asset/storage-reclaim.repo.js";
@@ -336,9 +389,30 @@ export * as deadlineSweepService from "@domain/sweep/deadline-sweep.service.js";
 export { readDatabaseClock } from "@domain/sweep/database-clock.repo.js";
 export { mintShareToken } from "@domain/request/share-token.js";
 
+// ── Presentation pins (inner#1306 §7.15) ──
+export * as presentationPinService from "@domain/presentation/presentation-pin.service.js";
+export { syncPresentationPins } from "@domain/presentation/presentation-pin.service.js";
 // ── Provider (every model call goes through it, inner#1743) ──
 export { initProvider, provider } from "@domain/provider/instance.js";
 export { readProviderConfig } from "@domain/provider/provider-config-loader.js";
+export { nextCheckAt, type CompletionWait, type CompletionWaits } from "@domain/agent/completion-waits.js";
+
+// The project and studio tables and the rows a project's lifecycle writes with
+// them, written by server and, for a cover or an avatar landing, by worker
+// (inner#2072 design 4.6a).
+export * as projectRepo from "@domain/project/project.repo.js";
+export * as studioRepo from "@domain/studio/studio.repo.js";
+export * as lifecycleOutboxRepo from "@domain/project/lifecycle-outbox.repo.js";
+export * as decisionRepo from "@domain/decision/decision.repo.js";
+export type { ArchiveOutcome, RestoreOutcome, StudioProjectRow, StudioProjectPageQuery, StudioProjectRowPage } from "@domain/project/project.repo.js";
+export type { RequestDetail, ResolvedRequest } from "@domain/decision/decision.repo.js";
+export {
+  decodeProjectListCursor,
+  encodeProjectListCursor,
+  nameCollationFor,
+  type NameCollation,
+  type ProjectListCursor,
+} from "@domain/project/project-list-cursor.js";
 
 // ── Which keys a model call runs on (inner#1953) ──
 export { resolveKeys, payerKeyPlan, keyOwnerOf, keysById, runCallsLlm, runDescribesInput, type KeyPayer, type ResolvedKeys } from "@domain/provider/provider-keys.js";

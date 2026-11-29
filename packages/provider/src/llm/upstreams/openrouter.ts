@@ -10,6 +10,7 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { z } from "zod";
 import { charge, numberLeaf, type TokenBuckets, type UpstreamCharge } from "@provider/cost.js";
+import { HttpStatus } from "@provider/http/errors.js";
 import { aiSdkFetch, fetchJson, sideBounds, SIDE_REQUEST_MS } from "@provider/http/request.js";
 import { entryAt } from "@provider/llm/prices.js";
 import { costedOf } from "@provider/llm/understand/openrouter.js";
@@ -74,35 +75,36 @@ export const openRouterCosts: ReportedCosts = {
     return { id: costed.id, ...(costed.usage?.cost === undefined ? {} : { cost: costed.usage.cost }) };
   },
   isGeneration: (id): id is string => typeof id === "string" && id.startsWith("gen-"),
-  async lookup(decl, key, generationId, lookup, lastAttempt) {
-    /**
-     * The answer when the upstream did not say: pending, or missing on the last attempt.
-     * @param reason - Why.
-     * @param tokens - The call's token buckets, when the answer stated them.
-     * @returns The charge.
-     */
-    const unanswered = (reason: string, tokens?: TokenBuckets): UpstreamCharge => (lastAttempt ? charge.missing(reason, tokens) : charge.pending(lookup));
+  async lookup(decl, key, generationId, lookup, lastAttempt): Promise<UpstreamCharge> {
+    let body: unknown;
     try {
-      const body = await fetchJson(
+      body = await fetchJson(
         { url: `${decl.base_url}/generation?id=${encodeURIComponent(generationId)}`, method: "GET", headers: { authorization: `Bearer ${key}` } },
         { replaySafe: true, maxBodyBytes: MAX_LOOKUP_BYTES, idleMs: SIDE_REQUEST_MS, ...sideBounds() },
       );
-      const parsed = generationSchema.safeParse(body);
-      if (!parsed.success) return unanswered("the generation answer is not shaped as a generation");
-      const data = parsed.data.data;
-      const tokens: TokenBuckets = {
-        input: data.native_tokens_prompt ?? 0,
-        cachedInput: data.native_tokens_cached ?? 0,
-        output: data.native_tokens_completion ?? 0,
-        reasoning: data.native_tokens_reasoning ?? 0,
-      };
-      const cost = data.total_cost;
-      if (cost === undefined) return unanswered("the generation carries no cost yet", tokens);
-      return charge.known(cost, "billing", tokens);
     } catch (error) {
       // fetchJson throws only Error instances.
-      return unanswered((error as Error).message);
+      const reason = (error as Error).message;
+      // OpenRouter does not know a generation until it has recorded it.
+      if (error instanceof HttpStatus && error.status === 404 && !lastAttempt) return charge.pending(lookup);
+      // Any other failure was already sent three times by the transport: it is not asked again later.
+      return charge.missing(reason);
     }
+    const parsed = generationSchema.safeParse(body);
+    if (!parsed.success) return charge.missing("the generation answer is not shaped as a generation");
+    const data = parsed.data.data;
+    const tokens: TokenBuckets = {
+      input: data.native_tokens_prompt ?? 0,
+      cachedInput: data.native_tokens_cached ?? 0,
+      output: data.native_tokens_completion ?? 0,
+      reasoning: data.native_tokens_reasoning ?? 0,
+    };
+    const cost = data.total_cost;
+    if (cost === undefined) {
+      const reason = "the generation carries no cost yet";
+      return lastAttempt ? charge.missing(reason, tokens) : charge.pending(lookup);
+    }
+    return charge.known(cost, "billing", tokens);
   },
 };
 

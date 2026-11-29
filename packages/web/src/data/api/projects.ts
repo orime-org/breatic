@@ -3,7 +3,7 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import type { ProjectRole, ProjectVisitOpened, ProjectVisitLookup, SpaceType, StudioProjectSort } from '@breatic/shared';
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut, runOnceRequest } from '@web/data/api/request';
+import { apiDelete, apiGet, apiPatch, apiPost, runOnceRequest } from '@web/data/api/request';
 
 /**
  * Shared base shape for a single project (the fields `ProjectDetail` extends).
@@ -35,6 +35,8 @@ export interface ProjectDetail extends ProjectSummary {
   canRestore: boolean;
   /** Whether the caller may leave it: an editor or a viewer, on a live project. */
   canLeave: boolean;
+  /** A copy still being copied (inner#1706): the page shows that and opens nothing. */
+  copying: boolean;
 }
 
 /**
@@ -192,17 +194,6 @@ export const projectsApi = {
   },
   rename(id: string, name: string) {
     return apiPatch<ProjectDetail>(`/projects/${id}`, { name });
-  },
-  /**
-   * `PUT /api/v1/projects/:id/cover` — point the project's cover at an
-   * uploaded picture. Same gate as a rename: the studio's admin or the
-   * project's owner.
-   * @param id the bare project uuid.
-   * @param assetId the uploaded picture's ledger row.
-   * @returns the updated project.
-   */
-  setCover(id: string, assetId: string) {
-    return apiPut<ProjectDetail>(`/projects/${id}/cover`, { asset_id: assetId });
   },
   /**
    * Confirm this page entry using its stable client identity.

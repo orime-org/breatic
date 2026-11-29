@@ -25,7 +25,7 @@
 
 import { currentConsent, storageKey, type DbTx } from "@breatic/core";
 import { resolveOwnerStudioId } from "@domain/asset/asset.service.js";
-import { issueGrant, type GrantAssetSource, type GrantFocusImage, type SceneLookTarget } from "@domain/asset/upload-grant.repo.js";
+import { issueGrant, type GrantAssetSource, type SceneLookTarget, type UploadLanding } from "@domain/asset/upload-grant.repo.js";
 
 /** Where an upload lands: a project, or a studio that has no project in it. */
 export type UploadTarget =
@@ -53,7 +53,6 @@ export type UploadTarget =
  * @param params.context - Node, space, and provenance for the report to use.
  * @param params.context.nodeId - Node the bytes land on, when there is one.
  * @param params.context.spaceId - The Space holding that node, or the Document holding the block `documentUploadId` names.
- * @param params.context.focusImage - The focus image the bytes become, when they are a focus crop.
  * @param params.context.source - What started this upload.
  * @param params.context.toolName - Mini-tool that produced the bytes, if any.
  * @param params.context.derived - True when the bytes came out of another asset.
@@ -64,6 +63,7 @@ export type UploadTarget =
  * @param params.context.generationTaskId - The generation these bytes came out
  *   of, when one did.
  * @param params.context.sceneLook - The 3D object part a picture upload is for.
+ * @param params.context.landing - Where the result lands once registered.
  * @param tx - Optional enclosing upload admission transaction.
  * @returns The minted storage key K and the owner studio it was attributed to.
  * @throws {NotFoundError} When the project does not exist or is soft-deleted.
@@ -77,7 +77,6 @@ export async function issueUploadGrant(params: UploadTarget & {
   context: {
     nodeId?: string | null;
     documentUploadId?: string | null;
-    focusImage?: GrantFocusImage | null;
     spaceId?: string | null;
     source?: string | null;
     toolName?: string | null;
@@ -86,6 +85,7 @@ export async function issueUploadGrant(params: UploadTarget & {
     assetSource?: GrantAssetSource | null;
     generationTaskId?: string | null;
     sceneLook?: SceneLookTarget | null;
+    landing?: UploadLanding | null;
   };
 }, tx?: DbTx): Promise<{ key: string; studioId: string }> {
   const studioId =

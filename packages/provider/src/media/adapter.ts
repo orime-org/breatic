@@ -137,8 +137,9 @@ export interface MediaAdapter {
   /** Ask once about a prediction. */
   ask(reach: Reach, predictionId: string, bounds: RequestBounds, context: AskContext): Promise<Asked>;
   /**
-   * What a prediction was charged, before it is rated (read it through `billedCost`): pending when billing has not said
-   * yet, missing on the last attempt.
+   * What a prediction was charged, before it is rated (read it through `billedCost`): pending while the upstream answers
+   * that it has not billed it yet, missing on the last attempt; a failed query or an answer it cannot read is missing on
+   * every attempt, since the transport already sent it three times.
    */
   billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: UpstreamCharge; warnings: MediaWarning[] }>;
   /** What a refused submit says, read this upstream's way. */
@@ -242,7 +243,8 @@ export function outputUrls(outputs: readonly unknown[]): string[] {
 }
 
 /**
- * What a billing lookup answers when the upstream did not say what a prediction cost.
+ * What a billing lookup answers when the upstream answered that it has not billed a prediction yet. A query that
+ * failed, or an answer that cannot be read, is not this: it is missing at once.
  * @param reach - The upstream.
  * @param predictionId - The prediction.
  * @param lastAttempt - Whether no later lookup follows.
@@ -266,6 +268,17 @@ export function unbilled(reach: Reach, predictionId: string, lastAttempt: boolea
 export async function billedCost(adapter: MediaAdapter, reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: Cost; warnings: MediaWarning[] }> {
   const read = await adapter.billed(reach, predictionId, bounds, lastAttempt);
   return { cost: rate(read.cost, termsOf(reach.name, reach.decl, reach.owner)), warnings: read.warnings };
+}
+
+/**
+ * What a billing lookup answers when its query failed or its answer cannot be read: missing at once, whatever attempt
+ * it is, since the transport already sent the query three times.
+ * @param code - Why, both as the cost's reason and as the warning's code.
+ * @param detail - What the warning logs.
+ * @returns The missing cost and its warning.
+ */
+export function billingMissing(code: string, detail: Record<string, unknown>): { cost: UpstreamCharge; warnings: MediaWarning[] } {
+  return { cost: charge.missing(code), warnings: [{ code, detail }] };
 }
 
 /**

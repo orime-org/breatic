@@ -23,7 +23,7 @@ This is not an offline installation: storage requires R2 and generation uses ext
 
 - Install and start Docker Engine or Docker Desktop with Compose v2. Published releases up to v0.0.3 are AMD64-only. This source prepares v0.0.4; use it for deployment only after that GitHub Release has completed. For native Apple Silicon / ARM64 use, confirm the selected Release's schema 2 `release.json` lists both architectures for backend and web, and obtain that release’s Compose file. Docker selects the host architecture from the same version tag. Do not assume old tags gained ARM64 support. On Windows, use a WSL2 terminal with Docker Desktop integration.
 - Allow access to GitHub, GHCR, container registries, Cloudflare and the model providers you need.
-- Enable R2 and ensure your Cloudflare account can use Containers. Check the [Cloudflare prerequisites](https://developers.cloudflare.com/containers/get-started/) for plan and billing requirements.
+- Enable R2 and subscribe the Cloudflare account to the Workers Paid plan: the upload service runs Containers, which have no Free allowance, and Workflows, whose Free limits are far lower. Check the [Cloudflare prerequisites](https://developers.cloudflare.com/containers/get-started/) for plan and billing requirements.
 - Prepare your own model API keys and quota. Text chat needs a text provider; media generation needs the selected model's provider.
 - On the machine publishing cloud components, install Node.js 24.15 or later in the 24 line (the `engines` range in `package.json`) and pnpm 9.15.0. This can be the application host or a separate computer. Docker must run while building the media container.
 - Start single-computer use at `http://localhost`. For LAN sharing, use a fixed private IP and HTTPS trusted by every client; see section 7.
@@ -109,7 +109,7 @@ Save the following bucket CORS configuration:
 ```json
 [
   {
-    "AllowedOrigins": ["http://localhost"],
+    "AllowedOrigins": ["*"],
     "AllowedMethods": ["GET", "HEAD"],
     "AllowedHeaders": ["*"],
     "ExposeHeaders": ["ETag"],
@@ -118,7 +118,7 @@ Save the following bucket CORS configuration:
 ]
 ```
 
-R2 GET CORS enables asset reads and image cropping. The upload Worker has a separate origin setting; maintain both. See [R2 CORS](https://developers.cloudflare.com/r2/buckets/cors/).
+R2 GET CORS enables asset reads and image cropping. Reads carry no credentials and the files are public already, so any origin may read them; the same rule serves every site and every cached copy. The upload Worker has its own origin setting (`ALLOWED_ORIGINS` in `wrangler.toml`). See [R2 CORS](https://developers.cloudflare.com/r2/buckets/cors/).
 
 ### 4.2 Prepare the deployment configuration
 
@@ -223,11 +223,37 @@ class_name = "WebReaderContainer"
 [env.production.exports.WebReaderContainer]
 type = "durable-object"
 storage = "sqlite"
+
+[[env.production.durable_objects.bindings]]
+name = "COMPLETIONS"
+class_name = "CompletionOutbox"
+
+[env.production.exports.CompletionOutbox]
+type = "durable-object"
+storage = "sqlite"
+
+[[env.production.workflows]]
+name = "creator-ingest-personal-upload-finish"
+binding = "UPLOAD_FINISH_WORKFLOW"
+class_name = "UploadFinishWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[env.production.workflows]]
+name = "creator-ingest-personal-fetch"
+binding = "FETCH_WORKFLOW"
+class_name = "FetchWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[[env.production.workflows]]
+name = "creator-ingest-personal-peaks"
+binding = "PEAKS_WORKFLOW"
+class_name = "PeaksWorkflow"
+default_retention = { success_retention = "1 day", error_retention = "1 day" }
 ```
 
-`compatibility_flags` is required: without `nodejs_compat` the Worker fails to load (`No such module "node:async_hooks"`), and `enable_request_signal` lets the page reader stop when the Agent's request ends. Every container class above is required as well: a Worker missing one of the bindings `MEDIA`, `MINI_TOOL_STD1`, `MINI_TOOL_STD4`, `LONG_MEDIA` or `WEB_READER` answers every request with 500 naming it. A configuration created before these lines were added needs them before the next deploy. `max_instances` caps how many instances of each class run at once; raise it for more simultaneous users, except `LongMediaContainer`, which stays at the `container_max_instances` that `config/understand.yaml` sets. No error-reporting settings are needed; with no `SENTRY_DSN` the Worker reports nothing.
+`compatibility_flags` is required: without `nodejs_compat` the Worker fails to load (`No such module "node:async_hooks"`), and `enable_request_signal` lets a web-animation model call stop when its container drops the request. Every container class, the completion outbox and the three Workflows above are required as well: a Worker missing one of the bindings `MEDIA`, `MINI_TOOL_STD1`, `MINI_TOOL_STD4`, `LONG_MEDIA`, `WEB_READER`, `COMPLETIONS`, `UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW` or `PEAKS_WORKFLOW`, or the secret `INGEST_SHARED_SECRET`, answers every request with 500 naming it. A configuration created before these lines were added needs them before the next deploy: when upgrading, copy the `COMPLETIONS` binding, the `[env.production.exports.CompletionOutbox]` entry and the three `[[env.production.workflows]]` blocks into your existing `wrangler.toml`. The Workflows keep finished instances for one day; leave `default_retention` as it is. `max_instances` caps how many instances of each class run at once; raise it for more simultaneous users, except `LongMediaContainer`, which stays at the `container_max_instances` that `config/understand.yaml` sets. No error-reporting settings are needed; with no `SENTRY_DSN` the Worker reports nothing.
 
-For multiple instances in one Cloudflare account, give each a distinct production `name`, bucket and shared secret. Do not overwrite an existing Worker. This deployment configuration has no `[dev].port`, `remote=true` or `.dev.vars`.
+Each application stack needs its own Worker: every stack's `worker` service pulls the Worker's one shared completion outbox, so two stacks on one Worker take each other's upload and generation results. For multiple instances in one Cloudflare account, give each a distinct production `name`, Workflow `name`s, bucket and shared secret. Do not overwrite an existing Worker. This deployment configuration has no `[dev].port`, `remote=true` or `.dev.vars`.
 
 Generate and securely save a random shared secret:
 
@@ -265,7 +291,7 @@ Replace every `YOUR_...` value. The shared secret must exactly match the Cloudfl
 
 If you enable web animation, also set `WEB_ANIMATION_PREVIEW_BASE_URL` to the HTTPS address that serves the Worker's preview route, ideally a domain of its own, and `INGEST_KEY_SEAL_PUBLIC_KEY` to the public half of a key pair whose private half goes into the Worker with `wrangler secret put KEY_UNSEAL_PRIVATE_KEY --env production` (`.env.docker` shows how to make it). The Worker holds no model key: each run's keys travel sealed with the job, so the model key (such as `OPENROUTER_API_KEY`) is set only in the application's `.env`, which the worker reads at each submit, and never in the Worker.
 
-The Worker does not need to call back into the local application. Personal use therefore does not require router port forwarding, a tunnel or a public domain for the application.
+The Worker does not need to call back into the local application: it keeps each finished upload, link fetch and generation as a completion message that the `server` and `worker` services pull from it. Personal use therefore does not require router port forwarding, a tunnel or a public domain for the application.
 
 ## 5. Start the application
 
@@ -339,7 +365,7 @@ ALLOWED_ORIGINS=https://192.168.1.50,https://localhost
 
 `0.0.0.0` listens on all IPv4 interfaces. Restrict ports 80/443 to your trusted LAN in the host firewall and do not forward them from the public Internet. To use just one interface, set `WEB_BIND_ADDRESS` to its private IP instead.
 
-Set `[env.production.vars].ALLOWED_ORIGINS` in `wrangler.toml` to the same origin list and redeploy with `pnpm --filter @breatic/ingest deploy:worker`. Set R2 CORS `AllowedOrigins` to those two HTTPS origins as well. Match protocol, hostname and port exactly, with no trailing slash. You do not add every visitor's device IP: these are the origins of the application page.
+Set `[env.production.vars].ALLOWED_ORIGINS` in `wrangler.toml` to the same origin list and redeploy with `pnpm --filter @breatic/ingest deploy:worker`. R2 CORS already allows every origin to read, so it needs no change. Match protocol, hostname and port exactly, with no trailing slash. You do not add every visitor's device IP: these are the origins of the application page.
 
 Recreate application containers to load `.env` changes and let nginx select the certificate configuration:
 
@@ -392,6 +418,7 @@ Repeat section 6. If rollback requires database recovery, stop the application a
 | Upload CORS error | Update the deployed Worker's origin list and redeploy; a LAN setup must not still name only localhost |
 | Image returns 404 or cropping fails | Check the R2 bucket, public read URL and GET CORS; upload CORS does not replace read CORS |
 | Video has no cover | Check the Cloudflare media container's deployment, runtime and logs; do not disable it |
+| Uploads or generations stay running until they time out | Check that the Worker was deployed with `COMPLETIONS` and the three Workflows, and look for `completion_pull_failed` in `docker compose logs worker` and `completion_inbox_pull_failed` in `docker compose logs server` |
 | AI errors | Check the selected provider, credentials, quota and connectivity; the credit charging switch (`CHARGING_ENABLED`) cannot fix provider access |
 | No email arrives | Console mode writes to `docker compose logs server`; real delivery needs SMTP |
 
@@ -399,6 +426,6 @@ On the publishing machine, inspect cloud logs with `pnpm --filter @breatic/inges
 
 ## Google sign-in (optional)
 
-Create a Google OAuth **Web application** client and register the frontend origin (scheme, hostname and port, without a path) in Authorized JavaScript origins; development normally uses `http://localhost:8000`. Set `GOOGLE_CLIENT_ID` in `.env` and use the same ID for the frontend build and backend runtime. The official button returns an ID token through a popup callback; the backend verifies it and issues the session cookie. No client secret or backend redirect URI is required. An empty ID hides the button.
+Create a Google OAuth **Web application** client and add one **Authorized redirect URI** per deployment: `<first ALLOWED_ORIGINS item>/api/v1/auth/google/callback` when `COOKIE_DOMAIN` is set, otherwise `<origin>/api/v1/auth/google/callback` for each origin that offers Google sign-in (when the API has its own host, `API_PUBLIC_URL` takes the place of `<origin>/api/v1`). This local deployment registers `http://localhost/api/v1/auth/google/callback`. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`; the server reads both, and the sign-in and sign-up pages show the button only when both are set.
 
-Restart both development processes after changing the ID. For Docker, rebuild the frontend, for example `docker build -f Dockerfile.web --build-arg GOOGLE_CLIENT_ID=YOUR_ID.apps.googleusercontent.com -t breatic-web:google .`, and point the Compose web service at that image. Runtime container variables cannot change an existing frontend build. The browser must reach Google's SDK and account pages; email sign-in remains available when Google is unreachable. Plain HTTP LAN IPs do not meet Google's Web origin requirements; use an allowed localhost or HTTPS origin.
+Sign-in is a full-page redirect through the server, so changing these values needs a server restart and no frontend rebuild. Google does not accept a bare IP address as a redirect URI (localhost excepted); use localhost or an HTTPS host name. Email sign-in remains available when Google is unreachable.

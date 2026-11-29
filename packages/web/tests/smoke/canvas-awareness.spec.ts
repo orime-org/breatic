@@ -52,7 +52,7 @@ const SOLID_PNG =
  * the canvas routes (node menu, context menu, empty-state panel) all live in
  * overlays that track the viewport transform — none of them hold still long
  * enough to be called actionable. What this file measures is unaffected by
- * how the node got there. Same approach as `focus-crop-presets.spec.ts`.
+ * how the node got there.
  * @param page - A page with the Space open.
  * @param nodeId - The id to give the node.
  * @param at - Where to put it, in canvas coordinates.

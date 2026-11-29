@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import type { VideoToolAnalysisRef, VideoToolDraftFields } from '@shared/mini-tools/video-draft.js';
+
 /**
  * Canvas node types shared between frontend, Collab, and server.
  *
@@ -20,6 +22,14 @@
  * leaves it alone.
  */
 export const CANVAS_NODES_KEY = 'nodesMap';
+
+/**
+ * Node-data keys of a retired feature that old documents still hold: the focus
+ * crop's crops (`focusImages`), its uploads in flight (`focusUploads`) and the
+ * video crops collab handled (`focusCropOutcomes`). They stay in the stored
+ * data but are never shown, copied or sent to a model.
+ */
+export const RETIRED_NODE_FIELDS = ['focusImages', 'focusUploads', 'focusCropOutcomes'] as const;
 
 /**
  * Node modality — semantic names (replaced the legacy numeric codes
@@ -160,45 +170,6 @@ export interface AttachRef {
 }
 
 /**
- * One focus crop stored in a node's `focusImages` Y.Array (#1782 focus
- * slice) — a standalone image cropped out of a source node's content at
- * creation time.
- *
- * COPY semantics (user decision 2026-07-16, the same as the source slots):
- * the crop is uploaded as its own asset and keeps ZERO relationship to
- * the node it was cropped from — deleting, renaming, or regenerating the
- * source never changes an existing focus image. `name` is a snapshot of
- * the source node's display name at crop time and never follows renames.
- * Collab adds an entry once the crop's upload is registered (#1580,
- * `appendFocusImageCore`); the page only removes entries, and no other backend
- * code reads the field — focus images only reach a generate request when the
- * user `@`-mentions them (same explicit-selection rule as node references).
- */
-export interface FocusImage {
-  /** Stable id (frontend-generated UUID v4); `@` mentions reference it. */
-  id: string;
-  /** Public URL of the uploaded crop asset. */
-  url: string;
-  /** Source node display name snapshotted at crop time (raw, no suffix). */
-  name: string;
-  /** Crop width in natural (source-resolution) pixels. */
-  width: number;
-  /** Crop height in natural (source-resolution) pixels. */
-  height: number;
-}
-
-/**
- * A focus crop still uploading, held in a node's `focusUploads` (#1580): the image it will become, without the address
- * its registration gives, and the upload's deadline. It is the node's state, the way `taskCounts` is: collab writes it
- * when the upload opens and takes it away when the upload ends, and copying a node leaves it behind. Like a task row it
- * carries its own budget: once `deadlineAt` has passed, readers no longer count it as uploading.
- */
-export type FocusUpload = Omit<FocusImage, "url"> & {
-  /** When the upload's two hours run out, in epoch milliseconds. */
-  deadlineAt: number;
-};
-
-/**
  * One reply under an annotation, stored in the sticky's `replies` Y.Array
  * (#1881) and serialized to this plain shape by `toJSON()`.
  *
@@ -284,7 +255,7 @@ export interface CanvasNodeFields {
    */
   parentId?: string;
   /** Nested data Y.Map at runtime. */
-  data: {
+  data: VideoToolDraftFields & Partial<Record<`miniToolAnalysis:${string}`, VideoToolAnalysisRef>> & {
     /** Display label. */
     name: string;
 
@@ -319,6 +290,8 @@ export interface CanvasNodeFields {
      * content. Node state, not content: a copy of the node does not carry it.
      */
     taskResultEventId?: string;
+    /** First handled planned output, retained across history restores and excluded from copies. */
+    miniToolResultOrigin?: MiniToolResultOrigin;
     /**
      * The generation template node this node was placed as (inner#1345):
      * the template, its key, and on the guide text node the id of the anchor
@@ -427,10 +400,16 @@ export interface CanvasNodeFields {
      */
     prompts?: unknown;
     /**
-     * The multi-shot mode's shots — `Y.Array` of
-     * `{ id, prompt: Y.XmlFragment, duration }` at runtime.
+     * The node's shots — `Y.Array` of `{ id, prompt: Y.XmlFragment, duration }`
+     * at runtime; one list across the node's modes, sent while `multiShot` is on.
      */
     shots?: unknown;
+    /**
+     * Whether a video node writes its shots out (the Shots control's
+     * Multi-shot, inner#2192); one value across the node's modes, applied
+     * where its model takes shots.
+     */
+    multiShot?: boolean;
     /** Model id from config/models/*.yaml. */
     model?: string;
     /**
@@ -583,26 +562,6 @@ export interface CanvasNodeFields {
      * the key holds, and a CRDT fragment has no plain-JSON form to state here.
      */
     lyrics?: unknown;
-    /**
-     * Focus crops created on this node's generate panel (#1782) — maintained
-     * in the doc as a `Y.Array` CRDT SEQUENCE (the one exception to the
-     * plain-values convention of the web `buildDataMap`): concurrent appends
-     * from two collaborators BOTH survive the merge and the ✕ deletes its
-     * target in place, commuting with concurrent edits — a whole-array LWW
-     * value silently dropped the loser's crop with its asset already
-     * uploaded (design adversary 2026-07-17). The container is eager-seeded
-     * empty at node birth (lazy creation is itself a whole-container LWW
-     * race); a plain-array value (a pre-encoding doc / forged wire) is
-     * converted on its first write. This WIRE type is unchanged either way:
-     * `toJSON()` serializes both encodings to the same plain array. Who writes
-     * it, and the copy semantics: {@link FocusImage}. Empty / absent = none created.
-     */
-    focusImages?: FocusImage[];
-    /**
-     * Focus crops on this node still uploading (#1580), shown in its reference list as running, the way `taskCounts`
-     * shows a task. A `Y.Array` that only collab writes; {@link FocusUpload}.
-     */
-    focusUploads?: FocusUpload[];
 
     // ─── Annotation (sticky) fields ─────────────────────────
     /**
@@ -615,8 +574,8 @@ export interface CanvasNodeFields {
     /**
      * The replies under this annotation, in the order they were posted.
      *
-     * A `Y.Array` at runtime, for the reason `focusImages` is one: appends
-     * from two collaborators both survive the merge. The container is seeded
+     * A `Y.Array` at runtime, a CRDT sequence: appends from two
+     * collaborators both survive the merge. The container is seeded
      * empty at node birth, since creating it on the first reply is itself a
      * whole-container race — replayed, one client's reply vanished outright.
      * Annotation-only; `toJSON()` serializes it to this plain array.
@@ -690,6 +649,14 @@ export interface NodeTaskResult {
  */
 export type NodeMediaNumbers = Omit<NodeTaskResult, 'content' | 'coverUrl'>;
 
+/** One immutable registered output, independent from its transport or run snapshot version. */
+interface MiniToolResultOrigin {
+  kind: 'mini-tool-output';
+  runId: string;
+  planFingerprint: string;
+  outputIndex: number;
+}
+
 /**
  * The server recounted a node's tasks (#186).
  *
@@ -712,6 +679,8 @@ export interface NodeTaskCountsEvent {
   counts: NodeTaskCounts;
   /** Present only on the transition into `done`. */
   result?: NodeTaskResult;
+  /** Stable business identity of a planned media result; never a Redis stream id. */
+  resultOrigin?: MiniToolResultOrigin;
 }
 
 /**
@@ -729,7 +698,7 @@ export interface SceneLookPictureEvent {
   part: string;
   /** The part's `map` when the upload started, or null for none. */
   startMap: string | null;
-  /** The stored picture's asset id. */
+  /** The stored picture's registered address, as the part stores it (inner#2171). */
   picture: string;
   /** Who uploaded it. */
   userId: string;

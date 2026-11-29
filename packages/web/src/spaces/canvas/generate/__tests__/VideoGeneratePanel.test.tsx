@@ -63,8 +63,6 @@ function renderPanel(over: Partial<React.ComponentProps<typeof VideoGeneratePane
         referenceKinds={[]}
         references={[]}
         onAddReference={() => {}}
-        onFocus={() => {}}
-        focusPicking={false}
         referencePicking={false}
         onRemoveReference={() => {}}
         onInsertReference={() => {}}
@@ -87,6 +85,9 @@ function renderPanel(over: Partial<React.ComponentProps<typeof VideoGeneratePane
         onSelectModel={() => {}}
         onChangeParams={() => {}}
         onExecute={onExecute}
+        shots={undefined}
+        shotsAuto={false}
+        onSelectShots={vi.fn()}
         {...over}
       />
     </TooltipProvider>,
@@ -185,8 +186,8 @@ describe('VideoGeneratePanel', () => {
     expect(screen.getByTestId('generate-video-tool-end-frame')).toBeInTheDocument();
   });
 
-  it('divides the two entries from the slots, and only when there are slots', () => {
-    // Reference and Focus collect into the rail below the row; a slot collects
+  it('divides the entry from the slots, and only when there are slots', () => {
+    // Reference collects into the rail below the row; a slot collects
     // onto itself. Same line the image and audio rows carry.
     renderPanel({ slots: [] });
     expect(screen.queryByTestId('generate-video-tool-sep')).toBeNull();
@@ -259,11 +260,11 @@ describe('VideoGeneratePanel', () => {
 });
 
 describe('VideoGeneratePanel — the style area (inner#828)', () => {
-  it('draws the style area after Focus behind one divider for a model that takes style images', () => {
+  it('draws the style area after Reference behind one divider for a model that takes style images', () => {
     renderPanel({ styleCap: 3, styleImages: [] });
     const style = screen.getByTestId('generate-tool-style');
     expect(
-      screen.getByTestId('generate-video-tool-focus').compareDocumentPosition(style) & Node.DOCUMENT_POSITION_FOLLOWING,
+      screen.getByTestId('generate-video-tool-reference').compareDocumentPosition(style) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.getAllByRole('separator')).toHaveLength(1);
   });

@@ -15,7 +15,6 @@ import type { NodeType, ReferencePool } from '@breatic/shared';
 import { describe, it, expect } from 'vitest';
 
 import type { NodeRef, NodeViewOf } from '@web/data/yjs/node-view';
-import { focusRefId } from '@web/spaces/canvas/generate/derive-references';
 import {
   mentionDurations,
   mentionTokens,
@@ -54,7 +53,7 @@ function rows(...ids: string[]): { sourceNodeId: string }[] {
 }
 
 /**
- * The URLs a set of mentioned rows sends, with no crops.
+ * The URLs a set of mentioned rows sends.
  * @param ids - The rows, in rail order.
  * @param mentioned - The ids the prompt mentions.
  * @param nodes - The canvas nodes.
@@ -67,7 +66,6 @@ function mentioned(
 ): ReturnType<typeof mentionedReferenceUrls> {
   return mentionedReferenceUrls({
     references: rows(...ids),
-    focusImages: [],
     atMentioned: new Set(mentioned),
     nodes,
   });
@@ -105,46 +103,6 @@ describe('mentionedReferenceUrls — rows', () => {
     expect(
       mentioned(['t', 'e', 'm', 'ghost'], ['t', 'e', 'm', 'ghost'], [text, empty, malformed]),
     ).toEqual({ image: [], video: [], audio: [] });
-  });
-});
-
-describe('mentionedReferenceUrls — crops', () => {
-  /** A crop stored on the panel's own node. */
-  const CROP = { id: 'c1', url: 'https://cdn/crop-1.png' };
-  /** A second crop, so crop order is observable too. */
-  const CROP_2 = { id: 'c2', url: 'https://cdn/crop-2.png' };
-
-  it('puts crops after node rows, in rail order', () => {
-    expect(
-      mentionedReferenceUrls({
-        references: rows('a', 'b'),
-        focusImages: [CROP],
-        atMentioned: new Set(['a', 'b', focusRefId(CROP.id)]),
-        nodes: [IMAGE_A, IMAGE_B],
-      }).image,
-    ).toEqual(['https://cdn/a.png', 'https://cdn/b.png', CROP.url]);
-  });
-
-  it('keeps crops in the order the node stores them, and only the mentioned ones', () => {
-    expect(
-      mentionedReferenceUrls({
-        references: [],
-        focusImages: [CROP, CROP_2],
-        atMentioned: new Set([focusRefId(CROP_2.id)]),
-        nodes: [],
-      }).image,
-    ).toEqual([CROP_2.url]);
-  });
-
-  it('keeps a crop apart from a node whose id happens to equal its own', () => {
-    expect(
-      mentionedReferenceUrls({
-        references: rows('c1'),
-        focusImages: [CROP],
-        atMentioned: new Set(['c1']),
-        nodes: [node('c1', 'image', { handling: false, content: 'https://cdn/node-c1.png' })],
-      }).image,
-    ).toEqual(['https://cdn/node-c1.png']);
   });
 });
 
@@ -194,7 +152,6 @@ describe('mentionTokens — how each mentioned chip is written into the prompt, 
     // number is the place in the list that goes to the vendor.
     const tokens = mentionTokens(h3, {
       references: rows('a', 'v', 'b'),
-      focusImages: [],
       atMentioned: new Set(['b', 'v', 'a']),
       nodes,
     });
@@ -205,21 +162,10 @@ describe('mentionTokens — how each mentioned chip is written into the prompt, 
     });
   });
 
-  it('counts a crop after the node rows, since it is sent after them', () => {
-    const tokens = mentionTokens(h3, {
-      references: rows('a'),
-      focusImages: [{ id: 'c1', url: 'https://cdn/c1.png' }],
-      atMentioned: new Set(['a', focusRefId('c1')]),
-      nodes,
-    });
-    expect(tokens[focusRefId('c1')]).toBe('{{ref:images:2}}');
-  });
-
   it('writes the same reference whatever the model spells its mentions as, counted from 1', () => {
     const gemini: ReferencePool = { image: { param: 'images', cap: 10, mention: '<IMAGE_REF_{i}>' } };
     const tokens = mentionTokens(gemini, {
       references: rows('a', 'b'),
-      focusImages: [],
       atMentioned: new Set(['a', 'b']),
       nodes,
     });
@@ -235,7 +181,6 @@ describe('mentionTokens — how each mentioned chip is written into the prompt, 
     };
     const tokens = mentionTokens(quiet, {
       references: rows('a', 'b', 'v', 's'),
-      focusImages: [],
       atMentioned: new Set(['b', 'v', 's']),
       nodes,
     });
@@ -257,7 +202,6 @@ describe('mentionDurations — how long the mentioned clips and tracks run', () 
   it('lists each kind\'s lengths in the order its files are sent, under its param', () => {
     const durations = mentionDurations(pool, {
       references: rows('v2', 'a', 'v1', 's'),
-      focusImages: [],
       atMentioned: new Set(['v1', 'v2', 'a', 's']),
       nodes: [clip('v1', 4), clip('v2', 9.5), IMAGE_A, track('s', 12)],
     });
@@ -268,7 +212,6 @@ describe('mentionDurations — how long the mentioned clips and tracks run', () 
     // A partial list would be priced as if the unknown clip were free.
     const durations = mentionDurations(pool, {
       references: rows('v1', 'v2'),
-      focusImages: [],
       atMentioned: new Set(['v1', 'v2']),
       nodes: [clip('v1', 4), clip('v2')],
     });

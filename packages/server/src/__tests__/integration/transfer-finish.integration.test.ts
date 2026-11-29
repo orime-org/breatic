@@ -60,15 +60,13 @@ import {
   uploadEndedChannelName,
 } from "@breatic/core";
 import {
-  MEDIA_READ_QUEUE,
   UPLOAD_FINISH_QUEUE,
-  uploadFinishService,
   uploadGrantRepo,
   uploadStatusService,
 } from "@breatic/domain";
 import { DeadlinePassed, encodeTransferBody, signSessionToken, t } from "@breatic/shared";
 import { accountStorageUsage } from "@server/modules/asset/assetUsage.service.js";
-import { closeFinishQueue, runQueuedFinish } from "@server/__tests__/helpers/queued-finish.js";
+import { closeFinishQueue, finishJob, runQueuedFinish } from "@server/__tests__/helpers/queued-finish.js";
 import {
   grantRow,
   openTransferGrant,
@@ -95,7 +93,6 @@ const DECLARED = 1500019;
 let sql: Sql;
 let app: Hono;
 const finishQueue = createQueue(UPLOAD_FINISH_QUEUE);
-const mediaReadQueue = createQueue(MEDIA_READ_QUEUE);
 
 beforeAll(async () => {
   sql = postgres(inject("DATABASE_URL"), {
@@ -110,7 +107,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await closeFinishQueue();
   await finishQueue.close();
-  await mediaReadQueue.close();
   await sql?.end({ timeout: 1 });
 });
 
@@ -211,26 +207,22 @@ function refKey(key: string): string {
 }
 
 describe("T30 / S10: a successful transfer finish", () => {
-  it("completes the grant with no asset row, no media read, deferMediaRead true and status transferred", async () => {
+  it("completes the grant with no asset row, no media read, no deferMediaRead in the body and status transferred", async () => {
     const a = await seedOwner(sql);
     const key = await finishingGrant(a);
     const calls = workerAnswers({ contentType: TRANSFER_TYPE, sizeBytes: DECLARED });
-    const mediaJobsBefore = await mediaReadQueue.getJobCountByTypes("waiting", "delayed", "active", "prioritized");
 
-    const result = await uploadFinishService.finishUpload(transferJob(key));
+    const result = await finishJob(transferJob(key));
 
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe(`${process.env.INGEST_BASE_URL}/uploads/transfer-upload-1/complete`);
-    expect(calls[0]!.body.deferMediaRead).toBe(true);
+    expect(calls[0]!.body).not.toHaveProperty("deferMediaRead");
     expect(result.outcome.status).toBe("transferred");
     const row = await grantRow(sql, key);
     expect(row!.consumed_at).not.toBeNull();
     expect(row!.asset_id).toBeNull();
     expect(row!.voided_at).toBeNull();
     expect(await assetRowsFor(key)).toBe(0);
-    expect(await mediaReadQueue.getJobCountByTypes("waiting", "delayed", "active", "prioritized")).toBe(
-      mediaJobsBefore,
-    );
     expect(await uploadStatusService.statusOf(a.userId, [key])).toEqual([{ key, state: "transferred" }]);
   });
 });
@@ -244,7 +236,7 @@ describe("T31: the stored size against the declared one", () => {
     const key = await finishingGrant(a);
     workerAnswers({ contentType: TRANSFER_TYPE, sizeBytes });
 
-    const result = await uploadFinishService.finishUpload(transferJob(key));
+    const result = await finishJob(transferJob(key));
 
     expect(result.outcome.status).toBe("transferred");
     const row = await grantRow(sql, key);
@@ -258,7 +250,7 @@ describe("T31: the stored size against the declared one", () => {
     const key = await finishingGrant(a);
     workerAnswers({ contentType: TRANSFER_TYPE, sizeBytes: DECLARED + 1 });
 
-    await uploadFinishService.finishUpload(transferJob(key));
+    await finishJob(transferJob(key));
 
     const row = await grantRow(sql, key);
     expect(row!.voided_at).not.toBeNull();
@@ -276,7 +268,7 @@ describe("T32 / S11: the Worker answers 200 with a type that is not ours", () =>
     const key = await finishingGrant(a);
     workerAnswers({ contentType: "text/plain", sizeBytes: DECLARED });
 
-    await uploadFinishService.finishUpload(transferJob(key));
+    await finishJob(transferJob(key));
 
     const row = await grantRow(sql, key);
     expect(row!.voided_at).not.toBeNull();
@@ -296,7 +288,7 @@ describe("T33 / S11: the Worker refuses the stored bytes", () => {
     const key = await finishingGrant(a);
     workerRefuses(415, "unsupported_type");
 
-    const result = await uploadFinishService.finishUpload(transferJob(key));
+    const result = await finishJob(transferJob(key));
 
     expect(result.refused?.reason).toBe("unsupported_type");
     const row = await grantRow(sql, key);
@@ -312,13 +304,13 @@ describe("T35 / S12 / S18: running the finish again is a no-op", () => {
     const a = await seedOwner(sql);
     const key = await finishingGrant(a);
     workerAnswers({ contentType: TRANSFER_TYPE, sizeBytes: DECLARED });
-    const first = await uploadFinishService.finishUpload(transferJob(key));
+    const first = await finishJob(transferJob(key));
     expect(first.outcome.status).toBe("transferred");
     const t1 = (await grantRow(sql, key))!.consumed_at;
     expect(t1).not.toBeNull();
 
     // (a) the same job again
-    const again = await uploadFinishService.finishUpload(transferJob(key));
+    const again = await finishJob(transferJob(key));
     expect(again.outcome.status).toBe("transferred");
     // (b) the completion itself, twice more
     expect(await uploadGrantRepo.completeTransferGrant(key)).toBe(true);
@@ -349,7 +341,7 @@ describe("T25: a transfer leaves no activity, no asset and no storage usage", ()
     const claim = await uploadGrantRepo.claimFinalize({ storageKey: data.storageKey, uploadId: "transfer-upload-1" });
     expect(claim).toMatchObject({ granted: true, assetSource: "transfer" });
     workerAnswers({ contentType: TRANSFER_TYPE, sizeBytes: DECLARED });
-    const result = await uploadFinishService.finishUpload(transferJob(data.storageKey));
+    const result = await finishJob(transferJob(data.storageKey));
     expect(result.outcome.status).toBe("transferred");
 
     const activitiesAfter = await sql<{ n: number }[]>`
@@ -415,6 +407,10 @@ describe("T37: where a transfer grant stands, as the status read answers", () =>
         kind: "image",
         width: 640,
         height: 480,
+        coverUrl: null,
+        durationSeconds: null,
+        mimeType: "image/png",
+        sizeBytes: 4096,
       },
     });
     expect(await statusVia(a.userId, theirs)).toEqual({ key: theirs, state: "unknown" });
@@ -432,7 +428,7 @@ describe("§6.1 grant transitions outside the reference read", () => {
     expect((await grantRow(sql, key))!.finalizing_upload_id).toBe("upload-s04");
     const job = await finishQueue.getJob(key);
     expect(job?.id).toBe(key);
-    expect(job?.data).toMatchObject({ storageKey: key, uploadId: "upload-s04", assetSource: "transfer" });
+    expect(job?.data).toMatchObject({ storageKey: key, uploadId: "upload-s04", run: { deferMediaRead: false } });
     await job?.remove();
   });
 
@@ -505,7 +501,7 @@ describe("§6.1 grant transitions outside the reference read", () => {
 
     // (b) the finish's Worker call is cut at the deadline
     workerThrows(new DeadlinePassed());
-    await uploadFinishService.finishUpload(transferJob(key));
+    await finishJob(transferJob(key));
     const after = await grantRow(sql, key);
     expect(after!.voided_at).not.toBeNull();
     expect(after!.failure_reason).toBe("expired");
@@ -517,7 +513,7 @@ describe("§6.1 grant transitions outside the reference read", () => {
     const key = await finishingGrant(a);
     workerAnswers({ contentType: TRANSFER_TYPE, sizeBytes: DECLARED });
 
-    const result = await uploadFinishService.finishUpload(transferJob(key));
+    const result = await finishJob(transferJob(key));
 
     expect(result.outcome.status).toBe("transferred");
     const row = await grantRow(sql, key);
@@ -602,7 +598,7 @@ describe("§6.1 grant transitions outside the reference read", () => {
 
     expect(await uploadGrantRepo.completeTransferGrant(key)).toBe(false);
     workerAnswers({ contentType: TRANSFER_TYPE, sizeBytes: DECLARED });
-    const result = await uploadFinishService.finishUpload(transferJob(key));
+    const result = await finishJob(transferJob(key));
 
     expect(result.outcome.status).not.toBe("transferred");
     expect(await grantRow(sql, key)).toEqual(before);
@@ -657,7 +653,7 @@ describe("§6.1 grant transitions outside the reference read", () => {
     const before = await grantRow(sql, key);
 
     workerAnswers({ contentType: TRANSFER_TYPE, sizeBytes: DECLARED });
-    await uploadFinishService.finishUpload(transferJob(key));
+    await finishJob(transferJob(key));
 
     expect(await grantRow(sql, key)).toEqual(before);
   });
@@ -700,7 +696,7 @@ describe("the transfer's ending, told to its uploader (#1580)", () => {
     const key = await finishingGrant(a);
     workerAnswers({ contentType: TRANSFER_TYPE, sizeBytes: DECLARED });
 
-    await uploadFinishService.finishUpload(transferJob(key));
+    await finishJob(transferJob(key));
 
     expect(await toldAbout(key)).toEqual([{ type: "upload:ended", userId: a.userId, status: { key, state: "transferred" } }]);
   });
@@ -713,7 +709,7 @@ describe("the transfer's ending, told to its uploader (#1580)", () => {
     const key = await finishingGrant(a);
     workerAnswers(answer);
 
-    await uploadFinishService.finishUpload(transferJob(key));
+    await finishJob(transferJob(key));
 
     expect(await toldAbout(key)).toEqual([{ type: "upload:ended", userId: a.userId, status: { key, state: "failed", reason } }]);
   });

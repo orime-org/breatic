@@ -31,12 +31,11 @@ describe("readBilling", () => {
 
   it("warns about a deducting line without a price and counts the others", () => {
     const read = readBilling(answer([{ billing_type: "deduct", order: { price: 0.01 } }, { billing_type: "deduct", order: {} }]));
-    expect(read).toMatchObject({ kind: "total", usd: 0.01 });
-    expect(read.warnings.map((w) => w.code)).toEqual(["billing_line_without_price"]);
+    expect(read).toMatchObject({ kind: "total", usd: 0.01, warnings: [{ code: "billing_line_without_price" }] });
   });
 
-  it.each([[null], [{}], [{ data: [{ price: 9.99 }] }], ["text"]])("answers none for a body it cannot read: %j", (body) => {
-    expect(readBilling(body).kind).toBe("none");
+  it.each([[null], [{}], [{ data: [{ price: 9.99 }] }], ["text"]])("answers unreadable for a body it cannot read: %j", (body) => {
+    expect(readBilling(body).kind).toBe("unreadable");
   });
 
   it.each(["constructor", "__proto__", "toString", "hasOwnProperty"])("leaves out a line of type %s, which names no sign of its own", (type) => {
@@ -46,7 +45,6 @@ describe("readBilling", () => {
 
   it("reads a price JSON cannot hold as no price, never a known Infinity", () => {
     const read = readBilling({ code: 200, data: { items: [{ billing_type: "deduct", order: { price: 0.1 } }, { billing_type: "deduct", order: { price: Number.POSITIVE_INFINITY } }] } });
-    expect(read).toMatchObject({ kind: "total", usd: 0.1 });
-    expect(read.warnings.map((w) => w.code)).toEqual(["billing_line_without_price"]);
+    expect(read).toMatchObject({ kind: "total", usd: 0.1, warnings: [{ code: "billing_line_without_price" }] });
   });
 });

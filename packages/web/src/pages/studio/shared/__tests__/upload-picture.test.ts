@@ -31,15 +31,15 @@ const blob = new Blob(['x'], { type: 'image/jpeg' });
 
 describe('uploadPicture', () => {
   it('uploads the picture as a file of its own type and resolves the ledger row', async () => {
-    const run = upload({ fileUrl: 'u', assetId: 'asset-1', kind: 'image', width: null, height: null });
+    const run = upload({ fileUrl: 'u', assetId: 'asset-1', kind: 'image', width: null, height: null,
+      coverUrl: null, durationSeconds: null, mimeType: 'image/jpeg', sizeBytes: 1024 });
 
-    const assetId = await uploadPicture(
+    await uploadPicture(
       blob,
       { projectId: 'p1', purpose: 'project_cover' },
       run,
     );
 
-    expect(assetId).toBe('asset-1');
     const [file, context] = run.mock.calls[0]!;
     expect(file.type).toBe('image/jpeg');
     expect(file.name).toBe('picture.jpg');
@@ -59,7 +59,8 @@ describe('uploadPicture', () => {
 
 describe('the upload target', () => {
   it('pairs a studio with its avatar and a project with its cover, at compile time', () => {
-    const run = upload({ fileUrl: 'u', assetId: 'a', kind: 'image', width: null, height: null });
+    const run = upload({ fileUrl: 'u', assetId: 'a', kind: 'image', width: null, height: null,
+      coverUrl: null, durationSeconds: null, mimeType: 'image/jpeg', sizeBytes: 1024 });
     // @ts-expect-error a studio uploads nothing but its avatar
     void uploadPicture(blob, { studioId: 's1', purpose: 'project_cover' }, run);
     // @ts-expect-error a studio upload must say it is the avatar
@@ -112,12 +113,24 @@ describe('pictureErrorMessage', () => {
     expect(pictureErrorMessage(new UploadFailedError('transfer'), t, KEYS)).toBe('k.upload');
   });
 
-  it('shows what the server said when pointing at the uploaded row was refused', () => {
-    const refused = new ApiException({ status: 403, message: 'Only the owner can do that.', fromServer: true });
-    expect(pictureErrorMessage(refused, t, KEYS)).toBe('Only the owner can do that.');
+  // The ticket was refused with the server's own sentence, e.g. the Project was
+  // archived after the crop dialog opened: the user reads why, as written.
+  it('shows the server\'s sentence an upload failure carries, as written', () => {
+    const archived = new UploadFailedError('upload', 'This Project is archived');
+    expect(pictureErrorMessage(archived, t, KEYS)).toBe('This Project is archived');
   });
 
-  it('keeps a transport failure to the caller\'s retry sentence, since its message is not written for a user', () => {
+  // inner#2072 design 4.6a: the cover registered but its Project was archived
+  // first; the dialog says so in the same sentence the ticket refusal uses.
+  it('tells the person the Project is archived when the cover registered but did not land', () => {
+    expect(pictureErrorMessage(new UploadFailedError('projectArchived'), t, KEYS)).toBe('server.project.archived');
+  });
+
+  it('keeps an upload failure with no server sentence to the caller\'s retry sentence', () => {
+    expect(pictureErrorMessage(new UploadFailedError('upload'), t, KEYS)).toBe('k.upload');
+  });
+
+  it('falls back to the caller\'s retry sentence for anything that is not an upload failure', () => {
     const dropped = new ApiException({ status: 0, message: 'Network Error', fromServer: false });
     expect(pictureErrorMessage(dropped, t, KEYS)).toBe('k.upload');
   });

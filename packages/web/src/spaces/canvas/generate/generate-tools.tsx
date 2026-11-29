@@ -6,11 +6,10 @@
  *
  * The panels' tool rows are made of the same two things: a toggle that
  * enters a canvas pick, and a slot that holds a picked source. They differ
- * only in WHICH tools they show — reference and focus are on the image and
- * video rows, the video and audio panels add the source slots their mode
- * needs, and the image and video panels add the style area for a model that
- * takes style images — so the tools themselves live here and each panel's row
- * just arranges them.
+ * only in WHICH tools they show — reference is on every row, the video and
+ * audio panels add the source slots their mode needs, and the image and video
+ * panels add the style area for a model that takes style images — so the
+ * tools themselves live here and each panel's row just arranges them.
  */
 
 import { Plus, X, type LucideIcon } from 'lucide-react';
@@ -27,6 +26,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { suppressTooltipFocusOpen } from '@web/lib/overlay-focus';
 import { STYLE_SLOT } from '@web/spaces/canvas/generate/style-slot';
 import { HoverPreview } from '@web/spaces/canvas/nodes/_shared/HoverPreview';
+import { useCanvasContext } from '@web/spaces/canvas/canvas-context';
 import type { HoverPreviewKind } from '@web/spaces/canvas/nodes/_shared/HoverPreview';
 import { PreviewImg } from '@web/components/PreviewImg';
 
@@ -94,7 +94,7 @@ interface ToggleToolProps {
 }
 
 /**
- * A live toggle tool button (Reference, Focus): enters a canvas pick mode and
+ * A live toggle tool button (Reference): enters a canvas pick mode and
  * highlights (white fill) while its pick runs, so it reads as a toggle.
  *
  * It takes no disabled flag, and that is a decision about ENTRIES rather than
@@ -298,6 +298,7 @@ export function SlotTool({
   // promises something the user can never get (a slot the active model or
   // mode takes no source for).
   const hoverable = !disabled;
+  const { projectId } = useCanvasContext();
   const button = (
     <Button
       type='button'
@@ -365,6 +366,7 @@ export function SlotTool({
         // A poster is a still, so only a video has use for one; an image's
         // thumbnail IS its asset and audio has neither.
         poster={hoverable && pick?.kind === 'video' ? pick.thumbnail : undefined}
+        projectId={projectId}
         // What an empty slot needs said is which asset to go pick. It travels
         // as the card's hint, the same prop the rail uses to say what an empty
         // reference is waiting for.

@@ -31,7 +31,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { Awareness } from 'y-protocols/awareness';
 import {
   AUDIO_GENERATION_MODES, encodeInitialSpaceContent, documentBodyFragment,
-  type CanvasNodeFields, type DocumentProposal, type FocusImage, type NodeType,
+  type CanvasNodeFields, type DocumentProposal, type NodeType,
 } from '@breatic/shared';
 
 import {
@@ -45,7 +45,6 @@ import {
   addEdge, addNode, getLyricsFragment, getPromptFragment, readCanvasGraph,
   removeEdge, removeElements, setNodeName, useCanvasSpace, _resetCanvasUndoCacheForTests,
 } from '@web/data/yjs/canvas-space';
-import { landFocusImage } from '@web/data/yjs/__tests__/helpers/focus-pool';
 import { _resetCollabSocketForTests } from '@web/data/yjs/collab-socket';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
@@ -53,8 +52,7 @@ import { enterStoryboardShots, readShots } from '@web/data/yjs/node-storyboard';
 import { evictTimelineEditSession, getTimelineEditSession, type TimelineEditSession } from '@web/data/yjs/timeline-edit-session';
 import type { TimelineEditCommand } from '@web/data/yjs/timeline-edit';
 import { PromptEditor, type PromptEditorHandle } from '@web/spaces/canvas/generate/PromptEditor';
-import { deriveReferences, focusToRailItem, type ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
-import { removeReferenceRow } from '@web/spaces/canvas/generate/remove-reference-row';
+import { deriveReferences, type ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { asCommentBody, commentsOn } from '@web/spaces/document/document-comment-extension';
 import { commentOn } from '@web/spaces/document/document-comment-post';
@@ -270,9 +268,9 @@ const ADDRESS = { kind: 'address', url: 'https://i.example/x.jpg' } as const;
 
 // ───────────────────────── timeline (MS-11 to MS-15) ─────────────────────────
 
-const S1 = { ...SOURCE, id: '10000000-0000-4000-8000-000000000001', assetId: '20000000-0000-4000-8000-000000000001' };
-const S2 = { ...SOURCE, id: '10000000-0000-4000-8000-000000000002', assetId: '20000000-0000-4000-8000-000000000002' };
-const S3 = { ...SOURCE, id: '10000000-0000-4000-8000-000000000003', assetId: '20000000-0000-4000-8000-000000000003' };
+const S1 = { ...SOURCE, id: '10000000-0000-4000-8000-000000000001', url: 'https://cdn.example/assets/source-1.mp4' };
+const S2 = { ...SOURCE, id: '10000000-0000-4000-8000-000000000002', url: 'https://cdn.example/assets/source-2.mp4' };
+const S3 = { ...SOURCE, id: '10000000-0000-4000-8000-000000000003', url: 'https://cdn.example/assets/source-3.mp4' };
 
 const COMMANDS: Record<string, TimelineEditCommand> = {
   add_video: { operation: 'add_video', parameters: { source: S3, clip: clip(cid(9), MAIN, 200, 50, { sourceId: S3.id }) }, placement: ON } as TimelineEditCommand,
@@ -330,15 +328,14 @@ export function nodeOf(id: string, type: NodeType, extra: Record<string, unknown
 
 /**
  * The pool a generation panel shows for one node: its incoming references
- * (production `deriveReferences`) and its focus crops (`focusToRailItem`).
+ * (production `deriveReferences`).
  * @param nodeId - The generative node.
  * @returns The pool, read from the live document.
  * @throws {never} Never.
  */
 export function poolOf(nodeId: string): ReferenceRailItem[] {
   const { nodes, edges } = readCanvasGraph(PID, SID);
-  const crops = (nodes.find((n) => n.id === nodeId)?.data as { focusImages?: FocusImage[] } | undefined)?.focusImages ?? [];
-  return [...deriveReferences(nodeId, nodes, edges, new Map()), ...crops.map(focusToRailItem)];
+  return deriveReferences(nodeId, nodes, edges, new Map());
 }
 
 /**
@@ -385,17 +382,14 @@ interface PromptBoard {
   fragments: Y.XmlFragment[];
 }
 
-const CROP: FocusImage = { id: 'c1', url: 'https://cdn.example/c1.png', name: 'E', width: 10, height: 10 };
-
 /**
- * Builds the canvas, opens prompt editors holding a chip of `e` (and of the
- * crop when asked), then waits until everything settled.
+ * Builds the canvas, opens prompt editors holding a chip of `e`, then waits
+ * until everything settled.
  * @param editors - Which editors are open: the prompt only, or prompt, lyrics and current shot.
- * @param withCrop - Also put a focus crop on `v` and a chip of it in the prompt.
  * @returns The board.
  * @throws {Error} When a fragment is missing.
  */
-async function promptBoard(editors: 'prompt' | 'three', withCrop = false): Promise<PromptBoard> {
+async function promptBoard(editors: 'prompt' | 'three'): Promise<PromptBoard> {
   const { doc, socket } = await openDoc(CANVAS);
   addNode(PID, SID, nodeOf('e', 'image', { content: IMAGE_URL }));
   addNode(PID, SID, nodeOf('v', 'video'));
@@ -415,7 +409,6 @@ async function promptBoard(editors: 'prompt' | 'three', withCrop = false): Promi
     if (shot === undefined) throw new Error('no shot');
     holders.push({ nodeId: 'v', fragment: shot });
   }
-  if (withCrop) landFocusImage(PID, SID, 'v', CROP);
   const refs = holders.map(() => React.createRef<PromptEditorHandle>());
   render(
     <>
@@ -436,7 +429,7 @@ async function promptBoard(editors: 'prompt' | 'three', withCrop = false): Promi
 /**
  * Whether a fragment still holds a chip of a source.
  * @param fragment - The prompt fragment.
- * @param sourceId - The source node id (or crop pool id).
+ * @param sourceId - The source node id.
  * @returns Whether a chip of it is there.
  */
 function holdsChip(fragment: Y.XmlFragment, sourceId: string): boolean {
@@ -673,19 +666,9 @@ export function defineOneActionSuite(chosen: OneActionTransport): void {
       const board = await promptBoard('prompt');
       const row = poolOf('v').find((r) => r.refId === 'e->v')!;
       const count = await countOperation(board.socket, CANVAS, board.doc, () =>
-        removeReferenceRow({ item: row, projectId: PID, spaceId: SID, nodeId: 'v' }));
+        removeEdge(PID, SID, row.refId));
       expect(holdsChip(board.fragments[0]!, '"e"')).toBe(false);
       expectM1(count, 'R');
-    });
-
-    it('MS-17 (b) the crop row ✕ removes the crop and its chip in one message (D: the crop is a value in a Y.Array, design 5.2)', async () => {
-      const board = await promptBoard('prompt', true);
-      const row = poolOf('v').find((r) => r.focus === true)!;
-      expect(holdsChip(board.fragments[0]!, 'focus:c1')).toBe(true);
-      const count = await countOperation(board.socket, CANVAS, board.doc, () =>
-        removeReferenceRow({ item: row, projectId: PID, spaceId: SID, nodeId: 'v' }));
-      expect(holdsChip(board.fragments[0]!, 'focus:c1')).toBe(false);
-      expectM1(count, 'D');
     });
 
     it('MS-17 (c) the edge scissors (actions.deleteEdge, which calls removeEdge) remove the edge and the chip in one message (R)', async () => {

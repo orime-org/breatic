@@ -30,6 +30,8 @@ const JOB: WebAnimationRenderJobRequest = {
   quality: "standard",
   videoKey: "generated/2026/11/15/v.mp4",
   coverKey: "generated/2026/11/15/v_cover.png",
+  // Every render job names the export's timeline job its completion messages wake (inner#2072 design 4.8).
+  waiter: { queue: "timeline", jobId: "50000000-0000-4000-8000-000000000001" },
 };
 
 const JOB_PATH = `/jobs/WebAnimationRenderContainer/${encodeURIComponent(JOB.jobId)}`;
@@ -93,6 +95,20 @@ describe("render job routes", () => {
     expect(await res.json()).toEqual(RUNNING);
     expect(namespace.idFromName).toHaveBeenCalledWith(JOB.jobId);
     expect(stub.submit).toHaveBeenCalledWith(JOB);
+  });
+
+  it("answers 503 when the object reports that the container could not start, so the worker submits again later", async () => {
+    const { namespace, stub } = standIn();
+    stub.submit.mockResolvedValueOnce({ kind: "start_failed", reason: "the render was answered 503" } as never);
+    const res = await call(bindings(namespace), "/jobs", { method: "POST", body: JSON.stringify(JOB) });
+    expect(res.status).toBe(503);
+  });
+
+  it("answers 410 when a cancel came before the submit", async () => {
+    const { namespace, stub } = standIn();
+    stub.submit.mockResolvedValueOnce({ kind: "cancelled_before_submit" } as never);
+    const res = await call(bindings(namespace), "/jobs", { method: "POST", body: JSON.stringify(JOB) });
+    expect(res.status).toBe(410);
   });
 
   it("reads and cancels a render job through the same class", async () => {

@@ -43,7 +43,7 @@ try {
   // already initialised by a sibling suite in this worker — fine.
 }
 
-import * as projectRepo from "@server/modules/project/project.repo.js";
+import { projectRepo } from "@breatic/domain";
 
 const PG_DRIVER_LOCAL = "project-members-writes-test-driver";
 
