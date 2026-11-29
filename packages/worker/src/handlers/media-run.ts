@@ -32,6 +32,8 @@ import { StillRunning } from "@worker/handlers/still-running.js";
 /** The run a task asks for. */
 export interface MediaRun {
   taskId: string;
+  /** The key provider derives the upstream's client keys from; the task id when absent (inner#2037: one per cell). */
+  idempotencyKey?: string;
   /** The studio whose clone cache the run reads and writes; null leaves the cache alone. */
   studioId: string | null;
   model: string;
@@ -215,7 +217,7 @@ async function open(run: MediaRun, deps: MediaRunDeps): Promise<MediaAnswer> {
   }
   const shas = [...new Set(Object.values(sourceKeys))];
   const clones = run.studioId === null ? [] : await deps.clones.liveClonesFor(run.studioId, shas, run.cloneOwner);
-  const options = { idempotencyKey: run.taskId, sourceKeys, clones, durations: durationsOf(input.params, lengths), ...keyBounds(run) };
+  const options = { idempotencyKey: run.idempotencyKey ?? run.taskId, sourceKeys, clones, durations: durationsOf(input.params, lengths), ...keyBounds(run) };
   const left = (legacy.providerTaskId ?? null) !== null || (legacy.steps ?? []).length > 0;
   return left
     ? deps.runner.ticketFromLegacy(run.model, input, run.route, options, legacy)

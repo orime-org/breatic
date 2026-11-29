@@ -36,6 +36,8 @@ export interface PlannedStep {
   kind: UpstreamStepKind;
   endpoint: string;
   itemIndex: number | null;
+  /** What the step starts out holding, such as a result step's marker (inner#2037). */
+  output?: Record<string, unknown>;
 }
 
 /** One step as stored. */
@@ -154,6 +156,52 @@ export async function ensureSteps(taskId: string, plan: readonly PlannedStep[]):
       .onConflictDoNothing({ target: [taskUpstreamSteps.taskId, taskUpstreamSteps.position] });
   }
   return listSteps(taskId);
+}
+
+/**
+ * One step by its id.
+ * @param stepId - The step.
+ * @returns The step, or null when there is none.
+ * @throws {Error} When the database read fails.
+ */
+export async function getStep(stepId: string): Promise<UpstreamStep | null> {
+  const [row] = await db.select().from(taskUpstreamSteps).where(eq(taskUpstreamSteps.id, stepId));
+  return row === undefined ? null : toStep(row);
+}
+
+/**
+ * Merge fields into a step's output, leaving its status alone.
+ * @param stepId - The step.
+ * @param output - Fields merged into the step's output.
+ * @returns Nothing.
+ * @throws {Error} When the database write fails.
+ */
+export async function mergeStepOutput(stepId: string, output: Record<string, unknown>): Promise<void> {
+  await db
+    .update(taskUpstreamSteps)
+    .set({ output: sql`coalesce(${taskUpstreamSteps.output}, '{}'::jsonb) || ${JSON.stringify(output)}::jsonb` })
+    .where(eq(taskUpstreamSteps.id, stepId));
+}
+
+/**
+ * Store a result step's provider ticket over an older one (inner#2037), as `taskRepo.storeTicket` does on the task
+ * row: a run that kept an older ticket cannot write it back over a newer one.
+ * @param stepId - The step.
+ * @param stored - The ticket, under the key the step keeps it.
+ * @param stored.providerTicket - provider's ticket.
+ * @returns True when it was stored.
+ * @throws {Error} When the database write fails.
+ */
+export async function storeStepTicket(stepId: string, stored: { providerTicket: { version: number } & Record<string, unknown> }): Promise<boolean> {
+  const rows = await db
+    .update(taskUpstreamSteps)
+    .set({ output: sql`coalesce(${taskUpstreamSteps.output}, '{}'::jsonb) || ${JSON.stringify(stored)}::jsonb` })
+    .where(and(
+      eq(taskUpstreamSteps.id, stepId),
+      sql`coalesce((${taskUpstreamSteps.output} -> 'providerTicket' ->> 'version')::int, -1) < ${stored.providerTicket.version}`,
+    ))
+    .returning({ id: taskUpstreamSteps.id });
+  return rows.length > 0;
 }
 
 /**

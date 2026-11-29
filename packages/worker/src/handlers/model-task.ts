@@ -18,6 +18,7 @@ import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breati
 import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
 import { runMedia, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
+import { RESULT_STEP } from "@worker/handlers/result-step.js";
 import { entryOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
 import { takePromptAndValidate } from "@worker/handlers/prompt-params.js";
 import { REWRITE_MODEL, rewrittenPrompt, REWRITTEN_MODELS, type RewriteBilled } from "@worker/handlers/prompt-rewrite.js";
@@ -46,10 +47,15 @@ export interface ModelTask {
   keyId?: string | null;
   /** The account key row of a language-model step inside the run (`tasks.llm_key_id`); null or absent on ours. */
   llmKeyId?: string | null;
+  /**
+   * The cell of a generation asking for several results (inner#2037): its ticket and send mark live on that cell's
+   * result step, and it opens under a key of its own. Absent for a run of one result.
+   */
+  cell?: number;
 }
 
 /** Fields a task carries in its params that are not the model's. */
-const TASK_FIELDS = ["node_ids", "project_id", "model", "route"] as const;
+const TASK_FIELDS = ["node_ids", "project_id", "model", "route", "output_count"] as const;
 
 let runner: MediaRunner | undefined;
 
@@ -86,8 +92,8 @@ async function legacyRows(taskId: string): Promise<LegacyRows> {
   const task = await taskService.getByIdInternal(taskId);
   const steps: LegacyStep[] = [];
   for (const step of await upstreamStepRepo.listSteps(taskId)) {
-    // A container job is driven by its own executor, never by a model run.
-    if (step.kind === "container_job") continue;
+    // A container job is driven by its own executor, never by a model run; a result step is a cell of this task.
+    if (step.kind === "container_job" || step.output.type === RESULT_STEP) continue;
     const { id: _id, ...rest } = step;
     steps.push({ ...rest, kind: step.kind });
   }
@@ -146,7 +152,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
 
   const deps: MediaRunDeps = {
     runner: mediaRunner(),
-    tickets: taskRepo,
+    tickets: task.cell === undefined ? taskRepo : await cellTickets(task.taskId, task.cell),
     clones: upstreamCloneRepo,
     sourceOf,
     legacy: legacyRows,
@@ -155,6 +161,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
   };
   return runMedia({
     taskId: task.taskId,
+    ...(task.cell !== undefined && { idempotencyKey: `${task.taskId}:cell-${task.cell}` }),
     studioId,
     model: entry.name,
     displayName: declared.display_name ?? declared.name,
@@ -168,6 +175,29 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     // A clone lives on the upstream account the key belongs to, so the key row names it: a replaced key starts afresh.
     cloneOwner: task.keyId ?? "deployment",
   }, deps);
+}
+
+/**
+ * The ticket store of one cell of a several-result generation (inner#2037): its result step, never the task row.
+ * @param taskId - The task.
+ * @param cell - The cell, its result step's position.
+ * @returns The store.
+ * @throws {Error} When the task has no result step at that position.
+ */
+async function cellTickets(taskId: string, cell: number): Promise<MediaRunDeps["tickets"]> {
+  const step = (await upstreamStepRepo.listSteps(taskId)).find((s) => s.position === cell && s.output.type === RESULT_STEP);
+  if (step === undefined) throw new Error(`task ${taskId} has no result step ${cell}`);
+  const stepId = step.id;
+  return {
+    getProviderTicket: async () => {
+      const output = (await upstreamStepRepo.getStep(stepId))?.output ?? {};
+      const sendingAt = typeof output.providerSendingAt === "string" ? new Date(output.providerSendingAt) : null;
+      return { ticket: (output.providerTicket as taskRepo.StoredTicket["ticket"] | undefined) ?? null, sendingAt };
+    },
+    storeTicket: (_id, ticket) => upstreamStepRepo.storeStepTicket(stepId, { providerTicket: ticket }),
+    markSending: () => upstreamStepRepo.mergeStepOutput(stepId, { providerSendingAt: new Date().toISOString() }),
+    clearSending: () => upstreamStepRepo.mergeStepOutput(stepId, { providerSendingAt: null }),
+  };
 }
 
 /**

@@ -67,16 +67,20 @@ import {
 } from "@worker/handlers/aigc/store-outputs.js";
 import { resolveRegisteredProjectMedia } from "@worker/services/project-media.service.js";
 import {
+  cellsOf,
   generationMetadata,
+  nodeResultOf,
   nodeResultsFrom,
   storedAsOutput,
   type PersistedOutput,
+  type StoredCell,
 } from "@worker/handlers/persisted-output.js";
 import { canvasSpaceDocName, NO_CONSENT, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
 import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf } from "@breatic/shared/mini-tools";
-import type { NodeTaskCountsEvent, NodeTaskResult, TaskEntity, TaskFailureReason } from "@breatic/shared";
+import { OUTPUT_COUNTS, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";
 import { abandonedCosts, runModelTask, type ModelTask } from "@worker/handlers/model-task.js";
+import { RESULT_STEP } from "@worker/handlers/result-step.js";
 import { MediaRunFailed, type MediaRunDone } from "@worker/handlers/media-run.js";
 import type { CatalogModality } from "@worker/handlers/model-params.js";
 import {
@@ -584,7 +588,7 @@ async function runTaskBody(
             toolId: source === "mini_tool" ? toolId : undefined,
           }),
         },
-        nodeResultsFrom(nodeIds, storedOutputs),
+        nodeResultsFrom(nodeIds, storedOutputs, cellsOf(existing.result)),
         { rethrowOnRecordFailure: true },
       );
       // A task billed after waiting on its cost wrote its rows with the part
@@ -695,6 +699,12 @@ async function runTaskBody(
     startedAt = gate.started;
   }
 
+  // A canvas generation asking for several results runs them as cells of this one task (inner#2037).
+  const cellCount = outputCountOf(params);
+  if (cellCount > 1 && source !== "mini_tool" && MODEL_TASK_TYPES.has(taskType)) {
+    if (!model) throw new Error(`a ${taskType} task names no model`);
+    return await runCells({ job, token, runEnd, taskType, model, startedAt, cellCount, keyId, llmKeyId });
+  }
 
   // ─── Stage 1: Run the work ────────────────────────────────────────
   // Errors here rethrow → BullMQ retries. A model run goes ticket by ticket
@@ -914,6 +924,218 @@ async function runTaskBody(
   return await completeRun({ job, token, runEnd, taskType, startedAt, run, extras: unified.extras, outputs: persistedOutputs });
 }
 
+/**
+ * How many results a task's params ask for (inner#2037); one for anything that is not a count on offer.
+ * @param params - The task's params.
+ * @returns The count.
+ */
+function outputCountOf(params: Record<string, unknown>): number {
+  const count = params.output_count;
+  return typeof count === "number" && (OUTPUT_COUNTS as readonly number[]).includes(count) ? count : 1;
+}
+
+/** A canvas generation asking for several results, on one pickup. */
+interface CellsRun {
+  job: Job<TaskJobData>;
+  token: string | undefined;
+  runEnd: RunContext;
+  taskType: string;
+  model: string;
+  startedAt: Date;
+  cellCount: number;
+  keyId: string | null;
+  llmKeyId: string | null;
+}
+
+/** Where one cell stands after this pickup advanced it. */
+type CellStanding =
+  | { state: "done"; index: number; output: PersistedOutput; runDone: RunDone }
+  | { state: "failed"; index: number; reason: string }
+  | { state: "waiting"; resumeAt: number };
+
+/** What a result step of a several-result generation holds (inner#2037). */
+interface CellOutput {
+  runDone?: RunDone;
+  outputGrants?: OutputGrant[];
+  stored?: PersistedOutput;
+  attempts?: number;
+  error?: string;
+}
+
+/**
+ * Run a canvas generation that asked for several results (inner#2037 design 2.1): one model request per cell, each on
+ * its own result step with its own ticket, vendor-returned fact and output grants. Every pickup moves every cell on;
+ * whatever a cell throws stays with that cell. Once every cell has an outcome the task is billed once with what the
+ * successful cells cost and delivers all of them, or, with none successful, fails as a run of one does.
+ * @param cells - The run.
+ * @returns The result, or a failure marker.
+ * @throws {DelayedError} When a cell still waits on its upstream or its storage: the job sleeps, spending no attempt.
+ * @throws {Error} When billing or delivery fails after every cell ended; the queue delivers the job again.
+ */
+async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
+  const { job, token, runEnd, taskType, model } = cells;
+  const { taskId } = runEnd;
+  const deadlineAt = await taskDeadline(taskId, cells.startedAt);
+  const planned = Array.from({ length: cells.cellCount }, () => ({ kind: "generate" as const, endpoint: "", itemIndex: null, output: { type: RESULT_STEP } }));
+  const steps = (await upstreamStepRepo.ensureSteps(taskId, planned)).filter((step) => step.output.type === RESULT_STEP);
+  const standings = await Promise.all(steps.map((step) => advanceCell(cells, deadlineAt, step)));
+
+  const waiting = standings.filter((standing): standing is Extract<CellStanding, { state: "waiting" }> => standing.state === "waiting");
+  if (waiting.length > 0) return await comeBackFor(job, token, taskId, Math.min(...waiting.map((w) => w.resumeAt)), {});
+
+  const ended = standings as Exclude<CellStanding, { state: "waiting" }>[];
+  const stored: StoredCell[] = ended.map((cell) => (cell.state === "done"
+    ? { index: cell.index, status: "done", output: cell.output, credits: cell.runDone.credits }
+    : { index: cell.index, status: "failed", reason: cell.reason }));
+  const done = ended.filter((cell): cell is Extract<CellStanding, { state: "done" }> => cell.state === "done");
+  const first = done[0];
+  if (first === undefined) {
+    const failed = ended as Extract<CellStanding, { state: "failed" }>[];
+    const reason = failed[0]?.reason ?? ("internal" satisfies TaskFailureReason);
+    const expired = failed.every((cell) => cell.reason === new DeadlinePassed().message);
+    await finishFailedRun({ ...runEnd, errorMessage: reason, settles: true, outcome: expired ? "expired" : "failed" });
+    return { failed: true, reason };
+  }
+  // The run is billed as one: the successful cells' costs together, rounded once, and only theirs.
+  const run: RunProduce = {
+    result: { outputs: done.map((cell) => cell.output), model: first.runDone.model },
+    credits: done.reduce((total, cell) => total + cell.runDone.credits, 0),
+    pending: done.flatMap((cell) => cell.runDone.pending),
+    servedBy: first.runDone.servedBy,
+    ...(done.some((cell) => cell.runDone.costs !== undefined) && { costs: done.flatMap((cell) => cell.runDone.costs ?? []) }),
+    ...(first.runDone.recordAs !== undefined && { recordAs: first.runDone.recordAs }),
+  };
+  return await completeRun({
+    job,
+    token,
+    runEnd,
+    taskType,
+    startedAt: cells.startedAt,
+    run,
+    extras: { model: first.runDone.model ?? model, cells: stored },
+    outputs: done.map((cell) => cell.output),
+  });
+}
+
+/**
+ * Move one cell on as far as this pickup can: send its request until the vendor returns, then store its output.
+ * @param cells - The run.
+ * @param deadlineAt - The task's deadline.
+ * @param step - The cell's result step.
+ * @returns Where the cell stands.
+ * @throws {Error} When a step write fails; nothing of the cell is lost, and the queue delivers the job again.
+ */
+async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamStepRepo.UpstreamStep): Promise<CellStanding> {
+  const { runEnd, taskType, model, job } = cells;
+  const { taskId } = runEnd;
+  const index = step.position;
+  const output = step.output as CellOutput;
+  if (step.status === "failed") return { state: "failed", index, reason: output.error ?? ("internal" satisfies TaskFailureReason) };
+  let runDone = output.runDone;
+  if (step.status === "done" && output.stored !== undefined && runDone !== undefined) return { state: "done", index, output: output.stored, runDone };
+
+  let inline: (Blob | undefined)[] | undefined;
+  if (runDone === undefined) {
+    try {
+      const answer = await runModelTask({
+        taskId,
+        modality: taskType as CatalogModality,
+        model,
+        params: runEnd.params,
+        projectId: runEnd.projectId,
+        outputCount: 1,
+        deadlineAt,
+        lastAttempt: false,
+        actorUserId: runEnd.userId,
+        feature: "canvas_generation",
+        cell: index,
+        ...(cells.keyId !== null && { keyId: cells.keyId }),
+        ...(cells.llmKeyId !== null && { llmKeyId: cells.llmKeyId }),
+      });
+      const produce = produced(taskId, model, answer, { keyId: cells.keyId, llmKeyId: cells.llmKeyId }, "canvas_generation", 1);
+      runDone = produce.fact!.runDone;
+      inline = produce.fact!.inline;
+      // The cell's vendor-returned fact, written before anything else happens to it: it is never sent again.
+      await upstreamStepRepo.mergeStepOutput(step.id, { runDone });
+    } catch (thrown) {
+      return await cellFailure(cells, deadlineAt, step, thrown);
+    }
+  }
+
+  /**
+   * End this cell as failed.
+   * @param reason - What its row shows.
+   * @returns The cell's standing.
+   */
+  const cellFailed = async (reason: string): Promise<CellStanding> => {
+    await upstreamStepRepo.markFailed(step.id, reason);
+    return { state: "failed", index, reason };
+  };
+  let standing: OutputsStanding;
+  try {
+    const outputType = declaredOutputType(runEnd.model, runEnd.toolId);
+    standing = await storeOutputsAtIngest({
+      taskId,
+      projectId: runEnd.projectId,
+      userId: runEnd.userId,
+      deadlineAt,
+      waiter: { queue: "tasks", jobId: job.id ?? taskId },
+      outputs: runDone.outputs,
+      kinds: runDone.outputs.map((fact) => outputKindOf(taskType, outputType, "inline" in fact ? fact.contentType : undefined)),
+      grants: output.outputGrants,
+      recordGrants: (outputGrants) => upstreamStepRepo.mergeStepOutput(step.id, { outputGrants }),
+      ...(inline !== undefined && { inline }),
+    });
+  } catch (err) {
+    logger.error({ err, taskId, cell: index }, "persist_failed_no_charge");
+    return cellFailed(failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed().message : ("internal" satisfies TaskFailureReason));
+  }
+  if (standing.state === "waiting") return { state: "waiting", resumeAt: standing.resumeAt };
+  const storedOutput = standing.state === "stored" ? standing.outputs[0] : undefined;
+  if (storedOutput === undefined) {
+    logger.error({ taskId, cell: index }, "persist_failed_no_charge");
+    return cellFailed(failureOutcome(deadlineAt) === "expired" ? new DeadlinePassed().message : ("internal" satisfies TaskFailureReason));
+  }
+  await upstreamStepRepo.markDone(step.id, { stored: storedOutput });
+  return { state: "done", index, output: storedOutput, runDone };
+}
+
+/**
+ * What a cell's failed send comes to (inner#2037 design 2.1): it stays with that cell. Upstream work still going waits
+ * until the deadline; a failure that settles now ends the cell; any other takes another attempt of the cell's own, up
+ * to the queue's allowance, counted on its step.
+ * @param cells - The run.
+ * @param deadlineAt - The task's deadline.
+ * @param step - The cell's result step.
+ * @param thrown - What its send threw.
+ * @returns Where the cell stands.
+ * @throws {Error} When a step write fails.
+ */
+async function cellFailure(cells: CellsRun, deadlineAt: number, step: upstreamStepRepo.UpstreamStep, thrown: unknown): Promise<CellStanding> {
+  const { taskId } = cells.runEnd;
+  const index = step.position;
+  const now = Date.now();
+  let err = thrown;
+  if (err instanceof StillRunning) {
+    if (now < deadlineAt) return { state: "waiting", resumeAt: err.resumeAt };
+    err = new DeadlinePassed();
+  }
+  if (!(err instanceof DeadlinePassed) && failureOutcome(deadlineAt) === "expired") err = new DeadlinePassed();
+  const keyOwner = accountKeyFailureIn(err instanceof MediaRunFailed ? err.reason : err) === undefined ? undefined : await keyOwnerOf(cells.keyId ?? cells.llmKeyId);
+  const reason = storedFailure(cells.taskType, err, undefined, undefined, keyOwner);
+  logger.error({ err: thrown, taskId, cell: index, error: reason }, "provider_call_failed");
+  const attempts = ((step.output as CellOutput).attempts ?? 0) + 1;
+  if (!settlesNow(err, false) && attempts < (cells.job.opts?.attempts ?? 1)) {
+    await upstreamStepRepo.mergeStepOutput(step.id, { attempts });
+    return { state: "waiting", resumeAt: now + getWorkerConfig().poll_interval };
+  }
+  // A failed cell is not charged; what it cost upstream is logged.
+  const costs = thrown instanceof MediaRunFailed ? thrown.costs : costsOf(thrown);
+  if (costs.length > 0) logger.warn({ taskId, cell: index, costs }, "failed_run_costs");
+  await upstreamStepRepo.markFailed(step.id, reason);
+  return { state: "failed", index, reason };
+}
+
 /** A model run whose vendor has returned, on the pickup that stores its outputs. */
 interface StoringRun {
   job: Job<TaskJobData>;
@@ -1078,6 +1300,7 @@ async function completeRun(stored: StoredRun): Promise<Record<string, unknown>> 
     credits: creditsUsed,
     durationMs,
     notice: result.notice,
+    ...(cellsOf(result) !== undefined && { cells: cellsOf(result) }),
   };
 
   // ─── Stage 3, waiting on the cost: complete, deliver, come back to bill ──
@@ -1153,6 +1376,8 @@ interface Delivery {
   billingPending?: boolean;
   /** What the result says beside its outputs, such as `rig_failed`. */
   notice?: unknown;
+  /** Every result of a run that asked for several (inner#2037). */
+  cells?: StoredCell[];
 }
 
 /**
@@ -1188,7 +1413,7 @@ async function deliver(end: RunContext, taskType: string, delivery: Delivery): P
           billingPending: delivery.billingPending,
         }),
       },
-      nodeResultsFrom(nodeIds, delivery.outputs),
+      nodeResultsFrom(nodeIds, delivery.outputs, delivery.cells),
       { rethrowOnRecordFailure: true },
     );
   }
@@ -1427,7 +1652,8 @@ export async function deliverWaiting(
  */
 function storedDelivery(result: Record<string, unknown>, durationMs: number | undefined, credits: number): Delivery {
   const stored = result as { model?: string; outputs?: PersistedOutput[]; notice?: unknown };
-  return { outputs: stored.outputs ?? [], reportedModel: stored.model, credits, durationMs, notice: stored.notice };
+  const cells = cellsOf(result);
+  return { outputs: stored.outputs ?? [], reportedModel: stored.model, credits, durationMs, notice: stored.notice, ...(cells !== undefined && { cells }) };
 }
 
 /**
@@ -1688,6 +1914,8 @@ export async function recordGenerationForNodes(
     mimeType?: string | null;
     size?: number | null;
     resultOrigin?: NodeTaskCountsEvent["resultOrigin"];
+    /** Every result of a run that asked for several (inner#2037): one history row per success, all on the settle. */
+    cells?: StoredCell[];
   }>,
   opts: {
     rethrowOnRecordFailure?: boolean;
@@ -1713,19 +1941,26 @@ export async function recordGenerationForNodes(
           };
     /** The history row holding this result, which the task row points at. */
     let historyId: string | undefined;
-    if (result !== null) {
+    // A run of several results keeps one history row per result that succeeded, each under its place in the run.
+    const recorded = o.cells === undefined
+      ? (result === null ? [] : [{ index: 0, result }])
+      : o.cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: taskResultOf(cell.output) }] : []));
+    if (recorded.length > 0) {
       try {
-        const entry = await nodeHistoryService.recordGenerationSuccess({
-          projectId: ctx.projectId,
-          nodeId: o.nodeId,
-          userId: ctx.userId,
-          content: result.content,
-          thumbnailUrl: o.coverUrl ?? (ctx.taskType === "image" ? result.content : undefined),
-          taskId: ctx.taskId,
-          metadata: ctx.metadata,
-          media: result,
-        });
-        historyId = entry.id;
+        for (const { index, result: each } of recorded) {
+          const entry = await nodeHistoryService.recordGenerationSuccess({
+            projectId: ctx.projectId,
+            nodeId: o.nodeId,
+            userId: ctx.userId,
+            content: each.content,
+            thumbnailUrl: each.coverUrl ?? (ctx.taskType === "image" ? each.content : undefined),
+            taskId: ctx.taskId,
+            ...(o.cells !== undefined && { resultIndex: index }),
+            metadata: ctx.metadata,
+            media: each,
+          });
+          historyId ??= entry.id;
+        }
         opts.onHistoryRecorded?.();
       } catch (err) {
         // #1618 A: a billed generation MUST land in node_history. On a live run
@@ -1757,6 +1992,7 @@ export async function recordGenerationForNodes(
             ...(historyId !== undefined && { nodeHistoryId: historyId }),
             result,
             ...(o.resultOrigin !== undefined && { resultOrigin: o.resultOrigin }),
+            ...(o.cells !== undefined && { results: o.cells.map(nodeCellOf) }),
           };
     try {
       const verdict = await settleTaskForNode(streamRedis, docName, ending);
@@ -1770,6 +2006,25 @@ export async function recordGenerationForNodes(
       if (opts.rethrowOnRecordFailure) throw err;
     }
   }
+}
+
+/**
+ * The content fields a node is handed for one stored output.
+ * @param output - The output.
+ * @returns Its fields, with no content when it holds none.
+ */
+function taskResultOf(output: PersistedOutput): NodeTaskResult {
+  const fields = nodeResultOf(output);
+  return { ...fields, content: fields.content ?? "", coverUrl: fields.coverUrl ?? null };
+}
+
+/**
+ * What a node is told about one result of a run that asked for several (inner#2037).
+ * @param cell - The stored cell.
+ * @returns The cell in the event's shape.
+ */
+function nodeCellOf(cell: StoredCell): NodeResultCell {
+  return cell.status === "done" ? { status: "done", result: taskResultOf(cell.output) } : { status: "failed", reason: cell.reason };
 }
 
 /**
