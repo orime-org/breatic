@@ -134,6 +134,16 @@ describe('landSettingCards', () => {
     expect(landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia', { age: '17' })], STYLE, SOURCE, WORDS)).toEqual({ outcome: 'nothing' });
   });
 
+  it('counts a card whose style or scenes changed as updated, though no field text did', () => {
+    const handle = open();
+    landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia', { age: '17' })], STYLE, SOURCE, WORDS);
+
+    const result = landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia', { age: '17' })], { name: 'Ghibli', text: 'soft' }, SOURCE, WORDS);
+
+    expect(result).toMatchObject({ outcome: 'written', added: 0, updated: 1 });
+    expect(result.outcome === 'written' ? result.firstId : null).not.toBeNull();
+  });
+
   it('into another document, puts every item at the end as a new card', () => {
     const handle = open();
     landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia')], STYLE, SOURCE, WORDS);

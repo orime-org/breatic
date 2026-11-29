@@ -73,13 +73,13 @@ function valueNodes(text: string, schema: PMNode['type']['schema']): PMNode[] {
  * @param tr - The transaction.
  * @param cardId - The card's block id.
  * @param card - The card after the merge.
- * @returns Whether anything shown changed.
+ * @returns Whether the card changed: a field, a mark or its style and scenes.
  */
 function writeUpdate(tr: Transaction, cardId: string, card: CardModel): boolean {
   const found = readSettingCards(tr.doc).find((entry) => entry.id === cardId);
   if (found === undefined) return false;
   const schema = tr.doc.type.schema;
-  let shown = false;
+  const was = tr.doc.nodeAt(found.pos)!;
   // Last cell first, so the positions before it stay where they are.
   const cells: { pos: number; node: PMNode }[] = [];
   tr.doc.nodeAt(found.pos)!.descendants((node, rel) => {
@@ -95,7 +95,6 @@ function writeUpdate(tr: Transaction, cardId: string, card: CardModel): boolean 
     if (field === undefined || before === undefined) continue;
     tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...cellAttrs(field) });
     if (field.text !== before.text) {
-      shown = true;
       tr.replaceWith(pos + 1, pos + node.nodeSize - 1, valueNodes(field.text, schema));
     }
   }
@@ -107,7 +106,7 @@ function writeUpdate(tr: Transaction, cardId: string, card: CardModel): boolean 
     scenes: card.scenes,
     sourceSpaceId: card.sourceSpaceId,
   });
-  return shown;
+  return !tr.doc.nodeAt(found.pos)!.eq(was);
 }
 
 /**
