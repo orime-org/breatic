@@ -24,7 +24,7 @@ const brief = { id: "n2", name: "Brief", type: "text" };
  * @returns The text.
  */
 function turnText(fields: Record<string, unknown>): string {
-  const content = userTurnForModel({ chips: [], message: "how should these change", spaces, spaces_total: 2, ...fields } as never);
+  const content = userTurnForModel({ chips: [], message: "how should these change", spaces, spaces_total: 2, ...fields });
   if (typeof content !== "string") throw new Error("a turn without pictures is text");
   return content;
 }
@@ -51,7 +51,7 @@ describe("the current Space in the Space list", () => {
   });
 
   it("is marked the same way in the message a resumed segment opens with", () => {
-    const text = continuationMessageForModel("clock", { spaces, spaces_total: 2, current_space_id: "c1" } as never);
+    const text = continuationMessageForModel("clock", { spaces, spaces_total: 2, current_space_id: "c1" });
 
     expect(text).toMatch(/- "Cast" \(canvas, id: c1\) — \S/);
     expect(text).not.toContain("## The Space the user has open");
@@ -85,7 +85,7 @@ describe("the nodes selected on the current canvas", () => {
   });
 
   it("are listed in the message a resumed segment opens with too", () => {
-    const text = continuationMessageForModel("clock", { spaces, spaces_total: 2, current_space_id: "c1", selected_nodes: [hero] } as never);
+    const text = continuationMessageForModel("clock", { spaces, spaces_total: 2, current_space_id: "c1", selected_nodes: [hero] });
 
     expect(selectedSection(text)).toContain("n1");
   });

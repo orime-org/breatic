@@ -91,7 +91,7 @@ export function spacesForModel(spaces: readonly SharedSpace[]): SharedSpace[] {
   return spaces.map((space) => {
     if (!("blocks" in space)) return space;
     const { blocks: _beside, ...read } = space;
-    return read as SharedSpace;
+    return read;
   });
 }
 

@@ -36,7 +36,7 @@ describe("a queued message names the current Space and the selected nodes (inner
       spaces_total: 1,
       current_space_id: "c1",
       selected_nodes: selected,
-    } as never);
+    });
     expect(taken.space).toEqual({ spaces, spaces_total: 1, current_space_id: "c1", selected_nodes: selected });
   });
 });
