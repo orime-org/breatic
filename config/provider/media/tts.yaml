@@ -89,6 +89,60 @@ models:
           base_price: 50000
           formula: '{"total_price": $max([base_price, $ceil(base_price * $length(text) / 1000)])}'
           discount_rate: 100
+      - upstream: openrouter
+        weight: 2
+        model_id: google/gemini-3.8-flash-tts
+        api: speech
+        prompt_field: input
+        params:
+          voice_id:
+            field: voice
+        drops:
+          # OpenRouter's turns carry a voice and no speaker name, so a dialogue of named speakers goes elsewhere.
+          speakers: []
+        voice_map:
+          voice_id:
+            Achernar: Achernar
+            Achird: Achird
+            Algenib: Algenib
+            Algieba: Algieba
+            Alnilam: Alnilam
+            Aoede: Aoede
+            Autonoe: Autonoe
+            Callirrhoe: Callirrhoe
+            Charon: Charon
+            Despina: Despina
+            Enceladus: Enceladus
+            Erinome: Erinome
+            Fenrir: Fenrir
+            Gacrux: Gacrux
+            Iapetus: Iapetus
+            Kore: Kore
+            Laomedeia: Laomedeia
+            Leda: Leda
+            Orus: Orus
+            Puck: Puck
+            Pulcherrima: Pulcherrima
+            Rasalgethi: Rasalgethi
+            Sadachbia: Sadachbia
+            Sadaltager: Sadaltager
+            Schedar: Schedar
+            Sulafat: Sulafat
+            Umbriel: Umbriel
+            Vindemiatrix: Vindemiatrix
+            Zephyr: Zephyr
+            Zubenelgenubi: Zubenelgenubi
+        fixed:
+          response_format: wav
+        # OpenRouter's prices per input and output token (models/google/gemini-3.8-flash-tts/endpoints) times the 25
+        # output tokens Google states a second of audio takes (https://ai.google.dev/gemini-api/docs/pricing, Gemini 3.8
+        # Flash TTS), the seconds read at 15 ASCII or 4 other characters a second, the input counted as four ASCII or
+        # one other character a token; to be measured (inner#2160).
+        pricing:
+          kind: formula
+          base_price: 9
+          formula: '{"total_price": ($ascii := $length($replace(input, /[^\x00-\x7F]/, "")); $other := $length(input) - $ascii; base_price * 25 * ($ascii / 15 + $other / 4) + 0.5 * ($ascii / 4 + $other))}'
+          discount_rate: 100
   minimax-speech-2.8-hd:
     rejects:
       - when: $length(prompt) > 10000

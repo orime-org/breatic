@@ -61,6 +61,26 @@ const sku = (sku: string) => (fact: PriceFact): number => Number(fact.pricing_sk
 const urls = (n: number): string[] => Array.from({ length: n }, (_, i) => `u${i}`);
 
 const nanoBanana2: readonly PriceCase[] = Object.entries(FLASH_IMAGE_TOKENS).map(([resolution, tokens]) => ({ input: { resolution }, usd: (f) => tokens * line("output_image")(f) }));
+/**
+ * The output tokens per quality of GPT Image 2.5 Sunburst: fal's 1024x1024 price per quality at OpenAI's $30 per 1M
+ * output tokens, since OpenAI states no count; to be measured on OpenRouter (inner#2160).
+ */
+const SUNBURST_TOKENS: Readonly<Record<string, number>> = { low: 196, medium: 439, high: 1756, xhigh: 3122, max: 7024 };
+/** The input tokens of one Sunburst reference image: fal's $0.012 a reference at OpenAI's $8 per 1M. */
+const SUNBURST_INPUT_IMAGE_TOKENS = 1500;
+/** Audio tokens a second of Gemini 3.8 Flash TTS output, as Google states (https://ai.google.dev/gemini-api/docs/pricing). */
+const TTS_TOKENS_PER_SECOND = 25;
+/** Output video tokens a second: width * height * 24 / 1024, as OpenRouter states for Seedance 2.0. */
+const seedanceTokens = (width: number, height: number): number => (width * height * 24) / 1024;
+const sunburst = (images: number): readonly PriceCase[] => Object.entries(SUNBURST_TOKENS).map(([quality, tokens]) => ({
+  input: { quality, prompt: "x".repeat(400), input_references: urls(images) },
+  usd: (f) => tokens * line("output_image")(f) + images * SUNBURST_INPUT_IMAGE_TOKENS * line("input_image")(f) + 100 * line("input_text")(f),
+}));
+const seedream = (images: number): readonly PriceCase[] => [
+  { input: { resolution: "1k", input_references: urls(images) }, usd: (f) => line("output_image")(f) + images * line("input_image")(f) },
+  { input: { resolution: "1.5k", input_references: urls(images) }, usd: (f) => line("output_image")(f) + images * line("input_image")(f) },
+  { input: { resolution: "2k", input_references: urls(images) }, usd: (f) => line("output_image", "high_resolution")(f) + images * line("input_image")(f) },
+];
 const omni: readonly PriceCase[] = [
   { input: { resolution: "360p", duration: 8 }, usd: (f) => 8 * sku("duration_seconds_with_audio_360p")(f) },
   { input: { resolution: "720p", duration: 3 }, usd: (f) => 3 * sku("duration_seconds_with_audio_720p")(f) },
@@ -107,6 +127,28 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "1080p", duration: 20 }, usd: (f) => (20 * sku("cents_per_second_output_1080p")(f)) / 100 },
   ],
   "elevenlabs-v3": [{ input: { input: "x".repeat(1000) }, usd: (f) => 1000 * Number((f.pricing as Record<string, string>).prompt) }],
+  "gpt-image-2.5-sunburst-text-to-image": sunburst(0),
+  "gpt-image-2.5-sunburst-edit": sunburst(3),
+  "seedream-v5.5-text-to-image": seedream(0),
+  "seedream-v5.5-edit": seedream(2),
+  "seedance-2.5-text-to-video": [
+    { input: { resolution: "480p", aspect_ratio: "16:9", duration: 4 }, usd: (f) => 4 * seedanceTokens(854, 480) * sku("video_tokens")(f) },
+    { input: { resolution: "720p", aspect_ratio: "21:9", duration: 5 }, usd: (f) => 5 * seedanceTokens(1470, 630) * sku("video_tokens")(f) },
+    { input: { resolution: "1080p", aspect_ratio: "1:1", duration: 10 }, usd: (f) => 10 * seedanceTokens(1080, 1080) * sku("video_tokens_1080p")(f) },
+    { input: { resolution: "1080p", aspect_ratio: "9:16", duration: 30 }, usd: (f) => 30 * seedanceTokens(1080, 1920) * sku("video_tokens_1080p")(f) },
+  ],
+  "seedance-2.5-image-to-video": [
+    // The image decides the shape; the estimate takes the 16:9 size OpenRouter lists for the resolution.
+    { input: { resolution: "480p", duration: 4 }, usd: (f) => 4 * seedanceTokens(854, 480) * sku("video_tokens")(f) },
+    { input: { resolution: "720p", duration: 5 }, usd: (f) => 5 * seedanceTokens(1280, 720) * sku("video_tokens")(f) },
+    { input: { resolution: "1080p", duration: 12 }, usd: (f) => 12 * seedanceTokens(1920, 1080) * sku("video_tokens_1080p")(f) },
+  ],
+  "gemini-3.8-flash-text-to-speech": [
+    // 150 ASCII characters read as 10 seconds of audio and 37.5 input tokens (four characters a token)...
+    { input: { input: "x".repeat(150) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 37.5 * Number((f.pricing as Record<string, string>).prompt) },
+    // ...and 40 other characters as 10 seconds and 40 input tokens.
+    { input: { input: "狐".repeat(40) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 40 * Number((f.pricing as Record<string, string>).prompt) },
+  ],
   "lyria-3-pro-music": [{ input: {}, usd: (f) => Number(/\$(\d+(?:\.\d+)?) per song/.exec(f.price_text ?? "")?.[1]) }],
 };
 

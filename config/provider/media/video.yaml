@@ -297,6 +297,55 @@ models:
           base_price: 360000
           formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 2.5 : resolution = "480p" ? 0.5 : 1)}'
           discount_rate: 100
+      - upstream: openrouter
+        weight: 4
+        model_id: bytedance/seedance-2.5
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+            append: true
+          audios:
+            field: input_references
+            item_key: audio_url.url
+            item_fixed:
+              type: audio_url
+            append: true
+          resolution:
+            field: resolution
+            supported:
+              - 480p
+              - 720p
+              - 1080p
+        drops:
+          # A reference video is billed at its own token price on its seconds as well, which the estimate cannot count yet.
+          videos: []
+          style_images: "*"
+          shots: "*"
+        mentions:
+          audios: "@audio{n}"
+          images: "@image{n}"
+        fixed:
+          provider.only:
+            - seed
+        # OpenRouter's price per video token, 1080p apart (videos/models pricing_skus for bytedance/seedance-2.5), times
+        # the tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at the size
+        # it lists for each resolution and aspect ratio (supported_sizes); to be measured for 2.5 (inner#2160).
+        pricing:
+          kind: formula
+          base_price: 10.7
+          formula: '{"total_price": ($pixels := $lookup($lookup({"480p": {"16:9": 409920, "4:3": 421120, "1:1": 409600, "3:4": 421120, "9:16": 409920, "21:9": 428544}, "720p": {"16:9": 921600, "4:3": 927408, "1:1": 921600, "3:4": 927408, "9:16": 921600, "21:9": 926100}, "1080p": {"16:9": 2073600, "4:3": 1555200, "1:1": 1166400, "3:4": 1555200, "9:16": 2073600, "21:9": 2721600}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * (resolution = "1080p" ? 11.7 : base_price))}'
+          discount_rate: 100
   minimax-h3-text-to-video:
     rejects:
       - when: $length(prompt) > 7000
@@ -758,6 +807,51 @@ models:
           kind: formula
           base_price: 360000
           formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 2.5 : resolution = "480p" ? 0.5 : 1)}'
+          discount_rate: 100
+      - upstream: openrouter
+        weight: 4
+        model_id: bytedance/seedance-2.5
+        api: video
+        prompt_field: prompt
+        params:
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: first_frame
+            append: true
+          end_image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: last_frame
+            append: true
+          resolution:
+            field: resolution
+            supported:
+              - 480p
+              - 720p
+              - 1080p
+        drops:
+          shots: "*"
+        fixed:
+          provider.only:
+            - seed
+        # OpenRouter's price per video token, 1080p apart (videos/models pricing_skus for bytedance/seedance-2.5), times
+        # the tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at the 16:9
+        # size it lists for each resolution (supported_sizes), the image deciding the shape; to be measured for 2.5 (inner#2160).
+        pricing:
+          kind: formula
+          base_price: 10.7
+          formula: '{"total_price": duration * (resolution = "1080p" ? 2073600 * 11.7 : (resolution = "480p" ? 409920 : 921600) * base_price) * 24 / 1024}'
           discount_rate: 100
   kling-video-o3-4k-image-to-video:
     rejects:

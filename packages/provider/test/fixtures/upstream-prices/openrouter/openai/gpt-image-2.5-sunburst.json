@@ -1,0 +1,23 @@
+{
+  "source": "https://openrouter.ai/api/v1/images/models/openai/gpt-image-2.5-sunburst/endpoints",
+  "price": {
+    "provider_slug": "openai",
+    "pricing": [
+      {
+        "billable": "input_image",
+        "unit": "token",
+        "cost_usd": 0.000008
+      },
+      {
+        "billable": "input_text",
+        "unit": "token",
+        "cost_usd": 0.000005
+      },
+      {
+        "billable": "output_image",
+        "unit": "token",
+        "cost_usd": 0.00003
+      }
+    ]
+  }
+}

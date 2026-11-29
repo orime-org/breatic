@@ -3,7 +3,7 @@
 
 /**
  * Gemini 3.8 Flash TTS replaces 3.1 (#1521): bound to WaveSpeed (fal and SandBase follow once they are enabled), a
- * dialogue sent as turns.
+ * dialogue sent as turns, and to OpenRouter for a single voice (inner#2160).
  */
 
 import { describe, expect, it } from "vitest";
@@ -40,10 +40,17 @@ const refused = (upstream: string, input: Partial<EstimateInput>): ReturnType<ty
 const bindingOn = (upstream: string): NonNullable<(typeof provider.config.models)[string]>[number] => provider.config.models[MODEL]!.find((b) => b.upstream === upstream)!;
 
 describe("Gemini 3.8 Flash TTS", () => {
-  it("is bound to WaveSpeed", () => {
+  it("is bound to WaveSpeed and OpenRouter", () => {
     expect(provider.config.models[MODEL]!.map((b) => [b.upstream, b.weight, b.model_id])).toEqual([
       ["wavespeed", 1, "google/gemini-3.8-flash/text-to-speech"],
+      ["openrouter", 2, "google/gemini-3.8-flash-tts"],
     ]);
+  });
+
+  it("speaks a single voice on OpenRouter, and leaves a dialogue of named speakers to WaveSpeed", async () => {
+    expect(buildBody(bindingOn("openrouter"), { prompt: "Hi.", params: { voice_id: "Kore" } })).toEqual({ input: "Hi.", voice: "Kore", response_format: "wav" });
+    expect(await refused("openrouter", { prompt: "Hi.", params: { voice_id: "Kore" } })).toBeUndefined();
+    expect(await refused("openrouter", { prompt: "Ava: Hi.\nLeo: Hello.", params: { speakers: PAIR } })).toBeDefined();
   });
 
   it("is in the catalog with no language param", () => {
