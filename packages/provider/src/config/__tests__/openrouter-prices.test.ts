@@ -134,12 +134,14 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "gemini-3.8-flash-text-to-speech": [
     // 126 ASCII characters read as 10 seconds of audio (a real run read 48 in 3.8 s) and 31.5 input tokens (four characters a token)...
     { input: { input: "x".repeat(126) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 31.5 * Number((f.pricing as Record<string, string>).prompt) },
-    // ...40 Han, Kana or Hangul characters as 10 seconds and 40 input tokens...
-    { input: { input: "狐".repeat(40) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 40 * Number((f.pricing as Record<string, string>).prompt) },
-    { input: { input: "きつね".repeat(10) + "여우".repeat(5) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 40 * Number((f.pricing as Record<string, string>).prompt) },
-    // ...the iteration and closing marks, Katakana's small and halfwidth forms, compatibility ideographs and Hangul's
-    // compatibility jamo among them...
-    { input: { input: "々〆〇ㇰｷﾟ豈ㄱ".repeat(5) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 40 * Number((f.pricing as Record<string, string>).prompt) },
+    // ...Han read at 4.3 characters a second, Kana at 6.7 and Hangul at 5.9 (real runs: 48 Han in 11.11 s, 59 Kana in
+    // 8.8 s, 46 Hangul with 19 spaces and stops in 9.34 s), each an input token...
+    { input: { input: "狐".repeat(43) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 43 * Number((f.pricing as Record<string, string>).prompt) },
+    { input: { input: "きつね".repeat(67) }, usd: (f) => 30 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 201 * Number((f.pricing as Record<string, string>).prompt) },
+    { input: { input: "여우".repeat(59) }, usd: (f) => 20 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 118 * Number((f.pricing as Record<string, string>).prompt) },
+    // ...the iteration and closing marks and compatibility ideographs read as Han, Katakana's small and halfwidth forms
+    // as Kana, Hangul's compatibility jamo as Hangul...
+    { input: { input: "々〆〇豈".repeat(43) + "ㇰｷﾟ".repeat(67) + "ㄱ".repeat(59) }, usd: (f) => 80 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 432 * Number((f.pricing as Record<string, string>).prompt) },
     // ...and every other script read as Latin text is: 126 Cyrillic characters as 10 seconds, each an input token.
     { input: { input: "ж".repeat(126) }, usd: (f) => 10 * TTS_TOKENS_PER_SECOND * Number((f.pricing as Record<string, string>).completion) + 126 * Number((f.pricing as Record<string, string>).prompt) },
   ],
