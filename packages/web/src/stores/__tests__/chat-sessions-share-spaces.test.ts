@@ -31,7 +31,7 @@ import { chatLive, resetChatLiveForTests } from '@web/stores/chat-live';
 import { watchChatMishaps, type ChatMishap } from '@web/stores/chat-mishaps';
 import { replyEnds, replyOpens, settle, storesWhatIsDrawn, stubRunWire, type RunWire } from '@web/test-utils/chat-run-wire';
 
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 3000 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 };
 const INPUT = { reason: 'To answer about the cast.', spaces: [{ id: 'c1' }] };
 
 /**

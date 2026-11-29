@@ -290,10 +290,10 @@ describe('naming a conversation', () => {
   it('shows the new name in the list', async () => {
     openAnswers([{ id: 'c-1', title: null }], 'c-1');
     await conversationRuntime.ensureLoaded(PROJECT);
-    vi.mocked(chatApi.renameConversation).mockResolvedValue({
+    vi.mocked(chatApi.updateConversation).mockResolvedValue({
       id: 'c-1',
       title: 'Storyboard notes',
-    } as unknown as Awaited<ReturnType<typeof chatApi.renameConversation>>);
+    } as unknown as Awaited<ReturnType<typeof chatApi.updateConversation>>);
 
     await conversationRuntime.rename(PROJECT, 'c-1', 'Storyboard notes');
 
@@ -304,7 +304,7 @@ describe('naming a conversation', () => {
   it('leaves the old name in place and refuses to the caller when the rename fails', async () => {
     openAnswers([{ id: 'c-1', title: 'the old one' }], 'c-1');
     await conversationRuntime.ensureLoaded(PROJECT);
-    vi.mocked(chatApi.renameConversation).mockRejectedValue(new Error('offline'));
+    vi.mocked(chatApi.updateConversation).mockRejectedValue(new Error('offline'));
 
     // The box that took the name shows it until told otherwise (inner#1440).
     await expect(conversationRuntime.rename(PROJECT, 'c-1', 'never lands')).rejects.toThrow(
@@ -475,20 +475,17 @@ describe('what each conversation has half-typed', () => {
   });
 });
 
-describe('what the list says about when a conversation was last used', () => {
+describe('what the list says when a conversation is spoken in', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     _resetForTests();
     evictAllChatSessions();
   });
 
-  it('moves the one just spoken in to the top, and freshens its time', async () => {
-    // The list is the server's answer from when the project opened, and the
-    // server will not mention it again until the project is re-opened. So
-    // speaking in a conversation has to be recorded here, or the row goes on
-    // claiming it was last used days ago -- and `remove` reads this order to
-    // decide where to land.
-    const old = '2026-08-01T00:00:00Z';
+  it('names its row and leaves it where the user put it (inner#2250)', async () => {
+    // The rail is arranged by hand since inner#2250, so speaking in an Agent
+    // takes the name the first message gives it and nothing else: lifting it
+    // to the top would undo the user's order.
     openAnswers(
       [
         { id: 'c-1', title: 'first' },
@@ -497,20 +494,12 @@ describe('what the list says about when a conversation was last used', () => {
       'c-2',
     );
     await conversationRuntime.ensureLoaded(PROJECT);
-    // 两行都标成很久以前,好看出说话之后哪一行的时间被刷新了。
-    useConversationRuntime.setState((st) => ({
-      listByProject: {
-        ...st.listByProject,
-        [PROJECT]: (st.listByProject[PROJECT] ?? []).map((c) => ({ ...c, updatedAt: old })),
-      },
-    }));
 
     await hearTitleOnTheRun('c-2', 'said something');
 
     const listed = useConversationRuntime.getState().listByProject[PROJECT]!;
-    expect(listed.map((c) => c.id)).toEqual(['c-2', 'c-1']);
-    expect(listed[0]!.title).toBe('said something');
-    expect(listed[0]!.updatedAt).not.toBe(old);
+    expect(listed.map((c) => c.id)).toEqual(['c-1', 'c-2']);
+    expect(listed[1]!.title).toBe('said something');
   });
 });
 
@@ -798,10 +787,10 @@ describe('the name of the conversation on screen', () => {
     } as unknown as Awaited<ReturnType<typeof chatApi.listConversations>>);
     await conversationRuntime.reloadConversationList(PROJECT);
 
-    vi.mocked(chatApi.renameConversation).mockResolvedValue({
+    vi.mocked(chatApi.updateConversation).mockResolvedValue({
       id: 'c-old',
       title: '新名字',
-    } as unknown as Awaited<ReturnType<typeof chatApi.renameConversation>>);
+    } as unknown as Awaited<ReturnType<typeof chatApi.updateConversation>>);
     await conversationRuntime.rename(PROJECT, 'c-old', '新名字');
 
     expect(useConversationRuntime.getState().conversations['c-old']?.title).toBe('新名字');

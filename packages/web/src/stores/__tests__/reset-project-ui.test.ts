@@ -119,7 +119,7 @@ describe('resetProjectUiStores (#1771)', () => {
       heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000,
       spaceListMaxItems: 200, spaceReadTimeoutMs: 20_000, runningPollIntervalMs: 5000, syncIntervalMs: 3000,
     });
-    vi.spyOn(chatApi, 'sync').mockResolvedValue({ pending: [], running: true, awaiting: false, next_sync_ms: 3000 });
+    vi.spyOn(chatApi, 'sync').mockResolvedValue({ pending: [], running: true, awaiting: false, read_advanced: false, next_sync_ms: 3000 });
     vi.spyOn(chatApi, 'readConversation').mockResolvedValue({ conversation: { id: 'c-1' } as never, messages: [], hasMore: false });
     vi.spyOn(chatApi, 'stop').mockResolvedValue({ stopped: true });
     useConversationRuntime.setState({
@@ -131,6 +131,7 @@ describe('resetProjectUiStores (#1771)', () => {
           oldestLoadedTurn: 1,
           agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' },
           title: null,
+          profile: { avatar: { kind: 'default' }, role: { kind: 'general' }, avatarColor: 'violet', uploadingAvatar: false },
         },
       },
       currentByProject: { 'project-1': 'c-1' },

@@ -21,17 +21,18 @@ import { t } from '@breatic/shared';
 import { toast } from '@web/lib/toast';
 
 import { chatApi } from '@web/data/api/chat';
+import { UploadFailedError, uploadMedia } from '@web/data/upload/media-upload';
 import { getRunning, runOnce, useRunning } from '@web/stores/task-actions-in-flight';
 import { ApiException } from '@web/data/api/types';
-import type { ChatConversationOnTheWire, ConversationOnTheWire, OpenChatResult } from '@web/data/api/chat';
-import type { AgentModelChoice } from '@breatic/shared';
+import type { AgentDraft, AgentPatch, ChatConversationOnTheWire, ConversationOnTheWire, OpenChatResult } from '@web/data/api/chat';
+import type { AgentModelChoice, AgentProfile } from '@breatic/shared';
 import {
   evictAllChatSessions,
   evictChatSession,
   hasChatSession,
   prependHistory,
 } from '@web/stores/chat-sessions';
-import { readMishap, tell } from '@web/stores/chat-mishaps';
+import { mishapLine, readMishap, tell } from '@web/stores/chat-mishaps';
 import { chatAttachments } from '@web/stores/chat-attachments';
 import { forgetAllConsolidating } from '@web/stores/consolidating';
 import type { StoredUiMessage } from '@web/data/api/chat';
@@ -76,6 +77,31 @@ export interface ConversationRuntime {
    * with it.
    */
   agentModel: AgentModelChoice;
+  /**
+   * Its avatar, role and colour as an Agent (inner#2250), held here for the
+   * same reason as the name: the header shows it whatever page of the list
+   * is in hand.
+   */
+  profile: AgentProfile;
+}
+
+/**
+ * The Agent profile a row carries, and nothing else of it.
+ * @param row - A conversation as the server sent it.
+ * @returns Its avatar, role, colour and upload flag.
+ */
+function profileOf(row: AgentProfile): AgentProfile {
+  return { avatar: row.avatar, role: row.role, avatarColor: row.avatarColor, uploadingAvatar: row.uploadingAvatar };
+}
+
+/**
+ * Whether two profiles say the same thing.
+ * @param a - One.
+ * @param b - The other.
+ * @returns True when every field matches.
+ */
+function sameProfile(a: AgentProfile, b: AgentProfile): boolean {
+  return JSON.stringify(a) === JSON.stringify(profileOf(b));
 }
 
 /** How far opening one project's chat has got. */
@@ -87,7 +113,8 @@ interface ConversationRuntimeState {
   /** Which conversation each project is showing. */
   currentByProject: Record<string, string>;
   /**
-   * Every conversation this user has in a project, most recent first.
+   * Every conversation this user has in a project, in the order the user
+   * arranged the rail (`sortOrder`, inner#2250); never re-sorted by use.
    *
    * Held apart from `conversations` because the two answer different
    * questions. That one holds what is being said, and only for the ones that
@@ -626,6 +653,7 @@ function adoptConversation(projectId: string, opened: OpenChatResult['current'])
         oldestLoadedTurn: held ? held.oldestLoadedTurn : oldestTurnOf(opened.messages),
         title: opened.conversation.title ?? null,
         agentModel: opened.conversation.agentModel,
+        profile: profileOf(opened.conversation),
       },
     },
   }));
@@ -983,44 +1011,15 @@ function applyTitle(projectId: string, conversationId: string, title: string | n
 }
 
 /**
- * Record that something was just said in a conversation.
- *
- * Three things at once, because they are one event. The name, which the server
- * decides on the first message and mentions nowhere else on the stream. The
- * time, which the row shows and which the server will not say again until
- * the list is fetched afresh -- which is the next time the project is opened,
- * or the drawer is. And the order, because the list is sorted
- * most recently used first and that is the order `remove` reads to pick where
- * to land -- a list that never re-sorts makes both of those wrong the moment
- * the user speaks in anything but the top one.
+ * Record that something was just said in a conversation: the name the server
+ * gives it on the first message, which it mentions nowhere else on the
+ * stream. The rail keeps the Agent where the user put it (inner#2250).
  * @param projectId - The project the conversation is in.
  * @param conversationId - The conversation just spoken in.
  * @param title - What it is called now, or null if it still has no name.
  */
 function noteActivity(projectId: string, conversationId: string, title: string | null): void {
-  useStore.setState((s) => {
-    // The name reaches the conversation whatever the list holds. Speaking in
-    // one that is not on the page in hand still names it, and the header reads
-    // the name from here.
-    const held = s.conversations[conversationId];
-    const conversations = held
-      ? { ...s.conversations, [conversationId]: { ...held, title } }
-      : s.conversations;
-    const listed = s.listByProject[projectId];
-    const spokenIn = listed?.find((c) => c.id === conversationId);
-    if (!listed || !spokenIn) return { conversations };
-    const now = new Date().toISOString();
-    return {
-      conversations,
-      listByProject: {
-        ...s.listByProject,
-        [projectId]: [
-          { ...spokenIn, title, updatedAt: now },
-          ...listed.filter((c) => c.id !== conversationId),
-        ],
-      },
-    };
-  });
+  applyTitle(projectId, conversationId, title);
 }
 
 /**
@@ -1140,17 +1139,24 @@ export function useStartingNew(projectId: string): boolean {
  * Make a conversation once per press: re-sent with the same key until the
  * server answers for good.
  * @param projectId - The project.
+ * @param draft - The name, emoji and role chosen for it.
  * @returns The conversation made, or null when the press was let go unanswered.
  * @throws {unknown} The final failure, when the server refused.
  */
-async function createConversationOnce(projectId: string): Promise<ChatConversationOnTheWire | null> {
+async function createConversationOnce(projectId: string, draft: AgentDraft): Promise<ChatConversationOnTheWire | null> {
   const outcome = await runOnce(newConversationIntent(projectId), {
     scope: 'conversation',
     prepare: () => projectId,
-    send: (key, id: string) => chatApi.createConversation(id, key),
+    send: (key, id: string) => chatApi.createConversation(id, key, draft),
   });
   if (outcome.kind === 'failed') throw outcome.error;
   return outcome.kind === 'done' ? outcome.result : null;
+}
+
+/** What the create dialog hands over for a new Agent: its fields, and a picture to upload once it exists. */
+export interface NewAgent extends AgentDraft {
+  /** The cropped picture, held on the page until the conversation exists to name on the ticket. */
+  avatarImage?: Blob;
 }
 
 /**
@@ -1161,21 +1167,29 @@ async function createConversationOnce(projectId: string): Promise<ChatConversati
  * conversation they were in, along with whatever they had half-typed there,
  * on the strength of a request that may be about to fail.
  * @param projectId - The project to start one in.
+ * @param agent - The name, emoji, role and picture chosen for the new Agent (inner#2250).
+ * @returns Whether the server made it.
  */
-async function startNew(projectId: string): Promise<void> {
+async function startNew(projectId: string, agent: NewAgent = {}): Promise<boolean> {
   // A press while one is out makes nothing more (inner#1490); its button
   // shows the first still waiting.
-  if (getRunning(newConversationIntent(projectId)) !== undefined) return;
+  if (getRunning(newConversationIntent(projectId)) !== undefined) return false;
+  const { avatarImage, ...draft } = agent;
   const nav = intendToNavigate(projectId);
   let landed = false;
+  let created: ChatConversationOnTheWire | null = null;
   try {
     const visit = currentVisit(projectId);
     try {
-      const created = await createConversationOnce(projectId);
+      created = await createConversationOnce(projectId, draft);
       // The registry let the press go without an answer (the account changed,
       // or it could no longer be confirmed and said so): nothing to land on.
-      if (created === null) return;
-      if (visit.signal.aborted) return;
+      if (created === null) return false;
+      if (visit.signal.aborted) return false;
+      const made = created;
+      // The picture follows the conversation it names, the way a server's
+      // icon is uploaded once the server exists.
+      if (avatarImage !== undefined) void uploadAvatar(projectId, made.id, avatarImage);
       // A switch started before this press may still be out. It was asked for
       // first and will answer whenever it answers, but this is what the user
       // asked for last, so the row it creates is the one to land on -- and the
@@ -1187,8 +1201,8 @@ async function startNew(projectId: string): Promise<void> {
       useStore.setState((s) => ({
         listByProject: {
           ...s.listByProject,
-          // At the top, where the list's order puts the most recently used one.
-          [projectId]: [{ ...created, agentModel: created.agentModel.id }, ...(s.listByProject[projectId] ?? [])],
+          // At the top, where the server puts a new Agent.
+          [projectId]: [{ ...made, agentModel: made.agentModel.id }, ...(s.listByProject[projectId] ?? [])],
         },
         // Never having been answered means the first page never arrived, and
         // this row is then the whole of what the list holds. What came before
@@ -1201,12 +1215,14 @@ async function startNew(projectId: string): Promise<void> {
             ? { ...s.listHasMore, [projectId]: true }
             : s.listHasMore,
       }));
-      if (!stillAwaited(projectId, nav)) return;
-      adoptConversation(projectId, { conversation: created, messages: [], hasMore: false });
+      if (!stillAwaited(projectId, nav)) return true;
+      adoptConversation(projectId, { conversation: made, messages: [], hasMore: false });
       landed = true;
+      return true;
     } catch (err) {
-      if (visit.signal.aborted) return;
+      if (visit.signal.aborted) return false;
       tell({ projectId, conversationId: null, deliberate: true, ...readMishap(err) });
+      return false;
     }
   } finally {
     // However this ended -- landed, failed, or overtaken -- it is over, and
@@ -1267,7 +1283,8 @@ function listNow(projectId: string): number {
   return listGeneration.get(projectId) ?? 0;
 }
 /**
- * Take the names an answer carries into the conversations this end holds.
+ * Take the names and Agent profiles an answer carries into the conversations
+ * this end holds.
  *
  * The name lives on the conversation and the row is a copy for the list to
  * draw (invariant 7), so a list answer that only reached the row would leave
@@ -1284,15 +1301,15 @@ function listNow(projectId: string): number {
  */
 function withNames(
   held: Record<string, ConversationRuntime>,
-  rows: readonly { id: string; title: string | null }[],
+  rows: readonly ConversationOnTheWire[],
 ): Record<string, ConversationRuntime> {
   const renamed = rows.filter((r) => {
     const c = held[r.id];
-    return c !== undefined && c.title !== r.title;
+    return c !== undefined && (c.title !== r.title || !sameProfile(c.profile, r));
   });
   if (renamed.length === 0) return held;
   const next = { ...held };
-  for (const r of renamed) next[r.id] = { ...next[r.id]!, title: r.title };
+  for (const r of renamed) next[r.id] = { ...next[r.id]!, title: r.title, profile: profileOf(r) };
   return next;
 }
 /**
@@ -1324,9 +1341,9 @@ function firstPageEnded(projectId: string): void {
  *
  * Does nothing while a request is already out, and nothing when the list is
  * known to be complete. It continues from the last row held rather than from a
- * count of rows: this list is ordered by when each conversation was last used,
- * so it moves while the user pages through it, and a count would land
- * somewhere other than where the last page ended.
+ * count of rows: a new Agent goes on top and a drag reorders, so the list
+ * moves while the user pages through it, and a count would land somewhere
+ * other than where the last page ended.
  *
  * A failure leaves the rows already listed exactly as they are and says so
  * once. What could not be read is the part that has not arrived yet, not the
@@ -1356,7 +1373,7 @@ async function loadMoreConversations(projectId: string): Promise<void> {
   try {
     const page = await chatApi.listConversations(
       projectId,
-      { updatedAt: last.updatedAt, id: last.id },
+      { sortOrder: last.sortOrder, id: last.id },
       visit.signal,
     );
     if (visit.signal.aborted) return;
@@ -1484,7 +1501,7 @@ async function rename(
 ): Promise<void> {
   const visit = currentVisit(projectId);
   try {
-    const renamed = await chatApi.renameConversation(conversationId, projectId, title);
+    const renamed = await chatApi.updateConversation(conversationId, projectId, { title });
     if (visit.signal.aborted) return;
     applyTitle(projectId, conversationId, renamed.title);
   } catch (err) {
@@ -1496,13 +1513,147 @@ async function rename(
 }
 
 /**
+ * Change one row of a project's list and its conversation's profile, if they
+ * are held.
+ * @param projectId - The project whose list it is.
+ * @param conversationId - The conversation.
+ * @param change - The fields that change on the row.
+ */
+function patchRow(
+  projectId: string,
+  conversationId: string,
+  change: Partial<Pick<ConversationOnTheWire, 'title'> & AgentProfile>,
+): void {
+  useStore.setState((s) => {
+    const listed = s.listByProject[projectId];
+    const held = s.conversations[conversationId];
+    return {
+      conversations: held
+        ? { ...s.conversations, [conversationId]: { ...held, ...('title' in change ? { title: change.title ?? null } : {}), profile: { ...held.profile, ...profileFields(change) } } }
+        : s.conversations,
+      listByProject: listed
+        ? { ...s.listByProject, [projectId]: listed.map((c) => (c.id === conversationId ? { ...c, ...change } : c)) }
+        : s.listByProject,
+    };
+  });
+}
+
+/**
+ * The profile fields of a change, without its name.
+ * @param change - What changes.
+ * @returns Only the avatar, role, colour and upload flag it carries.
+ */
+function profileFields(change: Partial<Pick<ConversationOnTheWire, 'title'> & AgentProfile>): Partial<AgentProfile> {
+  const { title: _title, ...profile } = change;
+  return profile;
+}
+
+/**
+ * Change an Agent's name, emoji or role (inner#2250), and show what the
+ * server saved. Nothing changes on screen until it has.
+ * @param projectId - The project the conversation is in.
+ * @param conversationId - The conversation.
+ * @param patch - What changes; a null emoji puts the default avatar back.
+ * @throws {Error} When the server did not save it, after saying so in a toast.
+ */
+async function updateProfile(projectId: string, conversationId: string, patch: AgentPatch): Promise<void> {
+  const visit = currentVisit(projectId);
+  try {
+    const saved = await chatApi.updateConversation(conversationId, projectId, patch);
+    if (visit.signal.aborted) return;
+    patchRow(projectId, conversationId, { title: saved.title, ...profileOf(saved) });
+  } catch (err) {
+    if (!visit.signal.aborted) toast.error(mishapLine({ projectId, conversationId, ...readMishap(err) }));
+    throw err;
+  }
+}
+
+/**
+ * Upload a cropped picture as an Agent's avatar (inner#2250). The avatar
+ * shows a spinner meanwhile; the server points the conversation at the
+ * picture when the upload registers, and the list is read again to show it.
+ * A failure leaves the avatar as it was and says so in a toast.
+ * @param projectId - The project the conversation is in.
+ * @param conversationId - The conversation.
+ * @param picture - The cropped picture.
+ * @returns When the upload is over, however it ended.
+ */
+async function uploadAvatar(projectId: string, conversationId: string, picture: Blob): Promise<void> {
+  const visit = currentVisit(projectId);
+  patchRow(projectId, conversationId, { uploadingAvatar: true });
+  try {
+    const file = new File([picture], `avatar.${picture.type === 'image/jpeg' ? 'jpg' : 'png'}`, { type: picture.type });
+    await uploadMedia(file, { projectId, conversationId, purpose: 'conversation_avatar' });
+    if (visit.signal.aborted) return;
+    patchRow(projectId, conversationId, { uploadingAvatar: false });
+    await reloadConversationList(projectId);
+  } catch (err) {
+    if (visit.signal.aborted) return;
+    patchRow(projectId, conversationId, { uploadingAvatar: false });
+    toast.error(
+      err instanceof UploadFailedError && err.serverMessage !== undefined
+        ? err.serverMessage
+        : t('chat.agent.avatar.uploadFailed'),
+    );
+  }
+}
+
+/**
+ * Put one Agent before another in a held list.
+ * @param list - The rail as held.
+ * @param id - The Agent that moves.
+ * @param beforeId - The one it sits above afterwards, or null for the bottom.
+ * @returns The new rail, or null when either is not in it.
+ */
+function placed(list: readonly ConversationOnTheWire[], id: string, beforeId: string | null): ConversationOnTheWire[] | null {
+  const moving = list.find((c) => c.id === id);
+  const rest = list.filter((c) => c.id !== id);
+  const at = beforeId === null ? rest.length : rest.findIndex((c) => c.id === beforeId);
+  if (moving === undefined || at === -1) return null;
+  return [...rest.slice(0, at), moving, ...rest.slice(at)];
+}
+
+/**
+ * Move an Agent on the rail (inner#2250): shown at once, saved after; when
+ * the server refuses, it goes back where it was and a toast says so.
+ * @param projectId - The project whose rail it is.
+ * @param drop - Where it landed.
+ * @param drop.id - The Agent that moved.
+ * @param drop.beforeId - The one it now sits above, or null for the bottom.
+ * @returns When the move is saved or put back.
+ */
+async function move(projectId: string, { id, beforeId }: { id: string; beforeId: string | null }): Promise<void> {
+  const held = useStore.getState().listByProject[projectId] ?? [];
+  const moved = placed(held, id, beforeId);
+  if (moved === null) return;
+  // Where it came back to if the server refuses: above the Agent that was below it.
+  const wasBefore = held[held.findIndex((c) => c.id === id) + 1]?.id ?? null;
+  const visit = currentVisit(projectId);
+  useStore.setState((s) => ({ listByProject: { ...s.listByProject, [projectId]: moved } }));
+  try {
+    await chatApi.moveConversation(id, projectId, beforeId);
+    if (visit.signal.aborted) return;
+    // The server renumbers the whole order on a move, so the held rows' orders
+    // no longer name where the next page starts; a list that pages on reads
+    // its first page again.
+    if (useStore.getState().listHasMore[projectId]) await reloadConversationList(projectId);
+  } catch {
+    if (visit.signal.aborted) return;
+    useStore.setState((s) => {
+      const back = placed(s.listByProject[projectId] ?? [], id, wasBefore);
+      return back === null ? s : { listByProject: { ...s.listByProject, [projectId]: back } };
+    });
+    toast.error(t('chat.agent.moveFailed'));
+  }
+}
+
+/**
  * Delete a conversation, and go somewhere sensible if it was the one on screen.
  *
- * Where "somewhere sensible" is: the next one in the list, which is ordered
- * most recently used first, so it is the one the user was in before this.
- * When it was the only one, chat is opened again -- and opening a project with
- * no conversation makes one, which is the same answer the user would get by
- * leaving and coming back.
+ * Where "somewhere sensible" is: the next one on the rail, else the one
+ * above it (inner#2250). When it was the only one, chat is opened again --
+ * and opening a project with no conversation makes one, which is the same
+ * answer the user would get by leaving and coming back.
  * @param projectId - The project the conversation is in.
  * @param conversationId - The conversation to delete.
  */
@@ -1531,9 +1682,11 @@ async function remove(projectId: string, conversationId: string): Promise<void> 
   // lets go of the stream it was reading and drops the session.
   evictChatSession(conversationId);
 
-  const remaining = (useStore.getState().listByProject[projectId] ?? []).filter(
-    (c) => c.id !== conversationId,
-  );
+  const listed = useStore.getState().listByProject[projectId] ?? [];
+  const at = listed.findIndex((c) => c.id === conversationId);
+  const remaining = listed.filter((c) => c.id !== conversationId);
+  // The next one on the rail takes its place, else the one above it.
+  const next = at === -1 ? remaining[0] : (remaining[at] ?? remaining[at - 1]);
   // Read now, not before the request went out. Whether this conversation is
   // the one on screen is a question about the moment it disappears, and in
   // between the user may have picked another row -- deciding at the start
@@ -1577,7 +1730,6 @@ async function remove(projectId: string, conversationId: string): Promise<void> 
       openStatus: { ...s.openStatus, [projectId]: 'loading' },
     }));
 
-    const next = remaining[0];
     if (next) {
       // Under the number taken above rather than one of its own: calling
       // `switchTo` would take a second, and the two would then be ordered
@@ -1822,6 +1974,9 @@ export const conversationRuntime = {
   loadMoreConversations,
   reloadConversationList,
   rename,
+  updateProfile,
+  uploadAvatar,
+  move,
   remove,
   setDraft,
   draftOf,

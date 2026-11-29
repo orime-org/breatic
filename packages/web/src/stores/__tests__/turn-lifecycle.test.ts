@@ -36,7 +36,7 @@ import { BEAT, replyEnds, replyOpens, settle, storesWhatIsDrawn, stubRunWire, ty
 
 const BEAT_MS = 5000;
 
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 600_000 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 600_000 };
 const RUNNING: ChatSyncAnswer = { ...IDLE, running: true };
 
 /** What the server says about its streams. */

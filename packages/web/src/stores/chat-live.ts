@@ -21,7 +21,7 @@ import { chatAttachments } from '@web/stores/chat-attachments';
 import { readMishap, tell } from '@web/stores/chat-mishaps';
 import { chatWaiting } from '@web/stores/chat-waiting';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
-import { noteTurnRunning } from '@web/stores/running-turns';
+import { noteReadAdvanced, noteTurnRunning } from '@web/stores/running-turns';
 import { runOnce } from '@web/stores/task-actions-in-flight';
 import { ApiException } from '@web/data/api/types';
 import { spendCapSentence } from '@web/lib/spend-cap-message';
@@ -124,6 +124,9 @@ async function syncNow(conversationId: string): Promise<void> {
       shown.intervalMs = (await chatApi.streamConfig().catch(() => null))?.syncIntervalMs ?? null;
     }
     const seen = await chatApi.sync(conversationId, shown.projectId);
+    // Before the check below: the read mark moved on the server whether or
+    // not this conversation is still on screen.
+    if (seen.read_advanced) noteReadAdvanced();
     if (showing !== shown) return;
     shown.intervalMs = seen.next_sync_ms;
     chatWaiting.fromSync(conversationId, { pending: seen.pending, awaiting: seen.awaiting, blocked: seen.blocked === 'credits', ownKey: seen.own_key ?? null, capNote: capNoteOf(seen) });

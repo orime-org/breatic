@@ -20,7 +20,7 @@ import type { ChatSyncAnswer } from '@breatic/shared';
 import type { ConversationRead, StoredUiMessage } from '@web/data/api/chat';
 import { replyEnds, replyOpens, settle, stubRunWire, type RunWire } from '@web/test-utils/chat-run-wire';
 
-const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 3000 };
+const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 };
 const RUNNING: ChatSyncAnswer = { ...IDLE, running: true };
 
 /** One browser tab's copy of the chat modules. */
