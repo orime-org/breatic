@@ -113,8 +113,8 @@ export interface StepCodec {
   output(outputs: readonly unknown[], context: StepContext): StepOutput;
 }
 
-/** How a refused submit reads: a lasting answer of this upstream, or neither. */
-export type Refusal = "model_not_found" | "insufficient_balance" | undefined;
+/** How a refused submit reads: a lasting answer of this upstream, a failure of the provider behind it, or neither. */
+export type Refusal = "model_not_found" | "insufficient_balance" | "provider_unavailable" | undefined;
 
 /** What a question about a prediction needs besides its id. */
 export interface AskContext {

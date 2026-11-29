@@ -18,7 +18,7 @@ export type ModelV4 = Extract<LanguageModel, { specificationVersion: "v4" }>;
 export type VendorOptions = Record<string, JSONValue>;
 
 /** What an upstream's refusal says beyond its status. */
-export type Refusal = "model_not_found" | "insufficient_balance";
+export type Refusal = "model_not_found" | "insufficient_balance" | "provider_unavailable";
 
 /** The LLM part of the configuration. */
 export type LlmConfig = ProviderConfig["llm"];

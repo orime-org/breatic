@@ -374,6 +374,8 @@ describe("an OpenRouter image, made in the one request", () => {
 
   it.each([
     ["402, any budget", refused(402, "Insufficient credits", { limit_source: "openrouter_credits" }), "insufficient_balance"],
+    // A 402 naming the provider behind OpenRouter is that provider's (measured: OpenAI out of credits, inner#2160).
+    ["402 of the provider behind it", refused(402, "You have no credits remaining.", { provider_name: "OpenAI" }), "provider_unavailable"],
     ["403 of a spent key", refused(403, "Key limit exceeded", { limit_source: "openrouter_key_limit" }), "insufficient_balance"],
     ["404, no endpoint for the model", refused(404, "No endpoints found for google/gemini-3-pro-image"), "model_not_found"],
     ["429", refused(429, "Rate limited"), "http_status"],
