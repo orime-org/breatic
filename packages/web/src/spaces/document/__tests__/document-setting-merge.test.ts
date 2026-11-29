@@ -13,6 +13,7 @@ import type { ExtractItem } from '@breatic/shared';
 import {
   applySettingMerge,
   compareItem,
+  fieldEdited,
   mergeField,
   type CardField,
   type CardModel,
@@ -28,7 +29,7 @@ const SOURCE = { spaceId: 'sp-1' };
  * @returns The field.
  */
 function field(text: string, ai: string = text): CardField {
-  return { text, ai, revised: false, revisedFrom: '', suggestion: '', suggestionBasis: '' };
+  return { text, ai, ownBlocks: false, revised: false, revisedFrom: '', suggestion: '', suggestionBasis: '' };
 }
 
 /**
@@ -73,7 +74,7 @@ describe('7.2 one field', () => {
   it('row 2: a new value the user never changed is taken, remembering the old AI value', () => {
     expect(mergeField(field('17'), '18', '', '')).toEqual({
       row: 2,
-      next: { text: '18', ai: '18', revised: true, revisedFrom: '17', suggestion: '', suggestionBasis: '' },
+      next: { text: '18', ai: '18', ownBlocks: false, revised: true, revisedFrom: '17', suggestion: '', suggestionBasis: '' },
     });
   });
 
@@ -201,7 +202,7 @@ describe('7.4 properties', () => {
         const after = merged(cards, items);
         cards.forEach((card, i) => {
           for (const [key, before] of Object.entries(card.fields)) {
-            if (before.text !== before.ai) expect(after[i].fields[key as keyof CardModel['fields']]!.text).toBe(before.text);
+            if (fieldEdited(before)) expect(after[i].fields[key as keyof CardModel['fields']]!.text).toBe(before.text);
           }
         });
       }),

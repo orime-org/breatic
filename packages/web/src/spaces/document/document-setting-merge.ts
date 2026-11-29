@@ -19,6 +19,8 @@ export interface CardField {
   readonly text: string;
   /** What the AI gave for it last. */
   readonly ai: string;
+  /** Whether its cell holds a block the AI never writes there, such as a picture. */
+  readonly ownBlocks: boolean;
   /** Whether the last extract changed it to a new value from the script. */
   readonly revised: boolean;
   /** The AI value before that change. */
@@ -27,6 +29,16 @@ export interface CardField {
   readonly suggestion: string;
   /** What the suggestion rests on. */
   readonly suggestionBasis: string;
+}
+
+/**
+ * Whether the user changed a field (design 7.2): its words differ from the
+ * AI's, or its cell holds something the AI never writes.
+ * @param field - The field.
+ * @returns True when the user changed it.
+ */
+export function fieldEdited(field: CardField): boolean {
+  return field.text !== field.ai || field.ownBlocks;
 }
 
 /** A field of a card: its name or one of its kind's fields. */
@@ -64,8 +76,8 @@ export interface FieldMerge {
 export function mergeField(field: CardField, value: string, suggestion: string, basis: string): FieldMerge {
   const suggested = { suggestion, suggestionBasis: basis };
   if (value === field.ai || value === '') return { row: 1, next: { ...field, revised: false, ...suggested } };
-  if (field.text === field.ai) {
-    return { row: 2, next: { text: value, ai: value, revised: true, revisedFrom: field.ai, ...suggested } };
+  if (!fieldEdited(field)) {
+    return { row: 2, next: { text: value, ai: value, ownBlocks: false, revised: true, revisedFrom: field.ai, ...suggested } };
   }
   return { row: field.text === value ? 3 : 4, next: { ...field, ai: value, revised: false, ...suggested } };
 }
@@ -140,7 +152,7 @@ export function compareItem(item: ExtractItem, cards: readonly CardModel[], kind
     const { value } = itemValue(item, key);
     const { row } = mergeField(field, value, '', '');
     if (row === 2) lines.push({ field: key, change: 'new', from: field.ai, to: value });
-    else if (row === 4 || (row === 1 && field.text !== field.ai)) lines.push({ field: key, change: 'kept' });
+    else if (row === 4 || (row === 1 && fieldEdited(field))) lines.push({ field: key, change: 'kept' });
   }
   return { status: lines.some((line) => line.change === 'new') ? 'changed' : 'same', index, lines };
 }
@@ -176,7 +188,7 @@ function newCard(item: ExtractItem, kind: SettingKind, style: MergeStyle, source
   const fields: Partial<Record<CardFieldKey, CardField>> = {};
   for (const key of keysOf(kind)) {
     const { value, suggestion, basis } = itemValue(item, key);
-    fields[key] = { text: value, ai: value, revised: false, revisedFrom: '', suggestion, suggestionBasis: basis };
+    fields[key] = { text: value, ai: value, ownBlocks: false, revised: false, revisedFrom: '', suggestion, suggestionBasis: basis };
   }
   return { kind, fields, styleName: style.name, styleText: style.text, scenes: item.scenes, sourceSpaceId: source.spaceId };
 }

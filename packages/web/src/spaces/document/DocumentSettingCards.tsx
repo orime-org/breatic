@@ -27,7 +27,7 @@ import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
 import { useDocumentProjectId } from '@web/spaces/document/document-project-context';
 import { cardFieldOf, cardSourceText, readSettingCards, type DocumentCard } from '@web/spaces/document/document-setting-card';
-import type { CardField, CardFieldKey } from '@web/spaces/document/document-setting-merge';
+import { fieldEdited, type CardField, type CardFieldKey } from '@web/spaces/document/document-setting-merge';
 import { settingPrompt } from '@web/spaces/document/document-setting-prompt';
 import { cellDepthOf, settingCardAround } from '@web/spaces/document/document-table-nodes';
 import { useEditorSnapshot } from '@web/spaces/document/use-editor-snapshot';
@@ -316,7 +316,7 @@ function FieldHead({ field, value }: { field: CardFieldKey; value: CardField }):
   const t = useTranslation();
   if (field === 'name') return null;
   const missing = value.text.trim() === '';
-  const edited = value.text !== value.ai;
+  const edited = fieldEdited(value);
   const revised = value.revised && !edited;
   return (
     <div className='flex items-center gap-1 text-xs text-muted-foreground' data-testid='doc-card-field-head'>

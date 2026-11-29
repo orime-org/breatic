@@ -23,6 +23,7 @@ import {
 } from '@web/spaces/document/document-editor-cache';
 import { readSettingCards } from '@web/spaces/document/document-setting-card';
 import { landSettingCards } from '@web/spaces/document/document-setting-landing';
+import { compareItem } from '@web/spaces/document/document-setting-merge';
 
 afterEach(() => {
   _resetDocumentEditorCacheForTests();
@@ -126,6 +127,32 @@ describe('landSettingCards', () => {
     const [card] = readSettingCards(handle.editor.prosemirrorState.doc);
     expect(card!.card.fields.age).toMatchObject({ text: '18', ai: '18', revised: true, revisedFrom: '17' });
     expect(card!.card.fields.outfit).toMatchObject({ text: 'uniform, red scarf', ai: 'coat' });
+  });
+
+  it('keeps a picture the user put in place of the AI words, even when its caption reads the same', () => {
+    const handle = open();
+    landSettingCards(handle, MAY_WRITE, 'here', 'character', [item('Lin Xia', { look: 'scar' })], STYLE, SOURCE, WORDS);
+    let line = '';
+    handle.editor.prosemirrorState.doc.descendants((node) => {
+      if (line !== '') return false;
+      if (node.attrs['field'] !== 'look') return true;
+      line = node.firstChild!.attrs['id'] as string;
+      return false;
+    });
+    handle.editor.replaceBlocks([line], [{ type: 'image', props: { url: 'https://x/a.png', caption: 'scar' } }] as never);
+    const next = item('Lin Xia', { look: 'blue scar' });
+
+    expect(compareItem(next, readSettingCards(handle.editor.prosemirrorState.doc).map((c) => c.card), 'character').lines).toContainEqual({ field: 'look', change: 'kept' });
+    landSettingCards(handle, MAY_WRITE, 'here', 'character', [next], STYLE, SOURCE, WORDS);
+
+    const [card] = readSettingCards(handle.editor.prosemirrorState.doc);
+    expect(card!.card.fields.look).toMatchObject({ text: 'scar', ai: 'blue scar', ownBlocks: true });
+    let pictures = 0;
+    handle.editor.prosemirrorState.doc.descendants((node) => {
+      if (node.type.name === 'image') pictures += 1;
+      return true;
+    });
+    expect(pictures).toBe(1);
   });
 
   it('says nothing changed when every checked item matches its card', () => {

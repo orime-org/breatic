@@ -36,6 +36,22 @@ export function cardFieldAttrs(field: CardField): Record<string, unknown> {
 }
 
 /**
+ * Whether a cell holds a block the AI never writes there: a merge writes only
+ * paragraphs, one a line (document-setting-landing.ts `valueNodes`).
+ * @param cell - The cell.
+ * @returns True when some block in it is not a paragraph.
+ */
+function holdsOwnBlocks(cell: PMNode): boolean {
+  let found = false;
+  cell.descendants((node) => {
+    if (found) return false;
+    if (node.type.spec.group === 'blockContent' && node.type.name !== 'paragraph') found = true;
+    return !found;
+  });
+  return found;
+}
+
+/**
  * A field read from its cell.
  * @param cell - The cell.
  * @returns The field.
@@ -44,6 +60,7 @@ export function cardFieldOf(cell: PMNode): CardField {
   return {
     text: fieldValue(cell),
     ai: cell.attrs['aiValue'] as string,
+    ownBlocks: holdsOwnBlocks(cell),
     revised: cell.attrs['revised'] === true,
     revisedFrom: cell.attrs['revisedFrom'] as string,
     suggestion: cell.attrs['suggestion'] as string,
