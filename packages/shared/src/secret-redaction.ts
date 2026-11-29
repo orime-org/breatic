@@ -149,10 +149,11 @@ function isBasicCredentials(value: string): boolean {
 /**
  * A credential word, alone or inside an identifier (`share_token`,
  * `sessionToken`, as Gitleaks' generic rule allows), a separator on the same
- * line, and the value after it.
+ * line, and the value after it. Only the word alone may be followed by a bare
+ * space (`Bearer x`); an identifier needs `:` or `=`, as in Gitleaks.
  */
 const CREDENTIAL_ASSIGNMENT =
-  /(?<![\w.-])([\w.-]{0,40}?(?:bearer|token|api[-_ ]?key|secret|password|passwd|session|auth)[\w.-]{0,20})(\\?["']?(?:[ \t]*[:=][ \t]*|[ \t]+)\\?["']?)(?=([A-Za-z0-9\-._~+/]+=*))/gi;
+  /(?<![\w.-])([\w.-]{0,40}?(bearer|token|api[-_ ]?key|secret|password|passwd|session|auth)[\w.-]{0,20})(\\?["']?(?:[ \t]*[:=][ \t]*|[ \t]+)\\?["']?)(?=([A-Za-z0-9\-._~+/]+=*))/gi;
 
 /**
  * A credential header in a header position (the start of a line, a JSON or
@@ -180,9 +181,10 @@ function redactAssignments(text: string): string {
   let out = "";
   let at = 0;
   for (const match of text.matchAll(CREDENTIAL_ASSIGNMENT)) {
-    const value = match[3] ?? "";
+    const [, name = "", word = "", separator = "", value = ""] = match;
     const start = match.index + match[0].length;
     if (start < at || !looksRandom(value)) continue;
+    if (name.length !== word.length && !/[:=]/.test(separator)) continue;
     out += text.slice(at, start) + REDACTED;
     at = start + value.length;
   }

@@ -166,6 +166,11 @@ describe("redactText", () => {
     }
   });
 
+  it("keeps a value that follows an identifier holding a credential word with only a space", () => {
+    const text = "ingest_open_without_secret video/2026-10-26/11_e5a64d08-d9bb-443f-878f-53b093bdc682_open.mp4 8f1e2d3c4b5a6978-SJC";
+    expect(redactText(text)).toBe(text);
+  });
+
   it("ends a quoted header value where its own string ends", () => {
     const text = '{"cookie":"","task_id":"0f9e8d7c-6b5a-4938-a716-1234567890ab","model":"claude-sonnet-4-5-20250929","url":"https://api.example.test/v1"}';
     expect(redactText(text)).toBe(text);
