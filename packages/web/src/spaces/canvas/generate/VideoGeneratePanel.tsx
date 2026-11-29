@@ -3,11 +3,13 @@
 
 import { CreditLine } from '@web/spaces/canvas/_shared/CreditLine';
 import { ArrowUp, X } from 'lucide-react';
+import type { OutputCount } from '@breatic/shared';
 import * as React from 'react';
 
 import type { GenerationTemplate, ModelEntry, ReferenceKind, ShotsChoice } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
+import { OutputCountControl } from '@web/spaces/canvas/generate/OutputCountControl';
 import { useTranslation } from '@web/i18n/use-translation';
 import {
   isExecuteButtonDisabled,
@@ -146,6 +148,10 @@ interface VideoGeneratePanelProps {
   onSelectModel: (modelId: string) => void;
   /** Change one parameter. */
   onChangeParams: (partial: object) => void;
+  /** How many results the run makes (inner#2037). */
+  outputCount: OutputCount;
+  /** Called with the count picked. */
+  onChangeOutputCount: (count: OutputCount) => void;
   /**
    * Execute: submit the task (the panel closes on success). The node does NOT
    * enter handling here — the server publishes handling only after it accepts
@@ -209,6 +215,8 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
   onPickTemplate,
   onSelectModel,
   onChangeParams,
+  outputCount,
+  onChangeOutputCount,
   onExecute,
 }: VideoGeneratePanelProps): React.JSX.Element {
   const t = useTranslation();
@@ -294,6 +302,7 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
         {currentModel?.camera_commands && currentModel.camera_commands.length > 0 ? (
           <CameraCommandPicker commands={currentModel.camera_commands} onInsert={onInsertCameraCommands} />
         ) : null}
+        <OutputCountControl value={outputCount} onChange={onChangeOutputCount} />
 
         <div className='ml-auto flex items-center gap-1.5'>
           {creditText !== undefined && <CreditLine text={creditText} detail={creditDetail} also={creditAlso} testId='generate-video-credit' />}

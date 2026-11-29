@@ -3,11 +3,13 @@
 
 import { CreditLine } from '@web/spaces/canvas/_shared/CreditLine';
 import { ArrowUp, X } from 'lucide-react';
+import type { OutputCount } from '@breatic/shared';
 import * as React from 'react';
 
 import type { GenerationTemplate, ModelEntry, ReferenceKind } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
+import { OutputCountControl } from '@web/spaces/canvas/generate/OutputCountControl';
 import { useTranslation } from '@web/i18n/use-translation';
 import {
   isExecuteButtonDisabled,
@@ -91,6 +93,10 @@ interface GeneratePanelProps {
   onToggleMode: (mode: ImageGenMode) => void;
   /** Change ratio / resolution. */
   onChangeParams: (partial: object) => void;
+  /** How many results the run makes (inner#2037). */
+  outputCount: OutputCount;
+  /** Called with the count picked. */
+  onChangeOutputCount: (count: OutputCount) => void;
   /** Toggle the canvas reference-pick mode (enter, or exit when already picking). */
   onAddReference: () => void;
   /** Whether THIS node's reference pick is running — highlights the button. */
@@ -150,6 +156,8 @@ export const GeneratePanel = React.memo(function GeneratePanel({
   onSelectModel,
   onToggleMode,
   onChangeParams,
+  outputCount,
+  onChangeOutputCount,
   onAddReference,
   referencePicking,
   onRemoveReference,
@@ -242,6 +250,7 @@ export const GeneratePanel = React.memo(function GeneratePanel({
             subjectImageUrl={subjectImageUrl}
           />
         ) : null}
+        <OutputCountControl value={outputCount} onChange={onChangeOutputCount} />
 
         <div className='ml-auto flex items-center gap-1.5'>
           {creditText !== undefined && <CreditLine text={creditText} detail={creditDetail} also={creditAlso} testId='generate-credit' />}

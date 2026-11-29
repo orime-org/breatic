@@ -29,6 +29,8 @@ const VIDEO_TASK_TYPE = 'video';
 export interface VideoTaskInput {
   /** The mode the run is in and the model's declared params (`buildOverwriteTaskPayload`). */
   generation: OverwriteTaskInput['generation'];
+  /** How many results the run asks for (inner#2037); one when absent. */
+  outputCount?: number;
   /** Node being generated (the overwrite target). */
   nodeId: string;
   projectId: string;
@@ -116,6 +118,7 @@ export function buildVideoTaskPayload(input: VideoTaskInput): TaskCreateInput {
     projectId: input.projectId,
     spaceId: input.spaceId,
     model: input.model,
+    outputCount: input.outputCount,
     // Model params spread FIRST so the user's prompt always wins over any
     // same-named key a (malformed / untrusted) model catalog might carry —
     // never let model params silently overwrite what the user typed.
@@ -135,6 +138,8 @@ export function buildVideoTaskPayload(input: VideoTaskInput): TaskCreateInput {
 /** What the price reads off the video panel's view model. */
 interface VideoEstimateSource {
   params: Readonly<Record<string, unknown>>;
+  /** How many results the run asks for (inner#2037). */
+  outputCount?: number;
   slots: readonly VideoSlot[];
   slotUrls: VideoSlotUrls;
   pool: ReferencePool;
@@ -159,5 +164,6 @@ export function videoEstimateInput(
     params: { ...vm.params, ...storyboardParams, ...sourceParams(vm.slots, vm.slotUrls, poolParams(vm.pool, vm.referenceUrls)) },
     prompt,
     durations: vm.sourceDurations,
+    ...(vm.outputCount !== undefined && { outputCount: vm.outputCount }),
   };
 }

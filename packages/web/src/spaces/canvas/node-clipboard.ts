@@ -407,7 +407,7 @@ function contentOf(data: Record<string, unknown>): Record<string, unknown> {
   if (Array.isArray(out.results)) {
     const cells = out.results as NodeResultCell[];
     const picked = typeof out.selectedResult === 'number' ? cells[out.selectedResult] : undefined;
-    const kept = cells.filter((cell) => cell.status === 'done');
+    const kept: NodeResultCell[] = cells.filter((cell) => cell.status === 'done');
     out.results = kept;
     const at = picked === undefined ? -1 : kept.indexOf(picked);
     if (at >= 0) out.selectedResult = at;

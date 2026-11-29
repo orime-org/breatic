@@ -25,6 +25,7 @@ import {
   writeNodeMedia,
   type NodeMediaFields,
   type NodeResultCell,
+  type OutputCount,
 } from '@breatic/shared';
 import { bodyFromText, bodyToPlainText, writePlainTextIntoBody } from '@breatic/shared/canvas/text-body';
 import type { TypedNodeView } from '@web/data/yjs/node-view';
@@ -1186,6 +1187,24 @@ export function setNodeParams(
   const { name, options } = canvasWrite(projectId, spaceId, 'edit');
   writeSpaceDoc(name, options, () => {
     doc.transact(() => data.set('paramsByModel', paramsByModel), CANVAS_UNDO);
+  });
+}
+
+/**
+ * Writes how many results a picture or video node's next run asks for (inner#2037), as a param pick is written: an
+ * undoable edit of the node.
+ * @param projectId - The project.
+ * @param spaceId - The canvas Space.
+ * @param nodeId - The node.
+ * @param count - The count picked.
+ */
+export function setNodeOutputCount(projectId: string, spaceId: string, nodeId: string, count: OutputCount): void {
+  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
+  const data = doc.getMap<Y.Map<unknown>>(NODES_KEY).get(nodeId)?.get('data');
+  if (!(data instanceof Y.Map)) return;
+  const { name, options } = canvasWrite(projectId, spaceId, 'edit');
+  writeSpaceDoc(name, options, () => {
+    doc.transact(() => data.set('outputCount', count), CANVAS_UNDO);
   });
 }
 

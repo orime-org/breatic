@@ -84,6 +84,8 @@ function renderPanel(over: Partial<React.ComponentProps<typeof VideoGeneratePane
         onPickTemplate={() => {}}
         onSelectModel={() => {}}
         onChangeParams={() => {}}
+        outputCount={1}
+        onChangeOutputCount={() => {}}
         onExecute={onExecute}
         shots={undefined}
         shotsAuto={false}

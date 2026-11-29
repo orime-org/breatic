@@ -61,14 +61,16 @@ export function useRunAnswer(
     let current = true;
     const asked = JSON.parse(key) as { input: EstimateInput; route: RunRoute };
     void Promise.all([import('@breatic/provider/pricing'), import('@breatic/shared/pricing')])
-      .then(async ([{ describesInput, estimateCost, inputRefusal, parsePricingRules }, { creditEstimateOf, prepareRunParams }]) => {
+      .then(async ([{ describesInput, estimateCost, inputRefusal, parsePricingRules }, { creditEstimateOf, estimateForResults, prepareRunParams }]) => {
         const rules = parsePricingRules(model.pricing_rules);
         const prepared = prepareRunParams(model, asked.input);
         const [cost, refusal] = await Promise.all([
           estimateCost(rules, model.availability, prepared, asked.route),
           inputRefusal(rules, model.availability, prepared, asked.route),
         ]);
-        return { estimate: creditEstimateOf(cost, creditMultiplier), refusal: refusal ?? undefined, describes: describesInput(rules, prepared.params) };
+        // A run of several results is that many requests priced like one (inner#2037).
+        const estimate = estimateForResults(creditEstimateOf(cost, creditMultiplier), asked.input.outputCount);
+        return { estimate, refusal: refusal ?? undefined, describes: describesInput(rules, prepared.params) };
       })
       .then(
         (next) => {

@@ -11,7 +11,7 @@
  */
 
 import * as Y from 'yjs';
-import { newId, type NodeResultCell } from '@breatic/shared';
+import { newId, type NodeResultCell, type NodeTaskResult } from '@breatic/shared';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import { addEdge, addNode, runCanvasUndoBatch } from '@web/data/yjs/canvas-space';
 import { NODE_STEP, GAP_PX } from '@web/spaces/canvas/drop-layout';
@@ -54,13 +54,13 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
   let top = 0;
   for (let row = 0; row * cols < cells.length; row++) {
     tops[row] = top;
-    const heights = cells.slice(row * cols, row * cols + cols).map((cell) => nodeHeight(cell.status === 'done' ? cell.result : undefined));
+    const heights = cells.slice(row * cols, row * cols + cols).map((cell) => nodeHeight(cell.status === 'done' ? sizeOf(cell.result) : undefined));
     top += Math.max(...heights) + GAP_PX;
   }
   const name = typeof data.get('name') === 'string' ? (data.get('name') as string) : MODALITY_LABEL[type];
   const built = cells.flatMap((cell, index) => {
     if (cell.status !== 'done') return [];
-    const position = { x: base.x + (index % cols) * NODE_STEP.x, y: base.y + tops[Math.floor(index / cols)]! };
+    const position = { x: base.x + (index % cols) * NODE_STEP.x, y: base.y + tops[Math.floor(index / cols)] };
     const empty = createEmptyNode(type, position, userId);
     const { result } = cell;
     return [{
@@ -77,7 +77,7 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
         // Only a video carries a cover.
         ...(type === 'video' && result.coverUrl !== null && { coverUrl: result.coverUrl }),
       },
-      height: nodeHeight(result),
+      height: nodeHeight(sizeOf(result)),
     }];
   });
 
@@ -93,6 +93,15 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
     if (plan !== null) writeGroup(projectId, spaceId, plan, userId, groupBackgroundFor(Math.random()), `${SPLIT_PREFIX}-${name}`);
     data.set('resultsSplit', true);
   });
+}
+
+/**
+ * A result's pixel size, when it has one.
+ * @param result - The result.
+ * @returns Its size, or undefined.
+ */
+function sizeOf(result: NodeTaskResult): { width: number; height: number } | undefined {
+  return result.width === null || result.height === null ? undefined : { width: result.width, height: result.height };
 }
 
 /**

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { useQuery } from '@tanstack/react-query';
+import type { OutputCount } from '@breatic/shared';
 import * as React from 'react';
 
 import {
@@ -12,6 +13,7 @@ import {
   setNodeMode,
   setNodeModel,
   runCanvasUndoBatch,
+  setNodeOutputCount,
   setNodeParams,
   setNodeShots,
   type CanvasEdge,
@@ -546,6 +548,11 @@ function VideoGeneratePanelBody({
     [projectId, spaceId, nodeId, freshVm, freshContent],
   );
 
+  const onChangeOutputCount = React.useCallback(
+    (count: OutputCount): void => setNodeOutputCount(projectId, spaceId, nodeId, count),
+    [projectId, spaceId, nodeId],
+  );
+
   // Shot writes. Each reads the model and the total off live Yjs at click
   // time, for the reason the other writes do: a collaborator may have
   // switched either since this render.
@@ -846,6 +853,7 @@ function VideoGeneratePanelBody({
           spaceId,
           model: fresh.model,
           params: fresh.params,
+          outputCount: fresh.outputCount,
           generation: { mode: fresh.mode, declared: fresh.modelEntry?.params ?? {} },
           promptText: run.sendsPrompt || run.writtenPrompt !== undefined ? freshPrompt : undefined,
           storyboardParams: run.params,
@@ -1113,6 +1121,8 @@ function VideoGeneratePanelBody({
       onOpenPromptFullscreen={vm.promptRequired && (fragment || (spec && shots)) ? openPromptFullscreen : undefined}
       onSelectModel={onSelectModel}
       onChangeParams={onChangeParams}
+      outputCount={vm.outputCount}
+      onChangeOutputCount={onChangeOutputCount}
       onExecute={onExecute}
     />
   );

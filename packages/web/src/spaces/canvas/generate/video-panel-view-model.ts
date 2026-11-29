@@ -13,6 +13,8 @@
  * param value reader all serve both.
  */
 
+import type { OutputCount } from '@breatic/shared';
+import { outputCountOf } from '@web/spaces/canvas/generate/output-count';
 import {
   effectiveShots,
   referenceKinds,
@@ -75,6 +77,8 @@ export type VideoGenMode = (typeof VIDEO_GENERATION_MODES)[number];
  * canvas mutation cannot rebuild it and defeat the pickers' memo.
  */
 export interface VideoPanelViewModel {
+  /** How many results the next run asks for (inner#2037). */
+  outputCount: OutputCount;
   /** Effective model id (stored, else the first offered). Empty when the mode offers none. */
   model: string;
   /** Effective params, reconciled against the current model. */
@@ -354,6 +358,7 @@ export function buildVideoPanelViewModel(input: {
   const storyboard = current ? storyboardSpec(current.params, mode) : undefined;
 
   return {
+    outputCount: outputCountOf(nodes.find((n) => n.id === nodeId)?.data),
     model,
     params: style.params,
     nodeExists: content !== undefined,
