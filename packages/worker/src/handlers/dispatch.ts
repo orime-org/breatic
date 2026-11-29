@@ -1014,7 +1014,12 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
     credits: done.reduce((total, cell) => total + cell.runDone.credits, 0),
     pending: done.flatMap((cell) => cell.runDone.pending.map((cost) => ({ ...cost, cell: cell.index }))),
     servedBy: first.runDone.servedBy,
-    ...(done.some((cell) => cell.runDone.costs !== undefined) && { costs: done.flatMap((cell) => cell.runDone.costs ?? []) }),
+    // Each cell's costs name the upstream that served that cell, so a usage row never falls back to the first cell's.
+    ...(done.some((cell) => cell.runDone.costs !== undefined) && {
+      costs: done.flatMap((cell) => (cell.runDone.costs ?? []).map((cost) => (
+        cost.state === "pending" || cost.upstream !== undefined ? cost : { ...cost, upstream: cell.runDone.servedBy }
+      ))),
+    }),
     ...(first.runDone.recordAs !== undefined && { recordAs: first.runDone.recordAs }),
   };
   return await completeRun({
