@@ -114,3 +114,21 @@ describe('copying a node with several results', () => {
     expect(clone.selectedResult).toBe(0);
   });
 });
+
+describe('copying a node whose results are malformed (inner#2037)', () => {
+  it.each([
+    ['a null cell', [null]],
+    ['a null cell among done ones', [done('https://assets.example.test/a.png'), null, done('https://assets.example.test/c.png')]],
+    ['a done cell with no result', [{ status: 'done' }, done('https://assets.example.test/c.png')]],
+    ['not an array of cells', 'oops'],
+  ])('copies and pastes without throwing and carries no results when they hold %s', (_label, results) => {
+    const data = source({ content: 'https://assets.example.test/a.png', results, selectedResult: 0 });
+
+    let clone: Record<string, unknown> | undefined;
+    expect(() => { clone = copyPaste(data); }).not.toThrow();
+
+    expect(clone).not.toHaveProperty('results');
+    expect(clone).not.toHaveProperty('selectedResult');
+    expect(clone!.content).toBe('https://assets.example.test/a.png');
+  });
+});

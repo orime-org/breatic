@@ -23,7 +23,13 @@ vi.mock('@web/i18n/use-translation', () => ({
     params === undefined ? key : `${key} ${JSON.stringify(params)}`,
 }));
 
+// Marks every picture drawn through the preview image, with the address it was handed.
+vi.mock('@web/components/PreviewImg', () => ({
+  PreviewImg: ({ src }: { src: string }) => <img data-testid='preview-img' data-src={src} alt='' />,
+}));
+
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { NodeScaleContext } from '@web/spaces/canvas/nodes/_shared/node-scale';
 import { NodeResultStrip } from '@web/spaces/canvas/nodes/_shared/NodeResultStrip';
 import { captureClipboard, cloneForPaste } from '@web/spaces/canvas/node-clipboard';
 import { canvasSessions } from '@web/stores/canvas-session';
@@ -185,5 +191,46 @@ describe('NodeResultStrip — the split button', () => {
     expect(button).toHaveAttribute('data-split', 'done');
     fireEvent.click(button);
     expect(onSplit).not.toHaveBeenCalled();
+  });
+});
+
+describe('NodeResultStrip — while a run is in flight', () => {
+  it('draws nothing while the node has a run in flight, and the row once it has none', () => {
+    mount({ running: true });
+    expect(screen.queryByTestId('node-result-strip')).toBeNull();
+    mount({ running: false });
+    expect(screen.getByTestId('node-result-strip')).toBeInTheDocument();
+  });
+});
+
+describe('NodeResultStrip — at canvas zoom', () => {
+  it('counter-scales from its top-left corner by the node scale, as the task-count column does', () => {
+    render(
+      <TooltipProvider>
+        <NodeScaleContext.Provider value={2}>
+          <NodeResultStrip nodeId='n1' results={FOUR} selectedResult={0} split={false} onPick={vi.fn()} onSplit={vi.fn()} />
+        </NodeScaleContext.Provider>
+      </TooltipProvider>,
+    );
+    let scaled: HTMLElement | null = screen.getByTestId('node-result-strip');
+    while (scaled !== null && scaled.style.transform === '') scaled = scaled.parentElement;
+    expect(scaled).not.toBeNull();
+    expect(scaled!.style.transform).toBe('scale(2)');
+    expect(scaled!.style.transformOrigin).toBe('top left');
+  });
+});
+
+describe('NodeResultStrip — the thumbnails', () => {
+  it('draws each thumbnail through the preview image, from its cover when it has one and its content otherwise', () => {
+    const covered: NodeResultCell = {
+      status: 'done',
+      result: { content: 'https://assets.example.test/clip.mp4', coverUrl: 'https://assets.example.test/clip-cover.jpg', width: 512, height: 512, duration: 4, mimeType: 'video/mp4', size: 10 },
+    };
+    mount({ results: [covered, done('https://assets.example.test/b.png')] });
+
+    expect(screen.getAllByTestId('preview-img').map((img) => img.getAttribute('data-src'))).toEqual([
+      'https://assets.example.test/clip-cover.jpg',
+      'https://assets.example.test/b.png',
+    ]);
   });
 });

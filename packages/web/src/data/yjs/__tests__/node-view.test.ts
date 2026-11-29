@@ -445,3 +445,30 @@ describe('toNodeView — a node saved on a retired model reads as its replacemen
     expect(data.paramsByModel).toEqual({ [NEW]: { speakers: pair, voice_id: 'Kore' } });
   });
 });
+
+describe('toNodeView — results that are not a run of valid cells (inner#2037)', () => {
+  const DONE = { status: 'done', result: { content: 'https://assets.example.test/a.png', coverUrl: null, width: 1, height: 1, duration: null, mimeType: 'image/png', size: 1 } };
+  const FAILED = { status: 'failed', reason: 'The model refused the prompt.' };
+
+  it('keeps results whose every cell is valid', () => {
+    for (const type of ['image', 'video'] as const) {
+      const view = toNodeView(fields(type, { content: 'x', results: [DONE, FAILED] as never, selectedResult: 0 }))?.data as { results?: unknown };
+      expect(view.results).toEqual([DONE, FAILED]);
+    }
+  });
+
+  it.each([
+    ['not an array', 'oops'],
+    ['a null cell', [DONE, null]],
+    ['a done cell with no content string', [DONE, { status: 'done', result: { content: 7 } }]],
+    ['a done cell with no result', [DONE, { status: 'done' }]],
+    ['a failed cell with no reason string', [DONE, { status: 'failed' }]],
+    ['a cell of no known status', [DONE, { status: 'odd' }]],
+  ])('drops the whole field when it holds %s, without throwing', (_label, results) => {
+    for (const type of ['image', 'video'] as const) {
+      const view = toNodeView(fields(type, { content: 'x', results: results as never, selectedResult: 0 }))?.data as Record<string, unknown>;
+      expect(view).not.toHaveProperty('results');
+      expect(view.content).toBe('x');
+    }
+  });
+});

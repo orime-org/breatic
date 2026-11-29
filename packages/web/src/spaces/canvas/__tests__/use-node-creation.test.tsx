@@ -504,6 +504,29 @@ describe('useNodeCreation', () => {
       expect(edges[0]).toMatchObject({ source: ids[0], target: ids[1] });
     });
 
+    it('leaves the count a picture or video generation asks for on its node, and none on an audio one', () => {
+      const counted: CanvasProposal = {
+        nodes: [
+          { role: 'generate', type: 'image', name: 'Four looks', mode: 't2i', model: 'some-model', takesPrompt: true, params: {}, prompt: [{ text: 'a cat' }], outputCount: 4 },
+          { role: 'generate', type: 'video', name: 'Two clips', mode: 't2v', model: 'some-video', takesPrompt: true, params: {}, prompt: [{ text: 'a cat' }], outputCount: 2 },
+          { role: 'generate', type: 'audio', name: 'A voice', mode: 'tts', model: 'some-voice', takesPrompt: true, params: {}, prompt: [{ text: 'hello' }], outputCount: 2 },
+        ],
+        edges: [],
+        modelNote: '',
+        rationale: '',
+        groupName: 'Counted',
+      };
+      const { result } = renderHook(() => useNodeCreation('p-count', 's-count'));
+
+      const { nodeIds: ids } = placeOk(result.current, counted, { x: 0, y: 0 }, []);
+
+      const nodesMap = getDoc(docName.canvasSpace('p-count', 's-count')).getMap<Y.Map<unknown>>('nodesMap');
+      const dataOf = (id: string | undefined): Y.Map<unknown> => nodesMap.get(id ?? '')?.get('data') as Y.Map<unknown>;
+      expect(dataOf(ids[0]).get('outputCount')).toBe(4);
+      expect(dataOf(ids[1]).get('outputCount')).toBe(2);
+      expect(dataOf(ids[2]).has('outputCount')).toBe(false);
+    });
+
     it('fills in the mode, model and parameters the proposal chose', () => {
       const { result } = renderHook(() => useNodeCreation('p-cfg', 's-cfg'));
 

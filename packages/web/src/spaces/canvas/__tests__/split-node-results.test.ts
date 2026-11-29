@@ -16,10 +16,11 @@
 
 import type { CanvasNodeFields, NodeResultCell, NodeTaskResult } from '@breatic/shared';
 import type * as Y from 'yjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { _resetCanvasUndoCacheForTests, addNode, getCanvasUndoManager } from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
+import { canvasApi } from '@web/data/api/canvas';
 import { EMPTY_NODE_SIZE } from '@web/spaces/canvas/group-geometry';
 import { splitNodeResults } from '@web/spaces/canvas/split-node-results';
 
@@ -224,5 +225,63 @@ describe('splitNodeResults — one undo step', () => {
     expect(readNodes(doc).map((node) => node.id)).toEqual(['orig']);
     expect(doc.getMap('edgesMap').size).toBe(0);
     expect(originalData(doc).has('resultsSplit')).toBe(false);
+  });
+});
+
+describe('splitNodeResults — what it hands back', () => {
+  it('returns the group it built: its id, position and footprint', async () => {
+    const doc = original([done('https://assets.example.test/r0.png'), done('https://assets.example.test/r1.png')]);
+
+    const built = await splitNodeResults(PID, SID, 'orig', 'u2');
+
+    const group = doc.getMap<Y.Map<unknown>>('nodesMap').get(readNodes(doc).find((node) => node.type === 'group')!.id)!;
+    const data = group.get('data') as Y.Map<unknown>;
+    expect(built).toEqual({
+      id: readNodes(doc).find((node) => node.type === 'group')!.id,
+      position: group.get('position'),
+      width: data.get('width'),
+      height: data.get('height'),
+    });
+    expect(typeof data.get('width')).toBe('number');
+    expect(typeof data.get('height')).toBe('number');
+  });
+
+  it('returns nothing when there is nothing to split', async () => {
+    original([done('https://assets.example.test/r0.png'), FAILED]);
+
+    expect(await splitNodeResults(PID, SID, 'orig', 'u2')).toBeUndefined();
+  });
+});
+
+describe('splitNodeResults — history of the new nodes', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('records each new node with its content the way a duplicate does, in one paste request', async () => {
+    const paste = vi.spyOn(canvasApi, 'paste').mockResolvedValue({ map: {}, media: {} } as Awaited<ReturnType<typeof canvasApi.paste>>);
+    const doc = original([
+      done('https://assets.example.test/r0.png'),
+      FAILED,
+      done('https://assets.example.test/r2.png'),
+    ]);
+
+    await splitNodeResults(PID, SID, 'orig', 'u2');
+
+    await vi.waitFor(() => expect(paste).toHaveBeenCalledOnce());
+    const split = splitByContent(doc);
+    const body = paste.mock.calls[0]![0];
+    expect(body.project_id).toBe(PID);
+    expect([...body.history ?? []].sort((a, b) => a.content.localeCompare(b.content))).toEqual(
+      ['https://assets.example.test/r0.png', 'https://assets.example.test/r2.png'].map((content) => ({
+        node_id: split.get(content)!.id,
+        kind: 'media',
+        content,
+        width: 1024,
+        height: 1024,
+        mimeType: 'image/png',
+        size: 4096,
+      })),
+    );
   });
 });

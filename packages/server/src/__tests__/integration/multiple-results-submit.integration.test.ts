@@ -142,6 +142,18 @@ describe("POST /canvas/tasks with output_count (inner#2037 A2, A3)", () => {
     }
   });
 
+  it("refuses output_count written inside params instead of beside them with the validation error and leaves nothing", async () => {
+    const a = await seedAccount(sql, { credits: 10_000 });
+    const res = await request(app, a.cookie, "POST", "/canvas/tasks", {
+      project_id: a.projectId, space_id: a.spaceId, source: "task", mode: "overwrite", target_node_id: crypto.randomUUID(),
+      task_type: "image", model: MODEL, params: { prompt: "a cat", output_count: 4 },
+    });
+    expect(res.status, await res.clone().text()).toBe(422);
+    const error = ((await res.json()) as { error: Record<string, unknown> }).error;
+    expect(error.message).toBe(t("server.error.validation"));
+    await expectNothingLeft(a);
+  });
+
   it("a balance covering two results but not four refuses output_count 4 with the insufficient-credits sentence and leaves nothing", async () => {
     const balance = ceilToCreditCent(2 * single);
     const a = await seedAccount(sql, { credits: balance });

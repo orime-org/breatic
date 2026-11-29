@@ -85,4 +85,11 @@ describe("the product guide on the count", () => {
     renderProductGuide();
     expect(rendered.has("canvas.generatePanel.outputCount")).toBe(true);
   });
+
+  it("quotes the result row's split tip and its done tip", () => {
+    rendered.clear();
+    renderProductGuide();
+    expect(rendered.has("canvas.resultStrip.split")).toBe(true);
+    expect(rendered.has("canvas.resultStrip.splitDone")).toBe(true);
+  });
 });
