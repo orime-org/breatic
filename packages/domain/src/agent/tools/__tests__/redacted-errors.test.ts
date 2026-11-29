@@ -71,6 +71,14 @@ describe("withRedactedErrors", () => {
     expect((thrown as Error).message).not.toContain(TOKEN);
   });
 
+  it("throws the user's stop as the same readable abort error", async () => {
+    const stop = new DOMException("This operation was aborted", "AbortError");
+    const thrown = await thrownBy(withRedactedErrors(throwing(stop)));
+    expect(thrown).toBe(stop);
+    expect((thrown as DOMException).name).toBe("AbortError");
+    expect((thrown as DOMException).message).toBe("This operation was aborted");
+  });
+
   it("returns what a tool answers unchanged", async () => {
     const answering = tool({ description: "ok", inputSchema: z.object({}), execute: async () => ({ ok: true }) });
     await expect(withRedactedErrors(answering).execute!({}, { toolCallId: "c1", messages: [] } as never)).resolves.toEqual({ ok: true });

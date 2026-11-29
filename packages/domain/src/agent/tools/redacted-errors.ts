@@ -11,30 +11,11 @@
  * that object afterwards (`endingOf` in the server's `tool-ending.ts`).
  */
 
-import { redactErrorText, redactText, redactValue } from "@breatic/shared";
+import { redactErrorInPlace } from "@breatic/shared";
 import type { Tool } from "ai";
 
-/** Marks a tool that already went through {@link withRedactedErrors}. */
+/** Marks a tool that went through {@link withRedactedErrors}. */
 const REDACTED_ERRORS = Symbol("redactedErrors");
-
-/**
- * Take the secrets out of what a tool threw.
- * @param thrown - What it threw.
- * @returns The same error with its message and stack redacted, or a redacted copy of anything else.
- */
-function redactThrown(thrown: unknown): unknown {
-  if (typeof thrown === "string") return redactText(thrown);
-  if (!(thrown instanceof Error)) return redactValue(thrown);
-  const stack = thrown.stack === undefined ? undefined : redactValue(thrown).stack;
-  try {
-    thrown.message = redactErrorText(thrown);
-    if (stack !== undefined) thrown.stack = stack;
-    return thrown;
-  } catch {
-    // A frozen error cannot be rewritten; its redacted copy goes in its place.
-    return redactValue(thrown);
-  }
-}
 
 /**
  * A tool whose failures reach the model with no secret in their words.
@@ -42,7 +23,6 @@ function redactThrown(thrown: unknown): unknown {
  * @returns The tool, its `execute` wrapped once.
  */
 export function withRedactedErrors(tool: Tool): Tool {
-  if (hasRedactedErrors(tool)) return tool;
   const execute = tool.execute;
   if (execute === undefined) return Object.assign({ ...tool }, { [REDACTED_ERRORS]: true });
   return Object.assign(
@@ -52,7 +32,7 @@ export function withRedactedErrors(tool: Tool): Tool {
         try {
           return await execute(...args);
         } catch (err) {
-          throw redactThrown(err);
+          throw redactErrorInPlace(err);
         }
       },
     },
