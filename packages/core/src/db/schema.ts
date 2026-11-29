@@ -37,7 +37,6 @@ import type {
   AccountActivityKind,
   Attribution,
   ConsentRecord,
-  ConsentSnapshot,
   MessagePart,
   RequestFailedReason,
 } from "@breatic/shared";
@@ -3201,12 +3200,6 @@ export const uploadGrants = pgTable(
     }),
     /** Why the grant was voided, written with `voided_at`. */
     failureReason: text("failure_reason"),
-    /**
-     * The uploading browser's analytics consent when the ticket was issued
-     * (0097, inner#1442). Every finish path that writes `asset:uploaded`
-     * reads it here, since none of them has the browser's request.
-     */
-    analyticsConsent: jsonb("analytics_consent").$type<ConsentSnapshot>(),
     /**
      * Where the upload's result lands once it registers (0140, inner#2072 design
      * 4.6a): a project's cover or a studio's avatar.
