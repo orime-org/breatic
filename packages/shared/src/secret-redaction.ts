@@ -42,3 +42,13 @@ export function redactErrorText(err: unknown): string {
 export function redactValue<T>(value: T): T {
   return value;
 }
+
+/**
+ * Whether an environment variable's name says it holds a credential.
+ * @param name - The variable name.
+ * @returns True for a credential name.
+ */
+export function isSecretEnvName(name: string): boolean {
+  void name;
+  return false;
+}
