@@ -947,7 +947,8 @@
       "usesOwnKey": "用你的 key，不扣积分",
       "usesStudioKey": "用 Studio 的 key，不扣积分",
       "usesOwnKeyDescribing": "用你的 key；描述元素用积分",
-      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用积分"
+      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用积分",
+      "outputCount": "数量"
     },
     "nodeMenu": {
       "generate": "生成",
@@ -3388,6 +3389,10 @@
       "exit": "退出全屏",
       "inProgress": "正在全屏编辑",
       "readOnly": "只读"
+    },
+    "resultStrip": {
+      "split": "拆成 {count} 个独立节点",
+      "splitDone": "已拆分"
     }
   },
   "auth": {

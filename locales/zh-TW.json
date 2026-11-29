@@ -947,7 +947,8 @@
       "usesOwnKey": "用你的 key，不扣點數",
       "usesStudioKey": "用 Studio 的 key，不扣點數",
       "usesOwnKeyDescribing": "用你的 key；描述元素用點數",
-      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用點數"
+      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用點數",
+      "outputCount": "數量"
     },
     "nodeMenu": {
       "generate": "生成",
@@ -3388,6 +3389,10 @@
       "exit": "結束全螢幕",
       "inProgress": "正在全螢幕編輯",
       "readOnly": "唯讀"
+    },
+    "resultStrip": {
+      "split": "拆成 {count} 個獨立節點",
+      "splitDone": "已拆分"
     }
   },
   "auth": {

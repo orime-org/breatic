@@ -643,6 +643,23 @@ export interface NodeTaskResult {
 }
 
 /**
+ * How many results one image or video generation may ask for (inner#2037).
+ * Each result is one model request inside the same task.
+ */
+export const OUTPUT_COUNTS = [1, 2, 4] as const;
+
+/** One of {@link OUTPUT_COUNTS}. */
+export type OutputCount = (typeof OUTPUT_COUNTS)[number];
+
+/**
+ * One result of a run that asked for several: what it delivered, or why it
+ * failed. Each succeeds or fails on its own (inner#2037).
+ */
+export type NodeResultCell =
+  | { status: 'done'; result: NodeTaskResult }
+  | { status: 'failed'; reason: string };
+
+/**
  * A result's media numbers: what it carries besides its content and cover.
  * A history row keeps them (#2184) so a restore puts back what the settle put
  * on the node.
@@ -679,6 +696,11 @@ export interface NodeTaskCountsEvent {
   counts: NodeTaskCounts;
   /** Present only on the transition into `done`. */
   result?: NodeTaskResult;
+  /**
+   * Every result of a run that asked for more than one, in cell order;
+   * `result` is then the first cell that succeeded. Absent for a run of one.
+   */
+  results?: NodeResultCell[];
   /** Stable business identity of a planned media result; never a Redis stream id. */
   resultOrigin?: MiniToolResultOrigin;
 }

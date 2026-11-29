@@ -629,6 +629,11 @@ const CASES: Record<RefusalId, RefusalCase[]> = {
     states: [`"${T2I}" takes no shots in "t2i". On node 0 ("Gen"), leave shots out.`],
     fix: group([gen("image", "t2i", T2I, { prompt: undefined })]),
   }],
+  "output-count-not-offered": [{
+    meets: group([gen("image", "t2i", T2I, { outputCount: 3 })]),
+    states: ["outputCount 3 is not a count the image panel offers; it takes 1, 2, 4."],
+    fix: group([gen("image", "t2i", T2I, { outputCount: 2 })]),
+  }],
   "shots-with-auto": [{
     meets: group([{ ...STORY, params: { duration: 5, auto_shots: true } }]),
     states: [`auto_shots lets "${SHOTS}" plan the shots itself, and this node writes its shots out.`],

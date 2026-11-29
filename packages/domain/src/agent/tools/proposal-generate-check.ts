@@ -12,6 +12,7 @@ import {
   evaluateExecute,
   extractPromptText,
   neutralReference,
+  OUTPUT_COUNTS,
   PANEL_EDITOR_PARAM,
   promptPlainText,
   promptTaken,
@@ -115,6 +116,11 @@ export function takesPromptHere(node: ProposalNode, chosen: ModelInfo): boolean 
 function checkSettings(node: ProposalNode, chosen: ModelInfo, at: NodeLabel): ProposalVerdict {
   const values = checkParams(chosen, node, at);
   if (!values.ok) return values;
+  // The count control is on the image and video panels only, with these counts (inner#2037).
+  const counts: readonly number[] = node.type === "image" || node.type === "video" ? OUTPUT_COUNTS : [1];
+  if (node.outputCount !== undefined && !counts.includes(node.outputCount)) {
+    return refuse("output-count-not-offered", `outputCount ${node.outputCount} is not a count the ${node.type} panel offers; it takes ${counts.join(", ")}.`, fixOn(at, `set outputCount to one of ${counts.join(", ")}.`));
+  }
   // Defined for a model that takes shots in the node's mode; a node carrying
   // shots is a multi-shot node (inner#2192).
   const board = chosen.storyboard;

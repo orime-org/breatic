@@ -947,7 +947,8 @@
       "usesOwnKey": "あなたのキーを使用、クレジット消費なし",
       "usesStudioKey": "Studio のキーを使用、クレジット消費なし",
       "usesOwnKeyDescribing": "あなたのキーを使用、要素の説明はクレジットを消費",
-      "usesStudioKeyDescribing": "Studio のキーを使用、要素の説明はクレジットを消費"
+      "usesStudioKeyDescribing": "Studio のキーを使用、要素の説明はクレジットを消費",
+      "outputCount": "生成数"
     },
     "nodeMenu": {
       "generate": "生成",
@@ -3388,6 +3389,10 @@
       "exit": "全画面を終了",
       "inProgress": "全画面で編集中",
       "readOnly": "読み取り専用"
+    },
+    "resultStrip": {
+      "split": "{count} 個のノードに分割",
+      "splitDone": "分割済み"
     }
   },
   "auth": {

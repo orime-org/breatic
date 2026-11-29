@@ -77,6 +77,7 @@ export const REFUSALS = {
   "mode-unbacked": false,
   "model-not-in-mode": false,
   "shots-not-taken": "node",
+  "output-count-not-offered": "node",
   "shots-with-auto": false,
   "shots-with-prompt": "node",
   "lines-missing": "node",

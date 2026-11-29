@@ -961,7 +961,8 @@
       "usesOwnKey": "Uses your key, no credits",
       "usesStudioKey": "Uses the Studio's key, no credits",
       "usesOwnKeyDescribing": "Uses your key; describing elements takes credits",
-      "usesStudioKeyDescribing": "Uses the Studio's key; describing elements takes credits"
+      "usesStudioKeyDescribing": "Uses the Studio's key; describing elements takes credits",
+      "outputCount": "Results"
     },
     "edge": {
       "delete": "Delete connection"
@@ -3388,6 +3389,10 @@
       "exit": "Exit full screen",
       "inProgress": "Editing in full screen",
       "readOnly": "Read-only"
+    },
+    "resultStrip": {
+      "split": "Split into {count} nodes",
+      "splitDone": "Split"
     }
   },
   "auth": {

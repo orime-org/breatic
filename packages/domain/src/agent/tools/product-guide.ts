@@ -926,6 +926,15 @@ export function renderProductGuide(): string {
       "was clicked, Esc deselects the node and the panel closes with it. When the model list cannot be loaded, the panel " +
       `does not open and a message says why: ${quoted(t("canvas.generatePanel.catalogUnavailable"))}, or ` +
       `${quoted(t("canvas.generatePanel.catalogOffline"))}`,
+    `A picture or video panel has ${quoted(t("canvas.generatePanel.outputCount"))} with 1, 2 and 4: the run makes that ` +
+      "many results as one task, and its price is that many times one result's; a result that fails is not charged. " +
+      "When a run made more than one, the node shows the first that succeeded and a row of small pictures hangs just " +
+      "below the node, one per result, a failed one marked and saying why when pointed at; clicking a picture puts " +
+      "that result on the node, which is also what connected nodes then use. With two or more results, the last " +
+      `square in the row, whose tip reads ${quoted(t("canvas.resultStrip.split", { count: 2 }))} with the number of ` +
+      "results, puts each result in a node of its own to the right, in one new group with a line from the node to " +
+      `each; it then turns into a tick reading ${quoted(t("canvas.resultStrip.splitDone"))}. The row hides while a ` +
+      "panel is open on the node and comes back when it closes; one undo takes a split back.",
     `Left of the X is ${quoted(t("canvas.textFullscreen.editPrompt"))} (two arrows pointing out to opposite corners), ` +
       "shown while the panel has a prompt box: it opens the prompt box on show (the open shot, or the lyrics or style " +
       "box) in a large window over the page, where it is typed in as in the panel, @ included, while the box in the " +

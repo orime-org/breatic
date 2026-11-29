@@ -741,6 +741,7 @@ export type { ShotsChoice, StoryboardSend, StoryboardShotInput, StoryboardSpec }
 export { missingSources, fitsSomeMode } from "@shared/missing-sources.js";
 export { formatCredits } from "@shared/format-credits.js";
 export { ceilToCreditCent } from "@shared/credit-cent.js";
+export { OUTPUT_COUNTS, type OutputCount, type NodeResultCell } from "@shared/types/canvas-node.js";
 export type { MissingSource, SourceSlot, SourcedModel } from "@shared/missing-sources.js";
 
 // The tab bar belongs to one browser; these are the pure ordering rules the

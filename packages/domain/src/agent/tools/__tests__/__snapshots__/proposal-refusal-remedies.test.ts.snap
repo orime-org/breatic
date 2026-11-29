@@ -128,6 +128,8 @@ exports[`every refusal states its fault, its rule and its facts > nothing-genera
 
 exports[`every refusal states its fault, its rule and its facts > nothing-generates-words (0): is met and says what is wrong 1`] = `"Nothing here generates, so these are words the user reads and takes from your message: words with nothing generating belong in your reply."`;
 
+exports[`every refusal states its fault, its rule and its facts > output-count-not-offered (0): is met and says what is wrong, and its one fix clears it 1`] = `"outputCount 3 is not a count the image panel offers; it takes 1, 2, 4. On node 0 ("Gen"), set outputCount to one of 1, 2, 4."`;
+
 exports[`every refusal states its fault, its rule and its facts > param-box (0): is met and says what is wrong, and its one fix clears it 1`] = `""lyrics" is written in a box of its own on the panel, and nothing set here reaches it. A written text node goes into "Gen" by an edge with into: "lyrics", which landing @s into that box, and no ref. On node 1 ("Gen"), leave "lyrics" out of params."`;
 
 exports[`every refusal states its fault, its rule and its facts > param-from-list (0): is met and says what is wrong, and its one fix clears it 1`] = `""voice_id" is picked from a list only voices holds, so it cannot be written here; which one to pick goes in a note. On node 0 ("Gen"), leave "voice_id" out of params."`;
