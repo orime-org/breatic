@@ -21,7 +21,6 @@
 import { DelayedError } from "bullmq";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
 import * as core from "@breatic/core";
-import type * as DomainModule from "@breatic/domain";
 import type * as SharedModule from "@breatic/shared";
 import { ceilToCreditCent, readTaskFailure, untilDeadline } from "@breatic/shared";
 import { miniToolAnalysisService, runMiniToolSettlement, taskRepo } from "@breatic/domain";
@@ -37,12 +36,8 @@ import {
   type IngestJobs, type PlannedBody, type SourceFixture,
 } from "./video-model-tools-fixtures.js";
 
-const outside = vi.hoisted(() => ({ ingest: vi.fn(), snapshots: new Map<string, unknown>(), accepted: [] as string[], fetchUrl: vi.fn(), derived: vi.fn() }));
-vi.mock("@breatic/shared", async (original) => ({ ...await original<typeof SharedModule>(), videoPresentationAtIngest: outside.ingest, fetchUrlToIngest: outside.fetchUrl }));
-vi.mock("@breatic/domain", async (original) => {
-  const actual = await original<typeof DomainModule>();
-  return { ...actual, backendUploadService: { ...actual.backendUploadService, transferUrlToDerived: outside.derived } };
-});
+const outside = vi.hoisted(() => ({ ingest: vi.fn(), snapshots: new Map<string, unknown>(), accepted: [] as string[] }));
+vi.mock("@breatic/shared", async (original) => ({ ...await original<typeof SharedModule>(), videoPresentationAtIngest: outside.ingest }));
 // The cost lookups wait a millisecond rather than half a minute, so a suite drives the whole wait.
 vi.mock("@breatic/core", async (original) => {
   const actual = await original<typeof core>();

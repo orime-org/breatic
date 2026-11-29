@@ -5,11 +5,14 @@
  * The tracked mask analysis from a real admission to its end (inner#2048, execution design §10.2, §10.3, §12.3, §12.4,
  * §12.7 后端集成): the worker's analysis entry (`runMiniToolAnalysisTask` with `runMiniToolContainerAnalysis`, which
  * dispatches tracked_mask to its executor) is driven pickup by pickup.
- * - each SAM3 clip's RLE is pulled into the derived key `stepObjectKey(stepKey, stepId)` and pinned on the analysis;
+ * - each SAM3 clip's RLE is handed to an ft_ that pulls it into the derived key `stepObjectKey(stepKey, stepId)`
+ *   (`stepOutput.kind` derived, the analysis's job its waiter); its message, through the pull loop, pins it on the analysis
+ *   (inner#2048 ingest completion design 4.15);
  * - the first failure opens no new work: a forward clip SAM3 refused sends no reverse clip;
  * - an analysis that ends while a preparation job still runs registers that job's work object for reclaim and voids
  *   every container output grant nothing consumed;
- * - a pull that fails retires its object; an analysis ended while a pull is in flight registers it for reclaim;
+ * - a pull that fails retires its object; an analysis ended before its ft_ wrote its message registers the object for
+ *   reclaim, and the message arriving after the end writes and pins nothing;
  * - the record's `error` is `{code, message, step?}`, `message` a task row code (§12.3 code table), and the host node's
  *   task row carries the same code under the label of the tool that asked for it (`video.erase`).
  *
@@ -19,7 +22,6 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
 import * as core from "@breatic/core";
-import type * as DomainModule from "@breatic/domain";
 import type * as SharedModule from "@breatic/shared";
 import { readTaskFailure } from "@breatic/shared";
 import { miniToolAnalysisService } from "@breatic/domain";
@@ -30,16 +32,12 @@ import { StillRunning } from "@worker/handlers/still-running.js";
 import type { FakeUpstream, Reply } from "../../../provider/src/media/__tests__/fake-upstream.js";
 import {
   ANALYSIS_JOB, REFUSED, configureCore, deployProvider, fetchStub, grantsOf, jobLike, modelSteps, nodeRows, pinnedKeys, post, queuedJob,
-  reclaimQueued, recipeOf, resetOutside, seedSource, startWaveSpeed, submitsTo, taskStatus, trackedRequest, untilEnded,
+  deliverFetches, fetchesOf, reclaimQueued, recipeOf, resetOutside, seedSource, startWaveSpeed, submitsTo, taskStatus, trackedRequest, untilEnded,
   type IngestJobs, type SourceFixture, type TrackedRequest,
 } from "./video-model-tools-fixtures.js";
 
-const outside = vi.hoisted(() => ({ ingest: vi.fn(), snapshots: new Map<string, unknown>(), accepted: [] as string[], fetchUrl: vi.fn(), derived: vi.fn() }));
-vi.mock("@breatic/shared", async (original) => ({ ...await original<typeof SharedModule>(), videoPresentationAtIngest: outside.ingest, fetchUrlToIngest: outside.fetchUrl }));
-vi.mock("@breatic/domain", async (original) => {
-  const actual = await original<typeof DomainModule>();
-  return { ...actual, backendUploadService: { ...actual.backendUploadService, transferUrlToDerived: outside.derived } };
-});
+const outside = vi.hoisted(() => ({ ingest: vi.fn(), snapshots: new Map<string, unknown>(), accepted: [] as string[] }));
+vi.mock("@breatic/shared", async (original) => ({ ...await original<typeof SharedModule>(), videoPresentationAtIngest: outside.ingest }));
 
 const realFetch = globalThis.fetch;
 let pg: ReturnType<typeof core.createPgClient>;
@@ -127,17 +125,22 @@ describe("the tracked mask executor's intermediates (§10.3, §11.2, §12.4 中�
     // The join keeps running, so both RLE objects are observed pinned while the analysis runs.
     let joining = true;
     jobs.answer = (job) => (recipeOf(job) === "rle_join" && joining ? "running" : "done");
-    for (let pickup = 0; pickup < 20 && outside.derived.mock.calls.length < 2; pickup += 1) {
+    for (let pickup = 0; pickup < 20; pickup += 1) {
+      await deliverFetches(jobs);
+      if ((await modelSteps(pg, request.analysisRunId)).filter((step) => step.outcome === "done").length >= 2) break;
       try { await pickUp(request); } catch (error) { if (!(error instanceof StillRunning)) throw error; }
     }
     const steps = await modelSteps(pg, request.analysisRunId);
     expect(steps.map((step) => [step.endpoint, step.outcome])).toEqual([["sam3-video-rle", "done"], ["sam3-video-rle", "done"]]);
-    const pulls = outside.derived.mock.calls.map((call) => (call as [string, { storageKey: string; contentType: string }])[1]);
+    const pulls = fetchesOf(jobs, request.analysisRunId, "derived");
     expect(pulls.map((target) => target.contentType)).toEqual(["text/plain", "text/plain"]);
-    expect(pulls.map((target) => steps.some((step) => target.storageKey.endsWith(`:${step.id}`)))).toEqual([true, true]);
-    expect(outside.derived.mock.calls.map((call) => call[0]).sort()).toEqual(["https://upstream.example.test/sam3/1.json", "https://upstream.example.test/sam3/2.json"]);
+    expect(pulls.map((target) => steps.some((step) => target.storageKey.endsWith(`:${step.id}`) && target.body.stepOutput?.stepId === step.id))).toEqual([true, true]);
+    expect(pulls.map((target) => target.body.waiter)).toEqual([{ queue: "tasks", jobId: request.analysisRunId }, { queue: "tasks", jobId: request.analysisRunId }]);
+    expect(pulls.map((target) => target.url).sort()).toEqual(["https://upstream.example.test/sam3/1.json", "https://upstream.example.test/sam3/2.json"]);
     const pinned = await pinnedKeys(pg, "analysis", request.analysisRunId);
     expect(pulls.every((target) => pinned.includes(target.storageKey))).toBe(true);
+    // No registration of an intermediate: no grant under its key.
+    expect((await grantsOf(pg, request.analysisRunId)).map((grant) => grant.storage_key).filter((key) => pulls.some((target) => target.storageKey === key))).toEqual([]);
     joining = false;
     expect(await untilEnded(pg, request.analysisRunId, () => pickUp(request))).toBe("completed");
     expect(await pinnedKeys(pg, "analysis", request.analysisRunId)).toEqual([]);
@@ -187,36 +190,38 @@ describe("the first failure of a tracked mask analysis (§12.3, §12.4 首个失
 
 describe("pulling a tracked clip's RLE (§11.2 输出, §12.4 中间对象 key)", () => {
   it("TA05 a pull that fails ends the step failed, retires its object and sends nothing to SAM3 again for that clip", async () => {
-    outside.derived.mockRejectedValue(new Error("fixture ingest pull failed"));
+    jobs.fetchAnswer = () => ({ failed: "fetch_failed" });
     const fx = await seedSource(pg, outside);
     const request = await admitTracking(fx);
     expect(await untilEnded(pg, request.analysisRunId, () => pickUp(request))).toBe("failed");
     const failed = (await modelSteps(pg, request.analysisRunId)).filter((step) => step.outcome === "failed");
     expect(failed.length).toBeGreaterThan(0);
-    const keys = outside.derived.mock.calls.map((call) => (call as [string, { storageKey: string }])[1].storageKey);
+    const keys = fetchesOf(jobs, request.analysisRunId, "derived").map((target) => target.storageKey);
     expect(await reclaimQueued(pg, keys)).toEqual([...new Set(keys)].sort());
     expect((await recordOf(fx, request)).error).toEqual({ code: "failed", message: "tool_failed", step: "track" });
     expect(submitsTo(upstream, "sam3").length).toBe(keys.length);
   });
 
-  it("TA06 an analysis the failed-job cleanup ends while an RLE is being pulled registers that object for reclaim and shows tool_failed", async () => {
+  it("TA06 an analysis the failed-job cleanup ends before an RLE's ft_ wrote its message registers that object for reclaim, and the late message pins nothing", async () => {
     const fx = await seedSource(pg, outside);
     const request = await admitTracking(fx);
-    let release: () => void = () => undefined;
-    let pulling: (key: string) => void = () => undefined;
-    const pulled = new Promise<string>((resolve) => { pulling = resolve; });
-    outside.derived.mockImplementation(async (_link: string, target: { storageKey: string; contentType: string }) => {
-      pulling(target.storageKey);
-      await new Promise<void>((resolve) => { release = resolve; });
-      return { storageKey: target.storageKey, sha256: "c".repeat(64), size: 2048, contentType: target.contentType };
-    });
-    const pickup = untilEnded(pg, request.analysisRunId, () => pickUp(request)).catch((error: unknown) => error);
-    const key = await pulled;
+    // The ft_ keeps running: its message is not written until the analysis has ended.
+    jobs.fetchAnswer = () => "hold";
+    for (let pickup = 0; pickup < 20 && fetchesOf(jobs, request.analysisRunId, "derived").length === 0; pickup += 1) {
+      try { await pickUp(request); } catch (error) { if (!(error instanceof StillRunning)) throw error; }
+    }
+    const [pulling] = fetchesOf(jobs, request.analysisRunId, "derived");
+    expect(pulling, "a SAM3 step handed its RLE to an ft_").toBeDefined();
+    const key = pulling!.storageKey;
     const { name, data } = await queuedJob(request.analysisRunId);
     await cleanupFailedJobNodes(core.getStreamRedis(), { name, data, finishedOn: Date.now() } as Parameters<typeof cleanupFailedJobNodes>[1], "job stalled more than allowable limit");
-    release();
-    await pickup;
+    expect(await reclaimQueued(pg, [key])).toEqual([key]);
+    // The message arrives once the analysis has ended: nothing is written or pinned.
+    jobs.fetchAnswer = undefined;
+    await deliverFetches(jobs);
+    expect(pulling!.delivered).toBe(true);
     expect(await taskStatus(pg, request.analysisRunId)).toBe("failed");
+    expect((await modelSteps(pg, request.analysisRunId)).find((step) => step.id === pulling!.body.stepOutput?.stepId)?.outcome).toBeNull();
     expect(await reclaimQueued(pg, [key])).toEqual([key]);
     expect(await pinnedKeys(pg, "analysis", request.analysisRunId)).toEqual([]);
     // BullMQ's reason goes to the log only; the record and the host row carry the tool_failed code (§12.3).

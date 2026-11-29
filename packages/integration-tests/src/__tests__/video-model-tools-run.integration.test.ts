@@ -5,16 +5,17 @@
  * The remove-background, erase and expand runs from a real admission to their end (inner#2048, execution design §12.3,
  * §12.4, §12.7 后端集成; frames-split §7.19 a run is one whole):
  * - every output is only staged while the run runs and is registered at the commit point: remove-background's model link
- *   is pulled into the output its grant opened (a `.webm` key, `assetSource: ai`, derived), its report staged on the
- *   `generate` step and registered by `registerReportedOutputs` as `video/webm` with its presentation queued; erase and
- *   expand register their `stitch` report;
+ *   is handed to an ft_ that pulls it into the output its grant opened (a `.webm` key, `assetSource: ai`, derived,
+ *   `stepOutput.kind` staged), the Worker's report staged on the `generate` step by the pull loop and registered by
+ *   `registerReportedOutputs` as `video/webm` with its presentation queued; erase and expand register their `stitch` report;
  * - a pulled result `ingestReportRefusal` refuses fails the run with its reason (`over_cap`, `empty`) and voids the grant;
- * - the erase `generate` result and every expand window's VACE result are pulled into the derived key
- *   `stepObjectKey(stepKey, stepId)` (`backendUploadService.transferUrlToDerived`), pinned on the execution; remove-background
- *   never uses that pull;
+ * - the erase `generate` result and every expand window's VACE result are handed to an ft_ that pulls them into the derived
+ *   key `stepObjectKey(stepKey, stepId)` (`stepOutput.kind` derived), pinned on the execution by the pull loop;
+ *   remove-background never lands there (inner#2048 ingest completion design 4.15);
  * - the first failure opens no new work: no later window, no later container job;
  * - each failure writes the task row code of §12.3's mapping;
- * - a pull that fails retires its derived object; a run ended while a pull is in flight registers that object for reclaim.
+ * - a pull that fails retires its derived object; a run ended before its ft_ wrote its message registers that object for
+ *   reclaim, and the late message pins nothing.
  *
  * Fixtures and external boundaries: `video-model-tools-fixtures.ts`.
  */
@@ -29,24 +30,24 @@ import { runMiniToolExecutionTask } from "@worker/handlers/mini-tool/run-executi
 import { runMiniToolAnalysisTask } from "@worker/handlers/mini-tool/run-analysis-task.js";
 import { runMiniToolContainerAnalysis } from "@worker/handlers/mini-tool/run-container-analysis.js";
 import { recoverPlannedRun } from "@worker/handlers/mini-tool/recover-planned-run.js";
+import { StillRunning } from "@worker/handlers/still-running.js";
 import type { FakeUpstream } from "../../../provider/src/media/__tests__/fake-upstream.js";
 import {
-  ANALYSIS_JOB, REFUSED, configureCore, deployProvider, failedAsync, fetchStub, grantsOf, jobLike, modelSteps, nodeRows, pinnedKeys, plannedBody, post,
+  ANALYSIS_JOB, REFUSED, configureCore, deliverFetches, deployProvider, failedAsync, fetchStub, fetchesOf, grantsOf, jobLike, modelSteps, nodeRows, pinnedKeys, plannedBody, post,
   queuedJob, reclaimQueued, recipeOf, resetOutside, seedSource, startWaveSpeed, submitsTo, taskStatus, trackedRequest, untilEnded,
   type IngestJobs, type PlannedBody, type SourceFixture,
 } from "./video-model-tools-fixtures.js";
 
 const outside = vi.hoisted(() => ({
-  ingest: vi.fn(), snapshots: new Map<string, unknown>(), accepted: [] as string[], fetchUrl: vi.fn(), derived: vi.fn(),
+  ingest: vi.fn(), snapshots: new Map<string, unknown>(), accepted: [] as string[],
   commitPoint: vi.fn(), realCommitPoint: undefined as unknown as (taskId: string) => Promise<unknown>,
 }));
-vi.mock("@breatic/shared", async (original) => ({ ...await original<typeof SharedModule>(), videoPresentationAtIngest: outside.ingest, fetchUrlToIngest: outside.fetchUrl }));
+vi.mock("@breatic/shared", async (original) => ({ ...await original<typeof SharedModule>(), videoPresentationAtIngest: outside.ingest }));
 vi.mock("@breatic/domain", async (original) => {
   const actual = await original<typeof DomainModule>();
   outside.realCommitPoint = actual.miniToolExecutionService.markMiniToolExecutionCommitPoint;
   return {
     ...actual,
-    backendUploadService: { ...actual.backendUploadService, transferUrlToDerived: outside.derived },
     miniToolExecutionService: { ...actual.miniToolExecutionService, markMiniToolExecutionCommitPoint: outside.commitPoint },
   };
 });
@@ -117,7 +118,7 @@ async function eraseAfterTracking(fx: SourceFixture): Promise<PlannedBody> {
   const body = plannedBody(fx, "video.erase", tracked.params, "erase", { nodeId: tracked.hostNodeId, spaceId: tracked.spaceId, draftId: tracked.draftId });
   body.analysis_refs = [{ version: 1, draftId: tracked.draftId, analysisRunId: record.analysisRunId, inputFingerprint: record.inputFingerprint, toolId: "video.erase", kind: "tracked_mask" }];
   // The analysis's own jobs and calls are not this run's.
-  jobs.submitted.length = 0; upstream.seen.length = 0; outside.derived.mockClear();
+  jobs.submitted.length = 0; upstream.seen.length = 0; (jobs.fetches ??= []).length = 0;
   return body;
 }
 
@@ -176,16 +177,13 @@ describe("every output is staged while the run runs and registered at its commit
     expect(registered.map((result) => result?.status)).toEqual(["registered"]);
   });
 
-  it("ST02 remove-background opens its output's grant before generate: a .webm key generated by this run, derived", async () => {
+  it("ST02 remove-background opens its output's grant before generate: a .webm key generated by this run, derived, staged by its ft_ and registered at the commit", async () => {
     const fx = await seedSource(pg, outside);
     const runId = await admit(fx, await requestFor("video.remove-bg", fx));
-    let grantsAtPull: Awaited<ReturnType<typeof grantsOf>> = [];
-    outside.fetchUrl.mockImplementation(async () => {
-      grantsAtPull = await grantsOf(pg, runId);
-      return { sha256: "a".repeat(64), sizeBytes: 4096, contentType: "video/webm", width: 960, height: 540, durationSeconds: 5.055, cover: null };
-    });
-    expect(await untilEnded(pg, runId, () => pickUpRun(runId))).toBe("completed");
-    const opened = grantsAtPull.filter((grant) => grant.asset_source === "ai");
+    // The ft_ keeps running, so the grant and the step are observed before its message arrives.
+    jobs.fetchAnswer = () => "hold";
+    await pickUpUntil(runId, () => fetchesOf(jobs, runId).length > 0);
+    const opened = (await grantsOf(pg, runId)).filter((grant) => grant.asset_source === "ai");
     expect(opened).toHaveLength(1);
     expect(opened[0]).toMatchObject({ derived: true, consumed: false, voided: false });
     expect(opened[0]!.storage_key.endsWith(".webm")).toBe(true);
@@ -195,9 +193,15 @@ describe("every output is staged while the run runs and registered at its commit
     const submitted = upstream.seen.filter((seen) => seen.method === "POST" && seen.path === "/bria/fibo/video-background-remover");
     expect(submitted).toHaveLength(1);
     expect(openedMs).toBeLessThanOrEqual(submitted[0]!.at);
-    // Pulled through the grant (the "only a URL" lane), never into a derived key.
-    expect(outside.fetchUrl).toHaveBeenCalledTimes(1);
-    expect(outside.derived).not.toHaveBeenCalled();
+    // Handed to one ft_ under the grant (the "only a URL" lane), staged on the generate step, never into a derived key.
+    const [generate] = await modelSteps(pg, runId);
+    expect(fetchesOf(jobs, runId).map((request) => ({ key: request.storageKey, type: request.contentType, url: request.url, stepOutput: request.body.stepOutput, waiter: request.body.waiter })))
+      .toEqual([{ key: opened[0]!.storage_key, type: "video/webm", url: "https://upstream.example.test/remover/1.webm",
+        stepOutput: { kind: "staged", taskId: runId, stepId: generate!.id }, waiter: { queue: "tasks", jobId: runId } }]);
+    expect(await assetsAt([opened[0]!.storage_key])).toEqual([]);
+    jobs.fetchAnswer = undefined;
+    expect(await untilEnded(pg, runId, () => pickUpRun(runId))).toBe("completed");
+    expect(fetchesOf(jobs, runId)).toHaveLength(1);
     const [asset] = await assetsAt([opened[0]!.storage_key]);
     expect(asset).toEqual({ storage_key: opened[0]!.storage_key, mime_type: "video/webm", source: "ai" });
     // Registering the WebM queues its presentation (ensureVideoPresentation); the fixture refuses it, which registration tolerates.
@@ -211,11 +215,11 @@ describe("every output is staged while the run runs and registered at its commit
   ])("ST03 remove-background whose pulled result ingestReportRefusal refuses as $reason fails the run with it and voids the grant", async ({ reason, sizeBytes }) => {
     const fx = await seedSource(pg, outside);
     const runId = await admit(fx, await requestFor("video.remove-bg", fx));
-    outside.fetchUrl.mockImplementation(async () => ({ sha256: "b".repeat(64), sizeBytes: sizeBytes(), contentType: "video/webm", width: 960, height: 540, durationSeconds: 5.055, cover: null }));
+    jobs.fetchAnswer = () => ({ sizeBytes: sizeBytes() });
     expect(await untilEnded(pg, runId, () => pickUpRun(runId))).toBe("failed");
     expect((await rowFailure(runId)).reason).toBe(reason);
     // Refused once, never pulled again (§12.4: not staged, not retried).
-    expect(outside.fetchUrl).toHaveBeenCalledTimes(1);
+    expect(fetchesOf(jobs, runId)).toHaveLength(1);
     expect(submitsTo(upstream, "removeBg")).toHaveLength(1);
     const grants = await grantsOf(pg, runId);
     expect(grants.filter((grant) => grant.asset_source === "ai").map((grant) => ({ consumed: grant.consumed, voided: grant.voided }))).toEqual([{ consumed: false, voided: true }]);
@@ -231,7 +235,7 @@ describe("every output is staged while the run runs and registered at its commit
     const runId = await admit(fx, await requestFor("video.remove-bg", fx));
     expect(await untilEnded(pg, runId, () => pickUpRun(runId))).toBe("failed");
     expect((await rowFailure(runId)).reason).toBe("media_refused");
-    expect(outside.fetchUrl).not.toHaveBeenCalled();
+    expect(fetchesOf(jobs, runId)).toEqual([]);
     expect((await grantsOf(pg, runId)).filter((grant) => grant.asset_source === "ai").map((grant) => grant.voided)).toEqual([true]);
   });
 
@@ -247,6 +251,21 @@ describe("every output is staged while the run runs and registered at its commit
     expect(submitsTo(upstream, "removeBg")).toEqual([]);
   });
 });
+
+/**
+ * Pick up, delivering the ft_ messages before each pickup, until a condition holds.
+ * @param runId - The run.
+ * @param until - The condition.
+ * @param limit - The most pickups.
+ * @throws {Error} When a pickup throws anything but a wait, or the condition never holds.
+ */
+async function pickUpUntil(runId: string, until: () => boolean, limit = 30): Promise<void> {
+  for (let pickup = 0; pickup < limit && !until(); pickup += 1) {
+    await deliverFetches(jobs);
+    try { await pickUpRun(runId); } catch (error) { if (!(error instanceof StillRunning)) throw error; }
+  }
+  if (!until()) throw new Error(`Run ${runId}: the condition did not hold within ${limit} pickups`);
+}
 
 /**
  * Pick up until the commit point is reached and throws, or the run ends.
@@ -265,11 +284,13 @@ describe("the erase chain (§10.4, §12.3, §12.4)", () => {
     await expect(pickUpLoopUntilCommit(runId)).rejects.toThrow("fixture stop before the commit");
     const [generate] = await modelSteps(pg, runId);
     expect(generate).toMatchObject({ endpoint: "bria-video-eraser-mask", outcome: "done", sending: false });
-    expect(outside.derived).toHaveBeenCalledTimes(1);
-    const [link, target] = outside.derived.mock.calls[0] as [string, { storageKey: string; contentType: string }];
-    expect(link).toBe("https://upstream.example.test/eraser/1.mp4");
+    const handed = fetchesOf(jobs, runId);
+    expect(handed).toHaveLength(1);
+    const target = handed[0]!;
+    expect(target.url).toBe("https://upstream.example.test/eraser/1.mp4");
     expect(target.contentType).toBe("video/mp4");
     expect(target.storageKey.endsWith(`:${generate!.id}`)).toBe(true);
+    expect(target.body).toMatchObject({ stepOutput: { kind: "derived", taskId: runId, stepId: generate!.id }, waiter: { queue: "tasks", jobId: runId } });
     expect(await pinnedKeys(pg, "execution", runId)).toContain(target.storageKey);
     // No registration of the intermediate: no asset, no grant.
     expect(await assetsAt([target.storageKey])).toEqual([]);
@@ -316,41 +337,40 @@ describe("the erase chain (§10.4, §12.3, §12.4)", () => {
 
   it("EC05 a pull of Bria's result that fails ends the step failed, retires its object and fails the run as tool_failed", async () => {
     const fx = await seedSource(pg, outside);
-    // The tracking before the erase pulls its RLE through the same transfer, so the pull fails only once tracking ended.
+    // The tracking before the erase hands its RLE over the same way, so only this run's pull fails.
     const body = await requestFor("video.erase", fx);
-    outside.derived.mockReset();
-    outside.derived.mockRejectedValue(new Error("fixture ingest pull failed"));
+    jobs.fetchAnswer = (request) => (request.body.stepOutput?.taskId === body.run_id ? { failed: "fetch_failed" } : "done");
     const runId = await admit(fx, body);
     expect(await untilEnded(pg, runId, () => pickUpRun(runId))).toBe("failed");
     expect((await rowFailure(runId)).reason).toBe("tool_failed");
     const [generate] = await modelSteps(pg, runId);
     expect(generate!.outcome).toBe("failed");
-    const key = (outside.derived.mock.calls[0] as [string, { storageKey: string }])[1].storageKey;
+    const key = fetchesOf(jobs, runId)[0]!.storageKey;
     expect(await reclaimQueued(pg, [key])).toEqual([key]);
     // Nothing is sent to Bria again after the pull failed.
     expect(submitsTo(upstream, "eraser")).toHaveLength(1);
   });
 
-  it("EC06 a run ended while Bria's result is being pulled registers that object for reclaim", async () => {
+  it("EC06 a run ended before its ft_ wrote Bria's result registers that object for reclaim, and the late message pins nothing", async () => {
     const fx = await seedSource(pg, outside);
-    const runId = await admit(fx, await requestFor("video.erase", fx));
-    let release: () => void = () => undefined;
-    let pulling: (key: string) => void = () => undefined;
-    const pulled = new Promise<string>((resolve) => { pulling = resolve; });
-    outside.derived.mockImplementation(async (_link: string, target: { storageKey: string; contentType: string }) => {
-      pulling(target.storageKey);
-      await new Promise<void>((resolve) => { release = resolve; });
-      return { storageKey: target.storageKey, sha256: "c".repeat(64), size: 2048, contentType: target.contentType };
-    });
-    const pickup = untilEnded(pg, runId, () => pickUpRun(runId)).catch((error: unknown) => error);
-    const key = await pulled;
-    // The step has returned; its job will not pick it up again, and the planned run recovery ends the run.
+    const body = await requestFor("video.erase", fx);
+    jobs.fetchAnswer = (request) => (request.body.stepOutput?.taskId === body.run_id ? "hold" : "done");
+    const runId = await admit(fx, body);
+    await pickUpUntil(runId, () => fetchesOf(jobs, runId).length > 0);
+    const [pulling] = fetchesOf(jobs, runId);
+    const key = pulling!.storageKey;
+    // The step has returned and its ft_ still runs; the planned run recovery ends the run.
     expect(await recoverPlannedRun(runId)).toBe(true);
-    release();
-    await pickup;
+    expect(await reclaimQueued(pg, [key])).toEqual([key]);
+    jobs.fetchAnswer = undefined;
+    await deliverFetches(jobs);
+    expect(pulling!.delivered).toBe(true);
     expect(await taskStatus(pg, runId)).toBe("failed");
+    const [generate] = await modelSteps(pg, runId);
+    expect(generate!.outcome).toBeNull();
     expect(await reclaimQueued(pg, [key])).toEqual([key]);
     expect(await pinnedKeys(pg, "execution", runId)).toEqual([]);
+    expect(await assetsAt([key])).toEqual([]);
   });
 });
 
@@ -378,7 +398,7 @@ describe("the expand chain (§10.5, §12.3, §12.4)", () => {
     await expect(pickUpLoopUntilCommit(runId)).rejects.toThrow("fixture stop before the commit");
     const steps = await modelSteps(pg, runId);
     expect(steps.map((step) => [step.endpoint, step.outcome])).toEqual([["wan-2.1-14b-vace", "done"], ["wan-2.1-14b-vace", "done"]]);
-    const keys = outside.derived.mock.calls.map((call) => (call as [string, { storageKey: string }])[1].storageKey);
+    const keys = fetchesOf(jobs, runId, "derived").map((request) => request.storageKey);
     expect(keys.map((key, at) => key.endsWith(`:${steps[at]!.id}`))).toEqual([true, true]);
     const pinned = await pinnedKeys(pg, "execution", runId);
     expect(keys.every((key) => pinned.includes(key))).toBe(true);

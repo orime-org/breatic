@@ -17,7 +17,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
 import * as core from "@breatic/core";
-import type * as DomainModule from "@breatic/domain";
 import type * as SharedModule from "@breatic/shared";
 import { readTaskFailure } from "@breatic/shared";
 import { listUnresolvedMiniToolModelSteps, miniToolAnalysisService } from "@breatic/domain";
@@ -35,12 +34,8 @@ import {
   type IngestJobs, type SourceFixture,
 } from "./video-model-tools-fixtures.js";
 
-const outside = vi.hoisted(() => ({ ingest: vi.fn(), snapshots: new Map<string, unknown>(), accepted: [] as string[], fetchUrl: vi.fn(), derived: vi.fn() }));
-vi.mock("@breatic/shared", async (original) => ({ ...await original<typeof SharedModule>(), videoPresentationAtIngest: outside.ingest, fetchUrlToIngest: outside.fetchUrl }));
-vi.mock("@breatic/domain", async (original) => {
-  const actual = await original<typeof DomainModule>();
-  return { ...actual, backendUploadService: { ...actual.backendUploadService, transferUrlToDerived: outside.derived } };
-});
+const outside = vi.hoisted(() => ({ ingest: vi.fn(), snapshots: new Map<string, unknown>(), accepted: [] as string[] }));
+vi.mock("@breatic/shared", async (original) => ({ ...await original<typeof SharedModule>(), videoPresentationAtIngest: outside.ingest }));
 
 const realFetch = globalThis.fetch;
 let pg: ReturnType<typeof core.createPgClient>;

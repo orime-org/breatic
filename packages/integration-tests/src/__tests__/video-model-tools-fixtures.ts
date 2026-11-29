@@ -9,8 +9,10 @@
  * - WaveSpeed, as the provider's fake upstream (`packages/provider/src/media/__tests__/fake-upstream.ts`, execution design
  *   §11.7), the deployment's provider built with its `base_url` pointed there;
  * - the ingest Worker's `/jobs` boundary, answered at `fetch` (every job done at once unless a case scripts it);
- * - the ingest Worker's link pull of a model result into a registered output (`fetchUrlToIngest`), and the pull of an
- *   intermediate object into a derived key (`backendUploadService.transferUrlToDerived`), each a suite's `vi.mock`;
+ * - the ingest Worker's ft_ instances (`POST /workflows/ft`, `GET /workflows/{id}`), answered at `fetch`: a model step's
+ *   returned link is handed to one (a removal's product under its grant, an intermediate into its derived key, inner#2048
+ *   ingest completion design 4.15), and its `fetch_finished` message is delivered through the pull loop's own
+ *   `routeCompletion` before each pickup (`deliverFetches`), done unless a case scripts it;
  * - the presentation snapshot at ingest (`videoPresentationAtIngest`): a source's selected version is read from it, and an
  *   output's presentation accept (`ensureVideoPresentation`) is recorded and refused, which registration tolerates.
  *
@@ -24,6 +26,8 @@ import * as core from "@breatic/core";
 import { createProvider } from "@breatic/provider";
 import { initProvider, readProviderConfig } from "@breatic/domain";
 import { MINI_TOOL_ANALYSIS_JOB } from "@breatic/shared/mini-tools";
+import { verifyUploadTicket, workflowInstanceId } from "@breatic/shared";
+import { routeCompletion } from "@worker/completions/route-completion.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import { seedDesignatedLot, seedStudioFixture, type StudioFixture } from "@server/__tests__/integration/studio-credit-fixtures.js";
 import { presentedSource, type PresentedSource } from "@server/__tests__/integration/presentation-fixtures.js";
@@ -64,10 +68,6 @@ export interface Outside {
   snapshots: Map<string, unknown>;
   /** Every storage key a presentation accept (`ensureVideoPresentation`) was asked for. */
   accepted: string[];
-  /** `fetchUrlToIngest`: the ingest Worker pulling a model link into a registered output. */
-  fetchUrl: Mock;
-  /** `backendUploadService.transferUrlToDerived`: the ingest Worker pulling a model link into a derived key. */
-  derived: Mock;
 }
 
 /** One `/jobs` request as the worker submits it. */
@@ -80,11 +80,81 @@ export interface IngestJob {
 /** How the fake `/jobs` boundary answers a job: done (the default), still running, or failed with a container reason. */
 export type JobAnswer = "done" | "running" | { failed: string };
 
+/** One ft_ instance a model step's hand-over created: the ticket's key and type, the link and the request body. */
+export interface FetchRequest {
+  instanceId: string;
+  storageKey: string;
+  contentType: string;
+  url: string;
+  body: { waiter?: { queue: string; jobId: string }; stepOutput?: { kind: string; taskId: string; stepId: string } } & Record<string, unknown>;
+  /** Whether its message was delivered; its output then reads complete at the status route. */
+  delivered: boolean;
+  output?: unknown;
+}
+
+/**
+ * How an ft_ ends: stored (a size of its own when given), refused or failed with a reason, or held running, its message
+ * not written yet.
+ */
+export type FetchAnswer = "done" | { sizeBytes: number } | { refused: string } | { failed: string } | "hold";
+
 /** The fake ingest `/jobs` boundary's state. */
 export interface IngestJobs {
   submitted: IngestJob[];
   /** Decides each job's answer; done by default. */
   answer: (job: IngestJob) => JobAnswer;
+  /** The ft_ instances created, in order. */
+  fetches?: FetchRequest[];
+  /** Decides how each ft_ ends; done by default. */
+  fetchAnswer?: (request: FetchRequest) => FetchAnswer;
+}
+
+/** The state the last installed `fetchStub` answers from, which `untilEnded` delivers the messages of. */
+let active: IngestJobs | undefined;
+
+/**
+ * The ft_ instances a task's model steps handed over.
+ * @param jobs - The ingest state.
+ * @param taskId - The run or analysis.
+ * @param kind - The landing, when only one kind is wanted.
+ * @returns Them, in order.
+ */
+export function fetchesOf(jobs: IngestJobs, taskId: string, kind?: "derived" | "staged"): FetchRequest[] {
+  return (jobs.fetches ?? []).filter((request) => request.body.stepOutput?.taskId === taskId && (kind === undefined || request.body.stepOutput.kind === kind));
+}
+
+/**
+ * The fetch_finished message an ft_ writes.
+ * @param request - The instance.
+ * @param answer - How it ended.
+ * @returns The message body.
+ */
+function finishedMessage(request: FetchRequest, answer: Exclude<FetchAnswer, "hold">): Record<string, unknown> {
+  const about = { kind: "fetch_finished", objectId: request.storageKey, source: request.instanceId,
+    ...(request.body.waiter !== undefined && { waiter: request.body.waiter }), ...(request.body.stepOutput !== undefined && { stepOutput: request.body.stepOutput }) };
+  if (typeof answer === "object" && "refused" in answer) return { ...about, status: "refused", reason: answer.refused };
+  if (typeof answer === "object" && "failed" in answer) return { ...about, status: "failed", reason: answer.failed };
+  const visual = request.contentType.startsWith("video/");
+  return { ...about, status: "done", report: { storageKey: request.storageKey, sha256: randomBytes(32).toString("hex"),
+    sizeBytes: typeof answer === "object" ? answer.sizeBytes : visual ? 4096 : 2048, contentType: request.contentType,
+    width: visual ? SOURCE.width : null, height: visual ? SOURCE.height : null, durationSeconds: visual ? SOURCE.duration : null, cover: null, upright: null } };
+}
+
+/**
+ * Deliver the message of every ft_ not yet delivered and not held, through the pull loop's own routing, as the worker
+ * service's pull loop does between pickups. A message the router does not acknowledge stays undelivered.
+ * @param jobs - The ingest state; the last installed one by default.
+ * @returns Nothing.
+ */
+export async function deliverFetches(jobs: IngestJobs | undefined = active): Promise<void> {
+  for (const request of jobs?.fetches ?? []) {
+    if (request.delivered) continue;
+    const answer = jobs?.fetchAnswer?.(request) ?? "done";
+    if (answer === "hold") continue;
+    const body = finishedMessage(request, answer);
+    const decision = await routeCompletion(body, { getJob: async () => undefined, enqueueSettlement: async () => undefined });
+    if (decision.ack) { request.delivered = true; request.output = body; }
+  }
 }
 
 /**
@@ -226,6 +296,7 @@ function reportOf(job: IngestJob, answer: JobAnswer): Record<string, unknown> {
  * @returns The stub to install with `vi.stubGlobal("fetch", ...)`.
  */
 export function fetchStub(jobs: IngestJobs, upstream: FakeUpstream, realFetch: typeof fetch): (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> {
+  active = jobs;
   return async (input, init) => {
     const href = input instanceof Request ? input.url : String(input);
     if (href.startsWith(upstream.url)) return realFetch(input, init);
@@ -234,6 +305,24 @@ export function fetchStub(jobs: IngestJobs, upstream: FakeUpstream, realFetch: t
       const job = JSON.parse(String(init.body)) as IngestJob;
       jobs.submitted.push(job);
       return Response.json(reportOf(job, jobs.answer(job)));
+    }
+    if (url.pathname === "/workflows/ft" && init?.method === "POST") {
+      const verified = await verifyUploadTicket(new Headers(init.headers).get("x-upload-ticket") ?? "", INGEST_ENV.INGEST_SHARED_SECRET, Date.now());
+      if (!verified.ok) return new Response("Unauthorized", { status: 401 });
+      const body = JSON.parse(String(init.body)) as FetchRequest["body"] & { url: string };
+      const instanceId = await workflowInstanceId("ft", verified.payload.storageKey);
+      const fetches = (jobs.fetches ??= []);
+      // The id comes from the key: a create again meets the first instance (10405 counts as created).
+      if (!fetches.some((request) => request.instanceId === instanceId)) {
+        fetches.push({ instanceId, storageKey: verified.payload.storageKey, contentType: verified.payload.contentType, url: body.url, body, delivered: false });
+      }
+      return Response.json({ instanceId }, { status: 202 });
+    }
+    if (url.pathname.startsWith("/workflows/") && (init?.method ?? "GET") === "GET") {
+      const id = decodeURIComponent(url.pathname.split("/")[2] ?? "");
+      const request = jobs.fetches?.find((candidate) => candidate.instanceId === id);
+      if (request === undefined) return new Response("missing", { status: 404 });
+      return Response.json(request.delivered ? { status: "complete", output: request.output } : { status: "running" });
     }
     if (url.pathname.startsWith("/jobs/")) {
       const id = decodeURIComponent(url.pathname.split("/").at(-1)!);
@@ -254,8 +343,8 @@ export function recipeOf(job: IngestJob): string {
 }
 
 /**
- * Reset the suite's hoisted mocks to their defaults: the source snapshot is read, an output's presentation accept is
- * recorded and refused, a model link is pulled into a 4 KiB WebM output and an intermediate into its derived key.
+ * Reset the suite's hoisted mocks to their defaults: the source snapshot is read, and an output's presentation accept is
+ * recorded and refused.
  * @param outside - The suite's hoisted state.
  */
 export function resetOutside(outside: Outside): void {
@@ -266,12 +355,6 @@ export function resetOutside(outside: Outside): void {
     outside.accepted.push(input.storageKey);
     throw new Error(`fixture presentation ${input.action} refused`);
   });
-  outside.fetchUrl.mockReset().mockImplementation(async () => ({
-    sha256: randomBytes(32).toString("hex"), sizeBytes: 4096, contentType: "video/webm", width: SOURCE.width, height: SOURCE.height, durationSeconds: SOURCE.duration, cover: null,
-  }));
-  outside.derived.mockReset().mockImplementation(async (_link: string, target: { storageKey: string; contentType: string }) => ({
-    storageKey: target.storageKey, sha256: randomBytes(32).toString("hex"), size: 2048, contentType: target.contentType,
-  }));
 }
 
 /** A seeded project with a registered source, credits and a session. */
@@ -432,7 +515,8 @@ export async function queuedJob(taskId: string): Promise<{ name: string; data: {
 export const ANALYSIS_JOB = MINI_TOOL_ANALYSIS_JOB;
 
 /**
- * Run pickups until the task ends; a wait is a normal outcome of a pickup.
+ * Run pickups until the task ends; a wait is a normal outcome of a pickup. Before each pickup the messages of the ft_
+ * instances created so far are delivered (`deliverFetches`), as the pull loop delivers them while the task sleeps.
  * @param pg - The fixture connection.
  * @param taskId - The task.
  * @param pickUp - One pickup.
@@ -442,6 +526,7 @@ export const ANALYSIS_JOB = MINI_TOOL_ANALYSIS_JOB;
  */
 export async function untilEnded(pg: ReturnType<typeof core.createPgClient>, taskId: string, pickUp: () => Promise<unknown>, limit = 60): Promise<string> {
   for (let pickup = 0; pickup < limit; pickup += 1) {
+    await deliverFetches();
     try { await pickUp(); } catch (error) { if (!(error instanceof StillRunning)) throw error; }
     const status = await taskStatus(pg, taskId);
     if (status === "completed" || status === "failed" || status === "cancelled") return status;
