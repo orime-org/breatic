@@ -5,7 +5,6 @@ import { LayoutTemplate } from 'lucide-react';
 import * as React from 'react';
 
 import {
-  getLocale,
   templateGoalsFor,
   templateStyleKey,
   templateStylesOf,
@@ -31,9 +30,9 @@ import { cn } from '@web/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useTranslation } from '@web/i18n/use-translation';
 import { suppressTooltipFocusOpen } from '@web/lib/overlay-focus';
-import { ensureTemplateStyleMessages } from '@web/spaces/canvas/generate/template-style-messages';
 import { templateServed } from '@web/spaces/canvas/generate/template-writes';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
+import { useTemplateStyleWords, type StyleWordsState } from '@web/spaces/canvas/generate/use-template-style-words';
 
 interface TemplateMenuProps {
   /** The panel's node type: it lists only that type's templates. */
@@ -44,14 +43,13 @@ interface TemplateMenuProps {
   onPick: (template: GenerationTemplate, style?: string) => void;
 }
 
-/** Where the style words of the menu's locale stand. */
-type StyleWordsState = 'loading' | 'ready' | 'failed';
-
 interface TemplateStyleChoicesProps {
   template: GenerationTemplate;
   set: TemplateStyleSet;
   state: StyleWordsState;
   onPick: (template: GenerationTemplate, style?: string) => void;
+  /** The style in effect, marked in the list (inner#2196). */
+  current?: string;
 }
 
 /**
@@ -64,13 +62,15 @@ interface TemplateStyleChoicesProps {
  * @param root0.set - Its style set.
  * @param root0.state - Where the style words stand.
  * @param root0.onPick - Applies the template with the picked style.
+ * @param root0.current - The style in effect, marked.
  * @returns The level's rows.
  */
-const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
+export const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
   template,
   set,
   state,
   onPick,
+  current,
 }: TemplateStyleChoicesProps): React.JSX.Element {
   const t = useTranslation();
   if (state === 'loading') {
@@ -102,7 +102,7 @@ const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
                   key={style.id}
                   data-testid={`generate-template-style-${style.id}`}
                   onSelect={() => onPick(template, style.id)}
-                  className={set.thumbnails ? 'flex-col items-start gap-1 p-1.5' : undefined}
+                  className={cn(set.thumbnails && 'flex-col items-start gap-1 p-1.5', style.id === current && 'bg-accent-strong focus:bg-accent-strong')}
                 >
                   {set.thumbnails && (
                     <img
@@ -160,20 +160,7 @@ export const TemplateMenu = React.memo(function TemplateMenu({
   const served = React.useMemo(() => new Set(models.map((m) => m.name)), [models]);
   const styled = goals.some(({ templates }) => templates.some((template) => templateStylesOf(template) !== undefined));
   // The style words of the menu's locale download the first time it opens (inner#1817).
-  const locale = getLocale();
-  const [styleWords, setStyleWords] = React.useState<Readonly<Record<string, boolean>>>({});
-  React.useEffect(() => {
-    if (!open || !styled) return undefined;
-    let live = true;
-    void ensureTemplateStyleMessages(locale).then((ok) => {
-      if (live) setStyleWords((prev) => ({ ...prev, [locale]: ok }));
-    });
-    return () => {
-      live = false;
-    };
-  }, [open, styled, locale]);
-  const known = styleWords[locale];
-  const styleState: StyleWordsState = known === undefined ? 'loading' : known ? 'ready' : 'failed';
+  const styleState = useTemplateStyleWords(open && styled);
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <Tooltip>
@@ -184,6 +171,7 @@ export const TemplateMenu = React.memo(function TemplateMenu({
               variant={null}
               size={null}
               data-testid='generate-template-trigger'
+              data-template-trigger=''
               aria-label={t('canvas.template.title')}
               onFocusCapture={suppressTooltipFocusOpen}
               className='flex h-6 w-6 items-center justify-center rounded-overlay text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring aria-expanded:bg-accent aria-expanded:text-accent-foreground'

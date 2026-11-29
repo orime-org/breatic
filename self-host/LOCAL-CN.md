@@ -73,11 +73,14 @@ REDIS_KEY_PREFIX=personal
 ```dotenv
 DATABASE_URL=postgres://breatic:breatic@postgres:5432/breatic
 YJS_DATABASE_URL=postgres://breatic:breatic@postgres:5432/breatic_yjs
+COLLAB_DATABASE_URL=postgres://breatic_collab:<your password>@postgres:5432/breatic
 REDIS_URL=redis://redis:6379/0
 REDIS_QUEUE_URL=redis://redis:6379/1
 REDIS_STREAM_URL=redis://redis:6379/2
 REDIS_COLLAB_URL=redis://redis:6379/3
 ```
+
+`COLLAB_DATABASE_URL` 是 collab 在 `DATABASE_URL` 同一个数据库上的专用账号，密码自己定。`migrate` 服务会建好这个账号，每次运行都把密码同步成这条连接串里的值；没有它 collab 不会启动。
 
 **不能把这些地址改成 `localhost`**：在应用容器里，localhost 是容器自身。保留模板里的应用内部端口。主站默认只监听本机；数据库、Redis 和 API 的主机端口也只绑定回环地址，不向局域网开放。局域网用户只通过 Nginx 访问。
 
@@ -249,9 +252,12 @@ name = "creator-ingest-personal-peaks"
 binding = "PEAKS_WORKFLOW"
 class_name = "PeaksWorkflow"
 default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[env.production.assets]
+directory = "./assets"
 ```
 
-`compatibility_flags` 必须有：缺了 `nodejs_compat`，Worker 加载失败（`No such module "node:async_hooks"`）；`enable_request_signal` 让网页动画的容器断开请求时，那次模型调用跟着停下。上面每个容器类、完成消息 DO 和三个 Workflows 也都必须有：缺了 `MEDIA`、`MINI_TOOL_STD1`、`MINI_TOOL_STD4`、`LONG_MEDIA`、`WEB_READER`、`COMPLETIONS`、`UPLOAD_FINISH_WORKFLOW`、`FETCH_WORKFLOW`、`PEAKS_WORKFLOW` 任何一个绑定，或缺了 `INGEST_SHARED_SECRET` 密钥，Worker 对每个请求都回 500 并写出缺的名字。在加这些行之前建的配置，下次部署前要补上：升级时把 `COMPLETIONS` 绑定、`[env.production.exports.CompletionOutbox]` 条目和三个 `[[env.production.workflows]]` 块抄进已有的 `wrangler.toml`。Workflows 的已结束实例保留一天，`default_retention` 照原样保留。`max_instances` 是每个类同时运行的实例上限，同时使用的人多就调大；`LongMediaContainer` 除外，它保持 `config/understand.yaml` 里 `container_max_instances` 的值。不需要配置错误上报；没有 `SENTRY_DSN` 时 Worker 什么都不上报。
+`compatibility_flags` 必须有：缺了 `nodejs_compat`，Worker 加载失败（`No such module "node:async_hooks"`）；`enable_request_signal` 让网页动画的容器断开请求时，那次模型调用跟着停下。上面每个容器类、完成消息 DO 和三个 Workflows 也都必须有：缺了 `MEDIA`、`MINI_TOOL_STD1`、`MINI_TOOL_STD4`、`LONG_MEDIA`、`WEB_READER`、`COMPLETIONS`、`UPLOAD_FINISH_WORKFLOW`、`FETCH_WORKFLOW`、`PEAKS_WORKFLOW` 任何一个绑定，或缺了 `INGEST_SHARED_SECRET` 密钥，Worker 对每个请求都回 500 并写出缺的名字。在加这些行之前建的配置，下次部署前要补上：升级时把 `COMPLETIONS` 绑定、`[env.production.exports.CompletionOutbox]` 条目和三个 `[[env.production.workflows]]` 块抄进已有的 `wrangler.toml`。Workflows 的已结束实例保留一天，`default_retention` 照原样保留。`max_instances` 是每个类同时运行的实例上限，同时使用的人多就调大；`LongMediaContainer` 除外，它保持 `config/understand.yaml` 里 `container_max_instances` 的值。`[env.production.assets]` 也必须有：它在 `/web-animation/fonts/` 下提供每个带文字的 Timeline 预览都要读的字体集，不论是否开启网页动画；`deploy:worker` 部署前先把字体集放进 `assets/`。在加这一段之前建的配置，下次部署前要补上，并且先带着它发布 ingest Worker，再发布 web。不需要配置错误上报；没有 `SENTRY_DSN` 时 Worker 什么都不上报。
 
 每套应用都要有自己的 Worker：每套的 `worker` 服务都从 Worker 唯一的共用完成消息收件箱拉取，两套共用一个 Worker 会互相拿走对方的上传和生成结果。同一 Cloudflare 账户安装多套实例时，为每套使用不同的 production `name`、Workflow `name`、bucket 和密钥；不要覆盖已有 Worker。正式配置没有 `[dev].port`、`remote=true` 或 `.dev.vars`。
 

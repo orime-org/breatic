@@ -69,11 +69,20 @@ export function clockedWaits(events: string[], script: (wait: ClockedWait, call:
   return { register, made };
 }
 
+/** How long, in real time, a driven call may take before the guard gives up on it. */
+const DRIVE_REAL_MS = 10_000;
+
 /**
  * Run a call to its end on the fake clock, advancing timers until it settles.
+ *
+ * The clock moves only while a fake timer is pending. While none is, the call
+ * is waiting on real work (WebCrypto's digest runs off the event loop), so the
+ * driver yields one real turn of the event loop instead: advancing then would
+ * let fake time pass before the call reads the clock, by however long the real
+ * work takes on a loaded machine.
  * @param promise - The call.
  * @returns How it ended.
- * @throws {Error} When it has not settled after the guard's worth of advancing.
+ * @throws {Error} When it has not settled after the guard's worth of advancing or of real time.
  */
 export async function drive<T>(promise: Promise<T>): Promise<Outcome<T>> {
   let outcome: Outcome<T> | undefined;
@@ -81,8 +90,14 @@ export async function drive<T>(promise: Promise<T>): Promise<Outcome<T>> {
     (value) => { outcome = { ok: true, value }; },
     (err: unknown) => { outcome = { ok: false, err }; },
   );
-  for (let step = 0; step < 20_000 && outcome === undefined; step += 1) {
+  const giveUpAt = performance.now() + DRIVE_REAL_MS;
+  for (let advances = 0; advances < 20_000 && outcome === undefined && performance.now() < giveUpAt;) {
+    if (vi.getTimerCount() === 0) {
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      continue;
+    }
     await vi.advanceTimersByTimeAsync(50);
+    advances += 1;
   }
   if (outcome === undefined) throw new Error("the call never settled");
   return outcome;

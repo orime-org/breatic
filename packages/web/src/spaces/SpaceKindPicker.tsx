@@ -11,6 +11,7 @@ import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { endsAfter, scrollTargetFor, startsBefore, type Span } from '@web/lib/strip-scroll';
 import { cn } from '@web/lib/utils';
+import { isMotionOffered } from '@web/spaces/motion-offered';
 import { SPACE_TYPE_ICON } from '@web/spaces/space-type-icon';
 import { type SpaceType } from '@breatic/shared';
 
@@ -59,6 +60,16 @@ const TYPE_CARDS: ReadonlyArray<TypeCardMeta> = [
     descriptionKey: 'spaces.kind.webAnimationSub',
   },
 ];
+
+/**
+ * Whether the row shows a type's card: Motion's only while the web offers Motion (inner#2246).
+ * @param card - The card.
+ * @returns Whether it is shown.
+ * @throws {never} Never.
+ */
+function shown(card: TypeCardMeta): boolean {
+  return card.type !== 'web_animation' || isMotionOffered();
+}
 
 /** The types still in development, which carry the DEV badge. */
 const IN_DEVELOPMENT: ReadonlySet<SpaceType> = new Set(['3d', 'timeline', 'web_animation']);
@@ -225,7 +236,7 @@ export function SpaceKindPicker({
             aria-label={t('spaces.create.typeAria')}
             data-testid={`${idPrefix}-segmented`}
           >
-            {TYPE_CARDS.map((card) => {
+            {TYPE_CARDS.filter(shown).map((card) => {
               const Icon = SPACE_TYPE_ICON[card.type];
               const selected = value === card.type;
               const option = (

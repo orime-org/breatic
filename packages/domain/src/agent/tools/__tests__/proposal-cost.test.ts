@@ -456,7 +456,7 @@ describe("the params a proposed run is judged on (inner#1953)", () => {
     });
     const shots = proposal.nodes[2] as ProposalNode;
 
-    expect(sentParams(proposal, shots, 2, { duration: 8 })).toMatchObject({ images: ["wired 1"], audios: ["wired 1"] });
+    expect(sentParams(proposal as never, shots, 2, { duration: 8 })).toMatchObject({ images: ["wired 1"], audios: ["wired 1"] });
     const pictureOnly = inputSchema.parse({
       nodes: [
         { role: "source", type: "image", name: "Heroine" },
