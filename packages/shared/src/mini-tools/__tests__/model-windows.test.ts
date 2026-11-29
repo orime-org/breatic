@@ -54,34 +54,37 @@ const grid = (fps: Rational, frameCount: number): { fps: Rational; frameCount: n
 // at least 0.625 s and starting after it, a start aligned to the latest frame boundary in that overlap when one exists, else
 // inside a long frame; each asks for 10 s, or 5 s when it is the last and spans at most 5 s.
 describe("planModelWindows on the grid (execution design §10.5, §12.6)", () => {
+  // Every case plans with the erase model's 10 s windows overlapping by 0.625 s.
+  const plan = (g: { fps: Rational; frameCount: number }): ReturnType<typeof planModelWindows> => planModelWindows(g, 10, 0.625);
+
   it("MW01 a clip within 10 s is one window requesting 10 s, or 5 s when it spans at most 5 s", () => {
-    expectWindows(planModelWindows(grid(q(24), 240), 10, 0.625), [w(q(0), q(10), 10)]);
-    expectWindows(planModelWindows(grid(q(24), 96), 10, 0.625), [w(q(0), q(4), 5)]);
-    expectWindows(planModelWindows(grid(q(25), 125), 10, 0.625), [w(q(0), q(5), 5)]);
-    expectWindows(planModelWindows(grid(q(25), 126), 10, 0.625), [w(q(0), q(126, 25), 10)]);
+    expectWindows(plan(grid(q(24), 240)), [w(q(0), q(10), 10)]);
+    expectWindows(plan(grid(q(24), 96)), [w(q(0), q(4), 5)]);
+    expectWindows(plan(grid(q(25), 125)), [w(q(0), q(5), 5)]);
+    expectWindows(plan(grid(q(25), 126)), [w(q(0), q(126, 25), 10)]);
   });
 
   it("MW02 one frame past 10 s takes a second window starting on the frame boundary 0.625 s before the first ends", () => {
-    expectWindows(planModelWindows(grid(q(24), 241), 10, 0.625), [w(q(0), q(10), 10), w(q(75, 8), q(241, 24), 5)]);
+    expectWindows(plan(grid(q(24), 241)), [w(q(0), q(10), 10), w(q(75, 8), q(241, 24), 5)]);
   });
 
   it("MW03 a single frame is one 5 s request over that frame", () => {
-    expectWindows(planModelWindows(grid(q(25), 1), 10, 0.625), [w(q(0), q(1, 25), 5)]);
+    expectWindows(plan(grid(q(25), 1)), [w(q(0), q(1, 25), 5)]);
   });
 
   // §10.5 test vectors: the 12 s single frame is split inside the frame; window 1's first grid sample is its span start, 75/8 s.
   it("MW04 a single 12 s frame is split inside the frame at exactly 75/8 s", () => {
-    const windows = planModelWindows(grid(q(1, 12), 1), 10, 0.625);
+    const windows = plan(grid(q(1, 12), 1));
     expectWindows(windows, [w(q(0), q(10), 10), w(q(75, 8), q(12), 5)]);
     expect(windows[1]!.span.start.numerator / windows[1]!.span.start.denominator).toBe(9.375);
   });
 
   it("MW05 a single 9.8 s frame is one window of exactly 49/5 s requesting 10 s", () => {
-    expectWindows(planModelWindows(grid(q(5, 49), 1), 10, 0.625), [w(q(0), q(49, 5), 10)]);
+    expectWindows(plan(grid(q(5, 49), 1)), [w(q(0), q(49, 5), 10)]);
   });
 
   it("MW06 refuses a grid without frames", () => {
-    expect(() => planModelWindows(grid(q(25), 0), 10, 0.625)).toThrow(RangeError);
+    expect(() => plan(grid(q(25), 0))).toThrow(RangeError);
   });
 
   it("MW07 any grid is covered exactly by greedy windows that overlap, advance and align to frame boundaries (property)", () => {
@@ -90,7 +93,7 @@ describe("planModelWindows on the grid (execution design §10.5, §12.6)", () =>
       // At most 200 s of presentation.
       const frameCount = Math.max(1, Math.min(wanted, Math.floor((200 * fps.numerator) / fps.denominator)));
       const total = q(frameCount * fps.denominator, fps.numerator);
-      const windows = planModelWindows(grid(fps, frameCount), 10, 0.625) as Window[];
+      const windows = plan(grid(fps, frameCount)) as Window[];
       expect(cmp(windows[0]!.span.start, q(0))).toBe(0);
       expect(cmp(windows.at(-1)!.span.end, total)).toBe(0);
       windows.forEach((window, at) => {

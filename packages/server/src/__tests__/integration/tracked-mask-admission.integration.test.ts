@@ -24,8 +24,14 @@ import type { MiniToolAnalysisRecord } from "@breatic/shared/mini-tools";
 import { seedDesignatedLot, seedStudioFixture, type StudioFixture } from "./studio-credit-fixtures.js";
 import { presentedSource, type PresentedSource } from "./presentation-fixtures.js";
 
-const outside = vi.hoisted(() => ({ snapshots: new Map<string, unknown>(), ingest: vi.fn() }));
+const outside = vi.hoisted(() => ({ snapshots: new Map<string, unknown>(), ingest: vi.fn(), config: vi.fn() }));
 vi.mock("@breatic/shared", async (original) => ({ ...await original<typeof shared>(), videoPresentationAtIngest: outside.ingest }));
+// The real config unless a case points it elsewhere; the loader freezes it, so a case swaps the getter's answer instead.
+vi.mock("@breatic/core", async (original) => {
+  const actual = await original<typeof core>();
+  outside.config.mockImplementation(actual.getMiniToolsConfig);
+  return { ...actual, getMiniToolsConfig: outside.config };
+});
 
 const SAM3 = "sam3-video-rle";
 const SECRET = randomBytes(32);
@@ -305,11 +311,21 @@ describe("the tracker's route is frozen at admission (§12.4)", () => {
     const ours = tracked(plain, { start: 0, end: 5 }, 500);
     await accepted(plain, ours);
     expect(await frozenRoute(ours.analysisRunId)).toEqual({ mode: "upstream", upstream: core.getMiniToolsConfig().model_upstream });
-    const f = await seed();
-    await payerKey(f);
-    const own = tracked(f, { start: 0, end: 5 }, 500);
-    await accepted(f, own);
-    expect(await frozenRoute(own.analysisRunId)).toEqual({ mode: "upstream", upstream: "wavespeed" });
+    // The payer chose WaveSpeed, which is also where our models were measured: point the measured upstream elsewhere so
+    // the payer's frozen route can only have come from the payer's key.
+    const measured = core.getMiniToolsConfig();
+    const restore = outside.config.getMockImplementation();
+    outside.config.mockImplementation(() => ({ ...measured, model_upstream: "measured-elsewhere" }));
+    try {
+      expect(core.getMiniToolsConfig().model_upstream).toBe("measured-elsewhere");
+      const f = await seed();
+      await payerKey(f);
+      const own = tracked(f, { start: 0, end: 5 }, 500);
+      await accepted(f, own);
+      expect(await frozenRoute(own.analysisRunId)).toEqual({ mode: "upstream", upstream: "wavespeed" });
+    } finally {
+      outside.config.mockImplementation(restore ?? ((): typeof measured => measured));
+    }
   });
 });
 
