@@ -128,9 +128,36 @@ describe("redactText", () => {
     expect(redactText("Basic dXNlcjpwYXNzd29yZA")).toBe("Basic [Redacted]");
   });
 
+  it("keeps the lines after a credential header whose value is empty", () => {
+    const dump = "POST /v1 HTTP/1.1\r\nAuthorization:\r\nHost: api.example.com\r\n";
+    expect(redactText(dump)).toBe(dump);
+    expect(redactText("Missing header cookie:\nRequest id 1234 failed at step 3")).toBe("Missing header cookie:\nRequest id 1234 failed at step 3");
+  });
+
+  it("replaces the credential shapes in use: JWTs, base64, prefixed keys", () => {
+    const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl";
+    for (const [text, secret] of [
+      [`Bearer ${jwt}`, jwt],
+      ["Basic dXNlcjpwYXNz", "dXNlcjpwYXNz"],
+      ["Basic dXNlcjpwYXNzd29yZA==", "dXNlcjpwYXNzd29yZA=="],
+      ["bearer ghp_abcdefghijklmnopqrstuvwxyz0123", "ghp_abcdefghijklmnopqrstuvwxyz0123"],
+      ["Bearer sk-or-v1-0123456789abcdef", "sk-or-v1-0123456789abcdef"],
+    ] as const) {
+      expect(redactText(text), text).not.toContain(secret);
+    }
+  });
+
   it("leaves the words basic and bearer in ordinary prose alone", () => {
-    const text = "The basic plan allows 3 runs; Bearer of bad news; a basic sketch of a cat; Basic Membership includes 4K";
-    expect(redactText(text)).toBe(text);
+    for (const text of [
+      "The basic plan allows 3 runs; Bearer of bad news; a basic sketch of a cat; Basic Membership includes 4K",
+      "This model supports only basic configuration.",
+      "We need basic authentication.",
+      "Grant basic read/write access",
+      "a basic step-by-step guide",
+      "basic internationalization; Basic Internationalization; Bearer responsibilities",
+    ]) {
+      expect(redactText(text), text).toBe(text);
+    }
   });
 
   it("stays fast on a long run of address-like characters", () => {

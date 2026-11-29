@@ -75,20 +75,24 @@ export function redactRegistered(text: string): string {
 }
 
 /**
- * `Bearer <token>` and `Basic <credentials>` in any case, followed by
- * something credential-shaped: eight or more token characters with a digit or
- * symbol among them, or sixteen or more. Prose such as "basic plan" or
- * "Bearer of news" stays as it is, because no English word after it has that
- * shape.
+ * `Bearer <token>` and `Basic <credentials>`, the scheme in any case,
+ * followed by something credential-shaped: eight or more token characters
+ * with a digit, `_`, `~` or `+` among them, or with a capital after the first
+ * character. An English word has neither (a sentence's full stop, a hyphen or
+ * a slash are not evidence), so "basic configuration.", "basic read/write"
+ * and "Basic Membership" stay as they are. The token test is case-sensitive,
+ * which is why the scheme spells out its cases instead of using a flag.
  */
-const AUTH_SCHEME = /\b(Bearer|Basic)\s+(?=[A-Za-z0-9\-._~+/]*[0-9\-._~+/]|[A-Za-z0-9\-._~+/]{16})[A-Za-z0-9\-._~+/]{8,}=*/gi;
+const AUTH_SCHEME =
+  /\b([Bb][Ee][Aa][Rr][Ee][Rr]|[Bb][Aa][Ss][Ii][Cc])\s+(?=[A-Za-z0-9\-._~+/]*[0-9_~+]|[A-Za-z0-9\-._~+/]+[A-Z])[A-Za-z0-9\-._~+/]{8,}=*/g;
 
 /**
  * A credential header written as a line, a pair or a JSON member: its value up
- * to the end of the line or the enclosing string.
+ * to the end of the line or the enclosing string. Only spaces and tabs may
+ * stand around the separator, so an empty value never takes the next line.
  */
 const CREDENTIAL_HEADER =
-  /\b(proxy-authorization|authorization|set-cookie|cookie|x-api-key|api-key|x-goog-api-key|x-auth-token)("?\s*[:=]\s*"?)[^\r\n"\\]+/gi;
+  /\b(proxy-authorization|authorization|set-cookie|cookie|x-api-key|api-key|x-goog-api-key|x-auth-token)("?[ \t]*[:=][ \t]*"?)[^\r\n"\\]+/gi;
 
 /**
  * The password of `scheme://user:password@host`. The scheme starts only where
