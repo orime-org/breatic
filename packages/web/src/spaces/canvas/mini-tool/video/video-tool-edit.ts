@@ -3,6 +3,8 @@
 
 import { newId } from '@breatic/shared';
 import type { MiniToolAnalysisRecord, MiniToolPresentationRef, VideoToolDraftById, VideoToolId, VideoToolSourceRef } from '@breatic/shared/mini-tools';
+import type { MiniToolDraft } from '@web/stores/canvas-session';
+import { rectParamOf } from '@web/spaces/canvas/crop/NodeCropLayer';
 
 /**
  * Creates a complete tool draft bound to the current registered source and, when given, the selected version its frame
@@ -45,4 +47,15 @@ export function eraseTrackingStatus(state: { selected: boolean; matched: boolean
   if (state.matched) return 'tracked';
   if (!state.selected) return 'draw';
   return state.judged && state.records.some((record) => record.kind === 'tracked_mask' && record.status === 'completed' && !record.artifactUnavailable) ? 'stale' : 'ready';
+}
+
+/**
+ * Whether the node player's control bar slides away under the tool open on the node: the bar covers the bottom of the
+ * picture, where a crop frame or an erase selection is drawn, and the panel carries its own playback strip.
+ * @param draft - The mini-tool draft open on the node, or null.
+ * @returns True for a crop frame or the erase selection.
+ * @throws {never} Never.
+ */
+export function hidesVideoControls(draft: MiniToolDraft | null): boolean {
+  return draft !== null && (draft.toolId === 'video.erase' || rectParamOf(draft) !== undefined);
 }

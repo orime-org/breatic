@@ -25,6 +25,7 @@ import {
   type ExpandFrame,
   type ExpandRatio,
 } from '@web/spaces/canvas/mini-tool/expand-frame';
+import { formatResolution } from '@web/spaces/canvas/nodes/_shared/NodeResolutionBadge';
 
 /**
  * An in-progress drag, with the frame and ratio as they stood when it began
@@ -295,7 +296,7 @@ export function ExpandFrameOverlay({ onNodeContextMenu, videoLiveSource, videoCa
           }}
         />
       )}
-      {target !== null ? <span data-testid='mini-tool-expand-size' className='pointer-events-none absolute left-1 top-1 whitespace-nowrap rounded-chrome border border-border bg-popover px-1.5 py-0.5 text-xs tabular-nums text-foreground' style={{ scale: String(scale), transformOrigin: 'top left', zIndex: liveVideo ? VIEWPORT_TOP_Z : undefined }}>{`${ratio === 'free' ? 'Free' : ratio} · ${target.width} × ${target.height}`}</span> : null}
+      {target !== null ? <span data-testid='mini-tool-expand-size' className='pointer-events-none absolute left-1 top-1 whitespace-nowrap rounded-chrome border border-border bg-popover px-1.5 py-0.5 text-xs tabular-nums text-foreground' style={{ scale: String(scale), transformOrigin: 'top left', zIndex: liveVideo ? VIEWPORT_TOP_Z : undefined }}>{`${ratio === 'free' ? 'Free' : ratio} · ${formatResolution(target.width, target.height)}`}</span> : null}
       {CROP_HANDLES.map(({ id, className }) => (
         <div
           key={id}

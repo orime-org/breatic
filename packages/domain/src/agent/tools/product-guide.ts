@@ -1369,8 +1369,9 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.miniTool.videoUI.rectangle"))} or ${quoted(t("canvas.miniTool.videoUI.point"))} and mark ` +
       "the target on the video itself; the round arrow after them in the panel clears the selection. Once a selection is " +
       `marked, the line above the selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReady"))}, and ` +
-      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}, at the right of that line, tracks the ` +
-      "selection; the text box at the bottom can describe the object to track. Once tracked, the box turns green and " +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}, at the right of the row under the selection modes, tracks the ` +
+      "selection; the text box at the bottom can describe the object to track. While erase is open the video's own " +
+      "player controls are put away; the strip in the panel moves through the video. Once tracked, the box turns green and " +
       "follows the object frame by frame, and can still be moved or resized, which changes the selection; the chip at " +
       `the top left of the video reads ${quoted(t("canvas.miniTool.videoUI.tracked"))} and the line above the ` +
       `selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReview"))}; after the selection or range changes it reads ` +
