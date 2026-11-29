@@ -11,7 +11,7 @@
 
 import { ChevronDown, FileText, Sparkles, X } from 'lucide-react';
 import * as React from 'react';
-import { SETTING_FIELDS, type ExtractItem } from '@breatic/shared';
+import { SETTING_FIELDS, type ExtractItem, type SettingKind } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { Checkbox } from '@web/components/ui/checkbox';
@@ -159,6 +159,7 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
                 index={index}
                 lines={entry.status === 'new' ? [] : compareItem(entry.item, cards, kind).lines}
                 onToggle={() => dispatch({ type: 'toggle', index })}
+                kind={kind}
               />
             ),
           )}
@@ -243,9 +244,10 @@ function DisabledHint({ hint, children }: { hint: string | null; children: React
  * @param props.index - Its place in the session.
  * @param props.lines - How its fields compare with its card.
  * @param props.onToggle - Checks or unchecks it.
+ * @param props.kind - What the session extracts.
  * @returns The row.
  */
-function EntryRow({ entry, index, lines, onToggle }: { entry: ExtractEntry; index: number; lines: ReturnType<typeof compareItem>['lines']; onToggle: () => void }): React.JSX.Element {
+function EntryRow({ entry, index, lines, onToggle, kind }: { entry: ExtractEntry; index: number; lines: ReturnType<typeof compareItem>['lines']; onToggle: () => void; kind: SettingKind }): React.JSX.Element {
   const t = useTranslation();
   const { item, status, checked } = entry;
   /**
@@ -268,7 +270,7 @@ function EntryRow({ entry, index, lines, onToggle }: { entry: ExtractEntry; inde
         <span className={cn('ml-auto whitespace-nowrap rounded-chrome-sm px-1.5 py-0.5 text-xs', STATUS_TAG[status])}>{t(`spaces.document.extract.status.${status}`)}</span>
       </span>
       {status === 'new' ? (
-        <NewFields item={item} label={label} />
+        <NewFields item={item} kind={kind} label={label} />
       ) : (
         <span className='mt-1 block space-y-0.5 pl-6 text-xs'>
           {lines.map((line) =>
@@ -293,13 +295,13 @@ function EntryRow({ entry, index, lines, onToggle }: { entry: ExtractEntry; inde
  * A new item's fields at a glance.
  * @param props - The item.
  * @param props.item - The item.
+ * @param props.kind - Its kind.
  * @param props.label - A field's name.
  * @returns The fields.
  */
-function NewFields({ item, label }: { item: ExtractItem; label: (field: string) => string }): React.JSX.Element {
+function NewFields({ item, kind, label }: { item: ExtractItem; kind: SettingKind; label: (field: string) => string }): React.JSX.Element {
   const t = useTranslation();
   const fields = item.fields as Readonly<Record<string, string>>;
-  const kind = (Object.keys(SETTING_FIELDS) as (keyof typeof SETTING_FIELDS)[]).find((key) => SETTING_FIELDS[key].every((field) => field in fields)) ?? 'character';
   return (
     <span className='mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 pl-6 text-xs'>
       {SETTING_FIELDS[kind].map((field) => {

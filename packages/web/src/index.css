@@ -2255,7 +2255,7 @@ body {
   }
 
   .doc-body [data-setting-card] td[data-card-field='name'] .doc-card-field-content {
-    font-size: 1.0625rem;
+    font-size: calc(var(--font-size-base) * 6 / 5); /* 18px, the heading 3 step */
     font-weight: 600;
   }
 

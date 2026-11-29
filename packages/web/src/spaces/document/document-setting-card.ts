@@ -11,10 +11,53 @@
  */
 
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { SETTING_FIELDS, SETTING_KINDS, type SettingKind } from '@breatic/shared';
+import { SETTING_FIELDS, SETTING_KINDS, t, type SettingKind } from '@breatic/shared';
 
 import { DOC_TABLE, isSettingCard, isTableCell } from '@web/spaces/document/document-table-nodes';
 import type { CardField, CardFieldKey, CardModel } from '@web/spaces/document/document-setting-merge';
+
+/**
+ * The card attributes a field's cell holds.
+ * @param field - The field.
+ * @returns The attributes, by their cell attribute names.
+ */
+export function cardFieldAttrs(field: CardField): Record<string, unknown> {
+  return {
+    aiValue: field.ai,
+    revised: field.revised,
+    revisedFrom: field.revisedFrom,
+    suggestion: field.suggestion,
+    suggestionBasis: field.suggestionBasis,
+  };
+}
+
+/**
+ * A field read from its cell.
+ * @param cell - The cell.
+ * @returns The field.
+ */
+export function cardFieldOf(cell: PMNode): CardField {
+  return {
+    text: fieldValue(cell),
+    ai: cell.attrs['aiValue'] as string,
+    revised: cell.attrs['revised'] === true,
+    revisedFrom: cell.attrs['revisedFrom'] as string,
+    suggestion: cell.attrs['suggestion'] as string,
+    suggestionBasis: cell.attrs['suggestionBasis'] as string,
+  };
+}
+
+/**
+ * Where a card's header says it came from (design 4.2): the document and its
+ * scenes, either alone when the other is not known.
+ * @param scenes - The scenes the item appears in, empty when it has none.
+ * @param source - The current name of the document it came from, undefined once that is gone.
+ * @returns The words, null when neither is known.
+ */
+export function cardSourceText(scenes: string, source: string | undefined): string | null {
+  if (source === undefined) return scenes === '' ? null : t('spaces.document.settings.scenesOnly', { scenes });
+  return scenes === '' ? source : t('spaces.document.settings.source', { space: source, scenes });
+}
 
 /**
  * A field's cell as a block.
@@ -27,15 +70,7 @@ function cellBlock(key: CardFieldKey, field: CardField, colspan: 1 | 2): Record<
   const lines = field.text === '' ? [''] : field.text.split('\n');
   return {
     type: 'docTableCell',
-    props: {
-      field: key,
-      aiValue: field.ai,
-      revised: field.revised,
-      revisedFrom: field.revisedFrom,
-      suggestion: field.suggestion,
-      suggestionBasis: field.suggestionBasis,
-      colspan,
-    },
+    props: { field: key, ...cardFieldAttrs(field), colspan },
     children: lines.map((line) => (line === '' ? { type: 'paragraph' } : { type: 'paragraph', content: line })),
   };
 }
@@ -100,16 +135,7 @@ function cardOf(table: PMNode): CardModel {
   table.descendants((node) => {
     if (!isTableCell(node)) return true;
     const key = node.attrs['field'] as string;
-    if (key !== '') {
-      fields[key as CardFieldKey] = {
-        text: fieldValue(node),
-        ai: node.attrs['aiValue'] as string,
-        revised: node.attrs['revised'] === true,
-        revisedFrom: node.attrs['revisedFrom'] as string,
-        suggestion: node.attrs['suggestion'] as string,
-        suggestionBasis: node.attrs['suggestionBasis'] as string,
-      };
-    }
+    if (key !== '') fields[key as CardFieldKey] = cardFieldOf(node);
     return false;
   });
   const kind = table.attrs['settingKind'] as string;

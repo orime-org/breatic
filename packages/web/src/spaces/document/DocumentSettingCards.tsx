@@ -26,7 +26,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
 import { useDocumentProjectId } from '@web/spaces/document/document-project-context';
-import { fieldValue, readSettingCards, type DocumentCard } from '@web/spaces/document/document-setting-card';
+import { cardFieldOf, cardSourceText, readSettingCards, type DocumentCard } from '@web/spaces/document/document-setting-card';
 import type { CardField, CardFieldKey } from '@web/spaces/document/document-setting-merge';
 import { settingPrompt } from '@web/spaces/document/document-setting-prompt';
 import { cellDepthOf, settingCardAround } from '@web/spaces/document/document-table-nodes';
@@ -87,22 +87,6 @@ function cellOf(view: EditorView, slot: HTMLElement): { node: PMNode; pos: numbe
   const $pos = view.state.doc.resolve(view.posAtDOM(content, 0));
   const depth = cellDepthOf($pos);
   return depth < 0 ? null : { node: $pos.node(depth), pos: $pos.before(depth) };
-}
-
-/**
- * A field of a cell, read from the cell itself.
- * @param cell - The cell.
- * @returns The field.
- */
-function fieldOf(cell: PMNode): CardField {
-  return {
-    text: fieldValue(cell),
-    ai: cell.attrs['aiValue'] as string,
-    revised: cell.attrs['revised'] === true,
-    revisedFrom: cell.attrs['revisedFrom'] as string,
-    suggestion: cell.attrs['suggestion'] as string,
-    suggestionBasis: cell.attrs['suggestionBasis'] as string,
-  };
 }
 
 /**
@@ -212,8 +196,8 @@ function CardsLayer({ editor, readOnly, names }: DocumentSettingCardsProps & { n
         const field = cell.node.attrs['field'] as CardFieldKey;
         return createPortal(
           part === 'cell-head'
-            ? <FieldHead field={field} value={fieldOf(cell.node)} />
-            : <FieldFoot field={fieldOf(cell.node)} cellPos={cell.pos} view={view} readOnly={readOnly} name={field === 'name'} />,
+            ? <FieldHead field={field} value={cardFieldOf(cell.node)} />
+            : <FieldFoot field={cardFieldOf(cell.node)} cellPos={cell.pos} view={view} readOnly={readOnly} name={field === 'name'} />,
           slot,
           slotKey(slot),
         );
@@ -236,16 +220,11 @@ function CardHead({ card, editor, readOnly, source }: { card: DocumentCard; edit
   const t = useTranslation();
   const { kind, fields, scenes } = card.card;
   const missing = Object.entries(fields).filter(([key, field]) => key !== 'name' && field.text.trim() === '').length;
+  const sourceText = cardSourceText(scenes, source);
   return (
     <div className='doc-card-head flex items-center gap-2 pb-1 text-xs text-muted-foreground' data-testid='doc-card-head'>
       <Tag className={KIND_TAG[kind]}>{t(`spaces.document.settings.kind.${kind}`)}</Tag>
-      {scenes === '' && source === undefined ? null : (
-        <span>
-          {source === undefined
-            ? t('spaces.document.settings.scenesOnly', { scenes })
-            : t('spaces.document.settings.source', { space: source, scenes })}
-        </span>
-      )}
+      {sourceText === null ? null : <span>{sourceText}</span>}
       {missing > 0 ? (
         <Tag className='bg-status-warning-bg text-status-warning-foreground'>{t('spaces.document.settings.missingCount', { count: missing })}</Tag>
       ) : null}

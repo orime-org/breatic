@@ -18,8 +18,8 @@ import { blockToNode } from '@blocknote/core';
 
 import type { DocumentEditorHandle } from '@web/spaces/document/document-editor-cache';
 import { asOneUndoStep, refusedForSize, writeRefusal, type ProposalAdmission } from '@web/spaces/document/document-proposal-landing';
-import { readSettingCards, settingCardBlock } from '@web/spaces/document/document-setting-card';
-import { applySettingMerge, type CardField, type CardModel, type MergeSource, type MergeStyle } from '@web/spaces/document/document-setting-merge';
+import { cardFieldAttrs, readSettingCards, settingCardBlock } from '@web/spaces/document/document-setting-card';
+import { applySettingMerge, type CardModel, type MergeSource, type MergeStyle } from '@web/spaces/document/document-setting-merge';
 import type { SpaceRefusal } from '@web/data/yjs/space-write';
 
 /** The document a landing writes into. */
@@ -38,21 +38,6 @@ export interface LandingWords {
   readonly heading: string;
   /** Where they were extracted from and when. */
   readonly note: string;
-}
-
-/**
- * The attributes a cell takes from a field.
- * @param field - The field.
- * @returns Its card attributes.
- */
-function cellAttrs(field: CardField): Record<string, unknown> {
-  return {
-    aiValue: field.ai,
-    revised: field.revised,
-    revisedFrom: field.revisedFrom,
-    suggestion: field.suggestion,
-    suggestionBasis: field.suggestionBasis,
-  };
 }
 
 /**
@@ -93,7 +78,7 @@ function writeUpdate(tr: Transaction, cardId: string, card: CardModel): boolean 
     const field = card.fields[node.attrs['field'] as keyof CardModel['fields']];
     const before = found.card.fields[node.attrs['field'] as keyof CardModel['fields']];
     if (field === undefined || before === undefined) continue;
-    tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...cellAttrs(field) });
+    tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...cardFieldAttrs(field) });
     if (field.text !== before.text) {
       tr.replaceWith(pos + 1, pos + node.nodeSize - 1, valueNodes(field.text, schema));
     }

@@ -18,7 +18,7 @@ import { documentBodyFragment } from '@breatic/shared';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 import { isSettingCard } from '@web/spaces/document/document-table-nodes';
-import { readSettingCards, settingCardBlock, withoutSettingCards } from '@web/spaces/document/document-setting-card';
+import { cardSourceText, readSettingCards, settingCardBlock, withoutSettingCards } from '@web/spaces/document/document-setting-card';
 import { blocksMarkdown } from '@web/spaces/document/document-table-markdown';
 import { applySettingMerge, type CardModel } from '@web/spaces/document/document-setting-merge';
 
@@ -325,5 +325,20 @@ describe('the document text an extraction reads (design 4.4)', () => {
     expect(text).toContain('Scene 1. Lin Xia waits.');
     expect(text).not.toContain('short hair');
     expect(text).not.toContain('Old Zhou');
+  });
+});
+
+describe('where a card says it came from (design 4.2)', () => {
+  it('names the document and its scenes', () => {
+    expect(cardSourceText('1, 3', 'Episode 1')).toBe('Episode 1 · scenes 1, 3');
+  });
+
+  it('names only the document when the item has no scenes', () => {
+    expect(cardSourceText('', 'Episode 1')).toBe('Episode 1');
+  });
+
+  it('names only the scenes once the document is gone, and nothing when neither is known', () => {
+    expect(cardSourceText('2', undefined)).toBe('Scenes 2');
+    expect(cardSourceText('', undefined)).toBeNull();
   });
 });
