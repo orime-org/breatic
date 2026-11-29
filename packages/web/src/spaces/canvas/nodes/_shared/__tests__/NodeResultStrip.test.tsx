@@ -105,7 +105,7 @@ describe('NodeResultStrip — whether it is drawn', () => {
       [],
       { projectId: 'p', spaceId: 's' },
     );
-    const clone = cloneForPaste(captured, 'u2', { dx: 0, dy: 0 }).nodes[0]!.data as Record<string, unknown>;
+    const clone = cloneForPaste(captured, 'u2', { dx: 0, dy: 0 }).nodes[0].data;
 
     mount({ results: clone.results as NodeResultCell[], selectedResult: clone.selectedResult as number });
 
