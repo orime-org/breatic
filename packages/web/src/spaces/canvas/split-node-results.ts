@@ -27,7 +27,7 @@ import { nodeHeight } from '@web/spaces/canvas/mini-tool/output-placement';
 import type { BuiltGroup } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
 import { MODALITY_LABEL } from '@web/spaces/canvas/nodes/_shared/modality';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
-import { historyItems } from '@web/spaces/canvas/paste-addresses';
+import { collectAddresses, historyItems } from '@web/spaces/canvas/paste-addresses';
 
 /** The group name's prefix, as a grid tool's prefix names its tiles' group. */
 const SPLIT_PREFIX = 'SPLIT';
@@ -101,8 +101,9 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
     data.set('resultsSplit', true);
   });
   if (!written.ok) return undefined;
-  const history = historyItems(built.map(({ height: _height, ...each }) => each));
-  void canvasApi.paste({ project_id: projectId, urls: [], pairs: [], history }).catch(() => {
+  // The server writes a media history row only for an address the request names, as a duplicate's request does.
+  const nodesToRecord = built.map(({ height: _height, ...each }) => each);
+  void canvasApi.paste({ project_id: projectId, ...collectAddresses(nodesToRecord), history: historyItems(nodesToRecord) }).catch(() => {
     toast.error(t('canvas.history.snapshotFailed'));
   });
   return group;
