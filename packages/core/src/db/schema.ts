@@ -521,12 +521,34 @@ export const conversations = pgTable(
     // The Agent model this conversation is answered by (0114, #1363). Null
     // for a conversation from before the picker until its next message.
     agentModel: varchar("agent_model", { length: 100 }),
+    // The conversation as an Agent on the icon rail (0149, inner#2250). The
+    // CHECKs on the role and the colour live in the migration, as elsewhere.
+    avatarEmoji: varchar("avatar_emoji", { length: 16 }),
+    // An uploaded picture, which wins over the emoji.
+    avatarAssetId: uuid("avatar_asset_id").references(() => studioAssets.id, { onDelete: "restrict" }),
+    // The storage key of an upload on its way; its registration lands only
+    // while this still matches, as `studios.avatar_pending_key` does.
+    avatarPendingKey: text("avatar_pending_key"),
+    // One of the default roles, or the user's own words; never both, neither
+    // is the general Agent.
+    rolePreset: varchar("role_preset", { length: 32 }),
+    rolePrompt: text("role_prompt"),
+    // The default avatar's palette hue, picked at creation to differ from the
+    // Agent below it and kept, like a picture.
+    avatarColor: varchar("avatar_color", { length: 16 }).default("red").notNull(),
+    // The user's own order within a project, smallest on top.
+    sortOrder: integer("sort_order").default(0).notNull(),
+    // The newest turn the user has seen; a newer answered turn is a new result.
+    readTurnIndex: integer("read_turn_index").default(0).notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     index("conversations_user_id_idx").on(table.userId),
     index("conversations_project_id_idx").on(table.projectId),
+    index("conversations_user_project_sort_idx")
+      .on(table.userId, table.projectId, table.sortOrder)
+      .where(sql`${table.deletedAt} IS NULL`),
   ],
 );
 
