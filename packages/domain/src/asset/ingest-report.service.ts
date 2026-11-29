@@ -52,7 +52,7 @@ import type { NodeTaskResult, StudioAssetEntity, UprightCopy } from "@breatic/sh
 import { appendProjectActivity } from "@domain/activity/project-activity.service.js";
 import { ensureVideoPresentation } from "@domain/asset/video-presentation.service.js";
 import * as uploadGrantRepo from "@domain/asset/upload-grant.repo.js";
-import { announceDocumentUploadAsset, announceDocumentUploadFailure, documentTargetOf } from "@domain/asset/document-upload-events.js";
+import { announceSpaceUploadAsset, announceSpaceUploadFailure, spaceUploadTargetOf } from "@domain/asset/space-upload-events.js";
 import { referenceUploadAsset, settleUploadTerminal, type UploadTerminal } from "@domain/asset/upload-terminal.service.js";
 import { settledUploadStatus } from "@domain/asset/upload-status.service.js";
 import type {
@@ -662,16 +662,16 @@ async function recordRegisteredUploadHistory(
  * @param sideEffects - Best-effort work whose failures the caller must log.
  * @param options - Trusted parent context for auxiliary presentation work.
  * @returns The same canonical result for completions and their later replays.
- * @throws {Error} When the uploader cannot be told, or history recovery, success publication or a Document block's
+ * @throws {Error} When the uploader cannot be told, or history recovery, success publication or a Space placeholder's
  *   failure publication cannot finish; the finish runs again and tells it again.
  */
 async function announceUploadTerminal(terminal: UploadTerminal, sideEffects: IngestSideEffects = {}, options: IngestReportOptions = {}): Promise<IngestReportOutcome> {
   const { grant } = terminal;
-  const documentTarget = documentTargetOf(grant);
+  const spaceTarget = spaceUploadTargetOf(grant);
   if (terminal.state === "void") {
     await publishUploadEnded(grant.userId, settledUploadStatus(grant, null));
     const reason = grant.failureReason ?? "aborted";
-    if (documentTarget !== null) await announceDocumentUploadFailure(documentTarget, reason);
+    if (spaceTarget !== null) await announceSpaceUploadFailure(spaceTarget, reason);
     const countsPublishFailed = await announceFailure(grant, reason);
     const scene = await settleSceneUpload(grant, { outcome: "failed", errorMessage: reason });
     const refusal: IngestReportOutcome = reason === "empty" || reason === "over_cap"
@@ -683,7 +683,7 @@ async function announceUploadTerminal(terminal: UploadTerminal, sideEffects: Ing
   const coverUrl = asset === null ? null : await assetRepo.findCoverUrlOf(asset);
   await publishUploadEnded(grant.userId, settledUploadStatus(grant, asset, coverUrl));
   if (asset === null) return { status: "stale", ...sideEffects };
-  if (documentTarget !== null) await announceDocumentUploadAsset(documentTarget, asset);
+  if (spaceTarget !== null) await announceSpaceUploadAsset(spaceTarget, asset, coverUrl);
   const history = await recordRegisteredUploadHistory(grant, asset, coverUrl);
   const countsPublishFailed = await announceSuccess(grant, resultOf(asset, coverUrl), history.entryId);
   const scene = await settleSceneUpload(grant, { outcome: "done", asset });
@@ -734,7 +734,7 @@ export function ingestReportRefusal(sizeBytes: number): "over_cap" | "empty" | n
  * @param options - Trusted parent presentation budget and channel hint.
  * @returns What was decided, for the route to answer with.
  * @throws {NotFoundError} When the key names no grant we ever issued.
- * @throws {Error} When registration, association, terminal commitment, success publication or a Document block's failure publication fails.
+ * @throws {Error} When registration, association, terminal commitment, success publication or a Space placeholder's failure publication fails.
  */
 export async function applyIngestReport(
   report: IngestReport,

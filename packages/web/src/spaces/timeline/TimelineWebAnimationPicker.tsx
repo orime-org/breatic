@@ -12,6 +12,7 @@ import { timelineApi } from '@web/data/api/timeline';
 import { useProjectSpaceList, type ProjectSpace } from '@web/data/yjs/project-meta';
 import { useTranslation } from '@web/i18n/use-translation';
 import { useReturnFocus } from '@web/lib/overlay-focus';
+import { cn } from '@web/lib/utils';
 import { ListLoadError, ListPending, LoadMoreButton, listShows } from '@web/spaces/web-animation/list-states';
 import { playable, type PlayableRow } from '@web/spaces/web-animation/motion-parts';
 import { rowsOf } from '@web/spaces/web-animation/use-motion-lists';
@@ -80,19 +81,20 @@ interface TimelineWebAnimationPickerProps {
   /** Whether a Motion Space is being made for "Make in Motion". */
   making: boolean;
   onPick: (row: PlayableRow) => void;
-  onGoMake: () => void;
+  /** Opens the newest Motion Space, or makes one; null while the web offers no Motion (inner#2246). */
+  onGoMake: (() => void) | null;
   onClose: () => void;
 }
 
 /**
  * "Add web animation" (#1490 design §8.2): the Project's succeeded web-animation results, read again on every open and
- * grouped by the Space that made them; a pick places a copy at the playhead, and "Make in Motion" opens the newest
- * Motion Space.
+ * grouped by the Space that made them; a pick places a copy at the playhead, and "Make in Motion", when given, opens
+ * the newest Motion Space.
  * @param props - The Project and what a pick does.
  * @param props.projectId - The Project.
  * @param props.making - Whether a Motion Space is being made.
  * @param props.onPick - Places a copy of the picked result.
- * @param props.onGoMake - Opens the newest Motion Space, or makes one.
+ * @param props.onGoMake - Opens the newest Motion Space, or makes one; null shows no Make in Motion.
  * @param props.onClose - Closes the picker.
  * @returns The picker.
  * @throws {never} Never.
@@ -132,8 +134,8 @@ export function TimelineWebAnimationPicker({ projectId, making, onPick, onGoMake
         </div>
         <LoadMoreButton query={list} className='mt-3' />
       </ScrollArea>
-      <DialogFooter className='shrink-0 border-t border-border p-4 sm:justify-between'>
-        <Button type='button' data-testid='timeline-web-animation-go-make' variant='outline' className='gap-1.5' loading={making} onClick={onGoMake} icon={<Clapperboard className='size-4' />}>{t('timeline.webAnimation.goMake')}</Button>
+      <DialogFooter className={cn('shrink-0 border-t border-border p-4', onGoMake !== null && 'sm:justify-between')}>
+        {onGoMake !== null && <Button type='button' data-testid='timeline-web-animation-go-make' variant='outline' className='gap-1.5' loading={making} onClick={onGoMake} icon={<Clapperboard className='size-4' />}>{t('timeline.webAnimation.goMake')}</Button>}
         <Button type='button' variant='outline' onClick={onClose}>{t('timeline.cancel')}</Button>
       </DialogFooter>
     </DialogContent>

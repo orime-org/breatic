@@ -347,6 +347,42 @@ describe("a turn the ceiling cut off", () => {
     expect(sent.map((c) => c.type)).toContain("data-truncated");
   });
 
+  it("logs which upstream and backend served a call that hit the output ceiling (inner#2217)", async () => {
+    const { logger } = await import("@breatic/core");
+    const { TEST_UPSTREAM } = await import("../helpers/fake-provider.js");
+    vi.mocked(logger.warn).mockClear();
+    await runTurn([
+      { type: "reasoning-start", id: "r1" },
+      { type: "reasoning-delta", id: "r1", delta: "Thinking" },
+      { type: "reasoning-end", id: "r1" },
+      {
+        type: "finish",
+        finishReason: { unified: "length", raw: undefined },
+        usage: { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 820, text: 0, reasoning: 820 } },
+        providerMetadata: { test: { backend: "Some Backend" } },
+      },
+    ]);
+
+    const hit = vi.mocked(logger.warn).mock.calls.filter(([, message]) => message === "agent_call_hit_output_limit");
+    expect(hit).toHaveLength(1);
+    expect(hit[0]?.[0]).toMatchObject({
+      userId: "u1",
+      conversationId: "c1",
+      upstream: TEST_UPSTREAM,
+      backend: "Some Backend",
+      outputTokens: 820,
+      reasoningTokens: 820,
+      maxOutputTokens: expect.any(Number),
+    });
+  });
+
+  it("logs no output-ceiling line for a call that ended on its own", async () => {
+    const { logger } = await import("@breatic/core");
+    vi.mocked(logger.warn).mockClear();
+    await runTurn(saidAndSpent("Done.", 3));
+    expect(vi.mocked(logger.warn).mock.calls.filter(([, message]) => message === "agent_call_hit_output_limit")).toEqual([]);
+  });
+
   it("says nothing of the sort on a turn that ended on its own", async () => {
     await runTurn(saidAndSpent("all of it", 100));
 

@@ -6,11 +6,11 @@
  * Timeline's way into it, one web animation made, modified, exported, put on a Canvas and found again from the Canvas,
  * annotations shared between members, and the Motion tab spinning for another member's run.
  */
-import { expect, type Locator, type Page } from 'playwright/test';
+import { expect, type Page } from 'playwright/test';
 
 import { dataOf } from '../helpers/api';
-import { acceptedRowId, executeInMotion, motionDetails, motionListTab, shownSpaceId, waitMotionFinished } from '../helpers/motion';
-import { archiveProjects, openSmokeProject, smokeProjectId } from '../helpers/project';
+import { acceptedRowId, executeInMotion, motionDetails, motionListTab, waitMotionFinished } from '../helpers/motion';
+import { openSmokeProject, smokeProjectId } from '../helpers/project';
 import { test } from '../helpers/slot';
 import { createSpace, deleteSpace, openSpaceById, visibleSpace } from '../helpers/space';
 import { withTimelinePeer } from '../helpers/timeline-media';
@@ -30,224 +30,46 @@ async function press(page: Page, testId: string): Promise<void> {
   await button.click();
 }
 
-/**
- * Scroll a Space type row to Motion with its end arrow and choose it. The row opens at its first card, and Motion, the
- * last, lies past its right edge until the row is scrolled.
- * @param dialog - The New Project or New Space dialog.
- * @param prefix - The row's test-id prefix.
- * @throws {Error} When the row never reaches Motion or Motion is not chosen.
- */
-async function chooseMotion(dialog: Locator, prefix: string): Promise<void> {
-  const viewport = dialog.getByTestId(`${prefix}-viewport`);
-  const motion = dialog.getByTestId(`${prefix}-web_animation`);
-  const end = dialog.getByTestId(`${prefix}-scroll-end`);
-  /**
-   * How far Motion's right edge lies past the row's.
-   * @returns Pixels past the edge; zero or less when it is inside.
-   */
-  const motionOverflow = async (): Promise<number> => {
-    const [card, row] = await Promise.all([motion.boundingBox(), viewport.boundingBox()]);
-    if (card === null || row === null) throw new Error('The type row has no geometry');
-    return card.x + card.width - (row.x + row.width);
-  };
-  await expect(dialog.getByTestId(`${prefix}-scroll-start`)).toHaveCount(0);
-  await expect(end).toBeVisible();
-  expect(await motionOverflow()).toBeGreaterThan(0);
-  for (let presses = 0; presses < 5 && await end.count() > 0; presses += 1) {
-    const before = await viewport.evaluate((element) => element.scrollLeft);
-    await end.click();
-    // The row scrolls smoothly; the next press waits for it to come to rest, since the arrow goes once the end is reached.
-    let last = -1;
-    await expect.poll(async () => {
-      const now = await viewport.evaluate((element) => element.scrollLeft);
-      const settled = now > before && now === last;
-      last = now;
-      return settled;
-    }).toBe(true);
-  }
-  await expect(end).toHaveCount(0);
-  await expect(dialog.getByTestId(`${prefix}-scroll-start`)).toBeVisible();
-  await expect.poll(motionOverflow).toBeLessThanOrEqual(0);
-  await motion.click();
-  await expect(motion).toHaveAttribute('aria-checked', 'true');
-}
-
 test.use({ viewport: { width: 1680, height: 1100 } });
 
-test('a Motion Space is made from New Space, opens empty, keeps one panel open at a time, is renamed and reopened from the drawer, and the Timeline\'s Make in Motion opens or makes one', async ({ page }) => {
-  // The second Project of slot A: no case makes web animations there, so its picker is empty and it has no Motion Space.
+test('while the web offers no Motion, New Space and New Project show no Motion card and a Timeline offers no Make in Motion (inner#2246)', async ({ page }) => {
+  // The second Project of slot A: no case makes web animations there.
   await openSmokeProject(page, 'A', 1);
-  const made: string[] = [];
+  let timelineId: string | null = null;
   try {
-    const timelineId = await createSpace(page, 'timeline', `Motion entry timeline ${crypto.randomUUID()}`);
-    made.push(timelineId);
-    const timeline = visibleSpace(page);
-
-    await test.step('Timeline: Add web animation lists nothing, and Make in Motion makes a Motion Space named Motion and opens it', async () => {
-      await timeline.getByTestId('timeline-add-web-animation').click();
-      const picker = page.getByTestId('timeline-web-animation-picker');
-      await expect(picker).toBeVisible();
-      await expect(picker.getByText('This Project has no web animations yet', { exact: true })).toBeVisible();
-      await expect(picker.locator('[data-testid^="timeline-picker-row-"]')).toHaveCount(0);
-      await picker.getByTestId('timeline-web-animation-go-make').click();
-      await expect(picker).toHaveCount(0, { timeout: 30_000 });
-      await expect(visibleSpace(page).getByTestId('motion-space')).toBeVisible();
-      const motionId = await shownSpaceId(page);
-      made.push(motionId);
-      expect(motionId).not.toBe(timelineId);
-      await expect(page.getByTestId(`space-tab-name-${motionId}`)).toHaveText('Motion');
-    });
-
-    await test.step('empty: the preview says there is nothing yet and offers New; play is unavailable', async () => {
-      const motion = visibleSpace(page);
-      await expect(motion.getByTestId('motion-empty')).toContainText('No web animations yet');
-      await expect(motion.getByTestId('motion-empty-new')).toBeVisible();
-      await expect(motion.getByTestId('motion-play')).toBeDisabled();
-      await expect(motion.getByTestId('motion-preview')).toHaveCount(0);
-      await expect(motion.getByTestId('motion-new')).toBeVisible();
-    });
-
-    await test.step('panels: Executions and Annotations open one at a time and close on a second press and on Esc', async () => {
-      const motion = visibleSpace(page);
-      const executions = motion.getByTestId('motion-panel-executions');
-      const annotations = motion.getByTestId('motion-panel-annotations');
-      await press(page, 'motion-open-executions');
-      await expect(executions).toBeVisible();
-      await expect(motion.getByTestId('motion-open-executions')).toHaveAttribute('aria-pressed', 'true');
-      await expect(executions.getByRole('tab', { name: /^Completed/ })).toHaveAttribute('aria-selected', 'true');
-      await expect(executions).toContainText('No web animations yet');
-      // Annotations replaces Executions.
-      await press(page, 'motion-open-annotations');
-      await expect(annotations).toBeVisible();
-      await expect(annotations).toContainText('No annotations yet');
-      await expect(executions).toHaveCount(0);
-      await expect(motion.getByTestId('motion-open-executions')).toHaveAttribute('aria-pressed', 'false');
-      // A second press closes it.
-      await press(page, 'motion-open-annotations');
-      await expect(annotations).toHaveCount(0);
-      // Esc closes either.
-      await press(page, 'motion-open-executions');
-      await expect(executions).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(executions).toHaveCount(0);
-      await press(page, 'motion-open-annotations');
-      await expect(annotations).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(annotations).toHaveCount(0);
-    });
-
-    await test.step('bar: play first and Executions, Annotations, New last; an open panel ends at the bar\'s right edge; each icon button is named on hover', async () => {
-      const motion = visibleSpace(page);
-      const bar = motion.getByTestId('motion-bottom-bar');
-      const order = await bar.locator('button[data-testid]').evaluateAll((buttons) => buttons
-        .map((button) => ({ id: button.getAttribute('data-testid') ?? '', x: button.getBoundingClientRect().left }))
-        .sort((a, b) => a.x - b.x)
-        .map((button) => button.id));
-      expect(order[0]).toBe('motion-play');
-      expect(order.slice(-3)).toEqual(['motion-open-executions', 'motion-open-annotations', 'motion-new']);
-
-      const barBox = await bar.boundingBox();
-      if (barBox === null) throw new Error('The bar has no geometry');
-      for (const [button, panelId] of [['motion-open-executions', 'motion-panel-executions'], ['motion-open-annotations', 'motion-panel-annotations']] as const) {
-        await press(page, button);
-        const panel = motion.getByTestId(panelId);
-        await expect(panel).toBeVisible();
-        await expect.poll(async () => {
-          const box = await panel.boundingBox();
-          return box === null ? Infinity : Math.abs(box.x + box.width - (barBox.x + barBox.width));
-        }).toBeLessThanOrEqual(1);
-        await page.keyboard.press('Escape');
-        await expect(panel).toHaveCount(0);
-      }
-
-      for (const [button, label] of [['motion-play', 'Play'], ['motion-open-executions', 'Executions'], ['motion-open-annotations', 'Annotations'], ['motion-new', 'New']] as const) {
-        // A pointer path in steps, as a hand moves: one jump leaves the last tooltip waiting for a move that never comes.
-        const box = await bar.getByTestId(button).boundingBox();
-        if (box === null) throw new Error(`${button} has no geometry`);
-        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 10 });
-        await expect(page.getByRole('tooltip')).toHaveText([label]);
-      }
-      await page.mouse.move(0, 0, { steps: 10 });
-      await expect(page.getByRole('tooltip')).toHaveCount(0);
-    });
-
-    await test.step('New Space: the type row scrolls to Motion, its last type, and the Timeline\'s Make in Motion opens the newest Motion Space', async () => {
-      const name = `Motion newest ${crypto.randomUUID()}`;
+    await test.step('New Space lists every type but Motion', async () => {
       await page.getByTestId('new-space-button').click();
       const dialog = page.getByTestId('new-space-dialog');
-      await chooseMotion(dialog, 'new-space-type');
-      await dialog.getByTestId('new-space-name').fill(name);
-      await dialog.getByTestId('new-space-submit').click();
+      await expect(dialog.getByTestId('new-space-type-timeline')).toBeVisible();
+      await expect(dialog.getByTestId('new-space-type-web_animation')).toHaveCount(0);
+      await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
-      await expect(visibleSpace(page).getByTestId('motion-space')).toBeVisible();
-      const newestId = await shownSpaceId(page);
-      made.push(newestId);
-      await expect(page.getByTestId(`space-tab-name-${newestId}`)).toHaveText(name);
-      await openSpaceById(page, timelineId);
-      await timeline.getByTestId('timeline-add-web-animation').click();
-      const picker = page.getByTestId('timeline-web-animation-picker');
-      await picker.getByTestId('timeline-web-animation-go-make').click();
-      await expect(picker).toHaveCount(0);
-      expect(await shownSpaceId(page)).toBe(newestId);
-      await expect(visibleSpace(page).getByTestId('motion-space')).toBeVisible();
     });
-
-    await test.step('tab: a Motion Space is renamed from its tab, and closing the tab then opening it from the drawer brings it back under that name', async () => {
-      const motionId = await shownSpaceId(page);
-      const renamed = `Motion renamed ${crypto.randomUUID()}`;
-      await page.getByTestId(`space-tab-name-${motionId}`).dblclick();
-      const field = page.getByTestId(`space-tab-name-input-${motionId}`);
-      await expect(field).toBeFocused();
-      await field.fill(renamed);
-      await page.keyboard.press('Enter');
-      await expect(field).toHaveCount(0);
-      await expect(page.getByTestId(`space-tab-name-${motionId}`)).toHaveText(renamed);
-
-      const tab = page.getByTestId(`space-tab-${motionId}`);
-      await tab.hover();
-      await page.getByTestId(`space-tab-close-${motionId}`).click();
-      await expect(tab).toHaveCount(0);
-      await openSpaceById(page, motionId);
-      await expect(page.getByTestId(`space-tab-name-${motionId}`)).toHaveText(renamed);
-      const motion = visibleSpace(page);
-      await expect(motion.getByTestId('motion-space')).toBeVisible();
-      await expect(motion.getByTestId('motion-empty')).toContainText('No web animations yet');
+    await test.step('a Timeline\'s Add web animation offers no Make in Motion', async () => {
+      timelineId = await createSpace(page, 'timeline', `No Motion timeline ${crypto.randomUUID()}`);
+      await visibleSpace(page).getByTestId('timeline-add-web-animation').click();
+      const picker = page.getByTestId('timeline-web-animation-picker');
+      await expect(picker).toBeVisible();
+      await expect(picker.getByTestId('timeline-web-animation-go-make')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(picker).toHaveCount(0);
     });
   } finally {
-    // A picker left open in the Timeline is hidden with its tab and keeps the drawer from opening; bring it to the front
-    // so the removals below can close it.
-    if (made.length > 0) await openSpaceById(page, made[0]).catch(() => undefined);
-    for (const id of made.reverse()) await deleteSpace(page, id);
+    if (timelineId !== null) await deleteSpace(page, timelineId);
   }
-});
-
-test('New Project scrolls its type row to Motion and opens the new Project on an empty Motion Space', async ({ page }) => {
-  const { studioId } = await dataOf<{ studioId: string }>(await page.request.get(`/api/v1/projects/${smokeProjectId()}`), 'read the slot Project scope');
-  const studios = await dataOf<Array<{ id: string; slug: string }>>(await page.request.get('/api/v1/studios'), 'list the slot account Studios');
-  const studio = studios.find((candidate) => candidate.id === studioId);
-  if (studio === undefined) throw new Error('the slot Project Studio is missing');
-  let projectId: string | null = null;
-  try {
+  await test.step('New Project lists every type but Motion', async () => {
+    const { studioId } = await dataOf<{ studioId: string }>(await page.request.get(`/api/v1/projects/${smokeProjectId()}`), 'read the slot Project scope');
+    const studios = await dataOf<Array<{ id: string; slug: string }>>(await page.request.get('/api/v1/studios'), 'list the slot account Studios');
+    const studio = studios.find((candidate) => candidate.id === studioId);
+    if (studio === undefined) throw new Error('the slot Project Studio is missing');
     await page.goto(`/studio/${studio.slug}/projects`);
     await page.getByTestId('container-toolbar').getByRole('button', { name: 'New project', exact: true }).click();
     const dialog = page.getByTestId('new-project-dialog');
-    await expect(dialog).toBeVisible();
-    await dialog.locator('#new-project-name').fill(`Smoke run motion project ${Date.now()}`);
-    await chooseMotion(dialog, 'new-project-type');
-    const [response] = await Promise.all([
-      page.waitForResponse((answer) => answer.request().method() === 'POST' && new URL(answer.url()).pathname === '/api/v1/projects'),
-      dialog.getByRole('button', { name: 'Create', exact: true }).click(),
-    ]);
-    projectId = (await dataOf<{ id: string }>(response, 'create a Motion Project')).id;
-    await expect(page).toHaveURL(new RegExp(`/project/[^/]*-${projectId}$`));
-    await expect(page.locator('[data-testid^="space-tab-name-"]')).toHaveCount(1);
-    const motion = visibleSpace(page).getByTestId('motion-space');
-    await expect(motion).toBeVisible();
-    await expect(motion.getByTestId('motion-empty')).toContainText('No web animations yet');
-  } finally {
-    // A Project's only Space cannot be deleted on its own; archiving removes the whole Project.
-    if (projectId !== null) expect(await archiveProjects(page.request, [projectId]), 'Project cleanup').toEqual([]);
-  }
+    await expect(dialog.getByTestId('new-project-type-timeline')).toBeVisible();
+    await expect(dialog.getByTestId('new-project-type-web_animation')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  });
 });
 
 test('one web animation is made, modified, exported, put on a Canvas that View opens, and Open source animation brings back its result or says its Space is gone @needs-model @needs-ingest @needs-storage', async ({ page }) => {

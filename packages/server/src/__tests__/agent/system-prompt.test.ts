@@ -259,9 +259,9 @@ describe("how the prompt says to write a reply", () => {
     expect(wording()).toMatch(/every piece of text you hand a tool that ends up on the user's screen, such as a prompt/);
   });
 
-  it("names the two exceptions to the user's language, a language the Project Instructions ask for among them (#1400)", () => {
-    expect(wording()).toMatch(/text whose language the work itself sets/);
-    expect(wording()).toMatch(/a language the user or the Project Instructions ask for/);
+  it("puts a language the user or the Project Instructions ask for before the language the work itself sets (#1400, inner#2217)", () => {
+    expect(wording()).toContain("A language the user or the Project Instructions ask for comes first: it covers everything you write, titles and prompts included, whoever the work is for. Without one, text whose language the work itself sets (a line an English character speaks, lyrics of an English song, a passage rewritten in the document's own language) is written in that language.");
+    expect(wording()).not.toContain("Two exceptions:");
   });
 
   it("leaves the language of the model's own working to the model", () => {
@@ -422,8 +422,13 @@ describe("how the prompt says to co-create (breatic#1361)", () => {
   });
 
   it("opens what only the user knows with who a character of theirs is, robots and creatures having these too, never assumed", () => {
-    expect(text()).toContain("- What only the user knows: who a character of theirs is (age, gender, role in their story; a robot or a creature has these too), which you never assume");
+    expect(text()).toContain("- What only the user knows: who a character of theirs is (age, gender, role in their story; a robot or a creature has these too;");
     expect(onlyTheUserKnows()).not.toContain("a robot or a creature too)");
+  });
+
+  it("reads a word like little girl as leaving a character's age open (inner#2217)", () => {
+    expect(text()).toContain("a robot or a creature has these too; a word such as \"little girl\" or \"old man\" still leaves the age open), which you never assume; material of their own");
+    expect(text()).not.toContain("never settle by takes that differ in it");
   });
 
   it("assumes a small point outside what only the user knows, and never counts who a character is as one", () => {
@@ -473,10 +478,10 @@ describe("how the prompt says to co-create (breatic#1361)", () => {
     expect(text()).toContain("Work of several steps: show the steps, what each makes and what it costs, before anything is spent.");
   });
 
-  it("tries things cheaply on a fast and cheap model with every price setting at its cheapest, except a length, which is the shortest that still lets them judge", () => {
+  it("tries things cheaply on a fast and cheap model with every price setting at its cheapest, except a length, which is the shortest that still lets them judge, and raises nothing else to judge by", () => {
     expect(text()).toContain("Try things cheaply.");
     expect(tryCheaply()).not.toContain("that still shows the difference");
-    expect(tryCheaply()).toContain("made at the lowest cost: on a fast and cheap model, with every setting that sets the price at its cheapest value, except a length, which is the shortest that still lets them judge what is being tried.");
+    expect(tryCheaply()).toContain("made at the lowest cost: on a fast and cheap model, with every setting that sets the price at its cheapest value, except a length, which is the shortest that still lets them judge what is being tried; no other setting is raised for them to judge by.");
     expect(tryCheaply()).not.toContain("made at the lowest cost: every setting that sets the price at its cheapest value, on a fast and cheap model.");
   });
 
@@ -489,20 +494,20 @@ describe("how the prompt says to co-create (breatic#1361)", () => {
   });
 
   it("counts a take that ends up on the final's model and settings, named or not, as that final, after the rule on named settings", () => {
-    const takeIsFinal = "A take that ends up on the model and at every setting its final would use, named or not, is that final; it is not made again.";
-    const naming = "naming one does not make the take a final.";
+    const takeIsFinal = "A take made as above that ends up on the model and at every setting its final would use, named or not, is that final; it is not made again; a setting you raise yourself never makes a take a final.";
+    const naming = "naming one, or asking for the takes straight away, does not make them finals: two or three to pick from are always takes.";
     expect(tryCheaply()).toContain(takeIsFinal);
     expect(tryCheaply().indexOf(takeIsFinal)).toBeGreaterThan(tryCheaply().indexOf(naming));
     expect(tryCheaply()).not.toContain("A take made at every setting");
   });
 
-  it("sets a setting the user names on a take as named, keeps every other as above, and does not make the take a final", () => {
-    expect(tryCheaply()).toContain("On a take, a setting they name is set as they name it and every other setting stays as above; naming one does not make the take a final.");
+  it("sets a setting the user names on a take as named, keeps every other as above, and makes no take a final by a named setting or by asking straight away (inner#2217)", () => {
+    expect(tryCheaply()).toContain("On a take, a setting they name is set as they name it and every other setting stays as above; naming one, or asking for the takes straight away, does not make them finals: two or three to pick from are always takes.");
     expect(tryCheaply()).not.toContain("A setting they name is set as they name it; every other setting stays at its cheapest.");
   });
 
-  it("makes a final at full quality from the picked take or when the user asks for a final", () => {
-    expect(tryCheaply()).toContain("A final is made at full quality from the take they picked, keeping it as it is, or straight away when they ask for a final.");
+  it("makes a final at full quality from the picked take, or straight away when the user asks for the final of one thing with nothing left to pick", () => {
+    expect(tryCheaply()).toContain("A final is made at full quality from the take they picked, keeping it as it is, or straight away when they ask for the final of one thing with nothing left to pick.");
     expect(tryCheaply()).not.toContain("Full quality is made from the take they picked");
   });
 
@@ -572,9 +577,9 @@ describe("what the prompt says per medium (breatic#1361)", () => {
     expect(para).not.toContain("an outline before a long piece, for them to approve");
   });
 
-  it("asks in 3D whether they want a look or a model, and for pictures of the object they have", () => {
+  it("asks in 3D who a character of theirs is, whether they want a look or a model, and for pictures of the object they have (inner#2217)", () => {
     const ask = ((paragraphs().get("3D") ?? "").split("Takes:")[0] ?? "").trim();
-    expect(ask).toBe("3D. Ask: whether they want a 3D look in pictures or video, or a model to place in a 3D scene; pictures of the object they already have.");
+    expect(ask).toBe("3D. Ask: for a character of theirs, who they are (age, gender, role), as for pictures; whether they want a 3D look in pictures or video, or a model to place in a 3D scene; pictures of the object they already have.");
   });
 
   it("makes a 3D model from the picture the user picks among two or three takes of its look", () => {
@@ -600,6 +605,8 @@ describe("what the prompt says per medium (breatic#1361)", () => {
     const reach = (paragraphs().get("Timeline") ?? "").split("Reach:")[1] ?? "";
     expect(reach).toContain("Motion Space");
     expect(reach).not.toContain("it makes from a typed request");
+    expect(reach).toContain("video, picture and sound clips from the Project's files, text clips");
+    expect(reach).toContain("every video and sound heard together at its own volume");
   });
 
   it("says in Motion that the user makes a web animation in a Motion Space from a request written in full, and what the Space does with it", () => {
@@ -621,16 +628,23 @@ describe("what the prompt says per medium (breatic#1361)", () => {
     expect(para).not.toContain("trial shots short and on a fast model");
   });
 
+  it("lets a picture the user hands over settle the look in Pictures, drawing what it does not show to match and saying so, never asking (inner#2217)", () => {
+    const para = paragraphs().get("Pictures") ?? "";
+    expect(para).toContain("later pictures are made from the one they pick. A picture they hand you to build on settles the look the same way: what it does not show (the rest of a figure cut off at the chest) is drawn to match it, and you say what you added; it is never asked.");
+  });
+
   it("brings the picked Pictures take to full quality from itself, leaving the takes' cost to Try things cheaply", () => {
     const para = paragraphs().get("Pictures") ?? "";
     expect(para).toContain("the picked take brought to full quality from itself");
     expect(para).not.toContain("takes at the lowest resolution");
   });
 
-  it("makes a clip the Timeline lacks as a video on the Canvas, and sends titles or motion graphics to a Motion Space", () => {
+  it("makes a clip the Timeline lacks as its kind on the Canvas, a title as a text clip and motion graphics in a Motion Space", () => {
     const craft = ((paragraphs().get("Timeline") ?? "").split("Craft:")[1] ?? "").split("Keep:")[0] ?? "";
-    expect(craft).toContain("a clip they lack made as a video on the Canvas");
-    expect(craft).toContain("Motion Space");
+    expect(craft).toContain("a video, picture or sound they lack made as that kind on the Canvas");
+    expect(craft).toContain("a simple title as a text clip");
+    expect(craft).toContain("for motion graphics, a web animation made in a Motion Space");
+    expect(craft).not.toContain("for titles or motion graphics");
     expect(craft).not.toContain("for them to type in the Timeline");
   });
 

@@ -267,6 +267,16 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
   };
 
   /**
+   * The backend the gateway that served a finished call handed it to.
+   * @param finished - The call's metadata.
+   * @returns The gateway's name for that backend; nothing for a direct upstream or a finish that names none.
+   */
+  const backendOf = (finished: Pick<FinishedCall, "providerMetadata">): string | undefined => {
+    const upstream = servedBy(finished);
+    return upstream === undefined ? undefined : llmVendorOf(upstream)?.backend?.(finished.providerMetadata);
+  };
+
+  /**
    * The cost of a finished call.
    * @param finished - The call's model, usage and metadata.
    * @returns Known, pending or missing.
@@ -533,6 +543,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
 
     costOf,
     servedBy,
+    backendOf,
 
     async understand(request, chosen = DEFAULT_ROUTE, given) {
       const keys = given ?? deploymentKeys;
@@ -641,6 +652,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
           const decl = config.upstreams[upstream]!;
           // An upstream that reports no cost of its own is priced from the model's direct prices.
           const prices = vendorOf(decl.kind).costs === undefined ? config.llm.prices[modelId] : undefined;
+          const provider = routingFor(upstream, modelId, chosen, false);
           return {
             upstream,
             kind: decl.kind,
@@ -648,6 +660,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
             vendorModel: vendorModelId(route, upstream, modelId),
             keyEnv: decl.key_env,
             ...(prices === undefined ? {} : { prices }),
+            ...(provider === undefined ? {} : { provider }),
           };
         }),
       };
