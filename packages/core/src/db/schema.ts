@@ -1314,7 +1314,7 @@ export const accountProviderKeys = pgTable(
     lastFailure: text("last_failure"),
     /** Whether the key can read the actual costs of its calls; null where the upstream has no such probe. */
     lastCostsReadable: boolean("last_costs_readable"),
-    /** What the key has spent in USD, in all and this month, where its upstream states it (OpenRouter); null otherwise (0138). */
+    /** What the key has spent in USD, in all and this month, where its upstream states it (OpenRouter); null otherwise (0146). */
     lastUsageTotal: numeric("last_usage_total"),
     lastUsageMonth: numeric("last_usage_month"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -1760,7 +1760,7 @@ export const agentUsageRecords = pgTable(
     costUsd: numeric("cost_usd", { precision: 20, scale: 8 }).notNull(),
     // What the upstream itself charged, before our top-up fee raised
     // `cost_usd` (inner#2160); equal to it where no fee applied, null on rows
-    // written before 0138.
+    // written before 0146.
     upstreamCostUsd: numeric("upstream_cost_usd", { precision: 20, scale: 8 }),
     // `provider` / `price_table` / `generation_lookup` / `computed` /
     // `missing`.
