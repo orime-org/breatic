@@ -2461,26 +2461,21 @@ export function renderProductGuide(): string {
       "of the extract panel, or Esc, closes it. The panel states the rule it extracts by: for characters " +
       `${quoted(t("spaces.document.extract.ruleText.character"))}, for scenes ${quoted(t("spaces.document.extract.ruleText.scene"))}, ` +
       `for props ${quoted(t("spaces.document.extract.ruleText.prop"))}. Items left out by the rule are listed with the reason. ` +
-      "Each item arrives as it is found with a check box, its scenes and a tag: " +
-      `${quoted(t("spaces.document.extract.status.new"))} (with its fields, an empty one marked ` +
-      `${quoted(t("spaces.document.settings.missing"))}), ${quoted(t("spaces.document.extract.status.changed"))} (with each ` +
-      `field's old and new value) or ${quoted(t("spaces.document.extract.status.same"))}; a field the user changed in the card ` +
-      `is listed as kept. ${quoted(t("spaces.document.extract.stop"))} ends the reading early and ` +
+      "Each item arrives as it is found with a check box, already checked, its scenes and its fields, an empty one marked " +
+      `${quoted(t("spaces.document.settings.missing"))}. ${quoted(t("spaces.document.extract.stop"))} ends the reading early and ` +
       `${quoted(t("spaces.document.extract.retry"))} reads the document again. ` +
       `${quoted(t("spaces.document.extract.applyStyle"))} picks one of the Project's styles, or ` +
       `${quoted(t("spaces.document.extract.noStyle"))}, written into every card inserted; ` +
       `${quoted(t("spaces.document.extract.editStyles"))} at the foot of that list opens the style settings. ` +
       `${quoted(t("spaces.document.extract.insert"))} puts the checked items at ${quoted(t("spaces.document.extract.insertHere"))} ` +
-      `or at the end of another document listed under ${quoted(t("spaces.document.extract.insertOther"))}. Into this document, ` +
-      "a card already there is updated in place and the fields the user changed keep their words; new cards go at the " +
-      "end under a heading and a line saying where they were extracted from. Into another document every item becomes " +
-      "a new card at its end. The whole insert is one Cmd/Ctrl+Z.",
+      `or at the end of another document listed under ${quoted(t("spaces.document.extract.insertOther"))}: every checked item ` +
+      "becomes a new card, and the new cards go at the end under a heading and a line saying where they were extracted from. " +
+      "The cards already in the document are left as they are, so extracting again after the script changed adds a fresh " +
+      "set at the end and the user edits or deletes whatever does not suit. The whole insert is one Cmd/Ctrl+Z.",
     "- A setting card is a two-column table: the name across the top, then the fields. Its header shows the kind, the " +
       `scenes and ${quoted(t("spaces.document.settings.missingCount", { count: 2 }))} when fields are empty, and ` +
       `${quoted(t("spaces.document.settings.delete"))} on hover, which removes the card. Each field is edited like a table cell; its name is above it, ` +
-      `with ${quoted(t("spaces.document.settings.missing"))} while it is empty, ` +
-      `${quoted(t("spaces.document.settings.edited"))} after the user changed it (hovering says an extract keeps the user's words) and ` +
-      `${quoted(t("spaces.document.settings.revised"))} after an extract took a new value from the script (hovering shows the value before). ` +
+      `with ${quoted(t("spaces.document.settings.missing"))} while it is empty. ` +
       `An empty field shows the AI's suggestion and ${quoted(t("spaces.document.settings.adopt"))}, which writes it in, or a line ` +
       "saying the script does not say. A card's rows and columns " +
       "cannot be changed: it has no row or column handles, no cell menu and no full screen, and a table pasted into a " +
