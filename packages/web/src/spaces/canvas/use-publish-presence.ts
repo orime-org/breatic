@@ -170,7 +170,7 @@ function samePoint(a: Point | null, b: Point | null): boolean {
  */
 export function usePublishPresence(input: PublishPresenceInput): GesturePublisher {
   const { awareness, sources, synced, containerRef, toFlowPosition } = input;
-  const { selectedIds, pickSession, focusTargetId } = sources;
+  const { selectedIds, pickSession } = sources;
 
   // Read inside the write callback instead of closing over the values, so a
   // write scheduled just before a change still publishes the latest state.
@@ -242,7 +242,7 @@ export function usePublishPresence(input: PublishPresenceInput): GesturePublishe
     if (!awareness) return undefined;
     throttle.schedule();
     return (): void => throttle.cancel();
-  }, [awareness, throttle, selectedIds, pickSession, focusTargetId]);
+  }, [awareness, throttle, selectedIds, pickSession]);
 
   // Following starting or stopping withdraws or restores the camera on the spot.
   const followingSeen = React.useRef(following);

@@ -78,6 +78,7 @@ const assertStudioStorageAllowance = vi.fn();
 const openDone = vi.fn();
 const publishSpaceTasksQuietly = vi.fn();
 const emitSceneLookPicture = vi.fn();
+const pointAtPicture = vi.fn();
 
 vi.mock("@breatic/core", () => ({
   AppError: class AppError extends Error {},
@@ -94,6 +95,7 @@ vi.mock("@breatic/core", () => ({
     },
   }),
   logger: h.logger,
+  getStreamRedis: () => ({ stream: true }),
 }));
 
 vi.mock("@breatic/domain", () => ({
@@ -106,6 +108,7 @@ vi.mock("@breatic/domain", () => ({
   emitSceneLookPicture,
   uploadTicketService: { openSignedUpload },
   UploadOpenFailed: h.UploadOpenFailed,
+  uploadLandingService: { pointAtPicture },
   assetRepo: { findCoverUrlOf: vi.fn().mockResolvedValue(null) },
 }));
 
@@ -191,6 +194,7 @@ beforeEach(() => {
   noteIngestSideEffects.mockReset();
   assertStudioStorageAllowance.mockReset().mockResolvedValue(undefined);
   emitSceneLookPicture.mockReset().mockResolvedValue(undefined);
+  pointAtPicture.mockReset().mockResolvedValue("https://cdn.test.invalid/held.png");
 });
 
 describe("T28: issueTransferTicket", () => {
@@ -701,5 +705,64 @@ describe("inner#1595: issueUploadTicketBatch", () => {
     const keys = openSignedUpload.mock.calls.map((call) => (call[0] as { storageKey: string }).storageKey);
     expect(new Set(keys).size).toBe(BATCH_MAX);
     expect(outcomes.every((outcome) => outcome.kind === "ticket")).toBe(true);
+  });
+});
+
+describe("a cover's or an avatar's ticket", () => {
+  const COVER = { filename: "cover.png", content_type: "image/png", size: 4096, client_hash: "d".repeat(64), purpose: "project_cover" as const };
+  const AVATAR = { ...COVER, filename: "avatar.png", purpose: "studio_avatar" as const };
+  const STUDIO_SCOPE = { userId: SCOPE.userId, studioId: SCOPE.studioId };
+  const HIT = { assetId: "asset-held", fileUrl: "https://cdn.test.invalid/held.png", kind: "image", width: 10, height: 10 };
+
+  it("stores the project and the user a cover lands for", async () => {
+    await issueUploadTicket(SCOPE, COVER, async () => true);
+
+    expect(openUpload.mock.calls[0]?.[0].context).toMatchObject({
+      assetSource: "project_cover",
+      landing: { kind: "project_cover", projectId: SCOPE.projectId, userId: SCOPE.userId },
+    });
+  });
+
+  it("stores the studio an avatar lands on", async () => {
+    await issueUploadTicket(STUDIO_SCOPE, AVATAR, async () => true);
+
+    expect(openUpload.mock.calls[0]?.[0].context).toMatchObject({
+      assetSource: "studio_avatar",
+      landing: { kind: "studio_avatar", studioId: SCOPE.studioId },
+    });
+  });
+
+  it("stores no landing for an ordinary upload", async () => {
+    await issueUploadTicket(SCOPE, ITEM, async () => true);
+
+    expect(openUpload.mock.calls[0]?.[0].context.landing ?? null).toBeNull();
+  });
+
+  it.each([
+    ["cover", SCOPE, COVER, { kind: "project_cover", projectId: SCOPE.projectId, userId: SCOPE.userId }],
+    ["avatar", STUDIO_SCOPE, AVATAR, { kind: "studio_avatar", studioId: SCOPE.studioId }],
+  ] as const)("points the target at the picture the studio already holds, for a %s", async (_case, scope, item, landing) => {
+    checkUploadDedup.mockResolvedValue(HIT);
+
+    const outcome = await issueUploadTicket(scope, item, async () => true);
+
+    expect(outcome).toMatchObject({ kind: "alreadyExists", assetId: HIT.assetId });
+    expect(pointAtPicture).toHaveBeenCalledExactlyOnceWith(landing, HIT.assetId);
+    expect(openUpload).not.toHaveBeenCalled();
+  });
+
+  it("refuses a hit that is not a live picture of this studio, as before", async () => {
+    checkUploadDedup.mockResolvedValue({ ...HIT, kind: "video" });
+    pointAtPicture.mockRejectedValueOnce(Object.assign(new Error("not found"), { statusCode: 404 }));
+
+    await expect(issueUploadTicket(SCOPE, COVER, async () => true)).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it("points nothing for a dedup hit of an ordinary upload", async () => {
+    checkUploadDedup.mockResolvedValue(HIT);
+
+    await issueUploadTicket(SCOPE, ITEM, async () => true);
+
+    expect(pointAtPicture).not.toHaveBeenCalled();
   });
 });

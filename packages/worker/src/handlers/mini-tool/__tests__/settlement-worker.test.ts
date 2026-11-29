@@ -9,7 +9,7 @@ import type * as domainModule from "@breatic/domain";
 const wire = vi.hoisted(() => ({
   processor: undefined as ((job: Job<unknown>) => Promise<unknown>) | undefined,
   createWorker: vi.fn(), createQueue: vi.fn(), add: vi.fn(), schedule: vi.fn(), removeSchedule: vi.fn(),
-  on: vi.fn(), close: vi.fn(), run: vi.fn(), discover: vi.fn(), lookup: vi.fn(), error: vi.fn(),
+  on: vi.fn(), close: vi.fn(), run: vi.fn(), discover: vi.fn(), lookup: vi.fn(), error: vi.fn(), waiting: vi.fn(),
 }));
 vi.mock("@breatic/core", async (original) => ({
   ...await original<typeof coreModule>(),
@@ -17,11 +17,12 @@ vi.mock("@breatic/core", async (original) => ({
   createQueue: wire.createQueue, createWorker: wire.createWorker,
   logger: { error: wire.error, warn: vi.fn(), info: vi.fn() },
 }));
-vi.mock("@breatic/domain", async (original) => ({ ...await original<typeof domainModule>(), runMiniToolSettlement: wire.run, listDueMiniToolSettlements: wire.discover }));
+vi.mock("@breatic/domain", async (original) => ({ ...await original<typeof domainModule>(), runMiniToolSettlement: wire.run, listDueMiniToolSettlements: wire.discover,
+  waitingMiniToolSettlement: wire.waiting }));
 vi.mock("../lookup-consumption.js", () => ({ lookupMiniToolConsumption: wire.lookup }));
 
 import { MINI_TOOL_SETTLEMENT_QUEUE, MINI_TOOL_SETTLEMENT_JOB, MINI_TOOL_SETTLEMENT_DISCOVERY_JOB } from "@breatic/core";
-import { startMiniToolSettlementWorker } from "../settlement-worker.js";
+import { queueMiniToolSettlement, startMiniToolSettlementWorker } from "../settlement-worker.js";
 
 const NOW = Date.parse("2026-10-25T00:00:00Z");
 const taskId = "10000000-0000-4000-8000-000000000001";
@@ -69,7 +70,7 @@ describe("durable mini-tool expense worker wiring", () => {
       state: "pending", creditMultiplier: 2, chargeTo: "user", costUsd: null, costSource: null, raw: null, credits: null,
       containerPricing: { configVersion: "first-policy", size: { vcpu: 4, memory_gib: 12, disk_gb: 20 },
         prices: { vcpu_second_usd: 0.001, memory_gib_second_usd: 0.002, disk_gb_second_usd: 0.003 } },
-    }, plan: { schemaVersion: 2, jobId: "task:T/chunk:0", containerClass: "MiniToolContainerStd4", deadlineAt: 1792920000000,
+    }, plan: { schemaVersion: 2, jobId: "task:T/chunk:0", containerClass: "MiniToolContainerStd4", deadlineAt: 1792920000000, waiter: { queue: "tasks", jobId: "T" },
       limits: { probeStdoutBytes: 268435456, analysisStdoutBytes: 16777216, stderrTailBytes: 65536 }, inputs: [], outputs: [],
       count: { kind: "grid_count", inputId: "20000000-0000-4000-8000-000000000001", gridStart: { numerator: 0, denominator: 1 }, fps: { numerator: 25, denominator: 1 }, gridEnd: null } } };
     wire.lookup.mockResolvedValue({ state: "pending", reason: "billing-delayed" });
@@ -104,7 +105,7 @@ describe("durable mini-tool expense worker wiring", () => {
     const process = await boot(); wire.add.mockClear(); const error = new Error("retained lookup failure");
     wire.run.mockResolvedValue({ charge: null, nextWake: { taskId, settlementVersion: 8, dueAt }, failure: error });
     await process({ name: MINI_TOOL_SETTLEMENT_JOB, data: { taskId, settlementVersion: 7 } } as Job<unknown>);
-    expect(wire.error).toHaveBeenCalledWith({ err: error, ctx: { taskId, settlementVersion: 7 } }, "mini_tool_settlement_deferred");
+    expect(wire.error).toHaveBeenCalledWith({ err: error, ctx: { taskId, settlementVersion: 7 } }, "mini_tool_settlement_failed");
     expect(wire.add).toHaveBeenCalledTimes(1);
   });
 
@@ -127,5 +128,35 @@ describe("durable mini-tool expense worker wiring", () => {
     const process = await boot(); wire.add.mockClear();
     await expect(process({ name, data: { taskId: "invalid", settlementVersion: -1 } } as Job<unknown>)).rejects.toThrow();
     expect(wire.run).not.toHaveBeenCalled(); expect(wire.lookup).not.toHaveBeenCalled(); expect(wire.add).not.toHaveBeenCalled();
+  });
+});
+
+describe("settlement queued once a run's computation ends (design 4.14)", () => {
+  it("queues the task's waiting cycle under its version id at its due time", async () => {
+    wire.waiting.mockResolvedValue({ taskId, settlementVersion: 4, dueAt });
+    await queueMiniToolSettlement(taskId);
+    expect(wire.waiting).toHaveBeenCalledExactlyOnceWith(taskId);
+    expect(wire.add).toHaveBeenCalledExactlyOnceWith(MINI_TOOL_SETTLEMENT_JOB, { taskId, settlementVersion: 4 },
+      expect.objectContaining({ jobId: `mini-tool-${taskId}-4`, delay: 30_000 }));
+  });
+
+  it("queues an already due cycle at once", async () => {
+    wire.waiting.mockResolvedValue({ taskId, settlementVersion: 5, dueAt: "2026-10-24T23:59:59.000000Z" });
+    await queueMiniToolSettlement(taskId);
+    expect(wire.add).toHaveBeenCalledExactlyOnceWith(MINI_TOOL_SETTLEMENT_JOB, { taskId, settlementVersion: 5 },
+      expect.objectContaining({ jobId: `mini-tool-${taskId}-5`, delay: 0 }));
+  });
+
+  it("queues nothing when no cycle is waiting", async () => {
+    wire.waiting.mockResolvedValue(null);
+    await queueMiniToolSettlement(taskId);
+    expect(wire.add).not.toHaveBeenCalled();
+  });
+
+  it("logs a failed delivery and leaves the cycle to discovery", async () => {
+    const error = new Error("queue unavailable");
+    wire.waiting.mockResolvedValue({ taskId, settlementVersion: 4, dueAt }); wire.add.mockRejectedValue(error);
+    await expect(queueMiniToolSettlement(taskId)).resolves.toBeUndefined();
+    expect(wire.error).toHaveBeenCalledWith(expect.objectContaining({ err: error, ctx: expect.objectContaining({ taskId }) }), "mini_tool_settlement_enqueue_failed");
   });
 });

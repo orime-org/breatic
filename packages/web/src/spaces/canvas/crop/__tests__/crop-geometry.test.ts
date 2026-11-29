@@ -8,10 +8,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  fromFraction,
   handleScale,
   offsetWithin,
-  toFraction,
 } from '@web/spaces/canvas/crop/crop-geometry';
 
 /**
@@ -60,21 +58,6 @@ describe('offsetWithin', () => {
     const wrapper = laidOut(0, 0, null);
     const elsewhere = laidOut(3, 3, null);
     expect(offsetWithin(laidOut(1, 1, elsewhere), wrapper)).toBeNull();
-  });
-});
-
-describe('fractions of the shown box', () => {
-  const BOX = { width: 400, height: 300 };
-
-  it('round-trips a rect in box pixels', () => {
-    const rect = { x: 50, y: 30, width: 100, height: 90 };
-    expect(toFraction(rect, BOX)).toEqual({ x: 0.125, y: 0.1, width: 0.25, height: 0.3 });
-    expect(fromFraction(toFraction(rect, BOX), BOX)).toEqual(rect);
-  });
-
-  it('follows the box when it changes size', () => {
-    const frac = { x: 0.125, y: 0.1, width: 0.25, height: 0.3 };
-    expect(fromFraction(frac, { width: 400, height: 150 })).toEqual({ x: 50, y: 15, width: 100, height: 45 });
   });
 });
 

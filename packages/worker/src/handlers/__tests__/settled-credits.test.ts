@@ -38,6 +38,7 @@ const h = vi.hoisted(() => {
     getByIdInternal: vi.fn(),
     recordProviderResult: vi.fn(),
     resolveRegisteredProjectMedia: vi.fn<(_projectId: string, url: string) => Promise<StoredAsset>>(),
+    mergeResult: vi.fn(),
     markCompletedAndBill: vi.fn(),
     markRunning: vi.fn(),
     settleTaskForNode: vi.fn(),
@@ -118,7 +119,7 @@ vi.mock("@breatic/domain", async () => ({
     markCompletedAndBill: h.markCompletedAndBill,
     markCompleted: h.markCompleted,
   },
-  taskRepo: { clearSending: vi.fn(), updateCostWait: h.updateCostWait },
+  taskRepo: { clearSending: vi.fn(), updateCostWait: h.updateCostWait, mergeResult: h.mergeResult },
   upstreamStepRepo: { failOpenSteps: vi.fn() },
   assetService: { resolveOwnerStudioId: vi.fn(async () => "studio-1") },
   creditLotService: {
@@ -137,6 +138,7 @@ vi.mock("@breatic/domain", async () => ({
   readingLimitsUntil: (await import("@domain/understand/limits-until.js")).readingLimitsUntil,
   MediaUnavailable: class extends Error {},
   UnderstandRefused: class extends Error {},
+  LongMediaBatchFailureError: class extends Error {},
   createUsageRecorder: () => ({ recordServiceCall: vi.fn(), recordModelCall: vi.fn(), awaitingLookup: () => h.readingLookups.value, settle: async () => h.readingCredits.value }),
   UNDERSTAND_PINS: { model: "google/gemini-3.8-flash" },
   extractPromptText: vi.fn(),
@@ -241,6 +243,7 @@ function charged(): number {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.mergeResult.mockReset();
   h.readingLookups.value = [];
   h.markFailed.mockResolvedValue(true);
   h.getByIdInternal.mockResolvedValue({ status: "running", startedAt: new Date(), billedAt: null, providerResultUrl: null, providerTaskId: null });
@@ -355,8 +358,13 @@ describe("accepting registered media after the vendor has returned", () => {
       billedAt: null,
       providerResultUrl: null as string | null,
       providerTaskId: null,
+      result: null as Record<string, unknown> | null,
     };
     h.getByIdInternal.mockResolvedValue(row);
+    // The vendor-returned fact and the output grants merge into the result (inner#2072 design F7).
+    h.mergeResult.mockImplementation(async (_taskId: string, fields: Record<string, unknown>) => {
+      row.result = { ...(row.result ?? {}), ...fields };
+    });
     h.runModelTask.mockResolvedValue({ outputs: [{ kind: "url", url: fileUrl }], costs: [{ state: "known", usd: 3.075, source: "billing" }], servedBy: "fal" });
     h.recordProviderResult.mockImplementation(async (_taskId: string, url: string) => {
       // The later boundary may run only after the provider fact's write resolves.
@@ -373,7 +381,7 @@ describe("accepting registered media after the vendor has returned", () => {
     expect(h.recordProviderResult).toHaveBeenCalledExactlyOnceWith("task-1", fileUrl);
     expect(h.resolveRegisteredProjectMedia).toHaveBeenCalledExactlyOnceWith("proj-1", fileUrl);
     expect(providerFactsAtAcceptance).toEqual([fileUrl]);
-    expect(h.markFailed).toHaveBeenCalledExactlyOnceWith("task-1", "internal");
+    expect(h.markFailed).toHaveBeenCalledExactlyOnceWith("task-1", "internal", { settles: true });
     expect(h.runModelTask).toHaveBeenCalledTimes(1);
     expect(h.markCompletedAndBill).not.toHaveBeenCalled();
     expect(h.settleCharge).not.toHaveBeenCalled();
@@ -381,17 +389,19 @@ describe("accepting registered media after the vendor has returned", () => {
     expect(h.upsertGenerationSucceeded).not.toHaveBeenCalled();
     expect(row.providerResultUrl).toBe(fileUrl);
 
-    // This is another real dispatcher call reading the same written fact.
-    await expect(runTask(jobOf({}, 1), "lock-token")).resolves.toEqual({ failed: true, reason: "no_retry_after_provider" });
+    // This is another real dispatcher call reading the same written fact: the vendor-returned fact sends it on to
+    // storing its outputs (inner#2072 design 4.7 re-entry order), never back to the vendor.
+    await expect(runTask(jobOf({}, 1), "lock-token")).resolves.toEqual({ failed: true, reason: "persist_failed" });
 
     expect(h.getByIdInternal).toHaveBeenCalledTimes(2);
     expect(h.getByIdInternal).toHaveBeenNthCalledWith(1, "task-1");
     expect(h.getByIdInternal).toHaveBeenNthCalledWith(2, "task-1");
     expect(h.runModelTask).toHaveBeenCalledTimes(1);
     expect(h.recordProviderResult).toHaveBeenCalledTimes(1);
-    expect(h.resolveRegisteredProjectMedia).toHaveBeenCalledTimes(1);
+    expect(h.resolveRegisteredProjectMedia).toHaveBeenCalledTimes(2);
+    expect(h.resolveRegisteredProjectMedia).toHaveBeenNthCalledWith(2, "proj-1", fileUrl);
     expect(h.markFailed).toHaveBeenCalledTimes(2);
-    expect(h.markFailed).toHaveBeenNthCalledWith(2, "task-1", "internal");
+    expect(h.markFailed).toHaveBeenNthCalledWith(2, "task-1", "internal", { settles: true });
     expect(h.markCompletedAndBill).not.toHaveBeenCalled();
     expect(h.settleCharge).not.toHaveBeenCalled();
     expect(h.moveToDelayed).not.toHaveBeenCalled();

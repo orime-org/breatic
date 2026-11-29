@@ -12,10 +12,24 @@
 
 import type { StudioAssetEntity, UploadStatus } from "@breatic/shared";
 import * as assetRepo from "@domain/asset/asset.repo.js";
+import * as projectRepo from "@domain/project/project.repo.js";
 import { findOwnGrants, type UploadGrant } from "@domain/asset/upload-grant.repo.js";
 import { uploadDeadline } from "@domain/asset/upload-deadline.js";
 import { failureOutcome } from "@domain/node-task/failure-outcome.js";
 import { referenceUploadAsset } from "@domain/asset/upload-terminal.service.js";
+
+/**
+ * Whether a cover upload registered but never landed because its Project was
+ * archived first: the archived Project still waits for this key (design 4.6a).
+ * @param grant - The grant.
+ * @returns True when the cover did not land for that reason.
+ * @throws {Error} When the Project cannot be read.
+ */
+async function coverNotApplied(grant: UploadGrant): Promise<boolean> {
+  if (grant.landing?.kind !== "project_cover") return false;
+  const wait = await projectRepo.getCoverWait(grant.landing.projectId);
+  return wait !== null && wait.archivedAt !== null && wait.coverPendingKey === grant.storageKey;
+}
 
 /**
  * How a settled grant ended: voided, a transfer, or registered as `asset` (null when its row is gone), with the media
@@ -66,7 +80,10 @@ export async function statusOfGrant(grant: UploadGrant): Promise<UploadStatus> {
     const asset = grant.assetId === null ? null : await assetRepo.findLiveInStudio(grant.studioId, grant.assetId);
     if (asset === null || asset.deletedAt !== null) return settledUploadStatus(grant, asset);
     await referenceUploadAsset(grant, asset.id);
-    return settledUploadStatus(grant, asset, await assetRepo.findCoverUrlOf(asset));
+    const status = settledUploadStatus(grant, asset, await assetRepo.findCoverUrlOf(asset));
+    return status.state === "completed" && (await coverNotApplied(grant))
+      ? { ...status, notApplied: "project_archived" }
+      : status;
   }
   return failureOutcome(await uploadDeadline(grant)) === "expired"
     ? { key, state: "failed", reason: "expired" }

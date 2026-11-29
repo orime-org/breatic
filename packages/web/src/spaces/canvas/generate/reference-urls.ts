@@ -11,23 +11,18 @@
  * panel's copy was character-for-character the image panel's, down to the
  * sanitiser and its reason (#1927).
  *
- * A panel's rail has TWO row sources, and both follow that one rule: rows
- * derived from incoming edges, and focus crops stored on the panel's own node.
- * `mentionedReferenceUrls` sorts them by kind, each list in rail order. That used to
- * be the image panel's alone and was written there; the video panel gained
- * crops in #1978 and the branch was copied over verbatim, which is the same
- * duplication this module was created to end — so it moved here too.
+ * A panel's rail rows are derived from incoming edges, and
+ * `mentionedReferenceUrls` sorts them by kind, each list in rail order.
  */
 
 import { neutralReference, referenceKinds, type ReferenceKind, type ReferencePool } from '@breatic/shared';
 
-import { focusRefId } from '@web/spaces/canvas/generate/derive-references';
 import type { NodeRef, TypedNodeView } from '@web/data/yjs/node-view';
 import { usableDuration } from '@web/spaces/canvas/generate/slot-pick';
 
 /** The part of a rail row this needs: which node it points at. */
 interface MentionableRow {
-  /** The pool id — a source node id, or a `focus:`-namespaced crop id. */
+  /** The pool id: a source node id. */
   sourceNodeId: string;
 }
 
@@ -71,20 +66,10 @@ function assetOf(
   return duration === undefined ? { kind: node.type, url } : { kind: node.type, url, duration };
 }
 
-/** The part of a focus crop this needs: its id and the asset it points at. */
-interface MentionableCrop {
-  /** The crop id; its pool id is this namespaced by {@link focusRefId}. */
-  id: string;
-  /** The crop asset's URL — an image by construction. */
-  url: string;
-}
-
 /** What a submit reads to decide which references travel. */
 interface MentionInput {
   /** Edge-derived rail rows, in rail order. */
   references: ReadonlyArray<MentionableRow>;
-  /** The panel node's crops, in stored order. */
-  focusImages: ReadonlyArray<MentionableCrop>;
   /** The pool ids the prompt mentions right now. */
   atMentioned: ReadonlySet<string>;
   /** Current canvas node views, for looking a row's source up. */
@@ -102,14 +87,9 @@ interface SentReference {
 }
 
 /**
- * The mentioned references in the order they are sent: the edge-derived rows
- * first, then the crops, which are pictures.
- *
- * Rail order, not mention order: the payload should read the way the panel
- * does, and the rail shows crops after node rows. Crops need no node lookup —
- * a crop IS its asset, and its pool id is namespaced (`focus:<id>`), so a node
- * whose id happens to equal a crop id cannot pull that crop along.
- * @param input - The two row sources plus what the prompt mentions.
+ * The mentioned references in the order they are sent: rail order, not
+ * mention order, so the payload reads the way the panel does.
+ * @param input - The rail rows plus what the prompt mentions.
  * @returns Each mentioned reference that lends an asset, in send order.
  */
 function sentReferences(input: MentionInput): SentReference[] {
@@ -120,16 +100,12 @@ function sentReferences(input: MentionInput): SentReference[] {
     const asset = assetOf(byId.get(row.sourceNodeId));
     if (asset) sent.push({ id: row.sourceNodeId, ...asset });
   }
-  for (const crop of input.focusImages) {
-    const id = focusRefId(crop.id);
-    if (input.atMentioned.has(id)) sent.push({ id, kind: 'image', url: crop.url });
-  }
   return sent;
 }
 
 /**
  * Every reference URL a submit sends, sorted by kind, each list in send order.
- * @param input - The two row sources plus what the prompt mentions.
+ * @param input - The rail rows plus what the prompt mentions.
  * @returns The URLs to send, one list per kind.
  */
 export function mentionedReferenceUrls(input: MentionInput): ReferenceUrls {
@@ -145,7 +121,7 @@ export function mentionedReferenceUrls(input: MentionInput): ReferenceUrls {
  * provider writes it the way the upstream serving the run spells it
  * (inner#1743). A kind whose model declares no `mention` takes no reference.
  * @param pool - The model's pool in this mode.
- * @param input - The two row sources plus what the prompt mentions.
+ * @param input - The rail rows plus what the prompt mentions.
  * @returns Pool id to its words; a chip whose kind the model takes nothing of,
  *   or names no spelling for, is absent and adds nothing to the text.
  */
@@ -166,7 +142,7 @@ export function mentionTokens(pool: ReferencePool, input: MentionInput): Mention
  * while any of its files has no known length: a partial list would price the
  * unknown one as free.
  * @param pool - The model's pool in this mode.
- * @param input - The two row sources plus what the prompt mentions.
+ * @param input - The rail rows plus what the prompt mentions.
  * @returns Seconds per file under each pool param whose lengths are all known.
  */
 export function mentionDurations(

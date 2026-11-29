@@ -71,7 +71,7 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 });
 afterEach(() => { host.remove(); vi.restoreAllMocks(); });
-async function settle(): Promise<void> { for (let i = 0; i < 12; i++) await Promise.resolve(); }
+async function settle(): Promise<void> { await vi.dynamicImportSettled(); for (let i = 0; i < 12; i++) await Promise.resolve(); }
 
 describe('approved native and VAP rendering boundary', () => {
   it('adapts only the owned packed geometry, keeps canonical identity and initializes paused', async () => {

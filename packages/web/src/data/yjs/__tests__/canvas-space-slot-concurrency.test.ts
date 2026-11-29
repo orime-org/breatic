@@ -21,7 +21,7 @@
  * whole pick, and last-writer-wins then applies to the pick as a unit.
  *
  * Replays a true offline divergence through the REAL public write API, the
- * same shape as the focus-crop concurrency suite next door: capture a
+ * same shape as the prompt concurrency suite next door: capture a
  * baseline, let A write on it, rebuild B from the same baseline as a fresh
  * doc (a different clientID), let B write, then merge both ways and assert
  * both replicas agree — and agree on a pick that some client actually made.

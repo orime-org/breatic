@@ -12,7 +12,7 @@
  * and every newly registered connection read the sessions again.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from "vitest";
 import { EventEmitter } from "node:events";
 import type { Hocuspocus } from "@hocuspocus/server";
 import type { Redis } from "@breatic/core";
@@ -44,14 +44,14 @@ import {
 import type { AuthContext } from "@collab/hooks/auth.js";
 
 type FakeSubscriber = EventEmitter & {
-  subscribe: ReturnType<typeof vi.fn>;
-  unsubscribe: ReturnType<typeof vi.fn>;
-  quit: ReturnType<typeof vi.fn>;
+  subscribe: Mock;
+  unsubscribe: Mock;
+  quit: Mock;
 };
 
 interface FakeConnection {
   context: AuthContext;
-  close: ReturnType<typeof vi.fn>;
+  close: Mock;
 }
 
 /**

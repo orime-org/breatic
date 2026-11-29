@@ -25,14 +25,14 @@ async function versionWith(maxKeyframeInterval: number): Promise<Awaited<ReturnT
 }
 
 describe("an output that alone exceeds one chunk share (§5.4)", () => {
-  it.each(["video.extract-frames", "video.focus-crop"] as const)("LY01 %s: a frame whose pre-roll exceeds the share is refused too long", async (tool) => {
+  it("LY01 a frame whose pre-roll exceeds the share is refused too long", async () => {
     // 20000 s to the next keyframe at 200 fps is a 4000001-frame pre-roll, beyond one share of the two-hour budget.
     const version = await versionWith(20_000);
     const outputs = [{ outputIndex: 0, nodeId: "40000000-0000-4000-8000-000000000001",
-      recipe: tool === "video.focus-crop" ? { kind: "frame" as const, frameIndex: 10, crop: { x: 0, y: 0, width: 100, height: 100 } } : { kind: "frame" as const, frameIndex: 10 } }];
+      recipe: { kind: "frame" as const, frameIndex: 10 } }];
     const config = getMiniToolsConfig();
     let thrown: unknown;
-    try { runLayout(outputs, version, config, tool); } catch (error) { thrown = error; }
+    try { runLayout(outputs, version, config, "video.extract-frames"); } catch (error) { thrown = error; }
     expect(thrown).toBeInstanceOf(AppError);
     expect(thrown).toMatchObject({ statusCode: 400, message: t("server.mini_tool.runTooLong", { max: config.encoding.max_parallel_chunks }) });
   });

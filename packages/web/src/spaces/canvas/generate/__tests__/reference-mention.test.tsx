@@ -335,7 +335,7 @@ describe('makeReferenceSuggestion — the popup shows what the LIVE pool matches
 // LIVE mode, because @tiptap/suggestion only re-runs items() on a query / range
 // change — and a mode toggle lives on the canvas node, not the prompt doc, so it
 // is neither. Without the recompute the re-shown popup kept the pre-toggle list:
-// t2i's text-only rows after switching to i2i (#1799), and never the focus crops
+// t2i's text-only rows after switching to i2i (#1799), and never the image rows
 // i2i should offer (#1800).
 describe('makeReferenceSuggestion — refocus re-show recomputes for the live mode (#1799/#1800)', () => {
   const textRow: ReferenceRailItem = {
@@ -351,14 +351,6 @@ describe('makeReferenceSuggestion — refocus re-show recomputes for the live mo
     sourceNodeType: 'image',
     sourceNodeName: 'Pic',
     thumbnail: 'i.png',
-  };
-  const focusRow: ReferenceRailItem = {
-    refId: 'focus:c1',
-    sourceNodeId: 'focus:c1',
-    sourceNodeType: 'image',
-    sourceNodeName: 'Crop',
-    thumbnail: 'c.png',
-    focus: true,
   };
 
   type RenderHandlers = ReturnType<
@@ -385,8 +377,8 @@ describe('makeReferenceSuggestion — refocus re-show recomputes for the live mo
     } as unknown as StartProps;
   }
 
-  it('offers focus crops + image rows in i2i but only text in t2i (items filter)', () => {
-    const pool = [textRow, imageRow, focusRow];
+  it('offers image rows in i2i but only text in t2i (items filter)', () => {
+    const pool = [textRow, imageRow];
     const ids = (hideImages: boolean): string[] => {
       const s = makeReferenceSuggestion({
         getPool: () => pool,
@@ -410,15 +402,15 @@ describe('makeReferenceSuggestion — refocus re-show recomputes for the live mo
         .map((r) => r.sourceNodeId)
         .sort();
     };
-    // t2i drops every image (incl. focus crops, which are images); i2i offers all.
+    // t2i drops every image; i2i offers all.
     expect(ids(true)).toEqual(['t']);
-    expect(ids(false)).toEqual(['focus:c1', 'i', 't']);
+    expect(ids(false)).toEqual(['i', 't']);
   });
 
-  it('recomputes the re-shown list for the live mode when the caret is placed back (image + focus appear after t2i→i2i, #1799/#1800 via Change 2)', async () => {
+  it('recomputes the re-shown list for the live mode when the caret is placed back (image appears after t2i→i2i, #1799/#1800 via Change 2)', async () => {
     let hideImages = true; // start in t2i
     const suggestion = makeReferenceSuggestion({
-      getPool: () => [textRow, imageRow, focusRow],
+      getPool: () => [textRow, imageRow],
       emptyLabel: 'No references',
       getUsabilityContext: () => ({
         referenceKinds: hideImages ? [] : ['image'],
@@ -454,7 +446,7 @@ describe('makeReferenceSuggestion — refocus re-show recomputes for the live mo
           TextSelection.create(editor.state.doc, editor.state.selection.from),
         ),
       );
-      // The re-show pushed a FRESH list reflecting i2i: image + focus now offered.
+      // The re-show pushed a FRESH list reflecting i2i: image now offered.
       // Filter to the call carrying OUR injected pool (the editor's own empty-pool
       // suggestion also updates — a different, empty push).
       const pushedI2i = updateSpy.mock.calls
@@ -463,7 +455,7 @@ describe('makeReferenceSuggestion — refocus re-show recomputes for the live mo
           (items) =>
             items != null &&
             [...items].map((r) => r.sourceNodeId).sort().join(',') ===
-              'focus:c1,i,t',
+              'i,t',
         );
       expect(pushedI2i).toBe(true);
       await new Promise((r) => setTimeout(r, 10)); // let the editor's own session settle

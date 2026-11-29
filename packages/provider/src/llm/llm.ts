@@ -338,6 +338,8 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
    */
   const understandEnding = (model: string, upstream: string | undefined, error: unknown, billed: Cost[]): Error => {
     if (error instanceof NoUpstreamAvailable) return new NoUpstreamAvailable(error.model, error.reasons, billed);
+    // Each attempt names its upstream as it starts, and a plan with none throws NoUpstreamAvailable, handled above.
+    /* v8 ignore next -- @preserve */
     if (upstream === undefined) return new UnderstandInterrupted(model, billed, error);
     if (error instanceof MediaReadFailed) return new UnderstandInterrupted(model, billed, error.cause);
     /**
@@ -351,13 +353,16 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
     const failure = understandFailure(error, upstream);
     if (error instanceof InBandError) {
       const status = failure?.kind === "http_status" ? failure.status : error.answerStatus;
+      // understand builds its InBandError only with the answer's status, so a status is named here.
+      /* v8 ignore next -- @preserve */
       if (status === undefined) return new UnderstandInterrupted(model, billed, error);
       const said = (error.error as { message?: unknown } | null)?.message;
       return new UpstreamRequestRejected(model, upstream, typeof said === "string" ? said : error.message, billed, { status, cause: error, ...reasonOf(error.error) });
     }
     if (failure?.kind !== "http_status") return new UnderstandInterrupted(model, billed, error);
     // The refused answer's whole text, a model answer's or an upload step's.
-    const refused = parsed(error instanceof HttpStatus ? error.body : undefined);
+    // understand speaks only through provider's HTTP module, so a status reaches here only on an HttpStatus.
+    const refused = parsed(error instanceof HttpStatus ? error.body : /* v8 ignore next -- @preserve */ undefined);
     const said = messageOf(refused);
     const value = (refused as { error?: unknown } | null | undefined)?.error;
     return new UpstreamRequestRejected(model, upstream, said !== "" ? said : (error as Error).message, billed, { status: failure.status, cause: error, ...reasonOf(value) });

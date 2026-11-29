@@ -8,8 +8,8 @@
  * first use.
  */
 
-import { pngOf, prepareCropSource, type CropSource } from '@web/spaces/canvas/focus/crop-export';
-import { intrinsicSize } from '@web/spaces/canvas/focus/crop-source';
+import { pngOf, prepareCropSource, type CropSource } from '@web/spaces/canvas/crop/crop-export';
+import { intrinsicSize } from '@web/spaces/canvas/crop/crop-source';
 import type { MarkObject } from '@web/stores/mark-draft';
 
 /**

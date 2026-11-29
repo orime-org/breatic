@@ -25,7 +25,7 @@ const taskId = "10000000-0000-4000-8000-000000000001";
 const stepId = "20000000-0000-4000-8000-000000000001";
 const inputId = "30000000-0000-4000-8000-000000000001";
 const plan: MiniToolPlanJobRequest = {
-  schemaVersion: 2, jobId: "original-analysis/chunk:0", containerClass: "OriginalClass", deadlineAt: 1792927200000,
+  schemaVersion: 2, jobId: "original-analysis/chunk:0", containerClass: "OriginalClass", deadlineAt: 1792927200000, waiter: { queue: "tasks", jobId: "T" },
   limits: { probeStdoutBytes: 268435456, analysisStdoutBytes: 16777216, stderrTailBytes: 65536 },
   inputs: [{ inputId, storageKey: "original/video.mp4" }],
   // §93 D5 (frames-split design §7.17 scene_cuts row 「去掉inspect_video步骤」): the text outputs are scene detections over grid

@@ -16,7 +16,7 @@ import {
   exportOrientedBlob,
   type CropSource,
   type Orientation,
-} from '@web/spaces/canvas/focus/crop-export';
+} from '@web/spaces/canvas/crop/crop-export';
 import { exportAdjustedBlob } from '@web/spaces/canvas/mini-tool/adjust-export';
 import { exportGridTiles } from '@web/spaces/canvas/mini-tool/grid-export';
 import { exportMarkBlob } from '@web/spaces/canvas/mini-tool/mark-export';

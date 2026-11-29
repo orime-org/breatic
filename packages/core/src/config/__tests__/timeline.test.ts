@@ -1,10 +1,18 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TIMELINE_PREVIEW_DEFAULTS } from "@breatic/shared";
 
-import { getTimelineConfig, timelineConfigSchema } from "@core/config/timeline.js";
+const MOCKED_POLL_INTERVAL_MS = vi.hoisted(() => 987_654);
+
+vi.mock("@core/config/worker.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof WorkerConfigModule>();
+  return { ...actual, getWorkerConfig: () => ({ ...actual.getWorkerConfig(), poll_interval: MOCKED_POLL_INTERVAL_MS }) };
+});
+
+import { getTimelineConfig, timelineConfigSchema, timelineReportGraceMs, webAnimationEndsAt } from "@core/config/timeline.js";
+import type * as WorkerConfigModule from "@core/config/worker.js";
 
 /**
  * Parse a Timeline config whose only web-animation setting is the duration range.
@@ -112,5 +120,42 @@ describe("defaults: a new Timeline's frame is one of the seven presets (#1502 de
 
   it("refuses 1620x1080, a 2:3 frame turned on its side, which is no preset", () => {
     expect(timelineConfigSchema.safeParse({ defaults: { width: 1620, height: 1080 } }).success).toBe(false);
+  });
+});
+
+describe("web_animation.report_grace_ms", () => {
+  it("defaults to 10000 ms", () => {
+    expect(timelineConfigSchema.parse({}).web_animation.report_grace_ms).toBe(10_000);
+  });
+
+  it("keeps a value given in the yaml and refuses one that is not a positive integer", () => {
+    expect(timelineConfigSchema.parse({ web_animation: { report_grace_ms: 25_000 } }).web_animation.report_grace_ms).toBe(25_000);
+    expect(timelineConfigSchema.safeParse({ web_animation: { report_grace_ms: 0 } }).success).toBe(false);
+    expect(timelineConfigSchema.safeParse({ web_animation: { report_grace_ms: 1.5 } }).success).toBe(false);
+  });
+
+  it("reads 10000 ms from the tracked yaml", () => {
+    expect(getTimelineConfig().web_animation.report_grace_ms).toBe(10_000);
+  });
+});
+
+describe("webAnimationEndsAt (inner#2072 design 4.8)", () => {
+  // The Durable Object drains on the submitted request's call limit, never the yaml's, so a yaml change after the
+  // submission cannot move the task's end before the drained report. The grace bounds how late the stop's report
+  // lands, not how often the worker polls: the worker config is mocked with a poll interval no grace equals.
+  it("adds twice the job's own call limit and the report grace to its deadline, whatever the yaml's call limit says", () => {
+    const config = getTimelineConfig().web_animation;
+    const callTimeoutMs = config.call_timeout_ms + 12_345;
+    expect(webAnimationEndsAt(1_000_000, callTimeoutMs)).toBe(1_000_000 + 2 * callTimeoutMs + config.report_grace_ms);
+  });
+});
+
+describe("timelineReportGraceMs (inner#2072 design 4.8, running slots)", () => {
+  // The running-task count holds a running or cancelling execution past its deadline as long as its last report may
+  // still come: the Durable Object's drain of a creation job's model calls plus the report grace, the same end a
+  // creation task waits for. No poll interval enters it.
+  it("is twice the call limit plus the report grace", () => {
+    const config = getTimelineConfig().web_animation;
+    expect(timelineReportGraceMs()).toBe(2 * config.call_timeout_ms + config.report_grace_ms);
   });
 });

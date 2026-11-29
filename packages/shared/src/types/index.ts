@@ -69,15 +69,13 @@ export {
   MAX_NODE_NAME_LEN,
   canGenerate,
   CANVAS_NODES_KEY,
+  RETIRED_NODE_FIELDS,
 } from "@shared/types/canvas-node.js";
 export { SPACE_TASKS_KEY, SPACE_TASKS_TYPES, SPACE_TASKS_VERSION } from "@shared/types/space-tasks.js";
 export type { SpaceTasksVersionEvent } from "@shared/types/space-tasks.js";
 export type {
   NodeType,
   AttachRef,
-  FocusImage,
-  FocusCropOutcome,
-  FocusUpload,
   AnnotationReply,
   CanvasNodeFields,
   NodeTaskCounts,

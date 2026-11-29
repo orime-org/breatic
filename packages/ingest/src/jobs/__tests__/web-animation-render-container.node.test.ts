@@ -9,10 +9,13 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { WebAnimationRenderJobRequest } from "@breatic/shared/space-content";
+import type { WebAnimationRenderJobRequest } from "@shared/upload/web-animation-job.js";
 
 const runtime = vi.hoisted(() => ({ fetchStatus: 202, destroyed: 0 }));
 
+// The container modules load the Workflows step helpers, which import the workerd-only `cloudflare:workflows`; Node has
+// no such module, and nothing here reaches it.
+vi.mock("cloudflare:workflows", () => ({ NonRetryableError: class NonRetryableError extends Error {} }));
 vi.mock("@cloudflare/containers", () => ({
   Container: class {
     constructor(readonly ctx: unknown, readonly env: unknown) {}
@@ -40,6 +43,7 @@ const JOB: WebAnimationRenderJobRequest = {
   quality: "standard",
   videoKey: "generated/2026/11/15/v.mp4",
   coverKey: "generated/2026/11/15/v_cover.png",
+  waiter: { queue: "timeline", jobId: "50000000-0000-4000-8000-000000000001" },
 };
 
 /**

@@ -24,7 +24,7 @@ import { updateShape } from '@breatic/shared/update-shape';
 import { P_FULL, P_OVER } from '@web/data/yjs/__tests__/helpers/size-v2-fixtures';
 import {
   addEdge, addNode, addReply, appendNodeSlotItem, createGroup, editAnnotationBody, editReply,
-  expandGroup, removeEdge, removeElements, removeNode, removeNodeFocusImage, removeNodeSlotItem, removeReply,
+  expandGroup, removeEdge, removeElements, removeNode, removeNodeSlotItem, removeReply,
   resizeGroup, restoreNodeMedia, runCanvasUndoBatch, setGroupBackground, setNodeExtractedText, setNodeLocked,
   setNodeMode, setNodeModel, setNodeName, setNodeParams, setNodeParent, setNodePosition, setNodeSlotValue,
   setNodeTemplateNode, writeSnapshotNodes, _resetCanvasUndoCacheForTests,
@@ -71,7 +71,6 @@ function loadC0(): void {
   const seeds: CanvasNodeFields[] = [
     node('img1', 'image', {
       content: 'https://example.com/a.png', name: 'A', styleImages: ['u1', 'u2'], one: ['x'], k0: 'v0',
-      focusImages: [{ id: 'f1', url: 'https://example.com/f1.png', name: 'A', width: 1, height: 1 }, { id: 'f2', url: 'https://example.com/f2.png', name: 'A', width: 1, height: 1 }],
     }),
     node('txt1', 'text', { content: 'hello' }),
     node('ann1', 'annotation', { content: 'note' }),
@@ -137,7 +136,6 @@ const CALLS: ReadonlyArray<readonly [string, () => void]> = [
   ['setGroupBackground undefined', () => { setGroupBackground(P, S, 'g1', undefined); }],
   ['removeNodeSlotItem last', () => { removeNodeSlotItem(P, S, 'img1', 'one', 'x'); }],
   ['removeNodeSlotItem one of two', () => { removeNodeSlotItem(P, S, 'img1', 'styleImages', 'u1'); }],
-  ['removeNodeFocusImage', () => { removeNodeFocusImage(P, S, 'img1', 'f1'); }],
   ['removeNode img1', () => { removeNode(P, S, 'img1'); }],
   ['removeNode g1', () => { removeNode(P, S, 'g1'); }],
   ['removeNode g2', () => { removeNode(P, S, 'g2'); }],

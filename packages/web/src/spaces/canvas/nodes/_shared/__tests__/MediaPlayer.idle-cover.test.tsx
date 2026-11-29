@@ -133,12 +133,11 @@ describe('a transparent video node at rest', () => {
 });
 
 describe('which canvas surfaces use a video node’s frames', () => {
-  const base = { panelHostId: null, miniTool: null, focusCrop: null } as unknown as CanvasSessionState;
-  it('a tool panel open on the node and a focus crop on the node use them; anything else does not', () => {
+  const base = { panelHostId: null, miniTool: null } as unknown as CanvasSessionState;
+  it('a tool panel open on the node uses them; anything else does not', () => {
     expect(videoSurfaceDemanded(base, 'node')).toBe(false);
     expect(videoSurfaceDemanded({ ...base, panelHostId: 'node', miniTool: {} } as unknown as CanvasSessionState, 'node')).toBe(true);
     expect(videoSurfaceDemanded({ ...base, panelHostId: 'node', miniTool: null } as unknown as CanvasSessionState, 'node')).toBe(false);
     expect(videoSurfaceDemanded({ ...base, panelHostId: 'other', miniTool: {} } as unknown as CanvasSessionState, 'node')).toBe(false);
-    expect(videoSurfaceDemanded({ ...base, focusCrop: { nodeId: 'node' } } as unknown as CanvasSessionState, 'node')).toBe(true);
   });
 });

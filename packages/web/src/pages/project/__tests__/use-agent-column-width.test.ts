@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { Layout, PanelImperativeHandle } from 'react-resizable-panels';
 
@@ -48,7 +48,7 @@ function storeWidth(width: number): void {
  * the layout the callback is handed, so `getSize` is here to prove it is NOT
  * consulted for that.
  */
-function fakeHandle(): PanelImperativeHandle & { resize: ReturnType<typeof vi.fn> } {
+function fakeHandle(): PanelImperativeHandle & { resize: Mock } {
   return {
     getSize: () => ({ inPixels: -1, asPercentage: -1 }),
     resize: vi.fn(),

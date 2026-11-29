@@ -50,9 +50,8 @@ interface AudioGenerateToolbarProps {
  * same reason the edge is — a line already written on the canvas reaches the
  * prompt box without being typed again — and that holds under every mode, even
  * though what that box asks for differs: lines to speak under the speech modes,
- * a style brief under the music ones. Focus crops a region of an IMAGE and
- * Style holds a picked image;
- * both would collect something this panel can never send.
+ * a style brief under the music ones. Style holds a picked image, which this
+ * panel can never send, so it is not here.
  *
  * The slots come from the mode, so text to speech shows none and voice cloning shows
  * the recording to clone (#1960 PR2). Which modes collect what is stated on the

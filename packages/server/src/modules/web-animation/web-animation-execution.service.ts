@@ -26,11 +26,13 @@ import {
   getStorageConfig,
   getTimelineConfig,
   logger,
+  webAnimationEndsAt,
 } from "@breatic/core";
 import {
   SMALLEST_CREDIT,
   assetRepo,
   assetService,
+  cancelWebAnimationJob,
   keyOwnerOf,
   resolveKeys,
   sumCreditsByOperationKeys,
@@ -62,6 +64,7 @@ import {
   type WebAnimationListScope,
   type WebAnimationRowView,
 } from "@breatic/shared/space-content";
+import { WEB_ANIMATION_CONTAINER_CLASS, WEB_ANIMATION_RENDER_CONTAINER_CLASS } from "@breatic/shared/web-animation-job";
 import { assertStorageAllowance } from "@server/modules/asset/storageQuota.service.js";
 import { precheckCredits } from "@server/modules/credit/credit-precheck.service.js";
 import * as projectService from "@server/modules/project/project.service.js";
@@ -626,6 +629,39 @@ export async function resolveWebSources(
 }
 
 /**
+ * Tell a running execution's container to stop now, and wake its sleeping job to handle the cancel (inner#2072 design
+ * 4.8). The cancel goes to the container class the row's kind runs on, once, on the transport's three sends; when it
+ * still fails it is logged and nothing sends it again, so the container stops at its own deadline and the job settles
+ * the row once its report shows the end. Either call failing leaves the cancel standing.
+ * @param row - The execution, now cancelling.
+ * @returns Nothing.
+ * @throws {never} Never; each failure is logged.
+ */
+async function stopNow(row: TimelineExecution): Promise<void> {
+  const deadlineAt = Date.parse(row.deadlineAt);
+  const { call_timeout_ms: callTimeoutMs, report_grace_ms: reportGraceMs } = getTimelineConfig().web_animation;
+  const exporting = row.kind === "web_animation_export";
+  // Bounded by the end the row's own task waits for: an export calls no model, so it has no drain.
+  const endsAt = exporting ? deadlineAt + reportGraceMs : webAnimationEndsAt(deadlineAt, callTimeoutMs);
+  try {
+    await cancelWebAnimationJob(
+      timelineOperationKey(row.id),
+      { deadlineAt },
+      endsAt,
+      exporting ? WEB_ANIMATION_RENDER_CONTAINER_CLASS : WEB_ANIMATION_CONTAINER_CLASS,
+    );
+  } catch (err) {
+    logger.error({ err, executionId: row.id, projectId: row.projectId }, "web_animation_cancel_send_failed");
+  }
+  try {
+    await (await timelineQueue().getJob(row.id))?.promote();
+  } catch (err) {
+    // The job is running or already gone; a running job reads the row before it sleeps.
+    logger.warn({ err, executionId: row.id }, "timeline_job_promote_skipped");
+  }
+}
+
+/**
  * Cancel an execution: one nothing has started ends at once; a running one is asked to stop. A duplicated Project
  * sees what its source made but cancels only its own rows.
  * @param userId - The caller.
@@ -646,6 +682,7 @@ export async function cancel(userId: string, executionId: string, projectId: str
   }
   const result = await timelineExecutionRepo.transition({ id: executionId, event: { type: "cancel" } });
   if (result.applied) await announceQuietly(result.row);
+  if (result.applied && result.row.status === "cancelling") await stopNow(result.row);
   const [view] = await toRowViews([result.row], { projectId, spaceId: result.row.spaceId });
   if (view === undefined) throw new AppError(500, t("server.error.internal"));
   return view;

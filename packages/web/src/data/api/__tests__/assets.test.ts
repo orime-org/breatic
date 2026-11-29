@@ -54,9 +54,10 @@ describe('assetsApi.requestUploadTicket', () => {
     }, expect.objectContaining({ timeout: 0 }));
   });
 
-  // A focus crop has no node. Sending the keys as undefined would fail the
-  // server's uuid check on a field the request does not mean to carry.
-  it('leaves out the context a crop does not have', async () => {
+  // An upload with no node, such as a mini-tool drawing. Sending the keys as
+  // undefined would fail the server's uuid check on a field the request does
+  // not mean to carry.
+  it('leaves out the context an upload with no node does not have', async () => {
     vi.mocked(apiPost).mockResolvedValue({ alreadyExists: true, fileUrl: 'u', kind: 'image' });
 
     await assetsApi.requestUploadTicket({

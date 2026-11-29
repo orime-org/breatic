@@ -69,7 +69,7 @@ function answerOf(route: 'encode' | 'edit' | 'reuse_edit', change: Record<string
 function requestOf(answer: VideoPresentationPrepareAnswer, unit: VideoPresentationChunkUnit): { recipe: unknown; inputs: unknown; contentType: string | null; valid: boolean } {
   const { recipe, inputs, contentType } = presentationRecipeOf(answer, unit, KEY);
   const chunks = unit.kind === 'presentation-stitch' ? CHUNKS : unit.kind === 'presentation-edit-stitch' ? EDIT_CHUNKS : [];
-  const base = { schemaVersion: 2, jobId: 'job', containerClass: 'MiniToolContainerStd4', deadlineAt: 1, limits: { probeStdoutBytes: 1, analysisStdoutBytes: 1, stderrTailBytes: 1 },
+  const base = { schemaVersion: 2, jobId: 'job', containerClass: 'MiniToolContainerStd4', deadlineAt: 1, waiter: { queue: 'video-presentation', jobId: 'job' }, limits: { probeStdoutBytes: 1, analysisStdoutBytes: 1, stderrTailBytes: 1 },
     inputs: [...inputs, ...chunks.map((_window, chunk) => ({ inputId: chunkInputId(chunk), storageKey: `${KEY}.chunk${chunk}` }))] };
   const request = recipe.kind === 'grid_count' ? { ...base, outputs: [], count: recipe }
     : { ...base, outputs: [{ outputIndex: 0, storageKey: `${KEY}.out`, contentType: contentType ?? 'none', recipe }] };

@@ -45,11 +45,19 @@ export async function runMiniToolSettlement(input: MiniToolSettlementWake, looku
         let canRecord = next.consumption.state === "known";
         if (next.consumption.state === "pending") {
           const step = (await upstreamStepRepo.listSteps(input.taskId)).find((candidate) => candidate.id === next.stepId);
-          const request: MiniToolConsumptionLookupInput = { consumption: next.consumption, plan: miniToolPlanJobRequestSchema.parse(step?.output.miniToolPlanJob) };
-          // claimMiniToolSettlement committed its own short transaction before this external read.
-          const answer = miniToolConsumptionLookupSchema.parse(await lookup(request));
+          let answer: MiniToolConsumptionLookup;
+          try {
+            const request: MiniToolConsumptionLookupInput = { consumption: next.consumption, plan: miniToolPlanJobRequestSchema.parse(step?.output.miniToolPlanJob) };
+            // claimMiniToolSettlement committed its own short transaction before this external read.
+            answer = miniToolConsumptionLookupSchema.parse(await lookup(request));
+          } catch (err) {
+            // A read that failed after the transport's three sends, or answered outside its contract, is not read again:
+            // the attempt is recorded at zero and the error goes to the caller's log.
+            failed = true; failure = err;
+            answer = { state: "known", costUsd: 0, costSource: "computed", raw: { reason: "lookup_failed" } };
+          }
           if (answer.state === "pending") {
-            await deferMiniToolSettlement({ taskId: input.taskId, claim: owned.claim, lastError: answer.reason });
+            await deferMiniToolSettlement({ taskId: input.taskId, claim: owned.claim, lastError: answer.reason, ...(answer.resumeAt === undefined ? {} : { resumeAt: answer.resumeAt }) });
           } else {
             await confirmMiniToolConsumption({ ...scope, costUsd: answer.costUsd, costSource: answer.costSource, raw: answer.raw });
             canRecord = true;
@@ -58,6 +66,7 @@ export async function runMiniToolSettlement(input: MiniToolSettlementWake, looku
         if (canRecord) await recordMiniToolConsumption(scope);
       }
     } catch (err) {
+      // A database error keeps the consumption for the next cycle after retry_ms.
       failed = true; failure = err;
       try {
         await deferMiniToolSettlement({ taskId: input.taskId, claim: owned.claim, lastError: err instanceof Error ? err.message : String(err) });

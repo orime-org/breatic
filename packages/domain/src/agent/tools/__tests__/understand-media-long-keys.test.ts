@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type * as coreModule from "@breatic/core";
 import type * as understandModule from "@domain/understand/index.js";
+import { idleWaits } from "@domain/agent/__tests__/helpers/idle-waits.js";
 
 const ACCOUNT = { owner: "account" as const, keyOf: (upstream: string) => (upstream === "openrouter" ? "sk-or-v1-account" : undefined) };
 
@@ -76,7 +77,7 @@ async function readLong(context: Record<string, unknown>): Promise<unknown> {
   }));
   return tool.execute(
     { items: [{ url: "https://assets.example/audio/source.wav" }], question: "What is said?" },
-    toolOptions({ context: { usage: usageSpy().recorder, studioId: "studio-1", projectId: "project-1", actorUserId: "user-1", resolveCanonicalMediaSource } }) as never,
+    toolOptions({ context: { usage: usageSpy().recorder, studioId: "studio-1", projectId: "project-1", actorUserId: "user-1", resolveCanonicalMediaSource, completionWaits: idleWaits() } }) as never,
   );
 }
 

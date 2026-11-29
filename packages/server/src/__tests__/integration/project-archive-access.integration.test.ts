@@ -30,7 +30,7 @@ vi.mock("ai", () => ({
 
 import postgres from "postgres";
 import { db, initCore, projectAuthService } from "@breatic/core";
-import * as projectRepo from "@server/modules/project/project.repo.js";
+import { projectRepo } from "@breatic/domain";
 import * as projectService from "@server/modules/project/project.service.js";
 
 try {

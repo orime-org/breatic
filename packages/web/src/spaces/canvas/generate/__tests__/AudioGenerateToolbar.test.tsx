@@ -38,12 +38,10 @@ describe('AudioGenerateToolbar — Reference, then the mode\'s slots', () => {
     expect(screen.getByTestId('generate-audio-tool-reference')).toBeInTheDocument();
   });
 
-  it('carries neither Focus nor Style — an audio node refuses image input', () => {
-    // Focus crops a region OF AN IMAGE into a standalone reference and Style
-    // holds a picked image; an image is the one kind an audio node refuses,
-    // so both entries would collect something this panel can never use.
+  it('carries no Style — an audio node refuses image input', () => {
+    // Style holds a picked image; an image is the one kind an audio node
+    // refuses, so the entry would collect something this panel can never use.
     setup();
-    expect(screen.queryByTestId('generate-audio-tool-focus')).toBeNull();
     expect(screen.queryByTestId('generate-audio-tool-style')).toBeNull();
   });
 

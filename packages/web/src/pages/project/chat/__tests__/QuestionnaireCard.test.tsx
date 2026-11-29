@@ -9,7 +9,7 @@
  * A question left alone is skipped; a card with nothing answered says so on
  * the press rather than going nowhere.
  */
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, type Mock } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { getLocale, type AskUserQuestion } from '@breatic/shared';
@@ -46,7 +46,7 @@ afterEach(() => {
  * @param onAnswer - Where the answers go.
  * @returns The card's element.
  */
-function waitingCard(onAnswer = vi.fn(async () => undefined)): HTMLElement {
+function waitingCard(onAnswer: Mock<() => Promise<void>> = vi.fn(async () => undefined)): HTMLElement {
   render(
     <QuestionnaireAnswerContext.Provider value={{ answer: onAnswer, busy: false }}>
       <QuestionnaireCard questionnaire={{ toolCallId: 'ask-1', questions: QUESTIONS, state: 'awaiting' }} />
