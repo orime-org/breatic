@@ -1158,7 +1158,7 @@ export class MainAgent {
         // the call that asked for it. A call the provider turned away never
         // gets here, so it is neither recorded nor charged.
         onLanguageModelCallEnd: (event) => {
-          // A call cut at the output limit leaves the user a turn with no reply; which backend served it is
+          // A call cut at the output limit leaves the user a reply cut short, or none at all; which backend served it is
           // the only lead when that limit was not ours (inner#2217).
           if (event.finishReason === "length") {
             logger.warn(
