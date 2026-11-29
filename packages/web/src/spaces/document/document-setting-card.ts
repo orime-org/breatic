@@ -194,6 +194,18 @@ interface CardBlockLike {
 }
 
 /**
+ * The words of inline content as the block API hands it: a text run's text, a
+ * link's words (it holds its runs in `content`), nothing for a formula. The
+ * same words `fieldValue` reads from the body, so the Markdown says what the
+ * card shows.
+ * @param runs - The inline content.
+ * @returns The words.
+ */
+function runsText(runs: readonly { text?: unknown; content?: unknown }[]): string {
+  return runs.map((run) => (typeof run.text === 'string' ? run.text : Array.isArray(run.content) ? runsText(run.content as typeof runs) : '')).join('');
+}
+
+/**
  * The plain text of blocks as the block API hands them, lines apart.
  * @param blocks - The blocks.
  * @returns The text.
@@ -201,9 +213,7 @@ interface CardBlockLike {
 function blocksText(blocks: readonly CardBlockLike[]): string {
   return blocks
     .map((block) => {
-      const own = Array.isArray(block.content)
-        ? (block.content as { text?: unknown }[]).map((run) => (typeof run.text === 'string' ? run.text : '')).join('')
-        : '';
+      const own = Array.isArray(block.content) ? runsText(block.content as { text?: unknown; content?: unknown }[]) : '';
       const nested = blocksText(block.children ?? []);
       return nested === '' ? own : `${own}\n${nested}`;
     })

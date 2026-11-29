@@ -342,3 +342,16 @@ describe('where a card says it came from (design 4.2)', () => {
     expect(cardSourceText('', undefined)).toBeNull();
   });
 });
+
+describe('a card read as Markdown (design 4.4)', () => {
+  it('keeps the words of a link in a field, as the card shows them', () => {
+    const block = settingCardBlock(character('Lin Xia')) as { children: { children: { props: { field: string }; children: unknown[] }[] }[] };
+    const look = block.children.flatMap((r) => r.children).find((cell) => cell.props.field === 'look')!;
+    look.children = [{ type: 'paragraph', content: [{ type: 'link', href: 'https://example.com/ref', content: 'reference sheet' }] }];
+    const editor = open(block);
+
+    const text = blocksMarkdown(editor as never, editor.document as never);
+
+    expect(text).toContain('| Look | reference sheet |');
+  });
+});
