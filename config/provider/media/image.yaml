@@ -99,49 +99,6 @@ models:
           base_price: 90000
           formula: '{"total_price": (quality = "low") ? (resolution = "4k" ? 30000 : (resolution = "2k" ? 20000 : 10000)) : ((quality = "medium") ? (resolution = "4k" ? 70000 : (resolution = "2k" ? 40000 : 24000)) : ((quality = "xhigh") ? (resolution = "4k" ? 480000 : (resolution = "2k" ? 270000 : 160000)) : ((quality = "max") ? (resolution = "4k" ? 1000000 : (resolution = "2k" ? 600000 : 360000)) : (resolution = "4k" ? 270000 : (resolution = "2k" ? 150000 : 90000)))))}'
           discount_rate: 100
-      - upstream: openrouter
-        weight: 4
-        model_id: openai/gpt-image-2.5-sunburst
-        api: image
-        prompt_field: prompt
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-            supported:
-              - 1:1
-              - 1:2
-              - 2:1
-              - 1:3
-              - 3:1
-              - 2:3
-              - 3:2
-              - 3:4
-              - 4:3
-              - 4:5
-              - 5:4
-              - 9:16
-              - 16:9
-              - 21:9
-          quality:
-            field: quality
-        drops:
-          resolution:
-            values:
-              - 1k
-            equivalent: OpenRouter takes no size for this model and renders the aspect ratio at OpenAI's own size, taken as the 1k one (to be measured, inner#2160)
-        fixed:
-          # The model's own default, which fal sends and a WaveSpeed request without the field gets.
-          background: auto
-          # WaveSpeed's default.
-          output_format: png
-        # OpenRouter's output_image and input_text prices per token (images/models/openai/gpt-image-2.5-sunburst/endpoints)
-        # times the output tokens fal's 1024x1024 price per quality comes to at the same $30 per 1M (196, 439, 1756,
-        # 3122, 7024; OpenAI states no count), the prompt counted as fal counts it; to be measured (inner#2160).
-        pricing:
-          kind: formula
-          base_price: 30
-          formula: '{"total_price": base_price * $lookup({"low": 196, "medium": 439, "high": 1756, "xhigh": 3122, "max": 7024}, quality) + 5 * ($length(prompt) - 0.75 * $length($replace(prompt, /[^\x00-\x7F]/, "")))}'
-          discount_rate: 100
   grok-imagine-image-v2.0-text-to-image:
     upstreams:
       - upstream: wavespeed
@@ -955,60 +912,6 @@ models:
           kind: formula
           base_price: 105000
           formula: '{"total_price": ((quality = "low") ? (resolution = "4k" ? 45000 : (resolution = "2k" ? 35000 : 25000)) : ((quality = "medium") ? (resolution = "4k" ? 85000 : (resolution = "2k" ? 55000 : 39000)) : ((quality = "xhigh") ? (resolution = "4k" ? 495000 : (resolution = "2k" ? 285000 : 175000)) : ((quality = "max") ? (resolution = "4k" ? 1015000 : (resolution = "2k" ? 615000 : 375000)) : (resolution = "4k" ? 285000 : (resolution = "2k" ? 165000 : 105000)))))) + $max([$count(images) - 1, 0]) * 15000}'
-          discount_rate: 100
-      - upstream: openrouter
-        weight: 4
-        model_id: openai/gpt-image-2.5-sunburst
-        api: image
-        prompt_field: prompt
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-            absent_value: auto
-            supported:
-              - auto
-              - 1:1
-              - 1:2
-              - 2:1
-              - 1:3
-              - 3:1
-              - 2:3
-              - 3:2
-              - 3:4
-              - 4:3
-              - 4:5
-              - 5:4
-              - 9:16
-              - 16:9
-              - 21:9
-          images:
-            field: input_references
-            item_key: image_url.url
-            item_fixed:
-              type: image_url
-          quality:
-            field: quality
-        drops:
-          resolution:
-            values:
-              - 1k
-            equivalent: OpenRouter takes no size for this model and renders the aspect ratio at OpenAI's own size, taken as the 1k one (to be measured, inner#2160)
-          style_images: "*"
-        mentions:
-          images: image {n}
-        fixed:
-          # The model's own default, which fal sends and a WaveSpeed request without the field gets.
-          background: auto
-          # WaveSpeed's default.
-          output_format: png
-        # OpenRouter's output_image, input_image and input_text prices per token (images/models/openai/gpt-image-2.5-sunburst/endpoints)
-        # times the output tokens fal's 1024x1024 price per quality comes to at the same $30 per 1M (196, 439, 1756,
-        # 3122, 7024; OpenAI states no count), the prompt counted as fal counts it and each
-        # input image at the 1500 input tokens fal's $0.012 a reference comes to at $8 per 1M; to be measured (inner#2160).
-        pricing:
-          kind: formula
-          base_price: 30
-          formula: '{"total_price": base_price * $lookup({"low": 196, "medium": 439, "high": 1756, "xhigh": 3122, "max": 7024}, quality) + 12000 * $count(input_references) + 5 * ($length(prompt) - 0.75 * $length($replace(prompt, /[^\x00-\x7F]/, "")))}'
           discount_rate: 100
   muse-image-edit:
     upstreams:

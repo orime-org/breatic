@@ -61,21 +61,10 @@ const sku = (sku: string) => (fact: PriceFact): number => Number(fact.pricing_sk
 const urls = (n: number): string[] => Array.from({ length: n }, (_, i) => `u${i}`);
 
 const nanoBanana2: readonly PriceCase[] = Object.entries(FLASH_IMAGE_TOKENS).map(([resolution, tokens]) => ({ input: { resolution }, usd: (f) => tokens * line("output_image")(f) }));
-/**
- * The output tokens per quality of GPT Image 2.5 Sunburst: fal's 1024x1024 price per quality at OpenAI's $30 per 1M
- * output tokens, since OpenAI states no count; to be measured on OpenRouter (inner#2160).
- */
-const SUNBURST_TOKENS: Readonly<Record<string, number>> = { low: 196, medium: 439, high: 1756, xhigh: 3122, max: 7024 };
-/** The input tokens of one Sunburst reference image: fal's $0.012 a reference at OpenAI's $8 per 1M. */
-const SUNBURST_INPUT_IMAGE_TOKENS = 1500;
 /** Audio tokens a second of Gemini 3.8 Flash TTS output, as Google states (https://ai.google.dev/gemini-api/docs/pricing). */
 const TTS_TOKENS_PER_SECOND = 25;
 /** Output video tokens a second: width * height * 24 / 1024, as OpenRouter states for Seedance 2.0. */
 const seedanceTokens = (width: number, height: number): number => (width * height * 24) / 1024;
-const sunburst = (images: number): readonly PriceCase[] => Object.entries(SUNBURST_TOKENS).map(([quality, tokens]) => ({
-  input: { quality, prompt: "x".repeat(400), input_references: urls(images) },
-  usd: (f) => tokens * line("output_image")(f) + images * SUNBURST_INPUT_IMAGE_TOKENS * line("input_image")(f) + 100 * line("input_text")(f),
-}));
 const seedream = (images: number): readonly PriceCase[] => [
   { input: { resolution: "1k", input_references: urls(images) }, usd: (f) => line("output_image")(f) + images * line("input_image")(f) },
   { input: { resolution: "1.5k", input_references: urls(images) }, usd: (f) => line("output_image")(f) + images * line("input_image")(f) },
@@ -127,8 +116,6 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "1080p", duration: 20 }, usd: (f) => (20 * sku("cents_per_second_output_1080p")(f)) / 100 },
   ],
   "elevenlabs-v3": [{ input: { input: "x".repeat(1000) }, usd: (f) => 1000 * Number((f.pricing as Record<string, string>).prompt) }],
-  "gpt-image-2.5-sunburst-text-to-image": sunburst(0),
-  "gpt-image-2.5-sunburst-edit": sunburst(3),
   "seedream-v5.5-text-to-image": seedream(0),
   "seedream-v5.5-edit": seedream(2),
   "seedance-2.5-text-to-video": [
