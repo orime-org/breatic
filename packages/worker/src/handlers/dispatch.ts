@@ -103,6 +103,7 @@ import {
   liveKeys,
 } from "@worker/handlers/cost-wait.js";
 import { understandQuestion } from "@worker/handlers/understand-question.js";
+import { splitChargedCredits } from "@worker/handlers/split-charge.js";
 import {
   isTranscription,
   transcribeQuestion,
@@ -1757,8 +1758,8 @@ export async function billWaitingTask(
 
 /**
  * Write what a task that waited on its cost was billed on its history rows: the billed total on a run of one result's
- * rows; on a run of several (inner#2037), each result's row its own share, the part known when it finished and what
- * its own calls' lookups found, each rounded up to the cent as every credit figure is.
+ * rows; on a run of several (inner#2037), the billed total split across the results' rows by each one's share, the
+ * part known when it finished and what its own calls' lookups found, so the rows add up to the total.
  * @param taskId - The task.
  * @param result - The task's stored result, carrying its cells when it made several.
  * @param pending - The costs and what their lookups found.
@@ -1776,9 +1777,9 @@ export async function writeBilledHistoryCredits(
     await nodeHistoryService.updateGenerationCredits(taskId, credits);
     return;
   }
-  for (const cell of cells) {
-    if (cell.status === "done") await nodeHistoryService.updateGenerationCredits(taskId, toChargeCredits(cellBilledCredits(cell, pending)), cell.index);
-  }
+  const done = cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, credits: cellBilledCredits(cell, pending) }] : []));
+  const shares = splitChargedCredits(credits, done);
+  for (const [i, cell] of done.entries()) await nodeHistoryService.updateGenerationCredits(taskId, shares[i] ?? 0, cell.index);
 }
 
 // ─── Activity feed emission ─────────────────────────────────────────
@@ -1987,9 +1988,13 @@ export async function recordGenerationForNodes(
     const recorded = o.cells === undefined
       ? (result === null ? [] : [{ index: 0, result, credits: undefined }])
       : o.cells.flatMap((cell) => (cell.status === "done" ? [{ index: cell.index, result: taskResultOf(cell.output), credits: cell.credits }] : []));
+    // The rows of a run of several split what it was charged, so they add up to it (inner#2037).
+    const total = ctx.metadata.credits;
+    const shares = o.cells !== undefined && total !== undefined ? splitChargedCredits(total, recorded.map(({ index, credits }) => ({ index, credits: credits ?? 0 }))) : undefined;
     if (recorded.length > 0) {
       try {
-        for (const { index, result: each, credits } of recorded) {
+        for (const [i, { index, result: each, credits }] of recorded.entries()) {
+          const share = shares?.[i] ?? (credits === undefined ? undefined : toChargeCredits(credits));
           const entry = await nodeHistoryService.recordGenerationSuccess({
             projectId: ctx.projectId,
             nodeId: o.nodeId,
@@ -1998,8 +2003,8 @@ export async function recordGenerationForNodes(
             thumbnailUrl: each.coverUrl ?? (ctx.taskType === "image" ? each.content : undefined),
             taskId: ctx.taskId,
             ...(o.cells !== undefined && { resultIndex: index }),
-            // Each result's row carries what that result cost, not the run's total (inner#2037).
-            metadata: credits === undefined ? ctx.metadata : { ...ctx.metadata, credits: toChargeCredits(credits) },
+            // Each result's row carries its share of what the run was charged, not the run's total (inner#2037).
+            metadata: share === undefined ? ctx.metadata : { ...ctx.metadata, credits: share },
             media: each,
           });
           historyId ??= entry.id;
