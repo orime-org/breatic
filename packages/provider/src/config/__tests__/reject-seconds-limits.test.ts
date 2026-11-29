@@ -66,5 +66,9 @@ describe("seconds limits", () => {
     expect(provider.inputLimits("bria-fibo-video-background-remover")).toEqual([{ field: "video", measure: "seconds", max: 60 }]);
     expect(provider.inputLimits("sam3-video-rle")).toEqual([{ field: "video", measure: "seconds", max: 600 }]);
     expect(provider.inputLimits("no-such-model")).toEqual([]);
+    // A reject that states no count hands over no limit; the model's counted rejects still do.
+    const uncounted = modelRejects().find((r) => r.reject.limit === undefined);
+    expect(uncounted).toBeDefined();
+    expect(provider.inputLimits(uncounted!.model)).toEqual(modelRejects().filter((r) => r.model === uncounted!.model && r.reject.limit !== undefined).map((r) => r.reject.limit));
   });
 });
