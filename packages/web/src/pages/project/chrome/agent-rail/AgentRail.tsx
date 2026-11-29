@@ -87,9 +87,10 @@ export function AgentRail({ projectId }: { projectId: string }): React.JSX.Eleme
     const scroller = viewport.current;
     const item = scroller?.querySelector<HTMLElement>(`[data-testid="rail-item"][data-id="${currentId}"]`);
     if (!scroller || !item || !held) return;
-    const top = item.offsetTop;
-    if (top < scroller.scrollTop || top + item.offsetHeight > scroller.scrollTop + scroller.clientHeight) {
-      scroller.scrollTo({ top: top - (scroller.clientHeight - item.offsetHeight) / 2 });
+    const box = scroller.getBoundingClientRect();
+    const at = item.getBoundingClientRect();
+    if (at.top < box.top || at.bottom > box.bottom) {
+      scroller.scrollTo({ top: scroller.scrollTop + at.top - box.top - (box.height - at.height) / 2 });
     }
   }, [currentId, held]);
 
