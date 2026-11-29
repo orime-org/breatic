@@ -83,6 +83,11 @@ describe("assertKnownQueues", () => {
   it("refuses a per-queue figure for a queue the worker does not run", () => {
     expect(() => assertKnownQueues(["url-ingest", "mail"])).toThrow(/tasks/);
   });
+
+  it("refuses a per-queue lock duration for a queue the worker does not run", () => {
+    expect(() => assertKnownQueues(["tasks", "upload-finish", "url-ingest", "mail", MINI_TOOL_SETTLEMENT_QUEUE, "credit-charge-sweep", "commerce-lot-mirror"]))
+      .toThrow(/lock_duration_per_queue_ms names provider-sync/);
+  });
 });
 
 // A waiter is judged at most every slot_wait_max_delay_ms and its check time is
