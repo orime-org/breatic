@@ -4,9 +4,9 @@
 /**
  * The erase and expand prompt fields and the erase range fields:
  *
- * - typing a prompt is one edit: the typed text stays in the field and is written to the draft once, when the field is
- *   left, as `VideoNumericInput` settles a typed number (`onSettle`), so the canvas undo takes the whole prompt back in
- *   one step; a draft changed elsewhere still shows in the field;
+ * - every keystroke in a prompt writes the whole text to the draft, so the draft revision is always the current one (the
+ *   keystrokes of one focus join one canvas undo step, pinned at the panel in
+ *   `VideoToolPanelContainer.prompt-edits.test.tsx`); a draft changed elsewhere still shows in the field;
  * - the erase Start and End fields show their seconds rounded to the millisecond, as the split cut rows do
  *   (`cutRowSeconds`), and an End at the grid's end is not marked invalid for its rounding.
  */
@@ -44,17 +44,17 @@ const prompts = [
     withText: (text: string): VideoToolDraftById['video.expand'] => ({ ...expand, params: { ...expand.params, prompt: text } }) },
 ];
 
-describe('a typed prompt is one edit', () => {
-  it.each(prompts)('the $tool prompt writes nothing while typing and the whole text once on blur', ({ toolId, draft, placeholder, read }) => {
+describe('a typed prompt is written on every keystroke', () => {
+  it.each(prompts)('the $tool prompt writes the whole text to the draft on each keystroke', ({ toolId, draft, placeholder, read }) => {
     const onChange = vi.fn();
     mount({ toolId, draft, onChange });
     const field = screen.getByPlaceholderText(t(placeholder));
-    for (const text of ['t', 'th', 'the', 'the dog']) fireEvent.change(field, { target: { value: text } });
-    expect(onChange).not.toHaveBeenCalled();
-    expect(field).toHaveValue('the dog');
-    fireEvent.blur(field);
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(read(onChange.mock.calls[0][0])).toBe('the dog');
+    const texts = ['t', 'th', 'the', 'the dog'];
+    for (const [at, text] of texts.entries()) {
+      fireEvent.change(field, { target: { value: text } });
+      expect(onChange).toHaveBeenCalledTimes(at + 1);
+      expect(read(onChange.mock.calls[at][0])).toBe(text);
+    }
   });
 
   it.each(prompts)('the $tool prompt shows a draft changed elsewhere', ({ toolId, draft, placeholder, withText }) => {

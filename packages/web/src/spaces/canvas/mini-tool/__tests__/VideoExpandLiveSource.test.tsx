@@ -97,4 +97,31 @@ describe('a video frame gesture commits only what it changed', () => {
     expect(commit).toHaveBeenCalledTimes(1);
     expect(commit.mock.calls[0][1]).not.toEqual({ x: -0.5, y: -0.5, width: 2, height: 2 });
   });
+
+  // The frame is compared by value: a drag that ends where it began wrote a new frame object equal to the old one.
+  it('commits nothing for a frame at its left limit dragged further left and released', () => {
+    const commit = vi.fn();
+    openLiveVideo(commit);
+    // x = 1 - width: the frame's right edge on the source's right edge, as far left as it goes.
+    act(() => { canvasSessions.of('').getState().setExpand({ frame: { x: -1, y: -0.5, width: 2, height: 2 }, ratio: 'free' }); });
+    const band = screen.getByTestId('video-expand-background-left');
+    fireEvent.pointerDown(band, { clientX: 300, clientY: 200, button: 0, pointerId: 1 });
+    fireEvent.pointerMove(band, { clientX: 100, clientY: 200, pointerId: 1 });
+    fireEvent.pointerUp(band, { clientX: 100, clientY: 200, pointerId: 1 });
+    expect(canvasSessions.of('').getState().miniTool?.expand?.frame).toEqual({ x: -1, y: -0.5, width: 2, height: 2 });
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('commits nothing for a frame dragged away and back to its exact start', () => {
+    const commit = vi.fn();
+    openLiveVideo(commit);
+    const band = screen.getByTestId('video-expand-background-left');
+    fireEvent.pointerDown(band, { clientX: 300, clientY: 200, button: 0, pointerId: 1 });
+    fireEvent.pointerMove(band, { clientX: 400, clientY: 250, pointerId: 1 });
+    expect(canvasSessions.of('').getState().miniTool?.expand?.frame).not.toEqual({ x: -0.5, y: -0.5, width: 2, height: 2 });
+    fireEvent.pointerMove(band, { clientX: 300, clientY: 200, pointerId: 1 });
+    fireEvent.pointerUp(band, { clientX: 300, clientY: 200, pointerId: 1 });
+    expect(canvasSessions.of('').getState().miniTool?.expand?.frame).toEqual({ x: -0.5, y: -0.5, width: 2, height: 2 });
+    expect(commit).not.toHaveBeenCalled();
+  });
 });
