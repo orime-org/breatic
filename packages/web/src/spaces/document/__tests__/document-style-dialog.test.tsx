@@ -140,3 +140,64 @@ describe('writing a style of one\'s own', () => {
     expect(document.activeElement).toBe(within(row(id)).getByRole('textbox', { name: 'Description' }));
   });
 });
+
+const FILM: ShownStyle = { stored: { id: 'st-1', presetId: 'impasto-oil', name: null, text: null }, name: 'Palette-knife impasto oil', text: 'thick paint' };
+
+describe('a style the user deletes while its name is still saving', () => {
+  it('goes from the list, not as deleted by someone else', async () => {
+    send.mockImplementationOnce(() => new Promise(() => undefined));
+    const { update } = show(settings(MINE, SOFT));
+    const name = within(row('st-2')).getByRole('textbox', { name: 'Name' });
+    fireEvent.change(name, { target: { value: 'Mine 2' } });
+    fireEvent.blur(name);
+    await act(async () => {
+      fireEvent.click(within(row('st-2')).getByRole('button', { name: 'Delete' }));
+    });
+
+    update(settings(SOFT));
+
+    expect(screen.queryByText('This style was deleted')).toBeNull();
+    expect(screen.getAllByTestId('doc-style-row').map((el) => el.dataset['styleId'])).toEqual(['st-3']);
+  });
+});
+
+describe('adding a deleted film style again', () => {
+  it('keeps the words the user did not touch following the interface language', () => {
+    const { update } = show(settings(FILM));
+    fireEvent.change(within(row('st-1')).getByRole('textbox', { name: 'Name' }), { target: { value: 'My oil' } });
+    update(settings());
+
+    fireEvent.click(within(row('st-1')).getByRole('button', { name: 'Add again' }));
+
+    expect(send).toHaveBeenCalledWith({ type: 'documentStyle:add', payload: expect.objectContaining({ presetId: 'impasto-oil', name: 'My oil', text: null }) });
+  });
+
+  it('sends the film style\'s own words for a description the user emptied', () => {
+    const { update } = show(settings(FILM));
+    fireEvent.change(within(row('st-1')).getByRole('textbox', { name: 'Description' }), { target: { value: '' } });
+    update(settings());
+
+    fireEvent.click(within(row('st-1')).getByRole('button', { name: 'Add again' }));
+
+    expect(send).toHaveBeenCalledWith({ type: 'documentStyle:add', payload: expect.objectContaining({ presetId: 'impasto-oil', name: null, text: null }) });
+  });
+});
+
+describe('the film style list', () => {
+  it('shows each card it adds waiting until its answer', async () => {
+    send.mockImplementation(() => new Promise(() => undefined));
+    show(settings(MINE));
+    fireEvent.click(screen.getByTestId('doc-style-add'));
+    const [a, b] = screen.getAllByTestId(/^picker-style-/);
+
+    await act(async () => {
+      fireEvent.click(a!);
+    });
+    await act(async () => {
+      fireEvent.click(b!);
+    });
+
+    expect(a).toHaveAttribute('aria-busy', 'true');
+    expect(b).toHaveAttribute('aria-busy', 'true');
+  });
+});

@@ -31,8 +31,8 @@ interface TemplateStylePickerProps {
   readonly words: StyleWords;
   /** The film styles already in the caller's list. */
   readonly added: ReadonlySet<string>;
-  /** The style whose adding waits for an answer, null when none does. */
-  readonly pending: string | 'own' | null;
+  /** The film styles whose adding waits for an answer, and 'own' while writing one's own does. */
+  readonly pending: ReadonlySet<string>;
   readonly onPick: (styleId: string) => void;
   /** Offers the user a style of their own; null hides the button. */
   readonly onWriteOwn: (() => void) | null;
@@ -84,7 +84,7 @@ export function TemplateStylePicker(props: TemplateStylePickerProps): React.JSX.
                     styleId={style.id}
                     category={style.category ?? ''}
                     added={added.has(style.id)}
-                    pending={pending === style.id}
+                    pending={pending.has(style.id)}
                     onPick={onPick}
                   />
                 ),
@@ -94,7 +94,7 @@ export function TemplateStylePicker(props: TemplateStylePickerProps): React.JSX.
         </ScrollArea>
         {onWriteOwn === null ? null : (
           <div className='flex items-center gap-2 border-t border-border px-4 py-3'>
-            <Button variant='outline' size='sm' loading={pending === 'own'} onClick={onWriteOwn} data-testid='picker-custom'>
+            <Button variant='outline' size='sm' loading={pending.has('own')} onClick={onWriteOwn} data-testid='picker-custom'>
               {t('spaces.document.styles.picker.write')}
             </Button>
             <span className='text-xs text-muted-foreground'>{t('spaces.document.styles.picker.writeNote')}</span>

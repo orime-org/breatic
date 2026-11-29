@@ -10,7 +10,7 @@
  */
 
 import * as React from 'react';
-import { DOCUMENT_STYLES_MAX, DOCUMENT_STYLE_NAME_MAX, DOCUMENT_STYLE_TEXT_MAX, newId, templateStyleSet } from '@breatic/shared';
+import { DOCUMENT_STYLES_MAX, DOCUMENT_STYLE_NAME_MAX, DOCUMENT_STYLE_TEXT_MAX, newId } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
@@ -22,7 +22,6 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { reduceStyleField, type StyleField, type StyleFieldEmpty, type StyleFieldEvent } from '@web/spaces/document/document-style-field';
 import type { DocumentStyles, ShownStyle } from '@web/spaces/document/use-document-styles';
 
-const FILM_IDS = new Set(templateStyleSet('film-styles').styles.map((style) => style.id));
 
 interface DocumentStyleDialogProps {
   readonly open: boolean;
@@ -50,7 +49,9 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
   // Rows whose boxes hold the user's words, kept when their style goes away.
   const [held, setHeld] = React.useState<ReadonlyMap<string, ShownStyle>>(new Map());
   const present = new Set(styles.styles.map((style) => style.stored.id));
-  const gone = [...held.values()].filter((style) => !present.has(style.stored.id));
+  // Styles this page asked to delete go from the list; only a collaborator's delete keeps a row.
+  const removedHere = React.useRef(new Set<string>());
+  const gone = [...held.values()].filter((style) => !present.has(style.stored.id) && !removedHere.current.has(style.stored.id));
   const full = styles.styles.length >= DOCUMENT_STYLES_MAX;
   const added = React.useMemo(() => new Set(styles.styles.flatMap((style) => (style.stored.presetId === null ? [] : [style.stored.presetId]))), [styles.styles]);
   const send = styles.send;
@@ -64,6 +65,7 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
    */
   const run = async (key: string, request: Parameters<NonNullable<typeof send>>[0]): Promise<boolean> => {
     if (send === null || pending.has(key)) return false;
+    if (request.type === 'documentStyle:remove' && 'id' in request.payload) removedHere.current.add(request.payload.id);
     setPending((before) => new Set(before).add(key));
     try {
       await send(request);
@@ -144,7 +146,7 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
           onOpenChange={setPicking}
           words={styles.words}
           added={added}
-          pending={pending.has('own') ? 'own' : ([...pending].find((key) => FILM_IDS.has(key)) ?? null)}
+          pending={pending}
           onPick={(presetId) => {
             void run(presetId, { type: 'documentStyle:add', payload: { id: newId(), presetId, name: null, text: null } }).then((ok) => {
               if (ok) setPicking(false);
@@ -247,7 +249,13 @@ function StyleRow(props: StyleRowProps): React.JSX.Element {
                 onClick={() => {
                   void run(`readd:${id}`, {
                     type: 'documentStyle:add',
-                    payload: { id: newId(), presetId, name: readd.name.trim() === '' ? (presetId === null ? style.stored.name : null) : readd.name.slice(0, DOCUMENT_STYLE_NAME_MAX), text: readd.text },
+                    payload: {
+                      id: newId(),
+                      presetId,
+                      // A box the user did not touch keeps what was stored: null follows the interface language.
+                      name: !drafts.name ? style.stored.name : readd.name.trim() !== '' ? readd.name.slice(0, DOCUMENT_STYLE_NAME_MAX) : presetId === null ? style.stored.name : null,
+                      text: drafts.text ? (readd.text.trim() === '' && presetId !== null ? null : readd.text) : style.stored.text,
+                    },
                   }).then((ok) => {
                     if (ok) setDrafts({ name: false, text: false });
                   });
