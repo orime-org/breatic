@@ -49,10 +49,11 @@ export async function presentGridFrames(source: VideoPresentationSource, frames:
    */
   function abort(): void { fail(signal.reason); }
   /**
-   * Capture on `seeked` when the frame this seek last reported is the one sought.
+   * Capture when the frame this seek last reported is the one sought, on the frame callback and on `seeked`; the capture
+   * itself waits while the element is still seeking.
    * @throws {never} Never.
    */
-  function onSeeked(): void {
+  function captureIfSought(): void {
     if (reported !== null && reported.epoch === seekEpoch && target !== null && frameIndexOfMediaTime(reported.time, grid) === target) capture?.();
   }
   signal.throwIfAborted();
@@ -61,7 +62,7 @@ export async function presentGridFrames(source: VideoPresentationSource, frames:
     ready: (element, rendered) => {
       if (video === null) { video = element; surface = rendered; video.muted = true; resolveReady(); }
     },
-    frame: (time, epoch) => { reported = { time, epoch }; if (epoch === seekEpoch && !video?.seeking && target !== null && frameIndexOfMediaTime(time, grid) === target) capture?.(); },
+    frame: (time, epoch) => { reported = { time, epoch }; captureIfSought(); },
     getSeekEpoch: () => seekEpoch,
     error: (code) => fail(new Error(code)),
     contextLost: () => fail(new Error('Thumbnail renderer lost its context')),
@@ -72,7 +73,7 @@ export async function presentGridFrames(source: VideoPresentationSource, frames:
     signal.throwIfAborted();
     const element = video! as HTMLVideoElement;
     const image = surface! as HTMLVideoElement | HTMLCanvasElement;
-    element.addEventListener('seeked', onSeeked);
+    element.addEventListener('seeked', captureIfSought);
     seekedOn = element;
     for (const selected of frames) {
       signal.throwIfAborted();
@@ -92,7 +93,7 @@ export async function presentGridFrames(source: VideoPresentationSource, frames:
     }
     signal.throwIfAborted();
   } finally {
-    seekedOn?.removeEventListener('seeked', onSeeked);
+    seekedOn?.removeEventListener('seeked', captureIfSought);
     signal.removeEventListener('abort', abort);
     renderer.dispose();
   }
