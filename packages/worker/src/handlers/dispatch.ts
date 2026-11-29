@@ -1057,7 +1057,8 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
         projectId: runEnd.projectId,
         outputCount: 1,
         deadlineAt,
-        lastAttempt: false,
+        // Counted on the cell's step as `cellFailure` counts them, against the queue's allowance as `isTerminalAttempt` does.
+        lastAttempt: (output.attempts ?? 0) + 1 >= (job.opts?.attempts ?? 1),
         actorUserId: runEnd.userId,
         feature: "canvas_generation",
         cell: index,
