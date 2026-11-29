@@ -228,8 +228,9 @@ export function ExpandFrameOverlay({ onNodeContextMenu, videoLiveSource, videoCa
     gesture.current = null;
     if (draft.toolId !== 'video.expand') return;
     if (e.type === 'pointercancel') store.getState().setExpand({ frame: held.frame, ratio: held.ratio });
-    // A press that moved nothing is no edit: committing it would add the unchanged frame as one more undo step.
-    else if (held.last !== held.frame && held.revision !== undefined && hostId !== null) onVideoFrameCommit?.(hostId, held.last, held.ratio, held.revision);
+    // A drag that ends on a frame equal to its start is no edit, though each move wrote a new frame object: committing
+    // it would add the unchanged frame as one more undo step.
+    else if (JSON.stringify(held.last) !== JSON.stringify(held.frame) && held.revision !== undefined && hostId !== null) onVideoFrameCommit?.(hostId, held.last, held.ratio, held.revision);
   };
 
   const scale = handleScale(zoom);
