@@ -7,7 +7,7 @@
  * and forgets the oldest past it.
  */
 
-import { OWN_TOKEN_PREFIXES, registerSecret, unregisterSecret } from "@breatic/shared";
+import { isRegisteredSecret, OWN_TOKEN_PREFIXES, registerSecret, unregisterSecret } from "@breatic/shared";
 import { getSecretsConfig } from "@core/config/secrets.js";
 
 /** Account keys registered for redaction, oldest opened first. */
@@ -28,7 +28,7 @@ const legacyTokens = new Set<string>();
 function registerRecent(registered: Set<string>, value: string, max: number): void {
   const known = registered.delete(value);
   registered.add(value);
-  if (!known) registerSecret(value);
+  if (!known || !isRegisteredSecret(value)) registerSecret(value);
   for (const oldest of registered) {
     if (registered.size <= max) break;
     registered.delete(oldest);

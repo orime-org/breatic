@@ -29,3 +29,15 @@ describe("registerLegacyToken", () => {
     expect(redactText(`GET /decision?token=${share}`)).not.toContain(share);
   });
 });
+
+describe("registering again after the shared registry was cleared", () => {
+  afterEach(() => clearRegisteredSecrets());
+
+  it("registers the value once more", () => {
+    const code = randomBytes(32).toString("base64url");
+    registerHandoffCode(code);
+    clearRegisteredSecrets();
+    registerHandoffCode(code);
+    expect(redactText(`code=${code}`)).not.toContain(code);
+  });
+});
