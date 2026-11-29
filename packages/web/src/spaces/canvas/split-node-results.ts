@@ -110,12 +110,19 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
 }
 
 /**
- * A result's pixel size, when it has one.
+ * A result's pixel size, when it has a usable one: both sides finite and greater than 0.
  * @param result - The result.
  * @returns Its size, or undefined.
  */
 function sizeOf(result: NodeTaskResult): { width: number; height: number } | undefined {
-  return result.width === null || result.height === null ? undefined : { width: result.width, height: result.height };
+  const { width, height } = result;
+  /**
+   * Whether one side is a usable length.
+   * @param side - The side's value.
+   * @returns True for a finite number greater than 0.
+   */
+  const usable = (side: unknown): side is number => typeof side === 'number' && Number.isFinite(side) && side > 0;
+  return usable(width) && usable(height) ? { width, height } : undefined;
 }
 
 /**
