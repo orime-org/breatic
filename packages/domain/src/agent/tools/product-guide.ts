@@ -2499,8 +2499,8 @@ export function renderProductGuide(): string {
       `the same set as canvas templates, with category buttons on top (${quoted(t("spaces.document.styles.picker.all"))} first); a style ` +
       `already added is greyed and marked ${quoted(t("spaces.document.styles.picker.added"))}. ` +
       `${quoted(t("spaces.document.styles.picker.write"))} at its foot adds a style the user names and describes. ` +
-      "If someone else deletes a style while the user is editing it, the row keeps what was typed, marked " +
-      `${quoted(t("spaces.document.styles.deleted"))}, and ${quoted(t("spaces.document.styles.readd"))} puts it back. ` +
+      "If someone else deletes a style while the user is editing it, the row goes and what was typed is not kept; " +
+      `the settings say ${quoted(t("spaces.document.styles.deleted"))} until dismissed. ` +
       `${quoted(t("spaces.document.styles.done"))} closes the settings. A Viewer can only look.`,
     "",
     "## When something is wrong",

@@ -4153,7 +4153,6 @@
         "name": "Name",
         "text": "Description",
         "deleted": "This style was deleted",
-        "readd": "Add again",
         "loading": "Loading…",
         "failed": "The styles could not load. Refresh the page.",
         "limit": "This Project already has 4 styles. Delete one to add another.",
@@ -4166,7 +4165,8 @@
           "added": "Added",
           "write": "Write your own",
           "writeNote": "You write the name and the description"
-        }
+        },
+        "changeFailed": "The style settings were not saved"
       }
     },
     "readOnlyReconnect": "Reconnect",

@@ -4153,7 +4153,6 @@
         "name": "名字",
         "text": "描述",
         "deleted": "這個風格已被刪除",
-        "readd": "重新加入",
         "loading": "載入中…",
         "failed": "風格沒有載入，請重新整理頁面",
         "limit": "這個 Project 已經有 4 個風格，刪掉一個才能再加",
@@ -4166,7 +4165,8 @@
           "added": "已加入",
           "write": "自己寫一個",
           "writeNote": "名字和描述都由你寫"
-        }
+        },
+        "changeFailed": "風格設定沒有儲存"
       }
     },
     "readOnlyReconnect": "重新連線",

@@ -3,10 +3,10 @@
 
 /**
  * The style settings dialog (inner#2142 design 9.3, 11, 13.6): a style a
- * collaborator deletes while the user edits it keeps the user's words and can
- * be added again; each button waits only for its own request; a failed save
- * is told once, by the page; closing the dialog saves what is being typed;
- * a style the user writes opens with its description ready to type into.
+ * collaborator deletes while the user edits it leaves, and the dialog says
+ * so; each button waits only for its own request; a failed save is told once,
+ * by the page; closing the dialog saves what is being typed; a style the user
+ * writes opens with its description ready to type into.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,26 +57,52 @@ function row(id: string): HTMLElement {
   return screen.getAllByTestId('doc-style-row').find((el) => el.dataset['styleId'] === id)!;
 }
 
-describe('a style deleted while the user edits it', () => {
-  it('keeps the row and the words typed into it, and offers to add it again', () => {
-    const { update } = show(settings(MINE));
-    const text = within(row('st-2')).getByRole('textbox', { name: 'Description' });
-    fireEvent.change(text, { target: { value: 'half written' } });
+describe('a style a collaborator deletes', () => {
+  it('leaves while the user edits it, and the dialog says so until dismissed', () => {
+    const { update } = show(settings(MINE, SOFT));
+    fireEvent.change(within(row('st-2')).getByRole('textbox', { name: 'Description' }), { target: { value: 'half written' } });
 
-    update(settings());
+    update(settings(SOFT));
 
-    expect(within(row('st-2')).getByText('This style was deleted')).toBeInTheDocument();
-    expect(within(row('st-2')).getByRole('textbox', { name: 'Description' })).toHaveValue('half written');
+    expect(screen.getAllByTestId('doc-style-row').map((el) => el.dataset['styleId'])).toEqual(['st-3']);
+    expect(screen.getByTestId('doc-style-deleted-notice')).toHaveTextContent('This style was deleted');
+    fireEvent.click(screen.getByTestId('doc-style-deleted-dismiss'));
+    expect(screen.queryByTestId('doc-style-deleted-notice')).toBeNull();
   });
 
-  it('adds a style the user wrote again under its old name when the name box was emptied', () => {
-    const { update } = show(settings(MINE));
-    fireEvent.change(within(row('st-2')).getByRole('textbox', { name: 'Name' }), { target: { value: '' } });
-    update(settings());
+  it('leaves quietly when the user was not editing it', () => {
+    const { update } = show(settings(MINE, SOFT));
 
-    fireEvent.click(within(row('st-2')).getByRole('button', { name: 'Add again' }));
+    update(settings(SOFT));
 
-    expect(send).toHaveBeenCalledWith({ type: 'documentStyle:add', payload: expect.objectContaining({ presetId: null, name: 'Mine' }) });
+    expect(screen.queryByTestId('doc-style-deleted-notice')).toBeNull();
+  });
+
+  it('is told about after the user\'s own delete of it failed', async () => {
+    send.mockRejectedValueOnce(new Error('told already'));
+    const { update } = show(settings(MINE, SOFT));
+    await act(async () => {
+      fireEvent.click(within(row('st-2')).getByRole('button', { name: 'Delete' }));
+    });
+    fireEvent.change(within(row('st-2')).getByRole('textbox', { name: 'Description' }), { target: { value: 'half written' } });
+
+    update(settings(SOFT));
+
+    expect(screen.getByTestId('doc-style-deleted-notice')).toBeInTheDocument();
+  });
+});
+
+describe('a description of a style the user wrote', () => {
+  it('is saved empty when the user empties it', async () => {
+    show(settings(MINE));
+    const text = within(row('st-2')).getByRole('textbox', { name: 'Description' });
+    fireEvent.change(text, { target: { value: '' } });
+
+    await act(async () => {
+      fireEvent.blur(text);
+    });
+
+    expect(send).toHaveBeenCalledWith({ type: 'documentStyle:update', payload: { id: 'st-2', text: '' } });
   });
 });
 
@@ -141,10 +167,9 @@ describe('writing a style of one\'s own', () => {
   });
 });
 
-const FILM: ShownStyle = { stored: { id: 'st-1', presetId: 'impasto-oil', name: null, text: null }, name: 'Palette-knife impasto oil', text: 'thick paint' };
 
 describe('a style the user deletes while its name is still saving', () => {
-  it('goes from the list, not as deleted by someone else', async () => {
+  it('goes from the list without the deleted notice', async () => {
     send.mockImplementationOnce(() => new Promise(() => undefined));
     const { update } = show(settings(MINE, SOFT));
     const name = within(row('st-2')).getByRole('textbox', { name: 'Name' });
@@ -156,30 +181,8 @@ describe('a style the user deletes while its name is still saving', () => {
 
     update(settings(SOFT));
 
-    expect(screen.queryByText('This style was deleted')).toBeNull();
+    expect(screen.queryByTestId('doc-style-deleted-notice')).toBeNull();
     expect(screen.getAllByTestId('doc-style-row').map((el) => el.dataset['styleId'])).toEqual(['st-3']);
-  });
-});
-
-describe('adding a deleted film style again', () => {
-  it('keeps the words the user did not touch following the interface language', () => {
-    const { update } = show(settings(FILM));
-    fireEvent.change(within(row('st-1')).getByRole('textbox', { name: 'Name' }), { target: { value: 'My oil' } });
-    update(settings());
-
-    fireEvent.click(within(row('st-1')).getByRole('button', { name: 'Add again' }));
-
-    expect(send).toHaveBeenCalledWith({ type: 'documentStyle:add', payload: expect.objectContaining({ presetId: 'impasto-oil', name: 'My oil', text: null }) });
-  });
-
-  it('sends the film style\'s own words for a description the user emptied', () => {
-    const { update } = show(settings(FILM));
-    fireEvent.change(within(row('st-1')).getByRole('textbox', { name: 'Description' }), { target: { value: '' } });
-    update(settings());
-
-    fireEvent.click(within(row('st-1')).getByRole('button', { name: 'Add again' }));
-
-    expect(send).toHaveBeenCalledWith({ type: 'documentStyle:add', payload: expect.objectContaining({ presetId: 'impasto-oil', name: null, text: null }) });
   });
 });
 

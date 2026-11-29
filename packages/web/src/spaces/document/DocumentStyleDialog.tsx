@@ -9,6 +9,7 @@
  * style keeps what the user typed and offers to add it again (design 13.6).
  */
 
+import { X } from 'lucide-react';
 import * as React from 'react';
 import { DOCUMENT_STYLES_MAX, DOCUMENT_STYLE_NAME_MAX, DOCUMENT_STYLE_TEXT_MAX, newId } from '@breatic/shared';
 
@@ -46,12 +47,27 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
   React.useEffect(() => {
     if (!open) setJustWritten(null);
   }, [open]);
-  // Rows whose boxes hold the user's words, kept when their style goes away.
-  const [held, setHeld] = React.useState<ReadonlyMap<string, ShownStyle>>(new Map());
-  const present = new Set(styles.styles.map((style) => style.stored.id));
-  // Styles this page asked to delete go from the list; only a collaborator's delete keeps a row.
+  // Styles whose boxes hold the user's words. One that goes, not by this
+  // page's own delete, takes the words with it and the dialog says so
+  // (design 11, item 5), as a canvas note does (AnnotationSticky).
+  const drafting = React.useRef(new Set<string>());
   const removedHere = React.useRef(new Set<string>());
-  const gone = [...held.values()].filter((style) => !present.has(style.stored.id) && !removedHere.current.has(style.stored.id));
+  const [deletedNotice, setDeletedNotice] = React.useState(false);
+  React.useEffect(() => {
+    const present = new Set(styles.styles.map((style) => style.stored.id));
+    let lost = false;
+    for (const id of [...drafting.current]) {
+      if (present.has(id)) continue;
+      drafting.current.delete(id);
+      if (!removedHere.current.has(id)) lost = true;
+    }
+    if (lost) setDeletedNotice(true);
+  }, [styles.styles]);
+  React.useEffect(() => {
+    if (open) return;
+    drafting.current.clear();
+    setDeletedNotice(false);
+  }, [open]);
   const full = styles.styles.length >= DOCUMENT_STYLES_MAX;
   const added = React.useMemo(() => new Set(styles.styles.flatMap((style) => (style.stored.presetId === null ? [] : [style.stored.presetId]))), [styles.styles]);
   const send = styles.send;
@@ -71,7 +87,8 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
       await send(request);
       return true;
     } catch {
-      // The page has told the user.
+      // The page has told the user. A delete that failed leaves a style a collaborator may still delete.
+      if (request.type === 'documentStyle:remove' && 'id' in request.payload) removedHere.current.delete(request.payload.id);
       return false;
     } finally {
       setPending((before) => {
@@ -82,14 +99,9 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
     }
   };
 
-  const hold = React.useCallback((style: ShownStyle, holding: boolean): void => {
-    setHeld((before) => {
-      if (holding === before.has(style.stored.id)) return before;
-      const next = new Map(before);
-      if (holding) next.set(style.stored.id, style);
-      else next.delete(style.stored.id);
-      return next;
-    });
+  const hold = React.useCallback((id: string, holding: boolean): void => {
+    if (holding) drafting.current.add(id);
+    else drafting.current.delete(id);
   }, []);
 
   /** Adds a style the user writes, named in order. */
@@ -113,16 +125,22 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
         <ScrollArea className='min-h-0 flex-1'>
           <DialogBody>
             {styles.words === 'failed' ? <p className='text-xs text-status-error-foreground'>{t('spaces.document.styles.failed')}</p> : null}
-            {/* One list, so a row a collaborator deletes stays the same row and keeps its words. */}
-            {[...styles.styles.map((style) => ({ style, gone: false })), ...gone.map((style) => ({ style, gone: true }))].map(({ style, gone: isGone }) => (
+            {deletedNotice ? (
+              <div className='flex items-center gap-1 rounded-content-sm bg-muted px-2 py-1' data-testid='doc-style-deleted-notice'>
+                <p className='min-w-0 flex-1 text-xs text-muted-foreground'>{t('spaces.document.styles.deleted')}</p>
+                <Button variant='ghost' size='compact' className='w-6 shrink-0 px-0' onClick={() => setDeletedNotice(false)} data-testid='doc-style-deleted-dismiss'>
+                  <X className='h-3 w-3' />
+                </Button>
+              </div>
+            ) : null}
+            {styles.styles.map((style) => (
               <StyleRow
                 key={style.stored.id}
                 style={style}
-                isDefault={!isGone && style.stored.id === styles.defaultId}
-                gone={isGone}
+                isDefault={style.stored.id === styles.defaultId}
                 disabled={disabled}
                 pending={pending}
-                loading={!isGone && styles.words === 'loading' && style.stored.presetId !== null}
+                loading={styles.words === 'loading' && style.stored.presetId !== null}
                 open={open}
                 focusText={style.stored.id === justWritten}
                 run={run}
@@ -162,8 +180,6 @@ export function DocumentStyleDialog(props: DocumentStyleDialogProps): React.JSX.
 interface StyleRowProps {
   readonly style: ShownStyle;
   readonly isDefault: boolean;
-  /** Whether a collaborator deleted it while the user was editing it. */
-  readonly gone: boolean;
   readonly disabled: boolean;
   /** The buttons waiting for their requests. */
   readonly pending: ReadonlySet<string>;
@@ -174,7 +190,8 @@ interface StyleRowProps {
   /** Whether its description takes the caret, for a style the user just wrote. */
   readonly focusText: boolean;
   readonly run: (key: string, request: Parameters<NonNullable<DocumentStyles['send']>>[0]) => Promise<boolean>;
-  readonly hold: (style: ShownStyle, holding: boolean) => void;
+  /** Says whether any of its boxes holds the user's words. */
+  readonly hold: (id: string, holding: boolean) => void;
 }
 
 /**
@@ -183,22 +200,19 @@ interface StyleRowProps {
  * @returns The row.
  */
 function StyleRow(props: StyleRowProps): React.JSX.Element {
-  const { style, isDefault, gone, disabled, pending, loading, open, focusText, run, hold } = props;
+  const { style, isDefault, disabled, pending, loading, open, focusText, run, hold } = props;
   const t = useTranslation();
   const { id, presetId } = style.stored;
   const [drafts, setDrafts] = React.useState<{ name: boolean; text: boolean }>({ name: false, text: false });
   const holding = drafts.name || drafts.text;
   React.useEffect(() => {
-    hold(style, holding);
-  }, [hold, style, holding]);
-  const [readd, setReadd] = React.useState<{ name: string; text: string }>({ name: style.name, text: style.text });
-  const onNameDraft = React.useCallback((draft: boolean, value: string): void => {
+    hold(id, holding);
+  }, [hold, id, holding]);
+  const onNameDraft = React.useCallback((draft: boolean): void => {
     setDrafts((before) => (before.name === draft ? before : { ...before, name: draft }));
-    setReadd((before) => (before.name === value ? before : { ...before, name: value }));
   }, []);
-  const onTextDraft = React.useCallback((draft: boolean, value: string): void => {
+  const onTextDraft = React.useCallback((draft: boolean): void => {
     setDrafts((before) => (before.text === draft ? before : { ...before, text: draft }));
-    setReadd((before) => (before.text === value ? before : { ...before, text: value }));
   }, []);
   return (
     <div className='flex gap-3 rounded-content-sm border border-border p-2' data-testid='doc-style-row' data-style-id={id}>
@@ -216,7 +230,6 @@ function StyleRow(props: StyleRowProps): React.JSX.Element {
           shown={loading ? t('spaces.document.styles.loading') : style.name}
           empty='restore'
           max={DOCUMENT_STYLE_NAME_MAX}
-          gone={gone}
           open={open}
           disabled={disabled || loading}
           onDraft={onNameDraft}
@@ -226,10 +239,9 @@ function StyleRow(props: StyleRowProps): React.JSX.Element {
           label={t('spaces.document.styles.text')}
           stored={style.stored.text}
           shown={loading ? t('spaces.document.styles.loading') : style.text}
-          empty={presetId === null ? 'restore' : 'null'}
+          empty={presetId === null ? 'keep' : 'null'}
           max={DOCUMENT_STYLE_TEXT_MAX}
           multiline
-          gone={gone}
           open={open}
           focus={focusText}
           disabled={disabled || loading}
@@ -237,61 +249,32 @@ function StyleRow(props: StyleRowProps): React.JSX.Element {
           send={(value) => run(`text:${id}`, { type: 'documentStyle:update', payload: { id, text: value } })}
         />
         <div className='flex items-center gap-1'>
-          {gone ? (
-            <>
-              <span className='text-xs text-status-warning-foreground'>{t('spaces.document.styles.deleted')}</span>
-              <Button
-                variant='outline'
-                size='sm'
-                className='ml-auto'
-                disabled={disabled}
-                loading={pending.has(`readd:${id}`)}
-                onClick={() => {
-                  void run(`readd:${id}`, {
-                    type: 'documentStyle:add',
-                    payload: {
-                      id: newId(),
-                      presetId,
-                      // A box the user did not touch keeps what was stored: null follows the interface language.
-                      name: !drafts.name ? style.stored.name : readd.name.trim() !== '' ? readd.name.slice(0, DOCUMENT_STYLE_NAME_MAX) : presetId === null ? style.stored.name : null,
-                      text: drafts.text ? (readd.text.trim() === '' && presetId !== null ? null : readd.text) : style.stored.text,
-                    },
-                  }).then((ok) => {
-                    if (ok) setDrafts({ name: false, text: false });
-                  });
-                }}
-              >
-                {t('spaces.document.styles.readd')}
-              </Button>
-            </>
-          ) : (
-            <>
-              {isDefault ? (
-                <span className='rounded-chrome-sm bg-status-selected-bg px-1.5 py-0.5 text-xs text-status-selected-foreground'>{t('spaces.document.styles.default')}</span>
-              ) : (
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  disabled={disabled}
-                  loading={pending.has(`default:${id}`)}
-                  onClick={() => void run(`default:${id}`, { type: 'documentStyle:makeDefault', payload: { id } })}
-                >
-                  {t('spaces.document.styles.makeDefault')}
-                </Button>
-              )}
+          <>
+            {isDefault ? (
+              <span className='rounded-chrome-sm bg-status-selected-bg px-1.5 py-0.5 text-xs text-status-selected-foreground'>{t('spaces.document.styles.default')}</span>
+            ) : (
               <Button
                 variant='ghost'
                 size='sm'
-                className='ml-auto text-muted-foreground'
                 disabled={disabled}
-                loading={pending.has(`remove:${id}`)}
-                onClick={() => void run(`remove:${id}`, { type: 'documentStyle:remove', payload: { id } })}
-                data-testid='doc-style-remove'
+                loading={pending.has(`default:${id}`)}
+                onClick={() => void run(`default:${id}`, { type: 'documentStyle:makeDefault', payload: { id } })}
               >
-                {t('spaces.document.styles.remove')}
+                {t('spaces.document.styles.makeDefault')}
               </Button>
-            </>
-          )}
+            )}
+            <Button
+              variant='ghost'
+              size='sm'
+              className='ml-auto text-muted-foreground'
+              disabled={disabled}
+              loading={pending.has(`remove:${id}`)}
+              onClick={() => void run(`remove:${id}`, { type: 'documentStyle:remove', payload: { id } })}
+              data-testid='doc-style-remove'
+            >
+              {t('spaces.document.styles.remove')}
+            </Button>
+          </>
         </div>
       </div>
     </div>
@@ -307,14 +290,13 @@ interface StyleBoxProps {
   readonly empty: StyleFieldEmpty;
   readonly max: number;
   readonly multiline?: boolean;
-  readonly gone: boolean;
   /** Whether the dialog is open. */
   readonly open: boolean;
   /** Whether the box takes the caret when it appears. */
   readonly focus?: boolean;
   readonly disabled: boolean;
-  /** Says whether the box holds the user's words, and what they are. */
-  readonly onDraft: (draft: boolean, value: string) => void;
+  /** Says whether the box holds the user's words. */
+  readonly onDraft: (draft: boolean) => void;
   /** Saves a value; resolves whether it was saved. */
   readonly send: (value: string | null) => Promise<boolean>;
 }
@@ -325,7 +307,7 @@ interface StyleBoxProps {
  * @returns The input.
  */
 function StyleBox(props: StyleBoxProps): React.JSX.Element {
-  const { label, stored, shown, empty, max, multiline = false, gone, open, focus = false, disabled, onDraft, send } = props;
+  const { label, stored, shown, empty, max, multiline = false, open, focus = false, disabled, onDraft, send } = props;
   const [field, setField] = React.useState<StyleField>({ state: 'shown' });
   const fieldRef = React.useRef(field);
   fieldRef.current = field;
@@ -351,11 +333,8 @@ function StyleBox(props: StyleBoxProps): React.JSX.Element {
     if (storedRef.current !== stored) dispatch({ type: 'remoteChanged' });
     storedRef.current = stored;
   }, [stored, dispatch]);
-  React.useEffect(() => {
-    if (gone) dispatch({ type: 'remoteDeleted' });
-  }, [gone, dispatch]);
 
-  const editing = field.state === 'typing' || field.state === 'saving' || field.state === 'deleted';
+  const editing = field.state === 'typing' || field.state === 'saving';
   const value = editing ? field.draft : shown;
   // An unchanged box compares with what it shows; an emptied one with what
   // is stored, so a film style's own words emptied again send nothing.
@@ -370,8 +349,8 @@ function StyleBox(props: StyleBoxProps): React.JSX.Element {
     if (focus) box.current?.focus();
   }, [focus]);
   React.useEffect(() => {
-    onDraft(editing, value);
-  }, [onDraft, editing, value]);
+    onDraft(editing);
+  }, [onDraft, editing]);
 
   const boxProps = {
     'aria-label': label,

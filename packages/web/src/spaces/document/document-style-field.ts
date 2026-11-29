@@ -5,23 +5,24 @@
  * One input box of the style settings dialog (inner#2142 design 9.3, 13.6).
  * The box shows the stored value until the user types, and a commit sends
  * only a changed value. A failed save shows the stored value again. A style a
- * collaborator deleted keeps what the user typed, and sends nothing more.
+ * collaborator deletes takes its row, and the box with it, away.
  */
 
 /** Where a box stands. */
-export type StyleField =
-  | { readonly state: 'shown' | 'gone' }
-  | { readonly state: 'typing' | 'saving' | 'deleted'; readonly draft: string };
+export type StyleField = { readonly state: 'shown' } | { readonly state: 'typing' | 'saving'; readonly draft: string };
 
-/** What an empty commit means: the stored name back, or null (the film style's own text). */
-export type StyleFieldEmpty = 'restore' | 'null';
+/**
+ * What an empty commit means: the stored name back, null (the film style's own
+ * text), or an empty text kept as it is (a style the user wrote).
+ */
+export type StyleFieldEmpty = 'restore' | 'null' | 'keep';
 
 /** What reaches a box. */
 export type StyleFieldEvent =
   | { readonly type: 'type'; readonly draft: string }
   | { readonly type: 'commit'; readonly stored: string | null; readonly empty: StyleFieldEmpty }
   | { readonly type: 'reply'; readonly ok: boolean }
-  | { readonly type: 'remoteChanged' | 'remoteDeleted' }
+  | { readonly type: 'remoteChanged' }
   | { readonly type: 'close'; readonly stored?: string | null; readonly empty?: StyleFieldEmpty };
 
 /** What the dialog carries out for a box. */
@@ -43,7 +44,7 @@ export interface StyleFieldStep {
 function commit(draft: string, stored: string | null, empty: StyleFieldEmpty): StyleFieldStep {
   const blank = draft.trim() === '';
   if (blank && empty === 'restore') return { field: { state: 'shown' }, effects: [] };
-  const value = blank ? null : draft;
+  const value = blank && empty === 'null' ? null : draft;
   if (value === stored) return { field: { state: 'shown' }, effects: [] };
   return { field: { state: 'saving', draft }, effects: [{ kind: 'send', value }] };
 }
@@ -57,11 +58,8 @@ function commit(draft: string, stored: string | null, empty: StyleFieldEmpty): S
 export function reduceStyleField(field: StyleField, event: StyleFieldEvent): StyleFieldStep {
   const same: StyleFieldStep = { field, effects: [] };
   switch (field.state) {
-    case 'gone':
-      return same;
     case 'shown':
-      if (event.type === 'type') return { field: { state: 'typing', draft: event.draft }, effects: [] };
-      return event.type === 'remoteDeleted' ? { field: { state: 'gone' }, effects: [] } : same;
+      return event.type === 'type' ? { field: { state: 'typing', draft: event.draft }, effects: [] } : same;
     case 'typing':
       switch (event.type) {
         case 'type':
@@ -70,8 +68,6 @@ export function reduceStyleField(field: StyleField, event: StyleFieldEvent): Sty
           return commit(field.draft, event.stored, event.empty);
         case 'close':
           return event.stored === undefined || event.empty === undefined ? same : commit(field.draft, event.stored, event.empty);
-        case 'remoteDeleted':
-          return { field: { state: 'deleted', draft: field.draft }, effects: [] };
         default:
           return same;
       }
@@ -82,13 +78,8 @@ export function reduceStyleField(field: StyleField, event: StyleFieldEvent): Sty
         case 'reply':
           // A failed save was told by the page that sent it; the box shows the stored value again.
           return { field: { state: 'shown' }, effects: [] };
-        case 'remoteDeleted':
-          return { field: { state: 'deleted', draft: field.draft }, effects: [] };
         default:
           return same;
       }
-    case 'deleted':
-      if (event.type === 'type') return { field: { state: 'deleted', draft: event.draft }, effects: [] };
-      return event.type === 'close' ? { field: { state: 'gone' }, effects: [] } : same;
   }
 }

@@ -135,7 +135,7 @@ export function useDocumentStyles(projectId: string): DocumentStyles {
       rpc === null
         ? null
         : async (request: Omit<SpaceRpcRequest, 'id'>): Promise<void> => {
-          await rpc(request, 'spaces.document.styles.failed');
+          await rpc(request, 'spaces.document.styles.changeFailed');
         },
     [rpc],
   );

@@ -5,7 +5,8 @@
  * One input box of the style settings dialog (inner#2142 design 9.3, 13.6),
  * one case per cell of its table. The box shows the stored value until the
  * user types; a commit sends only a changed value; a failed save puts the
- * stored value back; a style a collaborator deleted keeps what the user typed.
+ * stored value back. A style a collaborator deletes takes its row away; the
+ * dialog says so (design 11, item 5).
  */
 
 import { describe, expect, it } from 'vitest';
@@ -43,9 +44,6 @@ describe('shown', () => {
     }
   });
 
-  it('a remote delete takes the row away', () => {
-    expect(run(SHOWN, { type: 'remoteDeleted' }).field).toEqual({ state: 'gone' });
-  });
 });
 
 describe('typing', () => {
@@ -64,12 +62,15 @@ describe('typing', () => {
     expect(run({ state: 'typing', draft: '' }, TEXT_COMMIT)).toEqual({ field: { state: 'saving', draft: '' }, effects: [{ kind: 'send', value: null }] });
   });
 
-  it('a remote change keeps what the user typed', () => {
-    expect(run(typing, { type: 'remoteChanged' }).field).toEqual(typing);
+  it('an emptied text of a style the user wrote is saved empty', () => {
+    expect(run({ state: 'typing', draft: '' }, { type: 'commit', stored: 'ink', empty: 'keep' })).toEqual({
+      field: { state: 'saving', draft: '' },
+      effects: [{ kind: 'send', value: '' }],
+    });
   });
 
-  it('a remote delete keeps what the user typed, marked deleted', () => {
-    expect(run(typing, { type: 'remoteDeleted' }).field).toEqual({ state: 'deleted', draft: 'Neon' });
+  it('a remote change keeps what the user typed', () => {
+    expect(run(typing, { type: 'remoteChanged' }).field).toEqual(typing);
   });
 
   it('closing commits first', () => {
@@ -96,30 +97,11 @@ describe('saving', () => {
     expect(run(saving, { type: 'reply', ok: false })).toEqual({ field: SHOWN, effects: [] });
   });
 
-  it('a remote change waits for the reply; a remote delete marks it deleted', () => {
+  it('a remote change waits for the reply', () => {
     expect(run(saving, { type: 'remoteChanged' }).field).toEqual(saving);
-    expect(run(saving, { type: 'remoteDeleted' }).field).toEqual({ state: 'deleted', draft: 'Neon' });
   });
 
   it('closing lets the request finish', () => {
     expect(run(saving, { type: 'close', stored: 'Noir', empty: 'restore' })).toEqual({ field: saving, effects: [] });
-  });
-});
-
-describe('deleted', () => {
-  const deleted: StyleField = { state: 'deleted', draft: 'Neon' };
-
-  it('keeps taking input and never sends', () => {
-    expect(run(deleted, { type: 'type', draft: 'Neon!' }).field).toEqual({ state: 'deleted', draft: 'Neon!' });
-    expect(run(deleted, NAME_COMMIT)).toEqual({ field: deleted, effects: [] });
-  });
-
-  it('ignores a late reply, either way', () => {
-    expect(run(deleted, { type: 'reply', ok: true })).toEqual({ field: deleted, effects: [] });
-    expect(run(deleted, { type: 'reply', ok: false })).toEqual({ field: deleted, effects: [] });
-  });
-
-  it('closing takes the row away', () => {
-    expect(run(deleted, { type: 'close', stored: 'Noir', empty: 'restore' }).field).toEqual({ state: 'gone' });
   });
 });

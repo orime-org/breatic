@@ -1846,6 +1846,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "spaces.document.styles.customName": { excluded: REASONS.FILLS_A_VALUE },
   "spaces.document.styles.loading": { excluded: REASONS.PASSING },
   "spaces.document.styles.full": { described: /up to four styles/ },
+  "spaces.document.styles.changeFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "spaces.document.styles.failed": { excluded: REASONS.SAYS_TRY_AGAIN },
   "spaces.document.styles.limit": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "spaces.document.styles.gone": { excluded: REASONS.SAYS_WHAT_HAPPENED },
