@@ -5,6 +5,7 @@ import { ChevronDown, Columns3, Download, FileInput, LayoutGrid, Rows3 } from 'l
 import * as React from 'react';
 
 import { Button } from '@web/components/ui/button';
+import { Separator } from '@web/components/ui/separator';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,7 +14,9 @@ import {
   DropdownMenuTrigger,
 } from '@web/components/ui/dropdown-menu';
 import { useTranslation } from '@web/i18n/use-translation';
+import { SPACE_TYPE_ICON } from '@web/spaces/space-type-icon';
 import type { ArrangeLayout } from '@web/spaces/canvas/arrange-layout';
+import { NODE_PANEL_GAP_PX } from '@web/spaces/canvas/_shared/NodePanelMount';
 import { GroupBackgroundPicker } from '@web/spaces/canvas/GroupBackgroundPicker';
 
 /** A Document Space the selection can be inserted into. */
@@ -23,7 +26,20 @@ export interface InsertTarget {
 }
 
 /** The look every text button on the toolbar shares. */
-const TOOL_BUTTON = 'gap-1 rounded-chrome px-2 py-1 text-xs text-popover-foreground hover:bg-accent';
+const TOOL_BUTTON = 'gap-1 rounded-chrome px-2 py-1 text-xs text-popover-foreground hover-enabled:bg-accent';
+
+/**
+ * How far above the selection the toolbar sits, in screen px: past the node
+ * name row hung above each card (a 24px corner control at most, drawn at one
+ * size at every zoom) and then the canvas panels' gap.
+ */
+export const SELECTION_TOOLBAR_OFFSET_PX = 24 + NODE_PANEL_GAP_PX;
+
+/** A menu's offset from its button: the visible 4px gap plus the toolbar's own padding and border. */
+const MENU_SIDE_OFFSET = 4 + 5;
+
+/** The Document Space icon each insert row leads with. */
+const DocumentIcon = SPACE_TYPE_ICON.document;
 
 /** The arrange menu's rows, in the order they show. */
 const ARRANGE_ROWS: ReadonlyArray<{ layout: ArrangeLayout; key: string; Icon: typeof LayoutGrid }> = [
@@ -122,15 +138,22 @@ export const GroupSelectionToolbar = React.memo(function GroupSelectionToolbar({
         <>
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button variant={null} size={null} type='button' data-testid='group-toolbar-arrange' className={TOOL_BUTTON}>
+              <Button
+                variant={null}
+                size={null}
+                type='button'
+                data-testid='group-toolbar-arrange'
+                icon={<LayoutGrid className='size-3.5' />}
+                className={TOOL_BUTTON}
+              >
                 {t('canvas.toolbar.arrange')}
                 <ChevronDown className='size-3 text-muted-foreground' />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align='start'>
+            <DropdownMenuContent align='start' sideOffset={MENU_SIDE_OFFSET}>
               {ARRANGE_ROWS.map(({ layout, key, Icon }) => (
                 <DropdownMenuItem key={layout} data-testid={`group-toolbar-arrange-${layout}`} onSelect={() => onArrange(layout)}>
-                  <Icon />
+                  <Icon className='mr-2 h-4 w-4' aria-hidden='true' />
                   {t(key)}
                 </DropdownMenuItem>
               ))}
@@ -162,7 +185,7 @@ export const GroupSelectionToolbar = React.memo(function GroupSelectionToolbar({
                 <ChevronDown className='size-3 text-muted-foreground' />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align='start'>
+            <DropdownMenuContent align='start' sideOffset={MENU_SIDE_OFFSET}>
               {documents.length === 0 ? (
                 <DropdownMenuLabel className='font-normal text-muted-foreground'>
                   {t('canvas.insertDocument.none')}
@@ -170,6 +193,7 @@ export const GroupSelectionToolbar = React.memo(function GroupSelectionToolbar({
               ) : (
                 documents.map((target) => (
                   <DropdownMenuItem key={target.id} onSelect={() => onInsert(target.id)}>
+                    <DocumentIcon className='mr-2 h-4 w-4 shrink-0' aria-hidden='true' />
                     <span className='truncate'>{target.name}</span>
                   </DropdownMenuItem>
                 ))
@@ -177,6 +201,9 @@ export const GroupSelectionToolbar = React.memo(function GroupSelectionToolbar({
             </DropdownMenuContent>
           </DropdownMenu>
         </>
+      ) : null}
+      {actions && offer !== 'none' ? (
+        <Separator orientation='vertical' data-testid='group-toolbar-divider' className='h-4' />
       ) : null}
       {offer === 'ungroup' ? (
         <Button

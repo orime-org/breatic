@@ -325,7 +325,7 @@ import { resolveRestore } from '@web/spaces/canvas/history/restore-node-content'
 import type { EmptyImageExecuteOpts } from '@web/spaces/canvas/empty-image/EmptyImagePanel';
 import { generateBlankPng } from '@web/spaces/canvas/empty-image/generate-blank-png';
 import { EdgeContextMenu } from '@web/spaces/canvas/EdgeContextMenu';
-import { GroupSelectionToolbar } from '@web/spaces/canvas/GroupSelectionToolbar';
+import { GroupSelectionToolbar, SELECTION_TOOLBAR_OFFSET_PX } from '@web/spaces/canvas/GroupSelectionToolbar';
 import { NodeContextMenu } from '@web/spaces/canvas/NodeContextMenu';
 import { SelectionContextMenu } from '@web/spaces/canvas/SelectionContextMenu';
 import {
@@ -4914,6 +4914,7 @@ function CanvasSpaceInner({
               !marqueeDragging
               }
               position={Position.Top}
+              offset={SELECTION_TOOLBAR_OFFSET_PX}
             >
               <GroupSelectionToolbar
                 offer={groupOffer.kind}

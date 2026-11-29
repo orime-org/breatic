@@ -111,6 +111,58 @@ describe('GroupSelectionToolbar', () => {
       expect(onInsert).toHaveBeenCalledWith('d2');
     });
 
+    it('lights up under the pointer only while it can be pressed', () => {
+      render(<GroupSelectionToolbar {...baseProps} offer='ungroup' actions downloading />);
+
+      for (const id of ['group-toolbar-arrange', 'group-toolbar-download', 'group-toolbar-insert', 'group-toolbar-ungroup']) {
+        const button = screen.getByTestId(id);
+        expect(button.className).toContain('hover-enabled:bg-accent');
+        expect(button.className.split(' ')).not.toContain('hover:bg-accent');
+      }
+    });
+
+    it('leads Arrange with an icon, as Download and Insert into Document are', () => {
+      render(<GroupSelectionToolbar {...baseProps} offer='none' actions />);
+
+      for (const id of ['group-toolbar-arrange', 'group-toolbar-download', 'group-toolbar-insert']) {
+        expect(screen.getByTestId(id).firstChild?.nodeName.toLowerCase()).toBe('svg');
+      }
+    });
+
+    it('spaces each arrange row\'s icon as the canvas menus do', async () => {
+      const user = userEvent.setup();
+      render(<GroupSelectionToolbar {...baseProps} offer='none' actions />);
+
+      await user.click(screen.getByTestId('group-toolbar-arrange'));
+
+      for (const layout of ['grid', 'row', 'column']) {
+        const icon = (await screen.findByTestId(`group-toolbar-arrange-${layout}`)).querySelector('svg');
+        expect(icon?.getAttribute('class')).toContain('mr-2');
+      }
+    });
+
+    it('marks each listed Document with the Document Space icon', async () => {
+      const user = userEvent.setup();
+      render(<GroupSelectionToolbar {...baseProps} offer='none' actions documents={[{ id: 'd1', name: 'Script' }]} />);
+
+      await user.click(screen.getByTestId('group-toolbar-insert'));
+
+      const row = (await screen.findByText('Script')).closest('[role="menuitem"]');
+      expect(row?.querySelector('svg.lucide-file-text')).not.toBeNull();
+    });
+
+    it('sets Group and Ungroup apart from the actions with a divider', () => {
+      const { rerender } = render(<GroupSelectionToolbar {...baseProps} offer='ungroup' actions />);
+      const divider = screen.getByTestId('group-toolbar-divider');
+      expect(divider.nextElementSibling).toBe(screen.getByTestId('group-toolbar-ungroup'));
+
+      rerender(<GroupSelectionToolbar {...baseProps} offer='group' actions />);
+      expect(screen.getByTestId('group-toolbar-divider').nextElementSibling).toBe(screen.getByTestId('group-toolbar-group'));
+
+      rerender(<GroupSelectionToolbar {...baseProps} offer='group' actions={false} />);
+      expect(screen.queryByTestId('group-toolbar-divider')).toBeNull();
+    });
+
     it('says the Project has no document yet when there is none', async () => {
       const user = userEvent.setup();
       render(<GroupSelectionToolbar {...baseProps} offer='none' actions />);
