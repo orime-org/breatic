@@ -232,10 +232,14 @@ async function recordRewrite(task: ModelTask, keyId: string, billed: RewriteBill
  * What a task's run cost when the task ends on a throw: what its ticket holds and a lookup for every step an upstream
  * accepted. A task holding no ticket cost nothing here.
  * @param taskId - The task.
+ * @param cell - The cell of a generation asking for several results (inner#2037), whose own result step holds its
+ *   ticket; the task row's ticket when absent.
  * @returns The costs.
+ * @throws {Error} When the task has no result step for that cell.
  */
-export async function abandonedCosts(taskId: string): Promise<Cost[]> {
-  const { ticket } = await taskRepo.getProviderTicket(taskId);
+export async function abandonedCosts(taskId: string, cell?: number): Promise<Cost[]> {
+  const tickets = cell === undefined ? taskRepo : await cellTickets(taskId, cell);
+  const { ticket } = await tickets.getProviderTicket(taskId);
   return ticket === null ? [] : mediaRunner().abandon(ticket).costs;
 }
 

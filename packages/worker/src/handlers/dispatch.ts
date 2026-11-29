@@ -982,7 +982,11 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
   const deadlineAt = await taskDeadline(taskId, cells.startedAt);
   const planned = Array.from({ length: cells.cellCount }, () => ({ kind: "generate" as const, endpoint: "", itemIndex: null, output: { type: RESULT_STEP } }));
   const steps = (await upstreamStepRepo.ensureSteps(taskId, planned)).filter((step) => step.output.type === RESULT_STEP);
-  const standings = await Promise.all(steps.map((step) => advanceCell(cells, deadlineAt, step)));
+  // Every cell's request settles before a failed one is answered, so no cell is left mid-send when the pickup ends.
+  const settled = await Promise.allSettled(steps.map((step) => advanceCell(cells, deadlineAt, step)));
+  const rejected = settled.find((outcome): outcome is PromiseRejectedResult => outcome.status === "rejected");
+  if (rejected !== undefined) throw rejected.reason;
+  const standings = (settled as PromiseFulfilledResult<CellStanding>[]).map((outcome) => outcome.value);
 
   const waiting = standings.filter((standing): standing is Extract<CellStanding, { state: "waiting" }> => standing.state === "waiting");
   if (waiting.length > 0) return await comeBackFor(job, token, taskId, Math.min(...waiting.map((w) => w.resumeAt)), {});
@@ -1133,8 +1137,9 @@ async function cellFailure(cells: CellsRun, deadlineAt: number, step: upstreamSt
     await upstreamStepRepo.mergeStepOutput(step.id, { attempts });
     return { state: "waiting", resumeAt: now + getWorkerConfig().poll_interval };
   }
-  // A failed cell is not charged; what it cost upstream is logged.
-  const costs = thrown instanceof MediaRunFailed ? thrown.costs : costsOf(thrown);
+  // A failed cell is not charged; what it cost upstream is logged. A failed answer carries every cost of the cell; any
+  // other ending leaves its own ticket's to ask for, as a run of one does (`logFailedRunCosts`).
+  const costs = thrown instanceof MediaRunFailed ? thrown.costs : [...costsOf(thrown), ...(await abandonedCosts(taskId, index))];
   if (costs.length > 0) logger.warn({ taskId, cell: index, costs }, "failed_run_costs");
   await upstreamStepRepo.markFailed(step.id, reason);
   return { state: "failed", index, reason };
