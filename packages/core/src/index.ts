@@ -502,3 +502,5 @@ export { createErrorHandler, type ErrorHandlerEvent } from "@core/http/error-han
 export { createInternalErrorHandler, type InternalErrorHandlerDeps } from "@core/http/internal-errors.js";
 export { createLogRequest, type InternalRequestLine } from "@core/http/log-request.js";
 export { membershipReadingsAt, type MembershipSnapshotRow } from "@core/auth/membership.repo.js";
+
+export { getAccountAccessConfig } from "@core/config/account-access.js";
