@@ -97,7 +97,7 @@ describe('useRunAnswer — the refusal (#1521)', () => {
   it('answers the refusal, with its limit, of a run no upstream here takes', async () => {
     const { result } = renderHook(() => useRunAnswer(capped, { params: {}, prompt: 'abcdef' }, 1).refusal);
 
-    await waitFor(() => expect(result.current).toEqual({ reason: 'WaveSpeed text maxLength 5', limit: { field: 'prompt', measure: 'characters', max: 5 } }));
+    await waitFor(() => expect(result.current).toEqual({ reason: 'WaveSpeed text maxLength 5', limit: { field: 'prompt', measure: 'characters', max: 5 }, size: 6 }));
   });
 
   it('answers nothing once the run fits, following what the user writes', async () => {
