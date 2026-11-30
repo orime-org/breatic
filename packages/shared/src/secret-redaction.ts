@@ -183,22 +183,96 @@ export function redactRegistered(text: string): string {
 /** The prefix each kind of token we issue starts with; the redactor replaces any text that carries one. */
 export const OWN_TOKEN_PREFIXES = { session: "bsess_", reset: "breset_", share: "bshare_" } as const;
 
+/** Random base64url characters in one of our tokens, before its checksum. */
+const OWN_TOKEN_RANDOM_LENGTH = 37;
+
+/** Base64url characters of the checksum that ends one of our tokens. */
+const OWN_TOKEN_CHECKSUM_LENGTH = 6;
+
+/** The base64url alphabet, in digit order. */
+const BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+/** CRC-32 (IEEE) lookup table. */
+const CRC_TABLE = Array.from({ length: 256 }, (_unused, index) => {
+  let value = index;
+  for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+  return value >>> 0;
+});
+
+/**
+ * The checksum of a token's prefix and random part: CRC-32 written as six
+ * base64url digits, as GitHub and npm end their tokens with a CRC-32, so a
+ * token is recognised in any text without looking at what surrounds it.
+ * @param text - The prefix and the random part.
+ * @returns Six base64url characters.
+ */
+function ownTokenChecksum(text: string): string {
+  let crc = 0xffffffff;
+  for (let index = 0; index < text.length; index++) crc = CRC_TABLE[(crc ^ text.charCodeAt(index)) & 0xff]! ^ (crc >>> 8);
+  let value = (crc ^ 0xffffffff) >>> 0;
+  let digits = "";
+  for (let index = 0; index < OWN_TOKEN_CHECKSUM_LENGTH; index++) {
+    digits = BASE64URL[value % 64]! + digits;
+    value = Math.floor(value / 64);
+  }
+  return digits;
+}
+
+/**
+ * One of our tokens: its kind's prefix, 37 random base64url characters and a
+ * six-character checksum, 43 characters after the prefix.
+ * @param kind - Which kind of token.
+ * @param random - 37 random base64url characters.
+ * @returns The token.
+ * @throws {Error} When the random part is not 37 base64url characters.
+ */
+export function ownTokenFrom(kind: keyof typeof OWN_TOKEN_PREFIXES, random: string): string {
+  if (random.length !== OWN_TOKEN_RANDOM_LENGTH || !/^[A-Za-z0-9_-]+$/.test(random)) {
+    throw new Error("a token's random part is 37 base64url characters");
+  }
+  const head = `${OWN_TOKEN_PREFIXES[kind]}${random}`;
+  return head + ownTokenChecksum(head);
+}
+
+/** Where a prefix of one of our tokens appears. */
+const OWN_TOKEN_PREFIX = new RegExp(Object.values(OWN_TOKEN_PREFIXES).join("|"), "g");
+
+/**
+ * Replace each of our tokens whose checksum holds, wherever it stands.
+ * @param text - The text.
+ * @returns The text with our tokens replaced.
+ */
+function redactOwnTokens(text: string): string {
+  let out = "";
+  let kept = 0;
+  OWN_TOKEN_PREFIX.lastIndex = 0;
+  for (let found = OWN_TOKEN_PREFIX.exec(text); found !== null; found = OWN_TOKEN_PREFIX.exec(text)) {
+    const randomStart = found.index + found[0].length;
+    const random = text.slice(randomStart, randomStart + OWN_TOKEN_RANDOM_LENGTH);
+    const checksumEnd = randomStart + OWN_TOKEN_RANDOM_LENGTH + OWN_TOKEN_CHECKSUM_LENGTH;
+    const checksum = text.slice(randomStart + OWN_TOKEN_RANDOM_LENGTH, checksumEnd);
+    if (checksum.length === OWN_TOKEN_CHECKSUM_LENGTH && /^[A-Za-z0-9_-]+$/.test(random + checksum)
+      && ownTokenChecksum(found[0] + random) === checksum) {
+      out += text.slice(kept, found.index) + REDACTED;
+      kept = checksumEnd;
+      OWN_TOKEN_PREFIX.lastIndex = checksumEnd;
+    }
+  }
+  return out + text.slice(kept);
+}
+
 /** Credentials with a known format, replaced wherever they appear. */
 const KNOWN_FORMATS: readonly RegExp[] = [
-  // Our own tokens: a prefix and exactly 43 base64url characters (`mintOwnToken`), whatever comes
-  // right before them, since a percent-encoded or escaped link puts a letter or digit there.
-  new RegExp(`(?:${Object.values(OWN_TOKEN_PREFIXES).join("|")})[A-Za-z0-9_-]{43}`, "g"),
   // A JSON Web Token: three base64url parts, the first two encoded JSON. It starts only where a run of
   // token characters starts, or a long run would be tried from every position.
   /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
   // A PEM private key block, with real or escaped line breaks inside.
   /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:(?!-----BEGIN )[\s\S])*?-----END [A-Z ]*PRIVATE KEY-----/g,
-  // Vendor keys in their published shapes (Gitleaks rules): OpenAI keys carry `T3BlbkFJ`, Anthropic
-  // `sk-ant-api03-`/`sk-ant-admin01-` + 93 characters + `AA`, OpenRouter `sk-or-v1-` + 64 hex; GitHub, AWS,
-  // Google, Slack.
-  // No left boundary: a percent-encoded or escaped text puts a letter or digit right before the key.
-  // Every repeat is bounded, since an unbounded counted repeat overflows the regex stack on huge runs.
-  /(?:sk-(?:(?:proj|svcacct|admin)-)?[A-Za-z0-9_-]{20,74}T3BlbkFJ[A-Za-z0-9_-]{20,74}|sk-ant-(?:api03|admin01)-[A-Za-z0-9_-]{93}AA|sk-or-v1-[0-9a-f]{64}|gh[pousr]_[A-Za-z0-9]{20,255}|github_pat_[A-Za-z0-9_]{20,255}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,255})/g,
+  // Vendor keys in their published shapes (Gitleaks rules), with no letter or digit on either side:
+  // OpenAI keys carry `T3BlbkFJ`, Anthropic `sk-ant-api03-`/`sk-ant-admin01-` + 93 + `AA`, OpenRouter
+  // `sk-or-v1-` + 64 hex, GitHub prefix + 36, fine-grained `github_pat_` + 82, AWS access key ids,
+  // Google API keys, Slack bot, user and workspace tokens.
+  /(?<![A-Za-z0-9])(?:sk-(?:proj|svcacct|admin)-(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})T3BlbkFJ(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})|sk-[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20}|sk-ant-(?:api03|admin01)-[A-Za-z0-9_-]{93}AA|sk-or-v1-[0-9a-f]{64}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82}|(?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16}|AIza[A-Za-z0-9_-]{35}|xoxb-[0-9]{10,13}-[0-9]{10,13}[A-Za-z0-9-]{0,255}|xox[pe](?:-[0-9]{10,13}){3}-[A-Za-z0-9-]{28,34}|xox[ar]-(?:[0-9]-)?[A-Za-z0-9]{8,48})(?![A-Za-z0-9])/g,
 ];
 
 /**
@@ -246,12 +320,136 @@ const URL_PASSWORD = /(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/[^\s:@/"'\\]*):([^\
  * @returns The redacted text.
  */
 export function redactText(text: string): string {
-  let out = redactRegistered(text);
+  return redactTextAt(text, 0);
+}
+
+/**
+ * Redact a piece of text, then the text decoded from its percent-encoded and
+ * backslash-escaped segments, as Gitleaks (`--max-decode-depth`) and TruffleHog
+ * decode before matching.
+ * @param text - The text.
+ * @param depth - How many decodings produced this text.
+ * @returns The redacted text.
+ */
+function redactTextAt(text: string, depth: number): string {
+  let out = redactOwnTokens(redactRegistered(text));
   for (const format of KNOWN_FORMATS) out = out.replace(format, REDACTED);
   out = out.replace(BEARER_TOKEN, `$1${REDACTED}`);
   out = out.replace(BASIC_CREDENTIALS, (whole, scheme: string, value: string) =>
     isBasicCredentials(value) ? `${scheme}${REDACTED}` : whole);
-  return out.replace(URL_PASSWORD, `$1:${REDACTED}@`);
+  out = out.replace(URL_PASSWORD, `$1:${REDACTED}@`);
+  return depth < MAX_DECODE_DEPTH ? redactEncoded(out, depth) : out;
+}
+
+/** How many times encoded text is decoded and matched again (a value encoded twice is still found). */
+const MAX_DECODE_DEPTH = 2;
+
+/** Characters that may sit inside an encoded segment besides the escapes themselves. */
+const SEGMENT_CHAR = /[A-Za-z0-9._~+/=:?&-]/;
+
+/** Characters a backslash escapes in JSON and JavaScript strings, with what each stands for. */
+const BACKSLASH_ESCAPES: Readonly<Record<string, string>> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", '"': '"', "'": "'", "\\": "\\", "/": "/" };
+
+/**
+ * Length of the escape starting at a position: a percent escape, a `\u` escape
+ * or a one-character backslash escape.
+ * @param text - The text.
+ * @param at - The position.
+ * @returns The escape's length, or 0 when none starts there.
+ */
+function escapeLength(text: string, at: number): number {
+  const char = text[at];
+  if (char === "%") return /^[0-9A-Fa-f]{2}$/.test(text.slice(at + 1, at + 3)) ? 3 : 0;
+  if (char !== "\\") return 0;
+  if (text[at + 1] === "u") return /^[0-9A-Fa-f]{4}$/.test(text.slice(at + 2, at + 6)) ? 6 : 0;
+  return text[at + 1] !== undefined && text[at + 1]! in BACKSLASH_ESCAPES ? 2 : 0;
+}
+
+/**
+ * The encoded segments of a text: runs of URL and token characters that
+ * contain at least one escape, found in one linear pass.
+ * @param text - The text.
+ * @returns Start and end of each segment.
+ */
+function encodedSegments(text: string): Array<[number, number]> {
+  const segments: Array<[number, number]> = [];
+  let start = -1;
+  let escaped = false;
+  for (let at = 0; at <= text.length; ) {
+    const escape = at < text.length ? escapeLength(text, at) : 0;
+    if (escape > 0 || (at < text.length && SEGMENT_CHAR.test(text[at]!))) {
+      if (start < 0) start = at;
+      escaped ||= escape > 0;
+      at += escape || 1;
+      continue;
+    }
+    if (start >= 0 && escaped) segments.push([start, at]);
+    start = -1;
+    escaped = false;
+    at += 1;
+  }
+  return segments;
+}
+
+/**
+ * The text an encoded segment stands for.
+ * @param segment - The segment.
+ * @returns The decoded text.
+ */
+function decodeSegment(segment: string): string {
+  const unescaped = segment.replace(/\\(?:u([0-9A-Fa-f]{4})|(.))/g, (whole, code: string | undefined, char: string | undefined) =>
+    code !== undefined ? String.fromCharCode(parseInt(code, 16)) : (char !== undefined && BACKSLASH_ESCAPES[char]) || whole);
+  return unescaped.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) => {
+    try {
+      return decodeURIComponent(run);
+    } catch {
+      // Not UTF-8: each byte stands for itself.
+      return run.replace(/%([0-9A-Fa-f]{2})/g, (_whole, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+    }
+  });
+}
+
+/**
+ * Encode redacted text the way its segment was encoded, keeping the
+ * replacement readable.
+ * @param segment - The original segment.
+ * @param redacted - The decoded text after redaction.
+ * @returns The replacement for the segment.
+ */
+function reencode(segment: string, redacted: string): string {
+  const encoded = segment.includes("%") ? encodeURIComponent(redacted) : JSON.stringify(redacted).slice(1, -1);
+  return encoded.split(segment.includes("%") ? encodeURIComponent(REDACTED) : REDACTED).join(REDACTED);
+}
+
+/** Separates decoded segments matched in one pass; no rule's match crosses a line break and a NUL. */
+const SEGMENT_SEPARATOR = "\n\u0000\n";
+
+/**
+ * Redact what the encoded segments of a text stand for, replacing a segment
+ * whose decoded text held a secret with that text redacted and encoded again.
+ * The decoded segments are matched in one pass.
+ * @param text - The text, already redacted as it stands.
+ * @param depth - How many decodings produced this text.
+ * @returns The text with secrets inside encoded segments replaced.
+ */
+function redactEncoded(text: string, depth: number): string {
+  if (!text.includes("%") && !text.includes("\\")) return text;
+  const segments = encodedSegments(text);
+  if (segments.length === 0) return text;
+  const decoded = segments.map(([start, end]) => decodeSegment(text.slice(start, end)));
+  const joined = decoded.join(SEGMENT_SEPARATOR);
+  const redactedJoined = redactTextAt(joined, depth + 1);
+  if (redactedJoined === joined) return text;
+  let redacted = redactedJoined.split(SEGMENT_SEPARATOR);
+  if (redacted.length !== decoded.length) redacted = decoded.map((piece) => redactTextAt(piece, depth + 1));
+  let out = "";
+  let kept = 0;
+  segments.forEach(([start, end], index) => {
+    if (redacted[index] === decoded[index]) return;
+    out += text.slice(kept, start) + reencode(text.slice(start, end), redacted[index]!);
+    kept = end;
+  });
+  return out + text.slice(kept);
 }
 
 /**

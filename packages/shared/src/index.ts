@@ -862,6 +862,7 @@ export {
   clearRegisteredSecrets,
   redactErrorInPlace,
   OWN_TOKEN_PREFIXES,
+  ownTokenFrom,
   redactErrorText,
   redactRegistered,
   redactText,

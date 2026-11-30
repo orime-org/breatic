@@ -16,12 +16,15 @@ import {
   redactErrorInPlace,
   redactErrorText,
   redactText,
+  ownTokenFrom,
   redactValue,
   registerSecret,
 } from "@shared/secret-redaction.js";
 
 const KEY = "sk-or-v1-0123456789abcdef0123456789abcdef";
 const SESSION_TOKEN = "f3b1c0de9a8b7c6d5e4f3a2b1c0d9e8f";
+/** 37 random base64url characters, the random part of one of our tokens. */
+const RANDOM_BODY = "OZAJrjUJjr2P-9H_I5PoliCDRcYdkBTC-DC6L";
 
 /**
  * Build an error shaped like drizzle-orm 0.45.2 `DrizzleQueryError` (errors.js:10-20).
@@ -118,10 +121,9 @@ describe("redactText", () => {
     expect(redactText("Basic dXNlcjpwYXNzd29yZA")).toBe("Basic [Redacted]");
   });
 
-  it("replaces our own prefixed tokens wherever they appear, whatever comes right before them", () => {
-    const body = "OZAJrjUJjr2P-9H_I5PoliCDRcYdkBTC-DC6LTR4Vv4";
-    for (const prefix of ["bsess_", "breset_", "bshare_"]) {
-      const token = `${prefix}${body}`;
+  it("replaces our own tokens wherever they appear, whatever comes right before or after them", () => {
+    for (const kind of ["session", "reset", "share"] as const) {
+      const token = ownTokenFrom(kind, RANDOM_BODY);
       for (const text of [
         token,
         `Cookie: theme=dark; breatic_session=${token}`,
@@ -132,6 +134,9 @@ describe("redactText", () => {
         `{"shareToken":"${token}"}`,
         `https://app.example.test/login?next=%2Fdecision%3Ftoken%3D${token}`,
         `{"msg":"copied link\\n${token}"}`,
+        `${token}${ownTokenFrom("session", RANDOM_BODY.split("").reverse().join(""))}`,
+        `${token}x`,
+        `1${token}_`,
       ]) {
         expect(redactText(text), text).not.toContain(token);
       }
@@ -203,15 +208,33 @@ describe("redactText", () => {
     for (const key of [openai, anthropic, openrouter]) expect(redactText(`upstream said ${key}`), key).not.toContain(key);
   });
 
-  it("finds vendor keys and our own tokens glued to the characters around them", () => {
+  it("finds vendor keys and JWTs inside percent-encoded and backslash-escaped text", () => {
     const vendor = `sk-or-v1-${"0123456789abcdef".repeat(4)}`;
-    for (const text of [encodeURIComponent(`https://x.test/?key=${vendor}`), `API_KEY_${vendor}`, `1${vendor}`]) {
-      expect(redactText(text), text).not.toContain(vendor);
+    const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.LwV6fEpOzY9iHsR2bAlKvU5eDoNyX8hGrQ1a-kJuT4d";
+    for (const [text, secret] of [
+      [encodeURIComponent(`https://x.test/?key=${vendor}`), vendor],
+      [`API_KEY_${vendor}`, vendor],
+      [`q=%22${jwt}%22`, jwt],
+      [`a%3D${jwt}%26b`, jwt],
+      [`\\u0022${jwt}\\u0022`, jwt],
+      [`"line\\n${vendor}"`, vendor],
+      [encodeURIComponent(encodeURIComponent(`key=${vendor}`)), vendor],
+    ] as const) {
+      expect(redactText(text), text).not.toContain(secret);
     }
-    const first = `bsess_${"A1b2C3d4E5".repeat(4)}x9Z`;
-    const second = `bsess_${"Z9y8X7w6V5".repeat(4)}q1W`;
-    expect(redactText(first + second)).not.toContain(first);
-    expect(redactText(`${first}x`)).not.toContain(first);
+  });
+
+  it("leaves words that only contain a key prefix alone", () => {
+    for (const text of [
+      "file: laughs_HowToMakePeopleSmileEveryDay.mp4",
+      "const weighs_ComputeWeightedAverageScore = 1",
+      "SLOVAKIA2026ROADSHOWFINALCUT.mp4",
+      "otp secret id: JBSWY3DPAKIAQRSTUVWXYZ234567ABCD",
+      "obsess_over_every_single_detail_in_the_final_cut_v2.mp4",
+      `bsess_${RANDOM_BODY}abcdef`,
+    ]) {
+      expect(redactText(text), text).toBe(text);
+    }
   });
 
   it("never throws on a very long run of token characters", () => {
@@ -228,7 +251,7 @@ describe("redactText", () => {
       [`Authorization: Bearer ${jwt}`, jwt],
       ["Basic dXNlcjpwYXNz", "dXNlcjpwYXNz"],
       ["Basic dXNlcjpwYXNzd29yZA==", "dXNlcjpwYXNzd29yZA=="],
-      ["bearer ghp_abcdefghijklmnopqrstuvwxyz0123", "ghp_abcdefghijklmnopqrstuvwxyz0123"],
+      ["bearer ghp_abcdefghijklmnopqrstuvwxyz0123456789", "ghp_abcdefghijklmnopqrstuvwxyz0123456789"],
       ["authorization: Bearer sk-or-v1-0123456789abcdef", "sk-or-v1-0123456789abcdef"],
     ] as const) {
       expect(redactText(text), text).not.toContain(secret);
