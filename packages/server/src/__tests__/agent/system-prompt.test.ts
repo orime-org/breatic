@@ -18,14 +18,21 @@
  * does not have.
  */
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { buildSystemPrompt } from "@server/agent/context.js";
 import { SYSTEM_PROMPT_BEFORE_ROLES } from "@server/__tests__/agent/system-prompt-before-roles.js";
 import { USER_LANGUAGE_REMINDER } from "@server/agent/user-turn.js";
-import { TOOL_MAP, instructionsForAgentMemory, instructionsText, modelCatalog } from "@breatic/domain";
+import { TOOL_MAP, instructionsForAgentMemory, instructionsText, modelCatalog, type Instructions } from "@breatic/domain";
+import type { SystemParts } from "@breatic/provider";
 import { SpaceTypeSchema } from "@breatic/shared";
 
 describe("the system prompt", () => {
+  it("hands the model every part it assembles", () => {
+    // provider builds the system messages from SystemParts; a part only
+    // Instructions has still type-checks and is silently dropped on the way.
+    expectTypeOf<keyof Instructions>().toEqualTypeOf<keyof SystemParts>();
+  });
+
   // The template is hard-wrapped, so any phrase long enough to be worth
   // asserting on may carry a newline in the middle of it. Collapsing runs of
   // whitespace keeps these assertions about the wording rather than about

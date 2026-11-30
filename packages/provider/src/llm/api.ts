@@ -28,6 +28,8 @@ export interface CallWants {
 export interface SystemParts {
   base: string;
   project?: string;
+  /** The Agent's role, between the memory entries and this conversation's progress; unmarked, so it adds no cache breakpoint. */
+  role?: string;
   conversation?: string;
   /** The Project Instructions, sent last and never marked: the Project's members change them at any moment. */
   projectInstructions?: string;
