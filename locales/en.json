@@ -3792,7 +3792,6 @@
       "description": "Pick a space type and name it",
       "typeLabel": "Type",
       "typeAria": "Space type",
-      "notAvailable": "Not available",
       "nameLabel": "Name",
       "namePlaceholder": "e.g. Cyberpunk Concept",
       "nameRemaining": "{count, plural, one {# character left} other {# characters left}}",
@@ -4567,16 +4566,13 @@
   "studio": {
     "recent": {
       "projectsTitle": "Recent projects",
-      "collectionsTitle": "Recent collections",
-      "emptyProjects": "No recent projects yet.",
-      "emptyCollections": "No recent collections yet.",
       "role": {
         "owner": "Owner",
         "editor": "Editor",
         "viewer": "Viewer"
       },
       "title": "Recent",
-      "subtitle": "Projects and collections you recently edited or joined — across all your Studios, newest first.",
+      "subtitle": "Projects you recently edited or joined — across all your Studios, newest first.",
       "emptyTitle": "Nothing recent yet",
       "emptyHint": "You haven't created or joined any project yet. Create your first project, or open a Studio to start — what you edit shows up here.",
       "loadError": "Couldn’t load your recent projects. Try refreshing the page.",
@@ -4607,7 +4603,6 @@
       },
       "tabs": {
         "projects": "Projects",
-        "collections": "Collections",
         "works": "Works",
         "members": "Members",
         "credits": "Credits",
@@ -4629,8 +4624,6 @@
         "memberCount": "{count} members"
       },
       "badge": {
-        "visibilityStudio": "Studio-visible",
-        "visibilityPrivate": "Private",
         "roleOwner": "Owner",
         "roleEditor": "Editor",
         "roleViewer": "Viewer",
@@ -4641,7 +4634,6 @@
         "kindAudio": "Audio"
       },
       "card": {
-        "assetCount": "{count} assets",
         "more": "More actions",
         "createdAt": "Created {time}",
         "rename": "Rename",
@@ -4672,11 +4664,6 @@
         "createError": "Couldn't create the project",
         "emptyTitle": "No projects yet",
         "emptyHint": "Projects are where you create on the infinite canvas. Create your first project to get started."
-      },
-      "collections": {
-        "new": "New collection",
-        "emptyTitle": "No collections yet",
-        "emptyHint": "Collections are reusable sets of assets (images / video / audio) shared across projects. Once the backend ships, the collections you create will appear here."
       },
       "credits": {
         "spendableLabel": "This Studio can spend",
@@ -4787,7 +4774,7 @@
         "description": "Description",
         "dangerTitle": "Danger zone",
         "transfer": "Transfer Studio",
-        "dangerHint": "Transferring hands the Studio — its Projects and Collections — to another member; unassign its credit packs first. Changing the Slug breaks every existing link. Admin only.",
+        "dangerHint": "Transferring hands the Studio and its Projects to another member; unassign its credit packs first. Changing the Slug breaks every existing link. Admin only.",
         "dangerHintPersonal": "Your Slug is your @handle and the address of this Studio. Changing it cannot be undone.",
         "transferTitle": "Transfer Studio ownership",
         "transferBody": "Choose a Maintainer to become the new Admin. They must accept before the transfer takes effect; you become a Maintainer.",
@@ -4838,7 +4825,6 @@
       },
       "dialog": {
         "newProjectTitle": "New project",
-        "newCollectionTitle": "New collection",
         "newStudioTitle": "New Studio",
         "studioLabel": "Studio",
         "nameLabel": "Name",
@@ -4846,7 +4832,6 @@
         "slugLabel": "Slug",
         "slugPlaceholder": "Generated from the name if left empty",
         "slugHelperProject": "Part of the project's web address. Left empty, it is generated from the name. {min}–{max} characters, starting with a lowercase letter; lowercase letters, numbers and hyphens only.",
-        "slugHelperCollection": "Part of the collection's web address. Left empty, it is generated from the name. {min}–{max} characters, starting with a lowercase letter; lowercase letters, numbers and hyphens only.",
         "create": "Create",
         "cancel": "Cancel",
         "slugFormat": "Start with a lowercase letter; use only lowercase letters, numbers and single hyphens, not at the end.",
@@ -4857,9 +4842,7 @@
         "slugAvailable": "Slug is available",
         "createStudioError": "Couldn't create the studio",
         "namePlaceholderStudio": "My studio",
-        "namePlaceholderCollection": "My collection",
         "slugPlaceholderStudio": "my-studio",
-        "slugPlaceholderCollection": "Generated from the name if left empty",
         "slugHelperStudio": "Part of this Studio's web address (/studio/…). {min}–{max} characters, starting with a lowercase letter; lowercase letters, numbers and hyphens only.",
         "nameRequired": "Enter a name.",
         "slugRequired": "Enter a Slug.",
@@ -4869,7 +4852,6 @@
       },
       "toolbar": {
         "sortLabel": "Sort",
-        "sortValue": "Last opened",
         "sort": {
           "opened": "Last opened",
           "edited": "Last edited",
@@ -4926,9 +4908,7 @@
     "rail": {
       "navLabel": "Studio navigation",
       "createProject": "New project",
-      "createCollection": "New collection",
       "createStudio": "New Studio",
-      "comingSoon": "Coming soon",
       "recent": "Recent",
       "personalStudio": "Personal Studio",
       "personalStudioEmpty": "No personal Studio yet",

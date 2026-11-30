@@ -23,9 +23,8 @@ interface RecentCardProps {
 }
 
 /**
- * Recent item tile — a single project / collection card on the cross-studio
- * "Recent" landing. Links to `/project/{slug}-{uuid}` or
- * `/collection/{slug}-{uuid}` (URL design §5.7). Because the landing spans
+ * Recent item tile — a single project card on the cross-studio "Recent"
+ * landing. Links to `/project/{slug}-{uuid}` (URL design §5.7). Because the landing spans
  * studios, the studio's name has a line of its own under the item name, where
  * a long one truncates; the meta line below reads "opened {time}", with the
  * viewer's role as plain text at its right end.
@@ -35,7 +34,7 @@ interface RecentCardProps {
  */
 export function RecentCard({ item }: RecentCardProps): React.JSX.Element {
   const t = useTranslation();
-  const href = `/${item.kind}/${item.slug}-${item.id}`;
+  const href = `/project/${item.slug}-${item.id}`;
   return (
     <Link
       to={href}

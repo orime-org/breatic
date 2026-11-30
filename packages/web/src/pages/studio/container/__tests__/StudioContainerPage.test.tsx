@@ -405,7 +405,7 @@ describe('StudioContainerPage', () => {
       name: 'Studio sections',
     });
     expect(within(strip).queryByRole('link', { name: /Credits/ })).toBeNull();
-    expect(within(strip).getAllByRole('link')).toHaveLength(5);
+    expect(within(strip).getAllByRole('link')).toHaveLength(4);
   });
 
   it('puts the section the address names ON the page, not just in the strip', async () => {

@@ -1,22 +1,18 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-/** Whether a recent item is a project or an collection (collection). */
-export type RecentItemKind = 'project' | 'collection';
-
 /** The caller's role on a recent item (studio redesign role names). */
 export type RecentItemRole = 'owner' | 'editor' | 'viewer';
 
 /**
- * A project or collection the user recently opened, aggregated across all
+ * A project the user recently opened, aggregated across all
  * studios for the cross-studio "Recent" landing (`/studio`). Because the
  * landing spans studios, each item carries its source studio so the card
  * can label provenance (spec §2.1).
  */
 export interface RecentItem {
-  /** Stable UUID primary key (URL design: project/collection use UUID). */
+  /** Stable UUID primary key (URL design: project uses UUID). */
   id: string;
-  kind: RecentItemKind;
   /** Hand-written english url slug (not unique; uuid disambiguates). */
   slug: string;
   /** Display name (may be non-latin; may repeat). */

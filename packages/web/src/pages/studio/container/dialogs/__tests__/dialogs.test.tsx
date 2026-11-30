@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import userEvent from '@testing-library/user-event';
 
-import { NewItemDialog } from '@web/pages/studio/container/dialogs/NewItemDialog';
+import { NewProjectDialog } from '@web/pages/studio/container/dialogs/NewProjectDialog';
 import { NewStudioDialog } from '@web/pages/studio/container/dialogs/NewStudioDialog';
 import { PROJECT_CREATE_INTENT } from '@web/pages/studio/container/dialogs/use-create-project';
 import { runOnce } from '@web/stores/task-actions-in-flight';
@@ -51,23 +51,23 @@ function slugInput(): HTMLElement {
   return screen.getByLabelText(/^Slug/);
 }
 
-describe('NewItemDialog (spec §3.12)', () => {
+describe('NewProjectDialog (spec §3.12)', () => {
   it('renders the project title and the name + slug fields when open', () => {
-    render(<NewItemDialog kind='project' open onOpenChange={() => {}} />);
+    render(<NewProjectDialog open onOpenChange={() => {}} />);
     expect(screen.getByText('New project')).toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toBeInTheDocument();
     expect(screen.getByLabelText('Slug (optional)')).toBeInTheDocument();
   });
 
   it('shows the space-type picker', () => {
-    render(<NewItemDialog kind='project' open onOpenChange={() => {}} />);
+    render(<NewProjectDialog open onOpenChange={() => {}} />);
     expect(
       screen.getByRole('radio', { name: /Canvas/ }),
     ).toBeInTheDocument();
   });
 
   it('describes the slug, with its length and that an empty one comes from the name', () => {
-    render(<NewItemDialog kind='project' open onOpenChange={() => {}} />);
+    render(<NewProjectDialog open onOpenChange={() => {}} />);
     const line = screen.getByTestId('new-project-slug-hint');
     expect(line).toHaveTextContent('6–50 characters');
     expect(line).toHaveTextContent('Left empty, it is generated from the name.');
@@ -76,7 +76,7 @@ describe('NewItemDialog (spec §3.12)', () => {
   it('has no description field and sends none (inner#1463)', async () => {
     const onCreate = vi.fn();
     const user = userEvent.setup();
-    render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} onCreate={onCreate} />);
+    render(<NewProjectDialog open onOpenChange={vi.fn()} onCreate={onCreate} />);
     expect(screen.queryByLabelText(/Description/)).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Name'), 'Moodboard');
     await user.click(screen.getByRole('button', { name: 'Create' }));
@@ -88,7 +88,7 @@ describe('NewItemDialog (spec §3.12)', () => {
     const onCreate = vi.fn();
     const user = userEvent.setup();
     render(
-      <NewItemDialog kind='project' open onOpenChange={() => {}} onCreate={onCreate} />,
+      <NewProjectDialog open onOpenChange={() => {}} onCreate={onCreate} />,
     );
     await user.type(screen.getByLabelText('Name'), 'Fresh');
     await typeSlug(user, 'fresh-proj');
@@ -103,7 +103,7 @@ describe('NewItemDialog (spec §3.12)', () => {
   it('submits the selected 3D type for the first Project Space', async () => {
     const onCreate = vi.fn();
     const user = userEvent.setup();
-    render(<NewItemDialog kind='project' open onOpenChange={() => {}} onCreate={onCreate} />);
+    render(<NewProjectDialog open onOpenChange={() => {}} onCreate={onCreate} />);
     await user.type(screen.getByLabelText('Name'), 'Scene Project');
     await typeSlug(user, 'scene-project');
     await user.click(screen.getByRole('radio', { name: '3D' }));
@@ -115,7 +115,7 @@ describe('NewItemDialog (spec §3.12)', () => {
     const onCreate = vi.fn();
     const user = userEvent.setup();
     render(
-      <NewItemDialog kind='project' open onOpenChange={() => {}} onCreate={onCreate} />,
+      <NewProjectDialog open onOpenChange={() => {}} onCreate={onCreate} />,
     );
     await user.type(screen.getByLabelText('Name'), 'Fresh');
     await typeSlug(user, '  fresh-proj  ');
@@ -126,18 +126,18 @@ describe('NewItemDialog (spec §3.12)', () => {
   });
 
   it('leaves the browser out of it: no native required check on the form', () => {
-    const { container } = render(<NewItemDialog kind='project' open onOpenChange={() => {}} />);
+    const { container } = render(<NewProjectDialog open onOpenChange={() => {}} />);
     const form = (document.body.querySelector('form') ?? container.querySelector('form'))!;
     expect(form).toHaveAttribute('novalidate');
     expect(screen.getByLabelText('Name')).not.toHaveAttribute('required');
   });
 });
 
-describe('NewItemDialog — reasons on press and an optional slug (inner#1652, inner#1463)', () => {
+describe('NewProjectDialog — reasons on press and an optional slug (inner#1652, inner#1463)', () => {
   it('keeps Create pressable and says a name is needed under the name field', async () => {
     const onCreate = vi.fn();
     const user = userEvent.setup();
-    render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} onCreate={onCreate} />);
+    render(<NewProjectDialog open onOpenChange={vi.fn()} onCreate={onCreate} />);
     const create = screen.getByRole('button', { name: 'Create' });
     expect(create).not.toBeDisabled();
     expect(create).not.toHaveAttribute('aria-disabled');
@@ -155,32 +155,32 @@ describe('NewItemDialog — reasons on press and an optional slug (inner#1652, i
 
   it('opens again after Cancel without the reason left from the last opening', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} />);
+    const { rerender } = render(<NewProjectDialog open onOpenChange={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Create' }));
     expect(screen.getByText('Enter a name.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    rerender(<NewItemDialog kind='project' open={false} onOpenChange={vi.fn()} />);
-    rerender(<NewItemDialog kind='project' open onOpenChange={vi.fn()} />);
+    rerender(<NewProjectDialog open={false} onOpenChange={vi.fn()} />);
+    rerender(<NewProjectDialog open onOpenChange={vi.fn()} />);
     expect(screen.queryByText('Enter a name.')).not.toBeInTheDocument();
   });
 
   it('opens again after Cancel without the slug reason left from the last opening', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} />);
+    const { rerender } = render(<NewProjectDialog open onOpenChange={vi.fn()} />);
     await user.type(screen.getByLabelText('Name'), 'Fresh');
     await user.clear(slugInput());
     await user.type(slugInput(), 'Bad_Slug');
     await user.click(screen.getByRole('button', { name: 'Create' }));
     expect(screen.getByTestId('new-project-slug-hint')).toHaveTextContent(/Start with a lowercase letter/);
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    rerender(<NewItemDialog kind='project' open={false} onOpenChange={vi.fn()} />);
-    rerender(<NewItemDialog kind='project' open onOpenChange={vi.fn()} />);
+    rerender(<NewProjectDialog open={false} onOpenChange={vi.fn()} />);
+    rerender(<NewProjectDialog open onOpenChange={vi.fn()} />);
     expect(screen.getByTestId('new-project-slug-hint')).not.toHaveTextContent(/Start with a lowercase letter/);
     expect(slugInput()).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   it('puts the Slug right under the Name it follows, before the Type cards', () => {
-    render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} />);
+    render(<NewProjectDialog open onOpenChange={vi.fn()} />);
     const name = screen.getByLabelText('Name');
     const slug = slugInput();
     const type = screen.getByRole('radio', { name: /Canvas/ });
@@ -190,7 +190,7 @@ describe('NewItemDialog — reasons on press and an optional slug (inner#1652, i
 
   it('fills the slug from the name as it is typed', async () => {
     const user = userEvent.setup();
-    render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} />);
+    render(<NewProjectDialog open onOpenChange={vi.fn()} />);
     await user.type(screen.getByLabelText('Name'), 'Spring Campaign');
     expect(slugInput()).toHaveValue('spring-campaign');
     await user.clear(screen.getByLabelText('Name'));
@@ -199,7 +199,7 @@ describe('NewItemDialog — reasons on press and an optional slug (inner#1652, i
 
   it('stops following the name once the user edits the slug', async () => {
     const user = userEvent.setup();
-    render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} />);
+    render(<NewProjectDialog open onOpenChange={vi.fn()} />);
     await user.type(screen.getByLabelText('Name'), 'Spring');
     await typeSlug(user, 'my-own-slug');
     await user.type(screen.getByLabelText('Name'), ' Campaign');
@@ -208,7 +208,7 @@ describe('NewItemDialog — reasons on press and an optional slug (inner#1652, i
 
   it('keeps a cleared slug empty until the name changes again', async () => {
     const user = userEvent.setup();
-    render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} />);
+    render(<NewProjectDialog open onOpenChange={vi.fn()} />);
     await user.type(screen.getByLabelText('Name'), 'Spring Campaign');
     await user.clear(slugInput());
     expect(slugInput()).toHaveValue('');
@@ -219,7 +219,7 @@ describe('NewItemDialog — reasons on press and an optional slug (inner#1652, i
   it('gives a project with no Latin letters in its name the fallback slug', async () => {
     const onCreate = vi.fn();
     const user = userEvent.setup();
-    render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} onCreate={onCreate} />);
+    render(<NewProjectDialog open onOpenChange={vi.fn()} onCreate={onCreate} />);
     await user.type(screen.getByLabelText('Name'), '我的项目');
     expect(slugInput()).toHaveValue('project');
     await user.click(screen.getByRole('button', { name: 'Create' }));
@@ -229,7 +229,7 @@ describe('NewItemDialog — reasons on press and an optional slug (inner#1652, i
   it('makes a slug from the name when the slug is left empty at press', async () => {
     const onCreate = vi.fn();
     const user = userEvent.setup();
-    render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} onCreate={onCreate} />);
+    render(<NewProjectDialog open onOpenChange={vi.fn()} onCreate={onCreate} />);
     await user.type(screen.getByLabelText('Name'), 'Spring Campaign');
     await user.clear(slugInput());
     await user.click(screen.getByRole('button', { name: 'Create' }));
@@ -239,7 +239,7 @@ describe('NewItemDialog — reasons on press and an optional slug (inner#1652, i
   it('refuses a malformed slug pressed before the typing check settles, and says why', async () => {
     const onCreate = vi.fn();
     const user = userEvent.setup();
-    render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} onCreate={onCreate} />);
+    render(<NewProjectDialog open onOpenChange={vi.fn()} onCreate={onCreate} />);
     await user.type(screen.getByLabelText('Name'), 'Fresh');
     await user.clear(slugInput());
     await user.type(slugInput(), 'Bad_Slug');
@@ -257,7 +257,7 @@ describe('NewItemDialog — reasons on press and an optional slug (inner#1652, i
 
   it('shows the description line, not an availability line, for a valid slug', async () => {
     const user = userEvent.setup();
-    render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} />);
+    render(<NewProjectDialog open onOpenChange={vi.fn()} />);
     await user.type(screen.getByLabelText('Name'), 'Spring Campaign');
     await new Promise((resolve) => setTimeout(resolve, 350));
     const line = screen.getByTestId('new-project-slug-hint');
@@ -267,7 +267,7 @@ describe('NewItemDialog — reasons on press and an optional slug (inner#1652, i
 
   it('says why a typed slug is refused once the typing check settles, before any press', async () => {
     const user = userEvent.setup();
-    render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} />);
+    render(<NewProjectDialog open onOpenChange={vi.fn()} />);
     await user.type(screen.getByLabelText('Name'), 'Spring');
     await typeSlug(user, 'Bad_Slug');
     await new Promise((resolve) => setTimeout(resolve, 350));
@@ -276,7 +276,7 @@ describe('NewItemDialog — reasons on press and an optional slug (inner#1652, i
   });
 });
 
-describe('NewItemDialog — submitting (#255)', () => {
+describe('NewProjectDialog — submitting (#255)', () => {
   // inner#1490: a create is held outside the dialog, so a dialog opened while
   // one is out — from either entry, with any studio picked — shows Create busy.
   it('shows Create busy while a project create is out', () => {
@@ -285,7 +285,7 @@ describe('NewItemDialog — submitting (#255)', () => {
       prepare: () => new Promise<null>(() => {}),
       send: vi.fn(),
     });
-    render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} onCreate={vi.fn()} />);
+    render(<NewProjectDialog open onOpenChange={vi.fn()} onCreate={vi.fn()} />);
     const button = screen.getByRole('button', { name: 'Create' });
     expect(button).toHaveAttribute('aria-busy', 'true');
   });
@@ -301,8 +301,7 @@ describe('NewItemDialog — submitting (#255)', () => {
     );
     const onOpenChange = vi.fn();
     render(
-      <NewItemDialog
-        kind='project'
+      <NewProjectDialog
         open
         onOpenChange={onOpenChange}
         onCreate={onCreate}
@@ -343,8 +342,7 @@ describe('NewItemDialog — submitting (#255)', () => {
     );
     const onOpenChange = vi.fn();
     render(
-      <NewItemDialog
-        kind='project'
+      <NewProjectDialog
         open
         onOpenChange={onOpenChange}
         onCreate={onCreate}
@@ -364,7 +362,7 @@ describe('NewItemDialog — submitting (#255)', () => {
   });
 
   it('offers no visibility choice — every project is visible to the studio', () => {
-    render(<NewItemDialog kind='project' open onOpenChange={() => {}} />);
+    render(<NewProjectDialog open onOpenChange={() => {}} />);
     // Neither the group nor either option. The concept left the product on
     // 2026-08-07; a picker reappearing here would put a choice back in front
     // of users that the product no longer makes. (The server still honours an

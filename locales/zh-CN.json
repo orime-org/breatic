@@ -3792,7 +3792,6 @@
       "description": "选 Space 类型 + 命名",
       "typeLabel": "类型",
       "typeAria": "Space 类型",
-      "notAvailable": "未实现",
       "nameLabel": "名称",
       "namePlaceholder": "例:Cyberpunk Concept",
       "nameRemaining": "{count, plural, other {还可输入 # 个字符}}",
@@ -4567,16 +4566,13 @@
   "studio": {
     "recent": {
       "projectsTitle": "最近参与的 Projects",
-      "collectionsTitle": "最近的 Collections",
-      "emptyProjects": "还没有最近的 Projects。",
-      "emptyCollections": "还没有最近的 Collections。",
       "role": {
         "owner": "Owner",
         "editor": "Editor",
         "viewer": "Viewer"
       },
       "title": "最近",
-      "subtitle": "你最近编辑、参与过的 Projects 和 Collections —— 跨你所有的 Studio,按最近时间排序。",
+      "subtitle": "你最近编辑、参与过的 Projects —— 跨你所有的 Studio,按最近时间排序。",
       "emptyTitle": "还没有最近的内容",
       "emptyHint": "你还没有创建或参与任何 Project。创建第一个 Project,或进入一个 Studio 开始创作 —— 之后你最近编辑的内容会显示在这里。",
       "loadError": "无法加载最近的 Projects，请刷新页面重试。",
@@ -4607,7 +4603,6 @@
       },
       "tabs": {
         "projects": "Projects",
-        "collections": "Collections",
         "works": "Works",
         "members": "成员",
         "credits": "积分",
@@ -4629,8 +4624,6 @@
         "memberCount": "{count} 名成员"
       },
       "badge": {
-        "visibilityStudio": "Studio 内可见",
-        "visibilityPrivate": "私有",
         "roleOwner": "Owner",
         "roleEditor": "Editor",
         "roleViewer": "Viewer",
@@ -4641,7 +4634,6 @@
         "kindAudio": "音频"
       },
       "card": {
-        "assetCount": "{count} 个素材",
         "more": "更多操作",
         "createdAt": "创建于 {time}",
         "rename": "改名",
@@ -4672,11 +4664,6 @@
         "createError": "创建 Project 失败",
         "emptyTitle": "还没有 Projects",
         "emptyHint": "Project 是你在无限 Canvas 上创作的地方。创建第一个 Project,开始你的创作。"
-      },
-      "collections": {
-        "new": "新建 Collection",
-        "emptyTitle": "还没有 Collections",
-        "emptyHint": "Collection 是跨 Projects 复用的素材集合(图 / 视频 / 音频)。后端能力上线后,这里会列出你创建的 Collection。"
       },
       "credits": {
         "spendableLabel": "这个 Studio 可用",
@@ -4787,7 +4774,7 @@
         "description": "简介",
         "dangerTitle": "危险操作",
         "transfer": "转让 Studio",
-        "dangerHint": "转让会把 Studio（含 Projects、Collections）交给另一位成员，发起前需先取消指定给它的积分包。修改 Slug 会让所有现有链接失效。仅 Admin 可操作。",
+        "dangerHint": "转让会把 Studio（含 Projects）交给另一位成员，发起前需先取消指定给它的积分包。修改 Slug 会让所有现有链接失效。仅 Admin 可操作。",
         "dangerHintPersonal": "你的 Slug 就是你的 @handle，也是这个 Studio 的网址。修改不可撤销。",
         "transferTitle": "转让 Studio 所有权",
         "transferBody": "选择一位 Maintainer 成为新的 Admin。对方接受后转让才生效,你会变成 Maintainer。",
@@ -4838,7 +4825,6 @@
       },
       "dialog": {
         "newProjectTitle": "新建 Project",
-        "newCollectionTitle": "新建 Collection",
         "newStudioTitle": "新建 Studio",
         "studioLabel": "Studio",
         "nameLabel": "名称",
@@ -4846,7 +4832,6 @@
         "slugLabel": "Slug",
         "slugPlaceholder": "不填会按名称自动生成",
         "slugHelperProject": "Project 网址的一部分，不填会按名称自动生成。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
-        "slugHelperCollection": "Collection 网址的一部分，不填会按名称自动生成。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
         "create": "创建",
         "cancel": "取消",
         "slugFormat": "要以小写字母开头，只能用小写字母、数字和连字符，连字符不能连用或放在末尾。",
@@ -4857,9 +4842,7 @@
         "slugAvailable": "该 Slug 可用",
         "createStudioError": "无法创建 Studio",
         "namePlaceholderStudio": "我的 Studio",
-        "namePlaceholderCollection": "我的 Collection",
         "slugPlaceholderStudio": "my-studio",
-        "slugPlaceholderCollection": "不填会按名称自动生成",
         "slugHelperStudio": "Studio 网址的一部分（/studio/…）。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
         "nameRequired": "请填写名称。",
         "slugRequired": "请填写 Slug。",
@@ -4869,7 +4852,6 @@
       },
       "toolbar": {
         "sortLabel": "排序",
-        "sortValue": "最近打开",
         "sort": {
           "opened": "最近打开",
           "edited": "最近修改",
@@ -4926,9 +4908,7 @@
     "rail": {
       "navLabel": "Studio 导航",
       "createProject": "新建 Project",
-      "createCollection": "新建 Collection",
       "createStudio": "新建 Studio",
-      "comingSoon": "即将推出",
       "recent": "最近",
       "personalStudio": "个人 Studio",
       "personalStudioEmpty": "还没有个人 Studio",

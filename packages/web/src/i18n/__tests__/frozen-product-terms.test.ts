@@ -135,8 +135,9 @@ const REMOVED_DEAD_KEYS: readonly string[] = [
   'spaces.drawer.new_document',
   'spaces.drawer.new_timeline',
   // Collections left the product (inner#1959): its tab, cards, create
-  // entries and recent section went with it, and the Recent landing lists
-  // projects alone, so its per-section empty line can no longer show.
+  // entries, visibility badge, toolbar placeholders and recent section went
+  // with it, and the Recent landing lists projects alone, so its per-section
+  // empty line can no longer show.
   'studio.container.collections',
   'studio.container.tabs.collections',
   'studio.container.dialog.newCollectionTitle',
@@ -145,6 +146,9 @@ const REMOVED_DEAD_KEYS: readonly string[] = [
   'studio.container.dialog.slugPlaceholderCollection',
   'studio.container.badge.visibilityPrivate',
   'studio.container.badge.visibilityStudio',
+  'studio.container.toolbar.sortValue',
+  'studio.container.card.assetCount',
+  'spaces.create.notAvailable',
   'studio.rail.createCollection',
   'studio.rail.comingSoon',
   'studio.recent.collectionsTitle',

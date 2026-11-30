@@ -194,7 +194,6 @@ export function MembersTab({
         count={members.length}
         createLabel={t('studio.container.members.invite')}
         onCreate={canManage ? openInvite : undefined}
-        showViewControls={false}
       />
       <table className='w-full text-left text-sm'>
         <thead className='text-xs text-muted-foreground'>

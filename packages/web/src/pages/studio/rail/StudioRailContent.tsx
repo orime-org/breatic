@@ -73,8 +73,6 @@ export function StudioRailContent({
       <div className={`${RAIL_SEGMENT} pb-1.5 pt-3`}>
         <RailCreateActions
           createProjectLabel={t('studio.rail.createProject')}
-          createCollectionLabel={t('studio.rail.createCollection')}
-          comingSoonLabel={t('studio.rail.comingSoon')}
           onCreateProject={onCreateProject}
         />
       </div>

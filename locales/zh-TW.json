@@ -3792,7 +3792,6 @@
       "description": "選 Space 類型 + 命名",
       "typeLabel": "類型",
       "typeAria": "Space 類型",
-      "notAvailable": "未實作",
       "nameLabel": "名稱",
       "namePlaceholder": "例:Cyberpunk Concept",
       "nameRemaining": "{count, plural, other {還可輸入 # 個字元}}",
@@ -4567,16 +4566,13 @@
   "studio": {
     "recent": {
       "projectsTitle": "最近參與的 Projects",
-      "collectionsTitle": "最近的 Collections",
-      "emptyProjects": "還沒有最近的 Projects。",
-      "emptyCollections": "還沒有最近的 Collections。",
       "role": {
         "owner": "Owner",
         "editor": "Editor",
         "viewer": "Viewer"
       },
       "title": "最近",
-      "subtitle": "你最近編輯、參與過的 Projects 和 Collections —— 跨你所有的 Studio,按最近時間排序。",
+      "subtitle": "你最近編輯、參與過的 Projects —— 跨你所有的 Studio,按最近時間排序。",
       "emptyTitle": "還沒有最近的內容",
       "emptyHint": "你還沒有建立或參與任何 Project。建立第一個 Project,或進入一個 Studio 開始創作 —— 之後你最近編輯的內容會顯示在這裡。",
       "loadError": "無法載入最近的 Projects，請重新整理頁面再試。",
@@ -4607,7 +4603,6 @@
       },
       "tabs": {
         "projects": "Projects",
-        "collections": "Collections",
         "works": "Works",
         "members": "成員",
         "credits": "點數",
@@ -4629,8 +4624,6 @@
         "memberCount": "{count} 位成員"
       },
       "badge": {
-        "visibilityStudio": "Studio 內可見",
-        "visibilityPrivate": "私有",
         "roleOwner": "Owner",
         "roleEditor": "Editor",
         "roleViewer": "Viewer",
@@ -4641,7 +4634,6 @@
         "kindAudio": "音訊"
       },
       "card": {
-        "assetCount": "{count} 個素材",
         "more": "更多操作",
         "createdAt": "建立於 {time}",
         "rename": "重新命名",
@@ -4672,11 +4664,6 @@
         "createError": "建立 Project 失敗",
         "emptyTitle": "還沒有 Projects",
         "emptyHint": "Project 是你在無限 Canvas 上創作的地方。建立第一個 Project,開始你的創作。"
-      },
-      "collections": {
-        "new": "新增 Collection",
-        "emptyTitle": "還沒有 Collections",
-        "emptyHint": "Collection 是跨 Projects 複用的素材集合(圖 / 影片 / 音訊)。後端能力上線後,這裡會列出你建立的 Collection。"
       },
       "credits": {
         "spendableLabel": "這個 Studio 可用",
@@ -4787,7 +4774,7 @@
         "description": "簡介",
         "dangerTitle": "危險操作",
         "transfer": "轉讓 Studio",
-        "dangerHint": "轉讓會把 Studio（含 Projects、Collections）交給另一位成員，發起前需先取消指定給它的點數包。修改 Slug 會讓所有現有連結失效。僅 Admin 可操作。",
+        "dangerHint": "轉讓會把 Studio（含 Projects）交給另一位成員，發起前需先取消指定給它的點數包。修改 Slug 會讓所有現有連結失效。僅 Admin 可操作。",
         "dangerHintPersonal": "你的 Slug 就是你的 @handle，也是這個 Studio 的網址。修改無法復原。",
         "transferTitle": "轉讓 Studio 所有權",
         "transferBody": "選擇一位 Maintainer 成為新的 Admin。對方接受後轉讓才生效,你會變成 Maintainer。",
@@ -4838,7 +4825,6 @@
       },
       "dialog": {
         "newProjectTitle": "新增 Project",
-        "newCollectionTitle": "新增 Collection",
         "newStudioTitle": "新增 Studio",
         "studioLabel": "Studio",
         "nameLabel": "名稱",
@@ -4846,7 +4832,6 @@
         "slugLabel": "Slug",
         "slugPlaceholder": "不填會依名稱自動產生",
         "slugHelperProject": "Project 網址的一部分，不填會依名稱自動產生。{min}–{max} 個字元，以小寫字母開頭，只能使用小寫字母、數字和連字號。",
-        "slugHelperCollection": "Collection 網址的一部分，不填會依名稱自動產生。{min}–{max} 個字元，以小寫字母開頭，只能使用小寫字母、數字和連字號。",
         "create": "建立",
         "cancel": "取消",
         "slugFormat": "要以小寫字母開頭，只能使用小寫字母、數字和連字號，連字號不能連用或放在結尾。",
@@ -4857,9 +4842,7 @@
         "slugAvailable": "該 Slug 可用",
         "createStudioError": "無法建立 Studio",
         "namePlaceholderStudio": "我的 Studio",
-        "namePlaceholderCollection": "我的 Collection",
         "slugPlaceholderStudio": "my-studio",
-        "slugPlaceholderCollection": "不填會依名稱自動產生",
         "slugHelperStudio": "Studio 網址的一部分（/studio/…）。{min}–{max} 個字元，以小寫字母開頭，只能使用小寫字母、數字和連字號。",
         "nameRequired": "請填寫名稱。",
         "slugRequired": "請填寫 Slug。",
@@ -4869,7 +4852,6 @@
       },
       "toolbar": {
         "sortLabel": "排序",
-        "sortValue": "最近開啟",
         "sort": {
           "opened": "最近開啟",
           "edited": "最近修改",
@@ -4926,9 +4908,7 @@
     "rail": {
       "navLabel": "Studio 導覽",
       "createProject": "新增 Project",
-      "createCollection": "新增 Collection",
       "createStudio": "新增 Studio",
-      "comingSoon": "即將推出",
       "recent": "最近",
       "personalStudio": "個人 Studio",
       "personalStudioEmpty": "還沒有個人 Studio",
