@@ -114,7 +114,6 @@ function answerIt(): Promise<void> {
   return chatLive.answerCard({
     projectId: 'p-1',
     conversationId: 'c-1',
-    toolCallId: 'ask-1',
     answer: { toolCallId: 'ask-1', answers: ANSWERS },
     spaces: {},
   });

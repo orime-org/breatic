@@ -300,8 +300,7 @@ async function sendOne(sending: Sending): Promise<SendOutcome> {
 export interface Answering {
   projectId: string;
   conversationId: string;
-  toolCallId: string;
-  /** The questionnaire's answer. */
+  /** The questionnaire's answer, naming its call. */
   answer: AskUserAnswer;
   /** The user's Spaces, read at the press. */
   spaces: ChatSpaceContext;
@@ -366,7 +365,8 @@ export const chatLive = {
    * @returns When the answer is settled one way or the other.
    */
   async answerCard(answering: Answering): Promise<void> {
-    const { projectId, conversationId, toolCallId, answer, spaces } = answering;
+    const { projectId, conversationId, answer, spaces } = answering;
+    const { toolCallId } = answer;
     try {
       const body = await chatBody(projectId, conversationId, spaces, { answer, message: '' });
       const answered = await chatApi.sendMessage(body, newId());

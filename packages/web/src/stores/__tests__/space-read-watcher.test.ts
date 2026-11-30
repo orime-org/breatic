@@ -409,7 +409,6 @@ describe('what the page does not answer from', () => {
     await chatLive.answerCard({
       projectId: 'p-1',
       conversationId: 'c-2',
-      toolCallId: 'ask-1',
       answer: { toolCallId: 'ask-1', answers: [] },
       spaces: CONTEXT,
     });

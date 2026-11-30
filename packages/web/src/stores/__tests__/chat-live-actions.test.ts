@@ -72,7 +72,6 @@ function answer(): Promise<void> {
   return chatLive.answerCard({
     projectId: 'p1',
     conversationId: 'c1',
-    toolCallId: 'ask-1',
     answer: { toolCallId: 'ask-1', answers: [{ index: 0, selected: ['9:16'] }] },
     spaces: {},
   });
