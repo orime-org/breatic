@@ -228,7 +228,7 @@ describe('when they can', () => {
   });
 
   it('does not say how many conversations there are', async () => {
-    // 分页之后手上这份数组的长度不是总数,而这个数本来就不必显示。
+    // After paging, the rows held are not the total, and the total is not shown anyway.
     opensWith([
       { id: 'c-1', title: 'one' },
       { id: 'c-2', title: 'two' },
@@ -238,11 +238,11 @@ describe('when they can', () => {
 
     const header = await screen.findByTestId('agent-col-header');
     await waitFor(() => expect(header).toHaveTextContent('one'));
-    // 判据是「顶栏只该显示会话名」。判某个 testid 在不在,换个名字就绕过去了;
-    // 判有没有一段纯数字,会把一条叫 2026 的会话误报,还漏掉 `(7)` 这种带括号
-    // 的写法。说清允许出现哪些字符串,两种漏法都没有了。名字的首字是默认头像
-    // 上画的那个字(inner#2250)。
-    expect(unexpectedTextIn(header, ['o', 'one'])).toEqual([]);
+    // Listing the strings the header may hold catches any count: a testid check
+    // is dodged by a rename, and a digits check flags a conversation named 2026
+    // while missing `(7)`. The allowed strings are the first letter drawn on the
+    // default avatar, the name, and the role tag every Agent shows (inner#2250).
+    expect(unexpectedTextIn(header, ['o', 'one', t('chat.agent.role.general')])).toEqual([]);
   });
 });
 

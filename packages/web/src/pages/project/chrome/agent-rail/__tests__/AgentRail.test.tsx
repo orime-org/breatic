@@ -565,7 +565,7 @@ describe('creating an Agent', () => {
   async function roleBox(): Promise<HTMLElement> {
     const box = await within(dialog()).findByTestId('role-prompt');
     await waitFor(() => {
-      expect(box).toHaveValue(expect.stringMatching(/\S/) as unknown as string);
+      expect((box as HTMLTextAreaElement).value).toMatch(/\S/);
     });
     return box;
   }
