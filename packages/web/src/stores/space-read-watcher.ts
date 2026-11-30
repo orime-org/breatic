@@ -171,9 +171,12 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
   const began = tick;
   try {
     const history = await chatApi.readConversation(conversationId);
+    // A watcher since closed acts on nothing it read, the unread mark
+    // included: the opening after it reads the list again.
+    if (opened !== page) return;
     if (unreadHistories.delete(conversationId)) givenUpChanged();
     const waiting = waitingReadIn(history.messages);
-    if (waiting === null || opened !== page) return;
+    if (waiting === null) return;
     const key = callKey(conversationId, waiting.toolCallId);
     if (calls.has(key)) return;
     calls.set((call = key), 'taken');
