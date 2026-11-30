@@ -265,6 +265,49 @@ test('a picture that gets its content while selected gets its tools bar', async 
   await expect(toolsBar(page)).toBeVisible({ timeout: 10_000 });
 });
 
+test('a box drawn around one picture selects it and opens nothing', async () => {
+  const id = await seedImage(0);
+  const box = (await nodeOf(page, id).boundingBox())!;
+  await page.mouse.move(box.x - 40, box.y - 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 40, box.y + box.height + 40, { steps: 10 });
+  await page.mouse.up();
+  await expect(nodeOf(page, id)).toHaveClass(/selected/);
+  await page.waitForTimeout(400);
+  await expect(generatePanel(page)).toHaveCount(0);
+  await expect(toolsBar(page)).toHaveCount(0);
+});
+
+test('a click on a group opens nothing', async () => {
+  const ids = [await seedImage(0), await seedImage(500)];
+  const boxes = await Promise.all(ids.map(async (id) => (await nodeOf(page, id).boundingBox())!));
+  await page.mouse.move(Math.min(...boxes.map((b) => b.x)) - 40, Math.min(...boxes.map((b) => b.y)) - 40);
+  await page.mouse.down();
+  await page.mouse.move(Math.max(...boxes.map((b) => b.x + b.width)) + 40, Math.max(...boxes.map((b) => b.y + b.height)) + 40, { steps: 10 });
+  await page.mouse.up();
+  await page.getByTestId('group-toolbar-group').click();
+  const group = visibleSpace(page).locator('.react-flow__node-group').first();
+  await expect(group).toBeVisible();
+  const frame = (await group.boundingBox())!;
+  await page.mouse.click(frame.x + frame.width / 2, frame.y + frame.height + 120);
+  await expect(group).not.toHaveClass(/selected/);
+  // The frame's own padding, outside every member.
+  await page.mouse.click(frame.x + 8, frame.y + frame.height - 8);
+  await expect(group).toHaveClass(/selected/);
+  await page.waitForTimeout(400);
+  await expect(generatePanel(page)).toHaveCount(0);
+  await expect(toolsBar(page)).toHaveCount(0);
+});
+
+test('a click on a text node opens nothing', async () => {
+  const id = await seed('text', 0);
+  await clickNode(page, id);
+  await expect(nodeOf(page, id)).toHaveClass(/selected/);
+  await page.waitForTimeout(400);
+  await expect(generatePanel(page)).toHaveCount(0);
+  await expect(toolsBar(page)).toHaveCount(0);
+});
+
 test('dragging a node opens nothing', async () => {
   const id = await seedImage(0);
   const box = (await nodeOf(page, id).boundingBox())!;
