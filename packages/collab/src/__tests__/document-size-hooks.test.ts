@@ -513,9 +513,16 @@ async function notChecked(doc: Document, c: FakeConnection, type: number, payloa
  * Re-authenticate a refused connection's document (clears the refusal mark).
  * @param c - The connection.
  * @param name - Document name.
+ * @returns A new document connection on the same physical socket, as Hocuspocus creates.
  */
-function reauth(c: FakeConnection, name: string): void {
-  handshake(c.socketId, name);
+async function reauth(c: FakeConnection, name: string): Promise<FakeConnection> {
+  const acknowledged = knows(name, c);
+  c.document.removeConnection(asConnection(c));
+  const fresh = conn(c.document, { socketId: c.socketId, userId: c.context.user.id, readOnly: c.readOnly, params: new URL(c.request.url).searchParams.toString() });
+  fresh.webSocket = c.webSocket;
+  w.size.pushDocSize(name, asConnection(fresh));
+  if (acknowledged) await ack(c.document, fresh, lastSeq(fresh));
+  return fresh;
 }
 
 /**
@@ -766,13 +773,13 @@ describe("beforeSync step 4: between the limit and the hard ceiling", () => {
     const { nd, src } = combo();
     const doc = await load(CV, src);
     setCur(CV, L);
-    const c = conn(doc);
+    let  c = conn(doc);
     await confirmFull(doc, c);
     const move = capture(nd.client, () => nd.n1.set("position", { x: 1, y: 2 }));
     await refuses(doc, c, SYNC.update, move, "full");
-    reauth(c, CV);
+    c = await reauth(c, CV);
     await refuses(doc, c, SYNC.update, sh11(doc, 52), "full");
-    reauth(c, CV);
+    c = await reauth(c, CV);
     await refuses(doc, c, SYNC.update, sh12(doc, 53), "full");
     const unaware = conn(doc, { socketId: "s2", userId: "u2" });
     await accepts(doc, unaware, SYNC.update, move);
@@ -814,7 +821,7 @@ describe("beforeSync step 5: at or over the hard ceiling", () => {
     const { nd, alt, src } = combo();
     const doc = await load(CV, src);
     setCur(CV, CEIL);
-    const c = conn(doc);
+    let  c = conn(doc);
     const updates = [
       capture(nd.client, () => nd.text.delete(2, 3)), // SH-03
       capture(nd.client, () => nd.focus.delete(1, 1)), // SH-04
@@ -825,7 +832,7 @@ describe("beforeSync step 5: at or over the hard ceiling", () => {
     ];
     for (const u of updates) {
       await refuses(doc, c, SYNC.update, u, "over_ceiling");
-      reauth(c, CV);
+      c = await reauth(c, CV);
     }
   });
 });
@@ -879,13 +886,13 @@ describe("beforeSync step 2: split endpoints", () => {
     await boot();
     const { alt, src } = combo();
     const doc = await load(CV, src);
-    const c = conn(doc);
+    let  c = conn(doc);
     const unaware = conn(doc, { socketId: "s2", userId: "u2" });
     const splits = deleteAt(alt.t, oddIndices());
     setCur(CV, L);
     await confirmFull(doc, c);
     await refuses(doc, c, SYNC.update, splits, "splits");
-    reauth(c, CV);
+    c = await reauth(c, CV);
     setCur(CV, CEIL);
     await refuses(doc, c, SYNC.update, splits, "splits");
     setCur(CV, L);
@@ -954,10 +961,10 @@ describe("beforeSync: handshakes and concurrent writers", () => {
     const { nd, src } = combo();
     const doc = await load(CV, src);
     setCur(CV, L);
-    const c = conn(doc);
+    let  c = conn(doc);
     await confirmFull(doc, c);
     await refuses(doc, c, SYNC.update, capture(nd.client, () => nd.n1.set("position", { x: 1, y: 2 })), "full");
-    reauth(c, CV);
+    c = await reauth(c, CV);
 
     const sh03 = capture(nd.client, () => nd.text.delete(2, 3));
     const k = cost(sh03, doc);
@@ -1146,7 +1153,7 @@ describe("refusal log fields", () => {
     await boot();
     const { nd, alt, src } = combo();
     const doc = await load(CV, src);
-    const c = conn(doc);
+    let  c = conn(doc);
     const fields = ["ceiling", "current", "documentName", "limit", "step", "userId"];
     const lastLog = (): Record<string, unknown> => {
       const logs = refusalLogs();
@@ -1158,14 +1165,14 @@ describe("refusal log fields", () => {
     w.filter.markRefused("s1", CV);
     await refuses(doc, c, SYNC.update, sh12(doc, 81), "after_refusal");
     expect(Object.keys(lastLog()).sort()).toEqual(fields);
-    reauth(c, CV);
+    c = await reauth(c, CV);
 
     // Round 6: split endpoints are checked from the limit on (G-10 at the limit).
     setCur(CV, L);
     await confirmFull(doc, c);
     await refuses(doc, c, SYNC.update, deleteAt(alt.t, oddIndices()), "splits");
     expect(Object.keys(lastLog()).sort()).toEqual(fields);
-    reauth(c, CV);
+    c = await reauth(c, CV);
 
     setCur(CV, 1000);
     const pend = pendingStructs(777, 2000);
@@ -1174,18 +1181,18 @@ describe("refusal log fields", () => {
     apply(doc, c, pend);
     expect(lastLog()).toMatchObject({ step: "pending" });
     expect(Object.keys(lastLog()).sort()).toEqual([...fields, "pendingAfter", "pendingBefore"].sort());
-    reauth(c, CV);
+    c = await reauth(c, CV);
 
     setCur(CV, 1000);
     await refuses(doc, c, SYNC.update, new Uint8Array([1]), "error");
     expect(Object.keys(lastLog()).sort()).toEqual(fields);
-    reauth(c, CV);
+    c = await reauth(c, CV);
 
     setCur(CV, L);
     await confirmFull(doc, c);
     await refuses(doc, c, SYNC.update, capture(nd.client, () => nd.n1.set("position", { x: 1, y: 2 })), "full");
     expect(Object.keys(lastLog()).sort()).toEqual(fields);
-    reauth(c, CV);
+    c = await reauth(c, CV);
 
     setCur(CV, CEIL);
     await refuses(doc, c, SYNC.update, capture(nd.client, () => nd.text.delete(2, 3)), "over_ceiling");
@@ -1259,11 +1266,11 @@ describe("first-version steps are gone", () => {
     await boot();
     const { nd, src } = combo();
     const doc = await load(CV, src);
-    const c = conn(doc);
+    let  c = conn(doc);
     setCur(CV, L);
     await confirmFull(doc, c);
     await refuses(doc, c, SYNC.update, sh12(doc, 91), "full");
-    reauth(c, CV);
+    c = await reauth(c, CV);
     await refuses(doc, c, SYNC.update, capture(nd.client, () => nd.n1.set("position", { x: 1, y: 2 })), "full");
 
     for (const old of ["malformed", "budget_user", "budget_process", "trial"]) {
@@ -1691,7 +1698,7 @@ describe("round 7: judged by the phase the connection acknowledged (spec 14b.4)"
     const { nd, src } = combo();
     const doc = await load(CV, src);
     setCur(CV, CEIL);
-    const a = await arrived(doc);
+    let  a = await arrived(doc);
     const sh03 = capture(nd.client, () => nd.text.delete(2, 3));
     const sh01 = capture(nd.client, () => nd.nodes.delete("n1"));
     for (const round of ["unacknowledged", "acknowledged"]) {
@@ -1700,9 +1707,9 @@ describe("round 7: judged by the phase the connection acknowledged (spec 14b.4)"
         expect(knows(CV, a)).toBe(true);
       }
       await refuses(doc, a, SYNC.update, sh12(doc, 121), "over_ceiling");
-      reauth(a, CV);
+      a = await reauth(a, CV);
       await refuses(doc, a, SYNC.update, sh03, "over_ceiling");
-      reauth(a, CV);
+      a = await reauth(a, CV);
       await accepts(doc, a, SYNC.update, sh01);
     }
   });
@@ -1840,11 +1847,11 @@ describe("round 7: the size_ack connection parameter (spec 14b.5)", () => {
       await boot();
       const doc = await load(CV, combo().src);
       setCur(CV, 1000);
-      const a = await arrived(doc, { params });
+      let  a = await arrived(doc, { params });
       w.filter.markRefused("s1", CV);
       await refuses(doc, a, SYNC.update, sh12(doc, 183), "after_refusal");
       expect(a.webSocket.close, `step 0, params "${params}"`).toHaveBeenCalledTimes(closes);
-      reauth(a, CV);
+      a = await reauth(a, CV);
       a.webSocket.close.mockClear();
       await refuses(doc, a, SYNC.update, new Uint8Array([1]), "error");
       expect(a.webSocket.close, `error, params "${params}"`).toHaveBeenCalledTimes(closes);

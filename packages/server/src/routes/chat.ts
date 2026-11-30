@@ -291,24 +291,29 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
       // The conversation is held before the answer is taken, so an answer
       // refused as busy leaves the card waiting for the run that holds it.
       const runId = randomUUID();
+      const heldCard: { awaiting?: string | null } = {};
       const admitted = await admitAgentAction(identity, async () => {
         await chatQueue().discardBefore(conversation.id, user.id, identity.accessVersion);
         const resumed = await chatQueue().resume(conversation.id, runId, identity);
         if (resumed.status === "busy") return { kind: "busy" as const };
-        try {
-          const taken = await card.take();
-          const next = taken.kind === "answered" ? null : await handBack(conversation.id, runId, resumed.awaiting);
-          return { kind: "taken" as const, taken, next };
-        } catch (error) {
-          const next = await handBack(conversation.id, runId, resumed.awaiting);
-          return { kind: "failed" as const, error, next };
+        heldCard.awaiting = resumed.awaiting;
+        const taken = await card.take();
+        const next = taken.kind === "answered" ? null : await handBack(conversation.id, runId, resumed.awaiting);
+        return { kind: "taken" as const, taken, next };
+      }).catch(async (error: unknown) => {
+        // Redis took the conversation before the database consumed its card.
+        // A deferred constraint can fail the outer admission COMMIT, after
+        // card.take's savepoint returned, so compensate outside that boundary.
+        if (heldCard.awaiting !== undefined) {
+          const next = await handBack(conversation.id, runId, heldCard.awaiting);
+          if (next !== null) startRun({ conversationId: conversation.id, projectId: body.project_id, userId: user.id, accessVersion: identity.accessVersion, runId: next, entrance: { kind: "head" } });
         }
+        throw error;
       });
       if (admitted.kind === "busy") {
         return c.json({ error: { code: 409, message: t("server.chat.turn_busy"), reason: "turn_busy" } }, 409);
       }
       if (admitted.next !== null) startRun({ conversationId: conversation.id, projectId: body.project_id, userId: user.id, accessVersion: identity.accessVersion, runId: admitted.next, entrance: { kind: "head" } });
-      if (admitted.kind === "failed") throw admitted.error;
       const { taken } = admitted;
       if (taken.kind === "missing") throw new NotFoundError(t("server.chat.ask_not_found"));
       if (taken.kind === "mismatch") {

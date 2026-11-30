@@ -197,7 +197,7 @@ describe("timeline_executions table", () => {
     const rows = await sql<{ column_name: string }[]>`SELECT column_name FROM information_schema.columns
       WHERE table_schema = current_schema() AND table_name = 'timeline_executions' ORDER BY column_name`;
     expect(rows.map((row) => row.column_name)).toEqual([
-      "action_id", "actor_user_id", "attempt", "billed_at", "billed_credits", "created_at", "deadline_at", "deleted_at",
+      "action_id", "actor_user_id", "admitted_access_version", "attempt", "billed_at", "billed_credits", "created_at", "deadline_at", "deleted_at",
       "engine", "failure_key_reason", "failure_reason", "failure_upstream", "fence", "id", "input", "input_hash", "kind", "llm_key_id", "origin", "phase",
       // #1490: how far a running export's render got.
       "progress",

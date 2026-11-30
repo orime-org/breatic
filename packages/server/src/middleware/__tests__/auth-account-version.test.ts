@@ -19,7 +19,7 @@ vi.mock("@breatic/core", async (original) => ({
   getRedis: () => ({}), readSessionIdentity: mocks.identity, registerAccountConsumer: mocks.register,
 }));
 import { AccountAccessError, loadLocales } from "@breatic/core";
-import { requireAuth, type AuthVariables } from "../auth.js";
+import { requireAuth, sessionEndedResponse, type AuthVariables } from "../auth.js";
 import { errorHandler } from "../error-handler.js";
 loadLocales();
 
@@ -30,6 +30,8 @@ function app(): Hono<{ Variables: Variables }> {
   const found = new Hono<{ Variables: Variables }>(); found.onError(errorHandler);
   found.get("/identity", requireAuth, (c) => c.json({ identity: c.get("accountIdentity") }));
   found.get("/changed", requireAuth, (c) => { mocks.isActive.mockReturnValue(false); mocks.identity.mockResolvedValue(null); return c.json({ secret: "after-freeze" }); });
+  found.post("/end-session", requireAuth, (c) => { c.header("Set-Cookie", "session=; Max-Age=0"); void c.res; mocks.isActive.mockReturnValue(false); mocks.identity.mockResolvedValue(null); return sessionEndedResponse(c); });
+  found.post("/replaced-receipt", requireAuth, (c) => { mocks.identity.mockResolvedValue(null); sessionEndedResponse(c); return c.json({ secret: "must-stay-private" }); });
   return found;
 }
 
@@ -64,5 +66,23 @@ describe("authenticated response identity", () => {
     const response = await app().request("/identity");
     expect(response.status).toBe(401);
     expect(await response.json()).toMatchObject({ error: { reason: "account_frozen" } });
+  });
+  it("returns only the fixed public receipt after ending the admitted session", async () => {
+    const response = await app().request("/end-session", { method: "POST" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ message: "Logged out" });
+    expect(response.headers.get("Set-Cookie")).toBe("session=; Max-Age=0");
+    expect(mocks.release.mock.calls).toEqual([[]]);
+  });
+  it("does not exempt a protected response that replaced the public receipt", async () => {
+    const response = await app().request("/replaced-receipt", { method: "POST" });
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: { reason: "session_ended" } });
+  });
+  it("does not enter the session-ending handler with an invalid session", async () => {
+    mocks.identity.mockResolvedValue(null);
+    const response = await app().request("/end-session", { method: "POST" });
+    expect(response.status).toBe(401);
+    expect(mocks.register).not.toHaveBeenCalled();
   });
 });

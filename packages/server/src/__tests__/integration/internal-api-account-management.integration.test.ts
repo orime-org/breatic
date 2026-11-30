@@ -207,23 +207,29 @@ describe("signed account management", () => {
   });
 
   it("sorts the complete matching set by effective membership before paging", async () => {
-    for (let n = 0; n < 26; n++) await account();
-    const id = await account();
-    await suite.sql`update users set created_at='2000-01-01T00:00:00Z' where id=${id}`;
-    await suite.sql`insert into ordinary_membership_grants(user_id,tier,expires_at,entry_timezone,revision,granted_at,last_operation_key)
-      values(${id},'team','2099-01-01T00:00:00Z','UTC',1,now(),${`bo-${randomUUID()}`})`;
-    const page = await call(suite.baseUrl, "/internal/v1/account-management/accounts?page=1&pageSize=25&sort=membership_tier&dir=desc");
-    expect(page.status).toBe(200);
-    expect(page.json).toMatchObject({ page: 1, pageSize: 25, hasMore: true });
-    expect(page.json.accounts).toHaveLength(25);
-    expect(page.json.accounts[0]).toMatchObject({ id, membershipTier: "team" });
-    const exact = await call(suite.baseUrl, `/internal/v1/account-management/accounts?page=1&pageSize=25&email=${encodeURIComponent(`${id}@example.test`)}`);
-    expect(exact.status).toBe(200);
-    expect(exact.json.accounts).toHaveLength(1);
-    expect(exact.json.accounts[0].id).toBe(id);
-    const partial = await call(suite.baseUrl, `/internal/v1/account-management/accounts?page=1&pageSize=25&email=${id}`);
-    expect(partial.status).toBe(200);
-    expect(partial.json.accounts).toEqual([]);
+    const original = await suite.sql<{ id: string }[]>`select id from users where deleted_at is null`;
+    await suite.sql`update users set deleted_at=now() where deleted_at is null`;
+    try {
+      for (let n = 0; n < 26; n++) await account();
+      const id = await account();
+      await suite.sql`update users set created_at='2000-01-01T00:00:00Z' where id=${id}`;
+      await suite.sql`insert into ordinary_membership_grants(user_id,tier,expires_at,entry_timezone,revision,granted_at,last_operation_key)
+        values(${id},'team','2099-01-01T00:00:00Z','UTC',1,now(),${`bo-${randomUUID()}`})`;
+      const page = await call(suite.baseUrl, "/internal/v1/account-management/accounts?page=1&pageSize=25&sort=membership_tier&dir=desc");
+      expect(page.status).toBe(200);
+      expect(page.json).toMatchObject({ page: 1, pageSize: 25, hasMore: true });
+      expect(page.json.accounts).toHaveLength(25);
+      expect(page.json.accounts[0]).toMatchObject({ id, membershipTier: "team" });
+      const exact = await call(suite.baseUrl, `/internal/v1/account-management/accounts?page=1&pageSize=25&email=${encodeURIComponent(`${id}@example.test`)}`);
+      expect(exact.status).toBe(200);
+      expect(exact.json.accounts).toHaveLength(1);
+      expect(exact.json.accounts[0].id).toBe(id);
+      const partial = await call(suite.baseUrl, `/internal/v1/account-management/accounts?page=1&pageSize=25&email=${id}`);
+      expect(partial.status).toBe(200);
+      expect(partial.json.accounts).toEqual([]);
+    } finally {
+      await suite.sql`update users set deleted_at=null where id=any(${original.map(row => row.id)}::uuid[])`;
+    }
   });
   it("preserves the original account cohort ordering and identity through the signed list", async () => {
     const cohortId = (n: number) => `15000000-0000-4000-8000-${String(n).padStart(12, "0")}`;

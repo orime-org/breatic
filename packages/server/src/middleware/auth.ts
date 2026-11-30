@@ -44,6 +44,22 @@ export interface AuthVariables {
   };
 }
 
+// Only this fixed public acknowledgement can outlive the session it ended.
+// Match its exact body: Hono may reconstruct Response objects while merging
+// middleware headers, but replacing that body must remove the exception.
+const sessionEndReceipts = new WeakMap<Context<{ Variables: AuthVariables }>, ReadableStream<Uint8Array>>();
+
+/**
+ * Acknowledge a successfully ended session without returning protected data.
+ * @param c - The authenticated context after the route revoked its session.
+ * @returns The fixed public logout receipt.
+ */
+export function sessionEndedResponse(c: Context<{ Variables: AuthVariables }>): Response {
+  const response = c.json({ message: t("server.auth.logout_success") });
+  sessionEndReceipts.set(c, response.body!);
+  return response;
+}
+
 /**
  * Render the account kernel's public refusal in the request's language.
  * @param c - The authenticated request context.
@@ -153,6 +169,7 @@ export const requireAuth: MiddlewareHandler<{
   let bodyOwned = false;
   try {
     await next();
+    if (sessionEndReceipts.get(c) === c.res.body && c.res.status === 200) return;
     // SSE's consumer owns its output separately from the accepted producer.
     // Cancelling it here could turn account control into an ordinary client abort.
     if (c.res.headers.get("Content-Type")?.startsWith("text/event-stream")) return;

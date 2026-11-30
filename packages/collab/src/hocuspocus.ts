@@ -576,7 +576,6 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
       connection,
     }) => {
       const auth = context;
-      await withActorAdmission(auth.accountIdentity.userId, async () => {}, auth.accountIdentity.accessVersion);
       // One connection per document per socket. A session-aware client
       // (`documentName\0sessionId`) can open a document twice on one socket,
       // and both arrive with the same document name and socket id — the key
@@ -616,6 +615,13 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
         }
       }
 
+      try {
+        await withActorAdmission(auth.accountIdentity.userId, async () => {}, auth.accountIdentity.accessVersion);
+      } catch (err) {
+        logger.error({ err, ctx: { userId: auth.user.id, documentName, socketId } }, "collab_connected_account_admission_failed");
+        connection.close();
+        throw err;
+      }
 
       if (auth.seatCap !== null) {
         const seat = await connectionRegistry.takeSeat(
