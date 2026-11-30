@@ -20,6 +20,18 @@ describe("the generated Gitleaks rule set", () => {
     expect(GITLEAKS_RULE_SET).toEqual(convertGitleaksConfig(parse(vendored)));
   });
 
+  it("keeps each kept rule's Gitleaks regex exactly as Gitleaks writes it", () => {
+    const written = new Map((parse(vendored) as { rules: { id: string; regex?: string }[] }).rules.map((rule) => [rule.id, rule.regex]));
+    for (const rule of GITLEAKS_RULE_SET.rules) expect(rule.source, rule.id).toBe(written.get(rule.id));
+  });
+
+  it("carries the Gitleaks licence in a comment bundlers keep", () => {
+    const generated = readFileSync(resolve(__dirname, "../gitleaks-rules.generated.ts"), "utf8");
+    const licence = readFileSync(resolve(__dirname, "../../../vendor/gitleaks/LICENSE"), "utf8");
+    const legal = /\/\*![\s\S]*?\*\//.exec(generated)?.[0] ?? "";
+    for (const line of licence.split("\n").map((text) => text.trim()).filter(Boolean)) expect(legal, line).toContain(line);
+  });
+
   it("keeps the 117 rules with an own shape and no file path", () => {
     expect(GITLEAKS_RULE_SET.rules).toHaveLength(117);
     expect(Object.keys(samples.rules).sort()).toEqual(GITLEAKS_RULE_SET.rules.map((rule) => rule.id).sort());
@@ -65,7 +77,7 @@ describe("gitleaksSpans", () => {
 
   it("stays fast on large adversarial inputs", () => {
     const size = 100_000;
-    for (const unit of ["aB3", "aB3+/=", "a1-", "a.", "a ", "-----BEGIN PRIVATE KEY-----\n", "eyJhbGciOi.", "ghp_", "sk-ant-api03-"]) {
+    for (const unit of ["aB3", "aB3+/=", "a1-", "a.", "a ", "-----BEGIN PRIVATE KEY-----\n", "eyJhbGciOi.", "ghp_", "sk-ant-api03-", "curl:", "curl ", "curl -u ", "curl\t-H "]) {
       const text = unit.repeat(Math.ceil(size / unit.length));
       const started = performance.now();
       gitleaksSpans(text);

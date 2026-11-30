@@ -280,7 +280,7 @@ SOFTWARE.
 | | |
 |---|---|
 | What | The credential rules of the Gitleaks default config (regular expressions, keywords, entropy thresholds and allowlists) that recognise provider keys and tokens in free text |
-| Where it lives here | [packages/shared/vendor/gitleaks/gitleaks.toml](./packages/shared/vendor/gitleaks/gitleaks.toml), unchanged, with its licence beside it; [packages/shared/src/secret-rules/gitleaks-rules.generated.ts](./packages/shared/src/secret-rules/gitleaks-rules.generated.ts) is generated from it by `pnpm secret-rules:generate`; [packages/shared/src/secret-rules/__tests__/gitleaks-samples.json](./packages/shared/src/secret-rules/__tests__/gitleaks-samples.json) holds the true and false positives the same release validates its rules with |
+| Where it lives here | [packages/shared/vendor/gitleaks/gitleaks.toml](./packages/shared/vendor/gitleaks/gitleaks.toml), unchanged, with its licence beside it; [packages/shared/src/secret-rules/gitleaks-rules.generated.ts](./packages/shared/src/secret-rules/gitleaks-rules.generated.ts) is generated from it by `pnpm secret-rules:generate` and repeats the licence in a comment that bundles keep; [packages/shared/src/secret-rules/__tests__/gitleaks-samples.json](./packages/shared/src/secret-rules/__tests__/gitleaks-samples.json) holds the true and false positives the same release validates its rules with |
 | Copied from | `config/gitleaks.toml` and `cmd/generate/config/rules/*.go` of https://github.com/gitleaks/gitleaks at tag `v8.30.1` |
 | Changes | The generated file keeps the rules with an own shape and no file path; their RE2 regular expressions are rewritten into JavaScript with the same meaning |
 | Licence | **MIT**, Copyright (c) 2019 Zachary Rice |

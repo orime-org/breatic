@@ -3,24 +3,27 @@
 
 import type { SecretRule, SecretRuleAllowlist, SecretRuleSet } from "@shared/secret-rules/convert-gitleaks.js";
 import { GITLEAKS_RULE_SET } from "@shared/secret-rules/gitleaks-rules.generated.js";
+import { type Matcher, RE2JS } from "re2js";
 
 /** A secret's place in a text: start inclusive, end exclusive. */
-export type SecretSpan = [number, number];
+export type SecretSpan = readonly [number, number];
 
 /** Compiled regexes, kept per rule and per allowlist so each is built once. */
-const compiled = new WeakMap<object, RegExp[]>();
+const compiled = new WeakMap<object, RE2JS[]>();
 
 /**
- * The compiled regexes of a rule (one) or of an allowlist (each of its regexes).
+ * The compiled regexes of a rule (one) or of an allowlist (each of its
+ * regexes). Gitleaks' patterns are RE2 and run on re2js, an RE2 port: the
+ * same syntax and meaning as Gitleaks' Go `regexp`, in time linear in the
+ * text.
  * @param owner - The rule or allowlist.
- * @param sources - Its regex sources.
- * @param flags - The flags to compile with.
+ * @param sources - Its RE2 sources.
  * @returns The regexes.
  */
-function regexesOf(owner: object, sources: readonly string[], flags: string): RegExp[] {
+function regexesOf(owner: object, sources: readonly string[]): RE2JS[] {
   let regexes = compiled.get(owner);
   if (regexes === undefined) {
-    regexes = sources.map((source) => new RegExp(source, flags));
+    regexes = sources.map((source) => RE2JS.compile(source));
     compiled.set(owner, regexes);
   }
   return regexes;
@@ -56,13 +59,26 @@ function shannonEntropy(data: string): number {
  */
 function isAllowed(allowlist: SecretRuleAllowlist, finding: { secret: string; match: string; line: string }): boolean {
   const target = allowlist.regexTarget === "match" ? finding.match : allowlist.regexTarget === "line" ? finding.line : finding.secret;
-  const regexAllowed = regexesOf(allowlist, allowlist.regexes, "").some((regex) => regex.test(target));
+  const regexAllowed = regexesOf(allowlist, allowlist.regexes).some((regex) => regex.matcher(target).find());
   const lower = finding.secret.toLowerCase();
   const stopword = allowlist.stopwords.some((word) => lower.includes(word));
   if (allowlist.condition === "AND") {
     return (allowlist.regexes.length === 0 || regexAllowed) && (allowlist.stopwords.length === 0 || stopword);
   }
   return regexAllowed || stopword;
+}
+
+/**
+ * The first capture group that matched some text, as Gitleaks takes the
+ * secret when a rule names no group.
+ * @param match - The matcher, positioned on a match.
+ * @returns The group number, or 0 when none matched text.
+ */
+function groupWithText(match: Matcher): number {
+  for (let group = 1; group <= match.groupCount(); group++) {
+    if (match.end(group) > match.start(group)) return group;
+  }
+  return 0;
 }
 
 /**
@@ -78,15 +94,16 @@ function isAllowed(allowlist: SecretRuleAllowlist, finding: { secret: string; ma
  */
 function ruleSpans(text: string, lowerText: string, rule: SecretRule, globalAllowlists: readonly SecretRuleAllowlist[]): SecretSpan[] {
   if (rule.keywords.length > 0 && !rule.keywords.some((word) => lowerText.includes(word))) return [];
-  const [regex] = regexesOf(rule, [rule.source], "gd");
+  const [regex] = regexesOf(rule, [rule.source]);
   const spans: SecretSpan[] = [];
-  for (const match of text.matchAll(regex!)) {
-    const indices = match.indices!;
-    let [start, end] = indices[0]!;
+  const match = regex!.matcher(text);
+  while (match.find()) {
+    let start = match.start();
+    let end = match.end();
     while (start < end && text[start] === "\n") start += 1;
     while (end > start && text[end - 1] === "\n") end -= 1;
-    const group = rule.secretGroup > 0 ? indices[rule.secretGroup] : indices.slice(1).find((range) => range !== undefined && range[1] > range[0]);
-    const [secretStart, secretEnd] = group ?? [start, end];
+    const group = rule.secretGroup > 0 ? rule.secretGroup : groupWithText(match);
+    const [secretStart, secretEnd] = group > 0 ? [match.start(group), match.end(group)] : [start, end];
     if (secretEnd <= secretStart) continue;
     const secret = text.slice(secretStart, secretEnd);
     if (rule.entropy > 0 && shannonEntropy(secret) <= rule.entropy) continue;
@@ -103,8 +120,7 @@ function ruleSpans(text: string, lowerText: string, rule: SecretRule, globalAllo
  * How much text one scan covers, and how far it reads past that so a secret
  * across the boundary is still whole in one scan: Gitleaks reads sources in
  * 100 KB fragments with up to 25 KB read ahead (`sources/file.go`
- * `defaultBufferSize`, `maxPeekSize`), which also keeps a regex from running
- * over millions of characters, where V8 overflows its backtracking stack.
+ * `defaultBufferSize`, `maxPeekSize`).
  */
 const FRAGMENT_LENGTH = 100_000;
 
@@ -120,7 +136,7 @@ const PEEK_LENGTH = 25_000;
  */
 export function gitleaksSpans(text: string, ruleSet: SecretRuleSet = GITLEAKS_RULE_SET): SecretSpan[] {
   const spans: SecretSpan[] = [];
-  for (let from = 0; from < text.length || from === 0; from += FRAGMENT_LENGTH) {
+  for (let from = 0; ; from += FRAGMENT_LENGTH) {
     const fragment = text.slice(from, from + FRAGMENT_LENGTH + PEEK_LENGTH);
     const lowerFragment = fragment.toLowerCase();
     for (const rule of ruleSet.rules) {
