@@ -29,7 +29,7 @@ import {
 } from '@breatic/shared';
 import { bodyFromText, bodyToPlainText, writePlainTextIntoBody } from '@breatic/shared/canvas/text-body';
 import type { TypedNodeView } from '@web/data/yjs/node-view';
-import { toNodeView } from '@web/data/yjs/node-view';
+import { toNodeView, validResultCells } from '@web/data/yjs/node-view';
 import { fillNestedData, splitSnapshot } from '@web/data/yjs/node-data-snapshot';
 import {
   writeSpaceDoc,
@@ -1741,6 +1741,10 @@ export function setNodeExtractedText(
  * @param restored.content - The history row's content.
  * @param restored.media - The cover and media numbers it landed with (#2184),
  *   written the way a settle writes them: each value set, each null removed.
+ * @param restored.run - The row's metadata: a row of a run of several results carries the run's cells and its own
+ *   cell (inner#2037), which come back as the node's strip with that cell marked. Anything else leaves no strip.
+ * @param restored.run.results - The run's cells as the node carried them.
+ * @param restored.run.resultIndex - The row's own cell among them.
  */
 export function restoreNodeMedia(
   projectId: string,
@@ -1749,6 +1753,7 @@ export function restoreNodeMedia(
   restored: {
     content: string;
     media: NodeMediaFields;
+    run?: { results?: unknown; resultIndex?: unknown };
   },
 ): void {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
@@ -1769,9 +1774,17 @@ export function restoreNodeMedia(
     // #2184 carries none, which removes the previous result's numbers rather
     // than leaving them to describe a medium the node no longer shows.
     writeNodeMedia(data, restored.media);
-    // Another result is on the node now, so the last run's strip no longer describes it (inner#2037).
-    data.delete('results');
-    data.delete('selectedResult');
+    // The strip follows the history (inner#2037): the restored row's run comes back with its cell marked, and a row
+    // from no run of several takes the strip away. A run whose cells or index the canvas cannot draw is no run.
+    const results = validResultCells(restored.run?.results);
+    const index = restored.run?.resultIndex;
+    if (results !== undefined && typeof index === 'number' && results[index]?.status === 'done') {
+      data.set('results', results);
+      data.set('selectedResult', index);
+    } else {
+      data.delete('results');
+      data.delete('selectedResult');
+    }
   }, CONTENT_WRITE));
 }
 

@@ -3742,6 +3742,8 @@ function CanvasSpaceInner({
         restoreNodeMedia(projectId, spaceId, nodeId, {
           content: decision.content,
           media: decision.media,
+          // A row of a run of several brings that run's strip back (inner#2037).
+          run: entry.metadata,
         });
         // Keep the panel open after a restore (user 2026-07-23, reversing the
         // 2026-07-22 close-on-restore): users often restore / compare several

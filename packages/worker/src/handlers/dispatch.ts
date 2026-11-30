@@ -1998,6 +1998,8 @@ export async function recordGenerationForNodes(
     // The rows of a run of several split what it was charged, so they add up to it (inner#2037).
     const total = ctx.metadata.credits;
     const shares = o.cells !== undefined && total !== undefined ? splitChargedCredits(total, recorded.map(({ index, credits }) => ({ index, credits: credits ?? 0 }))) : undefined;
+    // Each row of a run of several also keeps the run's cells, so restoring it brings back the node's strip (inner#2037).
+    const cells = o.cells?.map(nodeCellOf);
     if (recorded.length > 0) {
       try {
         for (const [i, { index, result: each, credits }] of recorded.entries()) {
@@ -2011,7 +2013,11 @@ export async function recordGenerationForNodes(
             taskId: ctx.taskId,
             ...(o.cells !== undefined && { resultIndex: index }),
             // Each result's row carries its share of what the run was charged, not the run's total (inner#2037).
-            metadata: share === undefined ? ctx.metadata : { ...ctx.metadata, credits: share },
+            metadata: {
+              ...ctx.metadata,
+              ...(share !== undefined && { credits: share }),
+              ...(cells !== undefined && { results: cells, resultIndex: index }),
+            },
             media: each,
           });
           historyId ??= entry.id;
@@ -2047,7 +2053,7 @@ export async function recordGenerationForNodes(
             ...(historyId !== undefined && { nodeHistoryId: historyId }),
             result,
             ...(o.resultOrigin !== undefined && { resultOrigin: o.resultOrigin }),
-            ...(o.cells !== undefined && { results: o.cells.map(nodeCellOf) }),
+            ...(cells !== undefined && { results: cells }),
           };
     try {
       const verdict = await settleTaskForNode(streamRedis, docName, ending);

@@ -11,7 +11,7 @@
 import * as repo from "@domain/node-history/node-history.repo.js";
 import { NotFoundError } from "@breatic/core";
 import { t } from "@breatic/shared";
-import type { NodeHistoryEntity, NodeMediaNumbers } from "@breatic/shared";
+import type { NodeHistoryEntity, NodeMediaNumbers, NodeResultCell } from "@breatic/shared";
 
 /**
  * Record a successful AIGC generation.
@@ -33,6 +33,9 @@ import type { NodeHistoryEntity, NodeMediaNumbers } from "@breatic/shared";
  * @param opts.metadata.billing - Set while the task waits on its cost (inner#1743).
  * @param opts.metadata.durationMs - How long the run took from its first start, in milliseconds.
  * @param opts.metadata.params - Provider/tool parameters used for the generation.
+ * @param opts.metadata.results - A run of several results' cells as the node carries them, which a restore of this
+ *   row writes back (inner#2037); absent for a run of one result.
+ * @param opts.metadata.resultIndex - This row's cell in `results`.
  * @param opts.media - The media numbers the result landed on the node with
  *   (#2184).
  * @returns The row holding this result — new, or the one already there for
@@ -53,6 +56,8 @@ export async function recordGenerationSuccess(opts: {
     billing?: "pending";
     durationMs?: number;
     params?: Record<string, unknown>;
+    results?: NodeResultCell[];
+    resultIndex?: number;
   };
   media: NodeMediaNumbers;
 }): Promise<NodeHistoryEntity> {
