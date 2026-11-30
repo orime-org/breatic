@@ -34,7 +34,8 @@ import type { DbTx } from "@breatic/core";
 import { ASK_USER, RECORD_TOOL_NAMES } from "@breatic/domain";
 import { t } from "@breatic/shared";
 import { asStorable } from "@breatic/core";
-import type { MessageData, MessageInput, MessagePart } from "@breatic/shared";
+import { formatAcceptedAgentUploadNote } from "@breatic/shared";
+import type { AcceptedAgentUpload, MessageData, MessageInput, MessagePart } from "@breatic/shared";
 
 /** Trusted HTTP identity accompanying a first accepted card answer. */
 export interface AnswerActor {
@@ -931,4 +932,35 @@ export async function cascadeDeleteMessages(
         isNull(conversationMessages.deletedAt),
       ),
     );
+}
+
+/**
+ * Attach a committed original grant to its original tool without changing its outcome.
+ * @param replyId - The server-generated original reply row id.
+ * @param toolCallId - The SDK's original accepted tool call.
+ * @param upload - The grant identity and original deadline.
+ * @returns Whether the original live tool record exists and holds the fact.
+ */
+export async function attachAcceptedUpload(replyId: string, toolCallId: string, upload: AcceptedAgentUpload): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select({ parts: conversationMessages.parts, forModel: conversationMessages.forModel }).from(conversationMessages)
+      .where(and(eq(conversationMessages.id, replyId), eq(conversationMessages.role, "assistant"), isNull(conversationMessages.deletedAt)))
+      .for("update").limit(1);
+    const original = row?.parts.find((part) => part.type === "tool" && part.toolCallId === toolCallId);
+    if (!row || original?.type !== "tool") return false;
+    const previous = original.acceptedUploads ?? [];
+    const same = previous.find((entry) => entry.uploadId === upload.uploadId);
+    if (same && same.deadlineAt !== upload.deadlineAt) throw new Error("Accepted upload deadline changed");
+    const parts = same ? row.parts : row.parts.map((part) => part === original ? { ...part, acceptedUploads: [...previous, upload] } : part);
+    const kept = row.forModel as { messages?: unknown[] } | null;
+    const note = original.status === "error" ? formatAcceptedAgentUploadNote(toolCallId, upload) : undefined;
+    const messages = Array.isArray(kept?.messages) ? kept.messages : undefined;
+    const hasNote = messages?.some((message) => typeof message === "object" && message !== null && "role" in message && message.role === "assistant" && "content" in message && message.content === note);
+    const forModel = note !== undefined && kept && messages && !hasNote
+      ? { ...kept, messages: [...messages, { role: "assistant", content: note }] }
+      : row.forModel;
+    if (same && forModel === row.forModel) return true;
+    await tx.update(conversationMessages).set({ parts: asStorable(parts), forModel: asStorable(forModel) }).where(eq(conversationMessages.id, replyId));
+    return true;
+  });
 }
