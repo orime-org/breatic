@@ -22,6 +22,7 @@ import { z } from "zod";
 import { getAgentConfig, getMiniToolsConfig, getSceneConfig } from "@breatic/core";
 import {
   AGENT_INSTRUCTIONS_MAX_CHARS,
+  AGENT_ROLE_PROMPT_MAX_CHARS,
   CHAT_MESSAGE_MAX_CHARS,
   MAX_SPACES_PER_PROJECT,
   SCENE_LOOK_MAX_PARTS,
@@ -454,11 +455,18 @@ export function renderProductGuide(): string {
       "memory, and only the user who made it sees it. A narrow column of round avatars runs down the panel's " +
       "left edge, one per Agent, in the order the user arranges. At its top a plus sign (hovering it shows " +
       `${quoted(t("chat.agent.new"))}) opens the dialog of that name: a name, which can stay empty until the ` +
-      "first message names the Agent; an avatar; and a role, one of " +
+      "first message names the Agent; an avatar; and a role, picked from five templates, " +
       `${quoted(t("chat.agent.role.general"))}, ${quoted(t("chat.agent.role.screenwriter"))}, ` +
-      `${quoted(t("chat.agent.role.director"))}, ${quoted(t("chat.agent.role.art_director"))}, ` +
-      `${quoted(t("chat.agent.role.storyboard_artist"))} or ${quoted(t("chat.agent.role.custom"))}, which takes ` +
-      "the user's own words, each card with a line on what that role is good at. " +
+      `${quoted(t("chat.agent.role.director"))}, ${quoted(t("chat.agent.role.art_director"))} and ` +
+      `${quoted(t("chat.agent.role.storyboard_artist"))}, each card with a line on what that role is good at. ` +
+      "Below the cards a box always shows the role's text: the picked template's full text in the interface " +
+      "language, which the new Agent keeps as its own copy and which can be changed, added to or emptied before " +
+      "creating. Someone who wants a role in their own words picks " +
+      `${quoted(t("chat.agent.role.general"))} and rewrites the text. Picking another template shows its text, and ` +
+      `what was typed under each template stays while the dialog is open. Above the box, beside ${quoted(t("chat.agent.roleEditor.content"))}, ` +
+      `${quoted(t("chat.agent.roleEditor.restore"))} puts the picked template's text back; it is greyed while the box ` +
+      `already holds it. Under the box a counter shows how many of the ${AGENT_ROLE_PROMPT_MAX_CHARS.toLocaleString("en")} ` +
+      "characters are used. " +
       `${quoted(t("chat.agent.dialog.create"))} puts the new Agent at the top and switches to it. Click an avatar ` +
       "to switch to that Agent; a bar beside it and a ring around it mark the one on screen. Hovering an avatar " +
       `shows its name (${quoted(t("chat.agent.untitled"))} while it has none), what it is doing and its role. ` +
@@ -468,9 +476,18 @@ export function renderProductGuide(): string {
       `answer a questionnaire or a Space request (${quoted(t("chat.agent.status.awaiting"))}), and a blue dot ` +
       `when it finished while the user was in another Agent (${quoted(t("chat.agent.status.unread"))}), which ` +
       "goes once the user opens that Agent. At the top of the chat, left to right: the Agent's small avatar; its " +
-      "name, which double-clicking renames; its role as a small tag, unless it is " +
-      `${quoted(t("chat.agent.role.general"))}; and a scroll icon (hovering it shows ` +
+      "name, which double-clicking renames; its role as a small tag naming the template the role was copied " +
+      `from (hovering it shows ${quoted(t("chat.agent.roleEditor.open"))}); and a scroll icon (hovering it shows ` +
       `${quoted(t("chat.instructions.open"))}), which opens the Project instructions.`,
+    `Clicking the role tag opens ${quoted(t("chat.agent.roleEditor.title"))}: the five templates in a row, the one ` +
+      "the role came from picked, and below them this Agent's own copy of the role, which can be changed freely, " +
+      `with the same ${quoted(t("chat.agent.roleEditor.restore"))} and counter as the new-Agent dialog. ` +
+      `${quoted(t("chat.agent.dialog.save"))} keeps the text for this Agent alone, from its next answer on; the ` +
+      `templates and other Agents stay as they are, and ${quoted(t("common.cancel"))} leaves it unchanged. An ` +
+      "emptied text leaves the Agent with no role of its own. A copy made in another interface language stays " +
+      `in that language, and ${quoted(t("chat.agent.roleEditor.restore"))} then replaces it with the template in ` +
+      "the current one. When the role cannot be saved, a short message says so and the dialog stays open with " +
+      "the text as it was typed.",
     "Drag an avatar up or down to change the order, which is kept the same on every device; when the order " +
       "cannot be saved it goes back, and a short message at the top of the screen says " +
       `${quoted(t("chat.agent.moveFailed"))}`,
