@@ -63,7 +63,7 @@ vi.mock("@breatic/domain", async (original) => {
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import type { Hono } from "hono";
-import { closeAccountConsumers, startAccountConsumers, getRedis, initCore, loadLocales, requestAccountConsumerFreeze } from "@breatic/core";
+import { closeAccountConsumers, startAccountConsumers, getRedis, initCore, loadLocales, requestAccountConsumerFreeze, sessionCookieName, setSession } from "@breatic/core";
 import * as conversationService from "@server/modules/conversation/conversation.service.js";
 import { settleAfterReply } from "@server/utils/after-reply.js";
 import { seedOwner, send, keysOf } from "./chat-run-harness.js";
@@ -92,6 +92,33 @@ async function freeze(userId: string, restore = false): Promise<void> {
 }
 
 describe("actual Agent routes and SDK against real account authority", () => {
+  it("releases an ordinary SSE reader without stopping the producer and preserves a restored run during old-cutoff replay", async () => {
+    const who = await seedOwner(sql, app); script.hold = true;
+    await (await send(app, who)).text();
+    await expect.poll(() => script.calls).toBe(1);
+    const attached = await app.request(`/api/v1/chat/conversations/${who.conversationId}/stream`, { headers: { cookie: who.cookie } });
+    const reader = attached.body!.getReader(); await reader.read(); await reader.cancel();
+    expect(script.aborted).toBe(false);
+    expect(await getRedis().get(keysOf(who.conversationId).active)).not.toBeNull();
+    await freeze(who.userId);
+    const control = { key: `bo-${randomUUID()}`, userId: who.userId, cutoffVersion: 1 };
+    await expect.poll(async () => (await requestAccountConsumerFreeze(control)).status, { timeout: 10_000 }).toBe("completed");
+    expect(script.aborted).toBe(true);
+    await settleAfterReply();
+    await sql`UPDATE users SET frozen_at=NULL,freeze_reason=NULL WHERE id=${who.userId}`;
+    const token = randomUUID(); await setSession(getRedis(), token, who.userId);
+    const restored = { ...who, cookie: `${sessionCookieName()}=${token}` };
+    script.aborted = false;
+    await (await send(app, restored)).text();
+    await expect.poll(() => script.calls).toBe(2);
+    const newRun = await getRedis().get(keysOf(who.conversationId).active);
+    expect(newRun).not.toBeNull();
+    expect((await requestAccountConsumerFreeze(control)).status).toBe("completed");
+    expect(script.aborted).toBe(false);
+    expect(await getRedis().get(keysOf(who.conversationId).active)).toBe(newRun);
+    script.hold = false; script.release();
+    await settleAfterReply();
+  });
   it("rechecks the original account epoch at actual tool execution after a delayed model response", async () => {
     const who = await seedOwner(sql, app); script.mode = "probe";
     script.beforeReply = async () => { await freeze(who.userId, true); script.beforeReply = undefined; };
