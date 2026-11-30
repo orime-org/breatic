@@ -39,6 +39,7 @@
     "./analysis-pipeline.ts",
     "./analysis-detection.ts",
     "./model-recipes.ts",
+    "./lipsync-recipes.ts",
     "./rle-track.ts",
     "../../shared/src/mini-tools/model-grid.ts",
     "../../shared/src/mini-tools/coco-rle.ts",

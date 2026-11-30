@@ -117,6 +117,7 @@ import { MediaContainer as MediaObject } from "@ingest/media-container.js";
 import {
   MiniToolContainerStd1 as MiniToolObjectStd1,
   MiniToolContainerStd4 as MiniToolObjectStd4,
+  MiniToolContainerGl as MiniToolObjectGl,
 } from "@ingest/jobs/mini-tool-container.js";
 import { LongMediaContainer as LongMediaObject } from "@ingest/jobs/long-media-container.js";
 export { LongMediaJobTestObject } from "@ingest/jobs/long-media-container.js";
@@ -148,6 +149,7 @@ function monitored<C extends abstract new (...args: never[]) => object>(objectCl
 export const MediaContainer = monitored(MediaObject);
 export const MiniToolContainerStd1 = monitored(MiniToolObjectStd1);
 export const MiniToolContainerStd4 = monitored(MiniToolObjectStd4);
+export const MiniToolContainerGl = monitored(MiniToolObjectGl);
 export const LongMediaContainer = monitored(LongMediaObject);
 export const WebReaderContainer = monitored(WebReaderObject);
 export const WebAnimationContainer = monitored(WebAnimationObject);
