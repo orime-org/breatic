@@ -87,6 +87,15 @@ describe('CanvasShortcutsDialog', () => {
       expect(within(row).getByRole('switch', { name: 'Show its tools above it' })).toBeChecked();
     });
 
+    // The approved demo draws this label in the muted caption colour; the
+    // disabled grey of the group headings reads as a row that is off.
+    it('draws the row label in the muted caption colour', () => {
+      renderOpen();
+      const label = within(screen.getByTestId('canvas-on-select-switches')).getByText('When a node is selected');
+      expect(label).toHaveClass('text-muted-foreground');
+      expect(label).not.toHaveClass('text-foreground-disabled');
+    });
+
     it('turns each switch off for this account', async () => {
       renderOpen();
       await userEvent.click(screen.getByRole('switch', { name: 'Show the generation panel below it' }));

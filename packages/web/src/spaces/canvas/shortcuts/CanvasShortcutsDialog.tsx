@@ -118,7 +118,7 @@ function OnSelectSwitches(): React.JSX.Element {
       data-testid='canvas-on-select-switches'
       className='col-span-full mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-4 text-sm'
     >
-      <span className='whitespace-nowrap text-xs font-medium text-foreground-disabled'>{t('canvas.shortcuts.onSelect')}</span>
+      <span className='whitespace-nowrap text-xs font-medium text-muted-foreground'>{t('canvas.shortcuts.onSelect')}</span>
       <span className='flex items-center gap-2'>
         <span id={`${id}-generate`} className='whitespace-nowrap'>{t('canvas.shortcuts.generateBelow')}</span>
         <Switch aria-labelledby={`${id}-generate`} checked={generateOn} onCheckedChange={setGenerateOn} />
