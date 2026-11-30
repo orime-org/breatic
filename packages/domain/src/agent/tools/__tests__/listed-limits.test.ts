@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { listedLimits } from "@domain/agent/tools/generation-models.js";
 
 describe("listedLimits", () => {
-  it("keeps the tightest of each field, measure and bound: the smallest maximum and the largest minimum", () => {
+  it("keeps the tightest of each field, measure, per and bound: the smallest maximum and the largest minimum", () => {
     const model = {
       params: { lyrics: {} },
       inputLimits: [
