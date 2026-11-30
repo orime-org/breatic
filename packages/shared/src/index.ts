@@ -1483,3 +1483,5 @@ export type {
   TimelineExecution, TimelineExecutionStatus, TimelineWebResolution, TimelineWebResolutionOrigin, WebAnimationSourceVersion, DocumentVersion,
 } from "@shared/types/entities.js";
 export { routeSchema, type RunRoute } from "@shared/schemas/route.js";
+
+export { ACCEPTED_AGENT_UPLOADS_PART, acceptedAgentUploadSchema, acceptedAgentUploadsDataSchema, formatAcceptedAgentUploadNote, type AcceptedAgentUpload } from "@shared/agent/accepted-upload.js";

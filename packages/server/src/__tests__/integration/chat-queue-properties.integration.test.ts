@@ -79,7 +79,7 @@ beforeAll(() => {
  * @returns The item.
  */
 function item(id: string): QueueItem {
-  return { id, sentAt: "2026-11-12T08:00:00.000Z", userId: "u-1", acceptLanguage: "en", message: `words of ${id}`, attached_chips: [] };
+  return { id, sentAt: "2026-11-12T08:00:00.000Z", userId: "u-1", accessVersion: 0, acceptLanguage: "en", message: `words of ${id}`, attached_chips: [] };
 }
 
 /**
@@ -101,7 +101,7 @@ async function listIds(key: string): Promise<string[]> {
 }
 
 /**
- * Type, content and whether a TTL is set, of each of the five keys.
+ * Type, content and whether a TTL is set, of each of the six keys.
  * @param k - The keys.
  * @returns A comparable snapshot.
  */
@@ -479,7 +479,7 @@ async function sendId(w: World, id: string): Promise<void> {
  */
 async function answerCard(w: World, refuse: boolean): Promise<void> {
   const runId = crypto.randomUUID();
-  const held = await q.resume(w.c, runId);
+  const held = await q.resume(w.c, runId, { userId: "u-1", accessVersion: 0 });
   if (held.status === "busy") return;
   if (w.runner !== null) w.doubleStarts += 1;
   if (held.awaiting !== null && !refuse) {

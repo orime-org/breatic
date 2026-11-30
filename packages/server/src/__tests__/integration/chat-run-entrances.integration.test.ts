@@ -484,7 +484,7 @@ describe("a run's opening stage answers only once it is done", () => {
     const credits = held();
     gate.credits = () => credits.promise;
     const mine = (): boolean => pendingAfterReply().some((p) => p.conversationId === who.conversationId);
-    const { opened } = startRun({
+    const { opened } = startRun({ accessVersion: 0,
       conversationId: who.conversationId,
       projectId: who.projectId,
       userId: who.userId,
@@ -946,7 +946,7 @@ describe("a shutdown before a run's running stage", () => {
     if (claimed.status !== "start") throw new Error("no run claimed");
     const head = vi.spyOn(chatQueue(), "head");
     markShuttingDown();
-    const { opened } = startRun({
+    const { opened } = startRun({ accessVersion: 0,
       conversationId: who.conversationId,
       projectId: who.projectId,
       userId: who.userId,

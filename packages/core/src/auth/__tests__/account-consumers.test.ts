@@ -39,7 +39,7 @@ vi.mock("@core/config/account-access.js", async (original) => ({ ...(await origi
 vi.mock("@core/infra/redis.js", () => ({ getStreamRedis: () => redis, createRedisClient: () => new Subscriber() }));
 vi.mock("@core/auth/account-access.repo.js", () => ({ readAccountAccess: mocks.access }));
 vi.mock("@core/auth/account-access.js", async (original) => ({ ...(await original<Record<string, unknown>>()), withActorAdmission: mocks.admit }));
-import { createAccountConsumerRuntime, type AccountConsumerRuntime } from "../account-consumers.js";
+import { closeAccountConsumers, registerAccountConsumer, startAccountConsumers, createAccountConsumerRuntime, type AccountConsumerRuntime } from "../account-consumers.js";
 
 const userId = "00000000-0000-4000-8000-000000002264";
 const control = { key: "bo-00000000-0000-4000-8000-000000002264", userId, cutoffVersion: 1 };
@@ -83,6 +83,19 @@ afterEach(async () => {
 });
 
 describe("account consumer leases", () => {
+  it("refuses a new default consumer while shutdown still waits for an old stop", async () => {
+    await startAccountConsumers(vi.fn());
+    const entered = gate(); const ending = gate();
+    await registerAccountConsumer({ userId, accessVersion: 0, kind: "agent", stop: async () => { entered.resolve(); await ending.promise; }, onError: vi.fn() });
+    const closing = closeAccountConsumers();
+    await entered.promise;
+    try {
+      await expect(registerAccountConsumer({ userId, accessVersion: 0, kind: "http", stop: vi.fn(), onError: vi.fn() })).rejects.toThrow("stopped");
+    } finally {
+      ending.resolve(); await closing; await closeAccountConsumers();
+    }
+  });
+
   it("accepts the existing collab hostname process instance identifier", async () => {
     const owner = runtime("host.local-42");
     const consumer = await owner.register({ userId, accessVersion: 0, kind: "ws", stop: vi.fn(), onError: vi.fn() });

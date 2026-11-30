@@ -667,7 +667,7 @@ describe("H-11 the three admissions on a balance above zero share the cap", () =
     await getRedis().del(keysOf(conversationId).active);
     const claimed = await chatQueue().claim(conversationId);
     if (claimed.status !== "start") throw new Error("no run claimed");
-    const { opened: round } = startRun({ conversationId, projectId: a.projectId, userId: y.userId, runId: claimed.runId, entrance: { kind: "head" } });
+    const { opened: round } = startRun({ accessVersion: 0, conversationId, projectId: a.projectId, userId: y.userId, runId: claimed.runId, entrance: { kind: "head" } });
     expect(await round).toEqual({ running: false });
     expect((await chatQueue().pending(conversationId)).map((item) => item.id)).toEqual([queuedId]);
 

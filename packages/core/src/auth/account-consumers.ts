@@ -382,6 +382,8 @@ export function createAccountConsumerRuntime(options: AccountConsumerRuntimeOpti
 }
 
 let defaultRuntime: AccountConsumerRuntime | null = null;
+let defaultStopped = false;
+let defaultClosing: Promise<void> | null = null;
 let backgroundError: ((error: unknown) => void) | undefined;
 
 /**
@@ -390,6 +392,7 @@ let backgroundError: ((error: unknown) => void) | undefined;
  * @throws {Error} When the runtime configuration cannot be loaded.
  */
 function runtime(): AccountConsumerRuntime {
+  if (defaultStopped) throw new Error("Account consumer runtime is stopped");
   defaultRuntime ??= createAccountConsumerRuntime({ onError: (error) => backgroundError?.(error) });
   return defaultRuntime;
 }
@@ -410,6 +413,8 @@ export async function registerAccountConsumer(input: AccountConsumerInput): Prom
  * @throws {Error} When the control subscription cannot be established.
  */
 export async function startAccountConsumers(onError: (error: unknown) => void): Promise<void> {
+  if (defaultClosing) await defaultClosing;
+  defaultStopped = false;
   backgroundError = onError; await runtime().start();
 }
 
@@ -428,6 +433,10 @@ export async function requestAccountConsumerFreeze(control: AccountFreezeControl
  * @throws {Error} When a stop or dedicated connection cannot close.
  */
 export async function closeAccountConsumers(): Promise<void> {
-  const current = defaultRuntime; defaultRuntime = null;
-  if (current !== null) await current.close();
+  defaultStopped = true;
+  const closing = defaultClosing ??= defaultRuntime?.close() ?? Promise.resolve();
+  try { await closing; }
+  finally {
+    if (defaultClosing === closing) { defaultRuntime = null; defaultClosing = null; }
+  }
 }
