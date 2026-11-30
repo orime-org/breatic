@@ -280,7 +280,9 @@ describe('a lip-sync result is linked from its dialogue audio nodes', () => {
 
   it('F27 adds an edge from the host and from each dialogue audio node still on the canvas, in one undo step', async () => {
     addNode(PROJECT, SPACE, { id: AUDIO_NODE, type: 'audio', position: { x: 0, y: 400 }, data: { content: 'https://assets.example.test/a.mp3', name: 'A', locked: false, createdBy: 'author', createdAt: 0, attachments: [] } });
-    const body = await preparePlannedVideoRun(press({ toolId: 'video.lip-sync', draft: lipSync() }));
+    // A lip-sync request names exactly the one people analysis its rows come from (planned-request schema).
+    const people = { version: 1, toolId: 'video.lip-sync', kind: 'people', draftId: COMMON.draftId, analysisRunId: '90000000-0000-4000-8000-000000000031', inputFingerprint: 'c'.repeat(64) } as const;
+    const body = await preparePlannedVideoRun(press({ toolId: 'video.lip-sync', draft: lipSync(), plan: { analysisRefs: [people], outputNodeIds: [] } }));
     const output = body!.outputs[0]!.nodeId;
     expect(body!.outputs.map((item) => item.recipe)).toEqual([{ kind: 'lip-sync' }]);
     const name = docName.canvasSpace(PROJECT, SPACE);
