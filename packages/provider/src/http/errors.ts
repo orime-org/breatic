@@ -53,8 +53,9 @@ const SNIPPET_CHARS = 500;
 const LONE_SURROGATE = /\p{Cs}/gu;
 
 /**
- * The start of an upstream's answer, storable as it is in a jsonb column or a text field: a NUL, which Postgres
- * refuses, dropped, and a pair the cut at the length split mended.
+ * The start of an upstream's answer, storable as it is in a jsonb column or a text field: every NUL, which Postgres
+ * refuses, dropped, and every lone surrogate half, one the upstream sent or one the length cut split from its pair,
+ * replaced with U+FFFD.
  * @param body - The answer.
  * @returns Its start.
  */

@@ -407,7 +407,7 @@ Worker 在常规分派前识别 `execute-mini-tool` 的 `executionKind: planned`
 | 执行 | BullMQ Worker(异步) | API 直接 streamText(同步 SSE) |
 | 结果交付 | Redis → Hocuspocus → Yjs(协作者可见) | SSE 流给请求者(私有,用户按插入或替换才写进正文) |
 | 用户交互 | 等待 → 结果出现 | AI 输出对话框按 `reveal_chars_per_second` 的速度显示收到的字,落后时自动加速追上,可随时停止 |
-| 积分 | 模型工具按 API cost;容器工具按容器报回的用时折算;shared `PLATFORM_FUNDED` 里的工具(`video.extract-frames`)由平台付费:付费方在受理时冻结,报价为 0,不冻结积分;已登记视频的自动呈现准备也由平台付费 | 按这次调用的真实花费(OpenRouter 回报的 cost,或直连模型的价格表)扣请求体 `project_id` 所在 studio 的积分;开跑前 `precheckCredits`,停下或出错也按已记录的花费扣 |
+| 积分 | 模型工具按 API cost;容器工具按容器报回的用时折算;shared `PLATFORM_FUNDED` 里的工具(`video.extract-frames`)由平台付费:付费方在受理时冻结,报价为 0,不冻结积分;已登记视频的自动呈现准备也由平台付费 | 按这次调用的花费(OpenRouter 回报的 cost,用我们的 key 时乘上 `config/provider/upstreams.yaml` 的充值手续费系数 `top_up_fee`;或直连模型的价格表)扣请求体 `project_id` 所在 studio 的积分;开跑前 `precheckCredits`,停下或出错也按已记录的花费扣 |
 | 并发 | Worker concurrency 控制 | 按用户限流 `text-tool`(`config/rate-limits.yaml`) |
 
 **拼接是两个容器工具**(`video.join`、`audio.join`):把几段视频或几段音频按顺序拼成一条。入口有两个:框选后的多选右键菜单在「复制」上方多一项「拼接」,只在去掉编组节点后选中两个以上、全是有内容的视频或全是有内容的音频时出现(`joinOfSelection`,`mini-tool-slot-pick.ts`),片段按画布上的绝对位置一列一列从左到右、同一列从上到下排;视频、音频节点「工具」子菜单里的拼接只带这一段。面板(`JoinClipRow.tsx`)是一排带序号的片段格,每格写节点名和时长,悬停时预览播放,拖动排序,多于两段时可移除,末尾的添加格走槽选取,段数到 `config/mini-tools.yaml` 的 `join_max_clips`(经 `GET /canvas/limits` 交给前端)时不再出现;交叉淡化滑块的上限压到最短片段的一半(`joinCrossfadeCap`),压低时滑块下面一行写明;各段时长都已知时,底栏费用前写拼接后的预计时长。执行时列表第 1 段是请求的 `source`,其余是 `clips` 槽;`prepareContainerRun` 对每段做跟 source 同样的地址和资产种类检查(每段读一次资产行),段数不在 1 到 `join_max_clips − 1` 之间、或总字节的两倍超过容器磁盘时答 400,第 2 段起的 key 经队列作为 `extra` 交给 ingest Worker。结果节点放在绝对 x 最大那段的右侧,仍在画布上的每段各连一条线到它。容器里(`packages/ingest/src/jobs/op-args.ts`)视频拼接把各段缩放、加边到第 1 段的尺寸和帧率,没有音轨的段补等长静音,交叉淡化用 `xfade` 和 `acrossfade`;音频拼接按第 1 段的采样率和声道,交叉淡化用 `acrossfade`。

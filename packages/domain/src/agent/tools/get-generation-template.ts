@@ -181,8 +181,8 @@ async function estimatesOf(nodes: ReadonlyArray<{ model: string; params: Record<
 /**
  * A price as the agent reads it.
  * @param price - The price.
- * @returns Its credits, marked as a proposal's total is (propose-canvas-action totalLine): a floor, a ceiling, or with
- *   both, an approximation.
+ * @returns Its credits, marked from the same sum as a proposal's total (propose-canvas-action totalLine): "at least"
+ *   for a floor, "up to" for a ceiling, and "about" for both, where a proposal's total points to its per-generation lines.
  */
 function amount(price: EstimateSum): string {
   const marked = price.floor && price.ceiling ? "about " : price.floor ? "at least " : price.ceiling ? "up to " : "";
