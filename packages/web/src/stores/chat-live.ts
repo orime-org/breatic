@@ -301,8 +301,8 @@ export interface Answering {
   projectId: string;
   conversationId: string;
   toolCallId: string;
-  /** The answer, under the key the route reads it from. */
-  card: { answer: AskUserAnswer };
+  /** The questionnaire's answer. */
+  answer: AskUserAnswer;
   /** The user's Spaces, read at the press. */
   spaces: ChatSpaceContext;
 }
@@ -366,9 +366,9 @@ export const chatLive = {
    * @returns When the answer is settled one way or the other.
    */
   async answerCard(answering: Answering): Promise<void> {
-    const { projectId, conversationId, toolCallId, card, spaces } = answering;
+    const { projectId, conversationId, toolCallId, answer, spaces } = answering;
     try {
-      const body = await chatBody(projectId, conversationId, spaces, { ...card, message: '' });
+      const body = await chatBody(projectId, conversationId, spaces, { answer, message: '' });
       const answered = await chatApi.sendMessage(body, newId());
       if (answered.running) {
         if (isShowing(conversationId) && !isReadingRun(conversationId)) void attach(conversationId);

@@ -624,7 +624,7 @@ describe('the history on screen when no run is read', () => {
       projectId: 'p1',
       conversationId: 'c1',
       toolCallId: 'ask-1',
-      card: { answer: { toolCallId: 'ask-1', answers: [{ index: 0, selected: ['9:16'] }] } },
+      answer: { toolCallId: 'ask-1', answers: [{ index: 0, selected: ['9:16'] }] },
       spaces: {},
     });
     await vi.advanceTimersByTimeAsync(3_100);

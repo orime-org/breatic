@@ -397,7 +397,7 @@ describe('what the page does not answer from', () => {
       projectId: 'p-1',
       conversationId: 'c-2',
       toolCallId: 'ask-1',
-      card: { answer: { toolCallId: 'ask-1', answers: [] } },
+      answer: { toolCallId: 'ask-1', answers: [] },
       spaces: CONTEXT,
     });
     chatLive.show('p-1', 'c-3');

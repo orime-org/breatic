@@ -115,7 +115,7 @@ function answerIt(): Promise<void> {
     projectId: 'p-1',
     conversationId: 'c-1',
     toolCallId: 'ask-1',
-    card: { answer: { toolCallId: 'ask-1', answers: ANSWERS } },
+    answer: { toolCallId: 'ask-1', answers: ANSWERS },
     spaces: {},
   });
 }

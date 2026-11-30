@@ -314,7 +314,7 @@ export function useChatSession(
   const answer = React.useCallback(
     (toolCallId: string, answers: AskUserAnswer['answers']): Promise<void> =>
       answerCard((opened, spaces) =>
-        chatLive.answerCard({ projectId, conversationId: opened, toolCallId, card: { answer: { toolCallId, answers } }, spaces }),
+        chatLive.answerCard({ projectId, conversationId: opened, toolCallId, answer: { toolCallId, answers }, spaces }),
       ),
     [answerCard, projectId],
   );
