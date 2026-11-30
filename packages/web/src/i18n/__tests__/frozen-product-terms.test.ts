@@ -87,6 +87,22 @@ const REMOVED_DEAD_KEYS: readonly string[] = [
   // No model the catalog carries has a vocal-free switch any more (#2156).
   'canvas.generatePanel.musicInstrumentalOnly',
   'canvas.generatePanel.musicWithVocals',
+  // inner#2142 design 17: the extraction rule, the rail's hover hints, the
+  // shot list command and the whole-document menu are gone; saving a
+  // snapshot moved to the snapshot panel's own keys.
+  'spaces.document.extract.rule',
+  'spaces.document.extract.ruleText',
+  'spaces.document.extract.skipped',
+  'spaces.document.extract.skippedItem',
+  'spaces.document.rail.extractHint',
+  'spaces.document.rail.stylesHint',
+  'spaces.document.commands.ai_storyboard',
+  'spaces.document.docMenu.label',
+  'spaces.document.docMenu.restoreSnapshot',
+  'spaces.document.docMenu.comments',
+  'spaces.document.docMenu.commentsUnresolved',
+  'spaces.document.docMenu.commentsNone',
+  'spaces.document.docMenu.saveSnapshot',
   // Google now renders and localizes its official button; the placeholder is gone.
   'auth.login.continueWithGoogle',
   'auth.login.googleSoon',

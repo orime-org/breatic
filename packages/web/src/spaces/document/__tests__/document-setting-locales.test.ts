@@ -29,16 +29,6 @@ const PRESENT = [
   'spaces.document.rail.extract.shot',
 ] as const;
 
-/** Keys no catalog carries any more. */
-const GONE = [
-  'spaces.document.extract.rule',
-  'spaces.document.extract.ruleText',
-  'spaces.document.extract.skipped',
-  'spaces.document.extract.skippedItem',
-  'spaces.document.rail.extractHint',
-  'spaces.document.rail.stylesHint',
-  'spaces.document.commands.ai_storyboard',
-] as const;
 
 describe('the setting-card copy', () => {
   LOCALE_CATALOGS.forEach(([tag, catalog]) => {
@@ -50,11 +40,6 @@ describe('the setting-card copy', () => {
       });
     });
 
-    GONE.forEach((key) => {
-      it(`${tag} no longer carries ${key}`, () => {
-        expect(readPath(catalog, key)).toBeUndefined();
-      });
-    });
 
     it(`${tag} says nothing about how many scenes in any empty line`, () => {
       for (const kind of ['character', 'scene', 'prop', 'shot']) {

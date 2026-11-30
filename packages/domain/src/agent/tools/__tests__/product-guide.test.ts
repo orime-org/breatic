@@ -453,9 +453,6 @@ describe("what the guide says", () => {
       "chat.conversation.rowActions",
       "viewportToolbar.fitAria",
       "viewportToolbar.zoomResetAria",
-      "spaces.document.docMenu.label",
-      // DocumentRail.tsx: the clock button's aria-label since the menu row left (inner#2142).
-      "spaces.document.docMenu.restoreSnapshot",
     ]) {
       // Two ids can share a word; the check is on this id's word, so it only
       // counts when no id the guide does quote reads the same.
