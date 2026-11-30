@@ -2518,7 +2518,7 @@ export function renderProductGuide(): string {
     "",
     "## Document snapshots",
     `A camera button at the top right of the ${quoted(t("spaces.document.versions.title"))} panel (not shown to a Viewer), or ` +
-      `${quoted(t("spaces.document.docMenu.saveSnapshot"))} in the panel while it has no snapshots, asks for an optional name and keeps the body ` +
+      `${quoted(t("spaces.document.versions.saveSnapshot"))} in the panel while it has no snapshots, asks for an optional name and keeps the body ` +
       "as it is; media not finished uploading is left out and a notice says how many. When snapshots are " +
       "full, a notice says to delete old ones first. " +
       `The clock button in the column at the top right of the body, ${quoted(t("spaces.document.rail.snapshots"))} on hover, opens the ${quoted(t("spaces.document.versions.title"))} ` +

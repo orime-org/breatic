@@ -3923,9 +3923,6 @@
         "hide": "개요 숨기기",
         "empty": "아직 제목이 없습니다"
       },
-      "docMenu": {
-        "saveSnapshot": "스냅샷 저장"
-      },
       "link": {
         "placeholder": "URL 붙여넣기 또는 입력",
         "confirm": "완료",
@@ -4017,6 +4014,7 @@
         "ok": "확인"
       },
       "versions": {
+        "saveSnapshot": "스냅샷 저장",
         "title": "스냅샷",
         "close": "스냅샷 닫기",
         "current": "현재 내용",

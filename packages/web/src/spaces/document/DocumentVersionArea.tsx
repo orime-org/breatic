@@ -426,13 +426,12 @@ export default function DocumentVersionArea({
       <aside data-testid='doc-version-panel' className='flex flex-none flex-col border-l border-border' style={PANEL_WIDTH}>
         <div className='sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-background px-3 py-2'>
           <span className='min-w-0 truncate text-sm font-medium'>{t('spaces.document.versions.title')}</span>
-          {/* Saving a snapshot lives here since the whole-document menu gave it up (inner#2142 design 8.3). */}
           {readOnly ? null : (
             <Button
               variant='chrome-ghost'
               size='icon'
               className='ml-auto size-5.5 shrink-0'
-              aria-label={t('spaces.document.docMenu.saveSnapshot')}
+              aria-label={t('spaces.document.versions.saveSnapshot')}
               data-testid='doc-version-save'
               disabled={restoring}
               onClick={versions.requestSave}
@@ -469,7 +468,7 @@ export default function DocumentVersionArea({
               <span className='text-muted-foreground'>{t('spaces.document.versions.empty')}</span>
               {!readOnly && (
                 <Button variant='outline' size='sm' onClick={versions.requestSave}>
-                  {t('spaces.document.docMenu.saveSnapshot')}
+                  {t('spaces.document.versions.saveSnapshot')}
                 </Button>
               )}
             </div>

@@ -3923,9 +3923,6 @@
         "hide": "Hide outline",
         "empty": "No headings yet"
       },
-      "docMenu": {
-        "saveSnapshot": "Save snapshot"
-      },
       "link": {
         "placeholder": "Paste or type a URL",
         "confirm": "Done",
@@ -4017,6 +4014,7 @@
         "ok": "OK"
       },
       "versions": {
+        "saveSnapshot": "Save snapshot",
         "title": "Snapshots",
         "close": "Close snapshots",
         "current": "Current content",

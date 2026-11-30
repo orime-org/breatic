@@ -3923,9 +3923,6 @@
         "hide": "隱藏大綱",
         "empty": "還沒有標題"
       },
-      "docMenu": {
-        "saveSnapshot": "儲存快照"
-      },
       "link": {
         "placeholder": "貼上或輸入網址",
         "confirm": "確定",
@@ -4017,6 +4014,7 @@
         "ok": "確定"
       },
       "versions": {
+        "saveSnapshot": "儲存快照",
         "title": "快照",
         "close": "關閉快照",
         "current": "目前內容",

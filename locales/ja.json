@@ -3923,9 +3923,6 @@
         "hide": "アウトラインを非表示",
         "empty": "まだ見出しがありません"
       },
-      "docMenu": {
-        "saveSnapshot": "スナップショットを保存"
-      },
       "link": {
         "placeholder": "URL を貼り付けるか入力",
         "confirm": "完了",
@@ -4017,6 +4014,7 @@
         "ok": "OK"
       },
       "versions": {
+        "saveSnapshot": "スナップショットを保存",
         "title": "スナップショット",
         "close": "スナップショットを閉じる",
         "current": "現在の内容",
