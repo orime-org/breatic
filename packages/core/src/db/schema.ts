@@ -2422,6 +2422,7 @@ export const notifications = pgTable(
      * - 'project.join_approved' - the owner let the requester in (0082)
      * - 'project.join_rejected' - the owner turned the request down (0082)
      * - 'membership.ended' - the account fell back to the free tier (0056)
+     * - 'membership.subscription_settled' - event-time subscription and entitlement facts
      * - 'membership.upgrade_incomplete' - an upgrade's invoice went unpaid (0056)
      * - 'storage.quota_exceeded' - a write was refused because the admin's
      *   account is out of storage (0060)

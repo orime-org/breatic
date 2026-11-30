@@ -175,6 +175,10 @@
         "transfer": "这条转让请求将在 {days, plural, other {# 天}}后过期。如果你没有预期收到它，可以忽略这封邮件。",
         "request": "这条申请将在 {days, plural, other {# 天}}后过期。如果你没有预期收到它，可以忽略这封邮件。"
       },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
+      },
       "membership_ended": {
         "subject": "你的 {tier} 会员已结束",
         "lead": "你的 <b>{tier}</b> 会员已结束，账号已回到免费方案。",
@@ -4506,6 +4510,27 @@
     "loading": "加载中…",
     "markRead": "标为已读",
     "markAllRead": "全部已读",
+    "subscriptionSettled": {
+      "title": "订阅相关会员状态已更新",
+      "effective": "截至 {asOf}，实际会员为 {tier}。",
+      "unavailable": "通知详情暂不可用。",
+      "situation": {
+        "none": "当前无有效订阅。",
+        "firstPaymentUnsettled": "首次付款尚未完成。",
+        "active": "订阅有效。",
+        "cancelling": "订阅将在当前周期结束。",
+        "upgradePending": "订阅升级待付款。",
+        "retrying": "订阅付款正在重试。",
+        "unexpected": "订阅状态暂不可用。"
+      },
+      "source": {
+        "manual": "人工 {tier} 授权有效至 {expiresAt}。",
+        "subscription": "订阅提供 {tier} 权益。",
+        "subscriptionUntil": "订阅 {tier} 权益有效至 {expiresAt}。",
+        "enterprise": "合同 {tier} 权益有效至 {expiresAt}。",
+        "self_hosted": "部署权益：{tier}。"
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} 申请 {project} 的 Editor 权限",
       "roleUpgradeApproved": "{actor} 通过了你在 {project} 的 Editor 权限",

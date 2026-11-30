@@ -175,6 +175,10 @@
         "transfer": "This transfer request expires in {days, plural, one {# day} other {# days}}. If you didn't expect it, you can ignore this email.",
         "request": "This request expires in {days, plural, one {# day} other {# days}}. If you didn't expect it, you can ignore this email."
       },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
+      },
       "membership_ended": {
         "subject": "Your {tier} membership has ended",
         "lead": "Your <b>{tier}</b> membership has ended. Your account is on the free plan.",
@@ -4506,6 +4510,27 @@
     "loading": "Loading…",
     "markRead": "Mark read",
     "markAllRead": "Mark all read",
+    "subscriptionSettled": {
+      "title": "Subscription-related membership status updated",
+      "effective": "As of {asOf}, your membership is {tier}.",
+      "unavailable": "Notification details are temporarily unavailable.",
+      "situation": {
+        "none": "No active subscription.",
+        "firstPaymentUnsettled": "The first payment has not completed.",
+        "active": "The subscription is active.",
+        "cancelling": "The subscription is scheduled to end.",
+        "upgradePending": "A subscription upgrade is awaiting payment.",
+        "retrying": "The subscription payment is being retried.",
+        "unexpected": "Subscription status is temporarily unavailable."
+      },
+      "source": {
+        "manual": "Manual {tier} access until {expiresAt}.",
+        "subscription": "{tier} access from your subscription.",
+        "subscriptionUntil": "{tier} subscription access until {expiresAt}.",
+        "enterprise": "{tier} agreement access until {expiresAt}.",
+        "self_hosted": "Deployment access: {tier}."
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} requested editor access on {project}",
       "roleUpgradeApproved": "{actor} approved your editor access on {project}",

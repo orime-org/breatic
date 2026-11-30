@@ -247,6 +247,7 @@ export type { TierChangeReason } from "@core/auth/membership.repo.js";
 export { getEnterpriseMembershipProfile, getEnterpriseMembershipList, getMembershipReadingForUser, lockRawMembershipSnapshot, writeEnterpriseMembershipRecord } from "@core/auth/membership.repo.js";
 export type { MembershipReading } from "@core/auth/membership.repo.js";
 export { writeOrdinaryMembershipGrant, revokeOrdinaryMembershipGrant } from "@core/auth/membership.repo.js";
+export { getSubscriptionSettlementNotice } from "@core/auth/membership.repo.js";
 export { enterpriseMembershipWriteSchema, enterpriseMembershipProfileSchema, enterpriseMembershipListSchema, enterpriseMembershipPageSchema, enterpriseMembershipResultSchema, runningTasksPerUserOf } from "@core/auth/enterprise-membership-contract.js";
 export type { EnterpriseMembershipWrite, EnterpriseMembershipProfile, EnterpriseMembershipList, EnterpriseMembershipResult, RawMembershipSnapshot, EnterpriseRecord } from "@core/auth/enterprise-membership-contract.js";
 export { accountManagementWriteSchema, accountManagementSnapshotSchema, accountManagementDecisionSchema, accountManagementResultSchema, ordinaryMembershipGrantSchema } from "@core/auth/account-management-contract.js";
