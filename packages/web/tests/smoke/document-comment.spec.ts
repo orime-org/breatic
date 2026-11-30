@@ -1140,8 +1140,7 @@ test.describe('the panel, read across from the body', () => {
     // the panel's header, which the case below is about.
     await commentOnParagraph(page, 1, 'the first one');
     await commentOnParagraph(page, 13, 'the last one');
-    await page.getByTestId('doc-doc-menu-trigger').click();
-    await page.getByTestId('doc-doc-menu-comments').click();
+    await page.getByTestId('doc-rail-comments').click();
     await expect(page.getByTestId('doc-comment-rail')).toBeVisible();
     await page.waitForTimeout(400);
 
@@ -1169,8 +1168,7 @@ test.describe('the panel, read across from the body', () => {
     await openFreshDocument(page);
     await page.keyboard.type(LONG_LINE);
     await commentOnParagraph(page, 0, 'right at the top');
-    await page.getByTestId('doc-doc-menu-trigger').click();
-    await page.getByTestId('doc-doc-menu-comments').click();
+    await page.getByTestId('doc-rail-comments').click();
     await expect(page.getByTestId('doc-comment-rail')).toBeVisible();
     await page.waitForTimeout(400);
 
@@ -1194,8 +1192,7 @@ test.describe('the panel, read across from the body', () => {
       await page.keyboard.type(`filler line ${i}`);
     }
     await commentOnParagraph(page, 0, 'up at the top');
-    await page.getByTestId('doc-doc-menu-trigger').click();
-    await page.getByTestId('doc-doc-menu-comments').click();
+    await page.getByTestId('doc-rail-comments').click();
     await expect(page.getByTestId('doc-comment-rail')).toBeVisible();
     await page.waitForTimeout(400);
     const header = page.getByTestId('doc-comment-rail-header');
@@ -1229,8 +1226,7 @@ test.describe('the panel, read across from the body', () => {
       await page.keyboard.type(`filler line ${i}`);
     }
     await commentOnParagraph(page, 0, 'up at the top');
-    await page.getByTestId('doc-doc-menu-trigger').click();
-    await page.getByTestId('doc-doc-menu-comments').click();
+    await page.getByTestId('doc-rail-comments').click();
     await expect(page.getByTestId('doc-comment-rail')).toBeVisible();
     await page.waitForTimeout(400);
     const before = await page.getByTestId('doc-comment-card').boundingBox();
@@ -1253,8 +1249,7 @@ test.describe('the panel, read across from the body', () => {
     await openFreshDocument(page);
     await page.keyboard.type(LONG_LINE);
     await commentOnParagraph(page, 0, 'about this line');
-    await page.getByTestId('doc-doc-menu-trigger').click();
-    await page.getByTestId('doc-doc-menu-comments').click();
+    await page.getByTestId('doc-rail-comments').click();
     await expect(page.getByTestId('doc-comment-rail')).toBeVisible();
     // Off every card first: the menu row the panel was opened from leaves the
     // pointer where a card then appears, and a card under the pointer is
@@ -1278,8 +1273,7 @@ test.describe('the box a reply is written in', () => {
     await openFreshDocument(p);
     await p.keyboard.type(LONG_LINE);
     await commentOnParagraph(p, 0, 'worth answering');
-    await p.getByTestId('doc-doc-menu-trigger').click();
-    await p.getByTestId('doc-doc-menu-comments').click();
+    await p.getByTestId('doc-rail-comments').click();
     await p.getByTestId('doc-comment-card').click();
     await expect(p.getByTestId('doc-comment-reply-input')).toBeVisible();
   }
@@ -1383,8 +1377,7 @@ test.describe('a card whose words were deleted', () => {
     await page.keyboard.type('a later line that keeps its comment');
     await commentOnParagraph(page, 0, 'this one loses its words');
     await commentOnParagraph(page, 9, 'this one keeps them');
-    await page.getByTestId('doc-doc-menu-trigger').click();
-    await page.getByTestId('doc-doc-menu-comments').click();
+    await page.getByTestId('doc-rail-comments').click();
     await expect(page.getByTestId('doc-comment-card')).toHaveCount(2);
 
     await selectParagraph(page, 0);
@@ -1429,8 +1422,7 @@ test.describe('a row moved from the keyboard', () => {
       'the line that moves with its comment',
     );
     await expect(paragraphs.nth(1).locator('.bn-thread-mark')).toHaveCount(1);
-    await page.getByTestId('doc-doc-menu-trigger').click();
-    await page.getByTestId('doc-doc-menu-comments').click();
+    await page.getByTestId('doc-rail-comments').click();
     await expect(page.getByTestId('doc-comment-card')).toHaveCount(1);
     await expect(page.getByTestId('doc-comment-card-quote')).toHaveText(
       'the line that moves with its comment',
@@ -1448,8 +1440,7 @@ test.describe('a reply box that grows', () => {
     await page.keyboard.type('a second line right below it');
     await commentOnParagraph(page, 0, 'the one being answered');
     await commentOnParagraph(page, 1, 'the one below');
-    await page.getByTestId('doc-doc-menu-trigger').click();
-    await page.getByTestId('doc-doc-menu-comments').click();
+    await page.getByTestId('doc-rail-comments').click();
     await page.waitForTimeout(400);
     await page.getByTestId('doc-comment-card').first().click();
     await page.waitForTimeout(400);
@@ -1481,8 +1472,7 @@ test.describe('what a settled thread offers', () => {
     await openFreshDocument(page);
     await page.keyboard.type(LONG_LINE);
     await commentOnParagraph(page, 0, 'settled');
-    await page.getByTestId('doc-doc-menu-trigger').click();
-    await page.getByTestId('doc-doc-menu-comments').click();
+    await page.getByTestId('doc-rail-comments').click();
     await page.getByTestId('doc-comment-card').click();
 
     const card = page.getByTestId('doc-comment-card');
@@ -1520,8 +1510,7 @@ test.describe('the filter counts (inner#1199)', () => {
     await page.keyboard.type('charlie delta');
     await commentOnParagraph(page, 0, 'first');
     await commentOnParagraph(page, 1, 'second');
-    await page.getByTestId('doc-doc-menu-trigger').click();
-    await page.getByTestId('doc-doc-menu-comments').click();
+    await page.getByTestId('doc-rail-comments').click();
 
     const open = page.getByTestId('doc-comment-rail-filter-open-count');
     const all = page.getByTestId('doc-comment-rail-filter-all-count');
@@ -1547,8 +1536,7 @@ test.describe('a thread nobody is reading', () => {
     await page.keyboard.press('Enter');
     await page.keyboard.type('nothing is said about this line');
     await commentOnParagraph(page, 0, 'worth answering');
-    await page.getByTestId('doc-doc-menu-trigger').click();
-    await page.getByTestId('doc-doc-menu-comments').click();
+    await page.getByTestId('doc-rail-comments').click();
     await page.getByTestId('doc-comment-card').click();
     for (const words of [LONG_LINE, 'the third', 'the fourth']) {
       await page.getByTestId('doc-comment-reply-input').click();
@@ -1583,8 +1571,7 @@ test.describe('a thread nobody is reading', () => {
     await openFreshDocument(page);
     await page.keyboard.type(LONG_LINE);
     await commentOnParagraph(page, 0, 'worth answering');
-    await page.getByTestId('doc-doc-menu-trigger').click();
-    await page.getByTestId('doc-doc-menu-comments').click();
+    await page.getByTestId('doc-rail-comments').click();
     await page.getByTestId('doc-comment-card').click();
     for (const words of ['the second', 'the third', 'the fourth']) {
       await page.getByTestId('doc-comment-reply-input').click();
@@ -1610,8 +1597,7 @@ test.describe('what the pointer says over the body', () => {
     await page.keyboard.press('Enter');
     await page.keyboard.type('words that carry a settled comment');
     await commentOnParagraph(page, 1, 'done with this');
-    await page.getByTestId('doc-doc-menu-trigger').click();
-    await page.getByTestId('doc-doc-menu-comments').click();
+    await page.getByTestId('doc-rail-comments').click();
     await page.getByTestId('doc-comment-card').click();
     await page.getByTestId('doc-comment-resolve').click();
     await page.waitForTimeout(400);

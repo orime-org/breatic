@@ -5,8 +5,11 @@
  * Extracting setting cards in a document (inner#2142 design 14): extract,
  * insert at the end, change a field, extract again after the script changed,
  * insert again: a fresh card goes at the end, the card already there keeps
- * the user's words, and one undo takes the fresh card away. The text tool is answered with fixed frames; the editor, the panel,
- * the cards and the collaboration underneath are the real ones.
+ * the user's words, and one undo takes the fresh card away. Shot extraction
+ * makes shot cards whose prompt follows their fields, and the comments button
+ * at the top of the rail opens the comment panel (design 17). The text tool is
+ * answered with fixed frames; the editor, the panel, the cards and the
+ * collaboration underneath are the real ones.
  */
 import { expect, type Page, type Route } from 'playwright/test';
 
@@ -21,8 +24,6 @@ import { createSpace, deleteSpace, DOCUMENT_EDITOR, visibleSpace } from '../help
 function lin(fields: Record<string, string>): Record<string, unknown> {
   return {
     name: 'Lin Xia',
-    skipped: false,
-    skipReason: '',
     scenes: '1, 2',
     fields: { age: '', gender: '', identity: '', look: '', outfit: '', personality: '', ...fields },
     suggestions: [],
@@ -128,4 +129,51 @@ test('inserts into another document as new cards at its end, switching to it', a
   } finally {
     await deleteSpace(page, otherId);
   }
+});
+
+test('extracts shots, inserts a shot card and its prompt follows a field the user fills (design 17.2)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openFreshDocument(page);
+  await page.keyboard.type('Scene 1. Lin Xia waits at the gate as the bell rings.');
+  const shot = {
+    name: 'Shot 1 Lin Xia waits at the gate',
+    scenes: '1',
+    fields: { shotSize: 'wide', angle: '', movement: 'static', picture: 'Lin Xia at the gate', sound: 'bell', duration: '4s', notes: '' },
+    suggestions: [{ field: 'angle', value: 'eye level', basis: 'scene 1' }],
+  };
+  const seen = await answerExtract(page, [[shot]]);
+
+  await visibleSpace(page).getByTestId('doc-rail-extract-shot').click();
+  const panel = visibleSpace(page).getByTestId('doc-extract-panel');
+  await expect(panel.getByTestId('doc-extract-item')).toHaveCount(1);
+  expect(seen[0]).toMatchObject({ tool: 'extract', kind: 'shot' });
+
+  await panel.getByTestId('doc-extract-insert').click();
+  await page.getByTestId('doc-extract-insert-here').click();
+  await expect(page.locator(`${DOCUMENT_EDITOR} [data-setting-card]`)).toHaveCount(1);
+  expect(await fieldText(page, 'name')).toBe('Shot 1 Lin Xia waits at the gate');
+  expect(await fieldText(page, 'shotSize')).toBe('wide');
+  const prompt = visibleSpace(page).getByTestId('doc-card-prompt');
+  await expect(prompt).toContainText('wide');
+  await expect(prompt).toContainText('Lin Xia at the gate');
+  await expect(prompt).not.toContainText('low angle');
+
+  await page.locator(`${DOCUMENT_EDITOR} td[data-card-field="angle"] .doc-card-field-content p`).first().click();
+  await page.keyboard.type('low angle');
+  await expect.poll(() => fieldText(page, 'angle')).toBe('low angle');
+  await expect(prompt).toContainText('wide, low angle, static, Lin Xia at the gate');
+});
+
+test('the comments button opens the comment panel, the rail steps away and comes back when it closes (design 17.4)', async ({ page }) => {
+  await openFreshDocument(page);
+  const space = visibleSpace(page);
+  await expect(space.getByTestId('doc-rail')).toBeVisible();
+
+  await space.getByTestId('doc-rail-comments').click();
+  await expect(space.getByTestId('doc-comment-rail')).toBeVisible();
+  await expect(space.getByTestId('doc-rail')).toHaveCount(0);
+
+  await space.getByTestId('doc-comment-rail-close').click();
+  await expect(space.getByTestId('doc-comment-rail')).toHaveCount(0);
+  await expect(space.getByTestId('doc-rail')).toBeVisible();
 });
