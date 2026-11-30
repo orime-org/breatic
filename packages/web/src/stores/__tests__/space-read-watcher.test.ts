@@ -505,37 +505,6 @@ describe('how far an answer got when it failed', () => {
     await vi.waitFor(() => expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(false));
   });
 
-  it('says nothing and marks nothing when its history read fails after another answer of the conversation took the call', async () => {
-    let fail!: () => void;
-    let release!: () => void;
-    vi.mocked(chatApi.readConversation)
-      .mockImplementationOnce(async (id: string) => page(history(id)))
-      .mockImplementationOnce(
-        () =>
-          new Promise<ConversationRead>((_resolve, reject) => {
-            fail = () => reject(refused(503, { code: 503, message: 'Timed out.' }));
-          }),
-      );
-    reader.mockImplementationOnce(
-      () =>
-        new Promise<SpacesRead>((resolve) => {
-          release = () => resolve({ spaces: READ, context: CONTEXT });
-        }),
-    );
-    await openPage();
-
-    spaceReadWatcher.awaitingRead('p-1', 'c-1');
-    spaceReadWatcher.awaitingRead('p-1', 'c-1');
-    await vi.waitFor(() => expect(reader).toHaveBeenCalledTimes(1));
-    fail();
-    await settle(10);
-
-    expect(told).toEqual([]);
-    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1b')).toBe(false);
-    release();
-    await vi.waitFor(() => expect(answers()).toHaveLength(1));
-  });
-
   it('forgets an unread history once the user sends a message in the conversation', async () => {
     vi.mocked(chatApi.readConversation).mockRejectedValueOnce(refused(503, { code: 503, message: 'Restarting.' }));
     await openPage();
@@ -547,7 +516,7 @@ describe('how far an answer got when it failed', () => {
     expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1b')).toBe(false);
   });
 
-  it('says nothing and marks nothing when the history read of a closed watcher fails after a reopened one answered', async () => {
+  it('says nothing and marks nothing when the history read of a closed watcher fails, and the reopened one then answers', async () => {
     let fail!: () => void;
     vi.mocked(chatApi.readConversation).mockImplementationOnce(
       () =>
@@ -562,10 +531,10 @@ describe('how far an answer got when it failed', () => {
     close?.();
     running.awaiting_conversation_ids = ['c-1'];
     await openPage();
-    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    expect(vi.mocked(chatApi.readConversation)).toHaveBeenCalledTimes(1);
     fail();
-    await settle(10);
 
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
     expect(told).toEqual([]);
     expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1b')).toBe(false);
   });
@@ -613,6 +582,86 @@ describe('how far an answer got when it failed', () => {
 
     await vi.waitFor(() => expect(answers()).toHaveLength(1));
     expect(told).toEqual([]);
+  });
+});
+
+/** History reads held until the case lets each land or fail, in the order they were made. */
+interface HeldRead {
+  land: () => void;
+  fail: () => void;
+}
+
+/**
+ * Hold every history read until the case lets it go.
+ * @returns The reads, as they are made.
+ */
+function holdHistoryReads(): HeldRead[] {
+  const held: HeldRead[] = [];
+  vi.mocked(chatApi.readConversation).mockImplementation(
+    (id: string) =>
+      new Promise<ConversationRead>((resolve, reject) => {
+        held.push({ land: () => resolve(page(history(id))), fail: () => reject(refused(503, { code: 503, message: 'Timed out.' })) });
+      }),
+  );
+  return held;
+}
+
+describe('one answer of a conversation at a time', () => {
+  it('reads the history once while announcements come in, and once more after that read is over', async () => {
+    const held = holdHistoryReads();
+    await openPage();
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    running.awaiting_conversation_ids = ['c-1'];
+    pageShown(true);
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await settle(10);
+    expect(held).toHaveLength(1);
+
+    held[0]!.land();
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    held[1]!.land();
+    await settle(10);
+
+    expect(held).toHaveLength(2);
+    expect(answers()).toHaveLength(1);
+    expect(told).toEqual([]);
+  });
+
+  it('says nothing of a failed history read while another announcement waits, and the rerun answers', async () => {
+    const held = holdHistoryReads();
+    await openPage();
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    held[0]!.fail();
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+
+    expect(told).toEqual([]);
+    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(false);
+    held[1]!.land();
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    expect(told).toEqual([]);
+  });
+
+  it('tells the failure once when the rerun fails its history read too', async () => {
+    const held = holdHistoryReads();
+    await openPage();
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(held).toHaveLength(1));
+    held[0]!.fail();
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    held[1]!.fail();
+
+    await vi.waitFor(() => expect(told).toHaveLength(1));
+    await settle(10);
+    expect(told).toHaveLength(1);
+    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(true);
+    expect(answers()).toEqual([]);
   });
 });
 

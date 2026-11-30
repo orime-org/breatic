@@ -15,15 +15,17 @@
  * conversations `GET /chat/running` lists when the watcher opens (a turn
  * paused at the old card before the server kept that list included), and the
  * same read once more when the page comes back from the back/forward cache.
- * For each it reads the
- * conversation's history, reads the Spaces the waiting call asks for and
- * sends them back as `shared_spaces`, with no card. Each waiting call is
- * answered at most once by this page; one the watcher's closing cut off while
- * its Spaces were being read is taken up again once it opens, and a history
- * read of a watcher since closed ends quietly. A 409 because the turn is busy
- * (it was resumed elsewhere, and says so again if it pauses again, when the
- * call is taken up anew) or because another page answered first is said to
- * nobody. Any other failure of a conversation's answer is told to a panel
+ * For each it reads the conversation's history, reads the Spaces the waiting
+ * call asks for and sends them back as `shared_spaces`, with no card. One
+ * answer of a conversation runs at a time; announced again meanwhile, it runs
+ * once more when that one is over, reading the history afresh. Each waiting
+ * call is answered at most once by this page; one the watcher's closing cut
+ * off while its Spaces were being read is taken up again by the next answer,
+ * and a history read of a watcher since closed ends quietly, as does one that
+ * failed while a rerun waits, which tells its own failure. A 409 because the
+ * turn is busy (it was resumed elsewhere, and says so again if it pauses
+ * again, when the call is taken up anew) or because another page answered
+ * first is said to nobody. Any other failure of a conversation's answer is told to a panel
  * showing that conversation and is not sent again: the page has given up on
  * that read, and the reply's reading line says so (design 5.5). A list of the
  * waiting conversations that could not be read tells nobody, as no read may
@@ -94,11 +96,13 @@ const calls = new Map<string, 'taken' | 'gave-up'>();
  */
 const unreadHistories = new Set<string>();
 
-/** Counts the calls this page took, so an answer knows whether one was taken after it began. */
-let tick = 0;
-
-/** The tick at which this page last took a call of each conversation. */
-const lastTaken = new Map<string, number>();
+/**
+ * The conversations an answer of this page is under way for, each with
+ * whether it was announced again meanwhile. One answer of a conversation
+ * runs at a time: an announcement while one runs only asks for one more run
+ * once it is over, which reads the history afresh.
+ */
+const answering = new Map<string, boolean>();
 
 /** Whether this page could not read which conversations wait at a read, since the watcher last opened. */
 let listUnread = false;
@@ -162,17 +166,39 @@ function waitingReadIn(messages: readonly StoredUiMessage[]): WaitingRead | null
 /**
  * Answer the read a conversation's turn is paused at, if one is: read the
  * history, read the Spaces asked for and send them back. Each waiting call is
- * taken up at most once by this page, however many times it is announced.
+ * taken up at most once by this page, however many times it is announced, and
+ * one answer of a conversation runs at a time; one announced meanwhile runs
+ * once more after it, on the watcher open then.
  * @param page - The page open now.
  * @param conversationId - The conversation.
  * @returns When the answer is over, however it ended.
  */
 async function answer(page: Opened, conversationId: string): Promise<void> {
+  if (answering.has(conversationId)) {
+    answering.set(conversationId, true);
+    return;
+  }
+  answering.set(conversationId, false);
+  try {
+    await answerOnce(page, conversationId);
+  } finally {
+    const again = answering.get(conversationId) === true;
+    answering.delete(conversationId);
+    if (again && opened !== null && opened.projectId === page.projectId) void answer(opened, conversationId);
+  }
+}
+
+/**
+ * One run of `answer`, with no other answer of the conversation under way.
+ * @param page - The page open now.
+ * @param conversationId - The conversation.
+ * @returns When it is over, however it ended.
+ */
+async function answerOnce(page: Opened, conversationId: string): Promise<void> {
   // Only reading the Spaces follows the watcher's closing, so only a failure
   // after the call was taken and before sending can be the closing's doing.
   let sending = false;
   let call: string | null = null;
-  const began = tick;
   try {
     const history = await chatApi.readConversation(conversationId);
     // A watcher since closed acts on nothing it read, the unread mark
@@ -184,7 +210,6 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
     const key = callKey(conversationId, waiting.toolCallId);
     if (calls.has(key)) return;
     calls.set((call = key), 'taken');
-    lastTaken.set(conversationId, ++tick);
     givenUpChanged();
     const { spaces, context } = await page.answerer.read(waiting.input, page.stop.signal);
     sending = true;
@@ -198,15 +223,16 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
     // A history read of a watcher since closed says nothing either way, as
     // its success would not: the opening after it reads the list again.
     if (call === null && opened !== page) return;
-    // Another answer of the conversation read its history and took the call
-    // while this one's read was out: what waits is known, and being answered.
-    if (call === null && (lastTaken.get(conversationId) ?? 0) > began) return;
+    // A history read that failed while the conversation was announced again
+    // says nothing: the run after this one reads the history afresh, and its
+    // failure is the one told.
+    if (call === null && answering.get(conversationId) === true) return;
     if (call !== null && !sending && page.stop.signal.aborted) {
-      // Cut off by the closing before anything was sent: taken up again, here
-      // when a watcher opened since has already looked past it.
+      // Cut off by the closing before anything was sent: taken up again by
+      // the next answer of the conversation, which a watcher opened since
+      // asks for once it looks, as at every opening.
       calls.delete(call);
       givenUpChanged();
-      if (opened !== null && opened !== page && opened.projectId === page.projectId) void answer(opened, conversationId);
       return;
     }
     // Busy: the turn was resumed elsewhere. That page may yet fail to take it
@@ -339,7 +365,7 @@ export function resetSpaceReadWatcherForTests(): void {
   opened?.stop.abort();
   opened = null;
   calls.clear();
-  lastTaken.clear();
+  answering.clear();
   unreadHistories.clear();
   listUnread = false;
 }
