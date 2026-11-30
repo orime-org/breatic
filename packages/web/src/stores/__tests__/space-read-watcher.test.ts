@@ -250,6 +250,46 @@ describe('an answer the server turns away', () => {
   });
 });
 
+describe('a run the page learns of other than by sending', () => {
+  it('is followed once a questionnaire answered here resumes it, and a read it then pauses at is answered', async () => {
+    openPage();
+    await chatLive.answerCard({
+      projectId: 'p-1',
+      conversationId: 'c-1',
+      toolCallId: 'ask-1',
+      card: { answer: { toolCallId: 'ask-1', answers: [] } as never },
+      spaces: CONTEXT,
+    });
+
+    await endStream('c-1');
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    expect(answers()[0]).toMatchObject({ conversation_id: 'c-1', shared_spaces: { toolCallId: 'req-c-1' } });
+    expect(told).toEqual([]);
+  });
+
+  it('is followed when it was running as the page opened, and a read it then pauses at is answered', async () => {
+    running.conversation_ids = ['c-9'];
+
+    openPage();
+    await endStream('c-9');
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    expect(answers()[0]).toMatchObject({ conversation_id: 'c-9', shared_spaces: { toolCallId: 'req-c-9' } });
+  });
+
+  it('is followed when a sync of the conversation on screen says it waits and is not running', async () => {
+    vi.mocked(chatApi.sync).mockResolvedValue({ ...IDLE, awaiting: true });
+    wire.noRunNext();
+    openPage();
+
+    chatLive.show('p-1', 'c-3');
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    expect(answers()[0]).toMatchObject({ conversation_id: 'c-3', shared_spaces: { toolCallId: 'req-c-3' } });
+  });
+});
+
 describe('opening the Project page', () => {
   it('asks once which conversations wait at a read, and answers each of them', async () => {
     running.awaiting_conversation_ids = ['c-7', 'c-8'];

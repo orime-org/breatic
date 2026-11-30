@@ -88,7 +88,7 @@ function answerRunRoutes(): void {
   vi.mocked(chatApi.sync).mockResolvedValue(IDLE);
   vi.mocked(chatApi.sendMessage).mockResolvedValue(STARTED);
   vi.mocked(chatApi.stop).mockResolvedValue({ stopped: true });
-  vi.mocked(chatApi.running).mockResolvedValue([]);
+  vi.mocked(chatApi.running).mockResolvedValue({ conversation_ids: [] });
 }
 
 afterEach(() => {

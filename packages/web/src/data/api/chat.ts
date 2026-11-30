@@ -225,25 +225,16 @@ export const chatApi = {
     });
   },
   /**
-   * The user's conversations in a project with an Agent turn running now, on
-   * this page or any other tab or device (#1394).
+   * Where the user's conversations in a project stand: those with an Agent
+   * turn running now, on this page or any other tab or device (#1394), and
+   * those whose turn is paused at a read of Spaces, which the page answers by
+   * itself (inner#2258). Each caller reads the list it needs.
    * @param projectId - The project.
    * @param signal - Aborts the request.
-   * @returns Their ids, each once.
+   * @returns Both lists, each conversation once in each.
    */
-  async running(projectId: string, signal?: AbortSignal): Promise<string[]> {
-    const answer = await apiGet<ChatRunningAnswer>('/chat/running', { params: { project_id: projectId }, signal });
-    return answer.conversation_ids;
-  },
-  /**
-   * The user's conversations in a project whose turn is paused at a read of
-   * Spaces, which the page answers by itself (inner#2258).
-   * @param projectId - The project.
-   * @returns Their ids, each once.
-   */
-  async awaitingReads(projectId: string): Promise<string[]> {
-    const answer = await apiGet<ChatRunningAnswer>('/chat/running', { params: { project_id: projectId } });
-    return answer.awaiting_conversation_ids ?? [];
+  running(projectId: string, signal?: AbortSignal): Promise<ChatRunningAnswer> {
+    return apiGet<ChatRunningAnswer>('/chat/running', { params: { project_id: projectId }, signal });
   },
   /**
    * Read one conversation with the newest page of its messages.

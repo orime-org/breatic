@@ -42,7 +42,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       createConversation: vi.fn(),
       renameConversation: vi.fn(),
       deleteConversation: vi.fn(),
-      running: vi.fn(async () => []),
+      running: vi.fn(async () => ({ conversation_ids: [] })),
       sync: vi.fn(),
       sendMessage: vi.fn(),
       stop: vi.fn(async () => ({ stopped: true })),

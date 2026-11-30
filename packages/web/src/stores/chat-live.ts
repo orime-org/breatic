@@ -136,6 +136,8 @@ async function syncNow(conversationId: string): Promise<void> {
     shown.fresh = false;
     if (seen.running && !isReadingRun(conversationId)) void attach(conversationId);
     else if (fresh && !seen.running && !attaching.has(conversationId)) void readLatest(conversationId);
+    // A turn paused at a read waits for the page to answer it (inner#2258).
+    if (seen.awaiting && !seen.running) spaceReadWatcher.follow(conversationId);
   } catch (err) {
     // Asked again at the next interval; a sync that does not land changes
     // nothing on screen, so there is nothing to tell.
@@ -180,6 +182,9 @@ async function readLatest(conversationId: string): Promise<boolean> {
  * @returns When reading is over.
  */
 function attach(conversationId: string): Promise<void> {
+  // Whatever a run that holds it reads of the Spaces, the page answers by
+  // itself, however the page learned of the run (inner#2258).
+  spaceReadWatcher.follow(conversationId);
   const under = attaching.get(conversationId);
   if (under) {
     askedAgain.add(conversationId);
@@ -372,6 +377,8 @@ export const chatLive = {
     try {
       const body = await chatBody(projectId, conversationId, spaces, { ...card, message: '' });
       const answered = await chatApi.sendMessage(body, newId());
+      // The resumed turn may pause at a read of Spaces, which the page answers by itself (inner#2258).
+      spaceReadWatcher.follow(conversationId);
       if (answered.running) {
         if (isShowing(conversationId) && !isReadingRun(conversationId)) void attach(conversationId);
         return;

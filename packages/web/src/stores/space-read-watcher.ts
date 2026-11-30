@@ -194,8 +194,8 @@ async function followUntilSettled(page: Opened, conversationId: string): Promise
 
 export const spaceReadWatcher = {
   /**
-   * Open the watcher for the Project page, and answer each conversation the
-   * server says waits at a read.
+   * Open the watcher for the Project page, and follow each conversation the
+   * server says is running or waits at a read.
    * @param projectId - The project.
    * @param answerer - How the page reads Spaces and what it says of them.
    * @returns A close, for when the page goes.
@@ -205,10 +205,13 @@ export const spaceReadWatcher = {
     following.clear();
     const page: Opened = { projectId, answerer, stop: new AbortController() };
     opened = page;
+    // A run going on now may pause at a read later, and one paused waits for
+    // this page: both are followed.
     void chatApi
-      .awaitingReads(projectId)
-      .then((ids) => {
-        if (opened === page) for (const id of ids) spaceReadWatcher.follow(id);
+      .running(projectId)
+      .then((answer) => {
+        if (opened !== page) return;
+        for (const id of [...answer.conversation_ids, ...(answer.awaiting_conversation_ids ?? [])]) spaceReadWatcher.follow(id);
       })
       .catch((err: unknown) => console.error('[chat] the reads waiting on this project could not be read', err));
     return () => {
@@ -219,8 +222,9 @@ export const spaceReadWatcher = {
     };
   },
   /**
-   * Follow a conversation this page sent to: whatever its turn reads of the
-   * Spaces is answered here. A conversation already followed is left as it is.
+   * Follow a conversation whose run this page learned of: whatever its turn
+   * reads of the Spaces is answered here. A conversation already followed is
+   * left as it is.
    * @param conversationId - The conversation.
    */
   follow(conversationId: string): void {
