@@ -54,6 +54,13 @@ models:
           formula: '{"total_price": $ceil(base_price * $length(text) / 1000)}'
           discount_rate: 100
   gemini-3.8-flash-text-to-speech:
+    rejects:
+      # The UTF-8 bytes of the script: each character one, plus one from U+0080, one more from U+0800, and one more for
+      # a character outside the BMP, whose two surrogate halves count as one character.
+      - when: '$length(prompt) + $length($replace(prompt, /[^\u0080-\uFFFF]/, "")) + $length($replace(prompt, /[^\u0800-\uFFFF]/, "")) + $length($replace(prompt, /[^\uD800-\uDFFF]/, "")) > 4000'
+        limit: { field: prompt, measure: bytes, max: 4000 }
+        reason: Google Gemini-TTS text field at most 4,000 bytes
+        source: https://docs.cloud.google.com/text-to-speech/docs/gemini-tts
     upstreams:
       - upstream: wavespeed
         weight: 1

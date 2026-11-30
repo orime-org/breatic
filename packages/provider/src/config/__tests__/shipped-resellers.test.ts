@@ -602,6 +602,9 @@ describe("the limits a reseller states beyond its schema", () => {
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 5.5 } }, { prompt: "a fox", params: { images: [URL_A], duration: 5 } }, "an integer"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 1 } }, { prompt: "a fox", params: { images: [URL_A], duration: 2 } }, "[2, 30]"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { images: [URL_A], audios: [URL_A] }, durations: { audios: [0.9] } }, { prompt: "a fox", params: { images: [URL_A], audios: [URL_A] }, durations: { audios: [1] } }, "[1, 15]"],
+    ["gemini-3.8-flash-text-to-speech", { prompt: "x".repeat(4001) }, { prompt: "x".repeat(4000) }, "4,000 bytes"],
+    // 1,333 Han characters are 3,999 bytes; one more byte of Latin reaches the bound, two pass it.
+    ["gemini-3.8-flash-text-to-speech", { prompt: `${"狐".repeat(1333)}xx` }, { prompt: `${"狐".repeat(1333)}x` }, "4,000 bytes"],
     ["happyhorse-1.1-reference-to-video", { prompt: "x".repeat(5001), params: { images: [URL_A] } }, { prompt: "x".repeat(5000), params: { images: [URL_A] } }, "5,000"],
     ["happyhorse-1.1-reference-to-video", { prompt: "狐".repeat(2501), params: { images: [URL_A] } }, { prompt: "狐".repeat(2500), params: { images: [URL_A] } }, "2,500"],
     ["happyhorse-1.1-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 16 } }, { prompt: "a fox", params: { images: [URL_A], duration: 15 } }, "3 to 15"],

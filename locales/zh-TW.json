@@ -272,6 +272,7 @@
         "item_characters_max": "{model} 的{field}每條最多 {max, number} 個字元。",
         "lines_max": "{model} 的{field}最多 {max, number} 行。",
         "chinese_characters_max": "{model} 的{field}最多 {max, number} 個漢字。",
+        "bytes_max": "{model} 的{field}最多 {max, number} 位元組（一個中日韓文字算 3 位元組，一個英文字母算 1 位元組）。",
         "seconds_max": "{model} 每次呼叫的{field}最長 {max, number} 秒。",
         "seconds_min": "{model} 每次呼叫的{field}至少要 {min, number} 秒。",
         "unsupported": "{model} 無法使用目前的設定，請修改設定或換個模型。"
