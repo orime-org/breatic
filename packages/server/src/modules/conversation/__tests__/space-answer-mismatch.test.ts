@@ -60,7 +60,7 @@ function request(...spaces: SpaceRequestInput["spaces"]): SpaceRequestInput {
  * @returns The answer.
  */
 function sharing(...spaces: Array<Record<string, unknown>>): SpaceRequestAnswer {
-  return { toolCallId: "r1", decision: "shared", spaces } as unknown as SpaceRequestAnswer;
+  return { toolCallId: "r1", spaces } as unknown as SpaceRequestAnswer;
 }
 
 describe("an answer held to the request it answers", () => {

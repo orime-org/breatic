@@ -86,7 +86,7 @@ async function seedCard(chat: Chat, kind: "questionnaire" | "space"): Promise<{ 
     callId,
     answer: kind === "questionnaire"
       ? { answer: { toolCallId: callId, answers: [{ index: 0, selected: ["16:9"] }] } }
-      : { shared_spaces: { toolCallId: callId, decision: "shared", spaces: [{ id: spaceId, state: "gone" }] } },
+      : { shared_spaces: { toolCallId: callId, spaces: [{ id: spaceId, state: "gone" }] } },
   };
 }
 
@@ -203,7 +203,7 @@ describe("Agent activity acceptance and card transactions (inner#1893)", () => {
       const card = await seedCard(chat, kind);
       const body = kind === "questionnaire"
         ? { answer: { toolCallId: randomUUID(), answers: [{ index: 0, selected: ["16:9"] }] } }
-        : { shared_spaces: { toolCallId: randomUUID(), decision: "shared", spaces: [] } };
+        : { shared_spaces: { toolCallId: randomUUID(), spaces: [] } };
       expect((await post(chat, body)).status).toBe(404);
       expect(await cardStatus(chat, card.callId)).toBe("awaiting");
       expect(await activityRows(sql, chat.userId)).toEqual([]);
@@ -214,7 +214,7 @@ describe("Agent activity acceptance and card transactions (inner#1893)", () => {
       const card = await seedCard(chat, kind);
       const body = kind === "questionnaire"
         ? { answer: { toolCallId: card.callId, answers: [{ index: 0, selected: ["wrong ratio"] }] } }
-        : { shared_spaces: { toolCallId: card.callId, decision: "shared", spaces: [{ id: randomUUID(), state: "gone" }] } };
+        : { shared_spaces: { toolCallId: card.callId, spaces: [{ id: randomUUID(), state: "gone" }] } };
       expect((await post(chat, body)).status).toBe(422);
       expect(await cardStatus(chat, card.callId)).toBe("awaiting");
       expect(await activityRows(sql, chat.userId)).toEqual([]);

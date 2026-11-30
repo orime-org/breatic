@@ -158,7 +158,6 @@ function fit(input: FitInput, max: number): ReturnType<typeof fitCanvas> {
   expect(
     spaceRequestAnswerSchema.safeParse({
       toolCallId: 'req-1',
-      decision: 'shared',
       spaces: [{ id: 's', name: 'Cast', kind: 'canvas', state: 'read', content: out.text, total_chars: out.total, detail: d }],
     }).success,
   ).toBe(true);

@@ -275,7 +275,7 @@ async function runOnce(api: APIRequestContext, helper: APIRequestContext, studio
             ...(space.type === 'canvas' ? { detail: canvasDetail } : { blocks: readBlocks }), ...part,
           }
           : { id: space.id, name: space.name, kind: space.type, state: 'unreadable', ...('part' in part ? { part: part.part } : {}) };
-        await send(api, scenario, { ...base, message: '', shared_spaces: { toolCallId: pending.toolCallId, decision: 'shared', spaces: [shared] } });
+        await send(api, scenario, { ...base, message: '', shared_spaces: { toolCallId: pending.toolCallId, spaces: [shared] } });
       }
     }
     const steps: RunStep[] = (await partsOf(api, conversation.id)).flatMap((part): RunStep[] => {

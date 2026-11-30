@@ -210,7 +210,6 @@ describe('an open canvas', () => {
   const accepted = (current: PackedCanvas): boolean =>
     spaceRequestAnswerSchema.safeParse({
       toolCallId: 'req-1',
-      decision: 'shared',
       spaces: [{ id: canvas.id, name: canvas.name, kind: 'canvas', ...current }],
     }).success;
 
@@ -502,6 +501,6 @@ describe('cutting what was read to the limits', () => {
   it('passes the server check', () => {
     const current = cutDocument([block('a', 'One')], 1000);
 
-    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: 'req-1', decision: 'shared', spaces: [current] }).success).toBe(true);
+    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: 'req-1', spaces: [current] }).success).toBe(true);
   });
 });

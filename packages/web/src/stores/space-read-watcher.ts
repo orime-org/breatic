@@ -139,7 +139,7 @@ async function answer(page: Opened, conversationId: string, waiting: WaitingRead
     const { spaces, context } = await page.answerer.read(waiting.input, page.stop.signal);
     const body = await chatBody(page.projectId, conversationId, context, {
       message: '',
-      shared_spaces: { toolCallId: waiting.toolCallId, decision: 'shared', spaces },
+      shared_spaces: { toolCallId: waiting.toolCallId, spaces },
     });
     await chatApi.sendMessage(body, newId());
     for (const listener of resumedListeners) listener(conversationId);

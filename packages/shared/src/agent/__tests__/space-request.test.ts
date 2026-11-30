@@ -207,12 +207,18 @@ describe("one Space as the browser read it", () => {
 
 describe("the page's answer", () => {
   it("is the Spaces read, for one call (inner#2258: nothing to decline)", () => {
-    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "r1", decision: "shared", spaces: [READ_DOCUMENT] }).success).toBe(
+    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "r1", spaces: [READ_DOCUMENT] }).success).toBe(
       true,
     );
-    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "", decision: "shared", spaces: [] }).success).toBe(false);
+    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "", spaces: [] }).success).toBe(false);
     expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "r1", decision: "maybe" }).success).toBe(false);
-    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "r1", decision: "shared" }).success).toBe(false);
+    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "r1" }).success).toBe(false);
+  });
+
+  it("is taken from a page that still says it shared, the word dropped", () => {
+    const parsed = spaceRequestAnswerSchema.safeParse({ toolCallId: "r1", decision: "shared", spaces: [READ_DOCUMENT] });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).not.toHaveProperty("decision");
   });
 });
 
@@ -221,7 +227,7 @@ describe("a chat request carries words, an answer, or shared Spaces: exactly one
     project_id: "11111111-1111-4111-8111-111111111111",
     conversation_id: "22222222-2222-4222-8222-222222222222",
   };
-  const shared = { toolCallId: "r1", decision: "shared", spaces: [READ_DOCUMENT] };
+  const shared = { toolCallId: "r1", spaces: [READ_DOCUMENT] };
   const answer = { toolCallId: "a1", answers: [{ index: 0, selected: ["16:9"] }] };
 
   it("takes shared Spaces with an empty message, and keeps them", () => {

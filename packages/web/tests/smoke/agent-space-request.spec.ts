@@ -196,7 +196,7 @@ test('reads a document and a canvas whose tabs are closed, with no card, and sen
   await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(2);
   const answer = sent[1]!;
   expect(answer.message ?? '').toBe('');
-  expect(answer.shared_spaces).toMatchObject({ toolCallId: 'req-1', decision: 'shared' });
+  expect(answer.shared_spaces).toMatchObject({ toolCallId: 'req-1' });
   const shared = (answer.shared_spaces as { spaces: Array<Record<string, unknown>> }).spaces;
   expect(shared.map((s) => [s.id, s.kind, s.state])).toEqual([
     [doc.id, 'document', 'read'],
@@ -289,7 +289,7 @@ test('a read still waiting when the Project page opens again is read and answere
   holding = false;
   await page.reload();
   await expect.poll(() => sent.length, { timeout: 30_000 }).toBe(2);
-  expect(sent[1]).toMatchObject({ conversation_id: conversationId, shared_spaces: { toolCallId: 'req-1', decision: 'shared' } });
+  expect(sent[1]).toMatchObject({ conversation_id: conversationId, shared_spaces: { toolCallId: 'req-1' } });
   const shared = (sent[1]!.shared_spaces as { spaces: Array<Record<string, unknown>> }).spaces;
   expect(shared.map((one) => [one.id, one.state])).toEqual([[doc.id, 'read']]);
   await expect(page.getByTestId('space-request-card')).toHaveCount(0);

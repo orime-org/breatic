@@ -167,7 +167,7 @@ describe("chatMessageSchema — the user's Spaces (inner#1413)", () => {
  * @returns Whether the answer parses.
  */
 function readAnswerParses(space: Record<string, unknown>): boolean {
-  return spaceRequestAnswerSchema.safeParse({ toolCallId: "req-1", decision: "shared", spaces: [space] }).success;
+  return spaceRequestAnswerSchema.safeParse({ toolCallId: "req-1", spaces: [space] }).success;
 }
 
 describe("a read canvas says how much of it is shown (inner#1413)", () => {
@@ -226,7 +226,7 @@ describe("a read document's blocks (inner#1509)", () => {
   const paragraph = { id: "b-2", type: "paragraph", text: "She turns.", lossy: true, partial: false };
 
   it("takes a read document with the blocks its content shows", () => {
-    const parsed = spaceRequestAnswerSchema.parse({ toolCallId: "req-1", decision: "shared", spaces: [{ ...document, blocks: [heading, paragraph] }] });
+    const parsed = spaceRequestAnswerSchema.parse({ toolCallId: "req-1", spaces: [{ ...document, blocks: [heading, paragraph] }] });
     expect(parsed.spaces[0]).toMatchObject({ blocks: [heading, paragraph] });
   });
 
@@ -462,7 +462,7 @@ describe("spaceRequestAnswerSchema — the page reads without asking the user (i
   });
 
   it("carries a read document's blocks beside its content, for a proposal to be checked against", () => {
-    const parsed = spaceRequestAnswerSchema.parse({ toolCallId: "req-1", decision: "shared", spaces: [{ ...readDoc, blocks: [block] }] });
+    const parsed = spaceRequestAnswerSchema.parse({ toolCallId: "req-1", spaces: [{ ...readDoc, blocks: [block] }] });
 
     expect(parsed).toMatchObject({ spaces: [{ id: "d1", blocks: [block] }] });
   });
@@ -470,9 +470,9 @@ describe("spaceRequestAnswerSchema — the page reads without asking the user (i
   it("refuses a read canvas that carries blocks", () => {
     const readCanvas = { id: "c1", name: "Cast", kind: "canvas" as const, state: "read" as const, content: "{}", total_chars: 2, detail: WHOLE };
 
-    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "req-1", decision: "shared", spaces: [readCanvas] }).success).toBe(true);
+    expect(spaceRequestAnswerSchema.safeParse({ toolCallId: "req-1", spaces: [readCanvas] }).success).toBe(true);
     expect(
-      spaceRequestAnswerSchema.safeParse({ toolCallId: "req-1", decision: "shared", spaces: [{ ...readCanvas, blocks: [block] }] }).success,
+      spaceRequestAnswerSchema.safeParse({ toolCallId: "req-1", spaces: [{ ...readCanvas, blocks: [block] }] }).success,
     ).toBe(false);
   });
 });

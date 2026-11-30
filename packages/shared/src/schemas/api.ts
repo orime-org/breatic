@@ -443,11 +443,11 @@ export const sharedSpaceSchema = z.discriminatedUnion("state", [
 /**
  * The page's answer to the agent's request to read Spaces: each Space as it
  * was read. The page reads without asking the user (inner#2258), so there is
- * nothing to decline.
+ * nothing to decline; the `decision` a page from before it still sends is
+ * dropped, and a decline, which carries no Spaces, is refused.
  */
 export const spaceRequestAnswerSchema = z.object({
   toolCallId: z.string().min(1),
-  decision: z.literal("shared"),
   spaces: z.array(sharedSpaceSchema),
 });
 

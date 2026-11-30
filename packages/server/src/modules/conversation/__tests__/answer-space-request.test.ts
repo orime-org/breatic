@@ -78,12 +78,12 @@ beforeEach(() => {
 
 describe("a shared answer", () => {
   it("is taken for the call it names", async () => {
-    await settleWith({ toolCallId: "req-1", decision: "shared", spaces: SHARED }, REQUEST);
+    await settleWith({ toolCallId: "req-1", spaces: SHARED }, REQUEST);
     expect(captured.toolCallId).toBe("req-1");
   });
 
   it("is drawn from a summary per Space, without any content", async () => {
-    const settled = await settleWith({ toolCallId: "req-1", decision: "shared", spaces: SHARED }, REQUEST);
+    const settled = await settleWith({ toolCallId: "req-1", spaces: SHARED }, REQUEST);
     expect(settled).toMatchObject({
       output: {
         spaces: [
@@ -99,7 +99,7 @@ describe("a shared answer", () => {
   });
 
   it("is sent to the model in full, under request_space_content", async () => {
-    const settled = await settleWith({ toolCallId: "req-1", decision: "shared", spaces: SHARED }, REQUEST);
+    const settled = await settleWith({ toolCallId: "req-1", spaces: SHARED }, REQUEST);
     expect((settled as { forModel: unknown }).forModel).toEqual({
       role: "tool",
       content: [
@@ -110,7 +110,7 @@ describe("a shared answer", () => {
 
   it("keeps a Space gone from the list without a name or kind", async () => {
     const gone = [SHARED[0], { id: "d1", state: "gone", part: { blocks: { from: 3, to: 5 } } }];
-    const settled = await settleWith({ toolCallId: "req-1", decision: "shared", spaces: gone }, REQUEST);
+    const settled = await settleWith({ toolCallId: "req-1", spaces: gone }, REQUEST);
     expect((settled as { output: { spaces: unknown[] } }).output.spaces[1]).toEqual({ id: "d1", part: { blocks: { from: 3, to: 5 } }, state: "gone" });
   });
 });
@@ -120,12 +120,12 @@ describe("a read document's blocks (inner#2258)", () => {
   const withBlocks = [SHARED[0], { ...SHARED[1], blocks: [block] }];
 
   it("are not sent to the model", async () => {
-    const settled = await settleWith({ toolCallId: "req-1", decision: "shared", spaces: withBlocks }, REQUEST);
+    const settled = await settleWith({ toolCallId: "req-1", spaces: withBlocks }, REQUEST);
     expect(JSON.stringify((settled as { forModel: unknown }).forModel)).not.toContain("blk-3");
   });
 
   it("are kept beside it, numbered from the start of the range read, with how many the document has", async () => {
-    const settled = await settleWith({ toolCallId: "req-1", decision: "shared", spaces: withBlocks }, REQUEST);
+    const settled = await settleWith({ toolCallId: "req-1", spaces: withBlocks }, REQUEST);
     expect((settled as { readDocuments?: unknown[] }).readDocuments).toEqual([
       { spaceId: "d1", spaceName: "Script", blocks: [block], first: 3, blocksTotal: 9 },
     ]);
@@ -134,13 +134,13 @@ describe("a read document's blocks (inner#2258)", () => {
 
 describe("an answer that does not fit", () => {
   it("is refused when the Spaces answered are not the Spaces asked for", async () => {
-    const settled = await settleWith({ toolCallId: "req-1", decision: "shared", spaces: [SHARED[0]] }, REQUEST);
+    const settled = await settleWith({ toolCallId: "req-1", spaces: [SHARED[0]] }, REQUEST);
     expect(settled).toEqual({ reason: expect.any(String) });
   });
 
   it("is refused when the call it names is a questionnaire, not a Space request", async () => {
     const questionnaire = { questions: [{ header: "Ratio", question: "Which ratio?", multiSelect: false, options: [{ label: "16:9" }] }] };
-    const settled = await settleWith({ toolCallId: "ask-1", decision: "shared", spaces: SHARED }, questionnaire);
+    const settled = await settleWith({ toolCallId: "ask-1", spaces: SHARED }, questionnaire);
     expect(settled).toEqual({ reason: expect.any(String) });
   });
 });

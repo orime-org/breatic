@@ -161,7 +161,7 @@ function read(
  * @param got - What was read.
  */
 function expectAnswerFor(requested: Requested, got: Got): void {
-  expect(spaceRequestAnswerSchema.safeParse({ toolCallId: 'call-1', decision: 'shared', spaces: got }).success).toBe(true);
+  expect(spaceRequestAnswerSchema.safeParse({ toolCallId: 'call-1', spaces: got }).success).toBe(true);
   expect(got.map((space) => space.id)).toEqual(requested.map((space) => space.id));
   requested.forEach((asked, i) => {
     const part = asked.blocks !== undefined ? { blocks: asked.blocks } : asked.node_ids !== undefined ? { node_ids: asked.node_ids } : undefined;

@@ -369,7 +369,6 @@ const CARDS = [
     answer: (toolCallId: string) => ({
       shared_spaces: {
         toolCallId,
-        decision: "shared",
         spaces: [{ ...SPACE, state: "read", content: "", total_chars: 0, detail: NOTHING_CUT }],
       },
     }),

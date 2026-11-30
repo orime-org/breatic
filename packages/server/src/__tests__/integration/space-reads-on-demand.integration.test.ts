@@ -246,7 +246,7 @@ async function readRequestedIn(id: string, input: unknown = READ_SCRIPT): Promis
  * @returns The `shared_spaces` field.
  */
 function readAnswer(toolCallId: string, spaces: unknown[] = [READ_DOC]): Record<string, unknown> {
-  return { toolCallId, decision: "shared", spaces };
+  return { toolCallId, spaces };
 }
 
 /**

@@ -195,7 +195,7 @@ describe('a conversation this page sent to', () => {
       message: '',
       project_id: 'p-1',
       conversation_id: 'c-1',
-      shared_spaces: { toolCallId: 'req-c-1', decision: 'shared', spaces: READ },
+      shared_spaces: { toolCallId: 'req-c-1', spaces: READ },
       ...CONTEXT,
     });
     expect(told).toEqual([]);
@@ -231,7 +231,7 @@ describe('an answer the server turns away', () => {
     await endStream('c-1', 2);
 
     await vi.waitFor(() => expect(answers()).toHaveLength(2));
-    expect(answers()[1]).toMatchObject({ conversation_id: 'c-1', shared_spaces: { toolCallId: 'req-c-1', decision: 'shared' } });
+    expect(answers()[1]).toMatchObject({ conversation_id: 'c-1', shared_spaces: { toolCallId: 'req-c-1' } });
     expect(told).toEqual([]);
   });
 

@@ -309,7 +309,7 @@ async function requestedIn(id: string, input: unknown = REQUEST): Promise<Chat> 
  * @returns The `shared_spaces` field.
  */
 function shared(toolCallId: string, spaces: unknown[] = [READ_CANVAS, READ_DOC]): Record<string, unknown> {
-  return { toolCallId, decision: "shared", spaces };
+  return { toolCallId, spaces };
 }
 
 describe("a turn that asks to read Spaces", () => {
@@ -572,7 +572,6 @@ describe("the largest answer a browser can send", () => {
       selected_nodes: selected,
       shared_spaces: {
         toolCallId: "req-max",
-        decision: "shared",
         spaces: [
           {
             ...document,
