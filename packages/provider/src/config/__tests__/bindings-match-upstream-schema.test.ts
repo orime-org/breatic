@@ -261,6 +261,10 @@ const SAME_EFFECT: Readonly<Record<string, string>> = {
   "fal fal-ai/minimax/speech-2.8-hd voice_setting.voice_id": "WaveSpeed requires voice_id, so a run without a voice has no WaveSpeed result to match",
   "sandbase minimax/speech/2.8/hd voice_id": "WaveSpeed requires voice_id, so a run without a voice has no WaveSpeed result to match",
   "fal fal-ai/nano-banana-2/edit aspect_ratio": "fal's auto and WaveSpeed's none both take the input image's ratio (WaveSpeed: 'If not specified, it is determined automatically from the input image')",
+  ...Object.fromEntries(["fal fal-ai/kling-video/v3/4k/text-to-video", "fal fal-ai/kling-video/o3/4k/image-to-video", "sandbase kwaivgi/kling-video/o3/4k/image-to-video"].map((endpoint) => [
+    `${endpoint} shot_type`,
+    "WaveSpeed takes no shots (its llms.txt schema: a required prompt and no shot_type), so it serves only a run without them; such a run is one shot from its prompt under customize too",
+  ])),
 };
 
 const config = shipped();

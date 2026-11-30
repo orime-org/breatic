@@ -657,6 +657,8 @@ describe("the limits a reseller states beyond its schema", () => {
     "seedance-2.5-text-to-video on sandbase: videos": "SandBase's text-to-video endpoint takes no reference video",
     "sfx-1.6-text-to-audio on wavespeed: loop": "WaveSpeed offers no loop control",
     "kling-video-o3-4k-image-to-video on sandbase: multi_prompt": "SandBase serves the model only as a single shot",
+    "kling-v3.0-4k-text-to-video on wavespeed: multi_prompt": "WaveSpeed serves the model only as a single shot",
+    "kling-video-o3-4k-image-to-video on wavespeed: multi_prompt": "WaveSpeed serves the model only as a single shot",
     "tripo-h3.1-t23d on fal: smart_low_poly": "fal has no smart_low_poly field and serves only runs without it",
     "tripo-h3.1-t23d on sandbase: smart_low_poly": "SandBase has no smart_low_poly field and serves only runs without it",
     "tripo-h3.1-i23d on fal: smart_low_poly": "fal has no smart_low_poly field and serves only runs without it",

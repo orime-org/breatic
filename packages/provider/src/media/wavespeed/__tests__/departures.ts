@@ -29,6 +29,10 @@ export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, strin
   "sfx-1.6-text-to-audio": { omit: ["ambience", "double_output"] },
   // compose_from is the panel's choice between references and a melody, not a WaveSpeed field; the worker before provider forwarded it under its own name.
   "mureka-v9.5-generate-song": { omit: ["compose_from"] },
+  // WaveSpeed's schemas of both now take a required prompt and no shots (https://wavespeed.ai/models/<model_id>/llms.txt),
+  // so their bindings drop the shots and a run holding any is sent elsewhere.
+  "kling-v3.0-4k-text-to-video": { omit: ["multi_prompt", "shot_type"] },
+  "kling-video-o3-4k-image-to-video": { omit: ["multi_prompt", "shot_type"] },
 };
 
 /**

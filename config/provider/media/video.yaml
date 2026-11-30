@@ -338,19 +338,17 @@ models:
             field: aspect_ratio
           duration:
             field: duration
-          multi_prompt:
-            field: multi_prompt
-          shot_type:
-            field: shot_type
-          auto_shots:
-            field: shot_type
-            values:
-              "true": intelligence
-            absent_value: false
           negative_prompt:
             field: negative_prompt
           generate_audio:
             field: sound
+        # WaveSpeed's schema takes a required prompt and no shots
+        # (https://wavespeed.ai/models/kwaivgi/kling-v3.0-4k/text-to-video/llms.txt),
+        # so it serves single-shot runs only.
+        drops:
+          multi_prompt: []
+          shot_type: []
+          auto_shots: [false]
         pricing:
           kind: formula
           base_price: 2100000
@@ -711,17 +709,15 @@ models:
             field: element_list
           image:
             field: image
-          multi_prompt:
-            field: multi_prompt
-          shot_type:
-            field: shot_type
-          auto_shots:
-            field: shot_type
-            values:
-              "true": intelligence
-            absent_value: false
           generate_audio:
             field: sound
+        # WaveSpeed's schema takes a required prompt and no shots
+        # (https://wavespeed.ai/models/kwaivgi/kling-video-o3-4k/image-to-video/llms.txt),
+        # so it serves single-shot runs only.
+        drops:
+          multi_prompt: []
+          shot_type: []
+          auto_shots: [false]
         extra_steps:
           - kind: element
             endpoint: kwaivgi/kling-elements
