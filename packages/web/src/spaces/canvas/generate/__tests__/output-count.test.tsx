@@ -205,6 +205,17 @@ describe('the image panel offers the count on every model', () => {
 
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('opens a list as wide as its pill, which holds a single digit', async () => {
+    imagePanel('nano_banana_pro');
+    await openedCountRows();
+    const list = screen.getByTestId('generate-output-count-1').closest('[data-radix-popper-content-wrapper] > *');
+
+    // jsdom lays nothing out, so the width rule is read off the list; the real width is measured in the browser.
+    expect(list).not.toBeNull();
+    expect(list).toHaveClass('min-w-[var(--radix-popover-trigger-width)]');
+    expect(list).not.toHaveClass('min-w-[10rem]');
+  });
 });
 
 describe('the video panel offers the count on every model', () => {
