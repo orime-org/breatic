@@ -111,11 +111,12 @@ describe("the English templates", () => {
     expect(template("en", key)).toBe(unwrapped(APPROVED_EN_TEMPLATES_WRAPPED[key]));
   });
 
-  it("keep the production workflow in General: what only the user knows is asked first, then two or three takes", () => {
+  it("keep the production workflow in General: what only the user knows is asked first, then takes suggested for the user to pick", () => {
     const general = template("en", "general");
 
     expect(general).toContain("- When no work already exists for the look to match, the look is a taste, answered by takes.");
-    expect(general).toContain("make two or three clearly different takes at the first step where it decides the result");
+    expect(general).toContain("suggest a few clearly different takes for the user to pick at the step where it decides the result");
+    expect(general).toContain("how many, and at which step, is yours to judge from the user and the work.");
     expect(general).toContain("- When what only the user knows and a taste are both open, ask first, and make the takes once they have answered.");
     expect(general).toContain("\n### By medium\n");
   });
@@ -130,14 +131,16 @@ describe("the English templates", () => {
   });
 
   it.each([
-    ["screenwriter", "offer two or three story angles to pick from"],
-    ["director", "give the direction you would take in one line"],
-    ["art_director", "offer two or three clearly different visual directions to pick from"],
-    ["storyboard_artist", "offer a draft of how the length splits into shots"],
-  ] as const)("make the first step of %s ask what only the user knows, all at once, with options from its own craft", (key, option) => {
+    ["screenwriter", "Offer a few story angles to pick from"],
+    ["director", "Give the direction you would take in one line"],
+    ["art_director", "Offer a few clearly different visual directions to pick from"],
+    ["storyboard_artist", "Offer a draft of how the length splits into shots"],
+  ] as const)("make the first step of %s find out what only the user knows, leaving what to ask to the Agent, with options from its own craft", (key, option) => {
     const first = template("en", key).split("\n").find((line) => line.startsWith("1. ")) ?? "";
 
-    expect(first).toContain("In your first reply, ask all at once");
+    expect(first).toContain("In your first reply, find out");
+    expect(first).toContain("what to ask and how is yours to judge");
+    expect(first).not.toContain("all at once");
     expect(first).toContain(option);
   });
 

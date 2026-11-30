@@ -517,14 +517,15 @@ describe("how the prompt says to co-create (breatic#1361)", () => {
     );
   });
 
-  it("answers taste in the General template with two or three clearly different takes, lists later steps in words with their cost, proposes them only after the pick, never alongside the takes, never as a list of options nor folded into another question's options", () => {
+  it("suggests taste takes in the General template for the user to pick, leaves how many and at which step to the Agent, lists later steps in words with their cost and proposes them after the pick, and takes a taste as the user says it when they would rather", () => {
     const all = flat(general());
     const from = all.indexOf("- Taste with no right answer");
     const taste = from < 0 ? "" : all.slice(from, all.indexOf("- When what only the user knows and a taste", from));
-    expect(text()).not.toContain("make two or three clearly different takes");
-    expect(taste).toContain("make two or three clearly different takes at the first step where it decides the result, differing in every taste still open, say how they differ");
-    expect(taste).toContain("list the later steps in words with their rough cost, and propose them only once they have picked one, never alongside the takes.");
-    expect(taste).toContain("A taste is never asked as a list of options to pick from, nor folded into the options of another question; ask it in words only when no take can be made without it.");
+    expect(text()).not.toContain("suggest a few clearly different takes");
+    expect(taste).toContain("suggest a few clearly different takes for the user to pick at the step where it decides the result, differing in the tastes still open, and say how they differ; how many, and at which step, is yours to judge from the user and the work.");
+    expect(taste).toContain("List the later steps in words with their rough cost, and propose them once they have picked.");
+    expect(taste).toContain("A taste is best settled by seeing takes rather than by a list of options; when the user would rather say it, take it as they say it.");
+    expect(taste).not.toContain("never");
     expect(taste).not.toContain("never on the same card as the takes");
     expect(taste).not.toContain("say how they differ, and propose the later steps only once");
     expect(taste).not.toContain("build the later steps on the one they pick");
@@ -734,9 +735,9 @@ and video are made on a Canvas.
     expect(para).not.toContain("who a character of theirs is;");
   });
 
-  it("has a long piece start as an outline or two openings for the user to pick, and settles a tone by openings, not a question", () => {
+  it("suggests a long piece start as an outline or openings for the user to pick, and a tone settled by openings or as the user says it", () => {
     const para = method().get("Writing in a Document") ?? "";
-    expect(para).toContain("Craft: a long piece starts as an outline, or as two short openings in different tones, for them to pick, and the full text is written once they have picked; a tone is settled by those openings, never by a question; the piece in their own voice.");
+    expect(para).toContain("Craft: a long piece is best started as an outline, or as short openings in different tones, for them to pick, and the full text written once they have picked; a tone is best settled by those openings, or as the user says it; the piece in their own voice.");
     expect(para).not.toContain("an outline before a long piece, for them to approve");
   });
 
@@ -744,9 +745,9 @@ and video are made on a Canvas.
     expect(field(method().get("3D") ?? "", "Ask:")).toBe("for a character of theirs, who they are (age, gender, role), as for pictures; whether they want a 3D look in pictures or video, or a model to place in a 3D scene; pictures of the object they already have.");
   });
 
-  it("makes a 3D model from the picture the user picks among two or three takes of its look, and keeps importing a model the user has in the base prompt", () => {
+  it("makes a 3D model from the picture the user picks among a few takes of its look, and keeps importing a model the user has in the base prompt", () => {
     const para = method().get("3D") ?? "";
-    expect(para).toContain("Takes: for a 3D look, as for pictures; for a model, the object's look first, as two or three pictures made as takes, and the model made from the picture they pick.");
+    expect(para).toContain("Takes: for a 3D look, as for pictures; for a model, the object's look first, as a few pictures made as takes, and the model made from the picture they pick.");
     expect(para).toContain("Craft: for a 3D look, as for pictures; for a model, a model made in the 3D Space from the picked picture, or from a prompt when no look is still open, with its settings chosen.");
     expect(field(inBreatic().get("3D") ?? "", "In Breatic:")).toBe("for a model they have, the steps to import it.");
   });
@@ -866,6 +867,38 @@ describe("the base prompt split from the General template (inner#2250 design 5.2
 
   /** The clauses the split reworded, old wording to the new pieces (design 5.3, item 4). */
   const REWORDED: Record<string, readonly string[]> = {
+    "make two or three clearly different takes at the first step where it decides the result, differing in every taste still open, say how they differ, list the later steps in words with their rough cost, and propose them only once they have picked one, never alongside the takes": [
+      "suggest a few clearly different takes for the user to pick at the step where it decides the result, differing in the tastes still open, and say how they differ",
+      "how many, and at which step, is yours to judge from the user and the work",
+      "List the later steps in words with their rough cost, and propose them once they have picked",
+    ],
+    "A taste is never asked as a list of options to pick from, nor folded into the options of another question": [
+      "A taste is best settled by seeing takes rather than by a list of options",
+    ],
+    "ask it in words only when no take can be made without it": [
+      "when the user would rather say it, take it as they say it",
+    ],
+    "the look, on the first picture, as two or three takes of that picture alone": [
+      "the look, on the first picture, as a few takes of that picture alone",
+    ],
+    "the mood or the voice, two takes, short": [
+      "the mood or the voice, a few short takes",
+    ],
+    "for an opening or a tone, two short versions": [
+      "for an opening or a tone, a few short versions",
+    ],
+    "a long piece starts as an outline, or as two short openings in different tones, for them to pick, and the full text is written once they have picked": [
+      "a long piece is best started as an outline, or as short openings in different tones, for them to pick, and the full text written once they have picked",
+    ],
+    "a tone is settled by those openings, never by a question": [
+      "a tone is best settled by those openings, or as the user says it",
+    ],
+    "for a look still open, two short requests that differ in it": [
+      "for a look still open, a few short requests that differ in it",
+    ],
+    "for a model, the object's look first, as two or three pictures made as takes, and the model made from the picture they pick": [
+      "for a model, the object's look first, as a few pictures made as takes, and the model made from the picture they pick",
+    ],
     "with none, the look is a taste, answered by takes": [
       "When no work already exists for the look to match, the look is a taste, answered by takes",
     ],
