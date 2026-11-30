@@ -280,6 +280,20 @@ describe('an answer the server turns away', () => {
     expect(told).toEqual([]);
   });
 
+  it('answers the same call when it is announced again after the turn was busy', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValueOnce(refused(409, { code: 409, reason: 'turn_busy' }));
+    await openPage();
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    await settle(10);
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(2));
+    expect(answers().map((b) => (b.shared_spaces as { toolCallId: string }).toolCallId)).toEqual(['req-c-1', 'req-c-1']);
+    expect(told).toEqual([]);
+  });
+
   it('says nothing when another page already answered, whatever the call now stands at', async () => {
     vi.mocked(chatApi.sendMessage).mockRejectedValue(refused(409, { code: 409, call: { status: 'error' } }));
     await openPage();

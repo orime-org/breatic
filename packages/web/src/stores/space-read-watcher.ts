@@ -191,10 +191,19 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
       if (opened !== null && opened !== page && opened.projectId === page.projectId) void answer(opened, conversationId);
       return;
     }
-    // Busy: the turn was resumed elsewhere, and says so again if it pauses
-    // again. Answered already: another page of the user's read it first.
-    // Neither is anything for the user to do.
-    if (err instanceof ApiException && err.status === 409 && (err.details?.reason === 'turn_busy' || err.details?.call !== undefined)) return;
+    // Busy: the turn was resumed elsewhere. That page may yet fail to take it
+    // and the server hand the turn back still waiting, so the call is this
+    // page's to take up again when it is announced anew. Answered already:
+    // another page of the user's read it first. Neither is anything for the
+    // user to do.
+    if (err instanceof ApiException && err.status === 409 && err.details?.reason === 'turn_busy') {
+      if (call !== null) {
+        calls.delete(call);
+        givenUpChanged();
+      }
+      return;
+    }
+    if (err instanceof ApiException && err.status === 409 && err.details?.call !== undefined) return;
     if (call === null) unreadHistories.add(conversationId);
     else calls.set(call, 'gave-up');
     givenUpChanged();
