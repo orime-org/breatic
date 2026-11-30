@@ -217,8 +217,6 @@ describe('the budgets', () => {
 describe('extract (inner#2142 design 5.1, 5.5)', () => {
   const LIN = {
     name: 'Lin Xia',
-    skipped: false,
-    skipReason: '',
     scenes: '1, 3',
     fields: { age: '17', gender: 'female', identity: '', look: '', outfit: '', personality: '' },
     suggestions: [],
@@ -241,5 +239,21 @@ describe('extract (inner#2142 design 5.1, 5.5)', () => {
     await textToolsApi.stream(BODY, { onEvent: (event) => events.push(event), onError: (err) => errors.push(err) });
     expect(events).toEqual([{ type: 'item', item: LIN }, { type: 'done' }]);
     expect(errors).toEqual([]);
+  });
+
+  it('hands over a shot item for a shot extraction (design 17.2)', async () => {
+    const shot = {
+      name: 'Shot 1 Lin Xia waits at the gate',
+      scenes: '1',
+      fields: { shotSize: 'wide', angle: '', movement: 'static', picture: 'Lin Xia at the gate', sound: 'bell', duration: '4s', notes: '' },
+      suggestions: [{ field: 'angle', value: 'eye level', basis: 'scene 1' }],
+    };
+    serverSends([
+      { event: 'item', data: JSON.stringify({ item: shot }) },
+      { event: 'done', data: JSON.stringify({ type: 'done' }) },
+    ]);
+    const events: TextStreamEvent[] = [];
+    await textToolsApi.stream({ ...BODY, kind: 'shot' as never }, { onEvent: (event) => events.push(event) });
+    expect(events).toEqual([{ type: 'item', item: shot }, { type: 'done' }]);
   });
 });

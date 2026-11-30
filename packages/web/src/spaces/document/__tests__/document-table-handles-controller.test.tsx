@@ -194,7 +194,7 @@ describe('a table open full screen (#1427)', () => {
 
 describe('a setting card (inner#2142 design 4.3)', () => {
   it('shows its own strip over a field and no row or column handles', () => {
-    const [card] = newSettingCards([{ name: 'Lin Xia', skipped: false, skipReason: '', scenes: '1', fields: { age: '17', gender: '', identity: '', look: '', outfit: '', personality: '' }, suggestions: [] }],
+    const [card] = newSettingCards([{ name: 'Lin Xia', scenes: '1', fields: { age: '17', gender: '', identity: '', look: '', outfit: '', personality: '' }, suggestions: [] }],
       'character',
       { name: 'Noir', text: 'ink' },
       { spaceId: 'sp-1' },

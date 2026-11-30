@@ -10,7 +10,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
-import type { ExtractItem } from '@breatic/shared';
+import { t, type ExtractItem } from '@breatic/shared';
 
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 import type { ExtractSession } from '@web/spaces/document/document-extract-session';
@@ -33,8 +33,6 @@ beforeEach(() => {
 
 const LIN: ExtractItem = {
   name: 'Lin Xia',
-  skipped: false,
-  skipReason: '',
   scenes: '1, 3',
   fields: { age: '17', gender: '', identity: '', look: '', outfit: '', personality: '' },
   suggestions: [],
@@ -97,12 +95,21 @@ describe('what the panel shows', () => {
     expect(screen.queryByTestId('doc-extract-insert')).toBeNull();
   });
 
-  it('when done with nothing found: the empty line, and the items left out with their reason', () => {
-    const skipped = { ...LIN, name: 'Ajie', skipped: true, skipReason: 'only in scene 4' };
-    show({ ...DONE, entries: [{ item: skipped, checked: false }] });
-    expect(screen.getByTestId('doc-extract-empty')).toBeInTheDocument();
-    expect(screen.getByTestId('doc-extract-skipped')).toHaveTextContent('Ajie (only in scene 4)');
+  it('when done with nothing found: the empty line alone, with no rule line and no list of items left out (inner#2142 design 17.1)', () => {
+    show({ ...DONE, entries: [] });
+    expect(screen.getByTestId('doc-extract-empty')).toHaveTextContent(t('spaces.document.extract.empty.character'));
+    expect(screen.queryByTestId('doc-extract-skipped')).toBeNull();
+    expect(screen.getByTestId('doc-extract-panel')).not.toHaveTextContent(/Rule:|2 or more/);
     expect(screen.queryAllByTestId('doc-extract-item')).toHaveLength(0);
+  });
+
+  it('lists an item even when it carries a stale skipped key, and draws no rule line', () => {
+    const stale = { ...LIN, name: 'Ajie', skipped: true, skipReason: 'only in scene 4' } as ExtractItem;
+    show({ ...DONE, entries: [{ item: stale, checked: true }] });
+    expect(screen.getAllByTestId('doc-extract-item')).toHaveLength(1);
+    expect(screen.getByTestId('doc-extract-item')).toHaveTextContent('Ajie');
+    expect(screen.queryByTestId('doc-extract-skipped')).toBeNull();
+    expect(screen.getByTestId('doc-extract-panel')).not.toHaveTextContent(/Rule:/);
   });
 
   it('greys insert out with nothing checked', () => {
@@ -144,5 +151,52 @@ describe('the style it applies (design 6.2)', () => {
   it('lets a style the user wrote through while film words fail', () => {
     show({ ...DONE, styleId: 'st-2' }, false, false, { ...STYLES, styles: [film, mine], defaultId: 'st-1', words: 'failed' });
     expect(screen.getByTestId('doc-extract-insert')).not.toBeDisabled();
+  });
+});
+
+describe('a shot extraction (inner#2142 design 17.2)', () => {
+  const SHOT = {
+    name: 'Shot 1 Lin Xia waits at the gate',
+    scenes: '1',
+    fields: { shotSize: 'wide', angle: '', movement: 'static', picture: 'Lin Xia at the gate', sound: 'bell', duration: '4s', notes: '' },
+    suggestions: [{ field: 'angle', value: 'eye level', basis: 'scene 1' }],
+  } as unknown as ExtractItem;
+  const SHOTS = { ...DONE, kind: 'shot', entries: [{ item: SHOT, checked: true }] } as unknown as ExtractSession;
+  const FIELDS = ['shotSize', 'angle', 'movement', 'picture', 'sound', 'duration', 'notes'];
+
+  it('titles the panel Shot extraction', () => {
+    show(SHOTS);
+    expect(screen.getByTestId('doc-extract-panel')).toHaveTextContent(t('spaces.document.rail.extract.shot'));
+    expect(t('spaces.document.rail.extract.shot')).toBe('Shot extraction');
+  });
+
+  it('shows each shot with its seven fields, an empty one marked missing with its suggestion', () => {
+    show(SHOTS);
+    const row = screen.getByTestId('doc-extract-item');
+    for (const field of FIELDS) {
+      const name = t(`spaces.document.settings.field.${field}`);
+      expect(name).not.toBe(`spaces.document.settings.field.${field}`);
+      expect(row).toHaveTextContent(name);
+    }
+    expect(row).toHaveTextContent('Lin Xia at the gate');
+    expect(row).toHaveTextContent('eye level');
+  });
+
+  it('says no shot was found when none came back', () => {
+    show({ ...SHOTS, entries: [] } as ExtractSession);
+    const empty = t('spaces.document.extract.empty.shot');
+    expect(empty).not.toBe('spaces.document.extract.empty.shot');
+    expect(screen.getByTestId('doc-extract-empty')).toHaveTextContent(empty);
+  });
+});
+
+describe('the titles of the four extractions', () => {
+  it.each([
+    ['character', 'Character extraction'],
+    ['scene', 'Scene extraction'],
+    ['prop', 'Prop extraction'],
+  ] as const)('titles the %s panel %s', (kind, title) => {
+    show({ ...DONE, kind });
+    expect(screen.getByTestId('doc-extract-panel')).toHaveTextContent(title);
   });
 });

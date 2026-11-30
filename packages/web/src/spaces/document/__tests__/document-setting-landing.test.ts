@@ -45,8 +45,6 @@ const SOURCE = { spaceId: 'sp-1' };
 function item(name: string, fields: Partial<ExtractItem<'character'>['fields']> = {}): ExtractItem<'character'> {
   return {
     name,
-    skipped: false,
-    skipReason: '',
     scenes: '1, 2',
     fields: { age: '', gender: '', identity: '', look: '', outfit: '', personality: '', ...fields },
     suggestions: [],
@@ -182,5 +180,29 @@ describe('landSettingCards', () => {
     expect(landSettingCards(handle, { available: true, writeAccess: 'denied' }, 'character', [item('A')], STYLE, SOURCE, WORDS)).toEqual({ outcome: 'readOnly' });
     expect(landSettingCards(handle, { available: true, writeAccess: 'unknown' }, 'character', [item('A')], STYLE, SOURCE, WORDS)).toEqual({ outcome: 'failed' });
     expect(outline(handle)).toEqual(before);
+  });
+});
+
+describe('landing shots (inner#2142 design 17.2)', () => {
+  it('puts shot cards at the end under their heading, read back as shots with their seven fields', () => {
+    const handle = open();
+    const shot = {
+      name: 'Shot 1 Lin Xia waits at the gate',
+      scenes: '1',
+      fields: { shotSize: 'wide', angle: '', movement: 'static', picture: 'Lin Xia at the gate', sound: 'bell', duration: '4s', notes: '' },
+      suggestions: [{ field: 'angle', value: 'eye level', basis: 'scene 1' }],
+    };
+    const words = { heading: 'Shots', note: WORDS.note };
+
+    const result = landSettingCards(handle, MAY_WRITE, 'shot' as never, [shot as never], STYLE, SOURCE, words);
+
+    expect(result).toMatchObject({ outcome: 'written', added: 1 });
+    expect(outline(handle).slice(0, 3)).toEqual(['paragraph:Scene 1', 'heading:Shots', `paragraph:${WORDS.note}`]);
+    const [card] = readSettingCards(handle.editor.prosemirrorState.doc);
+    expect(card!.card.kind).toBe('shot');
+    expect(Object.keys(card!.card.fields).sort()).toEqual(['angle', 'duration', 'movement', 'name', 'notes', 'picture', 'shotSize', 'sound']);
+    expect(card!.card.fields.name!.text).toBe('Shot 1 Lin Xia waits at the gate');
+    expect((card!.card.fields as Record<string, { text: string; suggestion: string }>)['angle']).toMatchObject({ text: '', suggestion: 'eye level' });
+    expect(card!.card).toMatchObject({ styleName: 'Noir', styleText: 'ink' });
   });
 });

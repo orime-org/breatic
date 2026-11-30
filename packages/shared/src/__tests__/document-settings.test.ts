@@ -11,7 +11,13 @@
 
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { DOCUMENT_STYLES_MAX, readDocumentStyles } from "@shared/document-settings.js";
+import {
+  DOCUMENT_STYLES_MAX,
+  SETTING_FIELDS,
+  SETTING_KINDS,
+  extractElementSchema,
+  readDocumentStyles,
+} from "@shared/document-settings.js";
 
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -88,5 +94,58 @@ describe("readDocumentStyles", () => {
         if (entries.every((e) => e.presetId === null)) expect(kept.length).toBe(Math.min(written.size, DOCUMENT_STYLES_MAX));
       }),
     );
+  });
+});
+
+describe("the setting kinds (inner#2142 design 17.2)", () => {
+  it("offers shots after props", () => {
+    expect([...SETTING_KINDS]).toEqual(["character", "scene", "prop", "shot"]);
+  });
+
+  it("gives a shot its seven fields, in card order", () => {
+    expect((SETTING_FIELDS as Record<string, readonly string[]>)["shot"]).toEqual([
+      "shotSize",
+      "angle",
+      "movement",
+      "picture",
+      "sound",
+      "duration",
+      "notes",
+    ]);
+  });
+});
+
+describe("one extracted item (inner#2142 design 17.1, 17.2)", () => {
+  const SHOT = {
+    name: "Shot 1 Lin Xia waits at the school gate",
+    scenes: "1",
+    fields: { shotSize: "wide", angle: "eye level", movement: "static", picture: "Lin Xia leans on the gate", sound: "school bell", duration: "4s", notes: "" },
+    suggestions: [{ field: "notes", value: "establishes the place", basis: "scene 1 opens here" }],
+  };
+
+  it("parses a shot with its seven fields and a suggestion for an empty one", () => {
+    const schema = extractElementSchema("shot" as never);
+    expect(schema.parse(SHOT)).toEqual(SHOT);
+  });
+
+  it("refuses a shot that leaves out one of its fields", () => {
+    const schema = extractElementSchema("shot" as never);
+    const { notes: _notes, ...fewer } = SHOT.fields;
+    expect(schema.safeParse({ ...SHOT, fields: fewer }).success).toBe(false);
+  });
+
+  it("asks for no skipped flag or skip reason: every item listed is one to extract", () => {
+    const item = {
+      name: "Lin Xia",
+      scenes: "1, 3",
+      fields: { age: "17", gender: "female", identity: "student", look: "", outfit: "uniform", personality: "quiet" },
+      suggestions: [],
+    };
+    const schema = extractElementSchema("character");
+    expect(schema.safeParse(item).success).toBe(true);
+    // An item that still carries the old keys parses, and they do not come through.
+    const parsed = schema.parse({ ...item, skipped: true, skipReason: "only in scene 4" }) as Record<string, unknown>;
+    expect(parsed).not.toHaveProperty("skipped");
+    expect(parsed).not.toHaveProperty("skipReason");
   });
 });

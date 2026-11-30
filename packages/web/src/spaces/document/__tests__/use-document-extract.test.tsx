@@ -54,8 +54,6 @@ vi.mock('@web/data/yjs/doc-size', async (importOriginal) => ({
 
 const LIN = {
   name: 'Lin Xia',
-  skipped: false,
-  skipReason: '',
   scenes: '1',
   fields: { age: '17', gender: '', identity: '', look: '', outfit: '', personality: '' },
   suggestions: [],

@@ -73,16 +73,12 @@ const PROJECT = "11111111-1111-4111-8111-111111111111";
 
 const LIN = {
   name: "Lin Xia",
-  skipped: false,
-  skipReason: "",
   scenes: "1, 3, 5",
   fields: { age: "17", gender: "female", identity: "student", look: "", outfit: "school uniform", personality: "quiet" },
   suggestions: [{ field: "look", value: "short black hair", basis: "Scene 3: she pushes her short hair back" }],
 };
 const ZHOU = {
   name: "Old Zhou",
-  skipped: false,
-  skipReason: "",
   scenes: "1, 2",
   fields: { age: "60", gender: "male", identity: "janitor", look: "grey beard", outfit: "", personality: "warm" },
   suggestions: [],
@@ -102,16 +98,18 @@ function textParts(json: string): ModelStreamPart[] {
 
 /**
  * Run the extract tool to its end.
+ * @param kind - The kind to extract.
+ * @param document - The document it reads.
  * @returns Every event it yields.
  */
-async function run(): Promise<Record<string, unknown>[]> {
+async function run(kind = "character", document = "# Scene 1\nLin Xia and Old Zhou meet."): Promise<Record<string, unknown>[]> {
   const { executeTextTool } = await import("@server/modules/text-tool/text-tool.service.js");
   const events: Record<string, unknown>[] = [];
   for await (const event of executeTextTool(
     "u-1",
     PROJECT,
     "extract",
-    { kind: "character", document: "# Scene 1\nLin Xia and Old Zhou meet." },
+    { kind, document },
     new AbortController().signal,
     "key-1",
     { keys: { owner: "deployment", keyOf: () => undefined }, route: { mode: "default" }, keyId: null, payerUserId: null },
@@ -171,5 +169,62 @@ describe("extract tool", () => {
 
     expect(events.map((e) => e.type)).toEqual(["item", "error"]);
     expect(events[0]).toEqual({ type: "item", item: LIN });
+  });
+});
+
+/**
+ * What the model was sent, as one searchable string.
+ * @returns The prompt the model double received, serialised.
+ */
+function sent(): string {
+  return JSON.stringify(modelRun.prompt);
+}
+
+describe("extracting with no rule (inner#2142 design 17.1)", () => {
+  it.each(["character", "scene", "prop", "shot"])("asks for every %s in the document, with no count of scenes", async (kind) => {
+    const { finishing } = await import("../../../__tests__/helpers/model-double.js");
+    modelRun.parts = [...textParts(JSON.stringify({ elements: [] })), finishing("stop", 10)];
+
+    await run(kind);
+
+    expect(modelRun.prompt).toBeDefined();
+    expect(sent()).not.toMatch(/2 or more|two or more/i);
+    expect(sent()).not.toMatch(/skipped|skipReason/);
+  });
+});
+
+describe("extracting shots (inner#2142 design 17.2)", () => {
+  const SHOT_1 = {
+    name: "Shot 1 Lin Xia waits at the school gate",
+    scenes: "1",
+    fields: { shotSize: "wide", angle: "eye level", movement: "static", picture: "Lin Xia leans on the gate", sound: "school bell", duration: "4s", notes: "" },
+    suggestions: [{ field: "notes", value: "establishes the place", basis: "scene 1 opens here" }],
+  };
+  const SHOT_2 = {
+    name: "Shot 2 Old Zhou sweeps the yard",
+    scenes: "1",
+    fields: { shotSize: "medium", angle: "", movement: "track", picture: "Old Zhou sweeps leaves", sound: "broom", duration: "3s", notes: "" },
+    suggestions: [],
+  };
+
+  it("yields each shot as it completes, then done", async () => {
+    const { finishing } = await import("../../../__tests__/helpers/model-double.js");
+    modelRun.parts = [...textParts(JSON.stringify({ elements: [SHOT_1, SHOT_2] })), finishing("stop", 10)];
+
+    const events = await run("shot");
+
+    expect(events.map((e) => e.type)).toEqual(["item", "item", "done"]);
+    expect(events[0]).toEqual({ type: "item", item: SHOT_1 });
+    expect(events[1]).toEqual({ type: "item", item: SHOT_2 });
+  });
+
+  it("asks the model for shots in story order", async () => {
+    const { finishing } = await import("../../../__tests__/helpers/model-double.js");
+    modelRun.parts = [...textParts(JSON.stringify({ elements: [] })), finishing("stop", 10)];
+
+    await run("shot");
+
+    expect(sent()).toMatch(/shot/i);
+    expect(sent()).toMatch(/story order/i);
   });
 });

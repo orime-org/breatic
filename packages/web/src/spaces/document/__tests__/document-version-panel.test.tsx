@@ -148,7 +148,7 @@ describe('the snapshot panel', () => {
     expect(screen.getByTestId('document-editor-content')).toBeInTheDocument();
     // Hidden, not unmounted: what the user folded in it is still folded afterwards.
     expect(screen.getByTestId('doc-outline-column')).not.toBeVisible();
-    expect(screen.queryByTestId('doc-doc-menu-trigger')).toBeNull();
+    expect(screen.queryByTestId('doc-rail-comments')).toBeNull();
     expect(await screen.findByTestId('doc-version-row-v1')).toHaveTextContent('First draft');
     await waitFor(() => expect(screen.getByTestId('doc-version-preview-body')).toHaveTextContent('live words'));
     // Mounted inside the column's element, as the body is, so that element's own classes stay React's.

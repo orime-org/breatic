@@ -40,8 +40,6 @@ function character(name: string): CardModel {
   const [card] = newSettingCards([
     {
       name,
-      skipped: false,
-      skipReason: '',
       scenes: '1, 3',
       fields: { age: '17', gender: 'female', identity: '', look: 'short hair', outfit: 'uniform', personality: 'quiet' },
       suggestions: [{ field: 'identity', value: 'student', basis: 'scene 1' }],
@@ -156,7 +154,7 @@ describe('layout and reading back', () => {
   });
 
   it('lets an odd last field span both columns', () => {
-    const [prop] = newSettingCards([{ name: 'Note', skipped: false, skipReason: '', scenes: '2', fields: { shape: '', material: '', color: '', owner: '', storyRole: '' }, suggestions: [] }],
+    const [prop] = newSettingCards([{ name: 'Note', scenes: '2', fields: { shape: '', material: '', color: '', owner: '', storyRole: '' }, suggestions: [] }],
       'prop',
       { name: '', text: '' },
       { spaceId: 'sp-1' },
@@ -414,5 +412,52 @@ describe('a card read as Markdown (design 4.4)', () => {
     const text = blocksMarkdown(editor as never, editor.document as never);
 
     expect(text).toContain('| Look | reference sheet |');
+  });
+});
+
+describe('a shot card (inner#2142 design 17.2)', () => {
+  /**
+   * A new shot card, as the extract panel inserts it.
+   * @returns The card.
+   */
+  function shot(): CardModel {
+    const [card] = newSettingCards(
+      [
+        {
+          name: 'Shot 1 Lin Xia waits at the gate',
+          scenes: '1',
+          fields: { shotSize: 'wide', angle: '', movement: 'static', picture: 'Lin Xia at the gate', sound: 'bell', duration: '4s', notes: 'dusk' },
+          suggestions: [{ field: 'angle', value: 'eye level', basis: 'scene 1' }],
+        } as never,
+      ],
+      'shot' as never,
+      { name: 'Oil', text: 'warm light' },
+      { spaceId: 'sp-1' },
+    );
+    return card!;
+  }
+
+  it('lays its seven fields out two to a row, the last across both', () => {
+    const editor = open(settingCardBlock(shot()));
+    expect(layouts(editor)).toEqual([
+      [['name:2'], ['shotSize:1', 'angle:1'], ['movement:1', 'picture:1'], ['sound:1', 'duration:1'], ['notes:2']],
+    ]);
+  });
+
+  it('reads back as a shot, every field as it was written', () => {
+    const card = shot();
+    const editor = open(settingCardBlock(card));
+    const [read] = readSettingCards(editor.prosemirrorState.doc);
+    expect(read!.card.kind).toBe('shot');
+    expect(read!.card).toEqual(card);
+  });
+
+  it('reads as Markdown with its kind and a name for every field', () => {
+    const editor = open(settingCardBlock(shot()));
+    const markdown = blocksMarkdown(editor, [editor.document[1]] as never);
+    expect(markdown.split('\n')[0]).toBe('**Shot 1 Lin Xia waits at the gate** (shot)');
+    for (const key of ['shotSize', 'angle', 'movement', 'picture', 'sound', 'duration', 'notes']) {
+      expect(markdown).not.toMatch(new RegExp(`\\| ${key} \\|`));
+    }
   });
 });

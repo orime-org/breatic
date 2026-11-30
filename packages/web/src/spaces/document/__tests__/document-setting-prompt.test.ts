@@ -53,6 +53,33 @@ describe('settingPrompt', () => {
     expect(settingPrompt('prop', { shape: 'long\nthin', material: 'wood', color: '' }, '', ', ').copy).toBe('long thin, wood');
   });
 
+  it('joins a shot size, angle, movement and picture, in that order, then the style (inner#2142 design 17.2)', () => {
+    const prompt = settingPrompt(
+      'shot' as never,
+      { name: 'Shot 1', shotSize: 'wide', angle: 'eye level', movement: 'static', picture: 'Lin Xia at the gate', sound: 'bell', duration: '4s', notes: 'dusk' },
+      'Oil, warm light',
+      ', ',
+    );
+    expect(prompt.parts).toEqual([
+      { field: 'shotSize', text: 'wide' },
+      { field: 'angle', text: 'eye level' },
+      { field: 'movement', text: 'static' },
+      { field: 'picture', text: 'Lin Xia at the gate' },
+    ]);
+    expect(prompt.copy).toBe('wide, eye level, static, Lin Xia at the gate\nOil, warm light');
+  });
+
+  it('keeps an empty shot field among the parts for its placeholder and skips it when copied', () => {
+    const prompt = settingPrompt('shot' as never, { shotSize: 'medium', angle: '', movement: 'track', picture: '' }, '', ', ');
+    expect(prompt.parts).toEqual([
+      { field: 'shotSize', text: 'medium' },
+      { field: 'angle', text: '' },
+      { field: 'movement', text: 'track' },
+      { field: 'picture', text: '' },
+    ]);
+    expect(prompt.copy).toBe('medium, track');
+  });
+
   it('puts the style on a line of its own at the end', () => {
     const prompt = settingPrompt('prop', { shape: 'round', material: '', color: 'red' }, 'Ink wash, soft edges', ', ');
     expect(prompt.copy).toBe('round, red\nInk wash, soft edges');

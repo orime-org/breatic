@@ -26,8 +26,6 @@ import {
 function item(name: string): ExtractItem {
   return {
     name,
-    skipped: false,
-    skipReason: '',
     scenes: '1, 2',
     fields: { age: '', gender: '', identity: '', look: '', outfit: '', personality: '' },
     suggestions: [],
@@ -114,10 +112,12 @@ describe('E2 item', () => {
     ]);
   });
 
-  it('leaves a skipped item unchecked', () => {
-    const skipped = { ...item('A'), skipped: true, skipReason: 'only in scene 4' };
-    const session = run(null, OPEN, { type: 'item', seq: 1, item: skipped }).session!;
-    expect(session.entries[0]!.checked).toBe(false);
+  it('checks every item that arrives, whatever else it carries (inner#2142 design 17.1)', () => {
+    // The extract tool no longer leaves items out; a stale "skipped" key from an
+    // older server reply must not uncheck one.
+    const stale = { ...item('A'), skipped: true, skipReason: 'only in scene 4' } as never;
+    const session = run(null, OPEN, { type: 'item', seq: 1, item: stale }).session!;
+    expect(session.entries[0]!.checked).toBe(true);
   });
 
   it('while streaming with another seq: dropped', () => {

@@ -24,8 +24,6 @@ const SOURCE = { spaceId: 'sp-1' };
 function item(name: string, fields: Partial<ExtractItem<'character'>['fields']> = {}, suggestions: ExtractItem<'character'>['suggestions'] = []): ExtractItem<'character'> {
   return {
     name,
-    skipped: false,
-    skipReason: '',
     scenes: '1, 2',
     fields: { age: '', gender: '', identity: '', look: '', outfit: '', personality: '', ...fields },
     suggestions,
@@ -49,5 +47,22 @@ describe('a new card', () => {
         expect(cards.map((card) => card.fields.name!.text)).toEqual(picked);
       }),
     );
+  });
+});
+
+describe('a new shot card (inner#2142 design 17.2)', () => {
+  it('takes the shot name and its seven fields, a suggestion on an empty one', () => {
+    const shot = {
+      name: 'Shot 1 Lin Xia waits at the gate',
+      scenes: '1',
+      fields: { shotSize: 'wide', angle: '', movement: 'static', picture: 'Lin Xia at the gate', sound: 'bell', duration: '4s', notes: '' },
+      suggestions: [{ field: 'angle', value: 'eye level', basis: 'scene 1' }],
+    };
+    const [card] = newSettingCards([shot as never], 'shot' as never, { name: 'Oil', text: 'warm light' }, SOURCE);
+    expect(card!.kind).toBe('shot');
+    expect(Object.keys(card!.fields)).toEqual(['name', 'shotSize', 'angle', 'movement', 'picture', 'sound', 'duration', 'notes']);
+    expect(card!.fields.name!.text).toBe('Shot 1 Lin Xia waits at the gate');
+    expect((card!.fields as Record<string, unknown>)['angle']).toEqual({ text: '', suggestion: 'eye level', suggestionBasis: 'scene 1' });
+    expect((card!.fields as Record<string, unknown>)['picture']).toEqual({ text: 'Lin Xia at the gate', suggestion: '', suggestionBasis: '' });
   });
 });
