@@ -64,6 +64,9 @@ export const NodeToolsBar = React.memo(function NodeToolsBar({
       {rest.length > 0 ? (
         <>
           <Separator orientation='vertical' className='h-4' />
+          {/* Modal, as the selection plus's menu is (`SelectionAddButton`),
+              so the canvas cannot pan or zoom under it and leave it behind
+              its button. */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant={null} size={null} type='button' data-testid='node-tools-bar-more' className={TOOL_BUTTON}>
