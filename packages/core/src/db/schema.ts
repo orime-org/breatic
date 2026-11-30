@@ -44,7 +44,7 @@ import type { AdsConversionJob } from "@core/ads/ads-types.js";
 import type { CreditGrantResult, CreditGrantWrite } from "@core/credit/credit-grant-contract.js";
 import type { EnterpriseCreditPurchaseResult, EnterpriseCreditPurchaseWrite } from "@core/credit/enterprise-credit-purchase-contract.js";
 import type { EnterpriseMembershipResult, EnterpriseMembershipWrite } from "@core/auth/enterprise-membership-contract.js";
-import type { AccountManagementWrite, AccountManagementDecision } from "@core/auth/account-management-contract.js";
+import type { AccountManagementWrite, AccountManagementDecision, AccountEffectsProgress } from "@core/auth/account-management-contract.js";
 import type { ReclaimScope, ReclaimDecision, ReclaimControlDecision, ReclaimItemResult, ReclaimRun } from "@core/maintenance/types.js";
 import { PROJECT_NAME_MAX_CHARS } from "@breatic/shared";
 
@@ -3504,6 +3504,7 @@ export const accountManagementOperations = pgTable("account_management_operation
   decision: jsonb("decision").$type<AccountManagementDecision>().notNull(),
   cutoffVersion: integer("cutoff_version"),
   effects: varchar("effects", { length: 16 }).notNull(),
+  effectProgress: jsonb("effect_progress").$type<AccountEffectsProgress>().notNull().default({ sessions: false, tasks: false, agent: false, connections: false }),
   ...timestamps,
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [index("account_management_operations_history_idx").on(t.targetUserId, desc(t.createdAt), desc(t.key))]);

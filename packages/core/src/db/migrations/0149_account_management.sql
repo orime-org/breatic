@@ -42,6 +42,8 @@ CREATE TABLE account_management_operations (
   decision jsonb NOT NULL CHECK (jsonb_typeof(decision) = 'object' AND decision->>'status' IN ('applied', 'refused')),
   cutoff_version integer CHECK (cutoff_version > 0),
   effects varchar(16) NOT NULL CHECK (effects IN ('pending', 'completed', 'not_required')),
+  effect_progress jsonb NOT NULL DEFAULT '{"sessions":false,"tasks":false,"agent":false,"connections":false}'::jsonb
+    CHECK (jsonb_typeof(effect_progress) = 'object'),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   deleted_at timestamptz

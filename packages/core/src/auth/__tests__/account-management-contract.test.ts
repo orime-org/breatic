@@ -47,6 +47,11 @@ describe("account management strict contract", () => {
     const completed = { ...result, effects: { ...result.effects, status: "completed" } };
     expect(accountManagementResultSchema.parse(completed)).toEqual(completed);
   });
+  it("accepts confirmed partial cleanup separately from its original decision", () => {
+    const partial = { ...result, effects: { ...result.effects, progress: { sessions: true, tasks: false, agent: false, connections: false } } };
+    expect(accountManagementResultSchema.parse(partial)).toEqual(partial);
+    expect(accountManagementResultSchema.safeParse({ ...partial, effects: { ...partial.effects, status: "completed" } }).success).toBe(false);
+  });
   it("checks target, access version, revision and cutoff relationships", () => {
     for (const invalid of [
       { ...result, decision: { ...decision, after: { ...after, userId: "00000000-0000-4000-8000-000000000190" } } },

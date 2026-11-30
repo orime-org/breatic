@@ -11,6 +11,9 @@ const expectedRevision = revision.max(2147483646);
 const reason = z.string().trim().min(1).max(500).refine((value) => !value.includes("\u0000"));
 const tier = z.enum(MEMBERSHIP_TIERS);
 const command = z.enum(["freeze", "restore", "set_ordinary_grant", "revoke_ordinary_grant"]);
+const accountEffectsProgressSchema = z.object({ sessions: z.boolean(), tasks: z.boolean(), agent: z.boolean(), connections: z.boolean() }).strict();
+export type AccountEffectsProgress = z.infer<typeof accountEffectsProgressSchema>;
+export const INITIAL_ACCOUNT_EFFECT_PROGRESS: Readonly<AccountEffectsProgress> = Object.freeze({ sessions: false, tasks: false, agent: false, connections: false });
 
 export const accountManagementWriteSchema = z.discriminatedUnion("command", [
   z.object({ command: z.literal("freeze"), reason, expectedRevision }).strict(),
@@ -96,14 +99,16 @@ export const accountManagementDecisionSchema = z.discriminatedUnion("status", [
 
 export const accountManagementResultSchema = z.object({
   decision: accountManagementDecisionSchema,
-  effects: z.object({ status: z.enum(["pending", "completed", "not_required"]), cutoffVersion: revision.positive().nullable() }).strict(),
+  effects: z.object({ status: z.enum(["pending", "completed", "not_required"]), cutoffVersion: revision.positive().nullable(), progress: accountEffectsProgressSchema.optional() }).strict(),
 }).strict().superRefine((value, ctx) => {
   const { decision, effects } = value;
-  const valid = decision.status === "refused"
+  let valid = decision.status === "refused"
     ? effects.status === "not_required" && effects.cutoffVersion === null
     : decision.command === "freeze"
       ? effects.status !== "not_required" && effects.cutoffVersion === decision.after.restriction.accessVersion
       : effects.status === "completed" && effects.cutoffVersion === null;
+  if (effects.progress !== undefined) valid &&= decision.status === "applied" && decision.command === "freeze"
+    && (effects.status !== "completed" || Object.values(effects.progress).every(Boolean));
   if (!valid) ctx.addIssue({ code: "custom", message: "Invalid account effects relationship" });
 });
 

@@ -5,7 +5,7 @@ import {
   db, lockActorAccess, readManagedAccount, readManagedAccountList, readAccountManagementClock, lockAccountOperationKey, lockManagedAccount,
   findAccountOperation, insertAccountOperation, writeAccountRestriction, readAccountHistory,
   writeOrdinaryMembershipGrant, revokeOrdinaryMembershipGrant,
-  accountManagementProfileSchema, accountManagementResultSchema,
+  accountManagementProfileSchema, accountManagementResultSchema, INITIAL_ACCOUNT_EFFECT_PROGRESS,
 } from "@breatic/core";
 import type { AccountManagementWrite, AccountManagementResult, AccountManagementProfile, AccountManagementHistory, AccountManagementList, AccountManagementListQuery } from "@breatic/core";
 import { decideAccountManagement } from "@server/modules/account-management/account-management-decision.js";
@@ -109,7 +109,7 @@ export async function save(request: AccountSaveRequest): Promise<AccountAnswer<A
       effects: decision.status === "refused"
         ? { status: "not_required", cutoffVersion: null }
         : request.body.command === "freeze"
-          ? { status: "pending", cutoffVersion: decision.after.restriction.accessVersion }
+          ? { status: "pending", cutoffVersion: decision.after.restriction.accessVersion, progress: { ...INITIAL_ACCOUNT_EFFECT_PROGRESS } }
           : { status: "completed", cutoffVersion: null },
     });
     await insertAccountOperation({ ...request, result }, tx);

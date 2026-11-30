@@ -8,8 +8,8 @@ import { accountManagementOperations, enterpriseMemberships, ordinaryMembershipG
 import { membershipFactsSelection, liveEnterpriseRecord, liveOrdinaryGrantRecord, readingOf } from "@core/auth/membership.repo.js";
 import { subscriptionSituation } from "@core/auth/subscription-state.js";
 import { subscriptionClock } from "@core/config/membership.js";
-import { accountManagementWriteSchema, accountManagementSnapshotSchema, accountManagementResultSchema, accountManagementHistorySchema, accountManagementListSchema } from "@core/auth/account-management-contract.js";
-import type { AccountManagementSnapshot, AccountManagementResult, AccountManagementWrite, AccountManagementHistory, AccountManagementProfile, AccountManagementListQuery, AccountManagementList, ManagedAccountRow } from "@core/auth/account-management-contract.js";
+import { accountManagementWriteSchema, accountManagementSnapshotSchema, accountManagementDecisionSchema, accountManagementResultSchema, accountManagementHistorySchema, accountManagementListSchema, INITIAL_ACCOUNT_EFFECT_PROGRESS } from "@core/auth/account-management-contract.js";
+import type { AccountManagementSnapshot, AccountManagementResult, AccountManagementWrite, AccountManagementHistory, AccountManagementProfile, AccountManagementListQuery, AccountManagementList, ManagedAccountRow, AccountEffectsProgress } from "@core/auth/account-management-contract.js";
 
 /** One loaded account and all its entitlement facts at the same instant. */
 export interface ManagedAccountFacts {
@@ -27,6 +27,23 @@ export interface ManagedAccountOperation {
   hash: string;
   body: AccountManagementWrite;
   result: AccountManagementResult;
+}
+
+/**
+ * Validate the stored identity and project only applicable cleanup observations.
+ * @param row - One stored operation and its current monotone progress.
+ * @returns Its immutable decision and current effect observation.
+ * @throws {Error} When the stored contract or row identity is invalid.
+ */
+function resultOf(row: typeof accountManagementOperations.$inferSelect): AccountManagementResult {
+  const decision = accountManagementDecisionSchema.parse(row.decision);
+  const result = accountManagementResultSchema.parse({ decision, effects: {
+    status: row.effects, cutoffVersion: row.cutoffVersion,
+    ...(decision.status === "applied" && decision.command === "freeze" ? { progress: row.effectProgress } : {}),
+  } });
+  const operation = result.decision.operation;
+  if (operation.key !== row.key || operation.accountId !== row.targetUserId || operation.adminId !== row.requestedBy || operation.requestHash !== row.requestHash) throw new Error("Invalid stored account operation identity");
+  return result;
 }
 
 /**
@@ -105,9 +122,7 @@ export async function findAccountOperation(key: string, tx?: DbTx): Promise<Mana
   const [row] = await (tx ?? db).select().from(accountManagementOperations)
     .where(and(eq(accountManagementOperations.key, key), isNull(accountManagementOperations.deletedAt))).limit(1);
   if (row === undefined) return null;
-  const result = accountManagementResultSchema.parse({ decision: row.decision, effects: { status: row.effects, cutoffVersion: row.cutoffVersion } });
-  const operation = result.decision.operation;
-  if (operation.key !== row.key || operation.accountId !== row.targetUserId || operation.adminId !== row.requestedBy || operation.requestHash !== row.requestHash) throw new Error("Invalid stored account operation identity");
+  const result = resultOf(row);
   return {
     userId: row.targetUserId, adminId: row.requestedBy, hash: row.requestHash,
     body: accountManagementWriteSchema.parse(row.requestBody), result,
@@ -125,6 +140,7 @@ export async function insertAccountOperation(input: ManagedAccountOperation, tx:
     key: input.result.decision.operation.key, targetUserId: input.userId, requestedBy: input.adminId,
     requestHash: input.hash, requestBody: input.body, decision: input.result.decision,
     cutoffVersion: input.result.effects.cutoffVersion, effects: input.result.effects.status,
+    effectProgress: input.result.effects.progress ?? { ...INITIAL_ACCOUNT_EFFECT_PROGRESS },
     createdAt: new Date(input.result.decision.operation.recordedAt), updatedAt: new Date(input.result.decision.operation.recordedAt),
   });
 }
@@ -145,14 +161,25 @@ export async function writeAccountRestriction(userId: string, restriction: Accou
 }
 
 /**
- * Complete effect progress without modifying the committed decision.
- * @param key - The exact freeze operation.
- * @returns The latest original result.
- * @throws {Error} When SQL fails or the original operation is absent.
+ * Observe confirmed cleanup stages without changing the original decision.
+ * @param key - The original freeze key.
+ * @param progress - Stages confirmed by the current owner attempt.
+ * @returns The original decision and latest monotone progress.
+ * @throws {Error} When the original operation cannot be read.
  */
-export async function completeAccountEffects(key: string): Promise<AccountManagementResult> {
-  await db.update(accountManagementOperations).set({ effects: "completed" })
-    .where(and(eq(accountManagementOperations.key, key), eq(accountManagementOperations.effects, "pending"), isNull(accountManagementOperations.deletedAt)));
+export async function observeAccountEffects(key: string, progress: AccountEffectsProgress): Promise<AccountManagementResult> {
+  const table = accountManagementOperations;
+  const merged = sql<AccountEffectsProgress>`jsonb_build_object(
+    'sessions', coalesce((${table.effectProgress}->>'sessions')::boolean,false) or ${progress.sessions},
+    'tasks', coalesce((${table.effectProgress}->>'tasks')::boolean,false) or ${progress.tasks},
+    'agent', coalesce((${table.effectProgress}->>'agent')::boolean,false) or ${progress.agent},
+    'connections', coalesce((${table.effectProgress}->>'connections')::boolean,false) or ${progress.connections}
+  )`;
+  await db.update(table).set({
+    effectProgress: merged,
+    effects: sql`case when (${merged}->>'sessions')::boolean and (${merged}->>'tasks')::boolean
+      and (${merged}->>'agent')::boolean and (${merged}->>'connections')::boolean then 'completed' else 'pending' end`,
+  }).where(and(eq(table.key, key), eq(table.effects, "pending"), sql`${table.cutoffVersion} is not null`, isNull(table.deletedAt)));
   const found = await findAccountOperation(key);
   if (found === null) throw new Error("Account operation disappeared");
   return found.result;
@@ -174,7 +201,7 @@ export async function readAccountHistory(userId: string, page: number, pageSize:
     .offset((page - 1) * pageSize).limit(pageSize + 1);
   return accountManagementHistorySchema.parse({
     page, pageSize, hasMore: rows.length > pageSize,
-    operations: rows.slice(0, pageSize).map((row) => accountManagementResultSchema.parse({ decision: row.decision, effects: { status: row.effects, cutoffVersion: row.cutoffVersion } })),
+    operations: rows.slice(0, pageSize).map(resultOf),
   });
 }
 
