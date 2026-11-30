@@ -293,6 +293,21 @@ describe('a follow with no stream to read', () => {
   });
 });
 
+describe('leaving the page', () => {
+  it('says nothing of the streams a navigation cuts off', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    openPage();
+    spaceReadWatcher.follow('c-1');
+    await vi.waitFor(() => expect(wire.streams()).toHaveLength(1));
+
+    window.dispatchEvent(new Event('pagehide'));
+    wire.streams()[0]!.breakOff();
+    await settle(10);
+
+    expect(logged.mock.calls.filter(([what]) => String(what).includes('not being followed'))).toEqual([]);
+  });
+});
+
 describe('a run the page learns of other than by sending', () => {
   it('is followed once a questionnaire answered here resumes it, and a read it then pauses at is answered', async () => {
     openPage();

@@ -223,6 +223,11 @@ export const spaceReadWatcher = {
     askedAgain.clear();
     const page: Opened = { projectId, answerer, stop: new AbortController() };
     opened = page;
+    /** A navigation cuts every stream off; the page is going, so nothing it held is said. */
+    const onPageHide = (): void => {
+      page.stop.abort();
+    };
+    window.addEventListener('pagehide', onPageHide);
     // A run going on now may pause at a read later, and one paused waits for
     // this page: both are followed.
     void chatApi
@@ -233,6 +238,7 @@ export const spaceReadWatcher = {
       })
       .catch((err: unknown) => console.error('[chat] the reads waiting on this project could not be read', err));
     return () => {
+      window.removeEventListener('pagehide', onPageHide);
       if (opened !== page) return;
       page.stop.abort();
       opened = null;
