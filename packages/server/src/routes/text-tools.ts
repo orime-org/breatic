@@ -11,23 +11,38 @@
 
 import { newId } from "@breatic/shared";
 import { Hono } from "hono";
+import { z } from "zod";
 import type { StreamingApi } from "hono/utils/stream";
 import { streamUntilClientLeaves } from "@server/utils/sse-stream.js";
-import { validate, ForbiddenError, NotFoundError, ValidationError, logger } from "@breatic/core";
+import { validate, ForbiddenError, NotFoundError, ValidationError, UnauthorizedError, AccountAccessError, logger, type AccountIdentity } from "@breatic/core";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import { textToolSchema } from "@server/routes/schemas.js";
 import { requireAuth } from "@server/middleware/auth.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
 import { keyFailureFrame } from "@server/agent/key-failure-frame.js";
-import { precheckCredits, projectService, textToolService } from "@server/modules";
+import { precheckCredits, projectService, textToolService, textToolRunService } from "@server/modules";
 import { getModelForTool, getTextToolsConfig } from "@server/config/text-tools.js";
 import { assertLlmServable } from "@server/modules/task/model-servable.js";
 import { SMALLEST_CREDIT, resolveKeys } from "@breatic/domain";
 import { t, TEXT_TOOL_INSTRUCTIONS_MAX } from "@breatic/shared";
 
-const textTools = new Hono<{ Variables: AuthVariables }>();
+const textTools = new Hono<{ Variables: AuthVariables & { accountIdentity: AccountIdentity } }>();
 
 textTools.use(requireAuth);
+
+const uuid = z.string().uuid();
+const cursor = z.string().max(1024).transform((value): unknown => {
+  try { return JSON.parse(value) as unknown; } catch { return null; }
+}).pipe(z.object({ id: uuid, createdAt: z.string().datetime({ offset: true }) }).strict());
+const recordQuery = z.object({ project_id: uuid, space_id: uuid.optional(), cursor: cursor.optional() }).strict();
+
+textTools.get("/runs", validate("query", recordQuery), async (c) => {
+  const query = c.req.valid("query");
+  return c.json({ data: await textToolRunService.listRecords(c.get("user").id, { projectId: query.project_id, ...(query.space_id === undefined ? {} : { spaceId: query.space_id }), ...(query.cursor === undefined ? {} : { cursor: query.cursor }) }) });
+});
+textTools.get("/runs/:id", validate("param", z.object({ id: uuid })), validate("query", z.object({ project_id: uuid }).strict()), async (c) => {
+  return c.json({ data: await textToolRunService.readRecord(c.get("user").id, c.req.valid("query").project_id, c.req.valid("param").id) });
+});
 
 /** Fields that pick from a fixed list rather than carry words. */
 const CHOICE_FIELDS = new Set(["language", "style"]);
@@ -121,7 +136,7 @@ textTools.post(
   async (c) => {
     const user = c.get("user");
     const body = c.req.valid("json");
-    const { tool, project_id: projectId, ...params } = body;
+    const { tool, project_id: projectId, space_id: spaceId, ...params } = body;
 
     // Cross-tenant guard: the project in the body must be one this user may
     // write to, the same check chat makes before a turn.
@@ -154,34 +169,72 @@ textTools.post(
     // request. A key from the client would let the same key be sent again,
     // and the charge for a key already billed is skipped.
     const operationKey = newId();
+    /**
+     * Report consumer or result IO failures at the application boundary.
+     * @param err - The original diagnostic cause.
+     */
+    const report = (err: unknown): void => { logger.error({ err, userId: user.id, projectId, tool, runId: operationKey }, "text_tool_consumer_failed"); };
+    let accepted: textToolRunService.AdmittedTextRun;
+    try {
+      accepted = await textToolRunService.acceptTextRun({ id: operationKey, userId: user.id, projectId, spaceId, accessVersion: c.get("accountIdentity").accessVersion, tool, options: params }, report);
+    } catch (err) {
+      if (err instanceof AccountAccessError) throw new UnauthorizedError(t("server.auth.token_expired"));
+      throw err;
+    }
+    const { control, consumer } = accepted;
     let ended = false;
     return streamUntilClientLeaves(c, async (s, stopped) => {
-      for await (const event of textToolService.executeTextTool(
-        user.id,
-        projectId,
-        tool,
-        params,
-        stopped,
-        operationKey,
-        keys,
-      )) {
-        if (event.type === "text_delta") {
-          await writeEvent(s, "text_delta", { text: event.text });
-          continue;
+      /** Close only the protected output; the accepted producer has its own signal. */
+      const closeOutput = (): void => { if (!s.closed) s.abort(); void consumer.release().catch(report); };
+      /** Record a normal departure only if freeze has not already ended output. */
+      const left = (): void => { control.stop("client_left_or_stop"); };
+      stopped.addEventListener("abort", left, { once: true });
+      control.outputSignal.addEventListener("abort", closeOutput, { once: true });
+      if (stopped.aborted) left();
+      if (control.outputSignal.aborted) closeOutput();
+      try {
+        if (consumer.isActive() && !control.outputSignal.aborted) {
+          await writeEvent(s, "accepted", { runId: operationKey }).catch((err: unknown) => { control.stop("client_left_or_stop"); report(err); });
         }
-        ended = true;
-        if (event.type === "error") {
-          // The cause stays in the log; the user is told the run failed, and whose key failed where and why when it
-          // was the payer's own (inner#1953).
-          await writeEvent(s, "error", { type: "error", message: t("server.text_tool.failed"), ...keyFailureFrame(event.err) });
-          logger.error({ err: event.err, userId: user.id, projectId, tool }, "text_tool_error");
-          continue;
-        }
-        await writeEvent(s, event.type, event);
-        logger.info(
-          { userId: user.id, projectId, tool, tokens: event.tokens, creditsUsed: event.creditsUsed },
-          event.type === "done" ? "text_tool_completed" : "text_tool_aborted",
-        );
+        await textToolRunService.consumeAcceptedTextRun({
+          id: operationKey, control,
+          events: textToolService.executeTextTool(
+            user.id,
+            projectId,
+            tool,
+            params,
+            control.producerSignal,
+            operationKey,
+            keys,
+          ),
+          finalize: textToolRunService.finalizeSavedRun,
+          onDeliveryError: report,
+          deliver: async (event): Promise<void> => {
+            if (!consumer.isActive()) { control.stop("freeze"); return; }
+            if (control.outputSignal.aborted) return;
+            if (event.type === "text_delta") {
+              await writeEvent(s, "text_delta", { text: event.text });
+              return;
+            }
+            ended = true;
+            if (event.type === "error") {
+              // The cause stays in the log; the user is told the run failed, and whose key failed where and why when it
+              // was the payer's own (inner#1953).
+              await writeEvent(s, "error", { type: "error", message: t("server.text_tool.failed"), ...keyFailureFrame(event.err) });
+              logger.error({ err: event.err, userId: user.id, projectId, tool }, "text_tool_error");
+              return;
+            }
+            await writeEvent(s, event.type, event);
+            logger.info(
+              { userId: user.id, projectId, tool, tokens: event.tokens, creditsUsed: event.creditsUsed },
+              event.type === "done" ? "text_tool_completed" : "text_tool_aborted",
+            );
+          },
+        });
+      } finally {
+        stopped.removeEventListener("abort", left);
+        control.outputSignal.removeEventListener("abort", closeOutput);
+        await consumer.release().catch(report);
       }
     }, async (err, s) => {
       // A throw from the run itself bypasses the app's error handler: log it,

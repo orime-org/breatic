@@ -144,6 +144,7 @@ export function mountDocumentEditor(
       handle={{ editor, surface, onEvict: () => () => undefined }}
       readOnly={readOnly}
       myRole={readOnly ? 'viewer' : 'editor'}
+      scope={projectId === undefined ? null : { projectId, spaceId: 'document-test' }}
     />
   );
   const tree = (hidden: boolean): React.JSX.Element => {

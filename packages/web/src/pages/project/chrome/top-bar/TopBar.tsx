@@ -24,6 +24,7 @@ import { HelpMenu } from '@web/features/help/HelpMenu';
 import { RoleTag } from '@web/pages/project/chrome/top-bar/RoleTag';
 import { formatCreditAmount } from '@web/lib/format-credit-amount';
 import { useTranslation } from '@web/i18n/use-translation';
+import { TextResultsOpenButton } from '@web/features/text-results/text-results-context';
 
 import { Skeleton } from '@web/components/ui/skeleton';
 import type { ProjectCreditsView, ProjectRole } from '@breatic/shared';
@@ -171,6 +172,7 @@ export function TopBar({
           style={{ gap: 'var(--space-2)' }}
           data-testid='topbar-group-text-icon'
         >
+          <TextResultsOpenButton />
           <MembersStack
             members={members}
             currentUserId={currentUserId}
