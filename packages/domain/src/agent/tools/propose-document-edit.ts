@@ -21,30 +21,7 @@ import { z } from "zod";
 import { hasWords, occurrences, type DocumentProposal, type ProposalRefused } from "@breatic/shared";
 
 import { turnedAway } from "@domain/agent/tools/failure.js";
-
-const blockSchema = z.object({
-  id: z.string().min(1),
-  type: z.string().min(1),
-  text: z.string(),
-  lossy: z.boolean(),
-  partial: z.boolean(),
-});
-
-/**
- * A document as one read in this conversation showed it, which a proposal can
- * go to (inner#2258): the blocks that read showed, numbered from `first` (1
- * when absent, past 1 when only a range from it was read), and how many blocks
- * the whole document has, the last marker's N, when the read said so.
- */
-export const readDocumentSchema = z.object({
-  spaceId: z.string(),
-  spaceName: z.string(),
-  blocks: z.array(blockSchema),
-  first: z.number().int().positive().optional(),
-  blocksTotal: z.number().int().nonnegative().optional(),
-});
-
-export type ReadDocument = z.infer<typeof readDocumentSchema>;
+import { readDocumentSchema, type ReadDocument } from "@domain/agent/tools/read-document.js";
 
 /** What the tool answers with: the proposal, or why it was refused. */
 export type DocumentProposalAnswer = (DocumentProposal & { placed: true }) | ProposalRefused;

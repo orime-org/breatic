@@ -15,8 +15,8 @@ import {
   documentEditInputSchema,
   makeProposeDocumentEdit,
   renderDocumentProposalForModel,
-  type ReadDocument,
 } from "@domain/agent/tools/propose-document-edit.js";
+import type { ReadDocument } from "@domain/agent/tools/read-document.js";
 
 const PROPOSAL_ID = "33333333-3333-4333-8333-333333333333";
 
