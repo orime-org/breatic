@@ -195,6 +195,11 @@ describe('ProjectPage — the workspace overlay follows the banner', () => {
     expect(screen.queryByTestId('workspace-disabled-overlay')).toBeNull();
   });
 
+  it('offers the Project record entrance without any mounted Document', async () => {
+    setup('connected');
+    expect(await screen.findByTestId('project-text-records')).toBeInTheDocument();
+  });
+
   it('covers the workspace when the session has expired', async () => {
     setup('authFailed');
     await screen.findByTestId('connection-banner');

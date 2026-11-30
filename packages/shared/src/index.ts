@@ -503,6 +503,11 @@ export {
   TEXT_TOOL_TONES,
   type TextToolLanguage,
   type TextToolTone,
+  type TextToolRunStatus,
+  type TextToolRunSummary,
+  type TextToolRunDetail,
+  type TextToolRunPage,
+  TEXT_TOOL_RUN_CHANGED_SIGNAL,
 } from "@shared/text-tools.js";
 
 export {

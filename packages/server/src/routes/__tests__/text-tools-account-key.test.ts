@@ -30,6 +30,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 vi.mock("@server/middleware/auth.js", () => ({
   requireAuth: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set("user", { id: "user-1" });
+    c.set("accountIdentity", { userId: "user-1", accessVersion: 0 });
     return next();
   },
 }));
@@ -39,7 +40,8 @@ vi.mock("@breatic/domain", async (importOriginal) => ({
   resolveKeys: h.resolveKeys,
 }));
 
-vi.mock("@server/modules", () => ({
+vi.mock("@server/modules", async () => ({
+  textToolRunService: await (await import("../../__tests__/helpers/mock-text-run.js")).textRunServiceMock(),
   textToolService: { executeTextTool: h.executeTextTool },
   projectService: { assertAccess: async () => undefined },
   precheckCredits: h.precheckCredits,
@@ -50,7 +52,7 @@ vi.mock("@server/modules/task/model-servable.js", () => ({ assertLlmServable: h.
 import { textToolsRoute } from "@server/routes/text-tools.js";
 
 const PID = "11111111-1111-4111-8111-111111111111";
-const BODY = JSON.stringify({ tool: "generate", instructions: "write a line", project_id: PID });
+const BODY = JSON.stringify({ tool: "generate", instructions: "write a line", project_id: PID, space_id: PID });
 
 /**
  * Send one run and read it to its end.
