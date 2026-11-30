@@ -36,6 +36,8 @@
       "invalid_credentials": "電子郵件或密碼錯誤",
       "email_taken": "該電子郵件已註冊",
       "token_expired": "登入已過期，請重新登入",
+      "account_frozen": "帳號已被凍結，請聯絡營運人員。",
+      "session_ended": "工作階段已結束，請重新登入。",
       "logout_success": "已登出",
       "logout_others_success": "已登出其他裝置",
       "not_authenticated": "未登入",

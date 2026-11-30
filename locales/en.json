@@ -36,6 +36,8 @@
       "invalid_credentials": "Invalid email or password",
       "email_taken": "Email already registered",
       "token_expired": "Session expired, please log in again",
+      "account_frozen": "Your account is frozen. Contact support.",
+      "session_ended": "Your session has ended. Sign in again.",
       "logout_success": "Logged out",
       "logout_others_success": "Signed out of your other devices",
       "not_authenticated": "Not authenticated",

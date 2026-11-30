@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { EventEmitter } from "node:events";
+import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { accountAccessConfigSchema } from "../../config/account-access.js";
 
@@ -166,6 +167,22 @@ describe("account consumer leases", () => {
     mocks.state = { status: "active", accessVersion: 1 }; mocks.wall = 5000; mocks.mono = 5000;
     await vi.advanceTimersByTimeAsync(5000); await flush();
     expect(handle.isActive()).toBe(false); expect(stop.mock.calls).toEqual([[]]);
+  });
+
+  it("never revives a generated expired lease even if either local clock moves backwards", async () => {
+    await fc.assert(fc.asyncProperty(fc.integer({ min: 0, max: 1000000 }), fc.integer({ min: 0, max: 1000000 }), fc.boolean(), async (origin, extra, wallFirst) => {
+      mocks.wall = origin; mocks.mono = origin;
+      const found = runtime(); const stop = vi.fn();
+      const handle = await found.register({ userId, accessVersion: 0, kind: "ws", stop, onError: vi.fn() });
+      expect(handle.isActive()).toBe(true);
+      if (wallFirst) mocks.wall = origin + 15000 + extra;
+      else mocks.mono = origin + 15000 + extra;
+      expect(handle.isActive()).toBe(false);
+      mocks.wall = 0; mocks.mono = 0;
+      expect(handle.isActive()).toBe(false);
+      await flush(); expect(stop.mock.calls).toEqual([[]]);
+      await found.close();
+    }), { seed: 22642, numRuns: 100 });
   });
 });
 

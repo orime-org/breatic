@@ -16,10 +16,10 @@
  */
 
 import crypto from "node:crypto";
-import { env, getRedis, getSession } from "@breatic/core";
+import { env, getRedis, readSessionIdentity } from "@breatic/core";
 import type { UserEntity } from "@breatic/shared";
 import { getDesktopHandoffTtlSeconds } from "@server/config/auth.js";
-import { createSession, getUserById } from "@server/modules/auth/auth.service.js";
+import { AccountAccessRefused, createSession, getUserById } from "@server/modules/auth/auth.service.js";
 
 /** What Redis keeps for one code. */
 interface HandoffRecord {
@@ -78,8 +78,18 @@ export async function redeemDesktopHandoff(code: string, verifier: string): Prom
   if (derived.length !== expected.length || !crypto.timingSafeEqual(derived, expected)) {
     return { ok: false, reason: "verifier_mismatch" };
   }
-  if ((await getSession(getRedis(), record.session)) !== record.userId) return { ok: false, reason: "session_gone" };
+  const identity = await readSessionIdentity(getRedis(), record.session);
+  if (identity === null) {
+    // The one-time record already identifies its account. Keep the existing
+    // internal account-gone diagnostic while the public refusal stays uniform.
+    return { ok: false, reason: (await getUserById(record.userId)) === null ? "account_gone" : "session_gone" };
+  }
+  if (identity.userId !== record.userId) return { ok: false, reason: "session_gone" };
   const user = await getUserById(record.userId);
   if (!user) return { ok: false, reason: "account_gone" };
-  return { ok: true, user, token: await createSession(user.id) };
+  try { return { ok: true, user, token: await createSession(user.id, identity.accessVersion) }; }
+  catch (error) {
+    if (error instanceof AccountAccessRefused) return { ok: false, reason: "session_gone" };
+    throw error;
+  }
 }
