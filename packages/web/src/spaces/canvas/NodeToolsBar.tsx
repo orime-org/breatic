@@ -5,17 +5,11 @@ import { ChevronDown } from 'lucide-react';
 import * as React from 'react';
 
 import { Button } from '@web/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@web/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
 import { Separator } from '@web/components/ui/separator';
 import { useTranslation } from '@web/i18n/use-translation';
 import { MENU_SIDE_OFFSET, TOOL_BUTTON } from '@web/spaces/canvas/GroupSelectionToolbar';
-import type { NodeMenuTool } from '@web/spaces/canvas/NodeContextMenu';
+import { ToolMenuItems, type NodeMenuTool } from '@web/spaces/canvas/NodeContextMenu';
 import { MINI_TOOL_ICONS } from '@web/spaces/canvas/mini-tool/tool-icons';
 
 /** How many tools the bar shows as buttons; the rest go under More (inner#2253 demo). */
@@ -70,7 +64,7 @@ export const NodeToolsBar = React.memo(function NodeToolsBar({
       {rest.length > 0 ? (
         <>
           <Separator orientation='vertical' className='h-4' />
-          <DropdownMenu modal={false}>
+          <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant={null} size={null} type='button' data-testid='node-tools-bar-more' className={TOOL_BUTTON}>
                 {t('canvas.toolsBar.more')}
@@ -78,18 +72,7 @@ export const NodeToolsBar = React.memo(function NodeToolsBar({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align='start' sideOffset={MENU_SIDE_OFFSET}>
-              {rest.map((tool, index) => {
-                const Icon = MINI_TOOL_ICONS[tool.icon];
-                return (
-                  <React.Fragment key={tool.id}>
-                    {index > 0 && tool.model !== rest[index - 1].model ? <DropdownMenuSeparator /> : null}
-                    <DropdownMenuItem data-testid={`node-tools-bar-more-tool-${tool.id}`} onSelect={() => onPick(tool.id)}>
-                      <Icon className='mr-2 h-4 w-4' aria-hidden='true' />
-                      {t(tool.labelKey)}
-                    </DropdownMenuItem>
-                  </React.Fragment>
-                );
-              })}
+              <ToolMenuItems tools={rest} onPick={onPick} testIdPrefix='node-tools-bar-more-tool-' />
             </DropdownMenuContent>
           </DropdownMenu>
         </>

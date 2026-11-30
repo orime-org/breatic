@@ -41,6 +41,50 @@ import { formatShortcut } from '@web/spaces/canvas/format-shortcut';
 import { CANVAS_KEY_SHORTCUTS } from '@web/spaces/canvas/shortcuts/canvas-shortcuts';
 import { MINI_TOOL_ICONS } from '@web/spaces/canvas/mini-tool/tool-icons';
 
+/** No tools to list. */
+const NO_TOOLS: readonly NodeMenuTool[] = [];
+
+/** A pick with nowhere to go; the submenu holding it is disabled then. */
+const NO_PICK = (): void => {};
+
+/**
+ * The rows of a tools menu: each tool with its icon, and a separator wherever
+ * the list turns between model tools and edits. The right-click Tools submenu
+ * and the tools bar's More list both draw their rows with it.
+ * @param props - Component props.
+ * @param props.tools - The tools, in menu order.
+ * @param props.onPick - Called with the picked tool's id.
+ * @param props.testIdPrefix - Prefix of each row's test id, before the tool id.
+ * @returns The rows.
+ */
+export function ToolMenuItems({
+  tools,
+  onPick,
+  testIdPrefix,
+}: {
+  tools: readonly NodeMenuTool[];
+  onPick: (toolId: string) => void;
+  testIdPrefix: string;
+}): React.JSX.Element {
+  const t = useTranslation();
+  return (
+    <>
+      {tools.map((tool, index) => {
+        const Icon = MINI_TOOL_ICONS[tool.icon];
+        return (
+          <React.Fragment key={tool.id}>
+            {index > 0 && tool.model !== tools[index - 1].model ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuItem data-testid={`${testIdPrefix}${tool.id}`} onSelect={() => onPick(tool.id)}>
+              <Icon className='mr-2 h-4 w-4' aria-hidden='true' />
+              {t(tool.labelKey)}
+            </DropdownMenuItem>
+          </React.Fragment>
+        );
+      })}
+    </>
+  );
+}
+
 /** One row of the tools submenu. */
 export interface NodeMenuTool {
   id: string;
@@ -398,21 +442,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                   {t('canvas.nodeMenu.tools')}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
-                  {tools?.map((tool, index) => {
-                    const Icon = MINI_TOOL_ICONS[tool.icon];
-                    return (
-                      <React.Fragment key={tool.id}>
-                        {index > 0 && tool.model !== tools[index - 1].model ? <DropdownMenuSeparator /> : null}
-                        <DropdownMenuItem
-                          data-testid={`node-menu-tool-${tool.id}`}
-                          onSelect={() => onTool?.(tool.id)}
-                        >
-                          <Icon className='mr-2 h-4 w-4' aria-hidden='true' />
-                          {t(tool.labelKey)}
-                        </DropdownMenuItem>
-                      </React.Fragment>
-                    );
-                  })}
+                  <ToolMenuItems tools={tools ?? NO_TOOLS} onPick={onTool ?? NO_PICK} testIdPrefix='node-menu-tool-' />
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             ) : null}
