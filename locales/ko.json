@@ -865,6 +865,7 @@
         "enable_prompt_expansion": "프롬프트 확장",
         "character_orientation": "방향 기준",
         "keep_original_sound": "원본 소리 유지",
+        "dynamic_range": "다이내믹 레인지",
         "motion_prompt": "동작 설명",
         "ambience": "주변음",
         "double_output": "두 가지 생성",

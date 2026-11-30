@@ -267,6 +267,49 @@ models:
           base_price: 360000
           formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 2.5 : resolution = "480p" ? 0.5 : 1)}'
           discount_rate: 100
+  seedance-2.0-fast-text-to-video:
+    rejects:
+      - when: duration < 4 or duration > 15 or duration != $floor(duration)
+        reason: "Seedance 2.0 Fast duration: The duration of the generated video in seconds (4-15s)."
+        source: https://wavespeed.ai/models/bytedance/seedance-2.0-fast/text-to-video
+      - when: get_duration(videos) > 15
+        reason: "Seedance 2.0 Fast reference videos: total length must not exceed 15 seconds"
+        source: https://wavespeed.ai/models/bytedance/seedance-2.0-fast/text-to-video
+      - when: get_duration(audios) > 15
+        reason: "Seedance 2.0 Fast reference audios: total length must not exceed 15 seconds"
+        source: https://wavespeed.ai/models/bytedance/seedance-2.0-fast/text-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bytedance/seedance-2.0-fast/text-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          audios:
+            field: reference_audios
+          images:
+            field: reference_images
+          videos:
+            field: reference_videos
+          resolution:
+            field: resolution
+        drops:
+          style_images: "*"
+          shots: "*"
+        mentions:
+          audios: "@audio{n}"
+          images: "@image{n}"
+          videos: "@video{n}"
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": ($scale := (resolution = "4k" ? 10 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1); $refs := get_duration(reference_videos, min=0, max=15, total=15); $refs > 0 ? 65000 * $scale * (duration + $max([$refs, $ceil(duration * 2 / 3)])) : base_price * $scale * duration)}'
+          discount_rate: 80
   minimax-h3-text-to-video:
     rejects:
       - when: $length(prompt) > 7000
@@ -315,89 +358,35 @@ models:
           base_price: 130000
           formula: '{"total_price": duration * (resolution = "768p" ? 60000 : base_price)}'
           discount_rate: 100
-  kling-v3.0-4k-text-to-video:
+  kling-v4.0-text-to-video:
     rejects:
-      - when: $length(prompt) > 3072
-        limit: { field: prompt, measure: characters, max: 3072 }
-        reason: "Kling prompt: Maximum length: 3072 characters"
-        source: https://kling.ai/document-api/api/video/3-0-omni/text-to-video.md
-      - when: $sum(multi_prompt.duration) != duration
-        reason: "Kling shots: sum of all shot durations must equal the total video duration"
-        source: https://kling.ai/document-api/api/video/3-0-omni/text-to-video.md
-      - when: $max(multi_prompt.$length(prompt)) > 512
-        limit: { field: multi_prompt, measure: characters, max: 512, per: item }
-        reason: "Kling shots: shot prompt (max 512 characters)"
-        source: https://kling.ai/document-api/api/video/3-0-omni/text-to-video.md
+      - when: duration < 3 or duration > 30 or duration != $floor(duration)
+        reason: "Kling V4.0 duration: The duration of the generated video in seconds (3-30)."
+        source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/text-to-video
+      - when: dynamic_range = "hdr" and resolution = "720p"
+        reason: "Kling V4.0 dynamic range: hdr is 10-bit HLG and needs resolution 1080p or 4k"
+        source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/text-to-video
     upstreams:
       - upstream: wavespeed
         weight: 1
-        model_id: kwaivgi/kling-v3.0-4k/text-to-video
+        model_id: kwaivgi/kling-v4.0/text-to-video
         prompt_field: prompt
         params:
           aspect_ratio:
             field: aspect_ratio
           duration:
             field: duration
-          generate_audio:
-            field: sound
-        # WaveSpeed's schema takes a required prompt, no shots and no negative prompt
-        # (https://wavespeed.ai/models/kwaivgi/kling-v3.0-4k/text-to-video/llms.txt),
-        # so it serves single-shot runs without a negative prompt only.
+          resolution:
+            field: resolution
+          dynamic_range:
+            field: dynamic_range
         drops:
-          negative_prompt: [ "" ]
-          multi_prompt: []
-          shot_type: []
-          auto_shots: [ false ]
+          shots: "*"
         pricing:
           kind: formula
-          base_price: 2100000
-          formula: '{"total_price": base_price * duration / 5}'
-          discount_rate: 100
-      - upstream: fal
-        weight: 2
-        model_id: fal-ai/kling-video/v3/4k/text-to-video
-        prompt_field: prompt
-        output_field: video
-        params:
-          aspect_ratio:
-            field: aspect_ratio
-          duration:
-            field: duration
-            as: string
-          multi_prompt:
-            field: multi_prompt
-            item_fields:
-              prompt:
-                field: prompt
-              duration:
-                field: duration
-                as: string
-          shot_type:
-            field: shot_type
-          auto_shots:
-            field: shot_type
-            values:
-              "true": intelligent
-            absent_value: false
-          negative_prompt:
-            field: negative_prompt
-            unset: ""
-          generate_audio:
-            field: generate_audio
-        rejects:
-          - when: $length(prompt) > 2500
-            limit: { field: prompt, measure: characters, max: 2500 }
-            reason: fal prompt maxLength 2500
-          - when: $exists(prompt) and $exists(multi_prompt)
-            reason: "fal prompt: Either prompt or multi_prompt must be provided, but not both"
-          - when: $length(negative_prompt) > 2500
-            limit: { field: negative_prompt, measure: characters, max: 2500 }
-            reason: fal negative_prompt maxLength 2500
-        pricing:
-          kind: formula
-          base_price: 420000
-          formula: '{"total_price": base_price * duration}'
-          discount_rate: 100
+          base_price: 157000
+          formula: '{"total_price": ((resolution = "4k" ? 549000 : resolution = "1080p" ? 235000 : base_price) + (dynamic_range = "hdr" ? (resolution = "4k" ? 78000 : resolution = "1080p" ? 47000 : 0) : 0)) * duration}'
+          discount_rate: 90
   gemini-omni-1.1-flash-image-to-video:
     upstreams:
       - upstream: wavespeed
@@ -683,6 +672,122 @@ models:
           base_price: 360000
           formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 2.5 : resolution = "480p" ? 0.5 : 1)}'
           discount_rate: 100
+  seedance-2.0-fast-image-to-video:
+    rejects:
+      - when: duration < 4 or duration > 15 or duration != $floor(duration)
+        reason: "Seedance 2.0 Fast duration: The duration of the generated video in seconds (4-15s)."
+        source: https://wavespeed.ai/models/bytedance/seedance-2.0-fast/image-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bytedance/seedance-2.0-fast/image-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          image:
+            field: image
+          end_image:
+            field: last_image
+          resolution:
+            field: resolution
+        drops:
+          shots: "*"
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": base_price * (resolution = "4k" ? 10 : resolution = "1080p" ? 5 : resolution = "720p" ? 2 : 1) * duration}'
+          discount_rate: 80
+  kling-v4.0-image-to-video:
+    rejects:
+      - when: duration < 3 or duration > 30 or duration != $floor(duration)
+        reason: "Kling V4.0 duration: The duration of the generated video in seconds (3-30)."
+        source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/image-to-video
+      - when: dynamic_range = "hdr" and resolution = "720p"
+        reason: "Kling V4.0 dynamic range: hdr is 10-bit HLG and needs resolution 1080p or 4k"
+        source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/image-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: kwaivgi/kling-v4.0/image-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          duration:
+            field: duration
+          resolution:
+            field: resolution
+          dynamic_range:
+            field: dynamic_range
+          image:
+            field: image
+          end_image:
+            field: last_image
+        drops:
+          shots: "*"
+        pricing:
+          kind: formula
+          base_price: 157000
+          formula: '{"total_price": ((resolution = "4k" ? 549000 : resolution = "1080p" ? 235000 : base_price) + (dynamic_range = "hdr" ? (resolution = "4k" ? 78000 : resolution = "1080p" ? 47000 : 0) : 0)) * duration}'
+          discount_rate: 90
+  kling-v4.0-reference-to-video:
+    rejects:
+      - when: duration < 3 or duration > 30 or duration != $floor(duration)
+        reason: "Kling V4.0 duration: The duration of the generated video in seconds (3-30)."
+        source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/reference-to-video
+      - when: dynamic_range = "hdr" and resolution = "720p"
+        reason: "Kling V4.0 dynamic range: hdr is 10-bit HLG and needs resolution 1080p or 4k"
+        source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/reference-to-video
+      - when: get_duration(audios, min=5, max=1000000, total=1000000) > get_duration(audios)
+        reason: "Kling V4.0 reference audios: up to 3, 5-30 seconds each"
+        source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/reference-to-video
+      - when: get_duration(audios, min=0, max=30, total=1000000) < get_duration(audios)
+        reason: "Kling V4.0 reference audios: up to 3, 5-30 seconds each"
+        source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/reference-to-video
+      - when: keep_original_sound = true and $count(videos) = 0
+        reason: "Kling V4.0 keep_original_sound: Keep the reference video's own sound instead of generating new audio. Requires videos."
+        source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/reference-to-video
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: kwaivgi/kling-v4.0/reference-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          resolution:
+            field: resolution
+          dynamic_range:
+            field: dynamic_range
+          keep_original_sound:
+            field: keep_original_sound
+          audios:
+            field: audios
+          images:
+            field: images
+          videos:
+            field: videos
+        drops:
+          style_images: "*"
+          shots: "*"
+        mentions:
+          audios: "@Audio{n}"
+          images: "@Image{n}"
+          videos: "@Video{n}"
+        pricing:
+          kind: formula
+          base_price: 157000
+          formula: '{"total_price": ($refs := get_duration(videos, min=0, max=30, total=30); ($refs > 0 ? (resolution = "4k" ? 658000 : resolution = "1080p" ? 282000 : 188000) * (duration + $max([duration, $refs])) / 2 : (resolution = "4k" ? 549000 : resolution = "1080p" ? 235000 : base_price) * duration) + (dynamic_range = "hdr" ? (resolution = "4k" ? 78000 : resolution = "1080p" ? 47000 : 0) : 0) * duration)}'
+          discount_rate: 90
   wan-2.2-animate-2:
     upstreams:
       - upstream: wavespeed

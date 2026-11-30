@@ -865,6 +865,7 @@
         "enable_prompt_expansion": "擴寫提示詞",
         "character_orientation": "朝向依據",
         "keep_original_sound": "保留原聲",
+        "dynamic_range": "動態範圍",
         "motion_prompt": "動作描述",
         "ambience": "環境音",
         "double_output": "生成兩版",

@@ -865,6 +865,7 @@
         "enable_prompt_expansion": "プロンプトを拡張",
         "character_orientation": "向きの基準",
         "keep_original_sound": "元の音声を保持",
+        "dynamic_range": "ダイナミックレンジ",
         "motion_prompt": "動きの説明",
         "ambience": "環境音",
         "double_output": "2 パターン生成",

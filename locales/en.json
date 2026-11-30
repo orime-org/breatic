@@ -879,6 +879,7 @@
         "enable_prompt_expansion": "Expand prompt",
         "character_orientation": "Orientation from",
         "keep_original_sound": "Keep original sound",
+        "dynamic_range": "Dynamic range",
         "motion_prompt": "Motion",
         "ambience": "Ambience",
         "double_output": "Two takes",
