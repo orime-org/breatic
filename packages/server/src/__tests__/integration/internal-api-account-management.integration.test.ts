@@ -5,10 +5,12 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { call, useInternalApp } from "./internal-api-harness.js";
 import { waitUntilBlockedOn } from "./lock-probe.js";
+import { db, fingerprint, insertAccountOperation, observeAccountEffects, writeAccountRestriction } from "@breatic/core";
+import type { AccountManagementDecision } from "@breatic/core";
 
 const suite = useInternalApp("internal-api-account-management");
 const grant = { command: "set_ordinary_grant", reason: "Support requested", expectedRevision: null, expectedStoredTier: "base", tier: "pro", expiresAt: "2099-01-01T00:00:00.000Z", entryTimezone: "UTC" };
-const freeze = { command: "freeze", reason: "Support requested", expectedRevision: 0 };
+const freeze = { command: "freeze" as const, reason: "Support requested", expectedRevision: 0 };
 
 /** Insert an account without touching other users' facts. */
 async function account(): Promise<string> {
@@ -21,6 +23,31 @@ async function account(): Promise<string> {
 function path(id: string): string { return `/internal/v1/accounts/${id}/account-management`; }
 
 describe("signed account management", () => {
+  it("retains only confirmed cleanup stages across stale and concurrent observations", async () => {
+    const id = await account();
+    const key = `bo-${randomUUID()}`;
+    const recordedAt = new Date().toISOString();
+    const before = { userId: id, storedTier: "base" as const, restriction: { frozenAt: null, reason: null, accessVersion: 0, revision: 0 }, ordinaryGrant: null };
+    const original: AccountManagementDecision = { status: "applied", command: "freeze", operation: { key, accountId: id, adminId: "admin_7", requestHash: fingerprint("POST", "/internal/v1/accounts/:userId/account-management", id, freeze), recordedAt }, before,
+      after: { ...before, restriction: { frozenAt: recordedAt, reason: freeze.reason, accessVersion: 1, revision: 1 } } };
+    await db.transaction(async tx => {
+      await writeAccountRestriction(id, original.after.restriction, tx);
+      await insertAccountOperation({ userId: id, adminId: "admin_7", hash: original.operation.requestHash, body: freeze, result: { decision: original, effects: { status: "pending", cutoffVersion: 1 } } }, tx);
+    });
+    const saved = await call(suite.baseUrl, `/internal/v1/account-management-operations/${key}`);
+    expect(saved.status).toBe(200);
+    expect(saved.json.effects.progress).toEqual({ sessions: false, tasks: false, agent: false, connections: false });
+    const first = await observeAccountEffects(key, { sessions: true, tasks: false, agent: false, connections: false });
+    expect(first).toMatchObject({ decision: original, effects: { status: "pending", progress: { sessions: true, tasks: false, agent: false, connections: false } } });
+    await Promise.all([
+      observeAccountEffects(key, { sessions: false, tasks: true, agent: false, connections: false }),
+      observeAccountEffects(key, { sessions: false, tasks: false, agent: true, connections: true }),
+    ]);
+    const read = await call(suite.baseUrl, `/internal/v1/account-management-operations/${key}`);
+    expect(read.json).toMatchObject({ decision: original, effects: { status: "completed", progress: { sessions: true, tasks: true, agent: true, connections: true } } });
+    const stale = await observeAccountEffects(key, { sessions: false, tasks: false, agent: false, connections: false });
+    expect(stale).toEqual(read.json);
+  });
   it("reads current restriction, effective membership and retained grant facts", async () => {
     const id = await account();
     const read = await call(suite.baseUrl, path(id));
@@ -53,6 +80,29 @@ describe("signed account management", () => {
       expect(refused.status).toBe(409);
       expect(refused.json).toEqual({ code: "idempotency_conflict" });
     }
+  });
+
+  it("serializes concurrent deliveries under the same immutable key", async () => {
+    const id = await account();
+    const key = `bo-${randomUUID()}`;
+    let release = (): void => {};
+    let locked = (): void => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const held = new Promise<void>((resolve) => { locked = resolve; });
+    const blocker = suite.sql.begin(async (sql) => {
+      await sql`select pg_advisory_xact_lock(hashtext(${`account-management:${key}`}))`;
+      locked();
+      await gate;
+    });
+    await held;
+    const one = call(suite.baseUrl, path(id), { body: freeze, idempotencyKey: key });
+    const two = call(suite.baseUrl, path(id), { body: freeze, idempotencyKey: key });
+    try { await waitUntilBlockedOn(suite.sql, ["pg_advisory_xact_lock"], 2); } finally { release(); }
+    await blocker;
+    const replies = await Promise.all([one, two]);
+    expect(replies.map((reply) => reply.status)).toEqual([200, 200]);
+    expect(replies[0].json.decision).toEqual(replies[1].json.decision);
+    expect(await suite.sql`select count(*)::int as n from account_management_operations where key=${key}`).toEqual([{ n: 1 }]);
   });
 
   it("restores with the current restriction revision and never rewinds access", async () => {
@@ -121,5 +171,25 @@ describe("signed account management", () => {
     const saved = await call(suite.baseUrl, path(id), { body: freeze, idempotencyKey: `bo-${randomUUID()}` });
     expect(saved.status).toBe(200);
     expect(saved.json).toMatchObject({ decision: { status: "refused", code: "account_deleted" }, effects: { status: "not_required", cutoffVersion: null } });
+  });
+
+  it("sorts the complete matching set by effective membership before paging", async () => {
+    for (let n = 0; n < 26; n++) await account();
+    const id = await account();
+    await suite.sql`update users set created_at='2000-01-01T00:00:00Z' where id=${id}`;
+    await suite.sql`insert into ordinary_membership_grants(user_id,tier,expires_at,entry_timezone,revision,granted_at,last_operation_key)
+      values(${id},'team','2099-01-01T00:00:00Z','UTC',1,now(),${`bo-${randomUUID()}`})`;
+    const page = await call(suite.baseUrl, "/internal/v1/account-management/accounts?page=1&pageSize=25&sort=membership_tier&dir=desc");
+    expect(page.status).toBe(200);
+    expect(page.json).toMatchObject({ page: 1, pageSize: 25, hasMore: true });
+    expect(page.json.accounts).toHaveLength(25);
+    expect(page.json.accounts[0]).toMatchObject({ id, membershipTier: "team" });
+    const exact = await call(suite.baseUrl, `/internal/v1/account-management/accounts?page=1&pageSize=25&email=${encodeURIComponent(`${id}@example.test`)}`);
+    expect(exact.status).toBe(200);
+    expect(exact.json.accounts).toHaveLength(1);
+    expect(exact.json.accounts[0].id).toBe(id);
+    const partial = await call(suite.baseUrl, `/internal/v1/account-management/accounts?page=1&pageSize=25&email=${id}`);
+    expect(partial.status).toBe(200);
+    expect(partial.json.accounts).toEqual([]);
   });
 });

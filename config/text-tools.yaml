@@ -22,3 +22,6 @@ context_max_chars: 200000
 # this pace and speeds up on its own when it falls behind. Sent to the browser
 # by GET /mini-tools/text/config.
 reveal_chars_per_second: 60
+
+# Current-person result metadata returned by one read.
+runs_page_size: 25

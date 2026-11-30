@@ -11,6 +11,9 @@ const expectedRevision = revision.max(2147483646);
 const reason = z.string().trim().min(1).max(500).refine((value) => !value.includes("\u0000"));
 const tier = z.enum(MEMBERSHIP_TIERS);
 const command = z.enum(["freeze", "restore", "set_ordinary_grant", "revoke_ordinary_grant"]);
+const accountEffectsProgressSchema = z.object({ sessions: z.boolean(), tasks: z.boolean(), agent: z.boolean(), connections: z.boolean() }).strict();
+export type AccountEffectsProgress = z.infer<typeof accountEffectsProgressSchema>;
+export const INITIAL_ACCOUNT_EFFECT_PROGRESS: Readonly<AccountEffectsProgress> = Object.freeze({ sessions: false, tasks: false, agent: false, connections: false });
 
 export const accountManagementWriteSchema = z.discriminatedUnion("command", [
   z.object({ command: z.literal("freeze"), reason, expectedRevision }).strict(),
@@ -96,14 +99,16 @@ export const accountManagementDecisionSchema = z.discriminatedUnion("status", [
 
 export const accountManagementResultSchema = z.object({
   decision: accountManagementDecisionSchema,
-  effects: z.object({ status: z.enum(["pending", "completed", "not_required"]), cutoffVersion: revision.positive().nullable() }).strict(),
+  effects: z.object({ status: z.enum(["pending", "completed", "not_required"]), cutoffVersion: revision.positive().nullable(), progress: accountEffectsProgressSchema.optional() }).strict(),
 }).strict().superRefine((value, ctx) => {
   const { decision, effects } = value;
-  const valid = decision.status === "refused"
+  let valid = decision.status === "refused"
     ? effects.status === "not_required" && effects.cutoffVersion === null
     : decision.command === "freeze"
       ? effects.status !== "not_required" && effects.cutoffVersion === decision.after.restriction.accessVersion
       : effects.status === "completed" && effects.cutoffVersion === null;
+  if (effects.progress !== undefined) valid &&= decision.status === "applied" && decision.command === "freeze"
+    && (effects.status !== "completed" || Object.values(effects.progress).every(Boolean));
   if (!valid) ctx.addIssue({ code: "custom", message: "Invalid account effects relationship" });
 });
 
@@ -130,3 +135,36 @@ export const accountManagementProfileSchema = z.object({
 
 export type AccountManagementProfile = z.infer<typeof accountManagementProfileSchema>;
 export type AccountManagementHistory = z.infer<typeof accountManagementHistorySchema>;
+
+export const ACCOUNT_MANAGEMENT_SORT_COLUMNS = ["created_at", "last_opened_at", "membership_tier"] as const;
+export const managedAccountRowSchema = z.object({
+  id: z.string().uuid(), email: z.string().email(), membershipTier: tier,
+  name: z.string().nullable(), slug: z.string().nullable(), avatarUrl: z.string().nullable(),
+  createdAt: instant, lastOpenedAt: instant.nullable(), frozenAt: instant.nullable(),
+}).strict();
+export const accountManagementListSchema = z.object({
+  ...paging, accounts: z.array(managedAccountRowSchema), hasMore: z.boolean(), asOf: instant,
+}).strict().refine((value) => value.accounts.length <= value.pageSize
+  && (!value.hasMore || value.accounts.length === value.pageSize)
+  && new Set(value.accounts.map((account) => account.id)).size === value.accounts.length,
+{ message: "Invalid account management page" });
+
+export type ManagedAccountRow = z.infer<typeof managedAccountRowSchema>;
+export type AccountManagementList = z.infer<typeof accountManagementListSchema>;
+/** Matching, paging and ordering applied to complete authoritative account facts. */
+export interface AccountManagementListQuery {
+  page: number;
+  pageSize: number;
+  email?: string;
+  sort?: (typeof ACCOUNT_MANAGEMENT_SORT_COLUMNS)[number];
+  dir?: "asc" | "desc";
+}
+
+/** Every product table disclosed by one account-management endpoint. */
+export const ACCOUNT_MANAGEMENT_READ_TABLES = {
+  profile: ["users", "ordinary_membership_grants", "enterprise_memberships", "subscriptions", "account_management_operations"],
+  list: ["users", "ordinary_membership_grants", "enterprise_memberships", "subscriptions", "studios", "project_last_opened"],
+  history: ["account_management_operations"],
+  operation: ["account_management_operations"],
+  save: ["users", "ordinary_membership_grants", "enterprise_memberships", "subscriptions", "account_management_operations"],
+} as const;

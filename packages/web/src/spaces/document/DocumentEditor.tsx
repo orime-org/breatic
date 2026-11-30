@@ -514,6 +514,7 @@ export const DocumentEditor = React.memo(function DocumentEditor({
                   onOpenComments={openRail}
                   unresolvedComments={rail.unresolved.length}
                   versionsOpen={panelOpen}
+                  recordScope={scope}
                   onSaveSnapshot={scope === null || readOnly ? null : versions.requestSave}
                   onRestoreSnapshot={scope === null ? null : openVersions}
                 />
@@ -621,7 +622,7 @@ export const DocumentEditor = React.memo(function DocumentEditor({
     <DocumentMediaPicker files={readOnly ? null : files}>
       {/* The AI output dialog, reached from the bubble bar's AI menu
           (inner#1860). */}
-      <DocumentAiDialog editor={handle.editor} viewport={viewport}>
+      <DocumentAiDialog editor={handle.editor} viewport={viewport} scope={scope}>
         {chrome}
       </DocumentAiDialog>
     </DocumentMediaPicker>

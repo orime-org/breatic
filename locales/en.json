@@ -177,6 +177,10 @@
         "transfer": "This transfer request expires in {days, plural, one {# day} other {# days}}. If you didn't expect it, you can ignore this email.",
         "request": "This request expires in {days, plural, one {# day} other {# days}}. If you didn't expect it, you can ignore this email."
       },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
+      },
       "membership_ended": {
         "subject": "Your {tier} membership has ended",
         "lead": "Your <b>{tier}</b> membership has ended. Your account is on the free plan.",
@@ -4072,6 +4076,34 @@
       },
       "slashMenu": {
         "empty": "No matches"
+      },
+      "records": {
+        "projectEntry": "My generated text",
+        "documentEntry": "Generation records",
+        "projectScope": "This Project",
+        "documentScope": "Current Document",
+        "refresh": "Read again",
+        "empty": "No records in this scope.",
+        "next": "More records",
+        "result": "AI text result",
+        "reading": "Reading…",
+        "running": "Generating. Read again later.",
+        "completed": "Generation completed",
+        "failed": "Generation failed",
+        "aborted": "Stopped. Partial result saved.",
+        "readFailed": "Unable to read records. Try again.",
+        "knownReadFailed": "Read failed. Last known result is kept.",
+        "unavailable": "This record is unavailable. Check your sign-in and Project access.",
+        "sourceMissing": "Original Document unavailable",
+        "billing": "Check credit records for usage.",
+        "bind": "Use current target",
+        "insert": "Insert after current paragraph",
+        "replace": "Replace current selection",
+        "needDocument": "Open a writable Document to apply this result.",
+        "targetRequired": "Select text or place the cursor in the current Document, then choose Use current target.",
+        "cursorTarget": "Current paragraph selected. Insert is available.",
+        "rangeTarget": "Current text selected.",
+        "otherTool": "Text generation"
       }
     },
     "readOnlyReconnect": "Reconnect",
@@ -4508,6 +4540,27 @@
     "loading": "Loading…",
     "markRead": "Mark read",
     "markAllRead": "Mark all read",
+    "subscriptionSettled": {
+      "title": "Subscription-related membership status updated",
+      "effective": "As of {asOf}, your membership is {tier}.",
+      "unavailable": "Notification details are temporarily unavailable.",
+      "situation": {
+        "none": "No active subscription.",
+        "firstPaymentUnsettled": "The first payment has not completed.",
+        "active": "The subscription is active.",
+        "cancelling": "The subscription is scheduled to end.",
+        "upgradePending": "A subscription upgrade is awaiting payment.",
+        "retrying": "The subscription payment is being retried.",
+        "unexpected": "Subscription status is temporarily unavailable."
+      },
+      "source": {
+        "manual": "Manual {tier} access until {expiresAt}.",
+        "subscription": "{tier} access from your subscription.",
+        "subscriptionUntil": "{tier} subscription access until {expiresAt}.",
+        "enterprise": "{tier} agreement access until {expiresAt}.",
+        "self_hosted": "Deployment access: {tier}."
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} requested editor access on {project}",
       "roleUpgradeApproved": "{actor} approved your editor access on {project}",

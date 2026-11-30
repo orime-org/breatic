@@ -44,6 +44,7 @@ import type { AdsConversionJob } from "@core/ads/ads-types.js";
 import type { CreditGrantResult, CreditGrantWrite } from "@core/credit/credit-grant-contract.js";
 import type { EnterpriseCreditPurchaseResult, EnterpriseCreditPurchaseWrite } from "@core/credit/enterprise-credit-purchase-contract.js";
 import type { EnterpriseMembershipResult, EnterpriseMembershipWrite } from "@core/auth/enterprise-membership-contract.js";
+import type { AccountManagementWrite, AccountManagementDecision, AccountEffectsProgress } from "@core/auth/account-management-contract.js";
 import type { ReclaimScope, ReclaimDecision, ReclaimControlDecision, ReclaimItemResult, ReclaimRun } from "@core/maintenance/types.js";
 import { PROJECT_NAME_MAX_CHARS } from "@breatic/shared";
 
@@ -2422,6 +2423,7 @@ export const notifications = pgTable(
      * - 'project.join_approved' - the owner let the requester in (0082)
      * - 'project.join_rejected' - the owner turned the request down (0082)
      * - 'membership.ended' - the account fell back to the free tier (0056)
+     * - 'membership.subscription_settled' - event-time subscription and entitlement facts
      * - 'membership.upgrade_incomplete' - an upgrade's invoice went unpaid (0056)
      * - 'storage.quota_exceeded' - a write was refused because the admin's
      *   account is out of storage (0060)
@@ -3498,10 +3500,11 @@ export const accountManagementOperations = pgTable("account_management_operation
   targetUserId: uuid("target_user_id").notNull(),
   requestedBy: varchar("requested_by", { length: 255 }).notNull(),
   requestHash: varchar("request_hash", { length: 64 }).notNull(),
-  requestBody: jsonb("request_body").$type<Record<string, unknown>>().notNull(),
-  decision: jsonb("decision").$type<Record<string, unknown>>().notNull(),
+  requestBody: jsonb("request_body").$type<AccountManagementWrite>().notNull(),
+  decision: jsonb("decision").$type<AccountManagementDecision>().notNull(),
   cutoffVersion: integer("cutoff_version"),
   effects: varchar("effects", { length: 16 }).notNull(),
+  effectProgress: jsonb("effect_progress").$type<AccountEffectsProgress>().notNull().default({ sessions: false, tasks: false, agent: false, connections: false }),
   ...timestamps,
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [index("account_management_operations_history_idx").on(t.targetUserId, desc(t.createdAt), desc(t.key))]);

@@ -177,6 +177,10 @@
         "transfer": "这条转让请求将在 {days, plural, other {# 天}}后过期。如果你没有预期收到它，可以忽略这封邮件。",
         "request": "这条申请将在 {days, plural, other {# 天}}后过期。如果你没有预期收到它，可以忽略这封邮件。"
       },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
+      },
       "membership_ended": {
         "subject": "你的 {tier} 会员已结束",
         "lead": "你的 <b>{tier}</b> 会员已结束，账号已回到免费方案。",
@@ -4072,6 +4076,34 @@
       },
       "slashMenu": {
         "empty": "没有匹配项"
+      },
+      "records": {
+        "projectEntry": "本人生成记录",
+        "documentEntry": "生成记录",
+        "projectScope": "此 Project 的记录",
+        "documentScope": "当前 Document",
+        "refresh": "重新读取",
+        "empty": "该范围暂无生成记录。",
+        "next": "更多记录",
+        "result": "AI 文本结果",
+        "reading": "正在读取…",
+        "running": "仍在生成，可稍后重新读取。",
+        "completed": "生成已完成",
+        "failed": "生成失败",
+        "aborted": "已中止，保留部分结果。",
+        "readFailed": "读取失败，请重新读取。",
+        "knownReadFailed": "本次读取失败，上次已知结果保留。",
+        "unavailable": "当前无法查看该记录，请确认登录及 Project 权限。",
+        "sourceMissing": "原 Document 不可用",
+        "billing": "用量请查看积分记录。",
+        "bind": "使用当前目标",
+        "insert": "插入当前段落后",
+        "replace": "替换当前选区",
+        "needDocument": "请先打开当前可写的 Document，再应用结果。",
+        "targetRequired": "请在当前 Document 选择文字或放置光标，再使用当前目标。",
+        "cursorTarget": "已选择当前段落，仅可插入。",
+        "rangeTarget": "已选择当前文字。",
+        "otherTool": "文本生成"
       }
     },
     "readOnlyReconnect": "重新连接",
@@ -4508,6 +4540,27 @@
     "loading": "加载中…",
     "markRead": "标为已读",
     "markAllRead": "全部已读",
+    "subscriptionSettled": {
+      "title": "订阅相关会员状态已更新",
+      "effective": "截至 {asOf}，实际会员为 {tier}。",
+      "unavailable": "通知详情暂不可用。",
+      "situation": {
+        "none": "当前无有效订阅。",
+        "firstPaymentUnsettled": "首次付款尚未完成。",
+        "active": "订阅有效。",
+        "cancelling": "订阅将在当前周期结束。",
+        "upgradePending": "订阅升级待付款。",
+        "retrying": "订阅付款正在重试。",
+        "unexpected": "订阅状态暂不可用。"
+      },
+      "source": {
+        "manual": "人工 {tier} 授权有效至 {expiresAt}。",
+        "subscription": "订阅提供 {tier} 权益。",
+        "subscriptionUntil": "订阅 {tier} 权益有效至 {expiresAt}。",
+        "enterprise": "合同 {tier} 权益有效至 {expiresAt}。",
+        "self_hosted": "部署权益：{tier}。"
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} 申请 {project} 的 Editor 权限",
       "roleUpgradeApproved": "{actor} 通过了你在 {project} 的 Editor 权限",

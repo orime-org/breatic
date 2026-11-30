@@ -503,6 +503,11 @@ export {
   TEXT_TOOL_TONES,
   type TextToolLanguage,
   type TextToolTone,
+  type TextToolRunStatus,
+  type TextToolRunSummary,
+  type TextToolRunDetail,
+  type TextToolRunPage,
+  TEXT_TOOL_RUN_CHANGED_SIGNAL,
 } from "@shared/text-tools.js";
 
 export {
@@ -1327,6 +1332,8 @@ export {
   type ReferencePool,
 } from "@shared/reference-pool.js";
 export { REQUEST_NOTIFICATION_TYPES, isRequestNotification } from "@shared/request-notifications.js";
+export { membershipSubscriptionSettledSchema, membershipSubscriptionSettledProjection } from "@shared/subscription-settled-notice.js";
+export type { MembershipSubscriptionSettledNotice, MembershipSettlementProjection } from "@shared/subscription-settled-notice.js";
 export {
   CONSENT_COOKIE_NAME,
   CONSENT_MAX_AGE_DAYS,

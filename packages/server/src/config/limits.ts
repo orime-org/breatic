@@ -42,6 +42,8 @@ export const limitsConfigSchema = z.object({
   enterprise_account_page_default: z.number().int().positive().default(25),
   enterprise_account_page_max: z.number().int().positive().default(100),
   enterprise_account_scan_batch: z.number().int().positive().default(100),
+  account_management_page_size: z.number().int().positive().default(25),
+  account_management_scan_batch: z.number().int().positive().default(100),
   decision_window_days: z.number().int().positive().default(7),
   storage_notice_window_seconds: z.number().int().positive().default(86400),
   request_body_max_bytes: z.number().int().positive().default(1048576),
@@ -112,6 +114,16 @@ export function getCreditPageLimits(): { default: number; max: number } {
 export function getEnterpriseAccountPageLimits(): { default: number; max: number; scanBatch: number } {
   const config = loadConfig();
   return { default: config.enterprise_account_page_default, max: config.enterprise_account_page_max, scanBatch: config.enterprise_account_scan_batch };
+}
+
+/**
+ * Read the common account management and history page size.
+ * @returns The configured page size and candidate scan batch.
+ * @throws {Error} When the deployment limits are invalid.
+ */
+export function getAccountManagementPageLimits(): { pageSize: number; scanBatch: number } {
+  const config = loadConfig();
+  return { pageSize: config.account_management_page_size, scanBatch: config.account_management_scan_batch };
 }
 
 /**
