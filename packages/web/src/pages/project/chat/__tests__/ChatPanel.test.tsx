@@ -577,6 +577,42 @@ describe('ChatPanel', () => {
     expect(screen.queryByTestId('chat-composer-sending')).toBeNull();
     expect(conversationRuntime.draftOf(CONV)).toBe('is anyone there');
   });
+
+  it.each([
+    ['a read of Spaces, which has no card', 'request_space_content', { reason: 'To read the cast.', spaces: [{ id: 'c1' }] }, false],
+    ['a questionnaire', 'ask_user', { questions: [] }, true],
+  ])('says to answer the card above only while the turn waits on one: %s', async (_case, tool, input, said) => {
+    vi.mocked(chatApi.openChat).mockResolvedValue({
+      conversations: [{ id: 'c1' }],
+      current: {
+        conversation: { id: 'c1', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+        messages: [
+          { id: 'm0', role: 'user', parts: [{ type: 'text', text: 'who is in the cast?' }], metadata: { turnIndex: 1, ts: '2026-08-11T00:00:00Z' } },
+          {
+            id: 'm1',
+            role: 'assistant',
+            parts: [
+              { type: `tool-${tool}`, toolCallId: 'call-1', state: 'input-available', input },
+              { type: 'data-ask-awaiting', data: { toolCallId: 'call-1' } },
+            ],
+            metadata: { turnIndex: 1, ts: '2026-08-11T00:00:00Z' },
+          },
+        ],
+        hasMore: false,
+      },
+    } as unknown as Awaited<ReturnType<typeof chatApi.openChat>>);
+    vi.mocked(chatApi.sync).mockResolvedValue({
+      ...IDLE,
+      awaiting: true,
+      pending: [{ id: 'q-1', sentAt: '2026-08-11T00:00:01Z', words: 'and the crew?', chips: [] }],
+    });
+    renderPanel();
+
+    await waitFor(() => expect(screen.getByTestId('chat-waiting-tray')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByTestId('message-bubble')).toHaveLength(2));
+    if (said) expect(screen.getByTestId('chat-waiting-note').textContent).toBe(t('chat.waiting.awaitingCard'));
+    else expect(screen.queryByTestId('chat-waiting-note')).toBeNull();
+  });
 });
 
 describe('a conversation longer than one page', () => {

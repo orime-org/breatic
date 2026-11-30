@@ -485,7 +485,7 @@ export function renderProductGuide(): string {
       `waits in a list above the box headed ${quoted(t("chat.waiting.title", { count: 1 }))}, the same on every ` +
       "tab and device; hovering the two buttons on its row shows " +
       `${quoted(t("chat.waiting.retract"))}, which puts its words and attachments back in the box, and ` +
-      `${quoted(t("chat.waiting.delete"))}. While a questionnaire or Space request waits for an answer the list ` +
+      `${quoted(t("chat.waiting.delete"))}. While a questionnaire waits for an answer the list ` +
       `adds ${quoted(t("chat.waiting.awaitingCard"))} The messages go on once it is answered. With no ` +
       `credits the list adds ${quoted(t("chat.waiting.blocked"))} The messages go on once credits are added. ` +
       "Switching to another conversation or " +

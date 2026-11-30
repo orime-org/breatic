@@ -128,6 +128,15 @@ export function ChatPanel({
   // Collapsing them into one would put the empty-conversation greeting on
   // screen during the wait, which is a whole screenful of the wrong thing.
   const ready = status === 'ready';
+  // A turn paused at a read of Spaces waits for this page, not for a card
+  // (inner#2258), so the tray says to answer the card above only while the
+  // call the reply waits on is a questionnaire.
+  const awaitsCard = React.useMemo(
+    () =>
+      waiting.awaiting &&
+      messages.findLast((m) => m.role === 'assistant')?.toolCalls?.filter((c) => c.status === 'pending').at(-1)?.name !== 'request_space_content',
+    [waiting.awaiting, messages],
+  );
   // Keyed on the boolean: every phase change would otherwise hand the one
   // waiting card a new value for the same answer.
   const busy = turnPhase !== 'idle';
@@ -261,7 +270,7 @@ export function ChatPanel({
       </QuestionnaireAnswerContext.Provider>
       <PendingTray
         items={waiting.pending}
-        awaiting={waiting.awaiting}
+        awaiting={awaitsCard}
         blocked={waiting.blocked}
         ownKey={waiting.ownKey}
         capNote={waiting.capNote}
