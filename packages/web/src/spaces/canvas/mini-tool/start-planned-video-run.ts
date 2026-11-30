@@ -5,7 +5,8 @@ import { newId, t } from '@breatic/shared';
 import { miniToolById, miniToolPlannedRequestSchema, planVideoFrames, planVideoSplit, videoExpandLayout, videoToolDraftSchema, type MiniToolAnalysisRecord, type MiniToolPlannedRequest, type VideoPlanGrid, type VideoToolAnalysisRef, type VideoToolDraft, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
 import { miniToolsApi, type MiniToolPlannedRunAnswer } from '@web/data/api/mini-tools';
 import { ourSentence } from '@web/data/api/server-message';
-import { addEdge, addNode, runCanvasUndoBatch } from '@web/data/yjs/canvas-space';
+import { addEdge, addNode, nodeDataMap, runCanvasUndoBatch } from '@web/data/yjs/canvas-space';
+import { docName, getDoc } from '@web/data/yjs/manager';
 import { toast } from '@web/lib/toast';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
 import { NODE_STEP } from '@web/spaces/canvas/drop-layout';
@@ -50,6 +51,7 @@ type PlannedRecipe = MiniToolPlannedRequest['outputs'][number]['recipe'];
 /** The one output recipe each single-output planned video tool's request names (§10.4, §10.5 request rows). */
 const SINGLE_RECIPES: Record<Exclude<VideoToolId, 'video.extract-frames' | 'video.split'>, PlannedRecipe> = {
   'video.remove-bg': { kind: 'remove-bg' }, 'video.erase': { kind: 'erase' }, 'video.expand': { kind: 'expand' },
+  'video.lip-sync': { kind: 'lip-sync' }, 'video.transitions': { kind: 'transitions' },
 };
 
 /**
@@ -120,11 +122,17 @@ export async function preparePlannedVideoRun(run: PlannedVideoRun): Promise<Mini
   });
   const body = buildPlannedVideoRequest(run.toolId, held, { projectId: run.projectId, spaceId: run.spaceId, presentationRef: run.presentationRef, analysisRefs: run.plan?.analysisRefs ?? [], grid: run.grid },
     nodes.map((node) => node.id));
+  // A transitions or lip-sync result is also linked from each input node it uses (the picked video, each dialogue audio)
+  // while that node is still on the canvas (canvas design §3 inputs row: sourceNodeId gives the edge relation, §4).
+  const doc = getDoc(docName.canvasSpace(run.projectId, run.spaceId));
+  const linksInputs = run.toolId === 'video.transitions' || run.toolId === 'video.lip-sync';
+  const linked = [source.id, ...new Set(held.inputs.flatMap((input) =>
+    linksInputs && input.sourceNodeId !== undefined && input.sourceNodeId !== source.id && nodeDataMap(doc, input.sourceNodeId) !== null ? [input.sourceNodeId] : []))];
   // The nodes and their edges are one add for the size cap, judged before the request: no room means no run.
   const placed = runCanvasUndoBatch(run.projectId, run.spaceId, { kind: 'add' }, () => {
     for (const node of nodes) {
       addNode(run.projectId, run.spaceId, node);
-      addEdge(run.projectId, run.spaceId, { id: `${source.id}->${node.id}`, source: source.id, target: node.id, toolId: run.toolId });
+      for (const from of linked) addEdge(run.projectId, run.spaceId, { id: `${from}->${node.id}`, source: from, target: node.id, toolId: run.toolId });
     }
   });
   if (!placed.ok) return null;

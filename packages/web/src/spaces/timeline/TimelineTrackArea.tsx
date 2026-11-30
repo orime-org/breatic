@@ -87,6 +87,11 @@ interface TimelineTrackAreaProps {
   onVanished: () => void;
   onDraggingChange: (dragging: boolean) => void;
   viewportRef: React.Ref<HTMLDivElement>;
+  /**
+   * Makes the tracks trim-only (the transitions Dialog, inner#2047): clips cannot be moved, no track is added or deleted,
+   * and a released trim hands its edge and travel in Timeline frames here instead of committing a command.
+   */
+  onTrim?: (clipId: string, mode: 'trim-start' | 'trim-end', deltaFrames: number) => void;
 }
 
 /** The active pointer gesture and its latest preview. */
@@ -106,6 +111,8 @@ interface ClipProps {
   readOnly: boolean;
   pixelsPerFrame: number;
   fps: TimelineDocumentV1['settings']['fps'];
+  /** Whether the clip body cannot be dragged, its edges still trimming. */
+  fixed: boolean;
   onSelect: (clipId: string) => void;
 }
 
@@ -137,11 +144,12 @@ function TrimHandle({ clipId, mode }: { clipId: string; mode: 'trim-start' | 'tr
  * @param props.readOnly - Whether editing is unavailable.
  * @param props.pixelsPerFrame - The current zoom.
  * @param props.fps - The Timeline's frame rate, for the clip's length.
+ * @param props.fixed - Whether the clip body cannot be dragged.
  * @param props.onSelect - Selects the clip.
  * @returns The clip.
  * @throws {never} Never.
  */
-const TimelineClip = React.memo(function TimelineClip({ clip, sourceName, webView, uploadView, selected, elementFailed, dragging, readOnly, pixelsPerFrame, fps, onSelect }: ClipProps): React.JSX.Element {
+const TimelineClip = React.memo(function TimelineClip({ clip, sourceName, webView, uploadView, selected, elementFailed, dragging, readOnly, pixelsPerFrame, fps, fixed, onSelect }: ClipProps): React.JSX.Element {
   const t = useTranslation();
   const isWeb = clip.kind === 'web-animation';
   const kind = timelineClipKind(clip);
@@ -160,14 +168,14 @@ const TimelineClip = React.memo(function TimelineClip({ clip, sourceName, webVie
   const dashed = (isWeb && webView?.state === 'pending') || (upload !== null && upload.state !== 'failed');
   // Only the pointer listeners are used: the clip is already a focusable Button, and dnd-kit's
   // attributes would mark a read-only clip aria-disabled although it stays selectable.
-  const { listeners, setNodeRef } = useDraggable({ id: `move:${clip.id}`, data: { mode: 'move', clipId: clip.id }, disabled: readOnly });
+  const { listeners, setNodeRef } = useDraggable({ id: `move:${clip.id}`, data: { mode: 'move', clipId: clip.id }, disabled: readOnly || fixed });
   const select = React.useCallback((): void => onSelect(clip.id), [onSelect, clip.id]);
   const style = React.useMemo(() => ({ left: clip.startFrame * pixelsPerFrame, width: Math.max(2, clip.durationFrames * pixelsPerFrame) }), [clip.startFrame, clip.durationFrames, pixelsPerFrame]);
   return <div className={cn('absolute inset-y-1', dragging && 'opacity-40')} style={style}>
-    <Button ref={setNodeRef} {...(readOnly ? {} : listeners)} data-testid={`timeline-clip-${clip.id}`} data-clip-id={clip.id} data-track-id={clip.trackId} type='button' variant={null} size={null}
+    <Button ref={setNodeRef} {...(readOnly || fixed ? {} : listeners)} data-testid={`timeline-clip-${clip.id}`} data-clip-id={clip.id} data-track-id={clip.trackId} type='button' variant={null} size={null}
       data-kind={clip.kind} data-state={isWeb ? webView?.state ?? 'unresolved' : upload?.state} aria-pressed={selected} onClick={select} onFocus={select}
       className={cn('flex size-full min-w-0 flex-col items-start justify-center overflow-clip rounded-chrome border px-2 text-left text-xs',
-        !readOnly && 'cursor-grab', failedCopy ? CLIP_FILL.failed : upload !== null ? CLIP_FILL[upload.state === 'unfinished' ? 'unfinished' : 'slot']
+        !readOnly && !fixed && 'cursor-grab', failedCopy ? CLIP_FILL.failed : upload !== null ? CLIP_FILL[upload.state === 'unfinished' ? 'unfinished' : 'slot']
           : CLIP_FILL[kind], dashed && 'border-dashed',
         selected && 'border-active-border', selected && !failedCopy && upload === null && SELECTED_FILL[kind])}>
       {/* overflow-clip keeps the button from becoming the scroller, so this text can stick beside the track headers. */}
@@ -246,7 +254,8 @@ function previewOf(view: DragView, data: { mode: TimelineGestureMode; clipId: st
  * @throws {never} Never.
  */
 export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Element {
-  const { document, labels, failedIds, selectedId, frame, extent, pixelsPerFrame, readOnly, snap, placement, web, webClips, uploads, onSelect, onSeek, onCommit, onVanished, onDraggingChange, viewportRef } = props;
+  const { document, labels, failedIds, selectedId, frame, extent, pixelsPerFrame, readOnly, snap, placement, web, webClips, uploads, onSelect, onSeek, onCommit, onVanished, onDraggingChange, viewportRef, onTrim } = props;
+  const fixed = onTrim !== undefined;
   const t = useTranslation();
   const [gesture, setGesture] = React.useState<Gesture | null>(null);
   const cancelled = React.useRef(false);
@@ -274,11 +283,15 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
     if (data === undefined || readOnly || cancelled.current) return;
     const view = latest.current;
     if (view.document.clips[data.clipId] === undefined) { onVanished(); return; }
+    if (onTrim !== undefined) {
+      if (data.mode !== 'move') onTrim(data.clipId, data.mode, Math.round(event.delta.x / view.pixelsPerFrame));
+      return;
+    }
     const preview = previewOf(view, data, event);
     if (preview === null) return;
     const command = timelineGestureCommand(view.document, preview, data.mode, view.placement, newId);
     if (command !== null) onCommit(command);
-  }, [onCommit, onVanished, readOnly]);
+  }, [onCommit, onVanished, readOnly, onTrim]);
   // dnd-kit keeps the drag going after a lost write access or a window blur, so the flag makes its later moves and
   // release ignored; Esc goes through the same path.
   const cancelDrag = React.useCallback((): void => { cancelled.current = true; setGesture(null); }, []);
@@ -339,7 +352,7 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
             <div data-testid='timeline-playhead-head' className='pointer-events-none absolute bottom-0 h-2 w-3 -translate-x-1/2 bg-foreground [clip-path:polygon(0_0,100%_0,50%_100%)]' style={playheadStyle} />
           </div>
         </div>
-        {!readOnly && <DropRow id='new' testId='timeline-new-track-zone' className='h-7 border-dashed'>
+        {!readOnly && !fixed && <DropRow id='new' testId='timeline-new-track-zone' className='h-7 border-dashed'>
           <div className={header} style={HEADER_STYLE} />
           <div className='relative flex flex-1 items-center text-2xs text-muted-foreground'>
             {gesture?.mode === 'move' && <span className='sticky px-2 text-foreground-secondary' style={BESIDE_HEADERS}>{t('timeline.edit.newTrackZone')}</span>}
@@ -359,12 +372,12 @@ export function TimelineTrackArea(props: TimelineTrackAreaProps): React.JSX.Elem
                 <span className='max-w-full truncate'>{labels.nameOf(track.id) ?? track.id}</span>
                 {isMain && <Badge variant='outline' className='border-border bg-card px-1.5 py-0 text-2xs leading-5 text-muted-foreground'>{placement.magnet ? t('timeline.edit.magnetOn') : t('timeline.edit.magnetOff')}</Badge>}
               </span>
-              {!isMain && !readOnly && clips.length === 0 && <DeleteTrackButton trackId={track.id} placement={placement} onCommit={onCommit} />}
+              {!isMain && !readOnly && !fixed && clips.length === 0 && <DeleteTrackButton trackId={track.id} placement={placement} onCommit={onCommit} />}
             </div>
             <div data-testid={`timeline-lane-${track.id}`} className='relative flex-1' onPointerDown={clearOnBlank}>
               {clips.map((clip) => <TimelineClip key={clip.id} clip={clip} sourceName={timelineClipSource(document.sources, clip)?.name ?? null}
                 webView={webClips.get(clip.id)} uploadView={uploads.get(clip.id)} selected={selectedId === clip.id} elementFailed={failedIds.has(clip.id)} dragging={gesture?.clipId === clip.id && preview !== null}
-                readOnly={readOnly} pixelsPerFrame={pixelsPerFrame} fps={document.settings.fps} onSelect={onSelect} />)}
+                readOnly={readOnly} pixelsPerFrame={pixelsPerFrame} fps={document.settings.fps} fixed={fixed} onSelect={onSelect} />)}
               {showGhost && preview !== null && <>
                 <div className='pointer-events-none absolute inset-y-1 rounded-chrome border border-active-border bg-muted/60' style={ghostStyle} />
                 {readout('-top-5')}

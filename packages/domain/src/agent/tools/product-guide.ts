@@ -1442,10 +1442,12 @@ export function renderProductGuide(): string {
       "outside the model's duration range or the used part of the video is outside what person tracking takes. " + lipSyncLimits() +
       "A failed run says why in one sentence on its output node's task row, naming the person (Person N) when one person's " +
       `face or audio was the cause, and offers only ${quoted(t("canvas.task.action.clear"))}; change that person's rows and run the tool again from its panel.`,
-    `In ${quoted(t("canvas.miniTool.video.transitions.label"))}, the node's video and one more video picked from the canvas are ` +
-      "two clips on a timeline in a dialog, each on its own track; drag either end of a clip on its track to set its in and out points, and " +
-      `${quoted(t("canvas.miniTool.videoUI.swapClips"))} puts the other clip first. The preview above the tracks plays the result. ` +
-      "Select a clip under the preview to set the transition after it: " +
+    `In ${quoted(t("canvas.miniTool.video.transitions.label"))}, press ${quoted(t("canvas.miniTool.videoUI.addVideoSlot"))}, then a video node; ` +
+      "it and the node's video become two clips on a timeline in a dialog that opens by itself " +
+      `(${quoted(t("canvas.miniTool.videoUI.editTimeline"))} reopens it), each on its own track; drag either end of a clip on its track to set its in and out points, and ` +
+      `${quoted(t("canvas.miniTool.videoUI.swapClips"))} puts the other clip first. ${quoted(t("canvas.miniTool.videoUI.preview"))} plays the result ` +
+      "and the round arrow before it goes back to the start. " +
+      `The column on the right holds the clip settings; under ${quoted(t("canvas.miniTool.videoUI.transitionBetween"))}, ` +
       `${quoted(t("canvas.miniTool.videoUI.transition"))} offers ${quoted(t("canvas.miniTool.videoUI.transitionCut"))}, ` +
       `${quoted(t("canvas.miniTool.videoUI.transitionFade"))}, ${quoted(t("canvas.miniTool.videoUI.transitionWipeLeft"))} and ` +
       `${quoted(t("canvas.miniTool.videoUI.transitionWipeRight"))}, and ${quoted(t("canvas.miniTool.videoUI.transitionDuration"))} sets ` +

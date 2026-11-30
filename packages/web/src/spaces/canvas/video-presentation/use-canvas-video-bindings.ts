@@ -211,7 +211,7 @@ export function useCanvasVideoBindings(hostId: string | null, canonicalURL: stri
         // A transparent source plays as an alpha-packed version (execution design §10.4 transparent source row).
         ...(selected ? { presentationRef: { source: { toolInputId: selected.toolInputId, planSha256: selected.planSha256 } },
           transparent: selected.playback.kind === 'alpha-packed',
-          display: { width: selected.display.width, height: selected.display.height, duration: gridDuration(selected.display) } } : {}),
+          display: { width: selected.display.width, height: selected.display.height, duration: gridDuration(selected.display), realFrameCount: selected.display.realFrameCount } } : {}),
       });
     } else if (hostId !== null && canonicalURL !== null && facts !== undefined) {
       // No surface shows a selected version yet (the node plays the original for display, §7.8): the panel still shows

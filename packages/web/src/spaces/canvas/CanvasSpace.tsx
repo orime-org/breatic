@@ -61,6 +61,7 @@ import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { Button } from '@web/components/ui/button';
 import { assetsApi, canvasApi } from '@web/data/api';
 import {
+  canvasLimitsQuery,
   getCachedReferencePoolCap,
   type NodeHistoryEntry,
 } from '@web/data/api/canvas';
@@ -3912,17 +3913,19 @@ function CanvasSpaceInner({
   // when Download is offered (inner#888 §7.1).
   // A model tool whose pinned model the catalog does not serve is left off,
   // as the generation panel leaves such models off its list.
+  // A deployment that offers no lip-sync model leaves it off the list too (canvas design §4 lip-sync row).
+  const menuLipSync = useQuery(canvasLimitsQuery()).data?.lipSync;
   const menuTools = React.useMemo(
     () =>
       menuDownloadUrl === null
         ? undefined
-        : servedMiniToolsFor(nodeMenu.type, modelCatalog).map((tool) => ({
+        : servedMiniToolsFor(nodeMenu.type, modelCatalog).filter((tool) => tool.id !== 'video.lip-sync' || menuLipSync !== null).map((tool) => ({
           id: tool.id,
           labelKey: tool.labelKey,
           icon: tool.icon,
           model: tool.run.kind === 'model',
         })),
-    [menuDownloadUrl, nodeMenu.type, modelCatalog],
+    [menuDownloadUrl, nodeMenu.type, modelCatalog, menuLipSync],
   );
   const openMiniTool = useCanvasSession((s) => s.openMiniTool);
   // The picture adjust is judged in fine detail (inner#1303 §6.1): on opening

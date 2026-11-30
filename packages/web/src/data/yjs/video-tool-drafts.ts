@@ -9,6 +9,7 @@ import {
   videoToolAnalysisRefSchema,
   videoToolAnalysisRefs,
   videoToolDraftSchema,
+  type InputPresentationRef,
   type MiniToolPresentationRef,
   type VideoToolAnalysisRef,
   type VideoToolDraftById,
@@ -87,12 +88,12 @@ export function readVideoToolDraft<K extends VideoToolId>(
  * @param doc - The live canvas document.
  * @param nodeId - The host node.
  * @param toolId - The tool being rebound.
- * @param presentationRef - The selected version's ref.
+ * @param presentationRef - The selected version's ref, or each clip input's for transitions.
  * @param revision - The revision the user saw; a draft changed since is not rebound.
  * @returns Whether the draft was rebound.
  * @throws {never} A missing, malformed or changed draft is left unchanged.
  */
-export function rebindVideoToolDraft(doc: Y.Doc, nodeId: string, toolId: VideoToolId, presentationRef: MiniToolPresentationRef, revision: string): boolean {
+export function rebindVideoToolDraft(doc: Y.Doc, nodeId: string, toolId: VideoToolId, presentationRef: MiniToolPresentationRef | InputPresentationRef, revision: string): boolean {
   const data = nodeDataMap(doc, nodeId);
   const reading = readVideoToolDraft(doc, nodeId, toolId);
   if (data === null || reading.state !== 'supported' || reading.draft.revision !== revision) return false;

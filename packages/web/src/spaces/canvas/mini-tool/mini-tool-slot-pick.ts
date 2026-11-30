@@ -32,6 +32,10 @@ export function activeMiniToolSlot(
   draft: MiniToolDraft | null,
 ): MiniToolSlot | undefined {
   if (session.purpose !== 'miniToolSlot' || draft === null) return undefined;
+  // A lip-sync dialogue row's audio lives in the video draft, not in a registry slot (canvas design §28).
+  if (draft.toolId === 'video.lip-sync' && session.slotKey?.startsWith('dialogue:')) return { key: session.slotKey, param: 'audio', accepts: 'audio', many: false, bannerKey: 'canvas.miniTool.videoUI.pickAudio' };
+  // The transitions input video is held in the video draft too (canvas design §4 transitions row).
+  if (draft.toolId === 'video.transitions' && session.slotKey === 'timeline') return { key: 'timeline', param: 'video', accepts: 'video', many: false, bannerKey: 'canvas.miniTool.videoUI.pickVideo' };
   return miniToolById(draft.toolId)?.slots.find((slot) => slot.key === session.slotKey);
 }
 

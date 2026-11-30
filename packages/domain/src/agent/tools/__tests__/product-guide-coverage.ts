@@ -106,6 +106,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   // dialogue rows and range toasts, and the transitions timeline. A failed people identification shows its task row code
   // like a tracking (§12.3), so it has no panel sentence of its own; per-person failure lines and their retry are gone (§13.2).
   "canvas.miniTool.videoUI.identifyingPeople": { excluded: REASONS.PASSING },
+  "canvas.miniTool.videoUI.pickAudio": { excluded: REASONS.SAYS_WHAT_TO_PICK },
   "canvas.miniTool.videoUI.peopleEmpty": { excluded: REASONS.EMPTY_OR_SEARCH },
   "canvas.miniTool.videoUI.peopleIdle": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.miniTool.videoUI.personNumber": { excluded: REASONS.FILLS_A_VALUE },
@@ -120,7 +121,14 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.videoUI.timelineEmpty": { excluded: REASONS.EMPTY_OR_SEARCH },
   "canvas.miniTool.videoUI.timelineInstructions": { described: /drag either end of a clip on (its|the) track/ },
   "canvas.miniTool.videoUI.timelineComposition": { described: /plays the result/ },
-  "canvas.miniTool.videoUI.timelineProperties": { described: /Select a clip under/ },
+  "canvas.miniTool.videoUI.timelineProperties": { described: /The column on the right holds the clip settings/ },
+  "canvas.miniTool.videoUI.pickVideo": { excluded: REASONS.SAYS_WHAT_TO_PICK },
+  "canvas.miniTool.videoUI.rewind": { excluded: REASONS.SCREEN_READER, look: /the round arrow before it goes back to the start/ },
+  "canvas.miniTool.videoUI.sourceDuration": { excluded: REASONS.FILLS_A_VALUE },
+  "canvas.miniTool.videoUI.videoInputs": { described: /then a video node; it and the node's video become two clips/ },
+  "canvas.miniTool.videoUI.selectedClip": { described: /The column on the right holds the clip settings/ },
+  "canvas.miniTool.videoUI.pause": { excluded: REASONS.PASSING },
+  "canvas.miniTool.videoUI.video": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.videoUI.timelineExportHint": { described: /makes one new video node from the timeline/ },
   "canvas.miniTool.videoUI.transitionTooShort": { described: /clips too short for one leave only Cut/ },
   "canvas.miniTool.videoUI.timelineClipTooShort": { excluded: REASONS.SAYS_WHAT_HAPPENED },

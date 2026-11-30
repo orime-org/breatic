@@ -956,6 +956,7 @@ export {
   readTaskFailure,
   type AccountKeyFailureKind,
   type AccountKeyFailureReason,
+  type TaskFailureDetail,
   type TaskFailureReason,
 } from "@shared/types/task-failure.js";
 // Which media the understanding endpoint takes. Both ends ask it: the browser
