@@ -322,8 +322,7 @@ describe("the conversations paused at a read", () => {
   it("let go of a conversation deleted while its run settles awaiting a read", async () => {
     const chat = await readRequestedIn("await-deleted");
     await untilIdle(chat.conversationId);
-    // Deleted while the run was still settling: its removal from the list
-    // landed before the run listed it.
+    // Deleted while the run was still settling, so the run listed it after.
     await sql`UPDATE conversations SET deleted_at = now() WHERE id = ${chat.conversationId}`;
     const key = `${env.REDIS_KEY_PREFIX}:server:chat-awaiting-read:${chat.a.id}:${chat.projectId}`;
     expect(await getRedis().smembers(key)).toEqual([chat.conversationId]);
@@ -332,7 +331,7 @@ describe("the conversations paused at a read", () => {
     expect(await getRedis().smembers(key)).toEqual([]);
   });
 
-  it("let go of a conversation once it is deleted", async () => {
+  it("let go of a conversation once it is deleted, when the list is next read", async () => {
     const chat = await readRequestedIn("await-4");
     await untilIdle(chat.conversationId);
     const res = await app.request(`/api/v1/chat/conversations/${chat.conversationId}`, {
@@ -340,8 +339,12 @@ describe("the conversations paused at a read", () => {
       headers: { Cookie: chat.a.cookie },
     });
     expect(res.status).toBe(200);
+    // The deletion itself leaves the list alone; reading it takes the conversation off.
+    const key = `${env.REDIS_KEY_PREFIX}:server:chat-awaiting-read:${chat.a.id}:${chat.projectId}`;
+    expect(await getRedis().smembers(key)).toEqual([chat.conversationId]);
 
     expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+    expect(await getRedis().smembers(key)).toEqual([]);
   });
 });
 

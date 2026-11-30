@@ -11,7 +11,6 @@
 import { projectRepo } from "@breatic/domain";
 import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
-import * as runningTurnsService from "@server/modules/conversation/running-turns.service.js";
 import * as projectService from "@server/modules/project/project.service.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
 import { answersMismatch, readQuestionnaire, spaceRequestInputSchema, t } from "@breatic/shared";
@@ -456,7 +455,6 @@ export async function getMessagesForLlm(
  * @throws {NotFoundError} if conversation does not exist
  * @throws {ForbiddenError} if userId does not match the conversation owner
  * @throws {ConflictError} when the conversation's project is archived
- * @throws {Error} When Redis cannot be reached to forget a read it was paused at.
  */
 export async function deleteConversation(
   conversationId: string,
@@ -465,10 +463,6 @@ export async function deleteConversation(
   const conversation = await validateOwnership(conversationId, userId);
   await projectService.assertNotArchived(conversation.projectId);
   await conversationRepo.softDeleteConversation(conversationId);
-  // A read it was paused at is no page's to answer any more (inner#2258).
-  if (conversation.projectId !== null) {
-    await runningTurnsService.markAwaitingRead({ userId, projectId: conversation.projectId, conversationId }, false);
-  }
 }
 
 /**

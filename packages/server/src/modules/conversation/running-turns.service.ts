@@ -125,9 +125,9 @@ function awaitingKeyOf(scope: RunningScope): string {
 /**
  * Note whether a conversation's turn is paused at a read of Spaces, for a
  * page opened later to answer it (inner#2258). A turn that settles waiting at
- * a read marks it; one that settles any other way, and a deleted
- * conversation, take it off. It has no lease: a paused turn waits until the
- * user comes back.
+ * a read marks it; one that settles any other way, and an answer to the read,
+ * take it off; a deleted conversation is taken off when the list is read. It
+ * has no lease: a paused turn waits until the user comes back.
  * @param scope - Whose conversation, in which project, and which one.
  * @param scope.userId - The user the turn belongs to.
  * @param scope.projectId - The project the conversation is in.
@@ -145,8 +145,7 @@ export async function markAwaitingRead(scope: RunningScope & { conversationId: s
 /**
  * The caller's conversations in a project whose turn is paused at a read of
  * Spaces (inner#2258). One deleted, or no longer in the project, is taken off
- * as it is found: a run that settled while it was deleted may have listed it
- * after the deletion took it off.
+ * as it is found: deleting a conversation does not touch the list.
  * @param scope - Whose and which project.
  * @param scope.userId - The signed-in user; only their own are read.
  * @param scope.projectId - The project.
