@@ -1251,7 +1251,7 @@ test.describe('the panel, read across from the body', () => {
     await commentOnParagraph(page, 0, 'about this line');
     await page.getByTestId('doc-rail-comments').click();
     await expect(page.getByTestId('doc-comment-rail')).toBeVisible();
-    // Off every card first: the menu row the panel was opened from leaves the
+    // Off every card first: the comments button the panel was opened from leaves the
     // pointer where a card then appears, and a card under the pointer is
     // exactly what this draws.
     await page.mouse.move(60, 60);

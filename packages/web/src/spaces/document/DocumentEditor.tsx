@@ -200,7 +200,7 @@ export const DocumentEditor = React.memo(function DocumentEditor({
   // comments button and moves nothing (design §5). Held here because the rail
   // opens the panel and the panel closes itself, so neither owns it.
   const [railOpen, setRailOpen] = React.useState(false);
-  // Opening only: the menu row this is on stands aside while the panel is up,
+  // Opening only: the rail this is on stands aside while the panel is up,
   // and the panel closes itself.
   const openRail = React.useCallback(() => {
     setRailOpen(true);

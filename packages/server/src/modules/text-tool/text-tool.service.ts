@@ -36,7 +36,7 @@ export type TextToolEvent =
   | { type: "error"; err: unknown };
 
 /** What the extract request asks the model for, by kind. */
-const EXTRACT_RULES: Record<SettingKind, string> = {
+const EXTRACT_ASKS: Record<SettingKind, string> = {
   character: "Extract characters: every character who appears in the document.",
   scene: "Extract scenes (locations): every location that appears in the document.",
   prop: "Extract props: every prop that appears in the document.",
@@ -95,7 +95,7 @@ function buildUserMessage(tool: string, params: Record<string, unknown>): string
       return msg;
     }
     case "extract":
-      return `${EXTRACT_RULES[params.kind as SettingKind]}\n\nThe document:\n---\n${document ?? ""}\n---`;
+      return `${EXTRACT_ASKS[params.kind as SettingKind]}\n\nThe document:\n---\n${document ?? ""}\n---`;
     case "script": {
       let msg = `Scene: ${params.scene_description as string}`;
       const chars = params.characters as string[] | undefined;

@@ -65,7 +65,7 @@ vi.mock('@web/data/yjs/space-connection', async (importOriginal) => {
 });
 
 /** An eight-column table, a header and two rows. */
-const SHOT_LIST = [
+const EIGHT_COLUMN_TABLE = [
   '| Shot | Size | Angle | Movement | On screen | Sound | Seconds | Notes |',
   '| --- | --- | --- | --- | --- | --- | --- | --- |',
   '| 1 | Wide | Eye level | Static | A girl rides through fog | Bell | 4 | Dawn |',
@@ -1063,9 +1063,9 @@ describe('the preview', () => {
     });
   });
 
-  it('leaves an eight-column table from another command at the default column width', async () => {
+  it('draws an answer table at the default column width', async () => {
     const { call } = await polishing();
-    await streams(call, [SHOT_LIST], true);
+    await streams(call, [EIGHT_COLUMN_TABLE], true);
     const again = screen.getByTestId('doc-ai-preview');
     await waitFor(() => {
       expect(again.querySelectorAll('table col')).toHaveLength(8);
@@ -1073,7 +1073,7 @@ describe('the preview', () => {
     expect([...again.querySelectorAll<HTMLElement>('table col')].every((col) => col.style.width === '')).toBe(true);
   });
 
-  it('leaves the answer of another command where it ended', async () => {
+  it('leaves the answer where it ended once written', async () => {
     const saved = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTo');
     const scrollTo = vi.fn();
     Element.prototype.scrollTo = scrollTo;
