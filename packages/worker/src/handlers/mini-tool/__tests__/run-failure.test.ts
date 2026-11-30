@@ -161,13 +161,14 @@ describe("row 9: any other model step category is tool_failed (execution design 
 });
 
 describe("every restored container reason lands on a row (execution design §12.3 row 8 list)", () => {
-  // The restored CONTAINER_FAILURES and where an erase composite answering each lands.
+  // The restored CONTAINER_FAILURES and where an erase composite answering each lands. inner#2047 §13.4 adds `no_face`, the
+  // lip-sync faces job's answer; an erase never meets it, and any container reason not stored as itself is tool_failed.
   const LANDS: Record<string, string> = {
     tool_failed: "tool_failed", no_audio_track: "no_audio_track", internal: "internal", empty_foreground: "internal",
-    tracking_output_mismatch: "internal", model_output_mismatch: "erase_mismatch", expired: "expired",
+    tracking_output_mismatch: "internal", model_output_mismatch: "erase_mismatch", expired: "expired", no_face: "tool_failed",
   };
 
-  it("RF16 the restored CONTAINER_FAILURES are exactly the seven §12.3 names", () => {
+  it("RF16 the restored CONTAINER_FAILURES are exactly the seven §12.3 names and §13.4's no_face", () => {
     expect([...CONTAINER_FAILURES].sort()).toEqual(Object.keys(LANDS).sort());
   });
 
@@ -196,3 +197,51 @@ describe("what the worker writes reads back as a task row sentence (execution de
     expect(readTaskFailure(message).reason).toBe(message);
   });
 });
+
+// inner#2047 execution design §13.6 (and the restore DD's lip-sync failure mapping rows): a lip-sync run fails as one whole with
+// one task row code. A person found with no face in the range it is used over (`lipsync_faces` answering `no_face`, or the
+// person's track join or faces job answering `empty_foreground`) is `lipsync_no_face`; the lip-sync model refusing a person's
+// input is `lipsync_rejected`; the tracker refusing is not the person's refusal and, like `tracking_output_mismatch` and every
+// other container reason, is `tool_failed`. Which person it was travels in the message; the walk tests pin that part
+// (run-model-tools.lip-sync.test.ts), since §13.6 leaves the argument that carries it to the implementation.
+describe("a lip-sync run's failure (inner#2047 execution design §13.6)", () => {
+  it.each([
+    ["faces", "no_face"], ["faces", "empty_foreground"], ["join", "empty_foreground"],
+  ] as const)("RF20 a %s job answering %s stores lipsync_no_face", (step, reason) => {
+    const stored = videoToolFailure("video.lip-sync", step, { reason });
+    expect(stored).toMatchObject({ code: "mini_tool_failed", step });
+    expect(readTaskFailure(stored.message).reason).toBe("lipsync_no_face");
+  });
+
+  it.each([
+    ["join", "tracking_output_mismatch"], ["faces", "tracking_output_mismatch"], ["faces", "tool_failed"], ["clip", "tool_failed"],
+    ["stem", "tool_failed"], ["composite", "tool_failed"], ["stitch", "tool_failed"], ["prepare", "tool_failed"],
+  ] as const)("RF21 a %s job answering %s stores tool_failed", (step, reason) => {
+    expect(videoToolFailure("video.lip-sync", step, { reason })).toEqual({ code: "mini_tool_failed", message: "tool_failed", step });
+  });
+
+  it("RF22 the lip-sync model refusing a person's input stores lipsync_rejected", () => {
+    const stored = videoToolFailure("video.lip-sync", "generate", { thrown: refused(422) });
+    expect(stored).toMatchObject({ code: "mini_tool_failed", step: "generate" });
+    expect(readTaskFailure(stored.message).reason).toBe("lipsync_rejected");
+  });
+
+  it("RF23 the tracker refusing a person's clip is no lip-sync refusal: tool_failed", () => {
+    expect(videoToolFailure("video.lip-sync", "track", { thrown: refused(400), category: "model_rejected" }))
+      .toEqual({ code: "mini_tool_failed", message: "tool_failed", step: "track" });
+  });
+
+  it("RF24 a lip-sync run that ran out of time is expired", () => {
+    expect(videoToolFailure("video.lip-sync", "composite", { reason: "expired" })).toEqual({ code: "expired", message: "expired", step: "expired" });
+  });
+
+  it("RF25 both new codes are task failure reasons readTaskFailure reads back", () => {
+    for (const code of ["lipsync_no_face", "lipsync_rejected"]) {
+      expect((TASK_FAILURE_REASONS as readonly string[]).includes(code), code).toBe(true);
+      expect(readTaskFailure(code).reason).toBe(code);
+    }
+  });
+});
+
+// inner#2047 execution design §13.6 转场 row: a transitions run fails as split and remove-background do, one sentence, no retry.
+// It has no model step, so its container reasons land on the frames runner's `failedResult` (run-transitions.test.ts).

@@ -6,7 +6,7 @@ import fc from "fast-check";
 import { z } from "zod";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
 import { ConflictError, NotFoundError, createPgClient, db, getMiniToolsConfig, getNodeTaskConfig, getStorageAdapter, initCore } from "@breatic/core";
-import { fingerprintMiniToolAnalysisInput, miniToolAnalysisRecordSchema, miniToolAnalysisRequestSchema, miniToolAnalysisResultSchema, miniToolConsumptionKey, projectMiniToolAnalysisInput, selectMiniToolAnalyses, type MiniToolAnalysisKind, type MiniToolAnalysisRecord, type MiniToolAnalysisResult } from "@breatic/shared/mini-tools";
+import { fingerprintMiniToolAnalysisInput, miniToolAnalysisRecordSchema, miniToolAnalysisRequestSchema, miniToolAnalysisResultSchema, miniToolConsumptionKey, projectMiniToolAnalysisInput, selectMiniToolAnalyses, type MiniToolAnalysisArtifact, type MiniToolAnalysisKind, type MiniToolAnalysisRecord, type MiniToolAnalysisResult } from "@breatic/shared/mini-tools";
 import * as domain from "@domain/index.js";
 import { miniToolSettlementSchema } from "@domain/mini-tool/consumption.types.js";
 import { waitUntilBlockedOn } from "../../../../server/src/__tests__/integration/lock-probe.js";
@@ -28,6 +28,7 @@ vi.mock("@breatic/shared", async (original) => ({
 
 type Status = "pending" | "running" | "completed" | "failed" | "cancelled";
 type ScenesResult = Extract<MiniToolAnalysisResult, { kind: "scene_cuts" }>;
+type PeopleResult = Extract<MiniToolAnalysisResult, { kind: "people" }>;
 interface Fixture {
   taskId: string; userId: string; nodeTaskId: string; stepId: string; consumptionKey: string;
   result: MiniToolAnalysisResult; initial: MiniToolAnalysisRecord;
@@ -60,6 +61,20 @@ beforeEach(() => {
 afterAll(async () => { vi.unstubAllGlobals(); await pg.end(); });
 
 /**
+ * Register one person thumbnail as an image asset of the Studio (inner#2047 restore of the people analysis).
+ * @param studioId - The owning Studio.
+ * @param userId - The producer.
+ * @returns The thumbnail reference.
+ */
+async function thumbnail(studioId: string, userId: string): Promise<MiniToolAnalysisArtifact> {
+  const id = crypto.randomUUID(); const hash = crypto.randomBytes(32).toString("hex");
+  const key = `image/analysis-fixture/${id}`; const url = publicUrl(key);
+  await pg`INSERT INTO studio_assets (id,studio_id,content_hash,storage_key,file_url,size_bytes,mime_type,kind,source,produced_by_user_id,width,height,duration_seconds)
+    VALUES (${id},${studioId},${hash},${key},${url},128,'image/png','image','upload',${userId},80,60,null)`;
+  return { role: "thumbnail", assetId: id, canonicalURL: url, contentHash: hash, kind: "image", mimeType: "image/png", size: 128, frameMetadata: null } as MiniToolAnalysisArtifact;
+}
+
+/**
  * Seed a frozen task with registered references and independent execution facts.
  * @param open - Whether the task also holds a provider submit intent with no answer, so a terminal outcome leaves its set open.
  */
@@ -72,12 +87,15 @@ async function seed(kind: MiniToolAnalysisKind = "scene_cuts", status: Status = 
   await pg`INSERT INTO studio_assets (id,studio_id,content_hash,storage_key,file_url,size_bytes,mime_type,kind,source,produced_by_user_id,width,height,duration_seconds)
     VALUES (${sourceAssetId},${studioId},${sourceHash},${sourceKey},${sourceURL},4096,'video/mp4','video','upload',${userId},400,200,5)`;
   const binding = { assetId: sourceAssetId, contentHash: sourceHash, canonicalURL: sourceURL, kind: "video", mediaInfo: { width: 400, height: 200, duration: 5, mimeType: "video/mp4" } };
-  const range = { start: 0, end: 5 };
+  const range = { start: 0, end: 5 }; const anchor = { frameIndex: 1 };
+  // A people analysis freezes only its anchor (execution design §13.4 people row); the others freeze a range.
+  const people = kind === "people";
   const analysisInput = projectMiniToolAnalysisInput({ kind, source: { canonicalURL: sourceURL }, profile: getMiniToolsConfig().analyses[kind].profile,
-    params: { range },
+    params: people ? { anchor } : { range },
   });
   const identity = { schemaVersion: 1, draftId: "20000000-0000-4000-8000-000000000001", revision: "30000000-0000-4000-8000-000000000001", analysisRunId: taskId, acceptedAt: at, kind, binding, analysisInput, inputFingerprint: await fingerprintMiniToolAnalysisInput(analysisInput) };
-  const payload = { fps: { numerator: 4, denominator: 1 }, frameCount: 20, cuts: [{ frameIndex: 2, detectionScore: 85 }] };
+  const payload = people ? { anchor, people: [{ personId: `person:${taskId}:0`, faceBox: { x: 0.1, y: 0.1, width: 0.2, height: 0.3 }, artifactRefs: [await thumbnail(studioId, userId)] }] }
+    : { fps: { numerator: 4, denominator: 1 }, frameCount: 20, cuts: [{ frameIndex: 2, detectionScore: 85 }] };
   const result = miniToolAnalysisResultSchema.parse({ ...identity, ...payload });
   const normalized = status;
   const initial = miniToolAnalysisRecordSchema.parse({ ...identity, status: normalized, result: status === "completed" ? result : null, error: normalized === "failed" ? ERROR : null, usage: [{ marker: "original-usage" }], artifactUnavailable: false });
@@ -87,12 +105,13 @@ async function seed(kind: MiniToolAnalysisKind = "scene_cuts", status: Status = 
     source: { nodeId: hostNodeId, canonicalURL: sourceURL, mediaInfo: binding.mediaInfo }, binding, analysisInput, inputFingerprint: identity.inputFingerprint,
     // The tool input, the selected version and the payer frozen with the analysis, as for an execution (frames-split §7.11, §5.5).
     presentationRef: presentation.presentationRef, presentations: { source: presentation.bundle }, versionIds: { source: presentation.versionId },
-    chargeTo: "user" as const };
-  const params = { analysis: frozen, requestFingerprint: "e".repeat(64), sourceKey, credits: 1 };
+    // People identification is platform-funded (§13.4 payer row): it freezes the platform, quotes 0 and holds nothing.
+    chargeTo: people ? "platform" as const : "user" as const };
+  const params = { analysis: frozen, requestFingerprint: "e".repeat(64), sourceKey, credits: people ? 0 : 1 };
   const stepId = crypto.randomUUID(); const nodeTaskId = crypto.randomUUID();
   const expenseIdentity = { kind: "container", containerClass: "std1", jobId: taskId, chunkIndex: 0 } as const;
   const key = await miniToolConsumptionKey({ taskId, stepId, identity: expenseIdentity });
-  const fact = { schemaVersion: 1, consumptionKey: key, identity: expenseIdentity, state: "known", creditMultiplier: 1, chargeTo: "user", costUsd: 0.0001, costSource: "computed", raw: { wallMs: 1000, cpuUsec: 1000 }, credits: null, containerPricing: { configVersion: "fixture", size: { vcpu: 0.5, memory_gib: 4, disk_gb: 8 }, prices: { vcpu_second_usd: 0.00002, memory_gib_second_usd: 0.0000025, disk_gb_second_usd: 0.00000007 } } };
+  const fact = { schemaVersion: 1, consumptionKey: key, identity: expenseIdentity, state: "known", creditMultiplier: 1, chargeTo: people ? "platform" : "user", costUsd: 0.0001, costSource: "computed", raw: { wallMs: 1000, cpuUsec: 1000 }, credits: null, containerPricing: { configVersion: "fixture", size: { vcpu: 0.5, memory_gib: 4, disk_gb: 8 }, prices: { vcpu_second_usd: 0.00002, memory_gib_second_usd: 0.0000025, disk_gb_second_usd: 0.00000007 } } };
   const settlement = { version: 7, state: "waiting", pendingConsumptionKeys: [key], nextAttemptAt: T0, leaseToken: null, leaseUntil: null, lastError: null, consumptionSetComplete: false };
   await pg`INSERT INTO tasks (id,user_id,project_id,space_id,task_type,mode,source,status,params,result,error_message,created_at,completed_at)
     VALUES (${taskId},${userId},${projectId},${spaceId},'mini_tool_analysis','append','mini_tool',${status},${pg.json(z.json().parse(params))},${pg.json({ analysis: initial, settlement, manifest: { outputs: [{ canonicalURL: "https://assets.test.invalid/preserved.mp4" }] }, preserved: { original: true } })},${normalized === "failed" ? ERROR.code : null},${at}::text::timestamptz,${status === "completed" || normalized === "failed" ? at : null}::text::timestamptz)`;
@@ -106,7 +125,7 @@ async function seed(kind: MiniToolAnalysisKind = "scene_cuts", status: Status = 
       attempts: [{ attemptId: crypto.randomUUID(), preparedAt: T0, requestFingerprint: fingerprint, resolution: { kind: "unresolved" } }] };
     await pg`INSERT INTO task_upstream_steps (id,task_id,position,kind,endpoint,item_index,status,output) VALUES (${intentStepId},${taskId},1,'generate','analysis-fixture-model',0,'pending',${pg.json({ miniToolStep: intent })})`;
   }
-  await pg`INSERT INTO credit_holds (studio_id,actor_user_id,reference_id,amount,status,expires_at) VALUES (${studioId},${userId},${taskId},1,'held','2099-01-01T00:00:00Z')`;
+  if (!people) await pg`INSERT INTO credit_holds (studio_id,actor_user_id,reference_id,amount,status,expires_at) VALUES (${studioId},${userId},${taskId},1,'held','2099-01-01T00:00:00Z')`;
   return { taskId, userId, nodeTaskId, stepId, consumptionKey: key, result, initial };
 }
 
@@ -158,13 +177,24 @@ async function fail(f: Fixture, error: unknown = ERROR): Promise<MiniToolAnalysi
   return (await domain.miniToolAnalysisService.finishMiniToolAnalysis(f.taskId, { kind: "error", error })).record;
 }
 
+/**
+ * Select a fresh people payload.
+ * @param f - The fixture.
+ * @returns The people result.
+ * @throws {Error} When the fixture is not a people analysis.
+ */
+function peopleOf(f: Fixture): PeopleResult {
+  if (f.result.kind !== "people") throw new Error("Expected a people fixture");
+  return structuredClone(f.result);
+}
+
 /** Select a fresh scene-cuts payload for the frozen-field mutation matrix. */
 function scenes(f: Fixture): ScenesResult {
   return structuredClone(f.result) as ScenesResult;
 }
 
 describe("accepted analysis execution entry", () => {
-  it.each(["scene_cuts"] as const)("starts the original %s analysis the running-task gate let through with its SQL identity", async (kind) => {
+  it.each(["people", "scene_cuts"] as const)("starts the original %s analysis the running-task gate let through with its SQL identity", async (kind) => {
     const f = await seed(kind, "pending", "2026-10-25T01:02:03.123456Z");
     // The running-task gate starts a pending task (inner#1968 design 3.9); the pickup runs after it.
     await pg`UPDATE tasks SET status='running',started_at=clock_timestamp() WHERE id=${f.taskId}`;
@@ -268,7 +298,7 @@ describe("accepted analysis execution entry", () => {
 });
 
 describe("atomic analysis computation completion", () => {
-  it.each(["scene_cuts"] as const)("commits %s metadata and proven identities together", async (kind) => {
+  it.each(["people", "scene_cuts"] as const)("commits %s metadata and proven identities together", async (kind) => {
     const f = await seed(kind); const before = await snapshot(f);
     const params = before.task.params as { analysis: { projectId: string; spaceId: string; hostNodeId: string } };
     const expected = { ...f.initial, status: "completed", result: f.result };
@@ -421,7 +451,7 @@ describe("atomic analysis computation completion", () => {
 });
 
 describe("persistent analysis results", () => {
-  it.each(["scene_cuts"] as const)("commits the complete %s result and preserves execution facts", async (kind) => {
+  it.each(["people", "scene_cuts"] as const)("commits the complete %s result and preserves execution facts", async (kind) => {
     const f = await seedOpen(kind); const before = await snapshot(f);
     const expected = { ...f.initial, status: "completed", result: f.result };
     expect(await record(f)).toEqual(expected);
@@ -463,8 +493,9 @@ describe("persistent analysis results", () => {
     expect(selectMiniToolAnalyses([expected], { draftId: expected.draftId, kind: expected.kind, inputFingerprint: expected.inputFingerprint }).latestSuccessful).toBeNull();
   });
 
-  it.each(["scene_cuts"] as const)("accepts empty %s results as complete analysis", async (kind) => {
-    const f = await seedOpen(kind); const result = { ...f.result, cuts: [] };
+  // An empty people list is a success (execution design §13.4 people row).
+  it.each(["people", "scene_cuts"] as const)("accepts empty %s results as complete analysis", async (kind) => {
+    const f = await seedOpen(kind); const result = f.result.kind === "people" ? { ...f.result, people: [] } : { ...f.result, cuts: [] };
     expect(await record(f, result)).toEqual({ ...f.initial, status: "completed", result });
   });
 
@@ -499,9 +530,10 @@ describe("persistent analysis results", () => {
     expect(await snapshot(f)).toEqual(before);
   });
 
-  it.each(["scene_cuts"] as const)("applies the complete typed %s schema at the write boundary", async (kind) => {
+  it.each(["people", "scene_cuts"] as const)("applies the complete typed %s schema at the write boundary", async (kind) => {
     const f = await seedOpen(kind); const before = await snapshot(f);
-    const invalid = { ...f.result, cuts: [{ frameIndex: 20, detectionScore: 85 }] };
+    const invalid = f.result.kind === "people" ? { ...f.result, people: [{ ...f.result.people[0]!, faceBox: { x: 0.9, y: 0, width: 0.2, height: 0.3 } }] }
+      : { ...f.result, cuts: [{ frameIndex: 20, detectionScore: 85 }] };
     await expect(record(f, invalid)).rejects.toBeInstanceOf(z.ZodError); expect(await snapshot(f)).toEqual(before);
   });
 
@@ -522,6 +554,30 @@ describe("persistent analysis results", () => {
     const f = await seedOpen(); const before = await snapshot(f);
     await expect(domain.miniToolAnalysisService.finishMiniToolAnalysis(f.taskId, { kind: "error", error: value })).rejects.toBeInstanceOf(z.ZodError);
     expect(await snapshot(f)).toEqual(before);
+  });
+
+  it("rejects a frozen people anchor change without a partial write", async () => {
+    const f = await seedOpen("people"); const before = await snapshot(f); const incoming = peopleOf(f);
+    if (incoming.analysisInput.kind !== "people") throw new Error("Expected people input");
+    const moved = { ...incoming, anchor: { frameIndex: 2 }, analysisInput: { ...incoming.analysisInput, anchor: { frameIndex: 2 } } };
+    moved.inputFingerprint = await fingerprintMiniToolAnalysisInput(moved.analysisInput);
+    await expect(record(f, moved)).rejects.toBeInstanceOf(ConflictError);
+    expect(await snapshot(f)).toEqual(before);
+  });
+
+  it("rejects a different valid analysis kind for the original people task", async () => {
+    const f = await seedOpen("people"); const before = await snapshot(f);
+    const input = projectMiniToolAnalysisInput({ kind: "scene_cuts", source: { canonicalURL: f.result.binding.canonicalURL }, profile: getMiniToolsConfig().analyses.scene_cuts.profile, params: { range: { start: 0, end: 5 } } });
+    const raw: Record<string, unknown> = { ...f.result, kind: "scene_cuts", analysisInput: input, inputFingerprint: await fingerprintMiniToolAnalysisInput(input), fps: { numerator: 4, denominator: 1 }, frameCount: 20, cuts: [] };
+    delete raw.people; delete raw.anchor;
+    await expect(record(f, miniToolAnalysisResultSchema.parse(raw))).rejects.toBeInstanceOf(ConflictError);
+    expect(await snapshot(f)).toEqual(before);
+  });
+
+  it("rejects a conflicting replacement for a committed person identity", async () => {
+    const f = await seedOpen("people"); await record(f); const before = await snapshot(f); const incoming = peopleOf(f);
+    incoming.people[0]!.personId = "person-replacement";
+    await expect(record(f, incoming)).rejects.toBeInstanceOf(ConflictError); expect(await snapshot(f)).toEqual(before);
   });
 
   it("rejects a conflicting replacement for a committed scene cut", async () => {
@@ -550,7 +606,7 @@ describe("persistent analysis results", () => {
     const before = await snapshot(f); await expect(record(f)).rejects.toBeInstanceOf(NotFoundError); expect(await snapshot(f)).toEqual(before);
   });
 
-  it.each(["scene_cuts"] as const)("preserves completed %s work when admission receives a queue error", async (kind) => {
+  it.each(["people", "scene_cuts"] as const)("preserves completed %s work when admission receives a queue error", async (kind) => {
     const f = await seedOpen(kind); const before = await snapshot(f);
     const params = before.task.params as Record<string, unknown>;
     const frozen = domain.miniToolAnalysisService.miniToolFrozenAnalysisSchema.parse(params.analysis);
@@ -558,7 +614,7 @@ describe("persistent analysis results", () => {
       analysisRunId: crypto.randomUUID(), projectId: frozen.projectId, spaceId: frozen.spaceId,
       hostNodeId: frozen.hostNodeId, draftId: frozen.draftId, revision: frozen.revision, kind, source: frozen.source,
       presentationRef: (params.analysis as { presentationRef: unknown }).presentationRef,
-      params: { range: { start: 0, end: 5 } },
+      params: frozen.analysisInput.kind === "people" ? { anchor: frozen.analysisInput.anchor } : { range: { start: 0, end: 5 } },
     });
     let committed!: MiniToolAnalysisRecord;
     await expect(domain.miniToolAnalysisService.accept(body, f.userId, async (accepted) => {
@@ -576,10 +632,9 @@ describe("persistent analysis results", () => {
     expect(await domain.miniToolAnalysisService.get(body.analysisRunId, f.userId)).toEqual(committed);
     const [task] = await pg<{ status: string }[]>`SELECT status FROM tasks WHERE id=${body.analysisRunId}`;
     expect(task).toEqual({ status: "completed" });
-    if (kind === "scene_cuts") {
-      const [hold] = await pg<{ status: string }[]>`SELECT status FROM credit_holds WHERE reference_id=${body.analysisRunId}`;
-      expect(hold).toEqual({ status: "held" });
-    }
+    const [hold] = await pg<{ status: string }[]>`SELECT status FROM credit_holds WHERE reference_id=${body.analysisRunId}`;
+    // A people analysis is platform-funded: admission asks no hold, so none exists (§13.4 payer row).
+    expect(hold).toEqual(kind === "scene_cuts" ? { status: "held" } : undefined);
     expect(await snapshot(f)).toEqual(before);
   });
 

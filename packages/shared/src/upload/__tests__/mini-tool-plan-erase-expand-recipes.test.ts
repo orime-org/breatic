@@ -179,14 +179,15 @@ describe("model_composite (§97 D15-8; frames-split §7.17, execution design §8
 });
 
 describe("the restored container failures (execution design §12.3 row 8)", () => {
-  it("CF01 CONTAINER_FAILURES holds the four kept reasons and the three restored ones", () => {
-    expect([...CONTAINER_FAILURES].sort()).toEqual(["empty_foreground", "expired", "internal", "model_output_mismatch", "no_audio_track", "tool_failed", "tracking_output_mismatch"]);
+  // inner#2047 (execution design §13.4 找脸与裁切 row): lip-sync's face search adds no_face.
+  it("CF01 CONTAINER_FAILURES holds the four kept reasons, the three restored ones and no_face", () => {
+    expect([...CONTAINER_FAILURES].sort()).toEqual(["empty_foreground", "expired", "internal", "model_output_mismatch", "no_audio_track", "no_face", "tool_failed", "tracking_output_mismatch"]);
   });
 
   // `rle_join` fails with empty_foreground or tracking_output_mismatch, the erase composite with model_output_mismatch.
   it.each(["empty_foreground", "tracking_output_mismatch", "model_output_mismatch"])("CF02 a failed job report may give %s as its reason", (reason) => {
     const report = { schemaVersion: 2, state: "failed", outputs: [], reason, usage: { wallMs: 1000, cpuUsec: null } };
     expect(miniToolPlanJobReportSchema.parse(report)).toEqual(report);
-    expect(miniToolPlanJobReportSchema.safeParse({ ...report, reason: "no_face" }).success).toBe(false);
+    expect(miniToolPlanJobReportSchema.safeParse({ ...report, reason: "no_person" }).success).toBe(false);
   });
 });

@@ -9,7 +9,7 @@ import { miniToolPlannedRequestSchema, planVideoFrames, planVideoSplit } from '@
 import { CANVAS_NODES_KEY } from '@breatic/shared';
 import { miniToolsApi } from '@web/data/api/mini-tools';
 import { ApiException } from '@web/data/api/types';
-import { addNode, readNodes, readEdges, removeNode } from '@web/data/yjs/canvas-space';
+import { addNode, getCanvasUndoManager, readNodes, readEdges, removeNode } from '@web/data/yjs/canvas-space';
 import { docName, getDoc, destroyDoc } from '@web/data/yjs/manager';
 import { NODE_STEP } from '@web/spaces/canvas/drop-layout';
 import { preparePlannedVideoRun, startPlannedVideoRun, type PlannedVideoRun } from '@web/spaces/canvas/mini-tool/start-planned-video-run';
@@ -214,5 +214,79 @@ describe('planned video press: independent frozen body and original graph', () =
     expect(targets()).toEqual([]);
     expect(vi.mocked(run.onBuilt).mock.calls).toHaveLength(builtCalls);
     expect(readNodes(getDoc(docName.canvasSpace(PROJECT, SPACE)))[0]).toMatchObject({ data: { content: URL } });
+  });
+});
+
+// inner#2047 execution design §13.5 result-node row (overall design line 153; `start-planned-video-run.ts:127`): a transitions
+// result is linked from the current node and from the picked input's node, and both edges land in the one undo batch that adds
+// the result node, so one undo takes back the node and both edges together.
+describe('a transitions result is linked from both of its videos (§13.5)', () => {
+  const PICKED_NODE = '10000000-0000-4000-8000-000000000007';
+  const CURRENT = '80000000-0000-4000-8000-000000000001'; const PICKED = '80000000-0000-4000-8000-000000000002';
+  const media = { width: 400, height: 200, duration: 5, mimeType: 'video/webm' };
+  // In and out are frames on each clip's own grid; the transition length is seconds (§13.5 in/out and type rows).
+  const transitions = (): VideoToolDraftById['video.transitions'] => ({
+    version: 1, draftId: draft().draftId, revision: draft().revision, source: { ...draft().source, mediaInfo: media },
+    inputs: [{ inputId: CURRENT, url: URL, mediaInfo: media, sourceNodeId: SOURCE },
+      { inputId: PICKED, url: 'https://assets.example.test/picked.webm', mediaInfo: media, sourceNodeId: PICKED_NODE }],
+    params: { clips: [
+      { clipId: '90000000-0000-4000-8000-000000000011', inputId: CURRENT, in: 0, out: 100, transition: { kind: 'fade', duration: 0.5 } },
+      { clipId: '90000000-0000-4000-8000-000000000012', inputId: PICKED, in: 0, out: 100, transition: { kind: 'cut', duration: 0 } },
+    ] },
+  }) as VideoToolDraftById['video.transitions'];
+  // §13.5 admission row: the presentation ref is a map by input id for a two-input tool.
+  const REF = { [CURRENT]: { toolInputId: 'a'.repeat(64), planSha256: 'd'.repeat(64) }, [PICKED]: { toolInputId: 'b'.repeat(64), planSha256: 'd'.repeat(64) } };
+  const edgesOf = (): string[] => readEdges(getDoc(docName.canvasSpace(PROJECT, SPACE))).map((edge) => `${edge.source}>${edge.target}:${edge.toolId}`).sort();
+
+  it('F24 adds an edge from the host and one from the picked input node to the result', async () => {
+    addNode(PROJECT, SPACE, { id: PICKED_NODE, type: 'video', position: { x: 0, y: 400 }, data: { content: 'https://assets.example.test/picked.webm', name: 'PICKED', locked: false, createdBy: 'author', createdAt: 0, attachments: [] } });
+    const body = await preparePlannedVideoRun(press({ toolId: 'video.transitions', draft: transitions(), presentationRef: REF as unknown as PlannedVideoRun['presentationRef'] }));
+    const output = body!.outputs[0]!.nodeId;
+    expect(body!.outputs.map((item) => item.recipe)).toEqual([{ kind: 'transitions' }]);
+    expect(edgesOf()).toEqual([`${PICKED_NODE}>${output}:video.transitions`, `${SOURCE}>${output}:video.transitions`].sort());
+  });
+
+  it('F24 takes the result node and both edges back with one undo', async () => {
+    addNode(PROJECT, SPACE, { id: PICKED_NODE, type: 'video', position: { x: 0, y: 400 }, data: { content: 'https://assets.example.test/picked.webm', name: 'PICKED', locked: false, createdBy: 'author', createdAt: 0, attachments: [] } });
+    const body = await preparePlannedVideoRun(press({ toolId: 'video.transitions', draft: transitions(), presentationRef: REF as unknown as PlannedVideoRun['presentationRef'] }));
+    const output = body!.outputs[0]!.nodeId;
+    expect(edgesOf()).toHaveLength(2);
+    const name = docName.canvasSpace(PROJECT, SPACE);
+    getCanvasUndoManager(getDoc(name), name).undo();
+    expect(edgesOf()).toEqual([]);
+    expect(readNodes(getDoc(name)).map((node) => node.id)).not.toContain(output);
+    expect(readNodes(getDoc(name)).map((node) => node.id)).toEqual(expect.arrayContaining([SOURCE, PICKED_NODE]));
+  });
+
+  it('F25 adds no edge from a picked node that no longer exists', async () => {
+    const body = await preparePlannedVideoRun(press({ toolId: 'video.transitions', draft: transitions(), presentationRef: REF as unknown as PlannedVideoRun['presentationRef'] }));
+    const output = body!.outputs[0]!.nodeId;
+    expect(edgesOf()).toEqual([`${SOURCE}>${output}:video.transitions`]);
+  });
+});
+
+// Canvas design §3 inputs row (sourceNodeId gives the edge relation): a lip-sync result is linked from each dialogue audio
+// node it uses that is still on the canvas, as a transitions result is from its picked video (restore DD web row 52).
+describe('a lip-sync result is linked from its dialogue audio nodes', () => {
+  const AUDIO_NODE = '10000000-0000-4000-8000-000000000008';
+  const GONE_NODE = '10000000-0000-4000-8000-000000000009';
+  const AUDIO = '80000000-0000-4000-8000-000000000003'; const GONE = '80000000-0000-4000-8000-000000000004';
+  const lipSync = (): VideoToolDraftById['video.lip-sync'] => ({ ...COMMON,
+    inputs: [{ inputId: AUDIO, url: 'https://assets.example.test/a.mp3', mediaInfo: { duration: 1 }, sourceNodeId: AUDIO_NODE }, { inputId: GONE, url: 'https://assets.example.test/b.mp3', mediaInfo: { duration: 1 }, sourceNodeId: GONE_NODE }],
+    params: { anchor: { frameIndex: 0 }, syncMode: 'cut_off', dialogues: [
+      { dialogueId: '90000000-0000-4000-8000-000000000021', personId: 'p1', analysisRunId: '90000000-0000-4000-8000-000000000031', audioInputId: AUDIO, startTime: 0 },
+      { dialogueId: '90000000-0000-4000-8000-000000000022', personId: 'p1', analysisRunId: '90000000-0000-4000-8000-000000000031', audioInputId: GONE, startTime: 0 },
+    ] } }) as VideoToolDraftById['video.lip-sync'];
+
+  it('F27 adds an edge from the host and from each dialogue audio node still on the canvas, in one undo step', async () => {
+    addNode(PROJECT, SPACE, { id: AUDIO_NODE, type: 'audio', position: { x: 0, y: 400 }, data: { content: 'https://assets.example.test/a.mp3', name: 'A', locked: false, createdBy: 'author', createdAt: 0, attachments: [] } });
+    const body = await preparePlannedVideoRun(press({ toolId: 'video.lip-sync', draft: lipSync() }));
+    const output = body!.outputs[0]!.nodeId;
+    expect(body!.outputs.map((item) => item.recipe)).toEqual([{ kind: 'lip-sync' }]);
+    const name = docName.canvasSpace(PROJECT, SPACE);
+    expect(readEdges(getDoc(name)).map((edge) => `${edge.source}>${edge.target}:${edge.toolId}`).sort())
+      .toEqual([`${AUDIO_NODE}>${output}:video.lip-sync`, `${SOURCE}>${output}:video.lip-sync`].sort());
+    getCanvasUndoManager(getDoc(name), name).undo();
+    expect(readEdges(getDoc(name))).toEqual([]);
   });
 });

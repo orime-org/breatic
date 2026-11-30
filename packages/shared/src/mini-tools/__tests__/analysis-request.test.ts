@@ -2,7 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, expect, it } from "vitest";
+import * as miniTools from "@shared/mini-tools/index.js";
 import { miniToolAnalysisInputSchema, miniToolAnalysisRequestSchema } from "@shared/mini-tools/index.js";
+
+// Read by name so this file compiles before the people member is exported (restore DD analysis-input people row).
+const { peopleAnalysisInputSchema } = miniTools as unknown as { peopleAnalysisInputSchema: { shape: { kind: { value: string } } } };
 
 // Execution design §12.6 联合下标 row: with tracked_mask back in the analysis input union, every place that picked a member
 // by `options[n]` picks it by kind, so each request kind keeps exactly its own editable parameters.
@@ -15,10 +19,13 @@ const identity = {
 const trackingParams = { range: { start: 10, end: 60 }, anchor: { frameIndex: 20 }, region: { box: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 }, points: [] }, trackingPrompt: "the red car" };
 const TRACKED = { ...identity, kind: "tracked_mask", params: trackingParams };
 const SCENE_CUTS = { ...identity, kind: "scene_cuts", params: { range: { start: 0, end: 125 } } };
+const PEOPLE = { ...identity, kind: "people", params: { anchor: { frameIndex: 20 } } };
 
 describe("analysis requests by kind (execution design §12.6)", () => {
-  it("AR01 the analysis input union holds scene_cuts and tracked_mask", () => {
-    expect(miniToolAnalysisInputSchema.options.map((option) => option.shape.kind.value).sort()).toEqual(["scene_cuts", "tracked_mask"]);
+  // inner#2047 (execution design §13.4 人物识别 row): the people analysis is restored as its own named member.
+  it("AR01 the analysis input union holds people, scene_cuts and tracked_mask", () => {
+    expect(miniToolAnalysisInputSchema.options.map((option) => option.shape.kind.value).sort()).toEqual(["people", "scene_cuts", "tracked_mask"]);
+    expect(peopleAnalysisInputSchema.shape.kind.value).toBe("people");
   });
 
   it("AR02 accepts a tracking request with its range, anchor, region and tracking prompt", () => {
@@ -38,5 +45,13 @@ describe("analysis requests by kind (execution design §12.6)", () => {
     expect(miniToolAnalysisRequestSchema.parse(SCENE_CUTS)).toEqual(SCENE_CUTS);
     expect(miniToolAnalysisRequestSchema.safeParse({ ...SCENE_CUTS, params: { ...SCENE_CUTS.params, anchor: { frameIndex: 3 } } }).success).toBe(false);
     expect(miniToolAnalysisRequestSchema.safeParse({ ...SCENE_CUTS, params: trackingParams }).success).toBe(false);
+  });
+
+  // Restore DD analysis-request people row: a people request edits its anchor alone.
+  it("AR05 a people request takes only its anchor grid frame", () => {
+    expect(miniToolAnalysisRequestSchema.parse(PEOPLE)).toEqual(PEOPLE);
+    expect(miniToolAnalysisRequestSchema.safeParse({ ...PEOPLE, params: { anchor: { frameIndex: 20.5 } } }).success).toBe(false);
+    expect(miniToolAnalysisRequestSchema.safeParse({ ...PEOPLE, params: { ...PEOPLE.params, range: { start: 0, end: 60 } } }).success).toBe(false);
+    expect(miniToolAnalysisRequestSchema.safeParse({ ...PEOPLE, params: {} }).success).toBe(false);
   });
 });
