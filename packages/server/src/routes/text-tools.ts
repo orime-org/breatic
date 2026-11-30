@@ -14,7 +14,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { StreamingApi } from "hono/utils/stream";
 import { streamUntilClientLeaves } from "@server/utils/sse-stream.js";
-import { validate, ForbiddenError, NotFoundError, ValidationError, UnauthorizedError, AccountAccessError, logger, type AccountIdentity } from "@breatic/core";
+import { validate, ForbiddenError, NotFoundError, ValidationError, UnauthorizedError, AccountAccessError, logger } from "@breatic/core";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
 import { textToolSchema } from "@server/routes/schemas.js";
 import { requireAuth } from "@server/middleware/auth.js";
@@ -26,7 +26,7 @@ import { assertLlmServable } from "@server/modules/task/model-servable.js";
 import { SMALLEST_CREDIT, resolveKeys } from "@breatic/domain";
 import { t, TEXT_TOOL_INSTRUCTIONS_MAX } from "@breatic/shared";
 
-const textTools = new Hono<{ Variables: AuthVariables & { accountIdentity: AccountIdentity } }>();
+const textTools = new Hono<{ Variables: AuthVariables }>();
 
 textTools.use(requireAuth);
 
@@ -124,6 +124,7 @@ textTools.get("/config", (c) => {
  * `POST /mini-tools/text` - execute a text AI tool with streaming output.
  *
  * Returns an SSE stream with events:
+ * - `accepted` - `{ runId }`, the durably admitted computation
  * - `text_delta` - `{ text }`, an incremental text chunk
  * - `done` - generation complete, includes token count and credits used
  * - `aborted` - user cancelled, includes consumed tokens and credits
