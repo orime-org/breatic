@@ -15,8 +15,6 @@ interface OrdinaryGrantFact {
   revokedAt: string | null;
 }
 
-// This signature lets the existing four-argument implementation execute the
-// approved fifth-argument contract before its implementation exists (inner#2264).
 type GrantReading = (
   storedTier: MembershipTier,
   enterprise: EnterpriseRecord | null,

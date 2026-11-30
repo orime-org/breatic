@@ -173,7 +173,7 @@ function tile(hash = crypto.randomBytes(32).toString("hex")): Record<string, unk
 
 /**
  * POST a batch.
- * @param uploader - The original grant's owner and optional caller session.
+ * @param cookie - The caller's session.
  * @param payload - The body.
  * @returns The response.
  */
@@ -418,7 +418,7 @@ describe("the batch form of the upload ticket", () => {
  * Ask to finish one upload, holding a token the Worker would have given it.
  * Its original grant supplies the rate-limit principal; the cookie is optional
  * to completion and does not choose whose bucket is counted.
- * @param cookie - The caller's session.
+ * @param uploader - The original grant's owner and optional caller session.
  * @param uploadId - The upload in the path.
  * @param signedFor - The upload the token was signed for.
  * @returns The response.
