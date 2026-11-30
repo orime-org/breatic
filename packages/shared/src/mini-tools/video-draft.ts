@@ -3,10 +3,11 @@
 
 import { z } from "zod";
 
+import { VIDEO_TOOL_SYNC_MODES } from "@shared/mini-tools/lipsync-timeline.js";
 import { miniToolAnchorSchema, trackedMaskAnalysisInputSchema } from "@shared/mini-tools/analysis-input.js";
 
 /** The panel tools: each has a collaborative `miniToolDraft:<id>` field (frames-split §5.5 plan shape row). */
-export const VIDEO_TOOL_IDS = ["video.expand", "video.erase", "video.remove-bg", "video.extract-frames", "video.split"] as const;
+export const VIDEO_TOOL_IDS = ["video.expand", "video.erase", "video.lip-sync", "video.remove-bg", "video.extract-frames", "video.transitions", "video.split"] as const;
 export type VideoToolId = typeof VIDEO_TOOL_IDS[number];
 
 const mediaInfoShape = {
@@ -36,6 +37,10 @@ const toolInputRef = z.strictObject({ toolInputId: hash, planSha256: hash });
 export const miniToolPresentationRefSchema = z.strictObject({ source: toolInputRef });
 /** A single-input tool's ref. */
 export type MiniToolPresentationRef = z.infer<typeof miniToolPresentationRefSchema>;
+/** A multi-input tool's refs, keyed by the draft input id each clip plays (frames-split §7.13). */
+export const inputPresentationRefSchema = z.record(z.uuid(), toolInputRef);
+/** A multi-input tool's refs. */
+export type InputPresentationRef = z.infer<typeof inputPresentationRefSchema>;
 
 /** Where the fixed source sits in an expansion's frame, in shares of the source: the frame holds the whole source. */
 export const videoToolExpansionFrameSchema = z.strictObject({
@@ -45,7 +50,33 @@ export const videoToolExpansionFrameSchema = z.strictObject({
   height: z.number().min(1),
 }).refine((frame) => frame.x + frame.width >= 1 && frame.y + frame.height >= 1);
 
+export const videoToolSyncModeSchema = z.enum(VIDEO_TOOL_SYNC_MODES);
+
+// One dialogue row while it is edited: its person, audio and start may still be empty; the run freezes them (§9).
+export const videoToolDialogueRowSchema = z.strictObject({
+  dialogueId: z.string().uuid(),
+  personId: z.string().min(1).nullable(),
+  analysisRunId: z.string().uuid().nullable(),
+  audioInputId: z.string().uuid().nullable(),
+  startTime: z.number().nonnegative(),
+});
+
 const gridFrame = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+
+/**
+ * One transitions clip (execution design §13.5): `in` and `out` are frame numbers on the clip's own grid, `out > in`; its
+ * outgoing transition's length is seconds, rounded to the output grid only when planned.
+ */
+export const videoToolTimelineClipSchema = z.strictObject({
+  clipId: z.string().uuid(),
+  inputId: z.string().uuid(),
+  in: gridFrame,
+  out: gridFrame,
+  transition: z.strictObject({
+    kind: z.enum(["cut", "fade", "wipeLeft", "wipeRight"]),
+    duration: z.number().finite().nonnegative(),
+  }),
+}).refine((clip) => clip.out > clip.in, "A clip ends after its in-point");
 
 const commonDraftShape = {
   version: z.literal(1),
@@ -78,6 +109,17 @@ const draftSchemas = {
       trackingPrompt: z.string(),
     }),
   }),
+  // The anchor is a grid frame of the selected version (frames-split §7.13); the rows share one duration mode (§9.2).
+  "video.lip-sync": z.strictObject({
+    ...panelDraftShape,
+    params: z.strictObject({
+      anchor: miniToolAnchorSchema,
+      dialogues: z.array(videoToolDialogueRowSchema).refine((rows) => new Set(rows.map((row) => row.dialogueId)).size === rows.length),
+      syncMode: videoToolSyncModeSchema,
+      // The selected lip-sync model (execution design §13.3); a draft without one runs the default.
+      modelId: z.string().min(1).optional(),
+    }),
+  }),
   "video.remove-bg": z.strictObject({ ...panelDraftShape, params: z.strictObject({}) }),
   // The current frame is the player's grid frame number (frames-split §4.3, §10.7).
   "video.extract-frames": z.strictObject({
@@ -85,6 +127,14 @@ const draftSchemas = {
     params: z.strictObject({
       mode: z.enum(["first", "last", "current"]),
       frameIndex: gridFrame,
+    }),
+  }),
+  // Each clip is trimmed on its own input's selected version, so the draft holds one ref per input (frames-split §7.13).
+  "video.transitions": z.strictObject({
+    ...commonDraftShape,
+    presentationRef: inputPresentationRefSchema.optional(),
+    params: z.strictObject({
+      clips: z.array(videoToolTimelineClipSchema).refine((clips) => new Set(clips.map((clip) => clip.clipId)).size === clips.length),
     }),
   }),
   "video.split": z.strictObject({
@@ -100,6 +150,9 @@ export type VideoToolDraft = VideoToolDraftById[VideoToolId];
 export type VideoToolDraftFields = { [K in VideoToolId as `miniToolDraft:${K}`]?: VideoToolDraftById[K] };
 export type VideoToolSourceRef = z.infer<typeof videoToolSourceRefSchema>;
 export type VideoToolInput = z.infer<typeof videoToolInputSchema>;
+export type VideoToolDialogueRow = z.infer<typeof videoToolDialogueRowSchema>;
+export type VideoToolSyncMode = z.infer<typeof videoToolSyncModeSchema>;
+export type VideoToolTimelineClip = z.infer<typeof videoToolTimelineClipSchema>;
 
 export type VideoToolDraftReading<K extends VideoToolId = VideoToolId> =
   | { state: "absent" }
@@ -120,20 +173,24 @@ export function videoToolDraftSchema<K extends VideoToolId>(toolId: K): z.ZodTyp
  * Classifies persisted data while retaining unsupported values for explicit rebuild. Against a selected version, a draft
  * set on another version's toolInputId or plan, or saved with no presentationRef, is stale: it keeps its values, which are
  * frame numbers of a grid that is no longer shown (frames-split §7.13 Dv). A new playback file alone keeps both, so it
- * leaves the draft current.
+ * leaves the draft current. A multi-input draft is current only when it holds exactly the selected refs, each input's equal.
  * @param toolId - The tool whose scalar is being read.
  * @param value - Its stored raw value.
- * @param presentationRef - The selected version's ref; without one only the format is judged.
+ * @param presentationRef - The selected versions' refs (`source` for a single-input tool, by input id otherwise); without
+ * them only the format is judged.
  * @returns A supported (current) or stale draft, or its original reading state.
  * @throws {never} Never.
  */
-export function readVideoToolDraft<K extends VideoToolId>(toolId: K, value: unknown, presentationRef?: MiniToolPresentationRef): VideoToolDraftReading<K> {
+export function readVideoToolDraft<K extends VideoToolId>(
+  toolId: K, value: unknown, presentationRef?: Readonly<Record<string, MiniToolPresentationRef["source"]>>,
+): VideoToolDraftReading<K> {
   if (value === undefined) return { state: "absent" };
   if (value !== null && typeof value === "object" && "version" in value && typeof value.version === "number" && Number.isInteger(value.version) && value.version !== 1) return { state: "unsupported", value };
   const parsed = videoToolDraftSchema(toolId).safeParse(value);
   if (!parsed.success) return { state: "invalid", value };
-  const held = parsed.data.presentationRef?.source;
-  const stale = presentationRef !== undefined && (held?.toolInputId !== presentationRef.source.toolInputId || held.planSha256 !== presentationRef.source.planSha256);
+  const held: Readonly<Record<string, MiniToolPresentationRef["source"]>> = parsed.data.presentationRef ?? {};
+  const stale = presentationRef !== undefined && (Object.keys(held).length !== Object.keys(presentationRef).length
+    || Object.entries(presentationRef).some(([key, ref]) => held[key]?.toolInputId !== ref.toolInputId || held[key].planSha256 !== ref.planSha256));
   return { state: stale ? "stale" : "supported", draft: parsed.data };
 }
 
@@ -152,6 +209,7 @@ const referenceIdentity = { version: z.literal(1), draftId: z.string().uuid(), a
 export const videoToolAnalysisRefSchema = z.discriminatedUnion("toolId", [
   z.strictObject({ ...referenceIdentity, toolId: z.literal("video.erase"), kind: z.literal("tracked_mask") }),
   z.strictObject({ ...referenceIdentity, toolId: z.literal("video.split"), kind: z.literal("scene_cuts") }),
+  z.strictObject({ ...referenceIdentity, toolId: z.literal("video.lip-sync"), kind: z.literal("people") }),
 ]);
 export type VideoToolAnalysisRef = z.infer<typeof videoToolAnalysisRefSchema>;
 

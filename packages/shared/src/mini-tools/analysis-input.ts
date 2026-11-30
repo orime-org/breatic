@@ -34,6 +34,8 @@ const commonInput = {
   profile: profileSchema,
 };
 
+/** The frozen dependencies of a people analysis: its anchor grid frame alone (execution design §9.1). */
+export const peopleAnalysisInputSchema = z.strictObject({ ...commonInput, kind: z.literal("people"), anchor: miniToolAnchorSchema });
 /** The frozen dependencies of a scene cut analysis: its range. */
 export const sceneCutsAnalysisInputSchema = z.strictObject({ ...commonInput, kind: z.literal("scene_cuts"), range: rangeSchema });
 /** The frozen dependencies of a tracking analysis: its range, anchor, selection and prompt (execution design §10.2). */
@@ -42,7 +44,7 @@ export const trackedMaskAnalysisInputSchema = z.strictObject({
 });
 
 /** Frozen dependencies, excluding downstream editing and request identities. */
-export const miniToolAnalysisInputSchema = z.discriminatedUnion("kind", [sceneCutsAnalysisInputSchema, trackedMaskAnalysisInputSchema]);
+export const miniToolAnalysisInputSchema = z.discriminatedUnion("kind", [peopleAnalysisInputSchema, sceneCutsAnalysisInputSchema, trackedMaskAnalysisInputSchema]);
 
 export type MiniToolAnalysisInput = z.infer<typeof miniToolAnalysisInputSchema>;
 export type MiniToolAnalysisKind = MiniToolAnalysisInput["kind"];
@@ -64,6 +66,8 @@ export interface MiniToolAnalysisInputSource {
 export function projectMiniToolAnalysisInput(input: MiniToolAnalysisInputSource): MiniToolAnalysisInput {
   const common = { schemaVersion: 1, kind: input.kind, sourceURL: input.source.canonicalURL, profile: input.profile };
   switch (input.kind) {
+    case "people":
+      return miniToolAnalysisInputSchema.parse({ ...common, anchor: input.params.anchor });
     case "scene_cuts":
       return miniToolAnalysisInputSchema.parse({ ...common, range: input.params.range });
     case "tracked_mask": {

@@ -135,6 +135,13 @@ export const TASK_FAILURE_REASONS = [
   "tracking_empty",
   /** The tracking model would not take the selection (inner#2048); another selection or description may work. */
   "tracking_rejected",
+  /**
+   * A lip-sync person shows no face anywhere in the range the run uses (inner#2047): removing that person's dialogue
+   * rows, or detecting people again on another anchor frame, may work.
+   */
+  "lipsync_no_face",
+  /** The lip-sync model would not take a person's input (inner#2047); another dialogue audio for that person may work. */
+  "lipsync_rejected",
 ] as const;
 
 /** How a run on an account's own key failed (inner#1953): its key, its key row, or the upstream it runs on. */
@@ -227,6 +234,8 @@ export type TaskFailureDetail = {
    * after the Studio changes hands too.
    */
   keyOwner?: string;
+  /** Which lip-sync person a cause is about: the frozen plan's detection number, from 1 (inner#2047). */
+  person?: number;
 };
 
 /** A stored failure, read back; a type rather than an interface, so it reads as a plain record of its fields. */
@@ -260,6 +269,7 @@ export function encodeTaskFailure(
     ...(about.upstream !== undefined && about.upstream !== "" && { upstream: about.upstream }),
     ...(isKeyReason(about.keyReason) && { keyReason: about.keyReason }),
     ...(about.keyOwner !== undefined && about.keyOwner !== "" && { keyOwner: about.keyOwner }),
+    ...(isPerson(about.person) && { person: about.person }),
   };
   return Object.keys(detail).length === 0
     ? reason
@@ -306,7 +316,17 @@ export function readTaskFailure(message: string | null): StoredTaskFailure {
     ...(typeof held.upstream === "string" && held.upstream !== "" && { upstream: held.upstream }),
     ...(isKeyReason(held.keyReason) && { keyReason: held.keyReason }),
     ...(typeof held.keyOwner === "string" && held.keyOwner !== "" && { keyOwner: held.keyOwner }),
+    ...(isPerson(held.person) && { person: held.person }),
   };
+}
+
+/**
+ * Whether a value is a person's detection number: a positive integer.
+ * @param value - What was given or stored; anything.
+ * @returns True for a detection number.
+ */
+function isPerson(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) > 0;
 }
 
 /**

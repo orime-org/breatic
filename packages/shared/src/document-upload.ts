@@ -106,6 +106,9 @@ const UPLOAD_FAILURE: Readonly<Record<TaskFailureReason, UploadFailure>> = {
   expand_rejected: { reason: "failed", retryable: false },
   tracking_empty: { reason: "failed", retryable: false },
   tracking_rejected: { reason: "failed", retryable: false },
+  // Lip-sync's causes (inner#2047) come from lip-sync runs and never from an upload.
+  lipsync_no_face: { reason: "failed", retryable: false },
+  lipsync_rejected: { reason: "failed", retryable: false },
 };
 
 /**
