@@ -116,7 +116,8 @@ export type {
 } from "@shared/schemas/api.js";
 export {
   AGENT_AVATAR_COLORS,
-  AGENT_ROLE_PRESET_KEYS,
+  AGENT_ROLE_TEMPLATE_KEYS,
+  agentAvatarColorAbove,
   AGENT_ROLE_PROMPT_MAX_CHARS,
   AGENT_AVATAR_EMOJI_MAX_CHARS,
   agentAvatarEmojiSchema,
@@ -126,7 +127,7 @@ export {
 } from "@shared/schemas/agent-profile.js";
 export type {
   AgentAvatarColor,
-  AgentRolePresetKey,
+  AgentRoleTemplateKey,
   AgentAvatar,
   AgentRole,
   AgentProfile,

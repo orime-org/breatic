@@ -11,12 +11,31 @@ import { z } from "zod";
 export const AGENT_AVATAR_COLORS = ["red", "orange", "green", "blue", "violet", "pink", "teal"] as const;
 export type AgentAvatarColor = (typeof AGENT_AVATAR_COLORS)[number];
 
-/** The default roles an Agent can take; their prompts live with the system prompt in domain. */
-export const AGENT_ROLE_PRESET_KEYS = ["screenwriter", "director", "art_director", "storyboard_artist"] as const;
-export type AgentRolePresetKey = (typeof AGENT_ROLE_PRESET_KEYS)[number];
+/**
+ * The default avatar colour for an Agent going on top of `below`: the hue
+ * before it in the palette, continuing the cycle the migration handed out
+ * downwards, so it differs from the Agent next to it. The server stores it;
+ * the new-Agent dialog previews it.
+ * @param below - The colour of the Agent that will sit under it, if any.
+ * @returns The colour.
+ * @throws {never} Never.
+ */
+export function agentAvatarColorAbove(below: AgentAvatarColor | undefined): AgentAvatarColor {
+  if (below === undefined) return AGENT_AVATAR_COLORS[0];
+  const n = AGENT_AVATAR_COLORS.length;
+  return AGENT_AVATAR_COLORS[(AGENT_AVATAR_COLORS.indexOf(below) + n - 1) % n]!;
+}
 
-/** How long a role the user writes may be, by `.length`. */
-export const AGENT_ROLE_PROMPT_MAX_CHARS = 4000;
+/**
+ * The role templates an Agent's role is copied from, in the order the dialog
+ * shows them (inner#2250 design 5.4); their text, per interface language,
+ * lives in `locales/agent-roles/<code>.json`.
+ */
+export const AGENT_ROLE_TEMPLATE_KEYS = ["general", "screenwriter", "director", "art_director", "storyboard_artist"] as const;
+export type AgentRoleTemplateKey = (typeof AGENT_ROLE_TEMPLATE_KEYS)[number];
+
+/** How long an Agent's role text may be, by `.length`. */
+export const AGENT_ROLE_PROMPT_MAX_CHARS = 12000;
 
 /** How long a stored emoji may be, by `.length`: the column is `varchar(16)`. */
 export const AGENT_AVATAR_EMOJI_MAX_CHARS = 16;
@@ -50,12 +69,14 @@ export const agentAvatarSchema = z.discriminatedUnion("kind", [
 ]);
 export type AgentAvatar = z.infer<typeof agentAvatarSchema>;
 
-/** An Agent's role: the general Agent, one of the defaults, or the user's own words. */
-export const agentRoleSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("general") }),
-  z.object({ kind: z.literal("preset"), key: z.enum(AGENT_ROLE_PRESET_KEYS) }),
-  z.object({ kind: z.literal("custom"), prompt: z.string().trim().min(1).max(AGENT_ROLE_PROMPT_MAX_CHARS) }),
-]);
+/**
+ * An Agent's role: the template it was copied from, which only labels it, and
+ * the text the Agent holds, which the user may have rewritten or emptied.
+ */
+export const agentRoleSchema = z.object({
+  template: z.enum(AGENT_ROLE_TEMPLATE_KEYS),
+  prompt: z.string().trim().max(AGENT_ROLE_PROMPT_MAX_CHARS),
+});
 export type AgentRole = z.infer<typeof agentRoleSchema>;
 
 /** What a conversation list row carries about the Agent it is. */
