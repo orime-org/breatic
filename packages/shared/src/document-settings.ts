@@ -27,8 +27,11 @@ export const SETTING_FIELDS = {
 /** A field of a kind of setting card. */
 export type SettingField<K extends SettingKind = SettingKind> = (typeof SETTING_FIELDS)[K][number];
 
-/** One item the extract tool returns for one kind. */
-export interface ExtractItemOf<K extends SettingKind> {
+/**
+ * One item the extract tool returns for one kind. A type rather than an
+ * interface, so a parsed item reads as a plain record.
+ */
+export type ExtractItemOf<K extends SettingKind> = {
   /** What the script calls it. */
   name: string;
   /** The scenes it appears in, such as "1, 3, 5". */
@@ -37,7 +40,7 @@ export interface ExtractItemOf<K extends SettingKind> {
   fields: Record<SettingField<K>, string>;
   /** Suggestions for empty fields, each with what it rests on. */
   suggestions: { field: SettingField<K>; value: string; basis: string }[];
-}
+};
 
 /** One item the extract tool returns: for a kind, or for any kind as a union of them all. */
 export type ExtractItem<K extends SettingKind = SettingKind> = K extends SettingKind ? ExtractItemOf<K> : never;
