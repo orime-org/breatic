@@ -227,7 +227,7 @@ describe('frozen product terms (#1336)', () => {
     ['spaces.document.refusedNotice', 'Document', DOCUMENT_FORMS],
     ['spaces.document.comment.empty', 'Document', DOCUMENT_FORMS],
     ['spaces.document.schemaOutdated.headline', 'Document', DOCUMENT_FORMS],
-    ['spaces.document.docMenu.label', 'Document', DOCUMENT_FORMS],
+    ['spaces.document.extract.noOtherDocument', 'Document', DOCUMENT_FORMS],
     ['membership.quota.concurrentEditors', 'Document', DOCUMENT_FORMS],
     ['membership.card.connections', 'Document', DOCUMENT_FORMS],
     ['spaces.kind.webAnimation', 'Motion', MOTION_FORMS],

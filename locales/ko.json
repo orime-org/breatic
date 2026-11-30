@@ -3863,7 +3863,6 @@
         "ai_shorten": "줄이기",
         "ai_translate": "번역",
         "ai_tone": "어조 바꾸기",
-        "ai_storyboard": "콘티 만들기",
         "ai_custom": "직접 지시…"
       },
       "ai": {
@@ -3925,12 +3924,7 @@
         "empty": "아직 제목이 없습니다"
       },
       "docMenu": {
-        "label": "Document 전체 명령",
-        "saveSnapshot": "스냅샷 저장",
-        "restoreSnapshot": "스냅샷 복원",
-        "comments": "댓글",
-        "commentsUnresolved": "미해결 {count}개",
-        "commentsNone": "없음"
+        "saveSnapshot": "스냅샷 저장"
       },
       "link": {
         "placeholder": "URL 붙여넣기 또는 입력",
@@ -4075,7 +4069,8 @@
         "kind": {
           "character": "캐릭터",
           "scene": "장면",
-          "prop": "소품"
+          "prop": "소품",
+          "shot": "샷"
         },
         "field": {
           "name": "이름",
@@ -4095,12 +4090,20 @@
           "material": "재질",
           "color": "색",
           "owner": "소유 캐릭터",
-          "storyRole": "이야기 속 역할"
+          "storyRole": "이야기 속 역할",
+          "shotSize": "샷 크기",
+          "angle": "카메라 앵글",
+          "movement": "카메라 무빙",
+          "picture": "화면 내용",
+          "sound": "대사와 소리",
+          "duration": "길이",
+          "notes": "메모"
         },
         "heading": {
           "character": "캐릭터 설정",
           "scene": "장면 설정",
-          "prop": "소품 설정"
+          "prop": "소품 설정",
+          "shot": "샷 설정"
         },
         "sourceNote": "Document「{document}」 전체에서 추출 · {date}",
         "source": "{space} {scenes}장면",
@@ -4124,19 +4127,15 @@
         "separator": ", "
       },
       "rail": {
-        "snapshots": "이 Document의 버전을 저장하고 복원합니다",
+        "comments": "댓글",
+        "snapshots": "스냅샷",
         "extract": {
           "character": "캐릭터 추출",
           "scene": "장면 추출",
-          "prop": "소품 추출"
+          "prop": "소품 추출",
+          "shot": "샷 추출"
         },
-        "extractHint": {
-          "character": "AI가 Document 전체를 읽고 2개 이상의 장면에 나오는 캐릭터를 패널에 나열합니다. 확인한 뒤 삽입",
-          "scene": "AI가 Document 전체를 읽고 2개 이상의 장면에 나오는 장소를 패널에 나열합니다. 확인한 뒤 삽입",
-          "prop": "AI가 Document 전체를 읽고 이야기를 움직이는 소품을 패널에 나열합니다. 확인한 뒤 삽입"
-        },
-        "styles": "스타일 설정",
-        "stylesHint": "스타일을 최대 4개 두고, 추출할 때 하나를 골라 카드에 씁니다"
+        "styles": "스타일 설정"
       },
       "extract": {
         "read": "Document「{document}」 전체를 읽었습니다",
@@ -4147,20 +4146,13 @@
         "styleNote": "삽입하는 모든 카드에 이 스타일을 씁니다",
         "stylesLoading": "스타일 불러오는 중…",
         "stylesFailed": "스타일을 불러오지 못했습니다. 페이지를 새로 고치세요",
-        "rule": "추출 규칙: {rule}",
-        "ruleText": {
-          "character": "2개 이상의 장면에 나오는 캐릭터. 장면 구분이 없으면 2개 이상의 단락",
-          "scene": "2개 이상의 장면에 나오는 장소. 장면 구분이 없으면 2개 이상의 단락",
-          "prop": "2개 이상의 장면에 나오고 이야기를 움직이는 소품. 장면 구분이 없으면 2개 이상의 단락"
-        },
-        "skipped": "추출하지 않음: {items}",
-        "skippedItem": "{name} ({reason})",
         "reading": "전체를 읽는 중…",
         "scenes": "{scenes}장면",
         "empty": {
-          "character": "이 Document에는 2개 이상의 장면에 나오는 캐릭터가 없습니다",
-          "scene": "이 Document에는 2개 이상의 장면에 나오는 장소가 없습니다",
-          "prop": "이 Document에는 2개 이상의 장면에 나오며 이야기를 움직이는 소품이 없습니다"
+          "character": "이 Document에서 캐릭터를 찾지 못했습니다",
+          "scene": "이 Document에서 장면을 찾지 못했습니다",
+          "prop": "이 Document에서 소품을 찾지 못했습니다",
+          "shot": "이 Document에서 샷을 나누지 못했습니다"
         },
         "close": "닫기",
         "stop": "중지",

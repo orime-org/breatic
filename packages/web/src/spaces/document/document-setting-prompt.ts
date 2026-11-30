@@ -14,6 +14,7 @@ const PROMPT_FIELDS = {
   character: ['age', 'gender', 'look', 'outfit'],
   scene: ['place', 'interiorExterior', 'time', 'lightWeather', 'mood', 'setDressing'],
   prop: ['shape', 'material', 'color'],
+  shot: ['shotSize', 'angle', 'movement', 'picture'],
 } as const satisfies Record<SettingKind, readonly string[]>;
 
 /** One field in a prompt; empty where the card has nothing yet. */

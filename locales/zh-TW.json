@@ -3863,7 +3863,6 @@
         "ai_shorten": "縮寫",
         "ai_translate": "翻譯",
         "ai_tone": "改語氣",
-        "ai_storyboard": "產生分鏡表",
         "ai_custom": "自訂要求…"
       },
       "ai": {
@@ -3925,12 +3924,7 @@
         "empty": "還沒有標題"
       },
       "docMenu": {
-        "label": "整個 Document 的命令",
-        "saveSnapshot": "儲存快照",
-        "restoreSnapshot": "還原快照",
-        "comments": "批註",
-        "commentsUnresolved": "{count} 條未解決",
-        "commentsNone": "無"
+        "saveSnapshot": "儲存快照"
       },
       "link": {
         "placeholder": "貼上或輸入網址",
@@ -4075,7 +4069,8 @@
         "kind": {
           "character": "角色",
           "scene": "場景",
-          "prop": "道具"
+          "prop": "道具",
+          "shot": "分鏡"
         },
         "field": {
           "name": "名字",
@@ -4095,12 +4090,20 @@
           "material": "材質",
           "color": "顏色",
           "owner": "歸屬角色",
-          "storyRole": "劇情作用"
+          "storyRole": "劇情作用",
+          "shotSize": "景別",
+          "angle": "機位",
+          "movement": "運鏡",
+          "picture": "畫面內容",
+          "sound": "對白和聲音",
+          "duration": "時長",
+          "notes": "備註"
         },
         "heading": {
           "character": "角色設定",
           "scene": "場景設定",
-          "prop": "道具設定"
+          "prop": "道具設定",
+          "shot": "分鏡設定"
         },
         "sourceNote": "從 Document「{document}」全文擷取 · {date}",
         "source": "{space} 第 {scenes} 場",
@@ -4124,19 +4127,15 @@
         "separator": "，"
       },
       "rail": {
-        "snapshots": "儲存和還原這個 Document 的歷史版本",
+        "comments": "批註",
+        "snapshots": "快照",
         "extract": {
-          "character": "擷取角色",
-          "scene": "擷取場景",
-          "prop": "擷取道具"
+          "character": "角色擷取",
+          "scene": "場景擷取",
+          "prop": "道具擷取",
+          "shot": "分鏡擷取"
         },
-        "extractHint": {
-          "character": "AI 讀完整個 Document，把出現 2 場以上的角色列在面板裡，檢查後插入",
-          "scene": "AI 讀完整個 Document，把出現 2 場以上的場景列在面板裡，檢查後插入",
-          "prop": "AI 讀完整個 Document，把推動劇情的道具列在面板裡，檢查後插入"
-        },
-        "styles": "風格設定",
-        "stylesHint": "放最多 4 個風格，擷取時選一個寫進卡片"
+        "styles": "風格設定"
       },
       "extract": {
         "read": "讀了 Document「{document}」全文",
@@ -4147,20 +4146,13 @@
         "styleNote": "插入的每張卡都寫上這個風格",
         "stylesLoading": "風格載入中…",
         "stylesFailed": "風格沒有載入，請重新整理頁面",
-        "rule": "擷取規則：{rule}",
-        "ruleText": {
-          "character": "出現 2 場及以上的角色；沒有分場時，出現在 2 段及以上",
-          "scene": "出現 2 場及以上的場景；沒有分場時，出現在 2 段及以上",
-          "prop": "出現 2 場及以上並且推動劇情的道具；沒有分場時，出現在 2 段及以上"
-        },
-        "skipped": "沒有擷取：{items}",
-        "skippedItem": "{name}（{reason}）",
         "reading": "正在讀全文…",
         "scenes": "第 {scenes} 場",
         "empty": {
-          "character": "這個 Document 裡沒有出現 2 場以上的角色",
-          "scene": "這個 Document 裡沒有出現 2 場以上的場景",
-          "prop": "這個 Document 裡沒有出現 2 場以上、推動劇情的道具"
+          "character": "這個 Document 裡沒有找到角色",
+          "scene": "這個 Document 裡沒有找到場景",
+          "prop": "這個 Document 裡沒有找到道具",
+          "shot": "這個 Document 裡沒有拆出鏡頭"
         },
         "close": "關閉",
         "stop": "停止",

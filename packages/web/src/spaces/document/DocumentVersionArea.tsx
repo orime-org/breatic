@@ -426,7 +426,7 @@ export default function DocumentVersionArea({
       <aside data-testid='doc-version-panel' className='flex flex-none flex-col border-l border-border' style={PANEL_WIDTH}>
         <div className='sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-background px-3 py-2'>
           <span className='min-w-0 truncate text-sm font-medium'>{t('spaces.document.versions.title')}</span>
-          {/* Saving a snapshot lives here since the ⋯ menu gave it up (inner#2142 design 8.3). */}
+          {/* Saving a snapshot lives here since the whole-document menu gave it up (inner#2142 design 8.3). */}
           {readOnly ? null : (
             <Button
               variant='chrome-ghost'

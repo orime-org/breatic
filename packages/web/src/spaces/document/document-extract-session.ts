@@ -107,7 +107,7 @@ export function reduceExtractSession(session: ExtractSession | null, event: Extr
   switch (event.type) {
     case 'item': {
       if (!streaming || event.seq !== session.seq) return unchanged(session);
-      return unchanged({ ...session, entries: [...session.entries, { item: event.item, checked: !event.item.skipped }] });
+      return unchanged({ ...session, entries: [...session.entries, { item: event.item, checked: true }] });
     }
     case 'done':
       return streaming && event.seq === session.seq ? unchanged({ ...session, state: 'done' }) : unchanged(session);

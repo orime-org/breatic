@@ -196,9 +196,9 @@ export const DocumentEditor = React.memo(function DocumentEditor({
   const versions = useDocumentVersions(handle.editor, scope);
   const { panelOpen, restoring, closePanel } = versions;
   // The one bit that says whether the panel is on screen, and the user is
-  // the only one who writes it: a comment arriving from a peer marks the `⋯`
-  // button and moves nothing (design §5). Held here because the menu opens
-  // the panel and the panel closes itself, so neither owns it.
+  // the only one who writes it: a comment arriving from a peer marks the
+  // comments button and moves nothing (design §5). Held here because the rail
+  // opens the panel and the panel closes itself, so neither owns it.
   const [railOpen, setRailOpen] = React.useState(false);
   // Opening only: the menu row this is on stands aside while the panel is up,
   // and the panel closes itself.

@@ -45,6 +45,7 @@ const KIND_TAG: Readonly<Record<SettingKind, string>> = {
   character: 'bg-status-info-bg text-status-info-foreground',
   scene: 'bg-status-success-bg text-status-success-foreground',
   prop: 'bg-status-selected-bg text-status-selected-foreground',
+  shot: 'bg-status-warning-bg text-status-warning-foreground',
 };
 
 /** One key per container, for the life of the container. */

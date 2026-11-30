@@ -75,7 +75,7 @@ function sameCards(a: readonly RailCard[], b: readonly RailCard[]): boolean {
 }
 
 /**
- * Reads what the panel and the `⋯` button draw, and keeps it current.
+ * Reads what the panel and the comments button draw, and keeps it current.
  * @param editor - The document editor.
  * @returns The two groups, each in body order.
  */

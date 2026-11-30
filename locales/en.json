@@ -3863,7 +3863,6 @@
         "ai_shorten": "Shorten",
         "ai_translate": "Translate",
         "ai_tone": "Change tone",
-        "ai_storyboard": "Draft a shot list",
         "ai_custom": "Custom instruction…"
       },
       "ai": {
@@ -3925,12 +3924,7 @@
         "empty": "No headings yet"
       },
       "docMenu": {
-        "label": "Whole-document commands",
-        "saveSnapshot": "Save snapshot",
-        "restoreSnapshot": "Restore snapshot",
-        "comments": "Comments",
-        "commentsUnresolved": "{count} unresolved",
-        "commentsNone": "None"
+        "saveSnapshot": "Save snapshot"
       },
       "link": {
         "placeholder": "Paste or type a URL",
@@ -4075,7 +4069,8 @@
         "kind": {
           "character": "Character",
           "scene": "Scene",
-          "prop": "Prop"
+          "prop": "Prop",
+          "shot": "Shot"
         },
         "field": {
           "name": "Name",
@@ -4095,12 +4090,20 @@
           "material": "Material",
           "color": "Colour",
           "owner": "Owner",
-          "storyRole": "Role in the story"
+          "storyRole": "Role in the story",
+          "shotSize": "Shot size",
+          "angle": "Camera angle",
+          "movement": "Camera movement",
+          "picture": "On screen",
+          "sound": "Dialogue and sound",
+          "duration": "Duration",
+          "notes": "Notes"
         },
         "heading": {
           "character": "Characters",
           "scene": "Scenes",
-          "prop": "Props"
+          "prop": "Props",
+          "shot": "Shots"
         },
         "sourceNote": "Extracted from the whole of {document} · {date}",
         "source": "{space} · scenes {scenes}",
@@ -4124,19 +4127,15 @@
         "separator": ", "
       },
       "rail": {
-        "snapshots": "Save and restore versions of this Document",
+        "comments": "Comments",
+        "snapshots": "Snapshots",
         "extract": {
-          "character": "Extract characters",
-          "scene": "Extract scenes",
-          "prop": "Extract props"
+          "character": "Character extraction",
+          "scene": "Scene extraction",
+          "prop": "Prop extraction",
+          "shot": "Shot extraction"
         },
-        "extractHint": {
-          "character": "AI reads the whole Document and lists the characters in 2 or more scenes for you to check and insert",
-          "scene": "AI reads the whole Document and lists the scenes that come up in 2 or more scenes for you to check and insert",
-          "prop": "AI reads the whole Document and lists the props that move the story for you to check and insert"
-        },
-        "styles": "Style settings",
-        "stylesHint": "Keep up to 4 styles; pick one when extracting to write it into the cards"
+        "styles": "Style settings"
       },
       "extract": {
         "read": "Read the whole of {document}",
@@ -4147,20 +4146,13 @@
         "styleNote": "Every card inserted carries this style",
         "stylesLoading": "Loading styles…",
         "stylesFailed": "The styles could not load. Refresh the page.",
-        "rule": "Rule: {rule}",
-        "ruleText": {
-          "character": "characters in 2 or more scenes; with no scenes, in 2 or more paragraphs",
-          "scene": "places in 2 or more scenes; with no scenes, in 2 or more paragraphs",
-          "prop": "props in 2 or more scenes that move the story; with no scenes, in 2 or more paragraphs"
-        },
-        "skipped": "Not extracted: {items}",
-        "skippedItem": "{name} ({reason})",
         "reading": "Reading the whole Document…",
         "scenes": "Scenes {scenes}",
         "empty": {
-          "character": "No character appears in 2 or more scenes in this Document",
-          "scene": "No place appears in 2 or more scenes in this Document",
-          "prop": "No prop that moves the story appears in 2 or more scenes in this Document"
+          "character": "No character found in this Document",
+          "scene": "No scene found in this Document",
+          "prop": "No prop found in this Document",
+          "shot": "No shots came out of this Document"
         },
         "close": "Close",
         "stop": "Stop",

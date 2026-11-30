@@ -66,8 +66,6 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
   if (session === null) return null;
   const { kind, state, entries } = session;
   const streaming = state === 'streaming';
-  const shown = entries.filter((entry) => !entry.item.skipped);
-  const skipped = entries.filter((entry) => entry.item.skipped);
   const picked = entries.filter((entry) => entry.checked).length;
   const style = chosenStyle(styles, session.styleId);
   // A film style's words come from the language pack: the insert waits for
@@ -129,30 +127,18 @@ export function DocumentExtractPanel(props: DocumentExtractPanelProps): React.JS
       </div>
       <ScrollArea className='min-h-0 flex-1'>
         <div className='space-y-2 p-3'>
-          <div className='rounded-content-sm bg-muted px-2 py-1.5 text-xs text-muted-foreground'>
-            {t('spaces.document.extract.rule', { rule: t(`spaces.document.extract.ruleText.${kind}`) })}
-            {skipped.length > 0 ? (
-              <div data-testid='doc-extract-skipped'>
-                {t('spaces.document.extract.skipped', {
-                  items: skipped.map((entry) => t('spaces.document.extract.skippedItem', { name: entry.item.name, reason: entry.item.skipReason })).join(t('spaces.document.settings.separator')),
-                })}
-              </div>
-            ) : null}
-          </div>
-          {state === 'done' && shown.length === 0 ? (
+          {state === 'done' && entries.length === 0 ? (
             <p className='py-8 text-center text-sm text-muted-foreground' data-testid='doc-extract-empty'>{t(`spaces.document.extract.empty.${kind}`)}</p>
           ) : null}
-          {entries.map((entry, index) =>
-            entry.item.skipped ? null : (
-              <EntryRow
-                key={`${index}:${entry.item.name}`}
-                entry={entry}
-                index={index}
-                onToggle={() => dispatch({ type: 'toggle', index })}
-                kind={kind}
-              />
-            ),
-          )}
+          {entries.map((entry, index) => (
+            <EntryRow
+              key={`${index}:${entry.item.name}`}
+              entry={entry}
+              index={index}
+              onToggle={() => dispatch({ type: 'toggle', index })}
+              kind={kind}
+            />
+          ))}
           {streaming ? (
             <div className='flex items-center gap-2 py-2 text-xs text-muted-foreground' data-testid='doc-extract-reading'>
               <WaitingDot />

@@ -192,6 +192,13 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   color: 'Color',
   owner: 'Owner',
   storyRole: 'Role in the story',
+  shotSize: 'Shot size',
+  angle: 'Camera angle',
+  movement: 'Camera movement',
+  picture: 'On screen',
+  sound: 'Dialogue and sound',
+  duration: 'Duration',
+  notes: 'Notes',
 };
 
 /** A block as the block API hands it, as far as a card's Markdown reads one. */

@@ -3863,7 +3863,6 @@
         "ai_shorten": "短く",
         "ai_translate": "翻訳",
         "ai_tone": "語調を変える",
-        "ai_storyboard": "絵コンテを作る",
         "ai_custom": "カスタム指示…"
       },
       "ai": {
@@ -3925,12 +3924,7 @@
         "empty": "まだ見出しがありません"
       },
       "docMenu": {
-        "label": "Document 全体の操作",
-        "saveSnapshot": "スナップショットを保存",
-        "restoreSnapshot": "スナップショットを復元",
-        "comments": "コメント",
-        "commentsUnresolved": "未解決 {count} 件",
-        "commentsNone": "なし"
+        "saveSnapshot": "スナップショットを保存"
       },
       "link": {
         "placeholder": "URL を貼り付けるか入力",
@@ -4075,7 +4069,8 @@
         "kind": {
           "character": "キャラクター",
           "scene": "シーン",
-          "prop": "小道具"
+          "prop": "小道具",
+          "shot": "ショット"
         },
         "field": {
           "name": "名前",
@@ -4095,12 +4090,20 @@
           "material": "素材",
           "color": "色",
           "owner": "持ち主",
-          "storyRole": "物語での役割"
+          "storyRole": "物語での役割",
+          "shotSize": "ショットサイズ",
+          "angle": "カメラアングル",
+          "movement": "カメラワーク",
+          "picture": "画面の内容",
+          "sound": "台詞と音",
+          "duration": "長さ",
+          "notes": "メモ"
         },
         "heading": {
           "character": "キャラクター設定",
           "scene": "シーン設定",
-          "prop": "小道具設定"
+          "prop": "小道具設定",
+          "shot": "ショット設定"
         },
         "sourceNote": "Document「{document}」全文から抽出 · {date}",
         "source": "{space} 第 {scenes} シーン",
@@ -4124,19 +4127,15 @@
         "separator": "、"
       },
       "rail": {
-        "snapshots": "この Document の版を保存・復元",
+        "comments": "コメント",
+        "snapshots": "スナップショット",
         "extract": {
-          "character": "キャラクターを抽出",
-          "scene": "シーンを抽出",
-          "prop": "小道具を抽出"
+          "character": "キャラクター抽出",
+          "scene": "シーン抽出",
+          "prop": "小道具抽出",
+          "shot": "ショット抽出"
         },
-        "extractHint": {
-          "character": "AI が Document 全体を読み、2 シーン以上に出るキャラクターをパネルに並べます。確認してから挿入",
-          "scene": "AI が Document 全体を読み、2 シーン以上に出る場所をパネルに並べます。確認してから挿入",
-          "prop": "AI が Document 全体を読み、物語を動かす小道具をパネルに並べます。確認してから挿入"
-        },
-        "styles": "スタイル設定",
-        "stylesHint": "スタイルを最大 4 つ置き、抽出時に 1 つ選んでカードに書き込みます"
+        "styles": "スタイル設定"
       },
       "extract": {
         "read": "Document「{document}」全文を読みました",
@@ -4147,20 +4146,13 @@
         "styleNote": "挿入するカードすべてにこのスタイルを書き込みます",
         "stylesLoading": "スタイルを読み込み中…",
         "stylesFailed": "スタイルを読み込めませんでした。ページを更新してください",
-        "rule": "抽出ルール：{rule}",
-        "ruleText": {
-          "character": "2 シーン以上に出るキャラクター。シーン分けがない場合は 2 段落以上",
-          "scene": "2 シーン以上に出る場所。シーン分けがない場合は 2 段落以上",
-          "prop": "2 シーン以上に出て物語を動かす小道具。シーン分けがない場合は 2 段落以上"
-        },
-        "skipped": "抽出しなかったもの：{items}",
-        "skippedItem": "{name}（{reason}）",
         "reading": "全文を読んでいます…",
         "scenes": "第 {scenes} シーン",
         "empty": {
-          "character": "この Document に 2 シーン以上に出るキャラクターはいません",
-          "scene": "この Document に 2 シーン以上に出る場所はありません",
-          "prop": "この Document に 2 シーン以上に出て物語を動かす小道具はありません"
+          "character": "この Document にキャラクターは見つかりませんでした",
+          "scene": "この Document にシーンは見つかりませんでした",
+          "prop": "この Document に小道具は見つかりませんでした",
+          "shot": "この Document からショットを切り出せませんでした"
         },
         "close": "閉じる",
         "stop": "停止",
