@@ -130,3 +130,27 @@ export const accountManagementProfileSchema = z.object({
 
 export type AccountManagementProfile = z.infer<typeof accountManagementProfileSchema>;
 export type AccountManagementHistory = z.infer<typeof accountManagementHistorySchema>;
+
+export const ACCOUNT_MANAGEMENT_SORT_COLUMNS = ["created_at", "last_opened_at", "membership_tier"] as const;
+export const managedAccountRowSchema = z.object({
+  id: z.string().uuid(), email: z.string().email(), membershipTier: tier,
+  name: z.string().nullable(), slug: z.string().nullable(), avatarUrl: z.string().nullable(),
+  createdAt: instant, lastOpenedAt: instant.nullable(), frozenAt: instant.nullable(),
+}).strict();
+export const accountManagementListSchema = z.object({
+  ...paging, accounts: z.array(managedAccountRowSchema), hasMore: z.boolean(), asOf: instant,
+}).strict().refine((value) => value.accounts.length <= value.pageSize
+  && (!value.hasMore || value.accounts.length === value.pageSize)
+  && new Set(value.accounts.map((account) => account.id)).size === value.accounts.length,
+{ message: "Invalid account management page" });
+
+export type ManagedAccountRow = z.infer<typeof managedAccountRowSchema>;
+export type AccountManagementList = z.infer<typeof accountManagementListSchema>;
+/** Matching, paging and ordering applied to complete authoritative account facts. */
+export interface AccountManagementListQuery {
+  page: number;
+  pageSize: number;
+  email?: string;
+  sort?: (typeof ACCOUNT_MANAGEMENT_SORT_COLUMNS)[number];
+  dir?: "asc" | "desc";
+}
