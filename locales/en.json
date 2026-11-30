@@ -3449,7 +3449,10 @@
         "spaceDrag": "Space + drag",
         "pinch": "Pinch",
         "wheel": "Wheel"
-      }
+      },
+      "onSelect": "When a node is selected",
+      "generateBelow": "Show the generation panel below it",
+      "toolsAbove": "Show its tools above it"
     },
     "textFullscreen": {
       "edit": "Edit full screen",
@@ -3458,6 +3461,9 @@
       "exit": "Exit full screen",
       "inProgress": "Editing in full screen",
       "readOnly": "Read-only"
+    },
+    "toolsBar": {
+      "more": "More"
     }
   },
   "auth": {
