@@ -35,7 +35,12 @@ export const TOOL_BUTTON = 'gap-1 rounded-chrome px-2 py-1 text-xs text-popover-
  */
 export const SELECTION_TOOLBAR_OFFSET_PX = 24 + NODE_PANEL_GAP_PX;
 
-/** A menu's offset from its button: the visible 4px gap plus the toolbar's own padding and border. */
+/**
+ * A menu's offset from its button: the visible 4px gap plus the toolbar's own
+ * padding and border. The toolbar menus are modal, as the selection plus's is
+ * (`SelectionAddButton`), so the canvas cannot pan or zoom under an open one
+ * and leave it behind its button.
+ */
 export const MENU_SIDE_OFFSET = 4 + 5;
 
 /** The Document Space icon each insert row leads with. */
@@ -136,7 +141,7 @@ export const GroupSelectionToolbar = React.memo(function GroupSelectionToolbar({
       ) : null}
       {actions ? (
         <>
-          <DropdownMenu modal={false}>
+          <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant={null}
@@ -171,7 +176,7 @@ export const GroupSelectionToolbar = React.memo(function GroupSelectionToolbar({
           >
             {t('canvas.toolbar.download')}
           </Button>
-          <DropdownMenu modal={false}>
+          <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant={null}
