@@ -111,6 +111,10 @@ export const users = pgTable(
     membershipTier: varchar("membership_tier", { length: 16 })
       .default("base")
       .notNull(),
+    frozenAt: timestamp("frozen_at", { withTimezone: true }),
+    freezeReason: text("freeze_reason"),
+    accessVersion: integer("access_version").default(0).notNull(),
+    accountRevision: integer("account_revision").default(0).notNull(),
     // The Agent model this account last picked (0114, #1363). Only a new
     // conversation reads it, as its starting model; each conversation keeps
     // its own pick in `conversations.agent_model`. Null until the first pick.
@@ -770,6 +774,7 @@ export const tasks = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
+    admittedAccessVersion: integer("admitted_access_version").default(0).notNull(),
     projectId: uuid("project_id").references(() => projects.id, {
       onDelete: "set null",
     }),
@@ -2089,6 +2094,7 @@ export const timelineExecutions = pgTable(
     actorUserId: uuid("actor_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
+    admittedAccessVersion: integer("admitted_access_version").default(0).notNull(),
     kind: text("kind").notNull(),
     actionId: text("action_id").notNull(),
     input: jsonb("input").$type<Record<string, unknown>>().notNull(),
@@ -3470,6 +3476,53 @@ export const analyticsMilestones = pgTable("analytics_milestones", {
   key: varchar("key", { length: 255 }).primaryKey(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/** An explicit ordinary grant remains present after revocation or expiry. */
+export const ordinaryMembershipGrants = pgTable("ordinary_membership_grants", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "restrict" }),
+  tier: varchar("tier", { length: 16 }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  entryTimezone: varchar("entry_timezone", { length: 64 }).notNull(),
+  revision: integer("revision").notNull(),
+  grantedAt: timestamp("granted_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  lastOperationKey: text("last_operation_key").notNull(),
+  ...timestamps,
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+});
+
+/** The immutable account decision is separate from monotone effect progress. */
+export const accountManagementOperations = pgTable("account_management_operations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  key: text("key").notNull().unique(),
+  targetUserId: uuid("target_user_id").notNull(),
+  requestedBy: varchar("requested_by", { length: 255 }).notNull(),
+  requestHash: varchar("request_hash", { length: 64 }).notNull(),
+  requestBody: jsonb("request_body").$type<Record<string, unknown>>().notNull(),
+  decision: jsonb("decision").$type<Record<string, unknown>>().notNull(),
+  cutoffVersion: integer("cutoff_version"),
+  effects: varchar("effects", { length: 16 }).notNull(),
+  ...timestamps,
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, (t) => [index("account_management_operations_history_idx").on(t.targetUserId, desc(t.createdAt), desc(t.key))]);
+
+/** Private text production survives an account freeze independently of its output. */
+export const textToolRuns = pgTable("text_tool_runs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  actorUserId: uuid("actor_user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
+  projectId: uuid("project_id").notNull().references(() => projects.id, { onDelete: "restrict" }),
+  spaceId: uuid("space_id").notNull(),
+  admittedAccessVersion: integer("admitted_access_version").notNull(),
+  tool: text("tool").notNull(),
+  options: jsonb("options").$type<Record<string, unknown>>().notNull(),
+  status: varchar("status", { length: 16 }).default("running").notNull(),
+  result: text("result").default("").notNull(),
+  knownUsage: jsonb("known_usage").$type<Record<string, unknown> | null>(),
+  outputStopReason: varchar("output_stop_reason", { length: 32 }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  ...timestamps,
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, (t) => [index("text_tool_runs_actor_project_page_idx").on(t.actorUserId, t.projectId, desc(t.createdAt), desc(t.id))]);
 
 /** Negotiated membership facts, keyed by the account that owns the agreement. */
 export const enterpriseMemberships = pgTable("enterprise_memberships", {
