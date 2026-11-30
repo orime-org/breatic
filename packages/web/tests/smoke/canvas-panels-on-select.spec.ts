@@ -6,8 +6,8 @@
  * it and its tools above it, each behind a switch in the shortcuts dialog,
  * both on by default, the canvas never moving.
  *
- * What the unit suite cannot reach: xyflow's real click, which reports the
- * click before the selection it changed has landed, the panels drawn around a
+ * What the unit suite cannot reach: xyflow's real click, which writes the
+ * selection it changed before it reports the click, the panels drawn around a
  * real node, and the switches remembered across a reload.
  *
  * Needs a running dev stack (`pnpm dev`).
@@ -227,6 +227,31 @@ test('pressing play on a node whose panel was closed leaves the panel closed', a
   await page.waitForTimeout(500);
   await expect(nodeOf(page, id)).toHaveClass(/selected/);
   await expect(generatePanel(page)).toHaveCount(0);
+});
+
+test('a click inside the volume popover of a node whose panel was closed leaves the panel closed', async () => {
+  const id = await seed('audio', 0, { content: `data:audio/wav;base64,${wavBytes().toString('base64')}`, mimeType: 'audio/wav' });
+  await nodeOf(page, id).click({ position: { x: 20, y: 20 } });
+  await expect(generatePanel(page)).toBeVisible({ timeout: 15_000 });
+  await page.locator('[data-canvas-panel]').first().getByRole('button', { name: 'Exit', exact: true }).click();
+  await expect(generatePanel(page)).toHaveCount(0);
+  await nodeOf(page, id).getByTestId('volume-button').click();
+  await page.getByTestId('volume-pct').click();
+  await page.waitForTimeout(500);
+  await expect(generatePanel(page)).toHaveCount(0);
+});
+
+test('tapping a handle on one picture and then on another connects them and opens no panels', async () => {
+  const from = await seedImage(0);
+  const to = await seedImage(500);
+  await nodeOf(page, from).locator('.react-flow__handle.source').first().click();
+  await page.waitForTimeout(300);
+  await expect(generatePanel(page)).toHaveCount(0);
+  await expect(toolsBar(page)).toHaveCount(0);
+  await nodeOf(page, to).locator('.react-flow__handle.target').first().click();
+  await expect(visibleSpace(page).locator('.react-flow__edge')).toHaveCount(1, { timeout: 10_000 });
+  await expect(generatePanel(page)).toHaveCount(0);
+  await expect(toolsBar(page)).toHaveCount(0);
 });
 
 test('a picture that gets its content while selected gets its tools bar', async () => {

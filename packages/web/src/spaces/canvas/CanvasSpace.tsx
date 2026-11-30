@@ -579,17 +579,24 @@ const NO_IDS: readonly string[] = [];
 /**
  * What counts as a control inside a node (inner#2253): a press on one works
  * the control, it does not pick the node to work on. Only controls inside a
- * `nodrag` area count; the strip around a player's buttons is picture.
+ * `nodrag` area count; the strip around a player's buttons is picture. A
+ * connection handle starts a connection, as the lock-drag detector reads it.
  */
-const NODE_CONTROL = 'button, input, textarea, select, [contenteditable="true"], [role="slider"], [data-slot="slider"]';
+const NODE_CONTROL =
+  'button, input, textarea, select, [contenteditable="true"], [role="slider"], [data-slot="slider"], .react-flow__handle';
 
 /**
- * Whether a press landed on a control inside a node.
- * @param target - What the press landed on.
- * @returns True for a control in a `nodrag` area.
+ * Whether a click reported for a node landed on one of its controls.
+ * @param event - The click, as xyflow reports it from the node's wrapper.
+ * @returns True for a control in a `nodrag` area, and for a layer the node
+ * portals out (the volume popover, the frame menu): React bubbles its click
+ * to the node, though it lies outside the node's box.
  */
-function onNodeControl(target: EventTarget): boolean {
-  const control = target instanceof Element ? target.closest(NODE_CONTROL) : null;
+function onNodeControl(event: React.MouseEvent): boolean {
+  const target = event.target;
+  if (!(target instanceof Element)) return false;
+  if (!event.currentTarget.contains(target)) return true;
+  const control = target.closest(NODE_CONTROL);
   return control !== null && control.closest('.nodrag') !== null;
 }
 
@@ -1989,7 +1996,7 @@ function CanvasSpaceInner({
         onPickNodeClick(event, node);
         return;
       }
-      if (onNodeControl(event.target)) return;
+      if (onNodeControl(event)) return;
       // xyflow writes this click's selection into the graph store before it
       // calls here, so the store already says whether the node is now the
       // sole selection, read as the selection plus and the group toolbar read
@@ -5009,7 +5016,6 @@ function CanvasSpaceInner({
                 toolsBarTools.length > 0 &&
                 !readOnly &&
                 pickForNodeId == null &&
-                !marqueeDragging &&
                 !(panelKind === 'miniTool' && panelHostId === toolsBarNodeId)
               }
               position={Position.Top}
