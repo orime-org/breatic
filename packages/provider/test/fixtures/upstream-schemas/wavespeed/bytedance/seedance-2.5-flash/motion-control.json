@@ -15,7 +15,7 @@
     "reference_images": [
       {
         "type": "array",
-        "maxItems": 30,
+        "maxItems": 10,
         "items": {
           "fields": {
             "": [

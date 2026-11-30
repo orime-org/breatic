@@ -90,7 +90,7 @@ const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string }>> =
   // WaveSpeed returns the source joined to the new segment; fal and SandBase document only the new clip (inner#1859).
   "seedance-2.5-video-extend": {},
   "wan-3.0-video-edit": {},
-  "seedance-2.5-motion-control": {},
+  "seedance-2.5-flash-motion-control": {},
   "omnihuman-1.5": { fal: "fal-ai/bytedance/omnihuman/v1.5", sandbase: "bytedance/omnihuman/1.5" },
   "seedance-2.5-talking-avatar": {},
   "sync-lipsync-3": { fal: "fal-ai/sync-lipsync/v3", sandbase: "sync/lipsync/3.0/video-to-video" },

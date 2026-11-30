@@ -1357,11 +1357,11 @@ models:
           base_price: 500000
           formula: '{"total_price": ($source := $min([$ceil(get_duration(video, min=1, max=15, total=15)), 15]); $output := $min([duration ? duration : $max([2, $source]), 15]); base_price * (resolution = "1080p" ? 2 : (resolution = "480p" ? 0.5 : 1)) * ($source + $output) / 5)}'
           discount_rate: 100
-  seedance-2.5-motion-control:
+  seedance-2.5-flash-motion-control:
     upstreams:
       - upstream: wavespeed
         weight: 1
-        model_id: bytedance/seedance-2.5/motion-control
+        model_id: bytedance/seedance-2.5-flash/motion-control
         prompt_field: prompt
         params:
           image:
@@ -1378,7 +1378,7 @@ models:
               "false": true
         pricing:
           kind: formula
-          base_price: 440000
+          base_price: 300000
           formula: '{"total_price": base_price * (resolution = "1080p" ? 2.5 : resolution = "480p" ? 0.5 : 1) * $min([$max([$ceil(get_duration(video)), 4]), 30])}'
           discount_rate: 90
   omnihuman-1.5:

@@ -1339,8 +1339,8 @@ models:
         values: ["480p", "720p", "1080p"]
         fill: "tool"
 
-  - name: "seedance-2.5-motion-control"
-    display_name: "Seedance 2.5"
+  - name: "seedance-2.5-flash-motion-control"
+    display_name: "Seedance 2.5 Flash"
     mode: "motion"
     takes_prompt: true
     tier: "internal"

@@ -82,16 +82,18 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "4k", duration: 5 }, usd: 9 },
     { input: { resolution: "720p", duration: 30 }, usd: 10.8 },
   ],
-  // inner#2037: Seedance 2.0 Fast's and Seedance 2.5 motion control's list prices, from WaveSpeed's /model/price (2026-11-30).
+  // inner#2037: Seedance 2.0 Fast's and Seedance 2.5 Flash motion control's list prices, from WaveSpeed's /model/price (2026-11-30).
   "bytedance/seedance-2.0-fast/text-to-video": [
     { input: { resolution: "480p", duration: 5, reference_videos: [] }, usd: 0.5 },
     { input: { resolution: "720p", duration: 5, reference_videos: [] }, usd: 1 },
     { input: { resolution: "480p", duration: 10, reference_videos: urls(1) }, durations: { reference_videos: [5] }, usd: 1.105 },
   ],
   "bytedance/seedance-2.0-fast/image-to-video": [{ input: { resolution: "480p", duration: 4 }, usd: 0.4 }],
-  "bytedance/seedance-2.5/motion-control": [
-    { input: { resolution: "720p", video: "v" }, durations: { video: [10] }, usd: 4.4 },
-    { input: { resolution: "1080p", video: "v" }, durations: { video: [5] }, usd: 5.5 },
+  "bytedance/seedance-2.5-flash/motion-control": [
+    { input: { resolution: "720p", video: "v" }, durations: { video: [5] }, usd: 1.5 },
+    { input: { resolution: "480p", video: "v" }, durations: { video: [10] }, usd: 1.5 },
+    { input: { resolution: "1080p", video: "v" }, durations: { video: [5] }, usd: 3.75 },
+    { input: { resolution: "720p", video: "v" }, durations: { video: [2] }, usd: 1.2 },
   ],
   "bytedance/seedance-2.5/talking-avatar": [
     { input: { resolution: "480p", audio: "a" }, durations: { audio: [10] }, usd: 2.2 },

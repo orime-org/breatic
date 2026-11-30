@@ -51,14 +51,14 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   // Models added after the freeze (inner#1809); the transparency toggle's body is checked in `seedream-v5.5.test.ts`.
   "seedream-v5.5-text-to-image": ["aspect_ratio", "resolution", "transparency"],
   "seedream-v5.5-edit": ["aspect_ratio", "images", "resolution", "transparency"],
-  // Kling 4.0, Seedance 2.0 Fast and Seedance 2.5 motion control, added after the freeze (inner#2037); their bodies
-  // and prices are checked in `kling-v4.0.test.ts`, `seedance-2.0-fast.test.ts` and `seedance-2.5-motion-control.test.ts`.
+  // Kling 4.0, Seedance 2.0 Fast and Seedance 2.5 Flash motion control, added after the freeze (inner#2037); their bodies
+  // and prices are checked in `kling-v4.0.test.ts`, `seedance-2.0-fast.test.ts` and `seedance-2.5-flash-motion-control.test.ts`.
   "kling-v4.0-text-to-video": ["aspect_ratio", "duration", "resolution", "dynamic_range"],
   "kling-v4.0-image-to-video": ["aspect_ratio", "duration", "resolution", "dynamic_range", "image", "end_image"],
   "kling-v4.0-reference-to-video": ["aspect_ratio", "duration", "resolution", "dynamic_range", "keep_original_sound", "audios", "images", "videos"],
   "seedance-2.0-fast-text-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos", "resolution"],
   "seedance-2.0-fast-image-to-video": ["aspect_ratio", "duration", "generate_audio", "image", "end_image", "resolution"],
-  "seedance-2.5-motion-control": ["image", "video", "resolution", "keep_original_sound"],
+  "seedance-2.5-flash-motion-control": ["image", "video", "resolution", "keep_original_sound"],
 };
 
 /**
