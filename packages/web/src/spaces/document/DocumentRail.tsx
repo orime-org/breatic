@@ -108,7 +108,6 @@ export function DocumentRail(props: DocumentRailProps): React.JSX.Element | null
         <RailButton icon={MessageSquare} label={t('spaces.document.rail.comments')} dot={unresolvedComments > 0} onClick={onOpenComments} testId='doc-rail-comments' />
         {onOpenSnapshots === null ? null : (
           <>
-            <Line />
             <RailButton icon={History} label={t('spaces.document.rail.snapshots')} onClick={onOpenSnapshots} testId='doc-rail-snapshots' />
           </>
         )}

@@ -24,6 +24,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tool
 import { useProjectSpaceList } from '@web/data/yjs/project-meta';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
+import type { PaletteHue } from '@web/lib/user-color';
 import { cn } from '@web/lib/utils';
 import { useDocumentProjectId } from '@web/spaces/document/document-project-context';
 import { cardFieldOf, cardSourceText, readSettingCards, type DocumentCard } from '@web/spaces/document/document-setting-card';
@@ -40,12 +41,15 @@ interface CardsEditor {
   readonly removeBlocks: (blocks: readonly string[]) => unknown;
 }
 
-/** The colour of each kind's tag. */
-const KIND_TAG: Readonly<Record<SettingKind, string>> = {
-  character: 'bg-status-info-bg text-status-info-foreground',
-  scene: 'bg-status-success-bg text-status-success-foreground',
-  prop: 'bg-status-selected-bg text-status-selected-foreground',
-  shot: 'bg-status-warning-bg text-status-warning-foreground',
+/**
+ * The palette hue of each kind's tag. Orange stays off the list: the header's
+ * missing-fields tag beside it is orange.
+ */
+const KIND_HUE: Readonly<Record<SettingKind, PaletteHue>> = {
+  character: 'blue',
+  scene: 'green',
+  prop: 'violet',
+  shot: 'pink',
 };
 
 /** One key per container, for the life of the container. */
@@ -97,7 +101,7 @@ function cellOf(view: EditorView, slot: HTMLElement): { node: PMNode; pos: numbe
  * @param props.className - Its colours.
  * @returns The tag.
  */
-function Tag({ className, ...props }: React.ComponentProps<'span'> & { className: string }): React.JSX.Element {
+function Tag({ className, ...props }: React.ComponentProps<'span'>): React.JSX.Element {
   return <span {...props} className={cn('whitespace-nowrap rounded-chrome-sm px-1.5 py-0.5 text-xs', className)} />;
 }
 
@@ -220,7 +224,7 @@ function CardHead({ card, editor, readOnly, source }: { card: DocumentCard; edit
   const sourceText = cardSourceText(scenes, source);
   return (
     <div className='doc-card-head flex items-center gap-2 text-xs text-muted-foreground' data-testid='doc-card-head'>
-      <Tag className={KIND_TAG[kind]}>{t(`spaces.document.settings.kind.${kind}`)}</Tag>
+      <Tag style={{ background: `var(--color-palette-${KIND_HUE[kind]}-bg)`, color: `var(--color-palette-${KIND_HUE[kind]})` }}>{t(`spaces.document.settings.kind.${kind}`)}</Tag>
       {sourceText === null ? null : <span>{sourceText}</span>}
       {missing > 0 ? (
         <Tag className='bg-status-warning-bg text-status-warning-foreground'>{t('spaces.document.settings.missingCount', { count: missing })}</Tag>
