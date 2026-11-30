@@ -19,6 +19,8 @@
 import {
   announceExecutionChange,
   db,
+  readAccountAccess,
+  getAccountAccessConfig,
   getMembershipReadingForUser,
   getNodeTaskConfig,
   getStreamRedis,
@@ -64,6 +66,7 @@ export type GateOutcome<S> =
 type Judged<S> =
   | { kind: "busy" }
   | { kind: "ended" }
+  | { kind: "cancelled"; places: TaskRowPlace[]; announce: boolean }
   | { kind: "started"; started: S; places: TaskRowPlace[]; announce: boolean }
   | { kind: "waiting"; delayMs: number; places: TaskRowPlace[]; announce: boolean };
 
@@ -177,37 +180,82 @@ async function publish(places: readonly TaskRowPlace[]): Promise<unknown[]> {
  * @returns Each settled node's counts, by node id, and the signals that failed.
  */
 async function failRows(taskId: string, errorMessage: string, sceneReason: TaskFailureReason): Promise<{ counts: Map<string, NodeTaskCounts>; publishFailures: unknown[] }> {
-  const failures: unknown[] = [];
+  const places = await nodeTaskRepo.listRunningForTask(taskId);
+  const counts = await settleRows(taskId, errorMessage, sceneReason);
+  return { counts, publishFailures: await publish(places) };
+}
+
+/**
+ * Settle open node and scene rows through their existing kernels in the current transaction.
+ * @param taskId - The accepted task.
+ * @param errorMessage - The node failure cause.
+ * @param sceneReason - The scene failure cause.
+ * @returns Fresh node counts without sending uncommitted state.
+ * @throws {Error} When a terminal write fails.
+ */
+async function settleRows(taskId: string, errorMessage: string, sceneReason: TaskFailureReason): Promise<Map<string, NodeTaskCounts>> {
   const counts = new Map<string, NodeTaskCounts>();
   for (const place of await nodeTaskRepo.listRunningForTask(taskId)) {
-    if (place.nodeId === null) {
-      await sceneTaskService.settleById(place.id, { outcome: "failed", errorMessage: sceneReason });
-      failures.push(...(await publish([place])));
-      continue;
-    }
-    const settled = await nodeTaskService.settle({ taskId: place.id, outcome: "failed", errorMessage });
-    counts.set(place.nodeId, settled.counts);
-    try {
-      await emitNodeTaskCounts(getStreamRedis(), canvasSpaceDocName(place.projectId, place.spaceId), place.nodeId, settled.counts, undefined);
-    } catch (err) {
-      failures.push(err);
-    }
+    if (place.nodeId === null) await sceneTaskService.settleById(place.id, { outcome: "failed", errorMessage: sceneReason });
+    else counts.set(place.nodeId, (await nodeTaskService.settle({ taskId: place.id, outcome: "failed", errorMessage })).counts);
   }
-  return { counts, publishFailures: failures };
+  return counts;
+}
+
+/**
+ * End one not-yet-started task and all holdings in the actor-locked transaction.
+ * @param taskId - The original accepted work.
+ * @param tx - The actor-locked transaction.
+ * @returns Whether this call cancelled it and its settled node counts.
+ * @throws {Error} When a holding, pin or terminal row cannot be settled.
+ */
+async function cancelPendingInTransaction(taskId: string, tx: DbTx): Promise<{ cancelled: boolean; counts: Map<string, NodeTaskCounts> }> {
+  if (!(await taskRepo.cancelPending(taskId, tx))) return { cancelled: false, counts: new Map() };
+  await creditHoldRepo.releaseHold(taskId, tx);
+  await endMiniToolOutsideRun(taskId, tx);
+  return { cancelled: true, counts: await settleRows(taskId, "cancelled", "cancelled") };
+}
+
+/**
+ * Open a previously accepted task's destinations before freeze can cancel that same task.
+ * @param taskId - The durable original task identity.
+ * @param callback - The destination writes, bound to the same short transaction.
+ * @returns Those writes or null when the task can no longer open destinations.
+ * @throws {Error} When the task is absent or destination persistence fails.
+ */
+export async function withPendingTask<T>(taskId: string, callback: () => Promise<T>): Promise<T | null> {
+  const original = await taskRepo.findForGate(taskId);
+  if (original === null) throw new Error(`task ${taskId} does not exist`);
+  return db.transaction(async (tx) => {
+    await taskRepo.lockRunningSlots(original.userId, tx);
+    const row = await taskRepo.findForGate(taskId);
+    if (row === null || row.status !== "pending") return null;
+    const access = await readAccountAccess(row.userId, tx);
+    if (access.status !== "active" || access.accessVersion !== row.admittedAccessVersion) {
+      await cancelPendingInTransaction(taskId, tx);
+      return null;
+    }
+    return callback();
+  });
 }
 
 /**
  * Judge a pending task under the person's lock.
  * @param row - The task.
  * @param jobId - The job picking it up.
- * @param limit - Its limit.
  * @returns What the judgement came to; a start carries the task's start.
  */
-async function judgeTask(row: taskRepo.GateTaskRow, jobId: string, limit: number): Promise<Judged<Date>> {
+async function judgeTask(row: taskRepo.GateTaskRow, jobId: string): Promise<Judged<Date>> {
   return db.transaction(async (tx): Promise<Judged<Date>> => {
     if (!(await takeLock(row.userId, tx))) return { kind: "busy" };
     // The task was read before the lock; another pickup may have started or ended it since.
     if (!(await taskRepo.isPending(row.id, tx))) return { kind: "ended" };
+    const access = await readAccountAccess(row.userId, tx);
+    if (access.status !== "active" || access.accessVersion !== row.admittedAccessVersion) {
+      await cancelPendingInTransaction(row.id, tx);
+      return { kind: "cancelled", places: await nodeTaskRepo.listPlacesForTask(row.id), announce: false };
+    }
+    const limit = await limitFor(row.projectId, row.userId);
     const { running, ahead } = await standing(row.userId, limit, row.createdAt, tx);
     if (running + ahead < limit) {
       const startedAt = await taskRepo.startPending(row.id, jobId, tx);
@@ -230,14 +278,19 @@ async function judgeTask(row: taskRepo.GateTaskRow, jobId: string, limit: number
  * @param row.id - Its id.
  * @param row.actorUserId - Who runs it.
  * @param row.createdAt - Its creation, full-precision text.
- * @param limit - Its limit.
  * @returns What the judgement came to; a start carries the execution as the claim wrote it.
  */
-async function judgeExecution(row: { id: string; actorUserId: string; createdAt: string }, limit: number): Promise<Judged<TimelineExecution>> {
+async function judgeExecution(row: TimelineExecution): Promise<Judged<TimelineExecution>> {
   return db.transaction(async (tx): Promise<Judged<TimelineExecution>> => {
     if (!(await takeLock(row.actorUserId, tx))) return { kind: "busy" };
     // The row was read before the lock; another pickup may have claimed or ended it since.
     if ((await timelineExecutionRepo.findById(row.id, tx))?.status !== "queued") return { kind: "ended" };
+    const access = await readAccountAccess(row.actorUserId, tx);
+    if (access.status !== "active" || access.accessVersion !== await timelineExecutionRepo.admittedVersion(row.id, tx)) {
+      await timelineExecutionRepo.transition({ id: row.id, event: { type: "cancel" } }, tx);
+      return { kind: "cancelled", places: [], announce: true };
+    }
+    const limit = await limitFor(row.projectId, row.actorUserId);
     const { running, ahead } = await standing(row.actorUserId, limit, row.createdAt, tx);
     if (running + ahead < limit) {
       const budgetMs = getNodeTaskConfig().default_budget_ms;
@@ -283,7 +336,7 @@ export async function startWithinLimit(input: { id: string; jobId: string }): Pr
   }
   if (row.status === "failed") return { outcome: "ended", failed: true, publishFailures: await closeFailed(row) };
   if (row.status !== "pending") return { outcome: "ended", publishFailures: [] };
-  const judged = await judgeTask(row, input.jobId, await limitFor(row.projectId, row.userId));
+  const judged = await judgeTask(row, input.jobId);
   // Another pickup moved it on after it was read: answer it as it stands now,
   // so a task another pickup started runs on under its stored start.
   if (judged.kind === "ended") return startWithinLimit(input);
@@ -304,7 +357,7 @@ export async function claimWithinLimit(executionId: string): Promise<GateOutcome
   const row = await timelineExecutionRepo.findById(executionId);
   if (row === undefined) throw new Error(`Timeline execution ${executionId} does not exist`);
   if (row.status !== "queued") return { outcome: "ended", publishFailures: [] };
-  const judged = await judgeExecution(row, await limitFor(row.projectId, row.actorUserId));
+  const judged = await judgeExecution(row);
   return settleJudgement(judged, row);
 }
 
@@ -330,6 +383,7 @@ async function settleJudgement<S>(
       failures.push(err);
     }
   }
+  if (judged.kind === "cancelled") return { outcome: "ended", publishFailures: failures };
   if (judged.kind === "waiting") throw new StillRunning(Date.now() + judged.delayMs, failures);
   return { outcome: "started", started: judged.started, publishFailures: failures };
 }
@@ -355,15 +409,11 @@ export interface CancelOutcome {
 export async function cancelQueued(taskId: string): Promise<CancelOutcome> {
   const row = await taskRepo.findForGate(taskId);
   if (row === null) throw new Error(`task ${taskId} does not exist`);
-  const cancelled = await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     await taskRepo.lockRunningSlots(row.userId, tx);
-    if (!(await taskRepo.cancelPending(taskId, tx))) return false;
-    await creditHoldRepo.releaseHold(taskId, tx);
-    await endMiniToolOutsideRun(taskId, tx);
-    return true;
+    return cancelPendingInTransaction(taskId, tx);
   });
-  if (!cancelled) return { cancelled: false, counts: new Map(), publishFailures: [] };
-  return { cancelled: true, ...(await failRows(taskId, "cancelled", "cancelled")) };
+  return { ...result, publishFailures: result.cancelled ? await publish(await nodeTaskRepo.listPlacesForTask(taskId)) : [] };
 }
 
 /**
@@ -398,4 +448,79 @@ export async function failTask(taskId: string, errorMessage: string): Promise<{ 
  */
 export async function staleWaiters(limit: number): Promise<Array<{ id: string; userId: string; arqJobId: string }>> {
   return taskRepo.listStaleWaiters(getWorkerConfig().slot_wait_stale_ms, limit);
+}
+
+/** The resumable outcome of cancelling one account's old unstarted work. */
+export interface AccountWorkCancellation {
+  completed: boolean;
+  cancelled: number;
+  publishFailures: unknown[];
+}
+
+/**
+ * End old pending tasks while retaining every already running work identity.
+ * @param input - The original actor and immutable freeze cutoff.
+ * @param input.userId - The immutable account actor.
+ * @param input.cutoffVersion - The immutable freeze epoch; equal and newer work stays untouched.
+ * @returns Whether every old pending task and its announcement reached the terminal path.
+ * @throws {Error} When the database or credit terminal transaction fails.
+ */
+export async function cancelAccountTasksBefore(input: { userId: string; cutoffVersion: number }): Promise<AccountWorkCancellation> {
+  const limit = getAccountAccessConfig().scan_batch;
+  let afterId: string | undefined;
+  let cancelled = 0;
+  const publishFailures: unknown[] = [];
+  for (;;) {
+    const ids = await taskRepo.listAccountCancellationCandidates(input.userId, input.cutoffVersion, limit, afterId);
+    for (const id of ids) {
+      const result = await db.transaction(async (tx) => {
+        await taskRepo.lockRunningSlots(input.userId, tx);
+        const row = await taskRepo.findForGate(id);
+        if (row === null || row.userId !== input.userId || row.admittedAccessVersion >= input.cutoffVersion) return false;
+        const ended = await cancelPendingInTransaction(id, tx);
+        if (!ended.cancelled && row.status === "cancelled") await settleRows(id, "cancelled", "cancelled");
+        return ended.cancelled;
+      });
+      if (result) cancelled++;
+      publishFailures.push(...await publish(await nodeTaskRepo.listPlacesForTask(id)));
+    }
+    if (ids.length < limit) break;
+    afterId = ids[ids.length - 1];
+  }
+  return { completed: publishFailures.length === 0, cancelled, publishFailures };
+}
+
+/**
+ * End unstarted Timeline work, including retained pre-landing rows, before the original freeze cutoff.
+ * @param input - The original actor and immutable cutoff.
+ * @param input.userId - The immutable account actor.
+ * @param input.cutoffVersion - The immutable freeze epoch; equal and newer work stays untouched.
+ * @returns Whether every terminal announcement completed.
+ * @throws {Error} When the terminal transaction fails.
+ */
+export async function cancelAccountTimelineBefore(input: { userId: string; cutoffVersion: number }): Promise<AccountWorkCancellation> {
+  const limit = getAccountAccessConfig().scan_batch;
+  let afterId: string | undefined;
+  let cancelled = 0;
+  const publishFailures: unknown[] = [];
+  for (;;) {
+    const ids = await timelineExecutionRepo.listAccountCancellationCandidates(input.userId, input.cutoffVersion, limit, afterId);
+    for (const id of ids) {
+      const result = await db.transaction(async (tx) => {
+        await taskRepo.lockRunningSlots(input.userId, tx);
+        const row = await timelineExecutionRepo.findById(id, tx);
+        if (row === undefined || row.actorUserId !== input.userId || (await timelineExecutionRepo.admittedVersion(id, tx))! >= input.cutoffVersion) return null;
+        if (row.status === "cancelled") return { applied: false, row };
+        if (row.status !== "queued" && row.status !== "awaiting_landing") return null;
+        return timelineExecutionRepo.transition({ id, event: { type: "cancel" } }, tx);
+      });
+      if (result === null) continue;
+      if (result.applied) cancelled++;
+      try { await announceExecutionChange(result.row); }
+      catch (error) { publishFailures.push(error); }
+    }
+    if (ids.length < limit) break;
+    afterId = ids[ids.length - 1];
+  }
+  return { completed: publishFailures.length === 0, cancelled, publishFailures };
 }

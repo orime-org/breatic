@@ -665,6 +665,7 @@ export const domainMock = async () => ({
   emitNodeTaskCounts: mocks.emitNodeTaskCounts,
   nodeTaskService: mocks.nodeTaskService,
   taskService: mocks.taskService,
+  runningSlotService: { withPendingTask: vi.fn(async <T>(_taskId: string, callback: () => Promise<T>): Promise<T | null> => callback()) },
   taskRepo: mocks.taskRepo,
   UNDERSTAND_PINS: REAL_UNDERSTAND_PINS,
   creditLotService: mocks.creditLotService,
