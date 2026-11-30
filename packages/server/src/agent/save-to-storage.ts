@@ -38,6 +38,7 @@ import { getRateLimit } from "@server/config/rate-limits.js";
 import { noteIngestSideEffects } from "@server/modules/asset/ingest-side-effects.js";
 import { assertStorageAllowance } from "@server/modules/asset/storageQuota.service.js";
 import { assertAccess } from "@server/modules/project/project.service.js";
+import { awaitAcceptedUpload } from "@server/agent/accepted-upload.js";
 
 /** The throttle a link pasted on the canvas counts against, shared with it. */
 const THROTTLE = "ingest-url";
@@ -67,11 +68,12 @@ type Saved = Awaited<ReturnType<SaveToStorage>>;
  * @param who.projectId - The project the picture is charged to.
  * @param who.userId - Who is saving it.
  * @param who.waits - The process inbox the pull's message comes to.
+ * @param who.onAccepted - Records the original grant on its current tool call.
  * @returns The save.
  * @throws {never} Never; the save it returns throws.
  */
-export function saveToStorageFor({ projectId, userId, waits }: { projectId: string; userId: string; waits: CompletionWaits }): SaveToStorage {
-  return async (url, signal) => {
+export function saveToStorageFor({ projectId, userId, waits, onAccepted }: { projectId: string; userId: string; waits: CompletionWaits; onAccepted?: (upload: { uploadId: string; deadlineAt: number; toolCallId?: string }) => void }): SaveToStorage {
+  return async (url, signal, call) => {
     const { max, windowSeconds } = getRateLimit(THROTTLE);
     const verdict = await checkRateLimit(getRedis(), [{ key: `${THROTTLE}:${userId}`, max, windowSeconds }]);
     if (!verdict.allowed) {
@@ -151,24 +153,28 @@ export function saveToStorageFor({ projectId, userId, waits }: { projectId: stri
       return STILL_RUNNING;
     };
 
-    try {
-      return await awaitRemoteWork<Saved, WorkflowInstanceReading>({
-        wait,
-        deadlineAt,
-        onMessage: async (message) => (message.status === "progress" ? STILL_RUNNING : register(measuredFromMessage(message))),
-        read: () => readWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId),
-        decide,
-        onStop: () => backendUploadService.abortUserLinkFetch(storageKey),
-        ...(signal !== undefined && { signal }),
-      });
-    } catch (err) {
-      if (signal?.aborted === true || err instanceof SaveRefused) throw err;
-      // Past the deadline, or a fault: the grant is voided and the pull ended.
-      logger.error({ err, projectId, userId, url, storageKey }, "agent_save_failed");
-      await backendUploadService.abortUserLinkFetch(storageKey).catch((abortErr: unknown) => {
-        logger.error({ err: abortErr, storageKey }, "agent_save_abort_failed");
-      });
-      throw err;
-    }
+    const answer = awaitAcceptedUpload({ projectId, userId, uploadId: storageKey, deadlineAt }, signal, async (uploadSignal) => {
+      try {
+        return await awaitRemoteWork<Saved, WorkflowInstanceReading>({
+          wait,
+          deadlineAt,
+          onMessage: async (message) => (message.status === "progress" ? STILL_RUNNING : register(measuredFromMessage(message))),
+          read: () => readWorkflowInstanceAtIngest(env.INGEST_BASE_URL, env.INGEST_SHARED_SECRET, instanceId),
+          decide,
+          onStop: () => backendUploadService.abortUserLinkFetch(storageKey),
+          signal: uploadSignal,
+        });
+      } catch (err) {
+        if (uploadSignal.aborted || err instanceof SaveRefused) throw err;
+        // Past the original deadline, or a fault: void the grant and end its pull.
+        logger.error({ err, projectId, userId, url, storageKey }, "agent_save_failed");
+        await backendUploadService.abortUserLinkFetch(storageKey).catch((abortErr: unknown) => {
+          logger.error({ err: abortErr, storageKey }, "agent_save_abort_failed");
+        });
+        throw err;
+      }
+    });
+    onAccepted?.({ uploadId: storageKey, deadlineAt, ...(call?.toolCallId === undefined ? {} : { toolCallId: call.toolCallId }) });
+    return answer;
   };
 }
