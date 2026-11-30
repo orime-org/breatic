@@ -47,7 +47,7 @@ import { precheckAgentTurn, precheckCredits } from "@server/modules";
 import { SMALLEST_CREDIT } from "@breatic/domain";
 import { turnKeysOf } from "@server/agent/turn-keys.js";
 import type { KeySet } from "@breatic/provider";
-import { startRun, stopChannel } from "@server/agent/chat-run.js";
+import { markAwaitingRead, startRun, stopChannel } from "@server/agent/chat-run.js";
 import { runStreams } from "@server/agent/run-stream.js";
 import { isShuttingDown } from "@server/agent/shutdown-flag.js";
 import { takenMessageOf, userMessageData } from "@server/agent/taken-message.js";
@@ -300,10 +300,7 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
       // A read answered is no longer waited on, whatever the resumed run does
       // next; a turn that pauses at another read lists it again (inner#2258).
       if (taken.kind === "answered" && sharedSpaces !== undefined) {
-        await runningTurnsService
-          .markAwaitingRead({ userId: user.id, projectId: body.project_id, conversationId: conversation.id }, false)
-          .catch((err: unknown) =>
-            logger.error({ err, userId: user.id, conversationId: conversation.id, projectId: body.project_id }, "chat_awaiting_read_mark_failed"));
+        await markAwaitingRead({ userId: user.id, projectId: body.project_id, conversationId: conversation.id }, false);
       }
       if (taken.kind === "missing") throw new NotFoundError(t("server.chat.ask_not_found"));
       if (taken.kind === "mismatch") {

@@ -350,15 +350,19 @@ async function afterTurn(start: RunStart, ended: TurnEnded | undefined): Promise
 /**
  * List or unlist a conversation as paused at a read of Spaces, for a page
  * opened later to answer (inner#2258). A failure is logged and not thrown:
- * the run's settling goes on either way.
- * @param start - The run.
+ * what the caller is doing goes on either way.
+ * @param scope - Whose conversation, in which project, and which one.
+ * @param scope.userId - The user the turn belongs to.
+ * @param scope.projectId - The project the conversation is in.
+ * @param scope.conversationId - The conversation.
  * @param awaiting - Whether its turn is paused at a read.
  */
-async function markAwaitingRead(start: RunStart, awaiting: boolean): Promise<void> {
-  const scope = { userId: start.userId, projectId: start.projectId, conversationId: start.conversationId };
+export async function markAwaitingRead(scope: { userId: string; projectId: string; conversationId: string }, awaiting: boolean): Promise<void> {
+  // Only the three ids are logged: a run's start carries far more.
+  const at = { userId: scope.userId, projectId: scope.projectId, conversationId: scope.conversationId };
   await runningTurnsService
-    .markAwaitingRead(scope, awaiting)
-    .catch((err: unknown) => logger.error({ err, ...scope }, "chat_awaiting_read_mark_failed"));
+    .markAwaitingRead(at, awaiting)
+    .catch((err: unknown) => logger.error({ err, ...at }, "chat_awaiting_read_mark_failed"));
 }
 
 /**
