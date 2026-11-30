@@ -522,6 +522,11 @@ export const coreMock = async (importOriginal: () => Promise<Record<string, unkn
     sendMail: mocks.sendMail,
     setSession: vi.fn(),
     getSession: vi.fn(),
+    // Unit route fixtures share one admitted identity; real PG suites verify
+    // its account version, actor lock and consumer registry independently.
+    readSessionIdentity: vi.fn(async () => ({ userId: "user-1", accessVersion: 0 })),
+    registerAccountConsumer: vi.fn(async () => ({ isActive: () => true, release: async () => {} })),
+    withActorAdmission: vi.fn(async <T>(userId: string, callback: (tx: typeof mocks.activityTransaction, identity: { userId: string; accessVersion: number }) => Promise<T>, expectedVersion = 0): Promise<T> => callback(mocks.activityTransaction, { userId, accessVersion: expectedVersion })),
     // Fixtures across this suite build cookie headers with the bare name;
     // the per-deployment suffix is covered by session-store's own test.
     sessionCookieName: () => "breatic_session",

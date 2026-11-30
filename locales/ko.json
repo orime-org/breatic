@@ -36,6 +36,8 @@
       "invalid_credentials": "이메일 또는 비밀번호가 올바르지 않습니다",
       "email_taken": "이미 등록된 이메일입니다",
       "token_expired": "세션이 만료되었습니다. 다시 로그인해 주세요",
+      "account_frozen": "계정이 동결되었습니다. 지원팀에 문의해 주세요.",
+      "session_ended": "세션이 종료되었습니다. 다시 로그인해 주세요.",
       "logout_success": "로그아웃되었습니다",
       "logout_others_success": "다른 기기에서 로그아웃되었습니다",
       "not_authenticated": "인증되지 않았습니다",

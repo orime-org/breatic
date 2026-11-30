@@ -13,7 +13,7 @@ import type Redis from "ioredis";
 import { z } from "zod";
 import { env } from "@core/config/env.js";
 import { readAccountAccess } from "@core/auth/account-access.repo.js";
-import { withActorAdmission, type AccountIdentity } from "@core/auth/account-access.js";
+import { withActorAdmission, type AccountIdentity, type AccountAccessError } from "@core/auth/account-access.js";
 import { publishSessionsRevoked } from "@core/infra/control-events.js";
 import { redactSessionError } from "@core/infra/session-error.js";
 
@@ -97,12 +97,13 @@ function sessionKey(token: string): string {
  * @param redis - connected ioredis instance (session DB)
  * @param token - the session token to store
  * @param userId - the user the token authenticates
+ * @param expectedVersion - The original identity version when replacing an existing credential.
  * @throws {Error} When account admission or the session write fails.
  */
-export async function setSession(redis: Redis, token: string, userId: string): Promise<void> {
+export async function setSession(redis: Redis, token: string, userId: string, expectedVersion?: number): Promise<void> {
   await withActorAdmission(userId, async (_tx, identity) => {
     await redis.set(sessionKey(token), JSON.stringify({ v: 1, ...identity }), "EX", SESSION_TTL_SECONDS);
-  });
+  }, expectedVersion);
 }
 
 /**
@@ -120,10 +121,11 @@ export async function getSession(redis: Redis, token: string): Promise<string | 
  * Read one identity and validate it against the current account facts.
  * @param redis - The session database.
  * @param token - The opaque credential to look up.
+ * @param onRefused - Receives the stable public refusal without administrator text.
  * @returns The current accepted identity, or null when it has ended.
  * @throws {Error} When the session or account store cannot be read.
  */
-export async function readSessionIdentity(redis: Redis, token: string): Promise<AccountIdentity | null> {
+export async function readSessionIdentity(redis: Redis, token: string, onRefused?: (code: AccountAccessError["code"]) => void): Promise<AccountIdentity | null> {
   let value: string | null;
   try {
     value = await redis.get(sessionKey(token));
@@ -131,9 +133,11 @@ export async function readSessionIdentity(redis: Redis, token: string): Promise<
     throw redactSessionError(error, [token]);
   }
   const identity = decodeIdentity(value);
-  if (identity === null) return null;
+  if (identity === null) { onRefused?.("session_ended"); return null; }
   const access = await readAccountAccess(identity.userId);
-  return access.status === "active" && access.accessVersion === identity.accessVersion ? identity : null;
+  if (access.status === "active" && access.accessVersion === identity.accessVersion) return identity;
+  onRefused?.(access.status === "frozen" ? "account_frozen" : "session_ended");
+  return null;
 }
 
 /** What ending sessions did besides deleting them. */
