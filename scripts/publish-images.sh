@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 set -euo pipefail
 : "${TAG:?}" "${REVISION:?}" "${REPOSITORY:?}"
-for name in backend-amd64 backend-arm64 web-amd64 web-arm64 ingestMedia-amd64 ingestWebReader-amd64 ingestWebAnimation-amd64 ingestWebAnimationRender-amd64; do
+for name in backend-amd64 backend-arm64 web-amd64 web-arm64 ingestMedia-amd64 ingestWebReader-amd64 ingestWebAnimation-amd64 ingestWebAnimationRender-amd64 ingestGl-amd64; do
   [[ "$(cat "digests/$name")" =~ ^sha256:[a-f0-9]{64}$ ]] || exit 1
 done
 for kind in backend web; do
@@ -17,10 +17,10 @@ for kind in backend web; do
   node scripts/release.mjs check-index "$kind-index.json" "$amd" "$arm"
   printf '%s' "$image@$digest" > "$kind-ref"
 done
-# The four container images keep their single-platform manifests unchanged;
+# The five container images keep their single-platform manifests unchanged;
 # Cloudflare requires amd64.
 refs=()
-for pair in ingestMedia:ingest-media ingestWebReader:ingest-web-reader ingestWebAnimation:ingest-web-animation ingestWebAnimationRender:ingest-web-animation-render; do
+for pair in ingestMedia:ingest-media ingestWebReader:ingest-web-reader ingestWebAnimation:ingest-web-animation ingestWebAnimationRender:ingest-web-animation-render ingestGl:ingest-gl; do
   image="ghcr.io/$REPOSITORY-${pair#*:}"
   digest=$(cat "digests/${pair%%:*}-amd64")
   docker buildx imagetools create --prefer-index=false --tag "$image:$TAG" "$image@$digest"
