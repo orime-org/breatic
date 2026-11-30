@@ -169,6 +169,7 @@ test('keeps a saved result across Canvas and Document switches and applies only 
   await expect(page.locator(`${DOCUMENT_EDITOR} p`).first()).toHaveText(run.result);
   await openSpaceById(page, first);
   await expect(page.locator(`${DOCUMENT_EDITOR} p`).first()).toHaveText('First Document stays unchanged.');
+  await page.getByTestId('project-text-record-panel').getByRole('button', { name: 'Close', exact: true }).click();
   await visibleSpace(page).getByTestId('doc-doc-menu-trigger').click(); await page.getByTestId('doc-text-records').click();
   await expect(page.getByTestId('project-text-record-panel')).toHaveCount(1);
   await expect(page.getByTestId('text-record-scope')).toContainText('Current Document');
