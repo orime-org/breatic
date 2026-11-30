@@ -37,7 +37,6 @@ import type {
   AccountActivityKind,
   Attribution,
   ConsentRecord,
-  ConsentSnapshot,
   MessagePart,
   RequestFailedReason,
 } from "@breatic/shared";
@@ -1314,7 +1313,7 @@ export const accountProviderKeys = pgTable(
     lastFailure: text("last_failure"),
     /** Whether the key can read the actual costs of its calls; null where the upstream has no such probe. */
     lastCostsReadable: boolean("last_costs_readable"),
-    /** What the key has spent in USD, in all and this month, where its upstream states it (OpenRouter); null otherwise (0146). */
+    /** What the key has spent in USD, in all and this month, where its upstream states it (OpenRouter); null otherwise (0149). */
     lastUsageTotal: numeric("last_usage_total"),
     lastUsageMonth: numeric("last_usage_month"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -1760,7 +1759,7 @@ export const agentUsageRecords = pgTable(
     costUsd: numeric("cost_usd", { precision: 20, scale: 8 }).notNull(),
     // What the upstream itself charged, before our top-up fee raised
     // `cost_usd` (inner#2160); equal to it where no fee applied, null on rows
-    // written before 0146.
+    // written before 0149.
     upstreamCostUsd: numeric("upstream_cost_usd", { precision: 20, scale: 8 }),
     // `provider` / `price_table` / `generation_lookup` / `computed` /
     // `missing`.
@@ -3209,12 +3208,6 @@ export const uploadGrants = pgTable(
     /** Why the grant was voided, written with `voided_at`. */
     failureReason: text("failure_reason"),
     /**
-     * The uploading browser's analytics consent when the ticket was issued
-     * (0097, inner#1442). Every finish path that writes `asset:uploaded`
-     * reads it here, since none of them has the browser's request.
-     */
-    analyticsConsent: jsonb("analytics_consent").$type<ConsentSnapshot>(),
-    /**
      * Where the upload's result lands once it registers (0140, inner#2072 design
      * 4.6a): a project's cover or a studio's avatar.
      * Null for every other upload. Its shape is the upload-grant repo's.
@@ -3240,10 +3233,18 @@ export const uploadGrants = pgTable(
      * this would reopen the key to the very write it exists to stop.
      */
     finalizingUploadId: text("finalizing_upload_id"),
-    /** Node these bytes land on. Absent for an upload with no node, such as a Document body block (`documentUploadId`). */
+    /** Node these bytes land on. Absent for an upload with no node, such as a Space placeholder (`spaceUploadId`). */
     nodeId: uuid("node_id"),
-    /** The Document body block these bytes land in, by its `uploadId` (breatic#1574). */
-    documentUploadId: text("document_upload_id"),
+    /**
+     * The Space placeholder these bytes land in, by its `uploadId`: a Document body block (breatic#1574) or a
+     * Timeline upload clip (inner#1709). 0148 renamed it from `document_upload_id`.
+     */
+    spaceUploadId: text("space_upload_id"),
+    /**
+     * Which Space type holds that placeholder, `document` or `timeline`; null exactly when `spaceUploadId` is
+     * (0148 checks both, so a `check()` here would be a second copy nothing compares).
+     */
+    spaceUploadTarget: text("space_upload_target").$type<"document" | "timeline">(),
     /**
      * Project the node belongs to, checked against the user's access at ticket
      * time. Null for a studio's avatar, which belongs to no project.

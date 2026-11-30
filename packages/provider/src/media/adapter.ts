@@ -48,6 +48,8 @@ export interface Submitted {
    * rates it at once and never asks billing about the step again.
    */
   charge?: UpstreamCharge;
+  /** The upstream's own error fields beside `error` (such as its code and error), kept as it answered for the application to read. */
+  detail?: unknown;
 }
 
 /** What one question about a prediction answered. */
@@ -55,8 +57,8 @@ export type Asked =
   /** `handle` replaces the step's handle for the next question; it survives a JSON round trip in the ticket. */
   | { state: "running"; handle?: Record<string, string> }
   | { state: "done"; outputs: unknown[] }
-  /** `refusal` says the upstream failed the task on the account's side (its balance), as a submit refusal would. */
-  | { state: "failed"; error: string; refusal?: Exclude<Refusal, undefined> };
+  /** `refusal` says the upstream failed the task on the account's side (its balance), as a submit refusal would; `detail` is the upstream's own error fields (such as its code and error), kept as it answered. */
+  | { state: "failed"; error: string; refusal?: Exclude<Refusal, undefined>; detail?: unknown };
 
 /** What one step answered, for the steps after it and for billing. */
 export interface StepOutput {

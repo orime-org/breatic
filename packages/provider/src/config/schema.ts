@@ -217,6 +217,8 @@ const llmSchema = z.strictObject({
   understand_routes: z.array(llmRouteSchema).optional(),
   vendor_ids: z.record(z.string(), z.record(z.string(), z.string())).optional(),
   openrouter_backends: z.record(z.string(), z.strictObject({ only: z.array(z.string()), allow_fallbacks: z.boolean() })).optional(),
+  /** OpenRouter provider slugs every call of a model skips, by our model id: backends measured to serve it broken. */
+  openrouter_ignore: z.record(z.string(), z.array(z.string().min(1))).optional(),
   /**
    * Direct token prices in USD per million tokens, by our model id: a list whose first price has no `from`, so a listed
    * model always has a price in effect, and each later one takes effect at its `from` (an ISO 8601 UTC time, strictly
@@ -473,7 +475,7 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
         }
       }
       if (kind === "fal" && binding.output_field === undefined) problems.push(`${model}: the binding to "${upstream}" has no output_field, which a fal binding needs`);
-      if (kind !== undefined && kind !== "fal" && binding.output_field !== undefined) problems.push(`${model}: the binding to "${upstream}" has an output_field, which only a fal binding reads`);
+      if (kind !== undefined && kind !== "fal" && kind !== "wavespeed" && binding.output_field !== undefined) problems.push(`${model}: the binding to "${upstream}" has an output_field, which only a fal or WaveSpeed binding reads`);
       if (kind === "openrouter" && binding.api === undefined) problems.push(`${model}: the binding to "${upstream}" has no api, which an OpenRouter binding needs`);
       if (kind !== undefined && kind !== "openrouter" && binding.api !== undefined) problems.push(`${model}: the binding to "${upstream}" has an api, which only an OpenRouter binding reads`);
       if (kind === "openrouter" && binding.api === "music" && binding.prompt_field === undefined) problems.push(`${model}: the binding to "${upstream}" has no prompt_field, which an OpenRouter music binding sends as its message`);
@@ -506,6 +508,7 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
     understand_routes: (raw.llm?.understand_routes ?? []).map((r) => llmRoute(r, `LLM understand route "${r.prefix}"`, raw.routing?.understand)),
     vendor_ids: raw.llm?.vendor_ids ?? {},
     openrouter_backends: raw.llm?.openrouter_backends ?? {},
+    openrouter_ignore: raw.llm?.openrouter_ignore ?? {},
     prices: raw.llm?.prices ?? {},
     openrouter_prices: raw.llm?.openrouter_prices ?? {},
     openrouter_states_quantization: raw.llm?.openrouter_states_quantization ?? [],

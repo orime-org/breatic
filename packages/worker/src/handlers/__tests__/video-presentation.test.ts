@@ -45,7 +45,6 @@ vi.mock('@breatic/core', async (original) => {
     ...actual,
     env: { INGEST_BASE_URL: 'https://ingest.example.test', INGEST_SHARED_SECRET: 'secret' },
     logger,
-    getMiniToolsConfig: () => ({ ...actual.getMiniToolsConfig(), poll_interval_ms: 5000 }),
     getStorageAdapter: async () => ({ publicUrl: (key: string): string => `https://assets.example.test/${key}` }),
     publishVideoPresentationChanged,
     getRedis: () => ({ get: redisGet, set: redisSet }),
@@ -586,7 +585,7 @@ describe('attempt results, retries and usage (inner#1306 §7.1.1, §7.6, E2-7)',
   });
 
   it('AT06c an ended attempt whose report read starts 1 ms before the reporting window ends still records its usage', async () => {
-    // The window ends at D + 2 polls (poll_interval_ms 5000 above). The clock stands 1 ms before it while the pickup runs; each
+    // The window ends at D + report_grace_ms (10 s, config/mini-tools.yaml). The clock stands 1 ms before it while the pickup runs; each
     // read takes 20 ms of real time and moves the clock with it, and, like fetch, stops when its signal aborts.
     D = Date.now();
     vi.useFakeTimers({ toFake: ['Date'] });

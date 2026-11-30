@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 import { Copy, Download } from 'lucide-react';
+import { saveBlob } from '@web/lib/download';
 import { toast } from '@web/lib/toast';
 
 import { Button } from '@web/components/ui/button';
@@ -52,15 +53,7 @@ export function RecoveryCodePanel({
    * object-URL anchor.
    */
   function downloadAsFile(): void {
-    const blob = new Blob([code + '\n'], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'breatic-recovery-code.txt';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    saveBlob(new Blob([code + '\n'], { type: 'text/plain' }), 'breatic-recovery-code.txt');
   }
 
   return (

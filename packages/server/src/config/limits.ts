@@ -39,6 +39,9 @@ export const limitsConfigSchema = z.object({
   studio_project_page_max: z.number().int().positive().default(100),
   credit_page_default: z.number().int().positive().default(30),
   credit_page_max: z.number().int().positive().default(100),
+  enterprise_account_page_default: z.number().int().positive().default(25),
+  enterprise_account_page_max: z.number().int().positive().default(100),
+  enterprise_account_scan_batch: z.number().int().positive().default(100),
   decision_window_days: z.number().int().positive().default(7),
   storage_notice_window_seconds: z.number().int().positive().default(86400),
   request_body_max_bytes: z.number().int().positive().default(1048576),
@@ -49,6 +52,8 @@ export const limitsConfigSchema = z.object({
    * before it closes the pools anyway (inner#1717).
    */
   server_shutdown_deadline_ms: z.number().int().positive().default(4000),
+}).refine((value) => value.enterprise_account_page_default <= value.enterprise_account_page_max, {
+  message: "Enterprise account page default exceeds its maximum", path: ["enterprise_account_page_default"],
 });
 
 /** Hours per day × minutes per hour × seconds per minute — written once. */
@@ -97,6 +102,16 @@ export function getStudioProjectPageLimits(): { default: number; max: number } {
 export function getCreditPageLimits(): { default: number; max: number } {
   const c = loadConfig();
   return { default: c.credit_page_default, max: c.credit_page_max };
+}
+
+/**
+ * Paging bounds and the internal candidate batch size for enterprise-account reads.
+ * @returns The configured default, maximum and candidate batch size.
+ * @throws {Error} When configuration cannot be read or violates its schema.
+ */
+export function getEnterpriseAccountPageLimits(): { default: number; max: number; scanBatch: number } {
+  const config = loadConfig();
+  return { default: config.enterprise_account_page_default, max: config.enterprise_account_page_max, scanBatch: config.enterprise_account_scan_batch };
 }
 
 /**

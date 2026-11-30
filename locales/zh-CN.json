@@ -224,7 +224,14 @@
       "clipsTooLarge": "这些片段加起来太大，无法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 段。",
       "runTooLong": "这个视频太长，一次运行处理不了（需要超过 {max} 个编码作业）。请减少或缩短输出。",
-      "tooManyOutputs": "一次运行最多生成 {max} 个结果。"
+      "tooManyOutputs": "一次运行最多生成 {max} 个结果。",
+      "eraseRange": "擦除的区间需在 {min}–{max} 秒之间。",
+      "anchorOutsideRange": "框选所在的帧不在擦除区间内。请在区间内的帧上框选。",
+      "trackingRunning": "跟踪还在进行中，完成后再试。",
+      "trackingStale": "跟踪结果与当前选区不再一致。请重新跟踪选区。",
+      "transparentSource": "这个工具不支持带透明背景的视频。",
+      "expandTooLong": "外扩支持最长 {max} 秒的视频。",
+      "expandTooLarge": "外扩后的视频长边最多 {max} 像素。请缩小外扩范围。"
     },
     "idempotency": {
       "missing": "页面已更新，请刷新后重试。",
@@ -265,13 +272,17 @@
         "item_characters_max": "{model} 的{field}每条最多 {max, number} 个字符。",
         "lines_max": "{model} 的{field}最多 {max, number} 行。",
         "chinese_characters_max": "{model} 的{field}最多 {max, number} 个汉字。",
+        "seconds_max": "{model} 每次调用的{field}最长 {max, number} 秒。",
+        "seconds_min": "{model} 每次调用的{field}至少要 {min, number} 秒。",
         "unsupported": "{model} 接不了现在的设置，请改设置或换个模型。"
       },
       "input_field": {
         "prompt": "文本",
         "negative_prompt": "反向提示词",
         "lyrics": "歌词",
-        "multi_prompt": "分镜提示词"
+        "multi_prompt": "分镜提示词",
+        "video": "视频",
+        "audio": "音频"
       }
     },
     "document": {
@@ -597,6 +608,24 @@
       "backgroundViolet": "紫色",
       "backgroundPink": "粉色",
       "backgroundTeal": "青色"
+    },
+    "toolbar": {
+      "arrange": "整理",
+      "arrangeGrid": "网格排列",
+      "arrangeRow": "横向排列",
+      "arrangeColumn": "纵向排列",
+      "download": "批量下载",
+      "insertDocument": "插入到 Document"
+    },
+    "download": {
+      "nothing": "选中的节点里没有可以下载的内容。",
+      "partial": "{count} 个文件没能下载。",
+      "parts": "正在分成 {count} 个 zip 文件下载。浏览器询问时，请允许下载多个文件。",
+      "failed": "下载失败。"
+    },
+    "insertDocument": {
+      "none": "这个 Project 里还没有 Document",
+      "nothing": "选中的节点里没有可以插入的内容。"
     },
     "handle": {
       "nodeText": "文本",
@@ -947,7 +976,9 @@
       "usesOwnKey": "用你的 key，不扣积分",
       "usesStudioKey": "用 Studio 的 key，不扣积分",
       "usesOwnKeyDescribing": "用你的 key；描述元素用积分",
-      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用积分"
+      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用积分",
+      "usesOwnKeyProcessing": "用你的 key；处理视频用积分",
+      "usesStudioKeyProcessing": "用 Studio 的 key；处理视频用积分"
     },
     "nodeMenu": {
       "generate": "生成",
@@ -1097,7 +1128,12 @@
         "model_not_configured": "这个部署还没配置好 {model}：需要设置 {envVars}。",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒绝了你的 key：key 无效。到 BYOK 设置换 key。} no_balance {你的 {upstream} key 余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用你的 key 跑不了这个模型。到 BYOK 设置换一家上游。} rate_limited {{upstream} 在限制你这把 key 的请求，稍后再试。} other {你的 {upstream} key 出错了。到 BYOK 设置检查。}}} admin {{keyReason, select, invalid {{upstream} 拒绝了 Studio Admin 的 key：key 无效。请 Studio Admin 换 key。} no_balance {Studio Admin 的 {upstream} key 余额不足。请 Studio Admin 去 {upstream} 充值。} model_not_found {{upstream} 用 Studio Admin 的 key 跑不了这个模型。请 Studio Admin 换一家上游。} rate_limited {{upstream} 在限制 Studio Admin 这把 key 的请求，稍后再试。} other {Studio Admin 的 {upstream} key 出错了。请 Studio Admin 检查。}}} other {{keyReason, select, invalid {{upstream} 拒绝了这把 key：key 无效。到 BYOK 设置换 key。} no_balance {{upstream} 的 key 余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用这把 key 跑不了这个模型。到 BYOK 设置换一家上游。} rate_limited {{upstream} 在限制这把 key 的请求，稍后再试。} other {{upstream} 的 key 出错了。到 BYOK 设置检查。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {你这次运行用的 key 已被替换或删除，请重新运行。} other {你这次运行用的 {upstream} key 已被替换或删除，请重新运行。}}} admin {{upstream, select, none {这次运行用的 Studio Admin 的 key 已被替换或删除，请重新运行。} other {这次运行用的 Studio Admin 的 {upstream} key 已被替换或删除，请重新运行。}}} other {{upstream, select, none {这次运行用的 key 已被替换或删除，请重新运行。} other {这次运行用的 {upstream} key 已被替换或删除，请重新运行。}}}}",
-        "upstream_unavailable": "连不上 {upstream}，稍后再试。"
+        "upstream_unavailable": "连不上 {upstream}，稍后再试。",
+        "erase_rejected": "模型不接受这段区间或选区。换一个区间或选区后再运行。",
+        "erase_mismatch": "模型返回的帧数和区间对不上。换一段区间后再运行。",
+        "expand_rejected": "模型不接受这次外扩。改外扩范围或描述后再运行。",
+        "tracking_empty": "视频里没有找到选区里的对象。换选区或描述后再跟踪。",
+        "tracking_rejected": "模型不接受这个选区。换选区或描述后再跟踪。"
       },
       "kind": {
         "upload": "上传",
@@ -1245,6 +1281,15 @@
         },
         "hdr": {
           "label": "HDR"
+        },
+        "expand": {
+          "label": "外扩"
+        },
+        "erase": {
+          "label": "擦除"
+        },
+        "remove-bg": {
+          "label": "去背景"
         },
         "extract-frames": {
           "label": "抽帧"
@@ -1472,21 +1517,42 @@
         "currentFrameUnavailable": "当前帧不可用",
         "cutPoint": "切点",
         "detectScenes": "场景检测",
+        "drawBox": "拖动标记区域",
+        "expandPrompt": "写要补画什么，留空就按视频内容自然外扩",
         "first": "首帧",
         "last": "尾帧",
         "ledgerUnsupported": "该视频暂不支持此工具",
         "mediaError": "媒体不可用",
+        "rangeEnd": "结束",
+        "rangeStart": "开始",
         "rebuildDraft": "重置设置",
         "removeCut": "移除",
         "retryPreview": "重试预览",
         "sourceUnavailable": "源视频不可用",
+        "trackObject": "跟踪选区",
+        "trackingPrompt": "描述要跟踪的对象，留空则只按选区跟踪",
+        "transparentOutput": "透明原片用于下载和下游工具。",
         "unsupportedDraft": "已保存设置需要更新。",
         "invalidNumber": "请输入有效数值。",
         "sourceChanged": "源素材已更改。",
         "useCurrentSource": "使用当前素材",
+        "rectangle": "矩形",
+        "point": "点选",
+        "trackingEstimate": "预计 {credits}",
+        "trackingActual": "已用 {credits}",
+        "eraseRange": "擦除的区间需在 {min}–{max} 秒之间。",
+        "anchorOutsideRange": "请在区间内的帧上框选。",
+        "expandTooLong": "外扩支持最长 {max} 秒的视频。",
+        "expandTooLarge": "外扩后的视频长边最多 {max} 像素。",
         "tooManyOutputs": "一次运行最多生成 {max} 个结果。",
+        "transparentSource": "这个工具不支持带透明背景的视频。",
+        "trackingStale": "选区已修改，请重新跟踪。",
+        "trackingReady": "跟踪这个选区",
+        "trackingReview": "检查跟踪结果",
         "noCuts": "添加切点或执行场景检测。",
         "detectAgain": "重新检测",
+        "preserveAudio": "保留音轨",
+        "resultsReady": "产物已就绪",
         "cutSummary": "{cuts} 个切点 · {segments} 段",
         "segmentPreview": "预览 · {start} – {end}",
         "stopPreview": "停止预览",
@@ -1496,6 +1562,10 @@
         "applyToVideo": "应用到当前视频",
         "settingsOutOfRange": "部分设置超出更新后的视频，请先调整。",
         "outputCapExceeded": "最多 {cap} 个产物，当前 {count} 个",
+        "tracked": "已跟踪",
+        "clearSelection": "清除选区",
+        "timeRange": "作用区间",
+        "playhead": "播放头",
         "outputCount": "{count} 个产物",
         "viewerMode": "Viewer 模式",
         "connectionUnavailable": "连接不可用",
@@ -1509,6 +1579,8 @@
       "empty": "暂无模板",
       "unavailable": "当前不可用",
       "styleLoadFailed": "风格没有加载出来，请刷新页面后再试。",
+      "styleRemove": "去掉画风",
+      "styleEdited": "{name} · 已改",
       "goal": {
         "character": "角色设定与一致性",
         "comics-storyboards": "漫画与分镜",
@@ -3578,7 +3650,8 @@
       "description": "新版本已上线，刷新后即可使用。",
       "busy": "有上传或其他操作正在进行，刷新会中断操作。建议完成后再刷新。",
       "later": "稍后更新",
-      "refresh": "更新"
+      "refresh": "更新",
+      "changelog": "更新记录"
     },
     "archived": {
       "banner": "该 Project 已归档，只能查看",
@@ -4895,7 +4968,8 @@
     "help": {
       "trigger": "帮助",
       "manual": "用户手册",
-      "contact": "联系支持"
+      "contact": "联系支持",
+      "changelog": "更新记录"
     }
   },
   "projectJoin": {
@@ -5436,64 +5510,51 @@
     "loading": "正在加载 Timeline…",
     "unavailable": "Timeline 不可用。",
     "incompatible": "无法打开此 Timeline 内容。",
-    "empty": "添加视频，开始编排 Timeline。",
-    "video": "视频",
-    "conflict": "冲突",
-    "conflictHelp": "冲突的片段不会播放，选择片段进行修改。",
-    "conflictList": "冲突",
-    "noConflicts": "没有冲突",
-    "conflictReason": {
-      "overlap": "与其他片段重叠",
-      "missing_track": "所在轨道已被移除",
-      "invalid_range": "超出视频范围",
-      "incompatible_track": "所在轨道类型不符",
-      "damaged": "该片段已无法读取",
-      "missing_source": "所用视频已丢失",
-      "source_unresolved": "网页动画不可用"
-    },
-    "mediaUnavailable": "此视频不可用。",
+    "empty": "添加素材或文字，开始编排 Timeline。",
+    "video": "{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}",
     "retry": "重试",
     "play": "播放",
     "pause": "暂停",
     "seek": "预览帧",
+    "frameRatio": "画面比例",
     "tracks": "轨道",
     "addMedia": "添加素材",
     "selectClip": "选择片段以查看属性。",
     "clipFrames": "开始 {start} · 时长 {duration} 帧",
-    "sourceExtent": "视频共 {frames} 帧 · {fps, number} fps",
+    "sourceExtent": "{kind, select, image {时长不限} text {时长不限} audio {音频共 {frames} 帧 · {fps, number} fps} other {视频共 {frames} 帧 · {fps, number} fps}}",
     "startFrame": "开始帧",
     "cancel": "取消",
     "transport": {
       "waiting": "缓冲中…"
     },
     "material": {
-      "description": "选择视频并确认添加位置。",
-      "project": "Project 视频",
+      "description": "选择素材并确认添加位置。",
+      "project": "Project 素材",
       "local": "本地上传",
       "duration": "{seconds} 秒",
       "durationPending": "时长待获取",
-      "loading": "正在加载 Project 视频…",
-      "listError": "无法加载 Project 视频。",
-      "empty": "此 Project 暂无视频。",
+      "loading": "正在加载 Project {kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}…",
+      "listError": "无法加载 Project {kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}。",
+      "empty": "此 Project 暂无{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}。",
       "more": "加载更多",
-      "chooseFile": "选择视频",
-      "fileEmpty": "选择本地视频文件。",
+      "chooseFile": "选择{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}",
+      "fileEmpty": "选择本地{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}文件。",
       "confirm": "添加到 Timeline",
       "insertAfter": "将插在 {name} 之后",
-      "insertFirst": "将插在主轨最前面"
+      "insertFirst": "将插在主轨最前面",
+      "size": "{width} × {height}"
     },
     "errors": {
-      "missing_source": "片段所用视频已丢失，请先删除该片段。",
-      "covers_missing_source": "此处有片段的视频已丢失，请先删除那个片段。",
+      "missing_source": "片段所用{kind, select, video {视频} image {图片} audio {音频} text {文字} other {素材}}已丢失，请先删除该片段。",
       "readonly": "当前角色无法编辑。",
-      "source_unavailable": "此视频不可用。请选择其他视频或重试。",
-      "metadata_unavailable": "无法获取视频时长。请重试或选择其他视频。",
-      "invalid_range": "请输入视频范围内的帧。",
+      "source_unavailable": "此{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}不可用。请选择其他{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}或重试。",
+      "metadata_unavailable": "无法获取{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}时长。请重试或选择其他{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}。",
+      "invalid_range": "请输入素材范围内的帧。",
       "notNumber": "请输入数字。",
       "scaleRange": "请输入 {min} 到 {max}。",
       "target_missing": "目标已变化。请检查位置后重试。",
       "clip_removed": "该片段已被其他成员移除。",
-      "permission_changed": "编辑权限已变化。请再次确认添加此视频。",
+      "permission_changed": "编辑权限已变化。请再次确认添加此{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}。",
       "track_missing": "目标轨道已被移除，请选择其他轨道。",
       "id_taken": "该项已存在，请重试。",
       "main_track": "主轨不能删除。",
@@ -5503,7 +5564,7 @@
       "source_unresolved": "网页动画尚未就绪，请稍后重试。"
     },
     "mainTrack": "主轨",
-    "track": "画面 {index}",
+    "track": "轨道 {index}",
     "edit": {
       "undo": "撤销",
       "redo": "重做",
@@ -5519,7 +5580,7 @@
       "track": "轨道",
       "inPoint": "入点（帧）",
       "duration": "时长（帧）",
-      "newTrack": "新建画面轨",
+      "newTrack": "新建轨道",
       "newTrackZone": "拖到这里新建轨道",
       "trackRemoved": "轨道已移除",
       "deleteTrack": "删除轨道",
@@ -5528,7 +5589,7 @@
       "selectFirst": "请先选择一个片段。",
       "magnetStartHint": "主轨磁吸已开启，拖动调整顺序。",
       "splitOutside": "请把播放头移到选中片段内再分割。",
-      "lowestTrack": "该片段已在最下面的画面轨。",
+      "lowestTrack": "该片段已在最下面的轨道。",
       "bumped": "{count, plural, other {# 个联动片段}}已移到上方轨道。",
       "transform": "位置与大小",
       "positionX": "X（px）",
@@ -5537,7 +5598,9 @@
       "scaleY": "高度缩放（%）",
       "rotation": "旋转（°）",
       "lockRatio": "锁定比例",
-      "offFrame": "这个片段不在当前帧。"
+      "offFrame": "这个片段不在当前帧。",
+      "addText": "添加文字",
+      "more": "更多"
     },
     "webAnimation": {
       "copy": "网页动画副本",
@@ -5611,13 +5674,28 @@
       "uploading": "上传中",
       "progress": "上传中 {progress}%",
       "failed": "上传失败",
-      "waiting": "已上传，等待编辑权限",
       "unfinished": "未完成",
-      "preview": "{track}：{state, select, failed {视频上传失败，不显示} unfinished {视频未完成，不显示} other {视频上传中…}}"
+      "preview": "{track}：{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}{state, select, failed {上传失败，不显示} unfinished {未完成，不显示} processing {处理中…} other {上传中…}}",
+      "processing": "处理中",
+      "removeAndReadd": "删除后重新添加。"
     },
     "preview": {
       "playBlocked": "浏览器阻止了有声播放，请按播放开始。",
-      "videoUnavailable": "{track}：视频不可用"
+      "fontFailed": "{track}：文字字体加载失败",
+      "media": "{track}：{text}"
+    },
+    "media": {
+      "readFailed": "{kind, select, video {视频} image {图片} audio {音频} text {文字} other {视频}}读取失败"
+    },
+    "text": {
+      "default": "默认文字",
+      "body": "正文",
+      "size": "字号（px）",
+      "bodyEmpty": "正文不能为空。"
+    },
+    "audio": {
+      "gain": "音量",
+      "mute": "静音"
     }
   },
   "desktop": {

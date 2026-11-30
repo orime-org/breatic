@@ -63,6 +63,8 @@ export interface LockedMiniToolConsumptionTask {
   model: string | null;
   billedAt: Date | null;
   billedCredits: number | null;
+  /** The account key row the run's media goes out on (inner#1953); null on our keys. */
+  keyId: string | null;
   result: Record<string, unknown>;
 }
 
@@ -77,7 +79,7 @@ export async function lockMiniToolConsumptionTask(taskId: string, tx: DbTx): Pro
   const [row] = await tx.select({
     id: tasks.id, taskType: tasks.taskType, userId: tasks.userId, projectId: tasks.projectId,
     status: tasks.status, source: tasks.source, result: tasks.result,
-    model: tasks.model, billedAt: tasks.billedAt, billedCredits: tasks.billedCredits,
+    model: tasks.model, billedAt: tasks.billedAt, billedCredits: tasks.billedCredits, keyId: tasks.keyId,
   }).from(tasks).where(eq(tasks.id, taskId)).for("update");
   return row ? { ...row, result: row.result ?? {} } : null;
 }
@@ -248,13 +250,15 @@ export interface AnalysisTaskRow {
   acceptedAt: string;
   /** What the analysis was charged once billed, null before. */
   billedCredits: number | null;
+  /** The payer's media key row its model calls go out on (inner#2048 §12.4); null on our keys. */
+  keyId: string | null;
 }
 
 /** The columns an analysis task is read with. */
 type AnalysisTaskSelection = {
   id: typeof tasks.id; userId: typeof tasks.userId; projectId: typeof tasks.projectId; spaceId: typeof tasks.spaceId;
   taskType: typeof tasks.taskType; source: typeof tasks.source; status: typeof tasks.status; params: typeof tasks.params;
-  result: typeof tasks.result; errorMessage: typeof tasks.errorMessage; billedCredits: typeof tasks.billedCredits; acceptedAt: SQL<string>;
+  result: typeof tasks.result; errorMessage: typeof tasks.errorMessage; billedCredits: typeof tasks.billedCredits; keyId: typeof tasks.keyId; acceptedAt: SQL<string>;
 };
 
 /**
@@ -265,7 +269,7 @@ function analysisTaskSelection(): AnalysisTaskSelection {
   return {
     id: tasks.id, userId: tasks.userId, projectId: tasks.projectId,
     spaceId: tasks.spaceId, taskType: tasks.taskType, source: tasks.source, status: tasks.status,
-    params: tasks.params, result: tasks.result, errorMessage: tasks.errorMessage, billedCredits: tasks.billedCredits,
+    params: tasks.params, result: tasks.result, errorMessage: tasks.errorMessage, billedCredits: tasks.billedCredits, keyId: tasks.keyId,
     acceptedAt: sql<string>`to_char(${tasks.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
   };
 }
@@ -333,13 +337,14 @@ export async function storeMiniToolAnalysisTransition(id: string, update: {
  * @param data.spaceId - The canvas Space holding its source node.
  * @param data.params - The frozen analysis and backend execution inputs.
  * @param data.model - The served model, when this analysis calls one.
+ * @param data.keyId - The payer's media key row its model steps go out on (inner#2048 §12.4); null on our keys.
  * @param tx - The admission transaction that also writes the analysis pin, if any.
  * @returns Whether this caller inserted the task.
  * @throws {Error} When a database write fails.
  */
 export async function claimAnalysisTask(data: {
   id: string; userId: string; projectId: string; spaceId: string;
-  params: Record<string, unknown>; model?: string;
+  params: Record<string, unknown>; model?: string; keyId?: string | null;
 }, tx?: DbTx): Promise<boolean> {
   const rows = await (tx ?? db).insert(tasks).values({
     ...data, taskType: "mini_tool_analysis", mode: "append", source: "mini_tool",
@@ -502,13 +507,14 @@ export async function storeMiniToolExecutionRecord(id: string, record: Record<st
  * @param data.model - The internally selected model.
  * @param data.params - The complete immutable execution namespace.
  * @param data.result - Initial public output slots, when the lane initializes them at admission.
+ * @param data.keyId - The payer's media key row the run's model steps go out on (inner#2048 §12.4); null on our keys.
  * @param transaction - Retry arbitration transaction, when present.
  * @returns Whether this caller inserted the durable winner.
  * @throws {Error} When the database write fails.
  */
 export async function claimMiniToolExecutionTask(data: {
   id: string; userId: string; projectId: string; spaceId: string;
-  taskType: MiniToolMedium; model: string; params: Record<string, unknown>; result?: Record<string, unknown>;
+  taskType: MiniToolMedium; model: string; params: Record<string, unknown>; result?: Record<string, unknown>; keyId?: string | null;
 }, transaction?: DbTx): Promise<boolean> {
   const rows = await (transaction ?? db).insert(tasks).values({
     ...data, mode: "append", source: "mini_tool",
@@ -517,16 +523,19 @@ export async function claimMiniToolExecutionTask(data: {
 }
 
 /**
- * The planned video tool runs the sweep looks at (frames-split §7.19): every running one, and every pending one that
- * never waited for a running slot and was created longer ago than the grace window, oldest first. A run's job id is its
- * task id (planned-run.ts).
+ * The planned video tool runs, or the video analyses, the sweep looks at (frames-split §7.19; inner#2048 §12.4): every
+ * running one, and every pending one that never waited for a running slot and was created longer ago than the grace window,
+ * oldest first. A run's or an analysis's job id is its task id.
  * @param limit - How many of each at most.
- * @param graceMs - How old a pending run must be, so a run still being opened and queued is left alone.
- * @returns The running and the pending run ids.
+ * @param graceMs - How old a pending one must be, so one still being opened and queued is left alone.
+ * @param lane - Which: the planned runs (`miniToolExecution`) or the analyses (`analysis`), by their params namespace.
+ * @returns The running and the pending task ids.
  * @throws {Error} When a read fails.
  */
-export async function listPlannedRunsToSweep(limit: number, graceMs: number): Promise<{ running: string[]; pending: string[] }> {
-  const planned = sql`${tasks.source} = 'mini_tool' AND ${tasks.params} ? 'miniToolExecution' AND ${tasks.deletedAt} IS NULL`;
+export async function listPlannedRunsToSweep(limit: number, graceMs: number, lane: "miniToolExecution" | "analysis" = "miniToolExecution"): Promise<{ running: string[]; pending: string[] }> {
+  const planned = lane === "analysis"
+    ? sql`${tasks.source} = 'mini_tool' AND ${tasks.taskType} = 'mini_tool_analysis' AND ${tasks.params} ? 'analysis' AND ${tasks.deletedAt} IS NULL`
+    : sql`${tasks.source} = 'mini_tool' AND ${tasks.params} ? 'miniToolExecution' AND ${tasks.deletedAt} IS NULL`;
   const running = await db.execute<{ id: string }>(sql`
     SELECT ${tasks.id} AS id FROM ${tasks} WHERE ${planned} AND ${tasks.status} = 'running'
     ORDER BY ${tasks.startedAt} ASC LIMIT ${limit}`);

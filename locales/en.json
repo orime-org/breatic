@@ -224,7 +224,14 @@
       "clipsTooLarge": "These clips are too large to join together.",
       "joinClipCount": "A join takes 2 to {max} clips.",
       "runTooLong": "This video is too long to process in one run: it would need more than {max, plural, one {# encoding job} other {# encoding jobs}}. Choose fewer or shorter outputs.",
-      "tooManyOutputs": "One run can create up to {max, plural, one {# result} other {# results}}."
+      "tooManyOutputs": "One run can create up to {max, plural, one {# result} other {# results}}.",
+      "eraseRange": "Erase takes a range of {min}–{max} s.",
+      "anchorOutsideRange": "The frame you selected on is outside the erase range. Select on a frame inside the range.",
+      "trackingRunning": "Tracking is still running. Try again when it finishes.",
+      "trackingStale": "The tracking no longer matches this selection. Track the selection again.",
+      "transparentSource": "This tool doesn't work on videos with transparency.",
+      "expandTooLong": "Expand takes videos up to {max} s long.",
+      "expandTooLarge": "The expanded video can be at most {max} px on its long side. Make the frame smaller."
     },
     "idempotency": {
       "missing": "This page was updated. Refresh it and try again.",
@@ -265,13 +272,17 @@
         "item_characters_max": "{model} takes at most {max, number} characters in each of {field}.",
         "lines_max": "{model} takes at most {max, number} lines in {field}.",
         "chinese_characters_max": "{model} takes at most {max, number} Chinese characters in {field}.",
+        "seconds_max": "{model} takes at most {max, plural, one {# second} other {# seconds}} of {field} per call.",
+        "seconds_min": "{model} needs at least {min, plural, one {# second} other {# seconds}} of {field} per call.",
         "unsupported": "{model} can’t take this run as set up. Change the settings or pick another model."
       },
       "input_field": {
         "prompt": "the text",
         "negative_prompt": "the negative prompt",
         "lyrics": "the lyrics",
-        "multi_prompt": "the shot prompts"
+        "multi_prompt": "the shot prompts",
+        "video": "the video",
+        "audio": "the audio"
       }
     },
     "document": {
@@ -597,6 +608,24 @@
       "backgroundViolet": "Purple",
       "backgroundPink": "Pink",
       "backgroundTeal": "Teal"
+    },
+    "toolbar": {
+      "arrange": "Arrange",
+      "arrangeGrid": "Grid",
+      "arrangeRow": "Row",
+      "arrangeColumn": "Column",
+      "download": "Download",
+      "insertDocument": "Insert into Document"
+    },
+    "download": {
+      "nothing": "Nothing in the selection can be downloaded.",
+      "partial": "{count, plural, one {# file} other {# files}} could not be downloaded.",
+      "parts": "Downloading as {count} zip files. If your browser asks, allow multiple downloads.",
+      "failed": "Download failed."
+    },
+    "insertDocument": {
+      "none": "This Project has no Document yet",
+      "nothing": "Nothing in the selection can be inserted."
     },
     "handle": {
       "nodeText": "Text",
@@ -961,7 +990,9 @@
       "usesOwnKey": "Uses your key, no credits",
       "usesStudioKey": "Uses the Studio's key, no credits",
       "usesOwnKeyDescribing": "Uses your key; describing elements takes credits",
-      "usesStudioKeyDescribing": "Uses the Studio's key; describing elements takes credits"
+      "usesStudioKeyDescribing": "Uses the Studio's key; describing elements takes credits",
+      "usesOwnKeyProcessing": "Uses your key; processing the video takes credits",
+      "usesStudioKeyProcessing": "Uses the Studio's key; processing the video takes credits"
     },
     "edge": {
       "delete": "Delete connection"
@@ -1097,7 +1128,12 @@
         "model_not_configured": "{model} is not set up on this deployment: it needs {envVars}.",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} turned down your key as invalid. Change it in BYOK settings.} no_balance {Your {upstream} key is out of balance. Top up at {upstream}.} model_not_found {{upstream} does not offer this model on your key. Pick another upstream in BYOK settings.} rate_limited {{upstream} is limiting requests on your key. Try again later.} other {Your {upstream} key failed. Check it in BYOK settings.}}} admin {{keyReason, select, invalid {{upstream} turned down the Studio Admin's key as invalid. Ask the Studio Admin to change it.} no_balance {The Studio Admin's {upstream} key is out of balance. Ask the Studio Admin to top up at {upstream}.} model_not_found {{upstream} does not offer this model on the Studio Admin's key. Ask the Studio Admin to pick another upstream.} rate_limited {{upstream} is limiting requests on the Studio Admin's key. Try again later.} other {The Studio Admin's {upstream} key failed. Ask the Studio Admin to check it.}}} other {{keyReason, select, invalid {{upstream} turned down the key as invalid. Change it in BYOK settings.} no_balance {The {upstream} key is out of balance. Top up at {upstream}.} model_not_found {{upstream} does not offer this model on this key. Pick another upstream in BYOK settings.} rate_limited {{upstream} is limiting requests on this key. Try again later.} other {The {upstream} key failed. Check it in BYOK settings.}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {Your key for this run was replaced or deleted. Run it again.} other {Your {upstream} key for this run was replaced or deleted. Run it again.}}} admin {{upstream, select, none {The Studio Admin's key for this run was replaced or deleted. Run it again.} other {The Studio Admin's {upstream} key for this run was replaced or deleted. Run it again.}}} other {{upstream, select, none {The key this run used was replaced or deleted. Run it again.} other {The {upstream} key this run used was replaced or deleted. Run it again.}}}}",
-        "upstream_unavailable": "Couldn't reach {upstream}. Try again later."
+        "upstream_unavailable": "Couldn't reach {upstream}. Try again later.",
+        "erase_rejected": "The model would not take this range or selection. Change the range or the selection and run again.",
+        "erase_mismatch": "The model returned a different number of frames than the range holds. Choose another range and run again.",
+        "expand_rejected": "The model would not take this expansion. Change the expanded area or the description and run again.",
+        "tracking_empty": "The selection was not found in the video. Change the selection or the description and track again.",
+        "tracking_rejected": "The model would not take this selection. Change the selection or the description and track again."
       },
       "kind": {
         "upload": "Upload",
@@ -1245,6 +1281,15 @@
         },
         "hdr": {
           "label": "HDR"
+        },
+        "expand": {
+          "label": "Expand"
+        },
+        "erase": {
+          "label": "Erase"
+        },
+        "remove-bg": {
+          "label": "Remove background"
         },
         "extract-frames": {
           "label": "Extract frames"
@@ -1472,21 +1517,42 @@
         "currentFrameUnavailable": "Current frame unavailable",
         "cutPoint": "Cut point",
         "detectScenes": "Detect scenes",
+        "drawBox": "Drag to mark an area",
+        "expandPrompt": "Describe what to fill in, or leave it empty to extend the video naturally",
         "first": "First frame",
         "last": "Last frame",
         "ledgerUnsupported": "This video is unsupported by this tool",
         "mediaError": "Media unavailable",
+        "rangeEnd": "End",
+        "rangeStart": "Start",
         "rebuildDraft": "Reset settings",
         "removeCut": "Remove",
         "retryPreview": "Retry preview",
         "sourceUnavailable": "Source video unavailable",
+        "trackObject": "Track selection",
+        "trackingPrompt": "Describe the object to track, or leave empty to track the selection only",
+        "transparentOutput": "Transparent source stays available for download and downstream tools.",
         "unsupportedDraft": "Saved settings need an update.",
         "invalidNumber": "Enter a valid number.",
         "sourceChanged": "The source changed.",
         "useCurrentSource": "Use current source",
+        "rectangle": "Rectangle",
+        "point": "Point",
+        "trackingEstimate": "Est. {credits}",
+        "trackingActual": "Used {credits}",
+        "eraseRange": "Erase takes a range of {min}–{max} s.",
+        "anchorOutsideRange": "Mark the selection on a frame inside the range.",
+        "expandTooLong": "Expand takes videos up to {max} s long.",
+        "expandTooLarge": "The expanded video can be at most {max} px on its long side.",
         "tooManyOutputs": "A run can create up to {max, plural, one {# result} other {# results}}.",
+        "transparentSource": "This tool doesn't work on videos with transparency.",
+        "trackingStale": "The selection changed. Track it again.",
+        "trackingReady": "Track the selection",
+        "trackingReview": "Review tracking",
         "noCuts": "Add a cut or detect scenes.",
         "detectAgain": "Detect again",
+        "preserveAudio": "Keep audio",
+        "resultsReady": "Results ready",
         "cutSummary": "{cuts, plural, one {# cut point} other {# cut points}} · {segments, plural, one {# segment} other {# segments}}",
         "segmentPreview": "Preview · {start} – {end}",
         "stopPreview": "Stop preview",
@@ -1496,6 +1562,10 @@
         "applyToVideo": "Apply to this video",
         "settingsOutOfRange": "Some settings are outside the updated video. Adjust them first.",
         "outputCapExceeded": "Up to {cap} outputs; this plan makes {count}",
+        "tracked": "Tracked",
+        "clearSelection": "Clear selection",
+        "timeRange": "Time range",
+        "playhead": "Playhead",
         "outputCount": "{count, plural, one {# output} other {# outputs}}",
         "viewerMode": "Viewer mode",
         "connectionUnavailable": "Connection unavailable",
@@ -1509,6 +1579,8 @@
       "empty": "No templates",
       "unavailable": "Unavailable",
       "styleLoadFailed": "Styles didn't load. Refresh the page and try again.",
+      "styleRemove": "Remove style",
+      "styleEdited": "{name} · Edited",
       "goal": {
         "character": "Character design & consistency",
         "comics-storyboards": "Comics & storyboards",
@@ -3578,7 +3650,8 @@
       "description": "Refresh to use the new version.",
       "busy": "An upload or another operation is in progress. Refreshing will interrupt it. We recommend waiting until it finishes.",
       "later": "Later",
-      "refresh": "Update"
+      "refresh": "Update",
+      "changelog": "Changelog"
     },
     "archived": {
       "banner": "This project is archived and can only be viewed",
@@ -4895,7 +4968,8 @@
     "help": {
       "trigger": "Help",
       "manual": "User manual",
-      "contact": "Contact support"
+      "contact": "Contact support",
+      "changelog": "Changelog"
     }
   },
   "projectJoin": {
@@ -5436,64 +5510,51 @@
     "loading": "Loading Timeline…",
     "unavailable": "Timeline is unavailable.",
     "incompatible": "This Timeline content cannot be opened.",
-    "empty": "Add a video to start your Timeline.",
-    "video": "Video",
-    "conflict": "Conflict",
-    "conflictHelp": "Conflicting clips don't play. Select one to fix it.",
-    "conflictList": "Conflicts",
-    "noConflicts": "No conflicts",
-    "conflictReason": {
-      "overlap": "Overlaps another clip",
-      "missing_track": "Its track was removed",
-      "invalid_range": "Outside its video",
-      "incompatible_track": "On a track of another kind",
-      "damaged": "This clip can no longer be read",
-      "missing_source": "Its video is missing",
-      "source_unresolved": "Its web animation is unavailable"
-    },
-    "mediaUnavailable": "This video is unavailable.",
+    "empty": "Add media or text to start your Timeline.",
+    "video": "{kind, select, video {Video} image {Image} audio {Audio} text {Text} other {Video}}",
     "retry": "Retry",
     "play": "Play",
     "pause": "Pause",
     "seek": "Preview frame",
+    "frameRatio": "Aspect ratio",
     "tracks": "Tracks",
     "addMedia": "Add media",
     "selectClip": "Select a clip to view its properties.",
     "clipFrames": "Start {start} · Duration {duration} frames",
-    "sourceExtent": "Video {frames, plural, one {# frame} other {# frames}} · {fps, number} fps",
+    "sourceExtent": "{kind, select, image {Any length} text {Any length} audio {Audio {frames, plural, one {# frame} other {# frames}} · {fps, number} fps} other {Video {frames, plural, one {# frame} other {# frames}} · {fps, number} fps}}",
     "startFrame": "Start frame",
     "cancel": "Cancel",
     "transport": {
       "waiting": "Buffering…"
     },
     "material": {
-      "description": "Choose a video and confirm its position.",
-      "project": "Project videos",
+      "description": "Choose media and confirm its position.",
+      "project": "Project media",
       "local": "Local upload",
       "duration": "{seconds} seconds",
       "durationPending": "Duration pending",
-      "loading": "Loading Project videos…",
-      "listError": "Project videos could not be loaded.",
-      "empty": "This Project has no videos yet.",
+      "loading": "Loading Project {kind, select, image {images} audio {audio} other {videos}}…",
+      "listError": "Project {kind, select, image {images} audio {audio} other {videos}} could not be loaded.",
+      "empty": "This Project has no {kind, select, image {images} audio {audio} other {videos}} yet.",
       "more": "Load more",
-      "chooseFile": "Choose video",
-      "fileEmpty": "Choose a local video file.",
+      "chooseFile": "Choose {kind, select, video {video} image {image} audio {audio} text {text} other {video}}",
+      "fileEmpty": "Choose a local {kind, select, video {video} image {image} audio {audio} text {text} other {video}} file.",
       "confirm": "Add to Timeline",
       "insertAfter": "Inserts after {name}",
-      "insertFirst": "Inserts at the start of the main track"
+      "insertFirst": "Inserts at the start of the main track",
+      "size": "{width} × {height}"
     },
     "errors": {
-      "missing_source": "This clip's video is missing. Delete the clip first.",
-      "covers_missing_source": "A clip in the way has lost its video. Delete that clip first.",
+      "missing_source": "This clip's {kind, select, video {video} image {image} audio {audio} text {text} other {media}} is missing. Delete the clip first.",
       "readonly": "Editing is unavailable for your current role.",
-      "source_unavailable": "This video is unavailable. Choose another or retry.",
-      "metadata_unavailable": "Video duration is unavailable. Retry or choose another video.",
-      "invalid_range": "Enter a frame range inside the video.",
+      "source_unavailable": "This {kind, select, video {video} image {image} audio {audio} text {text} other {video}} is unavailable. Choose another or retry.",
+      "metadata_unavailable": "The {kind, select, video {video} image {image} audio {audio} text {text} other {video}} duration is unavailable. Retry or choose another {kind, select, video {video} image {image} audio {audio} text {text} other {video}}.",
+      "invalid_range": "Enter a frame range inside the media.",
       "notNumber": "Enter a number.",
       "scaleRange": "Enter {min} to {max}.",
       "target_missing": "The target has changed. Check the position and retry.",
       "clip_removed": "This clip was removed by another member.",
-      "permission_changed": "Editing permission changed. Confirm again to add this video.",
+      "permission_changed": "Editing permission changed. Confirm again to add this {kind, select, video {video} image {image} audio {audio} text {text} other {video}}.",
       "track_missing": "The target track was removed. Choose another track.",
       "id_taken": "This item already exists. Try again.",
       "main_track": "The main track cannot be deleted.",
@@ -5503,7 +5564,7 @@
       "source_unresolved": "This web animation is not ready yet. Try again shortly."
     },
     "mainTrack": "Main track",
-    "track": "Visual {index}",
+    "track": "Track {index}",
     "edit": {
       "undo": "Undo",
       "redo": "Redo",
@@ -5519,7 +5580,7 @@
       "track": "Track",
       "inPoint": "In point (frames)",
       "duration": "Duration (frames)",
-      "newTrack": "New visual track",
+      "newTrack": "New track",
       "newTrackZone": "Drop here for a new track",
       "trackRemoved": "Track removed",
       "deleteTrack": "Delete track",
@@ -5528,7 +5589,7 @@
       "selectFirst": "Select a clip first.",
       "magnetStartHint": "Main track magnet is on. Drag to reorder.",
       "splitOutside": "Move the playhead inside the selected clip to split it.",
-      "lowestTrack": "This clip is already on the bottom visual track.",
+      "lowestTrack": "This clip is already on the bottom track.",
       "bumped": "{count, plural, one {# linked clip moved} other {# linked clips moved}} to a track above.",
       "transform": "Position and size",
       "positionX": "X (px)",
@@ -5537,7 +5598,9 @@
       "scaleY": "Height scale (%)",
       "rotation": "Rotation (°)",
       "lockRatio": "Lock ratio",
-      "offFrame": "This clip is not at the current frame."
+      "offFrame": "This clip is not at the current frame.",
+      "addText": "Add text",
+      "more": "More"
     },
     "webAnimation": {
       "copy": "Web animation copy",
@@ -5611,13 +5674,28 @@
       "uploading": "Uploading",
       "progress": "Uploading {progress}%",
       "failed": "Upload failed",
-      "waiting": "Uploaded, waiting for edit access",
       "unfinished": "Unfinished",
-      "preview": "{track}: {state, select, failed {video upload failed, not shown} unfinished {video unfinished, not shown} other {video uploading…}}"
+      "preview": "{track}: {kind, select, video {video} image {image} audio {audio} text {text} other {video}} {state, select, failed {upload failed, not shown} unfinished {unfinished, not shown} processing {processing…} other {uploading…}}",
+      "processing": "Processing",
+      "removeAndReadd": "Delete it and add it again."
     },
     "preview": {
       "playBlocked": "The browser blocked playback with sound. Press play to start.",
-      "videoUnavailable": "{track}: video unavailable"
+      "fontFailed": "{track}: text fonts failed to load",
+      "media": "{track}: {text}"
+    },
+    "media": {
+      "readFailed": "{kind, select, video {Video} image {Image} audio {Audio} text {Text} other {Video}} could not be read"
+    },
+    "text": {
+      "default": "Default text",
+      "body": "Text",
+      "size": "Size (px)",
+      "bodyEmpty": "The text cannot be empty."
+    },
+    "audio": {
+      "gain": "Volume",
+      "mute": "Mute"
     }
   },
   "desktop": {

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
+import { getLocale } from '@breatic/shared';
+import { ExternalLink } from 'lucide-react';
 
 import {
   AlertDialog,
@@ -18,6 +20,7 @@ import { Button, buttonVariants } from '@web/components/ui/button';
 import { useStaleRelease } from '@web/data/deployment/stale-release';
 import { useAppUpdate } from '@web/data/deployment/use-app-update';
 import type { ConnectionStatus } from '@web/data/yjs/use-socket';
+import { changelogUrl } from '@web/lib/official-home';
 import { useTranslation } from '@web/i18n/use-translation';
 import { reloadForUpdate, useUpdatePending } from '@web/stores/reload-for-update';
 import { useSpaceOperationsStore } from '@web/stores/space-operations';
@@ -34,23 +37,25 @@ import { useSpaceOperationsStore } from '@web/stores/space-operations';
 export const ProjectUpdateNotice = React.memo(function ProjectUpdateNotice({
   status,
 }: { status: ConnectionStatus }): React.JSX.Element | null {
-  const { version, autoOpen, dismiss } = useAppUpdate();
+  const { version, releaseVersion, autoOpen, dismiss } = useAppUpdate();
   const stale = useStaleRelease();
   if (!version || stale || status === 'disconnected' || status === 'authFailed') return null;
-  return <UpdateNotice key={version} autoOpen={autoOpen} onPostpone={dismiss} />;
+  return <UpdateNotice key={version} releaseVersion={releaseVersion} autoOpen={autoOpen} onPostpone={dismiss} />;
 });
 
 /**
  * The top-bar notice and the dialog it opens, for one release.
  * @param props - The notice's inputs.
+ * @param props.releaseVersion - The target manifest's display version.
  * @param props.autoOpen - Open the dialog on mount; false for a postponed release.
  * @param props.onPostpone - Stop opening this release by itself in this tab.
  * @returns The notice and its dialog.
  */
 function UpdateNotice({
+  releaseVersion,
   autoOpen,
   onPostpone,
-}: { autoOpen: boolean; onPostpone: () => void }): React.JSX.Element {
+}: { releaseVersion: string | null; autoOpen: boolean; onPostpone: () => void }): React.JSX.Element {
   const t = useTranslation();
   const busy = useSpaceOperationsStore((state) => state.hasAnyOperations());
   const updating = useUpdatePending();
@@ -86,6 +91,15 @@ function UpdateNotice({
             {t(busy ? 'project.update.busy' : 'project.update.description')}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <a
+          href={changelogUrl(getLocale(), releaseVersion)}
+          target='_blank'
+          rel='noopener noreferrer'
+          className='inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground'
+        >
+          {t('project.update.changelog')}
+          <ExternalLink className='size-3.5' aria-hidden='true' />
+        </a>
         <AlertDialogFooter>
           {/* The solid button is the one the text recommends: waiting, while an operation runs. */}
           <AlertDialogCancel className={busy ? buttonVariants() : undefined}>

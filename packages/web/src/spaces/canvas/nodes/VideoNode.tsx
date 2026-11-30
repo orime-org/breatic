@@ -25,7 +25,7 @@ import { useZoomedPastPreview } from '@web/spaces/canvas/nodes/_shared/preview-z
 import { useNodeResolution } from '@web/spaces/canvas/nodes/_shared/use-node-resolution';
 import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { miniToolOpenOn, type CanvasSessionState } from '@web/stores/canvas-session';
-import { rectParamOf } from '@web/spaces/canvas/crop/NodeCropLayer';
+import { hidesVideoControls } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 
 /**
  * Whether a canvas surface uses a video node's live frames: a tool panel open on it.
@@ -149,8 +149,8 @@ export const VideoNode = React.memo(function VideoNode({
   const presented = useQuery(videoPresentationQuery({ projectId, canonicalURL: data.content ?? '', active: Boolean(projectId && nodeId && data.content) }));
   const { resolution, setResolution } = useNodeResolution(data.content, data.width, data.height, presented.data?.presentation?.display ?? null);
   const fullPoster = useZoomedPastPreview(data.coverUrl);
-  // A crop box over the node takes every press inside it, so the player's bar would only hide the frame being framed.
-  const cropToolOpen = useCanvasSession((s) => rectParamOf(miniToolOpenOn(nodeId ?? null)(s)) !== undefined);
+  // A crop box or the erase selection on the node slides the player's bar away (`hidesVideoControls`).
+  const controlsHidden = useCanvasSession((s) => hidesVideoControls(miniToolOpenOn(nodeId ?? null)(s)));
   const demanded = useCanvasSession((s) => videoSurfaceDemanded(s, nodeId ?? ''));
   const player = React.useRef<MediaPlayerHandle>(null);
   const fullscreen = useMediaFullscreen({ name: data.name ?? '', currentSrc: data.content, player });
@@ -190,7 +190,7 @@ export const VideoNode = React.memo(function VideoNode({
               size={size}
               duration={data.duration}
               onDimensions={setResolution}
-              controlsHidden={cropToolOpen}
+              controlsHidden={controlsHidden}
               restsOnCover={!demanded}
             />
             {fullscreen.layer}

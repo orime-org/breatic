@@ -1,0 +1,169 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Arranging a selection into a grid, a row or a column (inner#2226): which
+ * nodes move as one unit, where each lands, how a selected Group fits its
+ * arranged members, and the canvas as it stands afterwards for the drag-stop
+ * planner. Steps follow the multi-file drop (`drop-layout.ts`), so arranged
+ * nodes sit as far apart as dropped ones and keep their task counts visible.
+ */
+
+import { COUNTS_PX, GAP_PX } from '@web/spaces/canvas/drop-layout';
+import type { DragNode, GroupDragOps } from '@web/spaces/canvas/group-drag';
+import { GROUP_PADDING, groupRectForMembers, type Point, type Rect } from '@web/spaces/canvas/group-geometry';
+import { canJoinGroup } from '@web/spaces/canvas/group-membership';
+import { loneGroupOf } from '@web/spaces/canvas/group-toolbar';
+import { readingOrder } from '@web/spaces/canvas/lib/reading-order';
+
+/** How the units are laid out. */
+export type ArrangeLayout = 'grid' | 'row' | 'column';
+
+/** One thing that moves as a whole: a node, or a Group with its members. */
+export interface ArrangeUnit {
+  id: string;
+  /** Absolute left. */
+  x: number;
+  /** Absolute top. */
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** What an arrange moves, and what it had to leave where it was. */
+export interface ArrangeSelection {
+  units: ArrangeUnit[];
+  /** The lone selected Group whose members are arranged inside it. */
+  groupId?: string;
+  /** A unit stayed because a lock froze it. */
+  skippedLocked: boolean;
+  /** A unit stayed because somebody else is moving it. */
+  skippedRemote: boolean;
+}
+
+/**
+ * A node as an arrange unit.
+ * @param node - The node in absolute form.
+ * @returns The unit.
+ */
+function unitOf(node: DragNode): ArrangeUnit {
+  return { id: node.id, x: node.absPos.x, y: node.absPos.y, width: node.size.width, height: node.size.height };
+}
+
+/**
+ * The units an arrange moves. A Group selected on its own (`loneGroupOf`)
+ * arranges its members inside it; otherwise each selected node moves, a Group taking its members
+ * along, so a member whose Group is selected too is not a unit of its own.
+ * Notes are stepped over, as the selection toolbar steps over them.
+ * @param selectedIds - The selected node ids.
+ * @param nodes - Every node, in absolute form.
+ * @param locked - Ids a lock freezes (`lockedNodeIds`).
+ * @param held - Ids a remote gesture is moving.
+ * @returns The units and what was left in place.
+ */
+export function arrangeUnits(
+  selectedIds: readonly string[],
+  nodes: readonly DragNode[],
+  locked: ReadonlySet<string>,
+  held: ReadonlySet<string>,
+): ArrangeSelection {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const picked = selectedIds
+    .map((id) => byId.get(id))
+    .filter((node): node is DragNode => node !== undefined && node.type !== 'annotation');
+  const loneId = loneGroupOf(selectedIds, nodes);
+  const lone = loneId === null ? undefined : picked.find((node) => node.id === loneId);
+  const pickedIds = new Set(picked.map((node) => node.id));
+  const candidates = lone
+    ? nodes.filter((node) => node.parentId === lone.id && canJoinGroup(node.type))
+    : picked.filter((node) => node.parentId === undefined || !pickedIds.has(node.parentId));
+  const frozen = candidates.filter((node) => locked.has(node.id));
+  const moving = candidates.filter((node) => !locked.has(node.id) && held.has(node.id));
+  return {
+    units: candidates.filter((node) => !locked.has(node.id) && !held.has(node.id)).map(unitOf),
+    ...(lone && { groupId: lone.id }),
+    skippedLocked: frozen.length > 0,
+    skippedRemote: moving.length > 0,
+  };
+}
+
+/**
+ * Where each unit lands: in reading order from `origin` (the units' own
+ * top-left when absent), stepping past each unit and the task counts beside
+ * it across, and one gap down. A grid is ceil(sqrt(n)) columns wide, each
+ * column as wide as its widest unit and each row as tall as its tallest.
+ * @param units - The units.
+ * @param layout - Grid, row or column.
+ * @param origin - Where the first unit goes.
+ * @returns Each unit's new absolute top-left.
+ */
+export function planArrange(units: readonly ArrangeUnit[], layout: ArrangeLayout, origin?: Point): Map<string, Point> {
+  const at = new Map<string, Point>();
+  if (units.length === 0) return at;
+  const ordered = readingOrder(units.map((unit) => ({ unit, position: { x: unit.x, y: unit.y }, height: unit.height }))).map(
+    (entry) => entry.unit,
+  );
+  const start = origin ?? { x: Math.min(...units.map((u) => u.x)), y: Math.min(...units.map((u) => u.y)) };
+  const columns = layout === 'row' ? ordered.length : layout === 'column' ? 1 : Math.ceil(Math.sqrt(ordered.length));
+  const widths: number[] = [];
+  const heights: number[] = [];
+  ordered.forEach((unit, index) => {
+    const column = index % columns;
+    const row = Math.floor(index / columns);
+    widths[column] = Math.max(widths[column] ?? 0, unit.width);
+    heights[row] = Math.max(heights[row] ?? 0, unit.height);
+  });
+  const left: number[] = [start.x];
+  for (let column = 1; column < widths.length; column += 1) {
+    left[column] = left[column - 1] + widths[column - 1] + COUNTS_PX + GAP_PX;
+  }
+  const top: number[] = [start.y];
+  for (let row = 1; row < heights.length; row += 1) {
+    top[row] = top[row - 1] + heights[row - 1] + GAP_PX;
+  }
+  ordered.forEach((unit, index) => {
+    at.set(unit.id, { x: left[index % columns], y: top[Math.floor(index / columns)] });
+  });
+  return at;
+}
+
+/**
+ * Fit a Group to its members: their bounds plus the padding on every side,
+ * smaller or larger than before, with each member measured from the new
+ * corner. Written as a move, so it lands as one undo step like any other.
+ * @param groupId - The Group.
+ * @param members - Every member's arranged absolute rect.
+ * @returns The Group's new rect and the members' relative positions.
+ * @throws {Error} When there are no members to fit.
+ */
+export function planGroupFit(groupId: string, members: ReadonlyMap<string, Rect>): GroupDragOps {
+  const rect = groupRectForMembers([...members.values()], GROUP_PADDING);
+  if (rect === null) throw new Error('A Group is fitted to at least one member');
+  return {
+    reparents: [],
+    positions: [...members].map(([id, member]) => ({ id, position: { x: member.x - rect.x, y: member.y - rect.y }, parentId: groupId })),
+    expansions: [{ groupId, position: { x: rect.x, y: rect.y }, width: rect.width, height: rect.height }],
+  };
+}
+
+/**
+ * The canvas once the units have moved: each moved node at its new place and
+ * every member of a moved Group carried along by the Group's travel, so the
+ * drag-stop planner judges landings against the arranged layout.
+ * @param nodes - Every node, in absolute form, as the document has them.
+ * @param moved - Each moved unit's new absolute top-left.
+ * @returns The nodes as they stand afterwards.
+ */
+export function arrangeFrame(nodes: readonly DragNode[], moved: ReadonlyMap<string, Point>): DragNode[] {
+  const travel = new Map<string, Point>();
+  for (const node of nodes) {
+    const to = moved.get(node.id);
+    if (to !== undefined && node.type === 'group') travel.set(node.id, { x: to.x - node.absPos.x, y: to.y - node.absPos.y });
+  }
+  return nodes.map((node) => {
+    const to = moved.get(node.id);
+    if (to !== undefined) return { ...node, absPos: to };
+    const carried = node.parentId === undefined ? undefined : travel.get(node.parentId);
+    return carried === undefined ? node : { ...node, absPos: { x: node.absPos.x + carried.x, y: node.absPos.y + carried.y } };
+  });
+}

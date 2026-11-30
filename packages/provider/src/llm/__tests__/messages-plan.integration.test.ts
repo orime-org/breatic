@@ -64,6 +64,17 @@ describe("messagesPlan: where a web-animation call may go, planned on Node for t
     expect(plan.candidates.map((c) => c.upstream)).toEqual(["deepseek", "openrouter"]);
   });
 
+  it("carries the backends the deployment ignores for the model to the gateway's candidate only (inner#2217)", () => {
+    const config = llmConfig(fakes);
+    config.llm!.openrouter_ignore = { "deepseek/deepseek-v4.1-flash-1017": ["open-inference"] };
+    const provider = createProvider({ config, keyOf: () => undefined, llmMaxRetries: 0, cleanText: (t) => t });
+    const plan = provider.llm.messagesPlan("deepseek/deepseek-v4.1-flash-1017");
+    expect(plan.candidates.map((c) => [c.upstream, c.provider])).toEqual([
+      ["deepseek", undefined],
+      ["openrouter", { ignore: ["open-inference"] }],
+    ]);
+  });
+
   it("answers no upstream available when the route has none that takes Messages", () => {
     const config = llmConfig(fakes);
     config.llm!.routes = [{ prefix: "", upstreams: [{ upstream: "google", weight: 0 }] }];

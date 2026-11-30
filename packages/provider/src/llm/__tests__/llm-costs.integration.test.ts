@@ -164,6 +164,27 @@ describe("servedBy: the upstream a finished call names", () => {
   });
 });
 
+describe("backendOf: the backend a gateway handed a finished call to (inner#2217)", () => {
+  it("answers the backend OpenRouter names on a call it served", async () => {
+    const provider = llmProvider(fakes, { OPENROUTER_API_KEY: "or" });
+    const prepared = provider.llm.prepare("deepseek/deepseek-v4-pro", { thinking: false, cache: false });
+    const result = await generateText({ model: prepared.model, prompt: "hi", ...prepared.options });
+    expect(result.providerMetadata?.breatic?.upstream).toBe("openrouter");
+    expect(provider.llm.backendOf(result)).toBe(CHAT_REPLY.provider);
+  });
+
+  it.each([
+    ["no metadata", undefined],
+    ["an OpenRouter call naming no backend", { breatic: { upstream: "openrouter" }, openrouter: {} }],
+    ["a backend that is not a name", { breatic: { upstream: "openrouter" }, openrouter: { provider: 7 } }],
+    ["an empty backend name", { breatic: { upstream: "openrouter" }, openrouter: { provider: "" } }],
+    ["a direct upstream, which hands a call to no one else", { breatic: { upstream: "deepseek" }, openrouter: { provider: "Nebius" } }],
+    ["an upstream the configuration does not declare", { breatic: { upstream: "elsewhere" }, openrouter: { provider: "Nebius" } }],
+  ])("answers nothing for %s", (_name, providerMetadata) => {
+    expect(llmProvider(fakes, {}).llm.backendOf({ providerMetadata })).toBeUndefined();
+  });
+});
+
 describe("a direct finish that reports no token usage (critical path)", () => {
   const { usage: _usage, ...WHOLE_WITHOUT_USAGE } = CHAT_REPLY;
   /** A streamed DeepSeek answer that closes after its finish_reason chunk, before the usage chunk. */
@@ -1251,6 +1272,34 @@ describe("cheapest mode for LLM calls", () => {
 
   it("leaves OpenRouter's own endpoint choice to it outside cheapest mode", async () => {
     const provider = createProvider({ config: llmConfig(fakes), keyOf: (name) => ({ OPENROUTER_API_KEY: "or" })[name], llmMaxRetries: 0, cleanText: (t) => t });
+    const prepared = provider.llm.prepare("deepseek/deepseek-v4-pro", { thinking: false, cache: false });
+    await generateText({ model: prepared.model, prompt: "hi", ...prepared.options });
+    expect(posted(fakes.openrouter)[0]).not.toHaveProperty("provider");
+  });
+
+  it("tells OpenRouter to skip the backends a deployment ignores for the model, in default mode (inner#2217)", async () => {
+    const config = llmConfig(fakes);
+    config.llm!.openrouter_ignore = { "deepseek/deepseek-v4-pro": ["open-inference"] };
+    const provider = createProvider({ config, keyOf: (name) => ({ OPENROUTER_API_KEY: "or" })[name], llmMaxRetries: 0, cleanText: (t) => t });
+    const prepared = provider.llm.prepare("deepseek/deepseek-v4-pro", { thinking: false, cache: false });
+    await generateText({ model: prepared.model, prompt: "hi", ...prepared.options });
+    expect(posted(fakes.openrouter)[0]?.provider).toEqual({ ignore: ["open-inference"] });
+  });
+
+  it("keeps the ignored backends beside the cheapest-mode sort (inner#2217)", async () => {
+    const config = llmConfig(fakes);
+    config.llm!.openrouter_prices = { "deepseek/deepseek-v4-pro": { input_cache_miss_per_mtok: 0.01, output_per_mtok: 0.01 } };
+    config.llm!.openrouter_ignore = { "deepseek/deepseek-v4-pro": ["open-inference"] };
+    const provider = createProvider({ config, keyOf: (name) => ({ DEEPSEEK_API_KEY: "ds", OPENROUTER_API_KEY: "or" })[name], llmMaxRetries: 0, cleanText: (t) => t });
+    const prepared = provider.llm.prepare("deepseek/deepseek-v4-pro", { thinking: false, cache: false }, { mode: "cheapest" });
+    await generateText({ model: prepared.model, prompt: "hi", ...prepared.options });
+    expect(posted(fakes.openrouter)[0]?.provider).toEqual({ sort: "price", quantizations: ["int8", "fp8", "mxfp8", "fp16", "bf16", "fp32", "unknown"], ignore: ["open-inference"] });
+  });
+
+  it("sends no ignore list for a model the deployment ignores nothing for (inner#2217)", async () => {
+    const config = llmConfig(fakes);
+    config.llm!.openrouter_ignore = { "deepseek/other-model": ["open-inference"] };
+    const provider = createProvider({ config, keyOf: (name) => ({ OPENROUTER_API_KEY: "or" })[name], llmMaxRetries: 0, cleanText: (t) => t });
     const prepared = provider.llm.prepare("deepseek/deepseek-v4-pro", { thinking: false, cache: false });
     await generateText({ model: prepared.model, prompt: "hi", ...prepared.options });
     expect(posted(fakes.openrouter)[0]).not.toHaveProperty("provider");

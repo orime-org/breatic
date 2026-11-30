@@ -28,6 +28,9 @@ export type { DbTx, YjsDbTx } from "@core/db/client.js";
 export { runMigrations, runYjsMigrations } from "@core/db/migrate.js";
 export type { LegacyGiftConfirmation } from "@core/db/legacy-gift-migration.js";
 export { createTestDb, migrateDatabase, migrateYjsDatabase } from "@core/db/test-support.js";
+export { ensureCollabLogin } from "@core/db/collab-login.js";
+export { COLLAB_WRITE_SCOPE, type CollabWriteScope } from "@core/db/collab-write-scope.js";
+export { checkWriteScope } from "@core/infra/write-scope-check.js";
 export type { TestDb } from "@core/db/test-support.js";
 export * as schema from "@core/db/schema.js";
 // Yjs document store schema (separate database — see `yjsDb`). Exported
@@ -129,9 +132,9 @@ export {
   installDeadlineBoundDispatcher,
 } from "@core/infra/idle-socket-dispatcher.js";
 export type { GracefulShutdownDeps } from "@core/infra/graceful-shutdown.js";
-export { checkInfraReady } from "@core/infra/connectivity-check.js";
-export { InfraNotReadyError } from "@core/infra/errors.js";
-export { createQueue, createQueueEvents, createWorker, defaultJobOpts, closeQueues } from "@core/infra/queue.js";
+export { checkInfraReady, withoutPassword } from "@core/infra/connectivity-check.js";
+export { InfraNotReadyError, QueuesForbiddenError } from "@core/infra/errors.js";
+export { createQueue, createQueueEvents, createWorker, defaultJobOpts, closeQueues, forbidQueues, forbiddenQueueAttempts } from "@core/infra/queue.js";
 export {
   coverKeyFor,
   getStorageAdapter,
@@ -142,7 +145,7 @@ export { describeMailResult, sendMail } from "@core/infra/mailer.js";
 export { getMailLayout, type MailLayout } from "@core/config/mail.js";
 export type { MailLogCtx, MailLogLine, SendMailOptions, SendMailResult } from "@core/infra/mailer.js";
 export {
-  publishDocumentUploadEvent,
+  publishSpaceUploadEvent,
   publishNodeEvent,
   publishToStream,
   STREAM_MAXLEN,
@@ -241,10 +244,10 @@ export {
   TIER_CHANGE_REASONS,
 } from "@core/auth/membership.repo.js";
 export type { TierChangeReason } from "@core/auth/membership.repo.js";
-export { getEnterpriseMembershipProfile, getMembershipReadingForUser, lockRawMembershipSnapshot, writeEnterpriseMembershipRecord } from "@core/auth/membership.repo.js";
+export { getEnterpriseMembershipProfile, getEnterpriseMembershipList, getMembershipReadingForUser, lockRawMembershipSnapshot, writeEnterpriseMembershipRecord } from "@core/auth/membership.repo.js";
 export type { MembershipReading } from "@core/auth/membership.repo.js";
-export { enterpriseMembershipWriteSchema, enterpriseMembershipProfileSchema, enterpriseMembershipResultSchema, runningTasksPerUserOf } from "@core/auth/enterprise-membership-contract.js";
-export type { EnterpriseMembershipWrite, EnterpriseMembershipProfile, EnterpriseMembershipResult, RawMembershipSnapshot, EnterpriseRecord } from "@core/auth/enterprise-membership-contract.js";
+export { enterpriseMembershipWriteSchema, enterpriseMembershipProfileSchema, enterpriseMembershipListSchema, enterpriseMembershipPageSchema, enterpriseMembershipResultSchema, runningTasksPerUserOf } from "@core/auth/enterprise-membership-contract.js";
+export type { EnterpriseMembershipWrite, EnterpriseMembershipProfile, EnterpriseMembershipList, EnterpriseMembershipResult, RawMembershipSnapshot, EnterpriseRecord } from "@core/auth/enterprise-membership-contract.js";
 // Subscriptions: the rows, and the reading that turns them into the situation
 // an account is in. The reading is here rather than in server because the
 // ceilings above are read here too, and a subscription whose paid period ran
@@ -283,7 +286,6 @@ export {
 export {
   flushServerAnalytics,
   initServerAnalytics,
-  reportAnalyticsFailure,
   resetServerAnalyticsForTest,
   serverAnalyticsOn,
   serverAnalyticsWanted,
@@ -311,6 +313,7 @@ export {
   ADS_CONVERSION_QUEUE,
   adsConversionConfig,
   adsConversionState,
+  adsConversionIgnoredKeys,
   enqueueAdsConversion,
   requeueStaleAdsUploads,
   unscheduleAdsUploadSweep,
@@ -330,11 +333,6 @@ export {
   type AdsConversionName,
   type AdsUploadStatus,
 } from "@core/ads/ads-types.js";
-export {
-  collaborationActionOf,
-  reportCollaboratorFirstAction,
-  type CollaborationAction,
-} from "@core/analytics/collaboration.js";
 export { claimFirstMilestone, type FirstMilestone } from "@core/analytics/first-milestone.js";
 export {
   accountOnlyConsent,

@@ -18,6 +18,9 @@ import type { SpaceType } from '@breatic/shared';
 import { SpaceKindPicker } from '@web/spaces/SpaceKindPicker';
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
 
+// The row is measured with every card it can show, Motion included (inner#2246 hides it while the web offers no Motion).
+vi.mock('@web/spaces/motion-offered', () => ({ isMotionOffered: () => true }));
+
 const ORDER: SpaceType[] = ['canvas', 'document', '3d', 'timeline', 'web_animation'];
 const VIEW = 472;
 const CARD = 120;

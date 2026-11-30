@@ -8,7 +8,7 @@ import { AccountKeyFailure, costsOf, DeadlinePassed, markCostsOf, NoUpstreamAvai
 import { Aborted, HttpStatus, NoAnswer, NotSent, snippetOf } from "@provider/http/errors.js";
 import { fetchMedia, MediaRefused } from "@provider/http/fetch-media.js";
 import { boundSignal, sideBounds } from "@provider/http/request.js";
-import { billedCost, outputUrls, type MediaAdapter, type Reach, type RequestBounds, type StepCodec, type StepContext, type StepOutput } from "@provider/media/adapter.js";
+import { billedCost, outputField, outputUrls, type MediaAdapter, type Reach, type RequestBounds, type StepCodec, type StepContext, type StepOutput } from "@provider/media/adapter.js";
 import { assertAccountReaches, keyFailureOf, keyFor, keyScope, paidInRun, recordedKeys, ticketOwners, triedOn, type KeySet, type TicketOwners } from "@provider/keys.js";
 import { adapterOf } from "@provider/media/adapters.js";
 import { buildBody } from "@provider/media/body.js";
@@ -611,7 +611,12 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    */
   const outputOf = (ticket: Ticket, step: Step, outputs: readonly unknown[], prediction: string | undefined): StepOutput => {
     const billedAs = prediction === undefined ? {} : { prediction };
-    if (step.kind === "generate") return { urls: outputUrls(outputs), ...billedAs };
+    if (step.kind === "generate") {
+      // A fal answer is read at its output_field by its adapter; a WaveSpeed answer of objects names it in each output.
+      const field = bindingOf(ticket).output_field;
+      const read = field !== undefined && outputs.every((o) => typeof o === "object" && o !== null) ? outputs.map((o) => outputField([o], field)) : outputs;
+      return { urls: outputUrls(read), ...billedAs };
+    }
     return { ...codecOf(ticket, step.kind).output(outputs, contextOf(ticket, step)), ...billedAs };
   };
 
@@ -1085,7 +1090,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       if (answer.error !== undefined) {
         const costs: Cost[] = unbillable ? [...ticket.costs, paidInRun(ticket, "media")({ state: "missing", reason: `${ticket.upstream} took the ${at.step.kind} step and named no id to bill it by` })] : ticket.costs;
         const warnings = unbillable ? [{ code: "cost_unavailable", detail: { model: ticket.model, upstream: ticket.upstream, step: at.step.kind } }] : [];
-        return endStep({ ...ticket, accepted: true, steps: taken, costs }, at.index, bounds, new UpstreamTaskFailed(ticket.upstream, answer.error), warnings);
+        return endStep({ ...ticket, accepted: true, steps: taken, costs }, at.index, bounds, new UpstreamTaskFailed(ticket.upstream, answer.error, answer.detail), warnings);
       }
       if (answer.outputs !== undefined) {
         const accepted: Ticket = unbillable
@@ -1139,7 +1144,8 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       if (asked.state === "failed") {
         // A task the upstream failed on the account's side is a failure of the account's key (inner#1953).
         const turned = bounds.keys.owner === "account" && asked.refusal !== undefined ? accountFailureOf({ kind: asked.refusal }, "media_submit") : undefined;
-        const reason = turned === undefined ? new UpstreamTaskFailed(ticket.upstream, asked.error) : keyFailureOf(ticket.model, ticket.upstream, turned, new UpstreamTaskFailed(ticket.upstream, asked.error));
+        const failed = new UpstreamTaskFailed(ticket.upstream, asked.error, asked.detail);
+        const reason = turned === undefined ? failed : keyFailureOf(ticket.model, ticket.upstream, turned, failed);
         return endStep(ticket, at.index, bounds, reason);
       }
       let output: StepOutput;

@@ -23,6 +23,8 @@ import { planCompletion, type Unopened } from "@worker/handlers/mini-tool/advanc
 import { advanceStagedMiniToolPlanJob, registerMiniToolPlanJobOutputs, stateOf, type StagedMiniToolPlanJob } from "@worker/handlers/mini-tool/registered-plan-job.js";
 import { chunkInputId, frameRecipeOf, segmentRecipesOf, toolInputOf, type ToolInput } from "@worker/handlers/video-presentation-recipes.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
+import { registerRemovalOutput, runMiniToolModelTool } from "@worker/handlers/mini-tool/run-model-tools.js";
+import { isVideoModelTool, type VideoModelTool } from "@worker/handlers/mini-tool/run-failure.js";
 
 /** A frames or split execution. */
 type VideoTool = Extract<AcceptedMiniToolExecution, { tool: "video.extract-frames" | "video.split" }>;
@@ -32,8 +34,11 @@ export type VideoToolResult = MiniToolExecutionOutput["result"];
 type FailedResult = Extract<NonNullable<VideoToolResult>, { status: "failed" }>;
 /** What one pickup observed of an output: its report staged, or its final failure. */
 export type VideoToolOutcome = { status: "reported" } | FailedResult;
-/** What one pickup observed of every output, by output index, in the order it observed them. */
-export interface VideoToolPickup { results: Map<number, VideoToolOutcome>; waiting: boolean }
+/**
+ * What one pickup observed of every output, by output index, in the order it observed them; while a step still runs, the
+ * earliest moment one asked to be read again (a model step's upstream wait), when any did.
+ */
+export interface VideoToolPickup { results: Map<number, VideoToolOutcome>; waiting: boolean; resumeAt?: number }
 /** The tool's PNG or video output, its recipe and the inputs it reads. */
 interface PlannedOutput { outputIndex: number; recipe: MiniToolPlanRecipe; inputs: ToolInput["inputs"] }
 
@@ -256,16 +261,20 @@ async function advanceEncode(execution: VideoTool, encode: VideoTool["layout"]["
 }
 
 /**
- * One pickup of a frames or split run (§93 D5-1..D5-10): advance every frozen batch and oversized segment
- * on the frozen version's grid and tool source, stopping at the first output that fails for good (§7.19). Every attempt
- * already opened is read before any is opened, so a failure anywhere in the run is known before new work starts.
+ * One pickup of a planned video run (§93 D5-1..D5-10): a frames or split run advances every frozen batch
+ * and oversized segment on the frozen version's grid and tool source, stopping at the first output that fails for good
+ * (§7.19); a remove-background, erase or expand run walks its model and container steps (`run-model-tools.ts`). Every
+ * attempt already opened is read before any is opened, so a failure anywhere in the run is known before new work starts.
  * @param execution - The frozen run.
  * @param userId - Who ran the tool.
  * @param deadlineAt - The task deadline.
+ * @param keyId - The payer's key row a model tool's calls go out on (`tasks.key_id`); null on our keys.
  * @returns Every output settled so far, and whether any job still runs.
+ * @throws {AccountKeyFailure} When a model tool's key row is gone before a model step's send or recovery.
  * @throws {Error} When persistence or grants fail.
  */
-export async function runMiniToolVideoTool(execution: AcceptedMiniToolExecution, userId: string, deadlineAt: number): Promise<VideoToolPickup> {
+export async function runMiniToolVideoTool(execution: AcceptedMiniToolExecution, userId: string, deadlineAt: number, keyId: string | null = null): Promise<VideoToolPickup> {
+  if (isVideoModelTool(execution.tool)) return runMiniToolModelTool(execution as Extract<AcceptedMiniToolExecution, { tool: VideoModelTool }>, userId, deadlineAt, keyId);
   const tool = videoTool(execution);
   const pickup: VideoToolPickup = { results: new Map(), waiting: false };
   const steps = [
@@ -297,7 +306,7 @@ function videoTool(execution: AcceptedMiniToolExecution): VideoTool {
 
 /**
  * Register every output a run staged, once the run's commit point is written (frames-split §7.19): each
- * output from the latest batch or stitch step whose report wrote it, a video output with a presentation deadline counted
+ * output from the latest batch or stitch step whose report wrote it, a removal's from its generate step, a video output with a presentation deadline counted
  * from this registration. Registering again reads the step's cached registrations back.
  * @param execution - The frozen run.
  * @param deadlineAt - The presentation deadline of a video output.
@@ -305,7 +314,14 @@ function videoTool(execution: AcceptedMiniToolExecution): VideoTool {
  * @throws {Error} When an output has no staged step, or a registration is refused or unavailable.
  */
 export async function registerReportedOutputs(execution: AcceptedMiniToolExecution, deadlineAt: number): Promise<Map<number, NonNullable<VideoToolResult>>> {
-  const tool = videoTool(execution);
+  // A removal's one output was pulled from the model's link and staged on its generate step (inner#2048 §12.4).
+  if (execution.tool === "video.remove-bg") {
+    const asset = await assetRepo.findById(await registerRemovalOutput(execution, deadlineAt));
+    if (asset === null || asset.deletedAt !== null) throw new Error("Registered removal output is unavailable");
+    return new Map([[0, await registered(asset)]]);
+  }
+  // Every other run's outputs come from the container jobs that wrote them; an erase's or expand's from its stitch.
+  const tool = execution;
   const staged = new Map<number, string>();
   for (const step of [...await upstreamStepRepo.listSteps(tool.taskId)].sort((a, b) => a.position - b.position)) {
     const request = storedRequest(step);

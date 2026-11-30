@@ -131,8 +131,33 @@ export const enterpriseMembershipProfileSchema = z.object({
   if (value.account.id !== value.snapshot.userId || value.reading.revision !== (value.snapshot.enterprise?.revision ?? null) || value.reading.expiresAt !== (value.snapshot.enterprise?.expiresAt ?? null) || value.reading.fallbackTier !== (value.snapshot.enterprise?.fallbackTier ?? null)) ctx.addIssue({ code: "custom", message: "Invalid membership profile relationship" });
 });
 
+const enterprisePagingFields = {
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+};
+
+export const enterpriseMembershipPageSchema = z.object(enterprisePagingFields).strict().refine(
+  (value) => Number.isSafeInteger(value.page * value.pageSize + 1),
+  { message: "Unsafe enterprise membership page offset" },
+);
+
+export const enterpriseMembershipListSchema = z.object({
+  ...enterprisePagingFields,
+  accounts: z.array(enterpriseMembershipProfileSchema),
+  hasMore: z.boolean(),
+}).strict().superRefine((value, ctx) => {
+  const validPage = enterpriseMembershipPageSchema.safeParse({ page: value.page, pageSize: value.pageSize }).success;
+  const accounts = value.accounts;
+  const validAccounts = accounts.length <= value.pageSize
+    && (!value.hasMore || accounts.length === value.pageSize)
+    && new Set(accounts.map((profile) => profile.account.id)).size === accounts.length
+    && accounts.every((profile) => profile.reading.effectiveTier === "enterprise" && profile.reading.asOf === accounts[0]?.reading.asOf);
+  if (!validPage || !validAccounts) ctx.addIssue({ code: "custom", message: "Invalid enterprise membership page relationship" });
+});
+
 export type EnterpriseMembershipWrite = z.infer<typeof enterpriseMembershipWriteSchema>;
 export type EnterpriseRecord = z.infer<typeof enterpriseRecordSchema>;
 export type RawMembershipSnapshot = z.infer<typeof rawMembershipSnapshotSchema>;
 export type EnterpriseMembershipResult = z.infer<typeof enterpriseMembershipResultSchema>;
 export type EnterpriseMembershipProfile = z.infer<typeof enterpriseMembershipProfileSchema>;
+export type EnterpriseMembershipList = z.infer<typeof enterpriseMembershipListSchema>;

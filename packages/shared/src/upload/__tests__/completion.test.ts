@@ -23,6 +23,7 @@ import {
   completionWaiterSchema,
   storageReportSchema,
 } from "@shared/upload/completion.js";
+import * as completion from "@shared/upload/completion.js";
 
 const INBOX = "0198f0c2-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
 const STORAGE_KEY = "1756555200000_0198f0c2-1a2b-7c3d-8e4f-5a6b7c8d9e0f.png";
@@ -261,6 +262,72 @@ describe("completionMessageSchema: upload and fetch kinds", () => {
   it("rejects an upload media-info message without the media numbers", () => {
     const body = { kind: "upload_media", objectId: STORAGE_KEY, source: "up_x", status: "done", report };
     expect(completionMessageSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+// inner#2048 (ingest completion design 4.15, F15): a pull that lands on a planned tool's model step carries
+// `stepOutput: { kind, taskId, stepId }` in its request and back in its fetch_finished message: `derived` for an
+// intermediate object pinned on the run, `staged` for a removal's product staged on its generate step.
+describe("stepOutput: the model step a pulled link lands on", () => {
+  const STEP_OUTPUT = { kind: "derived", taskId: TASK_ID, stepId: "0198f0c2-bbbb-7c3d-8e4f-5a6b7c8d9e02" };
+  const FETCHED = { kind: "fetch_finished", waiter: { queue: "tasks", jobId: TASK_ID }, objectId: STORAGE_KEY, source: "ft_x", status: "done", report };
+
+  /**
+   * The schema of `stepOutput`, read by name so this file compiles before it exists.
+   * @returns It.
+   */
+  function stepOutputSchema(): { safeParse: (value: unknown) => { success: boolean; data?: unknown } } {
+    const schema = (completion as unknown as Record<string, unknown>).modelStepOutputSchema;
+    expect(schema, "modelStepOutputSchema is exported").toBeDefined();
+    return schema as { safeParse: (value: unknown) => { success: boolean; data?: unknown } };
+  }
+
+  it.each(["derived", "staged"])("accepts the %s kind with uuid task and step ids", (kind) => {
+    expect(stepOutputSchema().safeParse({ ...STEP_OUTPUT, kind })).toEqual({ success: true, data: { ...STEP_OUTPUT, kind } });
+  });
+
+  it.each([
+    ["another kind", { ...STEP_OUTPUT, kind: "registered" }],
+    ["no kind", { taskId: STEP_OUTPUT.taskId, stepId: STEP_OUTPUT.stepId }],
+    ["a task id that is not a uuid", { ...STEP_OUTPUT, taskId: "task-1" }],
+    ["a step id that is not a uuid", { ...STEP_OUTPUT, stepId: "generate:0" }],
+    ["an extra field", { ...STEP_OUTPUT, landing: "derived" }],
+  ])("rejects %s", (_label, value) => {
+    expect(stepOutputSchema().safeParse(value).success).toBe(false);
+  });
+
+  it.each(["derived", "staged"])("reads a fetch-finished done message carrying a %s stepOutput back unchanged", (kind) => {
+    const body = { ...FETCHED, stepOutput: { ...STEP_OUTPUT, kind } };
+    expect(completionMessageSchema.parse(body)).toMatchObject({ stepOutput: { ...STEP_OUTPUT, kind } });
+  });
+
+  it("keeps the stepOutput of a refused fetch-finished message, so the pull loop can fail that step", () => {
+    const { report: _report, ...rest } = FETCHED;
+    const body = { ...rest, status: "refused", reason: "source_unreachable", stepOutput: STEP_OUTPUT };
+    expect(completionMessageSchema.parse(body)).toMatchObject({ status: "refused", stepOutput: STEP_OUTPUT });
+  });
+
+  it("reads a fetch-finished message without stepOutput as before, with none added", () => {
+    expect(completionMessageSchema.parse(FETCHED)).not.toHaveProperty("stepOutput");
+  });
+
+  it.each([
+    ["another kind", { ...STEP_OUTPUT, kind: "registered" }],
+    ["a task id that is not a uuid", { ...STEP_OUTPUT, taskId: "task-1" }],
+    ["a step id that is not a uuid", { ...STEP_OUTPUT, stepId: "generate:0" }],
+  ])("rejects a fetch-finished message whose stepOutput has %s", (_label, stepOutput) => {
+    expect(completionMessageSchema.safeParse({ ...FETCHED, stepOutput }).success).toBe(false);
+  });
+
+  it("does not read stepOutput on an upload-finished message: only a fetch lands on a model step", () => {
+    const body = { ...FETCHED, kind: "upload_finished", source: "up_x", stepOutput: STEP_OUTPUT };
+    const parsed = completionMessageSchema.safeParse(body);
+    expect(parsed.success && "stepOutput" in parsed.data).toBe(false);
+  });
+
+  it("exports the stepOutput schema from @breatic/shared", async () => {
+    const entry: Record<string, unknown> = await import("@shared/index.js");
+    expect(entry.modelStepOutputSchema).toBeDefined();
   });
 });
 

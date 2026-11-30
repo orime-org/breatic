@@ -63,6 +63,7 @@ VITE_DEV_PORT=8000
 ALLOWED_ORIGINS=http://localhost:8000
 DATABASE_URL=postgres://breatic:breatic@localhost:5432/breatic
 YJS_DATABASE_URL=postgres://breatic:breatic@localhost:5432/breatic_yjs
+COLLAB_DATABASE_URL=postgres://breatic_collab:breatic_collab@localhost:5432/breatic
 REDIS_URL=redis://localhost:6379/0
 REDIS_QUEUE_URL=redis://localhost:6379/1
 REDIS_STREAM_URL=redis://localhost:6379/2
@@ -165,7 +166,7 @@ INGEST_SHARED_SECRET=YOUR_GENERATED_SECRET
 
 The secret must exactly match the root `.env`. Do not put bucket, port or CORS settings, or any model key, in `.dev.vars`.
 
-**Upgrading an existing local configuration:** a `wrangler.toml` copied from an older template needs, at the top level and again under `[env.production]`, the `COMPLETIONS` Durable Object binding, the `CompletionOutbox` `exports` entry and the three `[[workflows]]` blocks (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`, `PEAKS_WORKFLOW`) copied from `wrangler.toml.template`; delete any `HARNESS_` line in `.dev.vars`, which nothing reads. Until then `pnpm dev` does not start the local Worker: it prints `ingest Worker: wrangler.toml lacks … so it is not starting` (or `.dev.vars leaves … unset`) with the missing names, and the rest of the stack starts as usual; a Worker started directly with `wrangler dev` answers every request with 500 naming what is missing. Each checkout runs its own local Worker on its own port; never point two checkouts at one.
+**Upgrading an existing local configuration:** a `wrangler.toml` copied from an older template needs, at the top level and again under `[env.production]`, the `COMPLETIONS` Durable Object binding, the `CompletionOutbox` `exports` entry and the three `[[workflows]]` blocks (`UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW`, `PEAKS_WORKFLOW`) copied from `wrangler.toml.template`, and `[assets]` at the top level with `[env.production.assets]` under it (`directory = "./assets"`), which serve the font set every Timeline preview with text reads; delete any `HARNESS_` line in `.dev.vars`, which nothing reads. Until then `pnpm dev` does not start the local Worker: it prints `ingest Worker: wrangler.toml lacks … so it is not starting` (or `wrangler.toml has no [assets], so it is not starting`, or `.dev.vars leaves … unset`) with the missing names, and the rest of the stack starts as usual; a Worker started directly with `wrangler dev` answers every request with 500 naming what is missing. Each checkout runs its own local Worker on its own port; never point two checkouts at one.
 
 `remote = true` makes the local Worker write to real R2. Without it, files land in simulated local storage while the application still reads from public R2 URLs, resulting in missing assets. See [R2 Worker local development](https://developers.cloudflare.com/r2/get-started/workers-api/).
 
@@ -208,7 +209,7 @@ pnpm db:migrate
 pnpm db:check-watermark
 ```
 
-Migration should report business-database success followed by Yjs-database success and exit successfully. The watermark check must also succeed. Running only `pnpm install` before migrating fails because `packages/core/dist/index.js` has not been built.
+Migration should report business-database success, then Yjs-database success, then `✓ collab login ready`, and exit successfully. That last step creates collab's own login from `COLLAB_DATABASE_URL`, which can write only the few tables collab owns; collab does not start without it. The watermark check must also succeed. Running only `pnpm install` before migrating fails because `packages/core/dist/index.js` has not been built.
 
 These steps target a new database. Back up existing data before upgrading. For historical migration-timestamp problems, read the report from `pnpm db:journal-repair` before deciding to repair; do not experiment with existing migration records.
 

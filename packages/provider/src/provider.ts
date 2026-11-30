@@ -27,6 +27,7 @@ import {
   type Availability,
   type Estimate,
   type EstimateInput,
+  type InputLimit,
   type PricingRule,
   type PricingRules,
   type RejectedInput,
@@ -63,6 +64,8 @@ export interface Provider {
   assertBindsCatalog(catalog: CatalogShape): void;
   /** A model's pricing on each upstream, for the browser to estimate with. */
   pricingRules(model: string): PricingRules;
+  /** The model vendor's input limits that state their count, in the order its rejects list them. */
+  inputLimits(model: string): InputLimit[];
   /** The estimate of the upstream the route would choose on the key set; null when it reaches none. */
   estimate(model: string, input: EstimateInput, route: Route, keys?: KeySet): Promise<Estimate | null>;
   /** Why no upstream the key set holds a key for and the route may use takes the run; null when one does, none is configured or none configured is priced. */
@@ -131,6 +134,7 @@ export function createProvider(options: ProviderOptions): Provider {
     availability,
     assertBindsCatalog: (catalog) => assertBindsCatalog(config, catalog),
     pricingRules,
+    inputLimits: (model) => (config.rejects[model] ?? []).flatMap((reject) => (reject.limit === undefined ? [] : [reject.limit])),
     estimate: (model, input, route, keys) => estimateCost(pricingRules(model), availability(model, keys), input, route),
     refusal: (model, input, route, keys) => inputRefusal(pricingRules(model), availability(model, keys), input, route),
     checkKey: (upstream, key) => checkKey(config, upstream, key),

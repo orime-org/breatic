@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { BookOpen, CircleHelp, ExternalLink, Mail } from 'lucide-react';
+import { BookOpen, CircleHelp, ExternalLink, History, Mail } from 'lucide-react';
 import type * as React from 'react';
+
+import { getLocale } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import {
@@ -12,11 +14,11 @@ import {
   DropdownMenuTrigger,
 } from '@web/components/ui/dropdown-menu';
 import { useTranslation } from '@web/i18n/use-translation';
-import { SUPPORT_EMAIL, TUTORIALS_URL } from '@web/lib/official-home';
+import { changelogUrl, SUPPORT_EMAIL, TUTORIALS_URL } from '@web/lib/official-home';
 
 /**
  * The top bar's Help menu, the same in the Studio and Project top bars: the
- * user manual on the official website and a message to the support mailbox.
+ * user manual, curated release notes and a message to the support mailbox.
  * @returns The Help trigger and its menu.
  */
 export function HelpMenu(): React.JSX.Element {
@@ -40,6 +42,13 @@ export function HelpMenu(): React.JSX.Element {
           <a href={TUTORIALS_URL} target='_blank' rel='noopener noreferrer'>
             <BookOpen aria-hidden='true' />
             {t('chrome.help.manual')}
+            <ExternalLink className='ml-auto !size-3.5 text-muted-foreground' aria-hidden='true' />
+          </a>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href={changelogUrl(getLocale())} target='_blank' rel='noopener noreferrer'>
+            <History aria-hidden='true' />
+            {t('chrome.help.changelog')}
             <ExternalLink className='ml-auto !size-3.5 text-muted-foreground' aria-hidden='true' />
           </a>
         </DropdownMenuItem>

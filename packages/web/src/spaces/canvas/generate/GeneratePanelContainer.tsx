@@ -84,7 +84,7 @@ import {
 } from '@web/spaces/canvas/generate/submit-generation';
 import { useRunCheck } from '@web/spaces/canvas/generate/use-credit-estimate';
 import { PromptNotUsedNotice } from '@web/spaces/canvas/generate/PromptNotUsedNotice';
-import { useApplyTemplate, type PlaceTemplate } from '@web/spaces/canvas/generate/use-apply-template';
+import { useApplyTemplate, useTemplateStyleActions, type PlaceTemplate } from '@web/spaces/canvas/generate/use-apply-template';
 
 /**
  * For the two derivations below that deliberately want no body text. Shared so
@@ -346,6 +346,7 @@ function GeneratePanelBody({
   );
 
   const onPickTemplate = useApplyTemplate(projectId, spaceId, nodeId, templateModels, placeTemplate);
+  const templateStyleActions = useTemplateStyleActions(projectId, spaceId, nodeId);
 
   /**
    * The node's live content view, or undefined when the node is gone or is not
@@ -659,6 +660,7 @@ function GeneratePanelBody({
         <PromptNotUsedNotice />
       ) : fragment ? (
         <PromptEditor
+          templateStyleActions={templateStyleActions}
           ref={promptEditorRef}
           fragment={fragment}
           placeholder={promptPlaceholder}
@@ -673,6 +675,7 @@ function GeneratePanelBody({
         />
       ) : null,
     [
+      templateStyleActions,
       vm.promptRequired,
       fragment,
       promptPlaceholder,

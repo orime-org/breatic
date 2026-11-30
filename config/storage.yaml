@@ -20,6 +20,16 @@ upload:
   # moved their 30-second default after it cut uploads on slow links.
   upload_idle_timeout_seconds: 60
 
+# Browser download knobs (inner#2226). Served to the frontend with the upload
+# knobs via GET /assets/upload-config (session-cached).
+download:
+  # The most bytes one zip of a batch download holds. A selection larger than
+  # this is saved as several zips (name.zip, name-2.zip, …), the way Google
+  # Drive splits a multi-file download at 2 GB. The browser builds each zip in
+  # one piece, so this bounds what one download holds at once. A file larger
+  # than this goes into a zip of its own. Default 2 GiB, the upload cap.
+  archive_part_bytes: 2147483648
+
 # The ingest Worker (#173). Every figure it runs on is decided here and sent to
 # it, signed into the ticket or carried on every finish and fetch, because a
 # Worker cannot read this file and a second copy in

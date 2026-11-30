@@ -3,7 +3,8 @@
 
 /**
  * The project page sending each pressed document card to its document
- * (inner#1509, design §5.4 step 2 · §5.7).
+ * (inner#1509, design §5.4 step 2 · §5.7), and each canvas selection the
+ * selection toolbar inserts into one (inner#2226), the same way.
  *
  * The project page holds the tab strip, so it is the one that opens or
  * switches to the card's document, and the one that knows when that document
@@ -21,10 +22,24 @@
 import * as React from 'react';
 
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
+import { useDocumentCanvasInserts } from '@web/stores/document-canvas-inserts';
 import { useDocumentProposals, type PendingDocumentProposal } from '@web/stores/document-proposals';
 
-/** Whether a routed card's document has been in front since it was opened for it. */
+/** Whether a routed write's document has been in front since it was opened for it. */
 type Routed = 'opened' | 'front';
+
+/** How a routed write can end here. */
+type RoutedEnd = 'spaceGone' | 'failed' | 'left';
+
+/** A write waiting on a document: a pressed card, or a canvas insert (inner#2226). */
+interface Waiting {
+  id: string;
+  spaceId: string;
+  /** Whether it only shows the user a place, writing nothing. */
+  showsOnly: boolean;
+  /** Ends it, telling the user how. */
+  end: (outcome: RoutedEnd) => void;
+}
 
 /**
  * Whether a press only shows the user a place, writing nothing.
@@ -36,7 +51,8 @@ function showsOnly(waiting: PendingDocumentProposal): boolean {
 }
 
 /**
- * Sends pressed document cards to their documents.
+ * Sends pressed document cards, and canvas selections inserted into a
+ * Document, to their documents.
  * @param spaces - The project's Spaces.
  * @param openIds - The Spaces whose tabs are open.
  * @param activeId - The Space in front, if any.
@@ -51,31 +67,44 @@ export function useDocumentProposalRouting(
   ready: boolean,
 ): void {
   const pending = useDocumentProposals((s) => s.pending);
-  // Cards whose document has been opened for them: from here on, their tab
-  // going away is a card the document will never take up.
+  const inserts = useDocumentCanvasInserts((s) => s.pending);
+  // Writes whose document has been opened for them: from here on, their tab
+  // going away is a write the document will never take up.
   const routed = React.useRef(new Map<string, Routed>());
 
   React.useEffect(() => {
     if (!ready) return;
+    const waiting: Waiting[] = [];
     const { report } = useDocumentProposals.getState();
-    for (const waiting of Object.values(pending)) {
-      if (waiting === undefined) continue;
-      const { proposalId, spaceId } = waiting.proposal;
+    for (const card of Object.values(pending)) {
+      if (card === undefined) continue;
+      const { proposalId } = card.proposal;
+      waiting.push({ id: proposalId, spaceId: card.proposal.spaceId, showsOnly: showsOnly(card), end: (outcome) => report(proposalId, outcome) });
+    }
+    const { end } = useDocumentCanvasInserts.getState();
+    for (const insert of Object.values(inserts)) {
+      if (insert === undefined) continue;
+      waiting.push({ id: insert.insertId, spaceId: insert.spaceId, showsOnly: false, end: (outcome) => end(insert.insertId, outcome === 'left' ? 'failed' : outcome) });
+    }
+    for (const write of waiting) {
+      const { id, spaceId } = write;
       const space = spaces.find((s) => s.id === spaceId);
-      const was = routed.current.get(proposalId);
+      const was = routed.current.get(id);
       if (space?.type !== 'document') {
-        report(proposalId, 'spaceGone');
+        write.end('spaceGone');
       } else if (was === undefined) {
-        routed.current.set(proposalId, activeId === spaceId ? 'front' : 'opened');
+        routed.current.set(id, activeId === spaceId ? 'front' : 'opened');
         if (activeId !== spaceId) open(spaceId);
       } else if (!openIds.includes(spaceId)) {
-        report(proposalId, showsOnly(waiting) ? 'left' : 'failed');
+        write.end(write.showsOnly ? 'left' : 'failed');
       } else if (activeId === spaceId) {
-        routed.current.set(proposalId, 'front');
-      } else if (was === 'front' && showsOnly(waiting)) {
-        report(proposalId, 'left');
+        routed.current.set(id, 'front');
+      } else if (was === 'front' && write.showsOnly) {
+        write.end('left');
       }
     }
-    for (const id of routed.current.keys()) if (pending[id] === undefined) routed.current.delete(id);
-  }, [activeId, open, openIds, pending, ready, spaces]);
+    for (const id of routed.current.keys()) {
+      if (pending[id] === undefined && inserts[id] === undefined) routed.current.delete(id);
+    }
+  }, [activeId, inserts, open, openIds, pending, ready, spaces]);
 }

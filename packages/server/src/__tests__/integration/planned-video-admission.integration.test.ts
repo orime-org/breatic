@@ -598,7 +598,7 @@ describe("frame-grid requests and the platform-funded set at admission (§67.1, 
 
   it("S5-A05 / A01 extract-frames is quoted 0, holds nothing and freezes chargeTo platform; its node rows keep the two-hour budget", async () => {
     const f = await seed("video.extract-frames");
-    expect(await quote(f)).toEqual({ status: 200, body: { data: { credits: 0 } } });
+    expect(await quote(f)).toEqual({ status: 200, body: { data: { credits: 0, ownKey: false } } });
     await accept(f);
     const plan = (await parent(f.body.run_id)).params.miniToolExecution;
     expect({ credits: plan.credits, chargeTo: plan.chargeTo }).toEqual({ credits: 0, chargeTo: "platform" });

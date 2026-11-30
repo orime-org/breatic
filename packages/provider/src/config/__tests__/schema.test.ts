@@ -392,6 +392,14 @@ describe("deployment overrides of LLM routes", () => {
     expect(parseProviderConfig({ ...config, llm: { ...llm, openrouter_quantizations: ["int4", "nvfp4", "unknown"] } }).llm.openrouter_quantizations).toEqual(["int4", "nvfp4", "unknown"]);
   });
 
+  it("refuses an openrouter_ignore entry that is not a list of slugs, naming where, keeps a well-formed one and defaults to none (inner#2217)", () => {
+    const config = (ignore: unknown): ProviderConfigInput => ({ upstreams: llmUpstreams, media: { models: {} }, llm: { ...llm, openrouter_ignore: ignore } as unknown as ProviderConfigInput["llm"] });
+    expect(problemsOf(config({ "deepseek/deepseek-v4-pro": "open-inference" }))).toEqual([expect.stringMatching(/^llm\.openrouter_ignore\.deepseek\/deepseek-v4-pro: /)]);
+    expect(problemsOf(config({ "deepseek/deepseek-v4-pro": [""] }))).toEqual([expect.stringMatching(/^llm\.openrouter_ignore\.deepseek\/deepseek-v4-pro\.0: /)]);
+    expect(parseProviderConfig(config({ "deepseek/deepseek-v4-pro": ["open-inference"] })).llm.openrouter_ignore).toEqual({ "deepseek/deepseek-v4-pro": ["open-inference"] });
+    expect(parseProviderConfig({ upstreams: llmUpstreams, media: { models: {} }, llm }).llm.openrouter_ignore).toEqual({});
+  });
+
   it("refuses an openrouter_prices_at that is not an ISO 8601 UTC time, naming where, and keeps a well-formed one", () => {
     const config = (at: string): ProviderConfigInput => ({ upstreams: llmUpstreams, media: { models: {} }, llm: { ...llm, openrouter_prices_at: at } });
     expect(problemsOf(config("November 8, 2026"))).toEqual([expect.stringMatching(/^llm\.openrouter_prices_at: /)]);

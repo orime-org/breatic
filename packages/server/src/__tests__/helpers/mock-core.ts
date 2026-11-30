@@ -543,6 +543,7 @@ export const coreMock = async (importOriginal: () => Promise<Record<string, unkn
     // (#1580 L-02).
     getStorageConfig: () => ({
       upload: { max_upload_bytes: 1024, client_max_attempts: 2, client_retry_base_delay_ms: 250, upload_idle_timeout_seconds: 45, upload_status_poll_seconds: 7 },
+      download: { archive_part_bytes: 4096 },
     }),
     // Logger
     logger: { ...mocks.logger, child: () => mocks.logger },
@@ -632,6 +633,8 @@ export const domainMock = async () => ({
   // Plain functions, so a suite's `vi.resetAllMocks` leaves them answering.
   resolveKeys: async () => ({ keys: { owner: "deployment", keyOf: () => undefined }, route: { mode: "default" }, keyId: null }),
   keysById: async () => null,
+  // The real key helpers a run's admission reads (moved to domain, inner#2048 §12.4); they import types only.
+  ...(await import("../../../../domain/src/provider/run-keys.js")),
   runCallsLlm: () => false,
   runDescribesInput: () => false,
   // The same shape as the real one: every tool in the set gets the recorder.

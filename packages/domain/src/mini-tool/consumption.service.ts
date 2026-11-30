@@ -59,7 +59,10 @@ export async function recordMiniToolConsumption(input: RecordMiniToolConsumption
       if (request.claim) return consumption;
       throw new Error("Consumption upstream identity cannot be replaced");
     }
-    if (step.kind !== "container_job") {
+    if (consumption.identity.kind === "provider" && (consumption.identity.stepId !== step.id || step.kind !== "generate")) {
+      throw new Error("Consumption differs from its model step");
+    }
+    if (consumption.identity.kind === "container" && step.kind !== "container_job") {
       throw new Error("Container consumption requires its actual container step");
     }
     const settlement = miniToolSettlementSchema.parse(task.result.settlement);
@@ -72,19 +75,28 @@ export async function recordMiniToolConsumption(input: RecordMiniToolConsumption
     const recorder = createUsageRecorder({
       operationKey: key, feature: "mini_tool", actorUserId: task.userId, projectId: task.projectId,
       multiplier,
+      // What the payer's own key paid is written under its key row at 0 credits (inner#2048 §12.4 recording row).
+      keyId: task.keyId,
       write: (row) => insertUsageRecord(row, tx),
-      // A container job's cost is computed from its report, never missing.
+      // A model step's cost no upstream could name is recorded at zero, as a canvas generation's is (cost-wait.ts);
+      // the worker logs `cost_unavailable` where the step's run or lookup handed it over.
       onMissingCost: () => undefined,
     });
-    recorder.recordServiceCall({ source: "container", service: `cloudflare-container:${step.endpoint}`, provider: "cloudflare", requests: 1, costUsd, costSource: "computed" });
-    // settle waits for the injected write; its rounded return belongs to the
-    // ordinary single-operation charge path, not this parent's later aggregate.
-    await recorder.settle();
+    if (consumption.identity.kind === "provider") {
+      // One row per billed answer, its source as provider reported it (§11.4 recording row).
+      const answered = [...consumption.costs!, ...consumption.waiting!.flatMap((held) => (held.cost === undefined ? [] : [held.cost]))];
+      for (const cost of answered) recorder.recordModelCall({ source: "model", model: step.endpoint, upstream: consumption.servedBy ?? "unknown", cost });
+    } else {
+      recorder.recordServiceCall({ source: "container", service: `cloudflare-container:${step.endpoint}`, provider: "cloudflare", requests: 1, costUsd, costSource: "computed" });
+    }
+    // settle waits for the injected writes and answers the credits their rows carry.
+    const charged = await recorder.settle();
     if (request.claim && !await taskRepo.hasMiniToolSettlementLease(task.id, request.claim, tx)) {
       throw new Error("Mini-tool settlement lease expired before recording");
     }
     const recorded = miniToolConsumptionRecordSchema.parse({
-      ...consumption, state: "recorded", credits: creditsForUsd(costUsd, multiplier),
+      // A model step's credits are only what our keys paid; a container job's are its computed cost.
+      ...consumption, state: "recorded", credits: consumption.identity.kind === "provider" ? charged : creditsForUsd(costUsd, multiplier),
     });
     await upstreamStepRepo.storeMiniToolConsumption(task.id, step.id, recorded, tx);
     const steps = await upstreamStepRepo.listSteps(task.id, tx);
@@ -120,7 +132,7 @@ export async function confirmMiniToolConsumption(input: ConfirmMiniToolConsumpti
     if (consumption.state !== "pending" || task.billedAt !== null) return consumption;
     const key = await miniToolConsumptionKey({ taskId: task.id, stepId: step.id, identity: consumption.identity });
     if (key !== consumption.consumptionKey) throw new Error("Consumption key differs from its persistent identity");
-    if (step.kind !== "container_job") {
+    if (consumption.identity.kind !== "container" || step.kind !== "container_job") {
       throw new Error("Only a container job's cost is confirmed from its report");
     }
     const known = miniToolConsumptionRecordSchema.parse({

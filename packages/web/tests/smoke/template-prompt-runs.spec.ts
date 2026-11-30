@@ -25,7 +25,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { expect, type Locator, type Page } from 'playwright/test';
-import { GENERATION_TEMPLATES, markedSegments, templateAnchor, templateNodeWords, templateStylesOf } from '@breatic/shared';
+import { GENERATION_TEMPLATES, markedSegments, templateAnchor, templateNodeWords, templateStyleKey, templateStylesOf } from '@breatic/shared';
 import { test } from '../helpers/slot';
 import { switchLanguage } from '../helpers/language';
 
@@ -92,8 +92,8 @@ function fromStyles(key: string): string {
 function assertStyleSent(id: string, key: string, style: string | undefined, shown: string): void {
   const template = GENERATION_TEMPLATES.find((one) => one.id === id);
   const words = template === undefined || style === undefined ? undefined : templateNodeWords(template, key, style);
-  if (words === undefined || !('styleKey' in words) || words.styleKey === undefined) return;
-  const pieces = fromStyles(words.styleKey).split('\n').map((piece) => piece.trim()).filter((piece) => piece !== '');
+  if (words === undefined || !('prompt' in words) || words.style === undefined) return;
+  const pieces = fromStyles(templateStyleKey(words.style.set, words.style.style, words.style.part)).split('\n').map((piece) => piece.trim()).filter((piece) => piece !== '');
   for (const piece of pieces) if (!shown.includes(piece)) throw new Error(`the editor does not show the style words: ${piece.slice(0, 120)}`);
 }
 

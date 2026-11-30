@@ -2,13 +2,26 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { z } from "zod";
-import { miniToolAnalysisInputSchema, type MiniToolAnalysisKind } from "@shared/mini-tools/analysis-input.js";
+import { miniToolAnalysisInputSchema, miniToolAnchorSchema, type MiniToolAnalysisKind } from "@shared/mini-tools/analysis-input.js";
 import { canonicalMiniToolValue } from "@shared/mini-tools/canonical-value.js";
 import { videoToolAnalysisRefSchema } from "@shared/mini-tools/video-draft.js";
 
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/);
 // Results are on the grid (frames-split §10.12 analysis-record.ts row): grid frame numbers at the grid fps.
 const fpsSchema = z.strictObject({ numerator: z.number().int().positive(), denominator: z.number().int().positive() });
+const frameMetadataSchema = z.strictObject({
+  width: z.number().int().positive(), height: z.number().int().positive(),
+  frameCount: z.number().int().positive(), fps: fpsSchema,
+});
+
+/** References to registered bytes; their MIME and media kind retain ingest truth. */
+export const miniToolAnalysisArtifactSchema = z.strictObject({
+  role: z.enum(["rle"]),
+  assetId: z.string().uuid(), canonicalURL: z.string().url(), contentHash: hashSchema,
+  kind: z.enum(["image", "video", "audio", "document"]),
+  mimeType: z.string().min(1), size: z.number().int().nonnegative(),
+  frameMetadata: frameMetadataSchema.nullable(),
+});
 
 export const miniToolSourceBindingSchema = z.strictObject({
   assetId: z.string().uuid(), contentHash: hashSchema, canonicalURL: z.string().url(),
@@ -26,16 +39,26 @@ const identityShape = {
 /** The owned result format of each analysis; no provider result shape is stored. */
 export const miniToolAnalysisResultSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...identityShape, kind: z.literal("scene_cuts"), fps: fpsSchema, frameCount: z.number().int().positive(), cuts: z.array(z.strictObject({ frameIndex: z.number().int().nonnegative(), detectionScore: z.number() })) }),
+  z.strictObject({
+    ...identityShape, kind: z.literal("tracked_mask"), ...frameMetadataSchema.shape,
+    anchor: miniToolAnchorSchema, regionFingerprint: hashSchema,
+    artifactRefs: z.array(miniToolAnalysisArtifactSchema),
+  }),
 ]).superRefine((result, ctx) => {
   if (result.analysisInput.kind !== result.kind) ctx.addIssue({ code: "custom", path: ["analysisInput", "kind"], message: "Analysis kind does not match frozen input" });
   if (result.binding.canonicalURL !== result.analysisInput.sourceURL) ctx.addIssue({ code: "custom", path: ["analysisInput", "sourceURL"], message: "Frozen source differs from registered binding" });
-  if (result.cuts.some((cut) => cut.frameIndex >= result.frameCount)) ctx.addIssue({ code: "custom", path: ["cuts"], message: "Cut index lies outside the source frame set" });
+  if (result.kind === "scene_cuts" && result.cuts.some((cut) => cut.frameIndex >= result.frameCount)) ctx.addIssue({ code: "custom", path: ["cuts"], message: "Cut index lies outside the source frame set" });
+  if (result.kind === "tracked_mask") {
+    if (result.analysisInput.kind === "tracked_mask" && canonicalMiniToolValue(result.anchor) !== canonicalMiniToolValue(result.analysisInput.anchor)) ctx.addIssue({ code: "custom", path: ["anchor"], message: "Result anchor differs from frozen input" });
+    // Execution design §10.3: the joined RLE is the one artifact.
+    if (result.artifactRefs.length !== 1) ctx.addIssue({ code: "custom", path: ["artifactRefs"], message: "Expected exactly one rle artifact" });
+  }
 });
 
 /** Common read contract used by acceptance, refresh and collaborator responses. */
 export const miniToolAnalysisRecordSchema = z.strictObject({
   ...identityShape,
-  kind: z.enum(["scene_cuts"]),
+  kind: z.enum(["scene_cuts", "tracked_mask"]),
   // A cancelled analysis is no failure (frames-split §7.19): it has its own state and no error.
   status: z.enum(["pending", "running", "completed", "failed", "cancelled"]),
   result: miniToolAnalysisResultSchema.nullable(),
@@ -57,6 +80,7 @@ export const miniToolAnalysisRecordSchema = z.strictObject({
 export type MiniToolAnalysisRecord = z.infer<typeof miniToolAnalysisRecordSchema>;
 export type MiniToolAnalysisResult = z.infer<typeof miniToolAnalysisResultSchema>;
 export type MiniToolSourceBinding = z.infer<typeof miniToolSourceBindingSchema>;
+export type MiniToolAnalysisArtifact = z.infer<typeof miniToolAnalysisArtifactSchema>;
 
 /** Selects the newest progress and independently the newest reusable success. */
 export interface MiniToolAnalysisSelection {

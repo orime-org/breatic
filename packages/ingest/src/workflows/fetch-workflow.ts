@@ -4,17 +4,19 @@
 /**
  * The ft_ instance: pulling a link into storage (inner#2072 design 4.6, F10).
  *
- * Our url-ingest task (a canvas paste) or a server process (an Agent saving a
- * link) creates it through `POST /workflows/ft`. It pulls the link into a
- * multipart upload, finishes the object the way an upload is finished, and
- * writes the `fetch_finished` message: to the shared outbox for the pull loop
- * to register, or to the Agent turn's inbox. A link that cannot be stored is
+ * Our url-ingest task (a canvas paste), our worker storing the link a model
+ * run or a planned video tool's model step returned, or a server process (an
+ * Agent saving a link) creates it through `POST /workflows/ft`. It pulls the
+ * link into a multipart upload, finishes the object the way an upload is
+ * finished, and writes the `fetch_finished` message: to the shared outbox,
+ * where the pull loop registers it or, when it carries `stepOutput`, writes it
+ * on that model step, or to the Agent turn's inbox. A link that cannot be stored is
  * refused at once, with the reason the old route answered in its status.
  */
 
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 
-import type { CompletionWaiter, MediaLimits, UploadTicketPayload } from "@breatic/shared";
+import type { CompletionWaiter, MediaLimits, ModelStepOutput, UploadTicketPayload } from "@breatic/shared";
 import type { Env } from "@ingest/index.js";
 import { pullIntoUpload } from "@ingest/fetch-into-upload.js";
 import { finishUpload } from "@ingest/stored-finish.js";
@@ -47,6 +49,8 @@ export interface FetchParams {
   limits: MediaLimits | null;
   /** An Agent turn's inbox; absent for a canvas paste, which the pull loop registers. */
   waiter?: CompletionWaiter;
+  /** The planned tool's model step this pull lands on, written back unchanged into the message. */
+  stepOutput?: ModelStepOutput;
   /** How long the outbox keeps its message unacknowledged. */
   retentionMs?: number;
 }
@@ -74,6 +78,7 @@ export async function runFetch(
     objectId: storageKey,
     source: instanceId,
     ...(params.waiter !== undefined && { waiter: params.waiter }),
+    ...(params.stepOutput !== undefined && { stepOutput: params.stepOutput }),
   };
   let body: MessageBody;
   try {

@@ -299,7 +299,7 @@ describe("a take of a template (inner#1811)", () => {
       "A take of it is made this way, and comes before its final: apply it keeping its mode, model and length, which its prompts and wiring are written for, " +
         "even once its prompts are in the user's words and its tweak segments filled, and write these cheaper settings in its generate nodes' params: ",
     );
-    expect(out).toContain("the final is made at its settings from the take they pick, keeping it as it is, or straight away when they ask for a final.");
+    expect(out).toContain("the final is made at its settings from the take they pick, keeping it as it is, or straight away when they ask for this template's final.");
     expect(out).not.toContain("still deciding");
   });
 

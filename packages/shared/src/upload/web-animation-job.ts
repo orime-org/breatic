@@ -64,6 +64,8 @@ const messagesPlan = z.object({
     prices: z.array(z.record(z.string(), z.unknown())).transform((entries) => entries.map((entry) => sortedKeys(entry) as Record<string, unknown>)).optional(),
     /** The top-up fee the relay rates this upstream's charges with, as a fraction; absent for none. */
     fee: z.number().finite().nonnegative().optional(),
+    /** A gateway's routing for the model (OpenRouter's provider object), sorted for the same reason. */
+    provider: z.record(z.string(), z.unknown()).transform((routing) => sortedKeys(routing) as Record<string, unknown>).optional(),
   })).min(1),
 });
 

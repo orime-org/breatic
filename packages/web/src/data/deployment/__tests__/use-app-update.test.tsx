@@ -40,6 +40,39 @@ describe('Project release detection', () => {
     expect(result.current.autoOpen).toBe(true);
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/app-version.json'), expect.objectContaining({ cache: 'no-store', credentials: 'omit' }));
   });
+  it('pairs notes with the same manifest hash and clears a missing or invalid target version', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ version: 'hash-a', releaseVersion: '0.0.36' }))));
+    const { result } = renderHook(useAppUpdate); await settle();
+    expect(result.current).toMatchObject({ version: 'hash-a', releaseVersion: '0.0.36' });
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ version: 'hash-b', releaseVersion: '0.0.35' })));
+    await act(async () => { await vi.advanceTimersByTimeAsync(210_000); });
+    expect(result.current).toMatchObject({ version: 'hash-b', releaseVersion: '0.0.35' });
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ version: 'hash-c' })));
+    await act(async () => { await vi.advanceTimersByTimeAsync(210_000); });
+    expect(result.current).toMatchObject({ version: 'hash-c', releaseVersion: null });
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ version: 'hash-d', releaseVersion: '../private' })));
+    await act(async () => { await vi.advanceTimersByTimeAsync(210_000); });
+    expect(result.current).toMatchObject({ version: 'hash-d', releaseVersion: null });
+  });
+  it('does not offer a new release when only its display version changes', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ version: 'current', releaseVersion: '99.0.0' })));
+    const { result } = renderHook(useAppUpdate); await settle();
+    expect(result.current).toMatchObject({ version: null, releaseVersion: null });
+  });
+
+  it('ignores a late hidden-tab response before accepting the next target', async () => {
+    let finish: ((response: Response) => void) | undefined;
+    fetchMock.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
+    const { result } = renderHook(useAppUpdate);
+    act(() => visibility('hidden'));
+    await act(async () => { finish!(new Response(JSON.stringify({ version: 'late', releaseVersion: '0.0.35' }))); });
+    expect(result.current).toMatchObject({ version: null, releaseVersion: null });
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ version: 'accepted', releaseVersion: '0.0.36' })));
+    act(() => visibility('visible'));
+    await act(async () => { await vi.advanceTimersByTimeAsync(210_000); });
+    expect(result.current).toMatchObject({ version: 'accepted', releaseVersion: '0.0.36' });
+  });
+
   it('clears a stale notice when deployment returns to the running bundle', async () => {
     const { result } = renderHook(useAppUpdate); await settle();
     fetchMock.mockResolvedValue(manifest('current'));

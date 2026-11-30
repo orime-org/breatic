@@ -271,6 +271,16 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
   };
 
   /**
+   * The backend the gateway that served a finished call handed it to.
+   * @param finished - The call's metadata.
+   * @returns The gateway's name for that backend; nothing for a direct upstream or a finish that names none.
+   */
+  const backendOf = (finished: Pick<FinishedCall, "providerMetadata">): string | undefined => {
+    const upstream = servedBy(finished);
+    return upstream === undefined ? undefined : llmVendorOf(upstream)?.backend?.(finished.providerMetadata);
+  };
+
+  /**
    * The terms an upstream's charge on one owner's keys is rated under.
    * @param upstream - The upstream that charged.
    * @param owner - Whose keys paid.
@@ -559,6 +569,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
 
     costOf,
     servedBy,
+    backendOf,
 
     async understand(request, chosen = DEFAULT_ROUTE, given) {
       const keys = given ?? deploymentKeys;
@@ -670,6 +681,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
           const prices = vendorOf(decl.kind).costs === undefined ? config.llm.prices[modelId] : undefined;
           // The Worker reads no configuration: the fee its charges are rated with travels with the plan.
           const fee = feeOf(config, upstream, onAccount ? "account" : "deployment");
+          const provider = routingFor(upstream, modelId, chosen, false);
           return {
             upstream,
             kind: decl.kind,
@@ -678,6 +690,7 @@ export function createLlm(config: ProviderConfig, options: ProviderOptions, depl
             keyEnv: decl.key_env,
             ...(prices === undefined ? {} : { prices }),
             ...(fee === 0 ? {} : { fee }),
+            ...(provider === undefined ? {} : { provider }),
           };
         }),
       };
