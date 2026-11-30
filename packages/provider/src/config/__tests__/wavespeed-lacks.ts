@@ -55,7 +55,6 @@ export const WAVESPEED_LACKS: Readonly<Record<string, string>> = {
   "fal fal-ai/rife/video use_scene_detection": "WaveSpeed blends across a hard cut (measured), as fal does without scene detection.",
   "fal fal-ai/sync-lipsync/react-1 temperature": "WaveSpeed exposes no temperature, so its runs get Sync's default of 0.5, which equals fal's default. WaveSpeed's page names the one option it overrides (loop mode) and does not mention temperature.",
   "fal fal-ai/sync-lipsync/v3 sync_mode": "WaveSpeed's example ends at the shorter input, which is cut_off, fal's default.",
-  "fal fal-ai/kling-video/v3/4k/text-to-video cfg_scale": "Kling's own 3.0 text-to-video API has no cfg_scale (kling.ai/document-api/api/video/3-0-omni/text-to-video.md), and WaveSpeed listed 0.5 as its default until its schema dropped the field; our binding never sent it, so fal's default 0.5 is what WaveSpeed's runs used.",
   "fal krea/v2/large/text-to-image moodboards": "With the default empty list, fal applies no moodboard. WaveSpeed has no way to apply one, so both runs use none.",
   "fal krea/v2/large/text-to-image styles": "With the default empty list, fal applies no preset style LoRA. WaveSpeed offers none, so both runs use no preset style.",
   "fal meta/muse-image/edit num_images": "WaveSpeed produces one edited image per run, and fal's default of 1 does the same.",

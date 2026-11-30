@@ -1339,15 +1339,15 @@ models:
         values: ["480p", "720p", "1080p"]
         fill: "tool"
 
-  - name: "kling-v3-pro-motion"
-    display_name: "Kling 3.0 Pro"
+  - name: "seedance-2.5-motion-control"
+    display_name: "Seedance 2.5"
     mode: "motion"
     takes_prompt: true
     tier: "internal"
-    description: "Precise transfer, keeps original audio"
-    guide: "Short, precise transfer that keeps the driving clip's own soundtrack."
-    generation_time: 180
-    icon: "kling"
+    description: "Up to 30s, keeps original audio"
+    guide: "Puts the character from a picture through the moves, gestures and camera of a driving clip of up to 30 seconds, keeping the clip's own soundtrack or making new sound."
+    generation_time: 600
+    icon: "seedream"
     params:
       image:
         description: "Source image"
@@ -1359,17 +1359,16 @@ models:
         default: null
         accepts: "video"
         fill: "tool"
-      character_orientation:
-        description: "Whether the character faces as in the image or as in the video"
-        default: "video"
-        values: ["image", "video"]
+      resolution:
+        description: "Output resolution"
+        default: "720p"
+        values: ["480p", "720p", "1080p"]
         fill: "tool"
       keep_original_sound:
         description: "Keep the driving video's soundtrack"
         default: true
         values: [true, false]
         fill: "tool"
-
   - name: "omnihuman-1.5"
     display_name: "OmniHuman 1.5"
     mode: "talking_head"

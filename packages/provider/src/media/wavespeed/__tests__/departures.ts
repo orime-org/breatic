@@ -9,7 +9,7 @@ import { isPresent } from "../../../pricing/estimate.js";
 export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["veed-clean-audio", "recraft-v4-style-text-to-image"]);
 
 /** Models removed from the catalog together with their bindings: the frozen cases recorded for them no longer run. */
-export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video"]);
+export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion"]);
 
 /**
  * Where a binding departs from the body before provider on purpose, by model: a field renamed to the
@@ -31,12 +31,6 @@ export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, strin
   "sfx-1.6-text-to-audio": { omit: ["ambience", "double_output"] },
   // compose_from is the panel's choice between references and a melody, not a WaveSpeed field; the worker before provider forwarded it under its own name.
   "mureka-v9.5-generate-song": { omit: ["compose_from"] },
-  // WaveSpeed's schema now takes a required prompt, no shots and no negative prompt
-  // (https://wavespeed.ai/models/<model_id>/llms.txt), so the binding drops them and a run holding any is sent elsewhere.
-  "kling-v3.0-4k-text-to-video": { omit: ["multi_prompt", "shot_type", "negative_prompt"] },
-  // Kling's motion-control API has no negative prompt (https://kling.ai/document-api/api/video/3-0-omni/motion-control.md)
-  // and WaveSpeed's schema dropped it, so the catalog no longer offers one.
-  "kling-v3-pro-motion": { omit: ["negative_prompt"] },
 };
 
 /**
@@ -57,6 +51,14 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   // Models added after the freeze (inner#1809); the transparency toggle's body is checked in `seedream-v5.5.test.ts`.
   "seedream-v5.5-text-to-image": ["aspect_ratio", "resolution", "transparency"],
   "seedream-v5.5-edit": ["aspect_ratio", "images", "resolution", "transparency"],
+  // Kling 4.0, Seedance 2.0 Fast and Seedance 2.5 motion control, added after the freeze (inner#2037); their bodies
+  // and prices are checked in `kling-v4.0.test.ts`, `seedance-2.0-fast.test.ts` and `seedance-2.5-motion-control.test.ts`.
+  "kling-v4.0-text-to-video": ["aspect_ratio", "duration", "resolution", "dynamic_range"],
+  "kling-v4.0-image-to-video": ["aspect_ratio", "duration", "resolution", "dynamic_range", "image", "end_image"],
+  "kling-v4.0-reference-to-video": ["aspect_ratio", "duration", "resolution", "dynamic_range", "keep_original_sound", "audios", "images", "videos"],
+  "seedance-2.0-fast-text-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos", "resolution"],
+  "seedance-2.0-fast-image-to-video": ["aspect_ratio", "duration", "generate_audio", "image", "end_image", "resolution"],
+  "seedance-2.5-motion-control": ["image", "video", "resolution", "keep_original_sound"],
 };
 
 /**
@@ -73,16 +75,6 @@ export const REFUSED: Readonly<Record<string, Readonly<Record<string, readonly u
 
 /** A run as the predicates below read it: our params and the known clip lengths. */
 type Run = { params: Readonly<Record<string, unknown>>; prompt?: string; durations?: Readonly<Record<string, readonly number[]>> };
-
-/**
- * Whether a run's shots add up to other than its duration.
- * @param run - The run.
- * @returns True when they do.
- */
-const shotsOffTotal = (run: Run): boolean => {
-  const shots = run.params.multi_prompt;
-  return Array.isArray(shots) && shots.reduce((sum: number, shot: { duration: number }) => sum + shot.duration, 0) !== run.params.duration;
-};
 
 /**
  * Whether a Tripo run holds an input pair Tripo refuses with error 1004: texture quality fast on a texture version
@@ -138,8 +130,6 @@ export const OUTSIDE_VENDOR: Readonly<Record<string, (run: Run) => boolean>> = {
   // Mureka's upload: reference "[30,30] seconds", melody "[5,60] seconds"; melody_id "does not support combination with other control options".
   "mureka-v9.5-generate-song": (r) => (r.durations?.song ?? []).some((s) => s < 30) || (r.durations?.melody ?? []).some((s) => s < 5)
     || (isPresent(r.params.melody) && (isPresent(r.params.song) || isPresent(r.params.vocal) || (r.prompt ?? "") !== "")),
-  // Kling: "sum of all shot durations must equal the total video duration".
-  "kling-v3.0-4k-text-to-video": shotsOffTotal,
   // MiniMax: "Audio duration: at least 10 seconds, no longer than 5 minutes".
   "minimax-voice-clone": (r) => (r.durations?.audio ?? []).some((s) => s < 10 || s > 300),
   // Tripo: "Any other texture version returns `1004`"; generate_parts with "`texture=true` or `pbr=true` ... is rejected with error code `1004`".

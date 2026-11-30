@@ -7,7 +7,8 @@
         "enum": [
           "16:9",
           "9:16",
-          "1:1"
+          "1:1",
+          "21:9"
         ],
         "default": "16:9"
       }
@@ -28,9 +29,34 @@
           12,
           13,
           14,
-          15
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
         ],
         "default": 5
+      }
+    ],
+    "dynamic_range": [
+      {
+        "type": "string",
+        "enum": [
+          "sdr",
+          "hdr"
+        ],
+        "default": "sdr"
       }
     ],
     "prompt": [
@@ -38,9 +64,15 @@
         "type": "string"
       }
     ],
-    "sound": [
+    "resolution": [
       {
-        "type": "boolean"
+        "type": "string",
+        "enum": [
+          "720p",
+          "1080p",
+          "4k"
+        ],
+        "default": "720p"
       }
     ]
   },

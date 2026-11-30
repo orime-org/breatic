@@ -82,6 +82,17 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "4k", duration: 5 }, usd: 9 },
     { input: { resolution: "720p", duration: 30 }, usd: 10.8 },
   ],
+  // inner#2037: Seedance 2.0 Fast's and Seedance 2.5 motion control's list prices, from WaveSpeed's /model/price (2026-11-30).
+  "bytedance/seedance-2.0-fast/text-to-video": [
+    { input: { resolution: "480p", duration: 5, reference_videos: [] }, usd: 0.5 },
+    { input: { resolution: "720p", duration: 5, reference_videos: [] }, usd: 1 },
+    { input: { resolution: "480p", duration: 10, reference_videos: urls(1) }, durations: { reference_videos: [5] }, usd: 1.105 },
+  ],
+  "bytedance/seedance-2.0-fast/image-to-video": [{ input: { resolution: "480p", duration: 4 }, usd: 0.4 }],
+  "bytedance/seedance-2.5/motion-control": [
+    { input: { resolution: "720p", video: "v" }, durations: { video: [10] }, usd: 4.4 },
+    { input: { resolution: "1080p", video: "v" }, durations: { video: [5] }, usd: 5.5 },
+  ],
   "bytedance/seedance-2.5/talking-avatar": [
     { input: { resolution: "480p", audio: "a" }, durations: { audio: [10] }, usd: 2.2 },
     { input: { resolution: "720p", audio: "a" }, durations: { audio: [10] }, usd: 4.4 },
@@ -135,10 +146,16 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "8k" }, usd: 0.18 },
   ],
   "inworld/realtime-tts-2": [{ input: { text: text(1000) }, usd: 0.05 }],
-  "kwaivgi/kling-v3.0-4k/text-to-video": [{ input: { duration: 5 }, usd: 2.1 }],
-  "kwaivgi/kling-v3.0-pro/motion-control": [
-    { input: { video: "v" }, durations: { video: [2] }, usd: 0.504 },
-    { input: { video: "v" }, durations: { video: [10] }, usd: 1.68 },
+  // inner#2037: Kling 4.0's list prices, from WaveSpeed's /model/price for the same runs (2026-11-30).
+  "kwaivgi/kling-v4.0/text-to-video": [
+    { input: { resolution: "720p", duration: 5 }, usd: 0.785 },
+    { input: { resolution: "1080p", duration: 5 }, usd: 1.175 },
+    { input: { resolution: "4k", duration: 5, dynamic_range: "hdr" }, usd: 3.135 },
+  ],
+  "kwaivgi/kling-v4.0/image-to-video": [{ input: { resolution: "1080p", duration: 5, dynamic_range: "hdr" }, usd: 1.41 }],
+  "kwaivgi/kling-v4.0/reference-to-video": [
+    { input: { resolution: "720p", duration: 5, videos: [] }, usd: 0.785 },
+    { input: { resolution: "720p", duration: 5, videos: urls(1) }, durations: { videos: [10] }, usd: 1.41 },
   ],
   "meta/muse-image/edit": [{ input: {}, usd: 0.011 }],
   "minimax/h3/image-to-video": [
