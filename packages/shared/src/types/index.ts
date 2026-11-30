@@ -238,7 +238,7 @@ export type {
 } from "@shared/types/project-invite.js";
 
 export type { SpaceType, Space } from "@shared/types/space.js";
-export { SpaceTypeSchema } from "@shared/types/space.js";
+export { SpaceTypeSchema, spaceContentReadable } from "@shared/types/space.js";
 
 export {
   PROJECT_ACTIVITY_TYPES,

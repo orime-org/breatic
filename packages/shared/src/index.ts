@@ -178,6 +178,7 @@ export {
   allProjectChannelsPattern,
   sessionsRevokedChannel,
   SpaceTypeSchema,
+  spaceContentReadable,
   SPACE_NAME_MAX_LEN,
   MAX_SPACES_PER_PROJECT,
   SpaceRpcRequestSchema,

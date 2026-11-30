@@ -23,14 +23,13 @@ import { HocuspocusProvider } from '@hocuspocus/provider';
 import type { HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import { yXmlFragmentToBlocks } from '@blocknote/core/yjs';
 import * as Y from 'yjs';
-import { documentBodyFragment, documentCommentThreads, READ_ONLY_COLLAB_TOKEN } from '@breatic/shared';
+import { documentBodyFragment, documentCommentThreads, READ_ONLY_COLLAB_TOKEN, spaceContentReadable } from '@breatic/shared';
 import type { SharedSpace, SpaceRequestInput } from '@breatic/shared';
 
 import { createCollabSocket } from '@web/data/yjs/collab-socket';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { clipDocument, fitCanvasContent, holdsSynced, readCanvas } from '@web/pages/project/chat/space-context';
-import { spaceContentReadable } from '@web/pages/project/space-type';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { readTopBlocks } from '@web/spaces/document/document-blocks-read';

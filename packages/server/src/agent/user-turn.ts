@@ -11,7 +11,7 @@
 
 import type { UserContent } from "ai";
 import type { ChatAttachedChip, ChatSelectedNode, ChatSpace, ChatSpaceContext } from "@breatic/shared";
-import { attachmentSection, attachmentTitle, writeReferences } from "@breatic/shared";
+import { attachmentSection, attachmentTitle, spaceContentReadable, writeReferences } from "@breatic/shared";
 
 /** What one user message is made of. */
 export interface UserTurn extends ChatSpaceContext {
@@ -46,7 +46,13 @@ export interface PreparedPicture {
  */
 function spaceListSection(spaces: readonly ChatSpace[], total: number, currentId: string | undefined): string {
   const lines = spaces.map(
-    (s) => `- ${JSON.stringify(s.name)} (${s.kind}, id: ${s.id})${s.id === currentId ? " — the current Space, whose tab the user has showing" : ""}`,
+    (s) => {
+      const marks = [
+        ...(s.id === currentId ? ["the current Space, whose tab the user has showing"] : []),
+        ...(spaceContentReadable(s.kind) ? [] : ["its content cannot be read"]),
+      ];
+      return `- ${JSON.stringify(s.name)} (${s.kind}, id: ${s.id})${marks.length > 0 ? ` — ${marks.join("; ")}` : ""}`;
+    },
   );
   const unlisted = total - spaces.length;
   if (unlisted > 0) lines.push(`(${String(unlisted)} more not listed)`);

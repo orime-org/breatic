@@ -90,3 +90,16 @@ describe("the nodes selected on the current canvas", () => {
     expect(selectedSection(text)).toContain("n1");
   });
 });
+
+describe("a Space whose content cannot be read", () => {
+  it("says so on its own line of the list, current or not, so the model never guesses what it holds", () => {
+    const cut = { id: "t1", name: "Cut", kind: "timeline" as const };
+    const scene = { id: "s1", name: "Scene", kind: "3d" as const };
+    const content = userTurnForModel({ chips: [], message: "trim it to 30s", spaces: [cut, scene, script], spaces_total: 3, current_space_id: "t1" });
+    if (typeof content !== "string") throw new Error("a turn without pictures is text");
+
+    expect(content).toMatch(/- "Cut" \(timeline, id: t1\)[^\n]*cannot be read/);
+    expect(content).toMatch(/- "Scene" \(3d, id: s1\)[^\n]*cannot be read/);
+    expect(content).not.toMatch(/- "Script" \(document, id: d1\)[^\n]*cannot be read/);
+  });
+});
