@@ -1548,7 +1548,7 @@ describe('sound, music and voice templates (inner#1825)', () => {
     'voice-clone-line': { type: 'audio', mode: 'voice_clone', model: 'minimax-voice-clone' },
     'score-for-my-video': { type: 'audio', mode: 'a2m', model: 'sonilo-video-to-music' },
     'music-mood-from-image': { type: 'audio', mode: 't2m', model: LYRIA },
-    'clip-ambience-foley': { type: 'video', mode: 't2v', model: 'kling-v3.0-4k-text-to-video', params: { generate_audio: false } },
+    'clip-ambience-foley': { type: 'video', mode: 't2v', model: 'seedance-2.5-text-to-video', params: { generate_audio: false } },
     'section-mapped-score': { type: 'audio', mode: 't2m', model: MUREKA_BGM },
   };
   /** Each template's inputs, as the design's section 9 gives them. */

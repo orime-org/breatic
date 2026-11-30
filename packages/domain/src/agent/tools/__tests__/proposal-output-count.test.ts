@@ -44,7 +44,7 @@ afterAll(() => {
   restoreProcessEnv();
 });
 
-const KLING = "kling-v3.0-4k-text-to-video";
+const KLING = "kling-v4.0-text-to-video";
 
 /**
  * A lone text-to-video generation on Kling.

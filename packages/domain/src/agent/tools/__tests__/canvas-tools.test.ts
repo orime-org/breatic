@@ -588,7 +588,7 @@ describe("what the rendered answer tells the model", () => {
     // two ends alone would have a user ask for a value in between.
     const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "t2v" });
     expect(renderGenerationModelsForModel(answer)).toMatch(
-      /duration: one of 3 \| 4 \| 5[^\n]*\| 15;/,
+      /duration: one of 3 \| 4 \| 5[^\n]*\| 30;/,
     );
   });
 

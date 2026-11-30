@@ -117,7 +117,7 @@ describe('selectVideoModeModels', () => {
     makeModel('rife-interpolation', { mode: 'interpolate' }),
     makeModel('veo-3.1-extend', { mode: 'extend' }),
     makeModel('kling-o3-pro-edit', { mode: 'edit' }),
-    makeModel('kling-v3-pro-motion', { mode: 'motion' }),
+    makeModel('seedance-2.5-flash-motion-control', { mode: 'motion' }),
   ];
 
   it('drops the non-generation video modes', () => {

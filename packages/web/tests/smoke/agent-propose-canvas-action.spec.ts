@@ -255,7 +255,7 @@ test('proposes a multi-shot video, and the panel opens on its shots @needs-model
   await expect(page.getByTestId('message-bubble')).toHaveCount(0, { timeout: 20_000 });
 
   await composer.fill(
-    'Set up a 5-second multi-shot video on Kling 3.0 4K with two shots: first a paper boat on a still pond, then the boat drifting into fog. Do not ask me anything, just propose it.',
+    'Set up a 5-second multi-shot video on Kling 4.0 with two shots: first a paper boat on a still pond, then the boat drifting into fog. Do not ask me anything, just propose it.',
   );
   await composer.press('Enter');
 

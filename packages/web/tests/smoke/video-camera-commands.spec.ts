@@ -25,7 +25,7 @@ import { createSpace, deleteSpace, visibleSpace, VISIBLE_SPACE } from '../helper
 test.use({ viewport: { width: 1440, height: 1200 } });
 
 const H3 = 'minimax-h3-text-to-video';
-const OTHER = 'kling-v3.0-4k-text-to-video';
+const OTHER = 'kling-v4.0-text-to-video';
 
 let page: Page;
 let projectId = '';
