@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildBody } from "../../media/body.js";
-import { estimateCost, orderByPrice, rejectedInput, type EstimateInput } from "../../pricing/estimate.js";
+import { estimateCost, orderByPrice, rejectedInput, type EstimateInput, type RejectedInput } from "../../pricing/estimate.js";
 import { createProvider } from "../../provider.js";
 import { droppedValues, type MediaBinding } from "../schema.js";
 import type { SchemaSnapshot } from "../upstream-schema.js";
@@ -329,6 +329,12 @@ describe("the limits a reseller states beyond its schema", () => {
   it.each(["fal", "sandbase"])("counts a HappyHorse prompt on %s as it is sent, each reference written the upstream's way", async (upstream) => {
     const reference = { images: ["https://a/1.png"] };
     expect(await refused("happyhorse-1.1-reference-to-video", upstream, { prompt: `${"x".repeat(2490)}{{ref:images:1}}`, params: reference })).toBeUndefined();
+  });
+
+  it("says how long a refused prompt is as the limit counted it, each reference written the upstream's way (inner#2160)", async () => {
+    // SandBase writes {{ref:images:1}} as "[Image 1]": 4995 + 9 characters break the vendor's 5000.
+    expect(await refused("happyhorse-1.1-reference-to-video", "sandbase", { prompt: `${"x".repeat(4995)}{{ref:images:1}}`, params: { images: ["https://a/1.png"] } }))
+      .toMatchObject({ limit: { field: "prompt", measure: "characters", max: 5000 }, size: 5004 });
   });
 
   it("prices each GPT Image 2.5 edit reference on fal at fal's figure for a large image", async () => {
@@ -815,6 +821,17 @@ describe("the limits a reseller states beyond its schema", () => {
     expect(strangers, strangers.join("\n")).toEqual([]);
   });
 
+  /**
+   * A refusal's reason and limit, without the prompt's size it is told with.
+   * @param refusal - The refusal.
+   * @returns It, less `size`.
+   */
+  const reasonOf = (refusal: RejectedInput | undefined): RejectedInput | undefined => {
+    if (refusal === undefined || !("size" in refusal)) return refusal;
+    const { size: _size, ...said } = refusal;
+    return said;
+  };
+
   it("exercises every part of every vendor limit: for each top-level `or` operand, a VENDOR row's run is refused on the model's first upstream that takes its values with exactly its reason, and by that operand alone", async () => {
     const untested: string[] = [];
     for (const [model, { rejects, upstreams }] of Object.entries(models)) {
@@ -835,7 +852,7 @@ describe("the limits a reseller states beyond its schema", () => {
               [upstream, ...rest] = rest;
               whole = await rejectedInput(rules, upstream!, input);
             }
-            if (JSON.stringify(whole) === JSON.stringify(said) && JSON.stringify(await rejectedInput(alone, upstream!, input)) === JSON.stringify(said)) hit = true;
+            if (JSON.stringify(reasonOf(whole)) === JSON.stringify(said) && JSON.stringify(reasonOf(await rejectedInput(alone, upstream!, input))) === JSON.stringify(said)) hit = true;
           }
           if (!hit) untested.push(`${model}: ${part}`);
         }
@@ -919,7 +936,7 @@ describe("the limits a reseller states beyond its schema", () => {
           const alone = { ...own, upstreams: (own.upstreams as Record<string, unknown>[]).map((u) => (u.upstream === binding.upstream ? { ...u, rejects: [{ when: reject.when, ...said }] } : u)) };
           let hit = false;
           for (const input of rows) {
-            if (JSON.stringify(await rejectedInput(own, binding.upstream, input)) === expected && JSON.stringify(await rejectedInput(alone, binding.upstream, input)) === expected) hit = true;
+            if (JSON.stringify(reasonOf(await rejectedInput(own, binding.upstream, input))) === expected && JSON.stringify(reasonOf(await rejectedInput(alone, binding.upstream, input))) === expected) hit = true;
           }
           if (!hit) untested.push(`${model} on ${binding.upstream}: ${reject.when}`);
         }

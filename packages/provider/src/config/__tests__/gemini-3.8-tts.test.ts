@@ -66,7 +66,7 @@ describe("Gemini 3.8 Flash TTS", () => {
     const over = { field: "prompt", measure: "bytes", max: 4000 };
     for (const upstream of ["wavespeed", "openrouter"]) {
       // A Han character is 3 bytes: 1,333 of them are 3,999 bytes, 1,334 are 4,002.
-      expect(await refused(upstream, { prompt: "狐".repeat(1334), params: { voice_id: "Kore" } })).toMatchObject({ limit: over });
+      expect(await refused(upstream, { prompt: "狐".repeat(1334), params: { voice_id: "Kore" } })).toMatchObject({ limit: over, size: 4002 });
       expect(await refused(upstream, { prompt: "狐".repeat(1333), params: { voice_id: "Kore" } })).toBeUndefined();
       expect(await refused(upstream, { prompt: "x".repeat(4001), params: { voice_id: "Kore" } })).toMatchObject({ limit: over });
       expect(await refused(upstream, { prompt: "x".repeat(4000), params: { voice_id: "Kore" } })).toBeUndefined();
@@ -111,7 +111,7 @@ describe("Gemini 3.8 Flash TTS", () => {
   });
 
   it("keeps a single-voice script over 8000 characters off WaveSpeed, whose text field caps there", async () => {
-    expect(await ownRefused("wavespeed", { prompt: "x".repeat(8001) })).toEqual({ reason: "WaveSpeed text maxLength 8000", limit: { field: "prompt", measure: "characters", max: 8000 } });
+    expect(await ownRefused("wavespeed", { prompt: "x".repeat(8001) })).toEqual({ reason: "WaveSpeed text maxLength 8000", limit: { field: "prompt", measure: "characters", max: 8000 }, size: 8001 });
     expect(await ownRefused("wavespeed", { prompt: "x".repeat(8000) })).toBeUndefined();
   });
 
@@ -124,6 +124,7 @@ describe("Gemini 3.8 Flash TTS", () => {
   it("takes a dialogue longer than 8000 characters in all, and keeps one with a line over 8000 off WaveSpeed", async () => {
     const long = `Ava: ${"x".repeat(5000)}\nLeo: ${"y".repeat(5000)}`;
     expect(await ownRefused("wavespeed", { prompt: long, params: { speakers: PAIR } })).toBeUndefined();
+    // A count per line says no size: the line is not the prompt.
     expect(await ownRefused("wavespeed", { prompt: `Ava: ${"x".repeat(8001)}`, params: { speakers: PAIR } })).toEqual({ reason: "WaveSpeed turns[].text maxLength 8000", limit: { field: "prompt", measure: "characters", max: 8000, per: "line" } });
   });
 

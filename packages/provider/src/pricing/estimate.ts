@@ -255,6 +255,8 @@ export type RejectedInput =
     evaluationError?: string;
     /** What the broken condition limits, when its reject says. */
     limit?: InputLimit;
+    /** How long the prompt the limit read is, in its measure, for a limit on the whole prompt's characters or bytes. */
+    size?: number;
   };
 
 /** What one input limit counts and where it stops. */
@@ -474,6 +476,20 @@ async function firstHeld(rejects: readonly Reject[], read: ReturnType<typeof run
 }
 
 /**
+ * A refusal with how long the prompt is, when it broke a limit on the whole prompt's characters or bytes: the prompt
+ * as the limit read it, each reference written the upstream's way and the slots' notes joined in.
+ * @param refusal - What the run broke.
+ * @param prompt - The prompt the limit read.
+ * @returns The refusal, with `size` when its limit counts the whole prompt.
+ */
+function sized(refusal: RejectedInput, prompt: string): RejectedInput {
+  const limit = "limit" in refusal ? refusal.limit : undefined;
+  if (limit === undefined || limit.field !== "prompt" || limit.per !== undefined) return refusal;
+  if (limit.measure === "bytes") return { ...refusal, size: new TextEncoder().encode(prompt).length };
+  return limit.measure === "characters" ? { ...refusal, size: [...prompt].length } : refusal;
+}
+
+/**
  * One upstream's rule among a model's.
  * @param rules - A model's pricing rules.
  * @param upstream - The upstream.
@@ -521,7 +537,7 @@ async function assessed(rule: UpstreamPricing, input: EstimateInput, vendor: rea
   const turns = rule.dialogue === undefined ? undefined : dialogueTurns(rule.dialogue, input.params, written);
   if (rule.dialogue !== undefined && turns !== undefined) run.fields[rule.dialogue.field] = turns;
   const hit = (await firstHeld(vendor, ours)) ?? (await firstHeld(rule.rejects ?? [], run));
-  if (hit !== undefined) return { rejected: hit };
+  if (hit !== undefined) return { rejected: sized(hit, written) };
   try {
     return { estimate: await estimateOn(rule, input, run) };
   } catch (error) {
