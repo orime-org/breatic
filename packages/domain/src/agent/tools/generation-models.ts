@@ -4,7 +4,7 @@
 /**
  * Generation models tool — which models back one mode of one node, and how.
  */
-import { ACCOUNT_LLM_UPSTREAM } from "@breatic/provider";
+import { ACCOUNT_LLM_UPSTREAM, type InputLimit } from "@breatic/provider";
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
@@ -259,6 +259,28 @@ function entryWords(kind: WayKind, entry: Entry, box: string): string {
 }
 
 /**
+ * The vendor limits a model's line states: one per field, measure and bound, the tightest, which holds whatever else
+ * the run sets (Mureka's 1,024 characters with lyrics and 2,000 without read as 1,024); none on a param the shots fill,
+ * whose cap the shots sentence states; none the catalog's own character cap already states.
+ * @param model - The model.
+ * @returns The limits to state.
+ * @throws {never} Never.
+ */
+function listedLimits(model: PricedModelInfo): InputLimit[] {
+  const tightest = new Map<string, InputLimit>();
+  for (const limit of model.inputLimits ?? []) {
+    if (model.params[limit.field]?.fromStoryboard === true) continue;
+    if (limit.field === "prompt" && limit.measure === "characters" && limit.per === undefined && limit.max === model.maxInputChars) continue;
+    const key = `${limit.field} ${limit.measure} ${limit.per ?? ""} ${limit.max === undefined ? "min" : "max"}`;
+    const held = tightest.get(key);
+    const tighter = held === undefined
+      || (limit.max !== undefined ? limit.max < (held.max ?? Infinity) : (limit.min ?? 0) > (held.min ?? 0));
+    if (tighter) tightest.set(key, limit);
+  }
+  return [...tightest.values()];
+}
+
+/**
  * One model rendered for the model to read.
  * @param model - The model to describe.
  * @returns Its name, what it is for, what it costs, and its parameters.
@@ -276,7 +298,7 @@ function renderModel(model: PricedModelInfo): string {
   const cap =
     (model.maxInputChars !== undefined
       ? `, takes at most ${model.maxInputChars} characters of prompt`
-      : "") + (model.inputLimits ?? []).map((limit) => `, takes ${limitWords(limit)}`).join("");
+      : "") + listedLimits(model).map((limit) => `, takes ${limitWords(limit)}`).join("");
   // What the model is good at is written once for the whole catalog entry, so
   // an entry serving two of this node's modes says things about the other one.
   // Ten of the catalog files head generation_time as a max (worst case) and

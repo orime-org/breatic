@@ -575,6 +575,23 @@ describe("what the rendered answer tells the model", () => {
     expect(renderGenerationModelsForModel(answer)).toMatch(/\(gemini-3\.8-flash-text-to-speech\)[^\n]*takes at most 4000 bytes \(UTF-8\) in the prompt/);
   });
 
+  it("states each prompt cap once: the catalog's cap is not repeated as the vendor's (inner#2160)", async () => {
+    const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "tts" }));
+    expect(said).toMatch(/\(minimax-speech-2\.8-hd\)[^\n]*takes at most 10000 characters of prompt/);
+    expect(said).not.toMatch(/\(minimax-speech-2\.8-hd\)[^\n]*10000 characters in the prompt/);
+  });
+
+  it("states the tightest of a model's caps on one field, which holds whatever else the run sets (inner#2160)", async () => {
+    const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "t2m" }));
+    expect(said).toMatch(/\(mureka-v9\.5-generate-song\)[^\n]*takes at most 1024 characters in the prompt/);
+    expect(said).not.toMatch(/\(mureka-v9\.5-generate-song\)[^\n]*2000 characters in the prompt/);
+  });
+
+  it("leaves a cap on a param the shots fill to the shots sentence (inner#2160)", async () => {
+    const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "t2v" }));
+    expect(said).not.toMatch(/"multi_prompt"/);
+  });
+
   it("says when a model takes no prompt", async () => {
     const answer = await run<PricedModelsForMode>(generationModels, {
       nodeType: "video",

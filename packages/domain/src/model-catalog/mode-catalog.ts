@@ -256,20 +256,6 @@ export type ModelsForMode<M extends ModelInfo = ModelInfo> =
   | { available: false; offered: string[] };
 
 /**
- * The limits a model's vendor puts on a run that are in force now, on every upstream that serves it: a reseller's own
- * differ by upstream and are told when a run breaks them.
- * @param model - The model.
- * @returns `{ inputLimits }`, or nothing when the vendor states none.
- * @throws {never} Never.
- */
-function vendorLimitsOf(model: string): { inputLimits?: InputLimit[] } {
-  const limits = (provider().pricingRules(model).rejects ?? [])
-    .filter((reject) => reject.from === undefined || Date.parse(reject.from) <= Date.now())
-    .flatMap((reject) => (reject.limit === undefined ? [] : [reject.limit]));
-  return limits.length === 0 ? {} : { inputLimits: limits };
-}
-
-/**
  * How many pieces of material one model in one mode asks the user for.
  *
  * Both layers answer and neither alone is the count: the model says which of
@@ -628,6 +614,7 @@ function modelsIn(
       );
       const storyboard = storyboardSpec(entry.params, mode);
       const configured = entry.availability.upstreams.some((u) => u.configured);
+      const vendorLimits = provider().inputLimits(entry.name);
       return {
       name: entry.name,
       ...(configured ? {} : { missingKeys: entry.availability.upstreams.map((u) => u.envVar) }),
@@ -642,7 +629,7 @@ function modelsIn(
       ...(entry.max_input_chars !== undefined
         ? { maxInputChars: entry.max_input_chars }
         : {}),
-      ...vendorLimitsOf(entry.name),
+      ...(vendorLimits.length > 0 ? { inputLimits: vendorLimits } : {}),
       takesPrompt: entry.takes_prompt,
       // A condition on a setting this mode does not have never holds back the
       // prompt here (`promptTaken` reads the mode's own params).
