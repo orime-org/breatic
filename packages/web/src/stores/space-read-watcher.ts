@@ -11,11 +11,11 @@
  * publishes that; collab relays it only to this user's connections on the
  * project's meta document as `chat:awaiting-read`, which the Project page
  * hands here. This watcher lives as long as the Project page, not the Agent
- * column, and learns of a paused turn four ways: that message, the paused
- * conversations `GET /chat/running` lists when the watcher opens, the same
- * read once more when the page comes back from the back/forward cache, and
- * the first sync of a conversation the Agent column shows, which hands over a
- * turn paused before this release that no list holds. For each it reads the
+ * column, and learns of a paused turn three ways: that message, the paused
+ * conversations `GET /chat/running` lists when the watcher opens (a turn
+ * paused at the old card before the server kept that list included), and the
+ * same read once more when the page comes back from the back/forward cache.
+ * For each it reads the
  * conversation's history, reads the Spaces the waiting call asks for and
  * sends them back as `shared_spaces`, with no card. Each waiting call is
  * answered at most once by this page; one the watcher's closing cut off while

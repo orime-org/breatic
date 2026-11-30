@@ -617,7 +617,8 @@ describe('how far an answer got when it failed', () => {
 });
 
 describe('what the page does not answer from', () => {
-  it('sending a message or answering a questionnaire starts no answer and reads no stream for it', async () => {
+  it('sending a message, answering a questionnaire or showing a paused conversation starts no answer and reads no stream for it', async () => {
+    vi.mocked(chatApi.sync).mockResolvedValue({ ...IDLE, awaiting: true });
     await openPage();
 
     await chatLive.send({ projectId: 'p-1', conversationId: 'c-1', words: 'who is in the cast?', chips: [], spaces: CONTEXT });
@@ -627,41 +628,13 @@ describe('what the page does not answer from', () => {
       answer: { toolCallId: 'ask-1', answers: [] },
       spaces: CONTEXT,
     });
+    chatLive.show('p-1', 'c-3');
     await settle(20);
 
+    expect(vi.mocked(chatApi.sync).mock.calls.map(([id]) => id)).toContain('c-3');
     expect(answers()).toEqual([]);
     expect(wire.streams()).toEqual([]);
     expect(vi.mocked(chatApi.readConversation).mock.calls.map(([id]) => id)).not.toContain('c-2');
-  });
-});
-
-describe('a conversation shown while its turn is paused at a read', () => {
-  it('is answered on its first sync, as a read paused before this page heard of it is, and later syncs read no history for it', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      vi.mocked(chatApi.sync).mockResolvedValue({ ...IDLE, awaiting: true });
-      vi.mocked(chatApi.sendMessage).mockResolvedValue({ status: 'start', pending: [], running: false });
-      await openPage();
-
-      chatLive.show('p-1', 'c-1');
-
-      await vi.waitFor(() => expect(answers()).toHaveLength(1));
-      expect(answers()[0]).toMatchObject({ conversation_id: 'c-1', shared_spaces: { toolCallId: 'req-c-1' } });
-      await settle(20);
-      const reads = vi.mocked(chatApi.readConversation).mock.calls.length;
-      const syncs = vi.mocked(chatApi.sync).mock.calls.length;
-      for (let i = 0; i < 3; i += 1) {
-        await vi.advanceTimersByTimeAsync(3000);
-        await settle(5);
-      }
-
-      expect(vi.mocked(chatApi.sync).mock.calls.length).toBeGreaterThan(syncs);
-      expect(vi.mocked(chatApi.readConversation).mock.calls.length).toBe(reads);
-      expect(answers()).toHaveLength(1);
-      expect(told).toEqual([]);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });
 

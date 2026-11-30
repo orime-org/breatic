@@ -136,12 +136,6 @@ async function syncNow(conversationId: string): Promise<void> {
     shown.fresh = false;
     if (seen.running && !isReadingRun(conversationId)) void attach(conversationId);
     else if (fresh && !seen.running && !attaching.has(conversationId)) void readLatest(conversationId);
-    // A turn paused at a read of Spaces before this release asked with a card
-    // and was never announced to the watcher (inner#2258), so the first sync
-    // of a shown conversation hands a pause to it once; the watcher answers
-    // only a waiting read, once. Later syncs leave it alone, so no timer reads
-    // the history for it.
-    if (fresh && seen.awaiting && !seen.running) spaceReadWatcher.awaitingRead(shown.projectId, conversationId);
   } catch (err) {
     // Asked again at the next interval; a sync that does not land changes
     // nothing on screen, so there is nothing to tell.
