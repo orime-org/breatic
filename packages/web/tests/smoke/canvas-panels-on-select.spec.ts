@@ -42,6 +42,8 @@ const VIDEO = `data:video/mp4;base64,${readFileSync(join(__dirname, '../fixtures
 let page: Page;
 let projectId = '';
 let spaceId = '';
+/** The toast a drag on a locked node shows (`canvas.gate.locked`). */
+const LOCKED_TOAST = 'This item is locked';
 const spaces: string[] = [];
 
 const nodeOf = (p: Page, id: string): Locator => visibleSpace(p).locator(`.react-flow__node[data-id="${id}"]`);
@@ -283,6 +285,19 @@ test('a drag on a locked node, which cannot move, opens nothing', async () => {
   await page.mouse.move(box.x + 90, box.y + 40, { steps: 8 });
   await page.mouse.up();
   await page.waitForTimeout(500);
+  await expect(generatePanel(page)).toHaveCount(0);
+  await expect(toolsBar(page)).toHaveCount(0);
+});
+
+test('a slip past the drag distance on a locked node tells the user it is locked and opens nothing', async () => {
+  const id = await seed('audio', 0, { content: `data:audio/wav;base64,${wavBytes().toString('base64')}`, mimeType: 'audio/wav', locked: true });
+  const box = (await nodeOf(page, id).boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 23.5, box.y + 20, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: LOCKED_TOAST })).toHaveCount(1);
   await expect(generatePanel(page)).toHaveCount(0);
   await expect(toolsBar(page)).toHaveCount(0);
 });

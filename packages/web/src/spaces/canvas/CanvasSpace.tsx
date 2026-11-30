@@ -1275,8 +1275,8 @@ function CanvasSpaceInner({
   // Drag-attempt toast for locked nodes (A.1, user 2026-07-18): a locked node
   // (or a locked Group's member) renders draggable:false, so ReactFlow fires NO
   // drag events on it — detect the drag GESTURE ourselves. pointerdown on a
-  // frozen node's BODY arms a start point; movement past a small threshold (past
-  // a click's jitter) warns ONCE per gesture; pointerup OR pointercancel disarms
+  // frozen node's BODY arms a start point; movement past NODE_DRAG_THRESHOLD (the
+  // distance xyflow and the click rule call a drag) warns ONCE per gesture; pointerup OR pointercancel disarms
   // (the spec ends an interrupted pointer — touch pan / native drag — with
   // pointercancel, not pointerup, so both must clear the armed origin, else a
   // later stray move from the stale origin would toast). A plain click (no
@@ -1291,7 +1291,6 @@ function CanvasSpaceInner({
   React.useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const DRAG_THRESHOLD = 4;
     let start: { x: number; y: number } | null = null;
     let warned = false;
     /**
@@ -1335,7 +1334,7 @@ function CanvasSpaceInner({
         return;
       }
       if (
-        Math.hypot(e.clientX - start.x, e.clientY - start.y) > DRAG_THRESHOLD
+        Math.hypot(e.clientX - start.x, e.clientY - start.y) > NODE_DRAG_THRESHOLD
       ) {
         warned = true;
         warnNodeGate(t(NODE_GATE_TOAST_KEY.locked));
