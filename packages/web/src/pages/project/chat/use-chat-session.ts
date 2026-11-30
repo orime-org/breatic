@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { useChat } from '@ai-sdk/react';
 
-import type { AskUserAnswer, ChatPendingItem, ChatSpaceContext } from '@breatic/shared';
+import type { AskUserAnswer, ChatPendingItem } from '@breatic/shared';
 
 import { joinContinued, splitAtAnswer, toChatMessage } from '@web/pages/project/chat/to-chat-message';
 
@@ -294,8 +294,8 @@ export function useChatSession(
     [projectId, noteTitle, readSpaces],
   );
 
-  const answerCard = React.useCallback(
-    async (send: (opened: string, spaces: ChatSpaceContext) => Promise<void>): Promise<void> => {
+  const answer = React.useCallback(
+    async (toolCallId: string, answers: AskUserAnswer['answers']): Promise<void> => {
       // The card is in the conversation on screen, which is where it goes.
       // The Spaces are read at the press, as for a typed message.
       const opened = conversationId;
@@ -306,17 +306,9 @@ export function useChatSession(
         chatAttachments.say({ key: 'sendUnavailable' });
         return;
       }
-      await send(opened, clipSpaceContext(spaces, limits));
+      await chatLive.answerCard({ projectId, conversationId: opened, answer: { toolCallId, answers }, spaces: clipSpaceContext(spaces, limits) });
     },
-    [conversationId, readSpaces],
-  );
-
-  const answer = React.useCallback(
-    (toolCallId: string, answers: AskUserAnswer['answers']): Promise<void> =>
-      answerCard((opened, spaces) =>
-        chatLive.answerCard({ projectId, conversationId: opened, toolCallId, answer: { toolCallId, answers }, spaces }),
-      ),
-    [answerCard, projectId],
+    [conversationId, projectId, readSpaces],
   );
 
   const abort = React.useCallback((): void => {
