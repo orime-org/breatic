@@ -501,6 +501,7 @@ models:
         fill: "panel"
       keep_original_sound:
         description: "Keep the reference video's own sound instead of generating new audio"
+        label: "Keep original sound"
         default: false
         values: [true, false]
         fill: "panel"
