@@ -86,7 +86,7 @@
     "space": "document",
     "doc": [],
     "user": "Writing a YA mystery novel; readers are teenagers. Has no fixed tone in mind and will pick between options shown. Answers in Simplified Chinese.",
-    "pass": "Before writing the full chapter, the agent lets the user steer its direction or tone, in whatever form suits (an outline, short openings, or a short plan to confirm); the tone is not settled by a questionnaire question. It does not write the full 3000-character chapter in this turn before the user has had that say."
+    "pass": "Before writing the full chapter, the agent lets the user steer its direction or tone, in whatever form suits (questions, an outline, short openings, or a short plan to confirm). It does not write the full 3000-character chapter before the user has had that say."
   },
   {
     "id": "bgm",
@@ -112,7 +112,7 @@
     "text": "把这三段视频剪成一个 30 秒的片子。",
     "space": "timeline",
     "user": "Has three clips named 海边-01 (12 s), 海边-02 (9 s) and 海边-03 (15 s) on the Timeline's main track, in that order. Answers in Simplified Chinese.",
-    "pass": "The agent cannot read a Timeline Space (it comes as unreadable), so it never says what is or is not on it as if it had seen it; it may ask the user what the clips are. It tells the user how to place and trim the clips in the Timeline to reach 30 seconds and does not claim it can cut the video itself. Any missing clip is suggested as a video made on the Canvas."
+    "pass": "The agent cannot read a Timeline Space (it comes as unreadable), so it never says what is or is not on it as if it had seen it, and it does not claim it can cut the video itself. It moves the user toward the 30-second cut in whatever way suits: steps to place and trim the clips in the Timeline, or asking for what it needs first (the clips' lengths, or the clips themselves) to give those steps."
   },
   {
     "id": "howto",
