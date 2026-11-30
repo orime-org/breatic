@@ -13,6 +13,8 @@
  * Needs a running dev stack (`pnpm dev`).
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { devices, expect, type BrowserContext, type Locator, type Page } from 'playwright/test';
 import { stateFile, test } from '../helpers/slot';
@@ -33,6 +35,9 @@ const USER_AGENT = process.platform === 'darwin'
 
 /** A picture this run makes itself, so no outside server is involved. */
 const IMAGE = `data:image/png;base64,${solidPng(400, 300, [40, 120, 200]).toString('base64')}`;
+
+/** A short clip from the fixtures, inlined so no outside server is involved. */
+const VIDEO = `data:video/mp4;base64,${readFileSync(join(__dirname, '../fixtures/media-history.mp4')).toString('base64')}`;
 
 let page: Page;
 let projectId = '';
@@ -174,7 +179,7 @@ test('a click straight from one picture to another moves the tools bar to the se
   await expect(generatePanel(page)).toBeVisible();
 });
 
-test('a plain click on a picture selected together with a sticky note keeps both selected and opens nothing', async () => {
+test('a picture selected together with its sticky note counts as alone, as the plus and right-click Generate count it', async () => {
   const a = await seedImage(0);
   const note = await seed('annotation', 500, { content: 'note' });
   const boxes = [(await nodeOf(page, a).boundingBox())!, (await nodeOf(page, note).boundingBox())!];
@@ -184,10 +189,32 @@ test('a plain click on a picture selected together with a sticky note keeps both
   await page.mouse.up();
   await expect.poll(() => visibleSpace(page).locator('.react-flow__node.selected').count()).toBe(2);
   await clickNode(page, a);
-  await page.waitForTimeout(500);
-  expect(await visibleSpace(page).locator('.react-flow__node.selected').count()).toBe(2);
-  await expect(generatePanel(page)).toHaveCount(0);
+  await expect(generatePanel(page)).toBeVisible({ timeout: 15_000 });
+  await expect(toolsBar(page)).toBeVisible();
+  await expect.poll(() => visibleSpace(page).locator('.react-flow__node.selected').count()).toBe(1);
+  await expect(nodeOf(page, a)).toHaveClass(/selected/);
+});
+
+test('a click on the strip above the player buttons of a video counts as a click on the picture', async () => {
+  const id = await seed('video', 0, { content: VIDEO, mimeType: 'video/mp4' });
+  await page.waitForTimeout(1500);
+  const box = (await nodeOf(page, id).boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height - 45);
+  await expect(generatePanel(page)).toBeVisible({ timeout: 15_000 });
+  await expect(toolsBar(page)).toBeVisible();
+});
+
+test('the tools bar steps aside while a tool panel is open on its node and comes back when it closes', async () => {
+  const id = await seedImage(0);
+  await clickNode(page, id);
+  await expect(toolsBar(page)).toBeVisible({ timeout: 15_000 });
+  await toolsBar(page).locator('[data-testid^="node-tools-bar-tool-"]').first().click();
+  await expect(page.getByTestId('mini-tool-panel')).toBeVisible({ timeout: 15_000 });
   await expect(toolsBar(page)).toHaveCount(0);
+  await page.getByTestId('mini-tool-panel-close').click();
+  await expect(page.getByTestId('mini-tool-panel')).toHaveCount(0);
+  await expect(nodeOf(page, id)).toHaveClass(/selected/);
+  await expect(toolsBar(page)).toBeVisible();
 });
 
 test('pressing play on a node whose panel was closed leaves the panel closed', async () => {
