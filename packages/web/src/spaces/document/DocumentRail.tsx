@@ -60,7 +60,7 @@ function RailButton({ icon: Icon, label, pressed = false, dot = false, onClick, 
           aria-label={label}
           aria-pressed={pressed}
           data-testid={testId}
-          className={cn('size-[var(--doc-entry-size)]', pressed && 'bg-accent-strong')}
+          className={cn('relative size-[var(--doc-entry-size)]', pressed && 'bg-accent-strong')}
           onClick={onClick}
         >
           <Icon className='h-4 w-4' />
@@ -107,9 +107,7 @@ export function DocumentRail(props: DocumentRailProps): React.JSX.Element | null
       <div className='flex w-[var(--doc-entry-size)] flex-col items-center gap-0.5' data-testid='doc-rail'>
         <RailButton icon={MessageSquare} label={t('spaces.document.rail.comments')} dot={unresolvedComments > 0} onClick={onOpenComments} testId='doc-rail-comments' />
         {onOpenSnapshots === null ? null : (
-          <>
-            <RailButton icon={History} label={t('spaces.document.rail.snapshots')} onClick={onOpenSnapshots} testId='doc-rail-snapshots' />
-          </>
+          <RailButton icon={History} label={t('spaces.document.rail.snapshots')} onClick={onOpenSnapshots} testId='doc-rail-snapshots' />
         )}
         {onExtract === null ? null : (
           <>
