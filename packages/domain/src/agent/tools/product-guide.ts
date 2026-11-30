@@ -2179,11 +2179,11 @@ export function renderProductGuide(): string {
       "block the bold, italic, strikethrough, underline, code, link and colour buttons are greyed, and a code " +
       "block cannot be aligned. On inline code the same buttons are greyed except code, which shows as on; " +
       "pressing it turns the inline code back into plain text. On an empty line the colour menu is greyed.",
-    `- The AI menu has three groups divided by lines: ` +
+    `- The AI menu has two groups divided by a line: ` +
       `${quoted(t("spaces.document.commands.ai_refine"))}, ${quoted(t("spaces.document.commands.ai_expand"))}, ` +
       `${quoted(t("spaces.document.commands.ai_shorten"))}, ${quoted(t("spaces.document.commands.ai_translate"))} ` +
-      `and ${quoted(t("spaces.document.commands.ai_tone"))}; ${quoted(t("spaces.document.commands.ai_storyboard"))}; ` +
-      `and ${quoted(t("spaces.document.commands.ai_custom"))}. Hovering ` +
+      `and ${quoted(t("spaces.document.commands.ai_tone"))}; then ` +
+      `${quoted(t("spaces.document.commands.ai_custom"))}. Shots come from shot extraction (see Document setting cards). Hovering ` +
       `${quoted(t("spaces.document.commands.ai_translate"))} opens a list on its right of the five interface ` +
       "languages, each written in its own language; hovering " +
       `${quoted(t("spaces.document.commands.ai_tone"))} opens ${quoted(t("spaces.document.ai.tone.professional"))}, ` +
@@ -2203,11 +2203,7 @@ export function renderProductGuide(): string {
       `block stay. ${quoted(t("spaces.document.commands.ai_refine"))}, ${quoted(t("spaces.document.commands.ai_expand"))}, ` +
       `${quoted(t("spaces.document.commands.ai_shorten"))}, ${quoted(t("spaces.document.commands.ai_translate"))} and ` +
       `${quoted(t("spaces.document.commands.ai_tone"))} keep the structure (headings, lists, code blocks); expand may turn a ` +
-      `paragraph into several. ${quoted(t("spaces.document.commands.ai_storyboard"))} turns the selection into a ` +
-      "shot list: one table with a header row and a row per shot, its columns shot number, shot size, camera " +
-      "angle, camera movement, what is on screen, dialogue and sound, duration in seconds and notes, written in " +
-      "the selection's language; to draft it from the whole text, press Cmd+A twice first to select the whole " +
-      "body. A custom instruction can change the structure, such as turning the words into a " +
+      "paragraph into several. A custom instruction can change the structure, such as turning the words into a " +
       "list or merging paragraphs into one. Either is one step Cmd+Z takes " +
       "back. If the selected words are deleted while the panel is open, " +
       `${quoted(t("spaces.document.ai.replace"))} is greyed and hovering it shows ` +
@@ -2428,20 +2424,18 @@ export function renderProductGuide(): string {
       "into one, the blocks of every cell that held something one after another and the empty cells adding nothing. With every cell of an empty table selected, Backspace or Delete " +
       "removes the table.",
     `- An empty document shows ${quoted(t("spaces.document.placeholder"))}. At the body's top right ` +
-      "stand three dots, whose menu's one row, " +
-      `${quoted(t("spaces.document.docMenu.comments"))}, ending in ` +
-      `${quoted(t("spaces.document.docMenu.commentsUnresolved", { count: 2 }))} or ` +
-      `${quoted(t("spaces.document.docMenu.commentsNone"))}, opens the comments panel, then a clock button (see Document snapshots), ` +
-      "three extract buttons and a palette button (see Document setting cards). " +
+      "stands a column of buttons, each showing only its name on hover. First is a speech bubble, " +
+      `${quoted(t("spaces.document.rail.comments"))}, with a blue dot while some comments are unresolved; one press ` +
+      "opens the comments panel. Then come a clock button (see Document snapshots), " +
+      "four extract buttons and a palette button (see Document setting cards). " +
       "The column is hidden while the comments panel or the " +
-      "snapshots panel is open; its X brings it back. A dot on the three dots means some comments are " +
-      "unresolved. Other people in the document show as coloured carets " +
+      "snapshots panel is open; that panel's X brings it back. Other people in the document show as coloured carets " +
       "with their names. Content written by a newer version of the editor shows as a box marked " +
       `${quoted(t("spaces.document.unsupported.label"))} and is kept as it is.`,
     "- Formulas: typing, inserting and editing LaTeX formulas are in the Document formulas section.",
     "- Comments: leaving, answering, resolving and deleting comments are in the Document comments section.",
     "- Columns: putting lines side by side, resizing and leaving columns are in the Document columns section.",
-    "- The heading outline: an icon at the top left of the body, level with the three dots, opens and shuts " +
+    "- The heading outline: an icon at the top left of the body, level with the comments button, opens and shuts " +
       `it; hovering it says ${quoted(t("spaces.document.outline.show"))} or ${quoted(t("spaces.document.outline.hide"))}. ` +
       "The outline lists the body's level 1–3 headings as a tree, with the same numbers the body shows; headings " +
       "inside table cells and empty headings are left out. Clicking a heading scrolls the body to it, and for an " +
@@ -2546,13 +2540,13 @@ export function renderProductGuide(): string {
       "Deleting a snapshot asks first and cannot be undone.",
     "",
     "## Document setting cards",
-    "The three extract buttons in the column at the top right of the body (a person, a clapperboard and a box, not shown " +
-      "to a Viewer; hovering says what each does) read the whole document with AI and list its characters, scenes or props in a panel above " +
-      `the text, titled ${quoted(t("spaces.document.rail.extract.character"))}, ` +
-      `${quoted(t("spaces.document.rail.extract.scene"))} or ${quoted(t("spaces.document.rail.extract.prop"))}. An X at the top right ` +
-      "of the extract panel, or Esc, closes it. The panel states the rule it extracts by: for characters " +
-      `${quoted(t("spaces.document.extract.ruleText.character"))}, for scenes ${quoted(t("spaces.document.extract.ruleText.scene"))}, ` +
-      `for props ${quoted(t("spaces.document.extract.ruleText.prop"))}. Items left out by the rule are listed with the reason. ` +
+    "The four extract buttons in the column at the top right of the body (a person, a clapperboard, a box and a film " +
+      "strip, not shown to a Viewer), named on hover " +
+      `${quoted(t("spaces.document.rail.extract.character"))}, ${quoted(t("spaces.document.rail.extract.scene"))}, ` +
+      `${quoted(t("spaces.document.rail.extract.prop"))} and ${quoted(t("spaces.document.rail.extract.shot"))}, read the whole ` +
+      "document with AI and list in a panel above the text, under the button's name, every character, scene or prop that " +
+      "appears in it, however often, or, for shots, the whole document broken into shots in story order. An X at the top right " +
+      "of the extract panel, or Esc, closes it. " +
       "Each item arrives as it is found with a check box, already checked, its scenes and its fields, an empty one marked " +
       `${quoted(t("spaces.document.settings.missing"))}. ${quoted(t("spaces.document.extract.stop"))} ends the reading early and ` +
       `${quoted(t("spaces.document.extract.retry"))} reads the document again. ` +
@@ -2573,11 +2567,17 @@ export function renderProductGuide(): string {
       "saying the script does not say. A card's rows and columns " +
       "cannot be changed: it has no row or column handles, no cell menu and no full screen, and a table pasted into a " +
       "field goes in as its words.",
+    `- A shot card, tagged ${quoted(t("spaces.document.settings.kind.shot"))}, is one shot: its name is the shot number and a ` +
+      `one-line summary, and its fields are ${quoted(t("spaces.document.settings.field.shotSize"))}, ` +
+      `${quoted(t("spaces.document.settings.field.angle"))}, ${quoted(t("spaces.document.settings.field.movement"))}, ` +
+      `${quoted(t("spaces.document.settings.field.picture"))}, ${quoted(t("spaces.document.settings.field.sound"))}, ` +
+      `${quoted(t("spaces.document.settings.field.duration"))} and ${quoted(t("spaces.document.settings.field.notes"))}. ` +
+      "Its generation prompt is made from the first four, then the style; otherwise it works like every other card.",
     `- Below the fields, ${quoted(t("spaces.document.settings.style"))} shows the style chosen when the card was extracted, and ` +
       `${quoted(t("spaces.document.settings.prompt"))} a generation prompt made from the fields a picture shows, never the ` +
       "name, then the style; an empty field stands in it as its name in brackets. " +
       `${quoted(t("spaces.document.settings.copy"))} copies the prompt without the empty fields.`,
-    `- The palette button below them, ${quoted(t("spaces.document.rail.stylesHint"))} on hover, opens the Project's style settings, ` +
+    `- The palette button below them, ${quoted(t("spaces.document.rail.styles"))} on hover, opens the Project's style settings, ` +
       `${quoted(t("spaces.document.styles.title"))}, shared by every document: up to four styles, each a ` +
       `film style, shown by its picture, or one the user writes, shown as ${quoted(t("spaces.document.styles.custom"))}, beside a box ` +
       "for its name and a larger one for its description, both editable. One is " +
