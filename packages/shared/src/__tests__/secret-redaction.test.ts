@@ -263,6 +263,31 @@ describe("redactText", () => {
     }
   });
 
+  it("finds a registered value holding a literal escape under another kind of encoding", () => {
+    registerSecret('Zq9%41"w0rd-K7x');
+    expect(redactText(`err=${JSON.stringify(JSON.stringify({ pw: 'Zq9%41"w0rd-K7x' }))}`)).not.toMatch(/w0rd/);
+    registerSecret("ab\\ncd ef12");
+    expect(redactText("q=ab\\ncd%20ef12")).not.toMatch(/ef12/);
+  });
+
+  it("decodes invalid UTF-8 as fast as valid escapes", () => {
+    const time = (text: string): number => {
+      const started = performance.now();
+      redactText(text);
+      return performance.now() - started;
+    };
+    time("%41".repeat(1000));
+    const valid = Math.min(time("%41".repeat(333_334)), time("%41".repeat(333_334)));
+    const invalid = Math.min(time("%F0".repeat(333_334)), time("%F0".repeat(333_334)));
+    expect(invalid).toBeLessThan(valid * 4 + 50);
+  });
+
+  it("keeps a URL whose query holds a colon and an at sign", () => {
+    for (const text of ["open https://app.example.test?at=10:30&email=bob@example.com", "GET /invite?next=https%3A%2F%2Fapp.example.test%3Fat%3D10%3A30%26email%3Dbob%40example.com 302"]) {
+      expect(redactText(text), text).toBe(text);
+    }
+  });
+
   it("leaves words that only contain a key prefix alone", () => {
     for (const text of [
       "file: laughs_HowToMakePeopleSmileEveryDay.mp4",

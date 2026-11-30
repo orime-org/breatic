@@ -335,11 +335,12 @@ function isBasicCredentials(value: string): boolean {
 }
 
 /**
- * The password of `scheme://user:password@host`. The scheme starts only where
+ * The password of `scheme://user:password@host`; the userinfo ends where the
+ * authority does, at `/`, `?` or `#` (RFC 3986 section 3.2). The scheme starts only where
  * a run of scheme characters starts, or a long run of them would be tried from
  * every position and the match would take quadratic time.
  */
-const URL_PASSWORD = /(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/[^\s:@/"'\\]*):([^\s@/"'\\]+)@/gi;
+const URL_PASSWORD = /(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/[^\s:@/?#"'\\]*):([^\s@/?#"'\\]+)@/gi;
 
 /**
  * Where the secrets in a text are, by every rule: registered values, our own
@@ -383,26 +384,39 @@ interface DecodedView {
 }
 
 /**
- * Bytes of a UTF-8 sequence starting with this byte.
- * @param byte - The first byte.
- * @returns The sequence length, or 1 for a byte that starts none.
+ * The range a UTF-8 sequence's second byte must fall in, by its first byte,
+ * and how many bytes the sequence has (RFC 3629, WHATWG Encoding).
+ * @param lead - The first byte.
+ * @returns Length and second-byte range, or undefined for a byte that starts no sequence.
  */
-function utf8Length(byte: number): number {
-  if (byte >= 0xf0 && byte <= 0xf4) return 4;
-  if (byte >= 0xe0) return byte <= 0xef ? 3 : 1;
-  return byte >= 0xc2 && byte <= 0xdf ? 2 : 1;
+function utf8Lead(lead: number): { size: number; low: number; high: number } | undefined {
+  if (lead >= 0xc2 && lead <= 0xdf) return { size: 2, low: 0x80, high: 0xbf };
+  if (lead === 0xe0) return { size: 3, low: 0xa0, high: 0xbf };
+  if (lead === 0xed) return { size: 3, low: 0x80, high: 0x9f };
+  if (lead >= 0xe1 && lead <= 0xef) return { size: 3, low: 0x80, high: 0xbf };
+  if (lead === 0xf0) return { size: 4, low: 0x90, high: 0xbf };
+  if (lead === 0xf4) return { size: 4, low: 0x80, high: 0x8f };
+  if (lead >= 0xf1 && lead <= 0xf3) return { size: 4, low: 0x80, high: 0xbf };
+  return undefined;
+}
+
+/** Which escapes a decoded reading undoes. */
+interface DecodeKinds {
+  readonly percent: boolean;
+  readonly backslash: boolean;
+  readonly plus: boolean;
 }
 
 /**
  * Decode the percent escapes and backslash escapes of a text in place, as
- * Gitleaks and TruffleHog decode before matching; with `plusIsSpace`, a `+`
+ * Gitleaks and TruffleHog decode before matching; `kinds` says which escapes to undo and whether a `+`
  * is a space as in form encoding (URLSearchParams). Every other character is
  * kept as it is.
  * @param source - The text.
- * @param plusIsSpace - Whether `+` stands for a space.
+ * @param kinds - Which escapes this reading undoes.
  * @returns The decoded text and where each character came from, or undefined when nothing was decoded.
  */
-function decodeInPlace(source: string, plusIsSpace: boolean): DecodedView | undefined {
+function decodeInPlace(source: string, kinds: DecodeKinds): DecodedView | undefined {
   const units = new Uint16Array(source.length);
   const starts = new Uint32Array(source.length + 1);
   let length = 0;
@@ -443,28 +457,29 @@ function decodeInPlace(source: string, plusIsSpace: boolean): DecodedView | unde
   };
   for (let at = 0; at < source.length; ) {
     const code = source.charCodeAt(at);
-    const byte = byteAt(at);
+    const byte = kinds.percent ? byteAt(at) : -1;
     if (byte >= 0) {
-      const size = utf8Length(byte);
-      let decoded: string | undefined;
-      if (size > 1) {
-        let escapes = "";
-        for (let next = 0; next < size && byteAt(at + 3 * next) >= 0; next++) escapes += source.slice(at + 3 * next, at + 3 * next + 3);
-        if (escapes.length === 3 * size) {
-          try {
-            decoded = decodeURIComponent(escapes);
-          } catch {
-            // Not UTF-8: each byte stands for itself.
-            decoded = undefined;
+      const lead = utf8Lead(byte);
+      let point = -1;
+      if (lead !== undefined) {
+        let value = byte & (lead.size === 2 ? 0x1f : lead.size === 3 ? 0x0f : 0x07);
+        for (let next = 1; next < lead.size; next++) {
+          const continuation = byteAt(at + 3 * next);
+          const [low, high] = next === 1 ? [lead.low, lead.high] : [0x80, 0xbf];
+          if (continuation < low || continuation > high) {
+            value = -1;
+            break;
           }
+          value = value * 64 + (continuation & 0x3f);
         }
+        point = value;
       }
-      emit(decoded ?? String.fromCharCode(byte), at);
-      at += decoded === undefined ? 3 : 3 * size;
+      emit(point >= 0 ? String.fromCodePoint(point) : String.fromCharCode(byte), at);
+      at += point >= 0 ? 3 * lead!.size : 3;
       changed = true;
       continue;
     }
-    if (code === 92 && source.charCodeAt(at + 1) === 117) {
+    if (kinds.backslash && code === 92 && source.charCodeAt(at + 1) === 117) {
       const value = [2, 3, 4, 5].reduce((sum, offset) => (sum < 0 || hexDigit(at + offset) < 0 ? -1 : sum * 16 + hexDigit(at + offset)), 0);
       if (value >= 0) {
         emit(String.fromCharCode(value), at);
@@ -473,17 +488,17 @@ function decodeInPlace(source: string, plusIsSpace: boolean): DecodedView | unde
         continue;
       }
     }
-    const escaped = code === 92 ? BACKSLASH_ESCAPES[source[at + 1] ?? ""] : undefined;
+    const escaped = kinds.backslash && code === 92 ? BACKSLASH_ESCAPES[source[at + 1] ?? ""] : undefined;
     if (escaped !== undefined) {
       emit(escaped, at);
       at += 2;
       changed = true;
       continue;
     }
-    units[length] = plusIsSpace && code === 43 ? 32 : code;
+    units[length] = kinds.plus && code === 43 ? 32 : code;
     starts[length] = at;
     length += 1;
-    changed ||= plusIsSpace && code === 43;
+    changed ||= kinds.plus && code === 43;
     at += 1;
   }
   if (!changed) return undefined;
@@ -501,16 +516,26 @@ function decodeInPlace(source: string, plusIsSpace: boolean): DecodedView | unde
  */
 function decodedViews(text: string): DecodedView[] {
   const views: DecodedView[] = [];
+  const seen = new Set<string>([text]);
   let level: DecodedView[] = [{ text, starts: Uint32Array.from({ length: text.length + 1 }, (_unused, index) => index) }];
   for (let depth = 0; depth < MAX_DECODE_DEPTH && level.length > 0; depth++) {
     const next: DecodedView[] = [];
     for (const view of level) {
       if (!/[%\\+]/.test(view.text)) continue;
-      for (const plusIsSpace of [false, true]) {
-        const decoded = decodeInPlace(view.text, plusIsSpace);
-        if (decoded === undefined) continue;
-        const starts = decoded.starts.map((start) => view.starts[start]!);
-        next.push({ text: decoded.text, starts });
+      const plus = view.text.includes("+");
+      // Each kind of escape alone and both together, as Gitleaks runs its decoders one at a time, so a
+      // secret holding a literal escape of one kind is found under the other; '+' read as a space too.
+      const readings: DecodeKinds[] = [
+        { percent: true, backslash: false, plus: false },
+        { percent: false, backslash: true, plus: false },
+        { percent: true, backslash: true, plus: false },
+        ...(plus ? [{ percent: true, backslash: false, plus: true }, { percent: true, backslash: true, plus: true }] : []),
+      ];
+      for (const kinds of readings) {
+        const decoded = decodeInPlace(view.text, kinds);
+        if (decoded === undefined || seen.has(decoded.text)) continue;
+        seen.add(decoded.text);
+        next.push({ text: decoded.text, starts: decoded.starts.map((start) => view.starts[start]!) });
       }
     }
     views.push(...next);
