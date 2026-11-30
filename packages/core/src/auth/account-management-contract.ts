@@ -154,3 +154,12 @@ export interface AccountManagementListQuery {
   sort?: (typeof ACCOUNT_MANAGEMENT_SORT_COLUMNS)[number];
   dir?: "asc" | "desc";
 }
+
+/** Every product table disclosed by one account-management endpoint. */
+export const ACCOUNT_MANAGEMENT_READ_TABLES = {
+  profile: ["users", "ordinary_membership_grants", "enterprise_memberships", "subscriptions", "account_management_operations"],
+  list: ["users", "ordinary_membership_grants", "enterprise_memberships", "subscriptions", "studios", "project_last_opened"],
+  history: ["account_management_operations"],
+  operation: ["account_management_operations"],
+  save: ["users", "ordinary_membership_grants", "enterprise_memberships", "subscriptions", "account_management_operations"],
+} as const;
