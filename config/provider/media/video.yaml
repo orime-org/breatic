@@ -344,10 +344,10 @@ models:
         # (https://wavespeed.ai/models/kwaivgi/kling-v3.0-4k/text-to-video/llms.txt),
         # so it serves single-shot runs without a negative prompt only.
         drops:
-          negative_prompt: [""]
+          negative_prompt: [ "" ]
           multi_prompt: []
           shot_type: []
-          auto_shots: [false]
+          auto_shots: [ false ]
         pricing:
           kind: formula
           base_price: 2100000
@@ -716,7 +716,7 @@ models:
         drops:
           multi_prompt: []
           shot_type: []
-          auto_shots: [false]
+          auto_shots: [ false ]
         extra_steps:
           - kind: element
             endpoint: kwaivgi/kling-elements
