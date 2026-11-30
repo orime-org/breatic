@@ -225,7 +225,7 @@ import { sourceAnimationOf } from '@web/spaces/canvas/source-animation';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { downloadableAsset } from '@web/spaces/canvas/node-download';
 import { NodeToolsBar } from '@web/spaces/canvas/NodeToolsBar';
-import { panelsOnNodeClick } from '@web/spaces/canvas/panels-on-select';
+import { clickPicksNode, NODE_DRAG_THRESHOLD, panelsOnNodeClick } from '@web/spaces/canvas/panels-on-select';
 import { keepSnapshot } from '@web/spaces/canvas/keep-snapshot';
 import {
   startTranscribeRun,
@@ -553,52 +553,8 @@ function toFlowEdge(edge: CanvasEdge): Edge {
   };
 }
 
-/**
- * How far a press may travel and still be a click on a node, in pixels.
- *
- * Opening a note's sticky and dragging its pin share one press, and a press
- * that slides a pixel or two is how a trackpad clicks. It takes BOTH of the
- * library's knobs, because they answer different halves and both defaults are
- * against us:
- *
- *   - `nodeDragThreshold` (default 1, `@xyflow/react@12.11.2:3314`) decides
- *     whether the drag STARTS — under it no position is written.
- *   - `nodeClickDistance` (default 0, `:3728`) is handed to d3-drag as
- *     `.clickDistance()` (`@xyflow/system@0.0.79:2217`), and d3-drag installs
- *     a capture-phase `click → noevent` for any gesture that travelled
- *     further. Under it the click is delivered.
- *
- * Measured on a board with only the first one set: a two-pixel slip left the
- * pin where it was and opened nothing at all.
- */
-const NODE_DRAG_THRESHOLD = 3;
-
 /** One stable empty id list, for a selection that offers no plus. */
 const NO_IDS: readonly string[] = [];
-
-/**
- * What counts as a control inside a node (inner#2253): a press on one works
- * the control, it does not pick the node to work on. Only controls inside a
- * `nodrag` area count; the strip around a player's buttons is picture. A
- * connection handle starts a connection, as the lock-drag detector reads it.
- */
-const NODE_CONTROL =
-  'button, input, textarea, select, [contenteditable="true"], [role="slider"], [data-slot="slider"], .react-flow__handle';
-
-/**
- * Whether a click reported for a node landed on one of its controls.
- * @param event - The click, as xyflow reports it from the node's wrapper.
- * @returns True for a control in a `nodrag` area, and for a layer the node
- * portals out (the volume popover, the frame menu): React bubbles its click
- * to the node, though it lies outside the node's box.
- */
-function onNodeControl(event: React.MouseEvent): boolean {
-  const target = event.target;
-  if (!(target instanceof Element)) return false;
-  if (!event.currentTarget.contains(target)) return true;
-  const control = target.closest(NODE_CONTROL);
-  return control !== null && control.closest('.nodrag') !== null;
-}
 
 /** One stable empty tool list, for a node the tools bar is not on. */
 const NO_MENU_TOOLS: readonly NodeMenuTool[] = [];
@@ -1989,6 +1945,35 @@ function CanvasSpaceInner({
   // A plain click that leaves the node as the only selection also opens its
   // generation panel and claims the tools bar above it (inner#2253).
   const [toolsBarNodeId, setToolsBarNodeId] = React.useState<string | null>(null);
+  // The press behind the next click and the furthest it moved, so the click
+  // rule can tell a click from a drag on a node xyflow does not drag.
+  const pressRef = React.useRef<{ x: number; y: number; travelled: number } | null>(null);
+  React.useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    /**
+     * Starts a new press where the pointer went down.
+     * @param e - The pointerdown event, seen in the capture phase.
+     */
+    const onDown = (e: PointerEvent): void => {
+      pressRef.current = { x: e.clientX, y: e.clientY, travelled: 0 };
+    };
+    /**
+     * Records how far a held press has moved from where it went down.
+     * @param e - The pointermove event.
+     */
+    const onMove = (e: PointerEvent): void => {
+      const press = pressRef.current;
+      if (!press || e.buttons === 0) return;
+      press.travelled = Math.max(press.travelled, Math.hypot(e.clientX - press.x, e.clientY - press.y));
+    };
+    container.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('pointermove', onMove);
+    return () => {
+      container.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('pointermove', onMove);
+    };
+  }, []);
   const onNodeClick = React.useCallback(
     (event: React.MouseEvent, node: Node): void => {
       const session = sessionStore.getState();
@@ -1996,7 +1981,12 @@ function CanvasSpaceInner({
         onPickNodeClick(event, node);
         return;
       }
-      if (onNodeControl(event)) return;
+      const picks = clickPicksNode({
+        target: event.target,
+        currentTarget: event.currentTarget,
+        travelled: pressRef.current?.travelled ?? 0,
+      });
+      if (!picks) return;
       // xyflow writes this click's selection into the graph store before it
       // calls here, so the store already says whether the node is now the
       // sole selection, read as the selection plus and the group toolbar read

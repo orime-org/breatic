@@ -275,6 +275,31 @@ test('dragging a node opens nothing', async () => {
   await expect(toolsBar(page)).toHaveCount(0);
 });
 
+test('a drag on a locked node, which cannot move, opens nothing', async () => {
+  const id = await seed('audio', 0, { content: `data:audio/wav;base64,${wavBytes().toString('base64')}`, mimeType: 'audio/wav', locked: true });
+  const box = (await nodeOf(page, id).boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 90, box.y + 40, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  await expect(generatePanel(page)).toHaveCount(0);
+  await expect(toolsBar(page)).toHaveCount(0);
+});
+
+test('a drag that starts on the strip above the player buttons of a video opens nothing', async () => {
+  const id = await seed('video', 0, { content: VIDEO, mimeType: 'video/mp4' });
+  await page.waitForTimeout(1500);
+  const box = (await nodeOf(page, id).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 45);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height - 25, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  await expect(generatePanel(page)).toHaveCount(0);
+  await expect(toolsBar(page)).toHaveCount(0);
+});
+
 test('both switches turned off in the shortcuts dialog leave a click with the selection only, after a reload too', async () => {
   const id = await seedImage(0);
   await page.getByTestId('tool-shortcuts').click();
