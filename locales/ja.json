@@ -231,7 +231,16 @@
       "trackingStale": "トラッキング結果が現在の選択と一致しなくなりました。選択範囲をもう一度トラッキングしてください。",
       "transparentSource": "このツールは透明部分のある動画には使えません。",
       "expandTooLong": "拡張できるのは {max} 秒以内の動画です。",
-      "expandTooLarge": "拡張後の動画の長辺は最大 {max} px です。拡張範囲を小さくしてください。"
+      "expandTooLarge": "拡張後の動画の長辺は最大 {max} px です。拡張範囲を小さくしてください。",
+      "lipSyncModelUnavailable": "このリップシンクモデルは利用できません。別のモデルを選んでください。",
+      "lipSyncDurationOutOfRange": "このモデルの結果は {min}–{max} 秒である必要があります。",
+      "lipSyncTrackingOutOfRange": "人物トラッキングで処理できる動画は {min}–{max} 秒です。",
+      "lipSyncTooManyPeople": "リップシンクは一度に最大 {max} 人まで対応します。",
+      "lipSyncTooManyDialogues": "リップシンクのセリフは最大 {max} 行です。",
+      "lipSyncPeopleRunning": "人物の検出がまだ実行中です。完了してからもう一度お試しください。",
+      "lipSyncPeopleStale": "検出した人物がこの動画と一致しなくなりました。人物をもう一度検出してください。",
+      "lipSyncStepTooLong": "このリップシンクは長すぎて、1 つの処理ステップで完了できません。セリフか動画を短くしてください。",
+      "lipSyncAnchorTooLate": "人物を検出したフレームが動画の先頭から離れすぎていて、1 回でさかのぼって追跡できません。もっと前のフレームで人物を検出するか、より短い動画か解像度の低い動画を使ってください。"
     },
     "idempotency": {
       "missing": "ページが更新されました。再読み込みしてからもう一度お試しください。",
@@ -1296,6 +1305,12 @@
         },
         "split": {
           "label": "分割"
+        },
+        "lip-sync": {
+          "label": "リップシンク"
+        },
+        "transitions": {
+          "label": "トランジション"
         }
       },
       "audio": {
@@ -1571,7 +1586,23 @@
         "connectionUnavailable": "接続できません",
         "preparingVideo": "動画を準備中…",
         "preparationFailed": "動画を準備できませんでした",
-        "tooLongToPrepare": "準備できる長さを超えています"
+        "tooLongToPrepare": "準備できる長さを超えています",
+        "dialoguePairs": "人物とセリフ",
+        "targetPerson": "対象人物",
+        "dialogueAudio": "セリフ音声",
+        "dialogueStartTime": "開始時間",
+        "choosePerson": "人物を選択",
+        "chooseDialogueAudio": "選択",
+        "redetectPeople": "再検出",
+        "addDialogue": "セリフを追加",
+        "swapClips": "順序を入れ替え",
+        "transition": "種類",
+        "transitionCut": "カット",
+        "transitionFade": "クロスフェード",
+        "transitionWipeLeft": "左ワイプ",
+        "transitionWipeRight": "右ワイプ",
+        "transitionDuration": "切替時間",
+        "export": "書き出し"
       }
     },
     "template": {

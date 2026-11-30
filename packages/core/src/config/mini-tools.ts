@@ -23,6 +23,8 @@ const classSchema = z.object({
   vcpu: z.number().positive(),
   memory_gib: z.number().positive(),
   disk_gb: z.number().positive(),
+  // Output pixels a GL image renders per second (frames-split §5.4 to-be-measured row); only the GL class declares it.
+  render_pixels_per_second: z.number().positive().finite().optional(),
 });
 
 const opSchema = z.strictObject({
@@ -53,6 +55,28 @@ const removeBackgroundSchema = z.strictObject({
   preparation: preparationSchema.default(preparationDefaults),
 });
 
+// Lip-sync (execution design §9.3, §13.3): the selectable single-person models, the tracking model and the run caps; each
+// model's seconds are its vendor's, written once as provider rejects (§11.5). No default: a deployment without the block
+// offers no lip-sync.
+const lipSyncSchema = containerExecutionSchema.extend({
+  models: z.array(z.strictObject({
+    name: z.string().min(1),
+    // The side of the square crop each person's video is cut to for the model (§9.3).
+    crop_size: z.number().int().positive(),
+    async_rejection: z.strictObject({ path: z.string().min(1), equals: z.json() }).optional(),
+  })).min(1),
+  tracking: z.strictObject({ model: z.string().min(1) }),
+  max_people: z.number().int().positive(),
+  max_dialogues: z.number().int().positive(),
+  // The composite's feathered face edge, as a fraction of the face's shorter side; frozen into a run's plan at admission.
+  face_feather: z.number().min(0).max(1).default(0.1),
+});
+// Transitions (execution design §13.5): encode chunks and the stitch on standard-4, overlap windows on the GL class.
+const transitionsSchema = z.strictObject({
+  container_class: z.literal("MiniToolContainerStd4"), window_container_class: z.string().min(1), precheck_seconds: z.number().positive(),
+  max_outputs: z.number().int().positive(),
+});
+
 // Chunked encoding (design §5.4): encode jobs run only on standard-4, so the encoder's rates are configured once, for it.
 // The five edit-file tiers (frames-split §4.2), each with its own decode and encode rate (§5.4 estimate row).
 const EDIT_TIER_RATE_KEYS = [
@@ -81,6 +105,9 @@ const encoderDefaults = {
   edit_prores_pixels_per_second: 400_000_000,
   // Audio seconds encoded to AAC per second for the dispatched copy (local Docker nproc 4 reading, to be replaced by standard-4).
   aac_encode_seconds_per_second: 100,
+  // Picture pixels per second YuNet searches in the lip-sync faces step, one detector thread: a maintainer reading held to
+  // standard-4 limits, to be replaced by a Cloudflare standard-4 measurement.
+  face_detect_pixels_per_second: 13_000_000,
 };
 // Source pixels per second each edit-file tier decodes; provisional until measured on standard-4 (§5.4).
 const decoderDefaults = {
@@ -92,7 +119,7 @@ const decoderDefaults = {
 };
 const pixelRate = z.number().positive().finite();
 const tierRates = z.strictObject(Object.fromEntries(EDIT_TIER_RATE_KEYS.map((key) => [key, pixelRate])) as Record<(typeof EDIT_TIER_RATE_KEYS)[number], typeof pixelRate>);
-const encodingDefaults = { chunk_share: 0.5, max_parallel_chunks: 8, chunk_retries: 3, reverse_buffer_bytes: 2_147_483_648, encoder: encoderDefaults, decoder: decoderDefaults };
+const encodingDefaults = { chunk_share: 0.5, max_parallel_chunks: 8, chunk_retries: 3, reverse_buffer_bytes: 2_147_483_648, raw_disk_share: 0.5, encoder: encoderDefaults, decoder: decoderDefaults };
 const encodingSchema = z.strictObject({
   chunk_share: z.number().positive().max(1).default(encodingDefaults.chunk_share),
   max_parallel_chunks: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).default(encodingDefaults.max_parallel_chunks),
@@ -101,6 +128,9 @@ const encodingSchema = z.strictObject({
   // The decoded frames one job may hold to play a clip backwards; a longer reversed tracking clip is reversed in chunks
   // (execution design §10.2).
   reverse_buffer_bytes: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).default(encodingDefaults.reverse_buffer_bytes),
+  // The share of a job's instance disk its raw decoded frames may fill, frozen into a lip-sync plan at admission (execution
+  // design paragraph before §9.4).
+  raw_disk_share: z.number().positive().max(1).default(encodingDefaults.raw_disk_share),
   encoder: tierRates.extend({
     container_class: z.literal("MiniToolContainerStd4").default(encoderDefaults.container_class),
     start_seconds: z.number().nonnegative().finite().default(encoderDefaults.start_seconds),
@@ -109,6 +139,7 @@ const encodingSchema = z.strictObject({
       .default(encoderDefaults.decode_convert_pixels_per_second),
     tonemap_pixels_per_second: pixelRate.default(encoderDefaults.tonemap_pixels_per_second),
     aac_encode_seconds_per_second: z.number().positive().finite().default(encoderDefaults.aac_encode_seconds_per_second),
+    face_detect_pixels_per_second: pixelRate.default(encoderDefaults.face_detect_pixels_per_second),
   }).default(encoderDefaults),
   decoder: tierRates.default(decoderDefaults),
 });
@@ -177,6 +208,8 @@ export const miniToolsConfigSchema = z
       "video.split": containerExecutionSchema.default(executionDefaults),
       "video.erase": eraseSchema.optional(),
       "video.expand": expandSchema.optional(),
+      "video.lip-sync": lipSyncSchema.optional(),
+      "video.transitions": transitionsSchema.optional(),
     }).default({ "video.remove-bg": removeBackgroundDefaults, "video.extract-frames": executionDefaults, "video.split": executionDefaults }),
     encoding: encodingSchema.default(encodingDefaults),
     presentation: z.strictObject({
@@ -233,6 +266,8 @@ export const miniToolsConfigSchema = z
       Object.fromEntries(CONTAINER_OPS.map((op) => [op, opSchema])) as Record<ContainerOp, typeof opSchema>,
     ),
     analyses: z.strictObject({
+      // People identification for lip-sync (execution design §13.4); platform-funded.
+      people: analysisConfigSchema,
       scene_cuts: analysisConfigSchema,
       // Tracking prepares its forward and reversed clips on standard-4 (execution design §10.3).
       tracked_mask: analysisConfigSchema.extend({ preparation: preparationSchema }),
@@ -264,7 +299,11 @@ export const miniToolsConfigSchema = z
     for (const [path, name] of [[["encoding", "encoder", "container_class"], config.encoding.encoder.container_class], [["executions", "video.remove-bg", "preparation", "container_class"], config.executions["video.remove-bg"].preparation.container_class]] as const) {
       if (!(name in config.classes)) ctx.addIssue({ code: "custom", path: [...path], message: "Names an undeclared container class" });
     }
-    for (const tool of ["video.extract-frames", "video.split", "video.erase", "video.expand"] as const) {
+    const transitions = config.executions["video.transitions"];
+    if (transitions !== undefined && config.classes[transitions.window_container_class]?.render_pixels_per_second === undefined) {
+      ctx.addIssue({ code: "custom", path: ["executions", "video.transitions", "window_container_class"], message: "Names no declared class with a render rate" });
+    }
+    for (const tool of ["video.extract-frames", "video.split", "video.erase", "video.expand", "video.lip-sync", "video.transitions"] as const) {
       const execution = config.executions[tool];
       if (execution !== undefined && !(execution.container_class in config.classes)) {
         ctx.addIssue({ code: "custom", path: ["executions", tool, "container_class"], message: "Execution names an undeclared container class" });

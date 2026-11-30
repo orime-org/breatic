@@ -231,7 +231,16 @@
       "trackingStale": "追蹤結果與目前選取範圍不再一致。請重新追蹤選取範圍。",
       "transparentSource": "這個工具不支援含透明背景的影片。",
       "expandTooLong": "外擴支援最長 {max} 秒的影片。",
-      "expandTooLarge": "外擴後的影片長邊最多 {max} 像素。請縮小外擴範圍。"
+      "expandTooLarge": "外擴後的影片長邊最多 {max} 像素。請縮小外擴範圍。",
+      "lipSyncModelUnavailable": "這個對口型模型無法使用，請換一個模型。",
+      "lipSyncDurationOutOfRange": "這個模型的結果時長需在 {min}–{max} 秒之間。",
+      "lipSyncTrackingOutOfRange": "人物追蹤只能處理 {min}–{max} 秒的影片。",
+      "lipSyncTooManyPeople": "對口型一次最多支援 {max} 個人物。",
+      "lipSyncTooManyDialogues": "對口型最多支援 {max} 行對白。",
+      "lipSyncPeopleRunning": "人物辨識仍在進行，完成後再試。",
+      "lipSyncPeopleStale": "辨識出的人物已和這個影片對不上，請重新辨識人物。",
+      "lipSyncStepTooLong": "這次對口型太長，單一處理步驟無法完成。請縮短對白或影片。",
+      "lipSyncAnchorTooLate": "辨識人物的畫面離影片開頭太遠，一次追蹤不回去。請在更前面的畫面上辨識人物，或換一段更短、解析度更低的影片。"
     },
     "idempotency": {
       "missing": "頁面已更新，請重新整理後再試。",
@@ -1296,6 +1305,12 @@
         },
         "split": {
           "label": "分割"
+        },
+        "lip-sync": {
+          "label": "對口型"
+        },
+        "transitions": {
+          "label": "轉場"
         }
       },
       "audio": {
@@ -1571,7 +1586,23 @@
         "connectionUnavailable": "連線無法使用",
         "preparingVideo": "正在準備影片…",
         "preparationFailed": "影片準備失敗",
-        "tooLongToPrepare": "超出可準備時長"
+        "tooLongToPrepare": "超出可準備時長",
+        "dialoguePairs": "人物與對白",
+        "targetPerson": "目標人物",
+        "dialogueAudio": "對白音訊",
+        "dialogueStartTime": "開始時間",
+        "choosePerson": "選擇人物",
+        "chooseDialogueAudio": "選擇",
+        "redetectPeople": "重新辨識",
+        "addDialogue": "新增對白",
+        "swapClips": "交換順序",
+        "transition": "轉場類型",
+        "transitionCut": "直接切換",
+        "transitionFade": "交叉淡化",
+        "transitionWipeLeft": "向左擦除",
+        "transitionWipeRight": "向右擦除",
+        "transitionDuration": "轉場時長",
+        "export": "匯出"
       }
     },
     "template": {

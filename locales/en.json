@@ -231,7 +231,16 @@
       "trackingStale": "The tracking no longer matches this selection. Track the selection again.",
       "transparentSource": "This tool doesn't work on videos with transparency.",
       "expandTooLong": "Expand takes videos up to {max} s long.",
-      "expandTooLarge": "The expanded video can be at most {max} px on its long side. Make the frame smaller."
+      "expandTooLarge": "The expanded video can be at most {max} px on its long side. Make the frame smaller.",
+      "lipSyncModelUnavailable": "This lip-sync model isn't available. Choose another model.",
+      "lipSyncDurationOutOfRange": "This model takes a result of {min}–{max} s.",
+      "lipSyncTrackingOutOfRange": "Person tracking takes {min}–{max} s of video.",
+      "lipSyncTooManyPeople": "Lip sync works with up to {max} people at a time.",
+      "lipSyncTooManyDialogues": "Lip sync takes up to {max} dialogue lines.",
+      "lipSyncPeopleRunning": "Person detection is still running. Try again when it finishes.",
+      "lipSyncPeopleStale": "The detected people no longer match this video. Detect people again.",
+      "lipSyncStepTooLong": "This lip-sync run is too long for one processing step. Shorten the dialogue or the video.",
+      "lipSyncAnchorTooLate": "The frame you detected people on is too far from the start of the video to track back in one run. Detect people on an earlier frame, or use a shorter or lower-resolution video."
     },
     "idempotency": {
       "missing": "This page was updated. Refresh it and try again.",
@@ -1296,6 +1305,12 @@
         },
         "split": {
           "label": "Split"
+        },
+        "lip-sync": {
+          "label": "Lip sync"
+        },
+        "transitions": {
+          "label": "Transitions"
         }
       },
       "audio": {
@@ -1571,7 +1586,23 @@
         "connectionUnavailable": "Connection unavailable",
         "preparingVideo": "Preparing video…",
         "preparationFailed": "Couldn't prepare the video",
-        "tooLongToPrepare": "Too long to prepare"
+        "tooLongToPrepare": "Too long to prepare",
+        "dialoguePairs": "People and dialogue",
+        "targetPerson": "Target person",
+        "dialogueAudio": "Dialogue audio",
+        "dialogueStartTime": "Start time",
+        "choosePerson": "Choose",
+        "chooseDialogueAudio": "Choose",
+        "redetectPeople": "Re-detect",
+        "addDialogue": "Add dialogue",
+        "swapClips": "Swap order",
+        "transition": "Type",
+        "transitionCut": "Cut",
+        "transitionFade": "Crossfade",
+        "transitionWipeLeft": "Wipe left",
+        "transitionWipeRight": "Wipe right",
+        "transitionDuration": "Transition duration",
+        "export": "Export"
       }
     },
     "template": {

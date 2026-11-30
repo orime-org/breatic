@@ -4,8 +4,8 @@
 import { z } from "zod";
 import { miniToolPlanLimitsSchema, x264PresetSchema, videoPresentationVersionSchema, type TaskEntity } from "@breatic/shared";
 import {
-  canonicalMiniToolValue, hashMiniToolValue, miniToolExecutionRecipeSchema, miniToolPlannedRequestSchema,
-  miniToolPresentationRefSchema, miniToolSourceBindingSchema, miniToolTaskType, videoToolAnalysisRefSchema, videoToolDraftSchema,
+  canonicalMiniToolValue, hashMiniToolValue, inputPresentationRefSchema, miniToolExecutionRecipeSchema, miniToolPlannedRequestSchema,
+  miniToolPresentationRefSchema, miniToolSourceBindingSchema, miniToolTaskType, videoToolAnalysisRefSchema, videoToolDialogueRowSchema, videoToolDraftSchema, videoToolSyncModeSchema,
 } from "@breatic/shared/mini-tools";
 import type { AcceptedMiniToolExecution } from "@domain/mini-tool/execution-admission.service.js";
 import * as taskRepo from "@domain/task/task.repo.js";
@@ -27,10 +27,14 @@ const layout = z.strictObject({
 });
 const frameWindow = z.strictObject({ start: index, end: index });
 const frameWindows = z.array(frameWindow).min(1);
-const stageJobs = z.array(z.strictObject({ stage: z.enum(["prepare", "prepare_stitch", "encode", "stitch", "mask", "window", "model_composite"]), jobs: z.number().int().positive() }));
+const stageJobs = z.array(z.strictObject({
+  stage: z.enum(["prepare", "prepare_stitch", "track_prepare", "track_prepare_stitch", "track_join", "encode", "stitch", "faces", "clip_stem", "mask", "window", "model_composite", "composite"]),
+  jobs: z.number().int().positive(),
+}));
+const classSize = { instance_type: z.string().min(1), vcpu: z.number().positive(), memory_gib: z.number().positive(), disk_gb: z.number().positive() };
 const container = {
   containerClass: z.literal("MiniToolContainerStd4"), precheckSeconds: z.number().positive(),
-  size: z.strictObject({ instance_type: z.string().min(1), vcpu: z.number().positive(), memory_gib: z.number().positive(), disk_gb: z.number().positive() }),
+  size: z.strictObject(classSize),
   prices: z.strictObject({ vcpu_second_usd: z.number().nonnegative(), memory_gib_second_usd: z.number().nonnegative(), disk_gb_second_usd: z.number().nonnegative() }),
   limits: miniToolPlanLimitsSchema,
 };
@@ -45,6 +49,10 @@ const rect = z.strictObject({ x: z.number().int(), y: z.number().int(), width: z
 /** The route a model tool's calls take, frozen at admission (inner#1306 execution design §11.2; inner#2048 §12.4). */
 const modelRoute = z.strictObject({ mode: z.literal("upstream"), upstream: z.string().min(1) });
 const presentationTime = z.strictObject({ numerator: z.number().int().nonnegative(), denominator: z.number().int().positive() });
+const rate = z.strictObject({ numerator: z.number().int().positive(), denominator: z.number().int().positive() });
+const box = z.strictObject({ x: z.number(), y: z.number(), width: z.number().positive(), height: z.number().positive() });
+/** One model's frozen payer key row and route (inner#2047 execution design §13.4). */
+const modelKeys = z.record(z.string().min(1), z.strictObject({ keyId: z.uuid().nullable(), route: modelRoute }));
 const storedPlanSchema = z.union([
   z.strictObject({ ...common, ...frozenToolInput, tool: z.enum(["video.extract-frames", "video.split"]), layout,
     // The stage counts frozen beside the layout (§97 D12-1); plans admitted before them have none.
@@ -71,6 +79,30 @@ const storedPlanSchema = z.union([
     prompt: z.string().min(1), seed: index, modelFps: z.number().int().positive(),
     windows: z.array(z.strictObject({ span: z.strictObject({ start: presentationTime, end: presentationTime }), duration: z.union([z.literal(5), z.literal(10)]) })).min(1),
     composite: frameWindows, stageJobs, container: runContainer,
+  }),
+  // A lip-sync run (execution design §9.3, §13.4): each model's key row and route are its own.
+  z.strictObject({ ...common, ...frozenToolInput, tool: z.literal("video.lip-sync"), modelKeys,
+    timeline: z.strictObject({ duration: z.number().positive(), videoDuration: z.number().positive(), syncMode: videoToolSyncModeSchema }),
+    usedRange: z.strictObject({ start: z.literal(0), end: z.number().int().positive() }),
+    dialogues: z.array(videoToolDialogueRowSchema.omit({ analysisRunId: true }).extend({
+      personId: z.string().min(1), audioInputId: z.uuid(), duration: z.number().positive() })).min(1),
+    persons: z.array(z.strictObject({ personId: z.string().min(1), detectionNumber: z.number().int().positive(), anchor: z.strictObject({ frameIndex: index }), anchorFaceBox: box })).min(1),
+    tracking: z.strictObject({ model: z.string().min(1) }), cropSize: z.number().int().positive(), faceFeather: z.number().min(0).max(1),
+    layout: z.strictObject({ preparation: frameWindows, persons: z.number().int().positive(), composite: frameWindows,
+      tracking: z.strictObject({ forward: z.array(frameWindow), reverse: z.array(frameWindow) }) }),
+    stageJobs, container: runContainer.extend({ rawDiskBytes: z.number().int().positive() }),
+  }),
+  // A transitions run (execution design §13.5): every input's ref, selected version, binding and key by its draft input id.
+  z.strictObject({ ...common, tool: z.literal("video.transitions"),
+    presentationRef: inputPresentationRefSchema, presentations: z.record(z.uuid(), videoPresentationVersionSchema), versionIds: z.record(z.uuid(), fingerprint),
+    bindings: z.record(z.uuid(), miniToolSourceBindingSchema), sourceKeys: z.record(z.uuid(), z.string().min(1)),
+    layout: z.strictObject({ encode: z.array(frameWindow), window: z.array(frameWindow) }), stageJobs,
+    profile: z.strictObject({ width: z.number().int().positive(), height: z.number().int().positive(), fps: rate, timeBase: rate, pixFmt: z.enum(["yuv420p", "yuva420p"]),
+      color: z.strictObject({ matrix: z.literal("bt709"), range: z.literal("tv"), primaries: z.literal("bt709"), transfer: z.literal("bt709") }),
+      codec: z.enum(["h264", "vp9"]), encode: z.strictObject({ crf: z.number().int().min(0).max(51), preset: z.string().min(1) }), alpha: z.boolean() }),
+    container: runContainer,
+    windowContainer: z.strictObject({ ...container, containerClass: z.literal("MiniToolContainerGl"),
+      size: z.strictObject({ ...classSize, render_pixels_per_second: z.number().positive() }) }),
   }),
 ]);
 
@@ -121,6 +153,14 @@ export async function executionPlanFromTask(task: TaskEntity): Promise<MiniToolE
  * @throws {never} Never.
  */
 function frozenInputsMatch(execution: AcceptedMiniToolExecution): boolean {
+  if (execution.tool === "video.transitions") {
+    const inputs = Object.keys(execution.presentationRef);
+    return inputs.length === Object.keys(execution.presentations).length && inputs.every((inputId) => {
+      const version = execution.presentations[inputId]; const ref = execution.presentationRef[inputId]!; const binding = execution.bindings[inputId];
+      return version !== undefined && binding !== undefined && version.sourceFingerprint === binding.contentHash && version.toolInputId === ref.toolInputId
+        && version.planSha256 === ref.planSha256 && version.versionId === execution.versionIds[inputId];
+    });
+  }
   const version = execution.presentations.source;
   return version.sourceFingerprint === execution.binding.contentHash && version.toolInputId === execution.presentationRef.source.toolInputId
     && version.planSha256 === execution.presentationRef.source.planSha256 && version.versionId === execution.versionIds.source;

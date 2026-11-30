@@ -152,6 +152,16 @@ function expandLimits(): string {
 }
 
 /**
+ * How many people and dialogue rows one lip-sync run takes in this deployment.
+ * @returns The sentence with its trailing space, empty where the deployment offers no lip-sync.
+ * @throws {Error} When `config/mini-tools.yaml` cannot be read.
+ */
+function lipSyncLimits(): string {
+  const lipSync = getMiniToolsConfig().executions["video.lip-sync"];
+  return lipSync === undefined ? "" : `A run takes up to ${String(lipSync.max_people)} people and ${String(lipSync.max_dialogues)} dialogue rows. `;
+}
+
+/**
  * Where pasted content lands in the document, one sentence per rule. Each id
  * has a paste beside the same sentence in the web examples
  * (`packages/web/src/spaces/document/__tests__/document-paste-guide.test.ts`),
@@ -1109,7 +1119,7 @@ export function renderProductGuide(): string {
       `unless the payer also brought an OpenRouter key; the line then follows the key's name with a plus and the credits ` +
       `star before ${quoted(t("canvas.generatePanel.alsoCredits"))}, and hovering it reads ` +
       `${quoted(t("canvas.generatePanel.usesOwnKeyDescribing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyDescribing"))}. ` +
-      "A video tool that runs a model (removing a background, erasing, expanding) still takes credits for processing the video " +
+      "A video tool that runs a model (removing a background, erasing, expanding, lip sync) still takes credits for processing the video " +
       "when the model runs on such a key: its footer, and the estimate beside " +
       `${quoted(t("canvas.miniTool.videoUI.trackObject"))} in erasing, show the key mark with ${quoted(t("canvas.generatePanel.ownKeyLabel"))} ` +
       `or ${quoted(t("canvas.generatePanel.studioKeyLabel"))}, a plus, the credits star and the processing credits, and hovering it reads ` +
@@ -1410,6 +1420,40 @@ export function renderProductGuide(): string {
       "run the tool again from its panel. Video expansion uses the frame around the " +
       "fixed source, with the same ratio buttons as picture expansion, and dragging the background around the video moves the frame" + expandLimits() + ". Neither erase nor expansion works on a " +
       "video with transparency, such as a background removal result.",
+    `In ${quoted(t("canvas.miniTool.video.lip-sync.label"))}, ${quoted(t("canvas.miniTool.videoUI.dialoguePairs"))} ` +
+      `has one compact row per dialogue: ${quoted(t("canvas.miniTool.videoUI.targetPerson"))} on the left, ` +
+      `${quoted(t("canvas.miniTool.videoUI.dialogueAudio"))} in the middle and ` +
+      `${quoted(t("canvas.miniTool.videoUI.dialogueStartTime"))} in seconds on the right. The dropdown and slot initially say ` +
+      `${quoted(t("canvas.miniTool.videoUI.choosePerson"))} and ${quoted(t("canvas.miniTool.videoUI.chooseDialogueAudio"))}. ` +
+      `${quoted(t("canvas.miniTool.videoUI.redetectPeople"))} identifies people again on the current frame, which takes no credits; choose a person for each row. ` +
+      "An identification that failed says why on the video node's task row, and the same sentence in the panel, with " +
+      `${quoted(t("canvas.task.action.retry"))} there when identifying again can help. ` +
+      "Once a run's people limit is reached, other people are dimmed in the person dropdown with the limit beside them. " +
+      "Once people are identified, each is outlined on the video node with its number; pressing an outline puts that person in the row " +
+      "being edited (the first row, the row last focused, or a newly added row), only that row's person is drawn selected, " +
+      "and a person over the limit is dimmed there too. " +
+      "Pick an audio slot, then an audio node on the canvas. Pressing the same slot again leaves selection; " +
+      "Escape also leaves selection, keeping its current audio, and the top-right X clears that audio. " +
+      "A filled slot shows its truncated filename; hover it to listen in the preview. " +
+      `${quoted(t("canvas.miniTool.videoUI.addDialogue"))} adds a row, including another dialogue for the same person. ` +
+      "The bin at the end of a dialogue row removes it. Times use the source video's clock and retain silence " +
+      "inside each audio. The bottom row holds the lip-sync model on the left and, on the right, a pill offering Cut off, " +
+      "Silence, Loop, Bounce and Remap for matching the result length. Run stays unavailable, with a toast giving the range, while the result is " +
+      "outside the model's duration range or the used part of the video is outside what person tracking takes. " + lipSyncLimits() +
+      "A failed run says why in one sentence on its output node's task row, naming the person (Person N) when one person's " +
+      `face or audio was the cause, and offers only ${quoted(t("canvas.task.action.clear"))}; change that person's rows and run the tool again from its panel.`,
+    `In ${quoted(t("canvas.miniTool.video.transitions.label"))}, the node's video and one more video picked from the canvas are ` +
+      "two clips on a timeline in a dialog, each on its own track; drag either end of a clip on its track to set its in and out points, and " +
+      `${quoted(t("canvas.miniTool.videoUI.swapClips"))} puts the other clip first. The preview above the tracks plays the result. ` +
+      "Select a clip under the preview to set the transition after it: " +
+      `${quoted(t("canvas.miniTool.videoUI.transition"))} offers ${quoted(t("canvas.miniTool.videoUI.transitionCut"))}, ` +
+      `${quoted(t("canvas.miniTool.videoUI.transitionFade"))}, ${quoted(t("canvas.miniTool.videoUI.transitionWipeLeft"))} and ` +
+      `${quoted(t("canvas.miniTool.videoUI.transitionWipeRight"))}, and ${quoted(t("canvas.miniTool.videoUI.transitionDuration"))} sets ` +
+      "its length in seconds; any type but Cut lasts at most half the shorter clip, and clips too short for one leave only Cut. " +
+      "Trimming a clip or picking a shorter video turns the transition into Cut when it no longer fits. " +
+      `${quoted(t("canvas.miniTool.videoUI.export"))} makes one new video node from the timeline, connected to both videos. ` +
+      "A failed transition says why in one sentence on its output node's task row, which offers only " +
+      `${quoted(t("canvas.task.action.clear"))}; run the tool again from its panel.`,
     "Removing a video's background keeps the transparent source available for download and downstream tools. Its panel shows " +
       "a filmstrip of the video with the player's position on it; clicking the strip moves the player there. " +
       `${quoted(t("canvas.miniTool.videoUI.preserveAudio"))} is always on, and once any of its results is ready ` +

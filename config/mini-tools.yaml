@@ -59,6 +59,27 @@ executions:
       model_fps: 16
     max_duration_seconds: 180
     max_target_side: 4096
+  # Lip-sync (inner#2047): each person's crop is sent to the selected single-person model; each model's seconds are its
+  # vendor's, written once as provider rejects (config/provider/media/video.yaml), as are the tracker's.
+  video.lip-sync:
+    container_class: "MiniToolContainerStd4"
+    precheck_seconds: 300
+    max_outputs: 1
+    models:
+      - name: "sync-lipsync-3"
+        crop_size: 512
+    tracking:
+      model: "sam3-video-rle"
+    max_people: 2
+    max_dialogues: 8
+    # The composite feathers each face's edge over this fraction of the face's shorter side.
+    face_feather: 0.1
+  # Encode chunks and the stitch run on standard-4; the overlap window renders on the GL image at the same size.
+  video.transitions:
+    container_class: "MiniToolContainerStd4"
+    window_container_class: "MiniToolContainerGl"
+    precheck_seconds: 300
+    max_outputs: 1
 
 # Chunked full-resolution encoding. Each chunk targets chunk_share of the
 # remaining task budget; a run uses at most max_parallel_chunks chunks, and a
@@ -76,6 +97,10 @@ encoding:
   # Decoded frames one job holds to play a tracking clip backwards; a longer reversed clip is reversed in chunks
   # stitched latest first. 2 GiB is a sixth of standard-4's 12 GiB.
   reverse_buffer_bytes: 2147483648
+  # The share of a job's instance disk (classes.<class>.disk_gb) its raw decoded frames may fill; the rest holds its
+  # downloaded inputs and encoded output. A lip-sync plan freezes it at admission: a clip's reused crops and a composite
+  # chunk whose source goes back, decoded to a raw file, stay within it; every other frame streams through pipes.
+  raw_disk_share: 0.5
   encoder:
     container_class: "MiniToolContainerStd4"
     start_seconds: 3
@@ -112,6 +137,9 @@ encoding:
     # Audio seconds encoded to AAC 48 kHz per second, for the dispatched copy's estimate.
     # Local Docker reading at nproc 4 (aac-encode-rate run), to be replaced by a measurement on Cloudflare standard-4.
     aac_encode_seconds_per_second: 100
+    # Picture pixels per second YuNet searches in the lip-sync faces step, one detector thread: a maintainer-machine reading
+    # (arm64 Docker at standard-4 limits, 1080p frames), to be replaced by a Cloudflare standard-4 measurement.
+    face_detect_pixels_per_second: 13000000
   # Source pixels per second each edit-file tier decodes when a tool reads the edit file; provisional until measured
   # on Cloudflare standard-4.
   decoder:
@@ -210,6 +238,14 @@ classes:
     vcpu: 4
     memory_gib: 12
     disk_gb: 20
+  MiniToolContainerGl:
+    instance_type: "standard-4"
+    vcpu: 4
+    memory_gib: 12
+    disk_gb: 20
+    # Output pixels the headless-gl renderer draws per second on llvmpipe: provisional, the encoder's rate until a
+    # Cloudflare standard-4 measurement replaces it.
+    render_pixels_per_second: 248000000
   # The page reader web_fetch runs (inner#1664); no op names it.
   WebReaderContainer:
     instance_type: "standard-2"
@@ -305,6 +341,17 @@ quote_debounce_ms: 300
 # Frozen public detector/provider profiles for accepted analyses (inner#1306).
 # The worker consumes the accepted profile; later config changes apply to new runs.
 analyses:
+  people:
+    container_class: "MiniToolContainerStd1"
+    precheck_seconds: 300
+    profile:
+      id: "opencv-yunet-2023mar"
+      version: "2023mar"
+      weightsHash: "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+      params:
+        scoreThreshold: 0.6
+        nmsThreshold: 0.3
+        topK: 5000
   scene_cuts:
     container_class: "MiniToolContainerStd1"
     precheck_seconds: 300

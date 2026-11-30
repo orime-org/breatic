@@ -231,7 +231,16 @@
       "trackingStale": "추적 결과가 현재 선택과 더 이상 일치하지 않습니다. 선택 영역을 다시 추적하세요.",
       "transparentSource": "이 도구는 투명 영역이 있는 동영상을 지원하지 않습니다.",
       "expandTooLong": "확장은 최대 {max}초 길이의 동영상을 지원합니다.",
-      "expandTooLarge": "확장된 동영상의 긴 변은 최대 {max}px입니다. 확장 범위를 줄이세요."
+      "expandTooLarge": "확장된 동영상의 긴 변은 최대 {max}px입니다. 확장 범위를 줄이세요.",
+      "lipSyncModelUnavailable": "이 립싱크 모델은 사용할 수 없습니다. 다른 모델을 선택하세요.",
+      "lipSyncDurationOutOfRange": "이 모델의 결과 길이는 {min}–{max}초여야 합니다.",
+      "lipSyncTrackingOutOfRange": "인물 추적은 {min}–{max}초 분량의 동영상만 처리합니다.",
+      "lipSyncTooManyPeople": "립싱크는 한 번에 최대 {max}명까지 지원합니다.",
+      "lipSyncTooManyDialogues": "립싱크 대사는 최대 {max}줄입니다.",
+      "lipSyncPeopleRunning": "인물 감지가 아직 진행 중입니다. 완료되면 다시 시도하세요.",
+      "lipSyncPeopleStale": "감지된 인물이 더 이상 이 동영상과 맞지 않습니다. 인물을 다시 감지하세요.",
+      "lipSyncStepTooLong": "이 립싱크는 너무 길어 한 번의 처리 단계로 완료할 수 없습니다. 대사나 동영상을 줄이세요.",
+      "lipSyncAnchorTooLate": "인물을 감지한 프레임이 동영상 시작 지점에서 너무 멀어 한 번에 거슬러 올라가며 추적할 수 없습니다. 더 앞쪽 프레임에서 인물을 감지하거나, 더 짧거나 해상도가 낮은 동영상을 사용하세요."
     },
     "idempotency": {
       "missing": "페이지가 업데이트되었습니다. 새로고침한 후 다시 시도하세요.",
@@ -1296,6 +1305,12 @@
         },
         "split": {
           "label": "분할"
+        },
+        "lip-sync": {
+          "label": "립싱크"
+        },
+        "transitions": {
+          "label": "전환"
         }
       },
       "audio": {
@@ -1571,7 +1586,23 @@
         "connectionUnavailable": "연결할 수 없음",
         "preparingVideo": "동영상 준비 중…",
         "preparationFailed": "동영상을 준비하지 못했습니다",
-        "tooLongToPrepare": "준비할 수 있는 길이를 초과했습니다"
+        "tooLongToPrepare": "준비할 수 있는 길이를 초과했습니다",
+        "dialoguePairs": "인물과 대사",
+        "targetPerson": "대상 인물",
+        "dialogueAudio": "대사 오디오",
+        "dialogueStartTime": "시작 시간",
+        "choosePerson": "인물 선택",
+        "chooseDialogueAudio": "선택",
+        "redetectPeople": "다시 감지",
+        "addDialogue": "대사 추가",
+        "swapClips": "순서 바꾸기",
+        "transition": "유형",
+        "transitionCut": "컷",
+        "transitionFade": "크로스페이드",
+        "transitionWipeLeft": "왼쪽 와이프",
+        "transitionWipeRight": "오른쪽 와이프",
+        "transitionDuration": "전환 길이",
+        "export": "내보내기"
       }
     },
     "template": {
