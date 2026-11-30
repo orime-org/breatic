@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { gitleaksSpans } from "@shared/secret-rules/gitleaks-engine.js";
-import type { SecretRuleSet } from "@shared/secret-rules/convert-gitleaks.js";
+import type { SecretRule, SecretRuleSet } from "@shared/secret-rules/convert-gitleaks.js";
+import { gitleaksSpans, type SecretSpan as Span } from "@shared/secret-rules/gitleaks-engine.js";
+import { GITLEAKS_RULE_SET } from "@shared/secret-rules/gitleaks-rules.generated.js";
 
 /**
  * Keeping secrets out of every output (inner#2244).
@@ -28,9 +29,6 @@ const MIN_SECRET_LENGTH = 8;
 
 /** How many registrations hold each secret; it is forgotten when the last one lets go. */
 const holders = new Map<string, number>();
-
-/** Every form of every registered secret, by the value it came from. */
-const registered = new Map<string, readonly string[]>();
 
 /** How many leading characters of a form are looked up before the whole form is compared. */
 const HEAD_LENGTH = MIN_SECRET_LENGTH;
@@ -124,9 +122,7 @@ export function registerSecret(value: string): void {
   const held = holders.get(value) ?? 0;
   holders.set(value, held + 1);
   if (held > 0) return;
-  const forms = encodedForms(value);
-  registered.set(value, forms);
-  for (const form of forms) indexForm(form, 1);
+  for (const form of encodedForms(value)) indexForm(form, 1);
 }
 
 /**
@@ -142,8 +138,7 @@ export function unregisterSecret(value: string): void {
     return;
   }
   holders.delete(value);
-  for (const form of registered.get(value) ?? []) indexForm(form, -1);
-  registered.delete(value);
+  for (const form of encodedForms(value)) indexForm(form, -1);
 }
 
 /**
@@ -160,12 +155,8 @@ export function isRegisteredSecret(value: string): boolean {
  */
 export function clearRegisteredSecrets(): void {
   holders.clear();
-  registered.clear();
   formsByHead.clear();
 }
-
-/** A secret's place in a text: start, and end one past its last character. */
-type Span = readonly [number, number];
 
 /**
  * Where the registered secrets are in a text: one pass over the text, each
@@ -314,10 +305,28 @@ function ownTokenSpans(text: string): Span[] {
  * boundary before, a quote, space, semicolon, escaped line break or the end
  * after).
  */
-const OPENROUTER_KEY: SecretRuleSet = {
-  rules: [{ id: "openrouter-api-key", source: String.raw`\b(sk-or-v1-[0-9a-f]{64})(?:[\x60'"\s;]|\\[nr]|$)`, secretGroup: 1, entropy: 0, keywords: ["sk-or-v1-"], allowlists: [] }],
+const OPENROUTER_RULE: SecretRule = {
+  id: "openrouter-api-key",
+  source: String.raw`\b(sk-or-v1-[0-9a-f]{64})(?:[\x60'"\s;]|\\[nr]|$)`,
+  secretGroup: 1,
+  entropy: 0,
+  keywords: ["sk-or-v1-"],
   allowlists: [],
 };
+
+/** The Gitleaks rules with the OpenRouter key added, built when first used. */
+let formatRules: SecretRuleSet | undefined;
+
+/**
+ * The format rules: the Gitleaks rules and the OpenRouter key, under the
+ * Gitleaks global allowlists. Built on first use, so a bundle that never
+ * redacts (the web app) drops the rule table.
+ * @returns The rule set.
+ */
+function formatRuleSet(): SecretRuleSet {
+  formatRules ??= { ...GITLEAKS_RULE_SET, rules: [...GITLEAKS_RULE_SET.rules, OPENROUTER_RULE] };
+  return formatRules;
+}
 
 /**
  * `Bearer <token>` with `authorization` at most 30 characters before it on
@@ -367,7 +376,7 @@ const URL_PASSWORD = /(:\/\/[A-Za-z0-9\-._~%!$&'()*+,;=]*):([A-Za-z0-9\-._~%!$&'
  * @returns The places of the secrets.
  */
 function secretSpans(text: string): Span[] {
-  const spans: Span[] = [...registeredSpans(text), ...ownTokenSpans(text), ...gitleaksSpans(text), ...gitleaksSpans(text, OPENROUTER_KEY)];
+  const spans: Span[] = [...registeredSpans(text), ...ownTokenSpans(text), ...gitleaksSpans(text, formatRuleSet())];
   for (const match of text.matchAll(BEARER_TOKEN)) {
     const end = match.index + match[0].length;
     spans.push([end - match[2]!.length, end]);
