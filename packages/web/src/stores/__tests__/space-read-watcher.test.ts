@@ -6,19 +6,19 @@
  * 5.2).
  *
  * A project-level watcher, which lives as long as the Project page and not
- * the Agent column, follows the run stream of each conversation this page
- * sent to or answered. When a stream ends and the history holds a
- * `request_space_content` call still waiting, it reads the Spaces asked for
- * and sends them back as `shared_spaces`, with no card. A 409 because the
- * turn is still busy, or because another page already answered, is said to
- * nobody; a busy turn is answered again when its next stream ends. When the
- * page opens it asks `GET /chat/running` once which conversations wait at a
- * read and answers each. Nothing here reads the server on a timer.
+ * the Agent column, learns that a turn paused at a `request_space_content`
+ * call three ways: the `chat:awaiting-read` message collab relays to this
+ * user on the project's meta document, `GET /chat/running` read once when the
+ * watcher opens, and the same read once more when the page comes back from
+ * the back/forward cache. Each time it reads the conversation's history,
+ * reads the Spaces the waiting call asks for and sends them back as
+ * `shared_spaces`, with no card. A 409 because the turn is busy or another
+ * page answered first is said to nobody; any other refusal is told once and
+ * not sent again. It reads no run stream and nothing on a timer.
  *
- * The run streams are the stand-in of `test-utils/chat-run-wire.ts`; the
- * rest of the server is `chatApi`, doubled per case, except the running
- * list, which is doubled at the request layer so that whichever client call
- * reads it is the one seen.
+ * The server is `chatApi`, doubled per case, except the running list, which
+ * is doubled at the request layer so that whichever client call reads it is
+ * the one seen.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
@@ -49,7 +49,7 @@ import { chatLive, resetChatLiveForTests } from '@web/stores/chat-live';
 import { evictAllChatSessions } from '@web/stores/chat-sessions';
 import { watchChatMishaps, type ChatMishap } from '@web/stores/chat-mishaps';
 import { resetSpaceReadWatcherForTests, spaceReadWatcher, type SpacesRead } from '@web/stores/space-read-watcher';
-import { BEAT, settle, stubRunWire, type RunWire } from '@web/test-utils/chat-run-wire';
+import { settle, stubRunWire, type RunWire } from '@web/test-utils/chat-run-wire';
 
 const INPUT = { reason: 'To read the cast before answering.', spaces: [{ id: 'c1' }] };
 const IDLE: ChatSyncAnswer = { pending: [], running: false, awaiting: false, next_sync_ms: 3000 };
@@ -89,7 +89,7 @@ function history(conversationId: string, waiting = true): StoredUiMessage[] {
           { type: 'tool-request_space_content', toolCallId: call, input: INPUT, state: 'input-available' },
           { type: 'data-ask-awaiting', data: { toolCallId: call } },
         ]
-        : [{ type: 'text', text: 'Ada and Ben.' }]) as StoredUiMessage['parts'],
+        : [{ type: 'text', text: 'Ada and Ben.' }]),
       metadata: { turnIndex: 1, ts: '' },
     },
   ];
@@ -115,32 +115,32 @@ function refused(status: number, details: Record<string, unknown> = {}): ApiExce
 }
 
 /**
- * The bodies sent, in order.
- * @returns Each body.
- */
-function bodies(): Array<Record<string, unknown>> {
-  return vi.mocked(chatApi.sendMessage).mock.calls.map((c) => c[0] as Record<string, unknown>);
-}
-
-/**
  * The bodies that answered a read, in order.
  * @returns Each body.
  */
 function answers(): Array<Record<string, unknown>> {
-  return bodies().filter((b) => b.shared_spaces !== undefined);
+  return vi
+    .mocked(chatApi.sendMessage)
+    .mock.calls.map((c) => c[0] as Record<string, unknown>)
+    .filter((b) => b.shared_spaces !== undefined);
 }
 
 /**
- * Wait for the watcher to open a stream for a conversation, and end it the way the server does.
- * @param conversationId - The conversation.
- * @param nth - Which of its streams, counting from 1.
+ * How often `GET /chat/running` was read.
+ * @returns The count.
  */
-async function endStream(conversationId: string, nth = 1): Promise<void> {
-  await vi.waitFor(() => expect(wire.streams().filter((s) => s.conversationId === conversationId).length).toBeGreaterThanOrEqual(nth));
-  const stream = wire.streams().filter((s) => s.conversationId === conversationId)[nth - 1]!;
-  stream.push(BEAT);
-  stream.close();
-  await settle();
+function runningReads(): number {
+  return vi.mocked(apiGet).mock.calls.filter(([url]) => url === '/chat/running').length;
+}
+
+/**
+ * The page coming back into view.
+ * @param persisted - Whether it comes back from the back/forward cache.
+ */
+function pageShown(persisted: boolean): void {
+  const event = new Event('pageshow') as PageTransitionEvent;
+  Object.defineProperty(event, 'persisted', { value: persisted });
+  window.dispatchEvent(event);
 }
 
 const reader = vi.fn(async (_input: unknown, _signal: AbortSignal): Promise<SpacesRead> => ({ spaces: READ, context: CONTEXT }));
@@ -148,6 +148,7 @@ const reader = vi.fn(async (_input: unknown, _signal: AbortSignal): Promise<Spac
 let wire: RunWire;
 let told: ChatMishap[];
 let unwatch: () => void;
+let close: (() => void) | undefined;
 
 beforeEach(() => {
   wire = stubRunWire();
@@ -168,6 +169,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  close?.();
+  close = undefined;
   unwatch();
   resetSpaceReadWatcherForTests();
   resetChatLiveForTests();
@@ -176,18 +179,19 @@ afterEach(() => {
 });
 
 /**
- * Open the watcher for the project, as the Project page does when it mounts.
+ * Open the watcher for the project, as the Project page does once its Space
+ * list has synced, and let its one read of the running list land.
  */
-function openPage(): void {
-  spaceReadWatcher.open('p-1', { read: reader });
+async function openPage(): Promise<void> {
+  close = spaceReadWatcher.open('p-1', { read: reader });
+  await settle(10);
 }
 
-describe('a conversation this page sent to', () => {
-  it('is answered when its stream ends at a read, with what was read and no card, while no Agent column shows it', async () => {
-    openPage();
-    await chatLive.send({ projectId: 'p-1', conversationId: 'c-1', words: 'who is in the cast?', chips: [], spaces: CONTEXT });
+describe('the message that a turn paused at a read', () => {
+  it('is answered with what was read and no card, while no Agent column shows the conversation', async () => {
+    await openPage();
 
-    await endStream('c-1');
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
 
     await vi.waitFor(() => expect(answers()).toHaveLength(1));
     expect(reader).toHaveBeenCalledWith(INPUT, expect.any(AbortSignal));
@@ -199,162 +203,142 @@ describe('a conversation this page sent to', () => {
       ...CONTEXT,
     });
     expect(told).toEqual([]);
+    expect(wire.streams()).toEqual([]);
   });
 
-  it('is left alone when its stream ends with no read waiting', async () => {
+  it('is left alone when the history holds no read waiting', async () => {
     vi.mocked(chatApi.readConversation).mockImplementation(async (id: string) => page(history(id, false)));
-    openPage();
-    await chatLive.send({ projectId: 'p-1', conversationId: 'c-1', words: 'who is in the cast?', chips: [], spaces: CONTEXT });
+    await openPage();
 
-    await endStream('c-1');
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
     await settle(10);
 
     expect(vi.mocked(chatApi.readConversation)).toHaveBeenCalledWith('c-1');
     expect(answers()).toEqual([]);
     expect(reader).not.toHaveBeenCalled();
   });
+
+  it('for another project, or before the page opened the watcher, is not acted on', async () => {
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await openPage();
+    spaceReadWatcher.awaitingRead('p-2', 'c-2');
+    await settle(10);
+
+    expect(vi.mocked(chatApi.readConversation)).not.toHaveBeenCalled();
+    expect(answers()).toEqual([]);
+  });
+
+  it('starts one answer per conversation at a time: a second message while one is under way is dropped', async () => {
+    let release!: () => void;
+    reader.mockImplementationOnce(
+      () =>
+        new Promise<SpacesRead>((resolve) => {
+          release = () => resolve({ spaces: READ, context: CONTEXT });
+        }),
+    );
+    await openPage();
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(reader).toHaveBeenCalledTimes(1));
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    spaceReadWatcher.awaitingRead('p-1', 'c-2');
+    release();
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(2));
+    await settle(10);
+    expect(answers().map((b) => b.conversation_id).sort()).toEqual(['c-1', 'c-2']);
+    expect(vi.mocked(chatApi.readConversation).mock.calls.filter(([id]) => id === 'c-1')).toHaveLength(1);
+  });
+
+  it('is answered again once the answer before it is over', async () => {
+    await openPage();
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    await settle(10);
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(2));
+  });
 });
 
 describe('an answer the server turns away', () => {
-  it('says nothing while the turn is still busy, and answers again when its next stream ends', async () => {
-    vi.mocked(chatApi.sendMessage)
-      .mockResolvedValueOnce(STARTED)
-      .mockRejectedValueOnce(refused(409, { code: 409, reason: 'turn_busy' }))
-      .mockResolvedValue(STARTED);
-    openPage();
-    await chatLive.send({ projectId: 'p-1', conversationId: 'c-1', words: 'who is in the cast?', chips: [], spaces: CONTEXT });
-
-    await endStream('c-1');
-    await vi.waitFor(() => expect(answers()).toHaveLength(1));
-    expect(told).toEqual([]);
-
-    await endStream('c-1', 2);
-
-    await vi.waitFor(() => expect(answers()).toHaveLength(2));
-    expect(answers()[1]).toMatchObject({ conversation_id: 'c-1', shared_spaces: { toolCallId: 'req-c-1' } });
-    expect(told).toEqual([]);
-  });
-
-  it('says nothing when another page already answered, whatever the call now stands at', async () => {
-    vi.mocked(chatApi.sendMessage)
-      .mockResolvedValueOnce(STARTED)
-      .mockRejectedValueOnce(refused(409, { code: 409, call: { status: 'error' } }));
-    openPage();
-    await chatLive.send({ projectId: 'p-1', conversationId: 'c-1', words: 'who is in the cast?', chips: [], spaces: CONTEXT });
-
-    await endStream('c-1');
-    await vi.waitFor(() => expect(answers()).toHaveLength(1));
-    await settle(10);
-
-    expect(told).toEqual([]);
-  });
-});
-
-describe('a follow with no stream to read', () => {
-  it('sends the answer once when the turn stays busy and no run is there to wait for', async () => {
-    for (let i = 0; i < 40; i += 1) wire.noRunNext();
+  it('says nothing when the turn is busy, and sends nothing more on its own', async () => {
     vi.mocked(chatApi.sendMessage).mockRejectedValue(refused(409, { code: 409, reason: 'turn_busy' }));
-    openPage();
+    await openPage();
 
-    spaceReadWatcher.follow('c-1');
-    await settle(40);
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    await settle(20);
 
     expect(answers()).toHaveLength(1);
     expect(told).toEqual([]);
   });
 
-  it('reads again when it is asked to follow while its last look found no run', async () => {
-    const inner = globalThis.fetch;
-    let release!: () => void;
-    const held = new Promise<void>((r) => {
-      release = r;
-    });
-    let fetched = 0;
-    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
-      fetched += 1;
-      if (fetched === 2) await held;
-      return inner(...args);
-    });
-    vi.mocked(chatApi.readConversation).mockImplementation(async (id: string) => page(history(id, false)));
-    openPage();
-    spaceReadWatcher.follow('c-1');
-    await vi.waitFor(() => expect(wire.streams()).toHaveLength(1));
-    wire.noRunNext();
-    await endStream('c-1');
-    await vi.waitFor(() => expect(fetched).toBe(2));
+  it('says nothing when another page already answered, whatever the call now stands at', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValue(refused(409, { code: 409, call: { status: 'error' } }));
+    await openPage();
 
-    // A run opens and pauses at a read while the look that finds none is on its way.
-    vi.mocked(chatApi.readConversation).mockImplementation(async (id: string) => page(history(id)));
-    spaceReadWatcher.follow('c-1');
-    release();
-
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
     await vi.waitFor(() => expect(answers()).toHaveLength(1));
-    expect(answers()[0]).toMatchObject({ conversation_id: 'c-1', shared_spaces: { toolCallId: 'req-c-1' } });
-  });
-});
-
-describe('leaving the page', () => {
-  it('says nothing of the streams a navigation cuts off', async () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    openPage();
-    spaceReadWatcher.follow('c-1');
-    await vi.waitFor(() => expect(wire.streams()).toHaveLength(1));
-
-    window.dispatchEvent(new Event('pagehide'));
-    wire.streams()[0]!.breakOff();
     await settle(10);
 
-    expect(logged.mock.calls.filter(([what]) => String(what).includes('not being followed'))).toEqual([]);
-  });
-});
-
-describe('a run the page learns of other than by sending', () => {
-  it('is followed once a questionnaire answered here resumes it, and a read it then pauses at is answered', async () => {
-    openPage();
-    await chatLive.answerCard({
-      projectId: 'p-1',
-      conversationId: 'c-1',
-      toolCallId: 'ask-1',
-      card: { answer: { toolCallId: 'ask-1', answers: [] } as never },
-      spaces: CONTEXT,
-    });
-
-    await endStream('c-1');
-
-    await vi.waitFor(() => expect(answers()).toHaveLength(1));
-    expect(answers()[0]).toMatchObject({ conversation_id: 'c-1', shared_spaces: { toolCallId: 'req-c-1' } });
     expect(told).toEqual([]);
   });
 
-  it('is followed when it was running as the page opened, and a read it then pauses at is answered', async () => {
-    running.conversation_ids = ['c-9'];
+  it('is told once for any other refusal, and is not sent again by the syncs of the conversation on screen', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(chatApi.sendMessage).mockRejectedValue(refused(402, { code: 402, message: 'Not enough credits.' }));
+      vi.mocked(chatApi.sync).mockResolvedValue({ ...IDLE, awaiting: true });
+      await openPage();
+      chatLive.show('p-1', 'c-1');
 
-    openPage();
-    await endStream('c-9');
+      spaceReadWatcher.awaitingRead('p-1', 'c-1');
+      await vi.waitFor(() => expect(told).toHaveLength(1));
+      for (let i = 0; i < 4; i += 1) {
+        await vi.advanceTimersByTimeAsync(3000);
+        await settle(5);
+      }
 
-    await vi.waitFor(() => expect(answers()).toHaveLength(1));
-    expect(answers()[0]).toMatchObject({ conversation_id: 'c-9', shared_spaces: { toolCallId: 'req-c-9' } });
+      expect(vi.mocked(chatApi.sync).mock.calls.length).toBeGreaterThan(2);
+      expect(answers()).toHaveLength(1);
+      expect(told).toHaveLength(1);
+      expect(told[0]).toMatchObject({ projectId: 'p-1', conversationId: 'c-1' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
+});
 
-  it('is followed when a sync of the conversation on screen says it waits and is not running', async () => {
+describe('what the page does not answer from', () => {
+  it('sending a message, answering a questionnaire or a sync starts no answer and reads no stream for it', async () => {
     vi.mocked(chatApi.sync).mockResolvedValue({ ...IDLE, awaiting: true });
-    wire.noRunNext();
-    openPage();
+    await openPage();
 
+    await chatLive.send({ projectId: 'p-1', conversationId: 'c-1', words: 'who is in the cast?', chips: [], spaces: CONTEXT });
+    await chatLive.answerCard({
+      projectId: 'p-1',
+      conversationId: 'c-2',
+      toolCallId: 'ask-1',
+      card: { answer: { toolCallId: 'ask-1', answers: [] } },
+      spaces: CONTEXT,
+    });
     chatLive.show('p-1', 'c-3');
+    await settle(20);
 
-    await vi.waitFor(() => expect(answers()).toHaveLength(1));
-    expect(answers()[0]).toMatchObject({ conversation_id: 'c-3', shared_spaces: { toolCallId: 'req-c-3' } });
+    expect(answers()).toEqual([]);
+    expect(wire.streams()).toEqual([]);
+    expect(vi.mocked(chatApi.readConversation).mock.calls.map(([id]) => id)).not.toContain('c-2');
   });
 });
 
 describe('opening the Project page', () => {
-  it('asks once which conversations wait at a read, and answers each of them', async () => {
+  it('reads once which conversations wait at a read, and answers each of them', async () => {
     running.awaiting_conversation_ids = ['c-7', 'c-8'];
-    wire.noRunNext();
-    wire.noRunNext();
+    running.conversation_ids = ['c-9'];
 
-    openPage();
+    await openPage();
 
     await vi.waitFor(() => expect(answers()).toHaveLength(2));
     expect(answers().map((b) => [b.conversation_id, (b.shared_spaces as { toolCallId: string }).toolCallId]).sort()).toEqual([
@@ -362,7 +346,57 @@ describe('opening the Project page', () => {
       ['c-8', 'req-c-8'],
     ]);
     await settle(20);
-    expect(vi.mocked(apiGet).mock.calls.filter(([url]) => url === '/chat/running')).toHaveLength(1);
+    expect(runningReads()).toBe(1);
     expect(told).toEqual([]);
+  });
+});
+
+describe('the page coming back into view', () => {
+  it('from the back/forward cache reads the waiting conversations once more and answers them', async () => {
+    await openPage();
+    expect(runningReads()).toBe(1);
+    running.awaiting_conversation_ids = ['c-5'];
+
+    pageShown(true);
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    expect(answers()[0]).toMatchObject({ conversation_id: 'c-5', shared_spaces: { toolCallId: 'req-c-5' } });
+    expect(runningReads()).toBe(2);
+  });
+
+  it('on a plain load reads nothing more', async () => {
+    await openPage();
+    running.awaiting_conversation_ids = ['c-5'];
+
+    pageShown(false);
+    await settle(10);
+
+    expect(runningReads()).toBe(1);
+    expect(answers()).toEqual([]);
+  });
+
+  it('after the watcher closed reads nothing', async () => {
+    await openPage();
+    close?.();
+    close = undefined;
+
+    pageShown(true);
+    await settle(10);
+
+    expect(runningReads()).toBe(1);
+  });
+});
+
+describe('an answer that resumes a turn', () => {
+  it('tells whoever listens which conversation it resumed', async () => {
+    const resumed: string[] = [];
+    const stop = spaceReadWatcher.onResumed((id) => resumed.push(id));
+    try {
+      await openPage();
+      spaceReadWatcher.awaitingRead('p-1', 'c-1');
+      await vi.waitFor(() => expect(resumed).toEqual(['c-1']));
+    } finally {
+      stop();
+    }
   });
 });

@@ -128,12 +128,11 @@ function sayWhenItAnswers(stream: ReadableStream<UIMessageChunk>, onAnswering: (
 
 /**
  * The bare wire a conversation's run streams are read from: only its
- * `reconnectToStream` is used, by this page's sessions and by the watcher
- * that answers reads of Spaces (inner#2258).
+ * `reconnectToStream` is used.
  * @param conversationId - The conversation.
  * @returns The wire.
  */
-export function streamWire(conversationId: string): DefaultChatTransport<StoredUiMessage> {
+function streamWire(conversationId: string): DefaultChatTransport<StoredUiMessage> {
   return new DefaultChatTransport<StoredUiMessage>({
     api: chatApi.streamPath(conversationId),
     // The session cookie says who is asking, and a cross-origin default would

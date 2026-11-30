@@ -6,25 +6,27 @@
  * design 5.2).
  *
  * A turn that calls `request_space_content` stops there, and the server
- * resumes it once the page sends what it read. This watcher lives as long as
- * the Project page, not the Agent column: it follows the run stream of each
- * conversation this page sent to or answered, and of each the server says
- * waits at a read when the page opens (`GET /chat/running`, asked once). When
- * a stream ends and the history holds a read still waiting, it reads the
- * Spaces asked for and sends them back as `shared_spaces`, with no card. The
- * server has settled the paused turn before it closes the stream, so the
- * answer does not meet a busy turn; when it does, or another page answered
- * first, nobody is told, and the conversation's next stream decides. Nothing
- * here reads the server on a timer.
+ * resumes it once the page sends what it read. Once the turn has settled and
+ * let the conversation go, the server lists it as paused at a read and
+ * publishes that; collab relays it only to this user's connections on the
+ * project's meta document as `chat:awaiting-read`, which the Project page
+ * hands here. This watcher lives as long as the Project page, not the Agent
+ * column, and learns of a paused turn three ways: that message, the paused
+ * conversations `GET /chat/running` lists when the watcher opens, and the
+ * same read once more when the page comes back from the back/forward cache.
+ * For each it reads the conversation's history, reads the Spaces the waiting
+ * call asks for and sends them back as `shared_spaces`, with no card. A 409
+ * because the turn is busy (it was resumed elsewhere, and says so again if it
+ * pauses again) or because another page answered first is said to nobody;
+ * any other failure is told once and not sent again. A message lost while
+ * the page is closed or offline is made up only by those reads.
  */
-import type { UIMessageChunk } from 'ai';
 import { newId, spaceRequestInputSchema } from '@breatic/shared';
 import type { ChatSpaceContext, SharedSpace, SpaceRequestInput } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
 import type { StoredUiMessage } from '@web/data/api/chat';
 import { ApiException } from '@web/data/api/types';
 import { chatBody } from '@web/stores/chat-body';
-import { streamWire } from '@web/stores/chat-sessions';
 import { readMishap, tell } from '@web/stores/chat-mishaps';
 
 /** What a read of Spaces gives back. */
@@ -45,8 +47,10 @@ export interface SpaceReadAnswerer {
 interface Opened {
   projectId: string;
   answerer: SpaceReadAnswerer;
-  /** Raised when the page closes: every stream and read it holds ends. */
+  /** Raised when the watcher closes: every read it holds ends. */
   stop: AbortController;
+  /** The conversations an answer is under way for. */
+  answering: Set<string>;
 }
 
 /** A read the history holds as still waiting. */
@@ -54,9 +58,6 @@ interface WaitingRead {
   toolCallId: string;
   input: SpaceRequestInput;
 }
-
-/** How sending what was read ended. */
-type Answered = 'resumed' | 'not-now' | 'refused';
 
 /** The tool whose calls the page answers. */
 const READ_TOOL_PART = 'tool-request_space_content';
@@ -67,38 +68,8 @@ const AWAITING = 'data-ask-awaiting';
 /** The page open now, or null. */
 let opened: Opened | null = null;
 
-/** The conversations a follow is under way for. */
-const following = new Set<string>();
-
-/**
- * The follows asked for while one under way was already looking: a run
- * opened since, which the look it was on may have missed.
- */
-const askedAgain = new Set<string>();
-
 /** Told once an answer of this watcher resumed a conversation's turn. */
 const resumedListeners = new Set<(conversationId: string) => void>();
-
-/**
- * Read a conversation's run stream, from its start, to its end.
- * @param conversationId - The conversation.
- * @param signal - Raised when the page closes.
- * @returns Whether a run's stream was there to read.
- * @throws {unknown} What the connection failed with.
- */
-async function readStreamToEnd(conversationId: string, signal: AbortSignal): Promise<boolean> {
-  const stream: ReadableStream<UIMessageChunk> | null = await streamWire(conversationId).reconnectToStream({ chatId: conversationId, abortSignal: signal });
-  if (stream === null) return false;
-  const reader = stream.getReader();
-  try {
-    for (let next = await reader.read(); !next.done; next = await reader.read()) {
-      if (signal.aborted) break;
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return true;
-}
 
 /**
  * The read a conversation's history holds as still waiting: a
@@ -126,16 +97,19 @@ function waitingReadIn(messages: readonly StoredUiMessage[]): WaitingRead | null
 }
 
 /**
- * Read the Spaces a waiting call asks for and send them back.
+ * Answer the read a conversation's turn is paused at, if one is: read the
+ * history, read the Spaces asked for and send them back. One answer per
+ * conversation is under way at a time; a second ask meanwhile is dropped.
  * @param page - The page open now.
  * @param conversationId - The conversation.
- * @param waiting - The read.
- * @returns `resumed` when the turn goes on; `not-now` when it was busy or
- *   another page answered first, which is said to nobody; `refused` otherwise,
- *   once the user is told.
+ * @returns When the answer is over, however it ended.
  */
-async function answer(page: Opened, conversationId: string, waiting: WaitingRead): Promise<Answered> {
+async function answer(page: Opened, conversationId: string): Promise<void> {
+  if (page.answering.has(conversationId)) return;
+  page.answering.add(conversationId);
   try {
+    const waiting = waitingReadIn((await chatApi.readConversation(conversationId)).messages);
+    if (waiting === null || opened !== page) return;
     const { spaces, context } = await page.answerer.read(waiting.input, page.stop.signal);
     const body = await chatBody(page.projectId, conversationId, context, {
       message: '',
@@ -143,121 +117,70 @@ async function answer(page: Opened, conversationId: string, waiting: WaitingRead
     });
     await chatApi.sendMessage(body, newId());
     for (const listener of resumedListeners) listener(conversationId);
-    return 'resumed';
   } catch (err) {
-    if (page.stop.signal.aborted) return 'refused';
-    // Busy: the turn has not settled yet. Answered already: another page of
-    // the user's read it first. Neither is anything for the user to do.
-    if (err instanceof ApiException && err.status === 409 && (err.details?.reason === 'turn_busy' || err.details?.call !== undefined)) {
-      return 'not-now';
-    }
+    if (page.stop.signal.aborted) return;
+    // Busy: the turn was resumed elsewhere, and says so again if it pauses
+    // again. Answered already: another page of the user's read it first.
+    // Neither is anything for the user to do.
+    if (err instanceof ApiException && err.status === 409 && (err.details?.reason === 'turn_busy' || err.details?.call !== undefined)) return;
     tell({ projectId: page.projectId, conversationId, ...readMishap(err) });
-    return 'refused';
+  } finally {
+    page.answering.delete(conversationId);
   }
 }
 
 /**
- * Follow one conversation until no read of it waits: read each run stream to
- * its end, then answer a read the history holds as waiting.
+ * Read which conversations of this project are paused at a read, and answer each.
  * @param page - The page open now.
- * @param conversationId - The conversation.
- * @returns When the follow is over.
  */
-async function followUntilSettled(page: Opened, conversationId: string): Promise<void> {
-  // A stream ended with nothing waiting, so a missing stream after it means
-  // the conversation has settled and its history need not be read again.
-  let settledOnce = false;
-  try {
-    for (;;) {
+function answerListed(page: Opened): void {
+  void chatApi
+    .running(page.projectId)
+    .then((listed) => {
       if (opened !== page) return;
-      // A follow asked for until now is served by the look that follows.
-      askedAgain.delete(conversationId);
-      const streamed = await readStreamToEnd(conversationId, page.stop.signal);
-      if (opened !== page) return;
-      // A follow asked for during that look names a run it may have missed,
-      // whose history is read before letting go.
-      if (!streamed && settledOnce && !askedAgain.delete(conversationId)) return;
-      const read = await chatApi.readConversation(conversationId);
-      if (opened !== page) return;
-      const waiting = waitingReadIn(read.messages);
-      if (waiting === null) {
-        // A run that ended may have handed over to one opened for what
-        // waited; it is followed too.
-        if (!streamed && !askedAgain.delete(conversationId)) return;
-        settledOnce = true;
-        continue;
-      }
-      // Busy, or answered by another page: only a run's stream says when to
-      // try again, so a look that finds none ends the follow.
-      const answered = await answer(page, conversationId, waiting);
-      if (answered === 'refused') return;
-      settledOnce = answered === 'not-now';
-    }
-  } catch (err) {
-    // Asked again the next time this page sends to it, or opens; a lost
-    // connection is not promised more than that.
-    if (!page.stop.signal.aborted) console.error('[chat] a read of Spaces is not being followed', err);
-  } finally {
-    // A page opened since keeps its own follows.
-    if (opened === page) {
-      following.delete(conversationId);
-      askedAgain.delete(conversationId);
-    }
-  }
+      for (const id of listed.awaiting_conversation_ids ?? []) void answer(page, id);
+    })
+    .catch((err: unknown) => {
+      if (opened === page) console.error('[chat] the reads waiting on this project could not be read', err);
+    });
 }
 
 export const spaceReadWatcher = {
   /**
-   * Open the watcher for the Project page, and follow each conversation the
-   * server says is running or waits at a read.
+   * Open the watcher for the Project page, and answer each conversation the
+   * server lists as paused at a read.
    * @param projectId - The project.
    * @param answerer - How the page reads Spaces.
    * @returns A close, for when the page goes.
    */
   open(projectId: string, answerer: SpaceReadAnswerer): () => void {
-    if (opened !== null) opened.stop.abort();
-    following.clear();
-    askedAgain.clear();
-    const page: Opened = { projectId, answerer, stop: new AbortController() };
+    opened?.stop.abort();
+    const page: Opened = { projectId, answerer, stop: new AbortController(), answering: new Set() };
     opened = page;
-    /** A navigation cuts every stream off; the page is going, so nothing it held is said. */
-    const onPageHide = (): void => {
-      page.stop.abort();
+    /**
+     * A page restored from the back/forward cache missed every message sent
+     * while it was frozen, so it reads the list again.
+     * @param event - The page being shown.
+     */
+    const onPageShow = (event: PageTransitionEvent): void => {
+      if (event.persisted) answerListed(page);
     };
-    window.addEventListener('pagehide', onPageHide);
-    // A run going on now may pause at a read later, and one paused waits for
-    // this page: both are followed.
-    void chatApi
-      .running(projectId)
-      .then((answer) => {
-        if (opened !== page) return;
-        for (const id of [...answer.conversation_ids, ...(answer.awaiting_conversation_ids ?? [])]) spaceReadWatcher.follow(id);
-      })
-      .catch((err: unknown) => console.error('[chat] the reads waiting on this project could not be read', err));
+    window.addEventListener('pageshow', onPageShow);
+    answerListed(page);
     return () => {
-      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
       if (opened !== page) return;
       page.stop.abort();
       opened = null;
-      following.clear();
-      askedAgain.clear();
     };
   },
   /**
-   * Follow a conversation whose run this page learned of: whatever its turn
-   * reads of the Spaces is answered here. A conversation already followed is
-   * left as it is.
+   * Answer a conversation the server says paused at a read of Spaces.
+   * @param projectId - The project the message was relayed on.
    * @param conversationId - The conversation.
    */
-  follow(conversationId: string): void {
-    const page = opened;
-    if (page === null) return;
-    if (following.has(conversationId)) {
-      askedAgain.add(conversationId);
-      return;
-    }
-    following.add(conversationId);
-    void followUntilSettled(page, conversationId);
+  awaitingRead(projectId: string, conversationId: string): void {
+    if (opened?.projectId === projectId) void answer(opened, conversationId);
   },
   /**
    * Be told when an answer of this watcher resumed a turn, so the page showing
@@ -275,6 +198,4 @@ export const spaceReadWatcher = {
 export function resetSpaceReadWatcherForTests(): void {
   opened?.stop.abort();
   opened = null;
-  following.clear();
-  askedAgain.clear();
 }
