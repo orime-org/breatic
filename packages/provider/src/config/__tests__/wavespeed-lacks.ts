@@ -91,4 +91,8 @@ export const RESELLER_LACKS: Readonly<Record<string, string>> = {
   "speak:minimax/speech-2.8-hd volume on fal speak:fal-ai/minimax/speech-2.8-hd": "fal's voice_setting.vol defaults to 1, as WaveSpeed's volume does.",
   "mureka-ai/mureka-v9.5/generate-song output_format on fal mureka/v9.5/generate/song": "fal's example song outputs are .mp3 files, WaveSpeed's default mp3.",
   "mureka-ai/mureka-v9.5/generate-bgm output_format on fal mureka/v9.5/generate/instrumental": "fal's example instrumental outputs are .mp3 files, WaveSpeed's default mp3.",
+  "bytedance/seedance-2.5/text-to-video output_format on fal bytedance/seedance-2.5/us/text-to-video": "fal's own page gives output_format a default of mp4 (https://fal.ai/models/bytedance/seedance-2.5/us/text-to-video/llms.txt), WaveSpeed's default mp4.",
+  "bytedance/seedance-2.5/image-to-video output_format on fal bytedance/seedance-2.5/us/image-to-video": "fal's own page gives output_format a default of mp4 (https://fal.ai/models/bytedance/seedance-2.5/us/image-to-video/llms.txt), WaveSpeed's default mp4.",
+  "bytedance/seedance-2.5/text-to-video output_format on sandbase bytedance/seedance/2.5/text-to-video": "SandBase's example outputs are .mp4 files (https://www.sandbase.ai/models/bytedance/seedance/2.5/text-to-video), WaveSpeed's default mp4.",
+  "bytedance/seedance-2.5/image-to-video output_format on sandbase bytedance/seedance/2.5/image-to-video": "SandBase's example outputs are .mp4 files (https://www.sandbase.ai/models/bytedance/seedance/2.5/image-to-video), WaveSpeed's default mp4.",
 };
