@@ -1,0 +1,4 @@
+# Account consumer control. A lease enables protected input/output only while both local clocks are within it.
+lease_ms: 15000
+renew_ms: 5000
+scan_batch: 100

@@ -200,6 +200,8 @@ export {
 export { redactSessionError, type RedactedSessionError } from "@core/infra/session-error.js";
 export { readAccountAccess, lockActorAccess, tryLockActorAccess, type AccountAccess } from "@core/auth/account-access.repo.js";
 export { withActorAdmission, AccountAccessError, type AccountIdentity } from "@core/auth/account-access.js";
+export { createAccountConsumerRuntime, registerAccountConsumer, startAccountConsumers, requestAccountConsumerFreeze, closeAccountConsumers } from "@core/auth/account-consumers.js";
+export type { AccountConsumerInput, AccountConsumer, AccountFreezeControl, AccountConsumerRuntime, AccountConsumerRuntimeOptions } from "@core/auth/account-consumers.js";
 export { runWithContext, tryGetContext, getContext } from "@core/infra/request-context.js";
 
 // ── Shared auth kernel (collab + server share these) ──────────────
