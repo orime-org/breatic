@@ -914,6 +914,7 @@
         "pronunciation": "Read as"
       },
       "storyboard": {
+        "shots": "Shots",
         "shot": "Shot {n, number}",
         "removeShot": "Remove",
         "addShot": "Add shot",

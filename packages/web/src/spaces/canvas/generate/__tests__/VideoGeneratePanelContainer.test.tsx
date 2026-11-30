@@ -2241,11 +2241,13 @@ describe('multi-shot inside a mode (inner#2192)', () => {
     readCanvasGraph('p', 's').nodes.find((n) => n.id === 'target')?.data as never;
 
   /**
-   * Picks one item of the shots section in the params popover.
+   * Picks one item of the shots section in the params popover, opening it unless it is open.
    * @param choice - The item.
    */
   async function pickShots(choice: 'single' | 'multi' | 'auto'): Promise<void> {
-    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    if (screen.queryByTestId('generate-video-shots-single') === null) {
+      fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    }
     await userEvent.click(await screen.findByTestId(`generate-video-shots-${choice}`));
   }
 

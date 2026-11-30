@@ -20,7 +20,6 @@ import { CameraCommandPicker } from '@web/spaces/canvas/generate/CameraCommandPi
 import { ModelPicker } from '@web/spaces/canvas/generate/ModelPicker';
 import { ModeToggle } from '@web/spaces/canvas/generate/ModeToggle';
 import { ReferenceRail } from '@web/spaces/canvas/generate/ReferenceRail';
-import { ShotsPicker } from '@web/spaces/canvas/generate/ShotsPicker';
 import { VideoGenerateToolbar } from '@web/spaces/canvas/generate/VideoGenerateToolbar';
 import { TemplateMenu } from '@web/spaces/canvas/generate/TemplateMenu';
 import { TextFullscreenButton } from '@web/spaces/canvas/nodes/_shared/TextFullscreenButton';
@@ -130,7 +129,7 @@ interface VideoGeneratePanelProps {
    * Undefined otherwise.
    */
   durationFloor?: number;
-  /** The Shots choice the node is on; undefined where the model takes no shots in the mode, and no control is drawn. */
+  /** The Shots choice the node is on, offered in the params popover; undefined where the model takes no shots in the mode, and no section is drawn. */
   shots: ShotsChoice | undefined;
   /** Whether the model can plan the shots itself, which offers Auto multi-shot. */
   shotsAuto: boolean;
@@ -289,16 +288,18 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
           triggerTestId='generate-video-mode-trigger'
         />
         <ModelPicker models={models} value={model} onChange={onSelectModel} />
-        {currentModel && videoParamsPickerHasOptions(currentModel, mode) ? (
+        {currentModel && (videoParamsPickerHasOptions(currentModel, mode) || shots !== undefined) ? (
           <VideoParamsPicker
             model={currentModel}
             mode={mode}
             params={params}
             onChange={onChangeParams}
             durationFloor={durationFloor}
+            shots={shots}
+            shotsAuto={shotsAuto}
+            onSelectShots={onSelectShots}
           />
         ) : null}
-        {shots !== undefined ? <ShotsPicker value={shots} auto={shotsAuto} onSelect={onSelectShots} /> : null}
         {currentModel?.camera_commands && currentModel.camera_commands.length > 0 ? (
           <CameraCommandPicker commands={currentModel.camera_commands} onInsert={onInsertCameraCommands} />
         ) : null}

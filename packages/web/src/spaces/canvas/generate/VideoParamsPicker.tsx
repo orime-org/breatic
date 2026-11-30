@@ -4,7 +4,7 @@
 import { ChevronDown } from 'lucide-react';
 import * as React from 'react';
 
-import type { ModelEntry } from '@breatic/shared';
+import type { ModelEntry, ShotsChoice } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import {
@@ -13,6 +13,7 @@ import {
   PopoverTrigger,
 } from '@web/components/ui/popover';
 import { useTranslation } from '@web/i18n/use-translation';
+import { cn } from '@web/lib/utils';
 import {
   ParamOptionGroup,
   type ParamOption,
@@ -52,6 +53,12 @@ interface VideoParamsPickerProps {
    * needs a second. Undefined when nothing is held back.
    */
   durationFloor?: number;
+  /** The Shots choice the node is on; undefined where the model takes no shots in the mode, and no section is drawn. */
+  shots?: ShotsChoice;
+  /** Whether the model can plan the shots itself, which offers Auto multi-shot. */
+  shotsAuto?: boolean;
+  /** Called with a newly picked Shots choice. */
+  onSelectShots?: (choice: ShotsChoice) => void;
 }
 
 /**
@@ -155,10 +162,12 @@ export function videoParamsPickerHasOptions(model: ModelEntry, mode: string): bo
 
 /**
  * The video panel's parameter picker: a pill that states, in the popover's
- * order, the current ratio, resolution and duration, the sound switch while
- * it is on, and the model's own controls; it opens a popover with the first
- * three as identically-shaped option rows, followed by the sound switch and
- * the controls only this model has.
+ * order, the current ratio, resolution and duration, the Shots choice unless
+ * it is Single shot, the sound switch while it is on, and the model's own
+ * controls; it opens a popover with the first three as identically-shaped
+ * option rows, then the Shots row with the held choice's hint where the model
+ * takes shots in the mode, followed by the sound switch and the controls only
+ * this model has.
  *
  * A group appears only when the active model declares its param, so a model
  * that does not simply has no group for it — several video models declare no
@@ -169,6 +178,9 @@ export function videoParamsPickerHasOptions(model: ModelEntry, mode: string): bo
  * @param root0.params - The node's params for this model.
  * @param root0.onChange - Called with the changed field.
  * @param root0.durationFloor - The fewest seconds the duration may be set to.
+ * @param root0.shots - The Shots choice, when the model takes shots in the mode.
+ * @param root0.shotsAuto - Whether Auto multi-shot is offered.
+ * @param root0.onSelectShots - Called with a newly picked Shots choice.
  * @returns The video params picker.
  */
 export const VideoParamsPicker = React.memo(function VideoParamsPicker({
@@ -177,6 +189,9 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
   params,
   onChange,
   durationFloor,
+  shots,
+  shotsAuto = false,
+  onSelectShots,
 }: VideoParamsPickerProps): React.JSX.Element {
   const t = useTranslation();
   const [open, setOpen] = React.useState(false);
@@ -205,6 +220,23 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
       }))
     : [];
   const audioSupported = offers(model, 'generate_audio');
+  // Shots (inner#2037): one shot from the prompt, the shots written out one by
+  // one, or, on a model that can, the shots planned by the model. Its values
+  // are English like every value name; only the section title is translated.
+  const shotsSingle = t('canvas.generatePanel.storyboard.single');
+  const shotsMulti = t('canvas.generatePanel.storyboard.multi');
+  const shotsAutoName = t('canvas.generatePanel.storyboard.auto');
+  const shotOptions: ParamOption[] = shots === undefined
+    ? []
+    : [
+      { value: 'single', label: shotsSingle },
+      { value: 'multi', label: shotsMulti },
+      ...(shotsAuto ? [{ value: 'auto', label: shotsAutoName }] : []),
+    ];
+  const shotsHint = shots === 'multi'
+    ? t('canvas.generatePanel.storyboard.multiHint')
+    : shots === 'auto' ? t('canvas.generatePanel.storyboard.autoHint') : undefined;
+  const shotsShown = shotOptions.length > 0;
 
   // Every gap in this popover is the preceding block's `mb-3`, carried only
   // while something follows. A group renders nothing when the model declares
@@ -224,13 +256,14 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
     ratios.length > 0 && value.aspect_ratio !== undefined ? optionLabel({}, value.aspect_ratio) : undefined,
     resolutions.length > 0 ? value.resolution : undefined,
     durations.length > 0 ? durationLabel : undefined,
+    shots === 'multi' ? shotsMulti : shots === 'auto' ? shotsAutoName : undefined,
     audioSupported && value.generate_audio === true ? t('canvas.generatePanel.generateAudio') : undefined,
     ...ownControlSummary(model, mode, params, (name) => t(`canvas.generatePanel.param.${name}`)),
   ]
     .filter(Boolean)
     .join(' · ') || t('canvas.generatePanel.videoParams');
   const sharedShown =
-    ratios.length + resolutions.length + durations.length > 0 || audioSupported;
+    ratios.length + resolutions.length + durations.length > 0 || shotsShown || audioSupported;
 
   const onSelectRatio = React.useCallback(
     (v: string | number) => onChange({ aspect_ratio: String(v) }),
@@ -244,6 +277,10 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
     (v: string | number) => onChange({ duration: Number(v) }),
     [onChange],
   );
+  const onPickShots = React.useCallback(
+    (v: string | number) => onSelectShots?.(v as ShotsChoice),
+    [onSelectShots],
+  );
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -253,7 +290,9 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
           variant={null}
           size={null}
           data-testid='generate-video-params-trigger'
-          className={PARAMS_PILL_CLASS}
+          // shrink-0: a full settings row must not squeeze the pill down to its
+          // chevron; the label truncates inside the pill's own max width.
+          className={cn(PARAMS_PILL_CLASS, 'shrink-0')}
         >
           {/* truncate: catalog values carry no length cap at the sanitize
               boundary — unbounded, a verbose value would stretch the footer. */}
@@ -280,7 +319,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
           onSelect={onSelectRatio}
           testIdPrefix='generate-video-ratio-option'
           className={
-            resolutions.length > 0 || durations.length > 0 || audioSupported
+            resolutions.length > 0 || durations.length > 0 || shotsShown || audioSupported
               ? 'mb-3'
               : undefined
           }
@@ -291,7 +330,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
           value={value.resolution}
           onSelect={onSelectResolution}
           testIdPrefix='generate-video-resolution-option'
-          className={durations.length > 0 || audioSupported ? 'mb-3' : undefined}
+          className={durations.length > 0 || shotsShown || audioSupported ? 'mb-3' : undefined}
         />
         <ParamOptionGroup
           label={t('canvas.generatePanel.duration')}
@@ -299,8 +338,22 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
           value={value.duration}
           onSelect={onSelectDuration}
           testIdPrefix='generate-video-duration-option'
-          className={audioSupported ? 'mb-3' : undefined}
+          className={shotsShown || audioSupported ? 'mb-3' : undefined}
         />
+        {shotsShown ? (
+          <div className={audioSupported ? 'mb-3' : undefined}>
+            <ParamOptionGroup
+              label={t('canvas.generatePanel.storyboard.shots')}
+              options={shotOptions}
+              value={shots}
+              onSelect={onPickShots}
+              testIdPrefix='generate-video-shots'
+            />
+            {shotsHint === undefined ? null : (
+              <p data-testid='generate-video-shots-hint' className='mt-1.5 text-xs text-muted-foreground'>{shotsHint}</p>
+            )}
+          </div>
+        ) : null}
         {audioSupported ? (
           <ParamToggleRow
             id='generate-video-audio-toggle'
