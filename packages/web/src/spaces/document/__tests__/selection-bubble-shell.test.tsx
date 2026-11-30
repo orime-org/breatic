@@ -805,7 +805,7 @@ describe('the bubble bar shell', () => {
       }
     });
 
-    it('lists the seven AI commands in three groups divided by rules, with no headings', async () => {
+    it('lists the six AI commands in two groups divided by a rule, with no headings', async () => {
       const editor = openSharedBody('<p>the quick brown fox</p>');
       mountDocumentEditor(editor);
       await selectWithFocus(editor, 0, 9);
@@ -813,7 +813,7 @@ describe('the bubble bar shell', () => {
 
       expect(
         menu.querySelectorAll('[data-testid^="doc-bubble-ai-item-"]'),
-      ).toHaveLength(7);
+      ).toHaveLength(6);
 
       // Read as the order the user meets them in: rows, a rule, rows. Any
       // other child (a heading) fails the walk.
@@ -824,8 +824,8 @@ describe('the bubble bar shell', () => {
         else if (id === 'doc-bubble-rule') groups.push(0);
         else throw new Error(`unexpected child in the AI menu: ${node.outerHTML.slice(0, 80)}`);
       }
-      // Five rewrites, the shot list, the custom instruction.
-      expect(groups).toEqual([5, 1, 1]);
+      // Five rewrites, the custom instruction; the shot list left (inner#2142 design 17.3).
+      expect(groups).toEqual([5, 1]);
     });
   });
 
