@@ -75,7 +75,7 @@ vi.mock("@breatic/domain", async () => {
 });
 
 vi.mock("@server/config/text-tools.js", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@server/config/text-tools.js")>();
+  const real = await importOriginal<{ getTextToolsConfig: () => Record<string, unknown> }>();
   return {
     ...real,
     getModelForTool: () => "google/gemini-3.8-flash",

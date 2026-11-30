@@ -115,7 +115,7 @@ export function useDocumentExtract(context: ExtractContext): DocumentExtract {
             { tool: 'extract', project_id: ctx.projectId, kind: effect.extract, document: documentWithoutCards(editor) },
             {
               onEvent: (event) => {
-                if (event.type === 'item') dispatchRef.current({ type: 'item', seq, item: event.item });
+                if (event.type === 'item') dispatchRef.current({ type: 'item', seq, section: event.section, item: event.item });
                 if (event.type === 'done') dispatchRef.current({ type: 'done', seq });
                 if (event.type === 'error') {
                   // A failure of the payer's own key names the key, the upstream and why (inner#1953).

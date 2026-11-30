@@ -4,8 +4,9 @@
 /**
  * Text mini-tool configuration.
  *
- * The model, its thinking level, the two length budgets and the pace the
- * user's screen shows the answer at are loaded from
+ * The model, its thinking level, the two length budgets, the pace the
+ * user's screen shows the answer at and how the extract tool cuts a long
+ * document are loaded from
  * `config/text-tools.yaml`. System prompts are defined inline (not
  * user-configurable).
  */
@@ -23,6 +24,8 @@ const textToolsConfigSchema = z
     selection_max_chars: z.number().int().positive().default(40000),
     context_max_chars: z.number().int().positive().default(200000),
     reveal_chars_per_second: z.number().int().positive().default(60),
+    extract_section_chars: z.number().int().positive().default(4000),
+    extract_context_chars: z.number().int().positive().default(800),
   })
   .refine((config) => config.selection_max_chars <= config.context_max_chars, {
     message: "selection_max_chars must not exceed context_max_chars",
@@ -129,7 +132,8 @@ const PROMPTS: Record<string, string> = {
     "say it; never invent a value. For each empty field, add a suggestion with a value and its " +
     "basis: quote the document, or say what the suggestion is inferred from. scenes lists the " +
     "scene numbers it appears in, such as \"1, 3, 5\". Write every value in the language of the " +
-    "document.",
+    "document. A long document comes one part at a time: the request then says which part it is " +
+    "and what the earlier parts found, and you list only what this part holds.",
 
   script:
     "You are a professional screenwriter. Write dialogue and stage directions in " +

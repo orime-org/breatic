@@ -171,7 +171,7 @@ textTools.post(
           continue;
         }
         if (event.type === "item") {
-          await writeEvent(s, "item", { item: event.item });
+          await writeEvent(s, "item", { item: event.item, section: event.section });
           continue;
         }
         ended = true;

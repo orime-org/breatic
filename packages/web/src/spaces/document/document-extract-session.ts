@@ -9,7 +9,7 @@
  * request never reaches the items.
  */
 
-import type { ExtractItem, SettingKind } from '@breatic/shared';
+import { mergeExtractItems, sectionMergeTarget, type ExtractItem, type SettingKind } from '@breatic/shared';
 
 /** Where a session stands; no session means the panel is closed. */
 export type ExtractSessionState = 'streaming' | 'stopped' | 'done' | 'failed';
@@ -18,6 +18,8 @@ export type ExtractSessionState = 'streaming' | 'stopped' | 'done' | 'failed';
 export interface ExtractEntry {
   readonly item: ExtractItem;
   readonly checked: boolean;
+  /** The sections of a long document it has taken items from (design 17.6). */
+  readonly sections: readonly number[];
 }
 
 /** The open panel's session. */
@@ -40,7 +42,7 @@ export type ExtractRefusal = 'readOnly' | 'full' | 'unavailable';
 /** What reaches the session. */
 export type ExtractSessionEvent =
   | { readonly type: 'open'; readonly kind: SettingKind; readonly styleId: string | null }
-  | { readonly type: 'item'; readonly seq: number; readonly item: ExtractItem }
+  | { readonly type: 'item'; readonly seq: number; readonly section: number; readonly item: ExtractItem }
   | { readonly type: 'done' | 'error'; readonly seq: number }
   | { readonly type: 'stop' | 'retry' | 'close' }
   | { readonly type: 'toggle'; readonly index: number }
@@ -107,7 +109,13 @@ export function reduceExtractSession(session: ExtractSession | null, event: Extr
   switch (event.type) {
     case 'item': {
       if (!streaming || event.seq !== session.seq) return unchanged(session);
-      return unchanged({ ...session, entries: [...session.entries, { item: event.item, checked: true }] });
+      // An item of a name another section already gave merges into that entry (design 17.6).
+      const at = sectionMergeTarget(session.entries, session.kind, event.item, event.section);
+      const entries = at === -1
+        ? [...session.entries, { item: event.item, checked: true, sections: [event.section] }]
+        : session.entries.map((entry, index) =>
+          index === at ? { ...entry, item: mergeExtractItems(entry.item, event.item), sections: [...entry.sections, event.section] } : entry);
+      return unchanged({ ...session, entries });
     }
     case 'done':
       return streaming && event.seq === session.seq ? unchanged({ ...session, state: 'done' }) : unchanged(session);

@@ -22,3 +22,12 @@ context_max_chars: 200000
 # this pace and speeds up on its own when it falls behind. Sent to the browser
 # by GET /mini-tools/text/config.
 reveal_chars_per_second: 60
+
+# How the extract tool reads a long document (setting cards): it cuts the
+# document into sections of at most this many characters, at headings where it
+# can, and asks the model about one section at a time.
+extract_section_chars: 4000
+
+# How much of the previous section's end, in characters, a later section is
+# shown as context only.
+extract_context_chars: 800

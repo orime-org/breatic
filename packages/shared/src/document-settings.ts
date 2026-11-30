@@ -61,6 +61,49 @@ export function extractElementSchema<K extends SettingKind>(kind: K): z.ZodType<
   });
 }
 
+/** An extracted item and the sections of the document it has taken items from. */
+export interface SectionEntry {
+  readonly item: ExtractItem;
+  readonly sections: readonly number[];
+}
+
+/**
+ * Where an item from one section of a long document merges (inner#2142
+ * design 17.6): into the entry of the same name that has taken nothing from
+ * this section yet. Items of one section stay apart, so a one-section
+ * document lists every item as the model returned it; shots never merge.
+ * @param entries - The entries so far.
+ * @param kind - The kind being extracted.
+ * @param item - The arriving item.
+ * @param section - The section it came from.
+ * @returns The entry's index, or -1 when the item is a new entry.
+ */
+export function sectionMergeTarget(entries: readonly SectionEntry[], kind: SettingKind, item: ExtractItem, section: number): number {
+  if (kind === "shot") return -1;
+  return entries.findIndex((entry) => entry.item.name === item.name && !entry.sections.includes(section));
+}
+
+/**
+ * One item made of an entry and a later item of the same name (inner#2142
+ * design 17.6): the scenes joined in the order they first appear, every
+ * filled field kept and every empty one taken from the later item, and
+ * suggestions kept only for fields still empty, the earlier one per field.
+ * @param earlier - The entry's item.
+ * @param later - The arriving item.
+ * @returns The merged item.
+ */
+export function mergeExtractItems(earlier: ExtractItem, later: ExtractItem): ExtractItem {
+  const scenes = [...new Set([earlier.scenes, later.scenes].flatMap((text) => text.split(",").map((scene) => scene.trim()).filter(Boolean)))];
+  const before = earlier.fields as Record<string, string>;
+  const after = later.fields as Record<string, string>;
+  const fields = Object.fromEntries(Object.keys(before).map((field) => [field, before[field] !== "" ? before[field] : (after[field] ?? "")]));
+  const suggestions: { field: string; value: string; basis: string }[] = [];
+  for (const suggestion of [...earlier.suggestions, ...later.suggestions]) {
+    if (fields[suggestion.field] === "" && !suggestions.some((kept) => kept.field === suggestion.field)) suggestions.push(suggestion);
+  }
+  return { ...earlier, scenes: scenes.join(", "), fields, suggestions } as ExtractItem;
+}
+
 /** The most styles a Project keeps (inner#2142 design 9.1). */
 export const DOCUMENT_STYLES_MAX = 4;
 

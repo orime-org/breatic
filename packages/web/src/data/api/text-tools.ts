@@ -43,7 +43,7 @@ export type TextToolRequest =
 /** One frame of the stream, as the caller hears it. */
 export type TextStreamEvent =
   | { readonly type: 'text_delta'; readonly text: string }
-  | { readonly type: 'item'; readonly item: ExtractItem }
+  | { readonly type: 'item'; readonly item: ExtractItem; readonly section: number }
   | { readonly type: 'done' }
   | { readonly type: 'error'; readonly message: string; readonly keyFailure?: KeyFailure };
 
@@ -82,7 +82,9 @@ function parseFrame(data: string, event: string, kind: SettingKind | null): Text
   if (event === 'text_delta') return typeof payload['text'] === 'string' ? { type: 'text_delta', text: payload['text'] } : null;
   if (event === 'item' && kind !== null) {
     const parsed = extractElementSchema(kind).safeParse(payload['item']);
-    if (parsed.success) return { type: 'item', item: parsed.data as ExtractItem };
+    // The section of a long document the item came from (design 17.6); 0 for a frame that names none.
+    const section = typeof payload['section'] === 'number' && Number.isInteger(payload['section']) ? payload['section'] : 0;
+    if (parsed.success) return { type: 'item', item: parsed.data as ExtractItem, section };
     // The server checked the same schema, so this is a release mismatch; the one item is left out.
     captureException(parsed.error, { tags: { area: 'document_extract_item' } });
     return null;

@@ -13,7 +13,10 @@
 import { accountActivityRepo } from "@breatic/core";
 import {
   extractElementSchema,
+  mergeExtractItems,
+  sectionMergeTarget,
   serializeCreditMicro,
+  type SectionEntry,
   type CreditDecimal,
   type ExtractItem,
   type SettingKind,
@@ -23,6 +26,7 @@ import {
 import { Output, stepCountIs } from "ai";
 import { provider, streamTextRetry, type ResolvedKeys } from "@breatic/domain";
 import { getModelForTool, getPromptForTool, getTextToolsConfig } from "@server/config/text-tools.js";
+import { highestScene, sectionContext, splitSections } from "@server/modules/text-tool/extract-sections.js";
 import { logger } from "@breatic/core";
 import { creditLotService, createUsageRecorder, watchModelCalls, type ModelCallWatch } from "@breatic/domain";
 import type { UsageRecorder } from "@breatic/domain";
@@ -30,7 +34,7 @@ import type { UsageRecorder } from "@breatic/domain";
 /** SSE event yielded during text tool execution. */
 export type TextToolEvent =
   | { type: "text_delta"; text: string }
-  | { type: "item"; item: ExtractItem }
+  | { type: "item"; item: ExtractItem; section: number }
   | { type: "done"; tokens: number; creditsUsed: CreditDecimal }
   | { type: "aborted"; tokens: number; creditsUsed: CreditDecimal }
   | { type: "error"; err: unknown };
@@ -94,8 +98,6 @@ function buildUserMessage(tool: string, params: Record<string, unknown>): string
       if (document) msg += `\n\nReference document:\n---\n${document}\n---`;
       return msg;
     }
-    case "extract":
-      return `${EXTRACT_ASKS[params.kind as SettingKind]}\n\nThe document:\n---\n${document ?? ""}\n---`;
     case "script": {
       let msg = `Scene: ${params.scene_description as string}`;
       const chars = params.characters as string[] | undefined;
@@ -159,12 +161,10 @@ export async function* executeTextTool(
     const watch = watchModelCalls(usage, { model, description: `Text tool: ${tool}`, keyId: resolved.keyId }, prepared.pendingCosts, provider().llm);
     calls = watch;
     const systemPrompt = getPromptForTool(tool);
-    const userMessage = buildUserMessage(tool, params);
 
     const call = {
       model: prepared.model,
       system: systemPrompt,
-      messages: [{ role: "user" as const, content: userMessage }],
       stopWhen: stepCountIs(1),
       ...prepared.options,
       abortSignal: signal,
@@ -175,10 +175,9 @@ export async function* executeTextTool(
     };
 
     if (tool === "extract") {
-      const result = streamTextRetry({ ...call, output: Output.array({ element: extractElementSchema(params.kind as SettingKind) }) });
-      yield* extractedItems(result, signal);
+      yield* extractBySection(call, params.kind as SettingKind, (params.document as string | undefined) ?? "", signal);
     } else {
-      const result = streamTextRetry(call);
+      const result = streamTextRetry({ ...call, messages: [{ role: "user" as const, content: buildUserMessage(tool, params) }] });
       for await (const part of result.fullStream) {
         if (signal.aborted) break;
 
@@ -232,6 +231,104 @@ export async function* executeTextTool(
   }
 }
 
+/** What the extract run has found so far, for the next section's message. */
+interface FoundSoFar {
+  /** Characters, scenes or props, one entry per name across sections. */
+  entries: SectionEntry[];
+  /** How many shots came out. */
+  shots: number;
+  /** The highest scene number any item named. */
+  highestScene: number;
+}
+
+/**
+ * The fields an item fills, as the next section's message lists them.
+ * @param item - The item.
+ * @returns One line: its name, scenes and filled fields.
+ */
+function describeFound(item: ExtractItem): string {
+  const filled = Object.entries(item.fields as Record<string, string>).filter(([, value]) => value !== "");
+  return `- ${item.name} (scenes: ${item.scenes})${filled.length > 0 ? `: ${filled.map(([field, value]) => `${field}: ${value}`).join("; ")}` : ""}`;
+}
+
+/**
+ * The user message for one section of the document (inner#2142 design 17.6).
+ * A document of one section is sent as a whole, as before; a later section
+ * carries where it starts, how far the scenes went, how the previous section
+ * ended, and the shot numbering or the entries found so far.
+ * @param kind - The kind being extracted.
+ * @param sections - The document's sections.
+ * @param index - Which section.
+ * @param found - What earlier sections found.
+ * @returns The message.
+ */
+function extractMessage(kind: SettingKind, sections: readonly string[], index: number, found: FoundSoFar): string {
+  const ask = EXTRACT_ASKS[kind];
+  const text = sections[index] ?? "";
+  if (sections.length === 1) return `${ask}\n\nThe document:\n---\n${text}\n---`;
+  const parts = [ask, `This is part ${index + 1} of ${sections.length} of the document.`];
+  if (index > 0) {
+    const { headings, tail } = sectionContext(sections, index, getTextToolsConfig().extract_context_chars);
+    if (headings.length > 0) parts.push(`The headings in effect where this part starts:\n${headings.join("\n")}`);
+    const scene = found.highestScene;
+    if (scene > 0) {
+      parts.push(
+        `The scenes found so far go up to scene ${scene}. The lines of this part before its first new scene heading belong to scene ${scene}; ` +
+          `number the scenes after it on from ${scene + 1}. Where the document numbers its scenes itself, use the document's numbers.`,
+      );
+    }
+    if (kind === "shot") parts.push(`Number the shots from ${found.shots + 1}.`);
+    else if (found.entries.length > 0) {
+      parts.push(
+        `Found in earlier parts:\n${found.entries.map((entry) => describeFound(entry.item)).join("\n")}\n` +
+          "When something in this part is the same one as an entry above, use exactly the same name. " +
+          "When it only shares a name with an entry above but is a different one, give it a name that tells them apart.",
+      );
+    }
+    if (tail !== "") parts.push(`The end of the previous part, for context only. It has been extracted already; extract nothing from it:\n---\n${tail}\n---`);
+  }
+  parts.push(`This part of the document:\n---\n${text}\n---`);
+  return parts.join("\n\n");
+}
+
+/**
+ * Extract a document one section at a time, in order (inner#2142 design
+ * 17.6), each item yielded with the section it came from. The run stops
+ * before the next section once the user stops, and any section that fails
+ * fails the whole run.
+ * @param call - The model call, without its messages.
+ * @param kind - The kind being extracted.
+ * @param document - The whole document.
+ * @param signal - Stops the run when the client leaves.
+ * @yields Each item with its section.
+ * @throws {Error} When a section's call failed, ended short, or returned an output that does not match the kind.
+ */
+async function* extractBySection(
+  call: Omit<Parameters<typeof streamTextRetry>[0], "messages" | "prompt">,
+  kind: SettingKind,
+  document: string,
+  signal: AbortSignal,
+): AsyncGenerator<TextToolEvent> {
+  const sections = splitSections(document, getTextToolsConfig().extract_section_chars);
+  const found: FoundSoFar = { entries: [], shots: 0, highestScene: 0 };
+  for (let section = 0; section < sections.length; section++) {
+    if (signal.aborted) return;
+    const content = extractMessage(kind, sections, section, found);
+    const result = streamTextRetry({ ...call, messages: [{ role: "user", content }], output: Output.array({ element: extractElementSchema(kind) }) });
+    for await (const item of extractedItems(result, signal)) {
+      found.highestScene = Math.max(found.highestScene, highestScene(item.scenes));
+      if (kind === "shot") found.shots += 1;
+      else {
+        const at = sectionMergeTarget(found.entries, kind, item, section);
+        const entry = found.entries[at];
+        if (entry === undefined) found.entries.push({ item, sections: [section] });
+        else found.entries[at] = { item: mergeExtractItems(entry.item, item), sections: [...entry.sections, section] };
+      }
+      yield { type: "item", item, section };
+    }
+  }
+}
+
 /** The streams of an extract call that the run reads. */
 interface ExtractCall {
   fullStream: AsyncIterable<{ type: string; error?: unknown }>;
@@ -252,7 +349,7 @@ interface ExtractCall {
  * @yields Each item.
  * @throws {Error} When the call failed, ended short, or returned an output that does not match the kind.
  */
-async function* extractedItems(result: ExtractCall, signal: AbortSignal): AsyncGenerator<TextToolEvent> {
+async function* extractedItems(result: ExtractCall, signal: AbortSignal): AsyncGenerator<ExtractItem> {
   const failure = (async (): Promise<void> => {
     for await (const part of result.fullStream) {
       if (part.type === "error") throw part.error;
@@ -262,7 +359,7 @@ async function* extractedItems(result: ExtractCall, signal: AbortSignal): AsyncG
   failure.catch(() => undefined);
   for await (const item of result.elementStream) {
     if (signal.aborted) break;
-    yield { type: "item", item };
+    yield item;
   }
   await failure;
   if (signal.aborted) return;
