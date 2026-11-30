@@ -26,7 +26,7 @@ import {
   projectAgentRequest,
   pictureMiddleware,
 } from "@breatic/domain";
-import type { AgentGenerationStep, AgentPicture, PrepareAgentPictures, ResolvedAgentConfig } from "@breatic/domain";
+import type { AgentGenerationStep, AgentPicture, PrepareAgentPictures, ReadDocument, ResolvedAgentConfig } from "@breatic/domain";
 import { buildSystemPrompt } from "@server/agent/context.js";
 import { userClockNote } from "@server/agent/user-clock.js";
 import { getAgentConfig, getStorageAdapter } from "@breatic/core";
@@ -54,7 +54,7 @@ import { logger } from "@breatic/core";
 import { readContextOverflow, unrecognised400, type ContextOverflow } from "@breatic/provider";
 import { keyFailureFrame } from "@server/agent/key-failure-frame.js";
 import { pictureFactsOfRows, prefixHash, readDocumentsOf, replayRows, stripThinking } from "@server/agent/history-replay.js";
-import type { ReadDocument, ReplyForModel, UserForModel } from "@server/agent/history-replay.js";
+import type { ReplyForModel, UserForModel } from "@server/agent/history-replay.js";
 import { endingNote } from "@server/agent/model-messages.js";
 import { inProgressStep, noteUsage, replyTokens, type ReportedUsage, type SettledCalls } from "@server/agent/reply-for-model.js";
 import { measureMessages } from "@server/agent/payload-size.js";

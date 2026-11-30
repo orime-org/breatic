@@ -15,7 +15,7 @@ import {
   documentEditInputSchema,
   makeProposeDocumentEdit,
   renderDocumentProposalForModel,
-  type OpenDocument,
+  type ReadDocument,
 } from "@domain/agent/tools/propose-document-edit.js";
 
 const PROPOSAL_ID = "33333333-3333-4333-8333-333333333333";
@@ -32,7 +32,7 @@ function block(id: string, type: string, text: string, more: Partial<ChatDocumen
   return { id, type, text, lossy: false, partial: false, ...more };
 }
 
-const DOC: OpenDocument = {
+const DOC: ReadDocument = {
   spaceId: "44444444-4444-4444-8444-444444444444",
   spaceName: "Storyboard",
   blocks: [
@@ -51,7 +51,7 @@ const DOC: OpenDocument = {
  * @param open - The document as last read.
  * @returns The answer.
  */
-function answer(input: Parameters<typeof answerDocumentEdit>[0], open: OpenDocument = DOC): ReturnType<typeof answerDocumentEdit> {
+function answer(input: Parameters<typeof answerDocumentEdit>[0], open: ReadDocument = DOC): ReturnType<typeof answerDocumentEdit> {
   return answerDocumentEdit(input, open, PROPOSAL_ID);
 }
 
@@ -61,7 +61,7 @@ function answer(input: Parameters<typeof answerDocumentEdit>[0], open: OpenDocum
  * @param open - The document as last read.
  * @returns The reason.
  */
-function refusal(input: Parameters<typeof answerDocumentEdit>[0], open: OpenDocument = DOC): string {
+function refusal(input: Parameters<typeof answerDocumentEdit>[0], open: ReadDocument = DOC): string {
   const got = answer(input, open);
   if (got.placed) throw new Error("expected a refusal");
   return got.reason;
@@ -137,20 +137,20 @@ describe("a proposal on what was not read is turned away, saying to read it firs
   });
 
   it("when only a range was read and the block is outside it, with the range there is", () => {
-    const range: OpenDocument = { ...DOC, blocks: DOC.blocks.slice(1, 3), first: 2 };
+    const range: ReadDocument = { ...DOC, blocks: DOC.blocks.slice(1, 3), first: 2 };
 
     expect(() => answer({ kind: "rewrite", block: 5, body: "x", title: "t" }, range)).toThrow(/block 5\b.*2 to 3.*read[^.]*first/i);
     expect(answer({ kind: "rewrite", block: 2, body: "x", title: "t" }, range)).toMatchObject({ placed: true, blockId: "p1" });
   });
 
   it("when a range from block 1 was read and the block is in the document past it", () => {
-    const range: OpenDocument = { ...DOC, blocks: DOC.blocks.slice(0, 2), blocksTotal: 6 };
+    const range: ReadDocument = { ...DOC, blocks: DOC.blocks.slice(0, 2), blocksTotal: 6 };
 
     expect(() => answer({ kind: "rewrite", block: 4, body: "x", title: "t" }, range)).toThrow(/block 4\b.*1 to 2.*read block 4 first/i);
   });
 
   it("when a whole read was cut short and the block is in the document past what it showed", () => {
-    const cut: OpenDocument = { ...DOC, blocks: DOC.blocks.slice(0, 3), blocksTotal: 6 };
+    const cut: ReadDocument = { ...DOC, blocks: DOC.blocks.slice(0, 3), blocksTotal: 6 };
 
     expect(() => answer({ kind: "rewrite", block: 5, body: "x", title: "t" }, cut)).toThrow(/block 5\b.*1 to 3.*read block 5 first/i);
   });
@@ -158,13 +158,13 @@ describe("a proposal on what was not read is turned away, saying to read it firs
 
 describe("a proposal on a block the document does not have says how many it has (inner#2258)", () => {
   it("after a whole read", () => {
-    const whole: OpenDocument = { ...DOC, blocksTotal: 6 };
+    const whole: ReadDocument = { ...DOC, blocksTotal: 6 };
 
     expect(refusal({ kind: "rewrite", block: 9, body: "x", title: "t" }, whole)).toMatch(/no block 9\b.*6 blocks/i);
   });
 
   it("after a range was read, rather than saying to read it", () => {
-    const range: OpenDocument = { ...DOC, blocks: DOC.blocks.slice(1, 3), first: 2, blocksTotal: 6 };
+    const range: ReadDocument = { ...DOC, blocks: DOC.blocks.slice(1, 3), first: 2, blocksTotal: 6 };
 
     expect(refusal({ kind: "rewrite", block: 9, body: "x", title: "t" }, range)).toMatch(/no block 9\b.*6 blocks/i);
   });

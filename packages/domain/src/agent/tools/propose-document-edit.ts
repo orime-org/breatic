@@ -18,23 +18,33 @@ import { randomUUID } from "node:crypto";
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
-import { hasWords, occurrences, type ChatDocumentBlock, type DocumentProposal, type ProposalRefused } from "@breatic/shared";
+import { hasWords, occurrences, type DocumentProposal, type ProposalRefused } from "@breatic/shared";
 
 import { turnedAway } from "@domain/agent/tools/failure.js";
 
+const blockSchema = z.object({
+  id: z.string().min(1),
+  type: z.string().min(1),
+  text: z.string(),
+  lossy: z.boolean(),
+  partial: z.boolean(),
+});
+
 /**
- * A document a proposal can go to: as this conversation last read it, the
- * blocks that read showed (inner#2258).
+ * A document as one read in this conversation showed it, which a proposal can
+ * go to (inner#2258): the blocks that read showed, numbered from `first` (1
+ * when absent, past 1 when only a range from it was read), and how many blocks
+ * the whole document has, the last marker's N, when the read said so.
  */
-export interface OpenDocument {
-  spaceId: string;
-  spaceName: string;
-  blocks: ChatDocumentBlock[];
-  /** The marker number of the first block, past 1 when only a range from it was read; 1 when absent. */
-  first?: number;
-  /** How many blocks the whole document has, the last marker's N; absent from a read stored before it was kept. */
-  blocksTotal?: number;
-}
+export const readDocumentSchema = z.object({
+  spaceId: z.string(),
+  spaceName: z.string(),
+  blocks: z.array(blockSchema),
+  first: z.number().int().positive().optional(),
+  blocksTotal: z.number().int().nonnegative().optional(),
+});
+
+export type ReadDocument = z.infer<typeof readDocumentSchema>;
 
 /** What the tool answers with: the proposal, or why it was refused. */
 export type DocumentProposalAnswer = (DocumentProposal & { placed: true }) | ProposalRefused;
@@ -94,7 +104,7 @@ function refused(reason: string): ProposalRefused {
  * @returns The heading's text, or empty when there is none.
  * @throws {never} Never.
  */
-function headingAbove(blocks: readonly ChatDocumentBlock[], index: number): string {
+function headingAbove(blocks: readonly ReadDocument["blocks"][number][], index: number): string {
   for (let i = index; i >= 0; i -= 1) {
     const candidate = blocks[i];
     if (candidate?.type === "heading") return candidate.text;
@@ -134,7 +144,7 @@ function quoteProblem(quote: string, n: number, text: string): string | null {
  * @returns The reason, or null.
  * @throws {Error} When the block is in the document but was not read, saying to read it first.
  */
-function blockProblem(input: ProposalInput, read: OpenDocument): string | null {
+function blockProblem(input: ProposalInput, read: ReadDocument): string | null {
   if (input.block === undefined) {
     return input.kind === "insert" ? null : `A ${input.kind} names the block it targets by its <!-- b:N --> number.`;
   }
@@ -170,7 +180,7 @@ function blockProblem(input: ProposalInput, read: OpenDocument): string | null {
  * @returns The proposal, or why it was refused.
  * @throws {Error} When the block it names is in the document but was not read.
  */
-export function answerDocumentEdit(input: ProposalInput, open: OpenDocument, proposalId: string): DocumentProposalAnswer {
+export function answerDocumentEdit(input: ProposalInput, open: ReadDocument, proposalId: string): DocumentProposalAnswer {
   const problem = blockProblem(input, open);
   if (problem !== null) return refused(problem);
   if (input.kind === "comment" && input.quote === undefined) {
@@ -218,27 +228,11 @@ export function renderDocumentProposalForModel(answer: DocumentProposalAnswer): 
 
 /** What this tool is handed in its context: each document as this conversation last read it. */
 export interface ProposeDocumentContext extends Record<string, unknown> {
-  readDocuments: OpenDocument[];
+  readDocuments: ReadDocument[];
 }
 
-const blockSchema = z.object({
-  id: z.string().min(1),
-  type: z.string().min(1),
-  text: z.string(),
-  lossy: z.boolean(),
-  partial: z.boolean(),
-});
-
 const proposeDocumentContextSchema: z.ZodType<ProposeDocumentContext> = z.object({
-  readDocuments: z.array(
-    z.object({
-      spaceId: z.string(),
-      spaceName: z.string(),
-      blocks: z.array(blockSchema),
-      first: z.number().int().positive().optional(),
-      blocksTotal: z.number().int().nonnegative().optional(),
-    }),
-  ),
+  readDocuments: z.array(readDocumentSchema),
 });
 
 /**
@@ -248,7 +242,7 @@ const proposeDocumentContextSchema: z.ZodType<ProposeDocumentContext> = z.object
  * @returns The document.
  * @throws {Error} When the conversation has not read that document, saying to read it first.
  */
-function readDocumentOf(spaceId: string, context: ProposeDocumentContext): OpenDocument {
+function readDocumentOf(spaceId: string, context: ProposeDocumentContext): ReadDocument {
   const read = context.readDocuments.find((doc) => doc.spaceId === spaceId);
   if (read !== undefined) return read;
   throw turnedAway(

@@ -30,8 +30,8 @@
 import { createHash } from "node:crypto";
 import { asSchema } from "ai";
 import type { ModelMessage } from "ai";
-import { ASK_USER, REQUEST_SPACE_CONTENT, expandAgentPictures, instructionsText, projectAgentRequest } from "@breatic/domain";
-import type { AgentPicture, AgentPicturePolicy, ResolvedAgentConfig } from "@breatic/domain";
+import { ASK_USER, REQUEST_SPACE_CONTENT, expandAgentPictures, instructionsText, projectAgentRequest, readDocumentSchema } from "@breatic/domain";
+import type { AgentPicture, AgentPicturePolicy, ReadDocument, ResolvedAgentConfig } from "@breatic/domain";
 import { z } from "zod";
 import type { MessageData } from "@breatic/shared";
 
@@ -65,18 +65,6 @@ const sentMessage = z.custom<ModelMessage>((value) => {
  * row still parses; nothing writes it any more.
  */
 const snapshot = z.object({ spaceId: z.string(), key: z.string(), full: z.boolean() });
-const documentBlock = z.object({ id: z.string(), type: z.string(), text: z.string(), lossy: z.boolean(), partial: z.boolean() });
-/**
- * A document as one read showed it (inner#2258): its blocks, numbered from
- * `first`, and how many the whole document has when the read said so.
- */
-const readDocument = z.object({
-  spaceId: z.string(),
-  spaceName: z.string(),
-  blocks: z.array(documentBlock),
-  first: z.number().int().positive().optional(),
-  blocksTotal: z.number().int().nonnegative().optional(),
-});
 const picture = z.object({ label: z.string(), sourceUrl: z.string(), url: z.string(), sizeBytes: z.number().nonnegative(), mediaType: z.literal("image/jpeg") });
 const generationStep = z.object({ messageStart: z.number().int().nonnegative(), messageEnd: z.number().int().nonnegative(), prefixHash: z.string() });
 
@@ -117,7 +105,7 @@ const replyForModel = z.object({
    * (inner#2258): kept beside the messages the model is sent, never in them,
    * for a document proposal to be checked against.
    */
-  readDocuments: z.record(z.string(), z.array(readDocument)).optional(),
+  readDocuments: z.record(z.string(), z.array(readDocumentSchema)).optional(),
   pictures: z.array(picture).optional(),
   steps: z.array(generationStep).optional(),
   countCoverage: z.object({ version: z.literal(1), turnHash: z.string().optional(), endHash: z.string().optional() }).optional(),
@@ -399,9 +387,6 @@ function withEveryCallAnswered(messages: readonly ModelMessage[]): ModelMessage[
   close();
   return out;
 }
-
-/** A document as one read showed it, which a document proposal is checked against. */
-export type ReadDocument = z.infer<typeof readDocument>;
 
 /**
  * Each document as the conversation last read it (inner#2258): the newest

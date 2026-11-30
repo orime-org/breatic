@@ -191,7 +191,7 @@ export {
   RECORD_TOOL_NAMES,
   MEMORY_TOOL_NAMES,
 } from "@domain/agent/tools/index.js";
-export type { OpenDocument } from "@domain/agent/tools/propose-document-edit.js";
+export { readDocumentSchema, type ReadDocument } from "@domain/agent/tools/propose-document-edit.js";
 export { STOPPED_BY_USER } from "@domain/agent/tools/failure.js";
 export { SaveRefused, type SavedMaterial, type SaveToStorage } from "@domain/agent/tools/save-image.js";
 export { makeWebTools, publisherOf } from "@domain/agent/tools/web-tools.js";

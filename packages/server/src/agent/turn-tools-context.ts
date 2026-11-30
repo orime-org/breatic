@@ -27,7 +27,7 @@ import {
   UNDERSTAND_MEDIA,
   WEB_FETCH,
   usageContextFor,
-  type OpenDocument,
+  type ReadDocument,
   type AgentMemory,
   type CompletionWaits,
   type ProjectRecords,
@@ -63,7 +63,7 @@ export function turnToolsContext(
     studioId: string;
     projectId?: string;
     actorUserId?: string;
-    readDocuments: readonly OpenDocument[];
+    readDocuments: readonly ReadDocument[];
     records: ProjectRecords;
     memory: AgentMemory;
     readPages: ReadPages;

@@ -17,9 +17,8 @@ import * as userRepo from "@server/modules/auth/user.repo.js";
 import { answersMismatch, readQuestionnaire, spaceRequestInputSchema, t } from "@breatic/shared";
 import { spaceAnswerMismatch } from "@server/modules/conversation/space-answer-mismatch.js";
 import { db, NotFoundError, ForbiddenError, getAgentConfig, ValidationError } from "@breatic/core";
-import { ASK_USER, REQUEST_SPACE_CONTENT } from "@breatic/domain";
+import { ASK_USER, REQUEST_SPACE_CONTENT, type ReadDocument } from "@breatic/domain";
 import type { AgentModelChoice, AskUserAnswer, ChatConversation, ConversationEntity, MessageData, SharedSpace, SpaceRequestAnswer, SpaceRequestInput } from "@breatic/shared";
-import type { ReadDocument } from "@server/agent/history-replay.js";
 import { askResultForModel, cardOutputOf, spacesForModel, type SpaceRequestResult } from "@server/agent/ask-result.js";
 
 /**
@@ -509,7 +508,7 @@ export async function answerAsk(
  * @param asked - The request they answer.
  * @returns The documents.
  */
-function readDocumentsOf(spaces: readonly SharedSpace[], asked: SpaceRequestInput): ReadDocument[] {
+function readDocumentsInAnswer(spaces: readonly SharedSpace[], asked: SpaceRequestInput): ReadDocument[] {
   return spaces.flatMap((space): ReadDocument[] => {
     if (space.state !== "read" || space.kind !== "document" || space.blocks === undefined) return [];
     const from = asked.spaces.find((one) => one.id === space.id)?.blocks?.from ?? 1;
@@ -552,7 +551,7 @@ export async function answerSpaceRequest(
     return {
       output: cardOutputOf(result),
       forModel: askResultForModel(answer.toolCallId, { spaces: spacesForModel(answer.spaces) }, REQUEST_SPACE_CONTENT),
-      readDocuments: readDocumentsOf(answer.spaces, asked.data),
+      readDocuments: readDocumentsInAnswer(answer.spaces, asked.data),
     };
   }, actor);
 }
