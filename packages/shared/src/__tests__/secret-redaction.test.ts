@@ -205,7 +205,7 @@ describe("redactText", () => {
     expect(redactText("bad key shared_value_registered_twice_01")).toBe("bad key shared_value_registered_twice_01");
   });
 
-  it("costs about the same per line with ten or ten thousand fixed-shape tokens registered, and still finds them glued to other text", () => {
+  it("costs about the same per line with ten or ten thousand values registered, and still finds them glued to other text", () => {
     const line = JSON.stringify({ level: 50, userId: crypto.randomUUID(), path: "/api/v1/projects", msg: "request_failed", err: { message: "x".repeat(300) } });
     // The fastest of several batches, so a busy machine's pauses do not count.
     const perLine = (): number => {
@@ -279,6 +279,17 @@ describe("redactText", () => {
     for (const user of ["u", "ab", "abc", "service-account"]) {
       const encoded = btoa(`${user}:${password}`);
       expect(redactText(`credentials=${encoded}&x=1`), user).not.toContain(encoded.slice(-12));
+    }
+  });
+
+  it("finds a registered value in URL-safe base64, where + and / are written - and _", () => {
+    const secret = "p>?~p>?~K9q-registered";
+    registerSecret(secret);
+    for (const user of ["u", "ab", "abc"]) {
+      const standard = btoa(`${user}:${secret}`);
+      expect(standard, user).toMatch(/[+/]/);
+      const urlSafe = standard.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      expect(redactText(`t=${urlSafe}`), user).not.toContain(urlSafe.slice(-12));
     }
   });
 
