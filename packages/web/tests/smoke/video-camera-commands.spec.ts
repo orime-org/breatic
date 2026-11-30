@@ -77,7 +77,7 @@ async function seedVideoNode(p: Page): Promise<string> {
  * Open the Generate panel the way a person does, then put it on a mode and model.
  * @param p - A page with the Space open.
  * @param nodeId - The node.
- * @param shots - The Shots pill's item to be on.
+ * @param shots - The Shots row's item to be on.
  * @param model - The model to pick.
  */
 async function openOn(p: Page, nodeId: string, shots: 'single' | 'multi', model: string): Promise<void> {
@@ -92,15 +92,16 @@ async function openOn(p: Page, nodeId: string, shots: 'single' | 'multi', model:
 /**
  * Put the open panel, in text to video, on a model and a Shots item.
  * @param p - A page with the panel open.
- * @param shots - The Shots pill's item to be on.
+ * @param shots - The Shots row's item to be on.
  * @param model - The model to pick.
  */
 async function pickModelAndShots(p: Page, shots: 'single' | 'multi', model: string): Promise<void> {
   await p.getByTestId('generate-model-trigger').click();
   await p.getByTestId(`generate-model-option-${model}`).click();
   if (shots === 'multi') {
-    await p.getByTestId('generate-video-shots-trigger').click();
+    await p.getByTestId('generate-video-params-trigger').click();
     await p.getByTestId('generate-video-shots-multi').click();
+    await p.keyboard.press('Escape');
   }
 }
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * One prompt per mode, and Multi-shot in the Shots pill (inner#2192): shots
+ * One prompt per mode, and Multi-shot in the settings pill's Shots row (inner#2192, inner#2037): shots
  * typed into real collaborative editors, stepped with real buttons and sent in the request
  * this client builds -- in Kling's own field, or written into the prompt for a
  * model with no field for them -- and the model names each mode's picker shows.
@@ -106,13 +106,14 @@ async function switchMode(p: Page, mode: 't2v' | 'i2v' | 'ref'): Promise<void> {
 }
 
 /**
- * Pick one item of the Shots pill.
+ * Pick one item of the Shots row in the settings pill, then close the pill.
  * @param p - A page with the panel open.
  * @param choice - The item's test id suffix.
  */
 async function pickShots(p: Page, choice: 'single' | 'multi' | 'auto'): Promise<void> {
-  await p.getByTestId('generate-video-shots-trigger').click();
+  await p.getByTestId('generate-video-params-trigger').click();
   await p.getByTestId(`generate-video-shots-${choice}`).click();
+  await p.keyboard.press('Escape');
 }
 
 /**
@@ -124,7 +125,7 @@ async function writeTwoShots(p: Page, model: string): Promise<void> {
   await p.getByTestId('generate-model-trigger').click();
   await p.getByTestId(`generate-model-option-${model}`).click();
   await pickShots(p, 'multi');
-  await expect(p.getByTestId('generate-video-shots-trigger')).toHaveText('Multi-shot');
+  await expect(p.getByTestId('generate-video-params-trigger')).toContainText('Multi-shot');
   await p.getByTestId('generate-storyboard-shot-1-editor').click();
   await p.keyboard.type('a red paper boat floats on a still pond, close-up');
   // One shot is open at a time (#1201): opening the second puts the caret in it.
@@ -234,13 +235,18 @@ test('shows the main prompt again on Single shot, keeping the shots for next tim
   await expect(page.getByTestId('generate-storyboard-shot-1-editor')).toContainText('a red paper boat');
 });
 
-test('shows no Shots pill where the model takes no shots in the mode', async () => {
+test('shows no Shots row where the model takes no shots in the mode', async () => {
   const nodeId = await seedVideoNode(page);
   await openGenerate(page, nodeId);
-  await expect(page.getByTestId('generate-video-shots-trigger')).toBeVisible();
+  await page.getByTestId('generate-video-params-trigger').click();
+  await expect(page.getByTestId('generate-video-shots-single')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.getByTestId('generate-video-mode-trigger').click();
   await page.getByTestId('generate-video-mode-first-last').click();
-  await expect(page.getByTestId('generate-video-shots-trigger')).toHaveCount(0);
+  await page.getByTestId('generate-video-params-trigger').click();
+  await expect(page.getByRole('dialog', { name: 'Parameters' })).toBeVisible();
+  await expect(page.getByTestId('generate-video-shots-single')).toHaveCount(0);
+  await page.keyboard.press('Escape');
 });
 
 test('writes the shots into the prompt for a model with no field for them', async () => {
@@ -284,19 +290,20 @@ test('puts add-shot in the middle under the shots, and the reason there in its p
   expect(Math.abs(r.x + r.width / 2 - (l.x + l.width / 2))).toBeLessThan(2);
 });
 
-test('offers Auto multi-shot in the Shots pill on Kling only, and sends it', async () => {
+test('offers Auto multi-shot in the Shots row on Kling only, and sends it', async () => {
   const nodeId = await seedVideoNode(page);
   await openGenerate(page, nodeId);
   await page.getByTestId('generate-model-trigger').click();
   await page.getByTestId(`generate-model-option-${KLING}`).click();
   await page.getByTestId('generate-prompt-editor').click();
   await page.keyboard.type('a boat, then the whole pond');
-  // The switch moved out of the settings pill into the Shots pill.
+  // The model's own switch is not drawn; the Shots row holds it.
   await page.getByTestId('generate-video-params-trigger').click();
   await expect(page.getByTestId('generate-param-auto_shots-toggle')).toHaveCount(0);
+  await expect(page.getByTestId('generate-video-shots-auto')).toBeVisible();
   await page.keyboard.press('Escape');
   await pickShots(page, 'auto');
-  await expect(page.getByTestId('generate-video-shots-trigger')).toHaveText('Auto multi-shot');
+  await expect(page.getByTestId('generate-video-params-trigger')).toContainText('Auto multi-shot');
 
   const body = await captureSubmit(page);
   await page.getByTestId('generate-video-execute').click();
@@ -305,11 +312,11 @@ test('offers Auto multi-shot in the Shots pill on Kling only, and sends it', asy
   expect(params).toMatchObject({ auto_shots: true, prompt: 'a boat, then the whole pond' });
   expect(params).not.toHaveProperty('multi_prompt');
 
-  // Wan plans no shots of its own: its pill offers no Auto multi-shot.
+  // Wan plans no shots of its own: its Shots row offers no Auto multi-shot.
   await openGenerate(page, nodeId);
   await page.getByTestId('generate-model-trigger').click();
   await page.getByTestId(`generate-model-option-${WAN}`).click();
-  await page.getByTestId('generate-video-shots-trigger').click();
+  await page.getByTestId('generate-video-params-trigger').click();
   await expect(page.getByTestId('generate-video-shots-multi')).toBeVisible();
   await expect(page.getByTestId('generate-video-shots-auto')).toHaveCount(0);
   await page.keyboard.press('Escape');
