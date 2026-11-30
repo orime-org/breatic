@@ -226,7 +226,7 @@ async function createProject(api: APIRequestContext, data: Record<string, unknow
 async function runOnce(api: APIRequestContext, helper: APIRequestContext, studioId: string, scenario: Scenario, model: string | undefined): Promise<Run> {
   const suffix = randomUUID().slice(0, 8);
   const spaceType = scenario.space ?? 'canvas';
-  const project = await createProject(api, { studioId, name: `cocreation ${scenario.id} ${suffix}`, slug: `cocreation-${scenario.id}-${suffix}`, spaceType });
+  const project = await createProject(api, { studioId, name: `cocreation ${scenario.id} ${suffix}`, slug: `cocreation-${suffix}`, spaceType });
   try {
     const space = { id: randomUUID(), name: spaceType === 'document' ? 'Chapter one' : 'Space 1', type: spaceType };
     // As the product sends them: a document's blocks each under its
