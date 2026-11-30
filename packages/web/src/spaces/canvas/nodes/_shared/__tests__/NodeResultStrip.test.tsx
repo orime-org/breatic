@@ -5,9 +5,11 @@
  * The thumbnail strip under a node that holds several results (inner#2037,
  * design 2.3 and 4.2, approved demo).
  *
- * One 40px square per cell of the last run, the selected one framed; a failed
- * cell shows a failure icon, tells its reason in a tooltip and cannot be
- * picked; a split button follows when two or more cells are done, and stays
+ * One square per cell of the last run, drawn as the node history row's
+ * thumbnail is (46px, `rounded-content-sm`, a 1px border, the picture filling
+ * it), the selected one framed with the neutral active border and a done one
+ * opening the history row's hover preview; a failed cell shows the history
+ * row's failure icon, tells its reason in a tooltip and cannot be picked; a split button follows when two or more cells are done, and stays
  * pressable after a split, each press splitting again. A run of one result has no strip, and the
  * strip gives way to any panel open on its node.
  */
@@ -34,6 +36,13 @@ vi.mock('@web/spaces/canvas/failure-sentence', async (importOriginal) => {
   failureSentence.mockImplementation(actual.failureSentence);
   return { ...actual, failureSentence };
 });
+
+// Stands in for the hover preview the history row opens, with what it was handed.
+vi.mock('@web/spaces/canvas/nodes/_shared/HoverPreview', () => ({
+  HoverPreview: ({ kind, src, poster, followCanvas, children }: { kind: string; src?: string; poster?: string; followCanvas?: boolean; children: React.ReactNode }) => (
+    <span data-testid='hover-preview' data-kind={kind} data-src={src} data-poster={poster} data-follow-canvas={String(followCanvas === true)}>{children}</span>
+  ),
+}));
 
 // Marks every picture drawn through the preview image, with the address it was handed.
 vi.mock('@web/components/PreviewImg', () => ({
@@ -185,6 +194,78 @@ describe('NodeResultStrip — the cells', () => {
     await userEvent.hover(screen.getByTestId('node-result-split'));
     const splitTip = await screen.findByRole('tooltip');
     expect(screen.getByTestId('node-result-strip').contains(splitTip)).toBe(false);
+  });
+});
+
+describe('NodeResultStrip — drawn as the history row thumbnail', () => {
+  it('draws every cell and the split square as a 46px square with rounded-content-sm corners and a 1px border', () => {
+    mount();
+    for (const id of ['node-result-0', 'node-result-1', 'node-result-2', 'node-result-3', 'node-result-split']) {
+      const cell = screen.getByTestId(id);
+      for (const name of ['h-[46px]', 'w-[46px]', 'rounded-content-sm', 'border']) expect(cell).toHaveClass(name);
+    }
+    expect(screen.getByTestId('node-result-2')).toHaveClass('border-border');
+  });
+
+  it('lets the picture fill its square, with no inset', () => {
+    mount();
+    expect(screen.getByTestId('node-result-0')).not.toHaveClass('p-0.5');
+  });
+
+  it('frames the cell the node shows with the neutral active border', () => {
+    mount({ selectedResult: 2 });
+    expect(screen.getByTestId('node-result-2')).toHaveClass('border-active-border');
+    expect(screen.getByTestId('node-result-2')).not.toHaveClass('border-status-selected');
+    expect(screen.getByTestId('node-result-0')).not.toHaveClass('border-active-border');
+  });
+
+  it('marks a failed cell with the history row failure icon in the error colour', () => {
+    mount();
+    const failed = screen.getByTestId('node-result-1');
+    expect(failed.querySelector('.lucide-circle-alert')).not.toBeNull();
+    expect(failed).toHaveClass('text-status-error');
+  });
+
+  it('shows a film icon for a video with no cover', () => {
+    const coverless: NodeResultCell = {
+      status: 'done',
+      result: { content: 'https://assets.example.test/clip.mp4', coverUrl: null, width: 512, height: 512, duration: 4, mimeType: 'video/mp4', size: 10 },
+    };
+    mount({ medium: 'video', results: [coverless, coverless] });
+    expect(screen.getByTestId('node-result-0').querySelector('.lucide-film')).not.toBeNull();
+  });
+
+  it('spaces the squares as the task-count column does', () => {
+    mount();
+    expect(screen.getByTestId('node-result-strip')).toHaveClass('gap-1');
+  });
+
+  it('opens the history row hover preview on a done picture cell, following the canvas', () => {
+    mount({ medium: 'image' });
+    const preview = screen.getByTestId('node-result-0').closest('[data-testid="hover-preview"]');
+    expect(preview).not.toBeNull();
+    expect(preview).toHaveAttribute('data-kind', 'image');
+    expect(preview).toHaveAttribute('data-src', 'https://assets.example.test/a.png');
+    expect(preview).toHaveAttribute('data-follow-canvas', 'true');
+    // A failed cell has nothing to preview.
+    expect(screen.getByTestId('node-result-1').closest('[data-testid="hover-preview"]')).toBeNull();
+  });
+
+  it('opens a playable preview on a done video cell, its cover as the poster', () => {
+    const covered: NodeResultCell = {
+      status: 'done',
+      result: { content: 'https://assets.example.test/clip.mp4', coverUrl: 'https://assets.example.test/cover.jpg', width: 512, height: 512, duration: 4, mimeType: 'video/mp4', size: 10 },
+    };
+    mount({ medium: 'video', results: [covered, covered] });
+    const preview = screen.getByTestId('node-result-0').closest('[data-testid="hover-preview"]');
+    expect(preview).toHaveAttribute('data-kind', 'video');
+    expect(preview).toHaveAttribute('data-src', 'https://assets.example.test/clip.mp4');
+    expect(preview).toHaveAttribute('data-poster', 'https://assets.example.test/cover.jpg');
+  });
+
+  it('draws nothing when the canvas zoom makes its squares too small to hit', () => {
+    mount({ shown: false });
+    expect(screen.queryByTestId('node-result-strip')).toBeNull();
   });
 });
 

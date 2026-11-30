@@ -219,6 +219,22 @@ describe('splitNodeResults — group, edges and mark', () => {
     expect(edges.map((edge) => edge.target).sort()).toEqual(split.map((node) => node.id).sort());
   });
 
+  it('names each new node SPLIT-<cell number>-<name>, as a mini tool names its tiles', () => {
+    const doc = original([
+      done('https://assets.example.test/r0.png'),
+      FAILED,
+      done('https://assets.example.test/r2.png'),
+      done('https://assets.example.test/r3.png'),
+    ]);
+
+    splitNodeResults(PID, SID, 'orig', 'u2');
+
+    const split = splitByContent(doc);
+    expect(split.get('https://assets.example.test/r0.png')!.data.name).toBe('SPLIT-1-IMG');
+    expect(split.get('https://assets.example.test/r2.png')!.data.name).toBe('SPLIT-3-IMG');
+    expect(split.get('https://assets.example.test/r3.png')!.data.name).toBe('SPLIT-4-IMG');
+  });
+
   it('writes nothing on the original, leaving its own content and results alone', () => {
     const results = [done('https://assets.example.test/r0.png'), done('https://assets.example.test/r1.png')];
     const doc = original(results);
