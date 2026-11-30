@@ -62,7 +62,7 @@ const READ: SharedSpace[] = [
     state: 'read',
     content: '{"nodes":[],"edges":[]}',
     total_chars: 23,
-    detail: { selected_total: 0, selected_attached: 0, selected_whole: 0, slim: false, texts_cut: 0, names_only: 0, edges_not_listed: 0, nodes_not_listed: 0, groups_not_listed: 0 },
+    detail: { selected_total: 0, selected_whole: 0, slim: false, texts_cut: 0, names_only: 0, edges_not_listed: 0, nodes_not_listed: 0, groups_not_listed: 0 },
   },
 ];
 const CONTEXT = {

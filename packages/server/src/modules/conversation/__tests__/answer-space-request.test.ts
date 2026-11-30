@@ -35,7 +35,7 @@ const REQUEST = { reason: "To read the cast list.", spaces: [{ id: "c1" }, { id:
 /** Every canvas reduction at zero. */
 const WHOLE = {
   selected_total: 0,
-  selected_attached: 0,
+ 
   selected_whole: 0,
   slim: false,
   texts_cut: 0,

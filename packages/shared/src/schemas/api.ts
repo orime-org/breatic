@@ -276,16 +276,15 @@ const chatSpaceSchema = z.object({
 const count = z.number().int().nonnegative();
 
 /**
- * What was done to fit an open canvas into the limit, each counted in what
- * was sent. A canvas that fits whole has every reduction at zero.
+ * What was done to fit a read canvas into the limit, each counted in what was
+ * sent. A canvas that fits whole has every reduction at zero. A page from
+ * before inner#2258 also sends `selected_attached`, which is dropped.
  */
 const chatCanvasDetailSchema = z
   .object({
     /** Nodes the user has selected; a selected group counts its members. */
     selected_total: count,
-    /** Selected nodes sent with the rest because an attachment holds them unchanged. */
-    selected_attached: count,
-    /** The other selected nodes that went whole. */
+    /** The selected nodes that went whole. */
     selected_whole: count,
     /** Whether any node went as a slim entry; a group's slim entry is its name only. */
     slim: z.boolean(),
@@ -298,8 +297,8 @@ const chatCanvasDetailSchema = z
     nodes_not_listed: count,
     groups_not_listed: count,
   })
-  .refine((d) => d.selected_attached + d.selected_whole <= d.selected_total, {
-    message: "selected_attached + selected_whole exceeds selected_total",
+  .refine((d) => d.selected_whole <= d.selected_total, {
+    message: "selected_whole exceeds selected_total",
   });
 
 /**

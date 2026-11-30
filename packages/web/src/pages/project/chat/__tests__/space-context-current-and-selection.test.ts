@@ -59,7 +59,7 @@ function warmClient(): QueryClient {
  */
 function sent(activeSpace: ProjectSpace | undefined, limits: Partial<typeof LIMITS> = {}): Record<string, unknown> {
   const read = readSpaceContext({ projectId: PID, activeSpace, spaces, queryClient: warmClient() } as never);
-  return clipSpaceContext(read, { ...LIMITS, ...limits } as never, []) as Record<string, unknown>;
+  return clipSpaceContext(read, { ...LIMITS, ...limits } as never) as Record<string, unknown>;
 }
 
 /** Mark the canvas open and synced in this tab. */

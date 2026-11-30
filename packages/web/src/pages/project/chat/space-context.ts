@@ -16,7 +16,7 @@
 
 import type { QueryClient } from '@tanstack/react-query';
 import { isGenerationNodeType, spacesNewestFirst } from '@breatic/shared';
-import type { ChatAttachedChip, ChatCanvasDetail, ChatDocumentBlock, ChatSelectedNode, ChatSpace, ChatSpaceContext, ModelCatalog } from '@breatic/shared';
+import type { ChatCanvasDetail, ChatDocumentBlock, ChatSelectedNode, ChatSpace, ChatSpaceContext, ModelCatalog } from '@breatic/shared';
 import type * as Y from 'yjs';
 
 import { readEdges, readNodes } from '@web/data/yjs/canvas-space';
@@ -254,14 +254,9 @@ export function readSpaceContext(source: SpaceContextSource): ReadSpaces {
  * to theirs, each with how many there were.
  * @param read - What was read at the press.
  * @param limits - The limits.
- * @param _attached - The attachments the message goes with, which change nothing a message says of its Spaces.
  * @returns What goes beside the message.
  */
-export function clipSpaceContext(
-  read: ReadSpaces,
-  limits: SpaceContextLimits,
-  _attached: readonly ChatAttachedChip[] = [],
-): ChatSpaceContext {
+export function clipSpaceContext(read: ReadSpaces, limits: SpaceContextLimits): ChatSpaceContext {
   const out: ChatSpaceContext = {
     spaces: read.spaces.slice(0, limits.spaceListMaxItems),
     spaces_total: read.spaces.length,

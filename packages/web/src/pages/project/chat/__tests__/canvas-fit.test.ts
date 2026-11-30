@@ -132,8 +132,7 @@ function readOff(text: string, input: FitInput): Partial<ChatCanvasDetail> {
   const groups = new Set(input.nodes.filter((n) => n.group).map((n) => n.id));
   return {
     selected_total: input.nodes.filter((n) => n.selected).length,
-    selected_attached: input.nodes.filter((n) => n.selected && !n.last).length,
-    selected_whole: input.nodes.filter((n) => n.last && size[n.id] === 'whole').length,
+    selected_whole: input.nodes.filter((n) => n.selected && size[n.id] === 'whole').length,
     slim: Object.entries(size).some(([id, s]) => s === 'slim' || (groups.has(id) && s === 'named')),
     texts_cut: (text.match(/…\[\+\d+\]/g) ?? []).length,
     names_only: Object.entries(size).filter(([id, s]) => s === 'named' && !groups.has(id)).length,
@@ -182,7 +181,6 @@ describe('a canvas that fits', () => {
     expect(out.total).toBe(out.text.length);
     expect(out.detail).toEqual({
       selected_total: 1,
-      selected_attached: 0,
       selected_whole: 1,
       slim: false,
       texts_cut: 0,
@@ -208,16 +206,6 @@ describe('marking the selection', () => {
     expect(marked(fit(input, 100_000).text)).toEqual(['g', 'b']);
     expect(marked(fit(input, lengthAt(input, () => 'slim')).text)).toEqual(['g', 'b']);
     expect(marked(fit(input, lengthAt(input, () => 'named')).text)).toEqual(['g', 'b']);
-  });
-
-  it('marks a selected node that goes with the rest because an attachment holds it', () => {
-    const held = { ...fitNodeOf(image('a', 1), {}, true), last: false };
-    const input: FitInput = { nodes: [held, fitNodeOf(image('b', 2), {}, false)], edges: [] };
-
-    const out = fit(input, lengthAt(input, (n) => (n.id === 'a' ? 'slim' : 'whole')));
-
-    expect(marked(out.text)).toEqual(['a']);
-    expect(sizes(out.text, input)).toEqual({ a: 'slim', b: 'whole' });
   });
 });
 

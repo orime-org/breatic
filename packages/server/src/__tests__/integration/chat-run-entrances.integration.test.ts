@@ -330,7 +330,7 @@ const SPACE = { id: crypto.randomUUID(), name: "Cast", kind: "canvas" as const }
 /** Every canvas reduction at zero. */
 const NOTHING_CUT = {
   selected_total: 0,
-  selected_attached: 0,
+ 
   selected_whole: 0,
   slim: false,
   texts_cut: 0,

@@ -29,7 +29,7 @@ import {
 /** A canvas reduction record with nothing reduced. */
 const WHOLE_CANVAS = {
   selected_total: 0,
-  selected_attached: 0,
+ 
   selected_whole: 0,
   slim: false,
   texts_cut: 0,

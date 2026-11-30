@@ -219,7 +219,7 @@ async function runOnce(api: APIRequestContext, helper: APIRequestContext, studio
       return { content, total_chars: content.length, blocks };
     })();
     const readable = spaceType === 'canvas' || spaceType === 'document';
-    const canvasDetail = { selected_total: 0, selected_attached: 0, selected_whole: 0, slim: false, texts_cut: 0, names_only: 0, edges_not_listed: 0, nodes_not_listed: 0, groups_not_listed: 0 };
+    const canvasDetail = { selected_total: 0, selected_whole: 0, slim: false, texts_cut: 0, names_only: 0, edges_not_listed: 0, nodes_not_listed: 0, groups_not_listed: 0 };
     const extra: Record<string, unknown> = { spaces: [{ id: space.id, name: space.name, kind: space.type }], spaces_total: 1, current_space_id: space.id };
     if (scenario.memory !== undefined) {
       const earlier = await dataOf<{ id: string }>(

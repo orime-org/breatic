@@ -86,7 +86,7 @@ const PREFIX: RequestPrefix = { instructions: { base: "system" }, tools: {}, mod
 const REQUEST = { reason: "To read the cast list.", spaces: [{ id: "c1" }] };
 const WHOLE = {
   selected_total: 0,
-  selected_attached: 0,
+ 
   selected_whole: 0,
   slim: false,
   texts_cut: 0,

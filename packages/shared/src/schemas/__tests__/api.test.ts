@@ -174,7 +174,6 @@ describe("a read canvas says how much of it is shown (inner#1413)", () => {
   const canvas = { id: "s2", name: "Cast", kind: "canvas" as const, state: "read" as const, content: "{}", total_chars: 2 };
   const detail = {
     selected_total: 3,
-    selected_attached: 1,
     selected_whole: 2,
     slim: false,
     texts_cut: 0,
@@ -204,9 +203,13 @@ describe("a read canvas says how much of it is shown (inner#1413)", () => {
     }
   });
 
-  it("refuses more selected nodes whole or attached than were selected", () => {
-    const over = { ...detail, selected_total: 2, selected_attached: 1, selected_whole: 2 };
+  it("refuses more selected nodes whole than were selected", () => {
+    const over = { ...detail, selected_total: 2, selected_whole: 3 };
     expect(readAnswerParses({ ...canvas, detail: over })).toBe(false);
+  });
+
+  it("takes a page from before inner#2258 that still counts the selected nodes an attachment held", () => {
+    expect(readAnswerParses({ ...canvas, detail: { ...detail, selected_attached: 1 } })).toBe(true);
   });
 });
 
@@ -426,7 +429,6 @@ describe("chatMessageSchema — the current Space by id and the selected nodes (
 describe("spaceRequestAnswerSchema — the page reads without asking the user (inner#2258)", () => {
   const WHOLE = {
     selected_total: 0,
-    selected_attached: 0,
     selected_whole: 0,
     slim: false,
     texts_cut: 0,
