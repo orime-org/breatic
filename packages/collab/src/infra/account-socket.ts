@@ -3,13 +3,12 @@
 
 import { COLLAB_REAUTH_REASONS } from "@breatic/shared";
 import type { Duplex } from "node:stream";
-import type { WebSocket } from "ws";
 import type { AccountConsumer, AccountConsumerInput, AccountIdentity } from "@breatic/core";
 import type { FramePeer } from "@collab/infra/frame-assembler.js";
 
 /** The native transport captured by Hocuspocus before the first document frame. */
 export interface AccountSocketPeer extends FramePeer {
-  websocket: Pick<WebSocket, "send">;
+  websocket: { send: (...args: unknown[]) => void };
 }
 
 /** A physical socket's independently owned account lease. */
