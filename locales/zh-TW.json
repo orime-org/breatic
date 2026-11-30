@@ -437,7 +437,8 @@
         "requestSpace": "讀取 Space",
         "proposeScene": "擬 3D 生成建議"
       },
-      "proposingSceneGeneration": "正在擬一份 3D 生成建議"
+      "proposingSceneGeneration": "正在擬一份 3D 生成建議",
+      "readGaveUp": "沒能讀取 Space。傳一則訊息即可繼續。"
     },
     "loadEarlier": "載入更早的訊息",
     "conversation": {

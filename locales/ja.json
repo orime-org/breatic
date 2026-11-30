@@ -437,7 +437,8 @@
         "requestSpace": "Space の読み込み",
         "proposeScene": "3D 生成の提案を作成"
       },
-      "proposingSceneGeneration": "3D 生成の提案をまとめています"
+      "proposingSceneGeneration": "3D 生成の提案をまとめています",
+      "readGaveUp": "Space を読み取れませんでした。メッセージを送ると続けられます。"
     },
     "loadEarlier": "以前のメッセージを読み込む",
     "conversation": {

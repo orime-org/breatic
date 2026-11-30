@@ -7,15 +7,31 @@
  * page, and nothing to allow or decline; the copy for the old switch and the
  * old card is gone from every locale.
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { UIMessage } from 'ai';
+
+const { givenUp } = vi.hoisted(() => ({ givenUp: new Set<string>() }));
+vi.mock('@web/stores/space-read-watcher', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@web/stores/space-read-watcher')>();
+  return {
+    ...actual,
+    spaceReadWatcher: {
+      ...actual.spaceReadWatcher,
+      hasGivenUp: (conversationId: string, toolCallId: string) => givenUp.has(`${conversationId}:${toolCallId}`),
+      onGivenUp: () => () => undefined,
+    },
+  };
+});
 
 import { MessageBubble } from '@web/pages/project/chat/MessageBubble';
 import { toChatMessage } from '@web/pages/project/chat/to-chat-message';
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  givenUp.clear();
+});
 
 const INPUT = { reason: 'To read the cast before answering.', spaces: [{ id: 'c1' }] };
 
@@ -42,6 +58,28 @@ describe('a reply waiting on a read', () => {
     expect(screen.queryByTestId('space-request-card')).toBeNull();
     expect(screen.queryByTestId('space-request-allow')).toBeNull();
     expect(screen.queryByTestId('space-request-decline')).toBeNull();
+  });
+});
+
+describe('a read this page gave up on', () => {
+  it('ends on a line saying to send a message, with no waiting dot', () => {
+    givenUp.add('c-1:req-1');
+    render(<MessageBubble message={toChatMessage(waitingOnARead())} conversationId='c-1' />);
+
+    expect(screen.queryByTestId('tool-run-line')).toBeNull();
+    expect(screen.getByTestId('space-read-gave-up').textContent).toBe('Couldn\'t read the Spaces. Send a message to carry on.');
+  });
+
+  it('stays a reading line while the page has not given up', () => {
+    givenUp.add('c-2:req-1');
+    render(<MessageBubble message={toChatMessage(waitingOnARead())} conversationId='c-1' />);
+
+    expect(screen.getByTestId('tool-run-line')).toBeTruthy();
+    expect(screen.queryByTestId('space-read-gave-up')).toBeNull();
+  });
+
+  it.each(LOCALE_CATALOGS)('has its words in %s', (_tag, catalog) => {
+    expect(typeof readPath(catalog, 'chat.tool.readGaveUp')).toBe('string');
   });
 });
 

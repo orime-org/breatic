@@ -437,7 +437,8 @@
         "requestSpace": "Reading Spaces",
         "proposeScene": "Drafting a 3D generation"
       },
-      "proposingSceneGeneration": "Drafting a 3D generation"
+      "proposingSceneGeneration": "Drafting a 3D generation",
+      "readGaveUp": "Couldn't read the Spaces. Send a message to carry on."
     },
     "loadEarlier": "Load earlier messages",
     "conversation": {

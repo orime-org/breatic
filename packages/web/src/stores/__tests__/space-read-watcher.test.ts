@@ -400,6 +400,36 @@ describe('an answer the server turns away', () => {
   });
 });
 
+describe('a read the page gave up on', () => {
+  it('is known as given up once a refusal was told, and the listeners hear of it', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValue(refused(402, { code: 402, message: 'Not enough credits.' }));
+    const heard = vi.fn();
+    const unhear = spaceReadWatcher.onGivenUp(heard);
+    await openPage();
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+
+    await vi.waitFor(() => expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(true));
+    expect(heard).toHaveBeenCalled();
+    expect(spaceReadWatcher.hasGivenUp('c-2', 'req-c-1')).toBe(false);
+    unhear();
+  });
+
+  it('is not given up when the answer was taken, or the turn is busy or answered elsewhere', async () => {
+    vi.mocked(chatApi.sendMessage)
+      .mockResolvedValueOnce(STARTED)
+      .mockRejectedValueOnce(refused(409, { code: 409, reason: 'turn_busy' }))
+      .mockRejectedValueOnce(refused(409, { code: 409, call: { status: 'success', output: {} } }));
+    await openPage();
+
+    for (const id of ['c-1', 'c-2', 'c-3']) spaceReadWatcher.awaitingRead('p-1', id);
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(3));
+    await settle(10);
+    for (const id of ['c-1', 'c-2', 'c-3']) expect(spaceReadWatcher.hasGivenUp(id, `req-${id}`)).toBe(false);
+  });
+});
+
 describe('what the page does not answer from', () => {
   it('sending a message, answering a questionnaire or a sync starts no answer and reads no stream for it', async () => {
     vi.mocked(chatApi.sync).mockResolvedValue({ ...IDLE, awaiting: true });

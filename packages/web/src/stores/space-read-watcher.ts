@@ -78,6 +78,16 @@ let opened: Opened | null = null;
  */
 const handled = new Set<string>();
 
+/**
+ * The read calls this page gave up on: their answer was refused, or failed,
+ * and is not sent again (design 5.2). The reply's reading line becomes an
+ * ending line for them (design 5.5).
+ */
+const givenUp = new Set<string>();
+
+/** Told whenever this page gives up on a read. */
+const givenUpListeners = new Set<() => void>();
+
 /** Told once an answer of this watcher resumed a conversation's turn. */
 const resumedListeners = new Set<(conversationId: string) => void>();
 
@@ -138,6 +148,10 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
     // again. Answered already: another page of the user's read it first.
     // Neither is anything for the user to do.
     if (err instanceof ApiException && err.status === 409 && (err.details?.reason === 'turn_busy' || err.details?.call !== undefined)) return;
+    if (call !== null) {
+      givenUp.add(call);
+      for (const listener of givenUpListeners) listener();
+    }
     tell({ projectId: page.projectId, conversationId, ...readMishap(err) });
   }
 }
@@ -205,6 +219,25 @@ export const spaceReadWatcher = {
     resumedListeners.add(listener);
     return () => resumedListeners.delete(listener);
   },
+  /**
+   * Whether this page gave up on a read: its answer was refused or failed and
+   * is not sent again.
+   * @param conversationId - The conversation.
+   * @param toolCallId - The read's call.
+   * @returns Whether it was given up on.
+   */
+  hasGivenUp(conversationId: string, toolCallId: string): boolean {
+    return givenUp.has(`${conversationId}:${toolCallId}`);
+  },
+  /**
+   * Be told whenever this page gives up on a read.
+   * @param listener - Told with nothing; ask hasGivenUp.
+   * @returns The way to stop being told.
+   */
+  onGivenUp(listener: () => void): () => void {
+    givenUpListeners.add(listener);
+    return () => givenUpListeners.delete(listener);
+  },
 };
 
 /** Close the watcher between test cases; the listeners of other modules stay. */
@@ -212,4 +245,5 @@ export function resetSpaceReadWatcherForTests(): void {
   opened?.stop.abort();
   opened = null;
   handled.clear();
+  givenUp.clear();
 }

@@ -18,12 +18,15 @@ import { ToolRunLine } from '@web/pages/project/chat/ToolRunLine';
 import { TurnActions } from '@web/pages/project/chat/TurnActions';
 import { UserWords } from '@web/pages/project/chat/UserWords';
 import { wordsWithLabels } from '@web/pages/project/chat/attachment-label';
-import { TurnEnding } from '@web/pages/project/chat/TurnEnding';
+import { ReadGaveUpLine, TurnEnding } from '@web/pages/project/chat/TurnEnding';
+import { spaceReadWatcher } from '@web/stores/space-read-watcher';
 import { WaitingDot } from '@web/components/WaitingDot';
 import type { ChatMessage } from '@web/pages/project/chat/types';
 
 interface MessageBubbleProps {
   message: ChatMessage;
+  /** The conversation the message is in, which a read of Spaces is known by. */
+  conversationId?: string;
   /**
    * Whether this turn stopped to fold its memory before answering.
    *
@@ -58,6 +61,7 @@ interface MessageBubbleProps {
  * it, several dozen bubbles at a time.
  * @param root0 - The component props.
  * @param root0.message - The chat message to render.
+ * @param root0.conversationId - The conversation the message is in.
  * @param root0.consolidating - Whether this turn stopped to fold memory.
  * @param root0.onThinkingOpen - Called as the thinking block opens.
  * @param root0.afterReply - A message taken in right under a part of the reply.
@@ -65,6 +69,7 @@ interface MessageBubbleProps {
  */
 export const MessageBubble = React.memo(function MessageBubble({
   message,
+  conversationId,
   consolidating,
   onThinkingOpen,
   afterReply,
@@ -82,6 +87,11 @@ export const MessageBubble = React.memo(function MessageBubble({
   // A read of Spaces waits with no turn running while the page reads by
   // itself (inner#2258), and is drawn as the step it is, like a page read.
   const reading = runningCall?.name === 'request_space_content';
+  // A read this page gave up on waits for the user's next message.
+  const gaveUp = React.useSyncExternalStore(
+    spaceReadWatcher.onGivenUp,
+    () => reading && conversationId !== undefined && spaceReadWatcher.hasGivenUp(conversationId, runningCall.id),
+  );
   // A turn drawn as several replies offers one copy, of all of it, at its end;
   // a reply the turn goes on after keeps only where its answer came from.
   const copied = isUser
@@ -196,7 +206,7 @@ export const MessageBubble = React.memo(function MessageBubble({
             It is gone the moment the turn ends and nothing about it is
             stored, so a reload shows the answer and no trace of how it was
             assembled (A5). */}
-          {(running || reading) && runningCall !== undefined ? <ToolRunLine call={runningCall} /> : null}
+          {gaveUp ? <ReadGaveUpLine /> : (running || reading) && runningCall !== undefined ? <ToolRunLine call={runningCall} /> : null}
           {/* What the turn found, before where it came from: these are the
             thing itself, and the sources are the account of it. */}
           {running || message.assets === undefined ? null : (

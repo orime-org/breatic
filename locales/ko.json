@@ -437,7 +437,8 @@
         "requestSpace": "Space 읽기",
         "proposeScene": "3D 생성 제안 작성"
       },
-      "proposingSceneGeneration": "3D 생성 제안을 작성하는 중"
+      "proposingSceneGeneration": "3D 생성 제안을 작성하는 중",
+      "readGaveUp": "Space를 읽지 못했습니다. 메시지를 보내면 계속됩니다."
     },
     "loadEarlier": "이전 메시지 불러오기",
     "conversation": {
