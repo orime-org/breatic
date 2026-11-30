@@ -89,6 +89,6 @@ describe("complete dialogue clock (execution design §9.2)", () => {
     ["a row without its registered duration", [{ ...dialogues[0]!, duration: 0 }]],
     ["a negative start", [{ ...dialogues[0]!, startTime: -1 }]],
   ])("refuses %s", (_name, rows) => {
-    expect(() => api.planVideoDialogues({ videoDuration: 5, dialogues: rows as Dialogue[], syncMode: "loop" })).toThrow();
+    expect(() => api.planVideoDialogues({ videoDuration: 5, dialogues: rows, syncMode: "loop" })).toThrow();
   });
 });

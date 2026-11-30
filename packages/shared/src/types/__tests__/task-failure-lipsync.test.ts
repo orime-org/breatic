@@ -14,8 +14,7 @@ import { describe, expect, it } from "vitest";
 import { encodeTaskFailure, readTaskFailure, TASK_FAILURE_REASONS, type TaskFailureDetail, type TaskFailureReason } from "@shared/types/task-failure.js";
 
 const NEW_CODES = ["lipsync_no_face", "lipsync_rejected"] as const;
-// Widened: until the codes exist the vocabulary's type does not hold them.
-const code = (value: (typeof NEW_CODES)[number]): TaskFailureReason => value as TaskFailureReason;
+const code = (value: (typeof NEW_CODES)[number]): TaskFailureReason => value;
 const withPerson = (person: unknown): TaskFailureDetail => ({ person } as unknown as TaskFailureDetail);
 
 describe("the lip-sync failure causes (§13.6)", () => {
