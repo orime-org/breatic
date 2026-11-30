@@ -84,7 +84,17 @@ function takenMessageOf(reply: UIMessage, part: UIMessage['parts'][number]): UIM
 const ASK_TOOL = 'ask_user';
 
 /** The tool that reads Spaces, the page answering it by itself (inner#1552, inner#2258). */
-const REQUEST_SPACE_TOOL = 'request_space_content';
+export const REQUEST_SPACE_TOOL = 'request_space_content';
+
+/**
+ * The newest call of a message still running: the one the tool line names
+ * and the one a paused turn waits on.
+ * @param message - The message as drawn.
+ * @returns The call, or undefined when none runs.
+ */
+export function pendingCall(message: Pick<ChatMessage, 'toolCalls'> | undefined): ToolCall | undefined {
+  return message?.toolCalls?.filter((c) => c.status === 'pending').at(-1);
+}
 
 /** The line a read of Spaces is drawn with while it waits for the page. */
 const READING_SPACES = 'chat.tool.step.requestSpace';

@@ -22,6 +22,7 @@ import { ReadGaveUpLine, TurnEnding } from '@web/pages/project/chat/TurnEnding';
 import { spaceReadWatcher } from '@web/stores/space-read-watcher';
 import { WaitingDot } from '@web/components/WaitingDot';
 import type { ChatMessage } from '@web/pages/project/chat/types';
+import { pendingCall, REQUEST_SPACE_TOOL } from '@web/pages/project/chat/to-chat-message';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -79,14 +80,11 @@ export const MessageBubble = React.memo(function MessageBubble({
   // The newest call still running, which is the one the line names. Several
   // can run at once -- nothing disables parallel tool calls -- and one line
   // for the turn is what was settled; a stack of them is a log.
-  const runningCall = React.useMemo(
-    () => message.toolCalls?.filter((c) => c.status === 'pending').at(-1),
-    [message.toolCalls],
-  );
+  const runningCall = React.useMemo(() => pendingCall(message), [message]);
   const running = message.streaming === true;
   // A read of Spaces waits with no turn running while the page reads by
   // itself (inner#2258), and is drawn as the step it is, like a page read.
-  const reading = runningCall?.name === 'request_space_content';
+  const reading = runningCall?.name === REQUEST_SPACE_TOOL;
   // A read this page gave up on waits for the user's next message.
   const gaveUp = React.useSyncExternalStore(
     spaceReadWatcher.onGivenUp,

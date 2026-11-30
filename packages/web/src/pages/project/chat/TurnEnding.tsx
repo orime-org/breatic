@@ -11,6 +11,7 @@ import { useKeyFailureWords } from '@web/features/byok/key-failure-words';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
 
 import type { ChatFailureLine, ChatMessage } from '@web/pages/project/chat/types';
+import { REQUEST_SPACE_TOOL } from '@web/pages/project/chat/to-chat-message';
 
 /** How an ending reads: a fault, a ceiling, or neither. */
 type Tone = 'neutral' | 'error' | 'warning';
@@ -156,7 +157,7 @@ export function TurnEnding({ message }: TurnEndingProps): React.JSX.Element | nu
     message.sceneProposals !== undefined ||
     message.questionnaires !== undefined ||
     // A read of Spaces is a step the turn took and goes on from (inner#2258).
-    message.toolCalls?.some((call) => call.name === 'request_space_content') === true;
+    message.toolCalls?.some((call) => call.name === REQUEST_SPACE_TOOL) === true;
   if (message.content === '' && !producedSomething && message.role === 'assistant') {
     return (
       <EndingLine testId='message-bubble-empty' text={t('chat.message.empty')} tone='neutral' />

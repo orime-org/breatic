@@ -22,6 +22,7 @@ import { QuestionnaireAnswerContext } from '@web/pages/project/chat/questionnair
 import { readSpaceContext } from '@web/pages/project/chat/space-context';
 import type { ReadSpaces } from '@web/pages/project/chat/space-context';
 import { useRunningConversations } from '@web/pages/project/chat/use-running-conversations';
+import { pendingCall, REQUEST_SPACE_TOOL } from '@web/pages/project/chat/to-chat-message';
 
 /**
  * How long a wait goes unmentioned.
@@ -134,7 +135,7 @@ export function ChatPanel({
   const awaitsCard = React.useMemo(
     () =>
       waiting.awaiting &&
-      messages.findLast((m) => m.role === 'assistant')?.toolCalls?.filter((c) => c.status === 'pending').at(-1)?.name !== 'request_space_content',
+      pendingCall(messages.findLast((m) => m.role === 'assistant'))?.name !== REQUEST_SPACE_TOOL,
     [waiting.awaiting, messages],
   );
   // Keyed on the boolean: every phase change would otherwise hand the one
