@@ -145,8 +145,10 @@ export interface FittedCanvas {
 export function fitCanvasContent(canvas: FitInput, max: number): FittedCanvas {
   const fitted = fitCanvas(canvas, max);
   // A canvas with nothing on it goes as empty, as an empty document does.
-  const empty = canvas.nodes.length === 0;
-  return { content: empty ? '' : fitted.text, total_chars: empty ? 0 : fitted.total, detail: fitted.detail };
+  if (canvas.nodes.length === 0) return { content: '', total_chars: 0, detail: fitted.detail };
+  // Even its bare outline is past what is left: it goes as empty, saying how
+  // long it was, so the read stays within its length.
+  return { content: fitted.text.length > max ? '' : fitted.text, total_chars: fitted.total, detail: fitted.detail };
 }
 
 /** Content kept, and how long it was before it was cut. */

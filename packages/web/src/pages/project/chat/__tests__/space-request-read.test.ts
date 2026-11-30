@@ -659,4 +659,19 @@ describe('a read the Agent made on its own (inner#2258)', () => {
     expect(total).toBeGreaterThan(0);
     expect(total).toBeLessThanOrEqual(30);
   });
+
+  it('sends a canvas packed after a document filled the length as empty, saying how long it was', async () => {
+    const limits = { spaceReadMaxChars: 30, spaceReadTimeoutMs: 5_000 };
+    const pending = read([{ id: 'd1' }, { id: 'c1' }], { limits });
+    serve(await readerFor(docName.documentSpace(PID, doc.id)), (await documentSeed('First paragraph here\n\nSecond paragraph here')).update);
+    serve(await readerFor(docName.canvasSpace(PID, canvas.id)), canvasUpdate(['a', 'b']));
+
+    const got = (await pending) as Array<{ content: string; total_chars: number; blocks?: Array<{ text: string }> }>;
+    // Counted the way the server holds a read to the length.
+    const total = got.reduce((sum, space) => sum + Math.max(space.content.length, (space.blocks ?? []).reduce((n, b) => n + b.text.length, 0)), 0);
+
+    expect(total).toBeLessThanOrEqual(30);
+    expect(got[1]).toMatchObject({ state: 'read', content: '' });
+    expect(got[1]!.total_chars).toBeGreaterThan(0);
+  });
 });
