@@ -23,6 +23,29 @@ async function account(): Promise<string> {
 function path(id: string): string { return `/internal/v1/accounts/${id}/account-management`; }
 
 describe("signed account management", () => {
+  it("drives committed freeze cleanup and preserves new work on original-key replay after restore", async () => {
+    const id = await account();
+    const studioId = randomUUID(); const projectId = randomUUID(); const spaceId = randomUUID();
+    const pending = randomUUID(); const running = randomUUID(); const timeline = randomUUID();
+    await suite.sql`insert into studios(id,name,slug,type,created_by_user_id) values(${studioId},'Cleanup',${`c-${studioId}`},'personal',${id})`;
+    await suite.sql`insert into projects(id,name,slug,studio_id,created_by_user_id) values(${projectId},'Cleanup',${`c-${projectId}`},${studioId},${id})`;
+    for (const [taskId,status] of [[pending,"pending"],[running,"running"]]) await suite.sql`insert into tasks(id,user_id,project_id,space_id,task_type,mode,params,admitted_access_version,status,started_at) values(${taskId!},${id},${projectId},${spaceId},'image','append','{}',0,${status!},${status === "running" ? new Date() : null})`;
+    await suite.sql`insert into timeline_executions(id,project_id,space_id,actor_user_id,kind,engine,action_id,input,input_hash,deadline_at,origin,admitted_access_version,status) values(${timeline},${projectId},${spaceId},${id},'web_animation_create','deepseek',${randomUUID()},'{}','hash',now()+interval '2 hours','web_animation_space',0,'queued')`;
+    const key = `bo-${randomUUID()}`;
+    const frozen = await call(suite.baseUrl, path(id), { body: freeze, idempotencyKey: key });
+    expect(frozen.status).toBe(200);
+    expect(await suite.sql`select status from tasks where id=${pending}`).toEqual([{ status: "cancelled" }]);
+    expect(await suite.sql`select status from tasks where id=${running}`).toEqual([{ status: "running" }]);
+    expect(await suite.sql`select status from timeline_executions where id=${timeline}`).toEqual([{ status: "cancelled" }]);
+    expect(frozen.json.effects).toMatchObject({ status: "completed", progress: { sessions: true, tasks: true, agent: true, connections: true } });
+    const restored = await call(suite.baseUrl, path(id), { body: { command: "restore", reason: "Verified", expectedRevision: 1 }, idempotencyKey: `bo-${randomUUID()}` });
+    expect(restored.status).toBe(200);
+    const current = randomUUID();
+    await suite.sql`insert into tasks(id,user_id,project_id,space_id,task_type,mode,params,admitted_access_version,status) values(${current},${id},${projectId},${spaceId},'image','append','{}',1,'pending')`;
+    const replay = await call(suite.baseUrl, path(id), { body: freeze, idempotencyKey: key });
+    expect(replay.status).toBe(200); expect(replay.json.decision).toEqual(frozen.json.decision);
+    expect(await suite.sql`select status from tasks where id=${current}`).toEqual([{ status: "pending" }]);
+  });
   it("uses one canonical account identity for upper and lower case signed paths", async () => {
     const id = randomUUID().replace(/^./, "a");
     await suite.sql`insert into users(id,email) values(${id},${`${id}@example.test`})`;

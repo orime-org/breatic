@@ -5,11 +5,12 @@ import {
   db, lockActorAccess, readManagedAccount, readManagedAccountList, readAccountManagementClock, lockAccountOperationKey, lockManagedAccount,
   findAccountOperation, insertAccountOperation, writeAccountRestriction, readAccountHistory,
   writeOrdinaryMembershipGrant, revokeOrdinaryMembershipGrant,
-  accountManagementProfileSchema, accountManagementResultSchema, INITIAL_ACCOUNT_EFFECT_PROGRESS,
+  accountManagementProfileSchema, accountManagementResultSchema, INITIAL_ACCOUNT_EFFECT_PROGRESS, observeAccountEffects, logger,
 } from "@breatic/core";
 import type { AccountManagementWrite, AccountManagementResult, AccountManagementProfile, AccountManagementHistory, AccountManagementList, AccountManagementListQuery } from "@breatic/core";
 import { decideAccountManagement } from "@server/modules/account-management/account-management-decision.js";
 import { getAccountManagementPageLimits } from "@server/config/limits.js";
+import { runAccountFreezeEffects } from "@server/modules/account-management/account-management-effects.js";
 
 /** The validated signed identity retained for one immutable command. */
 export interface AccountSaveRequest {
@@ -81,7 +82,7 @@ export async function history(userId: string, page: number, pageSize: number): P
  * @throws {Error} When SQL or any atomic fact write fails.
  */
 export async function save(request: AccountSaveRequest): Promise<AccountAnswer<AccountManagementResult>> {
-  return db.transaction(async (tx): Promise<AccountAnswer<AccountManagementResult>> => {
+  const answer = await db.transaction(async (tx): Promise<AccountAnswer<AccountManagementResult>> => {
     await lockAccountOperationKey(request.key, tx);
     const previous = await findAccountOperation(request.key, tx);
     if (previous !== null) {
@@ -115,4 +116,15 @@ export async function save(request: AccountSaveRequest): Promise<AccountAnswer<A
     await insertAccountOperation({ ...request, result }, tx);
     return { status: 200, body: result };
   });
+  if (answer.status === 200 && answer.body.decision.status === "applied" && answer.body.decision.command === "freeze"
+    && answer.body.effects.status === "pending" && answer.body.effects.cutoffVersion !== null) {
+    const original = answer.body.decision.operation;
+    try {
+      const observation = await runAccountFreezeEffects({ key: original.key, userId: original.accountId, cutoffVersion: answer.body.effects.cutoffVersion });
+      return { status: 200, body: await observeAccountEffects(original.key, observation.progress) };
+    } catch (error) {
+      logger.error({ err: error, key: original.key, userId: original.accountId }, "account_management_effect_observation_failed");
+    }
+  }
+  return answer;
 }
