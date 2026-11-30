@@ -41,12 +41,6 @@ import { formatShortcut } from '@web/spaces/canvas/format-shortcut';
 import { CANVAS_KEY_SHORTCUTS } from '@web/spaces/canvas/shortcuts/canvas-shortcuts';
 import { MINI_TOOL_ICONS } from '@web/spaces/canvas/mini-tool/tool-icons';
 
-/** No tools to list. */
-const NO_TOOLS: readonly NodeMenuTool[] = [];
-
-/** A pick with nowhere to go; the submenu holding it is disabled then. */
-const NO_PICK = (): void => {};
-
 /**
  * The rows of a tools menu: each tool with its icon, and a separator wherever
  * the list turns between model tools and edits. The right-click Tools submenu
@@ -442,7 +436,7 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
                   {t('canvas.nodeMenu.tools')}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
-                  <ToolMenuItems tools={tools ?? NO_TOOLS} onPick={onTool ?? NO_PICK} testIdPrefix='node-menu-tool-' />
+                  {tools && onTool ? <ToolMenuItems tools={tools} onPick={onTool} testIdPrefix='node-menu-tool-' /> : null}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             ) : null}
