@@ -567,9 +567,9 @@ export function useNodeCreation(
                 // is forgotten the moment they look at another mode and come back.
                 setNodeModel(projectId, spaceId, id, node.mode, node.model, params);
               }
-              // The count a picture or video generation asks for, in the same step (inner#2037); a count the panel does
-              // not offer lands as one, and other modalities make one result.
-              if (node.role === 'generate' && (node.type === 'image' || node.type === 'video') && node.outputCount !== undefined) {
+              // The count a picture, video, music or sound-effect generation asks for, in the same step (inner#2037); a
+              // count the panel does not offer lands as one, and a speech model's panel reads none.
+              if (node.role === 'generate' && (node.type === 'image' || node.type === 'video' || node.type === 'audio') && node.outputCount !== undefined) {
                 setNodeOutputCount(projectId, spaceId, id, outputCountOf(node));
               }
             });

@@ -184,7 +184,7 @@ const proposalNode = z
     outputCount: z
       .number()
       .optional()
-      .describe("role generate only, on a picture or video node: how many results its run makes, 1, 2 or 4; one when left out"),
+      .describe("role generate only, on a picture or video node or a music or sound-effect model: how many results its run makes, 1, 2 or 4; one when left out"),
     // Last on purpose. While this sat before mode and model the default model
     // never wrote it: asked to copy an input holding it character for
     // character, it wrote params, prompt and shots in its place, and 62

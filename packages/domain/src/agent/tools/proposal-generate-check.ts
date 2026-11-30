@@ -12,6 +12,7 @@ import {
   evaluateExecute,
   extractPromptText,
   neutralReference,
+  OUTPUT_COUNT_TASK_TYPES,
   OUTPUT_COUNTS,
   PANEL_EDITOR_PARAM,
   promptPlainText,
@@ -116,8 +117,9 @@ export function takesPromptHere(node: ProposalNode, chosen: ModelInfo): boolean 
 function checkSettings(node: ProposalNode, chosen: ModelInfo, at: NodeLabel): ProposalVerdict {
   const values = checkParams(chosen, node, at);
   if (!values.ok) return values;
-  // The count control is on the image and video panels only, with these counts (inner#2037).
-  const counts: readonly number[] = node.type === "image" || node.type === "video" ? OUTPUT_COUNTS : [1];
+  // The count control is on the picture, video, music and sound-effect panels only, with these counts (inner#2037); a
+  // sound node's speech models make one result, so the model's modality decides.
+  const counts: readonly number[] = OUTPUT_COUNT_TASK_TYPES.includes(proposalModelEntry(node)?.modality ?? node.type) ? OUTPUT_COUNTS : [1];
   if (node.outputCount !== undefined && !counts.includes(node.outputCount)) {
     return refuse("output-count-not-offered", `outputCount ${node.outputCount} is not a count the ${node.type} panel offers; it takes ${counts.join(", ")}.`, fixOn(at, `set outputCount to one of ${counts.join(", ")}.`));
   }

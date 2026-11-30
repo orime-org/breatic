@@ -199,7 +199,7 @@ interface ContentNodeViewBase extends NodeViewCommon {
 // `useTextBody`.
 export type TextNodeView = ContentNodeViewBase;
 
-/** What a picture or video node keeps of its runs that asked for several results (inner#2037). */
+/** What a picture, video or sound node keeps of its runs that asked for several results (inner#2037). */
 export interface RunResultsView {
   /** How many results the panel's next run asks for. */
   outputCount?: OutputCount;
@@ -222,7 +222,7 @@ export interface ImageNodeView extends ContentNodeViewBase, RunResultsView {
   height?: number;
 }
 
-export interface AudioNodeView extends ContentNodeViewBase {
+export interface AudioNodeView extends ContentNodeViewBase, RunResultsView {
   /** Audio asset URL. */
   content?: string;
   /** Duration in seconds. */
@@ -373,7 +373,7 @@ function isResultCell(cell: unknown): cell is NodeResultCell {
 }
 
 /**
- * The run fields a picture or video node carries to its strip and its panel (inner#2037).
+ * The run fields a picture, video or sound node carries to its strip and its panel (inner#2037).
  * @param data - The node's wire data.
  * @returns The fields it holds.
  */
@@ -455,7 +455,7 @@ export function toNodeView(fields: CanvasNodeFields): TypedNodeView | null {
         },
       };
     case 'audio':
-      return { type: 'audio', data: { content: data.content, duration: data.duration, ...contentCommon } };
+      return { type: 'audio', data: { content: data.content, duration: data.duration, ...runResultsOf(data), ...contentCommon } };
     case 'video':
       return {
         type: 'video',

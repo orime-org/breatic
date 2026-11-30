@@ -362,7 +362,7 @@ export interface CanvasNodeFields {
      * with copies; it stands for the video only while `content` is still `videoUrl`. Video only.
      */
     sourceAnimation?: { spaceId: string; executionId: string; videoUrl: string };
-    /** How many results the panel's next run asks for (inner#2037); one when absent. Image and video only. */
+    /** How many results the panel's next run asks for (inner#2037); one when absent. Image, video, music and sound effects only. */
     outputCount?: OutputCount;
     /**
      * Every result of the node's last run that asked for several (inner#2037), in cell order; written by collab.
@@ -652,10 +652,16 @@ export interface NodeTaskResult {
 }
 
 /**
- * How many results one image or video generation may ask for (inner#2037).
+ * How many results one image, video, music or sound-effect generation may ask for (inner#2037).
  * Each result is one model request inside the same task.
  */
 export const OUTPUT_COUNTS = [1, 2, 4] as const;
+
+/**
+ * The task types (a model's modality) whose run may ask for more than one of {@link OUTPUT_COUNTS} (inner#2037):
+ * pictures, videos, and music and sound effects (`audio`). Speech and voice cloning (`tts`) make one result a run.
+ */
+export const OUTPUT_COUNT_TASK_TYPES: readonly string[] = ['image', 'video', 'audio'];
 
 /** One of {@link OUTPUT_COUNTS}. */
 export type OutputCount = (typeof OUTPUT_COUNTS)[number];

@@ -1191,7 +1191,7 @@ export function setNodeParams(
 }
 
 /**
- * Writes how many results a picture or video node's next run asks for (inner#2037), as a param pick is written: an
+ * Writes how many results a picture, video or sound node's next run asks for (inner#2037), as a param pick is written: an
  * undoable edit of the node.
  * @param projectId - The project.
  * @param spaceId - The canvas Space.

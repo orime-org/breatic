@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * How many results a picture or video run makes (inner#2037): 1, 2 or 4, on every model, in the panel's bottom row.
+ * How many results a picture, video, music or sound-effect run makes (inner#2037): 1, 2 or 4, on every such model, in
+ * the panel's bottom row.
  */
 
 import * as React from 'react';

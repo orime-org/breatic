@@ -77,7 +77,7 @@ import {
 } from "@worker/handlers/persisted-output.js";
 import { canvasSpaceDocName, NO_CONSENT, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
 import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf } from "@breatic/shared/mini-tools";
-import { OUTPUT_COUNTS, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
+import { OUTPUT_COUNT_TASK_TYPES, OUTPUT_COUNTS, type NodeResultCell, type NodeTaskCountsEvent, type NodeTaskResult, type TaskEntity, type TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";
 import { abandonedCosts, runModelTask, type ModelTask } from "@worker/handlers/model-task.js";
 import { RESULT_STEP } from "@worker/handlers/result-step.js";
@@ -115,8 +115,6 @@ import { passRunningGate } from "@worker/handlers/running-gate.js";
 /** The task types that run a catalog model. */
 const MODEL_TASK_TYPES: ReadonlySet<string> = new Set(["image", "audio", "video", "tts", "three_d"]);
 
-/** The task types whose run may ask for several results, one cell each (inner#2037). */
-const CELL_TASK_TYPES: ReadonlySet<string> = new Set(["image", "video"]);
 
 /** What a run produced and what it cost, as the completion reads it. */
 export interface RunProduce {
@@ -706,10 +704,10 @@ async function runTaskBody(
     startedAt = gate.started;
   }
 
-  // A canvas picture or video generation asking for several results runs them as cells of this one task (inner#2037);
-  // any other run makes one result, whatever its params say.
+  // A canvas picture, video, music or sound-effect generation asking for several results runs them as cells of this
+  // one task (inner#2037); any other run makes one result, whatever its params say.
   const cellCount = outputCountOf(params);
-  if (cellCount > 1 && source !== "mini_tool" && CELL_TASK_TYPES.has(taskType)) {
+  if (cellCount > 1 && source !== "mini_tool" && OUTPUT_COUNT_TASK_TYPES.includes(taskType)) {
     if (!model) throw new Error(`a ${taskType} task names no model`);
     return await runCells({ job, token, runEnd, taskType, model, startedAt, cellCount, keyId, llmKeyId });
   }

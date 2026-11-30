@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A picture or video node's result row, bound to its canvas (inner#2037): a click on a result puts it on the node,
+ * A picture, video or sound node's result row, bound to its canvas (inner#2037): a click on a result puts it on the node,
  * the split square splits them, both behind the node's lock, and puts the group it built in front of the user; a
  * viewer sees the row and changes nothing. The row waits while a run is in flight on the node.
  */
@@ -22,14 +22,14 @@ import { useCurrentUserStore } from '@web/stores/current-user';
 interface NodeResultStripHostProps {
   nodeId: string;
   /** What the node holds. */
-  medium: 'image' | 'video';
+  medium: 'image' | 'video' | 'audio';
   data: RunResultsView & { locked?: boolean; taskCounts?: NodeTaskCounts };
   /** Whether the canvas zoom leaves a square big enough to hit, as the finished task counts are. */
   shown: boolean;
 }
 
 /**
- * The row under a picture or video node, hung just below its frame.
+ * The row under a picture, video or sound node, hung just below its frame.
  * @param props - The node.
  * @param props.nodeId - Its id.
  * @param props.medium - What it holds.

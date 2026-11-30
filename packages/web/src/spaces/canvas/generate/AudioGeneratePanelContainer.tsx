@@ -16,7 +16,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 
-import type { Voice } from '@breatic/shared';
+import type { OutputCount, Voice } from '@breatic/shared';
 
 import { voicesApi } from '@web/data/api/voices';
 import { firstVoiceKey, firstVoiceQuery } from '@web/spaces/canvas/generate/first-voice-query';
@@ -28,6 +28,7 @@ import {
   removeEdge,
   setNodeMode,
   setNodeModel,
+  setNodeOutputCount,
   setNodeParams,
 } from '@web/data/yjs/canvas-space';
 import { docName } from '@web/data/yjs/manager';
@@ -403,6 +404,10 @@ function AudioGeneratePanelBody({
     },
     [projectId, spaceId, nodeId, freshVm, freshContent],
   );
+  const onChangeOutputCount = React.useCallback(
+    (count: OutputCount): void => setNodeOutputCount(projectId, spaceId, nodeId, count),
+    [projectId, spaceId, nodeId],
+  );
 
   const onVoicePick = React.useCallback(
     (voice: Voice) => {
@@ -569,6 +574,7 @@ function AudioGeneratePanelBody({
           params: fresh.params,
           // The same mode the view model above was built for.
           generation: { mode, declared: modelEntry.params },
+          outputCount: fresh.outputCount,
           promptText: freshPrompt,
           // Read off the same fresh view model the gate judged, so the payload
           // can only ever carry the pick that passed it.
@@ -801,6 +807,8 @@ function AudioGeneratePanelBody({
       onChangeParams={onChangeParams}
       onExit={closeActivePanel}
       onOpenPromptFullscreen={(shownBox === 'lyrics' ? shownLyricsFragment : vm.promptRequired && fragment) ? openPromptFullscreen : undefined}
+      outputCount={vm.outputCount}
+      onChangeOutputCount={onChangeOutputCount}
       onExecute={onExecute}
     />
   );

@@ -23,7 +23,7 @@ import {
 
 import { askUserAnswerSchema } from "@shared/agent/ask-user.js";
 import { GENERATION_SOURCES } from "@shared/types/project-activity.js";
-import { OUTPUT_COUNTS } from "@shared/types/canvas-node.js";
+import { OUTPUT_COUNT_TASK_TYPES, OUTPUT_COUNTS } from "@shared/types/canvas-node.js";
 import { SpaceTypeSchema } from "@shared/types/space.js";
 import { SPACE_NAME_MAX_LEN } from "@shared/types/space-rpc.js";
 import { REQUEST_SHAPE_PARAMS } from "@shared/api/error-reason.js";
@@ -619,7 +619,8 @@ export const taskCreateSchema = z
     /** How the run chooses its upstream; the deployment's weights when left out. Written into the task's params. */
     route: routeSchema.optional(),
     /**
-     * How many results an image or video run makes (inner#2037), each its own model request in this one task.
+     * How many results an image, video, music or sound-effect run makes (inner#2037), each its own model request in
+     * this one task.
      * Written into the task's params as `output_count`; one when left out.
      */
     output_count: z
@@ -630,8 +631,8 @@ export const taskCreateSchema = z
   .superRefine((val, ctx) => {
     refuseRouteInParams(val.params, ctx);
     refuseCountInParams(val.params, ctx);
-    if (val.output_count !== undefined && val.output_count !== 1 && val.task_type !== "image" && val.task_type !== "video") {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "output_count above 1 is for image and video runs", path: ["output_count"] });
+    if (val.output_count !== undefined && val.output_count !== 1 && !OUTPUT_COUNT_TASK_TYPES.includes(val.task_type)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "output_count above 1 is for image, video, music and sound-effect runs", path: ["output_count"] });
     }
     if (val.mode === "overwrite" && !val.target_node_id) {
       ctx.addIssue({

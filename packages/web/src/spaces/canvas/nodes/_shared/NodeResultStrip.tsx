@@ -10,7 +10,7 @@
  */
 
 import * as React from 'react';
-import { AlertCircle, Film, Split } from 'lucide-react';
+import { AlertCircle, Film, Music, Split } from 'lucide-react';
 import type { NodeResultCell, NodeTaskResult } from '@breatic/shared';
 import { PreviewImg } from '@web/components/PreviewImg';
 import { Button } from '@web/components/ui/button';
@@ -26,7 +26,7 @@ import { ZoomCounterScaled } from '@web/spaces/canvas/nodes/_shared/ZoomCounterS
 export interface NodeResultStripProps {
   nodeId: string;
   /** What the node holds, for a refusal's format list. */
-  medium: 'image' | 'video';
+  medium: 'image' | 'video' | 'audio';
   /** The results of the node's last run that asked for several, in cell order. */
   results: NodeResultCell[] | undefined;
   /** The cell the node shows. */
@@ -138,26 +138,28 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
 });
 
 /**
- * A result's hover preview, as the history row opens one (`previewFor` in `NodeHistoryRow`): the picture itself, or
- * a playable video with its cover as the poster.
+ * A result's hover preview, as the history row opens one (`previewFor` in `NodeHistoryRow`): the picture itself, a
+ * playable video with its cover as the poster, or a playable sound.
  * @param result - A result that succeeded.
  * @param medium - What the node holds.
  * @returns The preview's kind and sources.
  */
 function previewOf(result: NodeTaskResult, medium: NodeResultStripProps['medium']): { kind: HoverPreviewKind; src: string; poster?: string } {
   if (medium === 'video') return { kind: 'video', src: result.content, poster: result.coverUrl ?? undefined };
+  if (medium === 'audio') return { kind: 'audio', src: result.content };
   return { kind: 'image', src: result.content };
 }
 
 /**
  * The small picture of a result, as the history row draws it: the picture itself filling the square, a video's cover,
- * or a film icon for a video with none.
+ * a film icon for a video with none, or a music icon for a sound.
  * @param props - The result.
  * @param props.result - A result that succeeded.
  * @param props.medium - What the node holds.
  * @returns The picture.
  */
 function CellPicture({ result, medium }: { result: NodeTaskResult; medium: NodeResultStripProps['medium'] }): React.JSX.Element {
+  if (medium === 'audio') return <Music className='h-4 w-4' aria-hidden='true' />;
   const picture = medium === 'video' ? result.coverUrl : result.content;
   if (picture === null || picture === '') return <Film className='h-4 w-4' aria-hidden='true' />;
   return <PreviewImg src={picture} alt='' draggable={false} className='h-full w-full object-cover' />;

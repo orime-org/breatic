@@ -926,14 +926,19 @@ export function renderProductGuide(): string {
       "was clicked, Esc deselects the node and the panel closes with it. When the model list cannot be loaded, the panel " +
       `does not open and a message says why: ${quoted(t("canvas.generatePanel.catalogUnavailable"))}, or ` +
       `${quoted(t("canvas.generatePanel.catalogOffline"))}`,
-    "In a picture or video panel's bottom row, beside the other pills, a pill shows a number, 1 unless changed; " +
-      "clicking it opens a list of 1, 2 and 4, and the number picked is how many results the run makes as one task. " +
+    "In a picture, video, music or sound-effect panel's bottom row, beside the other pills, a pill shows a number, " +
+      "1 unless changed; clicking it opens a list of 1, 2 and 4, and the number picked is how many results the run " +
+      "makes as one task. On the sound panel it shows for the music and sound-effect models; speech and voice cloning " +
+      "make one result each run, with no such pill. " +
       "The run's price is that many times one result's; a result that fails is not charged. " +
       "When a run made more than one, the node shows the first that succeeded and a row of small pictures hangs just " +
-      "below the node, one per result, a failed one marked and saying why when pointed at; clicking a picture puts " +
-      "that result on the node, which is also what connected nodes then use. With two or more results, the last " +
+      "below the node, one per result (a sound shows a music note), a failed one marked and saying why when pointed " +
+      "at; pointing at one shows it larger, a video or sound playable there, and clicking one puts that result on the " +
+      "node, which is also what connected nodes then use. The row is not drawn while the canvas is zoomed out too far " +
+      "to click it. With two or more results, the last " +
       `square in the row, whose tip reads ${quoted(t("canvas.resultStrip.split", { count: 2 }))} with the number of ` +
-      "results, puts each result in a node of its own to the right, in one new group with a line from the node to " +
+      "results, puts each result in a node of its own to the right, named such as SPLIT-1- and the node's name, in one " +
+      "new group named SPLIT- and the node's name, with a line from the node to " +
       "each. It can be pressed again at any time, each press making another such group further right, so a split " +
       "whose group was deleted can be made again. The row hides while a panel is open on the node and comes back " +
       "when it closes; one undo takes a split back.",
@@ -1032,7 +1037,8 @@ export function renderProductGuide(): string {
     "  - a sentence naming the model and, when a count says it, the limit the run breaks there, such as how many " +
       "characters or lines its text may have; otherwise it says the model can't take the run as set up and to change " +
       "the settings or pick another model",
-    "When the run finishes, its result replaces what the node held. A run makes one result; there is no count. " +
+    "When the run finishes, its result replaces what the node held. A run makes one result unless the panel's " +
+      "count pill asks for more. " +
       "To get another, open the panel again and press the arrow: it can start while an earlier task is still " +
       "running, each finished result replaces what the node holds in turn, and the earlier ones stay in its " +
       `${quoted(t("canvas.nodeMenu.history"))}.`,
