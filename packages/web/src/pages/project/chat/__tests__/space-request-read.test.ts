@@ -24,6 +24,7 @@ import { documentBodyFragment, READ_ONLY_COLLAB_TOKEN, spaceRequestAnswerSchema 
 import type { ModelCatalog } from '@breatic/shared';
 
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
+import type * as SpaceContextModule from '@web/pages/project/chat/space-context';
 
 interface FakeSocket {
   destroy: ReturnType<typeof vi.fn>;
@@ -37,11 +38,13 @@ interface FakeProvider {
   config: Record<string, unknown>;
 }
 
-const { wsInstances, providerInstances, destroyedDocs, editors } = vi.hoisted(() => ({
+const { wsInstances, providerInstances, destroyedDocs, editors, packs } = vi.hoisted(() => ({
   wsInstances: [] as FakeSocket[],
   providerInstances: [] as FakeProvider[],
   destroyedDocs: new WeakSet<object>(),
   editors: new Map<string, unknown>(),
+  /** Each canvas packing, and a failure to give the next one in place of packing. */
+  packs: { count: 0, failNext: null as Error | null },
 }));
 
 vi.mock('@hocuspocus/provider', () => ({
@@ -93,6 +96,19 @@ vi.mock('@hocuspocus/provider', () => ({
   },
 }));
 vi.mock('@web/data/yjs/collab-failure-report', () => ({ reportCollabFailure: vi.fn() }));
+vi.mock('@web/pages/project/chat/space-context', async (importOriginal) => {
+  const actual = await importOriginal<typeof SpaceContextModule>();
+  return {
+    ...actual,
+    fitCanvasContent: (...args: Parameters<typeof actual.fitCanvasContent>) => {
+      packs.count += 1;
+      const failed = packs.failNext;
+      packs.failNext = null;
+      if (failed !== null) throw failed;
+      return actual.fitCanvasContent(...args);
+    },
+  };
+});
 vi.mock('@web/spaces/document/document-editor-cache', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   peekDocumentEditor: (name: string) => editors.get(name),
@@ -460,6 +476,25 @@ describe('a Space this tab does not hold', () => {
 
     expect(await pending).toEqual([{ id: 'c1', name: 'Cast', kind: 'canvas', state: 'failed' }]);
     expect(torndown(reader)).toBe(true);
+  });
+
+  it('is packed once, when the request knows how much of its length is left for it', async () => {
+    packs.count = 0;
+    const pending = read([{ id: 'c1' }]);
+    serve(await readerFor(docName.canvasSpace(PID, canvas.id)), canvasUpdate(['a']));
+
+    expect((await pending)[0]).toMatchObject({ id: 'c1', state: 'read' });
+    expect(packs.count).toBe(1);
+  });
+
+  it('failed when packing it threw, said as failed and written down', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    packs.failNext = new Error('packing broke');
+    const pending = read([{ id: 'c1' }]);
+    serve(await readerFor(docName.canvasSpace(PID, canvas.id)), canvasUpdate(['a']));
+
+    expect(await pending).toEqual([{ id: 'c1', name: 'Cast', kind: 'canvas', state: 'failed' }]);
+    expect(logged.mock.calls.some(([what]) => String(what).includes('could not be packed'))).toBe(true);
   });
 
   it('ignores a sync that arrives after it timed out', async () => {

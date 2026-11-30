@@ -219,21 +219,33 @@ async function readOne(
       ? docName.canvasSpace(source.projectId, space.id)
       : docName.documentSpace(source.projectId, space.id);
   /**
-   * Read it, or say it failed.
+   * Say it failed: told to the Agent as failed, written down for whoever looks into it.
+   * @param failed - What reading or packing it threw.
+   * @returns It, failed.
+   */
+  const failedWith = (failed: unknown): SharedSpace => {
+    console.error('[chat] a requested Space could not be packed', { spaceId: space.id, failed });
+    return { ...base, state: 'failed' };
+  };
+  /**
+   * Read it, or say it failed; a packing that throws later says it failed then.
    * @param doc - Its synced document.
-   * @returns It, read or failed.
+   * @returns It, read and waiting to be packed, or failed.
    */
   const packed = async (doc: Y.Doc): Promise<SharedSpace | Unpacked> => {
+    let unpacked: Unpacked;
     try {
-      const unpacked = await readWhole(doc, name, space, asked, source);
-      // Packed once here, so a packing that throws fails now and is said as failed.
-      unpacked(source.limits.spaceReadMaxChars);
-      return unpacked;
+      unpacked = await readWhole(doc, name, space, asked, source);
     } catch (failed) {
-      // Told to the Agent as failed; written down for whoever looks into it.
-      console.error('[chat] a requested Space could not be packed', { spaceId: space.id, failed });
-      return { ...base, state: 'failed' };
+      return failedWith(failed);
     }
+    return (max) => {
+      try {
+        return unpacked(max);
+      } catch (failed) {
+        return failedWith(failed);
+      }
+    };
   };
   if (holdsSynced(name)) return packed(getDoc(name));
   const ended = await overConnection(name, socketOf(), source, packed);
