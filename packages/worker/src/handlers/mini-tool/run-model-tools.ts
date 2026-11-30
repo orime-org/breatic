@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The remove-background, erase and expand runners on the frozen plan and the frame grid (inner#1306 execution design §10.4,
- * §10.5, §11; inner#2048 §12.3, §12.4; frames-split §7.19). Each pickup walks the tool's steps on the run's container and
+ * The remove-background, erase, expand and lip-sync runners on the frozen plan and the frame grid (inner#1306 execution
+ * design §10.4, §10.5, §11; inner#2048 §12.3, §12.4; inner#2047 §13.4, §13.6; frames-split §7.19). Each pickup walks the tool's steps on the run's container and
  * model steps, reading every job and ticket already opened before it opens any: a walk that would open new work is walked
  * again with `open` true only when nothing failed. Nothing is registered while the run runs: the erase and expand `stitch`
  * reports and the removal's pulled output are staged, and `registerReportedOutputs` registers them past the commit point.
@@ -14,27 +14,31 @@
  * - erase: prepare and mask → generate → composite chunks → stitch;
  * - expand, window by window: window, window mask and (from the second window) condition → generate; then composite chunks →
  *   stitch.
+ * - lip-sync: the used frames' preparation and the shared tracking clips; then each person on its own, its SAM3 tracks →
+ *   track join → faces → clip and stem → generate; then composite chunks → stitch with every person's stem summed. Each of
+ *   the two models goes out on its own frozen key row and route, never the task row's.
  */
 import { z } from "zod";
-import { getStorageAdapter } from "@breatic/core";
-import { ingestReportService, openContainerOutputs, upstreamStepRepo, type AcceptedMiniToolExecution } from "@breatic/domain";
+import { getMiniToolsConfig, getStorageAdapter } from "@breatic/core";
+import { ingestReportService, openContainerOutputs, upstreamStepRepo, type AcceptedMiniToolExecution, type MiniToolModelRoute } from "@breatic/domain";
 import { modelReadWorkKeyFor, type MiniToolPlanExact, type MiniToolPlanRecipe, type MiniToolPlanTarget } from "@breatic/shared";
-import { miniToolById, videoContainerJobId } from "@breatic/shared/mini-tools";
+import { miniToolById, sam3PromptParams, trackingClips, videoContainerJobId, type VideoToolDraftById } from "@breatic/shared/mini-tools";
 import { planReportingEnd, type Unopened } from "@worker/handlers/mini-tool/advance-plan-job.js";
-import { advanceAttempts, advanceChunks, advanceStaged, keyedStep, type ContainerStep, type StepEnded } from "@worker/handlers/mini-tool/container-steps.js";
+import { advanceAttempts, advanceChunks, advanceClip, advanceStaged, keyedStep, type ContainerStep, type StepEnded } from "@worker/handlers/mini-tool/container-steps.js";
 import { advanceGenerate, type GenerateStep, type ModelStepEnded, type ModelStepRun } from "@worker/handlers/mini-tool/model-steps.js";
 import { videoToolFailure, type VideoModelTool, type VideoToolFailure } from "@worker/handlers/mini-tool/run-failure.js";
 import type { VideoToolPickup } from "@worker/handlers/mini-tool/run-video-tool.js";
 import { noteSideEffects } from "@worker/handlers/side-effects.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
 import {
-  audioRefOf, chunkInputId, modelInputTarget, segmentTarget, stitchOf, toolInputOf, windowOf, type FrameWindow,
+  audioRefOf, chunkInputId, chunkRefsOf, gridOf, modelInputTarget, segmentTarget, stitchOf, toolInputOf, windowOf, type FrameWindow,
 } from "@worker/handlers/video-presentation-recipes.js";
 
 type ModelTool = Extract<AcceptedMiniToolExecution, { tool: VideoModelTool }>;
 type Removal = Extract<ModelTool, { tool: "video.remove-bg" }>;
 type Erase = Extract<ModelTool, { tool: "video.erase" }>;
 type Expand = Extract<ModelTool, { tool: "video.expand" }>;
+type LipSync = Extract<ModelTool, { tool: "video.lip-sync" }>;
 /** Why a walk stopped before its end: it would open new work, a step still runs until a moment, or the run failed. */
 type Halt = { halt: "unopened" } | { halt: "waiting"; resumeAt: number } | { halt: "failed"; error: VideoToolFailure };
 /** How one walk of a pickup ended. */
@@ -76,11 +80,12 @@ function failed(reason: string): StepEnded {
  * @param ended - How it failed.
  * @param ended.failed - Its reason.
  * @param ended.expired - Whether it expired.
+ * @param person - The lip-sync person the step is about, by detection number.
  * @returns The halt.
  * @throws {never} Never.
  */
-function failedAt(tool: VideoModelTool, step: string, ended: { failed: string; expired?: true }): Halt {
-  return { halt: "failed", error: videoToolFailure(tool, step, { reason: ended.expired === true ? "expired" : ended.failed }) };
+function failedAt(tool: VideoModelTool, step: string, ended: { failed: string; expired?: true }, person?: number): Halt {
+  return { halt: "failed", error: videoToolFailure(tool, step, { reason: ended.expired === true ? "expired" : ended.failed }, undefined, person) };
 }
 
 /**
@@ -107,11 +112,12 @@ async function walked<T extends object, V>(advance: () => Promise<T | Unopened>,
  * @param tool - The run's tool.
  * @param step - The step's name in the run's failure.
  * @param advance - Its advance.
+ * @param person - The lip-sync person the step is about, by detection number.
  * @returns The output key, or the halt.
  * @throws {Error} When persistence or the job boundary fails.
  */
-function container(tool: VideoModelTool, step: string, advance: () => Promise<StepEnded | Unopened>): Promise<string | Halt> {
-  return walked(advance, (ended) => ("key" in ended ? ended.key : failedAt(tool, step, ended)));
+function container(tool: VideoModelTool, step: string, advance: () => Promise<StepEnded | Unopened>, person?: number): Promise<string | Halt> {
+  return walked(advance, (ended) => ("key" in ended ? ended.key : failedAt(tool, step, ended, person)));
 }
 
 /**
@@ -130,15 +136,16 @@ function chunked(tool: VideoModelTool, step: string, advance: () => ReturnType<t
  * A model step's object, or why the walk stops at it: its stored task row code when it failed (§12.3).
  * @param tool - The run's tool.
  * @param advance - Its advance.
+ * @param step - The step's name in the run's failure.
  * @returns The object key, or the halt.
  * @throws {AccountKeyFailure} When the run's key row is gone before the step's send or recovery.
  * @throws {Error} When the run threw before ending (the queue retries it) or persistence fails.
  */
-function generated(tool: VideoModelTool, advance: () => Promise<ModelStepEnded | Unopened>): Promise<string | Halt> {
+function generated(tool: VideoModelTool, advance: () => Promise<ModelStepEnded | Unopened>, step = "generate"): Promise<string | Halt> {
   return walked(advance, (ended) => {
     if ("key" in ended) return ended.key;
-    if (ended.expired === true) return failedAt(tool, "generate", { failed: "expired", expired: true });
-    return { halt: "failed", error: { code: "mini_tool_failed", message: ended.message, step: "generate" } };
+    if (ended.expired === true) return failedAt(tool, step, { failed: "expired", expired: true });
+    return { halt: "failed", error: { code: "mini_tool_failed", message: ended.message, step } };
   });
 }
 
@@ -224,20 +231,24 @@ function runOf(execution: ModelTool, keyId: string | null, container: ModelStepR
     log: execution.tool.slice("video.".length).replace("-", "_"), keyId, container };
 }
 
+/** What a model-input preparation reads: the frozen version, its chunk windows and encode, and whether it keeps the audio. */
+interface Preparation { version: ModelTool["presentations"]["source"]; chunks: readonly FrameWindow[]; encode: { crf: number; preset: MiniToolPlanTarget["preset"] }; audio: boolean }
+
 /**
- * The model-input preparation of a removal (frames-split §5.3 model-input row, §5.4 job identities): one `prepare_model_input`
- * job over the frozen grid window, or `chunk_encode` jobs and a `stitch` that retires them.
- * @param plan - The removal.
- * @param run - Its run.
+ * The model-input preparation of a removal or a lip-sync run (frames-split §5.3 model-input row, §5.4 job identities): one
+ * `prepare_model_input` job over the frozen grid window, or `chunk_encode` jobs and a `stitch` that retires them.
+ * @param run - The run.
+ * @param preparation - The frozen version, chunks, encode and whether the original's audio is kept.
  * @param deadlineAt - The task deadline.
  * @param open - Whether new work may start.
  * @returns The prepared object's key, or the halt.
  * @throws {Error} When persistence or the job boundary fails.
  */
-async function prepareModelInput(plan: Removal, run: ModelStepRun, deadlineAt: number, open: boolean): Promise<string | Halt> {
-  const { taskId, preparation } = plan;
-  const version = plan.presentations.source;
-  const input = toolInputOf(version, plan.sourceKey);
+async function prepareModelInput(run: ModelStepRun, preparation: Preparation, deadlineAt: number, open: boolean): Promise<string | Halt> {
+  const { taskId, sourceKey } = run;
+  const tool = run.tool as VideoModelTool;
+  const { version, chunks, audio } = preparation;
+  const input = toolInputOf(version, sourceKey);
   const target = modelInputTarget(version, preparation.encode);
   /**
    * One preparation job under its §5.4 ids.
@@ -249,18 +260,17 @@ async function prepareModelInput(plan: Removal, run: ModelStepRun, deadlineAt: n
    * @throws {never} Never.
    */
   const unit = (jobId: (attempt: number) => string, recipe: MiniToolPlanRecipe, bound: { inputId: string; storageKey: string }[] = [], retire: string[] = []): ContainerStep => ({
-    contentType: "video/mp4", jobId, outputKey: (id) => modelReadWorkKeyFor(plan.sourceKey, id, "video/mp4"), failed, retire,
-    build: () => Promise.resolve({ recipe, inputs: [...input.inputs, ...bound] }) });
-  const chunks = preparation.chunks;
+    contentType: "video/mp4", jobId, outputKey: (id) => modelReadWorkKeyFor(sourceKey, id, "video/mp4"), failed, retire,
+    build: () => Promise.resolve({ recipe, inputs: [...(audio ? input.inputs : input.inputs.slice(0, 1)), ...bound] }) });
   if (chunks.length === 1) {
-    return container(plan.tool, "prepare", () => advanceAttempts(run, unit((attempt) => videoContainerJobId({ kind: "prep", taskId, input: 0, attempt }),
-      { kind: "prepare_model_input", ...windowOf(input, chunks[0]!, target), ...audioRefOf(input) }), deadlineAt, open));
+    return container(tool, "prepare", () => advanceAttempts(run, unit((attempt) => videoContainerJobId({ kind: "prep", taskId, input: 0, attempt }),
+      { kind: "prepare_model_input", ...windowOf(input, chunks[0]!, target), ...(audio ? audioRefOf(input) : { audio: false }) }), deadlineAt, open));
   }
-  const keys = await chunked(plan.tool, "prepare", () => advanceChunks(run, chunks.map((window, chunk) => unit((attempt) => videoContainerJobId({ kind: "prep-chunk", taskId, input: 0, chunk, attempt }),
+  const keys = await chunked(tool, "prepare", () => advanceChunks(run, chunks.map((window, chunk) => unit((attempt) => videoContainerJobId({ kind: "prep-chunk", taskId, input: 0, chunk, attempt }),
     { kind: "chunk_encode", ...windowOf(input, window, target) })), deadlineAt, open));
   if (!Array.isArray(keys)) return keys;
-  return container(plan.tool, "prepare", () => advanceAttempts(run, unit((attempt) => videoContainerJobId({ kind: "prep-stitch", taskId, input: 0, attempt }),
-    stitchOf(input, chunks, target, true), chunkInputs(keys), keys), deadlineAt, open));
+  return container(tool, "prepare", () => advanceAttempts(run, unit((attempt) => videoContainerJobId({ kind: "prep-stitch", taskId, input: 0, attempt }),
+    stitchOf(input, chunks, target, audio), chunkInputs(keys), keys), deadlineAt, open));
 }
 
 /**
@@ -290,7 +300,8 @@ async function generateStepOf(taskId: string, stepId: string): Promise<upstreamS
  */
 async function walkRemoval(plan: Removal, keyId: string | null, userId: string, deadlineAt: number, open: boolean): Promise<Walked> {
   const run = runOf(plan, keyId, { containerClass: plan.preparation.containerClass, limits: plan.preparation.limits, chunkRetries: plan.preparation.chunkRetries });
-  const prepared = await prepareModelInput(plan, run, deadlineAt, open);
+  const { preparation } = plan;
+  const prepared = await prepareModelInput(run, { version: plan.presentations.source, chunks: preparation.chunks, encode: preparation.encode, audio: true }, deadlineAt, open);
   if (typeof prepared !== "string") return prepared;
   const storage = await getStorageAdapter();
   const step: GenerateStep = {
@@ -464,12 +475,187 @@ async function walkExpand(plan: Expand, keyId: string | null, userId: string, de
 }
 
 /**
- * One pickup of a remove-background, erase or expand run: walked once reading only what is opened, then, when that walk would
+ * A fixed lip-sync input id for a role and an index, so a rebuilt request is the same request.
+ * @param role - The role.
+ * @param index - The person, row or track side.
+ * @returns A UUID.
+ * @throws {never} Never.
+ */
+const lipSyncInput = (role: number, index: number): string => `00000000-0000-4000-80${String(role).padStart(2, "0")}-${String(index).padStart(12, "0")}`;
+const TRACK = 2;
+const FACES = 3;
+const PERSON_RESULT = 4;
+const ROW = 5;
+const STEM = 6;
+const TRACK_REV = 7;
+const PREPARED = lipSyncInput(9, 0);
+
+/**
+ * The reduced exact time of seconds written in decimal.
+ * @param seconds - The seconds.
+ * @returns The exact time.
+ * @throws {RangeError} When the number is negative, not finite, only writable in exponent form or past safe integers.
+ */
+function exactSeconds(seconds: number): MiniToolPlanExact {
+  const text = String(seconds);
+  if (!Number.isFinite(seconds) || seconds < 0 || text.includes("e")) throw new RangeError(`${text} seconds have no exact decimal form`);
+  const [whole, fraction = ""] = text.split(".");
+  const numerator = BigInt(whole! + fraction);
+  const denominator = 10n ** BigInt(fraction.length);
+  let [a, b] = [numerator, denominator];
+  while (b !== 0n) [a, b] = [b, a % b];
+  const divisor = a === 0n ? denominator : a;
+  const exact = { numerator: Number(numerator / divisor), denominator: Number(denominator / divisor) };
+  if (!Number.isSafeInteger(exact.numerator) || !Number.isSafeInteger(exact.denominator)) throw new RangeError(`${text} seconds have no exact safe-integer form`);
+  return exact;
+}
+
+/** What one person of a lip-sync run left the composite: its result, faces table and joined track; and its stem. */
+interface PersonObjects { result: string; faces: string; track: string; stem: string }
+
+/**
+ * One walk of a lip-sync run (execution design §9, §10.2, §13.4). The used frames' preparation and the shared tracking clips
+ * (`prepare:fwd`, the anchor onwards unless it is frame 0, whose clip is the preparation itself; `prepare:rev`, the frames up
+ * to the anchor reversed) run for every person; only once all of them ended does any SAM3 track open (§12.4 waiting row).
+ * Each person then goes on by itself, so one person's failure is read even while another's work is unopened: its tracks
+ * (item 2p forward, 2p + 1 reversed), their join, its faces, its clip and stem, and its generation (item p). The composite
+ * waits for every person; the stitch sums every stem. Each model's calls go out on that model's frozen key row and route.
+ * @param plan - The lip-sync run.
+ * @param userId - Who ran the tool.
+ * @param deadlineAt - The task deadline.
+ * @param open - Whether new work may start.
+ * @returns How the walk ended.
+ * @throws {AccountKeyFailure} When a model's key row is gone before a step's send or recovery.
+ * @throws {Error} When the plan freezes no key for a model, or persistence, grants or the job boundary fail.
+ */
+async function walkLipSync(plan: LipSync, userId: string, deadlineAt: number, open: boolean): Promise<Walked> {
+  const tool = plan.tool;
+  /**
+   * The run a model's steps go out on: its own frozen key row and route (§13.4), never the task row's key.
+   * @param model - The catalog model.
+   * @returns The run and the route.
+   * @throws {Error} When the plan froze no key for the model.
+   */
+  const onKeys = (model: string): { run: ModelStepRun; route: MiniToolModelRoute } => {
+    const frozen = plan.modelKeys[model];
+    if (frozen === undefined) throw new Error(`The lip-sync plan froze no key for ${model}`);
+    return { run: runOf(plan, frozen.keyId, plan.container), route: frozen.route };
+  };
+  const run = runOf(plan, null, plan.container);
+  const tracker = onKeys(plan.tracking.model);
+  const lipsync = onKeys(plan.model);
+  const version = plan.presentations.source;
+  const input = toolInputOf(version, plan.sourceKey);
+  const source = input.inputs.slice(0, 1);
+  const target = modelInputTarget(version, plan.container.encode);
+  const clips = trackingClips({ start: 0, end: plan.usedRange.end }, plan.persons[0]!.anchor.frameIndex);
+  // The model reads the stems, so the preparation carries no audio.
+  const prepared = await prepareModelInput(run, { version, chunks: plan.layout.preparation, encode: plan.container.encode, audio: false }, deadlineAt, open);
+  /**
+   * A shared tracking clip's prepared video in the jobs the plan froze; the forward clip from frame 0 is the preparation.
+   * @param order - The clip.
+   * @returns Its key, the halt, or null when the run tracks no such clip.
+   * @throws {Error} When the plan froze no windows for the clip, or persistence or the job boundary fails.
+   */
+  const clipOf = async (order: "forward" | "reverse"): Promise<string | Halt | null> => {
+    const clip = clips[order];
+    if (clip === null) return null;
+    if (order === "forward" && clip.start === 0) return prepared;
+    const windows = plan.layout.tracking[order];
+    if (windows.length === 0) throw new Error(`The lip-sync plan froze no ${order} tracking clip`);
+    return container(tool, "prepare", () => advanceClip(run, { stepKey: order === "forward" ? "prepare:fwd" : "prepare:rev", windows, order, input, target, failed }, deadlineAt, open));
+  };
+  const shared = { forward: await clipOf("forward"), reverse: await clipOf("reverse") };
+  const before = haltOf(prepared, shared.forward, shared.reverse);
+  if (before !== null) return before;
+  const preparedKey = prepared as string;
+  const sides = ([["forward", shared.forward, TRACK], ["reverse", shared.reverse, TRACK_REV]] as const).flatMap(([order, key, role], side) =>
+    (key === null ? [] : [{ order, clip: key as string, role, side, suffix: order === "forward" ? "fwd" : "rev", frameCount: clips[order]!.end - clips[order]!.start }]));
+  const storage = await getStorageAdapter();
+  const draft = plan.draft as VideoToolDraftById["video.lip-sync"];
+  /**
+   * One person's steps, as far as they go.
+   * @param p - The person's place in the plan.
+   * @returns Its objects, or why it stopped.
+   * @throws {Error} When persistence, grants or the job boundary fail.
+   */
+  const person = async (p: number): Promise<PersonObjects | Halt> => {
+    const { personId, detectionNumber, anchorFaceBox } = plan.persons[p]!;
+    const tracks: (string | Halt)[] = [];
+    for (const side of sides) {
+      // The person's anchor face box in the clip's pixels on its frame 0, the anchor (§10.2); the RLE is read, so no mask.
+      tracks.push(await generated(tool, () => advanceGenerate(tracker.run, { route: tracker.route, model: plan.tracking.model, itemIndex: p * 2 + side.side,
+        stepKey: `track:${side.suffix}:${p}`, contentType: "text/plain", failure: { step: "track", person: detectionNumber },
+        input: () => Promise.resolve({ prompt: "person", params: { video: storage.publicUrl(side.clip), apply_mask: false,
+          ...sam3PromptParams({ box: anchorFaceBox, points: [] }, target) } }) }, userId, deadlineAt, open), "track"));
+    }
+    const trackHalt = haltOf(...tracks);
+    if (trackHalt !== null) return trackHalt;
+    const track = await container(tool, "join", () => advanceAttempts(run, keyedStep(run, `track_join:${p}`, { contentType: "text/plain", failed,
+      build: () => Promise.resolve({ recipe: { kind: "rle_join", inputs: sides.map((side) => ({ inputId: lipSyncInput(side.role, 0), order: side.order, frameCount: side.frameCount })),
+        width: target.width, height: target.height }, inputs: sides.map((side, at) => ({ inputId: lipSyncInput(side.role, 0), storageKey: tracks[at] as string })) }) }), deadlineAt, open), detectionNumber);
+    if (typeof track !== "string") return track;
+    const faces = await container(tool, "faces", () => advanceAttempts(run, keyedStep(run, `faces:${p}`, { contentType: "text/plain", failed,
+      // The detector profile is today's configuration when the job opens; the plan freezes none (inner#2047).
+      build: () => Promise.resolve({ recipe: { kind: "lipsync_faces", inputId: PREPARED, track: lipSyncInput(TRACK, 0), profile: getMiniToolsConfig().analyses.people.profile },
+        inputs: [{ inputId: PREPARED, storageKey: preparedKey }, { inputId: lipSyncInput(TRACK, 0), storageKey: track }] }) }), deadlineAt, open), detectionNumber);
+    if (typeof faces !== "string") return faces;
+    const clip = await container(tool, "clip", () => advanceAttempts(run, keyedStep(run, `clip:${p}`, { contentType: "video/mp4", failed,
+      build: () => Promise.resolve({ recipe: { kind: "lipsync_clip", inputId: PREPARED, faces: lipSyncInput(FACES, 0), track: lipSyncInput(TRACK, 0), cropSize: plan.cropSize,
+        timeline: plan.timeline, grid: gridOf(version), encode: plan.container.encode },
+      inputs: [{ inputId: PREPARED, storageKey: preparedKey }, { inputId: lipSyncInput(FACES, 0), storageKey: faces }, { inputId: lipSyncInput(TRACK, 0), storageKey: track }] }) }), deadlineAt, open), detectionNumber);
+    const stem = await container(tool, "stem", () => advanceAttempts(run, keyedStep(run, `stem:${p}`, { contentType: "audio/mp4", failed, build: () => {
+      // Each of the person's rows from its registered audio, placed at its start over the result (§9.2).
+      const rows = plan.dialogues.filter((row) => row.personId === personId).map((row, at) => {
+        const url = draft.inputs.find((candidate) => candidate.inputId === row.audioInputId)?.url;
+        const storageKey = url === undefined ? null : storage.keyFromUrl(url);
+        if (storageKey === null) throw new Error(`The lip-sync row ${row.dialogueId} has no stored audio`);
+        return { inputId: lipSyncInput(ROW, at), storageKey, startTime: exactSeconds(row.startTime) };
+      });
+      return Promise.resolve({ recipe: { kind: "lipsync_stem", rows: rows.map(({ inputId, startTime }) => ({ inputId, startTime })), duration: exactSeconds(plan.timeline.duration) },
+        inputs: rows.map(({ inputId, storageKey }) => ({ inputId, storageKey })) });
+    } }), deadlineAt, open), detectionNumber);
+    const media = haltOf(clip, stem);
+    if (media !== null) return media;
+    const result = await generated(tool, () => advanceGenerate(lipsync.run, { route: lipsync.route, model: plan.model, itemIndex: p, stepKey: `generate:${p}`, contentType: "video/mp4",
+      failure: { step: "generate", person: detectionNumber },
+      input: () => Promise.resolve({ prompt: "", params: { video: storage.publicUrl(clip as string), audio: storage.publicUrl(stem as string) } }) }, userId, deadlineAt, open));
+    if (typeof result !== "string") return result;
+    return { result, faces, track, stem: stem as string };
+  };
+  const people: (PersonObjects | Halt)[] = [];
+  // In the plan's order, its people's detection order, so of several failures the smallest detection number is told.
+  for (const p of plan.persons.keys()) people.push(await person(p));
+  const halt = haltOf(...people);
+  if (halt !== null) return halt;
+  const objects = people as PersonObjects[];
+  // A transparent original's chunks are VP9 WebM with alpha, as its stitch is (§7.17 lipsync_composite row).
+  const output = segmentTarget(version, plan.container.encode);
+  const contentType = output.format === "webm-vp9" ? "video/webm" : "video/mp4";
+  const roles = (["result", "faces", "track"] as const).map((role, at) => ({ role, id: [PERSON_RESULT, FACES, TRACK][at]! }));
+  const chunks = await chunked(tool, "composite", () => advanceChunks(run, plan.layout.composite.map((window, k) => keyedStep(run, `composite:${k}`, { contentType, failed,
+    // The chunk's frames are result frames; the container maps each through the timeline to the grid frame it shows.
+    build: () => Promise.resolve({ recipe: { kind: "lipsync_composite", ...windowOf(input, window, output), timeline: plan.timeline,
+      persons: objects.map((_person, at) => ({ result: lipSyncInput(PERSON_RESULT, at), faces: lipSyncInput(FACES, at), track: lipSyncInput(TRACK, at), cropSize: plan.cropSize })),
+      prepared: { width: target.width, height: target.height, displayRect: target.displayRect }, rawDiskBytes: plan.container.rawDiskBytes, feather: plan.faceFeather },
+    inputs: [...source, ...objects.flatMap((objectsOf, at) => roles.map(({ role, id }) => ({ inputId: lipSyncInput(id, at), storageKey: objectsOf[role] })))] }) })), deadlineAt, open));
+  if (!Array.isArray(chunks)) return chunks;
+  return stitched(tool, () => advanceStaged(run, { stepKey: "stitch", namePrefix: outputPrefix(tool), container: output.format === "webm-vp9" ? "webm" : "mp4", retire: chunks,
+    // Every person's stem summed over the result replaces the original's audio (§9.2).
+    build: () => Promise.resolve({ recipe: { kind: "stitch", inputId: input.inputId, grid: input.grid, target: output, chunks: chunkRefsOf(plan.layout.composite),
+      audio: { kind: "mix", inputs: objects.map((_person, at) => lipSyncInput(STEM, at)) } },
+    inputs: [...source, ...chunkInputs(chunks), ...objects.map((objectsOf, at) => ({ inputId: lipSyncInput(STEM, at), storageKey: objectsOf.stem }))] }) },
+  userId, deadlineAt, open));
+}
+
+/**
+ * One pickup of a remove-background, erase, expand or lip-sync run: walked once reading only what is opened, then, when that walk would
  * open new work and nothing failed, walked again opening it (frames-split §7.19).
  * @param execution - The frozen run.
  * @param userId - Who ran the tool.
  * @param deadlineAt - The task deadline.
- * @param keyId - The payer's key row the run's model calls go out on; null on our keys.
+ * @param keyId - The payer's key row the run's model calls go out on; null on our keys. A lip-sync run reads each model's own
+ *   frozen key row instead.
  * @returns The output's outcome, if it settled, and whether a step still runs.
  * @throws {AccountKeyFailure} When the run's key row is gone before a model step's send or recovery.
  * @throws {Error} When persistence, grants or the job boundary fail.
@@ -481,8 +667,15 @@ export async function runMiniToolModelTool(execution: ModelTool, userId: string,
    * @returns How it ended.
    * @throws {Error} When persistence, grants or the job boundary fail.
    */
-  const walk = (open: boolean): Promise<Walked> => (execution.tool === "video.remove-bg" ? walkRemoval(execution, keyId, userId, deadlineAt, open)
-    : execution.tool === "video.erase" ? walkErase(execution, keyId, userId, deadlineAt, open) : walkExpand(execution, keyId, userId, deadlineAt, open));
+  const walk = (open: boolean): Promise<Walked> => {
+    switch (execution.tool) {
+      case "video.remove-bg": return walkRemoval(execution, keyId, userId, deadlineAt, open);
+      case "video.erase": return walkErase(execution, keyId, userId, deadlineAt, open);
+      case "video.expand": return walkExpand(execution, keyId, userId, deadlineAt, open);
+      // A lip-sync run's two models each go out on their own frozen key row; the task row's key is shown only (§13.4).
+      case "video.lip-sync": return walkLipSync(execution, userId, deadlineAt, open);
+    }
+  };
   let ended = await walk(false);
   if (ended.halt === "unopened") ended = await walk(true);
   const pickup: VideoToolPickup = { results: new Map(), waiting: false };

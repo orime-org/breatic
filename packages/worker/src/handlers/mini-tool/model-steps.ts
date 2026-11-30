@@ -88,7 +88,10 @@ export function trackedCodeOf(ended: { failed: ModelStepCategory; message: strin
 export interface ModelStepRun extends ContainerRun {
   /** The tool whose failure table names the step's task row code; `tracked_mask` for the tracking analysis. */
   tool: VideoModelTool | "tracked_mask";
-  /** The payer's media key row the model calls go out on (`tasks.key_id`); null on our keys. */
+  /**
+   * The payer's media key row the model calls go out on, null on our keys: `tasks.key_id` for a one-model run, the step's own
+   * model's frozen key row for a lip-sync run (inner#2047 §13.4).
+   */
   keyId: string | null;
 }
 
@@ -110,6 +113,11 @@ export interface GenerateStep {
   route: MiniToolModelRoute;
   /** The model's configured asynchronous rejection, for `modelStepCategory`. */
   rejection?: ModelAsyncRejection;
+  /**
+   * Where the step's failure is told and whom it is about (a lip-sync track or generation of one person, §13.6); `generate`
+   * about no person when absent.
+   */
+  failure?: { step: string; person?: number };
   /** Work that must exist before the step's first send (an output grant), run once per pickup that would send it. */
   beforeSend?: (stepId: string) => Promise<void>;
   /**
@@ -319,17 +327,18 @@ function stepRunDeps(taskId: string, deadlineAt: number, upstream: string): Medi
 }
 
 /**
- * The task row code a failed model step stores (§12.3): the tool's own row, or the tracking table's.
+ * The task row code a failed model step stores (§12.3): the tool's own row for its step and person, or the tracking table's.
  * @param run - The run.
+ * @param planned - The step.
  * @param error - What the step's run threw.
  * @param category - Its category.
  * @returns The code, or a key failure's stored text naming whose key it was.
  * @throws {Error} When the key row's owner cannot be read.
  */
-async function failureMessage(run: ModelStepRun, error: unknown, category: ModelStepCategory): Promise<string> {
+async function failureMessage(run: ModelStepRun, planned: GenerateStep, error: unknown, category: ModelStepCategory): Promise<string> {
   const keyOwner = accountKeyFailureIn(error) === undefined ? undefined : await keyOwnerOf(run.keyId);
-  return run.tool === "tracked_mask" ? trackedMaskFailure("track", error, keyOwner).message
-    : videoToolFailure(run.tool, "generate", { thrown: error, category }, keyOwner).message;
+  if (run.tool === "tracked_mask") return trackedMaskFailure("track", error, keyOwner).message;
+  return videoToolFailure(run.tool, planned.failure?.step ?? "generate", { thrown: error, category }, keyOwner, planned.failure?.person).message;
 }
 
 /**
@@ -398,7 +407,7 @@ async function runStep(run: ModelStepRun, step: Step, planned: GenerateStep, dea
       const category = modelStepCategory(error, planned.rejection);
       logger.error({ err: error, ctx: { ...ctx, category } }, `mini_tool_${run.log}_provider_failed`);
       // The run went out on its frozen route, so the step names that route's upstream with the costs it billed.
-      return endFailed(run, step, category, await failureMessage(run, error, category), error.costs, planned.route.upstream);
+      return endFailed(run, step, category, await failureMessage(run, planned, error, category), error.costs, planned.route.upstream);
     }
     if (error instanceof SendNotAccepted) {
       const refused = await recordStepSendNotAccepted(run.taskId, step.id);

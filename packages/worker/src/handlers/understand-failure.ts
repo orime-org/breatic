@@ -209,6 +209,9 @@ const SAYS_SOMETHING_ABOUT_THE_FILE: Readonly<
   expand_rejected: false,
   tracking_empty: false,
   tracking_rejected: false,
+  // About a lip-sync run's person or its dialogue audio, never the file read (inner#2047).
+  lipsync_no_face: false,
+  lipsync_rejected: false,
 };
 
 /**

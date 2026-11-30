@@ -1654,6 +1654,11 @@ models:
           formula: '{"total_price": $max([4, $min([$ceil(get_duration(audio)), 120])]) / 5 * base_price * (resolution = "480p" ? 1 : 2)}'
           discount_rate: 90
   sync-lipsync-3:
+    rejects:
+      - when: get_duration(video) > 300
+        limit: { field: video, measure: seconds, max: 300 }
+        reason: "Sync lipsync-3: the per-job length depends on the vendor plan (1 to 30 minutes); breatic offers up to 5 minutes"
+        source: https://sync.so/docs/models/lipsync.md
     upstreams:
       - upstream: wavespeed
         weight: 1

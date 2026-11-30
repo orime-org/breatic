@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * What a failed remove-background, erase or expand run records (inner#2048 execution design §12.3): one mapping, called where a
- * model step ends, where a container step answers `{ failed: reason }` and in the execution task's catch, turns every failure
- * into `{ code, message, step }`, `message` being the task row code the node's task row tells as one sentence.
+ * What a failed remove-background, erase, expand or lip-sync run records (inner#2048 execution design §12.3; inner#2047 §13.6):
+ * one mapping, called where a model step ends, where a container step answers `{ failed: reason }` and in the execution task's
+ * catch, turns every failure into `{ code, message, step }`, `message` being the task row code the node's task row tells as
+ * one sentence; a lip-sync code about one person names that person's detection number.
  */
 import { NoUpstreamAvailable, UpstreamRequestRejected, UpstreamTaskFailed } from "@breatic/provider";
-import { DeadlinePassed, type TaskFailureReason } from "@breatic/shared";
+import { DeadlinePassed, encodeTaskFailure, type TaskFailureReason } from "@breatic/shared";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { storedKeyFailure } from "@worker/handlers/stored-failure.js";
 
@@ -59,15 +60,15 @@ export function modelStepCategory(error: unknown, rejection: ModelAsyncRejection
 }
 
 /** A model tool whose run fails as one whole. */
-export type VideoModelTool = "video.remove-bg" | "video.erase" | "video.expand";
+export type VideoModelTool = "video.remove-bg" | "video.erase" | "video.expand" | "video.lip-sync";
 /**
  * Whether a planned tool is one of the model tools whose run this mapping fails.
  * @param tool - The tool.
- * @returns True for remove-background, erase and expand.
+ * @returns True for remove-background, erase, expand and lip-sync.
  * @throws {never} Never.
  */
 export function isVideoModelTool(tool: string): tool is VideoModelTool {
-  return tool === "video.remove-bg" || tool === "video.erase" || tool === "video.expand";
+  return tool === "video.remove-bg" || tool === "video.erase" || tool === "video.expand" || tool === "video.lip-sync";
 }
 /** Why a run failed: a container step's or a report's reason, or what a model step threw with its category when known. */
 export type VideoToolFailureCause = { reason: string } | { thrown: unknown; category?: ModelStepCategory };
@@ -76,10 +77,28 @@ export interface VideoToolFailure { code: "expired" | "mini_tool_failed"; messag
 
 /** The task row code of a model refusal, per tool (§12.3 rows 3, 5, 6). */
 const REFUSED: Readonly<Record<VideoModelTool, TaskFailureReason>> = {
-  "video.erase": "erase_rejected", "video.expand": "expand_rejected", "video.remove-bg": "media_refused",
+  "video.erase": "erase_rejected", "video.expand": "expand_rejected", "video.remove-bg": "media_refused", "video.lip-sync": "lipsync_rejected",
 };
 /** Container reasons and report refusals stored as themselves (§12.3 row 8). */
 const AS_ITSELF = new Set<string>(["tool_failed", "internal", "no_audio_track", "over_cap", "empty"]);
+
+/**
+ * The task row code of a lip-sync failure (§13.6): a person's faces or track join that found no face is `lipsync_no_face`,
+ * a tracking result that no longer fits is ours to fix (`tool_failed`), other container reasons as the other tools store
+ * them; only the lip-sync model's own refusal is `lipsync_rejected`, never the tracker's.
+ * @param step - Where it failed.
+ * @param cause - Why it failed.
+ * @returns The code.
+ * @throws {never} Never.
+ */
+function lipSyncCode(step: string, cause: VideoToolFailureCause): TaskFailureReason {
+  if ("reason" in cause) {
+    if ((step === "faces" || step === "join") && (cause.reason === "no_face" || cause.reason === "empty_foreground")) return "lipsync_no_face";
+    return AS_ITSELF.has(cause.reason) ? cause.reason as TaskFailureReason : "tool_failed";
+  }
+  const category = cause.category ?? modelStepCategory(cause.thrown, undefined);
+  return category === "model_rejected" && step === "generate" ? REFUSED["video.lip-sync"] : "tool_failed";
+}
 
 /**
  * The task row code of a failure, the first §12.3 row that holds (rows 3 to 9; key failures and expiry are told apart first).
@@ -119,15 +138,20 @@ export function keyFailureOf(thrown: unknown, step: string, keyOwner?: string): 
  * @param step - Where it failed: `prepare | mask | generate | composite | stitch` for an erase, `window | window_mask |
  * condition | generate | composite | stitch` for an expand, `prepare | generate | stitch` for a removal.
  * @param cause - Why it failed.
- * @param keyOwner - The account whose key the run's model calls went out on, for a failure of that key.
+ * For a lip-sync run: `prepare | track | join | faces | clip | stem | generate | composite | stitch`.
+ * @param keyOwner - The account whose key the step's model calls went out on, for a failure of that key.
+ * @param person - The lip-sync person the step is about, its frozen detection number; a lip-sync code names it.
  * @returns The stored error.
  * @throws {never} Never.
  */
-export function videoToolFailure(tool: VideoModelTool, step: string, cause: VideoToolFailureCause, keyOwner?: string): VideoToolFailure {
+export function videoToolFailure(tool: VideoModelTool, step: string, cause: VideoToolFailureCause, keyOwner?: string, person?: number): VideoToolFailure {
   if ("thrown" in cause) {
     const keyFailure = keyFailureOf(cause.thrown, step, keyOwner);
     if (keyFailure !== undefined) return keyFailure;
     if (cause.thrown instanceof DeadlinePassed) return { code: "expired", message: "expired", step: "expired" };
   } else if (cause.reason === "expired") return { code: "expired", message: "expired", step: "expired" };
-  return { code: "mini_tool_failed", message: rowCode(tool, cause), step };
+  if (tool !== "video.lip-sync") return { code: "mini_tool_failed", message: rowCode(tool, cause), step };
+  const code = lipSyncCode(step, cause);
+  const named = person !== undefined && (code === "lipsync_no_face" || code === "lipsync_rejected");
+  return { code: "mini_tool_failed", message: named ? encodeTaskFailure(code, { person }) : code, step };
 }
