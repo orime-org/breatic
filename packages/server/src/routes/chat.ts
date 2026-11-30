@@ -297,6 +297,14 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
         throw err;
       });
       if (taken.kind !== "answered") await handBack(conversation.id, body.project_id, user.id, runId, resumed.awaiting);
+      // A read answered is no longer waited on, whatever the resumed run does
+      // next; a turn that pauses at another read lists it again (inner#2258).
+      if (taken.kind === "answered" && sharedSpaces !== undefined) {
+        await runningTurnsService
+          .markAwaitingRead({ userId: user.id, projectId: body.project_id, conversationId: conversation.id }, false)
+          .catch((err: unknown) =>
+            logger.error({ err, userId: user.id, conversationId: conversation.id, projectId: body.project_id }, "chat_awaiting_read_mark_failed"));
+      }
       if (taken.kind === "missing") throw new NotFoundError(t("server.chat.ask_not_found"));
       if (taken.kind === "mismatch") {
         logger.warn({ userId: user.id, conversationId: conversation.id, reason: taken.reason }, "chat_answer_mismatch");

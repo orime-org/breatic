@@ -17,6 +17,7 @@
  */
 
 import { env, getAgentConfig, getRedis } from "@breatic/core";
+import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
 
 /** One running turn's hold on its conversation's place in the set. */
 export interface RunningLease {
@@ -143,13 +144,20 @@ export async function markAwaitingRead(scope: RunningScope & { conversationId: s
 
 /**
  * The caller's conversations in a project whose turn is paused at a read of
- * Spaces (inner#2258).
+ * Spaces (inner#2258). One deleted, or no longer in the project, is taken off
+ * as it is found: a run that settled while it was deleted may have listed it
+ * after the deletion took it off.
  * @param scope - Whose and which project.
  * @param scope.userId - The signed-in user; only their own are read.
  * @param scope.projectId - The project.
  * @returns Each conversation once, in no particular order.
- * @throws {Error} When Redis refuses or cannot be reached.
+ * @throws {Error} When Redis or the database refuses or cannot be reached.
  */
 export async function awaitingReadConversationIds(scope: RunningScope): Promise<string[]> {
-  return getRedis().smembers(awaitingKeyOf(scope));
+  const key = awaitingKeyOf(scope);
+  const listed = await getRedis().smembers(key);
+  const live = new Set(await conversationRepo.liveIdsInProject(scope.userId, scope.projectId, listed));
+  const gone = listed.filter((id) => !live.has(id));
+  if (gone.length > 0) await getRedis().srem(key, ...gone);
+  return listed.filter((id) => live.has(id));
 }

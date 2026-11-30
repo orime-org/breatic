@@ -25,6 +25,21 @@ const model = vi.hoisted(() => ({
   calls: [] as Array<{ prompt: unknown }>,
 }));
 
+/** Whether a run's own balance check refuses, as an empty balance does. */
+const credits = vi.hoisted(() => ({ refuse: false }));
+
+vi.mock("@server/modules", async (importOriginal) => {
+  const actual = await importOriginal<typeof ModulesModule>();
+  return {
+    ...actual,
+    // Only the run's check: the route's own (`precheckAgentTurn`) lets the answer in.
+    precheckCredits: async (...args: Parameters<typeof actual.precheckCredits>) => {
+      if (credits.refuse) throw new AppError(402, "no credits");
+      return actual.precheckCredits(...args);
+    },
+  };
+});
+
 vi.mock("@breatic/domain", async (importOriginal) => {
   const actual = await importOriginal<typeof DomainModule>();
   actual.initProvider((await import("../helpers/fake-provider.js")).assemblyProvider());
@@ -40,9 +55,10 @@ vi.mock("@breatic/domain", async (importOriginal) => {
 });
 
 import type * as DomainModule from "@breatic/domain";
+import type * as ModulesModule from "@server/modules";
 import crypto from "node:crypto";
 import postgres from "postgres";
-import { initCore, loadLocales, getAgentConfig } from "@breatic/core";
+import { AppError, env, getRedis, initCore, loadLocales, getAgentConfig } from "@breatic/core";
 import type { Hono } from "hono";
 import { FINISHED_ASKING_FOR_A_TOOL } from "../helpers/model-double.js";
 import type { ModelStreamPart } from "../helpers/model-double.js";
@@ -271,6 +287,35 @@ describe("the conversations paused at a read", () => {
     await untilIdle(chat.conversationId);
 
     expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+  });
+
+  it("let go of a conversation once its answer is taken, though the resumed run is refused for credits", async () => {
+    const chat = await readRequestedIn("await-credits");
+    await untilIdle(chat.conversationId);
+    expect((await running(chat)).awaiting_conversation_ids).toEqual([chat.conversationId]);
+    credits.refuse = true;
+    try {
+      const resumed = await post(chat, { message: "", shared_spaces: readAnswer("await-credits") });
+      expect(resumed.status).toBe(200);
+      await untilIdle(chat.conversationId);
+    } finally {
+      credits.refuse = false;
+    }
+
+    expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+  });
+
+  it("let go of a conversation deleted while its run settles awaiting a read", async () => {
+    const chat = await readRequestedIn("await-deleted");
+    await untilIdle(chat.conversationId);
+    // Deleted while the run was still settling: its removal from the list
+    // landed before the run listed it.
+    await sql`UPDATE conversations SET deleted_at = now() WHERE id = ${chat.conversationId}`;
+    const key = `${env.REDIS_KEY_PREFIX}:server:chat-awaiting-read:${chat.a.id}:${chat.projectId}`;
+    expect(await getRedis().smembers(key)).toEqual([chat.conversationId]);
+
+    expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+    expect(await getRedis().smembers(key)).toEqual([]);
   });
 
   it("let go of a conversation once it is deleted", async () => {
