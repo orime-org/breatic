@@ -187,15 +187,19 @@ export {
 export {
   setSession,
   getSession,
+  readSessionIdentity,
   sessionId,
   revokeSession,
   revokeAllSessions,
+  revokeSessionsBefore,
   sessionCookieName,
   hostOnlySessionCookieName,
   cookieDomainHost,
   type RevokeOutcome,
 } from "@core/infra/session-store.js";
 export { redactSessionError, type RedactedSessionError } from "@core/infra/session-error.js";
+export { readAccountAccess, lockActorAccess, tryLockActorAccess, type AccountAccess } from "@core/auth/account-access.repo.js";
+export { withActorAdmission, AccountAccessError, type AccountIdentity } from "@core/auth/account-access.js";
 export { runWithContext, tryGetContext, getContext } from "@core/infra/request-context.js";
 
 // ── Shared auth kernel (collab + server share these) ──────────────
