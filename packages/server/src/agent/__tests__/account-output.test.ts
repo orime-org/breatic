@@ -14,6 +14,45 @@ beforeEach(() => {
 });
 
 describe("Agent SSE output ownership", () => {
+  it("ordinary cancellation releases its reader exactly once before a later freeze stop", async () => {
+    let input!: AccountConsumerInput; const cancel = vi.fn();
+    mocks.register.mockImplementationOnce(async (registered: AccountConsumerInput) => { input = registered; return { isActive: () => true, release: mocks.release }; });
+    const reader = (await guardAgentOutput(new ReadableStream<string>({ cancel }), identity)).getReader();
+    await reader.cancel();
+    await input.stop();
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(mocks.release).toHaveBeenCalledTimes(1);
+  });
+  it("ends the output if the admitted lease has expired before construction finishes", async () => {
+    mocks.active = false; const cancel = vi.fn();
+    const reader = (await guardAgentOutput(new ReadableStream<string>({ cancel }), identity)).getReader();
+    expect(await reader.read()).toEqual({ done: true, value: undefined });
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+  it("drops a private value when the lease ends while its source read is pending", async () => {
+    let source!: ReadableStreamDefaultController<string>; const cancel = vi.fn();
+    const reader = (await guardAgentOutput(new ReadableStream<string>({ start(controller) { source = controller; }, cancel }), identity)).getReader();
+    const read = reader.read();
+    for (let i = 0; i < 4; i += 1) await Promise.resolve();
+    mocks.active = false; source.enqueue("must stay private");
+    expect(await read).toEqual({ done: true, value: undefined });
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+  it("reports a source failure and releases the exact original output lease", async () => {
+    const failure = new Error("source failed");
+    const reader = (await guardAgentOutput(new ReadableStream<string>({ start(controller) { controller.error(failure); } }), identity)).getReader();
+    await expect(reader.read()).rejects.toBe(failure);
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    expect(mocks.error).toHaveBeenCalledWith({ err: failure, userId: identity.userId }, "agent_output_consumer_failed");
+    expect(mocks.release).toHaveBeenCalledTimes(1);
+  });
+  it("keeps the original admission refusal when cancelling its replay source also fails", async () => {
+    const refusal = new Error("original admission refusal"); const failure = new Error("source cancellation failed");
+    mocks.register.mockRejectedValueOnce(refusal);
+    await expect(guardAgentOutput(new ReadableStream({ cancel() { throw failure; } }), identity)).rejects.toBe(refusal);
+    expect(mocks.error).toHaveBeenCalledWith({ err: failure, userId: identity.userId }, "agent_output_consumer_failed");
+  });
+
   it("closes even when freeze stop completes before registration returns its handle", async () => {
     const cancel = vi.fn();
     const source = new ReadableStream<string>({ cancel });

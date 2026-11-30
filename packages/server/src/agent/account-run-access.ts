@@ -100,6 +100,10 @@ export async function guardAgentOutput<T>(stream: ReadableStream<T>, identity: A
         await release();
       }
     },
-    cancel: stop,
+    cancel() {
+      // The stream has already closed before its underlying cancel callback runs.
+      outputClosed = true;
+      return stop();
+    },
   });
 }
