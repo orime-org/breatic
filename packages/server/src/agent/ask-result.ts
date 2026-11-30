@@ -26,7 +26,7 @@ export type SpaceRequestResult = { spaces: SharedSpace[] } | { repliedInChat: tr
 /** What any call that waits for the user ends with. */
 export type CardResult = AskUserResult | SpaceRequestResult;
 
-/** What the card keeps of one shared Space: what names it and how its read went, no content. */
+/** What the stored part keeps of one read Space: what names it and how its read went, no content. */
 export type SharedSpaceSummary = Pick<SharedSpace, "id" | "state"> & Partial<Pick<SharedSpace, "name" | "kind" | "part">>;
 
 /** What the card draws of a waiting call's result. */

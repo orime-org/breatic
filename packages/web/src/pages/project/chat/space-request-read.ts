@@ -167,7 +167,7 @@ async function overConnection(
   const provider = new HocuspocusProvider({ websocketProvider: socket, name, document: doc, token: READ_ONLY_COLLAB_TOKEN });
   try {
     const ending = await new Promise<'synced' | Unsynced>((resolve, reject) => {
-      /** Stop on the card's word. */
+      /** Stop when the page closes. */
       const onAbort = (): void => {
         clearTimeout(timer);
         reject(signal?.reason);
