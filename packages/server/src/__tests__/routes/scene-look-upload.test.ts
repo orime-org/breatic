@@ -92,7 +92,7 @@ describe("3D part picture upload request contract (inner#1693 design 6.3)", () =
     expect(response.status).toBe(201);
     expect(mocks.projectService.assertAccess).toHaveBeenCalledWith(PROJECT, "user-1", "editor");
     expect(issueUploadTicket).toHaveBeenCalledWith(
-      { userId: "user-1", studioId: STUDIO, projectId: PROJECT },
+      { userId: "user-1", studioId: STUDIO, projectId: PROJECT, accountIdentity: { userId: "user-1", accessVersion: 0 } },
       { ...PICTURE, start_map: startMap },
       expect.any(Function),
     );

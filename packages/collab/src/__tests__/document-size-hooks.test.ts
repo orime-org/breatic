@@ -54,6 +54,7 @@ import {
   type NodeDoc,
 } from "./helpers/document-size-fixtures.js";
 import { authFrame, SYNC, syncFrame, WIRE } from "./helpers/live-hocuspocus.js";
+import { admittedPeerFixture } from "./helpers/account-consumer-fixture.js";
 
 const { serverSpy, logger, rateLimit, rateRedis, collabRedis, overrides, activity, refusalSteps } = vi.hoisted(() => {
   // Every refusal step logged by any case of this file (G-22).
@@ -96,8 +97,14 @@ vi.mock("@hocuspocus/server", async (importOriginal) => ({
 
 vi.mock("@hocuspocus/extension-redis", () => ({ Redis: class {} }));
 
+vi.mock("@collab/infra/upgrade-session-gate.js", async () => ({
+  createUpgradeSessionGate: (await import("./helpers/account-consumer-fixture.js")).createPostUpgradeSessionGateFixture,
+}));
+
 vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<typeof CoreModuleShape>()),
+  createAccountConsumerRuntime: (await import("./helpers/account-consumer-fixture.js")).createAccountConsumerFixture,
+  withActorAdmission: (await import("./helpers/account-consumer-fixture.js")).withAdmittedAccountFixture,
   createLogger: () => logger,
   createRedisClient: vi.fn(() => ({ on: vi.fn(), subscribe: vi.fn(async () => 1), unsubscribe: vi.fn(async () => 1) })),
   getRedis: vi.fn(() => rateRedis),
@@ -178,7 +185,7 @@ interface Hooks {
 interface FakeConnection {
   socketId: string;
   readOnly: boolean;
-  context: { user: { id: string; role: string }; seatCap: null; arrivedAtMs: number };
+  context: { user: { id: string; role: string }; accountIdentity: { userId: string; accessVersion: number }; seatCap: null; arrivedAtMs: number };
   sendStateless: ReturnType<typeof vi.fn>;
   send: ReturnType<typeof vi.fn>;
   close: ReturnType<typeof vi.fn>;
@@ -281,7 +288,7 @@ async function load(name: string, src?: Y.Doc, opts: { failMeasure?: boolean } =
 function peerOf(socketId: string): Peer {
   let peer = peers.get(socketId);
   if (!peer) {
-    peer = { _hocuspocus: { socketId }, close: vi.fn(), send: vi.fn() };
+    peer = admittedPeerFixture(socketId);
     peers.set(socketId, peer);
   }
   return peer;
@@ -343,7 +350,7 @@ function conn(
   const connection: FakeConnection = {
     socketId: opts.socketId ?? "s1",
     readOnly: opts.readOnly ?? false,
-    context: { user: { id: opts.userId ?? "u1", role: "editor" }, seatCap: null, arrivedAtMs: 0 },
+    context: { user: { id: opts.userId ?? "u1", role: "editor" }, accountIdentity: { userId: opts.userId ?? "u1", accessVersion: 0 }, seatCap: null, arrivedAtMs: 0 },
     sendStateless: vi.fn(),
     send: vi.fn(),
     close: vi.fn(),
@@ -353,6 +360,7 @@ function conn(
     request: new Request(`http://collab.test/?${opts.params ?? ACK_PARAMS}`),
   };
   doc.addConnection(connection as unknown as Parameters<Document["addConnection"]>[0]);
+  if (!peers.has(connection.socketId)) peers.set(connection.socketId, admittedPeerFixture(connection.socketId, connection.context.user.id));
   if (opts.handshake !== false) handshake(connection.socketId, doc.name);
   return connection;
 }

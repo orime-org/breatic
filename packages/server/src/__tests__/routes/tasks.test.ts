@@ -804,6 +804,7 @@ describe("Tasks routes", () => {
       expect.any(String),
       mocks.activityTransaction,
       { keyId: null, llmKeyId: null },
+      0,
     );
   });
 
@@ -871,6 +872,7 @@ describe("Tasks routes", () => {
         expect.any(String),
         mocks.activityTransaction,
         { keyId: null, llmKeyId: null },
+        0,
       );
     });
 
