@@ -693,10 +693,7 @@ describe('a read the Agent made on its own (inner#2258)', () => {
   });
 
   it('holds everything one call read to one total, not each Space to it alone', async () => {
-    // Held in a variable: the limit is renamed with the implementation, and
-    // an inline literal would not compile against the limits as declared today.
-    const limits = { currentSpaceMaxChars: 30, spaceReadMaxChars: 30, spaceReadTimeoutMs: 5_000 };
-    const pending = read([{ id: 'd1' }, { id: 'd2' }], { limits });
+    const pending = read([{ id: 'd1' }, { id: 'd2' }], { limits: { spaceReadMaxChars: 30, spaceReadTimeoutMs: 5_000 } });
     serve(await readerFor(docName.documentSpace(PID, doc.id)), (await documentSeed('First paragraph here\n\nSecond paragraph here')).update);
     serve(await readerFor(docName.documentSpace(PID, doc2.id)), (await documentSeed('Another long paragraph\n\nAnd one more')).update);
 

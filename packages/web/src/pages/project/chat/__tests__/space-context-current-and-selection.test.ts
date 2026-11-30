@@ -8,12 +8,11 @@
  * name and type, a selected group with its members.
  */
 
-import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ModelCatalog } from '@breatic/shared';
 import { chatMessageSchema } from '@breatic/shared';
 
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
+import type { SpaceContextLimits } from '@web/pages/project/chat/space-context';
 
 const synced = vi.hoisted(() => new Set<string>());
 
@@ -25,31 +24,16 @@ vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => ({
 const { addNode } = await import('@web/data/yjs/canvas-space');
 const { canvasGraphs } = await import('@web/stores/canvas-graph');
 const { _resetForTests, docName, getDoc } = await import('@web/data/yjs/manager');
-const { modelCatalogQuery } = await import('@web/data/model-catalog-query');
 const { clipSpaceContext, readSpaceContext } = await import('@web/pages/project/chat/space-context');
 
 const PID = 'p1';
-const CATALOG = {
-  image: [], video: [], audio: [], tts: [], three_d: [], total: 0, credit_multiplier: 1,
-} as unknown as ModelCatalog;
-
 const canvas: ProjectSpace = { id: 'c1', name: 'Cast', type: 'canvas', createdAt: 1 };
 const doc: ProjectSpace = { id: 'd1', name: 'Storyboard', type: 'document', createdAt: 2 };
 const timeline: ProjectSpace = { id: 't1', name: 'Edit', type: 'timeline', createdAt: 3 };
 const spaces = [canvas, doc, timeline];
 
 /** The limits a message is cut to, wide enough for every case here. */
-const LIMITS = { spaceListMaxItems: 200, selectedNodesMaxItems: 100, currentSpaceMaxChars: 100_000 };
-
-/**
- * A client with the catalog cached, as a canvas that has drawn once holds it.
- * @returns The client.
- */
-function warmClient(): QueryClient {
-  const client = new QueryClient();
-  client.setQueryData(modelCatalogQuery().queryKey, CATALOG);
-  return client;
-}
+const LIMITS: SpaceContextLimits = { spaceListMaxItems: 200, selectedNodesMaxItems: 100 };
 
 /**
  * What one message carries about the Spaces, read with the current Space and cut to the limits.
@@ -57,9 +41,9 @@ function warmClient(): QueryClient {
  * @param limits - What this case changes about the limits.
  * @returns The Space fields of the message.
  */
-function sent(activeSpace: ProjectSpace | undefined, limits: Partial<typeof LIMITS> = {}): Record<string, unknown> {
-  const read = readSpaceContext({ projectId: PID, activeSpace, spaces, queryClient: warmClient() } as never);
-  return clipSpaceContext(read, { ...LIMITS, ...limits } as never) as Record<string, unknown>;
+function sent(activeSpace: ProjectSpace | undefined, limits: Partial<SpaceContextLimits> = {}): Record<string, unknown> {
+  const read = readSpaceContext({ projectId: PID, activeSpace, spaces });
+  return clipSpaceContext(read, { ...LIMITS, ...limits });
 }
 
 /** Mark the canvas open and synced in this tab. */
