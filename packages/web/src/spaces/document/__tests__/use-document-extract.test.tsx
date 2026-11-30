@@ -174,7 +174,7 @@ describe('inserting', () => {
     act(() => result.current.open('character'));
     const { onEvent } = await request();
     act(() => {
-      onEvent({ type: 'item', item: LIN });
+      onEvent({ type: 'item', item: LIN, section: 0 });
       onEvent({ type: 'done' });
     });
 
@@ -182,6 +182,22 @@ describe('inserting', () => {
 
     expect(toasts.warning).toHaveBeenCalledTimes(1);
     expect(result.current.session?.entries).toHaveLength(1);
+  });
+});
+
+describe('items from the sections of a long document (design 17.6)', () => {
+  it('hands each item to the session with its section, so one name from two sections is one entry', async () => {
+    const { ctx } = context();
+    const { result } = renderHook(() => useDocumentExtract(ctx));
+    act(() => result.current.open('character'));
+    const { onEvent } = await request();
+    act(() => {
+      onEvent({ type: 'item', item: LIN, section: 0 });
+      onEvent({ type: 'item', item: LIN, section: 1 });
+    });
+
+    expect(result.current.session?.entries).toHaveLength(1);
+    expect(result.current.session?.entries[0]?.sections).toEqual([0, 1]);
   });
 });
 
@@ -211,7 +227,7 @@ describe('the style written into the cards', () => {
     act(() => result.current.open('character'));
     const { onEvent } = await request();
     act(() => {
-      onEvent({ type: 'item', item: LIN });
+      onEvent({ type: 'item', item: LIN, section: 0 });
       onEvent({ type: 'done' });
       result.current.dispatch({ type: 'style', styleId: 'st-2' });
     });

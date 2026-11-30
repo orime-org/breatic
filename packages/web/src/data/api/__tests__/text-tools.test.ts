@@ -230,15 +230,26 @@ describe('extract (inner#2142 design 5.1, 5.5)', () => {
 
   it('hands over each item that matches the kind, and drops one that does not', async () => {
     serverSends([
-      { event: 'item', data: JSON.stringify({ item: LIN }) },
-      { event: 'item', data: JSON.stringify({ item: { ...LIN, fields: { place: 'school' } } }) },
+      { event: 'item', data: JSON.stringify({ item: LIN, section: 0 }) },
+      { event: 'item', data: JSON.stringify({ item: { ...LIN, fields: { place: 'school' } }, section: 0 }) },
       { event: 'done', data: JSON.stringify({ type: 'done' }) },
     ]);
     const events: TextStreamEvent[] = [];
     const errors: unknown[] = [];
     await textToolsApi.stream(BODY, { onEvent: (event) => events.push(event), onError: (err) => errors.push(err) });
-    expect(events).toEqual([{ type: 'item', item: LIN }, { type: 'done' }]);
+    expect(events).toEqual([{ type: 'item', item: LIN, section: 0 }, { type: 'done' }]);
     expect(errors).toEqual([]);
+  });
+
+  it('hands over the section each item came from (design 17.6)', async () => {
+    serverSends([
+      { event: 'item', data: JSON.stringify({ item: LIN, section: 0 }) },
+      { event: 'item', data: JSON.stringify({ item: LIN, section: 2 }) },
+      { event: 'done', data: JSON.stringify({ type: 'done' }) },
+    ]);
+    const events: TextStreamEvent[] = [];
+    await textToolsApi.stream(BODY, { onEvent: (event) => events.push(event) });
+    expect(events).toEqual([{ type: 'item', item: LIN, section: 0 }, { type: 'item', item: LIN, section: 2 }, { type: 'done' }]);
   });
 
   it('hands over a shot item for a shot extraction (design 17.2)', async () => {
@@ -249,11 +260,11 @@ describe('extract (inner#2142 design 5.1, 5.5)', () => {
       suggestions: [{ field: 'angle', value: 'eye level', basis: 'scene 1' }],
     };
     serverSends([
-      { event: 'item', data: JSON.stringify({ item: shot }) },
+      { event: 'item', data: JSON.stringify({ item: shot, section: 0 }) },
       { event: 'done', data: JSON.stringify({ type: 'done' }) },
     ]);
     const events: TextStreamEvent[] = [];
     await textToolsApi.stream({ ...BODY, kind: 'shot' as never }, { onEvent: (event) => events.push(event) });
-    expect(events).toEqual([{ type: 'item', item: shot }, { type: 'done' }]);
+    expect(events).toEqual([{ type: 'item', item: shot, section: 0 }, { type: 'done' }]);
   });
 });

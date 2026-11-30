@@ -55,8 +55,8 @@ function streamingWithTwo(): ExtractSession {
   return run(
     null,
     OPEN,
-    { type: 'item', seq: 1, item: item('Lin Xia') },
-    { type: 'item', seq: 1, item: item('Old Zhou') },
+    { type: 'item', seq: 1, section: 0, item: item('Lin Xia') },
+    { type: 'item', seq: 1, section: 0, item: item('Old Zhou') },
     { type: 'toggle', index: 1 },
   ).session!;
 }
@@ -101,14 +101,14 @@ describe('E1 open', () => {
 
 describe('E2 item', () => {
   it('with no session: dropped', () => {
-    expect(run(null, { type: 'item', seq: 1, item: item('A') })).toEqual({ session: null, effects: [] });
+    expect(run(null, { type: 'item', seq: 1, section: 0, item: item('A') })).toEqual({ session: null, effects: [] });
   });
 
   it('while streaming with the same seq: appended and checked, each a new card', () => {
-    const session = run(null, OPEN, { type: 'item', seq: 1, item: item('A') }, { type: 'item', seq: 1, item: item('B') }).session!;
+    const session = run(null, OPEN, { type: 'item', seq: 1, section: 0, item: item('A') }, { type: 'item', seq: 1, section: 0, item: item('B') }).session!;
     expect(session.entries).toStrictEqual([
-      { item: item('A'), checked: true },
-      { item: item('B'), checked: true },
+      { item: item('A'), checked: true, sections: [0] },
+      { item: item('B'), checked: true, sections: [0] },
     ]);
   });
 
@@ -116,20 +116,69 @@ describe('E2 item', () => {
     // The extract tool no longer leaves items out; a stale "skipped" key from an
     // older server reply must not uncheck one.
     const stale = { ...item('A'), skipped: true, skipReason: 'only in scene 4' } as never;
-    const session = run(null, OPEN, { type: 'item', seq: 1, item: stale }).session!;
+    const session = run(null, OPEN, { type: 'item', seq: 1, section: 0, item: stale }).session!;
     expect(session.entries[0]!.checked).toBe(true);
   });
 
   it('while streaming with another seq: dropped', () => {
     const before = streamingWithTwo();
-    expect(run(before, { type: 'item', seq: 0, item: item('X') })).toEqual({ session: before, effects: [] });
+    expect(run(before, { type: 'item', seq: 0, section: 0, item: item('X') })).toEqual({ session: before, effects: [] });
   });
 
   it('when finished or failed: dropped', () => {
     const done = run(streamingWithTwo(), { type: 'done', seq: 1 }).session!;
-    expect(run(done, { type: 'item', seq: 1, item: item('X') }).session).toBe(done);
+    expect(run(done, { type: 'item', seq: 1, section: 0, item: item('X') }).session).toBe(done);
     const failed = run(streamingWithTwo(), { type: 'error', seq: 1 }).session!;
-    expect(run(failed, { type: 'item', seq: 1, item: item('X') }).session).toBe(failed);
+    expect(run(failed, { type: 'item', seq: 1, section: 0, item: item('X') }).session).toBe(failed);
+  });
+});
+
+describe('E2 item across the sections of a long document (inner#2142 design 17.6)', () => {
+  /**
+   * A character item with scenes and fields of its own.
+   * @param name - Its name.
+   * @param scenes - Its scenes.
+   * @param fields - The fields it fills.
+   * @returns The item.
+   */
+  function filled(name: string, scenes: string, fields: Record<string, string>): ExtractItem {
+    return { ...item(name), scenes, fields: { ...item(name).fields, ...fields } } as ExtractItem;
+  }
+
+  it('merges an item of the same name from a later section into its entry, keeping the check', () => {
+    const session = run(
+      null,
+      OPEN,
+      { type: 'item', seq: 1, section: 0, item: filled('Lin Xia', '1, 3', { age: '17' }) },
+      { type: 'toggle', index: 0 },
+      { type: 'item', seq: 1, section: 1, item: filled('Lin Xia', '3, 8', { age: '18', outfit: 'coat' }) },
+    ).session!;
+    expect(session.entries).toHaveLength(1);
+    expect(session.entries[0]!.checked).toBe(false);
+    expect(session.entries[0]!.sections).toEqual([0, 1]);
+    expect(session.entries[0]!.item.scenes).toBe('1, 3, 8');
+    expect(session.entries[0]!.item.fields).toMatchObject({ age: '17', outfit: 'coat' });
+  });
+
+  it('keeps two items of the same name from one section apart', () => {
+    const session = run(
+      null,
+      OPEN,
+      { type: 'item', seq: 1, section: 0, item: item('Police officer') },
+      { type: 'item', seq: 1, section: 0, item: item('Police officer') },
+    ).session!;
+    expect(session.entries).toHaveLength(2);
+  });
+
+  it('appends every shot, whatever its name', () => {
+    const shot = { name: 'Shot 1', scenes: '1', fields: {}, suggestions: [] } as unknown as ExtractItem;
+    const session = run(
+      null,
+      { type: 'open', kind: 'shot', styleId: null },
+      { type: 'item', seq: 1, section: 0, item: shot },
+      { type: 'item', seq: 1, section: 1, item: shot },
+    ).session!;
+    expect(session.entries).toHaveLength(2);
   });
 });
 
@@ -233,7 +282,7 @@ describe('invariants', () => {
   it('a failure toast comes from the error branch alone', () => {
     const events: ExtractSessionEvent[] = [
       OPEN,
-      { type: 'item', seq: 1, item: item('A') },
+      { type: 'item', seq: 1, section: 0, item: item('A') },
       { type: 'stop' },
       { type: 'retry' },
       { type: 'done', seq: 2 },
