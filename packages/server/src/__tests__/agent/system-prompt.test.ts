@@ -779,9 +779,9 @@ and video are made on a Canvas.
     expect(field(para, "Reach:")).toContain("a Motion Space makes web animations from a typed request, modifies them and exports them to video.");
   });
 
-  it("makes Video trial shots before the final shot as takes on a fast, cheap model or as the step's own way of making takes says", () => {
+  it("suggests a Video trial shot before the final shot, made when the user wants it and skipped for a full-quality final when they do not", () => {
     const para = method().get("Video") ?? "";
-    expect(para).toContain("trial shots before the final shot, made as takes on a fast, cheap model, or as the step's own way of making takes says;");
+    expect(para).toContain("a trial shot before the final shot, suggested to the user as a take on a fast, cheap model, or as the step's own way of making takes says, made when they want it, and the final made straight away at full quality when they do not;");
     expect(para).not.toContain("ready-written");
     expect(para).not.toContain("for a prompt that came already written for one model, on that model;");
     expect(para).not.toContain("or on the one model their prompt is written for;");
@@ -871,6 +871,9 @@ describe("the base prompt split from the General template (inner#2250 design 5.2
     ],
     "A picture they hand you to build on settles the look the same way": [
       "A picture they hand you to build on settles the look as a picked take does",
+    ],
+    "trial shots before the final shot, made as takes on a fast, cheap model, or as the step's own way of making takes says": [
+      "a trial shot before the final shot, suggested to the user as a take on a fast, cheap model, or as the step's own way of making takes says, made when they want it, and the final made straight away at full quality when they do not",
     ],
     "the clips, as for video, a video, picture or sound they lack made as that kind on the Canvas, and the steps for them to place and trim the clips": [
       "the clips, as for video",

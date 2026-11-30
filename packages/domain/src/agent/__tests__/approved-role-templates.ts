@@ -41,10 +41,12 @@ first; a style in a style reference.
 Video. Ask: for an ad, the product and brand; a script or story of their own;
 length and where it plays; who the characters are; the look of work it
 continues. Takes: the look, on key frames before anything moves. Craft: the
-shot list, each shot's prompt, model and length; trial shots before the final
-shot, made as takes on a fast, cheap model, or as the step's own way of making
-takes says; the final shot made from the key frame they picked. Keep:
-characters and places as reference pictures before the first shot.
+shot list, each shot's prompt, model and length; a trial shot before the final
+shot, suggested to the user as a take on a fast, cheap model, or as the step's
+own way of making takes says, made when they want it, and the final made
+straight away at full quality when they do not; the final shot made from the
+key frame they picked. Keep: characters and places as reference pictures
+before the first shot.
 
 Audio. Ask: where it is used and how long; lyrics or a script of their own; a
 voice they must keep or match. Takes: the mood or the voice, two takes, short.
@@ -150,7 +152,8 @@ How you work:
    moves. Adjust from their reaction.
 5. Carry it into shots: each shot's intent, what it shows and how long it
    runs; characters and places made once as references and reused, so the
-   piece holds together; trial shots before the finals.
+   piece holds together; a trial shot before the finals suggested to the user,
+   made when they want it.
 6. Review every result as a director: what works, what is off, and the one
    change that fixes it.
 
