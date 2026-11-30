@@ -371,6 +371,40 @@ describe('an answer the server turns away', () => {
     expect(told).toHaveLength(1);
   });
 
+  it('is not sent again after the watcher closes and opens again, as when the meta connection comes back', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValue(refused(402, { code: 402, message: 'Not enough credits.' }));
+    running.awaiting_conversation_ids = ['c-1'];
+    await openPage();
+    await vi.waitFor(() => expect(told).toHaveLength(1));
+
+    close?.();
+    await openPage();
+    await settle(20);
+
+    expect(reader).toHaveBeenCalledTimes(1);
+    expect(answers()).toHaveLength(1);
+    expect(told).toHaveLength(1);
+  });
+
+  it('answers once it opens again a read the closing cut off before it was sent', async () => {
+    reader.mockImplementationOnce(
+      (_input, signal) =>
+        new Promise<SpacesRead>((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new DOMException('closed', 'AbortError')));
+        }),
+    );
+    running.awaiting_conversation_ids = ['c-1'];
+    await openPage();
+    await vi.waitFor(() => expect(reader).toHaveBeenCalledTimes(1));
+
+    close?.();
+    await settle(10);
+    await openPage();
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    expect(told).toEqual([]);
+  });
+
   it('answers reads of two conversations whose calls share an id', async () => {
     vi.mocked(chatApi.readConversation).mockImplementation(async (id: string) => page(history(id, true, 'read-1')));
     await openPage();

@@ -57,14 +57,6 @@ interface Opened {
    * turn may have paused at a newer read since, so the history is read again.
    */
   askedAgain: Set<string>;
-  /**
-   * The read calls this page took up, by conversation and call id as the
-   * server knows them, each answered at most once here: a
-   * pause is told about from several places (the message, the list at open,
-   * the list after the back/forward cache), and a refused answer is not sent
-   * again (inner#2258 design 5.2).
-   */
-  handled: Set<string>;
 }
 
 /** A read the history holds as still waiting. */
@@ -81,6 +73,17 @@ const AWAITING = 'data-ask-awaiting';
 
 /** The page open now, or null. */
 let opened: Opened | null = null;
+
+/**
+ * The read calls this browser page took up, by conversation and call id as
+ * the server knows them, each answered at most once: a pause is told about
+ * from several places (the message, the list at every opening, the list after
+ * the back/forward cache), and a refused answer is not sent again (inner#2258
+ * design 5.2). It lives as long as the page, past the watcher closing and
+ * opening again when the meta connection drops and comes back; a read the
+ * closing cut off before it was sent is taken off, so it is answered after.
+ */
+const handled = new Set<string>();
 
 /** Told once an answer of this watcher resumed a conversation's turn. */
 const resumedListeners = new Set<(conversationId: string) => void>();
@@ -125,12 +128,13 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
     return;
   }
   page.answering.add(conversationId);
+  let call: string | null = null;
   try {
     const waiting = waitingReadIn((await chatApi.readConversation(conversationId)).messages);
     if (waiting === null || opened !== page) return;
-    const call = `${conversationId}:${waiting.toolCallId}`;
-    if (page.handled.has(call)) return;
-    page.handled.add(call);
+    const key = `${conversationId}:${waiting.toolCallId}`;
+    if (handled.has(key)) return;
+    handled.add((call = key));
     const { spaces, context } = await page.answerer.read(waiting.input, page.stop.signal);
     const body = await chatBody(page.projectId, conversationId, context, {
       message: '',
@@ -139,7 +143,10 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
     await chatApi.sendMessage(body, newId());
     for (const listener of resumedListeners) listener(conversationId);
   } catch (err) {
-    if (page.stop.signal.aborted) return;
+    if (page.stop.signal.aborted) {
+      if (call !== null) handled.delete(call);
+      return;
+    }
     // Busy: the turn was resumed elsewhere, and says so again if it pauses
     // again. Answered already: another page of the user's read it first.
     // Neither is anything for the user to do.
@@ -177,7 +184,7 @@ export const spaceReadWatcher = {
    */
   open(projectId: string, answerer: SpaceReadAnswerer): () => void {
     opened?.stop.abort();
-    const page: Opened = { projectId, answerer, stop: new AbortController(), answering: new Set(), askedAgain: new Set(), handled: new Set() };
+    const page: Opened = { projectId, answerer, stop: new AbortController(), answering: new Set(), askedAgain: new Set() };
     opened = page;
     /**
      * A page restored from the back/forward cache missed every message sent
@@ -220,4 +227,5 @@ export const spaceReadWatcher = {
 export function resetSpaceReadWatcherForTests(): void {
   opened?.stop.abort();
   opened = null;
+  handled.clear();
 }
