@@ -963,7 +963,7 @@ export function renderProductGuide(): string {
       `On a locked node clicking the picture opens no list and shows ${quoted(t("canvas.gate.locked"))} Picking a template sets ` +
       "the panel's mode, model and settings to the template's and replaces that mode's prompt with the " +
       "template's; nothing asks first. A template with a shot list picks " +
-      `${quoted(t("canvas.generatePanel.storyboard.multi"))} in a video node's Shots pill ` +
+      `${quoted(t("canvas.generatePanel.storyboard.multi"))} under ${quoted(t("canvas.generatePanel.storyboard.shots"))} in a video node's settings pill ` +
       "and writes the shots in place of the prompt, each with its seconds and its words. A dialogue template " +
       "writes its lines in place of the prompt, each for its speaker. The pictures it needs are " +
       "@'d in the prompt: a picture already " +
@@ -1159,7 +1159,8 @@ export function renderProductGuide(): string {
       "will not run without one still needs it mentioned with @. The " +
       "settings pill shows values such as 16:9 · 720p · 8s; clicking it opens " +
       `${quoted(t("canvas.generatePanel.ratio"))}, ${quoted(t("canvas.generatePanel.resolution"))}, ` +
-      `${quoted(t("canvas.generatePanel.duration"))}, a ${quoted(t("canvas.generatePanel.generateAudio"))} ` +
+      `${quoted(t("canvas.generatePanel.duration"))}, ${quoted(t("canvas.generatePanel.storyboard.shots"))} on models ` +
+      `that take shots in the mode, a ${quoted(t("canvas.generatePanel.generateAudio"))} ` +
       "switch on models that can, and any settings of the model's own. A setting the model does not have is left " +
       "out.",
     `- On a video model that reads camera commands (MiniMax H3), a ${quoted(t("canvas.generatePanel.cameraCommands"))} ` +
@@ -1176,11 +1177,13 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} it goes into the open shot. The bracket is ordinary text ` +
       "that can be edited or deleted. Inserting again adds another bracket, and separate brackets run in the order " +
       "they appear in the prompt.",
-    "- Shots, a pill right of the settings pill in the video panel, shown where the model takes shots in the mode: " +
+    `- Shots, the ${quoted(t("canvas.generatePanel.storyboard.shots"))} row in the video panel's settings pill, under ` +
+      `${quoted(t("canvas.generatePanel.duration"))}, shown where the model takes shots in the mode: ` +
       "text to video, image to video and reference to video on the models that take shots, never in first-last frame, " +
-      `image animation or talking head. It reads ${quoted(t("canvas.generatePanel.storyboard.single"))}, ` +
-      `${quoted(t("canvas.generatePanel.storyboard.multi"))} or, on the Kling models, ` +
-      `${quoted(t("canvas.generatePanel.storyboard.auto"))}, and is outlined while it is not ` +
+      `image animation or talking head. It offers ${quoted(t("canvas.generatePanel.storyboard.single"))}, ` +
+      `${quoted(t("canvas.generatePanel.storyboard.multi"))} and, on the Kling models, ` +
+      `${quoted(t("canvas.generatePanel.storyboard.auto"))}, with the picked one's description under the row; the settings ` +
+      `pill adds the picked one's name (16:9 · 720p · 8s · ${t("canvas.generatePanel.storyboard.multi")}) while it is not ` +
       `${quoted(t("canvas.generatePanel.storyboard.single"))}, which sends the prompt box as one shot. ` +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} (${t("canvas.generatePanel.storyboard.multiHint")}): ` +
       "the prompt box gives way to one card per shot, and " +
