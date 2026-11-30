@@ -128,8 +128,7 @@ export interface ExecuteGateInput {
    * The shots of a run on Multi-shot, present only there. The main
    * prompt is not sent then, so the empty-prompt check gives way to these:
    * every shot written, no more shots than the model takes, and shot seconds
-   * adding up to the total — Kling fails a run
-   * whose shots do not (probed 2026-09-30).
+   * adding up to the total the prompt's shot times are written against.
    */
   storyboard?: {
     shots: ReadonlyArray<{ text: string; duration: number }>;

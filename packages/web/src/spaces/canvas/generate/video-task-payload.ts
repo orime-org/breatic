@@ -73,7 +73,7 @@ export interface VideoTaskInput {
  *
  * "Adds no key" is a statement about this function, not about the payload:
  * the model's own declared params are merged in first, and a model that
- * declares `images` (as `kling-o3-pro-ref` does, with a null default) puts the
+ * declares `images` (as `wan-3.0-reference-to-video` does, with a null default) puts the
  * key there whatever this returns. That is the same route `seed` and
  * `generate_audio` arrive by, and the worker drops null values before mapping
  * them to vendor names.

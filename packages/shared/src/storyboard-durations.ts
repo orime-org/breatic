@@ -4,9 +4,9 @@
 /**
  * How a storyboard's shot durations move when the user edits them.
  *
- * Kling fails a run whose shot durations do not add up to the top-level
- * duration (probed 2026-09-30), so every edit here keeps each shot at 1 second
- * or more and the sum equal to the total — whenever there are no more shots
+ * Each shot's seconds are written into the prompt as its place on the run's
+ * timeline, so every edit here keeps each shot at 1 second or more and the
+ * sum equal to the top-level duration — whenever there are no more shots
  * than seconds. With more shots than seconds (the total was lowered while the
  * shots were hidden) no split exists, so the shots stay as they are and the
  * execute gate says why the run cannot go.

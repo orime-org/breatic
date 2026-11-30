@@ -367,9 +367,8 @@ export const IMAGE_GENERATION_MODES = ["t2i", "i2i"] as const;
  * panel (#1896). A model qualifies when ANY of its modes is one of these, so a
  * model tagged with several offerable modes qualifies through any of them.
  *
- * `first_last` is declared by the two image-to-video models whose vendor takes
- * an end frame — `kling-o3-pro-i2v` and `seedance-1.5-pro-i2v`, both
- * `mode: ["i2v", "first_last"]` (#1904); `veo-3.1-i2v` stays plain `i2v`. A
+ * `first_last` is declared by the image-to-video models whose vendor takes an
+ * end frame, as `mode: ["i2v", "first_last"]` (#1904). A
  * model gaining a mode gains it in `config/models/modes.yaml` too, where what
  * that mode needs is declared: the catalog refuses to load a model naming a
  * mode with no row there.
