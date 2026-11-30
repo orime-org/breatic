@@ -50,13 +50,6 @@ interface Opened {
   answerer: SpaceReadAnswerer;
   /** Raised when the watcher closes: every read it holds ends. */
   stop: AbortController;
-  /** The conversations an answer is under way for. */
-  answering: Set<string>;
-  /**
-   * The conversations asked about while their answer was under way: the
-   * turn may have paused at a newer read since, so the history is read again.
-   */
-  askedAgain: Set<string>;
 }
 
 /** A read the history holds as still waiting. */
@@ -115,19 +108,13 @@ function waitingReadIn(messages: readonly StoredUiMessage[]): WaitingRead | null
 
 /**
  * Answer the read a conversation's turn is paused at, if one is: read the
- * history, read the Spaces asked for and send them back. One answer per
- * conversation is under way at a time; an ask meanwhile reads the history
- * again once it is over.
+ * history, read the Spaces asked for and send them back. Each waiting call is
+ * taken up at most once by this page, however many times it is announced.
  * @param page - The page open now.
  * @param conversationId - The conversation.
  * @returns When the answer is over, however it ended.
  */
 async function answer(page: Opened, conversationId: string): Promise<void> {
-  if (page.answering.has(conversationId)) {
-    page.askedAgain.add(conversationId);
-    return;
-  }
-  page.answering.add(conversationId);
   let call: string | null = null;
   try {
     const waiting = waitingReadIn((await chatApi.readConversation(conversationId)).messages);
@@ -152,9 +139,6 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
     // Neither is anything for the user to do.
     if (err instanceof ApiException && err.status === 409 && (err.details?.reason === 'turn_busy' || err.details?.call !== undefined)) return;
     tell({ projectId: page.projectId, conversationId, ...readMishap(err) });
-  } finally {
-    page.answering.delete(conversationId);
-    if (page.askedAgain.delete(conversationId) && opened === page) void answer(page, conversationId);
   }
 }
 
@@ -184,7 +168,7 @@ export const spaceReadWatcher = {
    */
   open(projectId: string, answerer: SpaceReadAnswerer): () => void {
     opened?.stop.abort();
-    const page: Opened = { projectId, answerer, stop: new AbortController(), answering: new Set(), askedAgain: new Set() };
+    const page: Opened = { projectId, answerer, stop: new AbortController() };
     opened = page;
     /**
      * A page restored from the back/forward cache missed every message sent

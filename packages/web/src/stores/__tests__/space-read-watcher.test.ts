@@ -228,7 +228,7 @@ describe('the message that a turn paused at a read', () => {
     expect(answers()).toEqual([]);
   });
 
-  it('starts one answer per conversation at a time, and reads again once it is over when asked meanwhile', async () => {
+  it('sends one answer for a pause announced again while its answer is on its way', async () => {
     let release!: () => void;
     reader.mockImplementationOnce(
       () =>
@@ -236,52 +236,19 @@ describe('the message that a turn paused at a read', () => {
           release = () => resolve({ spaces: READ, context: CONTEXT });
         }),
     );
-    // The turn paused again at a newer read while the first answer was on its way.
-    const newer = history('c-1', true, 'req-c-1b');
-    vi.mocked(chatApi.readConversation)
-      .mockImplementationOnce(async () => page(history('c-1')))
-      .mockImplementationOnce(async () => page(history('c-2')))
-      .mockImplementationOnce(async () => page(newer));
     await openPage();
 
     spaceReadWatcher.awaitingRead('p-1', 'c-1');
     await vi.waitFor(() => expect(reader).toHaveBeenCalledTimes(1));
-    spaceReadWatcher.awaitingRead('p-1', 'c-1');
     spaceReadWatcher.awaitingRead('p-1', 'c-1');
     spaceReadWatcher.awaitingRead('p-1', 'c-2');
     await vi.waitFor(() => expect(answers()).toHaveLength(1));
     expect(answers()[0]).toMatchObject({ conversation_id: 'c-2' });
     release();
 
-    await vi.waitFor(() => expect(answers()).toHaveLength(3));
+    await vi.waitFor(() => expect(answers()).toHaveLength(2));
     await settle(10);
-    const ofC1 = answers().filter((b) => b.conversation_id === 'c-1').map((b) => (b.shared_spaces as { toolCallId: string }).toolCallId);
-    expect(ofC1).toEqual(['req-c-1', 'req-c-1b']);
-    expect(vi.mocked(chatApi.readConversation).mock.calls.filter(([id]) => id === 'c-1')).toHaveLength(2);
-  });
-
-  it('reads once more after an answer when asked meanwhile, and sends nothing when no read waits then', async () => {
-    let release!: () => void;
-    reader.mockImplementationOnce(
-      () =>
-        new Promise<SpacesRead>((resolve) => {
-          release = () => resolve({ spaces: READ, context: CONTEXT });
-        }),
-    );
-    vi.mocked(chatApi.readConversation)
-      .mockImplementationOnce(async () => page(history('c-1')))
-      .mockImplementationOnce(async () => page(history('c-1', false)));
-    await openPage();
-
-    spaceReadWatcher.awaitingRead('p-1', 'c-1');
-    await vi.waitFor(() => expect(reader).toHaveBeenCalledTimes(1));
-    spaceReadWatcher.awaitingRead('p-1', 'c-1');
-    release();
-
-    await vi.waitFor(() => expect(vi.mocked(chatApi.readConversation)).toHaveBeenCalledTimes(2));
-    await settle(10);
-    expect(answers()).toHaveLength(1);
-    expect(reader).toHaveBeenCalledTimes(1);
+    expect(answers().map((b) => b.conversation_id).sort()).toEqual(['c-1', 'c-2']);
   });
 
   it('answers a newer read the turn paused at once the answer before it is over', async () => {
