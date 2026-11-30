@@ -14,10 +14,10 @@ export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-s
 /**
  * Where a binding departs from the body before provider on purpose, by model: a field renamed to the
  * name WaveSpeed's schema gives it (WaveSpeed takes both and echoes the schema's name,
- * probed 2026-11-01), or a field left out because WaveSpeed's schema has none and it
- * ignores the field (inner#1872, inner#1873).
+ * probed 2026-11-01), a field left out because WaveSpeed's schema has none and it
+ * ignores the field (inner#1872, inner#1873), or a field WaveSpeed gained since, fixed to the value the run had before.
  */
-export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, string>; omit?: string[]; prompt?: (prompt: string) => string }>> = {
+export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, string>; omit?: string[]; add?: Record<string, unknown>; prompt?: (prompt: string) => string }>> = {
   // WaveSpeed's prompt description names reference videos <VIDEO_REF_0>, ... from 0; the prompt before provider wrote "the reference video 1".
   "gemini-omni-1.1-flash-reference-to-video": { prompt: (prompt) => prompt.replace(/the reference video (\d+)/g, (_m, n: string) => `<VIDEO_REF_${Number(n) - 1}>`) },
   "flux-3-start-end-to-video": { rename: { start_image: "image", end_image: "last_image" } },
@@ -25,6 +25,8 @@ export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, strin
   "wan-3.0-text-to-video": { rename: { enable_audio: "generate_audio" } },
   "wan-3.0-image-to-video": { rename: { enable_audio: "generate_audio" } },
   "wan-3.0-reference-to-video": { rename: { enable_audio: "generate_audio" } },
+  // WaveSpeed's background now defaults to opaque; the binding keeps OpenAI's default auto, which fal and SandBase run.
+  "gpt-image-2.5-sunburst-text-to-image": { add: { background: "auto" } },
   "elevenlabs-v3": { omit: ["similarity"] },
   "sfx-1.6-text-to-audio": { omit: ["ambience", "double_output"] },
   // compose_from is the panel's choice between references and a melody, not a WaveSpeed field; the worker before provider forwarded it under its own name.

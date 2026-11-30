@@ -63,7 +63,6 @@ export const WAVESPEED_LACKS: Readonly<Record<string, string>> = {
   "fal openai/gpt-image-2.5/sunburst/edit background": "auto is the model's own default, which a WaveSpeed request without the field gets.",
   "fal openai/gpt-image-2.5/sunburst/edit num_images": "WaveSpeed returns one image per run, and fal's default of 1 also returns one image.",
   "fal openai/gpt-image-2.5/sunburst/edit sync_mode": "The field only chooses between a data URI and a CDN URL, so it cannot change the image. The default false gives a URL, as WaveSpeed does.",
-  "fal openai/gpt-image-2.5/sunburst/text-to-image background": "auto is the model's own default, and it is what a caller with no background field (WaveSpeed) gets.",
   "fal openai/gpt-image-2.5/sunburst/text-to-image num_images": "Both return one image per run.",
   "fal openai/gpt-image-2.5/sunburst/text-to-image sync_mode": "The field controls delivery only. It cannot change the image.",
   "fal speak:fal-ai/minimax/speech-2.8-hd output_format": "The fal speak codec reads outputs.audio.url (packages/provider/src/media/fal/adapter.ts speak.output), and fal returns that File URL whatever this field says. The field cannot change the audio the user gets.",

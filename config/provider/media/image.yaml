@@ -45,6 +45,11 @@ models:
             field: quality
           resolution:
             field: resolution
+        # WaveSpeed defaults background to opaque
+        # (https://wavespeed.ai/models/openai/gpt-image-2.5-sunburst/text-to-image/llms.txt);
+        # auto is OpenAI's own default, which fal and SandBase run.
+        fixed:
+          background: auto
         pricing:
           kind: formula
           base_price: 24000
