@@ -559,8 +559,9 @@ function ProjectWorkspace({
   );
 
   // The Agent's reads of Spaces are answered for as long as this page is open,
-  // the Agent column collapsed or not (inner#2258).
-  useSpaceReadWatcher(projectId, activeSpace, spaces);
+  // the Agent column collapsed or not, once the Space list has synced and for
+  // a user the Agent column is shown to (inner#2258).
+  useSpaceReadWatcher(projectId, activeSpace, spaces, metaSynced, isViewer);
 
   // The tabs that have been on screen since they opened. A tab's body mounts
   // the first time it is on screen, so restoring a strip of many tabs mounts
