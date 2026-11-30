@@ -30,7 +30,7 @@ import { MODALITY_LABEL } from '@web/spaces/canvas/nodes/_shared/modality';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
 import { collectAddresses, historyItems } from '@web/spaces/canvas/paste-addresses';
 
-/** The group name's prefix, as a grid tool's prefix names its tiles' group. */
+/** The prefix of the group's name and of each new node's, as a grid tool's prefix names its tiles and their group. */
 const SPLIT_PREFIX = 'SPLIT';
 
 /**
@@ -80,7 +80,8 @@ export function splitNodeResults(projectId: string, spaceId: string, nodeId: str
       ...empty,
       data: {
         ...empty.data,
-        name: `${name}-${index + 1}`,
+        // Prefix, cell number, then the source's name, as a mini tool names its tiles (`output-placement.ts`).
+        name: `${SPLIT_PREFIX}-${index + 1}-${name}`,
         content: result.content,
         // The fields a settle puts on a node, through the same keys; only a video carries a cover.
         ...Object.fromEntries(

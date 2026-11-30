@@ -14,7 +14,7 @@
  * strip gives way to any panel open on its node.
  */
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -333,16 +333,23 @@ describe('NodeResultStrip — at canvas zoom', () => {
 });
 
 describe('NodeResultStrip — the thumbnails', () => {
-  it('draws each thumbnail through the preview image, from its cover when it has one and its content otherwise', () => {
+  it('draws each thumbnail through the preview image: a video from its cover, a picture from its content', () => {
     const covered: NodeResultCell = {
       status: 'done',
       result: { content: 'https://assets.example.test/clip.mp4', coverUrl: 'https://assets.example.test/clip-cover.jpg', width: 512, height: 512, duration: 4, mimeType: 'video/mp4', size: 10 },
     };
-    mount({ results: [covered, done('https://assets.example.test/b.png')] });
-
+    mount({ medium: 'video', results: [covered, covered] });
     expect(screen.getAllByTestId('preview-img').map((img) => img.getAttribute('data-src'))).toEqual([
       'https://assets.example.test/clip-cover.jpg',
+      'https://assets.example.test/clip-cover.jpg',
+    ]);
+    cleanup();
+
+    mount({ medium: 'image', results: [done('https://assets.example.test/a.png'), done('https://assets.example.test/b.png')] });
+    expect(screen.getAllByTestId('preview-img').map((img) => img.getAttribute('data-src'))).toEqual([
+      'https://assets.example.test/a.png',
       'https://assets.example.test/b.png',
     ]);
   });
+
 });

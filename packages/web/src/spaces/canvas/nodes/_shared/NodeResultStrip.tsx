@@ -10,16 +10,17 @@
  */
 
 import * as React from 'react';
-import { ImageOff, Split, Video } from 'lucide-react';
-import type { NodeResultCell } from '@breatic/shared';
+import { AlertCircle, Film, Split } from 'lucide-react';
+import type { NodeResultCell, NodeTaskResult } from '@breatic/shared';
 import { PreviewImg } from '@web/components/PreviewImg';
 import { Button } from '@web/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useKeyFailureWords } from '@web/features/byok/key-failure-words';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
-import { useCanvasSession } from '@web/spaces/canvas/canvas-context';
+import { useCanvasContext, useCanvasSession } from '@web/spaces/canvas/canvas-context';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
+import { HoverPreview, type HoverPreviewKind } from '@web/spaces/canvas/nodes/_shared/HoverPreview';
 import { ZoomCounterScaled } from '@web/spaces/canvas/nodes/_shared/ZoomCounterScaled';
 
 export interface NodeResultStripProps {
@@ -32,6 +33,8 @@ export interface NodeResultStripProps {
   selectedResult: number | undefined;
   /** Whether the node has a run in flight, whose results are still to come. */
   running?: boolean;
+  /** Whether the canvas zoom leaves a square big enough to hit (`cellMeetsTargetSize`), as the task counts are. */
+  shown?: boolean;
   /** Put a cell's result on the node. */
   onPick: (index: number) => void;
   /** Split the results into nodes of their own. */
@@ -39,8 +42,8 @@ export interface NodeResultStripProps {
   className?: string;
 }
 
-/** One square of the row. */
-const CELL = 'h-10 w-10 shrink-0 rounded-chrome-sm border';
+/** One square of the row, the node history row's thumbnail (`NodeHistoryRow`). */
+const CELL = 'h-[46px] w-[46px] shrink-0 overflow-hidden rounded-content-sm border bg-muted';
 
 /**
  * The row of a node's results.
@@ -53,6 +56,7 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
   results,
   selectedResult,
   running = false,
+  shown = true,
   onPick,
   onSplit,
   className,
@@ -61,31 +65,33 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
   const keys = useKeyFailureWords();
   // A mini-tool open on the node is a panel hosted on it, so the host check covers both.
   const panelOpen = useCanvasSession((s) => s.panelHostId === nodeId);
-  if (results === undefined || results.length < 2 || panelOpen || running) return null;
+  const { projectId } = useCanvasContext();
+  if (results === undefined || results.length < 2 || panelOpen || running || !shown) return null;
   const done = results.filter((cell) => cell.status === 'done').length;
   return (
     // Counter-scaled from its top-left corner on the node header's factor, with the gap inside the scaled box so it
     // holds the same screen distance the row does, as the task-count column is.
     <ZoomCounterScaled className={cn('nodrag origin-top-left', className)}>
-      <div data-testid='node-result-strip' className='flex items-center gap-1.5 pt-2'>
+      <div data-testid='node-result-strip' className='flex items-center gap-1 pt-2'>
         {results.map((cell, index) =>
           cell.status === 'done' ? (
-            <Button
             // Cells are positional: a run's cells never reorder.
-              key={index}
-              variant={null}
-              size={null}
-              data-testid={`node-result-${String(index)}`}
-              aria-pressed={index === selectedResult}
-              onClick={() => onPick(index)}
-              className={cn(
-                CELL,
-                'overflow-hidden bg-muted p-0.5 transition-colors',
-                index === selectedResult ? 'border-status-selected' : 'border-transparent hover-enabled:border-input',
-              )}
-            >
-              <CellPicture cell={cell} />
-            </Button>
+            <HoverPreview key={index} {...previewOf(cell.result, medium)} projectId={projectId || undefined} alt='' followCanvas>
+              <Button
+                variant={null}
+                size={null}
+                data-testid={`node-result-${String(index)}`}
+                aria-pressed={index === selectedResult}
+                onClick={() => onPick(index)}
+                className={cn(
+                  CELL,
+                  'flex items-center justify-center p-0 text-muted-foreground transition-colors',
+                  index === selectedResult ? 'border-active-border' : 'border-border hover-enabled:border-input',
+                )}
+              >
+                <CellPicture result={cell.result} medium={medium} />
+              </Button>
+            </HoverPreview>
           ) : (
             <Tooltip key={index}>
               <TooltipTrigger asChild>
@@ -96,9 +102,9 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
                   data-failed='true'
                   aria-disabled='true'
                   aria-pressed={false}
-                  className={cn(CELL, 'flex cursor-default items-center justify-center border-border bg-muted text-status-error')}
+                  className={cn(CELL, 'flex cursor-default items-center justify-center border-border text-status-error')}
                 >
-                  <ImageOff className='h-4 w-4' />
+                  <AlertCircle className='h-4 w-4' />
                 </Button>
               </TooltipTrigger>
               {/* Through the body: the next node would cover a tip drawn inside this one. */}
@@ -132,21 +138,27 @@ export const NodeResultStrip = React.memo(function NodeResultStrip({
 });
 
 /**
- * The small picture of a result: the picture itself, or a video's cover.
- * @param props - The cell.
- * @param props.cell - A result that succeeded.
+ * A result's hover preview, as the history row opens one (`previewFor` in `NodeHistoryRow`): the picture itself, or
+ * a playable video with its cover as the poster.
+ * @param result - A result that succeeded.
+ * @param medium - What the node holds.
+ * @returns The preview's kind and sources.
+ */
+function previewOf(result: NodeTaskResult, medium: NodeResultStripProps['medium']): { kind: HoverPreviewKind; src: string; poster?: string } {
+  if (medium === 'video') return { kind: 'video', src: result.content, poster: result.coverUrl ?? undefined };
+  return { kind: 'image', src: result.content };
+}
+
+/**
+ * The small picture of a result, as the history row draws it: the picture itself filling the square, a video's cover,
+ * or a film icon for a video with none.
+ * @param props - The result.
+ * @param props.result - A result that succeeded.
+ * @param props.medium - What the node holds.
  * @returns The picture.
  */
-function CellPicture({ cell }: { cell: Extract<NodeResultCell, { status: 'done' }> }): React.JSX.Element {
-  const isVideo = cell.result.mimeType?.startsWith('video/') === true;
-  // Its cover when it has one; a video with none has no picture to show.
-  const picture = cell.result.coverUrl ?? (isVideo ? null : cell.result.content);
-  if (picture === null || picture === '') {
-    return (
-      <span className='flex h-full w-full items-center justify-center text-muted-foreground'>
-        <Video className='h-4 w-4' />
-      </span>
-    );
-  }
-  return <PreviewImg src={picture} alt='' draggable={false} className='block h-full w-full rounded-content-xs object-cover' />;
+function CellPicture({ result, medium }: { result: NodeTaskResult; medium: NodeResultStripProps['medium'] }): React.JSX.Element {
+  const picture = medium === 'video' ? result.coverUrl : result.content;
+  if (picture === null || picture === '') return <Film className='h-4 w-4' aria-hidden='true' />;
+  return <PreviewImg src={picture} alt='' draggable={false} className='h-full w-full object-cover' />;
 }

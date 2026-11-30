@@ -24,6 +24,8 @@ interface NodeResultStripHostProps {
   /** What the node holds. */
   medium: 'image' | 'video';
   data: RunResultsView & { locked?: boolean; taskCounts?: NodeTaskCounts };
+  /** Whether the canvas zoom leaves a square big enough to hit, as the finished task counts are. */
+  shown: boolean;
 }
 
 /**
@@ -32,9 +34,10 @@ interface NodeResultStripHostProps {
  * @param props.nodeId - Its id.
  * @param props.medium - What it holds.
  * @param props.data - Its view: its results, its lock and its task counts.
+ * @param props.shown - Whether the canvas zoom leaves a square big enough to hit.
  * @returns The row, or nothing when the node holds no run of several results.
  */
-export const NodeResultStripHost = React.memo(function NodeResultStripHost({ nodeId, medium, data }: NodeResultStripHostProps): React.JSX.Element | null {
+export const NodeResultStripHost = React.memo(function NodeResultStripHost({ nodeId, medium, data, shown }: NodeResultStripHostProps): React.JSX.Element | null {
   const { projectId, spaceId, readOnly } = useCanvasContext();
   const { showSplitGroup } = useCanvasActions();
   const userId = useCurrentUserStore((s) => s.user?.id) ?? '';
@@ -65,6 +68,7 @@ export const NodeResultStripHost = React.memo(function NodeResultStripHost({ nod
       results={data.results}
       selectedResult={data.selectedResult}
       running={(data.taskCounts?.running ?? 0) > 0}
+      shown={shown}
       onPick={onPick}
       onSplit={onSplit}
       // Under the frame, outside it; the row keeps its own gap.
