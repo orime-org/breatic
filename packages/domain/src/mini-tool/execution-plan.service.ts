@@ -5,7 +5,7 @@ import { z } from "zod";
 import { miniToolPlanLimitsSchema, x264PresetSchema, videoPresentationVersionSchema, type TaskEntity } from "@breatic/shared";
 import {
   canonicalMiniToolValue, hashMiniToolValue, inputPresentationRefSchema, miniToolExecutionRecipeSchema, miniToolPlannedRequestSchema,
-  miniToolPresentationRefSchema, miniToolSourceBindingSchema, miniToolTaskType, videoToolAnalysisRefSchema, videoToolDialogueRowSchema, videoToolDraftSchema, videoToolSyncModeSchema,
+  miniToolPresentationRefSchema, miniToolSourceBindingSchema, miniToolTaskType, peopleAnalysisInputSchema, videoToolAnalysisRefSchema, videoToolDialogueRowSchema, videoToolDraftSchema, videoToolSyncModeSchema,
 } from "@breatic/shared/mini-tools";
 import type { AcceptedMiniToolExecution } from "@domain/mini-tool/execution-admission.service.js";
 import * as taskRepo from "@domain/task/task.repo.js";
@@ -88,6 +88,7 @@ const storedPlanSchema = z.union([
       personId: z.string().min(1), audioInputId: z.uuid(), duration: z.number().positive() })).min(1),
     persons: z.array(z.strictObject({ personId: z.string().min(1), detectionNumber: z.number().int().positive(), anchor: z.strictObject({ frameIndex: index }), anchorFaceBox: box })).min(1),
     tracking: z.strictObject({ model: z.string().min(1) }), cropSize: z.number().int().positive(), faceFeather: z.number().min(0).max(1),
+    faceProfile: peopleAnalysisInputSchema.shape.profile,
     layout: z.strictObject({ preparation: frameWindows, persons: z.number().int().positive(), composite: frameWindows,
       tracking: z.strictObject({ forward: z.array(frameWindow), reverse: z.array(frameWindow) }) }),
     stageJobs, container: runContainer.extend({ rawDiskBytes: z.number().int().positive() }),

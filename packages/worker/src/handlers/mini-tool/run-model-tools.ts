@@ -19,10 +19,10 @@
  *   the two models goes out on its own frozen key row and route, never the task row's.
  */
 import { z } from "zod";
-import { getMiniToolsConfig, getStorageAdapter } from "@breatic/core";
+import { getStorageAdapter } from "@breatic/core";
 import { ingestReportService, openContainerOutputs, upstreamStepRepo, type AcceptedMiniToolExecution, type MiniToolModelRoute } from "@breatic/domain";
 import { modelReadWorkKeyFor, type MiniToolPlanExact, type MiniToolPlanRecipe, type MiniToolPlanTarget } from "@breatic/shared";
-import { miniToolById, sam3PromptParams, trackingClips, videoContainerJobId, type VideoToolDraftById } from "@breatic/shared/mini-tools";
+import { lipsyncResultFrameCount, miniToolById, sam3PromptParams, trackingClips, videoContainerJobId, type VideoToolDraftById } from "@breatic/shared/mini-tools";
 import { planReportingEnd, type Unopened } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { advanceAttempts, advanceChunks, advanceClip, advanceStaged, keyedStep, type ContainerStep, type StepEnded } from "@worker/handlers/mini-tool/container-steps.js";
 import { advanceGenerate, type GenerateStep, type ModelStepEnded, type ModelStepRun } from "@worker/handlers/mini-tool/model-steps.js";
@@ -490,25 +490,16 @@ const STEM = 6;
 const TRACK_REV = 7;
 const PREPARED = lipSyncInput(9, 0);
 
+/** Dialogue starts are placed on a microsecond grid: finer than one audio sample, and always a safe-integer fraction. */
+const START_DENOMINATOR = 1_000_000;
+
 /**
- * The reduced exact time of seconds written in decimal.
- * @param seconds - The seconds.
+ * A dialogue row's start as an exact time on the microsecond grid; a float such as 0.30000000000000004 lands on 0.3.
+ * @param seconds - The row's non-negative start.
  * @returns The exact time.
- * @throws {RangeError} When the number is negative, not finite, only writable in exponent form or past safe integers.
+ * @throws {never} Never.
  */
-function exactSeconds(seconds: number): MiniToolPlanExact {
-  const text = String(seconds);
-  if (!Number.isFinite(seconds) || seconds < 0 || text.includes("e")) throw new RangeError(`${text} seconds have no exact decimal form`);
-  const [whole, fraction = ""] = text.split(".");
-  const numerator = BigInt(whole! + fraction);
-  const denominator = 10n ** BigInt(fraction.length);
-  let [a, b] = [numerator, denominator];
-  while (b !== 0n) [a, b] = [b, a % b];
-  const divisor = a === 0n ? denominator : a;
-  const exact = { numerator: Number(numerator / divisor), denominator: Number(denominator / divisor) };
-  if (!Number.isSafeInteger(exact.numerator) || !Number.isSafeInteger(exact.denominator)) throw new RangeError(`${text} seconds have no exact safe-integer form`);
-  return exact;
-}
+const startOf = (seconds: number): MiniToolPlanExact => ({ numerator: Math.round(seconds * START_DENOMINATOR), denominator: START_DENOMINATOR });
 
 /** What one person of a lip-sync run left the composite: its result, faces table and joined track; and its stem. */
 interface PersonObjects { result: string; faces: string; track: string; stem: string }
@@ -548,6 +539,9 @@ async function walkLipSync(plan: LipSync, userId: string, deadlineAt: number, op
   const input = toolInputOf(version, plan.sourceKey);
   const source = input.inputs.slice(0, 1);
   const target = modelInputTarget(version, plan.container.encode);
+  // A stem is as long as the person video: the result's frames on the source grid, exactly (§13.4).
+  const { fps } = version.display;
+  const stemDuration: MiniToolPlanExact = { numerator: lipsyncResultFrameCount(plan.timeline, version.display) * fps.denominator, denominator: fps.numerator };
   const clips = trackingClips({ start: 0, end: plan.usedRange.end }, plan.persons[0]!.anchor.frameIndex);
   // The model reads the stems, so the preparation carries no audio.
   const prepared = await prepareModelInput(run, { version, chunks: plan.layout.preparation, encode: plan.container.encode, audio: false }, deadlineAt, open);
@@ -596,8 +590,8 @@ async function walkLipSync(plan: LipSync, userId: string, deadlineAt: number, op
         width: target.width, height: target.height }, inputs: sides.map((side, at) => ({ inputId: lipSyncInput(side.role, 0), storageKey: tracks[at] as string })) }) }), deadlineAt, open), detectionNumber);
     if (typeof track !== "string") return track;
     const faces = await container(tool, "faces", () => advanceAttempts(run, keyedStep(run, `faces:${p}`, { contentType: "text/plain", failed,
-      // The detector profile is today's configuration when the job opens; the plan freezes none (inner#2047).
-      build: () => Promise.resolve({ recipe: { kind: "lipsync_faces", inputId: PREPARED, track: lipSyncInput(TRACK, 0), profile: getMiniToolsConfig().analyses.people.profile },
+      // The detector profile admission froze, never today's configuration.
+      build: () => Promise.resolve({ recipe: { kind: "lipsync_faces", inputId: PREPARED, track: lipSyncInput(TRACK, 0), profile: plan.faceProfile },
         inputs: [{ inputId: PREPARED, storageKey: preparedKey }, { inputId: lipSyncInput(TRACK, 0), storageKey: track }] }) }), deadlineAt, open), detectionNumber);
     if (typeof faces !== "string") return faces;
     const clip = await container(tool, "clip", () => advanceAttempts(run, keyedStep(run, `clip:${p}`, { contentType: "video/mp4", failed,
@@ -610,9 +604,9 @@ async function walkLipSync(plan: LipSync, userId: string, deadlineAt: number, op
         const url = draft.inputs.find((candidate) => candidate.inputId === row.audioInputId)?.url;
         const storageKey = url === undefined ? null : storage.keyFromUrl(url);
         if (storageKey === null) throw new Error(`The lip-sync row ${row.dialogueId} has no stored audio`);
-        return { inputId: lipSyncInput(ROW, at), storageKey, startTime: exactSeconds(row.startTime) };
+        return { inputId: lipSyncInput(ROW, at), storageKey, startTime: startOf(row.startTime) };
       });
-      return Promise.resolve({ recipe: { kind: "lipsync_stem", rows: rows.map(({ inputId, startTime }) => ({ inputId, startTime })), duration: exactSeconds(plan.timeline.duration) },
+      return Promise.resolve({ recipe: { kind: "lipsync_stem", rows: rows.map(({ inputId, startTime }) => ({ inputId, startTime })), duration: stemDuration },
         inputs: rows.map(({ inputId, storageKey }) => ({ inputId, storageKey })) });
     } }), deadlineAt, open), detectionNumber);
     const media = haltOf(clip, stem);

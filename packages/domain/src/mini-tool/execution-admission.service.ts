@@ -6,7 +6,7 @@ import { z } from "zod";
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, db, env, getMiniToolsConfig, getNodeTaskConfig, projectAuthService, type MiniToolsConfig, type DbTx } from "@breatic/core";
 import {
   TaskStatus, ceilToCreditCent, decodePrerollFrames, extractPromptText, t,
-  type MiniToolPlanTarget, type TaskEntity, type TaskStatusType, type VideoPresentationVersion,
+  type MiniToolPlanDetectorProfile, type MiniToolPlanTarget, type TaskEntity, type TaskStatusType, type VideoPresentationVersion,
 } from "@breatic/shared";
 import {
   batchVideoRunOutputs, canonicalMiniToolValue, clipJobWindows, estimateAudioEncodeSeconds, fitTransitions, lipsyncMonotonicSegments, lipsyncPictureBytes,
@@ -66,13 +66,13 @@ export type MiniToolGlContainerPolicy = Omit<MiniToolContainerPolicy, "container
 export interface MiniToolModelKeys { keyId: string | null; route: MiniToolModelRoute }
 /**
  * A lip-sync run (execution design §9.2, §9.3, §13.4): the timeline and the used grid frames, the rows with their registered
- * durations, the people they name, the tracker, the crop and feather, the container layout and its stage counts, the raw
- * disk budget, and per model (the lip-sync model and the tracker) the key row and route its calls go out on.
+ * durations, the people they name, the tracker, the crop and feather, the face detector profile its faces jobs run, the
+ * container layout and its stage counts, the raw disk budget, and per model (the lip-sync model and the tracker) the key row and route its calls go out on.
  */
 export type LipSyncExecution = {
   tool: "video.lip-sync"; modelKeys: Record<string, MiniToolModelKeys>; timeline: LipsyncTimeline; usedRange: { start: 0; end: number };
   dialogues: VideoExecutionDialogue[]; persons: LipSyncPerson[]; tracking: { model: string }; cropSize: number; faceFeather: number;
-  layout: LipsyncExecutionLayout; stageJobs: MiniToolStageJobs[]; container: MiniToolRunContainer & { rawDiskBytes: number };
+  faceProfile: MiniToolPlanDetectorProfile; layout: LipsyncExecutionLayout; stageJobs: MiniToolStageJobs[]; container: MiniToolRunContainer & { rawDiskBytes: number };
 };
 /**
  * A transitions run (execution design §13.5; frames-split §5.4, §7.17): each clip input's ref, selected version, binding and
@@ -703,6 +703,8 @@ async function prepareLipSync(request: Extract<MiniToolPlannedRequest, { tool: "
   const plan: ExecutionProjection = { ...common, tool: request.tool, binding, sourceKey, presentationRef: request.presentation_ref, presentations: { source: version },
     versionIds: { source: version.versionId }, chargeTo: miniToolChargeTo(request.tool), model: model.name, modelKeys, container, layout, stageJobs,
     timeline, usedRange, dialogues, persons, cropSize: model.crop_size, faceFeather: settings.face_feather, tracking: { model: settings.tracking.model },
+    // The face detector profile is frozen here, so a configuration change after admission never changes this run.
+    faceProfile: config.analyses.people.profile,
     credits: containerCredits(container, seconds) + persons.length * (oursOf(generation, generatorKeys) + oursOf(tracking, trackerKeys)) };
   return { plan, keyId: generatorKeys.media.keyId ?? trackerKeys.media.keyId };
 }
