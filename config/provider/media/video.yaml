@@ -1407,8 +1407,6 @@ models:
             field: character_orientation
           keep_original_sound:
             field: keep_original_sound
-          negative_prompt:
-            field: negative_prompt
         pricing:
           kind: formula
           base_price: 840000
@@ -1428,9 +1426,6 @@ models:
             field: character_orientation
           keep_original_sound:
             field: keep_original_sound
-        drops:
-          negative_prompt:
-            - ""
         pricing:
           kind: formula
           base_price: 168000
@@ -1449,9 +1444,6 @@ models:
             field: character_orientation
           keep_original_sound:
             field: keep_original_sound
-        drops:
-          negative_prompt:
-            - ""
         fixed:
           mode: async
         pricing:

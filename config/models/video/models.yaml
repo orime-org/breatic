@@ -1144,11 +1144,6 @@ models:
         default: true
         values: [true, false]
         fill: "tool"
-      negative_prompt:
-        description: "What to keep out of the result"
-        default: ""
-        type: "text"
-        fill: "tool"
 
   - name: "omnihuman-1.5"
     display_name: "OmniHuman 1.5"

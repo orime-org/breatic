@@ -535,7 +535,7 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     labelKey: key("video.motion", "label"),
     guide: "makes the character in a picture you pick copy the movement in the video, keeping its sound",
     icon: "PersonStanding",
-    params: [{ key: "character_orientation" }, { key: "keep_original_sound" }, { key: "negative_prompt" }],
+    params: [{ key: "character_orientation" }, { key: "keep_original_sound" }],
     slots: [slot("video.motion", "character", "image", "image")],
     outputs: [{ modality: "video", namePrefix: "MOTION" }],
     sourceParam: "video",

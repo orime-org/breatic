@@ -8,8 +8,7 @@
         "image": "https://example.com/image.png",
         "video": "https://example.com/video.mp4",
         "character_orientation": "video",
-        "keep_original_sound": true,
-        "negative_prompt": ""
+        "keep_original_sound": true
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -27,8 +26,7 @@
         "image": "https://example.com/image.png",
         "video": "https://example.com/video.mp4",
         "character_orientation": "image",
-        "keep_original_sound": true,
-        "negative_prompt": ""
+        "keep_original_sound": true
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {
@@ -46,8 +44,7 @@
         "image": "https://example.com/image.png",
         "video": "https://example.com/video.mp4",
         "character_orientation": "video",
-        "keep_original_sound": false,
-        "negative_prompt": ""
+        "keep_original_sound": false
       },
       "prompt": "a red fox running through fresh snow at dawn",
       "body": {

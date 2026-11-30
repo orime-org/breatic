@@ -35,6 +35,9 @@ export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, strin
   // (https://wavespeed.ai/models/<model_id>/llms.txt), so their bindings drop them and a run holding any is sent elsewhere.
   "kling-v3.0-4k-text-to-video": { omit: ["multi_prompt", "shot_type", "negative_prompt"] },
   "kling-video-o3-4k-image-to-video": { omit: ["multi_prompt", "shot_type"] },
+  // Kling's motion-control API has no negative prompt (https://kling.ai/document-api/api/video/3-0-omni/motion-control.md)
+  // and WaveSpeed's schema dropped it, so the catalog no longer offers one.
+  "kling-v3-pro-motion": { omit: ["negative_prompt"] },
 };
 
 /**
