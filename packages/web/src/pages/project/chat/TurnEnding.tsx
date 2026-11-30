@@ -188,10 +188,11 @@ export function ToolFailureLine({ line }: { line: ChatFailureLine }): React.JSX.
 }
 
 /**
- * A read of Spaces this page gave up on (inner#2258 design 5.5): its answer
- * was refused or failed and is not sent again, so the reading line gives way
- * to what the user can do. Why it failed was told then, to a panel that was
- * showing this conversation.
+ * A read of Spaces this page will not act on (inner#2258 design 5.5): its
+ * answer was refused or failed and is not sent again, or the page could not
+ * learn which read waits and does not until the read is announced anew. The
+ * reading line gives way to what the user can do; why the answer failed was
+ * told then, to a panel that was showing this conversation.
  * @returns The line.
  */
 export function ReadGaveUpLine(): React.JSX.Element {

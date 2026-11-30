@@ -20,9 +20,11 @@
  * closing cut off while its Spaces were being read is taken up again once it
  * opens. A 409 because the turn is busy (it was resumed elsewhere, and says so
  * again if it pauses again) or because another page answered first is said to
- * nobody. Any other failure, at whatever step, is told to a panel showing that
- * conversation and is not sent again: the page has given up on that read, and
- * the reply's reading line says so (design 5.5). A message lost while the page
+ * nobody. Any other failure of a conversation's answer is told to a panel
+ * showing that conversation and is not sent again: the page has given up on
+ * that read, and the reply's reading line says so (design 5.5). A list of the
+ * waiting conversations that could not be read tells nobody, as no read may
+ * wait at all; the reads waiting then say so on their replies. A message lost while the page
  * is closed or offline is made up only by those reads.
  */
 import { newId, spaceRequestInputSchema } from '@breatic/shared';
@@ -109,6 +111,16 @@ function givenUpChanged(): void {
   for (const listener of givenUpListeners) listener();
 }
 
+/**
+ * Note whether which conversations wait at a read is unknown to this page.
+ * @param unread - Whether the list could not be read.
+ */
+function markListUnread(unread: boolean): void {
+  if (listUnread === unread) return;
+  listUnread = unread;
+  givenUpChanged();
+}
+
 /** Told once an answer of this watcher resumed a conversation's turn. */
 const resumedListeners = new Set<(conversationId: string) => void>();
 
@@ -146,9 +158,9 @@ function waitingReadIn(messages: readonly StoredUiMessage[]): WaitingRead | null
  * @returns When the answer is over, however it ended.
  */
 async function answer(page: Opened, conversationId: string): Promise<void> {
-  // How far the answer got: only reading the Spaces follows the watcher's
-  // closing, so only a failure there can be the closing's doing.
-  let step: 'history' | 'reading' | 'sending' = 'history';
+  // Only reading the Spaces follows the watcher's closing, so only a failure
+  // after the call was taken and before sending can be the closing's doing.
+  let sending = false;
   let call: string | null = null;
   try {
     const history = await chatApi.readConversation(conversationId);
@@ -159,9 +171,8 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
     if (calls.has(key)) return;
     calls.set((call = key), 'taken');
     givenUpChanged();
-    step = 'reading';
     const { spaces, context } = await page.answerer.read(waiting.input, page.stop.signal);
-    step = 'sending';
+    sending = true;
     const body = await chatBody(page.projectId, conversationId, context, {
       message: '',
       shared_spaces: { toolCallId: waiting.toolCallId, spaces },
@@ -169,7 +180,10 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
     await chatApi.sendMessage(body, newId());
     for (const listener of resumedListeners) listener(conversationId);
   } catch (err) {
-    if (step === 'reading' && page.stop.signal.aborted && call !== null) {
+    // A history read of a watcher since closed says nothing either way, as
+    // its success would not: the opening after it reads the list again.
+    if (call === null && opened !== page) return;
+    if (call !== null && !sending && page.stop.signal.aborted) {
       // Cut off by the closing before anything was sent: taken up again, here
       // when a watcher opened since has already looked past it.
       calls.delete(call);
@@ -197,19 +211,16 @@ function answerListed(page: Opened): void {
     .running(page.projectId)
     .then((listed) => {
       if (opened !== page) return;
-      if (listUnread) {
-        listUnread = false;
-        givenUpChanged();
-      }
+      markListUnread(false);
       for (const id of listed.awaiting_conversation_ids ?? []) void answer(page, id);
     })
     .catch((err: unknown) => {
       if (opened !== page) return;
       // Which reads wait is not known, so none of them is taken up until one
-      // is announced or the list is read again.
-      listUnread = true;
-      givenUpChanged();
-      tell({ projectId: page.projectId, conversationId: null, ...readMishap(err) });
+      // is announced or the list is read again; each such read says so on its
+      // reply, and no read may be waiting at all, so nothing is told.
+      console.error('[chat] the reads waiting on this project could not be read', err);
+      markListUnread(true);
     });
 }
 
@@ -225,10 +236,7 @@ export const spaceReadWatcher = {
     opened?.stop.abort();
     const page: Opened = { projectId, answerer, stop: new AbortController() };
     opened = page;
-    if (listUnread) {
-      listUnread = false;
-      givenUpChanged();
-    }
+    markListUnread(false);
     /**
      * A page restored from the back/forward cache missed every message sent
      * while it was frozen, so it reads the list again.
@@ -244,6 +252,8 @@ export const spaceReadWatcher = {
       if (opened !== page) return;
       page.stop.abort();
       opened = null;
+      // Another project's page, or this one reopened, reads its own list.
+      markListUnread(false);
     };
   },
   /**

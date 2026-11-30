@@ -90,7 +90,8 @@ export const MessageBubble = React.memo(function MessageBubble({
   // A read this page gave up on waits for the user's next message.
   const gaveUp = React.useSyncExternalStore(
     spaceReadWatcher.onGivenUp,
-    () => reading && conversationId !== undefined && spaceReadWatcher.hasGivenUp(conversationId, runningCall.id),
+    // A call the turn is still streaming has not been handed to the page yet.
+    () => reading && !running && conversationId !== undefined && spaceReadWatcher.hasGivenUp(conversationId, runningCall.id),
   );
   // A turn drawn as several replies offers one copy, of all of it, at its end;
   // a reply the turn goes on after keeps only where its answer came from.

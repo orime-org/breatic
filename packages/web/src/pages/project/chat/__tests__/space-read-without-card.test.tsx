@@ -86,6 +86,14 @@ describe('a read this page gave up on', () => {
     expect(screen.getByTestId('space-read-gave-up')).toBeTruthy();
   });
 
+  it('stays a reading line while the turn is still streaming the call', () => {
+    givenUp.add('c-1:req-1');
+    render(<MessageBubble message={{ ...toChatMessage(waitingOnARead()), streaming: true }} conversationId='c-1' />);
+
+    expect(screen.getByTestId('tool-run-line')).toBeTruthy();
+    expect(screen.queryByTestId('space-read-gave-up')).toBeNull();
+  });
+
   it('stays a reading line while the page has not given up', () => {
     givenUp.add('c-2:req-1');
     render(<MessageBubble message={toChatMessage(waitingOnARead())} conversationId='c-1' />);

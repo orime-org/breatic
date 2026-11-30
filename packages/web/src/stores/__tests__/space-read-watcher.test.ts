@@ -444,18 +444,74 @@ describe('how far an answer got when it failed', () => {
     expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(false);
   });
 
-  it('gives up on the reads it could not list, and takes one up again once it is announced', async () => {
+  it('gives up on the reads it could not list without a toast, and takes one up again once it is announced', async () => {
     vi.mocked(apiGet).mockImplementationOnce(async () => {
       throw refused(503, { code: 503, message: 'Restarting.' });
     });
     await openPage();
 
-    await vi.waitFor(() => expect(told).toHaveLength(1));
-    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(true);
+    await vi.waitFor(() => expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(true));
+    expect(told).toEqual([]);
 
     spaceReadWatcher.awaitingRead('p-1', 'c-1');
     await vi.waitFor(() => expect(answers()).toHaveLength(1));
     expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(false);
+  });
+
+  it('forgets the unread list when the watcher closes, and when a later list reads', async () => {
+    vi.mocked(apiGet).mockImplementationOnce(async () => {
+      throw refused(503, { code: 503, message: 'Restarting.' });
+    });
+    await openPage();
+    await vi.waitFor(() => expect(spaceReadWatcher.hasGivenUp('c-9', 'req-c-9')).toBe(true));
+
+    pageShown(true);
+    await vi.waitFor(() => expect(spaceReadWatcher.hasGivenUp('c-9', 'req-c-9')).toBe(false));
+
+    vi.mocked(apiGet).mockImplementationOnce(async () => {
+      throw refused(503, { code: 503, message: 'Restarting.' });
+    });
+    pageShown(true);
+    await vi.waitFor(() => expect(spaceReadWatcher.hasGivenUp('c-9', 'req-c-9')).toBe(true));
+    close?.();
+    close = undefined;
+    expect(spaceReadWatcher.hasGivenUp('c-9', 'req-c-9')).toBe(false);
+  });
+
+  it('forgets an unread history once a later read of it finds no read waiting', async () => {
+    vi.mocked(chatApi.readConversation)
+      .mockRejectedValueOnce(refused(503, { code: 503, message: 'Restarting.' }))
+      .mockImplementationOnce(async () => page(history('c-1', false)));
+    await openPage();
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(true));
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+
+    await vi.waitFor(() => expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(false));
+  });
+
+  it('says nothing and marks nothing when the history read of a closed watcher fails after a reopened one answered', async () => {
+    let fail!: () => void;
+    vi.mocked(chatApi.readConversation).mockImplementationOnce(
+      () =>
+        new Promise<ConversationRead>((_resolve, reject) => {
+          fail = () => reject(refused(503, { code: 503, message: 'Timed out.' }));
+        }),
+    );
+    await openPage();
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await settle(5);
+
+    close?.();
+    running.awaiting_conversation_ids = ['c-1'];
+    await openPage();
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    fail();
+    await settle(10);
+
+    expect(told).toEqual([]);
+    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1b')).toBe(false);
   });
 
   it('tells a refusal that lands after the watcher closed, gives up on it, and does not send it again on reopening', async () => {
