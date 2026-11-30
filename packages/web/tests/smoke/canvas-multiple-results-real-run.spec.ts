@@ -257,6 +257,25 @@ test('two image results: the count doubles the price, a picked cell goes on the 
   await expect.poll(async () => (await nodeOf(nodeId)).data.content).toBe(cellPicture);
   await expect.poll(() => nodeEl(nodeId).getByTestId('image-node-img').getAttribute('src')).not.toBe(shownBefore);
 
+  // Restoring cell 0's history row brings the run's strip back with cell 0 marked: the strip follows the history.
+  // The run wrote one row per result, and cell 1 is the current one, so the one Restore button is cell 0's row.
+  await fit();
+  await nodeEl(nodeId).click({ button: 'right' });
+  await page.getByTestId('node-menu-history').click();
+  const rows = page.getByTestId('node-history-row');
+  await expect(rows).toHaveCount(2, { timeout: 20_000 });
+  await expect(rows.getByTestId('node-history-restore')).toHaveCount(1);
+  await rows.getByTestId('node-history-restore').click();
+  await expect.poll(async () => (await nodeOf(nodeId)).data.content).toBe(cells[0]?.result?.content);
+  const restored = await nodeOf(nodeId);
+  expect(restored.data.results).toEqual(cells);
+  expect(restored.data.selectedResult).toBe(0);
+  await page.getByTestId('node-history-close').click();
+  await expect(strip).toBeVisible({ timeout: 15_000 });
+  await expect(strip.locator('[data-testid^="node-result-"]:not([data-testid="node-result-split"])')).toHaveCount(2);
+  await expect(nodeEl(nodeId).getByTestId('node-result-0')).toHaveAttribute('aria-pressed', 'true');
+  await expect(nodeEl(nodeId).getByTestId('node-result-1')).toHaveAttribute('aria-pressed', 'false');
+
   await splitAndCheck(nodeId, name, 2, 2);
 });
 
