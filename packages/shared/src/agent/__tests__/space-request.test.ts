@@ -91,12 +91,12 @@ function keeps(value: Record<string, unknown>, field: string): boolean {
 }
 
 describe("the request the model sends", () => {
-  it("has a reason of 1 to 200 characters", () => {
+  it("may have a reason, of 1 to 200 characters, as calls stored before inner#2258 do", () => {
     expect(takesRequest({ reason: "x", spaces: [{ id: "d1" }] })).toBe(true);
     expect(takesRequest({ reason: "x".repeat(200), spaces: [{ id: "d1" }] })).toBe(true);
     expect(takesRequest({ reason: "x".repeat(201), spaces: [{ id: "d1" }] })).toBe(false);
     expect(takesRequest({ reason: "", spaces: [{ id: "d1" }] })).toBe(false);
-    expect(takesRequest({ spaces: [{ id: "d1" }] })).toBe(false);
+    expect(takesRequest({ spaces: [{ id: "d1" }] })).toBe(true);
   });
 
   it("names at least one Space, each by id", () => {

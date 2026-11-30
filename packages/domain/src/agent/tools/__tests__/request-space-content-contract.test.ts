@@ -158,7 +158,8 @@ describe("what only this turn can check", () => {
   });
 
   it("still holds the shape every request has", () => {
-    expect(accepts({ spaces: [{ id: "d1" }] })).toBe(false);
+    expect(accepts({ spaces: [{ id: "d1" }] })).toBe(true);
+    expect(accepts({ reason: "", spaces: [{ id: "d1" }] })).toBe(false);
     expect(accepts(asking())).toBe(false);
     expect(accepts(asking({ id: "d1", blocks: { from: 1 }, node_ids: ["n1"] }))).toBe(false);
   });
@@ -190,5 +191,9 @@ describe("reading Spaces without asking the user (inner#2258)", () => {
     expect(tool.description).not.toMatch(/declin/i);
     expect(tool.description).not.toMatch(/ask the user|let you read|the card/i);
     expect(tool.description).not.toMatch(/other than the one they have open/i);
+  });
+
+  it("asks the model for no reason, since nobody is asked to agree", () => {
+    expect(tool.description).not.toMatch(/reason/i);
   });
 });

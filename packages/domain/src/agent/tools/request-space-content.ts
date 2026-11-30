@@ -86,8 +86,8 @@ export function makeRequestSpaceContentTool(context: RequestSpaceContentContext)
       "Read Canvas and Document Spaces of this project: any in the Space list, the current one included and " +
       "ones whose tab is not open. You are told which Spaces there are, which one is current and which nodes " +
       "are selected on a current canvas, but none of their content: read a Space before you say what is in it " +
-      "or propose a change to it. Name each Space by the id the Space list gives it, and say in `reason` why " +
-      "you read it. Read a whole Space, or part of one: `blocks` with `from` and an optional `to`, counted by " +
+      "or propose a change to it. Name each Space by the id the Space list gives it. Read a whole Space, or " +
+      "part of one: `blocks` with `from` and an optional `to`, counted by " +
       "the `<!-- b:N -->` markers a document is read with, or `node_ids` naming canvas nodes. One call may name " +
       "several Spaces; everything it reads together is held to one length, and a Space cut short says where, " +
       "so read its rest with another call. What comes back as this call's result is each Space as it was read: " +
