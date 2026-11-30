@@ -95,7 +95,9 @@ describe("get_generation_template", () => {
       }
     }
     setLocale("en");
-  });
+  // Every template is read in both locales and each generate node priced on every configured upstream, so the whole
+  // run takes several seconds alone and more under the parallel suite.
+  }, 60_000);
 
   it("says how to send a template's nodes", async () => {
     const said = await read("storyboard-grid-25");
