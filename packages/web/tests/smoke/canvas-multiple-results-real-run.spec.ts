@@ -119,8 +119,15 @@ async function creditNumbers(kind: Kind): Promise<number[]> {
  * @param count - The count to pick.
  */
 async function pickCount(count: 1 | 2 | 4): Promise<void> {
-  await page.getByTestId('generate-output-count').click();
-  await page.getByTestId(`generate-output-count-${String(count)}`).click();
+  const pill = page.getByTestId('generate-output-count');
+  await pill.click();
+  const row = page.getByTestId(`generate-output-count-${String(count)}`);
+  await expect(row).toBeVisible();
+  // Each row holds one digit, so the list is no wider than the pill it opens from (2px for its border).
+  const list = row.locator('xpath=ancestor::*[@data-radix-popper-content-wrapper][1]/*[1]');
+  const [pillBox, listBox] = await Promise.all([pill.boundingBox(), list.boundingBox()]);
+  expect(listBox!.width).toBeLessThanOrEqual(pillBox!.width + 2);
+  await row.click();
   await expect(page.getByTestId('generate-output-count')).toHaveText(String(count));
 }
 
