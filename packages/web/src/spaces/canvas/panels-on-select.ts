@@ -68,7 +68,7 @@ export interface NodeClickFacts {
   readOnly: boolean;
   /** Cmd, Ctrl or Shift was held: the click builds a selection, it does not pick a node to work on. */
   withModifier: boolean;
-  /** A generation or tool panel is already open on this node. */
+  /** A panel of any kind (generation, tool, history, tasks and so on) is already open on this node. */
   panelOnNode: boolean;
   generatePanelOnSelect: boolean;
 }
