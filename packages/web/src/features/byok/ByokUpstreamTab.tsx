@@ -121,7 +121,9 @@ const UpstreamList = React.memo(function UpstreamList({
           {upstreams.map((u) => {
             const saved = keyOf.get(u.upstream);
             const count = runsOn(entries, u.upstream).length;
-            const summary = u.languageModels ? t('byok.runsSummaryOpenRouter', { count }) : t('byok.runsSummary', { count });
+            const failed = saved !== undefined && !saved.lastConnected;
+            const summary = failed ? t('byok.notConnected') : u.languageModels ? t('byok.runsSummaryOpenRouter', { count }) : t('byok.runsSummary', { count });
+            const chosen = selected === u.upstream;
             return (
               <Button
                 key={u.upstream}
@@ -132,22 +134,29 @@ const UpstreamList = React.memo(function UpstreamList({
                 aria-current={selected === u.upstream ? 'true' : undefined}
                 onClick={() => onSelect(u.upstream)}
                 className={cn(
-                  'flex w-full items-start gap-2 rounded-chrome px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-                  selected === u.upstream ? 'bg-accent-strong' : 'hover-enabled:bg-accent',
+                  'group/row flex w-full items-center gap-2 rounded-chrome px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                  chosen ? 'bg-accent-strong' : 'hover-enabled:bg-accent',
                 )}
               >
                 <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                  <span className={cn('truncate', selected === u.upstream && 'font-medium')}>{u.name}</span>
-                  <span className='truncate text-2xs text-muted-foreground' data-testid='byok-runs-summary'>{summary}</span>
+                  <span className={cn('truncate', chosen && 'font-medium')}>{u.name}</span>
+                  {/* The row fills drop muted text under 4.5:1, so a chosen or hovered row reads it in the row token. */}
+                  <span
+                    className={cn(
+                      'truncate text-2xs',
+                      failed ? 'text-status-error-foreground' : chosen ? 'text-row-foreground-muted' : 'text-muted-foreground group-hover/row:text-row-foreground-muted',
+                    )}
+                    data-testid='byok-runs-summary'
+                  >
+                    {summary}
+                  </span>
                 </span>
                 {saved === undefined ? null : (
-                  <span className='flex h-[18px] items-center'>
-                    <span
-                      data-testid='byok-status-dot'
-                      data-state={saved.lastConnected ? 'connected' : 'failed'}
-                      className={cn('h-2 w-2 shrink-0 rounded-full', saved.lastConnected ? 'bg-status-success' : 'bg-status-error')}
-                    />
-                  </span>
+                  <span
+                    data-testid='byok-status-dot'
+                    data-state={saved.lastConnected ? 'connected' : 'failed'}
+                    className={cn('h-2 w-2 shrink-0 rounded-full', saved.lastConnected ? 'bg-status-success' : 'bg-status-error')}
+                  />
                 )}
               </Button>
             );
@@ -404,29 +413,31 @@ function UpstreamDetail({
       </div>
       <div className='flex flex-col gap-2 border-t border-border pt-4'>
         <span className='text-sm font-medium leading-none'>{t('byok.runsModels')}</span>
-        {upstream.languageModels ? (
-          <div className='flex flex-col gap-1.5' data-testid='byok-runs-llm'>
-            <span className='text-xs text-muted-foreground'>{t('byok.languageModel')}</span>
-            <p className='text-xs text-muted-foreground'>{t('byok.openrouterNote')}</p>
-          </div>
-        ) : null}
-        {!upstream.languageModels && runsByModality.length === 0 ? (
-          <p className='text-xs text-muted-foreground'>{t('byok.runsNone')}</p>
-        ) : (
-          runsByModality.map(([modality, list]) => (
-            <div key={modality} className='flex flex-col gap-1.5' data-testid={`byok-runs-${modality}`}>
-              <span className='flex gap-1 text-xs text-muted-foreground'>
-                {t(`byok.modality.${modality}`)}
-                <span className='tabular-nums'>{list.length}</span>
-              </span>
-              <div className='flex flex-wrap gap-1'>
-                {list.map((m) => (
-                  <span key={m.name} className='rounded-chrome-sm bg-chip px-1.5 py-0.5 text-xs'>{modelLabel(m, list)}</span>
-                ))}
-              </div>
+        <div className='flex flex-col gap-4'>
+          {upstream.languageModels ? (
+            <div className='flex flex-col gap-1.5' data-testid='byok-runs-llm'>
+              <span className='text-xs text-muted-foreground'>{t('byok.languageModel')}</span>
+              <p className='text-xs text-foreground-secondary'>{t('byok.openrouterNote')}</p>
             </div>
-          ))
-        )}
+          ) : null}
+          {!upstream.languageModels && runsByModality.length === 0 ? (
+            <p className='text-xs text-muted-foreground'>{t('byok.runsNone')}</p>
+          ) : (
+            runsByModality.map(([modality, list]) => (
+              <div key={modality} className='flex flex-col gap-1.5' data-testid={`byok-runs-${modality}`}>
+                <span className='flex gap-1 text-xs text-muted-foreground'>
+                  {t(`byok.modality.${modality}`)}
+                  <span className='tabular-nums'>{list.length}</span>
+                </span>
+                <div className='flex flex-wrap gap-1'>
+                  {list.map((m) => (
+                    <span key={m.name} className='rounded-chrome-sm bg-chip px-1.5 py-0.5 text-xs'>{modelLabel(m, list)}</span>
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
       </div>
     </div>
   );

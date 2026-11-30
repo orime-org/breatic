@@ -368,6 +368,43 @@ describe('ByokDialog', () => {
       expect(added(dialog, 'sandbase')).toBe(false);
     });
 
+    it('reads a row\'s summary in the row token when chosen or hovered, so it keeps 4.5:1 on the row fill (inner#2160)', async () => {
+      const user = userEvent.setup();
+      const dialog = await mount();
+      await user.click(await within(dialog).findByTestId('byok-upstream-openrouter'));
+      const chosen = within(dialog).getByTestId('byok-upstream-openrouter');
+      const other = within(dialog).getByTestId('byok-upstream-wavespeed');
+      expect(chosen).toHaveClass('group/row');
+      expect(within(chosen).getByTestId('byok-runs-summary')).toHaveClass('text-row-foreground-muted');
+      expect(within(other).getByTestId('byok-runs-summary')).toHaveClass('text-muted-foreground', 'group-hover/row:text-row-foreground-muted');
+    });
+
+    it('centres each row\'s status dot on the row, as the approved demo does (inner#2160)', async () => {
+      const dialog = await mount();
+      const row = await within(dialog).findByTestId('byok-upstream-wavespeed');
+      expect(row).toHaveClass('items-center');
+      expect(within(row).getByTestId('byok-status-dot').parentElement).toBe(row);
+    });
+
+    it('says on the row that a saved key is not connected, beside its red dot (inner#2160)', async () => {
+      const dialog = await mount();
+      const fal = await within(dialog).findByTestId('byok-upstream-fal');
+      const summary = within(fal).getByTestId('byok-runs-summary');
+      expect(summary).toHaveTextContent('Not connected');
+      expect(summary).toHaveClass('text-status-error-foreground');
+      expect(within(within(dialog).getByTestId('byok-upstream-wavespeed')).getByTestId('byok-runs-summary')).toHaveTextContent('2 media models');
+    });
+
+    it('sets the model groups apart and reads the language-model note as that group\'s content (inner#2160)', async () => {
+      const user = userEvent.setup();
+      const dialog = await mount();
+      await user.click(await within(dialog).findByTestId('byok-upstream-openrouter'));
+      const detail = within(dialog).getByTestId('byok-detail-openrouter');
+      const llm = within(detail).getByTestId('byok-runs-llm');
+      expect(llm.parentElement).toHaveClass('gap-4');
+      expect(within(llm).getByText(/every language model/i)).toHaveClass('text-foreground-secondary');
+    });
+
     it('opens on the first upstream when the account has no key', async () => {
       serve(view(EMPTY));
       const dialog = await mount();
