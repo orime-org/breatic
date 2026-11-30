@@ -17,22 +17,28 @@
  * first, nobody is told, and the conversation's next stream decides. Nothing
  * here reads the server on a timer.
  */
-import { DefaultChatTransport } from 'ai';
 import type { UIMessageChunk } from 'ai';
-import { getLocale, newId, spaceRequestInputSchema } from '@breatic/shared';
+import { newId, spaceRequestInputSchema } from '@breatic/shared';
 import type { ChatSpaceContext, SharedSpace, SpaceRequestInput } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
 import type { StoredUiMessage } from '@web/data/api/chat';
 import { ApiException } from '@web/data/api/types';
 import { chatBody } from '@web/stores/chat-body';
+import { streamWire } from '@web/stores/chat-sessions';
 import { readMishap, tell } from '@web/stores/chat-mishaps';
+
+/** What a read of Spaces gives back. */
+export interface SpacesRead {
+  /** The Spaces asked for, as read. */
+  spaces: SharedSpace[];
+  /** The user's Spaces as they stand now, which every `/chat/message` body carries. */
+  context: ChatSpaceContext;
+}
 
 /** What the Project page lends the watcher. */
 export interface SpaceReadAnswerer {
   /** Read the Spaces a waiting call asks for; rejects once `signal` is raised. */
-  read: (conversationId: string, input: SpaceRequestInput, signal: AbortSignal) => Promise<SharedSpace[]>;
-  /** The user's Spaces as they stand now, which every `/chat/message` body carries. */
-  spaces: () => ChatSpaceContext;
+  read: (input: SpaceRequestInput, signal: AbortSignal) => Promise<SpacesRead>;
 }
 
 /** The Project page the watcher is open for. */
@@ -81,16 +87,7 @@ const resumedListeners = new Set<(conversationId: string) => void>();
  * @throws {unknown} What the connection failed with.
  */
 async function readStreamToEnd(conversationId: string, signal: AbortSignal): Promise<boolean> {
-  const wire = new DefaultChatTransport<StoredUiMessage>({
-    api: chatApi.streamPath(conversationId),
-    credentials: 'include',
-    prepareReconnectToStreamRequest: () => ({
-      api: chatApi.streamPath(conversationId),
-      credentials: 'include',
-      headers: { 'Accept-Language': getLocale() },
-    }),
-  });
-  const stream: ReadableStream<UIMessageChunk> | null = await wire.reconnectToStream({ chatId: conversationId, abortSignal: signal });
+  const stream: ReadableStream<UIMessageChunk> | null = await streamWire(conversationId).reconnectToStream({ chatId: conversationId, abortSignal: signal });
   if (stream === null) return false;
   const reader = stream.getReader();
   try {
@@ -139,8 +136,8 @@ function waitingReadIn(messages: readonly StoredUiMessage[]): WaitingRead | null
  */
 async function answer(page: Opened, conversationId: string, waiting: WaitingRead): Promise<Answered> {
   try {
-    const spaces = await page.answerer.read(conversationId, waiting.input, page.stop.signal);
-    const body = await chatBody(page.projectId, conversationId, page.answerer.spaces(), {
+    const { spaces, context } = await page.answerer.read(waiting.input, page.stop.signal);
+    const body = await chatBody(page.projectId, conversationId, context, {
       message: '',
       shared_spaces: { toolCallId: waiting.toolCallId, decision: 'shared', spaces },
     });
@@ -214,7 +211,7 @@ export const spaceReadWatcher = {
    * Open the watcher for the Project page, and follow each conversation the
    * server says is running or waits at a read.
    * @param projectId - The project.
-   * @param answerer - How the page reads Spaces and what it says of them.
+   * @param answerer - How the page reads Spaces.
    * @returns A close, for when the page goes.
    */
   open(projectId: string, answerer: SpaceReadAnswerer): () => void {

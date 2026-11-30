@@ -3,10 +3,8 @@
 
 import * as React from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ChatSpaceContext } from '@breatic/shared';
 
 import { chatApi } from '@web/data/api/chat';
-import type { StreamConfig } from '@web/data/api/chat';
 import { useCollabSocketContext } from '@web/data/yjs/collab-socket';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { clipSpaceContext, readSpaceContext } from '@web/pages/project/chat/space-context';
@@ -27,26 +25,25 @@ export function useSpaceReadWatcher(projectId: string, activeSpace: ProjectSpace
   // the Spaces and the address it reads with are the ones standing then.
   const source = React.useRef({ activeSpace, spaces, url });
   source.current = { activeSpace, spaces, url };
-  React.useEffect(() => {
-    // The limits the last read was cut to, which the answer's Space list is cut to as well.
-    let limits: StreamConfig | null = null;
-    return spaceReadWatcher.open(projectId, {
-      read: async (_conversationId, input, signal) => {
-        limits = await chatApi.streamConfig();
-        return readRequestedSpaces({
-          projectId,
-          spaces: source.current.spaces,
-          requested: input.spaces,
-          queryClient,
-          url: source.current.url,
-          limits,
-          signal,
-        });
-      },
-      spaces: (): ChatSpaceContext =>
-        limits === null
-          ? {}
-          : clipSpaceContext(readSpaceContext({ projectId, activeSpace: source.current.activeSpace, spaces: source.current.spaces }), limits),
-    });
-  }, [projectId, queryClient]);
+  React.useEffect(
+    () =>
+      spaceReadWatcher.open(projectId, {
+        read: async (input, signal) => {
+          // One read of the limits: the Spaces read and the list beside them are cut to the same.
+          const limits = await chatApi.streamConfig();
+          const spaces = await readRequestedSpaces({
+            projectId,
+            spaces: source.current.spaces,
+            requested: input.spaces,
+            queryClient,
+            url: source.current.url,
+            limits,
+            signal,
+          });
+          const { activeSpace, spaces: all } = source.current;
+          return { spaces, context: clipSpaceContext(readSpaceContext({ projectId, activeSpace, spaces: all }), limits) };
+        },
+      }),
+    [projectId, queryClient],
+  );
 }

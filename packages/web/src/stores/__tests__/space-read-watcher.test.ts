@@ -48,7 +48,7 @@ import { ApiException } from '@web/data/api/types';
 import { chatLive, resetChatLiveForTests } from '@web/stores/chat-live';
 import { evictAllChatSessions } from '@web/stores/chat-sessions';
 import { watchChatMishaps, type ChatMishap } from '@web/stores/chat-mishaps';
-import { resetSpaceReadWatcherForTests, spaceReadWatcher } from '@web/stores/space-read-watcher';
+import { resetSpaceReadWatcherForTests, spaceReadWatcher, type SpacesRead } from '@web/stores/space-read-watcher';
 import { BEAT, settle, stubRunWire, type RunWire } from '@web/test-utils/chat-run-wire';
 
 const INPUT = { reason: 'To read the cast before answering.', spaces: [{ id: 'c1' }] };
@@ -143,7 +143,7 @@ async function endStream(conversationId: string, nth = 1): Promise<void> {
   await settle();
 }
 
-const reader = vi.fn(async (_conversationId: string, _input: unknown, _signal: AbortSignal): Promise<SharedSpace[]> => READ);
+const reader = vi.fn(async (_input: unknown, _signal: AbortSignal): Promise<SpacesRead> => ({ spaces: READ, context: CONTEXT }));
 
 let wire: RunWire;
 let told: ChatMishap[];
@@ -179,7 +179,7 @@ afterEach(() => {
  * Open the watcher for the project, as the Project page does when it mounts.
  */
 function openPage(): void {
-  spaceReadWatcher.open('p-1', { read: reader, spaces: () => CONTEXT });
+  spaceReadWatcher.open('p-1', { read: reader });
 }
 
 describe('a conversation this page sent to', () => {
@@ -190,7 +190,7 @@ describe('a conversation this page sent to', () => {
     await endStream('c-1');
 
     await vi.waitFor(() => expect(answers()).toHaveLength(1));
-    expect(reader).toHaveBeenCalledWith('c-1', INPUT, expect.any(AbortSignal));
+    expect(reader).toHaveBeenCalledWith(INPUT, expect.any(AbortSignal));
     expect(answers()[0]).toMatchObject({
       message: '',
       project_id: 'p-1',
