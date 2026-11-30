@@ -15,7 +15,8 @@
  * conversations `GET /chat/running` lists when the watcher opens, and the
  * same read once more when the page comes back from the back/forward cache.
  * For each it reads the conversation's history, reads the Spaces the waiting
- * call asks for and sends them back as `shared_spaces`, with no card. A 409
+ * call asks for and sends them back as `shared_spaces`, with no card; each
+ * waiting call is taken up at most once by this page. A 409
  * because the turn is busy (it was resumed elsewhere, and says so again if it
  * pauses again) or because another page answered first is said to nobody;
  * any other failure is told once and not sent again. A message lost while
@@ -56,6 +57,13 @@ interface Opened {
    * turn may have paused at a newer read since, so the history is read again.
    */
   askedAgain: Set<string>;
+  /**
+   * The read calls this page took up, each answered at most once here: a
+   * pause is told about from several places (the message, the list at open,
+   * the list after the back/forward cache), and a refused answer is not sent
+   * again (inner#2258 design 5.2).
+   */
+  handled: Set<string>;
 }
 
 /** A read the history holds as still waiting. */
@@ -118,7 +126,8 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
   page.answering.add(conversationId);
   try {
     const waiting = waitingReadIn((await chatApi.readConversation(conversationId)).messages);
-    if (waiting === null || opened !== page) return;
+    if (waiting === null || page.handled.has(waiting.toolCallId) || opened !== page) return;
+    page.handled.add(waiting.toolCallId);
     const { spaces, context } = await page.answerer.read(waiting.input, page.stop.signal);
     const body = await chatBody(page.projectId, conversationId, context, {
       message: '',
@@ -165,7 +174,7 @@ export const spaceReadWatcher = {
    */
   open(projectId: string, answerer: SpaceReadAnswerer): () => void {
     opened?.stop.abort();
-    const page: Opened = { projectId, answerer, stop: new AbortController(), answering: new Set(), askedAgain: new Set() };
+    const page: Opened = { projectId, answerer, stop: new AbortController(), answering: new Set(), askedAgain: new Set(), handled: new Set() };
     opened = page;
     /**
      * A page restored from the back/forward cache missed every message sent

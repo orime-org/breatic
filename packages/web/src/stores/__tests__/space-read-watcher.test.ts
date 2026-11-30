@@ -75,10 +75,10 @@ const CONTEXT = {
  * A conversation's history, the reply stopped at a read or done.
  * @param conversationId - Whose; it names the call so answers can be told apart.
  * @param waiting - Whether the read is still waiting.
+ * @param call - The read's call id.
  * @returns The messages, oldest first.
  */
-function history(conversationId: string, waiting = true): StoredUiMessage[] {
-  const call = `req-${conversationId}`;
+function history(conversationId: string, waiting = true, call = `req-${conversationId}`): StoredUiMessage[] {
   return [
     { id: `u-${conversationId}`, role: 'user', parts: [{ type: 'text', text: 'who is in the cast?' }], metadata: { turnIndex: 1, ts: '' } },
     {
@@ -237,11 +237,7 @@ describe('the message that a turn paused at a read', () => {
         }),
     );
     // The turn paused again at a newer read while the first answer was on its way.
-    const newer = history('c-1').map((m) =>
-      m.role === 'assistant'
-        ? { ...m, parts: (m.parts as Array<Record<string, unknown>>).map((p) => (p.toolCallId === 'req-c-1' ? { ...p, toolCallId: 'req-c-1b' } : p.type === 'data-ask-awaiting' ? { ...p, data: { toolCallId: 'req-c-1b' } } : p)) }
-        : m,
-    ) as StoredUiMessage[];
+    const newer = history('c-1', true, 'req-c-1b');
     vi.mocked(chatApi.readConversation)
       .mockImplementationOnce(async () => page(history('c-1')))
       .mockImplementationOnce(async () => page(history('c-2')))
@@ -288,7 +284,10 @@ describe('the message that a turn paused at a read', () => {
     expect(reader).toHaveBeenCalledTimes(1);
   });
 
-  it('is answered again once the answer before it is over', async () => {
+  it('answers a newer read the turn paused at once the answer before it is over', async () => {
+    vi.mocked(chatApi.readConversation)
+      .mockImplementationOnce(async () => page(history('c-1')))
+      .mockImplementationOnce(async () => page(history('c-1', true, 'req-c-1b')));
     await openPage();
 
     spaceReadWatcher.awaitingRead('p-1', 'c-1');
@@ -297,6 +296,7 @@ describe('the message that a turn paused at a read', () => {
     spaceReadWatcher.awaitingRead('p-1', 'c-1');
 
     await vi.waitFor(() => expect(answers()).toHaveLength(2));
+    expect(answers().map((b) => (b.shared_spaces as { toolCallId: string }).toolCallId)).toEqual(['req-c-1', 'req-c-1b']);
   });
 });
 
@@ -346,6 +346,44 @@ describe('an answer the server turns away', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('is sent and told once when the same pause is asked about again while its refused answer is on its way', async () => {
+    let release!: () => void;
+    reader.mockImplementationOnce(
+      () =>
+        new Promise<SpacesRead>((resolve) => {
+          release = () => resolve({ spaces: READ, context: CONTEXT });
+        }),
+    );
+    vi.mocked(chatApi.sendMessage).mockRejectedValue(refused(402, { code: 402, message: 'Not enough credits.' }));
+    await openPage();
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(reader).toHaveBeenCalledTimes(1));
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    release();
+
+    await vi.waitFor(() => expect(told).toHaveLength(1));
+    await settle(20);
+    expect(reader).toHaveBeenCalledTimes(1);
+    expect(answers()).toHaveLength(1);
+    expect(told).toHaveLength(1);
+  });
+
+  it('is not read or sent again when the same pause is asked about after its answer ended', async () => {
+    vi.mocked(chatApi.sendMessage).mockRejectedValue(refused(402, { code: 402, message: 'Not enough credits.' }));
+    running.awaiting_conversation_ids = ['c-1'];
+    await openPage();
+    await vi.waitFor(() => expect(told).toHaveLength(1));
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    pageShown(true);
+    await settle(20);
+
+    expect(reader).toHaveBeenCalledTimes(1);
+    expect(answers()).toHaveLength(1);
+    expect(told).toHaveLength(1);
   });
 });
 
