@@ -25,7 +25,8 @@ const h = vi.hoisted(() => ({
   assertAccess: vi.fn(),
   assertStorageAllowance: vi.fn(),
   noteIngestSideEffects: vi.fn(),
-  startUserLinkFetch: vi.fn(),
+  acceptUserLinkFetch: vi.fn(),
+  startAcceptedUserLinkFetch: vi.fn(async (_accepted: unknown, _url: string, _waiter: unknown) => undefined),
   abortUserLinkFetch: vi.fn(),
   settleMeasuredUpload: vi.fn(),
   log: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -43,7 +44,8 @@ vi.mock("@breatic/domain", async (importOriginal) => {
     ...actual,
     backendUploadService: {
       ...actual.backendUploadService,
-      startUserLinkFetch: h.startUserLinkFetch,
+      acceptUserLinkFetch: h.acceptUserLinkFetch,
+      startAcceptedUserLinkFetch: h.startAcceptedUserLinkFetch,
       abortUserLinkFetch: h.abortUserLinkFetch,
     },
     settleMeasuredUpload: h.settleMeasuredUpload,
@@ -135,7 +137,7 @@ beforeEach(() => {
   h.checkRateLimit.mockResolvedValue({ allowed: true });
   h.assertAccess.mockResolvedValue(undefined);
   h.assertStorageAllowance.mockResolvedValue(undefined);
-  h.startUserLinkFetch.mockResolvedValue({ storageKey: KEY, deadlineAt: Date.now() + 7_200_000 });
+  h.acceptUserLinkFetch.mockResolvedValue({ storageKey: KEY, deadlineAt: Date.now() + 7_200_000 });
   h.abortUserLinkFetch.mockResolvedValue(undefined);
   h.settleMeasuredUpload.mockResolvedValue(REGISTERED);
 });
@@ -143,24 +145,25 @@ beforeEach(() => {
 describe("saveToStorageFor through ft_ and the process inbox", () => {
   it("registers a wait first and starts the link fetch with that waiter", async () => {
     const waits = fakeWaits(async (wait) => fetched(wait, "done"));
-    h.startUserLinkFetch.mockImplementation(async () => {
+    h.acceptUserLinkFetch.mockImplementation(async () => {
       expect(waits.register).toHaveBeenCalledTimes(1);
       return { storageKey: KEY, deadlineAt: Date.now() + 7_200_000 };
     });
 
-    await saveToStorageFor({ projectId: "p1", userId: "u1", waits })(LINK);
+    await saveToStorageFor({ projectId: "p1", userId: "u1", accountIdentity: { userId: "u1", accessVersion: 0 }, waits })(LINK);
 
-    expect(h.startUserLinkFetch).toHaveBeenCalledTimes(1);
-    const [url, who, waiter] = h.startUserLinkFetch.mock.calls[0] as [string, unknown, unknown];
+    expect(h.acceptUserLinkFetch).toHaveBeenCalledTimes(1);
+    const [url, who] = h.acceptUserLinkFetch.mock.calls[0] as [string, unknown];
+    const waiter = h.startAcceptedUserLinkFetch.mock.calls[0]?.[2];
     expect(url).toBe(LINK);
-    expect(who).toEqual({ projectId: "p1", actingUserId: "u1" });
+    expect(who).toEqual({ projectId: "p1", actingUserId: "u1", accountIdentity: { userId: "u1", accessVersion: 0 } });
     expect(waiter).toEqual(waits.made[0]?.waiter);
   });
 
   it("registers the fetch_finished message in this process and answers the registered asset", async () => {
     const waits = fakeWaits(async (wait) => fetched(wait, "done"));
 
-    const saved = await saveToStorageFor({ projectId: "p1", userId: "u1", waits })(LINK);
+    const saved = await saveToStorageFor({ projectId: "p1", userId: "u1", accountIdentity: { userId: "u1", accessVersion: 0 }, waits })(LINK);
 
     expect(h.settleMeasuredUpload).toHaveBeenCalledTimes(1);
     expect(h.settleMeasuredUpload).toHaveBeenCalledWith(expect.objectContaining({ storageKey: KEY, status: "done", report: REPORT }));
@@ -173,7 +176,7 @@ describe("saveToStorageFor through ft_ and the process inbox", () => {
     const waits = fakeWaits(async (wait) => fetched(wait, "refused", "source_unreachable"));
     h.settleMeasuredUpload.mockResolvedValue({ outcome: { status: "voided" }, refused: { reason: "source_unreachable" } });
 
-    const err = await saveToStorageFor({ projectId: "p1", userId: "u1", waits })(LINK).then(
+    const err = await saveToStorageFor({ projectId: "p1", userId: "u1", accountIdentity: { userId: "u1", accessVersion: 0 }, waits })(LINK).then(
       () => { throw new Error("expected a refusal"); },
       (e: unknown) => e,
     );
@@ -192,7 +195,7 @@ describe("saveToStorageFor through ft_ and the process inbox", () => {
       return null;
     });
 
-    await expect(saveToStorageFor({ projectId: "p1", userId: "u1", waits })(LINK, stop.signal)).rejects.toMatchObject({ name: "AbortError" });
+    await expect(saveToStorageFor({ projectId: "p1", userId: "u1", accountIdentity: { userId: "u1", accessVersion: 0 }, waits })(LINK, stop.signal)).rejects.toMatchObject({ name: "AbortError" });
 
     expect(h.abortUserLinkFetch).toHaveBeenCalledTimes(1);
     expect(h.abortUserLinkFetch.mock.calls[0]?.[0]).toBe(KEY);

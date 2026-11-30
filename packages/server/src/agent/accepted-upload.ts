@@ -13,6 +13,25 @@ export interface AcceptedUpload {
 }
 
 /**
+ * Track SQL admission before it starts, until accepted work takes over or admission fails.
+ * @param identity - The original actor and Project, without an uncommitted upload id.
+ * @param start - The original admission attempt.
+ * @returns Its result and the handoff called once accepted work is tracked or refusal is handled.
+ */
+export function trackUploadAdmission<T>(identity: Pick<AcceptedUpload, "projectId" | "userId">, start: () => Promise<T>): { result: Promise<T>; handOff: () => void } {
+  let handOff!: () => void;
+  const transferred = new Promise<void>((resolve) => { handOff = resolve; });
+  const result = Promise.resolve().then(start);
+  runAfterReply({ task: "agent_upload_admission", ...identity }, async () => {
+    // The caller reports its original refusal. This stage owns shutdown
+    // tracking, not a second failure classification or an accepted marker.
+    await result.catch(() => undefined);
+    await transferred;
+  });
+  return { result, handOff };
+}
+
+/**
  * Let account freeze end Agent waiting while the original accepted upload settles.
  * @param identity - The original grant and its unchanged deadline.
  * @param signal - The Agent's first stop cause.

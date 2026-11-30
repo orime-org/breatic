@@ -276,7 +276,7 @@ describe("the agent's save — when the link lands", () => {
     `;
     workerAnswers(() => landedPicture());
 
-    const saved = await saveToStorageFor({ projectId: owner.projectId, userId: editor.userId, waits })(SOURCE);
+    const saved = await saveToStorageFor({ projectId: owner.projectId, userId: editor.userId, waits, accountIdentity: { userId: editor.userId, accessVersion: 0 } })(SOURCE);
 
     const rows = await sql<{ studio_id: string; file_url: string; mime_type: string; kind: string; source: string; produced_by_user_id: string }[]>`
       SELECT studio_id, file_url, mime_type, kind, source, produced_by_user_id
@@ -297,7 +297,7 @@ describe("the agent's save — when the link lands", () => {
     const { userId, projectId } = await seedEditor();
     workerAnswers(() => landedPicture());
 
-    await saveToStorageFor({ projectId, userId, waits })(SOURCE);
+    await saveToStorageFor({ projectId, userId, waits, accountIdentity: { userId, accessVersion: 0 } })(SOURCE);
 
     const grants = await grantsOf(projectId);
     expect(grants).toHaveLength(1);
@@ -308,7 +308,7 @@ describe("the agent's save — when the link lands", () => {
     const { userId, projectId } = await seedEditor();
     workerAnswers(() => landedPicture());
 
-    await saveToStorageFor({ projectId, userId, waits })(SOURCE);
+    await saveToStorageFor({ projectId, userId, waits, accountIdentity: { userId, accessVersion: 0 } })(SOURCE);
 
     expect(reachedPaths()).toEqual(["/workflows/ft"]);
   });
@@ -333,7 +333,7 @@ describe("the agent's save — the gates", () => {
     }
     workerAnswers(() => landedPicture());
 
-    const refused = await refusalOf(saveToStorageFor({ projectId, userId, waits })(SOURCE));
+    const refused = await refusalOf(saveToStorageFor({ projectId, userId, waits, accountIdentity: { userId, accessVersion: 0 } })(SOURCE));
 
     expect(refused.kind).toBe("rate_limited");
     expect(reached).toEqual([]);
@@ -348,7 +348,7 @@ describe("the agent's save — the gates", () => {
     `;
     workerAnswers(() => landedPicture());
 
-    const refused = await refusalOf(saveToStorageFor({ projectId: owner.projectId, userId: viewer.userId, waits })(SOURCE));
+    const refused = await refusalOf(saveToStorageFor({ projectId: owner.projectId, userId: viewer.userId, waits, accountIdentity: { userId: viewer.userId, accessVersion: 0 } })(SOURCE));
 
     expect(refused.kind).toBe("no_access");
     expect(await grantsOf(owner.projectId)).toEqual([]);
@@ -360,7 +360,7 @@ describe("the agent's save — the gates", () => {
     const stranger = await seedEditor();
     workerAnswers(() => landedPicture());
 
-    const refused = await refusalOf(saveToStorageFor({ projectId: owner.projectId, userId: stranger.userId, waits })(SOURCE));
+    const refused = await refusalOf(saveToStorageFor({ projectId: owner.projectId, userId: stranger.userId, waits, accountIdentity: { userId: stranger.userId, accessVersion: 0 } })(SOURCE));
 
     expect(refused.kind).toBe("no_access");
     expect(await grantsOf(owner.projectId)).toEqual([]);
@@ -379,7 +379,7 @@ describe("the agent's save — the gates", () => {
     `;
     workerAnswers(() => landedPicture());
 
-    const refused = await refusalOf(saveToStorageFor({ projectId, userId, waits })(SOURCE));
+    const refused = await refusalOf(saveToStorageFor({ projectId, userId, waits, accountIdentity: { userId, accessVersion: 0 } })(SOURCE));
 
     expect(refused.kind).toBe("storage_full");
     expect(await grantsOf(projectId)).toEqual([]);
@@ -392,7 +392,7 @@ describe("the agent's save — when the link does not land", () => {
     const { userId, projectId } = await seedEditor();
     workerAnswers(() => ({ status: "refused", reason: "source_unreachable" }));
 
-    const refused = await refusalOf(saveToStorageFor({ projectId, userId, waits })(SOURCE));
+    const refused = await refusalOf(saveToStorageFor({ projectId, userId, waits, accountIdentity: { userId, accessVersion: 0 } })(SOURCE));
 
     expect(refused).toMatchObject({ kind: "link", detail: "source_unreachable" });
     const grants = await grantsOf(projectId);
@@ -404,7 +404,7 @@ describe("the agent's save — when the link does not land", () => {
     const { userId, projectId } = await seedEditor();
     workerAnswers(() => ({ status: "failed", reason: "store_failed" }));
 
-    const err = await saveToStorageFor({ projectId, userId, waits })(SOURCE).then(
+    const err = await saveToStorageFor({ projectId, userId, waits, accountIdentity: { userId, accessVersion: 0 } })(SOURCE).then(
       () => null,
       (e: unknown) => e,
     );
@@ -420,12 +420,12 @@ describe("Agent pictures use the real Studio ledger and canonical registration",
   it("prepares a registered local source using its canonical key and measured JPEG facts", async () => {
     const who = await seedEditor();
     pictureWorker();
-    const saved = await saveToStorageFor({ ...who, waits })(SOURCE);
+    const saved = await saveToStorageFor({ ...who, waits, accountIdentity: { userId: who.userId, accessVersion: 0 } })(SOURCE);
     const key = await canonicalKey(who.studioId, saved.url);
     const reads = pictureWorker();
     const source = { label: "Attachment 1", sourceUrl: saved.url };
 
-    const prepared = await picturePreparerFor({ ...who, waits })([source]);
+    const prepared = await picturePreparerFor({ ...who, waits, accountIdentity: { userId: who.userId, accessVersion: 0 } })([source]);
 
     const config = getAgentConfig();
     const spec = { version: 1 as const, longEdge: config.agent_picture_long_edge, quality: config.agent_picture_quality };
@@ -443,12 +443,12 @@ describe("Agent pictures use the real Studio ledger and canonical registration",
   it("prepares an equivalent same-Studio URL using its existing canonical registration", async () => {
     const who = await seedEditor();
     pictureWorker();
-    const saved = await saveToStorageFor({ ...who, waits })(SOURCE);
+    const saved = await saveToStorageFor({ ...who, waits, accountIdentity: { userId: who.userId, accessVersion: 0 } })(SOURCE);
     const key = await canonicalKey(who.studioId, saved.url);
     const reads = pictureWorker();
     const source = { label: "Attachment 1", sourceUrl: equivalentLocalUrl(saved.url) };
 
-    const prepared = await picturePreparerFor({ ...who, waits })([source]);
+    const prepared = await picturePreparerFor({ ...who, waits, accountIdentity: { userId: who.userId, accessVersion: 0 } })([source]);
 
     const config = getAgentConfig();
     const spec = { version: 1 as const, longEdge: config.agent_picture_long_edge, quality: config.agent_picture_quality };
@@ -467,12 +467,12 @@ describe("Agent pictures use the real Studio ledger and canonical registration",
     const owner = await seedEditor();
     const other = await seedEditor();
     pictureWorker();
-    const saved = await saveToStorageFor({ ...owner, waits })(SOURCE);
+    const saved = await saveToStorageFor({ ...owner, waits, accountIdentity: { userId: owner.userId, accessVersion: 0 } })(SOURCE);
     await canonicalKey(owner.studioId, saved.url);
     const reads = pictureWorker();
     const source = { label: "Attachment 1", sourceUrl: saved.url };
 
-    const prepared = await picturePreparerFor({ ...other, waits })([source]);
+    const prepared = await picturePreparerFor({ ...other, waits, accountIdentity: { userId: other.userId, accessVersion: 0 } })([source]);
 
     expect(prepared).toEqual([{
       status: "unavailable", ...source, reason: expect.stringMatching(/live asset.*Studio/),
@@ -486,12 +486,12 @@ describe("Agent pictures use the real Studio ledger and canonical registration",
     const owner = await seedEditor();
     const other = await seedEditor();
     pictureWorker();
-    const saved = await saveToStorageFor({ ...owner, waits })(SOURCE);
+    const saved = await saveToStorageFor({ ...owner, waits, accountIdentity: { userId: owner.userId, accessVersion: 0 } })(SOURCE);
     await canonicalKey(owner.studioId, saved.url);
     const reads = pictureWorker();
     const source = { label: "Attachment 1", sourceUrl: equivalentLocalUrl(saved.url) };
 
-    const prepared = await picturePreparerFor({ ...other, waits })([source]);
+    const prepared = await picturePreparerFor({ ...other, waits, accountIdentity: { userId: other.userId, accessVersion: 0 } })([source]);
 
     expect(prepared).toEqual([{
       status: "unavailable", ...source, reason: expect.stringMatching(/live asset.*Studio/),
@@ -504,7 +504,7 @@ describe("Agent pictures use the real Studio ledger and canonical registration",
   it("keeps invalid sources unavailable while preparing a registered picture in the same batch", async () => {
     const who = await seedEditor();
     pictureWorker();
-    const saved = await saveToStorageFor({ ...who, waits })(SOURCE);
+    const saved = await saveToStorageFor({ ...who, waits, accountIdentity: { userId: who.userId, accessVersion: 0 } })(SOURCE);
     const key = await canonicalKey(who.studioId, saved.url);
     const reads = pictureWorker();
     const sources = [
@@ -514,7 +514,7 @@ describe("Agent pictures use the real Studio ledger and canonical registration",
       { label: "Attachment 4", sourceUrl: `https://images.test.invalid/${"x".repeat(2049 - "https://images.test.invalid/".length)}` },
     ];
 
-    const prepared = await picturePreparerFor({ ...who, waits })(sources);
+    const prepared = await picturePreparerFor({ ...who, waits, accountIdentity: { userId: who.userId, accessVersion: 0 } })(sources);
 
     const config = getAgentConfig();
     const spec = { version: 1 as const, longEdge: config.agent_picture_long_edge, quality: config.agent_picture_quality };
@@ -534,7 +534,7 @@ describe("Agent pictures use the real Studio ledger and canonical registration",
   it("refuses a deleted local source without reimporting its still-valid storage URL", async () => {
     const who = await seedEditor();
     pictureWorker();
-    const saved = await saveToStorageFor({ ...who, waits })(SOURCE);
+    const saved = await saveToStorageFor({ ...who, waits, accountIdentity: { userId: who.userId, accessVersion: 0 } })(SOURCE);
     const key = await canonicalKey(who.studioId, saved.url);
     await sql`
       UPDATE studio_assets SET deleted_at = now()
@@ -543,7 +543,7 @@ describe("Agent pictures use the real Studio ledger and canonical registration",
     const reads = pictureWorker();
     const source = { label: "Attachment 1", sourceUrl: saved.url };
 
-    const prepared = await picturePreparerFor({ ...who, waits })([source]);
+    const prepared = await picturePreparerFor({ ...who, waits, accountIdentity: { userId: who.userId, accessVersion: 0 } })([source]);
 
     expect(prepared).toEqual([{
       status: "unavailable", ...source, reason: expect.stringMatching(/live asset.*Studio/),
@@ -557,11 +557,11 @@ describe("Agent pictures use the real Studio ledger and canonical registration",
     const who = await seedEditor();
     const hash = crypto.randomBytes(32).toString("hex");
     const reads = pictureWorker(hash);
-    const first = await saveToStorageFor({ ...who, waits })(SOURCE);
+    const first = await saveToStorageFor({ ...who, waits, accountIdentity: { userId: who.userId, accessVersion: 0 } })(SOURCE);
     const winnerKey = await canonicalKey(who.studioId, first.url);
     const source = { label: "Search result 1", sourceUrl: "https://images.test.invalid/second/copy.bin" };
 
-    const prepared = await picturePreparerFor({ ...who, waits })([source]);
+    const prepared = await picturePreparerFor({ ...who, waits, accountIdentity: { userId: who.userId, accessVersion: 0 } })([source]);
 
     const config = getAgentConfig();
     const spec = { version: 1 as const, longEdge: config.agent_picture_long_edge, quality: config.agent_picture_quality };
