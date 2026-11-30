@@ -155,6 +155,9 @@ async function askHelper(api: APIRequestContext, prompt: string, asObject = fals
         ...(asObject ? { response_format: { type: 'json_object' } } : {}),
       },
       timeout: 120_000,
+    }).catch((error: unknown) => {
+      // Playwright's message carries a call log with the request headers, the key among them.
+      throw new Error(`helper model: ${String(error).split('\nCall log:')[0]}`);
     });
     const content = res.ok() ? ((await res.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? '' : '';
     if (content !== '') return content;
