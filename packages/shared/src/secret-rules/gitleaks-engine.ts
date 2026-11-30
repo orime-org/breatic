@@ -100,12 +100,33 @@ function ruleSpans(text: string, lowerText: string, rule: SecretRule, globalAllo
 }
 
 /**
- * Where the Gitleaks rules find secrets in a text.
+ * How much text one scan covers, and how far it reads past that so a secret
+ * across the boundary is still whole in one scan: Gitleaks reads sources in
+ * 100 KB fragments with up to 25 KB read ahead (`sources/file.go`
+ * `defaultBufferSize`, `maxPeekSize`), which also keeps a regex from running
+ * over millions of characters, where V8 overflows its backtracking stack.
+ */
+const FRAGMENT_LENGTH = 100_000;
+
+/** How far each scan reads past its fragment. */
+const PEEK_LENGTH = 25_000;
+
+/**
+ * Where the Gitleaks rules find secrets in a text, scanning it fragment by
+ * fragment.
  * @param text - The text.
  * @param ruleSet - The rules and global allowlists; the generated Gitleaks set by default.
  * @returns The places of the secrets.
  */
 export function gitleaksSpans(text: string, ruleSet: SecretRuleSet = GITLEAKS_RULE_SET): SecretSpan[] {
-  const lowerText = text.toLowerCase();
-  return ruleSet.rules.flatMap((rule) => ruleSpans(text, lowerText, rule, ruleSet.allowlists));
+  const spans: SecretSpan[] = [];
+  for (let from = 0; from < text.length || from === 0; from += FRAGMENT_LENGTH) {
+    const fragment = text.slice(from, from + FRAGMENT_LENGTH + PEEK_LENGTH);
+    const lowerFragment = fragment.toLowerCase();
+    for (const rule of ruleSet.rules) {
+      for (const [start, end] of ruleSpans(fragment, lowerFragment, rule, ruleSet.allowlists)) spans.push([from + start, from + end]);
+    }
+    if (from + FRAGMENT_LENGTH + PEEK_LENGTH >= text.length) break;
+  }
+  return spans;
 }

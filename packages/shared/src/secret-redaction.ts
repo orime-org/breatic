@@ -1,6 +1,9 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { gitleaksSpans } from "@shared/secret-rules/gitleaks-engine.js";
+import type { SecretRuleSet } from "@shared/secret-rules/convert-gitleaks.js";
+
 /**
  * Keeping secrets out of every output (inner#2244).
  *
@@ -8,9 +11,9 @@
  * and Sentry's server-side scrubbing do between them: values this process
  * knows to be secret are replaced wherever they appear (`registerSecret`);
  * fields whose name says they hold a credential are replaced whatever their
- * value (`redactValue`); and text with a credential's shape (a bearer token,
- * a credential header, the password of a connection string) is replaced by
- * pattern (`redactText`). Third-party errors that copy a query's or a
+ * value (`redactValue`); and text with a credential's shape (a provider key
+ * the Gitleaks rules know, a bearer token, the password of a connection
+ * string) is replaced by pattern (`redactText`). Third-party errors that copy a query's or a
  * command's arguments into themselves (drizzle-orm `DrizzleQueryError`,
  * postgres.js `PostgresError`, ioredis reply errors) lose those fields, and
  * drizzle's parameter segment is removed by value from every message that
@@ -29,45 +32,91 @@ const holders = new Map<string, number>();
 /** Every form of every registered secret, by the value it came from. */
 const registered = new Map<string, readonly string[]>();
 
-/** Registered forms, longest first; rebuilt on change. */
-let forms: readonly string[] | null = null;
+/** How many leading characters of a form are looked up before the whole form is compared. */
+const HEAD_LENGTH = MIN_SECRET_LENGTH;
+
+/** Every registered form by its first characters, with how many registered values give that form. */
+const formsByHead = new Map<string, Map<string, number>>();
 
 /**
- * Lengths of the fixed-shape tokens registered by the thousand (UUID
- * sessions, 43-character handoff codes, 64-character hex tokens). Made of
- * token characters only, they read the same JSON-escaped and URL-encoded, so
- * they are kept in a set and found in one pass over the text.
+ * Standard base64 of some bytes.
+ * @param bytes - The bytes.
+ * @returns Their base64 text, padded.
  */
-const SHAPED_LENGTHS = [64, 43, 36] as const;
-
-/** Registered fixed-shape tokens. */
-const shaped = new Set<string>();
-
-/** How many characters of a fixed-shape token are checked before the whole token. */
-const HEAD_LENGTH = 8;
-
-/** The first characters of each registered fixed-shape token, with how many tokens start that way. */
-const shapedHeads = new Map<string, number>();
-
-/**
- * A run of token characters; runs too short for a fixed-shape token are left
- * as they are. Unbounded counted repeats (`{36,}`) overflow V8's regex stack on
- * runs of millions of characters, so the length is checked after matching.
- */
-const TOKEN_RUN = /[A-Za-z0-9_-]+/g;
-
-/**
- * Whether a value is a fixed-shape token.
- * @param value - The value.
- * @returns True for one.
- */
-function isShaped(value: string): boolean {
-  return (SHAPED_LENGTHS as readonly number[]).includes(value.length) && /^[A-Za-z0-9_-]+$/.test(value);
+function base64Of(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
 }
 
 /**
- * Register a secret value so every later redaction replaces it, together with
- * its URL-encoded form and the form it takes inside a JSON string.
+ * A value percent-encoded as the WHATWG URL parser encodes a query of a
+ * special-scheme URL (the special-query percent-encode set: controls, space,
+ * `"`, `#`, `<`, `>`, `'` and every non-ASCII byte), the form a secret takes
+ * in `new URL(...).href`.
+ * @param value - The value.
+ * @returns Its query form.
+ */
+function urlQueryForm(value: string): string {
+  let out = "";
+  for (const byte of new TextEncoder().encode(value)) {
+    const char = String.fromCharCode(byte);
+    out += byte < 0x21 || byte > 0x7e || "\"#<>'".includes(char) ? `%${byte.toString(16).toUpperCase().padStart(2, "0")}` : char;
+  }
+  return out;
+}
+
+/**
+ * Every form a secret takes in our outputs, as GitHub Actions' runner
+ * registers each masked value through its value encoders
+ * (`ValueEncoders.cs`): the value; its JSON string escape, once and again for
+ * a message that is itself written as JSON; `encodeURIComponent`, the RFC 3986
+ * form that also encodes `!'()*` (the runner's `UriDataEscape`), form encoding
+ * and the WHATWG URL query form; standard and URL-safe base64 of the value
+ * with its first zero, one or two bytes dropped
+ * (`Base64StringEscapeShift1/2`), so its part of a longer base64 text, such
+ * as the password of a Basic header, is found whatever comes before it.
+ * @param value - The secret.
+ * @returns Its forms of at least the minimum length.
+ */
+function encodedForms(value: string): string[] {
+  const json = JSON.stringify(value).slice(1, -1);
+  const forms = new Set([value, json, JSON.stringify(json).slice(1, -1), urlQueryForm(value)]);
+  forms.add(new URLSearchParams({ v: value }).toString().slice(2));
+  try {
+    const component = encodeURIComponent(value);
+    forms.add(component);
+    forms.add(component.replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`));
+  } catch {
+    // An unpaired surrogate has no URL-encoded form; the other forms are still registered.
+  }
+  const bytes = new TextEncoder().encode(value);
+  for (const shift of [0, 1, 2]) {
+    const standard = base64Of(bytes.length > shift ? bytes.subarray(shift) : bytes);
+    forms.add(standard);
+    forms.add(standard.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
+  }
+  return [...forms].filter((form) => form.length >= MIN_SECRET_LENGTH);
+}
+
+/**
+ * Count a form in or out of the head index.
+ * @param form - The form.
+ * @param change - 1 to add, -1 to remove.
+ */
+function indexForm(form: string, change: 1 | -1): void {
+  const head = form.slice(0, HEAD_LENGTH);
+  const byForm = formsByHead.get(head) ?? new Map<string, number>();
+  const count = (byForm.get(form) ?? 0) + change;
+  if (count > 0) byForm.set(form, count);
+  else byForm.delete(form);
+  if (byForm.size > 0) formsByHead.set(head, byForm);
+  else formsByHead.delete(head);
+}
+
+/**
+ * Register a secret value so every later redaction replaces it in each form
+ * our outputs give it.
  * @param value - The secret.
  */
 export function registerSecret(value: string): void {
@@ -75,20 +124,9 @@ export function registerSecret(value: string): void {
   const held = holders.get(value) ?? 0;
   holders.set(value, held + 1);
   if (held > 0) return;
-  if (isShaped(value)) {
-    shaped.add(value);
-    const head = value.slice(0, HEAD_LENGTH);
-    shapedHeads.set(head, (shapedHeads.get(head) ?? 0) + 1);
-    return;
-  }
-  const variants = new Set([value, JSON.stringify(value).slice(1, -1)]);
-  try {
-    variants.add(encodeURIComponent(value));
-  } catch {
-    // An unpaired surrogate has no URL-encoded form; the value itself is still registered.
-  }
-  registered.set(value, [...variants]);
-  forms = null;
+  const forms = encodedForms(value);
+  registered.set(value, forms);
+  for (const form of forms) indexForm(form, 1);
 }
 
 /**
@@ -104,13 +142,8 @@ export function unregisterSecret(value: string): void {
     return;
   }
   holders.delete(value);
-  if (shaped.delete(value)) {
-    const head = value.slice(0, HEAD_LENGTH);
-    const left = (shapedHeads.get(head) ?? 1) - 1;
-    if (left === 0) shapedHeads.delete(head);
-    else shapedHeads.set(head, left);
-  }
-  if (registered.delete(value)) forms = null;
+  for (const form of registered.get(value) ?? []) indexForm(form, -1);
+  registered.delete(value);
 }
 
 /**
@@ -127,42 +160,27 @@ export function isRegisteredSecret(value: string): boolean {
  */
 export function clearRegisteredSecrets(): void {
   holders.clear();
-  shaped.clear();
-  shapedHeads.clear();
   registered.clear();
-  forms = null;
+  formsByHead.clear();
 }
 
 /** A secret's place in a text: start, and end one past its last character. */
 type Span = readonly [number, number];
 
 /**
- * Where the registered secrets are in a text.
+ * Where the registered secrets are in a text: one pass over the text, each
+ * position's first characters looked up in the head index, so the cost does
+ * not grow with how many secrets are registered.
  * @param text - The text.
- * @returns The places of every registered form and fixed-shape token.
+ * @returns The places of every registered form.
  */
 function registeredSpans(text: string): Span[] {
-  forms ??= [...registered.values()].flat().sort((a, b) => b.length - a.length);
   const spans: Span[] = [];
-  for (const form of forms) {
-    for (let at = text.indexOf(form); at >= 0; at = text.indexOf(form, at + form.length)) spans.push([at, at + form.length]);
-  }
-  if (shaped.size === 0) return spans;
-  const shortest = Math.min(...SHAPED_LENGTHS);
-  TOKEN_RUN.lastIndex = 0;
-  for (let run = TOKEN_RUN.exec(text); run !== null; run = TOKEN_RUN.exec(text)) {
-    const runEnd = run.index + run[0].length;
-    for (let at = run.index; at + shortest <= runEnd; ) {
-      const length = shapedHeads.has(text.slice(at, at + HEAD_LENGTH))
-        ? SHAPED_LENGTHS.find((size) => at + size <= runEnd && shaped.has(text.slice(at, at + size)))
-        : undefined;
-      if (length === undefined) {
-        at += 1;
-        continue;
-      }
-      spans.push([at, at + length]);
-      at += length;
-    }
+  if (formsByHead.size === 0) return spans;
+  for (let at = 0; at + HEAD_LENGTH <= text.length; at++) {
+    const byForm = formsByHead.get(text.slice(at, at + HEAD_LENGTH));
+    if (byForm === undefined) continue;
+    for (const form of byForm.keys()) if (text.startsWith(form, at)) spans.push([at, at + form.length]);
   }
   return spans;
 }
@@ -203,12 +221,12 @@ export function redactRegistered(text: string): string {
 }
 
 /**
- * Free text is redacted by what is known, never by guessing, as log
- * redaction products do (GitHub Actions masks registered values and fixed
- * formats; Sentry Relay runs only format rules on log and exception
- * messages): registered values, tokens we issue by their prefix, and
- * credentials with a fixed format. Structured fields are redacted by name in
- * `redactValue`.
+ * Free text is redacted by what is known, never by guessing, and never by
+ * decoding it first, as log redaction products do (GitHub Actions masks
+ * registered values in each encoded form and fixed formats; Sentry Relay runs
+ * only format rules on log and exception messages): registered values, tokens
+ * we issue by their checksum, the Gitleaks rule set, and credentials with a
+ * fixed format. Structured fields are redacted by name in `redactValue`.
  */
 
 /** The prefix each kind of token we issue starts with; the redactor replaces any text that carries one. */
@@ -290,19 +308,16 @@ function ownTokenSpans(text: string): Span[] {
   return spans;
 }
 
-/** Credentials with a known format, replaced wherever they appear. */
-const KNOWN_FORMATS: readonly RegExp[] = [
-  // A JSON Web Token: three base64url parts, the first two encoded JSON. It starts only where a run of
-  // token characters starts, or a long run would be tried from every position.
-  /(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
-  // A PEM private key block, with real or escaped line breaks inside.
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:(?!-----BEGIN )[\s\S])*?-----END [A-Z ]*PRIVATE KEY-----/g,
-  // Vendor keys in their published shapes (Gitleaks rules), with no letter or digit on either side:
-  // OpenAI keys carry `T3BlbkFJ`, Anthropic `sk-ant-api03-`/`sk-ant-admin01-` + 93 + `AA`, OpenRouter
-  // `sk-or-v1-` + 64 hex, GitHub prefix + 36, fine-grained `github_pat_` + 82, AWS access key ids,
-  // Google API keys, Slack bot, user and workspace tokens.
-  /(?<![A-Za-z0-9])(?:sk-(?:proj|svcacct|admin)-(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})T3BlbkFJ(?:[A-Za-z0-9_-]{74}|[A-Za-z0-9_-]{58})|sk-[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20}|sk-ant-(?:api03|admin01)-[A-Za-z0-9_-]{93}AA|sk-or-v1-[0-9a-f]{64}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82}|(?:A3T[A-Z0-9]|AKIA|ASIA|ABIA|ACCA)[A-Z2-7]{16}|AIza[A-Za-z0-9_-]{35}|xoxb-[0-9]{10,13}-[0-9]{10,13}[A-Za-z0-9-]{0,255}|xox[pe](?:-[0-9]{10,13}){3}-[A-Za-z0-9-]{28,34}|xox[ar]-(?:[0-9]-)?[A-Za-z0-9]{8,48})(?![A-Za-z0-9])/g,
-];
+/**
+ * The OpenRouter key, which the Gitleaks rule set has no rule for, written
+ * as Gitleaks writes a unique-token rule (`GenerateUniqueTokenRegex`: a word
+ * boundary before, a quote, space, semicolon, escaped line break or the end
+ * after).
+ */
+const OPENROUTER_KEY: SecretRuleSet = {
+  rules: [{ id: "openrouter-api-key", source: String.raw`\b(sk-or-v1-[0-9a-f]{64})(?:[\x60'"\s;]|\\[nr]|$)`, secretGroup: 1, entropy: 0, keywords: ["sk-or-v1-"], allowlists: [] }],
+  allowlists: [],
+};
 
 /**
  * `Bearer <token>` with `authorization` at most 30 characters before it on
@@ -333,25 +348,26 @@ function isBasicCredentials(value: string): boolean {
   }
   return decoded.includes(":") && /^[\x20-\x7e]+$/.test(decoded);
 }
-
 /**
- * The password of `scheme://user:password@host`; the userinfo ends where the
- * authority does, at `/`, `?` or `#` (RFC 3986 section 3.2). The scheme starts only where
- * a run of scheme characters starts, or a long run of them would be tried from
- * every position and the match would take quadratic time.
+ * The password of `scheme://user:password@host`. User and password hold only
+ * RFC 3986 userinfo characters (section 3.2.1: unreserved, percent-encoded,
+ * sub-delims, and `:` in the password), as Sentry Relay's `URL_AUTH_REGEX`,
+ * TruffleHog's URI detector and Go's `net/url` read them, so prose next to a
+ * URL is never taken in; the match starts at `://`, as detect-secrets'
+ * BasicAuthDetector does, so whatever text the scheme is glued to does not
+ * matter, and a `%XX` is part of the password.
  */
-const URL_PASSWORD = /(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/[^\s:@/?#"'\\]*):([^\s@/?#"'\\]+)@/gi;
+const URL_PASSWORD = /(:\/\/[A-Za-z0-9\-._~%!$&'()*+,;=]*):([A-Za-z0-9\-._~%!$&'()*+,;=:]+)@/g;
 
 /**
  * Where the secrets in a text are, by every rule: registered values, our own
- * tokens, credentials with a known format, bearer and basic credentials and
- * connection-string passwords.
+ * tokens, the Gitleaks rules and the OpenRouter key, bearer and basic
+ * credentials and connection-string passwords.
  * @param text - The text.
  * @returns The places of the secrets.
  */
 function secretSpans(text: string): Span[] {
-  const spans = [...registeredSpans(text), ...ownTokenSpans(text)];
-  for (const format of KNOWN_FORMATS) for (const match of text.matchAll(format)) spans.push([match.index, match.index + match[0].length]);
+  const spans: Span[] = [...registeredSpans(text), ...ownTokenSpans(text), ...gitleaksSpans(text), ...gitleaksSpans(text, OPENROUTER_KEY)];
   for (const match of text.matchAll(BEARER_TOKEN)) {
     const end = match.index + match[0].length;
     spans.push([end - match[2]!.length, end]);
@@ -368,202 +384,14 @@ function secretSpans(text: string): Span[] {
   return spans;
 }
 
-/** How many times encoded text is decoded and matched again (a value encoded twice is still found). */
-const MAX_DECODE_DEPTH = 2;
-
-/** Characters a backslash escapes in JSON and JavaScript strings, with what each stands for. */
-const BACKSLASH_ESCAPES: Readonly<Record<string, string>> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", '"': '"', "'": "'", "\\": "\\", "/": "/" };
-
-/**
- * A text decoded in place, with where each of its characters came from: the
- * character at `i` was decoded from `source[starts[i]]` up to `source[starts[i + 1]]`.
- */
-interface DecodedView {
-  readonly text: string;
-  readonly starts: Uint32Array;
-}
-
-/**
- * The range a UTF-8 sequence's second byte must fall in, by its first byte,
- * and how many bytes the sequence has (RFC 3629, WHATWG Encoding).
- * @param lead - The first byte.
- * @returns Length and second-byte range, or undefined for a byte that starts no sequence.
- */
-function utf8Lead(lead: number): { size: number; low: number; high: number } | undefined {
-  if (lead >= 0xc2 && lead <= 0xdf) return { size: 2, low: 0x80, high: 0xbf };
-  if (lead === 0xe0) return { size: 3, low: 0xa0, high: 0xbf };
-  if (lead === 0xed) return { size: 3, low: 0x80, high: 0x9f };
-  if (lead >= 0xe1 && lead <= 0xef) return { size: 3, low: 0x80, high: 0xbf };
-  if (lead === 0xf0) return { size: 4, low: 0x90, high: 0xbf };
-  if (lead === 0xf4) return { size: 4, low: 0x80, high: 0x8f };
-  if (lead >= 0xf1 && lead <= 0xf3) return { size: 4, low: 0x80, high: 0xbf };
-  return undefined;
-}
-
-/** Which escapes a decoded reading undoes. */
-interface DecodeKinds {
-  readonly percent: boolean;
-  readonly backslash: boolean;
-  readonly plus: boolean;
-}
-
-/**
- * Decode the percent escapes and backslash escapes of a text in place, as
- * Gitleaks and TruffleHog decode before matching; `kinds` says which escapes to undo and whether a `+`
- * is a space as in form encoding (URLSearchParams). Every other character is
- * kept as it is.
- * @param source - The text.
- * @param kinds - Which escapes this reading undoes.
- * @returns The decoded text and where each character came from, or undefined when nothing was decoded.
- */
-function decodeInPlace(source: string, kinds: DecodeKinds): DecodedView | undefined {
-  const units = new Uint16Array(source.length);
-  const starts = new Uint32Array(source.length + 1);
-  let length = 0;
-  let changed = false;
-  /**
-   * The value of a hexadecimal digit.
-   * @param at - Its position.
-   * @returns 0 to 15, or -1 for no digit.
-   */
-  const hexDigit = (at: number): number => {
-    const code = source.charCodeAt(at);
-    if (code >= 48 && code <= 57) return code - 48;
-    if (code >= 65 && code <= 70) return code - 55;
-    return code >= 97 && code <= 102 ? code - 87 : -1;
-  };
-  /**
-   * The byte a percent escape stands for.
-   * @param at - The position of the `%`.
-   * @returns The byte, or -1 when no escape starts there.
-   */
-  const byteAt = (at: number): number => {
-    if (source.charCodeAt(at) !== 37) return -1;
-    const high = hexDigit(at + 1);
-    const low = hexDigit(at + 2);
-    return high < 0 || low < 0 ? -1 : high * 16 + low;
-  };
-  /**
-   * Append decoded characters that came from one source position.
-   * @param text - The decoded characters.
-   * @param from - Where in the source they start.
-   */
-  const emit = (text: string, from: number): void => {
-    for (let unit = 0; unit < text.length; unit++) {
-      units[length] = text.charCodeAt(unit);
-      starts[length] = from;
-      length += 1;
-    }
-  };
-  for (let at = 0; at < source.length; ) {
-    const code = source.charCodeAt(at);
-    const byte = kinds.percent ? byteAt(at) : -1;
-    if (byte >= 0) {
-      const lead = utf8Lead(byte);
-      let point = -1;
-      if (lead !== undefined) {
-        let value = byte & (lead.size === 2 ? 0x1f : lead.size === 3 ? 0x0f : 0x07);
-        for (let next = 1; next < lead.size; next++) {
-          const continuation = byteAt(at + 3 * next);
-          const [low, high] = next === 1 ? [lead.low, lead.high] : [0x80, 0xbf];
-          if (continuation < low || continuation > high) {
-            value = -1;
-            break;
-          }
-          value = value * 64 + (continuation & 0x3f);
-        }
-        point = value;
-      }
-      emit(point >= 0 ? String.fromCodePoint(point) : String.fromCharCode(byte), at);
-      at += point >= 0 ? 3 * lead!.size : 3;
-      changed = true;
-      continue;
-    }
-    if (kinds.backslash && code === 92 && source.charCodeAt(at + 1) === 117) {
-      const value = [2, 3, 4, 5].reduce((sum, offset) => (sum < 0 || hexDigit(at + offset) < 0 ? -1 : sum * 16 + hexDigit(at + offset)), 0);
-      if (value >= 0) {
-        emit(String.fromCharCode(value), at);
-        at += 6;
-        changed = true;
-        continue;
-      }
-    }
-    const escaped = kinds.backslash && code === 92 ? BACKSLASH_ESCAPES[source[at + 1] ?? ""] : undefined;
-    if (escaped !== undefined) {
-      emit(escaped, at);
-      at += 2;
-      changed = true;
-      continue;
-    }
-    units[length] = kinds.plus && code === 43 ? 32 : code;
-    starts[length] = at;
-    length += 1;
-    changed ||= kinds.plus && code === 43;
-    at += 1;
-  }
-  if (!changed) return undefined;
-  starts[length] = source.length;
-  let text = "";
-  for (let from = 0; from < length; from += 8192) text += String.fromCharCode(...units.subarray(from, Math.min(length, from + 8192)));
-  return { text, starts: starts.slice(0, length + 1) };
-}
-
-/**
- * The texts an encoded text stands for, each with where its characters came
- * from in the original text, up to `MAX_DECODE_DEPTH` levels.
- * @param text - The original text.
- * @returns The decoded views.
- */
-function decodedViews(text: string): DecodedView[] {
-  const views: DecodedView[] = [];
-  const seen = new Set<string>([text]);
-  let level: DecodedView[] = [{ text, starts: Uint32Array.from({ length: text.length + 1 }, (_unused, index) => index) }];
-  for (let depth = 0; depth < MAX_DECODE_DEPTH && level.length > 0; depth++) {
-    const next: DecodedView[] = [];
-    for (const view of level) {
-      if (!/[%\\+]/.test(view.text)) continue;
-      const plus = view.text.includes("+");
-      // Each kind of escape alone and both together, as Gitleaks runs its decoders one at a time, so a
-      // secret holding a literal escape of one kind is found under the other; '+' read as a space too.
-      const readings: DecodeKinds[] = [
-        { percent: true, backslash: false, plus: false },
-        { percent: false, backslash: true, plus: false },
-        { percent: true, backslash: true, plus: false },
-        ...(plus ? [{ percent: true, backslash: false, plus: true }, { percent: true, backslash: true, plus: true }] : []),
-      ];
-      for (const kinds of readings) {
-        const decoded = decodeInPlace(view.text, kinds);
-        if (decoded === undefined || seen.has(decoded.text)) continue;
-        seen.add(decoded.text);
-        next.push({ text: decoded.text, starts: decoded.starts.map((start) => view.starts[start]!) });
-      }
-    }
-    views.push(...next);
-    level = next;
-  }
-  return views;
-}
-
 /**
  * Redact secrets from a piece of text: every rule reports where its secrets
- * are, in the text and in what its percent and backslash escapes stand for
- * (mapped back to the original characters), and only those places are
- * replaced.
+ * are, and only those places are replaced.
  * @param text - The text.
  * @returns The redacted text.
  */
 export function redactText(text: string): string {
-  const spans = secretSpans(text);
-  if (/[%\\+]/.test(text)) {
-    for (const view of decodedViews(text)) {
-      for (const [start, end] of secretSpans(view.text)) {
-        let last = end;
-        while (last < view.text.length && view.starts[last] === view.starts[end - 1]) last += 1;
-        spans.push([view.starts[start]!, view.starts[last]!]);
-      }
-    }
-  }
-  return replaceSpans(text, spans);
+  return replaceSpans(text, secretSpans(text));
 }
 
 /**

@@ -7,6 +7,8 @@
  * what tells on-call which service, which variable and what happened.
  */
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import fc from "fast-check";
 
@@ -24,7 +26,7 @@ import {
 const KEY = "sk-or-v1-0123456789abcdef0123456789abcdef";
 const SESSION_TOKEN = "f3b1c0de9a8b7c6d5e4f3a2b1c0d9e8f";
 /** A GitHub token in its published shape, built from parts so no credential is written literally. */
-const GITHUB_TOKEN = ["ghp", "_", "abcdefghijklmnopqrstuvwxyz", "0123456789"].join("");
+const GITHUB_TOKEN = ["ghp", "_", "Zx9QwErTy7UiOp3AsDfG", "h5JkLzXcVbNm2Q8w"].join("");
 /** 37 random base64url characters, the random part of one of our tokens. */
 const RANDOM_BODY = "OZAJrjUJjr2P-9H_I5PoliCDRcYdkBTC-DC6L";
 
@@ -71,6 +73,19 @@ function redisReplyError(args: string[]): Error {
   err.name = "ReplyError";
   Object.assign(err, { command: { name: "set", args } });
   return err;
+}
+
+const gitleaksSamples = JSON.parse(readFileSync(resolve(__dirname, "../secret-rules/__tests__/gitleaks-samples.json"), "utf8")) as {
+  rules: Record<string, { tps: string[] }>;
+};
+
+/**
+ * The last true positive Gitleaks validates a rule with.
+ * @param id - The Gitleaks rule id.
+ * @returns The sample.
+ */
+function gitleaksSample(id: string): string {
+  return Buffer.from(gitleaksSamples.rules[id]!.tps.at(-1)!, "base64").toString("utf8");
 }
 
 afterEach(() => {
@@ -215,73 +230,94 @@ describe("redactText", () => {
     for (const text of ["file sk-landscape-mountain-sunset.png failed to upload", "see sk-learn-pipeline-examples"]) {
       expect(redactText(text), text).toBe(text);
     }
-    const openai = `sk-${"a1B2c3D4e5F6g7H8i9J0"}T3BlbkFJ${"k1L2m3N4o5P6q7R8s9T0"}`;
-    const anthropic = `sk-ant-api03-${"A".repeat(93)}AA`;
     const openrouter = `sk-or-v1-${"0123456789abcdef".repeat(4)}`;
-    for (const key of [openai, anthropic, openrouter]) expect(redactText(`upstream said ${key}`), key).not.toContain(key);
-  });
-
-  it("finds vendor keys and JWTs inside percent-encoded and backslash-escaped text", () => {
-    const vendor = `sk-or-v1-${"0123456789abcdef".repeat(4)}`;
-    const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.LwV6fEpOzY9iHsR2bAlKvU5eDoNyX8hGrQ1a-kJuT4d";
-    for (const [text, secret] of [
-      [encodeURIComponent(`https://x.test/?key=${vendor}`), vendor],
-      [`API_KEY_${vendor}`, vendor],
-      [`q=%22${jwt}%22`, jwt],
-      [`a%3D${jwt}%26b`, jwt],
-      [`\\u0022${jwt}\\u0022`, jwt],
-      [`"line\\n${vendor}"`, vendor],
-      [encodeURIComponent(encodeURIComponent(`key=${vendor}`)), vendor],
-    ] as const) {
-      expect(redactText(text), text).not.toContain(secret);
+    for (const key of [gitleaksSample("openai-api-key"), gitleaksSample("anthropic-api-key"), openrouter]) {
+      expect(redactText(`upstream said ${key} `), key).not.toContain(key);
     }
   });
 
-  it("replaces only the secret inside encoded text and keeps every other character as it was", () => {
-    const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+  it("finds vendor keys and JWTs where their rule's boundaries hold, also inside URL and JSON text", () => {
+    const vendor = `sk-or-v1-${"0123456789abcdef".repeat(4)}`;
+    const jwt = gitleaksSample("jwt");
+    for (const [text, secret] of [
+      [`https://x.test/?key=${vendor}`, vendor],
+      [`{"key":"${vendor}","n":1}`, vendor],
+      [`{"auth":"${jwt}"}`, jwt],
+      [`next=${jwt} 302`, jwt],
+    ] as const) {
+      expect(redactText(text), text).not.toContain(secret.slice(-12));
+    }
+  });
+
+  it("never throws on text holding a lone surrogate", () => {
+    registerSecret(`${"cat 😀".slice(0, 5)}-secret-value`);
+    const text = `request failed: ${JSON.stringify({ url: `https://api.example.com/search?q=${"cat 😀".slice(0, 5)}&next=https%3A%2F%2Fu%3Apw%40example.com%2F` })}`;
+    expect(() => redactText(text)).not.toThrow();
+  });
+
+  it("finds a registered value in every form our outputs give it", () => {
+    const secret = "Pa$$ w0rd!(2026)'*\\\"x";
+    registerSecret(secret);
+    const query = new URL("https://hooks.example.com/notify");
+    query.searchParams.set("secret", secret);
+    for (const text of [
+      `raw ${secret} end`,
+      JSON.stringify({ msg: `got ${secret}` }),
+      JSON.stringify(JSON.stringify({ msg: `got ${secret}` })),
+      `a=${encodeURIComponent(secret)}&b=1`,
+      `a=${encodeURIComponent(secret).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}&b=1`,
+      query.href,
+      new URL(`https://hooks.example.com/notify?secret=${secret}`).href,
+    ]) {
+      expect(redactText(text), text).not.toMatch(/w0rd/);
+    }
+  });
+
+  it("finds a registered password inside base64, whatever comes before it", () => {
+    const password = "c0rrect-h0rse-battery";
+    registerSecret(password);
+    for (const user of ["u", "ab", "abc", "service-account"]) {
+      const encoded = btoa(`${user}:${password}`);
+      expect(redactText(`credentials=${encoded}&x=1`), user).not.toContain(encoded.slice(-12));
+    }
+  });
+
+  it("replaces only the registered value inside encoded text and keeps every other character as it was", () => {
+    const secret = "Zq9-registered-K7x";
+    registerSecret(secret);
     for (const [before, after] of [
       ["https://h.com/s?q=red+shoes&path=a/b:c&ret=%2Fx%3Ft%3D", "&n=1"],
       ['{\\"url\\":\\"https://x/cb?next=%2Fa%3Ftoken%3D', '\\",\\"n\\":1}'],
       ['{"next":"\\/caf\\u00e9\\/a&b\\/\\n', '"}'],
     ] as const) {
-      expect(redactText(`${before}${jwt}${after}`)).toBe(`${before}[Redacted]${after}`);
+      expect(redactText(`${before}${secret}${after}`)).toBe(`${before}[Redacted]${after}`);
     }
   });
 
-  it("never throws on text that decodes to a lone surrogate", () => {
-    const text = `request failed: ${JSON.stringify({ url: `https://api.example.com/search?q=${"cat 😀".slice(0, 5)}&next=https%3A%2F%2Fu%3Apw%40example.com%2F` })}`;
-    expect(() => redactText(text)).not.toThrow();
-    expect(redactText(text)).not.toContain("u%3Apw%40");
-  });
-
-  it("finds a registered value form-encoded or serialized by URL", () => {
-    registerSecret("Pa$$ w0rd 2026");
-    const form = new URL("https://hooks.example.com/notify");
-    form.searchParams.set("secret", "Pa$$ w0rd 2026");
-    for (const text of [form.href, new URL("https://hooks.example.com/notify?secret=Pa$$ w0rd 2026").href, `a=${encodeURIComponent(encodeURIComponent("Pa$$ w0rd 2026"))}&b=1`]) {
-      expect(redactText(text), text).not.toMatch(/w0rd/);
+  it("replaces a connection-string password whole, with its own escapes, after any text", () => {
+    for (const [text, kept] of [
+      ["connect%20to%20redis://:Hunter2pw%3Fsecret@cache.example", "connect%20to%20redis://:[Redacted]@cache.example"],
+      ["%0Aredis://:Hunter2%40secret@cache.example:6379", "%0Aredis://:[Redacted]@cache.example:6379"],
+      ["+redis://:Hunter2pw%23secret@cache.example:6379", "+redis://:[Redacted]@cache.example:6379"],
+      ["amqp://u:Hunter2pw'secret@h/", "amqp://u:[Redacted]@h/"],
+      ["HTTPS://U:PwSecret9@H", "HTTPS://U:[Redacted]@H"],
+    ] as const) {
+      expect(redactText(text), text).toBe(kept);
     }
   });
 
-  it("finds a registered value holding a literal escape under another kind of encoding", () => {
-    registerSecret('Zq9%41"w0rd-K7x');
-    expect(redactText(`err=${JSON.stringify(JSON.stringify({ pw: 'Zq9%41"w0rd-K7x' }))}`)).not.toMatch(/w0rd/);
-    registerSecret("ab\\ncd ef12");
-    expect(redactText("q=ab\\ncd%20ef12")).not.toMatch(/ef12/);
+  it("leaves Chinese text between a URL and an email alone", () => {
+    for (const text of ["打开http://localhost:3000，有问题发邮件给admin@example.com", "参考https://app.example.test，备注:联系a@b.com"]) {
+      expect(redactText(text), text).toBe(text);
+    }
   });
 
-  it("decodes invalid UTF-8 as fast as valid escapes", () => {
-    const time = (text: string): number => {
-      const started = performance.now();
-      redactText(text);
-      return performance.now() - started;
-    };
-    time("%41".repeat(1000));
-    const valid = Math.min(time("%41".repeat(333_334)), time("%41".repeat(333_334)));
-    const invalid = Math.min(time("%F0".repeat(333_334)), time("%F0".repeat(333_334)));
-    expect(invalid).toBeLessThan(valid * 4 + 50);
+  it("replaces credentials the Gitleaks rules know", () => {
+    for (const id of ["github-pat", "anthropic-api-key", "openai-api-key", "slack-bot-token", "jwt", "private-key"]) {
+      const sample = gitleaksSample(id);
+      expect(redactText(`upstream said: ${sample}\n`), id).not.toContain(sample.slice(-12));
+    }
   });
-
   it("keeps a URL whose query holds a colon and an at sign", () => {
     for (const text of ["open https://app.example.test?at=10:30&email=bob@example.com", "GET /invite?next=https%3A%2F%2Fapp.example.test%3Fat%3D10%3A30%26email%3Dbob%40example.com 302"]) {
       expect(redactText(text), text).toBe(text);

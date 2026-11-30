@@ -48,6 +48,21 @@ describe("gitleaksSpans", () => {
     }
   });
 
+  it("finds a secret that crosses the boundary between two fragments, at its place in the whole text", () => {
+    const sample = decode(samples.rules["github-pat"]!.tps.at(-1)!);
+    const at = sample.indexOf("ghp_");
+    for (const offset of [99_990, 100_000 - at - 10, 199_995]) {
+      const text = `${"x ".repeat(offset / 2)}${offset % 2 === 0 ? "" : " "}${sample}\n`;
+      const spans = gitleaksSpans(text);
+      expect(spans.length, String(offset)).toBeGreaterThan(0);
+      expect(text.slice(spans[0]![0], spans[0]![1]).startsWith("ghp_"), String(offset)).toBe(true);
+    }
+  });
+
+  it("never throws on a run of millions of token characters", () => {
+    for (const head of ["eyJ", "ghp_", "AKIA", "xoxb-"]) expect(() => gitleaksSpans(`${head}${"a".repeat(3_000_000)}`), head).not.toThrow();
+  });
+
   it("stays fast on large adversarial inputs", () => {
     const size = 100_000;
     for (const unit of ["aB3", "aB3+/=", "a1-", "a.", "a ", "-----BEGIN PRIVATE KEY-----\n", "eyJhbGciOi.", "ghp_", "sk-ant-api03-"]) {
