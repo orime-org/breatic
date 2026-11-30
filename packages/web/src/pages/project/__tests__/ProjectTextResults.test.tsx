@@ -53,7 +53,7 @@ beforeEach(() => {
 describe('one Project record controller', () => {
   it('labels and closes the saved result through its translated close action', async () => {
     render(tree()); await openResult();
-    fireEvent.click(within(screen.getByTestId('text-record-detail')).getByRole('button', { name: 'Close', exact: true }));
+    fireEvent.click(within(screen.getByTestId('text-record-detail')).getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('text-record-detail')).toBeNull();
     expect(screen.getByTestId('text-record-row')).toBeVisible();
     fireEvent.click(screen.getByTestId('text-record-row'));
