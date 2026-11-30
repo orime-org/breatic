@@ -8,10 +8,10 @@
  * old card is gone from every locale.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import type { UIMessage } from 'ai';
 
-const { givenUp } = vi.hoisted(() => ({ givenUp: new Set<string>() }));
+const { givenUp, heard } = vi.hoisted(() => ({ givenUp: new Set<string>(), heard: { notify: (): void => undefined } }));
 vi.mock('@web/stores/space-read-watcher', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@web/stores/space-read-watcher')>();
   return {
@@ -19,7 +19,10 @@ vi.mock('@web/stores/space-read-watcher', async (importOriginal) => {
     spaceReadWatcher: {
       ...actual.spaceReadWatcher,
       hasGivenUp: (conversationId: string, toolCallId: string) => givenUp.has(`${conversationId}:${toolCallId}`),
-      onGivenUp: () => () => undefined,
+      onGivenUp: (listener: () => void) => {
+        heard.notify = listener;
+        return () => undefined;
+      },
     },
   };
 });
@@ -68,6 +71,19 @@ describe('a read this page gave up on', () => {
 
     expect(screen.queryByTestId('tool-run-line')).toBeNull();
     expect(screen.getByTestId('space-read-gave-up').textContent).toBe('Couldn\'t read the Spaces. Send a message to carry on.');
+  });
+
+  it('turns into the ending line when the page gives up while it is on screen', () => {
+    render(<MessageBubble message={toChatMessage(waitingOnARead())} conversationId='c-1' />);
+    expect(screen.getByTestId('tool-run-line')).toBeTruthy();
+
+    act(() => {
+      givenUp.add('c-1:req-1');
+      heard.notify();
+    });
+
+    expect(screen.queryByTestId('tool-run-line')).toBeNull();
+    expect(screen.getByTestId('space-read-gave-up')).toBeTruthy();
   });
 
   it('stays a reading line while the page has not given up', () => {

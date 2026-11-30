@@ -15,12 +15,15 @@
  * conversations `GET /chat/running` lists when the watcher opens, and the
  * same read once more when the page comes back from the back/forward cache.
  * For each it reads the conversation's history, reads the Spaces the waiting
- * call asks for and sends them back as `shared_spaces`, with no card; each
- * waiting call is taken up at most once by this page. A 409
- * because the turn is busy (it was resumed elsewhere, and says so again if it
- * pauses again) or because another page answered first is said to nobody;
- * any other failure is told once and not sent again. A message lost while
- * the page is closed or offline is made up only by those reads.
+ * call asks for and sends them back as `shared_spaces`, with no card. Each
+ * waiting call is answered at most once by this page; one the watcher's
+ * closing cut off while its Spaces were being read is taken up again once it
+ * opens. A 409 because the turn is busy (it was resumed elsewhere, and says so
+ * again if it pauses again) or because another page answered first is said to
+ * nobody. Any other failure, at whatever step, is told to a panel showing that
+ * conversation and is not sent again: the page has given up on that read, and
+ * the reply's reading line says so (design 5.5). A message lost while the page
+ * is closed or offline is made up only by those reads.
  */
 import { newId, spaceRequestInputSchema } from '@breatic/shared';
 import type { ChatSpaceContext, SharedSpace, SpaceRequestInput } from '@breatic/shared';
@@ -69,24 +72,42 @@ let opened: Opened | null = null;
 
 /**
  * The read calls this browser page took up, by conversation and call id as
- * the server knows them, each answered at most once: a pause is told about
- * from several places (the message, the list at every opening, the list after
- * the back/forward cache), and a refused answer is not sent again (inner#2258
- * design 5.2). It lives as long as the page, past the watcher closing and
- * opening again when the meta connection drops and comes back; a read the
- * closing cut off before it was sent is taken off, so it is answered after.
+ * the server knows them, and whether it gave up on them. A call is answered
+ * at most once: a pause is told about from several places (the message, the
+ * list at every opening, the list after the back/forward cache), and a
+ * refused answer is not sent again (design 5.2). It lives as long as the page,
+ * past the watcher closing and opening again when the meta connection drops
+ * and comes back.
  */
-const handled = new Set<string>();
+const calls = new Map<string, 'taken' | 'gave-up'>();
 
 /**
- * The read calls this page gave up on: their answer was refused, or failed,
- * and is not sent again (design 5.2). The reply's reading line becomes an
- * ending line for them (design 5.5).
+ * The conversations whose history this page could not read when it went to
+ * answer them, so it does not know which read waits; cleared once a later
+ * answer reads it.
  */
-const givenUp = new Set<string>();
+const unreadHistories = new Set<string>();
 
-/** Told whenever this page gives up on a read. */
+/** Whether this page could not read which conversations wait at a read, since the watcher last opened. */
+let listUnread = false;
+
+/** Told whenever what hasGivenUp answers may have changed. */
 const givenUpListeners = new Set<() => void>();
+
+/**
+ * A read call's key, as the server knows it: by conversation and call id.
+ * @param conversationId - The conversation.
+ * @param toolCallId - The read's call.
+ * @returns The key.
+ */
+function callKey(conversationId: string, toolCallId: string): string {
+  return `${conversationId}:${toolCallId}`;
+}
+
+/** Tell whoever draws a read that whether it was given up on may have changed. */
+function givenUpChanged(): void {
+  for (const listener of givenUpListeners) listener();
+}
 
 /** Told once an answer of this watcher resumed a conversation's turn. */
 const resumedListeners = new Set<(conversationId: string) => void>();
@@ -125,14 +146,22 @@ function waitingReadIn(messages: readonly StoredUiMessage[]): WaitingRead | null
  * @returns When the answer is over, however it ended.
  */
 async function answer(page: Opened, conversationId: string): Promise<void> {
+  // How far the answer got: only reading the Spaces follows the watcher's
+  // closing, so only a failure there can be the closing's doing.
+  let step: 'history' | 'reading' | 'sending' = 'history';
   let call: string | null = null;
   try {
-    const waiting = waitingReadIn((await chatApi.readConversation(conversationId)).messages);
+    const history = await chatApi.readConversation(conversationId);
+    if (unreadHistories.delete(conversationId)) givenUpChanged();
+    const waiting = waitingReadIn(history.messages);
     if (waiting === null || opened !== page) return;
-    const key = `${conversationId}:${waiting.toolCallId}`;
-    if (handled.has(key)) return;
-    handled.add((call = key));
+    const key = callKey(conversationId, waiting.toolCallId);
+    if (calls.has(key)) return;
+    calls.set((call = key), 'taken');
+    givenUpChanged();
+    step = 'reading';
     const { spaces, context } = await page.answerer.read(waiting.input, page.stop.signal);
+    step = 'sending';
     const body = await chatBody(page.projectId, conversationId, context, {
       message: '',
       shared_spaces: { toolCallId: waiting.toolCallId, spaces },
@@ -140,18 +169,21 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
     await chatApi.sendMessage(body, newId());
     for (const listener of resumedListeners) listener(conversationId);
   } catch (err) {
-    if (page.stop.signal.aborted) {
-      if (call !== null) handled.delete(call);
+    if (step === 'reading' && page.stop.signal.aborted && call !== null) {
+      // Cut off by the closing before anything was sent: taken up again, here
+      // when a watcher opened since has already looked past it.
+      calls.delete(call);
+      givenUpChanged();
+      if (opened !== null && opened !== page && opened.projectId === page.projectId) void answer(opened, conversationId);
       return;
     }
     // Busy: the turn was resumed elsewhere, and says so again if it pauses
     // again. Answered already: another page of the user's read it first.
     // Neither is anything for the user to do.
     if (err instanceof ApiException && err.status === 409 && (err.details?.reason === 'turn_busy' || err.details?.call !== undefined)) return;
-    if (call !== null) {
-      givenUp.add(call);
-      for (const listener of givenUpListeners) listener();
-    }
+    if (call === null) unreadHistories.add(conversationId);
+    else calls.set(call, 'gave-up');
+    givenUpChanged();
     tell({ projectId: page.projectId, conversationId, ...readMishap(err) });
   }
 }
@@ -165,10 +197,19 @@ function answerListed(page: Opened): void {
     .running(page.projectId)
     .then((listed) => {
       if (opened !== page) return;
+      if (listUnread) {
+        listUnread = false;
+        givenUpChanged();
+      }
       for (const id of listed.awaiting_conversation_ids ?? []) void answer(page, id);
     })
     .catch((err: unknown) => {
-      if (opened === page) console.error('[chat] the reads waiting on this project could not be read', err);
+      if (opened !== page) return;
+      // Which reads wait is not known, so none of them is taken up until one
+      // is announced or the list is read again.
+      listUnread = true;
+      givenUpChanged();
+      tell({ projectId: page.projectId, conversationId: null, ...readMishap(err) });
     });
 }
 
@@ -184,6 +225,10 @@ export const spaceReadWatcher = {
     opened?.stop.abort();
     const page: Opened = { projectId, answerer, stop: new AbortController() };
     opened = page;
+    if (listUnread) {
+      listUnread = false;
+      givenUpChanged();
+    }
     /**
      * A page restored from the back/forward cache missed every message sent
      * while it was frozen, so it reads the list again.
@@ -220,17 +265,20 @@ export const spaceReadWatcher = {
     return () => resumedListeners.delete(listener);
   },
   /**
-   * Whether this page gave up on a read: its answer was refused or failed and
-   * is not sent again.
+   * Whether this page gave up on a read and will not act on it again until it
+   * is announced anew: its answer was refused or failed, or the page could not
+   * read the history or the list that would have led it there.
    * @param conversationId - The conversation.
    * @param toolCallId - The read's call.
    * @returns Whether it was given up on.
    */
   hasGivenUp(conversationId: string, toolCallId: string): boolean {
-    return givenUp.has(`${conversationId}:${toolCallId}`);
+    const state = calls.get(callKey(conversationId, toolCallId));
+    if (state !== undefined) return state === 'gave-up';
+    return unreadHistories.has(conversationId) || listUnread;
   },
   /**
-   * Be told whenever this page gives up on a read.
+   * Be told whenever what hasGivenUp answers may have changed.
    * @param listener - Told with nothing; ask hasGivenUp.
    * @returns The way to stop being told.
    */
@@ -244,6 +292,7 @@ export const spaceReadWatcher = {
 export function resetSpaceReadWatcherForTests(): void {
   opened?.stop.abort();
   opened = null;
-  handled.clear();
-  givenUp.clear();
+  calls.clear();
+  unreadHistories.clear();
+  listUnread = false;
 }

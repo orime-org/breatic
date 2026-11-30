@@ -541,9 +541,10 @@ export function renderProductGuide(): string {
       "left out, earliest first, the nodes the user has selected going last at every step -- and the Agent is " +
       "told where it was cut, so it can read the rest. When the " +
       "Project page is closed while the Agent reads, the reply waits there and goes on once the user opens the " +
-      "Project again. When the page cannot send what it read -- out of credits, the server restarting, the " +
-      "connection dropping -- a toast says why, the line then reads " +
-      `${quoted(t("chat.tool.readGaveUp"))} and the reply goes on once the user sends another message. ` +
+      "Project again. When the page cannot read or send what the Agent asked for -- out of credits, the server " +
+      "restarting, the connection dropping -- the line then reads " +
+      `${quoted(t("chat.tool.readGaveUp"))} and the reply goes on once the user sends another message; a toast ` +
+      "says why only if that conversation was on screen at the time. " +
       `To show the Agent some nodes in full, the user adds them with ${quoted(t("canvas.contextMenu.addToAgent"))}.`,
     "Typing @ in the box opens a list, just above the @, of the attachments that have finished uploading; it " +
       `reads ${quoted(t("chat.composer.atEmpty"))} when there are none. Typing narrows it and the list goes away ` +

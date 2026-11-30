@@ -430,6 +430,80 @@ describe('a read the page gave up on', () => {
   });
 });
 
+describe('how far an answer got when it failed', () => {
+  it('gives up on a read whose history could not be read, and takes it up again once a later answer reads it', async () => {
+    vi.mocked(chatApi.readConversation).mockRejectedValueOnce(refused(503, { code: 503, message: 'Restarting.' }));
+    await openPage();
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(told).toHaveLength(1));
+    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(true);
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(false);
+  });
+
+  it('gives up on the reads it could not list, and takes one up again once it is announced', async () => {
+    vi.mocked(apiGet).mockImplementationOnce(async () => {
+      throw refused(503, { code: 503, message: 'Restarting.' });
+    });
+    await openPage();
+
+    await vi.waitFor(() => expect(told).toHaveLength(1));
+    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(true);
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(false);
+  });
+
+  it('tells a refusal that lands after the watcher closed, gives up on it, and does not send it again on reopening', async () => {
+    let refuse!: () => void;
+    vi.mocked(chatApi.sendMessage).mockImplementationOnce(
+      () =>
+        new Promise<ChatSendAnswer>((_resolve, reject) => {
+          refuse = () => reject(refused(402, { code: 402, message: 'Not enough credits.' }));
+        }),
+    );
+    running.awaiting_conversation_ids = ['c-1'];
+    await openPage();
+    await vi.waitFor(() => expect(vi.mocked(chatApi.sendMessage)).toHaveBeenCalledTimes(1));
+
+    close?.();
+    refuse();
+    await settle(10);
+    await openPage();
+    await settle(20);
+
+    expect(answers()).toHaveLength(1);
+    expect(told).toHaveLength(1);
+    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(true);
+  });
+
+  it('answers a read the closing cut off even when the reopened watcher looked before the cut-off was over', async () => {
+    let cut!: () => void;
+    reader.mockImplementationOnce(
+      () =>
+        new Promise<SpacesRead>((_resolve, reject) => {
+          cut = () => reject(new DOMException('closed', 'AbortError'));
+        }),
+    );
+    running.awaiting_conversation_ids = ['c-1'];
+    await openPage();
+    await vi.waitFor(() => expect(reader).toHaveBeenCalledTimes(1));
+
+    close?.();
+    await openPage();
+    await settle(20);
+    expect(answers()).toHaveLength(0);
+    cut();
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    expect(told).toEqual([]);
+  });
+});
+
 describe('what the page does not answer from', () => {
   it('sending a message, answering a questionnaire or a sync starts no answer and reads no stream for it', async () => {
     vi.mocked(chatApi.sync).mockResolvedValue({ ...IDLE, awaiting: true });
