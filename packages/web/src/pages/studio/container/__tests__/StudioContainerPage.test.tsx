@@ -211,18 +211,18 @@ describe('StudioContainerPage', () => {
     expect(screen.queryByText('404')).toBeNull();
   });
 
-  it('renders the studio header and all 7 section links an admin gets (shell from the real query)', async () => {
+  it('renders the studio header and all 6 section links an admin gets (shell from the real query)', async () => {
     setup('acme-studio');
     // The top bar moved to the layout route, so the container renders the
     // studio header (name + type badge) + the section strip, not a banner.
-    // The strip carries 6 sections (projects / collections / works / members /
-    // credits / settings — Works added at the 3rd position, spec §6.1).
+    // The strip carries 6 sections (projects / archived / works / members /
+    // credits / settings).
     expect(await screen.findByText('Acme Studio')).toBeInTheDocument();
     expect(screen.getByText('Team')).toBeInTheDocument();
     // Scoped to the section nav: the project cards below are links too, and
     // counting every link on the page would count them.
     const nav = screen.getByRole('navigation', { name: 'Studio sections' });
-    expect(within(nav).getAllByRole('link')).toHaveLength(7);
+    expect(within(nav).getAllByRole('link')).toHaveLength(6);
   });
 
   it('defaults to the Projects section', async () => {
@@ -239,14 +239,14 @@ describe('StudioContainerPage', () => {
     expect(screen.getByRole('link', { name: 'Credits' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('renders all 7 sections for a personal studio admin (Members read-only there)', async () => {
+  it('renders all 6 sections for a personal studio admin (Members read-only there)', async () => {
     setup('alex');
     // Personal studios show the same 6 sections; their Members section is
-    // read-only rather than absent (A 方案 2026-06-08): projects / collections
-    // / works / members / credits / settings.
+    // read-only rather than absent: projects / archived / works / members /
+    // credits / settings.
     await screen.findByRole('navigation', { name: 'Studio sections' });
     const nav = screen.getByRole('navigation', { name: 'Studio sections' });
-    expect(within(nav).getAllByRole('link')).toHaveLength(7);
+    expect(within(nav).getAllByRole('link')).toHaveLength(6);
     expect(screen.getByRole('link', { name: /Members/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Works' })).toBeInTheDocument();
   });
@@ -346,7 +346,7 @@ describe('StudioContainerPage', () => {
 
   it('opens Projects when the address names no tab', async () => {
     setup('acme-studio');
-    // Projects / Collections / Members carry a count chip, so the accessible
+    // Projects / Members carry a count chip, so the accessible
     // name is the label plus the number — matched loosely on the label.
     const projects = await screen.findByRole('link', { name: /Projects/ });
     expect(projects).toHaveAttribute('aria-current', 'page');
@@ -360,7 +360,7 @@ describe('StudioContainerPage', () => {
     );
   });
 
-  it.each(['nonsense', 'projects'])('ignores the extra segment %s without changing the address', async (suffix) => {
+  it.each(['nonsense', 'projects', 'collections'])('ignores the extra segment %s without changing the address', async (suffix) => {
     setup('acme-studio', false, suffix);
     expect(await screen.findByRole('link', { name: /Projects/ })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('location').textContent).toBe(`/studio/acme-studio/${suffix}`);

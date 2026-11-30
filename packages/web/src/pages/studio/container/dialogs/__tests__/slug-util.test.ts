@@ -83,10 +83,6 @@ describe('itemSlugFromName (inner#1463)', () => {
     expect(itemSlugFromName(name, 'project')).toBe(expected);
   });
 
-  it('uses the given fallback word', () => {
-    expect(itemSlugFromName('资产集', 'collection')).toBe('collection');
-  });
-
   it('cuts a long result at a hyphen within the length limit', () => {
     const name = 'the quick brown fox jumps over the lazy dog again and again';
     const slug = itemSlugFromName(name, 'project');
@@ -138,7 +134,6 @@ describe('itemSlugFromName (inner#1463)', () => {
     fc.assert(
       fc.property(fc.string({ unit: 'binary', maxLength: 120 }), (name) => {
         expect(validateItemSlug(itemSlugFromName(name, 'project'))).toBeNull();
-        expect(validateItemSlug(itemSlugFromName(name, 'collection'))).toBeNull();
       }),
       { numRuns: 500 },
     );

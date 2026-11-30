@@ -59,18 +59,11 @@ describe('NewItemDialog (spec §3.12)', () => {
     expect(screen.getByLabelText('Slug (optional)')).toBeInTheDocument();
   });
 
-  it('shows the space-type picker for a project but not for a collection', () => {
-    const { unmount } = render(
-      <NewItemDialog kind='project' open onOpenChange={() => {}} />,
-    );
+  it('shows the space-type picker', () => {
+    render(<NewItemDialog kind='project' open onOpenChange={() => {}} />);
     expect(
       screen.getByRole('radio', { name: /Canvas/ }),
     ).toBeInTheDocument();
-    unmount();
-    render(<NewItemDialog kind='collection' open onOpenChange={() => {}} />);
-    expect(
-      screen.queryByRole('radio', { name: /Canvas/ }),
-    ).not.toBeInTheDocument();
   });
 
   it('describes the slug, with its length and that an empty one comes from the name', () => {
@@ -80,21 +73,15 @@ describe('NewItemDialog (spec §3.12)', () => {
     expect(line).toHaveTextContent('Left empty, it is generated from the name.');
   });
 
-  it('uses collection placeholders in the collection dialog', () => {
-    render(<NewItemDialog kind='collection' open onOpenChange={() => {}} />);
-    expect(screen.getByLabelText('Name')).toHaveAttribute('placeholder', 'My collection');
-    expect(slugInput()).toHaveAttribute('placeholder', 'Generated from the name if left empty');
-  });
-
   it('has no description field and sends none (inner#1463)', async () => {
     const onCreate = vi.fn();
     const user = userEvent.setup();
-    render(<NewItemDialog kind='collection' open onOpenChange={vi.fn()} onCreate={onCreate} />);
+    render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} onCreate={onCreate} />);
     expect(screen.queryByLabelText(/Description/)).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Name'), 'Moodboard');
     await user.click(screen.getByRole('button', { name: 'Create' }));
     // An exact match, so a visibility or description field creeping back in fails here.
-    expect(onCreate).toHaveBeenCalledWith({ name: 'Moodboard', slug: 'moodboard' });
+    expect(onCreate).toHaveBeenCalledWith({ name: 'Moodboard', slug: 'moodboard', spaceType: 'canvas' });
   });
 
   it('reports a project without any visibility field', async () => {
@@ -229,17 +216,14 @@ describe('NewItemDialog — reasons on press and an optional slug (inner#1652, i
     expect(slugInput()).toHaveValue('spring-campaigns');
   });
 
-  it.each([
-    ['project', '我的项目', 'project'],
-    ['collection', '我的素材', 'collection'],
-  ] as const)('gives a %s with no Latin letters in its name the fallback slug', async (kind, name, slug) => {
+  it('gives a project with no Latin letters in its name the fallback slug', async () => {
     const onCreate = vi.fn();
     const user = userEvent.setup();
-    render(<NewItemDialog kind={kind} open onOpenChange={vi.fn()} onCreate={onCreate} />);
-    await user.type(screen.getByLabelText('Name'), name);
-    expect(slugInput()).toHaveValue(slug);
+    render(<NewItemDialog kind='project' open onOpenChange={vi.fn()} onCreate={onCreate} />);
+    await user.type(screen.getByLabelText('Name'), '我的项目');
+    expect(slugInput()).toHaveValue('project');
     await user.click(screen.getByRole('button', { name: 'Create' }));
-    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ slug }));
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ slug: 'project' }));
   });
 
   it('makes a slug from the name when the slug is left empty at press', async () => {

@@ -15,8 +15,6 @@ describe('RailCreateActions (spec §4.1 ①②)', () => {
     render(
       <RailCreateActions
         createProjectLabel='New project'
-        createCollectionLabel='New collection'
-        comingSoonLabel='Coming soon'
         onCreateProject={onCreateProject}
       />,
     );
@@ -25,85 +23,30 @@ describe('RailCreateActions (spec §4.1 ①②)', () => {
     expect(onCreateProject).toHaveBeenCalledTimes(1);
   });
 
-  it('renders create-collection as a disabled placeholder (backend deferred)', () => {
+  it('offers only create-project — there is no create-collection action', () => {
     render(
       <RailCreateActions
         createProjectLabel='New project'
-        createCollectionLabel='New collection'
-        comingSoonLabel='Coming soon'
         onCreateProject={vi.fn()}
       />,
     );
-
-    // Disabled through the HTML attribute — never `pointer-events: none`,
-    // which would swallow the hover that explains why it cannot be used.
-    const collection = screen.getByRole('button', { name: 'New collection' });
-    expect(collection).toBeDisabled();
-    expect(collection.className).toContain('cursor-not-allowed');
-    expect(screen.getByRole('button', { name: 'New project' })).toBeEnabled();
-  });
-
-  it('does not answer the pointer at all on the disabled action', () => {
-    // `group` is what lets a row's icon come up under the pointer, so a row
-    // that cannot be used must not carry it. It kept `cursor-not-allowed`
-    // rather than `pointer-events: none` precisely so the hover still explains
-    // itself — that hover must not then light the icon brighter than the label
-    // it sits next to.
-    render(
-      <RailCreateActions
-        createProjectLabel='New project'
-        createCollectionLabel='New collection'
-        comingSoonLabel='Coming soon'
-        onCreateProject={vi.fn()}
-      />,
-    );
-    const collection = screen.getByRole('button', { name: 'New collection' });
-    expect(collection.className).not.toMatch(/(^|\s)group(\s|$)/);
-    expect(screen.getByRole('button', { name: 'New project' }).className).toMatch(
-      /(^|\s)group(\s|$)/,
-    );
-  });
-
-  it('dims the disabled action to its own value, not the primitive’s', () => {
-    // The row definition says how a row reads when it cannot be used, so that
-    // value has to be the one that lands. Written without the `disabled:`
-    // prefix it never did: a plain class loses on specificity to the `Button`
-    // base's `disabled:opacity-50` (a class against a class plus a
-    // pseudo-class), and twMerge leaves both standing because the modifiers
-    // differ. Named the same way, twMerge drops the primitive's and the row's
-    // own value renders. (Prose here is scanned by Tailwind too — a class name
-    // written only in a comment still ships a rule nothing uses.)
-    render(
-      <RailCreateActions
-        createProjectLabel='New project'
-        createCollectionLabel='New collection'
-        comingSoonLabel='Coming soon'
-        onCreateProject={vi.fn()}
-      />,
-    );
-    const collection = screen.getByRole('button', { name: 'New collection' });
-    expect(collection.className).toContain('disabled:opacity-65');
-    expect(collection.className).not.toContain('disabled:opacity-50');
+    expect(screen.queryByRole('button', { name: /collection/i })).toBeNull();
   });
 
   it('no longer carries the create-studio action (it lives in the rail footer)', () => {
     render(
       <RailCreateActions
         createProjectLabel='New project'
-        createCollectionLabel='New collection'
-        comingSoonLabel='Coming soon'
         onCreateProject={vi.fn()}
       />,
     );
-    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 
   it('draws no separator of its own', () => {
     const { container } = render(
       <RailCreateActions
         createProjectLabel='New project'
-        createCollectionLabel='New collection'
-        comingSoonLabel='Coming soon'
         onCreateProject={vi.fn()}
       />,
     );
@@ -114,26 +57,20 @@ describe('RailCreateActions (spec §4.1 ①②)', () => {
     const { container } = render(
       <RailCreateActions
         createProjectLabel='New project'
-        createCollectionLabel='New collection'
-        comingSoonLabel='Coming soon'
         onCreateProject={vi.fn()}
       />,
     );
     expect(container.firstElementChild?.className).toContain(RAIL_LIST);
   });
 
-  it('builds both actions from the one top-level row definition', () => {
+  it('builds its action from the one top-level row definition', () => {
     render(
       <RailCreateActions
         createProjectLabel='New project'
-        createCollectionLabel='New collection'
-        comingSoonLabel='Coming soon'
         onCreateProject={vi.fn()}
       />,
     );
-    for (const name of ['New project', 'New collection']) {
-      expect(screen.getByRole('button', { name }).className).toContain(RAIL_ROW_TOP);
-    }
+    expect(screen.getByRole('button', { name: 'New project' }).className).toContain(RAIL_ROW_TOP);
   });
 });
 
@@ -163,7 +100,7 @@ describe('RailRecentLink (spec §4.1 ③)', () => {
 
   it('answers the keyboard with the same ring the buttons show', () => {
     // A rail row is reached by tab as often as by pointer, and these rows are
-    // a mix of links and buttons — three buttons, and one link per studio plus
+    // a mix of links and buttons — two buttons, and one link per studio plus
     // Recent, so the links are the majority and grow with the data. With the
     // ring left to the `Button` primitive only the buttons had one, and the
     // links fell back to whatever ring the browser draws, so the focus you saw
@@ -271,8 +208,6 @@ describe('RailRecentLink (spec §4.1 ③)', () => {
     const { container } = render(
       <RailCreateActions
         createProjectLabel='New project'
-        createCollectionLabel='New collection'
-        comingSoonLabel='Coming soon'
         onCreateProject={vi.fn()}
       />,
     );
