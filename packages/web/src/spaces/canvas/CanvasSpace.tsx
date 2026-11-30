@@ -44,6 +44,7 @@ import {
   newId,
   type CanvasProposal,
   type ModelCatalog,
+  type NodeType,
 } from '@breatic/shared';
 import {
   defaultParamsOf,
@@ -574,6 +575,23 @@ const NODE_DRAG_THRESHOLD = 3;
 
 /** One stable empty id list, for a selection that offers no plus. */
 const NO_IDS: readonly string[] = [];
+
+/**
+ * What counts as a control inside a node (inner#2253): a press on one works
+ * the control, it does not pick the node to work on. Only controls inside a
+ * `nodrag` area count; the strip around a player's buttons is picture.
+ */
+const NODE_CONTROL = 'button, input, textarea, select, [contenteditable="true"], [role="slider"], [data-slot="slider"]';
+
+/**
+ * Whether a press landed on a control inside a node.
+ * @param target - What the press landed on.
+ * @returns True for a control in a `nodrag` area.
+ */
+function onNodeControl(target: EventTarget): boolean {
+  const control = target instanceof Element ? target.closest(NODE_CONTROL) : null;
+  return control !== null && control.closest('.nodrag') !== null;
+}
 
 /** One stable empty tool list, for a node the tools bar is not on. */
 const NO_MENU_TOOLS: readonly NodeMenuTool[] = [];
@@ -1971,27 +1989,30 @@ function CanvasSpaceInner({
         onPickNodeClick(event, node);
         return;
       }
-      // A press on a control inside the node (play, seek, the task counts, an
-      // editor) works that control; it does not pick the node to work on.
-      if (event.target instanceof Element && event.target.closest('.nodrag') !== null) return;
+      if (onNodeControl(event.target)) return;
       // xyflow writes this click's selection into the graph store before it
-      // calls here, so the store already says whether the node is the only one
-      // selected; a sticky note in the selection counts.
-      const selected = graphStore.getState().flowNodes.filter((n) => n.selected);
-      if (selected.length !== 1 || selected[0].id !== node.id) return;
-      const placed = nodes.find((n) => n.id === node.id);
-      if (placed === undefined) return;
+      // calls here, so the store already says whether the node is now the
+      // sole selection, read as the selection plus and the group toolbar read
+      // it: sticky notes beside it do not count.
+      const flowNodes = graphStore.getState().flowNodes;
+      const sole = resolveSelectionAdd(
+        flowNodes.filter((n) => n.selected).map((n) => n.id),
+        flowNodes.map((n) => ({ id: n.id, type: n.type ?? '', parentId: n.parentId })),
+      );
+      if (sole.kind !== 'single' || sole.nodeId !== node.id) return;
+      // Flow nodes carry the document's node type (`toFlowNode`).
+      const type = node.type as NodeType;
       const opens = panelsOnNodeClick({
-        type: placed.type,
+        type,
         readOnly,
         withModifier: event.metaKey || event.ctrlKey || event.shiftKey,
         panelOnNode: session.panelHostId === node.id,
         generatePanelOnSelect: useCanvasStore.getState().generatePanelOnSelect,
       });
-      if (opens.openGenerate) openGeneratePanel(node.id, placed.type);
+      if (opens.openGenerate) openGeneratePanel(node.id, type);
       if (opens.claimToolsBar) setToolsBarNodeId(node.id);
     },
-    [sessionStore, onPickNodeClick, graphStore, nodes, readOnly, openGeneratePanel],
+    [sessionStore, onPickNodeClick, graphStore, readOnly, openGeneratePanel],
   );
 
   // Clicking the empty canvas deselects everything (nodes AND edges — native
@@ -2990,24 +3011,23 @@ function CanvasSpaceInner({
   React.useEffect(() => () => setLoneSelectedId(null), [setLoneSelectedId]);
   // ---- The tools bar a click claims (inner#2253) ----
   const toolsOnSelect = useCanvasStore((s) => s.toolsOnSelect);
-  // Every selected node counts here, sticky notes included: a node with a
-  // sticky beside it in the selection is not on its own.
-  const soleSelectedId = selectedIds.length === 1 ? selectedIds[0] : null;
   // The bar belongs to the click that showed it: any other selection ends it.
   React.useEffect(() => {
-    if (toolsBarNodeId !== null && toolsBarNodeId !== soleSelectedId) setToolsBarNodeId(null);
-  }, [toolsBarNodeId, soleSelectedId]);
+    if (toolsBarNodeId !== null && toolsBarNodeId !== loneSelectedId) setToolsBarNodeId(null);
+  }, [toolsBarNodeId, loneSelectedId]);
   const toolsBarNode = React.useMemo(
-    () => (toolsBarNodeId === null || toolsBarNodeId !== soleSelectedId ? undefined : nodes.find((n) => n.id === toolsBarNodeId)),
-    [toolsBarNodeId, soleSelectedId, nodes],
+    () => (toolsBarNodeId === null || toolsBarNodeId !== loneSelectedId ? undefined : nodes.find((n) => n.id === toolsBarNodeId)),
+    [toolsBarNodeId, loneSelectedId, nodes],
   );
   const toolsBarSource = React.useMemo(
-    () => (readOnly || toolsBarNode === undefined ? null : downloadableAsset(toolsBarNode)),
-    [readOnly, toolsBarNode],
+    () => (toolsBarNode === undefined ? null : downloadableAsset(toolsBarNode)),
+    [toolsBarNode],
   );
+  // Keyed on the kind, so a write elsewhere on the canvas keeps the same list.
+  const toolsBarType = toolsBarSource === null ? undefined : toolsBarNode?.type;
   const toolsBarTools = React.useMemo(
-    () => (toolsBarNode === undefined || toolsBarSource === null ? NO_MENU_TOOLS : nodeMenuToolsFor(toolsBarNode.type, modelCatalog)),
-    [toolsBarNode, toolsBarSource, modelCatalog],
+    () => (toolsBarType === undefined ? NO_MENU_TOOLS : nodeMenuToolsFor(toolsBarType, modelCatalog)),
+    [toolsBarType, modelCatalog],
   );
   // A marquee that ends on one node leaves xyflow's NodesSelection active,
   // and its rect lies over the node and takes the presses meant for the
@@ -4980,12 +5000,17 @@ function CanvasSpaceInner({
             {/* The clicked node's tools, above it (inner#2253). */}
             <NodeToolbar
               nodeId={toolsBarNodeId ?? undefined}
+              // Hidden while a tool panel is open on the node: the tool's own
+              // layer can reach past the node (the expand frame's handles), and
+              // a bar floating over it takes the presses meant for it, as the
+              // selection toolbar would over a pick.
               isVisible={
                 toolsOnSelect &&
                 toolsBarTools.length > 0 &&
                 !readOnly &&
                 pickForNodeId == null &&
-                !marqueeDragging
+                !marqueeDragging &&
+                !(panelKind === 'miniTool' && panelHostId === toolsBarNodeId)
               }
               position={Position.Top}
               offset={SELECTION_TOOLBAR_OFFSET_PX}
