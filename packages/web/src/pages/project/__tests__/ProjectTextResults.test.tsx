@@ -51,6 +51,14 @@ beforeEach(() => {
 });
 
 describe('one Project record controller', () => {
+  it('labels and closes the saved result through its translated close action', async () => {
+    render(tree()); await openResult();
+    fireEvent.click(within(screen.getByTestId('text-record-detail')).getByRole('button', { name: 'Close', exact: true }));
+    expect(screen.queryByTestId('text-record-detail')).toBeNull();
+    expect(screen.getByTestId('text-record-row')).toBeVisible();
+    fireEvent.click(screen.getByTestId('text-record-row'));
+    expect(await screen.findByTestId('saved-result-preview')).toHaveTextContent(run.result);
+  });
   it('reads an own result with only Canvas remaining, including a missing source Document', async () => {
     render(tree()); await openResult();
     expect(api.listRuns.mock.calls).toEqual([['project-one', undefined, undefined]]);

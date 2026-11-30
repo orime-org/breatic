@@ -254,7 +254,7 @@ export function ProjectTextResults({ projectId, userId, currentDocumentId, reada
           <div className='space-y-2'>{listing.page?.runs.map((run) => <TextRecordRow key={run.id} run={run} source={spaces.find((space) => space.id === run.spaceId)?.name ?? null} onRead={readRun} selected={reading.runId === run.id} loading={reading.runId === run.id && reading.phase === 'reading'} />)}</div>
           {listing.page?.hasMore && <Button variant='outline' loading={listing.phase === 'loading'} onClick={nextPage}>{t('spaces.document.records.next')}</Button>}
           {reading.phase !== 'closed' && <section className='space-y-3 border-t border-border pt-4' data-testid='text-record-detail'>
-            <div className='flex items-center justify-between gap-2'><h3 className='text-sm font-medium'>{t('spaces.document.records.result')}</h3><Button variant='outline' size='sm' onClick={closeRun}>{t('common.close')}</Button></div>
+            <div className='flex items-center justify-between gap-2'><h3 className='text-sm font-medium'>{t('spaces.document.records.result')}</h3><Button variant='outline' size='sm' onClick={closeRun}>{t('spaces.document.ai.close')}</Button></div>
             {reading.phase === 'reading' && <p className='text-sm text-muted-foreground'>{t('spaces.document.records.reading')}</p>}
             {reading.phase === 'unavailable' && <p role='alert' className='text-sm text-muted-foreground'>{t('spaces.document.records.unavailable')}</p>}
             {reading.phase === 'read_error' && <p role='alert' className='text-sm text-status-error-foreground'>{known === null ? loadFailed : t('spaces.document.records.knownReadFailed')}</p>}
