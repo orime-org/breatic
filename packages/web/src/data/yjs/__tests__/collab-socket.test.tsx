@@ -133,8 +133,8 @@ describe('collab-socket manager — refcounted shared socket + deferred teardown
     acquireDocProvider(META, getDoc(META), '/ws');
     acquireDocProvider('project-p1/canvas-s1', getDoc('project-p1/canvas-s1'), '/ws');
     expect(wsInstances).toHaveLength(1);
-    expect(wsInstances[0]!.config.WebSocketPolyfill).toBe(ChunkingWebSocket);
-    expect(wsInstances[0]!.config.url).toBe(`ws://${window.location.host}/ws?size_ack=1`);
+    expect(wsInstances[0].config.WebSocketPolyfill).toBe(ChunkingWebSocket);
+    expect(wsInstances[0].config.url).toBe(`ws://${window.location.host}/ws?size_ack=1`);
   });
 
   it('creates ONE shared socket + attaches the provider on first acquire', () => {
@@ -438,4 +438,67 @@ describe('collab-socket manager — one report per closed connection', () => {
 
     expect(reportCollabFailure).toHaveBeenCalledOnce();
   });
+  it('records a native session close for every attached document and newly mounted readers', () => {
+    const a = new Y.Doc(); const b = new Y.Doc();
+    acquireDocProvider(META, a); acquireDocProvider('project-p1/canvas-b', b);
+    const observed = vi.fn(); subscribeDocProvider(META, observed);
+    wsInstances[0].emit('close', { event: { code: 4401, reason: 'Session ended' } });
+    expect(readDocFacts(META)).toMatchObject({ authFailure: 'Session ended', sessionEnded: true });
+    expect(readDocFacts('project-p1/canvas-b').authFailure).toBe('Session ended');
+    expect(observed).toHaveBeenCalledOnce();
+    acquireDocProvider('project-p1/document-later', new Y.Doc());
+    expect(readDocFacts('project-p1/document-later').authFailure).toBe('Session ended');
+  });
+
+  it('preserves a settled document refusal when its native transport then refuses access', () => {
+    acquireDocProvider(META, new Y.Doc());
+    providerInstances[0].emit('authenticationFailed', { reason: 'Original document refusal' });
+    wsInstances[0].emit('close', { event: { code: 4403, reason: 'Transport refused' } });
+    expect(readDocFacts(META).authFailure).toBe('Original document refusal');
+    acquireDocProvider('project-p1/canvas-later', new Y.Doc());
+    expect(readDocFacts('project-p1/canvas-later').authFailure).toBe('Transport refused');
+  });
+
+  it('projects a document auth close without refusing an unaffected sibling document', () => {
+    acquireDocProvider(META, new Y.Doc()); acquireDocProvider('project-p1/canvas-b', new Y.Doc());
+    providerInstances[0].emit('close', { event: { code: 4403, reason: 'Document refused' } });
+    expect(readDocFacts(META).authFailure).toBe('Document refused');
+    expect(readDocFacts('project-p1/canvas-b').authFailure).toBeNull();
+  });
+
+  it.each([4401, 4403])('records a native refusal with an absent reason for code %i', (code) => {
+    acquireDocProvider(META, new Y.Doc());
+    wsInstances[0].emit('close', { event: { code } });
+    expect(readDocFacts(META).authFailure).toBe('unknown');
+  });
+
+  it('keeps a native auth refusal through ordinary reconnect failures until a successful handshake', () => {
+    acquireDocProvider(META, new Y.Doc());
+    providerInstances[0].emit('close', { event: { code: 1000, reason: 'Session ended' } });
+    wsInstances[0].emit('close', { event: { code: 4401, reason: 'Session ended' } });
+    wsInstances[0].emit('close', { event: { code: 1006, reason: '' } });
+    expect(readDocFacts(META).authFailure).toBe('Session ended');
+    providerInstances[0].emit('authenticated');
+    expect(readDocFacts(META)).toMatchObject({ authFailure: null, sessionEnded: false });
+    acquireDocProvider('project-p1/document-restored', new Y.Doc());
+    expect(readDocFacts('project-p1/document-restored').authFailure).toBeNull();
+  });
+
+  it('keeps ordinary transport loss out of the authentication facts', () => {
+    acquireDocProvider(META, new Y.Doc());
+    wsInstances[0].emit('close', { event: { code: 1006, reason: '' } });
+    expect(readDocFacts(META)).toMatchObject({ authFailure: null, sessionEnded: false });
+  });
+
+  it('ignores native closes and provider failures from a retired account transport', () => {
+    acquireDocProvider(META, new Y.Doc());
+    const oldSocket = wsInstances[0]; const oldProvider = providerInstances[0];
+    _resetCollabSocketForTests();
+    acquireDocProvider(META, new Y.Doc());
+    oldSocket.emit('close', { event: { code: 4401, reason: 'Old session ended' } });
+    oldProvider.emit('close', { event: { code: 4403, reason: 'Old document refused' } });
+    oldProvider.emit('authenticationFailed', { reason: 'Old authentication failure' });
+    expect(readDocFacts(META)).toMatchObject({ authFailure: null, sessionEnded: false });
+  });
+
 });

@@ -2584,9 +2584,9 @@ export function renderProductGuide(): string {
       `${quoted(t("studio.topBar.logoutOthers"))}, which signs out every device except the one it is pressed on, and ` +
       `${quoted(t("studio.topBar.notices"))}, which opens ${quoted(t("studio.topBar.noticesLicense"))}, ` +
       `${quoted(t("studio.topBar.noticesTrademarks"))} and ${quoted(t("studio.topBar.noticesThirdParty"))} in a new tab -- ` +
-      "and also when the user was " +
-      "removed from the project: if signing in again does not let them back in, they were removed, and the " +
-      "project's owner can say why. With a document open, " +
+      "and also when the user was removed from the project or account access was restricted. " +
+      "If signing in again does not let them back in, ask the project's owner about Project access " +
+      "or the operator about an account restriction. With a document open, " +
       `${quoted(t("spaces.document.refusedNotice"))} also shows for a moment; nothing typed after it is saved, ` +
       "but the keyboard still reaches the document: press Cmd/Ctrl+A twice, then Cmd/Ctrl+C, to copy it out " +
       "before signing in again or reloading.",
