@@ -63,6 +63,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "fast-check": "catalog:",
+    "smol-toml": "catalog:",
     "tsup": "catalog:",
     "vitest": "catalog:"
   }

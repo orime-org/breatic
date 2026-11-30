@@ -1,0 +1,111 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+import type { SecretRule, SecretRuleAllowlist, SecretRuleSet } from "@shared/secret-rules/convert-gitleaks.js";
+import { GITLEAKS_RULE_SET } from "@shared/secret-rules/gitleaks-rules.generated.js";
+
+/** A secret's place in a text: start inclusive, end exclusive. */
+export type SecretSpan = [number, number];
+
+/** Compiled regexes, kept per rule and per allowlist so each is built once. */
+const compiled = new WeakMap<object, RegExp[]>();
+
+/**
+ * The compiled regexes of a rule (one) or of an allowlist (each of its regexes).
+ * @param owner - The rule or allowlist.
+ * @param sources - Its regex sources.
+ * @param flags - The flags to compile with.
+ * @returns The regexes.
+ */
+function regexesOf(owner: object, sources: readonly string[], flags: string): RegExp[] {
+  let regexes = compiled.get(owner);
+  if (regexes === undefined) {
+    regexes = sources.map((source) => new RegExp(source, flags));
+    compiled.set(owner, regexes);
+  }
+  return regexes;
+}
+
+/**
+ * Shannon entropy of a string, as Gitleaks computes it (`detect/utils.go`
+ * `shannonEntropy`): counts per code point over the UTF-8 byte length.
+ * @param data - The string.
+ * @returns The entropy in bits.
+ */
+function shannonEntropy(data: string): number {
+  if (data === "") return 0;
+  const counts = new Map<string, number>();
+  for (const char of data) counts.set(char, (counts.get(char) ?? 0) + 1);
+  const bytes = new TextEncoder().encode(data).length;
+  let entropy = 0;
+  for (const count of counts.values()) {
+    const frequency = count / bytes;
+    entropy -= frequency * Math.log2(frequency);
+  }
+  return entropy;
+}
+
+/**
+ * Whether an allowlist lets a finding go, as Gitleaks `checkFindingAllowed`.
+ * @param allowlist - The allowlist.
+ * @param finding - The secret, the whole match and the line it is on.
+ * @param finding.secret - The secret.
+ * @param finding.match - The whole match.
+ * @param finding.line - The line holding the match.
+ * @returns True when the finding is allowed.
+ */
+function isAllowed(allowlist: SecretRuleAllowlist, finding: { secret: string; match: string; line: string }): boolean {
+  const target = allowlist.regexTarget === "match" ? finding.match : allowlist.regexTarget === "line" ? finding.line : finding.secret;
+  const regexAllowed = regexesOf(allowlist, allowlist.regexes, "").some((regex) => regex.test(target));
+  const lower = finding.secret.toLowerCase();
+  const stopword = allowlist.stopwords.some((word) => lower.includes(word));
+  if (allowlist.condition === "AND") {
+    return (allowlist.regexes.length === 0 || regexAllowed) && (allowlist.stopwords.length === 0 || stopword);
+  }
+  return regexAllowed || stopword;
+}
+
+/**
+ * Where one rule finds secrets in a text, following Gitleaks `detectRule`:
+ * the secret is the rule's secret group, or its first non-empty group, or
+ * the match without surrounding newlines; it must pass the rule's entropy
+ * threshold and no global or rule allowlist may let it go.
+ * @param text - The text.
+ * @param lowerText - The text in lower case, for the keyword check.
+ * @param rule - The rule.
+ * @param globalAllowlists - The allowlists of the whole rule set.
+ * @returns The places of the secrets.
+ */
+function ruleSpans(text: string, lowerText: string, rule: SecretRule, globalAllowlists: readonly SecretRuleAllowlist[]): SecretSpan[] {
+  if (rule.keywords.length > 0 && !rule.keywords.some((word) => lowerText.includes(word))) return [];
+  const [regex] = regexesOf(rule, [rule.source], "gd");
+  const spans: SecretSpan[] = [];
+  for (const match of text.matchAll(regex!)) {
+    const indices = match.indices!;
+    let [start, end] = indices[0]!;
+    while (start < end && text[start] === "\n") start += 1;
+    while (end > start && text[end - 1] === "\n") end -= 1;
+    const group = rule.secretGroup > 0 ? indices[rule.secretGroup] : indices.slice(1).find((range) => range !== undefined && range[1] > range[0]);
+    const [secretStart, secretEnd] = group ?? [start, end];
+    if (secretEnd <= secretStart) continue;
+    const secret = text.slice(secretStart, secretEnd);
+    if (rule.entropy > 0 && shannonEntropy(secret) <= rule.entropy) continue;
+    const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+    const lineEnd = text.indexOf("\n", end);
+    const finding = { secret, match: text.slice(start, end), line: text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd) };
+    if (globalAllowlists.some((allowlist) => isAllowed(allowlist, finding)) || rule.allowlists.some((allowlist) => isAllowed(allowlist, finding))) continue;
+    spans.push([secretStart, secretEnd]);
+  }
+  return spans;
+}
+
+/**
+ * Where the Gitleaks rules find secrets in a text.
+ * @param text - The text.
+ * @param ruleSet - The rules and global allowlists; the generated Gitleaks set by default.
+ * @returns The places of the secrets.
+ */
+export function gitleaksSpans(text: string, ruleSet: SecretRuleSet = GITLEAKS_RULE_SET): SecretSpan[] {
+  const lowerText = text.toLowerCase();
+  return ruleSet.rules.flatMap((rule) => ruleSpans(text, lowerText, rule, ruleSet.allowlists));
+}

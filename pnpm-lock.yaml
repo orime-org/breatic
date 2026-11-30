@@ -192,6 +192,9 @@ catalogs:
     postgres:
       specifier: ^4.1.0
       version: 4.1.0
+    smol-toml:
+      specifier: 1.9.1
+      version: 1.9.1
     testcontainers:
       specifier: ^11.14.0
       version: 11.14.0
@@ -316,6 +319,9 @@ importers:
       secretlint:
         specifier: ^13.0.4
         version: 13.0.4
+      smol-toml:
+        specifier: 'catalog:'
+        version: 1.9.1
       tsx:
         specifier: 'catalog:'
         version: 4.23.12
@@ -934,6 +940,9 @@ importers:
       fast-check:
         specifier: 'catalog:'
         version: 4.9.0
+      smol-toml:
+        specifier: 'catalog:'
+        version: 1.9.1
       tsup:
         specifier: 'catalog:'
         version: 8.5.1(jiti@2.7.0)(postcss@8.5.28)(tsx@4.23.12)(typescript@5.8.3)(yaml@2.9.0)
@@ -4476,6 +4485,7 @@ packages:
   '@secretlint/secretlint-rule-preset-recommend@13.0.4':
     resolution: {integrity: sha512-Nbcr7tvyKuRF4BKh7RQSCEOaif4gFPH/qjK2ajcoUDGL7HAY/C6PzcsmVR1Y0qQCRqrBuMuXn1onXE+wxNNNsw==}
     engines: {node: '>=22.0.0'}
+    deprecated: Built into secretlint v14 and later. Remove this package; the rule id still works. https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/preset-recommend.md
 
   '@secretlint/source-creator@13.0.4':
     resolution: {integrity: sha512-YfVVY7GHbHV6CN/tLIf1BGiONVjX2fvmJyvCv2MhonUiWtLPVU4fnOQIrWMLFakeRJ/GVoV8FfqvPW3jnUHfVA==}
@@ -10507,6 +10517,10 @@ packages:
 
   slick@1.12.2:
     resolution: {integrity: sha512-4qdtOGcBjral6YIBCWJ0ljFSKNLz9KkhbWtuGvUyRowl1kxfuE1x/Z/aJcaiilpb3do9bl5K7/1h9XC5wWpY/A==}
+
+  smol-toml@1.9.1:
+    resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
+    engines: {node: '>= 18'}
 
   snapdragon-node@2.1.1:
     resolution: {integrity: sha512-O27l4xaMYt/RSQ5TR3vpWCAB5Kb/czIcqUFOM/C4fYcLnbZUc1PkjTAMjof2pBWaSTwOUd6qUHcFGVGj7aIwnw==}
@@ -21933,6 +21947,8 @@ snapshots:
       is-fullwidth-code-point: 3.0.0
 
   slick@1.12.2: {}
+
+  smol-toml@1.9.1: {}
 
   snapdragon-node@2.1.1:
     dependencies:
