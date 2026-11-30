@@ -1,0 +1,105 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * inner#2047 the compact lip-sync dialogue row (tools design §2 acceptance item 3: one row per dialogue, the person on the
+ * left, its audio on the right, a start time that starts at 0 s and can be changed; canvas design line 98; restore DD lip-sync
+ * web row on the two lip-sync cases of `VideoToolControls.test.tsx`) and the remaining lip-sync cases of the `614229d2a6^` `VideoToolControls.test.tsx`, which the first wave's
+ * `VideoToolControls.lip-sync.test.tsx` and `.lip-sync-people.test.tsx` did not carry over):
+ * - one dialogue row holds its person, its audio slot and its start time, the start time reading 0 for a new row;
+ * - a start time that is not a finite non-negative number stays visible, is marked invalid and is not committed, so the
+ *   draft never holds a time the schema refuses (`startTime` finite and non-negative, shared lipsync-draft LD rows);
+ * - a later identification that failed stops showing the earlier identification's person on the row and keeps the person
+ *   choice unavailable, since its people are no longer the current ones.
+ */
+
+import * as React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MiniToolAnalysisRecord, VideoToolDraftById } from '@breatic/shared/mini-tools';
+
+vi.mock('@web/lib/toast', () => ({ toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() } }));
+vi.mock('@web/spaces/canvas/mini-tool/FilmStrip', () => ({ FilmStrip: () => null }));
+
+import { VideoToolControls } from '../video/VideoToolControls';
+
+type Draft = VideoToolDraftById['video.lip-sync'];
+type Row = Draft['params']['dialogues'][number];
+const source = { nodeId: '10000000-0000-4000-8000-000000000001', canonicalURL: 'https://media.example.test/source.mp4', mediaInfo: { width: 960, height: 540, duration: 5, mimeType: 'video/mp4' } };
+const ROW = '40000000-0000-4000-8000-000000000001';
+const RUN_OLD = '80000000-0000-4000-8000-000000000001'; const RUN_NEW = '80000000-0000-4000-8000-000000000002';
+const presentationRef = { source: { toolInputId: 'd'.repeat(64), planSha256: 'f'.repeat(64) } };
+const grid = { fps: { numerator: 25, denominator: 1 }, frameCount: 125 };
+
+/**
+ * A draft holding these rows.
+ * @param rows - The dialogue rows.
+ * @returns The draft.
+ */
+function draftWith(rows: Row[]): Draft {
+  return { version: 1, draftId: '20000000-0000-4000-8000-000000000001', revision: '30000000-0000-4000-8000-000000000001', source, inputs: [], presentationRef,
+    params: { anchor: { frameIndex: 0 }, dialogues: rows, syncMode: 'cut_off' } };
+}
+
+/**
+ * A people analysis record.
+ * @param analysisRunId - Its run.
+ * @param status - Its status.
+ * @param acceptedAt - When it was accepted; the later one is current.
+ * @returns The record.
+ */
+function people(analysisRunId: string, status: 'completed' | 'failed', acceptedAt: string): MiniToolAnalysisRecord {
+  return {
+    analysisRunId, acceptedAt, kind: 'people', status, artifactUnavailable: false,
+    error: status === 'failed' ? { code: 'failed', message: 'tool_failed' } : null,
+    result: status === 'completed' ? { kind: 'people', analysisRunId, anchor: { frameIndex: 0 }, people: [{ personId: 'person-a', faceBox: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 }, artifactRefs: [] }] } : null,
+  } as unknown as MiniToolAnalysisRecord;
+}
+
+/**
+ * Mounts the lip-sync controls.
+ * @param draft - The draft.
+ * @param analyses - The draft's people records.
+ * @returns The edit spy.
+ */
+function mount(draft: Draft, analyses: MiniToolAnalysisRecord[] = [people(RUN_OLD, 'completed', '2026-11-01T00:00:00.000001Z')]): ReturnType<typeof vi.fn> {
+  const onChange = vi.fn();
+  const props: object = {
+    toolId: 'video.lip-sync', draft, analyses, grid, presentedTime: 0, disabled: false, pickingSlot: null, inputNames: new Map(), onPick: vi.fn(), onAnalyse: vi.fn(),
+    analysing: false, onChange, lipSync: { models: [], tracking: { minSeconds: 0.5, maxSeconds: null }, maxPeople: 2, maxDialogues: 8 },
+  };
+  render(<VideoToolControls {...(props as React.ComponentProps<typeof VideoToolControls>)} />);
+  return onChange;
+}
+
+const fresh: Row = { dialogueId: ROW, personId: null, analysisRunId: null, audioInputId: null, startTime: 0 };
+
+beforeEach(() => { vi.clearAllMocks(); });
+
+describe('one dialogue row (tools design §2 item 3)', () => {
+  it('shows the person, the audio and a zero-second start time on one row', () => {
+    mount(draftWith([fresh]));
+    const line = screen.getByTestId(`video-dialogue-${ROW}`);
+    for (const part of [`video-person-${ROW}`, `video-audio-${ROW}`, `video-start-${ROW}`]) expect(line.contains(screen.getByTestId(part)), part).toBe(true);
+    expect(screen.getByTestId(`video-start-${ROW}`)).toHaveValue('0');
+  });
+
+  it.each(['-1', 'abc', 'Infinity'])('keeps the start time %s visible, marks it invalid and commits nothing', (text) => {
+    const onChange = mount(draftWith([fresh]));
+    const input = screen.getByTestId(`video-start-${ROW}`);
+    fireEvent.change(input, { target: { value: text } });
+    expect(input).toHaveValue(text);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('a later identification that failed (canvas design line 98)', () => {
+  it('stops showing the earlier identification\'s person and keeps the person choice unavailable', () => {
+    const success = people(RUN_OLD, 'completed', '2026-11-01T00:00:00.000001Z');
+    const failed = people(RUN_NEW, 'failed', '2026-11-01T00:00:00.000002Z');
+    mount(draftWith([{ ...fresh, personId: 'person-a', analysisRunId: RUN_OLD }]), [failed, success]);
+    expect(screen.getByTestId(`video-person-${ROW}`)).not.toHaveTextContent('Person 1');
+    expect(screen.getByTestId(`video-person-${ROW}`)).toBeDisabled();
+  });
+});
