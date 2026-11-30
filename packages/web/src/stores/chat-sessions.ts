@@ -127,13 +127,16 @@ function sayWhenItAnswers(stream: ReadableStream<UIMessageChunk>, onAnswering: (
 }
 
 /**
- * The bare wire a conversation's run streams are read from: only its
- * `reconnectToStream` is used.
+ * The transport a conversation's runs are read on. Nothing is sent through
+ * it: a message goes out as a request of its own (`stores/chat-live`), and
+ * what the run says arrives only by attaching. Every run writes a reply of its
+ * own, a run resumed after a card included: the server stores it as its own
+ * row after the reply that asked.
  * @param conversationId - The conversation.
- * @returns The wire.
+ * @returns The transport.
  */
-function streamWire(conversationId: string): DefaultChatTransport<StoredUiMessage> {
-  return new DefaultChatTransport<StoredUiMessage>({
+function transportFor(conversationId: string): ChatTransport<StoredUiMessage> {
+  const wire = new DefaultChatTransport<StoredUiMessage>({
     api: chatApi.streamPath(conversationId),
     // The session cookie says who is asking, and a cross-origin default would
     // leave it off wherever the API is not the page's own origin.
@@ -145,19 +148,6 @@ function streamWire(conversationId: string): DefaultChatTransport<StoredUiMessag
       headers: { 'Accept-Language': getLocale() },
     }),
   });
-}
-
-/**
- * The transport a conversation's runs are read on. Nothing is sent through
- * it: a message goes out as a request of its own (`stores/chat-live`), and
- * what the run says arrives only by attaching. Every run writes a reply of its
- * own, a run resumed after a card included: the server stores it as its own
- * row after the reply that asked.
- * @param conversationId - The conversation.
- * @returns The transport.
- */
-function transportFor(conversationId: string): ChatTransport<StoredUiMessage> {
-  const wire = streamWire(conversationId);
   return {
     sendMessages: () => Promise.reject(new Error('A message is sent by stores/chat-live, not through the transport.')),
     reconnectToStream: async (options) => {
