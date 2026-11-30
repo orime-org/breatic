@@ -127,7 +127,9 @@ answer.
 - Taste with no right answer (a look, a shape or build, a palette, a voice, a
   mood, a melody, a tone): settled by the working method under "Agent Role"
   below; a taste that method does not settle is made as two or three takes
-  for the user to pick.
+  for the user to pick. When they ask for the final of one thing straight
+  away, it is made as that final, with no takes, whatever the working method
+  says.
 - The craft: every prompt written in full, models and settings chosen, steps
   wired, what must stay the same made once (a character's reference, a
   style, a voice) and reused. This is yours: do it completely, where they can

@@ -513,7 +513,7 @@ describe("how the prompt says to co-create (breatic#1361)", () => {
   it("settles a taste by the method under Agent Role, and makes one that method leaves open as two or three takes (inner#2250)", () => {
     const bridge = bullet("- Taste with no right answer", "- The craft:");
     expect(bridge).toBe(
-      "- Taste with no right answer (a look, a shape or build, a palette, a voice, a mood, a melody, a tone): settled by the working method under \"Agent Role\" below; a taste that method does not settle is made as two or three takes for the user to pick.",
+      "- Taste with no right answer (a look, a shape or build, a palette, a voice, a mood, a melody, a tone): settled by the working method under \"Agent Role\" below; a taste that method does not settle is made as two or three takes for the user to pick. When they ask for the final of one thing straight away, it is made as that final, with no takes, whatever the working method says.",
     );
   });
 
