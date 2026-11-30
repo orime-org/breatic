@@ -20,6 +20,9 @@ export function limitWords(limit: InputLimit): string {
   return `${bound} characters in ${where}`;
 }
 
+/** The unit a refused prompt's size is told in, by what its limit counts. */
+const SIZE_UNIT: Partial<Record<InputLimit["measure"], string>> = { bytes: "bytes (UTF-8)", chinese_characters: "Chinese characters" };
+
 /**
  * The refusal of a generation no upstream here takes (#1521): the limit it breaks, in the upstream's words too.
  * @param name - What the proposal calls the generation.
@@ -32,7 +35,7 @@ export function upstreamRefusal(name: string, model: string, refusal: RejectedIn
   const said = "param" in refusal ? `it does not take ${refusal.param} = ${JSON.stringify(refusal.value)}` : refusal.reason;
   const held = "limit" in refusal ? refusal.limit : undefined;
   const size = "size" in refusal && refusal.size !== undefined && held !== undefined
-    ? ` This prompt is ${String(refusal.size)} ${held.measure === "bytes" ? "bytes (UTF-8)" : "characters"}.`
+    ? ` This prompt is ${String(refusal.size)} ${SIZE_UNIT[held.measure] ?? "characters"}.`
     : "";
   const limit = held === undefined ? "" : ` "${model}" takes ${limitWords(held)} here.${size}`;
   return `"${name}" breaks a limit of every upstream that serves "${model}" here.${limit} The upstream says: ${said}.`;

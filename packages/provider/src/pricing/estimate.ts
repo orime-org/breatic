@@ -255,7 +255,7 @@ export type RejectedInput =
     evaluationError?: string;
     /** What the broken condition limits, when its reject says. */
     limit?: InputLimit;
-    /** How long the prompt the limit read is, in its measure, for a limit on the whole prompt's characters or bytes. */
+    /** How long the prompt the limit read is, in its measure, for a limit counting the whole prompt (not its lines). */
     size?: number;
   };
 
@@ -457,6 +457,16 @@ async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields,
 }
 
 /**
+ * Whether a limit holds at a time: always, or from the date it was announced for.
+ * @param reject - The limit.
+ * @param now - The time, in epoch milliseconds.
+ * @returns True once it holds.
+ */
+export function inForce(reject: Reject, now = Date.now()): boolean {
+  return reject.from === undefined || Date.parse(reject.from) <= now;
+}
+
+/**
  * The first of some conditions in effect now that holds on a run: one whose `from` is still to come is not read.
  * @param rejects - The conditions, in order.
  * @param read - The run in the names they read.
@@ -464,8 +474,9 @@ async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields,
  */
 async function firstHeld(rejects: readonly Reject[], read: ReturnType<typeof runIn>): Promise<RejectedInput | undefined> {
   const now = Date.now();
-  for (const { when, reason, from, limit } of rejects) {
-    if (from !== undefined && Date.parse(from) > now) continue;
+  for (const reject of rejects) {
+    if (!inForce(reject, now)) continue;
+    const { when, reason, limit } = reject;
     try {
       if (await holds(when, read.fields, read.durations)) return limit === undefined ? { reason } : { reason, limit };
     } catch (error) {
@@ -476,7 +487,8 @@ async function firstHeld(rejects: readonly Reject[], read: ReturnType<typeof run
 }
 
 /**
- * A refusal with how long the prompt is, when it broke a limit on the whole prompt's characters or bytes: the prompt
+ * A refusal with how long the prompt is, when it broke a limit on the whole prompt's characters, Chinese characters or
+ * bytes: the prompt
  * as the limit read it, each reference written the upstream's way and the slots' notes joined in.
  * @param refusal - What the run broke.
  * @param prompt - The prompt the limit read.
@@ -486,6 +498,8 @@ function sized(refusal: RejectedInput, prompt: string): RejectedInput {
   const limit = "limit" in refusal ? refusal.limit : undefined;
   if (limit === undefined || limit.field !== "prompt" || limit.per !== undefined) return refusal;
   if (limit.measure === "bytes") return { ...refusal, size: new TextEncoder().encode(prompt).length };
+  // The Han ideographs the shipped Chinese-character limits count (CJK Extension A and the unified block), read as they read.
+  if (limit.measure === "chinese_characters") return { ...refusal, size: prompt.replace(/[^\u3400-\u4DBF\u4E00-\u9FFF]/gu, "").length };
   return limit.measure === "characters" ? { ...refusal, size: [...prompt].length } : refusal;
 }
 

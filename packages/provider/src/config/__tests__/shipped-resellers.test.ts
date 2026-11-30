@@ -335,6 +335,13 @@ describe("the limits a reseller states beyond its schema", () => {
     // SandBase writes {{ref:images:1}} as "[Image 1]": 4995 + 9 characters break the vendor's 5000.
     expect(await refused("happyhorse-1.1-reference-to-video", "sandbase", { prompt: `${"x".repeat(4995)}{{ref:images:1}}`, params: { images: ["https://a/1.png"] } }))
       .toMatchObject({ limit: { field: "prompt", measure: "characters", max: 5000 }, size: 5004 });
+    // Its Chinese characters are counted as its limit counts them: the Han ideographs alone.
+    expect(await refused("happyhorse-1.1-reference-to-video", "sandbase", { prompt: `${"狐".repeat(2501)} fox`, params: { images: ["https://a/1.png"] } }))
+      .toMatchObject({ limit: { field: "prompt", measure: "chinese_characters", max: 2500 }, size: 2501 });
+    // A count of another field is not the prompt's length.
+    const lyrics = await refused("mureka-v9.5-generate-song", "wavespeed", { prompt: "a song", params: { lyrics: "x".repeat(5001) } });
+    expect(lyrics).toMatchObject({ limit: { field: "lyrics" } });
+    expect(lyrics).not.toHaveProperty("size");
   });
 
   it("prices each GPT Image 2.5 edit reference on fal at fal's figure for a large image", async () => {

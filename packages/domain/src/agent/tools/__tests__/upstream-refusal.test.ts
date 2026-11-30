@@ -17,6 +17,8 @@ describe("upstreamRefusal", () => {
     expect(upstreamRefusal("Narration", "gemini", bytes)).toContain("This prompt is 4001 bytes (UTF-8).");
     const characters = { reason: "r", limit: { field: "prompt", measure: "characters", max: 2000 }, size: 2001 } as const;
     expect(upstreamRefusal("Narration", "tts", characters)).toContain("This prompt is 2001 characters.");
+    const han = { reason: "r", limit: { field: "prompt", measure: "chinese_characters", max: 2500 }, size: 2501 } as const;
+    expect(upstreamRefusal("Clip", "happyhorse", han)).toContain("This prompt is 2501 Chinese characters.");
     expect(upstreamRefusal("Scene", "tts", { reason: "r", limit: { field: "prompt", measure: "lines", max: 100 } })).not.toContain("This prompt is");
   });
 });
