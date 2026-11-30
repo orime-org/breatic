@@ -4,11 +4,15 @@
 /**
  * Cross-process control-plane events.
  *
- * Six pub/sub channels:
+ * Eight pub/sub channels:
  *
  *   - `activity:new`       — relay a new activity row to the project's
  *                            connected clients
  *   - `asset-peaks:ready`  — an audio's waveform peaks were written, per project
+ *   - `video-presentation:changed` — what users see of a video's
+ *                            presentation changed, per project
+ *   - `scene-look:settled` — how an uploaded 3D part picture was settled, for
+ *                            its uploader, per project
  *   - `chats:awaiting-read` — an Agent turn paused at a read of Spaces, for
  *                            its user's page on that project, per deployment
  *   - `connections:close`  — close every connection to a project after a

@@ -4,7 +4,7 @@
 /**
  * Cross-process control-plane events (Redis pub/sub on DB2).
  *
- * Seven fire-and-forget notification paths:
+ * Eight fire-and-forget notification paths:
  *
  *   - `activity:new`      — server or worker publishes after writing an
  *                           activity row; every collab instance relays
@@ -13,6 +13,10 @@
  *                           is written; every collab instance relays it on
  *                           the meta docs of the projects that use the
  *                           audio. Per project.
+ *   - `video-presentation:changed` — the worker publishes once what users
+ *                           see of a video's presentation changed; every
+ *                           collab instance relays it on the meta docs of
+ *                           the projects that use the video. Per project.
  *   - `uploads:ended`     — the upload finish publishes at each of its
  *                           ending exits; every collab instance relays it
  *                           to the uploader's meta connections. Per
