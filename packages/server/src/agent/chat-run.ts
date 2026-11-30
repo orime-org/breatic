@@ -325,12 +325,12 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
 async function afterTurn(start: RunStart, ended: TurnEnded | undefined): Promise<string | null> {
   const queue = chatQueue();
   const ending = endingOf(ended);
-  if (ending.kind !== "unsaved") await queue.ack(start.conversationId, start.runId, ended?.recorded ?? []);
-  // A turn that settles paused at a read of Spaces is listed for a page
-  // opened later to answer; one that settles any other way is not
-  // (inner#2258). A turn that stored nothing changed nothing it was paused at.
-  const awaitingRead = ending.kind === "awaiting" && ended?.awaitingTool === REQUEST_SPACE_CONTENT;
+  // A turn that stored nothing has nothing to ack and changed nothing it was paused at.
   if (ending.kind !== "unsaved") {
+    await queue.ack(start.conversationId, start.runId, ended?.recorded ?? []);
+    // A turn that settles paused at a read of Spaces is listed for a page
+    // opened later to answer; one that settles any other way is not (inner#2258).
+    const awaitingRead = ending.kind === "awaiting" && ended?.awaitingTool === REQUEST_SPACE_CONTENT;
     await runningTurnsService
       .markAwaitingRead({ userId: start.userId, projectId: start.projectId, conversationId: start.conversationId }, awaitingRead)
       .catch((err: unknown) => logger.error({ err, userId: start.userId, conversationId: start.conversationId, projectId: start.projectId }, "chat_awaiting_read_mark_failed"));
