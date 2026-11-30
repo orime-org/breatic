@@ -37,19 +37,19 @@ export interface EstimateInput {
 }
 
 /** What a clone is of. */
-export type CloneKind = "voice" | "vocal" | "element";
+export type CloneKind = "voice" | "vocal";
 
 /** One live clone the caller holds; other fields, such as the upstream's id for it, may come along. */
 export interface HeldClone {
   upstream: string;
   kind: CloneKind;
-  /** The source asset's sha256, with a suffix for an element. */
+  /** The source asset's sha256. */
   sourceKey: string;
 }
 
 /**
  * The cache key of the clone one call makes, from the url that call reads (`stepSource`): a voice or vocal clone is
- * keyed by that url's sha256, an element by its sha256 and its place in the list (`{sha}:Element {n}`, `n` from 1).
+ * keyed by that url's sha256.
  * @param kind - The call's kind (`voice` for a binding's own call when it has `reused_by`).
  * @param param - The param the call reads its source from (`reused_by` for a voice, the step's `for_param` otherwise).
  * @param params - Our params.
@@ -68,17 +68,17 @@ export function cloneKeyOf(
   const url = stepSource(params, param, itemIndex);
   const sha = url === undefined ? undefined : sourceKeys[url];
   if (sha === undefined) return undefined;
-  return { kind, sourceKey: kind === "element" ? `${sha}:Element ${(itemIndex ?? 0) + 1}` : sha };
+  return { kind, sourceKey: sha };
 }
 
 /**
  * Whether a call of this kind makes a clone, so a clone the upstream holds lets a run skip it; a binding's own call
  * is one when it has `reused_by` (kind `voice`).
  * @param kind - The call's kind.
- * @returns True for a voice, vocal or element clone.
+ * @returns True for a voice or vocal clone.
  */
 function makesClone(kind: string): kind is CloneKind {
-  return kind === "voice" || kind === "vocal" || kind === "element";
+  return kind === "voice" || kind === "vocal";
 }
 
 /**
@@ -100,19 +100,6 @@ export function heldClone<T extends HeldClone>(clones: readonly T[], upstream: s
  */
 export function stepRequested(value: unknown): boolean {
   return isPresent(value) && value !== false;
-}
-
-/**
- * Whether a run describes an input on a language model first: some binding has a describing step
- * its params ask for. That call is charged in credits whenever the language model runs on our keys (inner#1953).
- * @param rules - The model's pricing rules.
- * @param params - The run's params, in our names.
- * @returns True when the run has a description step.
- */
-export function describesInput(rules: PricingRules, params: Readonly<Record<string, unknown>>): boolean {
-  return (rules.upstreams as readonly UpstreamPricing[]).some((upstream) =>
-    upstream.steps.some((step) => step.describes === true && (step.for_param === undefined || stepRequested(params[step.for_param]))),
-  );
 }
 
 /**
@@ -253,8 +240,6 @@ const upstreamPricingSchema = z.looseObject({
     for_param: z.string().optional(),
     /** Whether the step runs once per item of its param. */
     per_item: z.boolean().optional(),
-    /** Whether the step describes its input on a language model first, a call charged on our keys. */
-    describes: z.boolean().optional(),
     pricing: pricingRuleSchema.optional(),
   })),
   /** The param whose source, once cloned, lets a later run skip the model's own call. */
@@ -398,7 +383,7 @@ async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields,
      * @param clone - Whether the call makes a clone, which a held one lets the run skip.
      * @param kind - The call's kind.
      * @param param - The param it reads its source from.
-     * @param itemIndex - For an element, its place in the list.
+     * @param itemIndex - For a per-item call, its place in the list.
      * @returns True when it is.
      */
     const skipped = (clone: boolean, kind: string, param: string | undefined, itemIndex: number | null): boolean =>

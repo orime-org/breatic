@@ -35,7 +35,7 @@ The model provider layer: every model call (media generation, understanding, LLM
 
 ### Every billed answer reaches the caller once
 
-**Whatever an upstream answered and however a call ended (finished, refused, cut mid-body, deadline, caller stop, switch, retry), each answer an upstream billed is handed to the caller exactly once: on the answer's `costs` or its finish (`costOf`), in `pendingCosts()`, on the error (`costsOf`) or from `abandon`.** This is a critical path; the fast-check properties in `src/llm/__tests__/*-costs-property.integration.test.ts`, `src/media/__tests__/runner-costs.integration.test.ts` and `runner-describe.integration.test.ts` hold it. Check: adding a new way for a call to end, or a new upstream answer shape? Add it to those generators before changing the code.
+**Whatever an upstream answered and however a call ended (finished, refused, cut mid-body, deadline, caller stop, switch, retry), each answer an upstream billed is handed to the caller exactly once: on the answer's `costs` or its finish (`costOf`), in `pendingCosts()`, on the error (`costsOf`) or from `abandon`.** This is a critical path; the fast-check properties in `src/llm/__tests__/*-costs-property.integration.test.ts` and `src/media/__tests__/runner-costs.integration.test.ts` hold it. Check: adding a new way for a call to end, or a new upstream answer shape? Add it to those generators before changing the code.
 
 ### One reader per answer shape
 

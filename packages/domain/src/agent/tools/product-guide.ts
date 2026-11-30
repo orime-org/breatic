@@ -1097,11 +1097,7 @@ export function renderProductGuide(): string {
       "sound panels such a model shows no pill. When the studio runs the model on a key its payer brought, the " +
       `estimate shows a key mark with ${quoted(t("canvas.generatePanel.ownKeyLabel"))} for the payer and ` +
       `${quoted(t("canvas.generatePanel.studioKeyLabel"))} for everyone else, and the run takes no credits; hovering it ` +
-      `reads ${quoted(t("canvas.generatePanel.usesOwnKey"))} or ${quoted(t("canvas.generatePanel.usesStudioKey"))}. A run that ` +
-      "first describes its elements on a language model pays for that description in credits " +
-      `unless the payer also brought an OpenRouter key; the line then follows the key's name with a plus and the credits ` +
-      `star before ${quoted(t("canvas.generatePanel.alsoCredits"))}, and hovering it reads ` +
-      `${quoted(t("canvas.generatePanel.usesOwnKeyDescribing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyDescribing"))}.`,
+      `reads ${quoted(t("canvas.generatePanel.usesOwnKey"))} or ${quoted(t("canvas.generatePanel.usesStudioKey"))}.`,
     `Bringing your own keys: where the deployment has it on, ${quoted(t("byok.heading"))} in the account menu on the studio pages opens a ` +
       "dialog where an account adds its own keys for upstreams (one OpenRouter key runs every language model; " +
       "keys for other upstreams run picture, video, sound and 3D models) and picks, model by model, which upstream " +

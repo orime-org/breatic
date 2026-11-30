@@ -4,8 +4,7 @@
 /**
  * Usage of a call an account's own key paid for (inner#1953): the row is still written with what the upstream
  * charged, so the account sees its usage, but it carries 0 credits and the id of the key row that paid, and the
- * recorder's charge leaves it out. A call our key paid for in the same operation (a Kling element description on
- * the deployment's OpenRouter key beside a generation on the account's WaveSpeed key) is charged as before.
+ * recorder's charge leaves it out. A call our key paid for in the same operation is charged as before.
  */
 
 import { describe, expect, it } from "vitest";

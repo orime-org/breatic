@@ -25,7 +25,7 @@ const provider = createProvider({
             pricing: flat(400_000),
             extra_steps: [
               { kind: "upload_reference", endpoint: "x/upload", at: "before", for_param: "song", pricing: flat(50_000) },
-              { kind: "element", endpoint: "x/element", at: "before", for_param: "refs", per_item: true, pricing: flat(100_000) },
+              { kind: "upload_reference", endpoint: "x/upload-each", at: "before", for_param: "refs", per_item: true, pricing: flat(100_000) },
               { kind: "rig", endpoint: "tripo3d/rig", at: "after", for_param: "rig_skeleton", optional: true, pricing: flat(300_000) },
             ],
           }],
@@ -50,9 +50,7 @@ async function priced(params: Record<string, unknown>): Promise<number> {
   const rules = parsePricingRules(JSON.parse(JSON.stringify(provider.pricingRules("m"))) as unknown);
   const browser = await estimateCost(rules, provider.availability("m"), run(params), { mode: "default" });
   expect(browser).toEqual(server);
-  // An element is a clone, priced as an upper bound while the caller's clones are not known.
-  const clones = Array.isArray(params.refs) && params.refs.length > 0;
-  expect(server?.bound).toBe(clones ? "at_most" : "exact");
+  expect(server?.bound).toBe("exact");
   return server!.usd;
 }
 

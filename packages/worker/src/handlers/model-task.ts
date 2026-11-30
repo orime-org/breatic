@@ -22,7 +22,6 @@ import { RESULT_STEP } from "@worker/handlers/result-step.js";
 import { entryOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
 import { takePromptAndValidate } from "@worker/handlers/prompt-params.js";
 import { REWRITE_MODEL, rewrittenPrompt, REWRITTEN_MODELS, type RewriteBilled } from "@worker/handlers/prompt-rewrite.js";
-import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
 
 /** A model run a task asks for. */
 export interface ModelTask {
@@ -114,11 +113,11 @@ function generationSent(legacy: LegacyRows): boolean {
  * Run a model task through provider, one pickup at a time.
  * @param task - The task.
  * @returns What the run made, its costs and the upstream that served it.
- * @throws {StillRunning} When the run is running upstream, or no reading place is free for a description.
+ * @throws {StillRunning} When the run is running upstream.
  * @throws {MediaRunFailed} When provider answered the run failed.
  * @throws {DeadlinePassed} When the deadline passed before a step could be sent, or cut a call.
  * @throws {AccountKeyFailure} `account_key_missing` when the media key row was replaced or deleted, or the language-model
- *   row was and a step (the prompt rewrite or a description) asks for its key; nothing is sent, and our keys are never
+ *   row was and the prompt rewrite asks for its key; nothing is sent, and our keys are never
  *   used instead.
  * @throws {Error} When the model is not in the catalog, a text param is longer than its cap or shorter than its least
  *   length once cleaned, or the task's route is not one `routeSchema` accepts.
@@ -132,7 +131,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
   const route: Route = task.params.route === undefined ? { mode: "default" } : routeSchema.parse(task.params.route);
   const studioId = task.projectId === undefined ? null : await assetService.resolveOwnerStudioId(task.projectId);
   // Read before anything is sent: a media key row replaced or deleted since submit ends the run here. The language-model
-  // row serves only the prompt rewrite and the description step, so one gone ends the run only when a step asks for it.
+  // row serves only the prompt rewrite, so one gone ends the run only when the rewrite asks for it.
   const media = task.keyId == null ? null : await keysById(task.keyId);
   const llm = task.llmKeyId == null ? null : await keysWhenAsked(task.llmKeyId);
 
@@ -156,7 +155,6 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     clones: upstreamCloneRepo,
     sourceOf,
     legacy: legacyRows,
-    readingPlace: withUnderstandSlot,
     pollIntervalMs: getWorkerConfig().poll_interval,
   };
   return runMedia({
@@ -171,7 +169,6 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     outputCount: task.outputCount,
     lastAttempt: task.lastAttempt,
     ...(media !== null && { keys: media.keys }),
-    ...(llm !== null && { llmKeys: llm.keys }),
     // A clone lives on the upstream account the key belongs to, so the key row names it: a replaced key starts afresh.
     cloneOwner: task.keyId ?? "deployment",
   }, deps);

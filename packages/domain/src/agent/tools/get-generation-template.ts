@@ -18,7 +18,7 @@ import { formatCredits, GENERATION_TEMPLATES, keyStanding, t, templateAnchor, te
 import { templateCraft } from "@domain/agent/tools/template-craft.js";
 import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
-import { lowestValues, payerKeyRun, payerKeyWords, studioToolContextSchema, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
+import { lowestValues, PAYER_KEY_WORDS, runsOnPayerKey, studioToolContextSchema, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
 import { templateSegmentsText } from "@domain/agent/tools/template-expansion.js";
 import { payerKeyPlan } from "@domain/provider/provider-keys.js";
 import { PROPOSE_CANVAS_ACTION } from "@domain/agent/tools/tool-names.js";
@@ -210,19 +210,15 @@ function amount(price: TemplatePrice): string {
 async function applyCost(template: GenerationTemplate, studioId: string | undefined): Promise<string> {
   const nodes = await nodeSettings(template);
   const plan = await payerKeyPlan(studioId);
-  const payer = new Map(nodes.map((node) => [node.key, payerKeyRun(plan, node.model, node.own)] as const));
-  const onCredits = nodes.filter((node) => payer.get(node.key) === undefined);
+  const onCredits = nodes.filter((node) => !runsOnPayerKey(plan, node.model));
   const final = await priceOf(onCredits.map((node) => ({ model: node.model, params: node.own })));
-  const onPayer = nodes.flatMap((node) => {
-    const run = payer.get(node.key);
-    return run === undefined ? [] : [`"${node.key}" (${node.model}): ${payerKeyWords(run.describedOnCredits)}.`];
-  });
+  const onPayer = nodes.filter((node) => runsOnPayerKey(plan, node.model)).map((node) => `"${node.key}" (${node.model}): ${PAYER_KEY_WORDS}.`);
   if (final === undefined && onPayer.length === 0) return "";
   const head = [...(final === undefined ? [] : [`At its settings this template costs ${amount(final)} credits.`]), ...onPayer].join(" ");
   const changed = nodes.filter((node) => Object.keys(node.cheaper).length > 0);
   const take = changed.length === 0 || final === undefined ? undefined : await priceOf(onCredits.map((node) => ({ model: node.model, params: { ...node.own, ...node.cheaper } })));
   // A take on the payer's key costs the payer less at the cheaper settings, though no credits show it.
-  const cheaperOnPayer = changed.some((node) => payer.get(node.key) !== undefined);
+  const cheaperOnPayer = changed.some((node) => runsOnPayerKey(plan, node.model));
   if (changed.length === 0 || (!cheaperOnPayer && (take === undefined || final === undefined || take.credits >= final.credits))) {
     return `${head} A take of it is made keeping its mode, model and length, at these settings, which are already its cheapest, so a take of it is already its final.`;
   }

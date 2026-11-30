@@ -20,7 +20,6 @@ const h = vi.hoisted(() => ({
   resolveOwnerStudioId: vi.fn(),
   findLiveByStorageKey: vi.fn(),
   getProviderTicket: vi.fn(),
-  withUnderstandSlot: vi.fn((read: () => Promise<unknown>) => read()),
 }));
 
 vi.mock("@breatic/core", () => ({
@@ -42,7 +41,6 @@ vi.mock("@breatic/shared", async (importOriginal) => ({ ...(await importOriginal
 vi.mock("@breatic/provider/media", () => ({ createMediaRunner: h.createMediaRunner }));
 vi.mock("@worker/handlers/media-run.js", () => ({ runMedia: h.runMedia }));
 vi.mock("@worker/handlers/prompt-rewrite.js", () => ({ rewrittenPrompt: h.rewrittenPrompt, REWRITTEN_MODELS: new Set(["nano-banana-2"]) }));
-vi.mock("@worker/handlers/understand-slots.js", () => ({ withUnderstandSlot: h.withUnderstandSlot }));
 // The validator behaves like the real one: it drops every key the model does not declare.
 vi.mock("@worker/handlers/model-params.js", () => ({
   validateModelParams: (_modality: string, model: string, params: Record<string, unknown>): [string, Record<string, unknown>] => {
@@ -130,13 +128,6 @@ describe("runModelTask", () => {
     expect(h.findLiveByStorageKey).toHaveBeenCalledWith("k/a.mp3");
     expect(await deps.sourceOf("https://assets/k/gone.mp3")).toBeNull();
     expect(await deps.sourceOf("https://elsewhere/a.png")).toBeNull();
-  });
-
-  // The description a video element is created with is a reading of media like a canvas one (inner#1337 §3.3).
-  it("describes inside one of this process's reading places", async () => {
-    await runModelTask(TASK);
-    const deps = h.runMedia.mock.calls[0]![1] as { readingPlace: unknown };
-    expect(deps.readingPlace).toBe(h.withUnderstandSlot);
   });
 
   it("builds the process's one media runner once, with the reading limit and the poll pace", async () => {

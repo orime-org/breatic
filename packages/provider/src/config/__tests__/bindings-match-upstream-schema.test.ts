@@ -140,8 +140,6 @@ function sampleStep(binding: MediaBinding, param: string | undefined): StepConte
     customVoiceId: "voice-sample",
     voice: () => "voice-sample",
     generated: () => SAMPLE_URL,
-    description: SAMPLE_TEXT,
-    itemIndex: 0,
     param,
   };
 }
@@ -389,7 +387,7 @@ function textFields(model: string, binding: MediaBinding, snapshot: SchemaSnapsh
       const codec = kind === undefined ? undefined : adapterOf(kind).steps[step.kind];
       const stepSnapshot = snapshotFor(binding.upstream, step.endpoint);
       if (codec === undefined || stepSnapshot === undefined) continue;
-      const body = codec.body({ ...sampleStep(binding, step.for_param), description: SAMPLE_WORD });
+      const body = codec.body(sampleStep(binding, step.for_param));
       for (const path of pathsOf(body).filter((p) => at(body, p) === SAMPLE_TEXT)) {
         out.push({ where: `${step.kind}:${step.endpoint} ${path}`, named: prompt, inList: false, leaves: stepSnapshot.fields[path] ?? [], ours: promptLimits.get(model), param: "prompt" });
       }

@@ -178,13 +178,13 @@ describe("parseProviderConfig", () => {
     expect(problems).toEqual([expect.stringMatching(/seedance.*"wavespeed".*rig/)]);
   });
 
-  it.each(["upload_reference", "upload_melody", "vocal", "element"])("refuses a %s step after the model's own call, which its id never reaches, naming model and upstream", (kind) => {
+  it.each(["upload_reference", "upload_melody", "vocal"])("refuses a %s step after the model's own call, which its id never reaches, naming model and upstream", (kind) => {
     const step = { kind, endpoint: "x/step", at: "after", for_param: "ref" };
     const problems = problemsOf(input([bind("wavespeed", 1, { extra_steps: [step] } as unknown as Partial<MediaBinding>)]));
     expect(problems).toEqual([expect.stringMatching(new RegExp(`seedance.*"wavespeed".*${kind}.*at: after`))]);
   });
 
-  it.each(["upload_reference", "upload_melody", "vocal", "element"])("loads a %s step before the model's own call", (kind) => {
+  it.each(["upload_reference", "upload_melody", "vocal"])("loads a %s step before the model's own call", (kind) => {
     const step = { kind, endpoint: "x/step", at: "before", for_param: "ref" };
     expect(problemsOf(input([bind("wavespeed", 1, { extra_steps: [step] } as unknown as Partial<MediaBinding>)]))).toEqual([]);
   });

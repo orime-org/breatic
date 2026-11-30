@@ -55,7 +55,7 @@ import {
   type ProposalNode,
 } from "@breatic/shared";
 
-import { payerKeyWords, renderPrice, studioToolContextSchema, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
+import { PAYER_KEY_WORDS, renderPrice, studioToolContextSchema, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
 import { upstreamRefusal } from "@domain/agent/tools/upstream-refusal.js";
 import { onDialogueSide, proposalDialogueText } from "@domain/agent/tools/proposal-dialogue.js";
 import { checkBlanks, checkGenerateNode, generateRunOf, takesPromptHere } from "@domain/agent/tools/proposal-generate-check.js";
@@ -77,7 +77,7 @@ import { GET_GENERATION_TEMPLATE, GET_PRODUCT_GUIDE, SAVE_IMAGE } from "@domain/
 import { materialFacts, type MaterialTable } from "@domain/asset/material-facts.js";
 import { estimateModelCredits, inputRefusalFor } from "@domain/model-catalog/model-catalog.js";
 import type { KeyPurpose } from "@domain/provider/account-keys.service.js";
-import { resolveKeys, runDescribesInput, type ResolvedKeys } from "@domain/provider/provider-keys.js";
+import { resolveKeys, type ResolvedKeys } from "@domain/provider/provider-keys.js";
 import type { KeySet } from "@breatic/provider";
 import type { CreditEstimate } from "@breatic/shared/pricing";
 
@@ -355,8 +355,7 @@ function judgeSent(sent: z.infer<typeof inputSchema>, materials: MaterialTable, 
  * @param sent - What the model sent.
  * @param materials - The registration behind each material address it names.
  * @param templates - The template registry the tags are read against.
- * @param keysFor - The keys and route the Studio's payer runs a model or the language model on (inner#1953); ours when
- *   not given.
+ * @param keysFor - The keys and route the Studio's payer runs a model on (inner#1953); ours when not given.
  * @returns The answer the card and the canvas read.
  * @throws {Error} When a limit cannot be evaluated in a way provider does not catch.
  */
@@ -368,8 +367,6 @@ export async function checkedAnswerFor(
 ): Promise<ProposalAnswer> {
   const judged = judgeSent(sent, materials, templates);
   const onPayerKey = new Set<string>();
-  // A run on the payer's key still pays credits for describing its inputs while the language model runs on ours.
-  const describedOnCredits = new Set<number>();
   if ("proposal" in judged) {
     for (const [index, node] of judged.proposal.nodes.entries()) {
       if (node.role !== "generate") continue;
@@ -379,14 +376,13 @@ export async function checkedAnswerFor(
       if (resolved.keyId !== null) onPayerKey.add(run.model);
       // What reaches the pool through an edge is sent as a param too, so both checks read it.
       const sent = sentParams(judged.proposal, node, index, run.params);
-      if (resolved.keyId !== null && runDescribesInput(run.model, sent) && (await keysFor({ kind: "llm" })).keyId === null) describedOnCredits.add(index);
       const refusal = await inputRefusalFor(run.model, { params: sent, prompt: run.prompt }, resolved.route, resolved.keyId === null ? undefined : resolved.keys);
       if (refusal !== null) return { placed: false, reason: upstreamRefusal(node.name, run.model, refusal) };
     }
   }
   const answer = answerFor(sent, materials, templates);
   if (!answer.placed || onPayerKey.size === 0) return answer;
-  return { ...answer, onPayerKey: [...onPayerKey], ...(describedOnCredits.size === 0 ? {} : { describedOnCredits: [...describedOnCredits] }) };
+  return { ...answer, onPayerKey: [...onPayerKey] };
 }
 
 /** The keys and route one model of a proposal runs on; a null key row is ours. */
@@ -567,7 +563,6 @@ export function answerFor(
 export async function renderProposalForModel(answer: ProposalAnswer): Promise<string> {
   if (!answer.placed) return `That proposal was refused, so nothing is on screen. ${answer.reason}`;
   const onPayerKey = new Set(answer.onPayerKey ?? []);
-  const describedOnCredits = new Set(answer.describedOnCredits ?? []);
   const generations = answer.nodes.flatMap((node, index) => (node.role === "generate" && node.model !== undefined ? [{ node, index, model: node.model }] : []));
   const priced = await Promise.all(
     generations.filter(({ model }) => !onPayerKey.has(model)).map(async ({ node, index, model }) => ({
@@ -576,7 +571,7 @@ export async function renderProposalForModel(answer: ProposalAnswer): Promise<st
     })),
   );
   const lines = generations.map(({ node, index, model }) => {
-    if (onPayerKey.has(model)) return `- "${node.name}": ${payerKeyWords(describedOnCredits.has(index))}`;
+    if (onPayerKey.has(model)) return `- "${node.name}": ${PAYER_KEY_WORDS}`;
     const price = priced.find((one) => one.index === index)?.price;
     return `- "${node.name}": ${price === undefined ? "no price on this deployment" : renderPrice(price, "at its params")}`;
   });

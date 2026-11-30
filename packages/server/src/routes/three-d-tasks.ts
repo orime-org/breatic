@@ -39,8 +39,8 @@ threeDTasks.post(
       projectId,
       userId,
       // inner#1953: the keys of whoever pays for the Studio, settled once the model takes the run; the task records their rows.
-      check: () => sceneGenerationService.checkSubmission(projectId, body, (model, params) => mediaRunKeys(projectId, model, params)),
-      credits: (checked) => sceneGenerationService.estimateOf(checked, projectId, userId),
+      check: () => sceneGenerationService.checkSubmission(projectId, body, (model) => mediaRunKeys(projectId, model)),
+      credits: (checked) => sceneGenerationService.estimateOf(checked),
     });
     const answer = await sceneGenerationService.startSceneGeneration(userId, projectId, spaceId, body, held);
     return c.json({ data: answer }, 201);

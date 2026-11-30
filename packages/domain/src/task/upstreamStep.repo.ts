@@ -22,7 +22,6 @@ export type UpstreamStepKind =
   | "upload_melody"
   | "vocal"
   | "voice"
-  | "element"
   | "generate"
   | "speak"
   | "rig"

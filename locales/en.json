@@ -958,11 +958,8 @@
       "integerBlank": "Blank for auto",
       "ownKeyLabel": "Your key",
       "studioKeyLabel": "Studio key",
-      "alsoCredits": "credits",
       "usesOwnKey": "Uses your key, no credits",
-      "usesStudioKey": "Uses the Studio's key, no credits",
-      "usesOwnKeyDescribing": "Uses your key; describing elements takes credits",
-      "usesStudioKeyDescribing": "Uses the Studio's key; describing elements takes credits"
+      "usesStudioKey": "Uses the Studio's key, no credits"
     },
     "edge": {
       "delete": "Delete connection"

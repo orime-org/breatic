@@ -99,7 +99,7 @@ export class UnderstandInterrupted extends Error {
 
 /**
  * Every cost an error and its causes carry, in order from the outermost: the way to account
- * for a thrown understand call or describe step whatever it ended with.
+ * for a thrown understand call whatever it ended with.
  * @param error - What was thrown.
  * @returns The costs found.
  */
@@ -202,10 +202,9 @@ export class DeadlinePassed extends Error {
   /**
    * Record what the error carries.
    * @param deadlineAt - The deadline, in epoch milliseconds.
-   * @param cause - What the deadline cut short, when it cut a call.
    */
-  constructor(deadlineAt: number, cause?: unknown) {
-    super(`Deadline ${new Date(deadlineAt).toISOString()} has passed`, cause === undefined ? undefined : { cause });
+  constructor(deadlineAt: number) {
+    super(`Deadline ${new Date(deadlineAt).toISOString()} has passed`);
     this.name = "DeadlinePassed";
   }
 }

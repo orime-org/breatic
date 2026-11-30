@@ -81,7 +81,7 @@ function sampleAnswer(binding: MediaBinding, kind: string, body: Record<string, 
  * @param binding - The binding.
  * @param run - The sample run.
  * @returns The calls, in the order the runner sent them.
- * @throws {Error} When the run fails, or needs a description step, which asks a language model.
+ * @throws {Error} When the run fails.
  */
 export async function runnerCalls(model: string, binding: MediaBinding, run: Pick<SampleRun, "params" | "prompt">): Promise<RunnerCall[]> {
   const fake = await fakeUpstream();
@@ -111,7 +111,6 @@ export async function runnerCalls(model: string, binding: MediaBinding, run: Pic
     const { answer } = await driven(runner, planned, {
       bounds: () => ({ deadlineAt: Date.now() + 10_000 }),
       beforeSend: (step) => {
-        if (step === "describe") throw new Error(`${model} on ${binding.upstream}: a description step asks a language model`);
         pending.push({ kind: step });
       },
     });
@@ -142,7 +141,7 @@ export interface SampleStep {
  * @param binding - The binding.
  * @param runs - The sample runs.
  * @returns The runs with their bodies, and the steps.
- * @throws {Error} When a run fails, needs a description step, or the runner sends no call of its own.
+ * @throws {Error} When a run fails, or the runner sends no call of its own.
  */
 export async function sampledCalls(model: string, binding: MediaBinding, runs: readonly Pick<SampleRun, "params" | "prompt">[]): Promise<{ runs: SampleRun[]; steps: SampleStep[] }> {
   const own = binding.reused_by === undefined ? "generate" : "voice";

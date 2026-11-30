@@ -778,9 +778,6 @@ importers:
       ai:
         specifier: 'catalog:'
         version: 7.0.68(zod@4.4.3)
-      ipaddr.js:
-        specifier: 'catalog:'
-        version: 2.5.0
       jsonata:
         specifier: 'catalog:'
         version: 2.2.2

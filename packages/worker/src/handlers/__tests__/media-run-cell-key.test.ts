@@ -38,7 +38,6 @@ function deps(): MediaRunDeps {
     clones: { liveClonesFor: async () => [], recordClone: async () => true, retireClone: async () => undefined },
     sourceOf: async () => null,
     legacy: async () => ({}),
-    readingPlace: async <T>(work: () => Promise<T>): Promise<T> => work(),
     pollIntervalMs: 1_000,
   };
 }
