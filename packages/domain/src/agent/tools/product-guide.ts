@@ -1020,7 +1020,6 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} ` +
       "(the Inside the generation panel section), the shots take the prompt's place, and pressing it may say " +
       `${quoted(t("canvas.generatePanel.refuseStoryboardShotEmpty", { shot: 2 }))}, ` +
-      `${quoted(t("canvas.generatePanel.refuseStoryboardShotTooLong", { shot: 2, limit: 512 }))}, ` +
       `${quoted(t("canvas.generatePanel.refuseStoryboardDurationMismatch", { shots: 6, total: 5 }))} or ` +
       `${quoted(t("canvas.generatePanel.refuseStoryboardTooMany", { limit: 6 }))}. Each model also caps how long its text ` +
       "may be; past that, pressing it says the limit, and the panel shows no counter.",
@@ -1182,9 +1181,8 @@ export function renderProductGuide(): string {
     `- Shots, the ${quoted(t("canvas.generatePanel.storyboard.shots"))} row in the video panel's settings pill, under ` +
       `${quoted(t("canvas.generatePanel.duration"))}, shown where the model takes shots in the mode: ` +
       "text to video, image to video and reference to video on the models that take shots, never in first-last frame, " +
-      `image animation or talking head. It offers ${quoted(t("canvas.generatePanel.storyboard.single"))}, ` +
-      `${quoted(t("canvas.generatePanel.storyboard.multi"))} and, on the Kling models, ` +
-      `${quoted(t("canvas.generatePanel.storyboard.auto"))}, with the picked one's description under the row; the settings ` +
+      `image animation or talking head. It offers ${quoted(t("canvas.generatePanel.storyboard.single"))} ` +
+      `and ${quoted(t("canvas.generatePanel.storyboard.multi"))}, with the picked one's description under the row; the settings ` +
       `pill adds the picked one's name (16:9 · 720p · 8s · ${t("canvas.generatePanel.storyboard.multi")}) while it is not ` +
       `${quoted(t("canvas.generatePanel.storyboard.single"))}, which sends the prompt box as one shot. ` +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} (${t("canvas.generatePanel.storyboard.multiHint")}): ` +
@@ -1216,8 +1214,7 @@ export function renderProductGuide(): string {
       "shots mention. The run sends the shots and the nodes mentioned in them. Picking " +
       `${quoted(t("canvas.generatePanel.storyboard.single"))} brings the prompt box back with its words, and the ` +
       "shots are kept for next time; a mode or model that takes no shots hides the pill and the shots, and one " +
-      `that takes them shows them again. ${quoted(t("canvas.generatePanel.storyboard.auto"))} ` +
-      `(${t("canvas.generatePanel.storyboard.autoHint")}) keeps the prompt box, and the model splits the prompt into shots itself.`,
+      "that takes them shows them again.",
     `- Sound panel: tool ${quoted(t("canvas.generatePanel.reference"))}, then the source slots. Here only a ` +
       "connected text node can be mentioned; a connected sound, video or picture shows as a faded chip; these go in " +
       "through a slot where the model has one. On a model with voices the settings pill shows a speaker icon and the current voice and " +

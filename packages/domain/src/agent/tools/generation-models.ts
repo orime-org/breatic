@@ -151,10 +151,8 @@ function renderDialogue(model: PricedModelInfo): string {
 function renderStoryboard(model: PricedModelInfo): string {
   const board = model.storyboard;
   if (!board) return "";
-  const chars = board.maxChars !== undefined ? `, each at most ${board.maxChars} characters` : "";
   const total = board.totalParam !== undefined ? `, whole seconds adding up to ${board.totalParam}` : "";
-  const auto = board.autoParam === undefined ? "" : ` Or set params ${board.autoParam}: true with a prompt and no shots to let it plan the shots itself.`;
-  return ` Takes shots here: to write the video shot by shot, give shots (at most ${board.maxShots} shots${chars}${total}), each written out, and leave prompt out; with no shots it is one shot from the prompt.${auto}`;
+  return ` Takes shots here: to write the video shot by shot, give shots (at most ${board.maxShots} shots${total}), each written out, and leave prompt out; with no shots it is one shot from the prompt.`;
 }
 
 /**

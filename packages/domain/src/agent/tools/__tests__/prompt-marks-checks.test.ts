@@ -153,30 +153,6 @@ describe("the words a wired text node holds", () => {
   it("fit when the script is within the cap", () => {
     expect(checkProposal(speech(1000))).toEqual({ ok: true });
   });
-
-  it("are refused against one shot's limit when the model takes shots", () => {
-    const proposal: CanvasProposal = {
-      nodes: [
-        { role: "written", type: "text", name: "Script", prompt: [{ text: "b".repeat(600) }] },
-        {
-          role: "generate",
-          type: "video",
-          name: "Clip",
-          mode: "t2v",
-          model: "kling-v3.0-4k-text-to-video",
-          params: { duration: 5 },
-          shots: [
-            { prompt: [{ ref: 0 }], duration: 2 },
-            { prompt: [{ text: "the pond at dusk" }], duration: 3 },
-          ],
-        },
-      ],
-      edges: [{ fromIndex: 0, toIndex: 1 }],
-      rationale: "",
-      groupName: "Clip",
-    };
-    expect(checkProposal(proposal)).toMatchObject({ ok: false, reason: expect.stringMatching(/"Script".*512/) });
-  });
 });
 
 describe("where each wired node goes, said on its edge", () => {
@@ -546,7 +522,7 @@ describe("a mark the agent writes as words", () => {
           type: "video",
           name: "Clip",
           mode: "t2v",
-          model: "kling-v3.0-4k-text-to-video",
+          model: "kling-v4.0-text-to-video",
           params: { duration: 5 },
           shots: [
             { prompt: [{ text: "A boat {✏️ where it goes}" }], duration: 2 },

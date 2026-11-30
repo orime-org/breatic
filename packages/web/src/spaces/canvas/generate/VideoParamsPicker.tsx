@@ -55,8 +55,6 @@ interface VideoParamsPickerProps {
   durationFloor?: number;
   /** The Shots choice the node is on; undefined where the model takes no shots in the mode, and no section is drawn. */
   shots?: ShotsChoice;
-  /** Whether the model can plan the shots itself, which offers Auto multi-shot. */
-  shotsAuto?: boolean;
   /** Called with a newly picked Shots choice. */
   onSelectShots?: (choice: ShotsChoice) => void;
 }
@@ -179,7 +177,6 @@ export function videoParamsPickerHasOptions(model: ModelEntry, mode: string): bo
  * @param root0.onChange - Called with the changed field.
  * @param root0.durationFloor - The fewest seconds the duration may be set to.
  * @param root0.shots - The Shots choice, when the model takes shots in the mode.
- * @param root0.shotsAuto - Whether Auto multi-shot is offered.
  * @param root0.onSelectShots - Called with a newly picked Shots choice.
  * @returns The video params picker.
  */
@@ -190,7 +187,6 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
   onChange,
   durationFloor,
   shots,
-  shotsAuto = false,
   onSelectShots,
 }: VideoParamsPickerProps): React.JSX.Element {
   const t = useTranslation();
@@ -220,22 +216,18 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
       }))
     : [];
   const audioSupported = offers(model, 'generate_audio');
-  // Shots (inner#2037): one shot from the prompt, the shots written out one by
-  // one, or, on a model that can, the shots planned by the model. Its values
-  // are English like every value name; only the section title is translated.
+  // Shots (inner#2037): one shot from the prompt, or the shots written out one
+  // by one. Its values are English like every value name; only the section
+  // title is translated.
   const shotsSingle = t('canvas.generatePanel.storyboard.single');
   const shotsMulti = t('canvas.generatePanel.storyboard.multi');
-  const shotsAutoName = t('canvas.generatePanel.storyboard.auto');
   const shotOptions: ParamOption[] = shots === undefined
     ? []
     : [
       { value: 'single', label: shotsSingle },
       { value: 'multi', label: shotsMulti },
-      ...(shotsAuto ? [{ value: 'auto', label: shotsAutoName }] : []),
     ];
-  const shotsHint = shots === 'multi'
-    ? t('canvas.generatePanel.storyboard.multiHint')
-    : shots === 'auto' ? t('canvas.generatePanel.storyboard.autoHint') : undefined;
+  const shotsHint = shots === 'multi' ? t('canvas.generatePanel.storyboard.multiHint') : undefined;
   const shotsShown = shotOptions.length > 0;
 
   // Every gap in this popover is the preceding block's `mb-3`, carried only
@@ -256,7 +248,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
     ratios.length > 0 && value.aspect_ratio !== undefined ? optionLabel({}, value.aspect_ratio) : undefined,
     resolutions.length > 0 ? value.resolution : undefined,
     durations.length > 0 ? durationLabel : undefined,
-    shots === 'multi' ? shotsMulti : shots === 'auto' ? shotsAutoName : undefined,
+    shots === 'multi' ? shotsMulti : undefined,
     audioSupported && value.generate_audio === true ? t('canvas.generatePanel.generateAudio') : undefined,
     ...ownControlSummary(model, mode, params, (name) => t(`canvas.generatePanel.param.${name}`)),
   ]

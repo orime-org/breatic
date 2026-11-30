@@ -150,7 +150,6 @@ function videoPanel(name: string, over: Record<string, unknown> = {}): ReturnTyp
     onChangeParams: () => {},
     onExecute: () => {},
     shots: undefined,
-    shotsAuto: false,
     onSelectShots: () => {},
     outputCount: 1,
     onChangeOutputCount,

@@ -734,10 +734,10 @@ export {
 export { appliesInMode, paramsForMode } from "@shared/param-modes.js";
 export {
   effectiveShots,
-  storyboardSend,
+  storyboardPrompt,
   storyboardSpec,
 } from "@shared/storyboard.js";
-export type { ShotsChoice, StoryboardSend, StoryboardShotInput, StoryboardSpec } from "@shared/storyboard.js";
+export type { ShotsChoice, StoryboardShotInput, StoryboardSpec } from "@shared/storyboard.js";
 export { missingSources, fitsSomeMode } from "@shared/missing-sources.js";
 export { formatCredits } from "@shared/format-credits.js";
 export { ceilToCreditCent } from "@shared/credit-cent.js";

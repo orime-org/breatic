@@ -354,7 +354,8 @@ describe("what the guide says", () => {
     expect(panel).toMatch(/never in first-last frame, image animation or talking head/);
     expect(panel).toMatch(/"Multi-shot" \(Write each shot yourself\): the prompt box gives way to one card per shot/);
     expect(panel).toMatch(/picking it with no shots lays out two/);
-    expect(panel).toMatch(/"Auto multi-shot" \(The model plans the shots\) keeps the prompt box, and the model splits the prompt into shots itself/);
+    expect(panel).toMatch(/It offers "Single shot" and "Multi-shot", with the picked one's description under the row/);
+    expect(panel).not.toMatch(/Auto multi-shot/);
     expect(renderProductGuide()).not.toMatch(/Multi-Shot/);
     expect(panel).toMatch(/Under the cards, in the middle, is "Add shot"/);
     expect(panel).toMatch(/The shots' seconds keep adding up to the video's length/);

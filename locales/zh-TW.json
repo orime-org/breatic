@@ -270,8 +270,7 @@
       "input_field": {
         "prompt": "文字",
         "negative_prompt": "反向提示詞",
-        "lyrics": "歌詞",
-        "multi_prompt": "分鏡提示詞"
+        "lyrics": "歌詞"
       }
     },
     "document": {
@@ -863,7 +862,6 @@
         "duration": "時長",
         "generate_audio": "生成音訊",
         "enable_prompt_expansion": "擴寫提示詞",
-        "character_orientation": "朝向依據",
         "keep_original_sound": "保留原聲",
         "dynamic_range": "動態範圍",
         "motion_prompt": "動作描述",
@@ -910,13 +908,10 @@
         "noSecondToSpare": "加長總時長才能再加鏡頭",
         "single": "Single shot",
         "multi": "Multi-shot",
-        "multiHint": "逐個鏡頭自己寫",
-        "auto": "Auto multi-shot",
-        "autoHint": "由模型自行拆分鏡頭"
+        "multiHint": "逐個鏡頭自己寫"
       },
       "refuseStoryboardShotEmpty": "鏡頭 {shot, number} 沒有內容",
       "refuseStoryboardTooMany": "最多 {limit, number} 個鏡頭",
-      "refuseStoryboardShotTooLong": "鏡頭 {shot, number} 超過 {limit, number} 字上限",
       "refuseStoryboardDurationMismatch": "鏡頭時長合計 {shots, number} 秒，影片時長 {total, number} 秒",
       "style": "風格",
       "styleTip": "從 Canvas 選最多 3 張圖作為風格參考",

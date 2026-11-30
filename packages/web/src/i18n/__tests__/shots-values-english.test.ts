@@ -14,7 +14,6 @@ import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 const VALUES = [
   ['canvas.generatePanel.storyboard.single', 'Single shot'],
   ['canvas.generatePanel.storyboard.multi', 'Multi-shot'],
-  ['canvas.generatePanel.storyboard.auto', 'Auto multi-shot'],
 ] as const;
 
 describe('the Shots values', () => {

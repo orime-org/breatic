@@ -270,8 +270,7 @@
       "input_field": {
         "prompt": "テキスト",
         "negative_prompt": "ネガティブプロンプト",
-        "lyrics": "歌詞",
-        "multi_prompt": "ショットのプロンプト"
+        "lyrics": "歌詞"
       }
     },
     "document": {
@@ -863,7 +862,6 @@
         "duration": "長さ",
         "generate_audio": "音声を生成",
         "enable_prompt_expansion": "プロンプトを拡張",
-        "character_orientation": "向きの基準",
         "keep_original_sound": "元の音声を保持",
         "dynamic_range": "ダイナミックレンジ",
         "motion_prompt": "動きの説明",
@@ -910,13 +908,10 @@
         "noSecondToSpare": "ショットを追加するには動画を長くしてください",
         "single": "Single shot",
         "multi": "Multi-shot",
-        "multiHint": "ショットごとに自分で書く",
-        "auto": "Auto multi-shot",
-        "autoHint": "モデルがショットを分割"
+        "multiHint": "ショットごとに自分で書く"
       },
       "refuseStoryboardShotEmpty": "ショット {shot, number} が空です",
       "refuseStoryboardTooMany": "最大 {limit, number} ショット",
-      "refuseStoryboardShotTooLong": "ショット {shot, number} が{limit, number}文字の上限を超えています",
       "refuseStoryboardDurationMismatch": "ショットの合計は{shots, number}秒、動画は{total, number}秒です",
       "style": "スタイル",
       "styleTip": "画像を最大3枚選んでスタイル参照にします",

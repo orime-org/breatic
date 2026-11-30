@@ -270,8 +270,7 @@
       "input_field": {
         "prompt": "the text",
         "negative_prompt": "the negative prompt",
-        "lyrics": "the lyrics",
-        "multi_prompt": "the shot prompts"
+        "lyrics": "the lyrics"
       }
     },
     "document": {
@@ -877,7 +876,6 @@
         "duration": "Duration",
         "generate_audio": "Generate audio",
         "enable_prompt_expansion": "Expand prompt",
-        "character_orientation": "Orientation from",
         "keep_original_sound": "Keep original sound",
         "dynamic_range": "Dynamic range",
         "motion_prompt": "Motion",
@@ -924,13 +922,10 @@
         "noSecondToSpare": "Lengthen the video to add a shot",
         "single": "Single shot",
         "multi": "Multi-shot",
-        "multiHint": "Write each shot yourself",
-        "auto": "Auto multi-shot",
-        "autoHint": "The model plans the shots"
+        "multiHint": "Write each shot yourself"
       },
       "refuseStoryboardShotEmpty": "Shot {shot, number} is empty",
       "refuseStoryboardTooMany": "Up to {limit, number} shots",
-      "refuseStoryboardShotTooLong": "Shot {shot, number} is over the {limit, number}-character limit",
       "refuseStoryboardDurationMismatch": "Shots add up to {shots, number}s, the video is {total, number}s",
       "style": "Style",
       "styleTip": "Pick up to 3 images as style references",

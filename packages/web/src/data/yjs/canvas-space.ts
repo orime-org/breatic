@@ -1210,31 +1210,20 @@ export function setNodeOutputCount(projectId: string, spaceId: string, nodeId: s
 
 /**
  * Writes a video node's Shots choice (inner#2192): whether it writes its shots
- * out, and the per-model records carrying the model's own auto switch, in one
- * transaction so one undo takes back both.
+ * out.
  * @param projectId - Project the canvas space belongs to.
  * @param spaceId - Canvas space containing the node.
  * @param nodeId - The video node.
  * @param multiShot - Whether the node writes its shots out.
- * @param paramsByModel - Every per-model record to persist, written whole as {@link setNodeParams} does; left as it is when absent.
  */
-export function setNodeShots(
-  projectId: string,
-  spaceId: string,
-  nodeId: string,
-  multiShot: boolean,
-  paramsByModel?: Record<string, Record<string, unknown>>,
-): void {
+export function setNodeShots(projectId: string, spaceId: string, nodeId: string, multiShot: boolean): void {
   const doc = getDoc(docName.canvasSpace(projectId, spaceId));
   const node = doc.getMap<Y.Map<unknown>>(NODES_KEY).get(nodeId);
   const data = node?.get('data');
   if (!(data instanceof Y.Map)) return;
   const { name, options } = canvasWrite(projectId, spaceId, 'edit');
   writeSpaceDoc(name, options, () => {
-    doc.transact(() => {
-      data.set('multiShot', multiShot);
-      if (paramsByModel !== undefined) data.set('paramsByModel', paramsByModel);
-    }, CANVAS_UNDO);
+    doc.transact(() => data.set('multiShot', multiShot), CANVAS_UNDO);
   });
 }
 

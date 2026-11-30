@@ -88,7 +88,6 @@ function renderPanel(over: Partial<React.ComponentProps<typeof VideoGeneratePane
         onChangeOutputCount={() => {}}
         onExecute={onExecute}
         shots={undefined}
-        shotsAuto={false}
         onSelectShots={vi.fn()}
         {...over}
       />
@@ -141,7 +140,7 @@ describe('VideoGeneratePanel', () => {
 
   it('holds the shots choice in the params popover, with no pill of its own (inner#2037)', () => {
     const onSelectShots = vi.fn();
-    renderPanel({ shots: 'multi', shotsAuto: false, onSelectShots });
+    renderPanel({ shots: 'multi', onSelectShots });
     expect(screen.queryByTestId('generate-video-shots-trigger')).toBeNull();
     expect(screen.getByTestId('generate-video-params-trigger')).toHaveTextContent('Multi-shot');
     fireEvent.click(screen.getByTestId('generate-video-params-trigger'));

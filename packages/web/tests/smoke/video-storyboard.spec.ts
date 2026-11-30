@@ -4,8 +4,7 @@
 /**
  * One prompt per mode, and Multi-shot in the settings pill's Shots row (inner#2192, inner#2037): shots
  * typed into real collaborative editors, stepped with real buttons and sent in the request
- * this client builds -- in Kling's own field, or written into the prompt for a
- * model with no field for them -- and the model names each mode's picker shows.
+ * this client builds, written into the prompt, and the model names each mode's picker shows.
  *
  * The intercepting cases stub the submit; the `@needs-model` cases let a run
  * through and wait for the video, since whether the vendor takes the shots is
@@ -26,7 +25,7 @@ import { createSpace, deleteSpace, visibleSpace, VISIBLE_SPACE } from '../helper
 // shot's box falls past the window bottom.
 test.use({ viewport: { width: 1440, height: 1200 } });
 
-const KLING = 'kling-v3.0-4k-text-to-video';
+const KLING = 'kling-v4.0-text-to-video';
 const WAN = 'wan-3.0-text-to-video';
 
 let page: Page;
@@ -106,7 +105,7 @@ async function switchMode(p: Page, mode: 't2v' | 'i2v' | 'ref'): Promise<void> {
  * @param p - A page with the panel open.
  * @param choice - The item's test id suffix.
  */
-async function pickShots(p: Page, choice: 'single' | 'multi' | 'auto'): Promise<void> {
+async function pickShots(p: Page, choice: 'single' | 'multi'): Promise<void> {
   await p.getByTestId('generate-video-params-trigger').click();
   await p.getByTestId(`generate-video-shots-${choice}`).click();
   await p.keyboard.press('Escape');
@@ -191,14 +190,11 @@ test('keeps each mode\'s prompt, and sends the shots in place of it', async () =
   await expect.poll(body, { timeout: 20_000 }).toBeDefined();
 
   const params = (body() as { params: Record<string, unknown> }).params;
-  expect(params.shot_type).toBe('customize');
-  expect(params.multi_prompt).toEqual([
-    { prompt: 'a red paper boat floats on a still pond, close-up', duration: 3 },
-    { prompt: 'the camera pulls back to show the whole pond at dusk', duration: 2 },
-  ]);
-  expect(params).not.toHaveProperty('prompt');
-  // Kling's own shot planning names the same upstream field, so it goes out off.
-  expect(params.auto_shots).toBe(false);
+  expect(params.prompt).toBe(
+    'Shot 1 [0-3s]: a red paper boat floats on a still pond, close-up\n' +
+      'Shot 2 [3-5s]: the camera pulls back to show the whole pond at dusk',
+  );
+  expect(params).not.toHaveProperty('shots');
 });
 
 test('shows the main prompt again on Single shot, keeping the shots for next time', async () => {
@@ -227,7 +223,7 @@ test('shows no Shots row where the model takes no shots in the mode', async () =
   await page.keyboard.press('Escape');
 });
 
-test('writes the shots into the prompt for a model with no field for them', async () => {
+test('writes the shots into the prompt on Wan too', async () => {
   const nodeId = await seedVideoNode(page);
   await openGenerate(page, nodeId);
   await writeTwoShots(page, WAN);
@@ -268,38 +264,6 @@ test('puts add-shot in the middle under the shots, and the reason there in its p
   expect(Math.abs(r.x + r.width / 2 - (l.x + l.width / 2))).toBeLessThan(2);
 });
 
-test('offers Auto multi-shot in the Shots row on Kling only, and sends it', async () => {
-  const nodeId = await seedVideoNode(page);
-  await openGenerate(page, nodeId);
-  await page.getByTestId('generate-model-trigger').click();
-  await page.getByTestId(`generate-model-option-${KLING}`).click();
-  await page.getByTestId('generate-prompt-editor').click();
-  await page.keyboard.type('a boat, then the whole pond');
-  // The model's own switch is not drawn; the Shots row holds it.
-  await page.getByTestId('generate-video-params-trigger').click();
-  await expect(page.getByTestId('generate-param-auto_shots-toggle')).toHaveCount(0);
-  await expect(page.getByTestId('generate-video-shots-auto')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await pickShots(page, 'auto');
-  await expect(page.getByTestId('generate-video-params-trigger')).toContainText('Auto multi-shot');
-
-  const body = await captureSubmit(page);
-  await page.getByTestId('generate-video-execute').click();
-  await expect.poll(body, { timeout: 20_000 }).toBeDefined();
-  const params = (body() as { params: Record<string, unknown> }).params;
-  expect(params).toMatchObject({ auto_shots: true, prompt: 'a boat, then the whole pond' });
-  expect(params).not.toHaveProperty('multi_prompt');
-
-  // Wan plans no shots of its own: its Shots row offers no Auto multi-shot.
-  await openGenerate(page, nodeId);
-  await page.getByTestId('generate-model-trigger').click();
-  await page.getByTestId(`generate-model-option-${WAN}`).click();
-  await page.getByTestId('generate-video-params-trigger').click();
-  await expect(page.getByTestId('generate-video-shots-multi')).toBeVisible();
-  await expect(page.getByTestId('generate-video-shots-auto')).toHaveCount(0);
-  await page.keyboard.press('Escape');
-});
-
 test('makes Seedance 2.5 a reference to video model, needing a source there', async () => {
   const nodeId = await seedVideoNode(page);
   await openGenerate(page, nodeId);
@@ -337,9 +301,8 @@ test('names a model by its vendor alone in every mode', async () => {
 
 // The cheapest settings that still carry two shots (docs/TEST-MANDATE.md 2.2).
 const RUNS = [
-  // Kling stays although Wan is cheaper: this case tests Kling's own multi_prompt field.
-  // 3 s is its shortest duration; it has no resolution to lower.
-  ['Kling', KLING, 3, undefined],
+  // Kling 4.0 at 3 s, its shortest, and 720p, its lowest; it has no sound switch.
+  ['Kling', KLING, 3, '720p'],
   ['Wan', WAN, 2, '480p'],
 ] as const;
 
@@ -353,15 +316,21 @@ for (const [label, model, seconds, resolution] of RUNS) {
     await page.getByTestId(`generate-video-duration-option-${seconds}`).click();
     if (resolution) await page.getByTestId(`generate-video-resolution-option-${resolution}`).click();
     const audio = page.getByTestId('generate-video-audio-toggle');
-    if ((await audio.getAttribute('data-state')) === 'checked') await audio.click();
-    await expect(audio).toHaveAttribute('data-state', 'unchecked');
+    if ((await audio.count()) > 0) {
+      if ((await audio.getAttribute('data-state')) === 'checked') await audio.click();
+      await expect(audio).toHaveAttribute('data-state', 'unchecked');
+    }
     await page.keyboard.press('Escape');
 
     const accepted = page.waitForResponse(
       (res) => res.url().includes('/canvas/tasks') && res.request().method() === 'POST',
     );
     await page.getByTestId('generate-video-execute').click();
-    expect((await accepted).ok()).toBe(true);
+    const response = await accepted;
+    expect(response.ok()).toBe(true);
+    // The shots go out written into the prompt, splitting the total.
+    const sent = (response.request().postDataJSON() as { params: Record<string, unknown> }).params;
+    expect(sent.prompt).toMatch(new RegExp(`^Shot 1 \\[0-1s\\]: a red paper boat[^\\n]*\\nShot 2 \\[1-${seconds}s\\]: the camera pulls back`));
 
     // The node holds a video once the run lands.
     const node = visibleSpace(page).locator(`.react-flow__node[data-id="${nodeId}"]`);

@@ -270,8 +270,7 @@
       "input_field": {
         "prompt": "文本",
         "negative_prompt": "反向提示词",
-        "lyrics": "歌词",
-        "multi_prompt": "分镜提示词"
+        "lyrics": "歌词"
       }
     },
     "document": {
@@ -863,7 +862,6 @@
         "duration": "时长",
         "generate_audio": "生成音频",
         "enable_prompt_expansion": "扩写提示词",
-        "character_orientation": "朝向依据",
         "keep_original_sound": "保留原声",
         "dynamic_range": "动态范围",
         "motion_prompt": "动作描述",
@@ -910,13 +908,10 @@
         "noSecondToSpare": "加长总时长才能再加镜头",
         "single": "Single shot",
         "multi": "Multi-shot",
-        "multiHint": "逐个镜头自己写",
-        "auto": "Auto multi-shot",
-        "autoHint": "由模型自己拆分镜头"
+        "multiHint": "逐个镜头自己写"
       },
       "refuseStoryboardShotEmpty": "镜头 {shot, number} 没有内容",
       "refuseStoryboardTooMany": "最多 {limit, number} 个镜头",
-      "refuseStoryboardShotTooLong": "镜头 {shot, number} 超过 {limit, number} 字上限",
       "refuseStoryboardDurationMismatch": "镜头时长合计 {shots, number} 秒，视频时长 {total, number} 秒",
       "style": "风格",
       "styleTip": "从 Canvas 选最多 3 张图作为风格参考",

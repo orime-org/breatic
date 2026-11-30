@@ -424,8 +424,8 @@ function VideoGeneratePanelBody({
   // A media chip's words follow the pool, and a new record on every derive
   // would rebuild the prompt slot each time the canvas moves.
   const stableMentionTokens = useContentStable(vm.mentionTokens);
-  // What Multi-shot sends, read as the click reads it: the shots in Kling's field, or written into the prompt
-  // for a model with no field for them. Words typed in a shot change it (`useShotWords`).
+  // What Multi-shot sends, read as the click reads it: the shots written into the prompt. Words typed in a shot
+  // change it (`useShotWords`).
   const shotWords = useShotWords(projectId, spaceId, nodeId);
   const shotRun = React.useMemo(
     () => (spec && shots ? storyboardRun(spec, shots, total, stableReferences, stableMentionTokens) : undefined),
@@ -434,12 +434,12 @@ function VideoGeneratePanelBody({
   );
   // The run as the click sends it: no prompt for a model taking none, the shots on Multi-shot, else the main
   // prompt. Priced, and asked why no upstream here takes it (#1521), for the button and the click.
-  const sentPrompt = !vm.promptRequired ? '' : shotRun ? (shotRun.writtenPrompt ?? '') : promptText;
+  const sentPrompt = !vm.promptRequired ? '' : (shotRun?.writtenPrompt ?? promptText);
   // Priced with the images the run sends, read as the submit reads them: the main prompt's `@` off Multi-shot, every
   // shot's on it.
   const estimateMentioned = spec ? (shots ?? []).flatMap((shot) => mentionedSourceIds(shot.prompt, vm.references)) : atMentioned;
   const estimateUrls = mentionedReferenceUrls({ references: vm.references, atMentioned: new Set(estimateMentioned), nodes });
-  const estimateInput = videoEstimateInput({ ...vm, referenceUrls: estimateUrls }, extractPromptText(sentPrompt), shotRun?.params);
+  const estimateInput = videoEstimateInput({ ...vm, referenceUrls: estimateUrls }, extractPromptText(sentPrompt));
   const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
   // The picked slot URLs are a fresh object per view-model build, on the same
   // terms as the references above — at most one short string per slot, so a
@@ -581,26 +581,21 @@ function VideoGeneratePanelBody({
   );
 
   // The Shots control (inner#2192): Multi-shot writes the shots out, laying out
-  // two when there are none; Auto multi-shot turns the model's own planning
-  // on; Single shot turns both off. One undo takes back the pick and the shots
-  // it laid out.
+  // two when there are none; Single shot turns it off. One undo takes back the
+  // pick and the shots it laid out.
   const onSelectShots = React.useCallback(
     (choice: ShotsChoice) => {
       const live = freshVm();
       const board = live.storyboard;
       if (!board) return;
-      const content = freshContent();
-      const paramsByModel = board.autoParam === undefined
-        ? undefined
-        : resolveParamsEdit(content, { [board.autoParam]: choice === 'auto' }, live.model);
       const multi = choice === 'multi';
       const kind = multi ? strongestKind('edit', storyboardEntryKind(projectId, spaceId, nodeId)) : 'edit';
       runCanvasUndoBatch(projectId, spaceId, { kind }, () => {
-        setNodeShots(projectId, spaceId, nodeId, multi, paramsByModel);
+        setNodeShots(projectId, spaceId, nodeId, multi);
         if (multi) enterStoryboardShots(projectId, spaceId, nodeId, totalOf(board, live.params));
       });
     },
-    [projectId, spaceId, nodeId, freshVm, freshContent],
+    [projectId, spaceId, nodeId, freshVm],
   );
 
   // Reference and first frame are TOGGLES: start the pick when this node is not
@@ -768,13 +763,10 @@ function VideoGeneratePanelBody({
     // clears it, and the editor does not call back on unmount — so without
     // this line a talking-head task would carry the last mode's words.
     //
-    // On Multi-shot the prompt is the shots written out, for a model
-    // with no field for them, and nothing for Kling.
+    // On Multi-shot the prompt is the shots written out.
     const freshPrompt = !fresh.promptRequired
       ? ''
-      : run.sendsPrompt
-        ? (promptEditorRef.current?.serializePrompt(fresh.mentionTokens) ?? promptTextRef.current)
-        : (run.writtenPrompt ?? '');
+      : (run.writtenPrompt ?? promptEditorRef.current?.serializePrompt(fresh.mentionTokens) ?? promptTextRef.current);
     // One evaluation, its own inputs: the button asked the same question of
     // the RENDER-time view model, this asks it of live Yjs. Never reuse the
     // button's answer — React batching and live collaboration make a render
@@ -855,8 +847,7 @@ function VideoGeneratePanelBody({
           params: fresh.params,
           outputCount: fresh.outputCount,
           generation: { mode: fresh.mode, declared: fresh.modelEntry?.params ?? {} },
-          promptText: run.sendsPrompt || run.writtenPrompt !== undefined ? freshPrompt : undefined,
-          storyboardParams: run.params,
+          promptText: freshPrompt,
           // The payload's source fields are built FROM the drawn slots, so a
           // pick left behind by a mode or model switch has no way in.
           slots: fresh.slots,
@@ -1114,7 +1105,6 @@ function VideoGeneratePanelBody({
       promptSlot={promptSlot}
       durationFloor={spec ? shots?.length : undefined}
       shots={vm.storyboard ? vm.shots : undefined}
-      shotsAuto={vm.storyboard?.autoParam !== undefined}
       onSelectShots={onSelectShots}
       onExit={closeActivePanel}
       onOpenPromptFullscreen={vm.promptRequired && (fragment || (spec && shots)) ? openPromptFullscreen : undefined}

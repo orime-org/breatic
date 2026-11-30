@@ -129,8 +129,6 @@ interface VideoGeneratePanelProps {
   durationFloor?: number;
   /** The Shots choice the node is on, offered in the params popover; undefined where the model takes no shots in the mode, and no section is drawn. */
   shots: ShotsChoice | undefined;
-  /** Whether the model can plan the shots itself, which offers Auto multi-shot. */
-  shotsAuto: boolean;
   /** Pick a Shots choice. */
   onSelectShots: (choice: ShotsChoice) => void;
   /** Close the panel without generating. */
@@ -203,7 +201,6 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
   promptSlot,
   durationFloor,
   shots,
-  shotsAuto,
   onSelectShots,
   onExit,
   onOpenPromptFullscreen,
@@ -293,7 +290,6 @@ export const VideoGeneratePanel = React.memo(function VideoGeneratePanel({
             onChange={onChangeParams}
             durationFloor={durationFloor}
             shots={shots}
-            shotsAuto={shotsAuto}
             onSelectShots={onSelectShots}
           />
         ) : null}

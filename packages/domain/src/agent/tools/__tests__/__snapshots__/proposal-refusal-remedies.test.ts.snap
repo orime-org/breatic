@@ -150,7 +150,7 @@ exports[`every refusal states its fault, its rule and its facts > param-pool (0)
 
 exports[`every refusal states its fault, its rule and its facts > param-slot (0): is met and says what is wrong, and its one fix clears it 1`] = `""style_images" is a slot for the user's own material, which nodes reach and nothing set here does. An empty image node goes into "Gen" by an edge with into: "style_images" and a note saying to pick it there and no ref. An image node holding material goes into "Gen" through fills "style_images" on "Gen", with no edge and no ref. On node 0 ("Gen"), leave "style_images" out of params."`;
 
-exports[`every refusal states its fault, its rule and its facts > param-storyboard (0): is met and says what is wrong, and its one fix clears it 1`] = `""multi_prompt" is set by the node's shots. On node 0 ("Gen"), leave "multi_prompt" out of params."`;
+exports[`every refusal states its fault, its rule and its facts > param-storyboard (0): is met and says what is wrong, and its one fix clears it 1`] = `""shots" is set by the node's shots. On node 0 ("Gen"), leave "shots" out of params."`;
 
 exports[`every refusal states its fault, its rule and its facts > param-storyboard-other-mode (0): is met and says what is wrong, and its one fix clears it 1`] = `""shots" is set by shots, and "gemini-omni-1.1-flash-image-to-video" takes no shots in "first_last". On node 0 ("Gen"), leave "shots" out of params."`;
 
@@ -196,17 +196,11 @@ exports[`every refusal states its fault, its rule and its facts > ref-self (1): 
 
 exports[`every refusal states its fault, its rule and its facts > ref-self (2): is met and says what is wrong, and its one fix clears it 1`] = `""A" @s itself with {"ref": 0}, and a node cannot @ itself. On node 0 ("A"), take every {"ref": 0} out."`;
 
-exports[`every refusal states its fault, its rule and its facts > script-too-long-for-shot (0): is met and says what is wrong 1`] = `""Words" is longer than the 512 characters "kling-v3.0-4k-text-to-video" takes for one shot, so @'ing it into a shot is refused at Generate."`;
-
 exports[`every refusal states its fault, its rule and its facts > shot-empty (0): is met and says what is wrong 1`] = `"Shot 1 writes nothing. Every shot needs its own words."`;
-
-exports[`every refusal states its fault, its rule and its facts > shot-too-long (0): is met and says what is wrong 1`] = `"Shot 1 is 600 characters, longer than the 512 characters "kling-v3.0-4k-text-to-video" takes for one shot."`;
 
 exports[`every refusal states its fault, its rule and its facts > shots-duration (0): is met and says what is wrong 1`] = `"The shots add up to 5 seconds and duration is 8."`;
 
 exports[`every refusal states its fault, its rule and its facts > shots-not-taken (0): is met and says what is wrong, and its one fix clears it 1`] = `""nano-banana-2" takes no shots in "t2i". On node 0 ("Gen"), leave shots out."`;
-
-exports[`every refusal states its fault, its rule and its facts > shots-with-auto (0): is met and says what is wrong 1`] = `"auto_shots lets "kling-v3.0-4k-text-to-video" plan the shots itself, and this node writes its shots out."`;
 
 exports[`every refusal states its fault, its rule and its facts > shots-with-prompt (0): is met and says what is wrong, and its one fix clears it 1`] = `"With shots the main prompt is not sent; its words, refs and notes go in the shots. On node 0 ("Gen"), leave prompt out."`;
 
@@ -290,7 +284,7 @@ exports[`every refusal states its fault, its rule and its facts > text-generates
 
 exports[`every refusal states its fault, its rule and its facts > text-source (0): is met and says what is wrong 1`] = `""Copy" is an empty text node, which the user makes in one click; words go on a written node."`;
 
-exports[`every refusal states its fault, its rule and its facts > too-many-shots (0): is met and says what is wrong 1`] = `""kling-v3.0-4k-text-to-video" takes at most 6 shots, and this proposal gives 7."`;
+exports[`every refusal states its fault, its rule and its facts > too-many-shots (0): is met and says what is wrong 1`] = `""kling-v4.0-text-to-video" takes at most 6 shots, and this proposal gives 7."`;
 
 exports[`every refusal states its fault, its rule and its facts > way-over-room (0): is met and says what is wrong 1`] = `""qwen-image-edit-multiple-angles" takes 3 image node(s) by "pool", and 4 are going that way ("Pic 0", "Pic 1", "Pic 2", "Pic 3"). An empty image node goes into "Gen" by an edge with into: "pool" and a ref @'ing it and a note saying what to do first."`;
 

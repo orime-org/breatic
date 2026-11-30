@@ -25,7 +25,6 @@ interface MediaFile {
  */
 const EXCUSED: ReadonlyMap<string, string> = new Map([
   ["audio", "the source audio a lipsync or talking-avatar model speaks; fal's Wan sends generate_audio as its own `audio` switch"],
-  ["shot_type", "Kling's shot setting as WaveSpeed names it, the blueprint the catalog keeps (inner#1743)"],
   ["reference_images", "Wan video edit's reference images as WaveSpeed names them, the blueprint the catalog keeps (inner#1743)"],
   ["reference_audios", "Wan video edit's reference audio as WaveSpeed names it, the blueprint the catalog keeps (inner#1743)"],
 ]);

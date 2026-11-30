@@ -3,9 +3,8 @@
 
 /**
  * Multi-shot as a control inside the modes, read off the real config: which
- * mode each model can write shots in, how it takes them (Kling through its own
- * `multi_prompt` field, the rest written into the prompt one timed line per
- * shot), and which model each mode opens on now that there is no separate
+ * mode each model can write shots in, how it takes them (written into the
+ * prompt one timed line per shot), and which model each mode opens on now that there is no separate
  * multi-shot mode (inner#2192).
  */
 
@@ -25,18 +24,20 @@ const SHOT_MODES: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["wan-3.0-text-to-video", ["t2v"]],
   ["seedance-2.5-text-to-video", ["t2v", "ref"]],
   ["minimax-h3-text-to-video", ["t2v"]],
-  ["kling-v3.0-4k-text-to-video", ["t2v"]],
+  ["kling-v4.0-text-to-video", ["t2v"]],
+  ["seedance-2.0-fast-text-to-video", ["t2v", "ref"]],
   ["gemini-omni-1.1-flash-image-to-video", ["i2v"]],
   ["minimax-h3-image-to-video", ["i2v"]],
   ["wan-3.0-image-to-video", ["i2v"]],
   ["seedance-2.5-image-to-video", ["i2v"]],
+  ["kling-v4.0-image-to-video", ["i2v"]],
+  ["seedance-2.0-fast-image-to-video", ["i2v"]],
   ["minimax-h3-reference-to-video", ["ref"]],
   ["gemini-omni-1.1-flash-reference-to-video", ["ref"]],
   ["wan-3.0-reference-to-video", ["ref"]],
   ["happyhorse-1.1-reference-to-video", ["ref"]],
+  ["kling-v4.0-reference-to-video", ["ref"]],
 ];
-
-const KLING = new Set(["kling-v3.0-4k-text-to-video"]);
 
 /**
  * The video bucket's entry for a model name.
@@ -93,7 +94,7 @@ describe("there is no multi-shot mode", () => {
 });
 
 describe("the modes a model can write shots in", () => {
-  it("is exactly these thirteen models", () => {
+  it("is exactly these seventeen models", () => {
     const taking = getFullModelConfig("video")
       .models.filter((m) => modesOf(m).some((mode) => storyboardSpec(paramsOf(m.name), mode) !== undefined))
       .map((m) => m.name)
@@ -108,31 +109,16 @@ describe("the modes a model can write shots in", () => {
     }
   });
 
-  it.each(SHOT_MODES.filter(([name]) => !KLING.has(name)))("%s writes each shot into the prompt with its running seconds", (name, modes) => {
+  it.each(SHOT_MODES)("%s writes each shot into the prompt with its running seconds", (name, modes) => {
     const entry = videoEntry(name);
     expect(storyboardSpec(paramsOf(name), modes[0]!)).toMatchObject({
       shotsParam: "shots",
-      fixed: {},
       secondsField: "duration",
       totalParam: "duration",
       maxShots: 6,
       intoPrompt: "Shot {n} [{start}-{end}s]: {prompt}",
-      autoParam: undefined,
     });
     expect(entry.params?.shots?.fields?.duration?.values).toEqual(Array.from({ length: longest(entry) }, (_, index) => index + 1));
-  });
-
-  it.each(SHOT_MODES.filter(([name]) => KLING.has(name)))("%s sends its shots in multi_prompt and offers its own auto level", (name, modes) => {
-    const params = paramsOf(name);
-    expect(storyboardSpec(params, modes[0]!)).toMatchObject({
-      shotsParam: "multi_prompt",
-      fixed: { shot_type: "customize" },
-      totalParam: "duration",
-      maxShots: 6,
-      intoPrompt: undefined,
-      autoParam: "auto_shots",
-    });
-    expect(params.auto_shots).toMatchObject({ values: [true, false], default: false, absent_value: false, modes: [...modes], fill: "panel" });
   });
 });
 
@@ -165,9 +151,9 @@ describe("the model each mode opens on", () => {
     expect(first?.name).toBe(name);
   });
 
-  it("lists Seedance 2.5 last in reference to video", () => {
+  it("lists the Seedance models last in reference to video", () => {
     const ref = getFullModelConfig("video").models.filter((m) => modesOf(m).includes("ref")).map((m) => m.name);
-    expect(ref.at(-1)).toBe("seedance-2.5-text-to-video");
+    expect(ref.slice(-2)).toEqual(["seedance-2.5-text-to-video", "seedance-2.0-fast-text-to-video"]);
   });
 });
 

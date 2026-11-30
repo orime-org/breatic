@@ -113,14 +113,15 @@ describe('resolveParamsForModel — keep valid, reset invalid, DROP undeclared',
 
 describe('resolveParamsForModel — the storyboard fills its own params (#2218)', () => {
   it('leaves out a param the storyboard fills, whatever the record holds', () => {
-    const shotType: ParamDescriptor = {
+    const shots: ParamDescriptor = {
       description: '',
       default: null,
-      values: ['intelligence', 'customize'],
+      type: 'items',
+      into_prompt: 'Shot {n}: {prompt}',
       fill: 'storyboard',
     };
     expect(
-      resolveParamsForModel(model({ aspect_ratio: RATIO, shot_type: shotType }), { shot_type: 'customize' }),
+      resolveParamsForModel(model({ aspect_ratio: RATIO, shots }), { shots: [{ prompt: 'a boat', duration: 2 }] }),
     ).toEqual({ aspect_ratio: RATIO.default });
   });
 });

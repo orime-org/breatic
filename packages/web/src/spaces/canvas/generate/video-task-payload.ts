@@ -41,10 +41,9 @@ export interface VideoTaskInput {
   params: Record<string, unknown>;
   /**
    * Plain-text prompt (extracted from the rich-text prompt), or the shots
-   * written into one prompt on Multi-shot; undefined when the shots
-   * go out in a field of their own and stand in for it.
+   * written into one prompt on Multi-shot.
    */
-  promptText: string | undefined;
+  promptText: string;
   /**
    * The slots the toolbar draws for this model in this mode — the source
    * fields that are built. Picks in any other slot stay on the node, where a
@@ -59,8 +58,6 @@ export interface VideoTaskInput {
    * model takes no pool, or when nothing is mentioned.
    */
   poolParams: Readonly<Record<string, readonly string[]>>;
-  /** What Multi-shot adds, as `storyboardSend` builds it. */
-  storyboardParams: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -124,8 +121,7 @@ export function buildVideoTaskPayload(input: VideoTaskInput): TaskCreateInput {
     // never let model params silently overwrite what the user typed.
     params: {
       ...input.params,
-      ...(input.promptText === undefined ? {} : { prompt: input.promptText }),
-      ...input.storyboardParams,
+      prompt: input.promptText,
       ...sourceParams(
         input.slots,
         input.slotUrls,
@@ -152,16 +148,14 @@ interface VideoEstimateSource {
  * the same source fields the submit sends, and how long those sources run.
  * @param vm - The panel's view model.
  * @param prompt - The prompt as the model reads it.
- * @param storyboardParams - What Multi-shot adds, as the submit merges it.
  * @returns The estimate input.
  */
 export function videoEstimateInput(
   vm: VideoEstimateSource,
   prompt: string,
-  storyboardParams: Readonly<Record<string, unknown>> = {},
 ): EstimateInput {
   return {
-    params: { ...vm.params, ...storyboardParams, ...sourceParams(vm.slots, vm.slotUrls, poolParams(vm.pool, vm.referenceUrls)) },
+    params: { ...vm.params, ...sourceParams(vm.slots, vm.slotUrls, poolParams(vm.pool, vm.referenceUrls)) },
     prompt,
     durations: vm.sourceDurations,
     ...(vm.outputCount !== undefined && { outputCount: vm.outputCount }),

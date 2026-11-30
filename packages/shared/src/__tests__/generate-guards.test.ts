@@ -531,7 +531,7 @@ describe('evaluateExecute — a run on Multi-shot', () => {
     { text: 'a paper boat, close-up', duration: 2 },
     { text: 'the pond at dusk', duration: 3 },
   ];
-  const custom = { ...ok, promptText: '', storyboard: { shots, total: 5, maxShots: 6, maxChars: 512 } };
+  const custom = { ...ok, promptText: '', storyboard: { shots, total: 5, maxShots: 6 } };
 
   it('does not ask for the main prompt, which a run on Multi-shot does not send', () => {
     expect(refusalOf(custom)).toBeNull();
@@ -562,15 +562,6 @@ describe('evaluateExecute — a run on Multi-shot', () => {
     ).toEqual({ refusal: 'storyboard-too-many', limit: 6, found: 7 });
   });
 
-  it('names a shot longer than the model takes, counted on the cleaned text', () => {
-    const long = { text: 'a'.repeat(513), duration: 3 };
-    expect(
-      evaluateExecute({ ...custom, storyboard: { ...custom.storyboard, shots: [shots[0]!, long] } }),
-    ).toEqual({ refusal: 'storyboard-shot-too-long', shot: 2, limit: 512, found: 513 });
-    const atCap = { text: `${'a'.repeat(512)} `, duration: 3 };
-    expect(refusalOf({ ...custom, storyboard: { ...custom.storyboard, shots: [shots[0]!, atCap] } })).toBeNull();
-  });
-
   it('refuses shots that do not add up to the total, with both numbers', () => {
     expect(
       evaluateExecute({ ...custom, storyboard: { ...custom.storyboard, total: 3 } }),
@@ -581,7 +572,6 @@ describe('evaluateExecute — a run on Multi-shot', () => {
     for (const refusal of [
       'storyboard-shot-empty',
       'storyboard-too-many',
-      'storyboard-shot-too-long',
       'storyboard-duration-mismatch',
     ] as const) {
       expect(refusalToastKey(refusal)).toMatch(/^canvas\.generatePanel\./);

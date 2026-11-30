@@ -127,15 +127,14 @@ export interface ExecuteGateInput {
   /**
    * The shots of a run on Multi-shot, present only there. The main
    * prompt is not sent then, so the empty-prompt check gives way to these:
-   * every shot written, no more shots than the model takes, none longer than
-   * it takes, and shot seconds adding up to the total — Kling fails a run
+   * every shot written, no more shots than the model takes, and shot seconds
+   * adding up to the total — Kling fails a run
    * whose shots do not (probed 2026-09-30).
    */
   storyboard?: {
     shots: ReadonlyArray<{ text: string; duration: number }>;
     total: number;
     maxShots?: number;
-    maxChars?: number;
   };
   /**
    * Why no upstream here takes the run as set up (#1521), as `inputRefusalText` says it in the user's language;
@@ -172,7 +171,6 @@ export type ExecuteRefusal =
   | 'lyrics-missing'
   | 'storyboard-shot-empty'
   | 'storyboard-too-many'
-  | 'storyboard-shot-too-long'
   | 'storyboard-duration-mismatch'
   | 'input-refused';
 
@@ -325,16 +323,12 @@ export function evaluateExecute(
 function storyboardRefusal(
   storyboard: NonNullable<ExecuteGateInput["storyboard"]>,
 ): ExecuteVerdict | null {
-  const { shots, total, maxShots, maxChars } = storyboard;
+  const { shots, total, maxShots } = storyboard;
   const texts = shots.map((shot) => extractPromptText(shot.text));
   const empty = texts.findIndex((text) => text.length === 0);
   if (empty !== -1) return { refusal: 'storyboard-shot-empty', shot: empty + 1 };
   if (maxShots !== undefined && shots.length > maxShots) {
     return { refusal: 'storyboard-too-many', limit: maxShots, found: shots.length };
-  }
-  if (maxChars !== undefined) {
-    const long = texts.findIndex((text) => [...text].length > maxChars);
-    if (long !== -1) return { refusal: 'storyboard-shot-too-long', shot: long + 1, limit: maxChars, found: [...(texts[long] ?? '')].length };
   }
   const sum = shots.reduce((acc, shot) => acc + shot.duration, 0);
   if (sum !== total) return { refusal: 'storyboard-duration-mismatch', seconds: { shots: sum, total } };
@@ -423,7 +417,6 @@ export const REFUSAL_TOAST_KEY: Record<ExecuteRefusal, string | null> = {
   'lyrics-missing': 'canvas.generatePanel.lyricsMissing',
   'storyboard-shot-empty': 'canvas.generatePanel.refuseStoryboardShotEmpty',
   'storyboard-too-many': 'canvas.generatePanel.refuseStoryboardTooMany',
-  'storyboard-shot-too-long': 'canvas.generatePanel.refuseStoryboardShotTooLong',
   'storyboard-duration-mismatch': 'canvas.generatePanel.refuseStoryboardDurationMismatch',
   // Said through the verdict's `message`, which names the limit; this is the
   // general sentence it falls back to.

@@ -268,7 +268,7 @@ export function fitPartsOf(entry: Entry, descriptors: Readonly<Record<string, Pa
     } else if (rule === 'shots') {
       // Sent only on Multi-shot (inner#2192), where the model takes shots in the mode.
       const board = mode === undefined ? undefined : storyboardSpec(descriptors ?? {}, mode);
-      if (effectiveShots(board, data.multiShot, {}) === 'multi') kept[key] = keepEach(value, ARRAY_FIELD_RULES.shots, at, texts);
+      if (effectiveShots(board, data.multiShot) === 'multi') kept[key] = keepEach(value, ARRAY_FIELD_RULES.shots, at, texts);
     } else if (rule === 'each') {
       kept[key] = keepEach(value, ARRAY_FIELD_RULES[key as keyof typeof ARRAY_FIELD_RULES], at, texts);
     } else if (rule === 'idle') {

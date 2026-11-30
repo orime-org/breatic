@@ -382,7 +382,7 @@ export function buildVideoPanelViewModel(input: {
     pool,
     modelEntry: current,
     storyboard,
-    shots: effectiveShots(storyboard, content?.multiShot, style.params),
+    shots: effectiveShots(storyboard, content?.multiShot),
 
     // The model states it (#1966). This used to be inferred from a `prompt`
     // entry under `params` — a per-catalog writing habit, not a rule. Four of
