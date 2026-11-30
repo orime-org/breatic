@@ -101,10 +101,11 @@ describe("an answer held to the request it answers", () => {
     );
   });
 
-  it("carries a block count only for a range asked for, and a missing-node count only for nodes asked for", () => {
+  it("carries a block count for a range asked for and may for a whole document, and a missing-node count only for nodes asked for", () => {
     const byBlocks = request({ id: "d1", blocks: { from: 2 } });
     expect(spaceAnswerMismatch(byBlocks, sharing({ ...READ_DOCUMENT, part: { blocks: { from: 2 } } }))).toEqual(expect.any(String));
-    expect(spaceAnswerMismatch(request({ id: "d1" }), sharing({ ...READ_DOCUMENT, blocks_total: 3 }))).toEqual(expect.any(String));
+    expect(spaceAnswerMismatch(request({ id: "d1" }), sharing({ ...READ_DOCUMENT, blocks_total: 3 }))).toBeNull();
+    expect(spaceAnswerMismatch(request({ id: "c1" }), sharing({ ...READ_CANVAS, blocks_total: 3 }))).toEqual(expect.any(String));
     const byNodes = request({ id: "c1", node_ids: ["n1"] });
     expect(spaceAnswerMismatch(byNodes, sharing({ ...READ_CANVAS, part: { node_ids: ["n1"] } }))).toEqual(expect.any(String));
     expect(spaceAnswerMismatch(request({ id: "c1" }), sharing({ ...READ_CANVAS, nodes_missing: 0 }))).toEqual(expect.any(String));

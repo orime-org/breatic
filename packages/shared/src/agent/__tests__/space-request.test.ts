@@ -164,11 +164,13 @@ describe("one Space as the browser read it", () => {
     expect(parsed.error?.issues.some((issue) => issue.code === "custom" && issue.params?.requestShape === true)).toBe(true);
   });
 
-  it("carries a block count if and only if it was asked for a range of blocks", () => {
+  it("carries a block count for a range of blocks, may for a whole document, and never for anything else", () => {
     const part = { blocks: { from: 2, to: 4 } };
     expect(takesSpace({ ...READ_DOCUMENT, part, blocks_total: 7 })).toBe(true);
     expect(takesSpace({ ...READ_DOCUMENT, part })).toBe(false);
-    expect(takesSpace({ ...READ_DOCUMENT, blocks_total: 7 })).toBe(false);
+    expect(takesSpace({ ...READ_DOCUMENT, blocks_total: 7 })).toBe(true);
+    expect(takesSpace(READ_DOCUMENT)).toBe(true);
+    expect(takesSpace({ ...READ_CANVAS, blocks_total: 7 })).toBe(false);
   });
 
   it("carries a missing-node count if and only if it was asked for nodes", () => {

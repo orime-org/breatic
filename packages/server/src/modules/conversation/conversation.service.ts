@@ -503,7 +503,8 @@ export async function answerAsk(
 
 /**
  * The documents a read showed, as a document proposal is checked against
- * them: each read document with its blocks, numbered from the range's start.
+ * them: each read document with its blocks, numbered from the range's start,
+ * and how many blocks the whole document has when the page said so.
  * @param spaces - The Spaces as the page read them.
  * @param asked - The request they answer.
  * @returns The documents.
@@ -512,7 +513,13 @@ function readDocumentsOf(spaces: readonly SharedSpace[], asked: SpaceRequestInpu
   return spaces.flatMap((space): ReadDocument[] => {
     if (space.state !== "read" || space.kind !== "document" || space.blocks === undefined) return [];
     const from = asked.spaces.find((one) => one.id === space.id)?.blocks?.from ?? 1;
-    return [{ spaceId: space.id, spaceName: space.name, blocks: space.blocks, ...(from > 1 ? { first: from } : {}) }];
+    return [{
+      spaceId: space.id,
+      spaceName: space.name,
+      blocks: space.blocks,
+      ...(from > 1 ? { first: from } : {}),
+      ...(space.blocks_total === undefined ? {} : { blocksTotal: space.blocks_total }),
+    }];
   });
 }
 

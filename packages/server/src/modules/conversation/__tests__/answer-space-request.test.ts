@@ -124,10 +124,10 @@ describe("a read document's blocks (inner#2258)", () => {
     expect(JSON.stringify((settled as { forModel: unknown }).forModel)).not.toContain("blk-3");
   });
 
-  it("are kept beside it, numbered from the start of the range read", async () => {
+  it("are kept beside it, numbered from the start of the range read, with how many the document has", async () => {
     const settled = await settleWith({ toolCallId: "req-1", decision: "shared", spaces: withBlocks }, REQUEST);
     expect((settled as { readDocuments?: unknown[] }).readDocuments).toEqual([
-      { spaceId: "d1", spaceName: "Script", blocks: [block], first: 3 },
+      { spaceId: "d1", spaceName: "Script", blocks: [block], first: 3, blocksTotal: 9 },
     ]);
   });
 });

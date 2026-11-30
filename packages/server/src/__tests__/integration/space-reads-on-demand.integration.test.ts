@@ -434,6 +434,33 @@ describe("a document proposal after a read", () => {
     expect(said(part)).not.toMatch(/unrecognized|invalid input/i);
     expect(said(part)).toContain("5");
   });
+
+  it("after a whole read cut short, is turned away for a block past what it showed, saying to read that block first", async () => {
+    const whole = { reason: "To read the script.", spaces: [{ id: DOC.id }] };
+    const chat = await readRequestedIn("read-whole-cut", whole);
+    const BLOCK_1 = { id: "blk-1", type: "paragraph", text: "SCENE ONE.", lossy: false, partial: false };
+    const cut = { ...DOC, state: "read", content: `<!-- b:1 -->\n${BLOCK_1.text}`, total_chars: 400, blocks_total: 7, blocks: [BLOCK_1] };
+    model.queue = [
+      calling({ id: "propose-past-cut", tool: "propose_document_edit", input: { space_id: DOC.id, kind: "rewrite", block: 3, body: "x", title: "t" } }),
+    ];
+    await post(chat, { message: "", shared_spaces: readAnswer("read-whole-cut", [cut]) });
+
+    const part = partOf(await storedRows(chat.conversationId), "propose-past-cut");
+    expect((part.output as { placed?: unknown } | undefined)?.placed).not.toBe(true);
+    expect(said(part)).toMatch(/block 3\b.*1 to 1.*read block 3 first/i);
+  });
+
+  it("is refused for a block past the end of the document, saying how many blocks it has", async () => {
+    const chat = await readRequestedIn("read-then-past-end");
+    model.queue = [
+      calling({ id: "propose-past-end", tool: "propose_document_edit", input: { space_id: DOC.id, kind: "rewrite", block: 9, body: "x", title: "t" } }),
+    ];
+    await post(chat, { message: "", shared_spaces: readAnswer("read-then-past-end") });
+
+    const part = partOf(await storedRows(chat.conversationId), "propose-past-end");
+    expect((part.output as { placed?: unknown } | undefined)?.placed).not.toBe(true);
+    expect(said(part)).toMatch(/no block 9\b.*7 blocks/i);
+  });
 });
 
 describe("the nodes selected on the current canvas", () => {

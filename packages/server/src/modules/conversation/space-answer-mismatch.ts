@@ -34,7 +34,10 @@ function spaceMismatch(asked: AskedSpace, shared: SharedSpace): string | null {
   const read = shared.state === "read";
   const blocksTotal = "blocks_total" in shared && shared.blocks_total !== undefined;
   const nodesMissing = "nodes_missing" in shared && shared.nodes_missing !== undefined;
-  if (blocksTotal !== (read && byBlocks)) return `Space ${asked.id} carries a block count only when a range of it was read.`;
+  if (read && byBlocks && !blocksTotal) return `Space ${asked.id} carries a block count when a range of it was read.`;
+  if (blocksTotal && !(read && shared.kind === "document")) {
+    return `Space ${asked.id} carries a block count only when it is a document that was read.`;
+  }
   if (nodesMissing !== (read && byNodes)) return `Space ${asked.id} carries a missing-node count only when its nodes were read.`;
   return null;
 }

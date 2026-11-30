@@ -142,6 +142,32 @@ describe("a proposal on what was not read is turned away, saying to read it firs
     expect(() => answer({ kind: "rewrite", block: 5, body: "x", title: "t" }, range)).toThrow(/block 5\b.*2 to 3.*read[^.]*first/i);
     expect(answer({ kind: "rewrite", block: 2, body: "x", title: "t" }, range)).toMatchObject({ placed: true, blockId: "p1" });
   });
+
+  it("when a range from block 1 was read and the block is in the document past it", () => {
+    const range: OpenDocument = { ...DOC, blocks: DOC.blocks.slice(0, 2), blocksTotal: 6 };
+
+    expect(() => answer({ kind: "rewrite", block: 4, body: "x", title: "t" }, range)).toThrow(/block 4\b.*1 to 2.*read block 4 first/i);
+  });
+
+  it("when a whole read was cut short and the block is in the document past what it showed", () => {
+    const cut: OpenDocument = { ...DOC, blocks: DOC.blocks.slice(0, 3), blocksTotal: 6 };
+
+    expect(() => answer({ kind: "rewrite", block: 5, body: "x", title: "t" }, cut)).toThrow(/block 5\b.*1 to 3.*read block 5 first/i);
+  });
+});
+
+describe("a proposal on a block the document does not have says how many it has (inner#2258)", () => {
+  it("after a whole read", () => {
+    const whole: OpenDocument = { ...DOC, blocksTotal: 6 };
+
+    expect(refusal({ kind: "rewrite", block: 9, body: "x", title: "t" }, whole)).toMatch(/no block 9\b.*6 blocks/i);
+  });
+
+  it("after a range was read, rather than saying to read it", () => {
+    const range: OpenDocument = { ...DOC, blocks: DOC.blocks.slice(1, 3), first: 2, blocksTotal: 6 };
+
+    expect(refusal({ kind: "rewrite", block: 9, body: "x", title: "t" }, range)).toMatch(/no block 9\b.*6 blocks/i);
+  });
 });
 
 describe("a refused proposal says what is wrong and the facts to fix it", () => {

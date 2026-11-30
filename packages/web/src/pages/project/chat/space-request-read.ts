@@ -130,7 +130,7 @@ async function readWhole(
   if (range === undefined) {
     return (max) => {
       const clipped = clipDocument(blocks, max);
-      return { ...head, content: clipped.content, total_chars: clipped.total, blocks: clipped.blocks };
+      return { ...head, content: clipped.content, total_chars: clipped.total, blocks_total: blocks.length, blocks: clipped.blocks };
     };
   }
   return (max) => {

@@ -32,6 +32,8 @@ export interface OpenDocument {
   blocks: ChatDocumentBlock[];
   /** The marker number of the first block, past 1 when only a range from it was read; 1 when absent. */
   first?: number;
+  /** How many blocks the whole document has, the last marker's N; absent from a read stored before it was kept. */
+  blocksTotal?: number;
 }
 
 /** What the tool answers with: the proposal, or why it was refused. */
@@ -130,7 +132,7 @@ function quoteProblem(quote: string, n: number, text: string): string | null {
  * @param input - What the agent sent.
  * @param read - The document as last read.
  * @returns The reason, or null.
- * @throws {Error} When only a range of the document was read and the block is outside it, saying to read it first.
+ * @throws {Error} When the block is in the document but was not read, saying to read it first.
  */
 function blockProblem(input: ProposalInput, read: OpenDocument): string | null {
   if (input.block === undefined) {
@@ -138,12 +140,18 @@ function blockProblem(input: ProposalInput, read: OpenDocument): string | null {
   }
   const first = read.first ?? 1;
   const target = read.blocks[input.block - first];
-  if (target === undefined && first > 1) {
-    const last = first + read.blocks.length - 1;
-    throw turnedAway(
-      `Block ${String(input.block)} is not among the blocks read of ${JSON.stringify(read.spaceName)}, which run ` +
-        `from ${String(first)} to ${String(last)}. Read block ${String(input.block)} first, then propose on it.`,
-    );
+  if (target === undefined && read.blocksTotal !== undefined && input.block > read.blocksTotal) {
+    return `There is no block ${String(input.block)} in ${JSON.stringify(read.spaceName)}: it has ${String(read.blocksTotal)} blocks.`;
+  }
+  // In the document but not read: a range, or a read cut short. A read stored
+  // before the block count was kept tells only of a range past block 1.
+  if (target === undefined && (read.blocksTotal !== undefined || first > 1)) {
+    const shown =
+      read.blocks.length === 0
+        ? `None of the blocks of ${JSON.stringify(read.spaceName)} were read.`
+        : `Block ${String(input.block)} is not among the blocks read of ${JSON.stringify(read.spaceName)}, which run ` +
+          `from ${String(first)} to ${String(first + read.blocks.length - 1)}.`;
+    throw turnedAway(`${shown} Read block ${String(input.block)} first, then propose on it.`);
   }
   if (target === undefined) {
     return `There is no block ${String(input.block)} among the blocks sent: they run from 1 to ${String(read.blocks.length)}.`;
@@ -160,7 +168,7 @@ function blockProblem(input: ProposalInput, read: OpenDocument): string | null {
  * @param open - The document as this conversation last read it.
  * @param proposalId - The id this proposal is known by from here on.
  * @returns The proposal, or why it was refused.
- * @throws {Error} When the block it names is outside the range of the document that was read.
+ * @throws {Error} When the block it names is in the document but was not read.
  */
 export function answerDocumentEdit(input: ProposalInput, open: OpenDocument, proposalId: string): DocumentProposalAnswer {
   const problem = blockProblem(input, open);
@@ -223,7 +231,13 @@ const blockSchema = z.object({
 
 const proposeDocumentContextSchema: z.ZodType<ProposeDocumentContext> = z.object({
   readDocuments: z.array(
-    z.object({ spaceId: z.string(), spaceName: z.string(), blocks: z.array(blockSchema), first: z.number().int().positive().optional() }),
+    z.object({
+      spaceId: z.string(),
+      spaceName: z.string(),
+      blocks: z.array(blockSchema),
+      first: z.number().int().positive().optional(),
+      blocksTotal: z.number().int().nonnegative().optional(),
+    }),
   ),
 });
 

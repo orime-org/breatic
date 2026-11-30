@@ -66,12 +66,16 @@ const sentMessage = z.custom<ModelMessage>((value) => {
  */
 const snapshot = z.object({ spaceId: z.string(), key: z.string(), full: z.boolean() });
 const documentBlock = z.object({ id: z.string(), type: z.string(), text: z.string(), lossy: z.boolean(), partial: z.boolean() });
-/** A document as one read showed it (inner#2258): its blocks, numbered from `first`. */
+/**
+ * A document as one read showed it (inner#2258): its blocks, numbered from
+ * `first`, and how many the whole document has when the read said so.
+ */
 const readDocument = z.object({
   spaceId: z.string(),
   spaceName: z.string(),
   blocks: z.array(documentBlock),
   first: z.number().int().positive().optional(),
+  blocksTotal: z.number().int().nonnegative().optional(),
 });
 const picture = z.object({ label: z.string(), sourceUrl: z.string(), url: z.string(), sizeBytes: z.number().nonnegative(), mediaType: z.literal("image/jpeg") });
 const generationStep = z.object({ messageStart: z.number().int().nonnegative(), messageEnd: z.number().int().nonnegative(), prefixHash: z.string() });

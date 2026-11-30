@@ -382,7 +382,11 @@ const sharedReadSpaceSchema = chatSpaceSchema
     content: z.string(),
     total_chars: count,
     detail: chatCanvasDetailSchema.optional(),
-    /** How many readable blocks the document has, the last marker's N; only for a range asked for. */
+    /**
+     * How many readable blocks the document has, the last marker's N: always
+     * for a range asked for, and for a whole document from a page that says it
+     * (inner#2258), so a read cut short tells how far the document goes.
+     */
     blocks_total: count.optional(),
     /** How many of the nodes asked for are no longer there; only for nodes asked for. */
     nodes_missing: count.optional(),
@@ -403,8 +407,13 @@ const sharedReadSpaceSchema = chatSpaceSchema
     path: ["blocks"],
     params: REQUEST_SHAPE_PARAMS,
   })
-  .refine((s) => (s.part !== undefined && "blocks" in s.part) === (s.blocks_total !== undefined), {
-    message: "a block count comes with a range of blocks and nothing else",
+  .refine((s) => (s.part === undefined || !("blocks" in s.part) || s.blocks_total !== undefined), {
+    message: "a range of blocks comes with a block count",
+    path: ["blocks_total"],
+    params: REQUEST_SHAPE_PARAMS,
+  })
+  .refine((s) => s.blocks_total === undefined || s.kind === "document", {
+    message: "a block count comes with a document and nothing else",
     path: ["blocks_total"],
     params: REQUEST_SHAPE_PARAMS,
   })

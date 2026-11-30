@@ -322,6 +322,7 @@ describe('a Space this tab already holds synced', () => {
         state: 'read',
         content: '<!-- b:1 -->\nOne\n\n<!-- b:2 -->\nTwo',
         total_chars: 34,
+        blocks_total: 2,
         blocks: [
           { id: expect.any(String), type: 'paragraph', text: 'One', lossy: false, partial: false },
           { id: expect.any(String), type: 'paragraph', text: 'Two', lossy: false, partial: false },
@@ -406,6 +407,7 @@ describe('a Space this tab does not hold', () => {
         state: 'read',
         content: '<!-- b:1 -->\n# Scene 1\n\n<!-- b:2 -->\nThe hero walks.',
         total_chars: '<!-- b:1 -->\n# Scene 1\n\n<!-- b:2 -->\nThe hero walks.'.length,
+        blocks_total: 2,
         blocks: [
           { id: expect.any(String), type: 'heading', text: 'Scene 1', lossy: false, partial: false },
           { id: expect.any(String), type: 'paragraph', text: 'The hero walks.', lossy: false, partial: false },
@@ -633,6 +635,16 @@ describe('a read the Agent made on its own (inner#2258)', () => {
       { id: expect.any(String), type: 'paragraph', text: 'Two', lossy: false, partial: false },
     ]);
     expectAnswerFor([{ id: 'd1' }], got);
+  });
+
+  it('says how many blocks a whole document has, also when the read cut it short', async () => {
+    const pending = read([{ id: 'd1' }], { limits: { spaceReadMaxChars: 20, spaceReadTimeoutMs: 5_000 } });
+    serve(await readerFor(docName.documentSpace(PID, doc.id)), (await documentSeed('One\n\nTwo\n\nThree\n\nFour')).update);
+
+    const got = (await pending) as Array<{ blocks?: unknown[]; blocks_total?: number }>;
+
+    expect(got[0]!.blocks!.length).toBeLessThan(4);
+    expect(got[0]!.blocks_total).toBe(4);
   });
 
   it('carries only the blocks of the range it read', async () => {
