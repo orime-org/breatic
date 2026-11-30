@@ -66,7 +66,7 @@ function onFal(model: string, output: string, extra: Partial<MediaBinding> = {})
 function config(extra: ProviderConfigInput["media"]["models"] = {}): ProviderConfigInput {
   return {
     upstreams: {
-      fal: { kind: "fal", base_url: fal.url, billing_url: `${fal.url}/v1`, key_env: "FAL_KEY" },
+      fal: { kind: "fal", base_url: fal.url, billing_url: `${fal.url}/v1`, key_env: "FAL_API_KEY" },
       ws: { kind: "wavespeed", base_url: ws.url, key_env: "WS_KEY" },
     },
     media: {
@@ -100,7 +100,7 @@ function config(extra: ProviderConfigInput["media"]["models"] = {}): ProviderCon
  * @param extra - More models.
  * @returns The runner and its provider.
  */
-function runner(keys: Record<string, string> = { FAL_KEY: "fal-key", WS_KEY: "ws-key" }, extra: ProviderConfigInput["media"]["models"] = {}): { run: MediaRunner; provider: ReturnType<typeof createProvider> } {
+function runner(keys: Record<string, string> = { FAL_API_KEY: "fal-key", WS_KEY: "ws-key" }, extra: ProviderConfigInput["media"]["models"] = {}): { run: MediaRunner; provider: ReturnType<typeof createProvider> } {
   const provider = createProvider({ config: config(extra), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
   return { run: createMediaRunner(provider, { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 }), provider };
 }
@@ -391,7 +391,7 @@ describe("fal costs", () => {
     const { done } = await finished({ status: code, body: { error: { type: "authorization_error", message: "forbidden" } } });
     expect(done.costs).toHaveLength(1);
     expect(done.costs[0]!.state).toBe("missing");
-    expect((done.costs[0] as { reason: string }).reason).toContain("FAL_KEY");
+    expect((done.costs[0] as { reason: string }).reason).toContain("FAL_API_KEY");
     expect((done.costs[0] as { reason: string }).reason).toContain("billing:usage:read");
     expect(done.warnings.map((w) => w.code)).toContain("billing_query_rejected");
   });
@@ -420,7 +420,7 @@ describe("fal refusals", () => {
   });
 
   it("fails the run, without a retry, when the last upstream says its balance is too low", async () => {
-    const { run } = runner({ FAL_KEY: "fal-key" });
+    const { run } = runner({ FAL_API_KEY: "fal-key" });
     fal.answer(() => ({ status: 403, body: { detail: "User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing." } }));
     const failed = expectState(await sent(run, "video"), "failed");
     expect(failed.reason).toBeInstanceOf(NoUpstreamAvailable);

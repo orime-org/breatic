@@ -66,7 +66,7 @@ const MIDJOURNEY = {
   availability: {
     upstreams: [
       { upstream: 'wavespeed', weight: 1, configured: true, envVar: 'WAVESPEED_API_KEY' },
-      { upstream: 'fal', weight: 2, configured: false, envVar: 'FAL_KEY' },
+      { upstream: 'fal', weight: 2, configured: false, envVar: 'FAL_API_KEY' },
     ],
   },
   pricing_rules: {
@@ -107,7 +107,7 @@ const WITH_ELEMENT = { params: { elements: ['https://a.example/e.png'] } };
 /** On the payer's fal key: fal is the one configured upstream. */
 const ON_FAL: KeyPlan['models'][string] = {
   upstream: 'fal',
-  availability: { upstreams: [{ upstream: 'fal', weight: 2, configured: true, envVar: 'FAL_KEY' }] },
+  availability: { upstreams: [{ upstream: 'fal', weight: 2, configured: true, envVar: 'FAL_API_KEY' }] },
 };
 
 /**

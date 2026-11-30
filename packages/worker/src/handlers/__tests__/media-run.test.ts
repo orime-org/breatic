@@ -384,13 +384,13 @@ describe("how a run ends", () => {
     setLocale("en");
     const reason = new NoUpstreamAvailable("voice-model", [
       { upstream: "wavespeed", kind: "missing_key", envVar: "WAVESPEED_API_KEY" },
-      { upstream: "fal", kind: "missing_key", envVar: "FAL_KEY" },
+      { upstream: "fal", kind: "missing_key", envVar: "FAL_API_KEY" },
     ]);
     const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
 
     await expect(runMedia(run, deps)).rejects.toMatchObject({
       reason,
-      message: encodeTaskFailure("model_not_configured", { model: "Voice Model", envVars: ["WAVESPEED_API_KEY", "FAL_KEY"] }),
+      message: encodeTaskFailure("model_not_configured", { model: "Voice Model", envVars: ["WAVESPEED_API_KEY", "FAL_API_KEY"] }),
     });
   });
 
@@ -399,7 +399,7 @@ describe("how a run ends", () => {
     setLocale("en");
     const reason = new NoUpstreamAvailable("voice-model", [
       { upstream: "wavespeed", kind: "unsupported_input", reason: "WaveSpeed text maxLength 8000", limit: { field: "prompt", measure: "characters", max: 8000 } },
-      { upstream: "fal", kind: "missing_key", envVar: "FAL_KEY" },
+      { upstream: "fal", kind: "missing_key", envVar: "FAL_API_KEY" },
     ]);
     const { run, deps } = setup({ ticket: ticket(3, "running") }, { poll: vi.fn(async (): Promise<MediaAnswer> => ({ state: "failed", reason, costs: [], ...NONE })) });
 

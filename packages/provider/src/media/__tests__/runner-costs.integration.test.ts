@@ -478,7 +478,7 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
   function resellers(falFirst: boolean): ProviderConfigInput {
     return {
       upstreams: {
-        fal: { kind: "fal", base_url: a.url, billing_url: `${a.url}/v1`, key_env: "FAL_KEY" },
+        fal: { kind: "fal", base_url: a.url, billing_url: `${a.url}/v1`, key_env: "FAL_API_KEY" },
         // A completed run without outputs fails at the next poll, so the property reaches that ending too.
         sandbase: { kind: "sandbase", base_url: `${b.url}/v1`, key_env: "SANDBASE_API_KEY", empty_output_wait_ms: 1 },
       },
@@ -674,7 +674,7 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
           if (next === "unknown") return { status: 404, body: { error: "task not found" } };
           return { status: 200, body: { id: cost[1], settled: next === "settled", currency: "USD", cost: String(usdOf(cost[1]!)) } };
         });
-        const keys: Record<string, string> = { FAL_KEY: "fal-key", SANDBASE_API_KEY: "sb-key" };
+        const keys: Record<string, string> = { FAL_API_KEY: "fal-key", SANDBASE_API_KEY: "sb-key" };
         const p = createProvider({ config: resellers(s.falFirst), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
         const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
         const reached: Cost[] = [];
@@ -741,7 +741,7 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
     vi.spyOn(Math, "random").mockReturnValue(0);
     const refuse = (): Reply => ({ status, raw: "{\"error\":\"insufficient bal", contentType: "application/json", headers: named ? { "x-task-id": "t1", "x-request-id": "t1" } : undefined, cut: true });
     (first === "fal" ? a : b).answer(({ method }) => (method === "POST" ? refuse() : undefined));
-    const keys: Record<string, string> = { FAL_KEY: "fal-key", SANDBASE_API_KEY: "sb-key" };
+    const keys: Record<string, string> = { FAL_API_KEY: "fal-key", SANDBASE_API_KEY: "sb-key" };
     const p = createProvider({ config: resellers(first === "fal"), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
     const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
     const planned = expectState(await r.plan("song", song, DEFAULT, options), "send");

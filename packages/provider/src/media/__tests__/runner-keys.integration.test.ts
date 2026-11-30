@@ -22,7 +22,7 @@ import { accepted, billing, fakeUpstream, result, type FakeUpstream, type Reply 
 vi.mock("../../http/private-address.js", () => ({ reachable: () => Promise.resolve(true) }));
 
 const pricing = { kind: "formula", base_price: 0, formula: "", discount_rate: 100 };
-const DEPLOYMENT = { WAVESPEED_API_KEY: "dep-ws", FAL_KEY: "dep-fal", SANDBASE_API_KEY: "dep-sb", OPENROUTER_API_KEY: "dep-or" };
+const DEPLOYMENT = { WAVESPEED_API_KEY: "dep-ws", FAL_API_KEY: "dep-fal", SANDBASE_API_KEY: "dep-sb", OPENROUTER_API_KEY: "dep-or" };
 const DESCRIPTION_REPLY = {
   id: "gen-1",
   object: "chat.completion",
@@ -72,7 +72,7 @@ function config(urls: Partial<Record<"wavespeed" | "fal" | "sandbase", string>> 
   return {
     upstreams: {
       wavespeed: { kind: "wavespeed", base_url: urls.wavespeed ?? ws.url, key_env: "WAVESPEED_API_KEY" },
-      fal: { kind: "fal", base_url: falUrl, billing_url: `${falUrl}/v1`, key_env: "FAL_KEY" },
+      fal: { kind: "fal", base_url: falUrl, billing_url: `${falUrl}/v1`, key_env: "FAL_API_KEY" },
       sandbase: { kind: "sandbase", base_url: urls.sandbase ?? sb.url, key_env: "SANDBASE_API_KEY" },
       openrouter: { kind: "openrouter", base_url: or.url, key_env: "OPENROUTER_API_KEY" },
     },
@@ -332,8 +332,8 @@ describe("every cost says who paid it", () => {
 
 describe("a fal key that cannot read billing (inner#1953)", () => {
   it.each([
-    ["the account's", accountKeys({ fal: "acct-fal" }), "This key", "FAL_KEY"],
-    ["the deployment's", undefined, "FAL_KEY", "This key"],
+    ["the account's", accountKeys({ fal: "acct-fal" }), "This key", "FAL_API_KEY"],
+    ["the deployment's", undefined, "FAL_API_KEY", "This key"],
   ] as const)("names %s key in the missing cost's reason", async (_, keys, says, saysNot) => {
     const { provider } = started();
     fal.answer(({ path }) => (path === "/v1/models/billing-events" ? { status: 403, body: { detail: "forbidden" } } : undefined));

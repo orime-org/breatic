@@ -25,7 +25,7 @@ upstreams:
     key_url: https://fal.ai/dashboard/keys
     base_url: https://queue.fal.run
     billing_url: https://api.fal.ai/v1
-    key_env: FAL_KEY
+    key_env: FAL_API_KEY
     concurrency: 10
   sandbase:
     kind: sandbase

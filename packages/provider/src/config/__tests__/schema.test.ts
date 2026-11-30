@@ -22,7 +22,7 @@ const pricing = { kind: "formula", base_price: 0.1, formula: "", discount_rate: 
 const upstreams = {
   bytedance: { kind: "wavespeed", base_url: "https://ark.example", key_env: "BYTEPLUS_ARK_API_KEY" },
   wavespeed: { kind: "wavespeed", base_url: "https://api.wavespeed.ai/api/v3", key_env: "WAVESPEED_API_KEY" },
-  fal: { kind: "wavespeed", base_url: "https://queue.fal.run", key_env: "FAL_KEY" },
+  fal: { kind: "wavespeed", base_url: "https://queue.fal.run", key_env: "FAL_API_KEY" },
 };
 
 /**
@@ -85,7 +85,7 @@ describe("parseProviderConfig", () => {
   });
 
   it("refuses a fal upstream without the billing address its costs are read from, naming the upstream", () => {
-    const problems = problemsOf({ upstreams: { queue: { kind: "fal", base_url: "https://queue.fal.run", key_env: "FAL_KEY" } }, media: { models: {} } });
+    const problems = problemsOf({ upstreams: { queue: { kind: "fal", base_url: "https://queue.fal.run", key_env: "FAL_API_KEY" } }, media: { models: {} } });
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain("queue");
     expect(problems[0]).toContain("billing_url");
@@ -249,12 +249,12 @@ describe("parseProviderConfig", () => {
 describe("candidatesOf", () => {
   it("marks each binding configured by whether its key env var has a value", () => {
     const config = parseProviderConfig(input([bind("bytedance", 0), bind("wavespeed", 1), bind("fal", 2)]));
-    const env: Record<string, string> = { WAVESPEED_API_KEY: "k", FAL_KEY: "" };
+    const env: Record<string, string> = { WAVESPEED_API_KEY: "k", FAL_API_KEY: "" };
     const candidates = candidatesOf(config, "seedance", deploymentKeySet(config, (name) => env[name]));
     expect(candidates).toEqual([
       { upstream: "bytedance", weight: 0, configured: false, envVar: "BYTEPLUS_ARK_API_KEY" },
       { upstream: "wavespeed", weight: 1, configured: true, envVar: "WAVESPEED_API_KEY" },
-      { upstream: "fal", weight: 2, configured: false, envVar: "FAL_KEY" },
+      { upstream: "fal", weight: 2, configured: false, envVar: "FAL_API_KEY" },
     ]);
   });
 });

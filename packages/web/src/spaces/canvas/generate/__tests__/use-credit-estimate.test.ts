@@ -29,7 +29,7 @@ const MIDJOURNEY = {
   availability: {
     upstreams: [
       { upstream: 'wavespeed', weight: 1, configured: true, envVar: 'WAVESPEED_API_KEY' },
-      { upstream: 'fal', weight: 2, configured: true, envVar: 'FAL_KEY' },
+      { upstream: 'fal', weight: 2, configured: true, envVar: 'FAL_API_KEY' },
     ],
   },
   pricing_rules: {

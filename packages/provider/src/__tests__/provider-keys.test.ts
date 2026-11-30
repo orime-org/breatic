@@ -28,7 +28,7 @@ function config(): ProviderConfigInput {
   return {
     upstreams: {
       wavespeed: { kind: "wavespeed", base_url: "http://127.0.0.1:9", key_env: "WAVESPEED_API_KEY" },
-      fal: { kind: "fal", base_url: "http://127.0.0.1:9", billing_url: "http://127.0.0.1:9/v1", key_env: "FAL_KEY" },
+      fal: { kind: "fal", base_url: "http://127.0.0.1:9", billing_url: "http://127.0.0.1:9/v1", key_env: "FAL_API_KEY" },
     },
     media: { models: { m: { upstreams: [binding("wavespeed", 1, [5, 10], 100), binding("fal", 2, [5], 200)] } } },
   };
@@ -39,7 +39,7 @@ function config(): ProviderConfigInput {
  * @returns The provider and the spy, cleared of whatever building it read.
  */
 function started(): { provider: Provider; deploymentKeys: ReturnType<typeof deploymentKeyOf> } {
-  const deploymentKeys = deploymentKeyOf({ WAVESPEED_API_KEY: "dep-ws", FAL_KEY: "dep-fal" });
+  const deploymentKeys = deploymentKeyOf({ WAVESPEED_API_KEY: "dep-ws", FAL_API_KEY: "dep-fal" });
   const provider = createProvider({ config: config(), keyOf: deploymentKeys, llmMaxRetries: 0, cleanText: (t) => t });
   deploymentKeys.mockClear();
   return { provider, deploymentKeys };

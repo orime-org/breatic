@@ -44,7 +44,7 @@ describe("assertServable", () => {
   });
 
   it("refuses a model the deployment has no key for with 503, naming it and every missing variable", () => {
-    servability.mockReturnValue({ servable: false, reason: "unconfigured", envVars: ["WAVESPEED_API_KEY", "FAL_KEY"] });
+    servability.mockReturnValue({ servable: false, reason: "unconfigured", envVars: ["WAVESPEED_API_KEY", "FAL_API_KEY"] });
     let thrown: unknown;
     try {
       assertServable("kling-v3", "Kling V3");
@@ -53,7 +53,7 @@ describe("assertServable", () => {
     }
     expect(thrown).toMatchObject({ statusCode: 503 });
     expect((thrown as Error).message).toContain("Kling V3");
-    expect((thrown as Error).message).toContain("WAVESPEED_API_KEY, FAL_KEY");
+    expect((thrown as Error).message).toContain("WAVESPEED_API_KEY, FAL_API_KEY");
   });
 
   it("refuses a route through an upstream the model is not offered on as a validation error", () => {
