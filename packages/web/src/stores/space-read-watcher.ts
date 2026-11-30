@@ -11,21 +11,25 @@
  * publishes that; collab relays it only to this user's connections on the
  * project's meta document as `chat:awaiting-read`, which the Project page
  * hands here. This watcher lives as long as the Project page, not the Agent
- * column, and learns of a paused turn three ways: that message, the paused
- * conversations `GET /chat/running` lists when the watcher opens, and the
- * same read once more when the page comes back from the back/forward cache.
- * For each it reads the conversation's history, reads the Spaces the waiting
- * call asks for and sends them back as `shared_spaces`, with no card. Each
- * waiting call is answered at most once by this page; one the watcher's
- * closing cut off while its Spaces were being read is taken up again once it
- * opens. A 409 because the turn is busy (it was resumed elsewhere, and says so
- * again if it pauses again) or because another page answered first is said to
+ * column, and learns of a paused turn four ways: that message, the paused
+ * conversations `GET /chat/running` lists when the watcher opens, the same
+ * read once more when the page comes back from the back/forward cache, and
+ * the first sync of a conversation the Agent column shows, which hands over a
+ * turn paused before this release that no list holds. For each it reads the
+ * conversation's history, reads the Spaces the waiting call asks for and
+ * sends them back as `shared_spaces`, with no card. Each waiting call is
+ * answered at most once by this page; one the watcher's closing cut off while
+ * its Spaces were being read is taken up again once it opens, and a history
+ * read of a watcher since closed ends quietly. A 409 because the turn is busy
+ * (it was resumed elsewhere, and says so again if it pauses again, when the
+ * call is taken up anew) or because another page answered first is said to
  * nobody. Any other failure of a conversation's answer is told to a panel
  * showing that conversation and is not sent again: the page has given up on
  * that read, and the reply's reading line says so (design 5.5). A list of the
  * waiting conversations that could not be read tells nobody, as no read may
- * wait at all; the reads waiting then say so on their replies. A message lost while the page
- * is closed or offline is made up only by those reads.
+ * wait at all; the reads waiting then say so on their replies. A message lost
+ * while the page is closed or offline is made up only by the list reads at
+ * opening and on pageshow.
  */
 import { newId, spaceRequestInputSchema } from '@breatic/shared';
 import type { ChatSpaceContext, SharedSpace, SpaceRequestInput } from '@breatic/shared';
@@ -298,9 +302,9 @@ export const spaceReadWatcher = {
     return () => resumedListeners.delete(listener);
   },
   /**
-   * Whether this page gave up on a read and will not act on it again until it
-   * is announced anew: its answer was refused or failed, or the page could not
-   * read the history or the list that would have led it there.
+   * Whether this page gave up on a read. A refused or failed answer is never
+   * sent again from this page; a read whose history or list could not be read
+   * is not taken up until a later read of either succeeds.
    * @param conversationId - The conversation.
    * @param toolCallId - The read's call.
    * @returns Whether it was given up on.

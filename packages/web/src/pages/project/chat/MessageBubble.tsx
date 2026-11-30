@@ -206,7 +206,9 @@ export const MessageBubble = React.memo(function MessageBubble({
           {/* What the turn is doing, at the end of whatever it has said so far.
             It is gone the moment the turn ends and nothing about it is
             stored, so a reload shows the answer and no trace of how it was
-            assembled (A5). */}
+            assembled (A5). A read of Spaces the turn paused at (inner#2258)
+            stays as its step until it is answered, or becomes the ending
+            line if this page gave up on it. */}
           {gaveUp ? <ReadGaveUpLine /> : (running || reading) && runningCall !== undefined ? <ToolRunLine call={runningCall} /> : null}
           {/* What the turn found, before where it came from: these are the
             thing itself, and the sources are the account of it. */}
