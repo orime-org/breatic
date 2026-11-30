@@ -304,6 +304,8 @@ const RUNS = [
   // Kling 4.0 at 3 s, its shortest, and 720p, its lowest; it has no sound switch.
   ['Kling', KLING, 3, '720p'],
   ['Wan', WAN, 2, '480p'],
+  // Seedance 2.0 Fast at 4 s, its shortest, and 480p, its lowest.
+  ['Seedance 2.0 Fast', 'seedance-2.0-fast-text-to-video', 4, '480p'],
 ] as const;
 
 for (const [label, model, seconds, resolution] of RUNS) {
