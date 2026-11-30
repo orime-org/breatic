@@ -5,7 +5,7 @@ import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type D
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Plus } from 'lucide-react';
 import * as React from 'react';
-import { AGENT_AVATAR_COLORS } from '@breatic/shared';
+import { agentAvatarColorAbove } from '@breatic/shared';
 import type { AgentAvatarColor } from '@breatic/shared';
 
 import {
@@ -160,9 +160,9 @@ export function AgentRail({ projectId }: { projectId: string }): React.JSX.Eleme
   );
 
   const editing = dialog?.mode === 'edit' ? rows?.find((r) => r.id === dialog.id) : undefined;
-  // A new Agent's default colour is the server's to choose; the preview takes
-  // the first hue that differs from the Agent it will sit above.
-  const nextColor: AgentAvatarColor = AGENT_AVATAR_COLORS.find((c) => c !== rows?.[0]?.avatarColor) ?? AGENT_AVATAR_COLORS[0];
+  // A new Agent's default colour is the server's to choose; the preview picks
+  // it the same way, from the Agent it will sit above.
+  const nextColor: AgentAvatarColor = agentAvatarColorAbove(rows?.[0]?.avatarColor);
   const deletingRow = deleting === null ? undefined : rows?.find((r) => r.id === deleting);
 
   return (

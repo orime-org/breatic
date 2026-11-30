@@ -240,6 +240,14 @@ export default defineConfig(({ command, mode }) => {
             if (styles !== undefined) {
               return `template-styles-${styles}`;
             }
+            // The Agent role templates (inner#2250) download on demand the
+            // same way, one chunk per locale, when a role dialog opens.
+            const roles = id.startsWith(LOCALES_DIR)
+              ? /^[\\/]agent-roles[\\/]([\w-]+)\.json$/.exec(id.slice(LOCALES_DIR.length))?.[1]
+              : undefined;
+            if (roles !== undefined) {
+              return `agent-roles-${roles}`;
+            }
             // Each non-English catalog is its own `import()` chunk under a
             // fixed name, which `verify-chunks.mjs` reads: Vite's JSON modules
             // leave no `sources` in the sourcemap to recognise them by.

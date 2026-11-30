@@ -16,7 +16,7 @@ import { cn } from '@web/lib/utils';
 import type { AgentMark } from '@web/pages/project/chat/use-running-conversations';
 import { AgentAvatar } from '@web/pages/project/chrome/agent-rail/AgentAvatar';
 import { AvatarPicker } from '@web/pages/project/chrome/agent-rail/AvatarPicker';
-import { ROLE_NAME_KEY, roleChoiceOf } from '@web/pages/project/chrome/agent-rail/agent-role';
+import { ROLE_NAME_KEY } from '@web/pages/project/chrome/agent-rail/agent-role';
 
 /** What a menu row asks for. */
 export type AgentMenuAction = 'edit' | 'avatar' | 'delete';
@@ -176,7 +176,7 @@ function AgentRailItemInner({ row, selected, mark, pickerOpen, actions }: AgentR
                 <TooltipContent side='right' portal className='flex flex-col gap-0.5'>
                   <span className='font-medium'>{row.title ?? t('chat.agent.untitled')}</span>
                   {mark === undefined ? null : <span data-testid='tip-status'>{t(MARK_TEXT_KEY[mark])}</span>}
-                  <span className='opacity-70'>{t(ROLE_NAME_KEY[roleChoiceOf(row.role)])}</span>
+                  <span className='opacity-70'>{t(ROLE_NAME_KEY[row.role.template])}</span>
                 </TooltipContent>
               </Tooltip>
               <ContextMenuContent onCloseAutoFocus={afterMenu}>{rows(ContextMenuItem)}</ContextMenuContent>

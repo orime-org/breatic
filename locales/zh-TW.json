@@ -576,7 +576,6 @@
         "name": "名字",
         "namePlaceholder": "可以先留空，傳送第一則訊息後自動命名",
         "role": "角色",
-        "rolePromptPlaceholder": "用自己的話寫這個 Agent 的身分",
         "create": "建立",
         "save": "儲存"
       },
@@ -585,16 +584,21 @@
         "screenwriter": "編劇",
         "director": "導演",
         "art_director": "美術",
-        "storyboard_artist": "分鏡師",
-        "custom": "自訂"
+        "storyboard_artist": "分鏡師"
       },
       "roleDesc": {
-        "general": "不另外設定身分，什麼都能幫",
+        "general": "什麼都能幫，照常規出片流程推進",
         "screenwriter": "故事、結構、人物、對白、劇本格式",
         "director": "整體風格、節奏、表演、鏡頭意圖",
         "art_director": "視覺風格、色彩、場景、服化道",
-        "storyboard_artist": "分鏡表、景別、機位、運鏡、時長",
-        "custom": "用自己的話寫"
+        "storyboard_artist": "分鏡表、景別、機位、運鏡、時長"
+      },
+      "roleEditor": {
+        "title": "角色",
+        "description": "只改這個 Agent 自己的一份，從下一輪回答起生效。",
+        "content": "角色內容",
+        "restore": "恢復範本",
+        "open": "編輯角色"
       },
       "status": {
         "running": "執行任務中",

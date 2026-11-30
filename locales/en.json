@@ -576,7 +576,6 @@
         "name": "Name",
         "namePlaceholder": "Leave empty to name it from the first message",
         "role": "Role",
-        "rolePromptPlaceholder": "Describe this Agent in your own words",
         "create": "Create",
         "save": "Save"
       },
@@ -585,16 +584,21 @@
         "screenwriter": "Screenwriter",
         "director": "Director",
         "art_director": "Art director",
-        "storyboard_artist": "Storyboard artist",
-        "custom": "Custom"
+        "storyboard_artist": "Storyboard artist"
       },
       "roleDesc": {
-        "general": "No set role, helps with anything",
+        "general": "Helps with anything, through the usual production flow",
         "screenwriter": "Story, structure, characters, dialogue, script format",
         "director": "Look, pacing, performance, shot intent",
         "art_director": "Visual style, colour, locations, costume and props",
-        "storyboard_artist": "Shot lists, shot sizes, angles, camera moves, timing",
-        "custom": "Your own words"
+        "storyboard_artist": "Shot lists, shot sizes, angles, camera moves, timing"
+      },
+      "roleEditor": {
+        "title": "Role",
+        "description": "Changes only this Agent's own copy, from its next answer.",
+        "content": "Role content",
+        "restore": "Restore template",
+        "open": "Edit role"
       },
       "status": {
         "running": "Working",

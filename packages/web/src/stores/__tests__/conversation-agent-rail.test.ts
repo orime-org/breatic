@@ -77,7 +77,7 @@ function row(id: string, sortOrder: number, over: Record<string, unknown> = {}):
     updatedAt: ISO,
     deletedAt: null,
     avatar: { kind: 'default' },
-    role: { kind: 'general' },
+    role: { template: 'general', prompt: '' },
     uploadingAvatar: false,
     avatarColor: 'violet',
     sortOrder,
@@ -250,25 +250,25 @@ describe('changing an Agent', () => {
       row('c-1', 0, {
         title: 'Lan the director',
         avatar: { kind: 'emoji', emoji: '🎬' },
-        role: { kind: 'preset', key: 'director' },
+        role: { template: 'director', prompt: 'Lead with the craft.' },
       }) as never,
     );
 
     await conversationRuntime.updateProfile(PROJECT, 'c-1', {
       title: 'Lan the director',
       avatarEmoji: '🎬',
-      role: { kind: 'preset', key: 'director' },
+      role: { template: 'director', prompt: 'Lead with the craft.' },
     });
 
     expect(chatApi.updateConversation).toHaveBeenCalledWith('c-1', PROJECT, {
       title: 'Lan the director',
       avatarEmoji: '🎬',
-      role: { kind: 'preset', key: 'director' },
+      role: { template: 'director', prompt: 'Lead with the craft.' },
     });
     expect(railRow('c-1')).toMatchObject({
       title: 'Lan the director',
       avatar: { kind: 'emoji', emoji: '🎬' },
-      role: { kind: 'preset', key: 'director' },
+      role: { template: 'director', prompt: 'Lead with the craft.' },
     });
     expect(useConversationRuntime.getState().conversations['c-1']?.title).toBe('Lan the director');
     // Changing an Agent leaves it where it is in the rail.
@@ -303,24 +303,24 @@ describe('creating an Agent', () => {
     opensWith([row('c-1', 0)], 'c-1');
     await conversationRuntime.ensureLoaded(PROJECT);
     vi.mocked(chatApi.createConversation).mockResolvedValue({
-      ...row('c-new', -1, { title: 'Writer', avatar: { kind: 'emoji', emoji: '📝' }, role: { kind: 'preset', key: 'screenwriter' } }),
+      ...row('c-new', -1, { title: 'Writer', avatar: { kind: 'emoji', emoji: '📝' }, role: { template: 'screenwriter', prompt: 'Lead with the craft.' } }),
       agentModel: MODEL,
     } as never);
 
     await conversationRuntime.startNew(PROJECT, {
       title: 'Writer',
       avatarEmoji: '📝',
-      role: { kind: 'preset', key: 'screenwriter' },
+      role: { template: 'screenwriter', prompt: 'Lead with the craft.' },
     });
 
     expect(chatApi.createConversation).toHaveBeenCalledTimes(1);
     const [projectArg, keyArg, profileArg] = vi.mocked(chatApi.createConversation).mock.calls[0]! as unknown[];
     expect(projectArg).toBe(PROJECT);
     expect(keyArg).toEqual(expect.any(String));
-    expect(profileArg).toEqual({ title: 'Writer', avatarEmoji: '📝', role: { kind: 'preset', key: 'screenwriter' } });
+    expect(profileArg).toEqual({ title: 'Writer', avatarEmoji: '📝', role: { template: 'screenwriter', prompt: 'Lead with the craft.' } });
     expect(railIds()).toEqual(['c-new', 'c-1']);
     expect(currentId()).toBe('c-new');
-    expect(railRow('c-new')).toMatchObject({ avatar: { kind: 'emoji', emoji: '📝' }, role: { kind: 'preset', key: 'screenwriter' } });
+    expect(railRow('c-new')).toMatchObject({ avatar: { kind: 'emoji', emoji: '📝' }, role: { template: 'screenwriter', prompt: 'Lead with the craft.' } });
   });
 
   it('uploads a picture chosen in the dialog right after the conversation exists, as that conversation\'s avatar', async () => {
@@ -330,7 +330,7 @@ describe('creating an Agent', () => {
     vi.mocked(uploadMedia).mockResolvedValue(undefined as never);
     const picture = new Blob(['png-bytes'], { type: 'image/png' });
 
-    await conversationRuntime.startNew(PROJECT, { role: { kind: 'general' }, avatarImage: picture });
+    await conversationRuntime.startNew(PROJECT, { role: { template: 'general', prompt: '' }, avatarImage: picture });
     await vi.waitFor(() => {
       expect(uploadMedia).toHaveBeenCalledTimes(1);
     });
@@ -353,7 +353,7 @@ describe('creating an Agent', () => {
     await conversationRuntime.ensureLoaded(PROJECT);
     vi.mocked(chatApi.createConversation).mockResolvedValue({ ...row('c-new', -1), agentModel: MODEL } as never);
 
-    await conversationRuntime.startNew(PROJECT, { role: { kind: 'general' } });
+    await conversationRuntime.startNew(PROJECT, { role: { template: 'general', prompt: '' } });
 
     expect(uploadMedia).not.toHaveBeenCalled();
   });

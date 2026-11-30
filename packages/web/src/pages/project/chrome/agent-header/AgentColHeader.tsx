@@ -1,17 +1,20 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import type * as React from 'react';
+import * as React from 'react';
 import { CONVERSATION_TITLE_MAX_CHARS } from '@breatic/shared';
 import type { AgentProfile } from '@breatic/shared';
 
+import { Button } from '@web/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
 import { useUIStore } from '@web/stores/ui';
 
 import { AgentInstructionsButton } from '@web/pages/project/chrome/agent-header/AgentInstructionsButton';
 import { AgentAvatar } from '@web/pages/project/chrome/agent-rail/AgentAvatar';
-import { ROLE_NAME_KEY, roleChoiceOf } from '@web/pages/project/chrome/agent-rail/agent-role';
+import { ROLE_NAME_KEY } from '@web/pages/project/chrome/agent-rail/agent-role';
+import { AgentRoleDialog } from '@web/pages/project/chrome/agent-rail/AgentRoleDialog';
 import { chromeBarBox } from '@web/pages/project/chrome/bar-box';
 import { TitleEditable } from '@web/pages/project/chrome/top-bar/TitleEditable';
 
@@ -21,6 +24,8 @@ const BAR_BOX = chromeBarBox({ sides: 'var(--space-4)', gap: 'var(--space-2)' })
 interface AgentColHeaderProps {
   /** The Project whose chat the column shows. */
   projectId: string;
+  /** The Agent on screen; absent until it has arrived. */
+  conversationId?: string;
   conversationName: string;
   conversationNamePlaceholder: string;
   /** The Agent on screen's avatar and role; absent until it has arrived. */
@@ -34,8 +39,9 @@ interface AgentColHeaderProps {
  *   [Agent avatar] [Agent name (editable)] [role tag] [Project instructions]
  *
  * Switching and creating Agents is the icon rail's beside it; this row says
- * which Agent is on screen. The role tag shows only for a role other than
- * General.
+ * which Agent is on screen. The role tag names the template the Agent's role
+ * was copied from, General included, and opens the role dialog that edits
+ * this Agent's copy.
  *
  * No count. How many Agents a project holds is not something a user needs to
  * read here -- what they need is which one they are talking to.
@@ -49,6 +55,7 @@ interface AgentColHeaderProps {
  * name would make "call it exactly that" read as a change to nothing.
  * @param root0 - Component props.
  * @param root0.projectId - The Project whose chat the column shows.
+ * @param root0.conversationId - The Agent on screen, once it has arrived.
  * @param root0.conversationName - The Agent's own name, empty while it has none.
  * @param root0.conversationNamePlaceholder - What the title reads while the Agent has no name.
  * @param root0.profile - The Agent's avatar and role, once it has arrived.
@@ -57,6 +64,7 @@ interface AgentColHeaderProps {
  */
 export function AgentColHeader({
   projectId,
+  conversationId,
   conversationName,
   conversationNamePlaceholder,
   profile,
@@ -67,7 +75,7 @@ export function AgentColHeader({
   // one class is what says whether the column is the region the keyboard
   // belongs to (#168).
   const active = useUIStore((s) => s.activeRegion) === 'agent';
-  const role = profile === undefined ? 'general' : roleChoiceOf(profile.role);
+  const [editingRole, setEditingRole] = React.useState(false);
   return (
     <header
       data-testid='agent-col-header'
@@ -94,16 +102,34 @@ export function AgentColHeader({
           maxWidth={180}
           maxLength={CONVERSATION_TITLE_MAX_CHARS}
         />
-        {role === 'general' ? null : (
-          <span
-            data-testid='role-tag'
-            className='shrink-0 whitespace-nowrap rounded-chrome-sm border border-border px-1.5 text-2xs leading-[18px] text-muted-foreground'
-          >
-            {t(ROLE_NAME_KEY[role])}
-          </span>
+        {profile === undefined || conversationId === undefined ? null : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant={null}
+                size={null}
+                data-testid='role-tag'
+                onClick={() => setEditingRole(true)}
+                className='shrink-0 whitespace-nowrap rounded-chrome-sm border border-border px-1.5 text-2xs leading-[18px] text-muted-foreground hover-enabled:border-active-border hover-enabled:text-foreground'
+              >
+                {t(ROLE_NAME_KEY[profile.role.template])}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t('chat.agent.roleEditor.open')}</TooltipContent>
+          </Tooltip>
         )}
       </div>
       <AgentInstructionsButton projectId={projectId} />
+      {editingRole && profile !== undefined && conversationId !== undefined ? (
+        <AgentRoleDialog
+          // A fresh draft for each Agent the dialog opens on.
+          key={conversationId}
+          projectId={projectId}
+          conversationId={conversationId}
+          role={profile.role}
+          onClose={() => setEditingRole(false)}
+        />
+      ) : null}
     </header>
   );
 }

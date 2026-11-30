@@ -576,7 +576,6 @@
         "name": "이름",
         "namePlaceholder": "비워 두면 첫 메시지로 이름이 정해집니다",
         "role": "역할",
-        "rolePromptPlaceholder": "이 Agent의 역할을 직접 적어 주세요",
         "create": "만들기",
         "save": "저장"
       },
@@ -585,16 +584,21 @@
         "screenwriter": "시나리오 작가",
         "director": "감독",
         "art_director": "미술",
-        "storyboard_artist": "스토리보드 작가",
-        "custom": "직접 입력"
+        "storyboard_artist": "스토리보드 작가"
       },
       "roleDesc": {
-        "general": "역할을 정하지 않고 무엇이든 돕습니다",
+        "general": "무엇이든 돕고, 일반적인 제작 흐름으로 진행합니다",
         "screenwriter": "스토리, 구성, 인물, 대사, 대본 형식",
         "director": "전체 스타일, 리듬, 연기, 숏의 의도",
         "art_director": "비주얼 스타일, 색감, 공간, 의상·소품",
-        "storyboard_artist": "숏 리스트, 숏 사이즈, 앵글, 카메라 무빙, 길이",
-        "custom": "직접 적기"
+        "storyboard_artist": "숏 리스트, 숏 사이즈, 앵글, 카메라 무빙, 길이"
+      },
+      "roleEditor": {
+        "title": "역할",
+        "description": "이 Agent의 사본만 바뀌며, 다음 답변부터 적용됩니다.",
+        "content": "역할 내용",
+        "restore": "템플릿으로 되돌리기",
+        "open": "역할 편집"
       },
       "status": {
         "running": "작업 중",
