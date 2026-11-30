@@ -131,7 +131,8 @@ const PROMPTS: Record<string, string> = {
     "only from what the document says, and leave it as an empty string when the document does not " +
     "say it; never invent a value. For each empty field, add a suggestion with a value and its " +
     "basis: quote the document, or say what the suggestion is inferred from. scenes lists the " +
-    "scene numbers it appears in, such as \"1, 3, 5\". Write every value in the language of the " +
+    "scene numbers it appears in, such as \"1, 3, 5\"; when the document does not number its scenes, number " +
+    "them in story order from 1, a new scene at each change of place or time. Write every value in the language of the " +
     "document. A long document comes one part at a time: the request then says which part it is " +
     "and what the earlier parts found, and you list only what this part holds.",
 

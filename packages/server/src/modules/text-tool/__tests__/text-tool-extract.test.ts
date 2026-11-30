@@ -239,6 +239,15 @@ describe("extracting shots (inner#2142 design 17.2)", () => {
     expect(events[1]).toEqual({ type: "item", item: SHOT_2, section: 0 });
   });
 
+  it("asks the model to number unnumbered scenes in story order (design 17.6)", async () => {
+    const { finishing } = await import("../../../__tests__/helpers/model-double.js");
+    modelRun.parts = [...textParts(JSON.stringify({ elements: [] })), finishing("stop", 10)];
+
+    await run("shot");
+
+    expect(sent()).toMatch(/does not number its scenes, number them in story order from 1/i);
+  });
+
   it("asks the model for shots in story order", async () => {
     const { finishing } = await import("../../../__tests__/helpers/model-double.js");
     modelRun.parts = [...textParts(JSON.stringify({ elements: [] })), finishing("stop", 10)];
@@ -344,7 +353,20 @@ describe("extracting a long document section by section (inner#2142 design 17.6)
     await run("shot", LONG);
 
     expect(sentTo(1)).toMatch(/number the shots from 3/i);
-    expect(sentTo(1)).not.toContain("Shot 2");
+    // The last shot so far, as the pattern the next names follow, and no other shot.
+    expect(sentTo(1)).toContain("Shot 2");
+    expect(sentTo(1)).not.toContain("Shot 1");
+  });
+
+  it("asks a later section for everything in that part, even where it reads like the end of the one before", async () => {
+    sectioning.chars = SCENE_1.length + 2;
+    modelRun.queue = [await answer([LIN]), await answer([]), await answer([])];
+
+    await run("character", LONG);
+
+    expect(sentTo(1)).toMatch(/every character who appears in this part/i);
+    expect(sentTo(1)).not.toMatch(/in the document\./i);
+    expect(sentTo(1)).toMatch(/extract everything in this part/i);
   });
 
   it("calls no further section once the user stops", async () => {

@@ -39,12 +39,12 @@ export type TextToolEvent =
   | { type: "aborted"; tokens: number; creditsUsed: CreditDecimal }
   | { type: "error"; err: unknown };
 
-/** What the extract request asks the model for, by kind. */
-const EXTRACT_ASKS: Record<SettingKind, string> = {
-  character: "Extract characters: every character who appears in the document.",
-  scene: "Extract scenes (locations): every location that appears in the document.",
-  prop: "Extract props: every prop that appears in the document.",
-  shot: "Extract shots: break the whole document into shots, in story order, one item per shot.",
+/** What the extract request asks the model for, by kind, of the whole document or of one part of it. */
+const EXTRACT_ASKS: Record<SettingKind, (part: boolean) => string> = {
+  character: (part) => `Extract characters: every character who appears in ${part ? "this part of the document" : "the document"}.`,
+  scene: (part) => `Extract scenes (locations): every location that appears in ${part ? "this part of the document" : "the document"}.`,
+  prop: (part) => `Extract props: every prop that appears in ${part ? "this part of the document" : "the document"}.`,
+  shot: (part) => `Extract shots: break ${part ? "this whole part of the document" : "the whole document"} into shots, in story order, one item per shot.`,
 };
 
 /** The UI locales a selection can be translated into, as the model reads them. */
@@ -237,6 +237,8 @@ interface FoundSoFar {
   entries: SectionEntry[];
   /** How many shots came out. */
   shots: number;
+  /** The name of the last shot, the pattern the next section's names follow. */
+  lastShot: string;
   /** The highest scene number any item named. */
   highestScene: number;
 }
@@ -263,10 +265,12 @@ function describeFound(item: ExtractItem): string {
  * @returns The message.
  */
 function extractMessage(kind: SettingKind, sections: readonly string[], index: number, found: FoundSoFar): string {
-  const ask = EXTRACT_ASKS[kind];
   const text = sections[index] ?? "";
-  if (sections.length === 1) return `${ask}\n\nThe document:\n---\n${text}\n---`;
-  const parts = [ask, `This is part ${index + 1} of ${sections.length} of the document.`];
+  if (sections.length === 1) return `${EXTRACT_ASKS[kind](false)}\n\nThe document:\n---\n${text}\n---`;
+  const parts = [
+    EXTRACT_ASKS[kind](true),
+    `This is part ${index + 1} of ${sections.length} of the document. Extract everything in this part, every scene of it, even where it reads like the end of the part before.`,
+  ];
   if (index > 0) {
     const { headings, tail } = sectionContext(sections, index, getTextToolsConfig().extract_context_chars);
     if (headings.length > 0) parts.push(`The headings in effect where this part starts:\n${headings.join("\n")}`);
@@ -277,15 +281,20 @@ function extractMessage(kind: SettingKind, sections: readonly string[], index: n
           `number the scenes after it on from ${scene + 1}. Where the document numbers its scenes itself, use the document's numbers.`,
       );
     }
-    if (kind === "shot") parts.push(`Number the shots from ${found.shots + 1}.`);
-    else if (found.entries.length > 0) {
+    if (kind === "shot") {
+      if (found.shots > 0) {
+        parts.push(`Number the shots from ${found.shots + 1}, naming each the way the shots before were named; the last one was named "${found.lastShot}".`);
+      }
+    } else if (found.entries.length > 0) {
       parts.push(
         `Found in earlier parts:\n${found.entries.map((entry) => describeFound(entry.item)).join("\n")}\n` +
           "When something in this part is the same one as an entry above, use exactly the same name. " +
           "When it only shares a name with an entry above but is a different one, give it a name that tells them apart.",
       );
     }
-    if (tail !== "") parts.push(`The end of the previous part, for context only. It has been extracted already; extract nothing from it:\n---\n${tail}\n---`);
+    if (tail !== "") {
+      parts.push(`The end of the previous part, for context only. These lines belong to the previous part and were extracted with it; extract nothing from them:\n---\n${tail}\n---`);
+    }
   }
   parts.push(`This part of the document:\n---\n${text}\n---`);
   return parts.join("\n\n");
@@ -310,15 +319,17 @@ async function* extractBySection(
   signal: AbortSignal,
 ): AsyncGenerator<TextToolEvent> {
   const sections = splitSections(document, getTextToolsConfig().extract_section_chars);
-  const found: FoundSoFar = { entries: [], shots: 0, highestScene: 0 };
+  const found: FoundSoFar = { entries: [], shots: 0, lastShot: "", highestScene: 0 };
   for (let section = 0; section < sections.length; section++) {
     if (signal.aborted) return;
     const content = extractMessage(kind, sections, section, found);
     const result = streamTextRetry({ ...call, messages: [{ role: "user", content }], output: Output.array({ element: extractElementSchema(kind) }) });
     for await (const item of extractedItems(result, signal)) {
       found.highestScene = Math.max(found.highestScene, highestScene(item.scenes));
-      if (kind === "shot") found.shots += 1;
-      else {
+      if (kind === "shot") {
+        found.shots += 1;
+        found.lastShot = item.name;
+      } else {
         const at = sectionMergeTarget(found.entries, kind, item, section);
         const entry = found.entries[at];
         if (entry === undefined) found.entries.push({ item, sections: [section] });
