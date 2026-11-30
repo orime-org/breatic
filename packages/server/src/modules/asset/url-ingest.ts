@@ -21,6 +21,7 @@ import {
   getNodeTaskConfig,
   getStorageConfig,
   logger,
+  type AccountIdentity,
 } from "@breatic/core";
 import { announceSpaceUploadProcessing, assetService, extFromUrl, ingestReportService, labelForUrl } from "@breatic/domain";
 import { INGEST_NOT_STARTED } from "@breatic/shared";
@@ -49,6 +50,7 @@ export interface UrlIngestRequest {
   /** The Document body block the result goes to, by its `uploadId` (breatic#1574); a fetched address lands only there. */
   readonly documentUploadId?: string;
   readonly userId: string;
+  readonly accountIdentity: AccountIdentity;
 }
 
 /**
@@ -100,6 +102,7 @@ export async function startUrlIngest(request: UrlIngestRequest): Promise<OpenedU
       action: "upload",
       label: labelForUrl(url),
     },
+    request.accountIdentity,
     true,
   );
 
