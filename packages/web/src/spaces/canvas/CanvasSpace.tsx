@@ -43,6 +43,7 @@ import {
   canGenerate,
   newId,
   type CanvasProposal,
+  type ModelCatalog,
 } from '@breatic/shared';
 import {
   defaultParamsOf,
@@ -222,6 +223,8 @@ import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
 import { sourceAnimationOf } from '@web/spaces/canvas/source-animation';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { downloadableAsset } from '@web/spaces/canvas/node-download';
+import { NodeToolsBar } from '@web/spaces/canvas/NodeToolsBar';
+import { panelsOnNodeClick } from '@web/spaces/canvas/panels-on-select';
 import { keepSnapshot } from '@web/spaces/canvas/keep-snapshot';
 import {
   startTranscribeRun,
@@ -327,7 +330,7 @@ import type { EmptyImageExecuteOpts } from '@web/spaces/canvas/empty-image/Empty
 import { generateBlankPng } from '@web/spaces/canvas/empty-image/generate-blank-png';
 import { EdgeContextMenu } from '@web/spaces/canvas/EdgeContextMenu';
 import { GroupSelectionToolbar, SELECTION_TOOLBAR_OFFSET_PX } from '@web/spaces/canvas/GroupSelectionToolbar';
-import { NodeContextMenu } from '@web/spaces/canvas/NodeContextMenu';
+import { NodeContextMenu, type NodeMenuTool } from '@web/spaces/canvas/NodeContextMenu';
 import { SelectionContextMenu } from '@web/spaces/canvas/SelectionContextMenu';
 import {
   mergeMirroredEdgeSelection,
@@ -571,6 +574,26 @@ const NODE_DRAG_THRESHOLD = 3;
 
 /** One stable empty id list, for a selection that offers no plus. */
 const NO_IDS: readonly string[] = [];
+
+/** One stable empty tool list, for a node the tools bar is not on. */
+const NO_MENU_TOOLS: readonly NodeMenuTool[] = [];
+
+/**
+ * The tools a node of this kind runs, as the right-click Tools submenu and the
+ * tools bar list them: a model tool whose pinned model the catalog does not
+ * serve is left off, as the generation panel leaves such models off its list.
+ * @param type - The node's kind.
+ * @param catalog - The served model catalog, absent while it loads.
+ * @returns The tools, in menu order.
+ */
+function nodeMenuToolsFor(type: string, catalog: ModelCatalog | undefined): NodeMenuTool[] {
+  return servedMiniToolsFor(type, catalog).map((tool) => ({
+    id: tool.id,
+    labelKey: tool.labelKey,
+    icon: tool.icon,
+    model: tool.run.kind === 'model',
+  }));
+}
 
 /**
  * Canvas body — mounts ReactFlow over the Yjs-backed canvas space.
@@ -1939,11 +1962,17 @@ function CanvasSpaceInner({
   // is nothing to do here — clicking a node moves selection natively, and the
   // selection-edge rule closes an open panel whose host lost selection (no
   // per-handler close enumeration).
+  // A click is only recorded here: xyflow calls this before the selection it
+  // changed has reached `flowNodes`, so what the click opens is decided once
+  // `loneSelectedId` has caught up (inner#2253).
+  const [nodeClick, setNodeClick] = React.useState<{ nodeId: string } | null>(null);
   const onNodeClick = React.useCallback(
     (event: React.MouseEvent, node: Node): void => {
       if (sessionStore.getState().pickSession) {
         onPickNodeClick(event, node);
+        return;
       }
+      setNodeClick({ nodeId: node.id });
     },
     [sessionStore, onPickNodeClick],
   );
@@ -2942,6 +2971,58 @@ function CanvasSpaceInner({
     setLoneSelectedId(loneSelectedId);
   }, [loneSelectedId, setLoneSelectedId]);
   React.useEffect(() => () => setLoneSelectedId(null), [setLoneSelectedId]);
+  // ---- Panels a click opens (inner#2253) ----
+  const generatePanelOnSelect = useCanvasStore((s) => s.generatePanelOnSelect);
+  const toolsOnSelect = useCanvasStore((s) => s.toolsOnSelect);
+  const [toolsBarNodeId, setToolsBarNodeId] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (nodeClick === null) return;
+    setNodeClick(null);
+    // A click that left more than this node selected (a plain click inside a
+    // multi-selection keeps it) opens nothing.
+    if (loneSelectedId !== nodeClick.nodeId) return;
+    const node = nodes.find((n) => n.id === nodeClick.nodeId);
+    if (node === undefined) return;
+    const opens = panelsOnNodeClick({
+      type: node.type,
+      readOnly,
+      picking: pickForNodeId != null,
+      panelOnNode: panelHostId === node.id,
+      generatePanelOnSelect,
+      toolsOnSelect,
+      hasContent: downloadableAsset(node) !== null,
+      toolCount: servedMiniToolsFor(node.type, modelCatalog).length,
+    });
+    if (opens.openGenerate) openGeneratePanel(node.id, node.type);
+    if (opens.showTools) setToolsBarNodeId(node.id);
+  }, [
+    nodeClick,
+    loneSelectedId,
+    nodes,
+    readOnly,
+    pickForNodeId,
+    panelHostId,
+    generatePanelOnSelect,
+    toolsOnSelect,
+    modelCatalog,
+    openGeneratePanel,
+  ]);
+  // The bar belongs to the click that showed it: any other selection ends it.
+  React.useEffect(() => {
+    if (toolsBarNodeId !== null && toolsBarNodeId !== loneSelectedId) setToolsBarNodeId(null);
+  }, [toolsBarNodeId, loneSelectedId]);
+  const toolsBarNode = React.useMemo(
+    () => (toolsBarNodeId === null || toolsBarNodeId !== loneSelectedId ? undefined : nodes.find((n) => n.id === toolsBarNodeId)),
+    [toolsBarNodeId, loneSelectedId, nodes],
+  );
+  const toolsBarSource = React.useMemo(
+    () => (readOnly || toolsBarNode === undefined ? null : downloadableAsset(toolsBarNode)),
+    [readOnly, toolsBarNode],
+  );
+  const toolsBarTools = React.useMemo(
+    () => (toolsBarNode === undefined || toolsBarSource === null ? NO_MENU_TOOLS : nodeMenuToolsFor(toolsBarNode.type, modelCatalog)),
+    [toolsBarNode, toolsBarSource, modelCatalog],
+  );
   // A marquee that ends on one node leaves xyflow's NodesSelection active,
   // and its rect lies over the node and takes the presses meant for the
   // node's own controls; a lone node takes its presses like a click-selected
@@ -3910,18 +3991,9 @@ function CanvasSpaceInner({
   }, [nodeMenu.nodeId, projectId, spaceId, queryClient]);
   // Tools act on the asset the node is showing, so they are listed exactly
   // when Download is offered (inner#888 §7.1).
-  // A model tool whose pinned model the catalog does not serve is left off,
-  // as the generation panel leaves such models off its list.
   const menuTools = React.useMemo(
     () =>
-      menuDownloadUrl === null
-        ? undefined
-        : servedMiniToolsFor(nodeMenu.type, modelCatalog).map((tool) => ({
-          id: tool.id,
-          labelKey: tool.labelKey,
-          icon: tool.icon,
-          model: tool.run.kind === 'model',
-        })),
+      menuDownloadUrl === null ? undefined : nodeMenuToolsFor(nodeMenu.type, modelCatalog),
     [menuDownloadUrl, nodeMenu.type, modelCatalog],
   );
   const openMiniTool = useCanvasSession((s) => s.openMiniTool);
@@ -3978,17 +4050,16 @@ function CanvasSpaceInner({
     },
     [measuredRects, rfStoreApi, setViewport, sessionStore],
   );
-  const openToolFromMenu = React.useCallback(
-    (toolId: string): void => {
+  const openToolOnNode = React.useCallback(
+    (nodeId: string, toolId: string, sourceContent: string): void => {
       const spec = miniToolById(toolId);
-      if (spec === undefined || menuDownloadUrl === null) return;
-      const nodeId = nodeMenu.nodeId;
+      if (spec === undefined) return;
       // A join's list starts with the node it opened on (inner#1825 §6.5).
       const clip = isJoinTool(spec) ? miniToolSlotValue(buffer.settled().find((n) => n.id === nodeId) ?? { id: nodeId }) : null;
       if (clip !== null) openJoinPanel(toolId, [clip]);
       else {
         openMiniTool(nodeId, toolId, {
-          sourceContent: menuDownloadUrl,
+          sourceContent,
           params: defaultParamsOf(spec),
         });
       }
@@ -3997,7 +4068,19 @@ function CanvasSpaceInner({
         inspectNode(nodeId);
       }
     },
-    [inspectNode, menuDownloadUrl, nodeMenu.nodeId, openMiniTool, openJoinPanel, buffer, selectOnlyNode],
+    [inspectNode, openMiniTool, openJoinPanel, buffer, selectOnlyNode],
+  );
+  const openToolFromBar = React.useCallback(
+    (toolId: string): void => {
+      if (toolsBarNodeId !== null && toolsBarSource !== null) openToolOnNode(toolsBarNodeId, toolId, toolsBarSource);
+    },
+    [toolsBarNodeId, toolsBarSource, openToolOnNode],
+  );
+  const openToolFromMenu = React.useCallback(
+    (toolId: string): void => {
+      if (menuDownloadUrl !== null) openToolOnNode(nodeMenu.nodeId, toolId, menuDownloadUrl);
+    },
+    [menuDownloadUrl, nodeMenu.nodeId, openToolOnNode],
   );
   // Understand is offered on exactly what Download is offered on — the asset
   // the node's body is showing — so it reads the same answer. What happens
@@ -4908,6 +4991,21 @@ function CanvasSpaceInner({
             {/* Bird's-eye minimap (#1548) — toolbar-toggled via the canvas
               store; safe for read-only viewers (viewport navigation only). */}
             {minimapVisible ? <CanvasMiniMap /> : null}
+            {/* The clicked node's tools, above it (inner#2253). */}
+            <NodeToolbar
+              nodeId={toolsBarNodeId ?? undefined}
+              isVisible={
+                toolsOnSelect &&
+                toolsBarTools.length > 0 &&
+                !readOnly &&
+                pickForNodeId == null &&
+                !marqueeDragging
+              }
+              position={Position.Top}
+              offset={SELECTION_TOOLBAR_OFFSET_PX}
+            >
+              <NodeToolsBar tools={toolsBarTools} onPick={openToolFromBar} />
+            </NodeToolbar>
             {/* Floating selection toolbar: arrange, download and insert into
               Document for a Group or a multi-selection (inner#2226), plus group
               a fresh selection or ungroup a selected group (mirrors the

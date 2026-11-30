@@ -4393,7 +4393,7 @@ describe('onLocateSource absolute-position contract (item 7 grouped source)', ()
 describe('what opening a tool on a node does to the camera and its layers', () => {
   const src = readFileSync(resolve(__dirname, '../CanvasSpace.tsx'), 'utf8');
   const inspect = src.slice(src.indexOf('const inspectNode'), src.indexOf('const openToolFromMenu'));
-  const open = src.slice(src.indexOf('const openToolFromMenu'), src.indexOf('const understandFromMenu'));
+  const open = src.slice(src.indexOf('const openToolOnNode'), src.indexOf('const understandFromMenu'));
 
   // §6.1: the picture adjust brings the camera close, no closer than the
   // picture's own pixels and never past the canvas's own limit.
