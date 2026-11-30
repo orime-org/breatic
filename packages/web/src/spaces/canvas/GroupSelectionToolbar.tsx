@@ -26,7 +26,7 @@ export interface InsertTarget {
 }
 
 /** The look every text button on the toolbar shares. */
-const TOOL_BUTTON = 'gap-1 rounded-chrome px-2 py-1 text-xs text-popover-foreground hover-enabled:bg-accent';
+export const TOOL_BUTTON = 'gap-1 rounded-chrome px-2 py-1 text-xs text-popover-foreground hover-enabled:bg-accent';
 
 /**
  * How far above the selection the toolbar sits, in screen px: past the node
@@ -36,7 +36,7 @@ const TOOL_BUTTON = 'gap-1 rounded-chrome px-2 py-1 text-xs text-popover-foregro
 export const SELECTION_TOOLBAR_OFFSET_PX = 24 + NODE_PANEL_GAP_PX;
 
 /** A menu's offset from its button: the visible 4px gap plus the toolbar's own padding and border. */
-const MENU_SIDE_OFFSET = 4 + 5;
+export const MENU_SIDE_OFFSET = 4 + 5;
 
 /** The Document Space icon each insert row leads with. */
 const DocumentIcon = SPACE_TYPE_ICON.document;
@@ -136,7 +136,10 @@ export const GroupSelectionToolbar = React.memo(function GroupSelectionToolbar({
       ) : null}
       {actions ? (
         <>
-          <DropdownMenu modal={false}>
+          {/* The toolbar menus are modal, as the selection plus's is
+              (`SelectionAddButton`), so the canvas cannot pan or zoom under
+              an open one and leave it behind its button. */}
+          <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant={null}
@@ -171,7 +174,7 @@ export const GroupSelectionToolbar = React.memo(function GroupSelectionToolbar({
           >
             {t('canvas.toolbar.download')}
           </Button>
-          <DropdownMenu modal={false}>
+          <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant={null}

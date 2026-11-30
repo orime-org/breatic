@@ -3449,7 +3449,10 @@
         "spaceDrag": "空白鍵 + 拖曳",
         "pinch": "雙指捏合",
         "wheel": "滾輪"
-      }
+      },
+      "onSelect": "選取節點時",
+      "generateBelow": "生成面板顯示在節點下方",
+      "toolsAbove": "工具顯示在節點上方"
     },
     "textFullscreen": {
       "edit": "全螢幕編輯",
@@ -3458,6 +3461,9 @@
       "exit": "結束全螢幕",
       "inProgress": "正在全螢幕編輯",
       "readOnly": "唯讀"
+    },
+    "toolsBar": {
+      "more": "更多"
     }
   },
   "auth": {
