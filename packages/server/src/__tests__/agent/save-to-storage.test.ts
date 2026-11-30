@@ -17,7 +17,8 @@ import type { CompletionWaits } from "@breatic/domain";
 const checkRateLimit = vi.fn();
 const assertAccess = vi.fn();
 const assertStorageAllowance = vi.fn();
-const startUserLinkFetch = vi.fn();
+const acceptUserLinkFetch = vi.fn();
+const startAcceptedUserLinkFetch = vi.fn(async () => undefined);
 const abortUserLinkFetch = vi.fn();
 const settleMeasuredUpload = vi.fn();
 const noteIngestSideEffects = vi.fn();
@@ -31,7 +32,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 }));
 vi.mock("@breatic/domain", async (importOriginal) => ({
   ...(await importOriginal<typeof DomainModule>()),
-  backendUploadService: { startUserLinkFetch, abortUserLinkFetch },
+  backendUploadService: { acceptUserLinkFetch, startAcceptedUserLinkFetch, abortUserLinkFetch },
   settleMeasuredUpload,
 }));
 vi.mock("@server/config/rate-limits.js", () => ({ getRateLimit: () => ({ max: 30, windowSeconds: 60 }) }));
@@ -104,13 +105,13 @@ beforeEach(() => {
   checkRateLimit.mockResolvedValue({ allowed: true });
   assertAccess.mockResolvedValue(undefined);
   assertStorageAllowance.mockResolvedValue(undefined);
-  startUserLinkFetch.mockResolvedValue({ storageKey: KEY, deadlineAt: Date.now() + 7_200_000 });
+  acceptUserLinkFetch.mockResolvedValue({ storageKey: KEY, deadlineAt: Date.now() + 7_200_000 });
   abortUserLinkFetch.mockResolvedValue(undefined);
   settleMeasuredUpload.mockResolvedValue({ outcome: STORED });
   nextMessage = async (waiter) => fetched(waiter, "done");
 });
 
-const save = saveToStorageFor({ projectId: "p1", userId: "u1", waits });
+const save = saveToStorageFor({ projectId: "p1", userId: "u1", accountIdentity: { userId: "u1", accessVersion: 0 }, waits });
 
 /**
  * The refusal a save ended with.
@@ -135,10 +136,10 @@ describe("saveToStorageFor", () => {
     expect(checkRateLimit).toHaveBeenCalledWith(expect.anything(), [{ key: "ingest-url:u1", max: 30, windowSeconds: 60 }]);
     expect(assertAccess).toHaveBeenCalledWith("p1", "u1", "editor");
     expect(assertStorageAllowance).toHaveBeenCalledWith("p1", "upload");
-    expect(startUserLinkFetch).toHaveBeenCalledWith(LINK, { projectId: "p1", actingUserId: "u1" }, expect.anything());
+    expect(acceptUserLinkFetch).toHaveBeenCalledWith(LINK, { projectId: "p1", actingUserId: "u1", accountIdentity: { userId: "u1", accessVersion: 0 } });
     expect(noteIngestSideEffects).toHaveBeenCalledWith(KEY, STORED);
     expect(saved).toEqual({ url: STORED.fileUrl, mimeType: "image/jpeg", width: 500, height: 375 });
-    const order = [checkRateLimit, assertAccess, assertStorageAllowance, startUserLinkFetch].map(
+    const order = [checkRateLimit, assertAccess, assertStorageAllowance, acceptUserLinkFetch].map(
       (fn) => fn.mock.invocationCallOrder[0] ?? 0,
     );
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -160,7 +161,7 @@ describe("saveToStorageFor", () => {
     expect(err).toBeInstanceOf(SaveRefused);
     expect((err as InstanceType<typeof SaveRefused>).kind).toBe("rate_limited");
     expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({ action: "ingest-url", key: "u1" }), "rate_limit_hit");
-    expect(startUserLinkFetch).not.toHaveBeenCalled();
+    expect(acceptUserLinkFetch).not.toHaveBeenCalled();
   });
 
   it.each([403, 404])("refuses a user with no edit access (%s)", async (status) => {
@@ -177,7 +178,7 @@ describe("saveToStorageFor", () => {
     const err = await refusalOf(save(LINK));
 
     expect((err as InstanceType<typeof SaveRefused>).kind).toBe("storage_full");
-    expect(startUserLinkFetch).not.toHaveBeenCalled();
+    expect(acceptUserLinkFetch).not.toHaveBeenCalled();
   });
 
   it("refuses a link that did not land, at warn for the user's own link", async () => {
@@ -213,7 +214,7 @@ describe("saveToStorageFor", () => {
 
   it("logs a pull that could not be started as an error and rethrows it", async () => {
     const boom = new Error("db down");
-    startUserLinkFetch.mockRejectedValue(boom);
+    acceptUserLinkFetch.mockRejectedValue(boom);
 
     const err = await refusalOf(save(LINK));
 
@@ -224,7 +225,7 @@ describe("saveToStorageFor", () => {
   it("rethrows a pull start the turn already stopped without logging it as a failure", async () => {
     const stop = new AbortController();
     const aborted = new DOMException("aborted", "AbortError");
-    startUserLinkFetch.mockImplementation(async () => {
+    acceptUserLinkFetch.mockImplementation(async () => {
       stop.abort(aborted);
       throw aborted;
     });
