@@ -4,19 +4,20 @@
 /**
  * Tokens we issue (sessions, password resets, share links).
  *
- * Each starts with its kind's prefix from `OWN_TOKEN_PREFIXES`, so the
- * redactor finds it in any text by that prefix (inner#2244). 32 random bytes
- * in base64url keep the longest one inside the 64-character share column.
+ * Each is its kind's prefix, 37 random base64url characters and a checksum
+ * (`ownTokenFrom`), so the redactor recognises it in any text (inner#2244);
+ * the longest stays inside the 64-character share column.
  */
 
 import { randomBytes } from "node:crypto";
-import { OWN_TOKEN_PREFIXES } from "@breatic/shared";
+import type { OWN_TOKEN_PREFIXES } from "@breatic/shared";
+import { ownTokenFrom } from "@breatic/shared";
 
 /**
  * A fresh token of one kind.
  * @param kind - Which kind of token.
- * @returns The prefix followed by 32 random bytes in base64url.
+ * @returns The token: prefix, 37 random base64url characters and a checksum.
  */
 export function mintOwnToken(kind: keyof typeof OWN_TOKEN_PREFIXES): string {
-  return `${OWN_TOKEN_PREFIXES[kind]}${randomBytes(32).toString("base64url")}`;
+  return ownTokenFrom(kind, randomBytes(28).toString("base64url").slice(0, 37));
 }
