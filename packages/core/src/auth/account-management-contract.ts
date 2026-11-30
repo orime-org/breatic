@@ -160,11 +160,12 @@ export interface AccountManagementListQuery {
   dir?: "asc" | "desc";
 }
 
-/** Every product table disclosed by one account-management endpoint. */
+/** Tables read by the endpoint itself and its synchronous cleanup orchestration. */
 export const ACCOUNT_MANAGEMENT_READ_TABLES = {
   profile: ["users", "ordinary_membership_grants", "enterprise_memberships", "subscriptions", "account_management_operations"],
   list: ["users", "ordinary_membership_grants", "enterprise_memberships", "subscriptions", "studios", "project_last_opened"],
   history: ["account_management_operations"],
   operation: ["account_management_operations"],
-  save: ["users", "ordinary_membership_grants", "enterprise_memberships", "subscriptions", "account_management_operations"],
+  save: ["users", "ordinary_membership_grants", "enterprise_memberships", "subscriptions", "account_management_operations",
+    "conversations", "tasks", "credit_holds", "node_tasks", "task_upstream_steps", "presentation_pins", "presentation_pin_objects", "storage_reclaim_queue", "upload_grants", "timeline_executions"],
 } as const;
