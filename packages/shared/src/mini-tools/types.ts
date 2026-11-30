@@ -74,7 +74,6 @@ export type MiniToolIcon =
   | "PencilLine"
   | "Eraser"
   | "Maximize2"
-  | "UserRound"
   | "Crop"
   | "RotateCw"
   | "GalleryVerticalEnd"

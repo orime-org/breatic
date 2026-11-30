@@ -1161,13 +1161,6 @@
         "upscale": {
           "label": "업스케일"
         },
-        "digital-human": {
-          "label": "디지털 휴먼",
-          "slot": {
-            "audio": "목소리로 쓸 오디오 노드를 선택하세요"
-          },
-          "prompt": "표정과 움직임을 입력하세요"
-        },
         "inpaint": {
           "label": "부분 수정",
           "prompt": "칠한 부분을 무엇으로 바꿀지 입력하세요"

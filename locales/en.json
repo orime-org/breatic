@@ -1161,13 +1161,6 @@
         "upscale": {
           "label": "Upscale"
         },
-        "digital-human": {
-          "label": "Talking head",
-          "slot": {
-            "audio": "Pick an audio node for the voice"
-          },
-          "prompt": "Describe the expression and movement"
-        },
         "inpaint": {
           "label": "Inpaint",
           "prompt": "Describe what the painted area should become"

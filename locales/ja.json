@@ -1161,13 +1161,6 @@
         "upscale": {
           "label": "アップスケール"
         },
-        "digital-human": {
-          "label": "デジタルヒューマン",
-          "slot": {
-            "audio": "声に使う音声ノードを選んでください"
-          },
-          "prompt": "表情や動きを入力"
-        },
         "inpaint": {
           "label": "部分修正",
           "prompt": "塗った部分をどう変えるか入力"

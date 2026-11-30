@@ -1161,13 +1161,6 @@
         "upscale": {
           "label": "放大"
         },
-        "digital-human": {
-          "label": "數位人",
-          "slot": {
-            "audio": "選一個音訊節點作為聲音"
-          },
-          "prompt": "描述表情和動作"
-        },
         "inpaint": {
           "label": "局部修改",
           "prompt": "寫下你想把塗抹的地方改成什麼"
