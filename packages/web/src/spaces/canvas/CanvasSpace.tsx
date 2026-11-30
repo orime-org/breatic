@@ -1958,23 +1958,40 @@ function CanvasSpaceInner({
     setComposerAt(null);
   }, [readOnly, endAnnotationPlacement]);
 
-  // Node click: in pick mode delegate to the pick handler. Off pick mode there
-  // is nothing to do here — clicking a node moves selection natively, and the
-  // selection-edge rule closes an open panel whose host lost selection (no
-  // per-handler close enumeration).
-  // A click is only recorded here: xyflow calls this before the selection it
-  // changed has reached `flowNodes`, so what the click opens is decided once
-  // `loneSelectedId` has caught up (inner#2253).
-  const [nodeClick, setNodeClick] = React.useState<{ nodeId: string; withModifier: boolean } | null>(null);
+  // Node click: in pick mode delegate to the pick handler. Off pick mode the
+  // selection moves natively, and the selection-edge rule closes an open panel
+  // whose host lost selection (no per-handler close enumeration).
+  // A plain click that leaves the node as the only selection also opens its
+  // generation panel and claims the tools bar above it (inner#2253).
+  const [toolsBarNodeId, setToolsBarNodeId] = React.useState<string | null>(null);
   const onNodeClick = React.useCallback(
     (event: React.MouseEvent, node: Node): void => {
-      if (sessionStore.getState().pickSession) {
+      const session = sessionStore.getState();
+      if (session.pickSession) {
         onPickNodeClick(event, node);
         return;
       }
-      setNodeClick({ nodeId: node.id, withModifier: event.metaKey || event.ctrlKey || event.shiftKey });
+      // A press on a control inside the node (play, seek, the task counts, an
+      // editor) works that control; it does not pick the node to work on.
+      if (event.target instanceof Element && event.target.closest('.nodrag') !== null) return;
+      // xyflow writes this click's selection into the graph store before it
+      // calls here, so the store already says whether the node is the only one
+      // selected; a sticky note in the selection counts.
+      const selected = graphStore.getState().flowNodes.filter((n) => n.selected);
+      if (selected.length !== 1 || selected[0].id !== node.id) return;
+      const placed = nodes.find((n) => n.id === node.id);
+      if (placed === undefined) return;
+      const opens = panelsOnNodeClick({
+        type: placed.type,
+        readOnly,
+        withModifier: event.metaKey || event.ctrlKey || event.shiftKey,
+        panelOnNode: session.panelHostId === node.id,
+        generatePanelOnSelect: useCanvasStore.getState().generatePanelOnSelect,
+      });
+      if (opens.openGenerate) openGeneratePanel(node.id, placed.type);
+      if (opens.claimToolsBar) setToolsBarNodeId(node.id);
     },
-    [sessionStore, onPickNodeClick],
+    [sessionStore, onPickNodeClick, graphStore, nodes, readOnly, openGeneratePanel],
   );
 
   // Clicking the empty canvas deselects everything (nodes AND edges — native
@@ -2971,50 +2988,18 @@ function CanvasSpaceInner({
     setLoneSelectedId(loneSelectedId);
   }, [loneSelectedId, setLoneSelectedId]);
   React.useEffect(() => () => setLoneSelectedId(null), [setLoneSelectedId]);
-  // ---- Panels a click opens (inner#2253) ----
-  const generatePanelOnSelect = useCanvasStore((s) => s.generatePanelOnSelect);
+  // ---- The tools bar a click claims (inner#2253) ----
   const toolsOnSelect = useCanvasStore((s) => s.toolsOnSelect);
-  const [toolsBarNodeId, setToolsBarNodeId] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    if (nodeClick === null) return;
-    setNodeClick(null);
-    // A click that left more than this node selected (a plain click inside a
-    // multi-selection keeps it) opens nothing.
-    if (loneSelectedId !== nodeClick.nodeId) return;
-    const node = nodes.find((n) => n.id === nodeClick.nodeId);
-    if (node === undefined) return;
-    const opens = panelsOnNodeClick({
-      type: node.type,
-      readOnly,
-      picking: pickForNodeId != null,
-      withModifier: nodeClick.withModifier,
-      panelOnNode: panelHostId === node.id,
-      generatePanelOnSelect,
-      toolsOnSelect,
-      hasContent: downloadableAsset(node) !== null,
-      toolCount: servedMiniToolsFor(node.type, modelCatalog).length,
-    });
-    if (opens.openGenerate) openGeneratePanel(node.id, node.type);
-    if (opens.showTools) setToolsBarNodeId(node.id);
-  }, [
-    nodeClick,
-    loneSelectedId,
-    nodes,
-    readOnly,
-    pickForNodeId,
-    panelHostId,
-    generatePanelOnSelect,
-    toolsOnSelect,
-    modelCatalog,
-    openGeneratePanel,
-  ]);
+  // Every selected node counts here, sticky notes included: a node with a
+  // sticky beside it in the selection is not on its own.
+  const soleSelectedId = selectedIds.length === 1 ? selectedIds[0] : null;
   // The bar belongs to the click that showed it: any other selection ends it.
   React.useEffect(() => {
-    if (toolsBarNodeId !== null && toolsBarNodeId !== loneSelectedId) setToolsBarNodeId(null);
-  }, [toolsBarNodeId, loneSelectedId]);
+    if (toolsBarNodeId !== null && toolsBarNodeId !== soleSelectedId) setToolsBarNodeId(null);
+  }, [toolsBarNodeId, soleSelectedId]);
   const toolsBarNode = React.useMemo(
-    () => (toolsBarNodeId === null || toolsBarNodeId !== loneSelectedId ? undefined : nodes.find((n) => n.id === toolsBarNodeId)),
-    [toolsBarNodeId, loneSelectedId, nodes],
+    () => (toolsBarNodeId === null || toolsBarNodeId !== soleSelectedId ? undefined : nodes.find((n) => n.id === toolsBarNodeId)),
+    [toolsBarNodeId, soleSelectedId, nodes],
   );
   const toolsBarSource = React.useMemo(
     () => (readOnly || toolsBarNode === undefined ? null : downloadableAsset(toolsBarNode)),

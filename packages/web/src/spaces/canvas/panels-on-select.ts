@@ -3,47 +3,43 @@
 
 import { canGenerate, type NodeType } from '@breatic/shared';
 
-/** What is known about a node once a click has made it the lone selection. */
+/** What is known about a click that left its node as the only selected node. */
 export interface NodeClickFacts {
   type: NodeType;
   readOnly: boolean;
-  /** A reference pick is in progress; its clicks pick, they do not select. */
-  picking: boolean;
   /** Cmd, Ctrl or Shift was held: the click builds a selection, it does not pick a node to work on. */
   withModifier: boolean;
   /** A generation or tool panel is already open on this node. */
   panelOnNode: boolean;
   generatePanelOnSelect: boolean;
-  toolsOnSelect: boolean;
-  /** The node shows an asset the tools act on (`downloadableAsset`). */
-  hasContent: boolean;
-  /** How many tools the catalog serves for this node. */
-  toolCount: number;
 }
 
 /** What a click on a node opens (inner#2253). */
 export interface NodeClickPanels {
   /** Open the generation panel below the node. */
   openGenerate: boolean;
-  /** Show the tools bar above the node. */
-  showTools: boolean;
+  /**
+   * The tools bar above the node belongs to this click. Whether it shows is
+   * decided where it is drawn, from the node's content, its tools and the
+   * switch, so it follows them while the node stays selected.
+   */
+  claimToolsBar: boolean;
 }
 
-const NOTHING: NodeClickPanels = { openGenerate: false, showTools: false };
+const NOTHING: NodeClickPanels = { openGenerate: false, claimToolsBar: false };
 
 /**
- * Decide which panels a click opens on the node it left as the lone
- * selection: the generation panel follows the right-click Generate rule, the
- * tools bar follows the right-click Tools rule, each behind its own switch.
- * A panel already open on the node stays, so clicking a node whose tool panel
- * is open does not swap it for the generation panel.
+ * Decide what a click opens on the node it left as the only selection. The
+ * generation panel follows the right-click Generate rule behind its switch; a
+ * panel already open on the node stays, so clicking a node whose tool panel is
+ * open does not swap it for the generation panel.
  * @param facts - The clicked node and the canvas state.
  * @returns What to open.
  */
 export function panelsOnNodeClick(facts: NodeClickFacts): NodeClickPanels {
-  if (facts.readOnly || facts.picking || facts.withModifier || facts.type === 'group' || facts.type === 'annotation') return NOTHING;
+  if (facts.readOnly || facts.withModifier) return NOTHING;
   return {
     openGenerate: facts.generatePanelOnSelect && !facts.panelOnNode && canGenerate(facts.type),
-    showTools: facts.toolsOnSelect && facts.hasContent && facts.toolCount > 0,
+    claimToolsBar: true,
   };
 }
