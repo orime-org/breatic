@@ -51,11 +51,12 @@ describe("U07 the product guide describes the frame grid's waiting and failures 
     expect(sentence).toContain(`"${t("canvas.miniTool.panel.free")}"`);
   });
 
-  // inner#2048 (execution design §12): remove background, erase and expand join extract frames and split.
+  // inner#2048 (execution design §12): remove background, erase and expand join extract frames and split;
+  // inner#2047 (execution design §13.1): lip sync and transitions join them.
   it("U07: the Mini-tools list still names the panel video tools", () => {
     const tools = section("Mini-tools");
-    expect(VIDEO_TOOL_IDS).toHaveLength(5);
-    expect([...VIDEO_TOOL_IDS].sort()).toEqual(["video.erase", "video.expand", "video.extract-frames", "video.remove-bg", "video.split"]);
+    expect(VIDEO_TOOL_IDS).toHaveLength(7);
+    expect([...VIDEO_TOOL_IDS].sort()).toEqual(["video.erase", "video.expand", "video.extract-frames", "video.lip-sync", "video.remove-bg", "video.split", "video.transitions"]);
     for (const id of VIDEO_TOOL_IDS) expect(tools).toContain(t(`canvas.miniTool.video.${id.slice("video.".length)}.label`));
   });
 });

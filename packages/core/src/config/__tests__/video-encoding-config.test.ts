@@ -135,8 +135,8 @@ describe('EC encoding and carrier configuration', () => {
 
   it('EC04 encoder rates exist only for standard-4: basic only probes and copies', () => {
     const encoding = (getMiniToolsConfig() as unknown as { encoding: Record<string, unknown> }).encoding;
-    // reverse_buffer_bytes bounds a reversed tracking clip (inner#2048); raw_disk_share belongs to lip-sync (inner#2047).
-    expect(Object.keys(encoding).sort()).toEqual(['chunk_retries', 'chunk_share', 'decoder', 'encoder', 'max_parallel_chunks', 'reverse_buffer_bytes']);
+    // reverse_buffer_bytes bounds a reversed tracking clip (inner#2048); raw_disk_share caps the raw decoded frames of a lip-sync job (inner#2047).
+    expect(Object.keys(encoding).sort()).toEqual(['chunk_retries', 'chunk_share', 'decoder', 'encoder', 'max_parallel_chunks', 'raw_disk_share', 'reverse_buffer_bytes']);
     expect((encoding.encoder as Record<string, unknown>).container_class).toBe('MiniToolContainerStd4');
   });
 
