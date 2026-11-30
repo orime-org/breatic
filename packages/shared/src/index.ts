@@ -1327,6 +1327,8 @@ export {
   type ReferencePool,
 } from "@shared/reference-pool.js";
 export { REQUEST_NOTIFICATION_TYPES, isRequestNotification } from "@shared/request-notifications.js";
+export { membershipSubscriptionSettledSchema, membershipSubscriptionSettledProjection } from "@shared/subscription-settled-notice.js";
+export type { MembershipSubscriptionSettledNotice, MembershipSettlementProjection } from "@shared/subscription-settled-notice.js";
 export {
   CONSENT_COOKIE_NAME,
   CONSENT_MAX_AGE_DAYS,

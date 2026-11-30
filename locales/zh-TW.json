@@ -177,6 +177,10 @@
         "transfer": "這則轉讓請求將在 {days, plural, other {# 天}}後過期。如果你沒有預期收到它，可以忽略這封郵件。",
         "request": "這則申請將在 {days, plural, other {# 天}}後過期。如果你沒有預期收到它，可以忽略這封郵件。"
       },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
+      },
       "membership_ended": {
         "subject": "你的 {tier} 會員已結束",
         "lead": "你的 <b>{tier}</b> 會員已結束，帳號已回到免費方案。",
@@ -4508,6 +4512,27 @@
     "loading": "載入中…",
     "markRead": "標為已讀",
     "markAllRead": "全部已讀",
+    "subscriptionSettled": {
+      "title": "訂閱相關會員狀態已更新",
+      "effective": "截至 {asOf}，實際會員為 {tier}。",
+      "unavailable": "通知詳情暫不可用。",
+      "situation": {
+        "none": "目前沒有有效訂閱。",
+        "firstPaymentUnsettled": "首次付款尚未完成。",
+        "active": "訂閱有效。",
+        "cancelling": "訂閱將於目前週期結束。",
+        "upgradePending": "訂閱升級待付款。",
+        "retrying": "訂閱付款正在重試。",
+        "unexpected": "訂閱狀態暫不可用。"
+      },
+      "source": {
+        "manual": "人工 {tier} 授權有效至 {expiresAt}。",
+        "subscription": "訂閱提供 {tier} 權益。",
+        "subscriptionUntil": "訂閱 {tier} 權益有效至 {expiresAt}。",
+        "enterprise": "合約 {tier} 權益有效至 {expiresAt}。",
+        "self_hosted": "部署權益：{tier}。"
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} 申請 {project} 的 Editor 權限",
       "roleUpgradeApproved": "{actor} 通過了你在 {project} 的 Editor 權限",

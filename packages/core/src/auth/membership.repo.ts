@@ -22,7 +22,9 @@
 import { and, asc, desc, eq, exists, gt, isNull, or, getTableColumns, sql } from "drizzle-orm";
 import {
   MEMBERSHIP_TIERS,
+  membershipSubscriptionSettledSchema,
   type MembershipTier,
+  type MembershipSubscriptionSettledNotice,
 } from "@breatic/shared";
 import { db, type DbTx } from "@core/db/client.js";
 import {
@@ -37,9 +39,11 @@ import {
 import * as projectsRepo from "@core/project/projects.repo.js";
 import { getMembershipLimits, subscriptionClock, type MembershipLimits } from "@core/config/membership.js";
 import { subscriptionFactsForMembership } from "@core/auth/subscription.repo.js";
+import { subscriptionSituation, tierForSituation } from "@core/auth/subscription-state.js";
 import { resolveMembershipReading } from "@core/auth/membership-reading.js";
 import { enterpriseRecordSchema, enterpriseMembershipProfileSchema, enterpriseMembershipListSchema, enterpriseMembershipPageSchema, runningTasksPerUserOf } from "@core/auth/enterprise-membership-contract.js";
 import type { EnterpriseRecord, RawMembershipSnapshot, EnterpriseMembershipWrite, EnterpriseMembershipProfile, EnterpriseMembershipList } from "@core/auth/enterprise-membership-contract.js";
+import type { OrdinaryMembershipGrant } from "@core/auth/account-management-contract.js";
 
 const KNOWN_TIERS: ReadonlySet<string> = new Set(MEMBERSHIP_TIERS);
 
@@ -501,19 +505,6 @@ export type MembershipReading = EnterpriseMembershipProfile["reading"] & {
   storedTier: MembershipTier;
 };
 
-/** The explicit grant's public facts, including the retained revocation. */
-export interface OrdinaryMembershipGrant {
-  tier: "pro" | "team";
-  expiresAt: string;
-  entryTimezone: string;
-  revision: number;
-  grantedAt: string;
-  revokedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-  lastOperationKey: string;
-}
-
 /**
  * Save one ordinary grant within the caller's account-locked transaction.
  * @param userId - The locked account.
@@ -655,7 +646,7 @@ export function readingOf(
  * @returns The profile and its membership subject, or null for an absent subject.
  * @throws {Error} When membership data or tier configuration is invalid.
  */
-async function readMembershipProfile(target: { userId: string } | { studioId: string }, tx?: DbTx): Promise<{ profile: EnterpriseMembershipProfile; subject: TierSubject } | null> {
+async function readMembershipProfile(target: { userId: string } | { studioId: string }, tx?: DbTx): Promise<{ profile: EnterpriseMembershipProfile; subject: TierSubject; facts: Parameters<typeof readingOf>[0] } | null> {
   const query = (tx ?? db)
     .select({ ...membershipFactsSelection, email: users.email, asOf: sql<string>`statement_timestamp()` })
     .from(users)
@@ -668,7 +659,39 @@ async function readMembershipProfile(target: { userId: string } | { studioId: st
   if (row === undefined) return null;
   const subject: TierSubject = { accountId: row.userId, ...("studioId" in target ? { studioId: target.studioId } : {}) };
   const { storedTier, enterprise, reading } = readingOf(row, subject, new Date(row.asOf));
-  return { subject, profile: { account: { id: row.userId, email: row.email }, snapshot: { userId: row.userId, storedTier, enterprise }, reading } };
+  return { subject, facts: row, profile: { account: { id: row.userId, email: row.email }, snapshot: { userId: row.userId, storedTier, enterprise }, reading } };
+}
+
+/**
+ * Snapshot the subscription settlement and surviving entitlement sources together.
+ * @param userId - The account whose stored tier has just settled.
+ * @param fromStoredTier - The ordinary tier actually replaced by base.
+ * @param tx - The caller's transaction, still holding the account row lock.
+ * @returns The one validated event both delivery channels consume.
+ * @throws {Error} When the account, stored facts or configuration is invalid.
+ */
+export async function getSubscriptionSettlementNotice(userId: string, fromStoredTier: "pro" | "team", tx?: DbTx): Promise<MembershipSubscriptionSettledNotice> {
+  const found = await readMembershipProfile({ userId }, tx);
+  if (found === null) throw new Error(`No live account ${userId}`);
+  const { profile, facts } = found;
+  const clock = subscriptionClock(new Date(profile.reading.asOf));
+  const subscription = subscriptionSituation(facts.facts, clock);
+  const sources: MembershipSubscriptionSettledNotice["survivingSources"] = [];
+  const manual = facts.ordinaryGrant;
+  if (manual !== null && manual.revokedAt === null && Date.parse(manual.expiresAt) > clock.now.getTime() && (manual.tier === "pro" || manual.tier === "team")) {
+    sources.push({ kind: "manual", tier: manual.tier, expiresAt: manual.expiresAt });
+  }
+  const paidTier = tierForSituation(subscription.situation, subscription.record);
+  if (paidTier !== "base" && subscription.record !== null) {
+    sources.push({ kind: "subscription", tier: paidTier, expiresAt: subscription.record.cancelAtPeriodEnd ? subscription.record.currentPeriodEnd?.toISOString() ?? null : null });
+  }
+  if (profile.reading.enterpriseState === "active" && profile.snapshot.enterprise !== null) {
+    sources.push({ kind: "enterprise", tier: "enterprise", expiresAt: profile.snapshot.enterprise.expiresAt });
+  }
+  if (profile.snapshot.storedTier === "self_hosted" || (profile.reading.enterpriseState === "expired" && profile.snapshot.enterprise?.fallbackTier === "self_hosted")) {
+    sources.push({ kind: "self_hosted", tier: "self_hosted", expiresAt: null });
+  }
+  return membershipSubscriptionSettledSchema.parse({ version: 1, fromStoredTier, toStoredTier: "base", asOf: profile.reading.asOf, subscriptionSituation: subscription.situation, effectiveTier: profile.reading.effectiveTier, survivingSources: sources });
 }
 
 /** One live account's membership at a fixed moment, as the cutover snapshot records it. */
