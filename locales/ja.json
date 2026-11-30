@@ -3450,7 +3450,10 @@
         "spaceDrag": "Space + ドラッグ",
         "pinch": "ピンチ",
         "wheel": "ホイール"
-      }
+      },
+      "onSelect": "ノードを選択したとき",
+      "generateBelow": "生成パネルをノードの下に表示",
+      "toolsAbove": "ツールをノードの上に表示"
     },
     "textFullscreen": {
       "edit": "全画面で編集",
@@ -3459,6 +3462,9 @@
       "exit": "全画面を終了",
       "inProgress": "全画面で編集中",
       "readOnly": "読み取り専用"
+    },
+    "toolsBar": {
+      "more": "その他"
     }
   },
   "auth": {

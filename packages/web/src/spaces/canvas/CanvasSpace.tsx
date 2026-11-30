@@ -43,6 +43,8 @@ import {
   canGenerate,
   newId,
   type CanvasProposal,
+  type ModelCatalog,
+  type NodeType,
 } from '@breatic/shared';
 import {
   defaultParamsOf,
@@ -222,6 +224,8 @@ import { warnNodeGate } from '@web/spaces/canvas/node-gate-toast';
 import { sourceAnimationOf } from '@web/spaces/canvas/source-animation';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
 import { downloadableAsset } from '@web/spaces/canvas/node-download';
+import { NodeToolsBar } from '@web/spaces/canvas/NodeToolsBar';
+import { clickPicksNode, NODE_DRAG_THRESHOLD, panelsOnNodeClick } from '@web/spaces/canvas/panels-on-select';
 import { keepSnapshot } from '@web/spaces/canvas/keep-snapshot';
 import {
   startTranscribeRun,
@@ -327,7 +331,7 @@ import type { EmptyImageExecuteOpts } from '@web/spaces/canvas/empty-image/Empty
 import { generateBlankPng } from '@web/spaces/canvas/empty-image/generate-blank-png';
 import { EdgeContextMenu } from '@web/spaces/canvas/EdgeContextMenu';
 import { GroupSelectionToolbar, SELECTION_TOOLBAR_OFFSET_PX } from '@web/spaces/canvas/GroupSelectionToolbar';
-import { NodeContextMenu } from '@web/spaces/canvas/NodeContextMenu';
+import { NodeContextMenu, type NodeMenuTool } from '@web/spaces/canvas/NodeContextMenu';
 import { SelectionContextMenu } from '@web/spaces/canvas/SelectionContextMenu';
 import {
   mergeMirroredEdgeSelection,
@@ -549,28 +553,28 @@ function toFlowEdge(edge: CanvasEdge): Edge {
   };
 }
 
-/**
- * How far a press may travel and still be a click on a node, in pixels.
- *
- * Opening a note's sticky and dragging its pin share one press, and a press
- * that slides a pixel or two is how a trackpad clicks. It takes BOTH of the
- * library's knobs, because they answer different halves and both defaults are
- * against us:
- *
- *   - `nodeDragThreshold` (default 1, `@xyflow/react@12.11.2:3314`) decides
- *     whether the drag STARTS — under it no position is written.
- *   - `nodeClickDistance` (default 0, `:3728`) is handed to d3-drag as
- *     `.clickDistance()` (`@xyflow/system@0.0.79:2217`), and d3-drag installs
- *     a capture-phase `click → noevent` for any gesture that travelled
- *     further. Under it the click is delivered.
- *
- * Measured on a board with only the first one set: a two-pixel slip left the
- * pin where it was and opened nothing at all.
- */
-const NODE_DRAG_THRESHOLD = 3;
-
 /** One stable empty id list, for a selection that offers no plus. */
 const NO_IDS: readonly string[] = [];
+
+/** One stable empty tool list, for a node the tools bar is not on. */
+const NO_MENU_TOOLS: readonly NodeMenuTool[] = [];
+
+/**
+ * The tools a node of this kind runs, as the right-click Tools submenu and the
+ * tools bar list them: a model tool whose pinned model the catalog does not
+ * serve is left off, as the generation panel leaves such models off its list.
+ * @param type - The node's kind.
+ * @param catalog - The served model catalog, absent while it loads.
+ * @returns The tools, in menu order.
+ */
+function nodeMenuToolsFor(type: string, catalog: ModelCatalog | undefined): NodeMenuTool[] {
+  return servedMiniToolsFor(type, catalog).map((tool) => ({
+    id: tool.id,
+    labelKey: tool.labelKey,
+    icon: tool.icon,
+    model: tool.run.kind === 'model',
+  }));
+}
 
 /**
  * Canvas body — mounts ReactFlow over the Yjs-backed canvas space.
@@ -1271,8 +1275,8 @@ function CanvasSpaceInner({
   // Drag-attempt toast for locked nodes (A.1, user 2026-07-18): a locked node
   // (or a locked Group's member) renders draggable:false, so ReactFlow fires NO
   // drag events on it — detect the drag GESTURE ourselves. pointerdown on a
-  // frozen node's BODY arms a start point; movement past a small threshold (past
-  // a click's jitter) warns ONCE per gesture; pointerup OR pointercancel disarms
+  // frozen node's BODY arms a start point; movement past NODE_DRAG_THRESHOLD (the
+  // distance xyflow and the click rule call a drag) warns ONCE per gesture; pointerup OR pointercancel disarms
   // (the spec ends an interrupted pointer — touch pan / native drag — with
   // pointercancel, not pointerup, so both must clear the armed origin, else a
   // later stray move from the stale origin would toast). A plain click (no
@@ -1287,7 +1291,6 @@ function CanvasSpaceInner({
   React.useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const DRAG_THRESHOLD = 4;
     let start: { x: number; y: number } | null = null;
     let warned = false;
     /**
@@ -1331,7 +1334,7 @@ function CanvasSpaceInner({
         return;
       }
       if (
-        Math.hypot(e.clientX - start.x, e.clientY - start.y) > DRAG_THRESHOLD
+        Math.hypot(e.clientX - start.x, e.clientY - start.y) > NODE_DRAG_THRESHOLD
       ) {
         warned = true;
         warnNodeGate(t(NODE_GATE_TOAST_KEY.locked));
@@ -1935,17 +1938,77 @@ function CanvasSpaceInner({
     setComposerAt(null);
   }, [readOnly, endAnnotationPlacement]);
 
-  // Node click: in pick mode delegate to the pick handler. Off pick mode there
-  // is nothing to do here — clicking a node moves selection natively, and the
-  // selection-edge rule closes an open panel whose host lost selection (no
-  // per-handler close enumeration).
+  // Node click: in pick mode delegate to the pick handler. Off pick mode the
+  // selection moves natively, and the selection-edge rule closes an open panel
+  // whose host lost selection (no per-handler close enumeration).
+  // A plain click that leaves the node as the only selection also opens its
+  // generation panel and claims the tools bar above it (inner#2253).
+  const [toolsBarNodeId, setToolsBarNodeId] = React.useState<string | null>(null);
+  // The press behind the next click and the furthest it moved, so the click
+  // rule can tell a click from a drag on a node xyflow does not drag.
+  const pressRef = React.useRef<{ x: number; y: number; travelled: number } | null>(null);
+  React.useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    /**
+     * Starts a new press where the pointer went down.
+     * @param e - The pointerdown event, seen in the capture phase.
+     */
+    const onDown = (e: PointerEvent): void => {
+      pressRef.current = { x: e.clientX, y: e.clientY, travelled: 0 };
+    };
+    /**
+     * Records how far a held press has moved from where it went down.
+     * @param e - The pointermove event.
+     */
+    const onMove = (e: PointerEvent): void => {
+      const press = pressRef.current;
+      if (!press || e.buttons === 0) return;
+      press.travelled = Math.max(press.travelled, Math.hypot(e.clientX - press.x, e.clientY - press.y));
+    };
+    container.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('pointermove', onMove);
+    return () => {
+      container.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('pointermove', onMove);
+    };
+  }, []);
   const onNodeClick = React.useCallback(
     (event: React.MouseEvent, node: Node): void => {
-      if (sessionStore.getState().pickSession) {
+      const session = sessionStore.getState();
+      if (session.pickSession) {
         onPickNodeClick(event, node);
+        return;
       }
+      const picks = clickPicksNode({
+        target: event.target,
+        currentTarget: event.currentTarget,
+        travelled: pressRef.current?.travelled ?? 0,
+      });
+      if (!picks) return;
+      // xyflow writes this click's selection into the graph store before it
+      // calls here, so the store already says whether the node is now the
+      // sole selection, read as the selection plus and the group toolbar read
+      // it: sticky notes beside it do not count.
+      const flowNodes = graphStore.getState().flowNodes;
+      const sole = resolveSelectionAdd(
+        flowNodes.filter((n) => n.selected).map((n) => n.id),
+        flowNodes.map((n) => ({ id: n.id, type: n.type ?? '', parentId: n.parentId })),
+      );
+      if (sole.kind !== 'single' || sole.nodeId !== node.id) return;
+      // Flow nodes carry the document's node type (`toFlowNode`).
+      const type = node.type as NodeType;
+      const opens = panelsOnNodeClick({
+        type,
+        readOnly,
+        withModifier: event.metaKey || event.ctrlKey || event.shiftKey,
+        panelOnNode: session.panelHostId === node.id,
+        generatePanelOnSelect: useCanvasStore.getState().generatePanelOnSelect,
+      });
+      if (opens.openGenerate) openGeneratePanel(node.id, type);
+      if (opens.claimToolsBar) setToolsBarNodeId(node.id);
     },
-    [sessionStore, onPickNodeClick],
+    [sessionStore, onPickNodeClick, graphStore, readOnly, openGeneratePanel],
   );
 
   // Clicking the empty canvas deselects everything (nodes AND edges — native
@@ -2942,6 +3005,26 @@ function CanvasSpaceInner({
     setLoneSelectedId(loneSelectedId);
   }, [loneSelectedId, setLoneSelectedId]);
   React.useEffect(() => () => setLoneSelectedId(null), [setLoneSelectedId]);
+  // ---- The tools bar a click claims (inner#2253) ----
+  const toolsOnSelect = useCanvasStore((s) => s.toolsOnSelect);
+  // The bar belongs to the click that showed it: any other selection ends it.
+  React.useEffect(() => {
+    if (toolsBarNodeId !== null && toolsBarNodeId !== loneSelectedId) setToolsBarNodeId(null);
+  }, [toolsBarNodeId, loneSelectedId]);
+  const toolsBarNode = React.useMemo(
+    () => (toolsBarNodeId === null || toolsBarNodeId !== loneSelectedId ? undefined : nodes.find((n) => n.id === toolsBarNodeId)),
+    [toolsBarNodeId, loneSelectedId, nodes],
+  );
+  const toolsBarSource = React.useMemo(
+    () => (toolsBarNode === undefined ? null : downloadableAsset(toolsBarNode)),
+    [toolsBarNode],
+  );
+  // Keyed on the kind, so a write elsewhere on the canvas keeps the same list.
+  const toolsBarType = toolsBarSource === null ? undefined : toolsBarNode?.type;
+  const toolsBarTools = React.useMemo(
+    () => (toolsBarType === undefined ? NO_MENU_TOOLS : nodeMenuToolsFor(toolsBarType, modelCatalog)),
+    [toolsBarType, modelCatalog],
+  );
   // A marquee that ends on one node leaves xyflow's NodesSelection active,
   // and its rect lies over the node and takes the presses meant for the
   // node's own controls; a lone node takes its presses like a click-selected
@@ -3910,18 +3993,9 @@ function CanvasSpaceInner({
   }, [nodeMenu.nodeId, projectId, spaceId, queryClient]);
   // Tools act on the asset the node is showing, so they are listed exactly
   // when Download is offered (inner#888 §7.1).
-  // A model tool whose pinned model the catalog does not serve is left off,
-  // as the generation panel leaves such models off its list.
   const menuTools = React.useMemo(
     () =>
-      menuDownloadUrl === null
-        ? undefined
-        : servedMiniToolsFor(nodeMenu.type, modelCatalog).map((tool) => ({
-          id: tool.id,
-          labelKey: tool.labelKey,
-          icon: tool.icon,
-          model: tool.run.kind === 'model',
-        })),
+      menuDownloadUrl === null ? undefined : nodeMenuToolsFor(nodeMenu.type, modelCatalog),
     [menuDownloadUrl, nodeMenu.type, modelCatalog],
   );
   const openMiniTool = useCanvasSession((s) => s.openMiniTool);
@@ -3978,17 +4052,16 @@ function CanvasSpaceInner({
     },
     [measuredRects, rfStoreApi, setViewport, sessionStore],
   );
-  const openToolFromMenu = React.useCallback(
-    (toolId: string): void => {
+  const openToolOnNode = React.useCallback(
+    (nodeId: string, toolId: string, sourceContent: string): void => {
       const spec = miniToolById(toolId);
-      if (spec === undefined || menuDownloadUrl === null) return;
-      const nodeId = nodeMenu.nodeId;
+      if (spec === undefined) return;
       // A join's list starts with the node it opened on (inner#1825 §6.5).
       const clip = isJoinTool(spec) ? miniToolSlotValue(buffer.settled().find((n) => n.id === nodeId) ?? { id: nodeId }) : null;
       if (clip !== null) openJoinPanel(toolId, [clip]);
       else {
         openMiniTool(nodeId, toolId, {
-          sourceContent: menuDownloadUrl,
+          sourceContent,
           params: defaultParamsOf(spec),
         });
       }
@@ -3997,7 +4070,19 @@ function CanvasSpaceInner({
         inspectNode(nodeId);
       }
     },
-    [inspectNode, menuDownloadUrl, nodeMenu.nodeId, openMiniTool, openJoinPanel, buffer, selectOnlyNode],
+    [inspectNode, openMiniTool, openJoinPanel, buffer, selectOnlyNode],
+  );
+  const openToolFromBar = React.useCallback(
+    (toolId: string): void => {
+      if (toolsBarNodeId !== null && toolsBarSource !== null) openToolOnNode(toolsBarNodeId, toolId, toolsBarSource);
+    },
+    [toolsBarNodeId, toolsBarSource, openToolOnNode],
+  );
+  const openToolFromMenu = React.useCallback(
+    (toolId: string): void => {
+      if (menuDownloadUrl !== null) openToolOnNode(nodeMenu.nodeId, toolId, menuDownloadUrl);
+    },
+    [menuDownloadUrl, nodeMenu.nodeId, openToolOnNode],
   );
   // Understand is offered on exactly what Download is offered on — the asset
   // the node's body is showing — so it reads the same answer. What happens
@@ -4908,6 +4993,25 @@ function CanvasSpaceInner({
             {/* Bird's-eye minimap (#1548) — toolbar-toggled via the canvas
               store; safe for read-only viewers (viewport navigation only). */}
             {minimapVisible ? <CanvasMiniMap /> : null}
+            {/* The clicked node's tools, above it (inner#2253). */}
+            <NodeToolbar
+              nodeId={toolsBarNodeId ?? undefined}
+              // Hidden while a tool panel is open on the node: the tool's own
+              // layer can reach past the node (the expand frame's handles), and
+              // a bar floating over it takes the presses meant for it, as the
+              // selection toolbar would over a pick.
+              isVisible={
+                toolsOnSelect &&
+                toolsBarTools.length > 0 &&
+                !readOnly &&
+                pickForNodeId == null &&
+                !(panelKind === 'miniTool' && panelHostId === toolsBarNodeId)
+              }
+              position={Position.Top}
+              offset={SELECTION_TOOLBAR_OFFSET_PX}
+            >
+              <NodeToolsBar tools={toolsBarTools} onPick={openToolFromBar} />
+            </NodeToolbar>
             {/* Floating selection toolbar: arrange, download and insert into
               Document for a Group or a multi-selection (inner#2226), plus group
               a fresh selection or ungroup a selected group (mirrors the

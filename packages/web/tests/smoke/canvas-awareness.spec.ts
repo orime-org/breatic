@@ -23,6 +23,7 @@
 import { expect, type BrowserContext, type Page } from 'playwright/test';
 import { test } from '../helpers/slot';
 
+import { setPanelsOnSelect } from '../helpers/canvas-chrome';
 import { smokeProjectId } from '../helpers/project';
 import { CANVAS_SPACE, liveModuleUrl } from '../helpers/live-module';
 import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
@@ -120,6 +121,9 @@ test.beforeEach(async ({ browser }) => {
 
   spaceId = await createSpace(watcher, 'canvas', `presence-e2e-${Date.now()}`);
   await expect(visibleSpace(watcher).locator('.react-flow')).toBeVisible({ timeout: 20_000 });
+  // A click here selects a node to show presence; the panels it would open
+  // (inner#2253) cover the pane the cases click to drop the selection.
+  await setPanelsOnSelect(watcher, false);
   await seedImageNode(watcher, `presence-e2e-node-${Date.now()}`, { x: 120, y: 120 });
   await expect(visibleSpace(watcher).locator('.react-flow__node').first()).toBeVisible({
     timeout: 20_000,

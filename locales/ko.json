@@ -3450,7 +3450,10 @@
         "spaceDrag": "Space + 드래그",
         "pinch": "핀치",
         "wheel": "휠"
-      }
+      },
+      "onSelect": "노드를 선택하면",
+      "generateBelow": "생성 패널을 노드 아래에 표시",
+      "toolsAbove": "도구를 노드 위에 표시"
     },
     "textFullscreen": {
       "edit": "전체 화면으로 편집",
@@ -3459,6 +3462,9 @@
       "exit": "전체 화면 종료",
       "inProgress": "전체 화면에서 편집 중",
       "readOnly": "읽기 전용"
+    },
+    "toolsBar": {
+      "more": "더보기"
     }
   },
   "auth": {
