@@ -265,3 +265,82 @@ describe('VideoParamsPicker', () => {
   });
 });
 
+describe('VideoParamsPicker shots section (inner#2037)', () => {
+  it('offers the shots choices as the last group, under ratio, resolution and duration', () => {
+    render(
+      <VideoParamsPicker mode='t2v' model={FULL} params={{}} onChange={() => {}}
+        shots='single' shotsAuto onSelectShots={() => {}} />,
+    );
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.getByText('Shots')).toBeVisible();
+    expect(screen.getByTestId('generate-video-shots-single')).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByTestId('generate-video-shots-multi')).toBeVisible();
+    expect(screen.getByTestId('generate-video-shots-auto')).toBeVisible();
+    // The duration group is followed by the shots group, so it keeps its gap.
+    expect(screen.getByTestId('generate-video-duration-option-6').closest('.mb-3')).not.toBeNull();
+  });
+
+  it('offers Auto multi-shot only where the model plans shots itself', () => {
+    render(
+      <VideoParamsPicker mode='t2v' model={FULL} params={{}} onChange={() => {}}
+        shots='single' shotsAuto={false} onSelectShots={() => {}} />,
+    );
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.getByTestId('generate-video-shots-multi')).toBeVisible();
+    expect(screen.queryByTestId('generate-video-shots-auto')).toBeNull();
+  });
+
+  it('draws no shots section where the model takes no shots in the mode', () => {
+    render(<VideoParamsPicker mode='t2v' model={FULL} params={{}} onChange={() => {}} />);
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.queryByText('Shots')).toBeNull();
+    expect(screen.queryByTestId('generate-video-shots-single')).toBeNull();
+  });
+
+  it.each([
+    ['single', undefined],
+    ['multi', 'Write each shot yourself'],
+    ['auto', 'The model plans the shots'],
+  ] as const)('states the hint of %s under the section', (shots, hint) => {
+    render(
+      <VideoParamsPicker mode='t2v' model={FULL} params={{}} onChange={() => {}}
+        shots={shots} shotsAuto onSelectShots={() => {}} />,
+    );
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    const shown = screen.queryByTestId('generate-video-shots-hint');
+    if (hint === undefined) expect(shown).toBeNull();
+    else expect(shown).toHaveTextContent(hint);
+  });
+
+  it('reports a picked choice through onSelectShots, not onChange', () => {
+    const onChange = vi.fn();
+    const onSelectShots = vi.fn();
+    render(
+      <VideoParamsPicker mode='t2v' model={FULL} params={{}} onChange={onChange}
+        shots='single' shotsAuto onSelectShots={onSelectShots} />,
+    );
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    fireEvent.click(screen.getByTestId('generate-video-shots-multi'));
+    expect(onSelectShots).toHaveBeenCalledWith('multi');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['single', '16:9 · 720p · 6s'],
+    ['multi', '16:9 · 720p · 6s · Multi-shot'],
+    ['auto', '16:9 · 720p · 6s · Auto multi-shot'],
+  ] as const)('carries %s on the pill only when it is not Single shot', (shots, label) => {
+    render(
+      <VideoParamsPicker mode='t2v' model={FULL} params={{ aspect_ratio: '16:9', resolution: '720p', duration: 6 }}
+        onChange={() => {}} shots={shots} shotsAuto onSelectShots={() => {}} />,
+    );
+    expect(screen.getByTestId('generate-video-params-trigger').textContent).toBe(label);
+  });
+
+  it('keeps the pill its own width, truncating its text, when the row is full', () => {
+    render(<VideoParamsPicker mode='t2v' model={FULL} params={{}} onChange={() => {}} />);
+    const pill = screen.getByTestId('generate-video-params-trigger');
+    expect(pill.className).toContain('shrink-0');
+    expect(pill.querySelector('span')?.className).toContain('truncate');
+  });
+});

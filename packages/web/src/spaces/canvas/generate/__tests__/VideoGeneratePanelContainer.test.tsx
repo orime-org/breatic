@@ -2241,42 +2241,46 @@ describe('multi-shot inside a mode (inner#2192)', () => {
     readCanvasGraph('p', 's').nodes.find((n) => n.id === 'target')?.data as never;
 
   /**
-   * Picks one item of the Shots control.
+   * Picks one item of the shots section in the params popover.
    * @param choice - The item.
    */
   async function pickShots(choice: 'single' | 'multi' | 'auto'): Promise<void> {
-    fireEvent.click(screen.getByTestId('generate-video-shots-trigger'));
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
     await userEvent.click(await screen.findByTestId(`generate-video-shots-${choice}`));
   }
 
-  it('offers the Shots control on a model that takes shots in the mode, on Single shot', async () => {
+  it('offers the shots section on a model that takes shots in the mode, on Single shot', async () => {
     await openOn('single');
-    expect(screen.getByTestId('generate-video-shots-trigger')).toHaveTextContent('Single shot');
+    expect(screen.queryByTestId('generate-video-shots-trigger')).toBeNull();
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(await screen.findByTestId('generate-video-shots-single')).toHaveAttribute('aria-current', 'true');
   });
 
-  it('offers no Shots control on a model that takes no shots in the mode', async () => {
+  it('offers no shots section on a model that takes no shots in the mode', async () => {
     await openOn('single', () => undefined, 'veo-3.1');
-    expect(screen.queryByTestId('generate-video-shots-trigger')).toBeNull();
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    await screen.findByRole('dialog', { name: 'Parameters' });
+    expect(screen.queryByTestId('generate-video-shots-single')).toBeNull();
   });
 
   it('offers Auto multi-shot only on a model with its own switch for it', async () => {
     await openOn('single');
-    fireEvent.click(screen.getByTestId('generate-video-shots-trigger'));
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
     expect(await screen.findByTestId('generate-video-shots-auto')).toBeInTheDocument();
     expect(screen.getByTestId('generate-video-shots-multi')).toBeInTheDocument();
     cleanup();
     _resetForTests();
     await openOn('single', () => undefined, 'wan-3');
-    fireEvent.click(screen.getByTestId('generate-video-shots-trigger'));
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
     expect(await screen.findByTestId('generate-video-shots-multi')).toBeInTheDocument();
     expect(screen.queryByTestId('generate-video-shots-auto')).toBeNull();
   });
 
-  it('draws no Auto multi-shot switch in the params popover; the Shots control holds it', async () => {
+  it('draws no Auto multi-shot switch in the params popover; the shots section holds it', async () => {
     await openOn('single');
     fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
     await screen.findByTestId('generate-video-duration-option-10');
-    expect(screen.queryByText('Auto multi-shot')).toBeNull();
+    expect(screen.getAllByText('Auto multi-shot')).toEqual([screen.getByTestId('generate-video-shots-auto')]);
   });
 
   it('turns Multi-shot on and lays out two shots splitting the total, in one undo', async () => {
@@ -2337,15 +2341,15 @@ describe('multi-shot inside a mode (inner#2192)', () => {
 
   it('turns both off on Single shot', async () => {
     await openOn('single', () => undefined, 'kling-v3', { auto_shots: true });
-    expect(screen.getByTestId('generate-video-shots-trigger')).toHaveTextContent('Auto multi-shot');
+    expect(screen.getByTestId('generate-video-params-trigger')).toHaveTextContent('Auto multi-shot');
     await pickShots('single');
     await waitFor(() => expect(stored().paramsByModel?.['kling-v3']?.auto_shots).toBe(false));
     expect(stored().multiShot).toBe(false);
   });
 
-  it('shows Multi-shot on the control once the node has it on', async () => {
+  it('shows Multi-shot on the params pill once the node has it on', async () => {
     await openOn('multi', () => enterStoryboardShots('p', 's', 'target', 5));
-    expect(screen.getByTestId('generate-video-shots-trigger')).toHaveTextContent('Multi-shot');
+    expect(screen.getByTestId('generate-video-params-trigger')).toHaveTextContent('Multi-shot');
   });
 
   it('keeps Multi-shot and the shots across a switch to a mode where the model takes none', async () => {
@@ -2556,7 +2560,7 @@ describe('multi-shot inside a mode (inner#2192)', () => {
     });
     await screen.findByTestId('generate-video-execute');
     expect(screen.getByTestId('generate-video-mode-trigger')).toHaveTextContent('Text to Video');
-    expect(screen.getByTestId('generate-video-shots-trigger')).toHaveTextContent('Single shot');
+    expect(screen.getByTestId('generate-video-params-trigger')).not.toHaveTextContent('shot');
     expect(screen.getByTestId('generate-prompt-editor')).toBeInTheDocument();
     await pickShots('multi');
     await waitFor(() => expect(stored().multiShot).toBe(true));

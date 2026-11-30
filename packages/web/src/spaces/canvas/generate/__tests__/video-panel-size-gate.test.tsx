@@ -235,7 +235,7 @@ describe('E-10 switching the model and re-splitting the shots is one batch', () 
 describe('SB-01 picking Multi-shot with its shots is one add batch', () => {
   it('SB-01 [F] stays on Single shot and lays out no shot', async () => {
     await openAt('single', 'F');
-    fireEvent.click(screen.getByTestId('generate-video-shots-trigger'));
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
     await userEvent.click(await screen.findByTestId('generate-video-shots-multi'));
     await expectAddBlockedOnce();
     expect(stored().multiShot).toBeUndefined();
@@ -244,7 +244,7 @@ describe('SB-01 picking Multi-shot with its shots is one add batch', () => {
 
   it('SB-01 [W] turns Multi-shot on with shots', async () => {
     await openAt('single', 'W');
-    fireEvent.click(screen.getByTestId('generate-video-shots-trigger'));
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
     await userEvent.click(await screen.findByTestId('generate-video-shots-multi'));
     await waitFor(() => expect(stored().multiShot).toBe(true));
     expect(readShots('p', 's', 'v1')!.length).toBeGreaterThanOrEqual(1);

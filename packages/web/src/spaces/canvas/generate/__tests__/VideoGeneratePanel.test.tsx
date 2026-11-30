@@ -139,6 +139,23 @@ describe('VideoGeneratePanel', () => {
     expect(screen.getByTestId('generate-video-params-trigger')).toBeVisible();
   });
 
+  it('holds the shots choice in the params popover, with no pill of its own (inner#2037)', () => {
+    const onSelectShots = vi.fn();
+    renderPanel({ shots: 'multi', shotsAuto: false, onSelectShots });
+    expect(screen.queryByTestId('generate-video-shots-trigger')).toBeNull();
+    expect(screen.getByTestId('generate-video-params-trigger')).toHaveTextContent('Multi-shot');
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    fireEvent.click(screen.getByTestId('generate-video-shots-single'));
+    expect(onSelectShots).toHaveBeenCalledWith('single');
+  });
+
+  it('shows the params pill for the shots choice on a model with no ratio, resolution or duration', () => {
+    const bare = { ...model('bare'), params: {} };
+    renderPanel({ models: [bare], model: 'bare', params: {}, shots: 'single' });
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.getByTestId('generate-video-shots-multi')).toBeVisible();
+  });
+
   it('drops the params picker when no model resolved', () => {
     // An empty catalog leaves nothing to read param options off; the panel
     // still renders so the user sees why they cannot generate.
