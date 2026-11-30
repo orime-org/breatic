@@ -146,9 +146,25 @@ export function fitCanvasContent(canvas: FitInput, max: number): FittedCanvas {
   const fitted = fitCanvas(canvas, max);
   // A canvas with nothing on it goes as empty, as an empty document does.
   if (canvas.nodes.length === 0) return { content: '', total_chars: 0, detail: fitted.detail };
+  if (fitted.text.length <= max) return { content: fitted.text, total_chars: fitted.total, detail: fitted.detail };
   // Even its bare outline is past what is left: it goes as empty, saying how
-  // long it was, so the read stays within its length.
-  return { content: fitted.text.length > max ? '' : fitted.text, total_chars: fitted.total, detail: fitted.detail };
+  // long it was and that nothing on it was listed, so the read stays within
+  // its length and says what went.
+  const groups = canvas.nodes.filter((n) => n.group).length;
+  return {
+    content: '',
+    total_chars: fitted.total,
+    detail: {
+      selected_total: fitted.detail.selected_total,
+      selected_whole: 0,
+      slim: false,
+      texts_cut: 0,
+      names_only: 0,
+      edges_not_listed: canvas.edges.length,
+      nodes_not_listed: canvas.nodes.length - groups,
+      groups_not_listed: groups,
+    },
+  };
 }
 
 /** Content kept, and how long it was before it was cut. */

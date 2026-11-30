@@ -29,7 +29,7 @@ vi.mock('@web/spaces/document/document-editor-cache', async (importOriginal) => 
   peekDocumentEditor: (name: string) => editors.get(name),
 }));
 
-const { addNode } = await import('@web/data/yjs/canvas-space');
+const { addEdge, addNode } = await import('@web/data/yjs/canvas-space');
 const { canvasGraphs } = await import('@web/stores/canvas-graph');
 const { _resetForTests, docName, getDoc } = await import('@web/data/yjs/manager');
 const { modelCatalogQuery } = await import('@web/data/model-catalog-query');
@@ -263,6 +263,37 @@ describe('an open canvas', () => {
     select(canvas.id, ['g']);
 
     expect(sentWith(100_000)).toMatchObject({ detail: { selected_total: 2, selected_whole: 2 } });
+  });
+
+  it('goes as empty past even its bare outline, saying every node, group and link was left out', () => {
+    openCanvas();
+    addNode(PID, canvas.id, {
+      id: 'g',
+      type: 'group',
+      position: { x: 0, y: 0 },
+      data: { name: 'Group', createdAt: 0, createdBy: 'u1', locked: false, attachments: [] },
+    });
+    addLongNode('a', 1, 'g');
+    addLongNode('b', 2);
+    addLongNode('c', 3);
+    addEdge(PID, canvas.id, { id: 'b->c', source: 'b', target: 'c', createdAt: 4 });
+    select(canvas.id, ['g']);
+
+    const current = sentWith(5);
+
+    expect(current.content).toBe('');
+    expect(current.total_chars).toBeGreaterThan(5);
+    expect(current.detail).toEqual({
+      selected_total: 2,
+      selected_whole: 0,
+      slim: false,
+      texts_cut: 0,
+      names_only: 0,
+      nodes_not_listed: 3,
+      groups_not_listed: 1,
+      edges_not_listed: 1,
+    });
+    expect(accepted(current)).toBe(true);
   });
 
   it('is empty, and says nothing was done, when it holds nothing that can be handed over', () => {
