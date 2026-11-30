@@ -37,6 +37,8 @@ export const OutputCountControl = React.memo(function OutputCountControl({ value
   return (
     <ChoiceMenu value={value} options={OPTIONS} onSelect={select} triggerTestId='generate-output-count'
       triggerClassName='shrink-0 rounded-full'
+      // Each row holds one digit, so the list is as wide as the pill it opens from.
+      contentClassName='min-w-[var(--radix-popover-trigger-width)]'
       // Clipped at a screen edge rather than flipped, as the other pickers on the canvas are.
       side='top' avoidCollisions={false} onOpenChange={setOpen} />
   );

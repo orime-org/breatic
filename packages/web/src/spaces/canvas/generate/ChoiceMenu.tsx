@@ -44,6 +44,8 @@ interface ChoiceMenuProps {
   disabled?: boolean;
   /** Names the trigger for its label element. */
   id?: string;
+  /** Overrides the list's width, for a list whose rows are narrower than the default floor. */
+  contentClassName?: string;
 }
 
 /**
@@ -63,10 +65,11 @@ interface ChoiceMenuProps {
  * @param root0.onLocked - Called instead of opening while a rule holds it.
  * @param root0.disabled - Whether the trigger cannot be pressed.
  * @param root0.id - Names the trigger for its label element.
+ * @param root0.contentClassName - Overrides the list's width.
  * @returns The menu.
  */
 export function ChoiceMenu({ value, options, onSelect, triggerTestId, triggerClassName, side = 'bottom', avoidCollisions = true,
-  onOpenChange, onLocked, disabled, id }: ChoiceMenuProps): React.JSX.Element {
+  onOpenChange, onLocked, disabled, id, contentClassName }: ChoiceMenuProps): React.JSX.Element {
   const [open, setOpen] = React.useState(false);
   const change = React.useCallback((next: boolean): void => {
     if (next && onLocked !== undefined) {
@@ -89,7 +92,7 @@ export function ChoiceMenu({ value, options, onSelect, triggerTestId, triggerCla
           <ChevronDown className='size-3.5 shrink-0 opacity-60' aria-hidden='true' />
         </Button>
       </PopoverTrigger>
-      <PopoverContent side={side} align='start' avoidCollisions={avoidCollisions} className='w-auto min-w-[10rem] p-1 shadow-md'>
+      <PopoverContent side={side} align='start' avoidCollisions={avoidCollisions} className={cn('w-auto min-w-[10rem] p-1 shadow-md', contentClassName)}>
         <div className='flex flex-col gap-0.5'>
           {options.map((option) => (
             <Button key={String(option.value)} variant='ghost' size='menu-item' aria-pressed={option.value === value} data-testid={option.testId}
