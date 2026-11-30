@@ -343,7 +343,8 @@ describe("redactText", () => {
     for (const text of [run, `ghp_${run}`, `github_pat_${run}`, `xoxb-${run}`, `Basic ${run}`, `eyJ${run}`, `authorization: Bearer ${run}`]) {
       expect(() => redactText(text), text.slice(0, 12)).not.toThrow();
     }
-  });
+    // Seven scans of 10M characters; this case pins that nothing throws, and the speed bounds are their own cases.
+  }, 120_000);
 
   it("replaces the credential shapes in use: JWTs, base64, prefixed keys", () => {
     const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.c2lnbmF0dXJl";
