@@ -17,7 +17,7 @@ ALTER TABLE timeline_executions ADD COLUMN admitted_access_version integer NOT N
   CHECK (admitted_access_version >= 0);
 --> statement-breakpoint
 CREATE TABLE ordinary_membership_grants (
-  user_id uuid PRIMARY KEY REFERENCES users(id) ON DELETE RESTRICT,
+  user_id uuid PRIMARY KEY,
   tier varchar(16) NOT NULL CHECK (tier IN ('pro', 'team')),
   expires_at timestamptz NOT NULL CHECK (isfinite(expires_at)),
   entry_timezone varchar(64) NOT NULL CHECK (char_length(entry_timezone) > 0),
@@ -28,7 +28,8 @@ CREATE TABLE ordinary_membership_grants (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   deleted_at timestamptz,
-  CONSTRAINT ordinary_membership_grants_not_deleted CHECK (deleted_at IS NULL)
+  CONSTRAINT ordinary_membership_grants_not_deleted CHECK (deleted_at IS NULL),
+  CONSTRAINT ordinary_membership_grants_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT
 );
 --> statement-breakpoint
 CREATE TABLE account_management_operations (
@@ -50,8 +51,8 @@ CREATE INDEX account_management_operations_history_idx ON account_management_ope
 --> statement-breakpoint
 CREATE TABLE text_tool_runs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  actor_user_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-  project_id uuid NOT NULL REFERENCES projects(id) ON DELETE RESTRICT,
+  actor_user_id uuid NOT NULL,
+  project_id uuid NOT NULL,
   space_id uuid NOT NULL,
   admitted_access_version integer NOT NULL CHECK (admitted_access_version >= 0),
   tool text NOT NULL,
@@ -64,7 +65,9 @@ CREATE TABLE text_tool_runs (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   deleted_at timestamptz,
-  CONSTRAINT text_tool_runs_terminal_check CHECK ((status = 'running') = (finished_at IS NULL))
+  CONSTRAINT text_tool_runs_terminal_check CHECK ((status = 'running') = (finished_at IS NULL)),
+  CONSTRAINT text_tool_runs_actor_fk FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE RESTRICT,
+  CONSTRAINT text_tool_runs_project_fk FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE RESTRICT
 );
 --> statement-breakpoint
 CREATE INDEX text_tool_runs_actor_project_page_idx ON text_tool_runs(actor_user_id, project_id, created_at DESC, id DESC);
