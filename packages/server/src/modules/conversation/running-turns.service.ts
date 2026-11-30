@@ -17,6 +17,9 @@
  */
 
 import { env, getAgentConfig, getRedis } from "@breatic/core";
+import { REQUEST_SPACE_CONTENT } from "@breatic/domain";
+import { chatQueueKeys } from "@server/modules/chat-queue/chat-queue.service.js";
+import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 import * as conversationRepo from "@server/modules/conversation/conversation.repo.js";
 
 /** One running turn's hold on its conversation's place in the set. */
@@ -146,6 +149,13 @@ export async function markAwaitingRead(scope: RunningScope & { conversationId: s
  * The caller's conversations in a project whose turn is paused at a read of
  * Spaces (inner#2258). One deleted, or no longer in the project, is taken off
  * as it is found: deleting a conversation does not touch the list.
+ *
+ * A turn paused at a read before the list was kept (the old card, same tool)
+ * is on no list, so the conversations not on it are looked at too: one whose
+ * turn waits on a `request_space_content` call is put on the list and listed,
+ * and found there cheaply from then on. Only this read, made when a Project
+ * page opens or comes back from the back/forward cache, looks; the 3-second
+ * sync does not.
  * @param scope - Whose and which project.
  * @param scope.userId - The signed-in user; only their own are read.
  * @param scope.projectId - The project.
@@ -154,9 +164,24 @@ export async function markAwaitingRead(scope: RunningScope & { conversationId: s
  */
 export async function awaitingReadConversationIds(scope: RunningScope): Promise<string[]> {
   const key = awaitingKeyOf(scope);
-  const listed = await getRedis().smembers(key);
-  const live = new Set(await conversationRepo.liveIdsInProject(scope.userId, scope.projectId, listed));
-  const gone = listed.filter((id) => !live.has(id));
-  if (gone.length > 0) await getRedis().srem(key, ...gone);
-  return listed.filter((id) => live.has(id));
+  const redis = getRedis();
+  const [listed, live] = await Promise.all([
+    redis.smembers(key),
+    conversationRepo.liveIdsInProject(scope.userId, scope.projectId),
+  ]);
+  const liveSet = new Set(live);
+  const gone = listed.filter((id) => !liveSet.has(id));
+  if (gone.length > 0) await redis.srem(key, ...gone);
+  const kept = listed.filter((id) => liveSet.has(id));
+  const keptSet = new Set(kept);
+  const unlisted = live.filter((id) => !keptSet.has(id));
+  if (unlisted.length === 0) return kept;
+  const waitsOn = await redis.mget(unlisted.map((id) => chatQueueKeys(id).awaiting));
+  const found: string[] = [];
+  for (const [i, id] of unlisted.entries()) {
+    const toolCallId = waitsOn[i];
+    if (toolCallId && (await messageRepo.awaitingCallTool(id, toolCallId)) === REQUEST_SPACE_CONTENT) found.push(id);
+  }
+  if (found.length > 0) await redis.sadd(key, ...found);
+  return [...kept, ...found];
 }

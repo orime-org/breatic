@@ -348,6 +348,48 @@ describe("the conversations paused at a read", () => {
   });
 });
 
+describe("a read paused before the list of paused reads was kept", () => {
+  /**
+   * The list key of A's paused reads in the chat's project.
+   * @param chat - Whose and which project.
+   * @returns The Redis key.
+   */
+  const listKey = (chat: Chat): string => `${env.REDIS_KEY_PREFIX}:server:chat-awaiting-read:${chat.a.id}:${chat.projectId}`;
+
+  it("is listed by GET /chat/running from the call its turn waits on, and kept on the list from then on", async () => {
+    const chat = await readRequestedIn("old-read");
+    await untilIdle(chat.conversationId);
+    // Paused at the old card: the turn waits on the call, and no list holds it.
+    await getRedis().srem(listKey(chat), chat.conversationId);
+
+    expect((await running(chat)).awaiting_conversation_ids).toEqual([chat.conversationId]);
+    expect(await getRedis().smembers(listKey(chat))).toEqual([chat.conversationId]);
+  });
+
+  it("is not listed when the call its turn waits on is a questionnaire", async () => {
+    const chat = await newChat();
+    const questions = { questions: [{ header: "Ratio", question: "Which ratio?", options: [{ label: "16:9" }, { label: "9:16" }] }] };
+    model.queue = [calling({ id: "old-ask", tool: "ask_user", input: questions })];
+    const first = await post(chat, { message: "make a poster" });
+    expect(first.status).toBe(200);
+    await untilIdle(chat.conversationId);
+    expect(await getRedis().get(keysOf(chat.conversationId).awaiting)).toBe("old-ask");
+
+    expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+    expect(await getRedis().smembers(listKey(chat))).toEqual([]);
+  });
+
+  it("is not listed once its conversation is deleted", async () => {
+    const chat = await readRequestedIn("old-deleted");
+    await untilIdle(chat.conversationId);
+    await getRedis().srem(listKey(chat), chat.conversationId);
+    await sql`UPDATE conversations SET deleted_at = now() WHERE id = ${chat.conversationId}`;
+
+    expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+    expect(await getRedis().smembers(listKey(chat))).toEqual([]);
+  });
+});
+
 describe("a turn paused at a read", () => {
   /** What was heard on the channel, and what the server held at that moment. */
   interface Heard {
