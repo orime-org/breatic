@@ -20,7 +20,7 @@
 import { and, eq, lt, asc, desc, isNull, inArray, sql, type SQL } from "drizzle-orm";
 import { db, conversations, studioAssets, type ActivityCursor, type DbTx } from "@breatic/core";
 import { CONVERSATION_TITLE_MAX_CHARS } from "@breatic/shared";
-import type { AgentAvatar, AgentAvatarColor, AgentRole, AgentRolePresetKey, ConversationEntity } from "@breatic/shared";
+import type { AgentAvatar, AgentAvatarColor, AgentRole, AgentRoleTemplateKey, ConversationEntity } from "@breatic/shared";
 
 type ConversationRow = typeof conversations.$inferSelect;
 
@@ -39,16 +39,14 @@ function avatarOf(row: ConversationRow, pictureUrl: string | null): AgentAvatar 
 }
 
 /**
- * The Agent's role a row stands for; the migration's CHECKs keep the two
- * columns from both holding and the preset among the known keys.
+ * The Agent's role a row stands for: the template it was copied from, which
+ * the migration's CHECK keeps among the five keys, and the text it holds.
  * @param row - The row.
  * @returns The role.
  * @throws {never} Never.
  */
 function roleOf(row: ConversationRow): AgentRole {
-  if (row.rolePreset !== null) return { kind: "preset", key: row.rolePreset as AgentRolePresetKey };
-  if (row.rolePrompt !== null) return { kind: "custom", prompt: row.rolePrompt };
-  return { kind: "general" };
+  return { template: row.rolePreset as AgentRoleTemplateKey, prompt: row.rolePrompt };
 }
 
 /**
@@ -102,20 +100,18 @@ export interface NewConversation {
   /** The name chosen in the new-Agent dialog; absent leaves it to the first message. */
   title?: string | undefined;
   avatarEmoji?: string | undefined;
-  role?: AgentRole | undefined;
+  /** The role it starts with: the template it was copied from and the text copied. */
+  role: AgentRole;
 }
 
 /**
- * The role columns for a role: a default role's key, the user's own words, or
- * neither for the general Agent.
+ * The role columns for a role, replaced together.
  * @param role - The role.
  * @returns The two columns.
  * @throws {never} Never.
  */
-function roleColumns(role: AgentRole): { rolePreset: string | null; rolePrompt: string | null } {
-  if (role.kind === "preset") return { rolePreset: role.key, rolePrompt: null };
-  if (role.kind === "custom") return { rolePreset: null, rolePrompt: role.prompt };
-  return { rolePreset: null, rolePrompt: null };
+function roleColumns(role: AgentRole): { rolePreset: string; rolePrompt: string } {
+  return { rolePreset: role.template, rolePrompt: role.prompt };
 }
 
 /**
@@ -137,7 +133,7 @@ export async function createConversation(fields: NewConversation, tx?: DbTx): Pr
       ...rest,
       ...(title === undefined ? {} : { title: [...title].slice(0, CONVERSATION_TITLE_MAX_CHARS).join("") }),
       ...(avatarEmoji === undefined ? {} : { avatarEmoji }),
-      ...(role === undefined ? {} : roleColumns(role)),
+      ...roleColumns(role),
     })
     .returning();
   return toEntity(rows[0]!);

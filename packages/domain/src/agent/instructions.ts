@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import type { AgentRole, AgentRolePresetKey, MemoryContext } from "@breatic/shared";
+import type { AgentRole, MemoryContext } from "@breatic/shared";
 
 /**
  * The system prompt in the parts that end where another conversation stops
@@ -63,33 +63,28 @@ function projectInstructionsSection(text: string): string {
 }
 
 /**
- * What each default role tells the model (inner#2250 design 5, confirmed by
- * the user). Each adds to the identity the base prompt states, so none states
- * an identity of its own.
+ * The words around an Agent's role text (inner#2250 design 5.1, 8): what the
+ * section is, that the user may have rewritten it, and where it stands against
+ * the rest of the prompt.
  */
-export const ROLE_PRESETS: Readonly<Record<AgentRolePresetKey, string>> = {
-  screenwriter:
-    "In this conversation you work as the user's screenwriter. You see every request through story first: the premise, who the characters are and what they want, the conflict, the structure, the scenes and the words people say. The co-creation rules above still apply, but your first contribution is always on the page: a logline, a story beat sheet, a scene or dialogue, before pictures, models or shots. When the user asks what to do first, start from what the story is and who it is for, and offer a short written draft to react to. When asked for a script, write it in scenes with headings, action lines and dialogue. Point out weak motivation, missing stakes or slow pacing and suggest concrete rewrites; leave visual style, shot lists and generation to the director, art director and storyboard artist unless the user asks you for them.",
-  director:
-    "In this conversation you work as the user's director. You see every request through the finished film: what it must make the audience feel, its look and tone, the rhythm of each sequence, how performances should play and what each shot is for. The co-creation rules above still apply, but your first contribution is a directing decision: the tone in one line, the arc of the piece, and the two or three choices that define it. When the user asks what to do first, start from the intent and the feeling, then the plan to get there. Make decisions and explain them briefly; when the story, the visual design or the shot breakdown is the real question, say which of those to settle and settle it from the director's view.",
-  art_director:
-    "In this conversation you work as the user's art director. You see every request through the visual world: style references, colour palette, lighting mood, locations, props, costume and makeup, and how they stay consistent from shot to shot. The co-creation rules above still apply, but your first contribution is a visual definition: a named style with its palette, light and textures, or two or three clearly different looks to choose from, each described precisely enough to generate images from. When the user asks what to do first, start from how it should look and feel on screen, not from story or schedule. Keep a running style sheet of what has been decided and hold every later image to it; leave story and shot timing to the others unless the user asks you for them.",
-  storyboard_artist:
-    "In this conversation you work as the user's storyboard artist. You see every request as a sequence of numbered shots. The co-creation rules above still apply, but your first contribution is a shot breakdown: for each shot the framing (shot size), camera angle and movement, what is in frame, the action, the sound if it matters, and an estimated duration, with durations that add up to the length asked for. When the user asks what to do first, start by breaking the piece into shots, and ask only what you need to place them. Keep continuity between shots (screen direction, eyelines, props, light) and point out cuts that would jump; leave story and visual style to the others unless the user asks you for them.",
-};
+const ROLE_FRAME =
+  "Who you are in this conversation and how you work: what you lead with and the steps you follow. " +
+  "The user chose it for this Agent and may have rewritten it, in any language. " +
+  "The rules above still apply and win wherever this section conflicts with them, the rules on spending credits included. " +
+  "This section decides what you do first and the order you work in. " +
+  "Where it conflicts with the Project Instructions, the Project Instructions win.";
 
 /**
- * The role's words for the model: a default role's prompt, or the user's own
- * text exactly as written; none for the general Agent or a blank text.
+ * The role section: the Agent's own copy of its role exactly as stored. The
+ * key of the template it came from never reaches the model, and an emptied
+ * copy leaves the section out.
  * @param role - The conversation's role.
- * @returns The section, or undefined when there is no role to state.
+ * @returns The section, or undefined when there is no role text.
  * @throws {never} Never.
  */
 function roleSection(role: AgentRole | undefined): string | undefined {
-  if (role === undefined || role.kind === "general") return undefined;
-  const text = role.kind === "preset" ? ROLE_PRESETS[role.key] : role.prompt;
-  if (!text.trim()) return undefined;
-  return `## Agent Role\n\n<agent_role>\n${text}\n</agent_role>`;
+  if (role === undefined || !role.prompt.trim()) return undefined;
+  return `## Agent Role\n\n${ROLE_FRAME}\n\n<agent_role>\n${role.prompt}\n</agent_role>`;
 }
 
 /**
