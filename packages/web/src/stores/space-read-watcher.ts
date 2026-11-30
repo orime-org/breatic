@@ -58,7 +58,8 @@ interface Opened {
    */
   askedAgain: Set<string>;
   /**
-   * The read calls this page took up, each answered at most once here: a
+   * The read calls this page took up, by conversation and call id as the
+   * server knows them, each answered at most once here: a
    * pause is told about from several places (the message, the list at open,
    * the list after the back/forward cache), and a refused answer is not sent
    * again (inner#2258 design 5.2).
@@ -126,8 +127,10 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
   page.answering.add(conversationId);
   try {
     const waiting = waitingReadIn((await chatApi.readConversation(conversationId)).messages);
-    if (waiting === null || page.handled.has(waiting.toolCallId) || opened !== page) return;
-    page.handled.add(waiting.toolCallId);
+    if (waiting === null || opened !== page) return;
+    const call = `${conversationId}:${waiting.toolCallId}`;
+    if (page.handled.has(call)) return;
+    page.handled.add(call);
     const { spaces, context } = await page.answerer.read(waiting.input, page.stop.signal);
     const body = await chatBody(page.projectId, conversationId, context, {
       message: '',

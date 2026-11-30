@@ -371,6 +371,18 @@ describe('an answer the server turns away', () => {
     expect(told).toHaveLength(1);
   });
 
+  it('answers reads of two conversations whose calls share an id', async () => {
+    vi.mocked(chatApi.readConversation).mockImplementation(async (id: string) => page(history(id, true, 'read-1')));
+    await openPage();
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    spaceReadWatcher.awaitingRead('p-1', 'c-2');
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(2));
+    expect(answers().map((b) => b.conversation_id)).toEqual(['c-1', 'c-2']);
+  });
+
   it('is not read or sent again when the same pause is asked about after its answer ended', async () => {
     vi.mocked(chatApi.sendMessage).mockRejectedValue(refused(402, { code: 402, message: 'Not enough credits.' }));
     running.awaiting_conversation_ids = ['c-1'];
