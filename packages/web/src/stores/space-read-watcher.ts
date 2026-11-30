@@ -90,6 +90,12 @@ const calls = new Map<string, 'taken' | 'gave-up'>();
  */
 const unreadHistories = new Set<string>();
 
+/** Counts the calls this page took, so an answer knows whether one was taken after it began. */
+let tick = 0;
+
+/** The tick at which this page last took a call of each conversation. */
+const lastTaken = new Map<string, number>();
+
 /** Whether this page could not read which conversations wait at a read, since the watcher last opened. */
 let listUnread = false;
 
@@ -162,6 +168,7 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
   // after the call was taken and before sending can be the closing's doing.
   let sending = false;
   let call: string | null = null;
+  const began = tick;
   try {
     const history = await chatApi.readConversation(conversationId);
     if (unreadHistories.delete(conversationId)) givenUpChanged();
@@ -170,6 +177,7 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
     const key = callKey(conversationId, waiting.toolCallId);
     if (calls.has(key)) return;
     calls.set((call = key), 'taken');
+    lastTaken.set(conversationId, ++tick);
     givenUpChanged();
     const { spaces, context } = await page.answerer.read(waiting.input, page.stop.signal);
     sending = true;
@@ -183,6 +191,9 @@ async function answer(page: Opened, conversationId: string): Promise<void> {
     // A history read of a watcher since closed says nothing either way, as
     // its success would not: the opening after it reads the list again.
     if (call === null && opened !== page) return;
+    // Another answer of the conversation read its history and took the call
+    // while this one's read was out: what waits is known, and being answered.
+    if (call === null && (lastTaken.get(conversationId) ?? 0) > began) return;
     if (call !== null && !sending && page.stop.signal.aborted) {
       // Cut off by the closing before anything was sent: taken up again, here
       // when a watcher opened since has already looked past it.
@@ -312,6 +323,7 @@ export function resetSpaceReadWatcherForTests(): void {
   opened?.stop.abort();
   opened = null;
   calls.clear();
+  lastTaken.clear();
   unreadHistories.clear();
   listUnread = false;
 }

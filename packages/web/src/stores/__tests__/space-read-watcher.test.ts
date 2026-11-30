@@ -505,6 +505,37 @@ describe('how far an answer got when it failed', () => {
     await vi.waitFor(() => expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(false));
   });
 
+  it('says nothing and marks nothing when its history read fails after another answer of the conversation took the call', async () => {
+    let fail!: () => void;
+    let release!: () => void;
+    vi.mocked(chatApi.readConversation)
+      .mockImplementationOnce(async (id: string) => page(history(id)))
+      .mockImplementationOnce(
+        () =>
+          new Promise<ConversationRead>((_resolve, reject) => {
+            fail = () => reject(refused(503, { code: 503, message: 'Timed out.' }));
+          }),
+      );
+    reader.mockImplementationOnce(
+      () =>
+        new Promise<SpacesRead>((resolve) => {
+          release = () => resolve({ spaces: READ, context: CONTEXT });
+        }),
+    );
+    await openPage();
+
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(reader).toHaveBeenCalledTimes(1));
+    fail();
+    await settle(10);
+
+    expect(told).toEqual([]);
+    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1b')).toBe(false);
+    release();
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+  });
+
   it('says nothing and marks nothing when the history read of a closed watcher fails after a reopened one answered', async () => {
     let fail!: () => void;
     vi.mocked(chatApi.readConversation).mockImplementationOnce(
