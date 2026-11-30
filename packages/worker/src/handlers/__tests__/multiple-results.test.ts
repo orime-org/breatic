@@ -471,6 +471,16 @@ const historyRows = (): Array<[unknown, unknown]> =>
     return [e.resultIndex, e.content];
   });
 
+/**
+ * Each history success row's metadata `resultIndex` and `results`, in the order written.
+ * @returns The pairs.
+ */
+const historyRuns = (): Array<[unknown, unknown]> =>
+  h.recordGenerationSuccess.mock.calls.map(([entry]) => {
+    const m = (entry as { metadata: Record<string, unknown> }).metadata;
+    return [m.resultIndex, m.results];
+  });
+
 /** The task's result steps, by position. */
 const resultSteps = (): typeof h.world.steps =>
   h.world.steps.filter((s) => s.taskId === TASK && s.output.type === "generationResult").sort((a, b) => a.position - b.position);
@@ -774,6 +784,25 @@ describe("rebuilding a billed N-result delivery", () => {
     expect(historyRows()).toEqual([[1, nodeResult(1).content], [3, nodeResult(3).content]]);
     expect(h.settleTaskForNode).toHaveBeenCalledOnce();
     expect(h.settleTaskForNode).toHaveBeenCalledWith(expect.anything(), expect.any(String), expectedSettle);
+  });
+
+  it("writes each rebuilt history row with the run's cells and its own place, as the live delivery does", async () => {
+    billedRow();
+
+    await pickup(jobOf(4));
+
+    const cells = (h.settleTaskForNode.mock.calls[0] as unknown[])[2] as { results: unknown };
+    expect(historyRuns()).toEqual([[1, cells.results], [3, cells.results]]);
+  });
+
+  it("writes each history row the crash net rebuilds with the run's cells and its own place", async () => {
+    billedRow();
+    const job = jobOf(4);
+
+    await cleanupFailedJobNodes({} as never, { data: job.data, name: "image", finishedOn: NOW }, "worker died");
+
+    const cells = (h.settleTaskForNode.mock.calls[0] as unknown[])[2] as { results: unknown };
+    expect(historyRuns()).toEqual([[1, cells.results], [3, cells.results]]);
   });
 
   it("rebuilds the same settle and history rows from the stored cells in the crash net's billed recovery", async () => {
@@ -1142,5 +1171,32 @@ describe("each cell's usage under its own upstream", () => {
       (result) => (result.value as { recordModelCall: ReturnType<typeof vi.fn> }).recordModelCall.mock.calls.map(([call]) => call as { upstream: string; cost: { usd: number } }),
     );
     expect(recorded.map((call) => [call.cost.usd, call.upstream]).sort()).toEqual([[1, "wavespeed"], [2, "sandbase"]]);
+  });
+});
+
+describe("a history row of a run of several results carries the run's strip", () => {
+  it("writes on each success row the cells the node is settled with, failed ones too, and the row's own place", async () => {
+    answerCells({ 0: () => done(0, 1), 1: () => vendorFailure(), 2: () => done(2, 3), 3: () => done(3, 4) });
+
+    await pickup(jobOf(4));
+
+    const settled = ((h.settleTaskForNode.mock.calls[0] as unknown[])[2] as { results: unknown }).results;
+    expect(settled).toEqual([
+      { status: "done", result: nodeResult(0) },
+      { status: "failed", reason: VENDOR_REASON },
+      { status: "done", result: nodeResult(2) },
+      { status: "done", result: nodeResult(3) },
+    ]);
+    expect(historyRuns()).toEqual([[0, settled], [2, settled], [3, settled]]);
+  });
+
+  it("writes neither on the row of a run of one result", async () => {
+    answerCells({ 0: () => done(0, 1) });
+
+    await pickup(jobOf(1));
+
+    const [entry] = h.recordGenerationSuccess.mock.calls[0] as [{ metadata: Record<string, unknown> }];
+    expect(entry.metadata).not.toHaveProperty("results");
+    expect(entry.metadata).not.toHaveProperty("resultIndex");
   });
 });

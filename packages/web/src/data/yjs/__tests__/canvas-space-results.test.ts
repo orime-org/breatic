@@ -9,8 +9,9 @@
  * the same kind of write as a history restore (`restoreNodeMedia`): the
  * selection, the content and the media land in one `CONTENT_WRITE`
  * transaction, which the canvas undo manager does not track. A failed cell
- * cannot be chosen. A history restore puts another result on the node, so the
- * strip of the last run no longer describes it and is cleared.
+ * cannot be chosen. A node's strip follows its history: restoring an entry
+ * from a run of several results brings back that run's strip with the entry's
+ * cell marked, and restoring any other entry leaves the node with no strip.
  */
 
 import type { CanvasNodeFields, NodeResultCell, NodeTaskResult } from '@breatic/shared';
@@ -145,16 +146,55 @@ describe('selectNodeResult — clicking a done thumbnail', () => {
   });
 });
 
-describe('restoreNodeMedia — a history restore clears the strip', () => {
-  it('takes away the cells and the selection', () => {
+describe('restoreNodeMedia — the strip follows the restored history entry', () => {
+  const MEDIA = { coverUrl: null, width: 640, height: 480, duration: null, mimeType: 'image/png', size: 100 };
+  /** A run of two results, the second failed, as a history row of it carries them. */
+  const RUN: NodeResultCell[] = [
+    { status: 'done', result: media('https://assets.example.test/e.png', 640) },
+    { status: 'failed', reason: 'The model refused the prompt.' },
+  ];
+
+  it('brings back the run of the entry with its cell marked', () => {
     const data = nodeWithResults();
 
-    restoreNodeMedia(PID, SID, 'n1', {
-      content: 'https://assets.example.test/history.png',
-      media: { coverUrl: null, width: 640, height: 480, duration: null, mimeType: 'image/png', size: 100 },
-    });
+    restoreNodeMedia(PID, SID, 'n1', { content: 'https://assets.example.test/e.png', media: MEDIA, run: { results: RUN, resultIndex: 0 } });
+
+    expect(data.get('content')).toBe('https://assets.example.test/e.png');
+    expect(data.get('results')).toEqual(RUN);
+    expect(data.get('selectedResult')).toBe(0);
+  });
+
+  it('brings back a run onto a node that holds none', () => {
+    addNode(PID, SID, { id: 'n2', type: 'image', position: { x: 0, y: 0 }, data: { name: 'IMG', createdAt: 1, createdBy: 'u1', locked: false, attachments: [] } } as unknown as CanvasNodeFields);
+    const data = (getDoc(docName.canvasSpace(PID, SID)).getMap('nodesMap').get('n2') as Y.Map<unknown>).get('data') as Y.Map<unknown>;
+
+    restoreNodeMedia(PID, SID, 'n2', { content: 'https://assets.example.test/e.png', media: MEDIA, run: { results: RUN, resultIndex: 0 } });
+
+    expect(data.get('results')).toEqual(RUN);
+    expect(data.get('selectedResult')).toBe(0);
+  });
+
+  it('takes away the strip when the entry came from no run of several results', () => {
+    const data = nodeWithResults();
+
+    restoreNodeMedia(PID, SID, 'n1', { content: 'https://assets.example.test/history.png', media: MEDIA });
 
     expect(data.get('content')).toBe('https://assets.example.test/history.png');
+    expect(data.has('results')).toBe(false);
+    expect(data.has('selectedResult')).toBe(false);
+  });
+
+  it.each([
+    ['results that are not cells', { results: [{ status: 'done' }], resultIndex: 0 }],
+    ['results that are not a list', { results: 'many', resultIndex: 0 }],
+    ['an index past the cells', { results: RUN, resultIndex: 2 }],
+    ['an index on a failed cell', { results: RUN, resultIndex: 1 }],
+    ['no index', { results: RUN }],
+  ])('treats %s as no run', (_label, run) => {
+    const data = nodeWithResults();
+
+    restoreNodeMedia(PID, SID, 'n1', { content: 'https://assets.example.test/history.png', media: MEDIA, run });
+
     expect(data.has('results')).toBe(false);
     expect(data.has('selectedResult')).toBe(false);
   });
