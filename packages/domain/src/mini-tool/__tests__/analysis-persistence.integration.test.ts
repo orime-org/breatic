@@ -71,7 +71,7 @@ async function thumbnail(studioId: string, userId: string): Promise<MiniToolAnal
   const key = `image/analysis-fixture/${id}`; const url = publicUrl(key);
   await pg`INSERT INTO studio_assets (id,studio_id,content_hash,storage_key,file_url,size_bytes,mime_type,kind,source,produced_by_user_id,width,height,duration_seconds)
     VALUES (${id},${studioId},${hash},${key},${url},128,'image/png','image','upload',${userId},80,60,null)`;
-  return { role: "thumbnail", assetId: id, canonicalURL: url, contentHash: hash, kind: "image", mimeType: "image/png", size: 128, frameMetadata: null } as MiniToolAnalysisArtifact;
+  return { role: "thumbnail", assetId: id, canonicalURL: url, contentHash: hash, kind: "image", mimeType: "image/png", size: 128, frameMetadata: null };
 }
 
 /**

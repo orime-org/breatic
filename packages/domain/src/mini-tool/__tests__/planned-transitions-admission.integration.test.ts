@@ -149,7 +149,7 @@ function fresh(body: Body): Body {
  */
 async function admit(f: Fixture, body: Body = f.body): Promise<{ held: number | null; accepted: AcceptedMiniToolExecution & TransitionsPlan }> {
   let held: number | null = null; let accepted: AcceptedMiniToolExecution | undefined;
-  await acceptMiniToolExecution(body as unknown as MiniToolPlannedRequest, f.userId, async (plan) => { accepted = plan; return "pending"; }, async (_taskId, credits) => { held = credits; });
+  await acceptMiniToolExecution(body, f.userId, async (plan) => { accepted = plan; return "pending"; }, async (_taskId, credits) => { held = credits; });
   if (accepted === undefined) throw new Error("Admission did not start the run");
   return { held, accepted: accepted as AcceptedMiniToolExecution & TransitionsPlan };
 }
@@ -219,7 +219,7 @@ describe("the GL window class is a frozen policy priced by containerCredits (§1
     const quoteAt = async (transition: Transition, renderSecondsPerFrame: number): Promise<{ quoted: number; held: number | null }> => {
       Reflect.set(settings.classes.MiniToolContainerGl!, "render_pixels_per_second", outputPixels / renderSecondsPerFrame);
       const f = await seed(transition);
-      const quoted = (await quoteMiniToolExecution(f.body as unknown as MiniToolPlannedRequest, f.userId)).credits;
+      const quoted = (await quoteMiniToolExecution(f.body, f.userId)).credits;
       const { held } = await admit(f);
       return { quoted, held };
     };

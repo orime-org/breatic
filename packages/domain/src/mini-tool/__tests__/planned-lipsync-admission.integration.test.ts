@@ -163,7 +163,7 @@ async function seedPeople(f: { userId: string; body: Body; binding: Record<strin
   const { draft, space_id: spaceId, project_id: projectId } = f.body;
   const analysisRunId = crypto.randomUUID(); const revision = crypto.randomUUID();
   const profile = (Reflect.get(getMiniToolsConfig().analyses, "people") as { profile: unknown } | undefined)?.profile;
-  const analysisInput = projectMiniToolAnalysisInput({ kind: "people" as never, source: draft.source, params: { anchor: draft.params.anchor }, profile });
+  const analysisInput = projectMiniToolAnalysisInput({ kind: "people", source: draft.source, params: { anchor: draft.params.anchor }, profile });
   const inputFingerprint = await fingerprintMiniToolAnalysisInput(analysisInput);
   const people = FACE_BOXES.slice(0, count).map((faceBox, index) => ({ personId: `person:${analysisRunId}:${index}`, faceBox, artifactRefs: [] }));
   const identity = { schemaVersion: 1, draftId: draft.draftId, revision, kind: "people", analysisRunId, acceptedAt: ACCEPTED_AT, binding: f.binding, analysisInput, inputFingerprint };
@@ -254,7 +254,7 @@ function fresh(body: Body): Body {
  */
 async function admit(f: Fixture, body: Body = f.body): Promise<{ held: number | null; accepted: AcceptedMiniToolExecution }> {
   let held: number | null = null; let accepted: AcceptedMiniToolExecution | undefined;
-  await acceptMiniToolExecution(body as unknown as MiniToolPlannedRequest, f.userId, async (plan) => { accepted = plan; return "pending"; }, async (_taskId, credits) => { held = credits; });
+  await acceptMiniToolExecution(body, f.userId, async (plan) => { accepted = plan; return "pending"; }, async (_taskId, credits) => { held = credits; });
   if (accepted === undefined) throw new Error("Admission did not start the run");
   return { held, accepted };
 }
@@ -266,7 +266,7 @@ async function admit(f: Fixture, body: Body = f.body): Promise<{ held: number | 
  * @returns The credits we hold and whether an account key pays.
  */
 async function quote(f: Fixture, body: Body = f.body): Promise<{ credits: number; ownKey: boolean }> {
-  return quoteMiniToolExecution(body as unknown as MiniToolPlannedRequest, f.userId);
+  return quoteMiniToolExecution(body, f.userId);
 }
 
 /**
