@@ -19,7 +19,8 @@ import { stateFile, test } from '../helpers/slot';
 
 import { dataOf } from '../helpers/api';
 import { credentialsFor } from '../helpers/credentials';
-import { seedNode } from '../helpers/mini-tool';
+import { wavBytes } from '../helpers/media-bytes';
+import { seedNode, setNodeContent } from '../helpers/mini-tool';
 import { cleanMembership, inviteMember } from '../helpers/project-members';
 import { openSmokeProject, smokeProjectId } from '../helpers/project';
 import { createSpace, deleteSpace, openSpaceById, visibleSpace } from '../helpers/space';
@@ -51,6 +52,19 @@ const toolsBar = (p: Page): Locator => p.getByTestId('node-tools-bar');
 async function seedImage(x: number, filled = true): Promise<string> {
   const id = randomUUID();
   await seedNode(page, { projectId, spaceId }, id, 'image', x, filled ? { content: IMAGE, mimeType: 'image/png', size: 4_000 } : {});
+  return id;
+}
+
+/**
+ * Seed a node of any kind.
+ * @param type - Its kind.
+ * @param x - Its left.
+ * @param data - Its data fields.
+ * @returns Its id.
+ */
+async function seed(type: string, x: number, data: Record<string, unknown> = {}): Promise<string> {
+  const id = randomUUID();
+  await seedNode(page, { projectId, spaceId }, id, type, x, data);
   return id;
 }
 
@@ -147,6 +161,56 @@ test('a plain click inside a multi-selection keeps it and opens nothing', async 
   await expect(toolsBar(page)).toHaveCount(0);
 });
 
+test('a click straight from one picture to another moves the tools bar to the second', async () => {
+  const a = await seedImage(0);
+  const b = await seedImage(600);
+  await clickNode(page, a);
+  await expect(toolsBar(page)).toBeVisible({ timeout: 15_000 });
+  await clickNode(page, b);
+  await expect(toolsBar(page)).toBeVisible();
+  const bar = (await toolsBar(page).boundingBox())!;
+  const node = (await nodeOf(page, b).boundingBox())!;
+  expect(Math.abs(bar.x + bar.width / 2 - (node.x + node.width / 2))).toBeLessThan(2);
+  await expect(generatePanel(page)).toBeVisible();
+});
+
+test('a plain click on a picture selected together with a sticky note keeps both selected and opens nothing', async () => {
+  const a = await seedImage(0);
+  const note = await seed('annotation', 500, { content: 'note' });
+  const boxes = [(await nodeOf(page, a).boundingBox())!, (await nodeOf(page, note).boundingBox())!];
+  await page.mouse.move(Math.min(...boxes.map((b) => b.x)) - 30, Math.min(...boxes.map((b) => b.y)) - 30);
+  await page.mouse.down();
+  await page.mouse.move(Math.max(...boxes.map((b) => b.x + b.width)) + 30, Math.max(...boxes.map((b) => b.y + b.height)) + 30, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(() => visibleSpace(page).locator('.react-flow__node.selected').count()).toBe(2);
+  await clickNode(page, a);
+  await page.waitForTimeout(500);
+  expect(await visibleSpace(page).locator('.react-flow__node.selected').count()).toBe(2);
+  await expect(generatePanel(page)).toHaveCount(0);
+  await expect(toolsBar(page)).toHaveCount(0);
+});
+
+test('pressing play on a node whose panel was closed leaves the panel closed', async () => {
+  const id = await seed('audio', 0, { content: `data:audio/wav;base64,${wavBytes().toString('base64')}`, mimeType: 'audio/wav' });
+  await nodeOf(page, id).click({ position: { x: 20, y: 20 } });
+  await expect(generatePanel(page)).toBeVisible({ timeout: 15_000 });
+  await page.locator('[data-canvas-panel]').first().getByRole('button', { name: 'Exit', exact: true }).click();
+  await expect(generatePanel(page)).toHaveCount(0);
+  await nodeOf(page, id).getByTestId('play-toggle').click();
+  await page.waitForTimeout(500);
+  await expect(nodeOf(page, id)).toHaveClass(/selected/);
+  await expect(generatePanel(page)).toHaveCount(0);
+});
+
+test('a picture that gets its content while selected gets its tools bar', async () => {
+  const id = await seedImage(0, false);
+  await clickNode(page, id);
+  await expect(generatePanel(page)).toBeVisible({ timeout: 15_000 });
+  await expect(toolsBar(page)).toHaveCount(0);
+  await setNodeContent(page, { projectId, spaceId }, id, IMAGE);
+  await expect(toolsBar(page)).toBeVisible({ timeout: 10_000 });
+});
+
 test('dragging a node opens nothing', async () => {
   const id = await seedImage(0);
   const box = (await nodeOf(page, id).boundingBox())!;
@@ -189,11 +253,6 @@ test('both switches turned off in the shortcuts dialog leave a click with the se
   await page.waitForTimeout(500);
   await expect(generatePanel(page)).toHaveCount(0);
   await expect(toolsBar(page)).toHaveCount(0);
-  // The switches are this account's; put them back for the next case.
-  await page.getByTestId('tool-shortcuts').click();
-  await page.getByTestId('canvas-on-select-switches').getByRole('switch', { name: 'Show the generation panel below it' }).click();
-  await page.getByTestId('canvas-on-select-switches').getByRole('switch', { name: 'Show its tools above it' }).click();
-  await page.keyboard.press('Escape');
 });
 
 test('someone who can only view gets no switches and no panels from a click', async ({ browser, baseURL }) => {
