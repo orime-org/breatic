@@ -92,7 +92,8 @@ const calls = new Map<string, 'taken' | 'gave-up'>();
 /**
  * The conversations whose history this page could not read when it went to
  * answer them, so it does not know which read waits; cleared once a later
- * answer reads it.
+ * answer of an open watcher reads the history, or the user sends a message
+ * in the conversation.
  */
 const unreadHistories = new Set<string>();
 
@@ -104,7 +105,10 @@ const unreadHistories = new Set<string>();
  */
 const answering = new Map<string, boolean>();
 
-/** Whether this page could not read which conversations wait at a read, since the watcher last opened. */
+/**
+ * Whether the last read of which conversations wait at a read failed; cleared
+ * when a later one reads, and when the watcher opens or closes.
+ */
 let listUnread = false;
 
 /** Told whenever what hasGivenUp answers may have changed. */
@@ -328,9 +332,10 @@ export const spaceReadWatcher = {
     return () => resumedListeners.delete(listener);
   },
   /**
-   * Whether this page gave up on a read. A refused or failed answer is never
-   * sent again from this page; a read whose history or list could not be read
-   * is not taken up until a later read of either succeeds.
+   * Whether this page gave up on a read. A call it took and could not answer
+   * is given up for good, as it is never sent again from this page; a call
+   * it never took is given up while its conversation's history or the list
+   * could not be read, until an unread mark is cleared.
    * @param conversationId - The conversation.
    * @param toolCallId - The read's call.
    * @returns Whether it was given up on.
@@ -342,8 +347,9 @@ export const spaceReadWatcher = {
   },
   /**
    * Forget that this page could not read a conversation's history: the user
-   * sent a message in it, which is what a read given up on asks for, so the
-   * read the turn stops at next is not drawn as given up on.
+   * sent a message in it, which is what a read given up on asks for. The
+   * read the turn stops at next is then not drawn as given up on, unless the
+   * list could not be read either.
    * @param conversationId - The conversation.
    */
   forget(conversationId: string): void {
