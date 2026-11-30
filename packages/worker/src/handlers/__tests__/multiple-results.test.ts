@@ -934,11 +934,25 @@ describe("what an N-result run is charged (credit critical path)", () => {
   });
 });
 
-describe("only an image or video run is split into cells", () => {
-  it("runs an audio job whose params carry output_count 2 as one result", async () => {
-    answerCells({ 0: () => done(0, 1) });
+describe("only a picture, video, music or sound-effect run is split into cells", () => {
+  it("runs a music or sound-effect job asking for 2 as two cells, settling the node with both", async () => {
+    answerCells({ 0: () => done(0, 1), 1: () => done(1, 2) });
 
     await pickup(jobOf(2, { taskType: "audio" }));
+
+    expect(cellsSent().sort()).toEqual([0, 1]);
+    expect(historyRows()).toEqual([0, 1].map((i) => [i, nodeResult(i).content]));
+    expect(h.settleTaskForNode).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      expect.objectContaining({ outcome: "done", results: [0, 1].map((i) => ({ status: "done", result: nodeResult(i) })) }),
+    );
+  });
+
+  it("runs a speech job whose params carry output_count 2 as one result", async () => {
+    answerCells({ 0: () => done(0, 1) });
+
+    await pickup(jobOf(2, { taskType: "tts" }));
 
     expect(h.runModelTask).toHaveBeenCalledOnce();
     expect((h.runModelTask.mock.calls[0]![0] as { cell?: number }).cell).toBeUndefined();

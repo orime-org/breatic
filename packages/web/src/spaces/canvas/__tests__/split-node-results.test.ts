@@ -198,6 +198,37 @@ describe('splitNodeResults — no empty row or column before the first result', 
   });
 });
 
+describe('splitNodeResults — a sound node (music and sound effects)', () => {
+  it('splits four tracks into four sound nodes in one column, each holding its track', () => {
+    const track = (content: string): NodeResultCell => ({
+      status: 'done',
+      result: { content, coverUrl: null, width: null, height: null, duration: 30, mimeType: 'audio/mpeg', size: 4096 },
+    });
+    addNode(PID, SID, {
+      id: 'orig',
+      type: 'audio',
+      position: ORIGIN,
+      data: {
+        name: 'Rain', createdAt: 1000, createdBy: 'u1', locked: false, attachments: [],
+        content: 'https://assets.example.test/r0.mp3', outputCount: 4, selectedResult: 0,
+        results: [0, 1, 2, 3].map((i) => track(`https://assets.example.test/r${String(i)}.mp3`)),
+      },
+    } as unknown as CanvasNodeFields);
+    const doc = getDoc(docName.canvasSpace(PID, SID));
+
+    splitNodeResults(PID, SID, 'orig', 'u2');
+
+    const split = [0, 1, 2, 3].map((i) => splitByContent(doc).get(`https://assets.example.test/r${String(i)}.mp3`)!);
+    expect(split.map((node) => node.type)).toEqual(['audio', 'audio', 'audio', 'audio']);
+    expect(new Set(split.map((node) => node.abs.x)).size).toBe(1);
+    for (let i = 1; i < 4; i++) expect(split[i]!.abs.y).toBeGreaterThan(split[i - 1]!.abs.y);
+    expect(split.map((node) => node.data.name)).toEqual(['SPLIT-1-Rain', 'SPLIT-2-Rain', 'SPLIT-3-Rain', 'SPLIT-4-Rain']);
+    expect(split[0]!.data).toMatchObject({ duration: 30, mimeType: 'audio/mpeg' });
+    expect(split[0]!.data.coverUrl).toBeUndefined();
+    expect(readNodes(doc).filter((node) => node.type === 'group').map((group) => group.data.name)).toEqual(['SPLIT-Rain']);
+  });
+});
+
 describe('splitNodeResults — group, edges and mark', () => {
   it('puts the new nodes in one group named SPLIT-<name> and wires the original to each', () => {
     const doc = original([done('https://assets.example.test/r0.png'), done('https://assets.example.test/r1.png')]);

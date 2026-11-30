@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A canvas image or video generation may ask for 1, 2 or 4 results in one task
+ * A canvas image, video, music or sound-effect generation may ask for 1, 2 or 4 results in one task
  * (inner#2037, acceptance A2). Every result is its own model request, so the
  * run is priced and held as N times the single-result estimate, settled to the
  * cent by the one cent rule (`ceilToCreditCent`). The count reaches the
@@ -31,7 +31,7 @@ let models: string[] = [];
 beforeAll(async () => {
   useFullCatalog();
   const catalog = getModelCatalog();
-  const names = [...catalog.image, ...catalog.video].map((entry) => entry.name);
+  const names = [...catalog.image, ...catalog.video, ...catalog.audio].map((entry) => entry.name);
   // Only models an upstream here prices at their defaults, and at more than
   // zero, so a multiplied price differs from a single one.
   for (const name of names) {
@@ -55,7 +55,16 @@ describe("estimate of a run asking for N results (inner#2037 A2)", () => {
     expect(four).toEqual({ credits: ceilToCreditCent(4 * single!.credits), bound: single!.bound });
   });
 
-  it("estimateModelCredits for every image and video model and every N is ceilToCreditCent(N x single), same bound", async () => {
+  it("prices a sound-effect model's 2 results at 2 times one, to the cent", async () => {
+    const params = { duration: 1 };
+    const single = await estimateModelCredits("sfx-1.6-text-to-audio", { params });
+    expect(single?.credits).toBeGreaterThan(0);
+    const two = await estimateModelCredits("sfx-1.6-text-to-audio", { params, outputCount: 2 });
+    expect(two).toEqual({ credits: ceilToCreditCent(2 * single!.credits), bound: single!.bound });
+    expect(models).toContain("sfx-1.6-text-to-audio");
+  });
+
+  it("estimateModelCredits for every image, video, music and sound-effect model and every N is ceilToCreditCent(N x single), same bound", async () => {
     await fc.assert(
       fc.asyncProperty(fc.constantFrom(...models), fc.constantFrom(...COUNTS), async (model, n) => {
         const single = await estimateModelCredits(model, { params: {} });
@@ -66,7 +75,7 @@ describe("estimate of a run asking for N results (inner#2037 A2)", () => {
     );
   });
 
-  it("estimateTaskCredits (the hold) for every image and video model and every N is ceilToCreditCent(N x the single hold)", async () => {
+  it("estimateTaskCredits (the hold) for every image, video, music and sound-effect model and every N is ceilToCreditCent(N x the single hold)", async () => {
     await fc.assert(
       fc.asyncProperty(fc.constantFrom(...models), fc.constantFrom(...COUNTS), async (model, n) => {
         const single = await estimateTaskCredits(model, { params: {} });

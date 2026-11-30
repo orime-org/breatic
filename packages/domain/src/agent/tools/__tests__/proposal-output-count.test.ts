@@ -3,7 +3,8 @@
 
 /**
  * A proposed generation may say how many results its run makes (inner#2037,
- * design 4.4): `outputCount`, one of the counts the panel offers (1, 2, 4).
+ * design 4.4): `outputCount`, one of the counts the panel offers (1, 2, 4) on
+ * a picture, video, music or sound-effect run; a speech run makes one.
  * Anything else is refused the way a value the panel does not offer is.
  * The guide tells the Agent where the count control sits.
  */
@@ -79,7 +80,42 @@ describe("a proposed generation's output count", () => {
   });
 });
 
+/**
+ * A lone generation on a sound node.
+ * @param mode - Its mode.
+ * @param model - Its model.
+ * @param outputCount - Its count.
+ * @returns The proposal.
+ */
+function sound(mode: string, model: string, outputCount: number): CanvasProposal {
+  return {
+    nodes: [{ role: "generate", type: "audio", name: "The sound", mode, model, prompt: [{ text: "rain on a tin roof" }], outputCount }],
+    edges: [],
+    modelNote: "",
+    rationale: "",
+    groupName: "Sound",
+  };
+}
+
+describe("a proposed sound generation's output count", () => {
+  it("takes 1, 2 and 4 on a sound-effect run", () => {
+    for (const count of [1, 2, 4]) expect(checkProposal(sound("sfx", "sfx-1.6-text-to-audio", count))).toEqual({ ok: true });
+  });
+
+  it("takes only 1 on a speech run, naming the count on offer", () => {
+    expect(checkProposal(sound("tts", "realtime-tts-2", 1))).toEqual({ ok: true });
+    expect(checkProposal(sound("tts", "realtime-tts-2", 2))).toMatchObject({ ok: false, reason: expect.stringMatching(/outputCount 2[\s\S]*takes 1\b/) });
+  });
+});
+
 describe("the product guide on the count", () => {
+  it("says the sound panel offers the count on music and sound effects, and not on speech", () => {
+    const guide = renderProductGuide();
+    expect(guide).toMatch(/In a picture, video, music or sound-effect panel's bottom row/);
+    expect(guide).toMatch(/speech and voice cloning make one result each run/);
+  });
+
+
   it("quotes the result row's split tip", () => {
     rendered.clear();
     renderProductGuide();

@@ -45,6 +45,10 @@ let queue: ReturnType<typeof createQueue>;
 let single = 0;
 
 const MODEL = "flux-schnell";
+/** A sound-effect model, a run of the audio task type (music and sound effects). */
+const SFX_MODEL = "sfx-1.6-text-to-audio";
+/** A speech model, a run of the tts task type. */
+const TTS_MODEL = "minimax-speech-2.8-hd";
 
 beforeAll(async () => {
   initCore(PAYMENTS_ON);
@@ -81,6 +85,22 @@ function press(a: Account, nodeId: string, outputCount?: unknown): Promise<Respo
   };
   if (outputCount !== undefined) body.output_count = outputCount;
   return request(app, a.cookie, "POST", "/canvas/tasks", body);
+}
+
+/**
+ * Submit one overwrite generation of any task type on a new node.
+ * @param a - Where.
+ * @param taskType - The task type.
+ * @param model - The model.
+ * @param params - Its params.
+ * @param outputCount - The body's `output_count`; left out when undefined.
+ * @returns The answer.
+ */
+function pressRun(a: Account, taskType: string, model: string, params: Record<string, unknown>, outputCount?: number): Promise<Response> {
+  return request(app, a.cookie, "POST", "/canvas/tasks", {
+    project_id: a.projectId, space_id: a.spaceId, source: "task", mode: "overwrite", target_node_id: crypto.randomUUID(),
+    task_type: taskType, model, params, ...(outputCount !== undefined && { output_count: outputCount }),
+  });
 }
 
 /**
@@ -148,6 +168,31 @@ describe("POST /canvas/tasks with output_count (inner#2037 A2, A3)", () => {
       project_id: a.projectId, space_id: a.spaceId, source: "task", mode: "overwrite", target_node_id: crypto.randomUUID(),
       task_type: "image", model: MODEL, params: { prompt: "a cat", output_count: 4 },
     });
+    expect(res.status, await res.clone().text()).toBe(422);
+    const error = ((await res.json()) as { error: Record<string, unknown> }).error;
+    expect(error.message).toBe(t("server.error.validation"));
+    await expectNothingLeft(a);
+  });
+
+  it("a music or sound-effect run asking for 2 opens one task with output_count 2 and holds twice its single estimate", async () => {
+    const one = await seedAccount(sql, { credits: 10_000 });
+    const first = await pressRun(one, "audio", SFX_MODEL, { prompt: "rain on a tin roof", duration: 1 });
+    expect(first.status, await first.clone().text()).toBe(201);
+    const [singleHold] = await sql<{ amount: string }[]>`select amount::text as amount from credit_holds where reference_id = ${await taskIdOf(first)}`;
+
+    const two = await seedAccount(sql, { credits: 10_000 });
+    const res = await pressRun(two, "audio", SFX_MODEL, { prompt: "rain on a tin roof", duration: 1 }, 2);
+    expect(res.status, await res.clone().text()).toBe(201);
+    const tasks = await sql<{ params: Record<string, unknown> }[]>`select params from tasks where project_id = ${two.projectId}`;
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]!.params.output_count).toBe(2);
+    const [hold] = await sql<{ amount: string }[]>`select amount::text as amount from credit_holds where reference_id = ${await taskIdOf(res)}`;
+    expect(Number(hold!.amount)).toBe(ceilToCreditCent(2 * Number(singleHold!.amount)));
+  });
+
+  it("refuses output_count above 1 on a speech run with the validation error and leaves nothing", async () => {
+    const a = await seedAccount(sql, { credits: 10_000 });
+    const res = await pressRun(a, "tts", TTS_MODEL, { prompt: "Hello there." }, 2);
     expect(res.status, await res.clone().text()).toBe(422);
     const error = ((await res.json()) as { error: Record<string, unknown> }).error;
     expect(error.message).toBe(t("server.error.validation"));

@@ -20,12 +20,14 @@ import { historyOf } from '../helpers/request-bodies';
 test.use({ viewport: { width: 1600, height: 1000 } });
 
 /** A generate node's type. */
-type Kind = 'image' | 'video';
+type Kind = 'image' | 'video' | 'audio';
 
 /** The cheapest model of each panel's default mode (config/provider/media/*.yaml) and its lowest settings. */
 const CHEAPEST: Record<Kind, { model: string; execute: string; credit: string }> = {
   image: { model: 'gpt-image-2.5-sunburst-text-to-image', execute: 'generate-execute', credit: 'generate-credit' },
   video: { model: 'gemini-omni-1.1-flash-text-to-video', execute: 'generate-video-execute', credit: 'generate-video-credit' },
+  // The sound-effect mode's cheapest at its shortest length: one second, billed as three.
+  audio: { model: 'sonilo-sfx-v1', execute: 'generate-audio-execute', credit: 'generate-audio-rate' },
 };
 
 /** How long a run may take to settle every result: the video model's generation_time is 600s per result. */
@@ -89,6 +91,10 @@ async function openCheapestPanel(nodeId: string, kind: Kind, name: string): Prom
   await nodeEl(nodeId).click({ button: 'right' });
   await page.getByTestId('node-menu-generate').click();
   await expect(page.getByTestId(CHEAPEST[kind].execute)).toBeVisible({ timeout: 15_000 });
+  if (kind === 'audio') {
+    await page.getByTestId('generate-audio-mode-trigger').click();
+    await page.getByTestId('generate-audio-mode-sfx').click();
+  }
   await page.getByTestId('generate-model-trigger').click();
   await page.getByTestId(`generate-model-option-${CHEAPEST[kind].model}`).click();
   if (kind === 'image') {
@@ -97,6 +103,11 @@ async function openCheapestPanel(nodeId: string, kind: Kind, name: string): Prom
     await page.getByTestId('generate-param-quality-option-low').click();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('generate-ratio-trigger')).toHaveAttribute('data-state', 'closed');
+  } else if (kind === 'audio') {
+    await page.getByTestId('generate-audio-settings-trigger').click();
+    await page.getByTestId('generate-audio-duration-option-1').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('generate-audio-settings-trigger')).toHaveAttribute('data-state', 'closed');
   } else {
     await page.getByTestId('generate-video-params-trigger').click();
     await page.getByTestId('generate-video-resolution-option-360p').click();
@@ -105,7 +116,7 @@ async function openCheapestPanel(nodeId: string, kind: Kind, name: string): Prom
     await expect(page.getByTestId('generate-video-params-trigger')).toHaveAttribute('data-state', 'closed');
   }
   await visibleSpace(page).getByTestId('generate-prompt-editor').locator('.ProseMirror').click();
-  await page.keyboard.type('a red apple on a white table');
+  await page.keyboard.type(kind === 'audio' ? 'rain on a tin roof' : 'a red apple on a white table');
 }
 
 /** The numbers the credit line shows. */
@@ -323,6 +334,37 @@ test('two video results: the strip shows two cells @needs-model', async () => {
   const strip = nodeEl(nodeId).getByTestId('node-result-strip');
   await expect(strip).toBeVisible({ timeout: 15_000 });
   await expect(strip.locator('[data-testid^="node-result-"]:not([data-testid="node-result-split"])')).toHaveCount(2);
+});
+
+test('two sound-effect results: two sound cells land, the strip shows both, split makes two sound nodes @needs-model', async () => {
+  // One sound-effect run of two one-second results on the cheapest model, plus setup.
+  test.setTimeout(GENERATION_WAIT_MS + 120_000);
+  const nodeId = crypto.randomUUID();
+  const name = 'MR-sfx';
+  await openCheapestPanel(nodeId, 'audio', name);
+  await expect.poll(() => creditNumbers('audio'), { timeout: 15_000 }).not.toEqual([]);
+  const single = await creditNumbers('audio');
+  await pickCount(2);
+  await expect.poll(() => creditNumbers('audio'), { timeout: 15_000 }).toEqual(single.map((n) => n * 2));
+
+  const node = await runWithCount(nodeId, 'audio', 2);
+  expect(node.data.results).toHaveLength(2);
+  expect(doneIndexes(node), 'both results of a two-result run succeed').toEqual([0, 1]);
+
+  await fit();
+  const strip = nodeEl(nodeId).getByTestId('node-result-strip');
+  await expect(strip).toBeVisible({ timeout: 15_000 });
+  await expect(strip.locator('[data-testid^="node-result-"]:not([data-testid="node-result-split"])')).toHaveCount(2);
+  // A sound cell shows the music icon the history row shows, and no picture.
+  await expect(nodeEl(nodeId).getByTestId('node-result-0').locator('.lucide-music')).toHaveCount(1);
+  await expect(nodeEl(nodeId).getByTestId('node-result-0').locator('img')).toHaveCount(0);
+
+  await splitAndCheck(nodeId, name, 2);
+  const { nodes } = await graph();
+  const group = nodes.find((n) => n.type === 'group' && n.data.name === `SPLIT-${name}`)!;
+  const members = nodes.filter((n) => n.parentId === group.id);
+  expect(members.map((m) => m.type)).toEqual(['audio', 'audio']);
+  expect(members.map((m) => m.data.name).sort()).toEqual([`SPLIT-1-${name}`, `SPLIT-2-${name}`]);
 });
 
 test('one image result shows no strip @needs-model', async () => {

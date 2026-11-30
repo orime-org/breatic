@@ -269,6 +269,33 @@ describe('NodeResultStrip — drawn as the history row thumbnail', () => {
   });
 });
 
+describe('NodeResultStrip — on a sound node (music and sound effects)', () => {
+  /**
+   * A done sound cell.
+   * @param content - Its address.
+   * @returns The cell.
+   */
+  function track(content: string): NodeResultCell {
+    return { status: 'done', result: { content, coverUrl: null, width: null, height: null, duration: 30, mimeType: 'audio/mpeg', size: 10 } };
+  }
+
+  it('draws each done cell as the history row draws a sound: a music icon and no picture', () => {
+    mount({ medium: 'audio', results: [track('https://assets.example.test/a.mp3'), track('https://assets.example.test/b.mp3')] });
+    for (const id of ['node-result-0', 'node-result-1']) {
+      expect(screen.getByTestId(id).querySelector('.lucide-music')).not.toBeNull();
+    }
+    expect(screen.queryByTestId('preview-img')).toBeNull();
+  });
+
+  it('opens a playable preview of the track on hover', () => {
+    mount({ medium: 'audio', results: [track('https://assets.example.test/a.mp3'), track('https://assets.example.test/b.mp3')] });
+    const preview = screen.getByTestId('node-result-1').closest('[data-testid="hover-preview"]');
+    expect(preview).toHaveAttribute('data-kind', 'audio');
+    expect(preview).toHaveAttribute('data-src', 'https://assets.example.test/b.mp3');
+    expect(preview).toHaveAttribute('data-follow-canvas', 'true');
+  });
+});
+
 describe('NodeResultStrip — the split button', () => {
   it('follows the cells when two or more are done, and splits on click', () => {
     const { onSplit } = mount();
