@@ -141,7 +141,7 @@ async function answerSceneGeneration(input: SceneGenerationInput, projectId: str
   // Judged on the upstream and key the Studio's payer runs the model on (inner#1953).
   const resolved = await resolveKeys({ projectId }, { kind: "media", model: plan.entry.name });
   const refusal = await inputRefusalFor(plan.entry.name, { params: plan.params, prompt: plan.prompt ?? undefined }, resolved.route, resolved.keyId === null ? undefined : resolved.keys);
-  if (refusal !== null) return refused(upstreamRefusal("The 3D generation", plan.entry.name, refusal));
+  if (refusal !== null) return refused(upstreamRefusal("The 3D generation", plan.entry.name, refusal, plan.prompt ?? undefined));
   let images: Array<{ assetId: string; url: string }> = [];
   try {
     if (views.length > 0) {

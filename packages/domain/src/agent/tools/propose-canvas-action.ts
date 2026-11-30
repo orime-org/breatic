@@ -381,7 +381,7 @@ export async function checkedAnswerFor(
       const sent = sentParams(judged.proposal, node, index, run.params);
       if (resolved.keyId !== null && runDescribesInput(run.model, sent) && (await keysFor({ kind: "llm" })).keyId === null) describedOnCredits.add(index);
       const refusal = await inputRefusalFor(run.model, { params: sent, prompt: run.prompt }, resolved.route, resolved.keyId === null ? undefined : resolved.keys);
-      if (refusal !== null) return { placed: false, reason: upstreamRefusal(node.name, run.model, refusal) };
+      if (refusal !== null) return { placed: false, reason: upstreamRefusal(node.name, run.model, refusal, run.prompt) };
     }
   }
   const answer = answerFor(sent, materials, templates);
