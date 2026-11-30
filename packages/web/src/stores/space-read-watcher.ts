@@ -308,6 +308,15 @@ export const spaceReadWatcher = {
     return unreadHistories.has(conversationId) || listUnread;
   },
   /**
+   * Forget that this page could not read a conversation's history: the user
+   * sent a message in it, which is what a read given up on asks for, so the
+   * read the turn stops at next is not drawn as given up on.
+   * @param conversationId - The conversation.
+   */
+  forget(conversationId: string): void {
+    if (unreadHistories.delete(conversationId)) givenUpChanged();
+  },
+  /**
    * Be told whenever what hasGivenUp answers may have changed.
    * @param listener - Told with nothing; ask hasGivenUp.
    * @returns The way to stop being told.

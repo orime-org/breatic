@@ -286,6 +286,7 @@ async function sendOne(sending: Sending): Promise<SendOutcome> {
         conversationRuntime.setDraft(conversationId, '');
         chatAttachments.removeSent(conversationId, chips);
         chatWaiting.fromSend(conversationId, answer.pending);
+        spaceReadWatcher.forget(conversationId);
         if (answer.running && isShowing(conversationId) && !isReadingRun(conversationId)) void attach(conversationId);
         return undefined;
       },

@@ -536,6 +536,17 @@ describe('how far an answer got when it failed', () => {
     await vi.waitFor(() => expect(answers()).toHaveLength(1));
   });
 
+  it('forgets an unread history once the user sends a message in the conversation', async () => {
+    vi.mocked(chatApi.readConversation).mockRejectedValueOnce(refused(503, { code: 503, message: 'Restarting.' }));
+    await openPage();
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(true));
+
+    await chatLive.send({ projectId: 'p-1', conversationId: 'c-1', words: 'go on', chips: [], spaces: CONTEXT });
+
+    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1b')).toBe(false);
+  });
+
   it('says nothing and marks nothing when the history read of a closed watcher fails after a reopened one answered', async () => {
     let fail!: () => void;
     vi.mocked(chatApi.readConversation).mockImplementationOnce(
