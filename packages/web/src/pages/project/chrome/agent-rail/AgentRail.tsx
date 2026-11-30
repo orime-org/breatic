@@ -167,7 +167,7 @@ export function AgentRail({ projectId }: { projectId: string }): React.JSX.Eleme
 
   return (
     <nav data-testid='agent-rail' className='flex h-full w-14 shrink-0 flex-col border-r border-border'>
-      <div className='flex shrink-0 justify-center border-b border-border' style={BAR_BOX}>
+      <div className='flex shrink-0 items-center justify-center border-b border-border' style={BAR_BOX}>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
