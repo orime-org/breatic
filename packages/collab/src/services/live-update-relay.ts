@@ -4,11 +4,13 @@
 /**
  * Telling this instance's connections what changed behind a Project page (#1580).
  *
- * Two sources reach every collab instance: the `live_updates` triggers (core `listenLiveUpdates`) and the uploads
- * ended at the finish (`uploadEndedChannelName`, Redis pub/sub). Each instance tells only its own connections, with
+ * Three sources reach every collab instance: the `live_updates` triggers (core `listenLiveUpdates`), the uploads
+ * ended at the finish (`uploadEndedChannelName`, Redis pub/sub) and the Agent turns paused at a read of Spaces
+ * (`chatAwaitingReadChannelName`, Redis pub/sub, inner#2258). Each instance tells only its own connections, with
  * `relayStateless`, on meta documents:
  *
  *   - a bell change or an upload's ending goes to the person's meta connections on any Project, with no `projectId`;
+ *   - a turn paused at a read goes to the person's connections on that Project's meta document;
  *   - a transfer change goes to the Project's meta document;
  *   - a credits change goes to the meta document of every live Project of the Studio this instance has loaded.
  *
@@ -18,6 +20,7 @@
 
 import type { Hocuspocus } from "@hocuspocus/server";
 import {
+  chatAwaitingReadChannelName,
   createLogger,
   uploadEndedChannelName,
   type LiveUpdate,
@@ -26,6 +29,8 @@ import {
   type Redis,
 } from "@breatic/core";
 import {
+  CHAT_AWAITING_READ_SIGNAL,
+  chatAwaitingReadEventSchema,
   CREDITS_CHANGED_SIGNAL,
   NOTIFICATIONS_CHANGED_SIGNAL,
   parseDocName,
@@ -44,7 +49,7 @@ export interface LiveUpdateRelayDeps {
   listen: (handlers: LiveUpdatesHandlers) => Promise<LiveUpdatesListener>;
   /** The live Projects of a Studio (core `projectsRepo.listLiveProjectIdsInStudio`). */
   listLiveProjectIdsInStudio: (studioId: string) => Promise<string[]>;
-  /** Redis client (DB2) duplicated for the upload-ending subscription. */
+  /** Redis client (DB2) duplicated for the upload-ending and paused-turn subscription. */
   source: Redis;
 }
 
@@ -109,6 +114,33 @@ function relayUploadEnded(hocuspocus: Hocuspocus, raw: string): void {
 }
 
 /**
+ * Tell a user's connections on a Project's meta document that a turn of theirs paused at a read of Spaces.
+ * @param hocuspocus - This instance's Hocuspocus server.
+ * @param raw - The published message.
+ */
+function relayChatAwaitingRead(hocuspocus: Hocuspocus, raw: string): void {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    logger.error({ err, raw }, "chat_awaiting_read_parse_failed");
+    return;
+  }
+  const event = chatAwaitingReadEventSchema.safeParse(parsed);
+  if (!event.success) {
+    logger.error({ raw }, "chat_awaiting_read_payload_invalid");
+    return;
+  }
+  const { userId, projectId, conversationId } = event.data;
+  relayOnMetaDoc(
+    hocuspocus,
+    projectMetaDocName(projectId),
+    { t: CHAT_AWAITING_READ_SIGNAL, projectId, conversationId },
+    (context) => context?.user?.id === userId,
+  );
+}
+
+/**
  * Start telling this instance's connections what changed behind their pages.
  * @param hocuspocus - This instance's Hocuspocus server.
  * @param deps - The listener, the Studio's Projects and the Redis source.
@@ -131,17 +163,19 @@ export async function startLiveUpdateRelay(hocuspocus: Hocuspocus, deps: LiveUpd
   });
 
   const channel = uploadEndedChannelName();
+  const pausedChannel = chatAwaitingReadChannelName();
   // ioredis subscribes again by itself after a reconnect (autoResubscribe).
   const subscriber = deps.source.duplicate();
   subscriber.on("message", (from: string, raw: string) => {
     if (from === channel) relayUploadEnded(hocuspocus, raw);
+    else if (from === pausedChannel) relayChatAwaitingRead(hocuspocus, raw);
   });
-  await subscriber.subscribe(channel);
+  await subscriber.subscribe(channel, pausedChannel);
 
   return {
     stop: async () => {
       await listener.stop();
-      await subscriber.unsubscribe(channel);
+      await subscriber.unsubscribe(channel, pausedChannel);
       await subscriber.quit();
     },
   };
