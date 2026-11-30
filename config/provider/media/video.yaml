@@ -338,14 +338,13 @@ models:
             field: aspect_ratio
           duration:
             field: duration
-          negative_prompt:
-            field: negative_prompt
           generate_audio:
             field: sound
-        # WaveSpeed's schema takes a required prompt and no shots
+        # WaveSpeed's schema takes a required prompt, no shots and no negative prompt
         # (https://wavespeed.ai/models/kwaivgi/kling-v3.0-4k/text-to-video/llms.txt),
-        # so it serves single-shot runs only.
+        # so it serves single-shot runs without a negative prompt only.
         drops:
+          negative_prompt: [""]
           multi_prompt: []
           shot_type: []
           auto_shots: [false]
