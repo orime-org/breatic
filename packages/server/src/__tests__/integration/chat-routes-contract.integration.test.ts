@@ -657,14 +657,14 @@ describe("a run's place in the running list", () => {
     await until(async () => (await running(who)).length === 0);
   });
 
-  it("answers in the shape it always had while a run goes (RT-27)", async () => {
+  it("answers in the shape it always had while a run goes, beside the reads waiting (RT-27)", async () => {
     const who = await seedOwner(sql, app);
     const model = held();
     script.at = [{ hold: model.promise }];
     await send(app, who, { message: "first" });
     await until(() => script.count >= 1);
     const res = await app.request(`/api/v1/chat/running?project_id=${who.projectId}`, { headers: { Cookie: who.cookie } });
-    expect(await res.json()).toEqual({ data: { conversation_ids: [who.conversationId] } });
+    expect(await res.json()).toEqual({ data: { conversation_ids: [who.conversationId], awaiting_conversation_ids: [] } });
     model.release();
     await untilIdle(who.conversationId);
   });
