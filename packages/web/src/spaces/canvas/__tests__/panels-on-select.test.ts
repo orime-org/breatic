@@ -10,6 +10,7 @@ const BASE: NodeClickFacts = {
   type: 'image',
   readOnly: false,
   picking: false,
+  withModifier: false,
   panelOnNode: false,
   generatePanelOnSelect: true,
   toolsOnSelect: true,
@@ -49,6 +50,7 @@ describe('panelsOnNodeClick (inner#2253)', () => {
     ['a reference pick in progress', { picking: true }],
     ['a group', { type: 'group' }],
     ['a sticky note', { type: 'annotation' }],
+    ['a click with Cmd, Ctrl or Shift held, which builds a selection', { withModifier: true }],
   ] as const)('does nothing for %s', (_label, patch) => {
     expect(panelsOnNodeClick({ ...BASE, ...patch })).toEqual({ openGenerate: false, showTools: false });
   });

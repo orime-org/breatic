@@ -9,6 +9,8 @@ export interface NodeClickFacts {
   readOnly: boolean;
   /** A reference pick is in progress; its clicks pick, they do not select. */
   picking: boolean;
+  /** Cmd, Ctrl or Shift was held: the click builds a selection, it does not pick a node to work on. */
+  withModifier: boolean;
   /** A generation or tool panel is already open on this node. */
   panelOnNode: boolean;
   generatePanelOnSelect: boolean;
@@ -39,7 +41,7 @@ const NOTHING: NodeClickPanels = { openGenerate: false, showTools: false };
  * @returns What to open.
  */
 export function panelsOnNodeClick(facts: NodeClickFacts): NodeClickPanels {
-  if (facts.readOnly || facts.picking || facts.type === 'group' || facts.type === 'annotation') return NOTHING;
+  if (facts.readOnly || facts.picking || facts.withModifier || facts.type === 'group' || facts.type === 'annotation') return NOTHING;
   return {
     openGenerate: facts.generatePanelOnSelect && !facts.panelOnNode && canGenerate(facts.type),
     showTools: facts.toolsOnSelect && facts.hasContent && facts.toolCount > 0,

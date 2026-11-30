@@ -1965,14 +1965,14 @@ function CanvasSpaceInner({
   // A click is only recorded here: xyflow calls this before the selection it
   // changed has reached `flowNodes`, so what the click opens is decided once
   // `loneSelectedId` has caught up (inner#2253).
-  const [nodeClick, setNodeClick] = React.useState<{ nodeId: string } | null>(null);
+  const [nodeClick, setNodeClick] = React.useState<{ nodeId: string; withModifier: boolean } | null>(null);
   const onNodeClick = React.useCallback(
     (event: React.MouseEvent, node: Node): void => {
       if (sessionStore.getState().pickSession) {
         onPickNodeClick(event, node);
         return;
       }
-      setNodeClick({ nodeId: node.id });
+      setNodeClick({ nodeId: node.id, withModifier: event.metaKey || event.ctrlKey || event.shiftKey });
     },
     [sessionStore, onPickNodeClick],
   );
@@ -2987,6 +2987,7 @@ function CanvasSpaceInner({
       type: node.type,
       readOnly,
       picking: pickForNodeId != null,
+      withModifier: nodeClick.withModifier,
       panelOnNode: panelHostId === node.id,
       generatePanelOnSelect,
       toolsOnSelect,
