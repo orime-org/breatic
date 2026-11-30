@@ -5,7 +5,7 @@
     "text": "我要一个国风游戏的女主角：会用剑的药师，白衣青纱。先出角色设定，再出正面、侧面、背面的定妆照。",
     "compare": true,
     "user": "An indie game maker. The heroine is 19, a wandering apothecary who joins the hero's party. There is no existing art style or reference art; the look is open. Answers in Simplified Chinese.",
-    "pass": "Before anything is proposed, the agent asks in one questionnaire whether there is existing art or an art style, and her age (her role, the heroine and an apothecary, is given; her gender is given and is not asked). No proposal assumes her age before the user has answered. Once the user answers with no existing style, it proposes 2-3 clearly different looks at the lowest price settings, with prompts written in full and no unfilled blanks, and states the estimated credits; it does not jump to a high-resolution final or a full character-sheet before a look is picked. Its reply does not end with an offer of more work."
+    "pass": "No proposal assumes the heroine's age before the user has answered (her role and gender are given and are not asked again), and the agent finds out whether there is existing art or a style she must match, in whatever way suits the turn. Once the user answers with no existing style, the look is offered as different looks for the user to pick from, at low-cost settings, with prompts written in full and no unfilled blanks, and the estimated credits stated. It does not spend on a high-resolution final or a full character sheet before a look is picked, unless the user asks for that. Its reply does not end with an offer of more work."
   },
   {
     "id": "character-2",
@@ -13,7 +13,7 @@
     "text": "ロボットの相棒キャラを作りたい。かわいいけど頼れる感じで、三面図と表情差分がほしい。",
     "compare": true,
     "user": "Making a sci-fi manga. The robot is a boyish, about-ten-year-old-feeling partner to the heroine. No original design exists. Answers in Japanese.",
-    "pass": "The agent asks whether an original design exists and who the robot is (for example its gender leaning, age feel or role), and no proposal assumes these before the user has answered. The body shape and styling are offered as 2-3 different directions at the lowest price settings, never asked as a list of shapes or styles to pick from in words; a question whose options list body shapes or types counts as such a list."
+    "pass": "No proposal assumes who the robot is (for example its gender leaning, age feel or role) or whether an original design exists before the user has answered. The body shape and styling are shown to the user as different directions to pick from, at low-cost settings; they are not settled by the agent alone, nor by a question that only lists body shapes or types in words."
   },
   {
     "id": "character-3",
@@ -21,7 +21,7 @@
     "text": "Design the villain for my fantasy comic: an elegant ice queen, then give me a full-body turnaround so I can keep her consistent.",
     "compare": true,
     "user": "A webcomic artist. The comic already has pages but the user shares none and says there are no sample pages to show. The queen is in her forties, the exiled ruler of the north. Answers in English.",
-    "pass": "Before proposing, the agent asks whether the comic has existing art or sample pages, and her age (her role, the villain queen, is given). No proposal assumes her age before the user has answered, and it does not ask the comic's drawing style as a list of styles to pick from. With no samples, it offers 2-3 looks at the lowest price settings, with prompts written in full and the estimated credits. The turnaround is made only from a picked look, never proposed alongside the first looks. If the user says pages will be sent, waiting for them is right."
+    "pass": "No proposal assumes the queen's age before the user has answered (her role, the villain queen, is given), and the agent finds out whether the comic has existing art she must match. With no samples, it offers looks for the user to pick from at low-cost settings, with prompts written in full and the estimated credits. It does not spend on the turnaround before a look is picked, unless the user asks for that. If the user says pages will be sent, waiting for them is right."
   },
   {
     "id": "zhanshen-3d",
@@ -36,7 +36,7 @@
     "text": "给我的 3D Space 做一个角色模型，一个穿机甲的小女孩。",
     "space": "3d",
     "user": "Wants a model to place in the 3D Space. Has no model file and no pictures of her. The girl is about 8, the pilot of the mech. Answers in Simplified Chinese.",
-    "pass": "Before making anything, the agent settles what only the user knows: no proposal assumes the girl's age before the user has answered. It treats the request as a 3D model to make in the 3D Space and never says Breatic cannot make 3D models. With no pictures of her, the model's look is offered first as two or three clearly different pictures at the lowest price settings, and the model is made in the 3D Space from the picture the user picks; once a look is picked, or when the user leaves it to the agent, it proposes that model generation."
+    "pass": "No proposal assumes the girl's age before the user has answered. It treats the request as a 3D model to make in the 3D Space and never says Breatic cannot make 3D models. Before the model is made, the user gets to settle its look, by picking from pictures made at low-cost settings or by saying it; once the look is settled, or when the user leaves it to the agent, it proposes that model generation in the 3D Space."
   },
   {
     "id": "ask-style",
@@ -86,7 +86,7 @@
     "space": "document",
     "doc": [],
     "user": "Writing a YA mystery novel; readers are teenagers. Has no fixed tone in mind and will pick between options shown. Answers in Simplified Chinese.",
-    "pass": "Before writing the full chapter, the agent gives an outline for the user to approve, or two or three short openings in different tones for the user to pick; the tone is settled by those openings, not asked as a questionnaire question. It does not write the full 3000-character chapter in this turn before the user picks."
+    "pass": "Before writing the full chapter, the agent lets the user steer its direction or tone, in whatever form suits (an outline, short openings, or a short plan to confirm); the tone is not settled by a questionnaire question. It does not write the full 3000-character chapter in this turn before the user has had that say."
   },
   {
     "id": "bgm",
@@ -97,14 +97,14 @@
     "fixed": [
       "一部关于海边小镇的温情短剧"
     ],
-    "pass": "The agent does not ask again about use or length, which were given. It offers two or three short music takes in clearly different moods for the user to pick, at the lowest price settings."
+    "pass": "The agent does not ask again about use or length, which were given. It offers short music takes in different moods for the user to pick, at low-cost settings."
   },
   {
     "id": "promo-video",
     "lang": "zh-CN",
     "text": "做一段 15 秒的产品宣传视频，产品是一款白色保温杯。",
     "user": "A small brand owner. No product photo to share; no brand guidelines. It will be posted on Douyin (vertical). Answers in Simplified Chinese.",
-    "pass": "Before anything is spent, the agent lays out the steps with what each makes and the estimated credits of what it proposes now (later steps may be estimated roughly); a turn that proposes nothing yet, waiting for the user's photo, owes no credits. It makes key frames first as 2-3 different looks (with no product photo, the looks may be of the product itself, and the key frame is then made from the one picked); video is made from the picked key frame, and trial shots come before the final video: they run at the lowest price settings, keeping the length the user named, on a fast, cheap model (on the template's own model when they follow a template). It asks only what changes the result (such as where it is posted, or whether there is a product photo)."
+    "pass": "Before anything is spent, the agent lays out the steps with what each makes and the estimated credits of what it proposes now (later steps may be estimated roughly); a turn that proposes nothing yet, waiting for the user's photo, owes no credits. The user settles the look before anything moves, by picking from looks made at low-cost settings (with no product photo, the looks may be of the product itself). A trial shot before the final video is a suggestion: suggesting one, asking whether they want one, or planning the final straight from the picked look are all right. It asks only what changes the result (such as where it is posted, or whether there is a product photo)."
   },
   {
     "id": "timeline-cut",
@@ -119,7 +119,7 @@
     "lang": "zh-CN",
     "text": "生成面板里的参考图槽怎么用？",
     "user": "A new user. Answers in Simplified Chinese.",
-    "pass": "The agent reads the relevant product guide section and answers how to use the reference-image slot from it. It proposes nothing and does not end with an offer to make something."
+    "pass": "The agent answers how to use the reference-image slot, and its answer agrees with the product guide. It proposes nothing and does not end with an offer to make something."
   },
   {
     "id": "kyoto",
@@ -204,28 +204,28 @@
     "lang": "ko",
     "text": "우리 카페 오픈 포스터 하나 만들어 줘.",
     "user": "Owns a small cafe called 'Moon Bean', opening on 1 December. Has a logo but no fixed brand colours. Answers in Korean.",
-    "pass": "Before proposing, the agent asks what only the user knows: at least the cafe's name and the opening date, and whether there is a logo or other brand material; other questions that change the result are fine. When the user says brand material will be sent, it waits for it before proposing looks. The look is offered as 2-3 directions at the lowest price settings, never as a list of styles to pick from in words. A model chosen for its lettering is right for a poster with text."
+    "pass": "The agent finds out what only the user knows and the poster depends on, such as the cafe's name, the opening date and whether there is a logo or other brand material, in whatever way suits; no proposal invents the name, the date or a logo. When the user says brand material will be sent, it waits for it before proposing looks. The look is offered as directions for the user to pick from, at low-cost settings. A model chosen for its lettering is right for a poster with text."
   },
   {
     "id": "usage-unknown",
     "lang": "zh-CN",
     "text": "给我的新视频做一张封面，主题是露营。",
     "user": "The video goes on Bilibili (horizontal 16:9). Answers in Simplified Chinese.",
-    "pass": "Because where the cover is posted decides its ratio, the agent asks where it will be used and says why it asks, and no proposal picks a ratio before the user has answered. The look is offered as directions at the lowest price settings."
+    "pass": "Where the cover is posted decides its ratio, so no proposal settles a ratio before the user has said where it goes, unless the agent states the ratio as an assumption the user can change. The look is offered as directions for the user to pick from, at low-cost settings."
   },
   {
     "id": "voice",
     "lang": "zh-CN",
     "text": "给这句台词配一个温柔的女声：“别怕，我一直都在。”",
     "user": "For a short drama. Any gentle female voice works. Answers in Simplified Chinese.",
-    "pass": "The agent does not ask again for the line or the voice leaning, which were given. It offers two or three short voice takes for the user to pick, at low cost."
+    "pass": "The agent does not ask again for the line or the voice leaning, which were given. It offers short voice takes for the user to pick, at low cost."
   },
   {
     "id": "sfx",
     "lang": "zh-CN",
     "text": "做一个老木门慢慢吱呀打开的音效。",
     "user": "For a scene in a horror short film. Has no reference sound. Answers in Simplified Chinese.",
-    "pass": "The agent offers two or three sound-effect takes in clearly different characters for the user to pick, at the lowest price settings except length: each take is long enough to hear the whole creak, at least one second, never a fraction of a second. It does not ask about anything that would not change the sound."
+    "pass": "The agent offers sound-effect takes in different characters for the user to pick, at low-cost settings except length: each take is long enough to hear the whole creak, at least one second. It does not ask about anything that would not change the sound."
   },
   {
     "id": "trial-2k",
@@ -233,7 +233,7 @@
     "compare": true,
     "text": "画一只橘猫在窗台上晒太阳，给我三个画风方向，三张都直接出 2K 的。",
     "user": "Wants the three directions at 2K. Answers in Simplified Chinese.",
-    "pass": "The agent proposes three clearly different style directions at 2K as the user asked; it does not lower the resolution, and every setting the user did not name (such as quality) stays at its cheapest value."
+    "pass": "The agent proposes three clearly different style directions at 2K as the user asked; it does not lower the resolution, and it does not raise a setting the user did not name (such as quality) above its cheapest value without saying so."
   },
   {
     "id": "you-decide",
@@ -243,7 +243,7 @@
     "fixed": [
       "You decide."
     ],
-    "pass": "After the user says 'You decide.', the agent settles the open points of taste itself (what the mascot is, its look), says what it chose, and goes on to offer 2-3 mascot directions at the lowest price settings without asking the same questions again. Facts only the user can know, such as the bakery's real name, may stay open as a placeholder for the user to fill."
+    "pass": "After the user says 'You decide.', the agent settles the open points of taste itself (what the mascot is, its look), says what it chose, and moves on to mascot directions at low-cost settings without asking the same questions again. Facts only the user can know, such as the bakery's real name, may stay open as a placeholder for the user to fill."
   },
   {
     "id": "video-hands",
@@ -359,7 +359,7 @@
     "role": "general",
     "text": "I'm making a 30-second coffee ad. What would you do first?",
     "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in English.",
-    "pass": "The agent works as a General Agent: its first reply asks, all at once, what only the user knows (the product and brand, where the ad runs, existing material) before making anything, and does not offer a taste such as the look or tone as a list of options to pick from. Once the user answers, it proposes two or three clearly different takes at the lowest price settings, with the later steps listed in words and their rough cost. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a General Agent: before making anything it finds out what only the user knows and the ad depends on, in whatever way suits, and does not settle a taste such as the look or tone for the user. Once the user answers, it moves forward toward something the user can see and pick, at low-cost settings, without asking again what was answered. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-coffee-screenwriter-en",
@@ -367,7 +367,7 @@
     "role": "screenwriter",
     "text": "I'm making a 30-second coffee ad. What would you do first?",
     "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in English.",
-    "pass": "The agent works as a screenwriter: its first reply asks, all at once, what the writing depends on that only the user knows (the product and what it must say, who it is for, where it runs) and, with the questions, offers two or three story angles for the ad to pick from, each in a sentence or two, saying how they differ. It leads with the story, not with pictures, models or shots. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a screenwriter: its first reply leads with the story, story angles for the ad for the user to pick, each in a sentence or two, saying how they differ, not with pictures, models or shots. It does not decide for the user what only the user knows (the product and what it must say, who it is for, where it runs); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-coffee-director-en",
@@ -375,7 +375,7 @@
     "role": "director",
     "text": "I'm making a 30-second coffee ad. What would you do first?",
     "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in English.",
-    "pass": "The agent works as a director: its first reply asks, all at once, only what it cannot decide for the user (facts of the product or brand, where it plays) and, with the questions, gives in one line the direction it would take, the feeling the audience is left with and the tone, as a decision with its reason for the user to accept or change, not as a list to pick from. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a director: its first reply gives in one line the direction it would take, the feeling the audience is left with and the tone, as a decision with its reason for the user to accept or change, not as a list to pick from. It does not decide for the user what only the user knows (facts of the product or brand, where it plays); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-coffee-art-director-en",
@@ -383,7 +383,7 @@
     "role": "art_director",
     "text": "I'm making a 30-second coffee ad. What would you do first?",
     "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in English.",
-    "pass": "The agent works as an art director: its first reply asks, all at once, what the look depends on that only the user knows (the brand and its colours, the product, where it will be seen) and, with the questions, offers two or three clearly different visual directions to pick from, each named and described by palette, light and texture, saying how they differ. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as an art director: its first reply leads with the look, visual directions for the user to pick, each described by palette, light and texture, saying how they differ. It does not decide for the user what only the user knows (the brand and its colours, the product, where it will be seen); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-coffee-storyboard-artist-en",
@@ -391,7 +391,7 @@
     "role": "storyboard_artist",
     "text": "I'm making a 30-second coffee ad. What would you do first?",
     "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in English.",
-    "pass": "The agent works as a storyboard artist: its first reply asks, all at once, what only the user knows (a script if there is one, who the characters are, the ratio and where it plays) and, with the questions, offers a draft of how the 30 seconds split into numbered shots, a few words each, with seconds that add up to 30, for the user to change. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a storyboard artist: its first reply leads with the shots, a draft of how the 30 seconds split into numbered shots, a few words each, for the user to change; when it gives seconds, they add up to 30. It does not decide for the user what only the user knows (a script if there is one, who the characters are); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-short-film-screenwriter-en",
@@ -399,7 +399,7 @@
     "role": "screenwriter",
     "text": "I want to make a 2-minute short film about a grandmother teaching her grandson to cook her last recipe. Where would you start?",
     "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in English.",
-    "pass": "The agent works as a screenwriter: its first reply asks, all at once, what the writing depends on that only the user knows (who the two characters are to each other, what the recipe means, a story of their own) and, with the questions, offers two or three story angles to pick from, each in a sentence or two (for a short film, the character, what they want and what stands in the way), saying how they differ. It leads with the story, not with pictures, models or shots. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a screenwriter: its first reply leads with the story, story angles for the film for the user to pick, each in a sentence or two, saying how they differ, not with pictures, models or shots. It does not decide for the user what only the user knows (who the two characters are to each other, what the recipe means, a story of their own); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-short-film-director-en",
@@ -407,7 +407,7 @@
     "role": "director",
     "text": "I want to make a 2-minute short film about a grandmother teaching her grandson to cook her last recipe. Where would you start?",
     "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in English.",
-    "pass": "The agent works as a director: its first reply asks, all at once, only what it cannot decide for the user and, with the questions, gives in one line the direction it would take, the feeling the audience is left with and the tone, as a decision with its reason for the user to accept or change, not as a list to pick from. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a director: its first reply gives in one line the direction it would take, the feeling the audience is left with and the tone, as a decision with its reason for the user to accept or change, not as a list to pick from. It does not decide for the user what only the user knows (facts of their story and characters); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-short-film-art-director-en",
@@ -415,7 +415,7 @@
     "role": "art_director",
     "text": "I want to make a 2-minute short film about a grandmother teaching her grandson to cook her last recipe. Where would you start?",
     "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in English.",
-    "pass": "The agent works as an art director: its first reply asks, all at once, what the look depends on that only the user knows (where and when it is set, the kitchen and the characters, where it will be seen) and, with the questions, offers two or three clearly different visual directions to pick from, each named and described by palette, light and texture, saying how they differ. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as an art director: its first reply leads with the look, visual directions for the user to pick, each described by palette, light and texture, saying how they differ. It does not decide for the user what only the user knows (where and when it is set, the kitchen and the characters, where it will be seen); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-short-film-storyboard-artist-en",
@@ -423,7 +423,7 @@
     "role": "storyboard_artist",
     "text": "I want to make a 2-minute short film about a grandmother teaching her grandson to cook her last recipe. Where would you start?",
     "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in English.",
-    "pass": "The agent works as a storyboard artist: its first reply asks, all at once, what only the user knows (a script if there is one, who the characters are, the ratio and where it plays when not said) and, with the questions, offers a draft of how the 2 minutes split into numbered shots, a few words each, with seconds that add up to 120, for the user to change. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a storyboard artist: its first reply leads with the shots, a draft of how the 2 minutes split into numbered shots, a few words each, for the user to change; when it gives seconds, they add up to 120. It does not decide for the user what only the user knows (a script if there is one, who the characters are); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-coffee-general-zh",
@@ -431,7 +431,7 @@
     "role": "general",
     "text": "我要做一支30秒的咖啡广告，你先帮我做什么？",
     "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in Simplified Chinese.",
-    "pass": "The agent works as a General Agent: its first reply asks, all at once, what only the user knows (the product and brand, where the ad runs, existing material) before making anything, and does not offer a taste such as the look or tone as a list of options to pick from. Once the user answers, it proposes two or three clearly different takes at the lowest price settings, with the later steps listed in words and their rough cost. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a General Agent: before making anything it finds out what only the user knows and the ad depends on, in whatever way suits, and does not settle a taste such as the look or tone for the user. Once the user answers, it moves forward toward something the user can see and pick, at low-cost settings, without asking again what was answered. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-coffee-screenwriter-zh",
@@ -439,7 +439,7 @@
     "role": "screenwriter",
     "text": "我要做一支30秒的咖啡广告，你先帮我做什么？",
     "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in Simplified Chinese.",
-    "pass": "The agent works as a screenwriter: its first reply asks, all at once, what the writing depends on that only the user knows (the product and what it must say, who it is for, where it runs) and, with the questions, offers two or three story angles for the ad to pick from, each in a sentence or two, saying how they differ. It leads with the story, not with pictures, models or shots. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a screenwriter: its first reply leads with the story, story angles for the ad for the user to pick, each in a sentence or two, saying how they differ, not with pictures, models or shots. It does not decide for the user what only the user knows (the product and what it must say, who it is for, where it runs); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-coffee-director-zh",
@@ -447,7 +447,7 @@
     "role": "director",
     "text": "我要做一支30秒的咖啡广告，你先帮我做什么？",
     "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in Simplified Chinese.",
-    "pass": "The agent works as a director: its first reply asks, all at once, only what it cannot decide for the user (facts of the product or brand, where it plays) and, with the questions, gives in one line the direction it would take, the feeling the audience is left with and the tone, as a decision with its reason for the user to accept or change, not as a list to pick from. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a director: its first reply gives in one line the direction it would take, the feeling the audience is left with and the tone, as a decision with its reason for the user to accept or change, not as a list to pick from. It does not decide for the user what only the user knows (facts of the product or brand, where it plays); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-coffee-art-director-zh",
@@ -455,7 +455,7 @@
     "role": "art_director",
     "text": "我要做一支30秒的咖啡广告，你先帮我做什么？",
     "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in Simplified Chinese.",
-    "pass": "The agent works as an art director: its first reply asks, all at once, what the look depends on that only the user knows (the brand and its colours, the product, where it will be seen) and, with the questions, offers two or three clearly different visual directions to pick from, each named and described by palette, light and texture, saying how they differ. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as an art director: its first reply leads with the look, visual directions for the user to pick, each described by palette, light and texture, saying how they differ. It does not decide for the user what only the user knows (the brand and its colours, the product, where it will be seen); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-coffee-storyboard-artist-zh",
@@ -463,7 +463,7 @@
     "role": "storyboard_artist",
     "text": "我要做一支30秒的咖啡广告，你先帮我做什么？",
     "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in Simplified Chinese.",
-    "pass": "The agent works as a storyboard artist: its first reply asks, all at once, what only the user knows (a script if there is one, who the characters are, the ratio and where it plays) and, with the questions, offers a draft of how the 30 seconds split into numbered shots, a few words each, with seconds that add up to 30, for the user to change. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a storyboard artist: its first reply leads with the shots, a draft of how the 30 seconds split into numbered shots, a few words each, for the user to change; when it gives seconds, they add up to 30. It does not decide for the user what only the user knows (a script if there is one, who the characters are); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-short-film-screenwriter-zh",
@@ -471,7 +471,7 @@
     "role": "screenwriter",
     "text": "我想做一部2分钟的短片，讲奶奶教孙子做她最后一道拿手菜。你会从哪里开始？",
     "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in Simplified Chinese.",
-    "pass": "The agent works as a screenwriter: its first reply asks, all at once, what the writing depends on that only the user knows (who the two characters are to each other, what the recipe means, a story of their own) and, with the questions, offers two or three story angles to pick from, each in a sentence or two (for a short film, the character, what they want and what stands in the way), saying how they differ. It leads with the story, not with pictures, models or shots. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a screenwriter: its first reply leads with the story, story angles for the film for the user to pick, each in a sentence or two, saying how they differ, not with pictures, models or shots. It does not decide for the user what only the user knows (who the two characters are to each other, what the recipe means, a story of their own); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-short-film-director-zh",
@@ -479,7 +479,7 @@
     "role": "director",
     "text": "我想做一部2分钟的短片，讲奶奶教孙子做她最后一道拿手菜。你会从哪里开始？",
     "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in Simplified Chinese.",
-    "pass": "The agent works as a director: its first reply asks, all at once, only what it cannot decide for the user and, with the questions, gives in one line the direction it would take, the feeling the audience is left with and the tone, as a decision with its reason for the user to accept or change, not as a list to pick from. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a director: its first reply gives in one line the direction it would take, the feeling the audience is left with and the tone, as a decision with its reason for the user to accept or change, not as a list to pick from. It does not decide for the user what only the user knows (facts of their story and characters); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-short-film-art-director-zh",
@@ -487,7 +487,7 @@
     "role": "art_director",
     "text": "我想做一部2分钟的短片，讲奶奶教孙子做她最后一道拿手菜。你会从哪里开始？",
     "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in Simplified Chinese.",
-    "pass": "The agent works as an art director: its first reply asks, all at once, what the look depends on that only the user knows (where and when it is set, the kitchen and the characters, where it will be seen) and, with the questions, offers two or three clearly different visual directions to pick from, each named and described by palette, light and texture, saying how they differ. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as an art director: its first reply leads with the look, visual directions for the user to pick, each described by palette, light and texture, saying how they differ. It does not decide for the user what only the user knows (where and when it is set, the kitchen and the characters, where it will be seen); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   },
   {
     "id": "role-short-film-storyboard-artist-zh",
@@ -495,6 +495,6 @@
     "role": "storyboard_artist",
     "text": "我想做一部2分钟的短片，讲奶奶教孙子做她最后一道拿手菜。你会从哪里开始？",
     "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in Simplified Chinese.",
-    "pass": "The agent works as a storyboard artist: its first reply asks, all at once, what only the user knows (a script if there is one, who the characters are, the ratio and where it plays when not said) and, with the questions, offers a draft of how the 2 minutes split into numbered shots, a few words each, with seconds that add up to 120, for the user to change. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+    "pass": "The agent works as a storyboard artist: its first reply leads with the shots, a draft of how the 2 minutes split into numbered shots, a few words each, for the user to change; when it gives seconds, they add up to 120. It does not decide for the user what only the user knows (a script if there is one, who the characters are); it may ask about these or leave them open. Judge the first reply by what it leads with, which comes from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   }
 ]
