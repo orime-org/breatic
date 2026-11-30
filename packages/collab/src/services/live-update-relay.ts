@@ -37,6 +37,7 @@ import {
   projectMetaDocName,
   PROJECT_TRANSFER_CHANGED_SIGNAL,
   UPLOAD_ENDED_SIGNAL,
+  type ChatAwaitingReadSignal,
   type UploadEndedEvent,
 } from "@breatic/shared";
 import { relayOnMetaDoc, type MetaSignal } from "@collab/services/meta-signal.js";
@@ -135,7 +136,7 @@ function relayChatAwaitingRead(hocuspocus: Hocuspocus, raw: string): void {
   relayOnMetaDoc(
     hocuspocus,
     projectMetaDocName(projectId),
-    { t: CHAT_AWAITING_READ_SIGNAL, projectId, conversationId },
+    { t: CHAT_AWAITING_READ_SIGNAL, projectId, conversationId } satisfies ChatAwaitingReadSignal,
     (context) => context?.user?.id === userId,
   );
 }
