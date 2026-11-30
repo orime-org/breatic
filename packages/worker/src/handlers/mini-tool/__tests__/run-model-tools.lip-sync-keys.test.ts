@@ -26,7 +26,7 @@ import { UpstreamRequestRejected, type KeySet } from "@breatic/provider";
 import { readTaskFailure } from "@breatic/shared";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
-import { frozenVersion } from "./frozen-presentation.js";
+import { lipSyncPlan, type LipSyncPlan } from "./lip-sync-plan.js";
 
 const h = vi.hoisted(() => ({
   list: vi.fn(), ensure: vi.fn(), end: vi.fn(), delivered: vi.fn(), record: vi.fn(), transfer: vi.fn(), refused: vi.fn(), run: vi.fn(),
@@ -50,7 +50,6 @@ vi.mock("@worker/handlers/mini-tool/container-steps.js", async (original) => ({ 
 
 import { runMiniToolModelTool } from "@worker/handlers/mini-tool/run-model-tools.js";
 
-type Execution = Parameters<typeof runMiniToolModelTool>[0];
 type Steps = Awaited<ReturnType<typeof domainModule.upstreamStepRepo.listSteps>>;
 type StepPlan = Parameters<typeof domainModule.upstreamStepRepo.ensureSteps>[1];
 /** One model's frozen pair: the key row its calls go out on (null on ours) and its route. */
@@ -81,23 +80,11 @@ const MIXED: Record<string, Pair> = {
  * @param modelKeys - Each model's frozen key row and route.
  * @returns The plan.
  */
-function lipSync(modelKeys: Record<string, Pair>): Execution {
-  const version = frozenVersion();
-  return {
-    schemaVersion: 1, tool: "video.lip-sync", taskId: TASK, projectId: "20000000-0000-4000-8000-000000000301", spaceId: "40000000-0000-4000-8000-000000000301",
-    sourceKey: "video/source.mp4", planFingerprint: "d".repeat(64), outputs: [{ outputIndex: 0, nodeId: "50000000-0000-4000-8000-000000000301", recipe: { kind: "lip-sync" } }],
-    presentationRef: { source: { toolInputId: version.toolInputId, planSha256: version.planSha256 } }, presentations: { source: version }, versionIds: { source: version.versionId },
-    model: LIPSYNC, tracking: { model: TRACKER }, modelKeys, persons: PEOPLE,
-    dialogues: [
-      { dialogueId: "d1", personId: "person-a", storageKey: "audio/a.m4a", startTime: { numerator: 0, denominator: 1 }, duration: 2 },
-      { dialogueId: "d2", personId: "person-b", storageKey: "audio/b.m4a", startTime: { numerator: 1, denominator: 1 }, duration: 2 },
-    ],
-    timeline: { duration: { numerator: 96, denominator: 25 }, mode: "cut_off" }, usedRange: { start: 0, end: 96 }, cropSize: 512, faceProfile: {},
-    layout: { preparation: [{ start: 0, end: 96 }], tracking: { forward: [{ start: 40, end: 96 }], reverse: [{ start: 0, end: 41 }] }, composite: [{ start: 0, end: 96 }] },
-    container: { containerClass: "MiniToolContainerStd4", limits: { probeStdoutBytes: 1, analysisStdoutBytes: 1, stderrTailBytes: 1 }, chunkRetries: 1,
-      encode: { crf: 18, preset: "fast" }, rawDiskBytes: 1_000_000_000 },
-    credits: 10, chargeTo: "user",
-  } as unknown as Execution;
+function lipSync(modelKeys: Record<string, Pair>): LipSyncPlan {
+  return lipSyncPlan({ taskId: TASK, projectId: "20000000-0000-4000-8000-000000000301", spaceId: "40000000-0000-4000-8000-000000000301",
+    nodeId: "50000000-0000-4000-8000-000000000301", model: LIPSYNC, trackingModel: TRACKER, modelKeys, persons: PEOPLE,
+    layout: { preparation: [{ start: 0, end: 96 }], persons: PEOPLE.length, tracking: { forward: [{ start: 40, end: 96 }], reverse: [{ start: 0, end: 41 }] },
+      composite: [{ start: 0, end: 96 }] } });
 }
 
 let steps: Steps;
@@ -132,7 +119,7 @@ function doneStep(model: string, itemIndex: number): void {
     steps.push(step);
   }
   const id = step.id;
-  step.status = "done" as Steps[number]["status"];
+  step.status = "done";
   step.output = { miniToolStep: { schemaVersion: 1, scope: { taskId: TASK, stepId: id, kind: "generate", endpoint: model, itemIndex },
     deadlineAt: null, requestBody: null, requestFingerprint: null, chargeTo: null, creditMultiplier: null, attempts: [],
     result: { outcome: "done", result: { stepKey: `track:${itemIndex}`, object: `generate/${itemIndex}/${id}.txt`, providerURL: "https://out.example/rle.json" }, error: null },

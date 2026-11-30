@@ -376,7 +376,7 @@ beforeEach(() => {
   h.ensure.mockImplementation(async (_taskId: string, planned: StepPlan) => {
     for (const [position, entry] of planned.entries()) {
       if (!steps.some((step) => step.position === position)) steps.push({ ...entry, position,
-        id: `c0000000-0000-4000-8000-${String(position + 1).padStart(12, "0")}`, status: "pending", predictionId: null, output: {}, inlineCostUsd: 0 } as Steps[number]);
+        id: `c0000000-0000-4000-8000-${String(position + 1).padStart(12, "0")}`, status: "pending", predictionId: null, output: {}, inlineCostUsd: 0 });
     }
     return steps;
   });

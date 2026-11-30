@@ -530,6 +530,7 @@ describe("the limits a reseller states beyond its schema", () => {
     ["recraft-v4.1-pro-text-to-vector", { prompt: "x".repeat(10001) }, { prompt: "x".repeat(10000) }, "10,000"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [16], video: [5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [15], video: [5] } }, "15 seconds"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [16] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [15] } }, "15 seconds"],
+    ["sync-lipsync-3", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [301] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [300] } }, "5 minutes"],
     ["gpt-image-2.5-sunburst-text-to-image", { prompt: "x".repeat(32001) }, { prompt: "x".repeat(32000) }, "32000"],
     ["sam3-video-rle", { params: { video: URL_A }, durations: { video: [601] } }, { params: { video: URL_A }, durations: { video: [600] } }, "10 minutes"],
     ["bria-fibo-video-background-remover", { params: { video: URL_A }, durations: { video: [61] } }, { params: { video: URL_A }, durations: { video: [60] } }, "60 seconds"],

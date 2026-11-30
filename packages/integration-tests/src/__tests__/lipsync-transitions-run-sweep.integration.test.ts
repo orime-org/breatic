@@ -51,9 +51,6 @@ const MEDIA = { width: SOURCE.width, height: SOURCE.height, duration: SOURCE.dur
 const ACCEPTED_AT = "2026-11-30T08:00:00.123456Z";
 const FACE_BOXES = [{ x: 0.1, y: 0.2, width: 0.2, height: 0.3 }, { x: 0.6, y: 0.2, width: 0.2, height: 0.3 }];
 
-/** What `pg.json` takes. */
-type Json = Parameters<ReturnType<typeof core.createPgClient>["json"]>[0];
-
 const realFetch = globalThis.fetch;
 let pg: ReturnType<typeof core.createPgClient>;
 let app: { request: (path: string, init: RequestInit) => Response | Promise<Response> };
@@ -153,7 +150,7 @@ async function lipSyncBody(fx: SourceFixture, anchorFrame: number): Promise<Reco
   // The completed people analysis (planned-lipsync-admission.integration.test.ts seedPeople).
   const analysisRunId = randomUUID(); const revision = randomUUID();
   const profile = (Reflect.get(core.getMiniToolsConfig().analyses, "people") as { profile: unknown } | undefined)?.profile;
-  const analysisInput = projectMiniToolAnalysisInput({ kind: "people" as never, source, params: { anchor: { frameIndex: anchorFrame } }, profile: profile as never });
+  const analysisInput = projectMiniToolAnalysisInput({ kind: "people", source, params: { anchor: { frameIndex: anchorFrame } }, profile });
   const inputFingerprint = await fingerprintMiniToolAnalysisInput(analysisInput);
   const people = FACE_BOXES.map((faceBox, index) => ({ personId: `person:${analysisRunId}:${index}`, faceBox, artifactRefs: [] }));
   const identity = { schemaVersion: 1, draftId, revision, kind: "people", analysisRunId, acceptedAt: ACCEPTED_AT, binding, analysisInput, inputFingerprint };
@@ -163,7 +160,7 @@ async function lipSyncBody(fx: SourceFixture, anchorFrame: number): Promise<Reco
   const params = { analysis, requestFingerprint: randomBytes(32).toString("hex"), sourceKey: fx.sourceKey, credits: 0 };
   await pg`INSERT INTO tasks (id,user_id,project_id,space_id,task_type,mode,source,status,params,result,created_at)
     VALUES (${analysisRunId},${fx.userId},${fx.projectId},${spaceId},'mini_tool_analysis','append','mini_tool','completed',
-      ${pg.json(params as unknown as Json)},${pg.json({ analysis: record } as unknown as Json)},${ACCEPTED_AT}::text::timestamptz)`;
+      ${pg.json(params)},${pg.json({ analysis: record })},${ACCEPTED_AT}::text::timestamptz)`;
   const audios = [await register(fx, "audio", 4), await register(fx, "audio", 4)];
   const inputs = audios.map((audio) => ({ inputId: randomUUID(), url: audio.url, mediaInfo: { duration: 4, mimeType: "audio/mpeg" } }));
   return {

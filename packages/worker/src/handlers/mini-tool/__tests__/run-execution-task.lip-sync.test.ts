@@ -32,7 +32,7 @@ import type { MiniToolExecutionCompletion, MiniToolExecutionJob } from "@breatic
 import { readTaskFailure } from "@breatic/shared";
 import { UNOPENED } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
-import { frozenVersion } from "./frozen-presentation.js";
+import { lipSyncPlan, type LipSyncPlan } from "./lip-sync-plan.js";
 import { runMiniToolExecutionTask } from "../run-execution-task.js";
 
 const h = vi.hoisted(() => ({ start: vi.fn(), mark: vi.fn(), deadline: vi.fn(), finish: vi.fn(), register: vi.fn(), terminal: vi.fn(), abandon: vi.fn(),
@@ -83,41 +83,27 @@ let asked: { model: string; itemIndex: number; input: () => Promise<{ params: Re
  * @param anchorFrame - The people analysis's anchor, a grid frame.
  * @returns The plan.
  */
-function lipSync(anchorFrame = 40): Record<string, unknown> {
-  const version = frozenVersion();
+function lipSync(anchorFrame = 40): LipSyncPlan {
   const people = [
     { personId: "person-a", detectionNumber: 1, anchor: { frameIndex: anchorFrame }, anchorFaceBox: { x: 0.1, y: 0.1, width: 0.2, height: 0.2 } },
     { personId: "person-b", detectionNumber: 3, anchor: { frameIndex: anchorFrame }, anchorFaceBox: { x: 0.6, y: 0.1, width: 0.2, height: 0.2 } },
   ];
-  return {
-    schemaVersion: 1, tool: "video.lip-sync", taskId: TASK, projectId: PROJECT, spaceId: "40000000-0000-4000-8000-000000000301", sourceKey: "video/source.mp4",
-    planFingerprint: "d".repeat(64), outputs: [{ outputIndex: 0, nodeId: NODE, recipe: { kind: "lip-sync" } }],
-    presentationRef: { source: { toolInputId: version.toolInputId, planSha256: version.planSha256 } }, presentations: { source: version }, versionIds: { source: version.versionId },
-    model: LIPSYNC, tracking: { model: TRACKER },
+  return lipSyncPlan({ taskId: TASK, projectId: PROJECT, spaceId: "40000000-0000-4000-8000-000000000301", nodeId: NODE, model: LIPSYNC, trackingModel: TRACKER,
     modelKeys: {
       [TRACKER]: { keyId: null, route: { mode: "upstream", upstream: "wavespeed" } },
       [LIPSYNC]: { keyId: "60000000-0000-4000-8000-000000000301", route: { mode: "upstream", upstream: "fal" } },
     },
     persons: people,
-    dialogues: [
-      { dialogueId: "d1", personId: "person-a", storageKey: "audio/a.m4a", startTime: { numerator: 0, denominator: 1 }, duration: 2 },
-      { dialogueId: "d2", personId: "person-b", storageKey: "audio/b.m4a", startTime: { numerator: 1, denominator: 1 }, duration: 2 },
-    ],
-    timeline: { duration: { numerator: 96, denominator: 25 }, mode: "cut_off" }, usedRange: { start: 0, end: 96 }, cropSize: 512, faceProfile: {},
-    layout: { preparation: [{ start: 0, end: 96 }],
+    layout: { preparation: [{ start: 0, end: 96 }], persons: people.length,
       tracking: anchorFrame === 0 ? { forward: [{ start: 0, end: 96 }], reverse: [] } : { forward: [{ start: anchorFrame, end: 96 }], reverse: [{ start: 0, end: anchorFrame + 1 }] },
-      composite: [{ start: 0, end: 48 }, { start: 48, end: 96 }] },
-    container: { containerClass: "MiniToolContainerStd4", limits: { probeStdoutBytes: 1, analysisStdoutBytes: 1, stderrTailBytes: 1 }, chunkRetries: 1,
-      encode: { crf: 18, preset: "fast" }, rawDiskBytes: 1_000_000_000 },
-    credits: 10, chargeTo: "user",
-  };
+      composite: [{ start: 0, end: 48 }, { start: 48, end: 96 }] } });
 }
 
 /**
  * The record and plan the pickup starts from.
  * @param plan - The frozen run.
  */
-function startFrom(plan: Record<string, unknown> = lipSync()): void {
+function startFrom(plan: LipSyncPlan = lipSync()): void {
   h.start.mockResolvedValue({ task: { userId: USER, createdAt: new Date(), startedAt: new Date(), keyId: "60000000-0000-4000-8000-000000000301" }, execution: plan,
     record: { status: "running", resultVersion: 0, outputs: [{ outputIndex: 0, nodeId: NODE, recipe: { kind: "lip-sync" }, result: null }] } });
 }

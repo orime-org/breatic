@@ -32,7 +32,7 @@ import { readTaskFailure } from "@breatic/shared";
 import { miniToolById } from "@breatic/shared/mini-tools";
 import { UNOPENED } from "@worker/handlers/mini-tool/advance-plan-job.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
-import { frozenVersion } from "./frozen-presentation.js";
+import { lipSyncPlan, type LipSyncPlan } from "./lip-sync-plan.js";
 
 const h = vi.hoisted(() => ({ attempts: vi.fn(), clip: vi.fn(), chunks: vi.fn(), staged: vi.fn(), generate: vi.fn(), register: vi.fn() }));
 vi.mock("@breatic/core", async (original) => {
@@ -45,8 +45,6 @@ vi.mock("@worker/handlers/mini-tool/model-steps.js", async (original) => ({ ...a
 vi.mock("@worker/handlers/mini-tool/registered-plan-job.js", async (original) => ({ ...await original<Record<string, unknown>>(), registerMiniToolPlanJobOutputs: h.register }));
 
 import { runMiniToolModelTool } from "@worker/handlers/mini-tool/run-model-tools.js";
-
-type Execution = Parameters<typeof runMiniToolModelTool>[0];
 
 const TASK = "10000000-0000-4000-8000-000000000201";
 const PROJECT = "20000000-0000-4000-8000-000000000201";
@@ -68,28 +66,16 @@ const PEOPLE = [
  * preparation job, two composite chunks; SAM3 on our wavespeed key, the lip-sync model on the payer's fal key.
  * @returns The plan.
  */
-function lipSync(): Execution {
-  const version = frozenVersion();
-  return {
-    schemaVersion: 1, tool: "video.lip-sync", taskId: TASK, projectId: PROJECT, spaceId: "40000000-0000-4000-8000-000000000201", sourceKey: "video/source.mp4",
-    planFingerprint: "d".repeat(64), outputs: [{ outputIndex: 0, nodeId: "50000000-0000-4000-8000-000000000201", recipe: { kind: "lip-sync" } }],
-    presentationRef: { source: { toolInputId: version.toolInputId, planSha256: version.planSha256 } }, presentations: { source: version }, versionIds: { source: version.versionId },
-    model: LIPSYNC, tracking: { model: TRACKER },
+function lipSync(): LipSyncPlan {
+  return lipSyncPlan({ taskId: TASK, projectId: PROJECT, spaceId: "40000000-0000-4000-8000-000000000201", nodeId: "50000000-0000-4000-8000-000000000201",
+    model: LIPSYNC, trackingModel: TRACKER,
     modelKeys: {
       [TRACKER]: { keyId: null, route: { mode: "upstream", upstream: "wavespeed" } },
       [LIPSYNC]: { keyId: "60000000-0000-4000-8000-000000000201", route: { mode: "upstream", upstream: "fal" } },
     },
     persons: PEOPLE,
-    dialogues: [
-      { dialogueId: "d1", personId: "person-a", storageKey: "audio/a.m4a", startTime: { numerator: 0, denominator: 1 }, duration: 2 },
-      { dialogueId: "d2", personId: "person-b", storageKey: "audio/b.m4a", startTime: { numerator: 1, denominator: 1 }, duration: 2 },
-    ],
-    timeline: { duration: { numerator: 96, denominator: 25 }, mode: "cut_off" }, usedRange: { start: 0, end: 96 }, cropSize: 512, faceProfile: {},
-    layout: { preparation: [{ start: 0, end: 96 }], tracking: { forward: [{ start: 40, end: 96 }], reverse: [{ start: 0, end: 41 }] }, composite: [{ start: 0, end: 48 }, { start: 48, end: 96 }] },
-    container: { containerClass: "MiniToolContainerStd4", limits: { probeStdoutBytes: 1, analysisStdoutBytes: 1, stderrTailBytes: 1 }, chunkRetries: 1,
-      encode: { crf: 18, preset: "fast" }, rawDiskBytes: 1_000_000_000 },
-    credits: 10, chargeTo: "user",
-  } as unknown as Execution;
+    layout: { preparation: [{ start: 0, end: 96 }], persons: PEOPLE.length, tracking: { forward: [{ start: 40, end: 96 }], reverse: [{ start: 0, end: 41 }] },
+      composite: [{ start: 0, end: 48 }, { start: 48, end: 96 }] } });
 }
 
 /** How a mocked step answers: done, still running, never opened yet, or failed for good with a reason. */
@@ -321,7 +307,7 @@ describe("the first final failure fails the run with one sentence naming the per
   it("LR04 a track join that found no tracked foreground fails the run lipsync_no_face naming that person", async () => {
     script = (step) => (step.kind === "track_join" && step.person === 0 ? { failed: "empty_foreground" } : "done");
     const pickup = await runMiniToolModelTool(lipSync(), USER, DEADLINE, TASK_KEY);
-    const error = (pickup.results.get(0) as { error: { message: string } }).error;
+    const error = (pickup.results.get(0) as { status: string; error: { message: string } }).error;
     expect(readTaskFailure(error.message).reason).toBe("lipsync_no_face");
     expect(numbersIn(error.message)).toEqual([1]);
   });
@@ -329,7 +315,7 @@ describe("the first final failure fails the run with one sentence naming the per
   it("LR06 two people with no face in the same stage: the sentence names the smallest detection number", async () => {
     script = (step) => (step.kind === "faces" ? { failed: "no_face" } : "done");
     const pickup = await runMiniToolModelTool(lipSync(), USER, DEADLINE, TASK_KEY);
-    const error = (pickup.results.get(0) as { error: { message: string } }).error;
+    const error = (pickup.results.get(0) as { status: string; error: { message: string } }).error;
     expect(readTaskFailure(error.message).reason).toBe("lipsync_no_face");
     expect(numbersIn(error.message)).toEqual([1]);
   });

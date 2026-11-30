@@ -145,7 +145,7 @@ async function seedLipSync(speakers: number[], anchorFrame: number): Promise<{ f
   const analysisRunId = randomUUID(); const revision = randomUUID();
   const binding = { assetId: fx.sourceId, contentHash: fx.sourceHash, canonicalURL: fx.sourceURL, kind: "video", mediaInfo: media };
   const profile = (Reflect.get(core.getMiniToolsConfig().analyses, "people") as { profile: unknown } | undefined)?.profile;
-  const analysisInput = projectMiniToolAnalysisInput({ kind: "people" as never, source: draft.source, params: { anchor: draft.params.anchor }, profile });
+  const analysisInput = projectMiniToolAnalysisInput({ kind: "people", source: draft.source, params: { anchor: draft.params.anchor }, profile });
   const inputFingerprint = await fingerprintMiniToolAnalysisInput(analysisInput);
   const people = FACE_BOXES.map((faceBox, index) => ({ personId: `person:${analysisRunId}:${index}`, faceBox, artifactRefs: [] }));
   const identity = { schemaVersion: 1, draftId: draft.draftId, revision, kind: "people", analysisRunId, acceptedAt: ACCEPTED_AT, binding, analysisInput, inputFingerprint };
@@ -212,7 +212,7 @@ function jobsOf(runId: string, kind: string): IngestJob[] {
 async function rowFailure(runId: string): Promise<{ reason: string | null; person?: unknown }> {
   const rows = await nodeRows(pg, runId);
   expect(rows.map((row) => row.status)).toEqual(["failed"]);
-  return readTaskFailure(rows[0]!.error_message) as { reason: string | null; person?: unknown };
+  return readTaskFailure(rows[0]!.error_message);
 }
 
 describe("the shared tracking clips and each person's SAM3 calls (§10.2, §13.4 tracking row)", () => {

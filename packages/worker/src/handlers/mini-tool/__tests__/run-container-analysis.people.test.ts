@@ -205,7 +205,7 @@ function storedStep(request: MiniToolPlanJobRequest, position: number, json: Rec
   const step: Step = { id: `c0000000-0000-4000-8000-${String(position + 1).padStart(12, "0")}`, kind: "container_job", endpoint: request.containerClass,
     position, itemIndex: position, status: "done", predictionId: null, inlineCostUsd: 0, output: { miniToolPlanJob: structuredClone(request),
       miniToolConsumption: { marker: "original-policy-and-usage" }, sibling: "original-sibling",
-      ...Object.fromEntries(ended.assets.map((entry) => [`miniToolAsset:${entry.outputIndex}`, entry.asset.id])), ...structuredClone(json) } } as Step;
+      ...Object.fromEntries(ended.assets.map((entry) => [`miniToolAsset:${entry.outputIndex}`, entry.asset.id])), ...structuredClone(json) } };
   steps.push(step); return step;
 }
 
@@ -228,7 +228,7 @@ function resetIo(): void {
   h.ensure.mockImplementation(async (_taskId: string, plan: StepPlan) => {
     for (const [position, planned] of plan.entries()) {
       if (!steps.some((step) => step.position === position)) steps.push({ ...planned, position,
-        id: `c0000000-0000-4000-8000-${String(position + 1).padStart(12, "0")}`, status: "pending", predictionId: null, output: {}, inlineCostUsd: 0 } as Step);
+        id: `c0000000-0000-4000-8000-${String(position + 1).padStart(12, "0")}`, status: "pending", predictionId: null, output: {}, inlineCostUsd: 0 });
     }
     return steps;
   });
