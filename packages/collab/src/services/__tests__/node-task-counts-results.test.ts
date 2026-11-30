@@ -78,7 +78,7 @@ function severalEvent(nodeId: string, results: NodeResultCell[]): Parameters<typ
     counts: DONE,
     ...(first?.status === "done" && { result: first.result }),
     results,
-  } as Parameters<typeof applyNodeTaskCounts>[1];
+  };
 }
 
 describe("a run of several results lands every cell on the node", () => {
