@@ -1,0 +1,177 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+import { EventEmitter } from "node:events";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { accountAccessConfigSchema } from "../../config/account-access.js";
+
+const mocks = vi.hoisted(() => {
+  const state: { status: string; accessVersion: number | null } = { status: "active", accessVersion: 0 };
+  return { access: vi.fn(), admit: vi.fn(), set: vi.fn(), state, wall: 0, mono: 0, setFailure: false };
+});
+const values = new Map<string, string>();
+const subscribers = new Set<Subscriber>();
+const runtimes: AccountConsumerRuntime[] = [];
+const releases: Array<() => void> = [];
+
+/** A dedicated pub/sub socket, with a real asynchronous delivery boundary. */
+class Subscriber extends EventEmitter {
+  channel = "";
+  async subscribe(channel: string): Promise<number> { this.channel = channel; subscribers.add(this); return 1; }
+  async unsubscribe(): Promise<number> { subscribers.delete(this); return 0; }
+  async quit(): Promise<string> { subscribers.delete(this); return "OK"; }
+}
+
+const redis = {
+  set: mocks.set,
+  get: vi.fn(async (key: string) => values.get(key) ?? null),
+  mget: vi.fn(async (...keys: string[]) => keys.map((key) => values.get(key) ?? null)),
+  del: vi.fn(async (...keys: string[]) => { let count = 0; for (const key of keys) if (values.delete(key)) count += 1; return count; }),
+  scan: vi.fn(async (_cursor: string, _match: string, pattern: string) => ["0", [...values.keys()].filter((key) => key.startsWith(pattern.replace(/\*$/, "")))]),
+  publish: vi.fn(async (channel: string, message: string) => {
+    for (const sub of subscribers) if (sub.channel === channel) queueMicrotask(() => sub.emit("message", channel, message));
+    return subscribers.size;
+  }),
+};
+vi.mock("@core/config/runtime.js", async (original) => ({ ...(await original<Record<string, unknown>>()), env: { REDIS_KEY_PREFIX: "consumer-test", REDIS_STREAM_URL: "redis://unused/2" } }));
+vi.mock("@core/config/account-access.js", async (original) => ({ ...(await original<Record<string, unknown>>()), getAccountAccessConfig: () => ({ lease_ms: 15000, renew_ms: 5000, scan_batch: 100 }) }));
+vi.mock("@core/infra/redis.js", () => ({ getStreamRedis: () => redis, createRedisClient: () => new Subscriber() }));
+vi.mock("@core/auth/account-access.repo.js", () => ({ readAccountAccess: mocks.access }));
+vi.mock("@core/auth/account-access.js", async (original) => ({ ...(await original<Record<string, unknown>>()), withActorAdmission: mocks.admit }));
+import { createAccountConsumerRuntime, type AccountConsumerRuntime } from "../account-consumers.js";
+
+const userId = "00000000-0000-4000-8000-000000002264";
+const control = { key: "bo-00000000-0000-4000-8000-000000002264", userId, cutoffVersion: 1 };
+
+/** An instance controller with independently movable local clocks. */
+function runtime(instanceId = "one"): AccountConsumerRuntime {
+  const found = createAccountConsumerRuntime({ instanceId, bootId: `boot-${instanceId}`, clocks: { wall: () => mocks.wall, monotonic: () => mocks.mono } });
+  runtimes.push(found); return found;
+}
+
+/** Drain protocol promises without introducing a timer-based wait. */
+async function flush(): Promise<void> { for (let i = 0; i < 16; i += 1) await Promise.resolve(); }
+
+/** A test-owned completion that teardown can always release. */
+function gate(): { promise: Promise<void>; resolve: () => void } {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => { resolve = done; });
+  releases.push(resolve); return { promise, resolve };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers(); vi.clearAllMocks(); values.clear(); subscribers.clear();
+  mocks.wall = 0; mocks.mono = 0; mocks.setFailure = false;
+  mocks.state = { status: "active", accessVersion: 0 };
+  mocks.access.mockImplementation(async () => ({ ...mocks.state }));
+  mocks.admit.mockImplementation(async (id: string, callback: (tx: unknown, identity: { userId: string; accessVersion: number }) => Promise<unknown>, version?: number) => {
+    const access = await mocks.access(id);
+    if (access.status !== "active" || (version !== undefined && version !== access.accessVersion)) throw Object.assign(new Error("Admission refused"), { code: access.status === "frozen" ? "account_frozen" : "session_ended" });
+    return callback({}, { userId: id, accessVersion: access.accessVersion });
+  });
+  mocks.set.mockImplementation(async (key: string, value: string) => {
+    if (mocks.setFailure) throw new Error("Registry unavailable");
+    values.set(key, value); return "OK";
+  });
+});
+afterEach(async () => {
+  for (const release of releases.splice(0)) release();
+  mocks.setFailure = false;
+  for (const found of runtimes.splice(0)) await found.close();
+  vi.useRealTimers();
+});
+
+describe("account consumer leases", () => {
+  it("subscribes before exposing one complete leased identity and releases it without stopping work", async () => {
+    const stop = vi.fn(); const onError = vi.fn();
+    const handle = await runtime().register({ userId, accessVersion: 0, kind: "text", stop, onError });
+    expect(handle.isActive()).toBe(true);
+    expect(subscribers.size).toBe(1);
+    const rows = [...values.values()].map((value) => JSON.parse(value));
+    expect(rows).toEqual([expect.objectContaining({ userId, accessVersion: 0, kind: "text", instanceId: "one", bootId: "boot-one" })]);
+    expect(mocks.set.mock.calls[0]?.slice(-2)).toEqual(["PX", 15000]);
+    await handle.release(); await handle.release();
+    expect(handle.isActive()).toBe(false);
+    expect(values.size).toBe(0);
+    expect(stop.mock.calls).toEqual([]);
+  });
+
+  it.each(["frozen", "gone"])("refuses initial %s admission without calling stop or writing a registry lease", async (status) => {
+    mocks.state = { status, accessVersion: status === "gone" ? null : 1 };
+    const stop = vi.fn();
+    await expect(runtime().register({ userId, accessVersion: 0, kind: "ws", stop, onError: vi.fn() })).rejects.toMatchObject({ code: status === "frozen" ? "account_frozen" : "session_ended" });
+    expect(stop.mock.calls).toEqual([]); expect(values.size).toBe(0);
+  });
+
+  it.each(["wall", "mono"] as const)("blocks synchronously at the exact %s deadline and never revives", async (clock) => {
+    const stop = vi.fn();
+    const handle = await runtime().register({ userId, accessVersion: 0, kind: "ws", stop, onError: vi.fn() });
+    mocks[clock] = 14999; expect(handle.isActive()).toBe(true);
+    mocks[clock] = 15000; expect(handle.isActive()).toBe(false);
+    mocks[clock] = 0; expect(handle.isActive()).toBe(false);
+    await flush(); expect(stop.mock.calls).toEqual([[]]);
+  });
+
+  it("does not enable a lease whose initial SET reply arrived after its request-based deadline", async () => {
+    const delayed = gate(); const stop = vi.fn();
+    mocks.set.mockImplementationOnce(async (key: string, value: string) => { values.set(key, value); await delayed.promise; return "OK"; });
+    const registering = runtime().register({ userId, accessVersion: 0, kind: "http", stop, onError: vi.fn() }).then((value) => ({ value }), (error: unknown) => ({ error }));
+    await flush(); expect(mocks.set.mock.calls).toHaveLength(1);
+    mocks.mono = 15001; delayed.resolve();
+    expect(await registering).toMatchObject({ error: { code: "session_ended" } });
+    expect(stop.mock.calls).toEqual([]); expect(values.size).toBe(0);
+  });
+
+  it("stops and reports a renewal dependency error without authorizing more output", async () => {
+    const stop = vi.fn(); const onError = vi.fn();
+    const handle = await runtime().register({ userId, accessVersion: 0, kind: "agent", stop, onError });
+    mocks.setFailure = true; mocks.wall = 5000; mocks.mono = 5000;
+    await vi.advanceTimersByTimeAsync(5000); await flush();
+    expect(handle.isActive()).toBe(false); expect(stop.mock.calls).toEqual([[]]);
+    expect(onError.mock.calls.flat().map((error: Error) => error.message)).toContain("Registry unavailable");
+  });
+
+  it("holds freeze pending until the exact old consumer's asynchronous stop finishes", async () => {
+    const stopped = gate(); const stop = vi.fn(async () => stopped.promise);
+    const found = runtime();
+    const handle = await found.register({ userId, accessVersion: 0, kind: "agent", stop, onError: vi.fn() });
+    mocks.state = { status: "frozen", accessVersion: 1 };
+    expect(await found.freeze(control)).toEqual({ status: "pending" });
+    expect(handle.isActive()).toBe(false); expect(stop.mock.calls).toEqual([[]]);
+    stopped.resolve(); await flush();
+    expect(await found.freeze(control)).toEqual({ status: "completed" });
+    expect(stop.mock.calls).toEqual([[]]);
+    const proofs = [...values.values()].map((value) => JSON.parse(value)).filter((row) => row.key === control.key);
+    expect(proofs).toEqual(expect.arrayContaining([expect.objectContaining({ ...control, instanceId: "one", bootId: "boot-one" })]));
+  });
+
+  it("collects exact boot acknowledgements across two instances while retaining restored consumers", async () => {
+    const one = runtime("one"); const two = runtime("two"); const first = vi.fn(); const second = vi.fn();
+    await one.register({ userId, accessVersion: 0, kind: "ws", stop: first, onError: vi.fn() });
+    await two.register({ userId, accessVersion: 0, kind: "agent", stop: second, onError: vi.fn() });
+    mocks.state = { status: "frozen", accessVersion: 1 };
+    await one.freeze(control); await flush();
+    expect(await one.freeze(control)).toEqual({ status: "completed" });
+    expect(first.mock.calls).toEqual([[]]); expect(second.mock.calls).toEqual([[]]);
+    mocks.state = { status: "active", accessVersion: 1 };
+    const freshStop = vi.fn();
+    const restored = await two.register({ userId, accessVersion: 1, kind: "ws", stop: freshStop, onError: vi.fn() });
+    expect(await one.freeze(control)).toEqual({ status: "completed" });
+    expect(restored.isActive()).toBe(true); expect(freshStop.mock.calls).toEqual([]);
+  });
+
+  it("detects a missed freeze on authority renewal after restoration changed the version", async () => {
+    const stop = vi.fn();
+    const handle = await runtime().register({ userId, accessVersion: 0, kind: "ws", stop, onError: vi.fn() });
+    mocks.state = { status: "active", accessVersion: 1 }; mocks.wall = 5000; mocks.mono = 5000;
+    await vi.advanceTimersByTimeAsync(5000); await flush();
+    expect(handle.isActive()).toBe(false); expect(stop.mock.calls).toEqual([[]]);
+  });
+});
+
+describe("account access runtime configuration", () => {
+  it("keeps defaults explicit and renewal inside the lease", () => {
+    expect(accountAccessConfigSchema.parse({})).toEqual({ lease_ms: 15000, renew_ms: 5000, scan_batch: 100 });
+    for (const value of [{ lease_ms: 0 }, { renew_ms: 0 }, { renew_ms: 15000 }, { scan_batch: 0 }, { other: true }]) expect(accountAccessConfigSchema.safeParse(value).success).toBe(false);
+  });
+});
