@@ -41,8 +41,8 @@ export interface TurnedAwayCall {
 /** What the model reads for a questionnaire the user left without an answer. */
 export const UNANSWERED_ASK = "The user did not answer this questionnaire.";
 
-/** What the model reads for a request to read Spaces the user left without an answer. */
-export const UNANSWERED_SPACE_REQUEST = "The user did not answer this request to read Spaces.";
+/** What the model reads for a request to read Spaces that the page never answered. */
+export const UNANSWERED_SPACE_REQUEST = "Nothing was read for this request; call request_space_content again if you still need those Spaces.";
 
 /** What a second question in one step is told, by the model reading it back. */
 export const SECOND_QUESTION_TURNED_AWAY =
