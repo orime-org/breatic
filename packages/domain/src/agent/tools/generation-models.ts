@@ -260,24 +260,33 @@ function entryWords(kind: WayKind, entry: Entry, box: string): string {
 
 /**
  * The vendor limits a model's line states: one per field, measure and bound, the tightest, which holds whatever else
- * the run sets (Mureka's 1,024 characters with lyrics and 2,000 without read as 1,024); none on a param the shots fill,
- * whose cap the shots sentence states; none the catalog's own character cap already states.
+ * the run sets (Mureka's 1,024 characters with lyrics and 2,000 without read as 1,024); none on a param this mode does
+ * not take or the shots fill, whose cap the shots sentence states; none the catalog's own character cap already states.
  * @param model - The model.
  * @returns The limits to state.
  * @throws {never} Never.
  */
-function listedLimits(model: PricedModelInfo): InputLimit[] {
+export function listedLimits(model: Pick<PricedModelInfo, "params" | "inputLimits" | "maxInputChars">): InputLimit[] {
   const tightest = new Map<string, InputLimit>();
   for (const limit of model.inputLimits ?? []) {
-    if (model.params[limit.field]?.fromStoryboard === true) continue;
-    if (limit.field === "prompt" && limit.measure === "characters" && limit.per === undefined && limit.max === model.maxInputChars) continue;
+    const param = model.params[limit.field];
+    if (limit.field !== "prompt" && (param === undefined || param.fromStoryboard === true)) continue;
+    if (limit.field === "prompt" && limit.measure === "characters" && limit.per === undefined && limit.max !== undefined && limit.max === model.maxInputChars) continue;
     const key = `${limit.field} ${limit.measure} ${limit.per ?? ""} ${limit.max === undefined ? "min" : "max"}`;
     const held = tightest.get(key);
-    const tighter = held === undefined
-      || (limit.max !== undefined ? limit.max < (held.max ?? Infinity) : (limit.min ?? 0) > (held.min ?? 0));
-    if (tighter) tightest.set(key, limit);
+    if (held === undefined || strictness(limit) < strictness(held)) tightest.set(key, limit);
   }
   return [...tightest.values()];
+}
+
+/**
+ * How tight a limit is among those on the same field, measure and bound: smaller is tighter.
+ * @param limit - The limit.
+ * @returns Its maximum, or its minimum negated.
+ * @throws {never} Never.
+ */
+function strictness(limit: InputLimit): number {
+  return limit.max ?? -(limit.min ?? 0);
 }
 
 /**

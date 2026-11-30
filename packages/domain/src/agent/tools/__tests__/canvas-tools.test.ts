@@ -587,9 +587,10 @@ describe("what the rendered answer tells the model", () => {
     expect(said).not.toMatch(/\(mureka-v9\.5-generate-song\)[^\n]*2000 characters in the prompt/);
   });
 
-  it("leaves a cap on a param the shots fill to the shots sentence (inner#2160)", async () => {
+  it("leaves a cap on a param the shots fill to the shots sentence, and states none on a param the mode does not take (inner#2160)", async () => {
     const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "t2v" }));
     expect(said).not.toMatch(/"multi_prompt"/);
+    expect(said).not.toMatch(/\(seedance-2\.5-text-to-video\)[^\n]*"(videos|audios)"/);
   });
 
   it("says when a model takes no prompt", async () => {
