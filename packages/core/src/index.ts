@@ -248,6 +248,8 @@ export { getEnterpriseMembershipProfile, getEnterpriseMembershipList, getMembers
 export type { MembershipReading } from "@core/auth/membership.repo.js";
 export { enterpriseMembershipWriteSchema, enterpriseMembershipProfileSchema, enterpriseMembershipListSchema, enterpriseMembershipPageSchema, enterpriseMembershipResultSchema, runningTasksPerUserOf } from "@core/auth/enterprise-membership-contract.js";
 export type { EnterpriseMembershipWrite, EnterpriseMembershipProfile, EnterpriseMembershipList, EnterpriseMembershipResult, RawMembershipSnapshot, EnterpriseRecord } from "@core/auth/enterprise-membership-contract.js";
+export { accountManagementWriteSchema, accountManagementSnapshotSchema, accountManagementDecisionSchema, accountManagementResultSchema, ordinaryMembershipGrantSchema } from "@core/auth/account-management-contract.js";
+export type { AccountManagementWrite, AccountManagementSnapshot, AccountManagementDecision, AccountManagementResult, OrdinaryMembershipGrant } from "@core/auth/account-management-contract.js";
 // Subscriptions: the rows, and the reading that turns them into the situation
 // an account is in. The reading is here rather than in server because the
 // ceilings above are read here too, and a subscription whose paid period ran
