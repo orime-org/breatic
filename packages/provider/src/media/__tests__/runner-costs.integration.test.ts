@@ -284,8 +284,8 @@ describe("a legacy step's inline cost", () => {
     });
     const legacy = {
       steps: [
-        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", itemIndex: null, status: "done" as const, predictionId: "p-voice", output: { voiceId: "BreaticOld", prediction: "p-voice" }, inlineCostUsd: 0.12 },
-        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", itemIndex: null, status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
+        { position: 0, kind: "voice" as const, endpoint: "minimax/voice-clone", status: "done" as const, predictionId: "p-voice", output: { voiceId: "BreaticOld", prediction: "p-voice" }, inlineCostUsd: 0.12 },
+        { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
       ],
     };
     const r = runner();
@@ -1018,8 +1018,8 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     a.answer(tripoUpstream("failed"));
     const legacy = {
       steps: [
-        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", itemIndex: null, status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
-        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", itemIndex: null, status: "failed" as const, predictionId: "p-rig", output: { error: "rig failed" }, inlineCostUsd: 0 },
+        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
+        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", status: "failed" as const, predictionId: "p-rig", output: { error: "rig failed" }, inlineCostUsd: 0 },
       ],
     };
     const r = runner();
@@ -1035,8 +1035,8 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
     a.answer(tripoUpstream("refused"));
     const legacy = {
       steps: [
-        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", itemIndex: null, status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
-        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", itemIndex: null, status: "failed" as const, predictionId: null, output: { error: "cannot rig this model" }, inlineCostUsd: 0 },
+        { position: 0, kind: "generate" as const, endpoint: "tripo3d/h3.1/text-to-3d", status: "done" as const, predictionId: "p-gen", output: { urls: [MODEL], prediction: "p-gen" }, inlineCostUsd: 0 },
+        { position: 1, kind: "rig" as const, endpoint: "tripo3d/rig", status: "failed" as const, predictionId: null, output: { error: "cannot rig this model" }, inlineCostUsd: 0 },
       ],
     };
     const r = runner();

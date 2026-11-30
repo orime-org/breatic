@@ -93,7 +93,7 @@ async function legacyRows(taskId: string): Promise<LegacyRows> {
   for (const step of await upstreamStepRepo.listSteps(taskId)) {
     // A container job is driven by its own executor, never by a model run; a result step is a cell of this task.
     if (step.kind === "container_job" || step.output.type === RESULT_STEP) continue;
-    const { id: _id, ...rest } = step;
+    const { id: _id, itemIndex: _itemIndex, ...rest } = step;
     steps.push({ ...rest, kind: step.kind });
   }
   return { providerTaskId: task?.providerTaskId ?? null, steps };

@@ -54,7 +54,6 @@ export interface HeldClone {
  * @param param - The param the call reads its source from (`reused_by` for a voice, the step's `for_param` otherwise).
  * @param params - Our params.
  * @param sourceKeys - Source url to the sha256 key of the asset behind it.
- * @param itemIndex - The call's item index (stepCalls); null for a call that runs once.
  * @returns The kind and key, or undefined for a call that makes no clone or a source without a key.
  */
 export function cloneKeyOf(
@@ -62,10 +61,9 @@ export function cloneKeyOf(
   param: string | undefined,
   params: Readonly<Record<string, unknown>>,
   sourceKeys: Readonly<Record<string, string>>,
-  itemIndex: number | null,
 ): { kind: CloneKind; sourceKey: string } | undefined {
   if (param === undefined || !makesClone(kind)) return undefined;
-  const url = stepSource(params, param, itemIndex);
+  const url = stepSource(params, param);
   const sha = url === undefined ? undefined : sourceKeys[url];
   if (sha === undefined) return undefined;
   return { kind, sourceKey: sha };
@@ -103,30 +101,24 @@ export function stepRequested(value: unknown): boolean {
 }
 
 /**
- * The calls one extra step makes on a run, by item index.
+ * Whether an extra step makes its one call on a run.
  * @param step - The step.
  * @param step.for_param - The param it serves.
- * @param step.per_item - Whether it runs once per item of that param.
  * @param params - Our params.
- * @returns None when its param asks for no call (`stepRequested`), each index for a per-item step over a list, else one call (`null`).
+ * @returns True for a step that serves no param, or whose param asks for it (`stepRequested`).
  */
-export function stepCalls(step: { for_param?: string; per_item?: boolean }, params: Readonly<Record<string, unknown>>): (number | null)[] {
-  if (step.for_param === undefined) return [null];
-  const value = params[step.for_param];
-  if (!stepRequested(value)) return [];
-  return step.per_item === true && Array.isArray(value) ? value.map((_, i) => i) : [null];
+export function stepRuns(step: { for_param?: string }, params: Readonly<Record<string, unknown>>): boolean {
+  return step.for_param === undefined || stepRequested(params[step.for_param]);
 }
 
 /**
- * The url one call of a step reads: its param's value, or that value's item at the call's index.
+ * The url a step reads: its param's value.
  * @param params - Our params.
  * @param param - The param the step serves.
- * @param itemIndex - The call's item index; null for a step that runs once.
- * @returns The url, or undefined when the param carries none there.
+ * @returns The url, or undefined when the param carries none.
  */
-export function stepSource(params: Readonly<Record<string, unknown>>, param: string | undefined, itemIndex: number | null): string | undefined {
-  const value = params[param ?? ""];
-  const url: unknown = itemIndex === null ? value : Array.isArray(value) ? value[itemIndex] : undefined;
+export function stepSource(params: Readonly<Record<string, unknown>>, param: string | undefined): string | undefined {
+  const url = params[param ?? ""];
   return typeof url === "string" && url !== "" ? url : undefined;
 }
 
@@ -238,8 +230,6 @@ const upstreamPricingSchema = z.looseObject({
     kind: z.string(),
     /** The param the step serves; the step is skipped when it carries nothing. */
     for_param: z.string().optional(),
-    /** Whether the step runs once per item of its param. */
-    per_item: z.boolean().optional(),
     pricing: pricingRuleSchema.optional(),
   })),
   /** The param whose source, once cloned, lets a later run skip the model's own call. */
@@ -366,7 +356,7 @@ async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields,
   const promptField = rule.prompt_field;
   const textPriced = promptField !== undefined && input.prompt === "" && billsBy(formulas, "$length", promptField);
   const ownClones = rule.reused_by !== undefined && isPresent(input.params[rule.reused_by]);
-  const stepClones = rule.steps.some((s) => makesClone(s.kind) && stepCalls(s, input.params).length > 0);
+  const stepClones = rule.steps.some((s) => makesClone(s.kind) && stepRuns(s, input.params));
   const { known } = input;
 
   /**
@@ -383,18 +373,16 @@ async function estimateOn(rule: UpstreamPricing, input: EstimateInput, { fields,
      * @param clone - Whether the call makes a clone, which a held one lets the run skip.
      * @param kind - The call's kind.
      * @param param - The param it reads its source from.
-     * @param itemIndex - For a per-item call, its place in the list.
      * @returns True when it is.
      */
-    const skipped = (clone: boolean, kind: string, param: string | undefined, itemIndex: number | null): boolean =>
+    const skipped = (clone: boolean, kind: string, param: string | undefined): boolean =>
       clone && (known === undefined
         ? everyRun
-        : heldClone(known.clones, rule.upstream, cloneKeyOf(kind, param, input.params, known.sourceKeys, itemIndex)) !== undefined);
-    let usd = skipped(ownClones, "voice", rule.reused_by, null) ? 0 : await priceUsd(contractOf(rule.pricing), fields, durations);
+        : heldClone(known.clones, rule.upstream, cloneKeyOf(kind, param, input.params, known.sourceKeys)) !== undefined);
+    let usd = skipped(ownClones, "voice", rule.reused_by) ? 0 : await priceUsd(contractOf(rule.pricing), fields, durations);
     for (const step of rule.steps) {
       if (step.pricing === undefined) continue;
-      const calls = stepCalls(step, input.params).filter((i) => !skipped(makesClone(step.kind), step.kind, step.for_param, i)).length;
-      if (calls > 0) usd += calls * (await priceUsd(contractOf(step.pricing), fields, durations));
+      if (stepRuns(step, input.params) && !skipped(makesClone(step.kind), step.kind, step.for_param)) usd += await priceUsd(contractOf(step.pricing), fields, durations);
     }
     return usd;
   };

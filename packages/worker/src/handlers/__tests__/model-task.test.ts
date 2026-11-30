@@ -153,7 +153,7 @@ describe("what a task from before provider left behind", () => {
 
     expect(await deps.legacy("task-1")).toEqual({
       providerTaskId: "pred-0",
-      steps: [{ position: 0, kind: "generate", endpoint: "kwaivgi/x", itemIndex: null, status: "submitted", predictionId: "pred-1", output: {}, inlineCostUsd: 0 }],
+      steps: [{ position: 0, kind: "generate", endpoint: "kwaivgi/x", status: "submitted", predictionId: "pred-1", output: {}, inlineCostUsd: 0 }],
     });
   });
 });
@@ -176,12 +176,12 @@ describe("Nano Banana 2's rewrite", () => {
   });
 
   it("rewrites a run from before provider whose generate step was never submitted", async () => {
-    const pending = { position: 0, kind: "generate", endpoint: "google/nano-banana-2", itemIndex: null, status: "pending", predictionId: null, output: {}, inlineCostUsd: 0 } as const;
+    const pending = { position: 0, kind: "generate", endpoint: "google/nano-banana-2", status: "pending", predictionId: null, output: {}, inlineCostUsd: 0 } as const;
     expect((await handed(NANO, { steps: [pending] })).input.prompt).toBe('{"subject":"rewritten"}');
   });
 
   it("does not rewrite a run whose generate step an upstream already took", async () => {
-    const submitted = { position: 0, kind: "generate", endpoint: "google/nano-banana-2", itemIndex: null, status: "submitted", predictionId: "pred-1", output: {}, inlineCostUsd: 0 } as const;
+    const submitted = { position: 0, kind: "generate", endpoint: "google/nano-banana-2", status: "submitted", predictionId: "pred-1", output: {}, inlineCostUsd: 0 } as const;
     const camera = JSON.stringify({ subject: "a cat", technical: { camera: "ARRI Alexa 35" } });
 
     expect((await handed(NANO, { steps: [submitted] })).input.prompt).toBe(camera);

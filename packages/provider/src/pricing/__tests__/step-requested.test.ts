@@ -25,7 +25,6 @@ const provider = createProvider({
             pricing: flat(400_000),
             extra_steps: [
               { kind: "upload_reference", endpoint: "x/upload", at: "before", for_param: "song", pricing: flat(50_000) },
-              { kind: "upload_reference", endpoint: "x/upload-each", at: "before", for_param: "refs", per_item: true, pricing: flat(100_000) },
               { kind: "rig", endpoint: "tripo3d/rig", at: "after", for_param: "rig_skeleton", optional: true, pricing: flat(300_000) },
             ],
           }],
@@ -61,23 +60,20 @@ describe("a step is priced only when its param asks for it", () => {
     ["a switch off", { rig_skeleton: false }, 0.4],
     ["a url", { song: "https://cdn.example/a.mp3" }, 0.45],
     ["an empty url", { song: "" }, 0.4],
-    ["a list of two", { refs: ["https://cdn.example/1.png", "https://cdn.example/2.png"] }, 0.6],
-    ["an empty list", { refs: [] }, 0.4],
     ["null", { rig_skeleton: null }, 0.4],
   ])("%s", async (_what, params, usd) => {
     expect(await priced(params)).toBeCloseTo(usd, 9);
   });
 
-  it("property: a switch turned off prices as absent, and list and url steps price as before", async () => {
+  it("property: a switch turned off prices as absent, and a url step prices as before", async () => {
     await fc.assert(fc.asyncProperty(
-      fc.integer({ min: 0, max: 3 }),
       fc.boolean(),
       fc.constantFrom<"absent" | "on" | "off">("absent", "on", "off"),
-      async (items, song, rig) => {
-        const params: Record<string, unknown> = { refs: Array.from({ length: items }, (_, i) => `https://cdn.example/${i}.png`) };
+      async (song, rig) => {
+        const params: Record<string, unknown> = {};
         if (song) params.song = "https://cdn.example/a.mp3";
         if (rig !== "absent") params.rig_skeleton = rig === "on";
-        const expected = 0.4 + 0.1 * items + (song ? 0.05 : 0) + (rig === "on" ? 0.3 : 0);
+        const expected = 0.4 + (song ? 0.05 : 0) + (rig === "on" ? 0.3 : 0);
         expect(await priced(params)).toBeCloseTo(expected, 9);
       },
     ), { numRuns: 40 });

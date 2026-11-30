@@ -10,7 +10,7 @@ import { outputUrls, type MediaAdapter, type Reach, type RequestBounds, type Ste
 import { assertAccountReaches, keyFailureOf, keyFor, keyScope, paidInRun, recordedKeys, ticketOwners, triedOn, type KeySet, type TicketOwners } from "@provider/keys.js";
 import { adapterOf } from "@provider/media/adapters.js";
 import { buildBody } from "@provider/media/body.js";
-import { assess, cloneKeyOf, heldClone, isPresent, stepCalls, stepSource, type CloneKind, type HeldClone } from "@provider/pricing/estimate.js";
+import { assess, cloneKeyOf, heldClone, isPresent, stepRuns, stepSource, type CloneKind, type HeldClone } from "@provider/pricing/estimate.js";
 import type { Provider } from "@provider/provider.js";
 import { accountFailureOf, decide, passingStatus, type Failure } from "@provider/routing/decide.js";
 import { planRoute, type Candidate, type Route, type RoutePlan } from "@provider/routing/route.js";
@@ -126,7 +126,6 @@ export interface LegacyStep {
   position: number;
   kind: StepKind;
   endpoint: string;
-  itemIndex: number | null;
   status: "pending" | "submitted" | "done" | "failed";
   predictionId: string | null;
   output: Record<string, unknown>;
@@ -182,7 +181,6 @@ interface Step {
   endpoint: string;
   /** The param the step serves. */
   param?: string;
-  itemIndex: number | null;
   status: "pending" | "submitted" | "done" | "failed";
   predictionId?: string;
   /** What the adapter needs to ask about the prediction again. */
@@ -408,7 +406,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @returns The kind and key, or undefined for a step that makes no clone or a source without a key.
    */
   const stepCloneKey = (ticket: Ticket, step: Step): { kind: CloneKind; sourceKey: string } | undefined =>
-    cloneKeyOf(step.kind, step.kind === "voice" ? bindingOf(ticket).reused_by : step.param, ticket.input.params, ticket.sourceKeys, step.itemIndex);
+    cloneKeyOf(step.kind, step.kind === "voice" ? bindingOf(ticket).reused_by : step.param, ticket.input.params, ticket.sourceKeys);
 
   /**
    * The output a step has when the caller's cache already holds its clone.
@@ -441,12 +439,11 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
     };
     for (const at of ["before", "own", "after"] as const) {
       if (at === "own") {
-        add({ kind: binding.reused_by === undefined ? "generate" : "voice", endpoint: binding.model_id, itemIndex: null, status: "pending" });
+        add({ kind: binding.reused_by === undefined ? "generate" : "voice", endpoint: binding.model_id, status: "pending" });
         continue;
       }
       for (const extra of (binding.extra_steps ?? []).filter((s) => s.at === at)) {
-        const base = { kind: extra.kind, endpoint: extra.endpoint, ...(extra.for_param === undefined ? {} : { param: extra.for_param }), status: "pending" as const };
-        for (const itemIndex of stepCalls(extra, ticket.input.params)) add({ ...base, itemIndex });
+        if (stepRuns(extra, ticket.input.params)) add({ kind: extra.kind, endpoint: extra.endpoint, ...(extra.for_param === undefined ? {} : { param: extra.for_param }), status: "pending" });
       }
     }
     return steps;
@@ -480,7 +477,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
    * @throws {Error} When the param carries none.
    */
   const sourceOf = (ticket: Ticket, step: Step): string => {
-    const url = stepSource(ticket.input.params, step.param, step.itemIndex);
+    const url = stepSource(ticket.input.params, step.param);
     if (url === undefined) throw new Error(`The ${step.kind} step needs a source in '${step.param ?? ""}'`);
     return url;
   };
@@ -1005,7 +1002,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
       }
       const base = ticketBase(model, input, chosen, planOptions, { upstream: binding.upstream, next: [], reasons: [], accepted: true });
       if (isPresent(legacy.providerTaskId)) {
-        const steps: Step[] = [{ kind: "generate", endpoint: binding.model_id, itemIndex: null, status: "submitted", predictionId: legacy.providerTaskId! }];
+        const steps: Step[] = [{ kind: "generate", endpoint: binding.model_id, status: "submitted", predictionId: legacy.providerTaskId! }];
         return waiting({ ...base, steps }, { warnings: [{ code: "async_resume_stored_provider_task", detail: { model, providerTaskId: legacy.providerTaskId } }] });
       }
       const steps: Step[] = [];
@@ -1016,7 +1013,7 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
         const output = row.output as StepOutput;
         // An optional step the worker passed over stays passed over, its prediction still reported.
         if (row.status === "failed" && declared?.optional === true) {
-          steps.push({ kind: row.kind, endpoint: row.endpoint, ...(param === undefined ? {} : { param }), itemIndex: row.itemIndex,
+          steps.push({ kind: row.kind, endpoint: row.endpoint, ...(param === undefined ? {} : { param }),
             status: "failed", ...(row.predictionId === null ? {} : { predictionId: row.predictionId }), output });
           continue;
         }
@@ -1028,7 +1025,6 @@ export function createMediaRunner(provider: Provider, options: MediaRunnerOption
           kind: row.kind,
           endpoint: row.endpoint,
           ...(param === undefined ? {} : { param }),
-          itemIndex: row.itemIndex,
           status: row.status,
           ...(row.predictionId === null ? {} : { predictionId: row.predictionId }),
           ...(row.status === "done" ? { output } : {}),

@@ -78,8 +78,6 @@ const extraStepSchema = z.strictObject({
   at: z.enum(["before", "after"]),
   /** The param it serves; the step is skipped when the param asks for none (`stepRequested`: nothing, or a switch turned off). */
   for_param: z.string().optional(),
-  /** One step per item of the param. */
-  per_item: z.boolean().optional(),
   /** A failure of this step keeps the run: the previous step's output is delivered. */
   optional: z.boolean().optional(),
   /** What one call of this step costs. */
