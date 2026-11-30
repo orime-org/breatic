@@ -3,9 +3,13 @@
 
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import { initCore } from "@breatic/core";
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
+import { closeAccountConsumers, requestAccountConsumerFreeze, initCore } from "@breatic/core";
 import { insertAcceptedTextRun, getTextRun, listTextRuns, finalizeTextToolRun } from "@server/modules/text-tool-run/text-tool-run.repo.js";
+
+import { acceptTextRun, consumeAcceptedTextRun } from "@server/modules/text-tool-run/text-tool-run.service.js";
+import type { TextToolEvent } from "@server/modules/text-tool/text-tool.service.js";
+import { serializeCreditMicro } from "@breatic/shared";
 
 let sql: ReturnType<typeof postgres>;
 
@@ -21,9 +25,42 @@ async function identities(): Promise<{ userId: string; projectId: string; spaceI
 }
 
 beforeAll(() => { initCore(process.env); sql = postgres(inject("DATABASE_URL"), { max: 4 }); });
-afterAll(async () => { await sql?.end({ timeout: 1 }); });
+afterAll(async () => { await closeAccountConsumers(); await sql?.end({ timeout: 1 }); });
 
 describe("private durable text runs", () => {
+  it("keeps a genuinely admitted producer after unified freeze and refuses an old restored admission", async () => {
+    const target = await identities(); const id = randomUUID(); const errors: unknown[] = [];
+    const accepted = await acceptTextRun({ ...target, id, accessVersion: 0, tool: "polish", options: {} }, (error) => errors.push(error));
+    try {
+      expect(await getTextRun(target.userId, target.projectId, id)).toMatchObject({ status: "running" });
+      await sql.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(hashtext(${`running-tasks:${target.userId}`}))`;
+        await tx`update users set frozen_at=now(),freeze_reason='Text acceptance test',access_version=1 where id=${target.userId}`;
+      });
+      const control = { key: `bo-${randomUUID()}`, userId: target.userId, cutoffVersion: 1 };
+      await vi.waitFor(async () => expect(await requestAccountConsumerFreeze(control)).toEqual({ status: "completed" }));
+      expect(accepted.consumer.isActive()).toBe(false);
+      expect(accepted.control.outputSignal.aborted).toBe(true);
+      expect(accepted.control.producerSignal.aborted).toBe(false);
+      /** The upstream computation continues after the output consumer has stopped. */
+      async function* original(): AsyncGenerator<TextToolEvent> {
+        yield { type: "text_delta", text: "Original accepted answer" };
+        yield { type: "done", tokens: 42, creditsUsed: serializeCreditMicro(0n) };
+      }
+      const deliver = vi.fn();
+      await consumeAcceptedTextRun({ id, control: accepted.control, events: original(), finalize: finalizeTextToolRun, deliver, onDeliveryError: (error) => errors.push(error) });
+      expect(deliver).not.toHaveBeenCalled();
+      expect(await getTextRun(target.userId, target.projectId, id)).toMatchObject({ status: "completed", result: "Original accepted answer", knownUsage: { tokens: 42 } });
+      await sql`update users set frozen_at=null,freeze_reason=null where id=${target.userId}`;
+      const staleId = randomUUID();
+      await expect(acceptTextRun({ ...target, id: staleId, accessVersion: 0, tool: "polish", options: {} }, (error) => errors.push(error))).rejects.toMatchObject({ code: "session_ended" });
+      expect(await getTextRun(target.userId, target.projectId, staleId)).toBe(null);
+      const fresh = await acceptTextRun({ ...target, id: randomUUID(), accessVersion: 1, tool: "polish", options: {} }, (error) => errors.push(error));
+      try { expect(fresh.consumer.isActive()).toBe(true); }
+      finally { await fresh.consumer.release(); }
+      expect(errors).toEqual([]);
+    } finally { await accepted.consumer.release(); }
+  });
   it("keeps an accepted run and reads its result after the account's epoch changes", async () => {
     const target = await identities();
     const id = randomUUID();

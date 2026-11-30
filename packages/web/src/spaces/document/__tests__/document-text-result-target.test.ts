@@ -6,6 +6,8 @@ import * as Y from 'yjs';
 import { Awareness } from 'y-protocols/awareness';
 import { TextSelection } from '@tiptap/pm/state';
 import type { TextToolRunDetail } from '@breatic/shared';
+import { aiCapture } from '../document-ai-launch';
+import { aiRangeIn, DOCUMENT_AI_RANGE } from '../document-ai-range';
 import { createTextResultDocumentAdapter } from '../document-text-result-target';
 import { _resetDocumentEditorCacheForTests, adoptDocumentEditor, getDocumentEditor, type DocumentEditorHandle } from '../document-editor-cache';
 import { viewOf } from '../document-editor-view';
@@ -27,6 +29,20 @@ function open(): DocumentEditorHandle {
 afterEach(() => { _resetDocumentEditorCacheForTests(); docs.splice(0).forEach((doc) => doc.destroy()); document.body.innerHTML = ''; });
 
 describe('recovered text uses only the explicit current Document target', () => {
+  it('leaves a transient AI range untouched until recovery explicitly binds its own target', () => {
+    const h = open(); const view = viewOf(h.editor)!; let from = 0;
+    view.state.doc.descendants((node, pos) => { if (node.isText && node.text === 'Current words.') from = pos; });
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, from + 7)));
+    const capture = aiCapture(view.state)!;
+    view.dispatch(view.state.tr.setMeta(DOCUMENT_AI_RANGE, capture));
+    const original = aiRangeIn(view.state);
+    const adapter = createTextResultDocumentAdapter(h.editor, { projectId: 'project-p', spaceId: 'current-document' }, () => true);
+    adapter.clear();
+    expect(aiRangeIn(view.state)).toBe(original);
+    expect(adapter.bind(run)).toBe('range');
+    adapter.clear();
+    expect(aiRangeIn(view.state)).toBe(null);
+  });
   it('binds the current cursor and inserts with one undo step', async () => {
     const h = open();
     h.editor.setTextCursorPosition(String(h.editor.prosemirrorState.doc.firstChild?.firstChild?.attrs['id']), 'start');

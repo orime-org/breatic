@@ -50,6 +50,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["The top bar", "the project name, members, sharing, credits and the account menu"],
       ["Spaces", "space tabs, the spaces list, making, renaming, closing and deleting a space"],
+      ["Saved text results", "reading your saved text runs and applying a result to a current Document target"],
       ["The chat panel", "this chat: sending, attaching, mentions, past conversations, how a reply shows"],
       ["When something is wrong", "a banner, notice or error on screen, and what to do about it"],
     ],
@@ -2220,21 +2221,6 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.document.ai.retry"))}. Picking another AI command while the panel is open closes it and ` +
       "opens a new one. With several table cells selected the bar has no AI button. Each run uses the Studio's " +
       "credits.",
-    `- ${quoted(t("spaces.document.records.projectEntry"))} on the Project toolbar opens your own saved text results ` +
-      `even when this Project has only a Canvas or is read-only. The Document menu's ${quoted(t("spaces.document.records.documentEntry"))} ` +
-      `opens the same records for the current Document; choose ${quoted(t("spaces.document.records.projectScope"))} ` +
-      `or ${quoted(t("spaces.document.records.documentScope"))} to change that scope. Pick a row to read its result. ` +
-      `${quoted(t("spaces.document.records.refresh"))} reads the saved run again and does not generate or charge it again; ` +
-      `${quoted(t("spaces.document.records.next"))} reads the next page. If an account freeze closes an already accepted ` +
-      `text output, that computation still saves its result and settles its original usage. After access is restored, ` +
-      `sign in again to read it here. A normal stop or departure keeps the existing cancellation behaviour. ` +
-      `A deleted source is shown as ${quoted(t("spaces.document.records.sourceMissing"))}, without losing your result. ` +
-      `To use a completed or stopped partial result, open a currently writable Document, select words or put the cursor ` +
-      `in a paragraph, then press ${quoted(t("spaces.document.records.bind"))}. ` +
-      `${quoted(t("spaces.document.records.insert"))} inserts below the chosen paragraph; ` +
-      `${quoted(t("spaces.document.records.replace"))} replaces the chosen words and needs a selection. ` +
-      `Both use the current Document's write permission and each is one undo step. Switching Space clears the target; ` +
-      `the Project's saved result remains available. Generating again starts from a fresh selection through the AI menu.`,
     `- The link icon opens a box, ${quoted(t("spaces.document.link.placeholder"))}, with ` +
       `${quoted(t("spaces.document.link.confirm"))}; for an address that is not one, ` +
       `${quoted(t("spaces.document.link.confirm"))} looks greyed, and pressing it or Enter shows ` +
@@ -2465,6 +2451,23 @@ export function renderProductGuide(): string {
       "until the outline icon is clicked again. Whether the outline is shown is remembered for each account in " +
       "this browser and applies to every document. With no headings yet the column says " +
       `${quoted(t("spaces.document.outline.empty"))}.`,
+    "",
+    "## Saved text results",
+    `- ${quoted(t("spaces.document.records.projectEntry"))} on the Project toolbar opens your own saved text results ` +
+      `even when this Project has only a Canvas or is read-only. The Document menu's ${quoted(t("spaces.document.records.documentEntry"))} ` +
+      `opens the same records for the current Document; choose ${quoted(t("spaces.document.records.projectScope"))} ` +
+      `or ${quoted(t("spaces.document.records.documentScope"))} to change that scope. Pick a row to read its result. ` +
+      `${quoted(t("spaces.document.records.refresh"))} reads the saved run again and does not generate or charge it again; ` +
+      `${quoted(t("spaces.document.records.next"))} reads the next page. If an account freeze closes an already accepted ` +
+      `text output, that computation still saves its result and settles its original usage. After access is restored, ` +
+      `sign in again to read it here. A normal stop or departure keeps the existing cancellation behaviour. ` +
+      `A deleted source is shown as ${quoted(t("spaces.document.records.sourceMissing"))}, without losing your result. ` +
+      `To use a completed or stopped partial result, open a currently writable Document, select words or put the cursor ` +
+      `in a paragraph, then press ${quoted(t("spaces.document.records.bind"))}. ` +
+      `${quoted(t("spaces.document.records.insert"))} inserts below the chosen paragraph; ` +
+      `${quoted(t("spaces.document.records.replace"))} replaces the chosen words and needs a selection. ` +
+      `Both use the current Document's write permission and each is one undo step. Switching Space clears the target; ` +
+      `the Project's saved result remains available. Generating again starts from a fresh selection through the AI menu.`,
     "",
     "## Document formulas",
     "A formula is LaTeX: $$x$$ typed in a line becomes a formula of x as the closing $$ is typed (a single $ stays " +
