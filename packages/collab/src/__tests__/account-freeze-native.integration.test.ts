@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { randomUUID } from "node:crypto";
+import { appendFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { initCore, env, loadLocales, requestAccountConsumerFreeze, closeAccountConsumers, setSession, getRedis, sessionCookieName } from "@breatic/core";
@@ -17,7 +20,11 @@ const servers: Awaited<ReturnType<typeof createCollabServer>>[] = [];
 const clients: ActivityClient[] = [];
 afterEach(async () => {
   for (const client of clients.splice(0)) { client.socket.terminate(); client.document.destroy(); }
-  for (const owner of servers.splice(0)) await owner.server.destroy();
+  for (const owner of servers.splice(0)) {
+    const port = owner.server.address.port;
+    await owner.server.destroy();
+    appendFileSync(join(tmpdir(), "backoffice189-collab-resources.jsonl"), `${JSON.stringify({ event: "closed", pid: process.pid, port, instanceId: owner.instanceId })}\n`);
+  }
   await closeAccountConsumers();
 });
 
@@ -25,7 +32,7 @@ afterEach(async () => {
 async function serve(): Promise<Awaited<ReturnType<typeof createCollabServer>>> {
   const owner = await createCollabServer({ collabRedisUrl: env.REDIS_COLLAB_URL, redisKeyPrefix: env.REDIS_KEY_PREFIX, address: "127.0.0.1", port: 0, shutdownDeadline: () => undefined });
   servers.push(owner); await owner.server.listen();
-  console.info(JSON.stringify({ resource: "account-freeze-hocuspocus", pid: process.pid, port: owner.server.address.port, instanceId: owner.instanceId }));
+  appendFileSync(join(tmpdir(), "backoffice189-collab-resources.jsonl"), `${JSON.stringify({ event: "listen", pid: process.pid, port: owner.server.address.port, instanceId: owner.instanceId })}\n`);
   return owner;
 }
 

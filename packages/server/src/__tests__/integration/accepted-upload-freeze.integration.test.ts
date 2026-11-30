@@ -5,17 +5,34 @@ import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse, type Server } from "node:http";
 import postgres from "postgres";
+import type * as DomainModule from "@breatic/domain";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
-import { createQueue, env, getRedis, initCore, loadLocales, revokeSession, sessionCookieName, setSession } from "@breatic/core";
+import { closeAccountConsumers, createQueue, env, getRedis, initCore, loadLocales, requestAccountConsumerFreeze, revokeSession, sessionCookieName, setSession, startAccountConsumers } from "@breatic/core";
 import { backendUploadService, UPLOAD_FINISH_QUEUE } from "@breatic/domain";
 import { ackCompletionsAtIngest, pullCompletionsAtIngest, signSessionToken, verifyUploadTicket, workflowInstanceId, type LeasedCompletion, type SessionTokenPayload } from "@breatic/shared";
 import type { Hono } from "hono";
-import { createCompletionInbox } from "@server/modules/completion-inbox/completion-inbox.js";
+import { createCompletionInbox, getCompletionInbox } from "@server/modules/completion-inbox/completion-inbox.js";
 import { ACCOUNT_FROZEN_STOP } from "@server/agent/account-run-access.js";
 import { saveToStorageFor } from "@server/agent/save-to-storage.js";
 import { pendingAfterReply, settleAfterReply } from "@server/utils/after-reply.js";
 import { openUpload } from "@server/modules/asset/upload-opening.js";
 import { waitUntilBlockedOn } from "./lock-probe.js";
+import { seedOwner, send } from "./chat-run-harness.js";
+
+// Only the external model is scripted; SDK tools, grants, HTTP and finalizers are real.
+vi.mock("@breatic/domain", async (original) => {
+  const actual = await original<typeof DomainModule>();
+  const { assemblyProvider, fakeProvider } = await import("../helpers/fake-provider.js");
+  const { MockLanguageModelV4 } = await import("ai/test");
+  const { FINISHED_ASKING_FOR_A_TOOL } = await import("../helpers/model-double.js");
+  actual.initProvider(assemblyProvider());
+  return { ...actual, provider: fakeProvider(() => new MockLanguageModelV4({ doStream: async () => ({
+    stream: new ReadableStream({ start(controller) {
+      controller.enqueue({ type: "tool-call", toolCallId: "accepted-original-sdk-tool", toolName: "save_image", input: '{"url":"https://images.example.test/sdk-original.png"}' });
+      controller.enqueue(FINISHED_ASKING_FOR_A_TOOL); controller.close();
+    } }),
+  }) })) };
+});
 
 let sql: ReturnType<typeof postgres>;
 let peer: Server;
@@ -132,9 +149,40 @@ beforeAll(async () => {
   finishQueue = createQueue(UPLOAD_FINISH_QUEUE);
 });
 afterAll(async () => {
-  await settleAfterReply(); await finishQueue?.close(); await sql?.end({ timeout: 1 });
+  await settleAfterReply(); await closeAccountConsumers(); await getCompletionInbox().stop(); await finishQueue?.close(); await sql?.end({ timeout: 1 });
   peer.closeAllConnections(); await new Promise<void>((resolve, reject) => peer.close((error) => error ? reject(error) : resolve()));
   appendFileSync("/private/tmp/backoffice189-upload-peer-resources.jsonl", `${JSON.stringify({ event: "closed", pid: process.pid, base, at: new Date().toISOString() })}\n`);
+});
+
+describe("actual MainAgent and its original accepted upload", () => {
+  it("records the real SDK tool grant, acknowledges Agent freeze before upload completion, then registers only the original asset", async () => {
+    await startAccountConsumers(() => {});
+    const who = await seedOwner(sql, app); const release = gate(); holdCreate = release.promise;
+    let upload: StartedUpload | undefined;
+    try {
+      await (await send(app, who)).text();
+      upload = await started();
+      await freeze(who);
+      const control = { key: `bo-${randomUUID()}`, userId: who.userId, cutoffVersion: 1 };
+      await expect.poll(async () => (await requestAccountConsumerFreeze(control)).status, { timeout: 10_000 }).toBe("completed");
+      const [reply] = await sql<{ parts: Array<Record<string, unknown>> }[]>`SELECT parts FROM conversation_messages WHERE conversation_id=${who.conversationId} AND role='assistant' AND deleted_at IS NULL`;
+      expect(reply!.parts.find((part) => part.toolCallId === "accepted-original-sdk-tool")).toMatchObject({
+        type: "tool", toolName: "save_image", status: "error", acceptedUploads: [{ uploadId: upload.storageKey, deadlineAt: upload.deadlineAt }],
+      });
+      expect(reply!.parts).toContainEqual({ type: "interrupted", reason: "account_access" });
+      expect(pendingAfterReply()).toContainEqual(expect.objectContaining({ task: "accepted_upload", uploadId: upload.storageKey }));
+      const [grant] = await sql`SELECT consumed_at,voided_at FROM upload_grants WHERE storage_key=${upload.storageKey}`;
+      expect(grant).toEqual({ consumed_at: null, voided_at: null });
+    } finally {
+      release.resolve(); holdCreate = null;
+      if (upload) await complete(upload, getCompletionInbox(), "c".repeat(64));
+      await settleAfterReply();
+    }
+    const [grant] = await sql`SELECT consumed_at IS NOT NULL AS consumed,voided_at FROM upload_grants WHERE storage_key=${upload.storageKey}`;
+    expect(grant).toEqual({ consumed: true, voided_at: null });
+    const [refs] = await sql`SELECT count(*)::int AS count FROM project_asset_refs WHERE project_id=${who.projectId} AND deleted_at IS NULL`;
+    expect(refs).toEqual({ count: 1 });
+  });
 });
 
 describe("an original multipart session finishes within its accepted grant", () => {
