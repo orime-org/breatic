@@ -35,14 +35,12 @@ export type TextToolEvent =
   | { type: "aborted"; tokens: number; creditsUsed: CreditDecimal }
   | { type: "error"; err: unknown };
 
-/** The rule each kind of setting follows, as the extract request tells the model. */
+/** What the extract request asks the model for, by kind. */
 const EXTRACT_RULES: Record<SettingKind, string> = {
-  character:
-    "Extract characters. Rule: a character who appears in 2 or more scenes; when the document has no scenes, in 2 or more paragraphs.",
-  scene:
-    "Extract scenes (locations). Rule: a location that appears in 2 or more scenes; when the document has no scenes, in 2 or more paragraphs.",
-  prop:
-    "Extract props. Rule: a prop that appears in 2 or more scenes and moves the story forward; when the document has no scenes, in 2 or more paragraphs.",
+  character: "Extract characters: every character who appears in the document.",
+  scene: "Extract scenes (locations): every location that appears in the document.",
+  prop: "Extract props: every prop that appears in the document.",
+  shot: "Extract shots: break the whole document into shots, in story order, one item per shot.",
 };
 
 /** The UI locales a selection can be translated into, as the model reads them. */

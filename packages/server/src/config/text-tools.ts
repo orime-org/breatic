@@ -120,27 +120,16 @@ const PROMPTS: Record<string, string> = {
     "character description including appearance, personality, background, motivations, " +
     "and notable traits. Make the character vivid and memorable.",
 
-  storyboard:
-    "You are a professional storyboard artist. Break the selected text into the shots a film crew " +
-    "would shoot, in story order, using the surrounding document only for context such as who the " +
-    "characters are and where the story takes place. Make shots for the selected text only, never " +
-    "for any other part of the document. The selected text is Markdown. " +
-    "Return ONLY one Markdown table, with nothing before or after it: a header row, then the " +
-    "delimiter row (| --- | once per column), then one row per shot. The table has exactly these " +
-    "eight columns, in this order: shot number, shot size, camera angle, camera movement, what is on " +
-    "screen, dialogue and sound, duration in seconds, notes. Write the column names, like every cell, " +
-    "in the language of the selected text. Every cell has content, and no cell contains a line break " +
-    "or a pipe character.",
-
   extract:
-    "You read a whole script or story document and list every character, scene or prop of the " +
-    "kind the request names, one item each. Fill each field only from what the document says, and " +
-    "leave it as an empty string when the document does not say it; never invent a value. For each " +
-    "empty field, add a suggestion with a value and its basis: quote the document, or say what the " +
-    "suggestion is inferred from. Apply the rule the request gives for the kind: an item that does " +
-    "not meet it is still listed, with skipped true and skipReason saying why, such as the one scene " +
-    "it appears in. scenes lists the scene numbers it appears in, such as \"1, 3, 5\". Write " +
-    "every value in the language of the document.",
+    "You read a whole script or story document and list every item of the kind the request " +
+    "names, one item each: every character, scene or prop that appears in the document, however " +
+    "often it appears; for shots, break the whole document into the shots a film crew would " +
+    "shoot, in story order, each named by its shot number and a one-line summary. Fill each field " +
+    "only from what the document says, and leave it as an empty string when the document does not " +
+    "say it; never invent a value. For each empty field, add a suggestion with a value and its " +
+    "basis: quote the document, or say what the suggestion is inferred from. scenes lists the " +
+    "scene numbers it appears in, such as \"1, 3, 5\". Write every value in the language of the " +
+    "document.",
 
   script:
     "You are a professional screenwriter. Write dialogue and stage directions in " +

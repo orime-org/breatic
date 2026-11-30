@@ -11,7 +11,7 @@
 import { z } from "zod";
 
 /** The kinds of setting card, in the order the rail offers them. */
-export const SETTING_KINDS = ["character", "scene", "prop"] as const;
+export const SETTING_KINDS = ["character", "scene", "prop", "shot"] as const;
 
 /** A kind of setting card. */
 export type SettingKind = (typeof SETTING_KINDS)[number];
@@ -21,6 +21,7 @@ export const SETTING_FIELDS = {
   character: ["age", "gender", "identity", "look", "outfit", "personality"],
   scene: ["place", "interiorExterior", "time", "lightWeather", "mood", "setDressing"],
   prop: ["shape", "material", "color", "owner", "storyRole"],
+  shot: ["shotSize", "angle", "movement", "picture", "sound", "duration", "notes"],
 } as const satisfies Record<SettingKind, readonly string[]>;
 
 /** A field of a kind of setting card. */
@@ -30,10 +31,6 @@ export type SettingField<K extends SettingKind = SettingKind> = (typeof SETTING_
 export interface ExtractItemOf<K extends SettingKind> {
   /** What the script calls it. */
   name: string;
-  /** Whether the item was left out by the kind's rule. */
-  skipped: boolean;
-  /** Why it was left out, empty when it was not. */
-  skipReason: string;
   /** The scenes it appears in, such as "1, 3, 5". */
   scenes: string;
   /** Every field of the kind; empty where the script says nothing. */
@@ -42,7 +39,7 @@ export interface ExtractItemOf<K extends SettingKind> {
   suggestions: { field: SettingField<K>; value: string; basis: string }[];
 }
 
-/** One item the extract tool returns: for a kind, or for any kind as a union of the three. */
+/** One item the extract tool returns: for a kind, or for any kind as a union of them all. */
 export type ExtractItem<K extends SettingKind = SettingKind> = K extends SettingKind ? ExtractItemOf<K> : never;
 
 /**
@@ -55,8 +52,6 @@ export function extractElementSchema<K extends SettingKind>(kind: K): z.ZodType<
   const shape = Object.fromEntries(fields.map((field) => [field, z.string()]));
   return z.object({
     name: z.string(),
-    skipped: z.boolean(),
-    skipReason: z.string(),
     scenes: z.string(),
     fields: z.object(shape).strict(),
     suggestions: z.array(z.object({ field: z.enum(fields), value: z.string(), basis: z.string() })),

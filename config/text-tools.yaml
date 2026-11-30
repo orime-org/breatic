@@ -1,6 +1,6 @@
 # Text Mini-Tool Configuration
 # One model for every text tool (polish, expand, shorten, summarize, translate,
-# rewrite, custom, continue, generate, character, storyboard, script, extract).
+# rewrite, custom, continue, generate, character, script, extract).
 model: google/gemini-3.8-flash
 
 # How long the model thinks before answering: low | medium | high. Google
