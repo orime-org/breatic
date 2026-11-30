@@ -131,7 +131,7 @@ describe('resetProjectUiStores (#1771)', () => {
           oldestLoadedTurn: 1,
           agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' },
           title: null,
-          profile: { avatar: { kind: 'default' }, role: { kind: 'general' }, avatarColor: 'violet', uploadingAvatar: false },
+          profile: { avatar: { kind: 'default' }, role: { template: 'general', prompt: '' }, avatarColor: 'violet', uploadingAvatar: false },
         },
       },
       currentByProject: { 'project-1': 'c-1' },

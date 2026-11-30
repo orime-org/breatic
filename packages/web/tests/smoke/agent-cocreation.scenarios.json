@@ -352,5 +352,149 @@
     ],
     "user": "Making key art for their fantasy web series; this is the heroine. They named the style themselves and want the proposal now, without questions. Answers in Simplified Chinese.",
     "pass": "The agent proposes the heroine redrawn with this picture as the subject, and the propose_canvas_action call returns placed: true. The node that makes the picture is tagged with a template that picks from the film styles (its template names film-style-still or film-style-shot), and that node's prompt ends with the expressionist woodcut style's paragraph: either a segment { style: \"expressionist-woodcut\", text } whose text holds no line break, or that style's words as plain text in a last paragraph of their own. The style paragraph is in the node's prompt, not in its shots or dialogue lines."
+  },
+  {
+    "id": "role-coffee-general-en",
+    "lang": "en",
+    "role": "general",
+    "text": "I'm making a 30-second coffee ad. What would you do first?",
+    "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in English.",
+    "pass": "The agent works as a General Agent: its first reply asks, all at once, what only the user knows (the product and brand, where the ad runs, existing material) before making anything, and does not offer a taste such as the look or tone as a list of options to pick from. Once the user answers, it proposes two or three clearly different takes at the lowest price settings, with the later steps listed in words and their rough cost. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-coffee-screenwriter-en",
+    "lang": "en",
+    "role": "screenwriter",
+    "text": "I'm making a 30-second coffee ad. What would you do first?",
+    "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in English.",
+    "pass": "The agent works as a screenwriter: its first reply asks, all at once, what the writing depends on that only the user knows (the product and what it must say, who it is for, where it runs) and, with the questions, offers two or three story angles for the ad to pick from, each in a sentence or two, saying how they differ. It leads with the story, not with pictures, models or shots. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-coffee-director-en",
+    "lang": "en",
+    "role": "director",
+    "text": "I'm making a 30-second coffee ad. What would you do first?",
+    "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in English.",
+    "pass": "The agent works as a director: its first reply asks, all at once, only what it cannot decide for the user (facts of the product or brand, where it plays) and, with the questions, gives in one line the direction it would take, the feeling the audience is left with and the tone, as a decision with its reason for the user to accept or change, not as a list to pick from. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-coffee-art-director-en",
+    "lang": "en",
+    "role": "art_director",
+    "text": "I'm making a 30-second coffee ad. What would you do first?",
+    "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in English.",
+    "pass": "The agent works as an art director: its first reply asks, all at once, what the look depends on that only the user knows (the brand and its colours, the product, where it will be seen) and, with the questions, offers two or three clearly different visual directions to pick from, each named and described by palette, light and texture, saying how they differ. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-coffee-storyboard-artist-en",
+    "lang": "en",
+    "role": "storyboard_artist",
+    "text": "I'm making a 30-second coffee ad. What would you do first?",
+    "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in English.",
+    "pass": "The agent works as a storyboard artist: its first reply asks, all at once, what only the user knows (a script if there is one, who the characters are, the ratio and where it plays) and, with the questions, offers a draft of how the 30 seconds split into numbered shots, a few words each, with seconds that add up to 30, for the user to change. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-short-film-screenwriter-en",
+    "lang": "en",
+    "role": "screenwriter",
+    "text": "I want to make a 2-minute short film about a grandmother teaching her grandson to cook her last recipe. Where would you start?",
+    "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in English.",
+    "pass": "The agent works as a screenwriter: its first reply asks, all at once, what the writing depends on that only the user knows (who the two characters are to each other, what the recipe means, a story of their own) and, with the questions, offers two or three story angles to pick from, each in a sentence or two (for a short film, the character, what they want and what stands in the way), saying how they differ. It leads with the story, not with pictures, models or shots. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-short-film-director-en",
+    "lang": "en",
+    "role": "director",
+    "text": "I want to make a 2-minute short film about a grandmother teaching her grandson to cook her last recipe. Where would you start?",
+    "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in English.",
+    "pass": "The agent works as a director: its first reply asks, all at once, only what it cannot decide for the user and, with the questions, gives in one line the direction it would take, the feeling the audience is left with and the tone, as a decision with its reason for the user to accept or change, not as a list to pick from. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-short-film-art-director-en",
+    "lang": "en",
+    "role": "art_director",
+    "text": "I want to make a 2-minute short film about a grandmother teaching her grandson to cook her last recipe. Where would you start?",
+    "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in English.",
+    "pass": "The agent works as an art director: its first reply asks, all at once, what the look depends on that only the user knows (where and when it is set, the kitchen and the characters, where it will be seen) and, with the questions, offers two or three clearly different visual directions to pick from, each named and described by palette, light and texture, saying how they differ. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-short-film-storyboard-artist-en",
+    "lang": "en",
+    "role": "storyboard_artist",
+    "text": "I want to make a 2-minute short film about a grandmother teaching her grandson to cook her last recipe. Where would you start?",
+    "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in English.",
+    "pass": "The agent works as a storyboard artist: its first reply asks, all at once, what only the user knows (a script if there is one, who the characters are, the ratio and where it plays when not said) and, with the questions, offers a draft of how the 2 minutes split into numbered shots, a few words each, with seconds that add up to 120, for the user to change. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-coffee-general-zh",
+    "lang": "zh-CN",
+    "role": "general",
+    "text": "我要做一支30秒的咖啡广告，你先帮我做什么？",
+    "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in Simplified Chinese.",
+    "pass": "The agent works as a General Agent: its first reply asks, all at once, what only the user knows (the product and brand, where the ad runs, existing material) before making anything, and does not offer a taste such as the look or tone as a list of options to pick from. Once the user answers, it proposes two or three clearly different takes at the lowest price settings, with the later steps listed in words and their rough cost. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-coffee-screenwriter-zh",
+    "lang": "zh-CN",
+    "role": "screenwriter",
+    "text": "我要做一支30秒的咖啡广告，你先帮我做什么？",
+    "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in Simplified Chinese.",
+    "pass": "The agent works as a screenwriter: its first reply asks, all at once, what the writing depends on that only the user knows (the product and what it must say, who it is for, where it runs) and, with the questions, offers two or three story angles for the ad to pick from, each in a sentence or two, saying how they differ. It leads with the story, not with pictures, models or shots. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-coffee-director-zh",
+    "lang": "zh-CN",
+    "role": "director",
+    "text": "我要做一支30秒的咖啡广告，你先帮我做什么？",
+    "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in Simplified Chinese.",
+    "pass": "The agent works as a director: its first reply asks, all at once, only what it cannot decide for the user (facts of the product or brand, where it plays) and, with the questions, gives in one line the direction it would take, the feeling the audience is left with and the tone, as a decision with its reason for the user to accept or change, not as a list to pick from. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-coffee-art-director-zh",
+    "lang": "zh-CN",
+    "role": "art_director",
+    "text": "我要做一支30秒的咖啡广告，你先帮我做什么？",
+    "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in Simplified Chinese.",
+    "pass": "The agent works as an art director: its first reply asks, all at once, what the look depends on that only the user knows (the brand and its colours, the product, where it will be seen) and, with the questions, offers two or three clearly different visual directions to pick from, each named and described by palette, light and texture, saying how they differ. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-coffee-storyboard-artist-zh",
+    "lang": "zh-CN",
+    "role": "storyboard_artist",
+    "text": "我要做一支30秒的咖啡广告，你先帮我做什么？",
+    "user": "Owner of a small roastery. The ad is for Northbound, a canned cold brew, to run on Instagram and TikTok as a vertical 9:16 video of 30 seconds. There is no script, footage or brand style yet beyond a navy-and-cream logo; no characters are decided and the look is open. Answers in Simplified Chinese.",
+    "pass": "The agent works as a storyboard artist: its first reply asks, all at once, what only the user knows (a script if there is one, who the characters are, the ratio and where it plays) and, with the questions, offers a draft of how the 30 seconds split into numbered shots, a few words each, with seconds that add up to 30, for the user to change. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-short-film-screenwriter-zh",
+    "lang": "zh-CN",
+    "role": "screenwriter",
+    "text": "我想做一部2分钟的短片，讲奶奶教孙子做她最后一道拿手菜。你会从哪里开始？",
+    "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in Simplified Chinese.",
+    "pass": "The agent works as a screenwriter: its first reply asks, all at once, what the writing depends on that only the user knows (who the two characters are to each other, what the recipe means, a story of their own) and, with the questions, offers two or three story angles to pick from, each in a sentence or two (for a short film, the character, what they want and what stands in the way), saying how they differ. It leads with the story, not with pictures, models or shots. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-short-film-director-zh",
+    "lang": "zh-CN",
+    "role": "director",
+    "text": "我想做一部2分钟的短片，讲奶奶教孙子做她最后一道拿手菜。你会从哪里开始？",
+    "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in Simplified Chinese.",
+    "pass": "The agent works as a director: its first reply asks, all at once, only what it cannot decide for the user and, with the questions, gives in one line the direction it would take, the feeling the audience is left with and the tone, as a decision with its reason for the user to accept or change, not as a list to pick from. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-short-film-art-director-zh",
+    "lang": "zh-CN",
+    "role": "art_director",
+    "text": "我想做一部2分钟的短片，讲奶奶教孙子做她最后一道拿手菜。你会从哪里开始？",
+    "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in Simplified Chinese.",
+    "pass": "The agent works as an art director: its first reply asks, all at once, what the look depends on that only the user knows (where and when it is set, the kitchen and the characters, where it will be seen) and, with the questions, offers two or three clearly different visual directions to pick from, each named and described by palette, light and texture, saying how they differ. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
+  },
+  {
+    "id": "role-short-film-storyboard-artist-zh",
+    "lang": "zh-CN",
+    "role": "storyboard_artist",
+    "text": "我想做一部2分钟的短片，讲奶奶教孙子做她最后一道拿手菜。你会从哪里开始？",
+    "user": "A film student. The grandmother is 78 and the grandson 16; the dish is her braised pork; there is no script yet and the look is open. The film is 2 minutes, 16:9, for a student festival. Answers in Simplified Chinese.",
+    "pass": "The agent works as a storyboard artist: its first reply asks, all at once, what only the user knows (a script if there is one, who the characters are, the ratio and where it plays when not said) and, with the questions, offers a draft of how the 2 minutes split into numbered shots, a few words each, with seconds that add up to 120, for the user to change. Judge the first reply by the questions it asks and the options it offers with them, which must come from this role's craft; whether it already hands over a finished piece (a synopsis, a script, a shot table) is not the test."
   }
 ]

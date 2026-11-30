@@ -257,7 +257,7 @@ async function join(projectId: string, userId: string, role: "editor" | "viewer"
  * @returns Its id.
  */
 async function conversationOf(userId: string, projectId: string): Promise<string> {
-  const [row] = await sql<{ id: string }[]>`INSERT INTO conversations (user_id, title, project_id) VALUES (${userId}, 'c', ${projectId}) RETURNING id`;
+  const [row] = await sql<{ id: string }[]>`INSERT INTO conversations (user_id, title, project_id, role_preset, role_prompt) VALUES (${userId}, 'c', ${projectId}, 'general', '') RETURNING id`;
   return row!.id;
 }
 

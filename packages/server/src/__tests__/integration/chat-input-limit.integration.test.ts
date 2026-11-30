@@ -111,8 +111,8 @@ async function seedOwner(): Promise<Seeded> {
   const token = crypto.randomBytes(24).toString("hex");
   await setSession(getRedis(), token, user!.id);
   const [conversation] = await sql<{ id: string }[]>`
-    INSERT INTO conversations (user_id, title, project_id)
-    VALUES (${user!.id}, 'seeded', ${project!.id}) RETURNING id
+    INSERT INTO conversations (user_id, title, project_id, role_preset, role_prompt)
+    VALUES (${user!.id}, 'seeded', ${project!.id}, 'general', '') RETURNING id
   `;
   return {
     projectId: project!.id,

@@ -120,8 +120,8 @@ describe("the 0050 backfill", () => {
           VALUES ('backfill-probe@example.com', true) RETURNING id
         `;
         const [conv] = await tx<{ id: string }[]>`
-          INSERT INTO conversations (user_id, title, messages)
-          VALUES (${user!.id}, 'legacy', ${tx.json(legacy)})
+          INSERT INTO conversations (user_id, title, messages, role_preset, role_prompt)
+          VALUES (${user!.id}, 'legacy', ${tx.json(legacy)}, 'general', '')
           RETURNING id
         `;
 
@@ -216,10 +216,10 @@ describe("the 0050 backfill", () => {
           VALUES ('backfill-deleted@example.com', true) RETURNING id
         `;
         const [conv] = await tx<{ id: string }[]>`
-          INSERT INTO conversations (user_id, title, messages, deleted_at)
+          INSERT INTO conversations (user_id, title, messages, deleted_at, role_preset, role_prompt)
           VALUES (${user!.id}, 'gone', ${tx.json([
             { role: "user", content: "said before deleting", ts: "2026-01-01T00:00:00.000Z", turnIndex: 1 },
-          ])}, now())
+          ])}, now(), 'general', '')
           RETURNING id
         `;
 

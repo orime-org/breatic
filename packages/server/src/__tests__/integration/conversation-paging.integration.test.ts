@@ -124,8 +124,8 @@ async function seedConversations(
   const ids: string[] = [];
   for (const [i, name] of names.entries()) {
     const [row] = await sql<{ id: string }[]>`
-      INSERT INTO conversations (user_id, title, project_id, updated_at, sort_order)
-      VALUES (${userId}, ${name}, ${projectId}, now() - ${`${names.length - i} seconds`}::interval, ${names.length - 1 - i})
+      INSERT INTO conversations (user_id, title, project_id, updated_at, sort_order, role_preset, role_prompt)
+      VALUES (${userId}, ${name}, ${projectId}, now() - ${`${names.length - i} seconds`}::interval, ${names.length - 1 - i}, 'general', '')
       RETURNING id
     `;
     ids.push(row!.id);
@@ -201,8 +201,8 @@ describe("a page of a project's conversations", () => {
 
     const first = await listPage(projectId, cookie, { limit: 2 });
     await sql`
-      INSERT INTO conversations (user_id, title, project_id, updated_at, sort_order)
-      VALUES (${userId}, 'just started', ${projectId}, now(), -1)
+      INSERT INTO conversations (user_id, title, project_id, updated_at, sort_order, role_preset, role_prompt)
+      VALUES (${userId}, 'just started', ${projectId}, now(), -1, 'general', '')
     `;
     const second = await listPage(projectId, cookie, {
       limit: 2,
@@ -220,8 +220,8 @@ describe("a page of a project's conversations", () => {
     const { userId, projectId, cookie } = await seedTwoProjects();
     for (const name of ["a", "b", "c", "d"]) {
       await sql`
-        INSERT INTO conversations (user_id, title, project_id, sort_order)
-        VALUES (${userId}, ${name}, ${projectId}, 0)
+        INSERT INTO conversations (user_id, title, project_id, sort_order, role_preset, role_prompt)
+        VALUES (${userId}, ${name}, ${projectId}, 0, 'general', '')
       `;
     }
 

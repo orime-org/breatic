@@ -75,7 +75,7 @@ async function seedScene(): Promise<Scene> {
     VALUES (${project!.id}, ${owner!.id}, 'owner', null)
   `;
   const [conversation] = await sql<{ id: string }[]>`
-    INSERT INTO conversations (user_id, project_id, title) VALUES (${owner!.id}, ${project!.id}, 'chat') RETURNING id
+    INSERT INTO conversations (user_id, project_id, title, role_preset, role_prompt) VALUES (${owner!.id}, ${project!.id}, 'chat', 'general', '') RETURNING id
   `;
   const [attachment] = await sql<{ id: string }[]>`
     INSERT INTO conversation_attachments (conversation_id, user_id, url, name, mime_type, size, kind)

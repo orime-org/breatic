@@ -11,7 +11,10 @@
  * `sort_order` 0, 1, 2…; their default colours run through the seven palette
  * hues in that order, so neighbours never share one; and every conversation is
  * marked read up to its newest turn, so nothing shows a new result the moment
- * the upgrade lands.
+ * the upgrade lands. Every existing conversation gets the English General
+ * role template as its own copy, so it reads the same working method it read
+ * before the split (inner#2250 design 6); after that, both role columns are
+ * required on every insert.
  *
  * The migration is found by content rather than by number, since its number
  * is taken when it is written. Each case drops the columns it adds inside a
@@ -20,6 +23,7 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll, inject } from "vitest";
+import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import postgres from "postgres";
 
@@ -38,6 +42,16 @@ const ADDED = [
 ] as const;
 
 const PALETTE = ["red", "orange", "green", "blue", "violet", "pink", "teal"];
+
+/**
+ * The English General role template as the catalog holds it.
+ * @returns Its text.
+ */
+function englishGeneral(): string {
+  const file = new URL("../../../../../locales/agent-roles/en.json", import.meta.url);
+  const catalog = JSON.parse(readFileSync(file, "utf8")) as { chat: { agent: { roleTemplate: { general: string } } } };
+  return catalog.chat.agent.roleTemplate.general;
+}
 
 let sql: ReturnType<typeof postgres>;
 let statements: string[] = [];
@@ -256,21 +270,37 @@ describe("what the user has read", () => {
 });
 
 describe("the Agent's columns after the migration", () => {
-  it("start with no emoji, picture, upload or role on an existing conversation", async () => {
+  it("start with no emoji, picture or upload on an existing conversation", async () => {
     const row = await beforeMigration(async (tx) => {
       const owner = await seedOwner(tx);
       const id = await seedConversation(tx, owner, 1);
       await migrate(tx);
       const [r] = await tx<Record<string, unknown>[]>`
-        SELECT avatar_emoji, avatar_asset_id, avatar_pending_key, role_preset, role_prompt FROM conversations WHERE id = ${id}
+        SELECT avatar_emoji, avatar_asset_id, avatar_pending_key FROM conversations WHERE id = ${id}
       `;
       return r;
     });
 
-    expect(row).toEqual({ avatar_emoji: null, avatar_asset_id: null, avatar_pending_key: null, role_preset: null, role_prompt: null });
+    expect(row).toEqual({ avatar_emoji: null, avatar_asset_id: null, avatar_pending_key: null });
   });
 
-  it("refuse a preset outside the four, and a preset together with a written role", async () => {
+  it("give every existing conversation, deleted ones included, a copy of the English General template", async () => {
+    const rows = await beforeMigration(async (tx) => {
+      const owner = await seedOwner(tx);
+      await seedConversation(tx, owner, 1);
+      const gone = await seedConversation(tx, owner, 2);
+      await tx`UPDATE conversations SET deleted_at = now() WHERE id = ${gone}`;
+      await migrate(tx);
+      return await tx<{ role_preset: string | null; role_prompt: string | null }[]>`
+        SELECT role_preset, role_prompt FROM conversations WHERE user_id = ${owner.userId}
+      `;
+    });
+
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row).toEqual({ role_preset: "general", role_prompt: englishGeneral() });
+  });
+
+  it("allow only the five templates, require both role columns, and take an emptied text", async () => {
     const outcome = await beforeMigration(async (tx) => {
       const owner = await seedOwner(tx);
       const id = await seedConversation(tx, owner, 1);
@@ -291,14 +321,69 @@ describe("the Agent's columns after the migration", () => {
         }
       };
       return {
-        unknownPreset: await refused(`UPDATE conversations SET role_preset = 'producer' WHERE id = $1`),
-        both: await refused(`UPDATE conversations SET role_preset = 'director', role_prompt = 'x' WHERE id = $1`),
-        preset: await refused(`UPDATE conversations SET role_preset = 'storyboard_artist' WHERE id = $1`),
-        written: await refused(`UPDATE conversations SET role_preset = NULL, role_prompt = 'Be a critic.' WHERE id = $1`),
+        unknownTemplate: await refused(`UPDATE conversations SET role_preset = 'producer' WHERE id = $1`),
+        custom: await refused(`UPDATE conversations SET role_preset = 'custom' WHERE id = $1`),
+        noTemplate: await refused(`UPDATE conversations SET role_preset = NULL WHERE id = $1`),
+        noText: await refused(`UPDATE conversations SET role_prompt = NULL WHERE id = $1`),
+        general: await refused(`UPDATE conversations SET role_preset = 'general', role_prompt = 'Be a critic.' WHERE id = $1`),
+        director: await refused(`UPDATE conversations SET role_preset = 'director', role_prompt = 'x' WHERE id = $1`),
+        screenwriter: await refused(`UPDATE conversations SET role_preset = 'screenwriter' WHERE id = $1`),
+        artDirector: await refused(`UPDATE conversations SET role_preset = 'art_director' WHERE id = $1`),
+        storyboard: await refused(`UPDATE conversations SET role_preset = 'storyboard_artist' WHERE id = $1`),
+        emptied: await refused(`UPDATE conversations SET role_prompt = '' WHERE id = $1`),
       };
     });
 
-    expect(outcome).toEqual({ unknownPreset: true, both: true, preset: false, written: false });
+    expect(outcome).toEqual({
+      unknownTemplate: true,
+      custom: true,
+      noTemplate: true,
+      noText: true,
+      general: false,
+      director: false,
+      screenwriter: false,
+      artDirector: false,
+      storyboard: false,
+      emptied: false,
+    });
+  });
+
+  it("leave no default on either role column, so an insert that names neither is refused", async () => {
+    const outcome = await beforeMigration(async (tx) => {
+      const owner = await seedOwner(tx);
+      await migrate(tx);
+      const defaults = await tx<{ column_name: string; column_default: string | null }[]>`
+        SELECT column_name, column_default FROM information_schema.columns
+        WHERE table_name = 'conversations' AND column_name IN ('role_preset', 'role_prompt') ORDER BY column_name
+      `;
+      /**
+       * Try an insert inside a savepoint and say whether the database refused it.
+       * @param write - The statement.
+       * @returns True when it was refused.
+       */
+      const refused = async (write: string): Promise<boolean> => {
+        try {
+          await tx.savepoint(async (sp) => {
+            await sp.unsafe(write, [owner.userId, owner.projectId]);
+          });
+          return false;
+        } catch {
+          return true;
+        }
+      };
+      return {
+        defaults,
+        neither: await refused(`INSERT INTO conversations (user_id, project_id) VALUES ($1, $2)`),
+        onlyTemplate: await refused(`INSERT INTO conversations (user_id, project_id, role_preset) VALUES ($1, $2, 'general')`),
+        both: await refused(`INSERT INTO conversations (user_id, project_id, role_preset, role_prompt) VALUES ($1, $2, 'general', '')`),
+      };
+    });
+
+    expect(outcome.defaults).toEqual([
+      { column_name: "role_preset", column_default: null },
+      { column_name: "role_prompt", column_default: null },
+    ]);
+    expect(outcome).toMatchObject({ neither: true, onlyTemplate: true, both: false });
   });
 
   it("are indexed by user, project and order over live rows", async () => {

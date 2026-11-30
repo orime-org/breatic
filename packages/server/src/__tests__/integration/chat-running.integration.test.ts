@@ -242,8 +242,8 @@ async function seedOwner(): Promise<Seeded> {
     VALUES (${project!.id}, ${userId}, 'owner', null)
   `;
   const [conversation] = await sql<{ id: string }[]>`
-    INSERT INTO conversations (user_id, title, project_id)
-    VALUES (${userId}, 'seeded', ${project!.id}) RETURNING id
+    INSERT INTO conversations (user_id, title, project_id, role_preset, role_prompt)
+    VALUES (${userId}, 'seeded', ${project!.id}, 'general', '') RETURNING id
   `;
   return { userId, projectId: project!.id, conversationId: conversation!.id, cookie };
 }

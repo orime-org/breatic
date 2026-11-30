@@ -8,6 +8,13 @@
  * rewrites the order under a lock on every one of the user's conversations
  * in the project.
  *
+ * A role is a copy (design 5.5, 7, 10.4): an Agent the server makes on its
+ * own gets the General template in the request's language, as
+ * `Accept-Language` negotiates it, English when it names none of the five; one
+ * made from the dialog keeps the text the dialog sent, untouched. The copy
+ * stays as it is when the templates change, and editing one Agent's copy
+ * changes no other Agent.
+ *
  * The order is a data-integrity path: whatever sequence of creates, moves and
  * deletes a user makes, the live conversations keep one strict order that is
  * the same as those steps applied to an array, and the list's cursor reads it
@@ -18,6 +25,9 @@ import { describe, it, expect, beforeAll, afterAll, inject } from "vitest";
 import crypto from "node:crypto";
 import fc from "fast-check";
 import postgres from "postgres";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { initCore, loadLocales } from "@breatic/core";
 import type { Hono } from "hono";
 import { waitUntilBlockedOn } from "@server/__tests__/integration/lock-probe.js";
@@ -30,6 +40,7 @@ import {
   listAll,
   listPage,
   move,
+  roleTemplate,
   seedOrdered,
   seedOtherProject,
   seedUser,
@@ -75,12 +86,40 @@ async function create(w: RailWorld, extra: Record<string, unknown> = {}): Promis
 /**
  * Open chat in the world's project.
  * @param w - Whose project.
+ * @param headers - Extra headers, such as the interface language.
  * @returns The id of the conversation it lands on.
  */
-async function open(w: RailWorld): Promise<string> {
-  const res = await call(app, w.cookie, "POST", "/chat/open", { project_id: w.projectId });
+async function open(w: RailWorld, headers: Record<string, string> = {}): Promise<string> {
+  const res = await call(app, w.cookie, "POST", "/chat/open", { project_id: w.projectId }, headers);
   expect(res.status).toBe(200);
   return ((await res.json()) as { data: { current: { conversation: { id: string } } } }).data.current.conversation.id;
+}
+
+/**
+ * Start a new Agent with no role, in an interface language.
+ * @param w - Whose project.
+ * @param language - The `Accept-Language` header, or undefined to send none.
+ * @returns The new conversation's id.
+ */
+async function createIn(w: RailWorld, language: string | undefined): Promise<string> {
+  const res = await call(app, w.cookie, "POST", "/chat/conversations", { project_id: w.projectId }, {
+    "Idempotency-Key": crypto.randomUUID(),
+    ...(language === undefined ? {} : { "Accept-Language": language }),
+  });
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { data: { id: string } }).data.id;
+}
+
+/**
+ * Both role columns of a conversation.
+ * @param id - The conversation.
+ * @returns The template it came from and its text.
+ */
+async function roleColumns(id: string): Promise<{ role_preset: string | null; role_prompt: string | null }> {
+  const [row] = await sql<{ role_preset: string | null; role_prompt: string | null }[]>`
+    SELECT role_preset, role_prompt FROM conversations WHERE id = ${id}
+  `;
+  return row!;
 }
 
 /**
@@ -134,18 +173,27 @@ describe("GET /chat/conversations, in the user's own order", () => {
 
   it("carries each Agent's avatar, role, colour and upload state", async () => {
     const w = await seedWorld(sql);
-    const [plain, emoji, preset, custom] = await seedOrdered(sql, w.userId, w.projectId, [0, 1, 2, 3]);
-    await sql`UPDATE conversations SET avatar_emoji = '🎬', role_preset = 'director' WHERE id = ${emoji!}`;
-    await sql`UPDATE conversations SET role_preset = 'storyboard_artist' WHERE id = ${preset!}`;
-    await sql`UPDATE conversations SET role_prompt = 'Be a harsh critic.', avatar_pending_key = 'image/pending.png' WHERE id = ${custom!}`;
+    const [plain, emoji, storyboard, rewritten] = await seedOrdered(sql, w.userId, w.projectId, [0, 1, 2, 3]);
+    await sql`UPDATE conversations SET avatar_emoji = '🎬', role_preset = 'director', role_prompt = ${roleTemplate("zh-CN", "director")} WHERE id = ${emoji!}`;
+    await sql`UPDATE conversations SET role_preset = 'storyboard_artist', role_prompt = '' WHERE id = ${storyboard!}`;
+    await sql`UPDATE conversations SET role_prompt = 'Be a harsh critic.', avatar_pending_key = 'image/pending.png' WHERE id = ${rewritten!}`;
 
     const rows = await listAll(app, w.cookie, w.projectId, 10);
     const by = Object.fromEntries(rows.map((r) => [r.id, r]));
 
-    expect(by[plain!]).toMatchObject({ avatar: { kind: "default" }, role: { kind: "general" }, avatarColor: PALETTE[0], uploadingAvatar: false });
-    expect(by[emoji!]).toMatchObject({ avatar: { kind: "emoji", emoji: "🎬" }, role: { kind: "preset", key: "director" }, avatarColor: PALETTE[1] });
-    expect(by[preset!]).toMatchObject({ avatar: { kind: "default" }, role: { kind: "preset", key: "storyboard_artist" } });
-    expect(by[custom!]).toMatchObject({ role: { kind: "custom", prompt: "Be a harsh critic." }, uploadingAvatar: true });
+    expect(by[plain!]).toMatchObject({
+      avatar: { kind: "default" },
+      role: { template: "general", prompt: roleTemplate("en", "general") },
+      avatarColor: PALETTE[0],
+      uploadingAvatar: false,
+    });
+    expect(by[emoji!]).toMatchObject({
+      avatar: { kind: "emoji", emoji: "🎬" },
+      role: { template: "director", prompt: roleTemplate("zh-CN", "director") },
+      avatarColor: PALETTE[1],
+    });
+    expect(by[storyboard!]).toMatchObject({ avatar: { kind: "default" }, role: { template: "storyboard_artist", prompt: "" } });
+    expect(by[rewritten!]).toMatchObject({ role: { template: "general", prompt: "Be a harsh critic." }, uploadingAvatar: true });
   });
 
   it("shows an uploaded picture over the emoji", async () => {
@@ -191,7 +239,11 @@ describe("POST /chat/conversations — a new Agent", () => {
     expect(rows[1]!.id).toBe(top);
     expect(PALETTE).toContain(rows[0]!.avatarColor);
     expect(rows[0]!.avatarColor).not.toBe(below);
-    expect(rows[0]).toMatchObject({ avatar: { kind: "default" }, role: { kind: "general" }, uploadingAvatar: false });
+    expect(rows[0]).toMatchObject({
+      avatar: { kind: "default" },
+      role: { template: "general", prompt: roleTemplate("en", "general") },
+      uploadingAvatar: false,
+    });
   });
 
   it("picks a colour unlike the one below it for every one of the seven", async () => {
@@ -208,42 +260,96 @@ describe("POST /chat/conversations — a new Agent", () => {
     }
   });
 
-  it("keeps the name, emoji and role it was created with", async () => {
+  it("keeps the name, emoji and role it was created with, the role's text exactly as the dialog sent it", async () => {
     const w = await seedWorld(sql);
+    const edited = `${roleTemplate("zh-CN", "screenwriter")}\n\nWrite every line as a haiku.`;
 
-    const preset = await create(w, { title: "Writer", avatar_emoji: "✍️", role: { kind: "preset", key: "screenwriter" } });
-    const custom = await create(w, { role: { kind: "custom", prompt: "Answer as a film critic." } });
-    const general = await create(w, { role: { kind: "general" } });
+    const writer = await create(w, { title: "Writer", avatar_emoji: "✍️", role: { template: "screenwriter", prompt: edited } });
+    const emptied = await create(w, { role: { template: "director", prompt: "" } });
+    const own = await create(w, { role: { template: "general", prompt: "Answer as a film critic." } });
     const rows = Object.fromEntries((await listAll(app, w.cookie, w.projectId, 10)).map((r) => [r.id, r]));
 
-    expect(rows[preset.id]).toMatchObject({ title: "Writer", avatar: { kind: "emoji", emoji: "✍️" }, role: { kind: "preset", key: "screenwriter" } });
-    expect(rows[custom.id]).toMatchObject({ title: null, avatar: { kind: "default" }, role: { kind: "custom", prompt: "Answer as a film critic." } });
-    expect(rows[general.id]).toMatchObject({ role: { kind: "general" } });
-    const stored = await sql<{ id: string; role_preset: string | null; role_prompt: string | null }[]>`
-      SELECT id, role_preset, role_prompt FROM conversations WHERE id IN (${preset.id}, ${custom.id}, ${general.id})
-    `;
-    const col = Object.fromEntries(stored.map((r) => [r.id, [r.role_preset, r.role_prompt]]));
-    expect(col).toEqual({
-      [preset.id]: ["screenwriter", null],
-      [custom.id]: [null, "Answer as a film critic."],
-      [general.id]: [null, null],
-    });
+    expect(rows[writer.id]).toMatchObject({ title: "Writer", avatar: { kind: "emoji", emoji: "✍️" }, role: { template: "screenwriter", prompt: edited } });
+    expect(rows[emptied.id]).toMatchObject({ title: null, avatar: { kind: "default" }, role: { template: "director", prompt: "" } });
+    expect(rows[own.id]).toMatchObject({ role: { template: "general", prompt: "Answer as a film critic." } });
+    expect(await roleColumns(writer.id)).toEqual({ role_preset: "screenwriter", role_prompt: edited });
+    expect(await roleColumns(emptied.id)).toEqual({ role_preset: "director", role_prompt: "" });
+    expect(await roleColumns(own.id)).toEqual({ role_preset: "general", role_prompt: "Answer as a film critic." });
   });
 
-  it("refuses a preset outside the four and a written role over 4000 characters, and creates nothing", async () => {
+  it.each([
+    ["zh-CN", "zh-CN"],
+    ["zh-TW", "zh-TW"],
+    ["ja", "ja"],
+    ["ko", "ko"],
+    ["en", "en"],
+    ["zh-CN,zh;q=0.9,en;q=0.8", "zh-CN"],
+    ["fr", "en"],
+    [undefined, "en"],
+  ] as const)("copies the General template of the request's language when no role is sent (Accept-Language %s)", async (language, locale) => {
     const w = await seedWorld(sql);
 
-    const unknown = await create(w, { role: { kind: "preset", key: "producer" } });
-    const long = await create(w, { role: { kind: "custom", prompt: "a".repeat(4001) } });
+    const id = await createIn(w, language);
 
-    expect(unknown.status).toBe(422);
-    expect(long.status).toBe(422);
+    expect(await roleColumns(id)).toEqual({ role_preset: "general", role_prompt: roleTemplate(locale, "general") });
+  });
+
+  it("refuses a template outside the five, a role without its template, a null template, a text over 12000 characters and the earlier shapes, and creates nothing", async () => {
+    const w = await seedWorld(sql);
+
+    const outcomes = [
+      await create(w, { role: { template: "producer", prompt: "x" } }),
+      await create(w, { role: { prompt: "x" } }),
+      await create(w, { role: { template: null, prompt: "x" } }),
+      await create(w, { role: { template: "general", prompt: "a".repeat(12001) } }),
+      await create(w, { role: { kind: "preset", key: "director" } }),
+      await create(w, { role: { kind: "custom", prompt: "Be a critic." } }),
+    ];
+
+    expect(outcomes.map((o) => o.status)).toEqual([422, 422, 422, 422, 422, 422]);
     expect(await liveOrders(w)).toEqual([]);
+  });
+
+  it("keeps a text of exactly 12000 characters whole", async () => {
+    const w = await seedWorld(sql);
+    const prompt = "a".repeat(12000);
+
+    const made = await create(w, { role: { template: "general", prompt } });
+
+    expect(made.status).toBe(200);
+    expect(await roleColumns(made.id)).toEqual({ role_preset: "general", role_prompt: prompt });
+  });
+});
+
+describe("a role copy outlives the template it came from", () => {
+  const dirs: string[] = [];
+
+  afterAll(() => {
+    loadLocales();
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("keeps an Agent's copy when the template changes, while a new Agent copies the new template", async () => {
+    const w = await seedWorld(sql);
+    const before = await createIn(w, "en");
+    const dir = mkdtempSync(join(tmpdir(), "agent-roles-"));
+    dirs.push(dir);
+    mkdirSync(join(dir, "agent-roles"));
+    writeFileSync(join(dir, "en.json"), "{}");
+    writeFileSync(join(dir, "agent-roles", "en.json"), JSON.stringify({ chat: { agent: { roleTemplate: { general: "A newer General template." } } } }));
+    loadLocales([new URL("../../../../../locales", import.meta.url).pathname, dir]);
+
+    const after = await createIn(w, "en");
+    const rows = Object.fromEntries((await listAll(app, w.cookie, w.projectId, 10)).map((r) => [r.id, r]));
+    loadLocales();
+
+    expect(rows[before]!.role).toEqual({ template: "general", prompt: roleTemplate("en", "general") });
+    expect(rows[after]!.role).toEqual({ template: "general", prompt: "A newer General template." });
   });
 });
 
 describe("POST /chat/open — the Agent it makes for a project with none", () => {
-  it("is on top, with a palette colour, the default avatar and the general role", async () => {
+  it("is on top, with a palette colour, the default avatar and a copy of the English General template", async () => {
     const w = await seedWorld(sql);
 
     const id = await open(w);
@@ -251,7 +357,19 @@ describe("POST /chat/open — the Agent it makes for a project with none", () =>
 
     expect(rows.map((r) => r.id)).toEqual([id]);
     expect(PALETTE).toContain(rows[0]!.avatarColor);
-    expect(rows[0]).toMatchObject({ avatar: { kind: "default" }, role: { kind: "general" }, uploadingAvatar: false });
+    expect(rows[0]).toMatchObject({
+      avatar: { kind: "default" },
+      role: { template: "general", prompt: roleTemplate("en", "general") },
+      uploadingAvatar: false,
+    });
+  });
+
+  it.each(["zh-CN", "ja"])("copies the General template in %s when the page asks in it", async (locale) => {
+    const w = await seedWorld(sql);
+
+    const id = await open(w, { "Accept-Language": locale });
+
+    expect(await roleColumns(id)).toEqual({ role_preset: "general", role_prompt: roleTemplate(locale, "general") });
   });
 
   it("still lands on the Agent spoken in last, even when another one is on top of the order", async () => {
@@ -294,26 +412,60 @@ describe("PATCH /chat/conversations/:id — the Agent's emoji and role", () => {
     expect(row).toEqual({ avatar_emoji: null, avatar_asset_id: null });
   });
 
-  it("sets each kind of role, and only one of the two role columns holds at a time", async () => {
+  it("replaces both role columns together, an emptied text and a restored template included", async () => {
     const w = await seedWorld(sql);
     const [id] = await seedOrdered(sql, w.userId, w.projectId, [0]);
     /**
      * Patch the role and read both columns back.
      * @param role - The role to send.
-     * @returns The preset and prompt columns.
+     * @returns The template and text columns.
      */
-    const patchRole = async (role: unknown): Promise<[string | null, string | null]> => {
+    const patchRole = async (role: unknown): Promise<{ role_preset: string | null; role_prompt: string | null }> => {
       const res = await call(app, w.cookie, "PATCH", `/chat/conversations/${id!}`, { project_id: w.projectId, role });
       expect(res.status).toBe(200);
-      const [row] = await sql<{ role_preset: string | null; role_prompt: string | null }[]>`
-        SELECT role_preset, role_prompt FROM conversations WHERE id = ${id!}
-      `;
-      return [row!.role_preset, row!.role_prompt];
+      return await roleColumns(id!);
     };
 
-    expect(await patchRole({ kind: "preset", key: "art_director" })).toEqual(["art_director", null]);
-    expect(await patchRole({ kind: "custom", prompt: "Edit like a producer." })).toEqual([null, "Edit like a producer."]);
-    expect(await patchRole({ kind: "general" })).toEqual([null, null]);
+    expect(await patchRole({ template: "art_director", prompt: roleTemplate("en", "art_director") })).toEqual({
+      role_preset: "art_director",
+      role_prompt: roleTemplate("en", "art_director"),
+    });
+    expect(await patchRole({ template: "art_director", prompt: "Hold every frame to teal and orange." })).toEqual({
+      role_preset: "art_director",
+      role_prompt: "Hold every frame to teal and orange.",
+    });
+    expect(await patchRole({ template: "art_director", prompt: "" })).toEqual({ role_preset: "art_director", role_prompt: "" });
+    expect(await patchRole({ template: "general", prompt: roleTemplate("ko", "general") })).toEqual({
+      role_preset: "general",
+      role_prompt: roleTemplate("ko", "general"),
+    });
+  });
+
+  it("refuses the earlier role shapes and a role without its template, and changes nothing", async () => {
+    const w = await seedWorld(sql);
+    const [id] = await seedOrdered(sql, w.userId, w.projectId, [0]);
+
+    const statuses = [];
+    for (const role of [{ kind: "general" }, { kind: "custom", prompt: "x" }, { prompt: "x" }, { template: "general", prompt: "a".repeat(12001) }]) {
+      statuses.push((await call(app, w.cookie, "PATCH", `/chat/conversations/${id!}`, { project_id: w.projectId, role })).status);
+    }
+
+    expect(statuses).toEqual([422, 422, 422, 422]);
+    expect(await roleColumns(id!)).toEqual({ role_preset: "general", role_prompt: roleTemplate("en", "general") });
+  });
+
+  it("changes only the Agent it names", async () => {
+    const w = await seedWorld(sql);
+    const [edited, other] = await seedOrdered(sql, w.userId, w.projectId, [0, 1]);
+
+    const res = await call(app, w.cookie, "PATCH", `/chat/conversations/${edited!}`, {
+      project_id: w.projectId,
+      role: { template: "director", prompt: "Direct it like a silent film." },
+    });
+
+    expect(res.status).toBe(200);
+    expect(await roleColumns(edited!)).toEqual({ role_preset: "director", role_prompt: "Direct it like a silent film." });
+    expect(await roleColumns(other!)).toEqual({ role_preset: "general", role_prompt: roleTemplate("en", "general") });
   });
 
   it("does not move the Agent in the order or in when it was last used", async () => {
@@ -321,7 +473,7 @@ describe("PATCH /chat/conversations/:id — the Agent's emoji and role", () => {
     const ids = await seedOrdered(sql, w.userId, w.projectId, [0, 1]);
     const [before] = await sql<{ updated_at: string }[]>`SELECT updated_at::text FROM conversations WHERE id = ${ids[1]!}`;
 
-    await call(app, w.cookie, "PATCH", `/chat/conversations/${ids[1]!}`, { project_id: w.projectId, avatar_emoji: "🐙", role: { kind: "preset", key: "director" } });
+    await call(app, w.cookie, "PATCH", `/chat/conversations/${ids[1]!}`, { project_id: w.projectId, avatar_emoji: "🐙", role: { template: "director", prompt: "Direct it." } });
     const [after] = await sql<{ updated_at: string }[]>`SELECT updated_at::text FROM conversations WHERE id = ${ids[1]!}`;
 
     expect((await listAll(app, w.cookie, w.projectId)).map((r) => r.id)).toEqual(ids);

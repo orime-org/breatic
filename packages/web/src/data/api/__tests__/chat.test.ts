@@ -134,14 +134,14 @@ describe('creating, changing and moving an Agent (inner#2250)', () => {
   });
 
   it('sends only the fields chosen for a new Agent, under the names the server reads', async () => {
-    await chatApi.createConversation('p-1', 'key-1', { title: 'Lan', avatarEmoji: '🎬', role: { kind: 'preset', key: 'director' } });
+    await chatApi.createConversation('p-1', 'key-1', { title: 'Lan', avatarEmoji: '🎬', role: { template: 'director', prompt: 'Lead with intent.' } });
     await chatApi.createConversation('p-1', 'key-2');
 
     expect(apiPost.mock.calls[0]![1]).toEqual({
       project_id: 'p-1',
       title: 'Lan',
       avatar_emoji: '🎬',
-      role: { kind: 'preset', key: 'director' },
+      role: { template: 'director', prompt: 'Lead with intent.' },
     });
     expect(apiPost.mock.calls[1]![1]).toEqual({ project_id: 'p-1' });
   });

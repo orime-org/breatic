@@ -7,13 +7,18 @@
  * and reorder one, the cursor its list pages by, and the three status groups
  * `GET /chat/running` answers. Imported from the main entry, because the
  * server and web resolve it there.
+ *
+ * An Agent's role is a copy (design 5.5, 6, 7): the key of the template it
+ * was copied from, always one of five, and the text the Agent now holds,
+ * which the user may have rewritten or emptied. There is no role of the
+ * user's own beside the five.
  */
 
 import { describe, it, expect, expectTypeOf } from "vitest";
 
 import {
   AGENT_AVATAR_COLORS,
-  AGENT_ROLE_PRESET_KEYS,
+  AGENT_ROLE_TEMPLATE_KEYS,
   AGENT_ROLE_PROMPT_MAX_CHARS,
   agentAvatarSchema,
   agentRoleSchema,
@@ -35,9 +40,9 @@ describe("AGENT_AVATAR_COLORS", () => {
   });
 });
 
-describe("AGENT_ROLE_PRESET_KEYS", () => {
-  it("is the four default roles the user confirmed", () => {
-    expect([...AGENT_ROLE_PRESET_KEYS]).toEqual(["screenwriter", "director", "art_director", "storyboard_artist"]);
+describe("AGENT_ROLE_TEMPLATE_KEYS", () => {
+  it("is the five templates, General first, in the order the dialog shows them", () => {
+    expect([...AGENT_ROLE_TEMPLATE_KEYS]).toEqual(["general", "screenwriter", "director", "art_director", "storyboard_artist"]);
   });
 });
 
@@ -68,35 +73,50 @@ describe("agentAvatarSchema", () => {
 });
 
 describe("agentRoleSchema", () => {
-  it("accepts the general role", () => {
-    expect(agentRoleSchema.parse({ kind: "general" })).toEqual({ kind: "general" });
+  it.each(["general", "screenwriter", "director", "art_director", "storyboard_artist"])(
+    "accepts the template %s with the text copied from it",
+    (template) => {
+      expect(agentRoleSchema.parse({ template, prompt: "Lead with the page." })).toEqual({ template, prompt: "Lead with the page." });
+    },
+  );
+
+  it("accepts an emptied text, which leaves the Agent with no role section", () => {
+    expect(agentRoleSchema.parse({ template: "director", prompt: "" })).toEqual({ template: "director", prompt: "" });
+    expect(agentRoleSchema.parse({ template: "general", prompt: "  \n " })).toEqual({ template: "general", prompt: "" });
   });
 
-  it.each(["screenwriter", "director", "art_director", "storyboard_artist"])("accepts the preset %s", (key) => {
-    expect(agentRoleSchema.parse({ kind: "preset", key })).toEqual({ kind: "preset", key });
+  it("trims the text", () => {
+    expect(agentRoleSchema.parse({ template: "general", prompt: "  Be my editor.\n" }).prompt).toBe("Be my editor.");
   });
 
-  it("refuses a preset key outside the four", () => {
-    expect(agentRoleSchema.safeParse({ kind: "preset", key: "producer" }).success).toBe(false);
-    expect(agentRoleSchema.safeParse({ kind: "preset", key: "" }).success).toBe(false);
+  it("accepts a text of exactly 12000 characters and refuses one character more", () => {
+    expect(AGENT_ROLE_PROMPT_MAX_CHARS).toBe(12000);
+    expect(agentRoleSchema.safeParse({ template: "general", prompt: "a".repeat(12000) }).success).toBe(true);
+    expect(agentRoleSchema.safeParse({ template: "general", prompt: "a".repeat(12001) }).success).toBe(false);
   });
 
-  it("accepts a custom prompt of exactly the limit and refuses one character more", () => {
-    expect(AGENT_ROLE_PROMPT_MAX_CHARS).toBe(4000);
-    expect(agentRoleSchema.safeParse({ kind: "custom", prompt: "a".repeat(4000) }).success).toBe(true);
-    expect(agentRoleSchema.safeParse({ kind: "custom", prompt: "a".repeat(4001) }).success).toBe(false);
+  it("refuses a role without its template, a null template and a key outside the five", () => {
+    expect(agentRoleSchema.safeParse({ prompt: "Be a critic." }).success).toBe(false);
+    expect(agentRoleSchema.safeParse({ template: null, prompt: "Be a critic." }).success).toBe(false);
+    expect(agentRoleSchema.safeParse({ template: "producer", prompt: "x" }).success).toBe(false);
+    expect(agentRoleSchema.safeParse({ template: "custom", prompt: "x" }).success).toBe(false);
   });
 
-  it("refuses a custom prompt that is empty or only whitespace", () => {
-    expect(agentRoleSchema.safeParse({ kind: "custom", prompt: "" }).success).toBe(false);
-    expect(agentRoleSchema.safeParse({ kind: "custom", prompt: "   \n " }).success).toBe(false);
+  it("refuses a role without its text", () => {
+    expect(agentRoleSchema.safeParse({ template: "general" }).success).toBe(false);
+  });
+
+  it("refuses the earlier shapes: the general kind, a preset key and a role of the user's own", () => {
+    expect(agentRoleSchema.safeParse({ kind: "general" }).success).toBe(false);
+    expect(agentRoleSchema.safeParse({ kind: "preset", key: "director" }).success).toBe(false);
+    expect(agentRoleSchema.safeParse({ kind: "custom", prompt: "Be a critic." }).success).toBe(false);
   });
 });
 
 describe("agentProfileSchema", () => {
   const profile = {
     avatar: { kind: "default" },
-    role: { kind: "general" },
+    role: { template: "general", prompt: "Make two or three takes." },
     avatarColor: "teal",
     uploadingAvatar: false,
   };
@@ -112,6 +132,10 @@ describe("agentProfileSchema", () => {
   it("refuses a colour outside the palette, and a hex value", () => {
     expect(agentProfileSchema.safeParse({ ...profile, avatarColor: "yellow" }).success).toBe(false);
     expect(agentProfileSchema.safeParse({ ...profile, avatarColor: "#ff0000" }).success).toBe(false);
+  });
+
+  it("refuses a row whose role has no template", () => {
+    expect(agentProfileSchema.safeParse({ ...profile, role: { prompt: "x" } }).success).toBe(false);
   });
 
   it("requires whether an upload is under way", () => {
@@ -130,7 +154,7 @@ describe("chatCreateConversationSchema", () => {
       project_id: projectId,
       title: "Writer",
       avatar_emoji: "✍️",
-      role: { kind: "preset", key: "screenwriter" },
+      role: { template: "screenwriter", prompt: "In this conversation you work as the user's screenwriter." },
     };
     expect(chatCreateConversationSchema.parse(body)).toEqual(body);
   });
@@ -150,10 +174,13 @@ describe("chatCreateConversationSchema", () => {
   });
 
   it("refuses a role outside the contract", () => {
-    expect(chatCreateConversationSchema.safeParse({ project_id: projectId, role: { kind: "preset", key: "producer" } }).success).toBe(false);
+    expect(chatCreateConversationSchema.safeParse({ project_id: projectId, role: { template: "producer", prompt: "x" } }).success).toBe(false);
+    expect(chatCreateConversationSchema.safeParse({ project_id: projectId, role: { prompt: "x" } }).success).toBe(false);
+    expect(chatCreateConversationSchema.safeParse({ project_id: projectId, role: { template: null, prompt: "x" } }).success).toBe(false);
     expect(
-      chatCreateConversationSchema.safeParse({ project_id: projectId, role: { kind: "custom", prompt: "a".repeat(4001) } }).success,
+      chatCreateConversationSchema.safeParse({ project_id: projectId, role: { template: "general", prompt: "a".repeat(12001) } }).success,
     ).toBe(false);
+    expect(chatCreateConversationSchema.safeParse({ project_id: projectId, role: { kind: "custom", prompt: "x" } }).success).toBe(false);
   });
 });
 
@@ -167,10 +194,19 @@ describe("chatUpdateConversationSchema", () => {
     expect(chatUpdateConversationSchema.parse({ project_id: projectId, avatar_emoji: null }).avatar_emoji).toBeNull();
   });
 
-  it("accepts each kind of role", () => {
-    for (const role of [{ kind: "general" }, { kind: "preset", key: "director" }, { kind: "custom", prompt: "Be a critic." }]) {
+  it("accepts a role from each template, its text rewritten or emptied", () => {
+    for (const role of [
+      { template: "general", prompt: "Be a critic." },
+      { template: "director", prompt: "" },
+      { template: "storyboard_artist", prompt: "In this conversation you work as the user's storyboard artist." },
+    ]) {
       expect(chatUpdateConversationSchema.parse({ project_id: projectId, role }).role).toEqual(role);
     }
+  });
+
+  it("refuses the earlier role shapes", () => {
+    expect(chatUpdateConversationSchema.safeParse({ project_id: projectId, role: { kind: "general" } }).success).toBe(false);
+    expect(chatUpdateConversationSchema.safeParse({ project_id: projectId, role: { kind: "custom", prompt: "x" } }).success).toBe(false);
   });
 
   it("refuses a body that changes nothing", () => {

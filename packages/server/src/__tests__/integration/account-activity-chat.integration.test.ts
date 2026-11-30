@@ -55,8 +55,8 @@ const QUESTION = { questions: [{ header: "Ratio", question: "Which ratio?", opti
 async function seedChat(): Promise<Chat> {
   const project = await seedActivityProject(sql);
   const [conversation] = await sql<{ id: string }[]>`
-    INSERT INTO conversations (user_id, project_id, agent_model)
-    VALUES (${project.userId}, ${project.projectId}, ${getAgentConfig().default_model}) RETURNING id
+    INSERT INTO conversations (user_id, project_id, agent_model, role_preset, role_prompt)
+    VALUES (${project.userId}, ${project.projectId}, ${getAgentConfig().default_model}, 'general', '') RETURNING id
   `;
   if (!conversation) throw new Error("activity conversation fixture was not inserted");
   return { ...project, conversationId: conversation.id };

@@ -44,7 +44,7 @@ function conversations(models: Record<string, { id: string; name: string }>): vo
     conversations: Object.fromEntries(
       Object.entries(models).map(([id, agentModel]) => [
         id,
-        { projectId: 'p-1', messages: [], hasMore: false, oldestLoadedTurn: null, title: null, agentModel, profile: { avatar: { kind: 'default' }, role: { kind: 'general' }, avatarColor: 'violet', uploadingAvatar: false } as const },
+        { projectId: 'p-1', messages: [], hasMore: false, oldestLoadedTurn: null, title: null, agentModel, profile: { avatar: { kind: 'default' }, role: { template: 'general', prompt: '' }, avatarColor: 'violet', uploadingAvatar: false } as const },
       ]),
     ),
     modelListAsks: s.modelListAsks,

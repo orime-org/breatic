@@ -113,9 +113,9 @@ async function seedConversation(
   opts: { title?: string | null; updatedAt?: string; deleted?: boolean } = {},
 ): Promise<string> {
   const [row] = await sql<{ id: string }[]>`
-    INSERT INTO conversations (user_id, project_id, title, updated_at, deleted_at)
+    INSERT INTO conversations (user_id, project_id, title, updated_at, deleted_at, role_preset, role_prompt)
     VALUES (${userId}, ${projectId}, ${opts.title ?? null}, ${opts.updatedAt ?? new Date().toISOString()},
-            ${opts.deleted === true ? new Date().toISOString() : null})
+            ${opts.deleted === true ? new Date().toISOString() : null}, 'general', '')
     RETURNING id
   `;
   return row!.id;

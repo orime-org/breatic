@@ -9,6 +9,7 @@
  */
 
 import crypto from "node:crypto";
+import { readFileSync } from "node:fs";
 import type postgres from "postgres";
 import type { Hono } from "hono";
 import { getRedis, sessionCookieName, setSession } from "@breatic/core";
@@ -29,9 +30,24 @@ export interface RailRow {
   title: string | null;
   sortOrder: number;
   avatar: { kind: "default" } | { kind: "emoji"; emoji: string } | { kind: "image"; url: string };
-  role: { kind: "general" } | { kind: "preset"; key: string } | { kind: "custom"; prompt: string };
+  role: { template: string; prompt: string };
   avatarColor: string;
   uploadingAvatar: boolean;
+}
+
+/**
+ * One role template as its interface language's catalog holds it (inner#2250 design 5.4).
+ * @param locale - The interface language.
+ * @param key - The template.
+ * @returns Its text.
+ * @throws {Error} when the catalog has no such template
+ */
+export function roleTemplate(locale: string, key: string): string {
+  const file = new URL(`../../../../../locales/agent-roles/${locale}.json`, import.meta.url);
+  const catalog = JSON.parse(readFileSync(file, "utf8")) as { chat?: { agent?: { roleTemplate?: Record<string, unknown> } } };
+  const text = catalog.chat?.agent?.roleTemplate?.[key];
+  if (typeof text !== "string") throw new Error(`locales/agent-roles/${locale}.json has no ${key} template`);
+  return text;
 }
 
 /** The seven palette hues an Agent's default avatar takes its colour from. */
@@ -110,7 +126,9 @@ export async function addMember(sql: Sql, w: RailWorld, userId: string, projectR
 }
 
 /**
- * Put conversations in a project at the given places in the user's order.
+ * Put conversations in a project at the given places in the user's order,
+ * each holding the role an Agent created in English holds: a copy of the
+ * General template.
  * @param sql - The database.
  * @param userId - Their owner.
  * @param projectId - Their project.
@@ -121,8 +139,8 @@ export async function seedOrdered(sql: Sql, userId: string, projectId: string, o
   const ids: string[] = [];
   for (const [i, order] of orders.entries()) {
     const [row] = await sql<{ id: string }[]>`
-      INSERT INTO conversations (user_id, title, project_id, sort_order, avatar_color)
-      VALUES (${userId}, ${`c-${i}`}, ${projectId}, ${order}, ${PALETTE[i % PALETTE.length]!})
+      INSERT INTO conversations (user_id, title, project_id, sort_order, avatar_color, role_preset, role_prompt)
+      VALUES (${userId}, ${`c-${i}`}, ${projectId}, ${order}, ${PALETTE[i % PALETTE.length]!}, 'general', ${roleTemplate("en", "general")})
       RETURNING id
     `;
     ids.push(row!.id);

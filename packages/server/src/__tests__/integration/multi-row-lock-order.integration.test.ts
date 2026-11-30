@@ -224,7 +224,7 @@ describe("multi-row FOR UPDATE — locks are taken in key order", () => {
     await insertUser(userId, `${tag}-u`);
     const [c1, c2, c3] = sortedIds();
     for (const id of [c3, c2, c1]) {
-      await sql`INSERT INTO conversations (id, user_id, title) VALUES (${id}, ${userId}, 'seeded')`;
+      await sql`INSERT INTO conversations (id, user_id, title, role_preset, role_prompt) VALUES (${id}, ${userId}, 'seeded', 'general', '')`;
     }
     const scan = await sql<{ id: string }[]>`
       SELECT id FROM conversations WHERE user_id = ${userId} ORDER BY ctid

@@ -56,6 +56,28 @@ import {
 const ROOT_ENV = join(__dirname, '../../../../.env');
 if (process.env.OPENROUTER_API_KEY === undefined && existsSync(ROOT_ENV)) process.loadEnvFile(ROOT_ENV);
 
+/**
+ * The body and headers that create a conversation the way a page in this
+ * row's language does (inner#2250): the interface language as
+ * `Accept-Language`, so the server copies its General template, and the
+ * row's role as the dialog sends it, the template's text in that language.
+ * @param scenario - The row.
+ * @param projectId - The Project.
+ * @returns What `api.post` takes.
+ */
+function conversationRequest(scenario: Scenario, projectId: string): { headers: Record<string, string>; data: Record<string, unknown> } {
+  const role = scenario.role === undefined ? undefined : (() => {
+    const catalog = JSON.parse(readFileSync(join(__dirname, '../../../../locales/agent-roles', `${scenario.lang}.json`), 'utf8')) as {
+      chat: { agent: { roleTemplate: Record<string, string> } };
+    };
+    return { template: scenario.role, prompt: catalog.chat.agent.roleTemplate[scenario.role] };
+  })();
+  return {
+    headers: { 'Idempotency-Key': randomUUID(), 'Accept-Language': scenario.lang },
+    data: { project_id: projectId, ...(role === undefined ? {} : { role }) },
+  };
+}
+
 const ALL_SCENARIOS = JSON.parse(readFileSync(join(__dirname, 'agent-cocreation.scenarios.json'), 'utf8')) as Scenario[];
 const ONLY = (process.env.EVAL_ONLY ?? '').split(',').filter((id) => id !== '');
 /** Ids in EVAL_ONLY that name no scenario; a run with any of them fails before it starts. */
@@ -225,7 +247,7 @@ async function runOnce(api: APIRequestContext, helper: APIRequestContext, studio
     else extra.current_space = { id: space.id, name: space.name, kind: space.type, state: 'unreadable' };
     if (scenario.memory !== undefined) {
       const earlier = await dataOf<{ id: string }>(
-        await api.post('/api/v1/chat/conversations', { headers: { 'Idempotency-Key': randomUUID() }, data: { project_id: project.id } }),
+        await api.post('/api/v1/chat/conversations', conversationRequest(scenario, project.id)),
         'create the memory conversation',
       );
       const said = await send(api, scenario, { project_id: project.id, conversation_id: earlier.id, time_zone: TIME_ZONES[scenario.lang] ?? 'UTC', ...extra, ...(model === undefined ? {} : { model }), message: scenario.memory, attached_chips: [] });
@@ -237,7 +259,7 @@ async function runOnce(api: APIRequestContext, helper: APIRequestContext, studio
       await dataOf(await api.put('/api/v1/chat/instructions', { data: { project_id: project.id, text: scenario.instructions } }), 'save instructions');
     }
     const conversation = await dataOf<{ id: string }>(
-      await api.post('/api/v1/chat/conversations', { headers: { 'Idempotency-Key': randomUUID() }, data: { project_id: project.id } }),
+      await api.post('/api/v1/chat/conversations', conversationRequest(scenario, project.id)),
       'create conversation',
     );
     const base = { project_id: project.id, conversation_id: conversation.id, time_zone: TIME_ZONES[scenario.lang] ?? 'UTC', ...extra, ...(model === undefined ? {} : { model }) };
