@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import fc from "fast-check";
 import type { MediaBinding, ProviderConfigInput } from "../../config/schema.js";
+import { shipped } from "../../config/__tests__/shipped.js";
 import { NoUpstreamAvailable, SendNotAccepted } from "../../errors.js";
 import { estimateCost, orderByPrice, rejectedInput } from "../../pricing/estimate.js";
 import { overVendorLimit, vendorAudioLimit, vendorMaxArb } from "../../pricing/__tests__/vendor-limit.js";
@@ -241,5 +242,68 @@ describe("a run is sent only where its input can go (critical path)", () => {
       ),
       { numRuns: 150 },
     );
+  });
+});
+
+describe("a Kling multi-shot run as the shipped bindings route it", () => {
+  /**
+   * The shipped configuration of one model, its resellers on the fakes.
+   * @param model - The model.
+   * @returns The raw configuration.
+   */
+  const shippedOn = (model: string): ProviderConfigInput => {
+    const config = shipped();
+    return {
+      upstreams: Object.fromEntries(NAMES.map((n) => [KINDS[n], { ...config.upstreams[KINDS[n]]!, base_url: fakes[n].url, ...(n === "fal" ? { billing_url: `${fakes[n].url}/v1` } : {}) }])),
+      media: { models: { [model]: config.media.models[model]! } },
+    };
+  };
+
+  /**
+   * The upstreams a run is submitted to when every one holds a key and accepts.
+   * @param model - The model.
+   * @param params - The run's params.
+   * @param prompt - The run's prompt; a storyboard run has none.
+   * @returns The upstreams submitted to, in order.
+   */
+  const submittedFor = async (model: string, params: Record<string, unknown>, prompt = ""): Promise<string[]> => {
+    const provider = createProvider({ config: shippedOn(model), keyOf: () => "key", llmMaxRetries: 0, cleanText: (t) => t });
+    const runner = createMediaRunner(provider, { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: 0 });
+    const submitted: string[] = [];
+    for (const name of NAMES) {
+      fakes[name].answer(({ method }) => {
+        if (method !== "POST") return undefined;
+        submitted.push(KINDS[name]);
+        return submitReply(name, "accept");
+      });
+    }
+    let answer: MediaAnswer = await runner.plan(model, { prompt, params }, { mode: "default" }, { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations: {} });
+    while (answer.state === "send") answer = await runner.send(answer.ticket, { deadlineAt: Date.now() + 60_000 });
+    return submitted;
+  };
+
+  const shots = [{ prompt: "a fox runs", duration: 5 }, { prompt: "a fox sleeps", duration: 5 }];
+  const image = "https://cdn.example/a.png";
+
+  // WaveSpeed's schemas of both endpoints take a prompt and no shots (https://wavespeed.ai/models/<model_id>/llms.txt).
+  it.each([
+    ["kling-v3.0-4k-text-to-video", { duration: 10, multi_prompt: shots, shot_type: "customize" }],
+    ["kling-video-o3-4k-image-to-video", { image, duration: 10, multi_prompt: shots, shot_type: "customize" }],
+  ])("sends a %s storyboard run past WaveSpeed to fal", async (model, params) => {
+    expect(await submittedFor(model, params)).toEqual(["fal"]);
+  });
+
+  it.each([
+    ["kling-v3.0-4k-text-to-video", { duration: 10, auto_shots: true }],
+    ["kling-video-o3-4k-image-to-video", { image, duration: 10, auto_shots: true }],
+  ])("sends a %s run the model splits into shots past WaveSpeed", async (model, params) => {
+    expect(await submittedFor(model, params, "a fox runs, then sleeps")).not.toContain("wavespeed");
+  });
+
+  it.each([
+    ["kling-v3.0-4k-text-to-video", { duration: 5 }],
+    ["kling-video-o3-4k-image-to-video", { image, duration: 5 }],
+  ])("still sends a single-shot %s run to WaveSpeed first", async (model, params) => {
+    expect(await submittedFor(model, params, "a fox runs")).toEqual(["wavespeed"]);
   });
 });
