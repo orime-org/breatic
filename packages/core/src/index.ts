@@ -162,6 +162,8 @@ export {
   sessionsRevokedChannelName,
   uploadEndedChannelName,
   publishUploadEnded,
+  chatAwaitingReadChannelName,
+  publishChatAwaitingRead,
 } from "@core/infra/control-events.js";
 export {
   PROJECT_MEMBER_CHANGED_CHANNEL,

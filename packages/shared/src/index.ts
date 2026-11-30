@@ -129,6 +129,7 @@ export type {
   Space,
   ActivityNewControlEvent,
   UploadEndedEvent,
+  ChatAwaitingReadEvent,
   AssetPeaksReadyControlEvent,
   VideoPresentationChangedControlEvent,
   SceneLookSettledControlEvent,
@@ -171,6 +172,8 @@ export {
   SPACE_TASKS_VERSION,
   activityNewChannel,
   uploadEndedChannel,
+  chatAwaitingReadChannel,
+  chatAwaitingReadEventSchema,
   assetPeaksReadyChannel,
   videoPresentationChangedChannel,
   sceneLookSettledChannel,
@@ -211,6 +214,7 @@ export {
   NOTIFICATIONS_CHANGED_SIGNAL,
   PROJECT_TRANSFER_CHANGED_SIGNAL,
   UPLOAD_ENDED_SIGNAL,
+  CHAT_AWAITING_READ_SIGNAL,
   SCENE_LOOK_SETTLED_SIGNAL,
   AssetActivityPayloadSchema,
   GENERATION_SOURCES,
@@ -252,6 +256,7 @@ export type {
   NotificationsChangedSignal,
   ProjectTransferChangedSignal,
   UploadEndedSignal,
+  ChatAwaitingReadSignal,
   SceneLookSettledSignal,
 } from "@shared/types/index.js";
 

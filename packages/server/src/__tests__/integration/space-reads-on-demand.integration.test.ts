@@ -28,6 +28,9 @@ const model = vi.hoisted(() => ({
 /** Whether a run's own balance check refuses, as an empty balance does. */
 const credits = vi.hoisted(() => ({ refuse: false }));
 
+/** Each listing of a paused conversation, and whether its run still held the conversation then. */
+const marks = vi.hoisted(() => [] as Array<{ conversationId: string; awaiting: boolean; held: boolean }>);
+
 vi.mock("@server/modules", async (importOriginal) => {
   const actual = await importOriginal<typeof ModulesModule>();
   return {
@@ -36,6 +39,16 @@ vi.mock("@server/modules", async (importOriginal) => {
     precheckCredits: async (...args: Parameters<typeof actual.precheckCredits>) => {
       if (credits.refuse) throw new AppError(402, "no credits");
       return actual.precheckCredits(...args);
+    },
+    runningTurnsService: {
+      ...actual.runningTurnsService,
+      markAwaitingRead: async (...args: Parameters<typeof actual.runningTurnsService.markAwaitingRead>) => {
+        const [{ conversationId }, awaiting] = args;
+        const { getRedis: redis } = await import("@breatic/core");
+        const { chatQueueKeys } = await import("@server/modules/chat-queue/chat-queue.service.js");
+        marks.push({ conversationId, awaiting, held: (await redis().exists(chatQueueKeys(conversationId).active)) === 1 });
+        return actual.runningTurnsService.markAwaitingRead(...args);
+      },
     },
   };
 });
@@ -58,12 +71,13 @@ import type * as DomainModule from "@breatic/domain";
 import type * as ModulesModule from "@server/modules";
 import crypto from "node:crypto";
 import postgres from "postgres";
-import { AppError, env, getRedis, initCore, loadLocales, getAgentConfig } from "@breatic/core";
+import { AppError, chatAwaitingReadChannelName, env, getRedis, getStreamRedis, initCore, loadLocales, getAgentConfig } from "@breatic/core";
+import { chatAwaitingReadEventSchema, type ChatAwaitingReadEvent } from "@breatic/shared";
 import type { Hono } from "hono";
 import { FINISHED_ASKING_FOR_A_TOOL } from "../helpers/model-double.js";
 import type { ModelStreamPart } from "../helpers/model-double.js";
 import { seedProject, type Seeded } from "./transfer-fixtures.js";
-import { sendAndRead, untilIdle, type SentAndRead } from "./chat-run-harness.js";
+import { keysOf, sendAndRead, until, untilIdle, type SentAndRead } from "./chat-run-harness.js";
 
 try {
   initCore(process.env);
@@ -328,6 +342,82 @@ describe("the conversations paused at a read", () => {
     expect(res.status).toBe(200);
 
     expect((await running(chat)).awaiting_conversation_ids).toEqual([]);
+  });
+});
+
+describe("a turn paused at a read", () => {
+  /** What was heard on the channel, and what the server held at that moment. */
+  interface Heard {
+    event: ChatAwaitingReadEvent;
+    /** Whether a run still held the conversation. */
+    held: boolean;
+    /** Whether the conversation was listed as paused. */
+    listed: boolean;
+  }
+  let heard: Heard[];
+  let listener: ReturnType<typeof getStreamRedis> | undefined;
+  /** Called on each message heard, once the server's state at that moment is read. */
+  let onHeard: (event: ChatAwaitingReadEvent) => void = () => undefined;
+
+  beforeAll(async () => {
+    heard = [];
+    listener = getStreamRedis().duplicate();
+    listener.on("message", (_channel: string, raw: string) => {
+      const event = chatAwaitingReadEventSchema.parse(JSON.parse(raw));
+      const key = `${env.REDIS_KEY_PREFIX}:server:chat-awaiting-read:${event.userId}:${event.projectId}`;
+      void Promise.all([getRedis().exists(keysOf(event.conversationId).active), getRedis().sismember(key, event.conversationId)]).then(
+        ([held, listed]) => {
+          heard.push({ event, held: held === 1, listed: listed === 1 });
+          onHeard(event);
+        },
+      );
+    });
+    await listener.subscribe(chatAwaitingReadChannelName());
+  });
+
+  afterAll(async () => {
+    await listener?.quit();
+  });
+
+  it("is announced to its user once the run let the conversation go and listed it, and an answer sent at once is taken", async () => {
+    const chat = await newChat();
+    let answered: Promise<SentAndRead> | undefined;
+    onHeard = (event) => {
+      if (event.conversationId === chat.conversationId) answered ??= post(chat, { message: "", shared_spaces: readAnswer("announce-1") });
+    };
+    model.queue = [calling({ id: "announce-1", tool: "request_space_content", input: READ_SCRIPT })];
+    try {
+      const first = await post(chat, { message: "tighten scene two" });
+      expect(first.status).toBe(200);
+      await until(() => answered !== undefined);
+      expect((await answered!).status).toBe(200);
+    } finally {
+      onHeard = () => undefined;
+    }
+
+    const mine = heard.filter((h) => h.event.conversationId === chat.conversationId);
+    expect(mine[0]).toEqual({
+      event: { type: "chat:awaiting-read", userId: chat.a.id, projectId: chat.projectId, conversationId: chat.conversationId },
+      held: false,
+      listed: true,
+    });
+    expect(mine).toHaveLength(1);
+    // Listed only once the run let the conversation go, so a resume is never told it is busy.
+    expect(marks.filter((m) => m.conversationId === chat.conversationId && m.awaiting)).toEqual([
+      { conversationId: chat.conversationId, awaiting: true, held: false },
+    ]);
+  });
+
+  it("is not announced when the turn ends any other way", async () => {
+    const chat = await newChat();
+    model.queue = [];
+    const sent = await post(chat, { message: "hello" });
+    expect(sent.status).toBe(200);
+    await untilIdle(chat.conversationId);
+    await new Promise((r) => setTimeout(r, 200));
+
+    expect(heard.filter((h) => h.event.conversationId === chat.conversationId)).toEqual([]);
+    expect(marks.filter((m) => m.conversationId === chat.conversationId).map((m) => m.awaiting)).toEqual([false]);
   });
 });
 

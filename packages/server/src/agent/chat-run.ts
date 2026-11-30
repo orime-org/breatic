@@ -16,7 +16,7 @@
  * background. The whole run is after-reply work, from its first line, so a
  * shutdown waits for it before closing the pools it needs.
  */
-import { AppError, env, ForbiddenError, getAgentConfig, logger, NotFoundError, runWithContext, runWithLocale, SpendCapReachedError } from "@breatic/core";
+import { AppError, env, ForbiddenError, getAgentConfig, logger, NotFoundError, publishChatAwaitingRead, runWithContext, runWithLocale, SpendCapReachedError } from "@breatic/core";
 import { REQUEST_SPACE_CONTENT, SMALLEST_CREDIT } from "@breatic/domain";
 import type { ChatSpaceContext } from "@breatic/shared";
 import type { UIMessageChunk } from "ai";
@@ -326,19 +326,39 @@ async function afterTurn(start: RunStart, ended: TurnEnded | undefined): Promise
   const queue = chatQueue();
   const ending = endingOf(ended);
   // A turn that stored nothing has nothing to ack and changed nothing it was paused at.
-  if (ending.kind !== "unsaved") {
+  const saved = ending.kind !== "unsaved";
+  const awaitingRead = ending.kind === "awaiting" && ended?.awaitingTool === REQUEST_SPACE_CONTENT;
+  if (saved) {
     await queue.ack(start.conversationId, start.runId, ended?.recorded ?? []);
-    // A turn that settles paused at a read of Spaces is listed for a page
-    // opened later to answer; one that settles any other way is not (inner#2258).
-    const awaitingRead = ending.kind === "awaiting" && ended?.awaitingTool === REQUEST_SPACE_CONTENT;
-    await runningTurnsService
-      .markAwaitingRead({ userId: start.userId, projectId: start.projectId, conversationId: start.conversationId }, awaitingRead)
-      .catch((err: unknown) => logger.error({ err, userId: start.userId, conversationId: start.conversationId, projectId: start.projectId }, "chat_awaiting_read_mark_failed"));
+    // Unlisted while the run still holds the conversation, so a run opened
+    // next never has its own listing taken away by this one.
+    if (!awaitingRead) await markAwaitingRead(start, false);
   }
   const next = await queue.settle(start.conversationId, start.runId, ending);
+  // Listed and told only once the conversation is let go, so an answer the
+  // page sends on hearing it is not turned away as busy (inner#2258).
+  if (awaitingRead) {
+    await markAwaitingRead(start, true);
+    await publishChatAwaitingRead({ userId: start.userId, projectId: start.projectId, conversationId: start.conversationId }).catch((err: unknown) =>
+      logger.error({ err, userId: start.userId, conversationId: start.conversationId, projectId: start.projectId }, "chat_awaiting_read_publish_failed"));
+  }
   if (next === null) return null;
   const { opened } = startRun({ ...start, runId: next, entrance: { kind: "head" } });
   return (await opened).running ? next : null;
+}
+
+/**
+ * List or unlist a conversation as paused at a read of Spaces, for a page
+ * opened later to answer (inner#2258). A failure is logged and not thrown:
+ * the run's settling goes on either way.
+ * @param start - The run.
+ * @param awaiting - Whether its turn is paused at a read.
+ */
+async function markAwaitingRead(start: RunStart, awaiting: boolean): Promise<void> {
+  const scope = { userId: start.userId, projectId: start.projectId, conversationId: start.conversationId };
+  await runningTurnsService
+    .markAwaitingRead(scope, awaiting)
+    .catch((err: unknown) => logger.error({ err, ...scope }, "chat_awaiting_read_mark_failed"));
 }
 
 /**
