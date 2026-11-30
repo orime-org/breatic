@@ -83,6 +83,13 @@ afterEach(async () => {
 });
 
 describe("account consumer leases", () => {
+  it("accepts the existing collab hostname process instance identifier", async () => {
+    const owner = runtime("host.local-42");
+    const consumer = await owner.register({ userId, accessVersion: 0, kind: "ws", stop: vi.fn(), onError: vi.fn() });
+    expect(consumer.isActive()).toBe(true);
+    await consumer.release();
+  });
+
   it("subscribes before exposing one complete leased identity and releases it without stopping work", async () => {
     const stop = vi.fn(); const onError = vi.fn();
     const handle = await runtime().register({ userId, accessVersion: 0, kind: "text", stop, onError });

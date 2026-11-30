@@ -14,6 +14,7 @@ import WebSocket from "ws";
 import * as encoding from "lib0/encoding";
 import {
   createRedisClient,
+  closeAccountConsumers,
   env,
   initCore,
   initLogger,
@@ -22,6 +23,7 @@ import {
   setSession,
   type Redis,
 } from "@breatic/core";
+import { adminSql } from "@collab/__tests__/helpers/admin-sql.js";
 import { createConnectionGate } from "@collab/infra/connection-gate.js";
 import { createUpgradeSessionGate } from "@collab/infra/upgrade-session-gate.js";
 
@@ -59,12 +61,14 @@ const transports: RedisTransport[] = [];
 const keys: { redis: Redis; key: string }[] = [];
 const logsRoot = mkdtempSync(join(tmpdir(), "upgrade-session-logs-"));
 
-beforeAll(() => {
+beforeAll(async () => {
   initCore(process.env);
   initLogger("upgrade-session-test", { logsRoot, debug: true, console: "none" });
+  await adminSql`INSERT INTO users(id,email) VALUES('11111111-1111-4111-8111-111111111111','upgrade-fixture@example.test') ON CONFLICT(id) DO NOTHING`;
 });
 
-afterAll(() => {
+afterAll(async () => {
+  await closeAccountConsumers();
   rmSync(logsRoot, { recursive: true, force: true });
 });
 

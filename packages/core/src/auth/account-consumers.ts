@@ -55,7 +55,7 @@ const freezeSchema = z.object({
   userId: identityFields.userId,
   cutoffVersion: z.number().int().min(1).max(2147483647),
 }).strict();
-const instanceName = z.string().regex(/^[A-Za-z0-9_-]{1,255}$/);
+const instanceName = z.string().regex(/^[A-Za-z0-9_.-]{1,255}$/);
 const recordSchema = z.object({
   ...identityFields,
   consumerId: z.string().uuid(),
