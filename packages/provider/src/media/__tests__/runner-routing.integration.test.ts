@@ -245,7 +245,7 @@ describe("a run is sent only where its input can go (critical path)", () => {
   });
 });
 
-describe("a Kling multi-shot run as the shipped bindings route it", () => {
+describe("a Kling run WaveSpeed's schema cannot take, as the shipped bindings route it", () => {
   /**
    * The shipped configuration of one model, its resellers on the fakes.
    * @param model - The model.
@@ -298,6 +298,11 @@ describe("a Kling multi-shot run as the shipped bindings route it", () => {
     ["kling-video-o3-4k-image-to-video", { image, duration: 10, auto_shots: true }],
   ])("sends a %s run the model splits into shots past WaveSpeed", async (model, params) => {
     expect(await submittedFor(model, params, "a fox runs, then sleeps")).not.toContain("wavespeed");
+  });
+
+  // WaveSpeed's text-to-video schema has no negative prompt either; fal's has one.
+  it("sends a kling-v3.0-4k-text-to-video run with a negative prompt past WaveSpeed to fal", async () => {
+    expect(await submittedFor("kling-v3.0-4k-text-to-video", { duration: 5, negative_prompt: "blur" }, "a fox runs")).toEqual(["fal"]);
   });
 
   it.each([
