@@ -11,27 +11,6 @@
         "default": "video"
       }
     ],
-    "element_list": [
-      {
-        "type": "array",
-        "maxItems": 3,
-        "items": {
-          "fields": {
-            "element_id": [
-              {
-                "type": "string"
-              }
-            ],
-            "": [
-              {
-                "type": "object"
-              }
-            ]
-          },
-          "required": []
-        }
-      }
-    ],
     "image": [
       {
         "type": "string"
@@ -41,11 +20,6 @@
       {
         "type": "boolean",
         "default": true
-      }
-    ],
-    "negative_prompt": [
-      {
-        "type": "string"
       }
     ],
     "prompt": [
@@ -61,6 +35,7 @@
   },
   "required": [
     "image",
+    "prompt",
     "video"
   ]
 }
