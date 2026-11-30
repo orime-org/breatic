@@ -23,8 +23,8 @@ export interface TurnContext {
   history: ReplayRow[];
   /** The Project's instructions as stored, read with the memory (#1400). */
   projectInstructions: string | undefined;
-  /** The role this conversation's Agent works in (inner#2250); the general Agent when the conversation is gone. */
-  role: AgentRole;
+  /** The role this conversation's Agent works in (inner#2250); none when the conversation is gone. */
+  role: AgentRole | undefined;
   /**
    * How far the conversation is already folded into memory.
    *
@@ -80,7 +80,7 @@ export async function buildTurnContext(
     memoryContext,
     history,
     projectInstructions,
-    role: conversation?.role ?? { kind: "general" },
+    role: conversation?.role,
     watermark: conversation?.lastConsolidatedTurn ?? 0,
   };
 }

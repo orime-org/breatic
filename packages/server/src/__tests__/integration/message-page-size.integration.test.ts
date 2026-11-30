@@ -100,6 +100,7 @@ async function conversationOf(turns: number): Promise<string> {
     agentModel: "deepseek/deepseek-v4.1-flash-1017",
     sortOrder: 0,
     avatarColor: "red",
+    role: { template: "general", prompt: "" },
   });
   for (let i = 0; i < turns; i += 1) {
     const turn = await messageRepo.addMessage(conv.id, {

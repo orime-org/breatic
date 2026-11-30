@@ -13,14 +13,14 @@ import { softDeleteConversation } from "@server/modules/conversation/conversatio
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 import * as projectService from "@server/modules/project/project.service.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
-import { AGENT_AVATAR_COLORS, answersMismatch, readQuestionnaire, spaceRequestInputSchema, t } from "@breatic/shared";
+import { agentAvatarColorAbove, answersMismatch, readQuestionnaire, spaceRequestInputSchema, t } from "@breatic/shared";
 import { spaceAnswerMismatch } from "@server/modules/conversation/space-answer-mismatch.js";
 import { db, NotFoundError, ForbiddenError, getAgentConfig, ValidationError, type DbTx } from "@breatic/core";
 import { ASK_USER, REQUEST_SPACE_CONTENT } from "@breatic/domain";
 import type {
-  AgentAvatarColor,
   AgentModelChoice,
   AgentRole,
+  AgentRoleTemplateKey,
   AskUserAnswer,
   ChatConversation,
   ChatRunningAnswer,
@@ -238,17 +238,16 @@ export interface AgentProfileChoice {
 }
 
 /**
- * The default avatar's colour for an Agent going on top of `below`: the hue
- * before it in the palette, continuing the cycle the migration handed out
- * downwards, so it differs from the Agent next to it.
- * @param below - The colour of the Agent that will sit under it, if any.
- * @returns The colour.
+ * A role copied from a template in the request's interface language, as
+ * `Accept-Language` negotiated it (inner#2250 design 7): what an Agent the
+ * server makes on its own starts with. The templates live in
+ * `locales/agent-roles/`, merged into each locale's catalog.
+ * @param template - The template to copy.
+ * @returns The role.
  * @throws {never} Never.
  */
-function colourAbove(below: AgentAvatarColor | undefined): AgentAvatarColor {
-  if (below === undefined) return AGENT_AVATAR_COLORS[0];
-  const n = AGENT_AVATAR_COLORS.length;
-  return AGENT_AVATAR_COLORS[(AGENT_AVATAR_COLORS.indexOf(below) + n - 1) % n]!;
+function copiedRole(template: AgentRoleTemplateKey): AgentRole {
+  return { template, prompt: t(`chat.agent.roleTemplate.${template}`) };
 }
 
 /**
@@ -268,7 +267,13 @@ async function createOnTop(
 ): Promise<ConversationEntity> {
   const [top] = await conversationRepo.lockOrder(tx, fields.userId, fields.projectId);
   return conversationRepo.createConversation(
-    { ...fields, sortOrder: top === undefined ? 0 : top.sortOrder - 1, avatarColor: colourAbove(top?.avatarColor) },
+    {
+      ...fields,
+      // Without a role from the dialog, a copy of the General template.
+      role: fields.role ?? copiedRole("general"),
+      sortOrder: top === undefined ? 0 : top.sortOrder - 1,
+      avatarColor: agentAvatarColorAbove(top?.avatarColor),
+    },
     tx,
   );
 }

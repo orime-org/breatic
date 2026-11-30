@@ -89,6 +89,7 @@ async function newConversation(userId: string, projectId: string): Promise<strin
     agentModel: "deepseek/deepseek-v4.1-flash-1017",
     sortOrder: 0,
     avatarColor: "red",
+    role: { template: "general", prompt: "" },
   });
   return conv.id;
 }
