@@ -539,6 +539,31 @@ describe('how far an answer got when it failed', () => {
     expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1b')).toBe(false);
   });
 
+  it('keeps an unread mark when a later history read lands after the watcher closed', async () => {
+    let land!: () => void;
+    vi.mocked(chatApi.readConversation)
+      .mockRejectedValueOnce(refused(503, { code: 503, message: 'Restarting.' }))
+      .mockImplementationOnce(
+        (id: string) =>
+          new Promise<ConversationRead>((resolve) => {
+            land = () => resolve(page(history(id)));
+          }),
+      );
+    await openPage();
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(true));
+    spaceReadWatcher.awaitingRead('p-1', 'c-1');
+    await vi.waitFor(() => expect(vi.mocked(chatApi.readConversation)).toHaveBeenCalledTimes(2));
+
+    close?.();
+    close = undefined;
+    land();
+    await settle(10);
+
+    expect(spaceReadWatcher.hasGivenUp('c-1', 'req-c-1')).toBe(true);
+    expect(answers()).toEqual([]);
+  });
+
   it('tells a refusal that lands after the watcher closed, gives up on it, and does not send it again on reopening', async () => {
     let refuse!: () => void;
     vi.mocked(chatApi.sendMessage).mockImplementationOnce(
