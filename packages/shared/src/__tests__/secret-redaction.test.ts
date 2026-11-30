@@ -190,13 +190,24 @@ describe("redactText", () => {
     expect(redactText("bad key shared_value_registered_twice_01")).toBe("bad key shared_value_registered_twice_01");
   });
 
-  it("stays fast with ten thousand fixed-shape tokens registered, and still finds them glued to other text", () => {
-    const tokens = Array.from({ length: 10_000 }, () => crypto.randomUUID());
-    for (const token of tokens) registerSecret(token);
+  it("costs about the same per line with ten or ten thousand fixed-shape tokens registered, and still finds them glued to other text", () => {
     const line = JSON.stringify({ level: 50, userId: crypto.randomUUID(), path: "/api/v1/projects", msg: "request_failed", err: { message: "x".repeat(300) } });
-    const started = performance.now();
-    for (let i = 0; i < 200; i++) redactText(line);
-    expect((performance.now() - started) / 200).toBeLessThan(0.1);
+    // The fastest of several batches, so a busy machine's pauses do not count.
+    const perLine = (): number => {
+      for (let i = 0; i < 300; i++) redactText(line);
+      let fastest = Infinity;
+      for (let batch = 0; batch < 5; batch++) {
+        const started = performance.now();
+        for (let i = 0; i < 100; i++) redactText(line);
+        fastest = Math.min(fastest, (performance.now() - started) / 100);
+      }
+      return fastest;
+    };
+    const tokens = Array.from({ length: 10_000 }, () => crypto.randomUUID());
+    for (const token of tokens.slice(0, 10)) registerSecret(token);
+    const withTen = perLine();
+    for (const token of tokens.slice(10)) registerSecret(token);
+    expect(perLine()).toBeLessThan(withTen * 3 + 0.02);
     expect(redactText(`next=%2Fx%3Ftoken%3D${tokens[42]!}&y=1`)).not.toContain(tokens[42]!);
   });
 
@@ -223,6 +234,32 @@ describe("redactText", () => {
       [encodeURIComponent(encodeURIComponent(`key=${vendor}`)), vendor],
     ] as const) {
       expect(redactText(text), text).not.toContain(secret);
+    }
+  });
+
+  it("replaces only the secret inside encoded text and keeps every other character as it was", () => {
+    const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+    for (const [before, after] of [
+      ["https://h.com/s?q=red+shoes&path=a/b:c&ret=%2Fx%3Ft%3D", "&n=1"],
+      ['{\\"url\\":\\"https://x/cb?next=%2Fa%3Ftoken%3D', '\\",\\"n\\":1}'],
+      ['{"next":"\\/caf\\u00e9\\/a&b\\/\\n', '"}'],
+    ] as const) {
+      expect(redactText(`${before}${jwt}${after}`)).toBe(`${before}[Redacted]${after}`);
+    }
+  });
+
+  it("never throws on text that decodes to a lone surrogate", () => {
+    const text = `request failed: ${JSON.stringify({ url: `https://api.example.com/search?q=${"cat 😀".slice(0, 5)}&next=https%3A%2F%2Fu%3Apw%40example.com%2F` })}`;
+    expect(() => redactText(text)).not.toThrow();
+    expect(redactText(text)).not.toContain("u%3Apw%40");
+  });
+
+  it("finds a registered value form-encoded or serialized by URL", () => {
+    registerSecret("Pa$$ w0rd 2026");
+    const form = new URL("https://hooks.example.com/notify");
+    form.searchParams.set("secret", "Pa$$ w0rd 2026");
+    for (const text of [form.href, new URL("https://hooks.example.com/notify?secret=Pa$$ w0rd 2026").href, `a=${encodeURIComponent(encodeURIComponent("Pa$$ w0rd 2026"))}&b=1`]) {
+      expect(redactText(text), text).not.toMatch(/w0rd/);
     }
   });
 

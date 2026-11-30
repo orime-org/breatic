@@ -133,30 +133,64 @@ export function clearRegisteredSecrets(): void {
   forms = null;
 }
 
+/** A secret's place in a text: start, and end one past its last character. */
+type Span = readonly [number, number];
+
 /**
- * Replace the registered fixed-shape tokens inside a run of token characters,
- * wherever in the run they start.
- * @param run - The run.
- * @returns The run with each registered token replaced.
+ * Where the registered secrets are in a text.
+ * @param text - The text.
+ * @returns The places of every registered form and fixed-shape token.
  */
-function redactShapedRun(run: string): string {
+function registeredSpans(text: string): Span[] {
+  forms ??= [...registered.values()].flat().sort((a, b) => b.length - a.length);
+  const spans: Span[] = [];
+  for (const form of forms) {
+    for (let at = text.indexOf(form); at >= 0; at = text.indexOf(form, at + form.length)) spans.push([at, at + form.length]);
+  }
+  if (shaped.size === 0) return spans;
+  const shortest = Math.min(...SHAPED_LENGTHS);
+  TOKEN_RUN.lastIndex = 0;
+  for (let run = TOKEN_RUN.exec(text); run !== null; run = TOKEN_RUN.exec(text)) {
+    const runEnd = run.index + run[0].length;
+    for (let at = run.index; at + shortest <= runEnd; ) {
+      const length = shapedHeads.has(text.slice(at, at + HEAD_LENGTH))
+        ? SHAPED_LENGTHS.find((size) => at + size <= runEnd && shaped.has(text.slice(at, at + size)))
+        : undefined;
+      if (length === undefined) {
+        at += 1;
+        continue;
+      }
+      spans.push([at, at + length]);
+      at += length;
+    }
+  }
+  return spans;
+}
+
+/**
+ * Replace the given places of a text, merging those that overlap or touch,
+ * as GitHub Actions' secret masker replaces merged positions and leaves every
+ * other character as it was.
+ * @param text - The text.
+ * @param spans - The places to replace.
+ * @returns The text with each merged place replaced.
+ */
+function replaceSpans(text: string, spans: readonly Span[]): string {
+  if (spans.length === 0) return text;
+  const sorted = [...spans].sort((a, b) => a[0] - b[0] || b[1] - a[1]);
   let out = "";
   let kept = 0;
-  let at = 0;
-  const last = run.length - Math.min(...SHAPED_LENGTHS);
-  while (at <= last) {
-    const length = shapedHeads.has(run.slice(at, at + HEAD_LENGTH))
-      ? SHAPED_LENGTHS.find((size) => at + size <= run.length && shaped.has(run.slice(at, at + size)))
-      : undefined;
-    if (length === undefined) {
-      at += 1;
+  let [start, end] = sorted[0]!;
+  for (const [nextStart, nextEnd] of sorted.slice(1)) {
+    if (nextStart <= end) {
+      end = Math.max(end, nextEnd);
       continue;
     }
-    out += run.slice(kept, at) + REDACTED;
-    at += length;
-    kept = at;
+    out += text.slice(kept, start) + REDACTED;
+    kept = end;
+    [start, end] = [nextStart, nextEnd];
   }
-  return out + run.slice(kept);
+  return out + text.slice(kept, start) + REDACTED + text.slice(end);
 }
 
 /**
@@ -165,10 +199,7 @@ function redactShapedRun(run: string): string {
  * @returns The text with each registered form replaced.
  */
 export function redactRegistered(text: string): string {
-  forms ??= [...registered.values()].flat().sort((a, b) => b.length - a.length);
-  let out = text;
-  for (const form of forms) if (out.includes(form)) out = out.split(form).join(REDACTED);
-  return shaped.size === 0 ? out : out.replace(TOKEN_RUN, (run) => (run.length < Math.min(...SHAPED_LENGTHS) ? run : redactShapedRun(run)));
+  return replaceSpans(text, registeredSpans(text));
 }
 
 /**
@@ -238,13 +269,12 @@ export function ownTokenFrom(kind: keyof typeof OWN_TOKEN_PREFIXES, random: stri
 const OWN_TOKEN_PREFIX = new RegExp(Object.values(OWN_TOKEN_PREFIXES).join("|"), "g");
 
 /**
- * Replace each of our tokens whose checksum holds, wherever it stands.
+ * Where our tokens whose checksum holds are, wherever they stand.
  * @param text - The text.
- * @returns The text with our tokens replaced.
+ * @returns Their places.
  */
-function redactOwnTokens(text: string): string {
-  let out = "";
-  let kept = 0;
+function ownTokenSpans(text: string): Span[] {
+  const spans: Span[] = [];
   OWN_TOKEN_PREFIX.lastIndex = 0;
   for (let found = OWN_TOKEN_PREFIX.exec(text); found !== null; found = OWN_TOKEN_PREFIX.exec(text)) {
     const randomStart = found.index + found[0].length;
@@ -253,12 +283,11 @@ function redactOwnTokens(text: string): string {
     const checksum = text.slice(randomStart + OWN_TOKEN_RANDOM_LENGTH, checksumEnd);
     if (checksum.length === OWN_TOKEN_CHECKSUM_LENGTH && /^[A-Za-z0-9_-]+$/.test(random + checksum)
       && ownTokenChecksum(found[0] + random) === checksum) {
-      out += text.slice(kept, found.index) + REDACTED;
-      kept = checksumEnd;
+      spans.push([found.index, checksumEnd]);
       OWN_TOKEN_PREFIX.lastIndex = checksumEnd;
     }
   }
-  return out + text.slice(kept);
+  return spans;
 }
 
 /** Credentials with a known format, replaced wherever they appear. */
@@ -313,143 +342,203 @@ function isBasicCredentials(value: string): boolean {
 const URL_PASSWORD = /(?<![a-z0-9+.-])([a-z][a-z0-9+.-]*:\/\/[^\s:@/"'\\]*):([^\s@/"'\\]+)@/gi;
 
 /**
- * Redact secrets from a piece of text: registered values, our own tokens,
- * credentials with a known format, bearer and basic credentials and
+ * Where the secrets in a text are, by every rule: registered values, our own
+ * tokens, credentials with a known format, bearer and basic credentials and
  * connection-string passwords.
  * @param text - The text.
- * @returns The redacted text.
+ * @returns The places of the secrets.
  */
-export function redactText(text: string): string {
-  return redactTextAt(text, 0);
-}
-
-/**
- * Redact a piece of text, then the text decoded from its percent-encoded and
- * backslash-escaped segments, as Gitleaks (`--max-decode-depth`) and TruffleHog
- * decode before matching.
- * @param text - The text.
- * @param depth - How many decodings produced this text.
- * @returns The redacted text.
- */
-function redactTextAt(text: string, depth: number): string {
-  let out = redactOwnTokens(redactRegistered(text));
-  for (const format of KNOWN_FORMATS) out = out.replace(format, REDACTED);
-  out = out.replace(BEARER_TOKEN, `$1${REDACTED}`);
-  out = out.replace(BASIC_CREDENTIALS, (whole, scheme: string, value: string) =>
-    isBasicCredentials(value) ? `${scheme}${REDACTED}` : whole);
-  out = out.replace(URL_PASSWORD, `$1:${REDACTED}@`);
-  return depth < MAX_DECODE_DEPTH ? redactEncoded(out, depth) : out;
+function secretSpans(text: string): Span[] {
+  const spans = [...registeredSpans(text), ...ownTokenSpans(text)];
+  for (const format of KNOWN_FORMATS) for (const match of text.matchAll(format)) spans.push([match.index, match.index + match[0].length]);
+  for (const match of text.matchAll(BEARER_TOKEN)) {
+    const end = match.index + match[0].length;
+    spans.push([end - match[2]!.length, end]);
+  }
+  for (const match of text.matchAll(BASIC_CREDENTIALS)) {
+    if (!isBasicCredentials(match[2]!)) continue;
+    const end = match.index + match[0].length;
+    spans.push([end - match[2]!.length, end]);
+  }
+  for (const match of text.matchAll(URL_PASSWORD)) {
+    const start = match.index + match[1]!.length + 1;
+    spans.push([start, start + match[2]!.length]);
+  }
+  return spans;
 }
 
 /** How many times encoded text is decoded and matched again (a value encoded twice is still found). */
 const MAX_DECODE_DEPTH = 2;
 
-/** Characters that may sit inside an encoded segment besides the escapes themselves. */
-const SEGMENT_CHAR = /[A-Za-z0-9._~+/=:?&-]/;
-
 /** Characters a backslash escapes in JSON and JavaScript strings, with what each stands for. */
 const BACKSLASH_ESCAPES: Readonly<Record<string, string>> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", '"': '"', "'": "'", "\\": "\\", "/": "/" };
 
 /**
- * Length of the escape starting at a position: a percent escape, a `\u` escape
- * or a one-character backslash escape.
- * @param text - The text.
- * @param at - The position.
- * @returns The escape's length, or 0 when none starts there.
+ * A text decoded in place, with where each of its characters came from: the
+ * character at `i` was decoded from `source[starts[i]]` up to `source[starts[i + 1]]`.
  */
-function escapeLength(text: string, at: number): number {
-  const char = text[at];
-  if (char === "%") return /^[0-9A-Fa-f]{2}$/.test(text.slice(at + 1, at + 3)) ? 3 : 0;
-  if (char !== "\\") return 0;
-  if (text[at + 1] === "u") return /^[0-9A-Fa-f]{4}$/.test(text.slice(at + 2, at + 6)) ? 6 : 0;
-  return text[at + 1] !== undefined && text[at + 1]! in BACKSLASH_ESCAPES ? 2 : 0;
+interface DecodedView {
+  readonly text: string;
+  readonly starts: Uint32Array;
 }
 
 /**
- * The encoded segments of a text: runs of URL and token characters that
- * contain at least one escape, found in one linear pass.
- * @param text - The text.
- * @returns Start and end of each segment.
+ * Bytes of a UTF-8 sequence starting with this byte.
+ * @param byte - The first byte.
+ * @returns The sequence length, or 1 for a byte that starts none.
  */
-function encodedSegments(text: string): Array<[number, number]> {
-  const segments: Array<[number, number]> = [];
-  let start = -1;
-  let escaped = false;
-  for (let at = 0; at <= text.length; ) {
-    const escape = at < text.length ? escapeLength(text, at) : 0;
-    if (escape > 0 || (at < text.length && SEGMENT_CHAR.test(text[at]!))) {
-      if (start < 0) start = at;
-      escaped ||= escape > 0;
-      at += escape || 1;
+function utf8Length(byte: number): number {
+  if (byte >= 0xf0 && byte <= 0xf4) return 4;
+  if (byte >= 0xe0) return byte <= 0xef ? 3 : 1;
+  return byte >= 0xc2 && byte <= 0xdf ? 2 : 1;
+}
+
+/**
+ * Decode the percent escapes and backslash escapes of a text in place, as
+ * Gitleaks and TruffleHog decode before matching; with `plusIsSpace`, a `+`
+ * is a space as in form encoding (URLSearchParams). Every other character is
+ * kept as it is.
+ * @param source - The text.
+ * @param plusIsSpace - Whether `+` stands for a space.
+ * @returns The decoded text and where each character came from, or undefined when nothing was decoded.
+ */
+function decodeInPlace(source: string, plusIsSpace: boolean): DecodedView | undefined {
+  const units = new Uint16Array(source.length);
+  const starts = new Uint32Array(source.length + 1);
+  let length = 0;
+  let changed = false;
+  /**
+   * The value of a hexadecimal digit.
+   * @param at - Its position.
+   * @returns 0 to 15, or -1 for no digit.
+   */
+  const hexDigit = (at: number): number => {
+    const code = source.charCodeAt(at);
+    if (code >= 48 && code <= 57) return code - 48;
+    if (code >= 65 && code <= 70) return code - 55;
+    return code >= 97 && code <= 102 ? code - 87 : -1;
+  };
+  /**
+   * The byte a percent escape stands for.
+   * @param at - The position of the `%`.
+   * @returns The byte, or -1 when no escape starts there.
+   */
+  const byteAt = (at: number): number => {
+    if (source.charCodeAt(at) !== 37) return -1;
+    const high = hexDigit(at + 1);
+    const low = hexDigit(at + 2);
+    return high < 0 || low < 0 ? -1 : high * 16 + low;
+  };
+  /**
+   * Append decoded characters that came from one source position.
+   * @param text - The decoded characters.
+   * @param from - Where in the source they start.
+   */
+  const emit = (text: string, from: number): void => {
+    for (let unit = 0; unit < text.length; unit++) {
+      units[length] = text.charCodeAt(unit);
+      starts[length] = from;
+      length += 1;
+    }
+  };
+  for (let at = 0; at < source.length; ) {
+    const code = source.charCodeAt(at);
+    const byte = byteAt(at);
+    if (byte >= 0) {
+      const size = utf8Length(byte);
+      let decoded: string | undefined;
+      if (size > 1) {
+        let escapes = "";
+        for (let next = 0; next < size && byteAt(at + 3 * next) >= 0; next++) escapes += source.slice(at + 3 * next, at + 3 * next + 3);
+        if (escapes.length === 3 * size) {
+          try {
+            decoded = decodeURIComponent(escapes);
+          } catch {
+            // Not UTF-8: each byte stands for itself.
+            decoded = undefined;
+          }
+        }
+      }
+      emit(decoded ?? String.fromCharCode(byte), at);
+      at += decoded === undefined ? 3 : 3 * size;
+      changed = true;
       continue;
     }
-    if (start >= 0 && escaped) segments.push([start, at]);
-    start = -1;
-    escaped = false;
+    if (code === 92 && source.charCodeAt(at + 1) === 117) {
+      const value = [2, 3, 4, 5].reduce((sum, offset) => (sum < 0 || hexDigit(at + offset) < 0 ? -1 : sum * 16 + hexDigit(at + offset)), 0);
+      if (value >= 0) {
+        emit(String.fromCharCode(value), at);
+        at += 6;
+        changed = true;
+        continue;
+      }
+    }
+    const escaped = code === 92 ? BACKSLASH_ESCAPES[source[at + 1] ?? ""] : undefined;
+    if (escaped !== undefined) {
+      emit(escaped, at);
+      at += 2;
+      changed = true;
+      continue;
+    }
+    units[length] = plusIsSpace && code === 43 ? 32 : code;
+    starts[length] = at;
+    length += 1;
+    changed ||= plusIsSpace && code === 43;
     at += 1;
   }
-  return segments;
+  if (!changed) return undefined;
+  starts[length] = source.length;
+  let text = "";
+  for (let from = 0; from < length; from += 8192) text += String.fromCharCode(...units.subarray(from, Math.min(length, from + 8192)));
+  return { text, starts: starts.slice(0, length + 1) };
 }
 
 /**
- * The text an encoded segment stands for.
- * @param segment - The segment.
- * @returns The decoded text.
+ * The texts an encoded text stands for, each with where its characters came
+ * from in the original text, up to `MAX_DECODE_DEPTH` levels.
+ * @param text - The original text.
+ * @returns The decoded views.
  */
-function decodeSegment(segment: string): string {
-  const unescaped = segment.replace(/\\(?:u([0-9A-Fa-f]{4})|(.))/g, (whole, code: string | undefined, char: string | undefined) =>
-    code !== undefined ? String.fromCharCode(parseInt(code, 16)) : (char !== undefined && BACKSLASH_ESCAPES[char]) || whole);
-  return unescaped.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) => {
-    try {
-      return decodeURIComponent(run);
-    } catch {
-      // Not UTF-8: each byte stands for itself.
-      return run.replace(/%([0-9A-Fa-f]{2})/g, (_whole, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+function decodedViews(text: string): DecodedView[] {
+  const views: DecodedView[] = [];
+  let level: DecodedView[] = [{ text, starts: Uint32Array.from({ length: text.length + 1 }, (_unused, index) => index) }];
+  for (let depth = 0; depth < MAX_DECODE_DEPTH && level.length > 0; depth++) {
+    const next: DecodedView[] = [];
+    for (const view of level) {
+      if (!/[%\\+]/.test(view.text)) continue;
+      for (const plusIsSpace of [false, true]) {
+        const decoded = decodeInPlace(view.text, plusIsSpace);
+        if (decoded === undefined) continue;
+        const starts = decoded.starts.map((start) => view.starts[start]!);
+        next.push({ text: decoded.text, starts });
+      }
     }
-  });
+    views.push(...next);
+    level = next;
+  }
+  return views;
 }
 
 /**
- * Encode redacted text the way its segment was encoded, keeping the
- * replacement readable.
- * @param segment - The original segment.
- * @param redacted - The decoded text after redaction.
- * @returns The replacement for the segment.
+ * Redact secrets from a piece of text: every rule reports where its secrets
+ * are, in the text and in what its percent and backslash escapes stand for
+ * (mapped back to the original characters), and only those places are
+ * replaced.
+ * @param text - The text.
+ * @returns The redacted text.
  */
-function reencode(segment: string, redacted: string): string {
-  const encoded = segment.includes("%") ? encodeURIComponent(redacted) : JSON.stringify(redacted).slice(1, -1);
-  return encoded.split(segment.includes("%") ? encodeURIComponent(REDACTED) : REDACTED).join(REDACTED);
-}
-
-/** Separates decoded segments matched in one pass; no rule's match crosses a line break and a NUL. */
-const SEGMENT_SEPARATOR = "\n\u0000\n";
-
-/**
- * Redact what the encoded segments of a text stand for, replacing a segment
- * whose decoded text held a secret with that text redacted and encoded again.
- * The decoded segments are matched in one pass.
- * @param text - The text, already redacted as it stands.
- * @param depth - How many decodings produced this text.
- * @returns The text with secrets inside encoded segments replaced.
- */
-function redactEncoded(text: string, depth: number): string {
-  if (!text.includes("%") && !text.includes("\\")) return text;
-  const segments = encodedSegments(text);
-  if (segments.length === 0) return text;
-  const decoded = segments.map(([start, end]) => decodeSegment(text.slice(start, end)));
-  const joined = decoded.join(SEGMENT_SEPARATOR);
-  const redactedJoined = redactTextAt(joined, depth + 1);
-  if (redactedJoined === joined) return text;
-  let redacted = redactedJoined.split(SEGMENT_SEPARATOR);
-  if (redacted.length !== decoded.length) redacted = decoded.map((piece) => redactTextAt(piece, depth + 1));
-  let out = "";
-  let kept = 0;
-  segments.forEach(([start, end], index) => {
-    if (redacted[index] === decoded[index]) return;
-    out += text.slice(kept, start) + reencode(text.slice(start, end), redacted[index]!);
-    kept = end;
-  });
-  return out + text.slice(kept);
+export function redactText(text: string): string {
+  const spans = secretSpans(text);
+  if (/[%\\+]/.test(text)) {
+    for (const view of decodedViews(text)) {
+      for (const [start, end] of secretSpans(view.text)) {
+        let last = end;
+        while (last < view.text.length && view.starts[last] === view.starts[end - 1]) last += 1;
+        spans.push([view.starts[start]!, view.starts[last]!]);
+      }
+    }
+  }
+  return replaceSpans(text, spans);
 }
 
 /**
