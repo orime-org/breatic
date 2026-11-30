@@ -307,7 +307,7 @@ const chatCanvasDetailSchema = z
  * without Markdown, the text a proposal quotes and is checked against; a block
  * cut at the limit sends none, since it cannot be proposed on.
  */
-const chatDocumentBlockSchema = z
+export const chatDocumentBlockSchema = z
   .object({
     id: z.string().min(1),
     /** The BlockNote block type, so the nearest heading above a block can be found. */

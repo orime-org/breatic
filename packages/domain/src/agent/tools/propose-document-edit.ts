@@ -18,7 +18,7 @@ import { randomUUID } from "node:crypto";
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
-import { hasWords, occurrences, type DocumentProposal, type ProposalRefused } from "@breatic/shared";
+import { hasWords, occurrences, type ChatDocumentBlock, type DocumentProposal, type ProposalRefused } from "@breatic/shared";
 
 import { turnedAway } from "@domain/agent/tools/failure.js";
 import { readDocumentSchema, type ReadDocument } from "@domain/agent/tools/read-document.js";
@@ -81,7 +81,7 @@ function refused(reason: string): ProposalRefused {
  * @returns The heading's text, or empty when there is none.
  * @throws {never} Never.
  */
-function headingAbove(blocks: readonly ReadDocument["blocks"][number][], index: number): string {
+function headingAbove(blocks: readonly ChatDocumentBlock[], index: number): string {
   for (let i = index; i >= 0; i -= 1) {
     const candidate = blocks[i];
     if (candidate?.type === "heading") return candidate.text;

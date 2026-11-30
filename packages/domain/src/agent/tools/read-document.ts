@@ -9,13 +9,7 @@
  */
 import { z } from "zod";
 
-const blockSchema = z.object({
-  id: z.string().min(1),
-  type: z.string().min(1),
-  text: z.string(),
-  lossy: z.boolean(),
-  partial: z.boolean(),
-});
+import { chatDocumentBlockSchema } from "@breatic/shared";
 
 /**
  * A document as one read in this conversation showed it, which a proposal can
@@ -26,7 +20,7 @@ const blockSchema = z.object({
 export const readDocumentSchema = z.object({
   spaceId: z.string(),
   spaceName: z.string(),
-  blocks: z.array(blockSchema),
+  blocks: z.array(chatDocumentBlockSchema),
   first: z.number().int().positive().optional(),
   blocksTotal: z.number().int().nonnegative().optional(),
 });

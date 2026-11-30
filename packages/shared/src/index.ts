@@ -370,6 +370,7 @@ export {
   chatMessageSchema,
   spaceRequestInputSchema,
   sharedSpaceSchema,
+  chatDocumentBlockSchema,
   spaceRequestAnswerSchema,
   chatAttachedChipSchema,
   taskCreateSchema,
