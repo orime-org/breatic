@@ -32,6 +32,8 @@ import {
 import { materialCount } from "@domain/model-catalog/material-count.js";
 import { getModeConfig } from "@domain/model-catalog/mode-config.js";
 import { getModelCatalog } from "@domain/model-catalog/model-catalog.js";
+import { provider } from "@domain/provider/instance.js";
+import type { InputLimit } from "@breatic/provider";
 
 /** What one mode is called and what it does, as the agent reads it. */
 export interface ModeInfo {
@@ -198,6 +200,8 @@ export interface ModelInfo {
    * here are indistinguishable to a user choosing on script length.
    */
   maxInputChars?: number;
+  /** The limits its vendor puts on a run, held on every upstream that serves it. */
+  inputLimits?: InputLimit[];
   /**
    * Whether it consumes the text the user writes.
    *
@@ -250,6 +254,20 @@ export interface ModelInfo {
 export type ModelsForMode<M extends ModelInfo = ModelInfo> =
   | { available: true; models: M[] }
   | { available: false; offered: string[] };
+
+/**
+ * The limits a model's vendor puts on a run that are in force now, on every upstream that serves it: a reseller's own
+ * differ by upstream and are told when a run breaks them.
+ * @param model - The model.
+ * @returns `{ inputLimits }`, or nothing when the vendor states none.
+ * @throws {never} Never.
+ */
+function vendorLimitsOf(model: string): { inputLimits?: InputLimit[] } {
+  const limits = (provider().pricingRules(model).rejects ?? [])
+    .filter((reject) => reject.from === undefined || Date.parse(reject.from) <= Date.now())
+    .flatMap((reject) => (reject.limit === undefined ? [] : [reject.limit]));
+  return limits.length === 0 ? {} : { inputLimits: limits };
+}
 
 /**
  * How many pieces of material one model in one mode asks the user for.
@@ -624,6 +642,7 @@ function modelsIn(
       ...(entry.max_input_chars !== undefined
         ? { maxInputChars: entry.max_input_chars }
         : {}),
+      ...vendorLimitsOf(entry.name),
       takesPrompt: entry.takes_prompt,
       // A condition on a setting this mode does not have never holds back the
       // prompt here (`promptTaken` reads the mode's own params).

@@ -570,6 +570,11 @@ describe("what the rendered answer tells the model", () => {
     expect(renderGenerationModelsForModel(answer)).toMatch(/credits per 1000 characters of prompt/);
   });
 
+  it("names a model's vendor limit on the prompt, so a long script goes to a model that takes it (inner#2160)", async () => {
+    const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "tts" });
+    expect(renderGenerationModelsForModel(answer)).toMatch(/\(gemini-3\.8-flash-text-to-speech\)[^\n]*takes at most 4000 bytes \(UTF-8\) in the prompt/);
+  });
+
   it("says when a model takes no prompt", async () => {
     const answer = await run<PricedModelsForMode>(generationModels, {
       nodeType: "video",

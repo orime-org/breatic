@@ -37,6 +37,7 @@ import { proposalModelEntry } from "@domain/agent/tools/proposal-dialogue.js";
 import { gateWords, nodeLabel } from "@domain/agent/tools/proposal-refusals.js";
 import { entriesFor, entryPhrase, holdingsOf, holdingSubject, type Entry } from "@domain/agent/tools/proposal-routing.js";
 import { GET_PRODUCT_GUIDE } from "@domain/agent/tools/tool-names.js";
+import { limitWords } from "@domain/agent/tools/upstream-refusal.js";
 
 /**
  * A model with its price: at the params a call gave (`atParams`) or its
@@ -273,9 +274,9 @@ function renderModel(model: PricedModelInfo): string {
     ? " Takes no prompt: its words come from its sources."
     : model.promptWhen === undefined ? "" : ` Takes a prompt only while ${gateWords(model.promptWhen, false)}.`;
   const cap =
-    model.maxInputChars !== undefined
+    (model.maxInputChars !== undefined
       ? `, takes at most ${model.maxInputChars} characters of prompt`
-      : "";
+      : "") + (model.inputLimits ?? []).map((limit) => `, takes ${limitWords(limit)}`).join("");
   // What the model is good at is written once for the whole catalog entry, so
   // an entry serving two of this node's modes says things about the other one.
   // Ten of the catalog files head generation_time as a max (worst case) and
