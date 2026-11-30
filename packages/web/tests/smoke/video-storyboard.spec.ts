@@ -27,7 +27,6 @@ import { createSpace, deleteSpace, visibleSpace, VISIBLE_SPACE } from '../helper
 test.use({ viewport: { width: 1440, height: 1200 } });
 
 const KLING = 'kling-v3.0-4k-text-to-video';
-const KLING_I2V = 'kling-video-o3-4k-image-to-video';
 const WAN = 'wan-3.0-text-to-video';
 
 let page: Page;
@@ -37,10 +36,9 @@ let spaceId = '';
 /**
  * Write an empty video node into the open Space, near the top of the pane.
  * @param p - A page with the Space open.
- * @param extra - Further node fields, such as a picked first frame.
  * @returns The node's id.
  */
-async function seedVideoNode(p: Page, extra: Record<string, unknown> = {}): Promise<string> {
+async function seedVideoNode(p: Page): Promise<string> {
   await expect(visibleSpace(p).locator('.react-flow')).toBeVisible({ timeout: 20_000 });
   const nodeId = crypto.randomUUID();
   const canvasAt = await liveModuleUrl(p, CANVAS_SPACE);
@@ -51,7 +49,7 @@ async function seedVideoNode(p: Page, extra: Record<string, unknown> = {}): Prom
     return { tx: m.e, ty: m.f };
   }, VISIBLE_SPACE);
   await p.evaluate(
-    async ([pid, sid, id, x, y, at, more]: [string, string, string, number, number, string, Record<string, unknown>]) => {
+    async ([pid, sid, id, x, y, at]: [string, string, string, number, number, string]) => {
       const canvas = (await import(/* @vite-ignore */ at)) as {
         addNode: (p: string, s: string, n: unknown) => void;
       };
@@ -65,18 +63,16 @@ async function seedVideoNode(p: Page, extra: Record<string, unknown> = {}): Prom
           createdBy: 'storyboard-e2e',
           locked: false,
           attachments: [],
-          ...more,
         },
       });
     },
-    [projectId, spaceId, nodeId, Math.round(200 - origin.tx), Math.round(40 - origin.ty), canvasAt, extra] as [
+    [projectId, spaceId, nodeId, Math.round(200 - origin.tx), Math.round(40 - origin.ty), canvasAt] as [
       string,
       string,
       string,
       number,
       number,
       string,
-      Record<string, unknown>,
     ],
   );
   return nodeId;
@@ -203,24 +199,6 @@ test('keeps each mode\'s prompt, and sends the shots in place of it', async () =
   expect(params).not.toHaveProperty('prompt');
   // Kling's own shot planning names the same upstream field, so it goes out off.
   expect(params.auto_shots).toBe(false);
-});
-
-test('sends Kling\'s own shot field from image to video, beside its first frame', async () => {
-  const nodeId = await seedVideoNode(page, { mode: 'i2v', firstFrameUrl: 'https://fixtures.test/first-frame.png' });
-  await openGenerate(page, nodeId);
-  await writeTwoShots(page, KLING_I2V);
-  const body = await captureSubmit(page);
-  await page.getByTestId('generate-video-execute').click();
-  await expect.poll(body, { timeout: 20_000 }).toBeDefined();
-
-  const params = (body() as { params: Record<string, unknown> }).params;
-  expect(params.shot_type).toBe('customize');
-  expect(params.multi_prompt).toEqual([
-    { prompt: 'a red paper boat floats on a still pond, close-up', duration: 2 },
-    { prompt: 'the camera pulls back to show the whole pond at dusk', duration: 3 },
-  ]);
-  expect(params.image).toBe('https://fixtures.test/first-frame.png');
-  expect(params).not.toHaveProperty('prompt');
 });
 
 test('shows the main prompt again on Single shot, keeping the shots for next time', async () => {

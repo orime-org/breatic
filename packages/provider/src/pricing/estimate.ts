@@ -103,7 +103,7 @@ export function stepRequested(value: unknown): boolean {
 }
 
 /**
- * Whether a run describes an input on a language model first (Kling O3's elements): some binding has a describing step
+ * Whether a run describes an input on a language model first: some binding has a describing step
  * its params ask for. That call is charged in credits whenever the language model runs on our keys (inner#1953).
  * @param rules - The model's pricing rules.
  * @param params - The run's params, in our names.

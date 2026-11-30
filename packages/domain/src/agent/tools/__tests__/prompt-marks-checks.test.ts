@@ -101,7 +101,7 @@ describe("every node in the pool is @'d", () => {
           type: "video",
           name: "Clip",
           mode: "i2v",
-          model: "kling-video-o3-4k-image-to-video",
+          model: "seedance-2.5-image-to-video",
           prompt: [{ slot: { kind: "note", label: "Pick the first frame in the panel" } }, { text: "She walks forward." }],
         },
       ],

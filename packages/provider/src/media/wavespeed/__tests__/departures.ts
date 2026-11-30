@@ -9,7 +9,7 @@ import { isPresent } from "../../../pricing/estimate.js";
 export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["veed-clean-audio", "recraft-v4-style-text-to-image"]);
 
 /** Models removed from the catalog together with their bindings: the frozen cases recorded for them no longer run. */
-export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone"]);
+export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video"]);
 
 /**
  * Where a binding departs from the body before provider on purpose, by model: a field renamed to the
@@ -31,10 +31,9 @@ export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, strin
   "sfx-1.6-text-to-audio": { omit: ["ambience", "double_output"] },
   // compose_from is the panel's choice between references and a melody, not a WaveSpeed field; the worker before provider forwarded it under its own name.
   "mureka-v9.5-generate-song": { omit: ["compose_from"] },
-  // WaveSpeed's schemas of both now take a required prompt and no shots, text-to-video no negative prompt either
-  // (https://wavespeed.ai/models/<model_id>/llms.txt), so their bindings drop them and a run holding any is sent elsewhere.
+  // WaveSpeed's schema now takes a required prompt, no shots and no negative prompt
+  // (https://wavespeed.ai/models/<model_id>/llms.txt), so the binding drops them and a run holding any is sent elsewhere.
   "kling-v3.0-4k-text-to-video": { omit: ["multi_prompt", "shot_type", "negative_prompt"] },
-  "kling-video-o3-4k-image-to-video": { omit: ["multi_prompt", "shot_type"] },
   // Kling's motion-control API has no negative prompt (https://kling.ai/document-api/api/video/3-0-omni/motion-control.md)
   // and WaveSpeed's schema dropped it, so the catalog no longer offers one.
   "kling-v3-pro-motion": { omit: ["negative_prompt"] },
@@ -141,7 +140,6 @@ export const OUTSIDE_VENDOR: Readonly<Record<string, (run: Run) => boolean>> = {
     || (isPresent(r.params.melody) && (isPresent(r.params.song) || isPresent(r.params.vocal) || (r.prompt ?? "") !== "")),
   // Kling: "sum of all shot durations must equal the total video duration".
   "kling-v3.0-4k-text-to-video": shotsOffTotal,
-  "kling-video-o3-4k-image-to-video": shotsOffTotal,
   // MiniMax: "Audio duration: at least 10 seconds, no longer than 5 minutes".
   "minimax-voice-clone": (r) => (r.durations?.audio ?? []).some((s) => s < 10 || s > 300),
   // Tripo: "Any other texture version returns `1004`"; generate_parts with "`texture=true` or `pbr=true` ... is rejected with error code `1004`".

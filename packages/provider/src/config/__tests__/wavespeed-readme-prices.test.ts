@@ -140,7 +140,6 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { video: "v" }, durations: { video: [2] }, usd: 0.504 },
     { input: { video: "v" }, durations: { video: [10] }, usd: 1.68 },
   ],
-  "kwaivgi/kling-video-o3-4k/image-to-video": [{ input: { duration: 10 }, usd: 4.2 }],
   "meta/muse-image/edit": [{ input: {}, usd: 0.011 }],
   "minimax/h3/image-to-video": [
     { input: { resolution: "768p", duration: 5 }, usd: 0.5 },

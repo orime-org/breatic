@@ -377,7 +377,7 @@ export async function checkedAnswerFor(
       if (run === undefined) continue;
       const resolved = await keysFor({ kind: "media", model: run.model });
       if (resolved.keyId !== null) onPayerKey.add(run.model);
-      // What reaches the pool through an edge is sent as a param too (Kling O3's elements), so both checks read it.
+      // What reaches the pool through an edge is sent as a param too, so both checks read it.
       const sent = sentParams(judged.proposal, node, index, run.params);
       if (resolved.keyId !== null && runDescribesInput(run.model, sent) && (await keysFor({ kind: "llm" })).keyId === null) describedOnCredits.add(index);
       const refusal = await inputRefusalFor(run.model, { params: sent, prompt: run.prompt }, resolved.route, resolved.keyId === null ? undefined : resolved.keys);

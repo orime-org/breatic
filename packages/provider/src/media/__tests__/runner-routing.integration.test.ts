@@ -283,31 +283,27 @@ describe("a Kling run WaveSpeed's schema cannot take, as the shipped bindings ro
   };
 
   const shots = [{ prompt: "a fox runs", duration: 5 }, { prompt: "a fox sleeps", duration: 5 }];
-  const image = "https://cdn.example/a.png";
 
-  // WaveSpeed's schemas of both endpoints take a prompt and no shots (https://wavespeed.ai/models/<model_id>/llms.txt).
+  // WaveSpeed's schema of the endpoint takes a prompt and no shots (https://wavespeed.ai/models/<model_id>/llms.txt).
   it.each([
     ["kling-v3.0-4k-text-to-video", { duration: 10, multi_prompt: shots, shot_type: "customize" }],
-    ["kling-video-o3-4k-image-to-video", { image, duration: 10, multi_prompt: shots, shot_type: "customize" }],
   ])("sends a %s storyboard run past WaveSpeed to fal", async (model, params) => {
     expect(await submittedFor(model, params)).toEqual(["fal"]);
   });
 
   it.each([
     ["kling-v3.0-4k-text-to-video", { duration: 10, auto_shots: true }],
-    ["kling-video-o3-4k-image-to-video", { image, duration: 10, auto_shots: true }],
   ])("sends a %s run the model splits into shots past WaveSpeed", async (model, params) => {
     expect(await submittedFor(model, params, "a fox runs, then sleeps")).not.toContain("wavespeed");
   });
 
-  // WaveSpeed's text-to-video schema has no negative prompt either; fal's has one.
+  // WaveSpeed's schema has no negative prompt either; fal's has one.
   it("sends a kling-v3.0-4k-text-to-video run with a negative prompt past WaveSpeed to fal", async () => {
     expect(await submittedFor("kling-v3.0-4k-text-to-video", { duration: 5, negative_prompt: "blur" }, "a fox runs")).toEqual(["fal"]);
   });
 
   it.each([
     ["kling-v3.0-4k-text-to-video", { duration: 5 }],
-    ["kling-video-o3-4k-image-to-video", { image, duration: 5 }],
   ])("still sends a single-shot %s run to WaveSpeed first", async (model, params) => {
     expect(await submittedFor(model, params, "a fox runs")).toEqual(["wavespeed"]);
   });

@@ -415,12 +415,12 @@ describe("the cost read back when sources are wired into a slot the price reads 
 describe("the params a proposed run is judged on (inner#1953)", () => {
   it("judges a run on the payer's key on what the reference pool wires in, through the whole check", async () => {
     describes.mockReset();
-    describes.mockImplementation((_model, params) => params.elements !== undefined);
+    describes.mockImplementation((_model, params) => params.images !== undefined);
     refusalAsked.length = 0;
     const proposal = inputSchema.parse({
       nodes: [
         { role: "source", type: "image", name: "Photo" },
-        { role: "generate", type: "video", name: "Clip", mode: "i2v", model: "kling-video-o3-4k-image-to-video", params: { duration: 5 }, prompt: [{ ref: 0 }, { slot: { kind: "note", label: "Put the photo in first" } }, { text: " comes alive." }] },
+        { role: "generate", type: "video", name: "Clip", mode: "ref", model: "happyhorse-1.1-reference-to-video", params: { duration: 5 }, prompt: [{ ref: 0 }, { slot: { kind: "note", label: "Put the photo in first" } }, { text: " comes alive." }] },
       ],
       edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }],
       rationale: "One clip from the photo.",
@@ -432,15 +432,15 @@ describe("the params a proposed run is judged on (inner#1953)", () => {
     const answer = await checkedAnswerFor(proposal, undefined, undefined, keysFor);
     if (!answer.placed) throw new Error(answer.reason);
     expect(answer.describedOnCredits).toEqual([1]);
-    expect(refusalAsked.find((asked) => asked.model === "kling-video-o3-4k-image-to-video")?.params).toHaveProperty("elements");
+    expect(refusalAsked.find((asked) => asked.model === "happyhorse-1.1-reference-to-video")?.params).toHaveProperty("images");
   });
 
   it("carries what an edge wires into the reference pool, as the run will send it", () => {
-    const clip = { role: "generate", type: "video", name: "Clip", mode: "i2v", model: "kling-video-o3-4k-image-to-video", params: { duration: 5 } } as unknown as ProposalNode;
+    const clip = { role: "generate", type: "video", name: "Clip", mode: "ref", model: "happyhorse-1.1-reference-to-video", params: { duration: 5 } } as unknown as ProposalNode;
     const photo = { role: "reference", type: "image", name: "Photo" } as unknown as ProposalNode;
     const proposal = { nodes: [photo, clip], edges: [{ fromIndex: 0, toIndex: 1, into: "pool" }], rationale: "" } as never;
 
-    expect(sentParams(proposal, clip, 1, { duration: 5 })).toMatchObject({ duration: 5, elements: ["wired 1"] });
+    expect(sentParams(proposal, clip, 1, { duration: 5 })).toMatchObject({ duration: 5, images: ["wired 1"] });
   });
 
   it("puts each pooled source under the pool param of its own kind, so a pooled picture is no audio", async () => {

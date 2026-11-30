@@ -75,7 +75,6 @@ const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string }>> =
   "minimax-h3-image-to-video": { sandbase: "minimax/h3/image-to-video" },
   "wan-3.0-image-to-video": { fal: "alibaba/wan-3.0/image-to-video" },
   "seedance-2.5-image-to-video": { fal: "bytedance/seedance-2.5/us/image-to-video", sandbase: "bytedance/seedance/2.5/image-to-video" },
-  "kling-video-o3-4k-image-to-video": { fal: "fal-ai/kling-video/o3/4k/image-to-video", sandbase: "kwaivgi/kling-video/o3/4k/image-to-video" },
   "wan-2.2-animate-2": {},
   "dreamactor-v2": { fal: "fal-ai/bytedance/dreamactor/v2", sandbase: "bytedance/dreamactor/2.0" },
   "minimax-h3-reference-to-video": { sandbase: "minimax/h3/reference-to-video" },
@@ -218,13 +217,6 @@ describe("the reseller bindings that serve only part of a model, or always send 
 
   it("loops a short video under the audio on fal, as WaveSpeed does", () => {
     expect(bindingOf("sync-react-1", "fal")?.fixed).toMatchObject({ lipsync_mode: "loop" });
-  });
-
-  it.each(["kling-video-o3-4k-image-to-video"])("serves %s on SandBase only as a single shot", (model) => {
-    const sandbase = bindingOf(model, "sandbase");
-    expect(sandbase?.drops?.multi_prompt).toEqual([]);
-    expect(sandbase?.params?.multi_prompt).toBeUndefined();
-    expect((sandbase?.rejects ?? []).filter((r) => r.when.includes("multi_prompt"))).toEqual([]);
   });
 
   it.each(["gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit"])("serves %s on fal only at 1k 1:1, the one preset as large as WaveSpeed's 1k", (model) => {
@@ -465,9 +457,6 @@ describe("the limits a reseller states beyond its schema", () => {
     ["kling-v3.0-4k-text-to-video", "fal", { prompt: "x".repeat(2501) }, { prompt: "x".repeat(2500) }, "maxLength 2500"],
     ["kling-v3.0-4k-text-to-video", "fal", { prompt: "a fox", params: { duration: 5, multi_prompt: [{ prompt: "a", duration: 5 }] } }, { params: { duration: 5, multi_prompt: [{ prompt: "a", duration: 5 }] } }, "but not both"],
     ["kling-v3.0-4k-text-to-video", "fal", { prompt: "a fox", params: { negative_prompt: "x".repeat(2501) } }, { prompt: "a fox", params: { negative_prompt: "x".repeat(2500) } }, "negative_prompt maxLength 2500"],
-    ["kling-video-o3-4k-image-to-video", "fal", { prompt: "x".repeat(2501), params: { image: URL_A } }, { prompt: "x".repeat(2500), params: { image: URL_A } }, "maxLength 2500"],
-    ["kling-video-o3-4k-image-to-video", "fal", { prompt: "a fox", params: { image: URL_A, duration: 5, multi_prompt: [{ prompt: "a", duration: 5 }] } }, { params: { image: URL_A, duration: 5, multi_prompt: [{ prompt: "a", duration: 5 }] } }, "but not both"],
-    ["kling-video-o3-4k-image-to-video", "sandbase", { prompt: "x".repeat(2501), params: { image: URL_A } }, { prompt: "x".repeat(2500), params: { image: URL_A } }, "maxLength 2500"],
     ["minimax-h3-reference-to-video", "sandbase", { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [5] } }, { prompt: "a fox", params: { duration: 5, audios: [URL_A], images: [URL_A] }, durations: { audios: [5] } }, "at least one reference image or video"],
     ["happyhorse-1.1-reference-to-video", "fal", { prompt: "x".repeat(2501), params: { images: [URL_A] } }, { prompt: "x".repeat(2500), params: { images: [URL_A] } }, "Max 2500"],
     ["happyhorse-1.1-reference-to-video", "sandbase", { prompt: "x".repeat(2501), params: { images: [URL_A] } }, { prompt: "x".repeat(2500), params: { images: [URL_A] } }, "Max 2500"],
@@ -521,7 +510,6 @@ describe("the limits a reseller states beyond its schema", () => {
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [16] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [15] } }, "15 seconds"],
     ["kling-v3-pro-motion", { prompt: "dance", params: { image: URL_A, video: URL_A }, durations: { video: [2.9] } }, { prompt: "dance", params: { image: URL_A, video: URL_A }, durations: { video: [3] } }, "3 seconds"],
     ["kling-v3.0-4k-text-to-video", { prompt: "x".repeat(3073), params: { duration: 5 } }, { prompt: "x".repeat(3072), params: { duration: 5 } }, "3072"],
-    ["kling-video-o3-4k-image-to-video", { prompt: "x".repeat(3073), params: { duration: 5, image: URL_A } }, { prompt: "x".repeat(3072), params: { duration: 5, image: URL_A } }, "3072"],
     ["recraft-v4.1-pro-text-to-vector", { prompt: "x".repeat(10001) }, { prompt: "x".repeat(10000) }, "10,000"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [16], video: [5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [15], video: [5] } }, "15 seconds"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [16] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [15] } }, "15 seconds"],
@@ -579,8 +567,6 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedance-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 31 } }, { prompt: "a fox", params: { image: URL_A, duration: 30 } }, "[4, 30]"],
     ["seedance-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 3 } }, { prompt: "a fox", params: { image: URL_A, duration: 4 } }, "[4, 30]"],
     ["seedance-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "integer"],
-    ["kling-video-o3-4k-image-to-video", { params: { image: URL_A, duration: 10, multi_prompt: [{ prompt: "a", duration: 5 }, { prompt: "b", duration: 4 }] } }, { params: { image: URL_A, duration: 10, multi_prompt: [{ prompt: "a", duration: 5 }, { prompt: "b", duration: 5 }] } }, "equal the total"],
-    ["kling-video-o3-4k-image-to-video", { params: { image: URL_A, duration: 5, multi_prompt: [{ prompt: "x".repeat(513), duration: 5 }] } }, { params: { image: URL_A, duration: 5, multi_prompt: [{ prompt: "x".repeat(512), duration: 5 }] } }, "max 512"],
     ["minimax-h3-reference-to-video", { prompt: "x".repeat(7001), params: { images: [URL_A] } }, { prompt: "x".repeat(7000), params: { images: [URL_A] } }, "7000"],
     ["minimax-h3-reference-to-video", { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [1.9] } }, { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [2] } }, "[2, 15] s"],
     ["wan-3.0-reference-to-video", { prompt: "x".repeat(20001), params: { images: [URL_A] } }, { prompt: "x".repeat(20000), params: { images: [URL_A] } }, "20,000"],
@@ -656,9 +642,7 @@ describe("the limits a reseller states beyond its schema", () => {
     "seedance-2.5-text-to-video on sandbase: audios": "SandBase's text-to-video endpoint takes no reference audio",
     "seedance-2.5-text-to-video on sandbase: videos": "SandBase's text-to-video endpoint takes no reference video",
     "sfx-1.6-text-to-audio on wavespeed: loop": "WaveSpeed offers no loop control",
-    "kling-video-o3-4k-image-to-video on sandbase: multi_prompt": "SandBase serves the model only as a single shot",
     "kling-v3.0-4k-text-to-video on wavespeed: multi_prompt": "WaveSpeed serves the model only as a single shot",
-    "kling-video-o3-4k-image-to-video on wavespeed: multi_prompt": "WaveSpeed serves the model only as a single shot",
     "tripo-h3.1-t23d on fal: smart_low_poly": "fal has no smart_low_poly field and serves only runs without it",
     "tripo-h3.1-t23d on sandbase: smart_low_poly": "SandBase has no smart_low_poly field and serves only runs without it",
     "tripo-h3.1-i23d on fal: smart_low_poly": "fal has no smart_low_poly field and serves only runs without it",
@@ -683,8 +667,6 @@ describe("the limits a reseller states beyond its schema", () => {
   // nearest run the vendor takes, keyed "<model> on <upstream>", with that reject's exact reason.
   const STRICTER: Readonly<Record<string, string>> = {
     "kling-v3.0-4k-text-to-video on fal": "fal prompt maxLength 2500",
-    "kling-video-o3-4k-image-to-video on fal": "fal prompt maxLength 2500",
-    "kling-video-o3-4k-image-to-video on sandbase": "SandBase prompt maxLength 2500",
     "happyhorse-1.1-reference-to-video on fal": "fal prompt: Max 2500 characters",
     "happyhorse-1.1-reference-to-video on sandbase": "SandBase prompt: Max 2500 characters",
     "minimax-speech-2.8-hd on sandbase": "SandBase text maxLength 5000",

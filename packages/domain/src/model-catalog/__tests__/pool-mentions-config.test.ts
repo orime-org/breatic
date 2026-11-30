@@ -22,7 +22,6 @@ const MENTIONS: ReadonlyArray<readonly [string, string, string, string]> = [
   ["video", "seedance-2.5-text-to-video", "images", "@image{n}"],
   ["video", "seedance-2.5-text-to-video", "videos", "@video{n}"],
   ["video", "seedance-2.5-text-to-video", "audios", "@audio{n}"],
-  ["video", "kling-video-o3-4k-image-to-video", "elements", "Element {n}"],
   ["video", "minimax-h3-reference-to-video", "images", "<Picture {n}>"],
   ["video", "minimax-h3-reference-to-video", "videos", "<Video {n}>"],
   ["video", "minimax-h3-reference-to-video", "audios", "<Audio {n}>"],

@@ -27,7 +27,6 @@ describe("the shipped provider configuration", () => {
     const at = (name: string): string[] =>
       (models[name]?.find((b) => b.upstream === "wavespeed")?.extra_steps ?? []).map((step) => `${step.endpoint}@${step.at}`);
     expect(at("minimax-voice-clone")).toEqual(["minimax/speech-2.8-hd@after"]);
-    expect(at("kling-video-o3-4k-image-to-video")).toEqual(["kwaivgi/kling-elements@before"]);
     for (const tripo of ["tripo-h3.1-t23d", "tripo-h3.1-i23d", "tripo-h3.1-multiview"]) expect(at(tripo), tripo).toEqual(["tripo3d/rig@after"]);
     expect(at("mureka-v9.5-generate-song")).toEqual([
       "mureka-ai/create-upload-id@before",
@@ -82,16 +81,11 @@ describe("the shipped provider configuration", () => {
     expect(llm?.understand_routes?.find((r) => r.prefix === "google/")?.upstreams).toEqual([{ upstream: "google", weight: 0 }, { upstream: "openrouter", weight: 1 }]);
   });
 
-  it("prices every model a full deployment reaches directly: the agent's and the element descriptions'", () => {
+  it("prices every model a full deployment reaches directly: the agent's", () => {
     const keys = Object.fromEntries(Object.values(shipped().upstreams).map((u) => [u.key_env, "k"]));
     const provider = createProvider({ config: shipped(), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
     const agent = yaml<{ default_model: string; consolidation_model: string }>("agent.yaml");
-    const describers = Object.values(parseProviderConfig(shipped()).models)
-      .flat()
-      .flatMap((b) => b.extra_steps ?? [])
-      .flatMap((step) => (step.describe === undefined ? [] : [step.describe.model]));
-    expect(describers.length).toBeGreaterThan(0);
-    expect(() => provider.llm.assertModelsPriced([agent.default_model, agent.consolidation_model, ...describers])).not.toThrow();
+    expect(() => provider.llm.assertModelsPriced([agent.default_model, agent.consolidation_model])).not.toThrow();
   });
 
   it("states OpenRouter's unit price beside each direct price, for cheapest calls to rank both", () => {

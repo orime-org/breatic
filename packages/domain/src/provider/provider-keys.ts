@@ -115,7 +115,7 @@ export async function keyOwnerOf(keyId: string | null): Promise<string | undefin
 }
 
 /**
- * Whether a step on one of a media run's bindings describes an input first (Kling O3's elements): a language-model call
+ * Whether a step on one of a media run's bindings describes an input first: a language-model call
  * the run is charged for when it runs on our keys.
  * @param model - The catalog model.
  * @param params - The run's params, in our names.

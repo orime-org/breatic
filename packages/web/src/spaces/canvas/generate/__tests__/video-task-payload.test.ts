@@ -260,8 +260,8 @@ describe('buildVideoTaskPayload — the reference pool', () => {
   });
 
   it('never folds a slot URL into the pool', () => {
-    // Kling O3 takes a first frame through its slot and its elements through
-    // the pool: two different things to the model.
+    // A model may take a first frame through its slot and other pictures
+    // through the pool: two different things to the model.
     const out = buildVideoTaskPayload({
       ...BASE,
       slots: slotsForMode('i2v'),

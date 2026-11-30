@@ -1098,7 +1098,7 @@ export function renderProductGuide(): string {
       `estimate shows a key mark with ${quoted(t("canvas.generatePanel.ownKeyLabel"))} for the payer and ` +
       `${quoted(t("canvas.generatePanel.studioKeyLabel"))} for everyone else, and the run takes no credits; hovering it ` +
       `reads ${quoted(t("canvas.generatePanel.usesOwnKey"))} or ${quoted(t("canvas.generatePanel.usesStudioKey"))}. A run that ` +
-      "first describes its elements on a language model (Kling O3 with elements) pays for that description in credits " +
+      "first describes its elements on a language model pays for that description in credits " +
       `unless the payer also brought an OpenRouter key; the line then follows the key's name with a plus and the credits ` +
       `star before ${quoted(t("canvas.generatePanel.alsoCredits"))}, and hovering it reads ` +
       `${quoted(t("canvas.generatePanel.usesOwnKeyDescribing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyDescribing"))}.`,

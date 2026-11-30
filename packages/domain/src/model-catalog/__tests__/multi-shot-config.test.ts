@@ -30,14 +30,13 @@ const SHOT_MODES: ReadonlyArray<readonly [string, readonly string[]]> = [
   ["minimax-h3-image-to-video", ["i2v"]],
   ["wan-3.0-image-to-video", ["i2v"]],
   ["seedance-2.5-image-to-video", ["i2v"]],
-  ["kling-video-o3-4k-image-to-video", ["i2v"]],
   ["minimax-h3-reference-to-video", ["ref"]],
   ["gemini-omni-1.1-flash-reference-to-video", ["ref"]],
   ["wan-3.0-reference-to-video", ["ref"]],
   ["happyhorse-1.1-reference-to-video", ["ref"]],
 ];
 
-const KLING = new Set(["kling-v3.0-4k-text-to-video", "kling-video-o3-4k-image-to-video"]);
+const KLING = new Set(["kling-v3.0-4k-text-to-video"]);
 
 /**
  * The video bucket's entry for a model name.
@@ -94,7 +93,7 @@ describe("there is no multi-shot mode", () => {
 });
 
 describe("the modes a model can write shots in", () => {
-  it("is exactly these fourteen models", () => {
+  it("is exactly these thirteen models", () => {
     const taking = getFullModelConfig("video")
       .models.filter((m) => modesOf(m).some((mode) => storyboardSpec(paramsOf(m.name), mode) !== undefined))
       .map((m) => m.name)

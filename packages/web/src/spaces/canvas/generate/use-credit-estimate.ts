@@ -22,7 +22,7 @@ export interface RunAnswer {
    * (servability answers that), and until it resolves.
    */
   refusal: InputRefusalShape | undefined;
-  /** Whether the run describes an input on a language model first (Kling O3's elements), a call charged on our keys. */
+  /** Whether the run describes an input on a language model first, a call charged on our keys. */
   describes: boolean;
 }
 
