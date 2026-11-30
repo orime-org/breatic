@@ -250,6 +250,49 @@ describe('an answer the server turns away', () => {
   });
 });
 
+describe('a follow with no stream to read', () => {
+  it('sends the answer once when the turn stays busy and no run is there to wait for', async () => {
+    for (let i = 0; i < 40; i += 1) wire.noRunNext();
+    vi.mocked(chatApi.sendMessage).mockRejectedValue(refused(409, { code: 409, reason: 'turn_busy' }));
+    openPage();
+
+    spaceReadWatcher.follow('c-1');
+    await settle(40);
+
+    expect(answers()).toHaveLength(1);
+    expect(told).toEqual([]);
+  });
+
+  it('reads again when it is asked to follow while its last look found no run', async () => {
+    const inner = globalThis.fetch;
+    let release!: () => void;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    let fetched = 0;
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      fetched += 1;
+      if (fetched === 2) await held;
+      return inner(...args);
+    });
+    vi.mocked(chatApi.readConversation).mockImplementation(async (id: string) => page(history(id, false)));
+    openPage();
+    spaceReadWatcher.follow('c-1');
+    await vi.waitFor(() => expect(wire.streams()).toHaveLength(1));
+    wire.noRunNext();
+    await endStream('c-1');
+    await vi.waitFor(() => expect(fetched).toBe(2));
+
+    // A run opens and pauses at a read while the look that finds none is on its way.
+    vi.mocked(chatApi.readConversation).mockImplementation(async (id: string) => page(history(id)));
+    spaceReadWatcher.follow('c-1');
+    release();
+
+    await vi.waitFor(() => expect(answers()).toHaveLength(1));
+    expect(answers()[0]).toMatchObject({ conversation_id: 'c-1', shared_spaces: { toolCallId: 'req-c-1' } });
+  });
+});
+
 describe('a run the page learns of other than by sending', () => {
   it('is followed once a questionnaire answered here resumes it, and a read it then pauses at is answered', async () => {
     openPage();

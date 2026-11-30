@@ -64,6 +64,12 @@ let opened: Opened | null = null;
 /** The conversations a follow is under way for. */
 const following = new Set<string>();
 
+/**
+ * The follows asked for while one under way was already looking: a run
+ * opened since, which the look it was on may have missed.
+ */
+const askedAgain = new Set<string>();
+
 /** Told once an answer of this watcher resumed a conversation's turn. */
 const resumedListeners = new Set<(conversationId: string) => void>();
 
@@ -167,20 +173,28 @@ async function followUntilSettled(page: Opened, conversationId: string): Promise
   try {
     for (;;) {
       if (opened !== page) return;
+      // A follow asked for until now is served by the look that follows.
+      askedAgain.delete(conversationId);
       const streamed = await readStreamToEnd(conversationId, page.stop.signal);
-      if (opened !== page || (!streamed && settledOnce)) return;
+      if (opened !== page) return;
+      // A follow asked for during that look names a run it may have missed,
+      // whose history is read before letting go.
+      if (!streamed && settledOnce && !askedAgain.delete(conversationId)) return;
       const read = await chatApi.readConversation(conversationId);
       if (opened !== page) return;
       const waiting = waitingReadIn(read.messages);
       if (waiting === null) {
         // A run that ended may have handed over to one opened for what
         // waited; it is followed too.
-        if (!streamed) return;
+        if (!streamed && !askedAgain.delete(conversationId)) return;
         settledOnce = true;
         continue;
       }
-      settledOnce = false;
-      if ((await answer(page, conversationId, waiting)) === 'refused') return;
+      // Busy, or answered by another page: only a run's stream says when to
+      // try again, so a look that finds none ends the follow.
+      const answered = await answer(page, conversationId, waiting);
+      if (answered === 'refused') return;
+      settledOnce = answered === 'not-now';
     }
   } catch (err) {
     // Asked again the next time this page sends to it, or opens; a lost
@@ -188,7 +202,10 @@ async function followUntilSettled(page: Opened, conversationId: string): Promise
     if (!page.stop.signal.aborted) console.error('[chat] a read of Spaces is not being followed', err);
   } finally {
     // A page opened since keeps its own follows.
-    if (opened === page) following.delete(conversationId);
+    if (opened === page) {
+      following.delete(conversationId);
+      askedAgain.delete(conversationId);
+    }
   }
 }
 
@@ -203,6 +220,7 @@ export const spaceReadWatcher = {
   open(projectId: string, answerer: SpaceReadAnswerer): () => void {
     if (opened !== null) opened.stop.abort();
     following.clear();
+    askedAgain.clear();
     const page: Opened = { projectId, answerer, stop: new AbortController() };
     opened = page;
     // A run going on now may pause at a read later, and one paused waits for
@@ -219,6 +237,7 @@ export const spaceReadWatcher = {
       page.stop.abort();
       opened = null;
       following.clear();
+      askedAgain.clear();
     };
   },
   /**
@@ -229,7 +248,11 @@ export const spaceReadWatcher = {
    */
   follow(conversationId: string): void {
     const page = opened;
-    if (page === null || following.has(conversationId)) return;
+    if (page === null) return;
+    if (following.has(conversationId)) {
+      askedAgain.add(conversationId);
+      return;
+    }
     following.add(conversationId);
     void followUntilSettled(page, conversationId);
   },
@@ -250,4 +273,5 @@ export function resetSpaceReadWatcherForTests(): void {
   opened?.stop.abort();
   opened = null;
   following.clear();
+  askedAgain.clear();
 }
