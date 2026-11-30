@@ -504,19 +504,26 @@ describe('useNodeCreation', () => {
       expect(edges[0]).toMatchObject({ source: ids[0], target: ids[1] });
     });
 
-    it('leaves the count a picture or video generation asks for on its node, and none on an audio one', () => {
+    it('leaves the count a picture, video or sound-effect generation asks for on its node, and none on a speech one', () => {
       const counted: CanvasProposal = {
         nodes: [
           { role: 'generate', type: 'image', name: 'Four looks', mode: 't2i', model: 'some-model', takesPrompt: true, params: {}, prompt: [{ text: 'a cat' }], outputCount: 4 },
           { role: 'generate', type: 'video', name: 'Two clips', mode: 't2v', model: 'some-video', takesPrompt: true, params: {}, prompt: [{ text: 'a cat' }], outputCount: 2 },
           { role: 'generate', type: 'audio', name: 'A voice', mode: 'tts', model: 'some-voice', takesPrompt: true, params: {}, prompt: [{ text: 'hello' }], outputCount: 2 },
+          { role: 'generate', type: 'audio', name: 'Two rains', mode: 'sfx', model: 'some-sfx', takesPrompt: true, params: {}, prompt: [{ text: 'rain' }], outputCount: 2 },
         ],
         edges: [],
         modelNote: '',
         rationale: '',
         groupName: 'Counted',
       };
-      const { result } = renderHook(() => useNodeCreation('p-count', 's-count'));
+      const catalog = {
+        image: [], video: [],
+        audio: [{ name: 'some-sfx', modality: 'audio', mode: 'sfx', params: {} }],
+        tts: [{ name: 'some-voice', modality: 'tts', mode: 'tts', params: {} }],
+        three_d: [], total: 2, credit_multiplier: 1,
+      } as unknown as ModelCatalog;
+      const { result } = renderHook(() => useNodeCreation('p-count', 's-count', catalog));
 
       const { nodeIds: ids } = placeOk(result.current, counted, { x: 0, y: 0 }, []);
 
@@ -525,6 +532,7 @@ describe('useNodeCreation', () => {
       expect(dataOf(ids[0]).get('outputCount')).toBe(4);
       expect(dataOf(ids[1]).get('outputCount')).toBe(2);
       expect(dataOf(ids[2]).has('outputCount')).toBe(false);
+      expect(dataOf(ids[3]).get('outputCount')).toBe(2);
     });
 
     it('fills in the mode, model and parameters the proposal chose', () => {

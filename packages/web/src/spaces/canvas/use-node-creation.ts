@@ -8,6 +8,7 @@ import {
   CANVAS_NODES_KEY,
   currentModelName,
   newId,
+  OUTPUT_COUNT_TASK_TYPES,
   PANEL_EDITOR_PARAM,
   promptPlainText,
   proposalMarkSegments,
@@ -568,8 +569,10 @@ export function useNodeCreation(
                 setNodeModel(projectId, spaceId, id, node.mode, node.model, params);
               }
               // The count a picture, video, music or sound-effect generation asks for, in the same step (inner#2037); a
-              // count the panel does not offer lands as one, and a speech model's panel reads none.
-              if (node.role === 'generate' && (node.type === 'image' || node.type === 'video' || node.type === 'audio') && node.outputCount !== undefined) {
+              // count the panel does not offer lands as one, and a speech model makes one result. The model's own
+              // modality decides, the node's type while the catalog has not loaded.
+              const modality = (catalog && node.model ? catalogEntryOf(catalog, node.model) : undefined)?.modality ?? node.type;
+              if (node.role === 'generate' && OUTPUT_COUNT_TASK_TYPES.includes(modality) && node.outputCount !== undefined) {
                 setNodeOutputCount(projectId, spaceId, id, outputCountOf(node));
               }
             });
