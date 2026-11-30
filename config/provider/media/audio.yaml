@@ -1,6 +1,7 @@
 # Where each of our audio models runs, upstream by upstream.
-# Weight is priority: the lowest configured weight is tried first, and weights
-# are unique per model. A model's `rejects` are its vendor's own input limits,
+# A run goes by default to the configured upstream that takes it at the lowest
+# estimate, its top-up fee in it, equal prices by weight; a run pinned to one
+# upstream goes only there. Weights are unique per model. A model's `rejects` are its vendor's own input limits,
 # in our param names (the prompt as `prompt`), each with the vendor's words as
 # `reason`, the vendor page as `source` and, for a limit announced for a date,
 # `from`; no upstream takes a run past them. A reject whose condition counts
