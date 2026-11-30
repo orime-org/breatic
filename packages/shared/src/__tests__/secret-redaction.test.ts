@@ -23,6 +23,8 @@ import {
 
 const KEY = "sk-or-v1-0123456789abcdef0123456789abcdef";
 const SESSION_TOKEN = "f3b1c0de9a8b7c6d5e4f3a2b1c0d9e8f";
+/** A GitHub token in its published shape, built from parts so no credential is written literally. */
+const GITHUB_TOKEN = ["ghp", "_", "abcdefghijklmnopqrstuvwxyz", "0123456789"].join("");
 /** 37 random base64url characters, the random part of one of our tokens. */
 const RANDOM_BODY = "OZAJrjUJjr2P-9H_I5PoliCDRcYdkBTC-DC6L";
 
@@ -251,7 +253,7 @@ describe("redactText", () => {
       [`Authorization: Bearer ${jwt}`, jwt],
       ["Basic dXNlcjpwYXNz", "dXNlcjpwYXNz"],
       ["Basic dXNlcjpwYXNzd29yZA==", "dXNlcjpwYXNzd29yZA=="],
-      ["bearer ghp_abcdefghijklmnopqrstuvwxyz0123456789", "ghp_abcdefghijklmnopqrstuvwxyz0123456789"],
+      [`bearer ${GITHUB_TOKEN}`, GITHUB_TOKEN],
       ["authorization: Bearer sk-or-v1-0123456789abcdef", "sk-or-v1-0123456789abcdef"],
     ] as const) {
       expect(redactText(text), text).not.toContain(secret);
