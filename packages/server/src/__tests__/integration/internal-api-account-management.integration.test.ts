@@ -23,6 +23,16 @@ async function account(): Promise<string> {
 function path(id: string): string { return `/internal/v1/accounts/${id}/account-management`; }
 
 describe("signed account management", () => {
+  it("uses one canonical account identity for upper and lower case signed paths", async () => {
+    const id = randomUUID().replace(/^./, "a");
+    await suite.sql`insert into users(id,email) values(${id},${`${id}@example.test`})`;
+    const key = `bo-${randomUUID()}`;
+    const result = await call(suite.baseUrl, path(id.toUpperCase()), { body: freeze, idempotencyKey: key });
+    expect(result.status).toBe(200);
+    expect(result.json.decision.operation.accountId).toBe(id);
+    const replay = await call(suite.baseUrl, path(id), { body: freeze, idempotencyKey: key });
+    expect(replay.status).toBe(200); expect(replay.json.decision).toEqual(result.json.decision);
+  });
   it("retains only confirmed cleanup stages across stale and concurrent observations", async () => {
     const id = await account();
     const key = `bo-${randomUUID()}`;

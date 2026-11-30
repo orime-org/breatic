@@ -8,7 +8,7 @@ import { accountManagementService } from "@server/modules/index.js";
 import { getAccountManagementPageLimits } from "@server/config/limits.js";
 
 const ACCOUNT = "/internal/v1/accounts/:userId/account-management";
-const uuid = z.string().uuid();
+const uuid = z.string().uuid().transform((value) => value.toLowerCase());
 const key = z.string().regex(/^bo-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
 
 /**
