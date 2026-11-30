@@ -101,9 +101,9 @@ export interface DocFacts {
   hasEverSynced: boolean;
   /**
    * The server's reason for refusing this document, or null if the last
-   * handshake was accepted — NOT monotonic, see above. Refusal is per-document
-   * in Hocuspocus: the shared socket stays open and every sibling document
-   * stays healthy, which is why nothing else surfaces it.
+   * handshake was accepted — NOT monotonic, see above. Protocol refusals are
+   * per-document; a native authentication close refuses every attached document.
+   * Both are retained here for current subscribers and later mounts.
    */
   authFailure: string | null;
   /**
@@ -194,6 +194,8 @@ const docEntries = new Map<string, DocEntry>();
 const providerObservers = new Map<string, Set<() => void>>();
 const projectSyncObservers = new Map<string, Set<() => void>>();
 let sessionEnded = false;
+/** A definite native refusal inherited by documents opened before the next accepted handshake. */
+let transportAuthFailure: string | null = null;
 let boundAccount: string | undefined;
 
 /**
@@ -278,7 +280,7 @@ export function readDocProvider(name: string): HocuspocusProvider | null {
 /**
  * Observe connection identity while its original owner manages it.
  * @param name - Canonical document name.
- * @param listener - Called when the provider changes.
+ * @param listener - Called when its provider or authentication facts change.
  * @returns The observer cleanup.
  * @throws {never} Never.
  */
@@ -342,6 +344,7 @@ function destroyAccountTransport(): void {
   entries.forEach(([name, entry]) => destroyDocEntry(name, entry));
   clearAllDocSizes();
   sessionEnded = false;
+  transportAuthFailure = null;
   if (sharedSocket) {
     sharedSocket.destroy();
     sharedSocket = null;
@@ -377,15 +380,24 @@ export function createCollabSocket(url: string): HocuspocusProviderWebsocket {
 function ensureSharedSocket(url: string): HocuspocusProviderWebsocket {
   if (!sharedSocket) {
     sharedSocket = createCollabSocket(url);
+    const socket = sharedSocket;
     // The connection reports its own drops: each attached provider re-emits
     // this close, so reporting there sent one alert per open document. Only a
     // connection that had opened counts as dropped; while it is down every
     // failed reconnect attempt closes too, and those belong to the same drop.
     let opened = false;
     sharedSocket.on('open', () => {
+      if (sharedSocket !== socket) return;
       opened = true;
     });
     sharedSocket.on('close', (data: { event?: { code?: number; reason?: string } } | undefined) => {
+      if (sharedSocket !== socket) return;
+      const code = data?.event?.code;
+      if (code === 4401 || code === 4403) {
+        transportAuthFailure = data?.event?.reason || 'unknown';
+        if (code === 4401) sessionEnded = true;
+        for (const [name, entry] of docEntries) rememberNativeRefusal(name, entry, transportAuthFailure);
+      }
       if (!opened) return;
       opened = false;
       // Every document refused (session ended, member removed): nothing is
@@ -401,6 +413,18 @@ function ensureSharedSocket(url: string): HocuspocusProviderWebsocket {
     });
   }
   return sharedSocket;
+}
+
+/**
+ * Keep a definite close refusal with the same document facts as protocol auth.
+ * @param name - The current document name.
+ * @param entry - Its exact registered provider, excluding retired callbacks.
+ * @param reason - The server's close reason, or the existing unknown fallback.
+ */
+function rememberNativeRefusal(name: string, entry: DocEntry, reason: string): void {
+  if (docEntries.get(name) !== entry || entry.facts.authFailure !== null) return;
+  entry.facts.authFailure = reason;
+  notifyDocProvider(name);
 }
 
 /**
@@ -511,7 +535,7 @@ export function acquireDocProvider(
     provider,
     refcount: 1,
     pendingRelease: null,
-    facts: { hasEverSynced: false, authFailure: null },
+    facts: { hasEverSynced: false, authFailure: transportAuthFailure },
     sync: null,
   };
   const parsed = parseDocName(name);
@@ -560,6 +584,7 @@ export function acquireDocProvider(
   provider.on('authenticationFailed', (data: { reason?: string } | undefined) => {
     if (docEntries.get(name) !== entry) return;
     entry.facts.authFailure = data?.reason ?? 'unknown';
+    notifyDocProvider(name);
   });
   // The other direction. Without it a refusal is permanent even after the
   // server has started accepting this document again.
@@ -567,6 +592,8 @@ export function acquireDocProvider(
     if (docEntries.get(name) !== entry) return;
     entry.facts.authFailure = null;
     sessionEnded = false;
+    transportAuthFailure = null;
+    notifyDocProvider(name);
   });
   // Collab closed this one document so the server can answer again with a
   // changed scope (archived, restored, role changed, content replaced). Only
@@ -577,13 +604,14 @@ export function acquireDocProvider(
   // server queues and then applies to the fresh connection right behind it.
   // When the socket itself is down there is no open payload, and the socket's
   // reconnect re-opens every attached document anyway.
-  provider.on('close', (data: { event?: { reason?: string } } | undefined) => {
+  provider.on('close', (data: { event?: { code?: number; reason?: string } } | undefined) => {
     if (docEntries.get(name) !== entry) return;
     if (data?.event?.reason === COLLAB_DOCUMENT_TOO_LARGE_REASON) {
       resetDocument(name);
       return;
     }
     if (data?.event?.reason === COLLAB_REAUTH_REASONS.sessionEnded) sessionEnded = true;
+    if (data?.event?.code === 4401 || data?.event?.code === 4403) rememberNativeRefusal(name, entry, data.event.reason || 'unknown');
     const opened = websocketProvider.receivedOnOpenPayload;
     if (!isReauthCloseReason(data?.event?.reason) || opened === undefined) return;
     void provider.onOpen(opened);
