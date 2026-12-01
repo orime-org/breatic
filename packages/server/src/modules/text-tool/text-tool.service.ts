@@ -23,7 +23,7 @@ import {
   type TextToolLanguage,
 } from "@breatic/shared";
 
-import { Output, stepCountIs } from "ai";
+import { Output, stepCountIs, type ModelMessage } from "ai";
 import { provider, streamTextRetry, type ResolvedKeys } from "@breatic/domain";
 import { getModelForTool, getPromptForTool, getTextToolsConfig } from "@server/config/text-tools.js";
 import { highestScene, sectionContext, splitSections } from "@server/modules/text-tool/extract-sections.js";
@@ -45,6 +45,25 @@ const EXTRACT_ASKS: Record<SettingKind, (part: boolean) => string> = {
   scene: (part) => `Extract scenes (locations): every location that appears in ${part ? "this part of the document" : "the document"}.`,
   prop: (part) => `Extract props: every prop that appears in ${part ? "this part of the document" : "the document"}.`,
   shot: (part) => `Extract shots: break ${part ? "this whole part of the document" : "the whole document"} into shots, in story order, one item per shot.`,
+};
+
+/** How the model is asked to name something that only shares a name with one already listed. */
+const TELL_APART = "When it only shares a name with an entry above but is a different one, give it a name that tells them apart.";
+
+/** What a follow-up asks of each kind once the model has answered on a section (inner#2142 design 17.6). */
+const GLEAN_ASKS: Record<SettingKind, string> = {
+  character: `List every character in this part that is not listed above. Do not list one above again. ${TELL_APART}`,
+  scene: `List every scene (location) in this part that is not listed above. Do not list one above again. ${TELL_APART}`,
+  prop: `List every prop in this part that is not listed above. Do not list one above again. ${TELL_APART}`,
+  shot: "Go on breaking this part into shots from right after the last shot above to the end of this part, numbering them on.",
+};
+
+/** The yes-or-no question asked between two follow-ups on a section, as GraphRAG asks it. */
+const STILL_MISSING: Record<SettingKind, string> = {
+  character: `Are there still characters in this part that are not listed above? Count none listed above again. ${TELL_APART} Answer with a single letter, Y or N.`,
+  scene: `Are there still scenes (locations) in this part that are not listed above? Count none listed above again. ${TELL_APART} Answer with a single letter, Y or N.`,
+  prop: `Are there still props in this part that are not listed above? Count none listed above again. ${TELL_APART} Answer with a single letter, Y or N.`,
+  shot: "Do the shots above stop short of the end of this part? Answer with a single letter, Y or N.",
 };
 
 /** The UI locales a selection can be translated into, as the model reads them. */
@@ -288,8 +307,7 @@ function extractMessage(kind: SettingKind, sections: readonly string[], index: n
     } else if (found.entries.length > 0) {
       parts.push(
         `Found in earlier parts:\n${found.entries.map((entry) => describeFound(entry.item)).join("\n")}\n` +
-          "When something in this part is the same one as an entry above, use exactly the same name. " +
-          "When it only shares a name with an entry above but is a different one, give it a name that tells them apart.",
+          `When something in this part is the same one as an entry above, use exactly the same name. ${TELL_APART}`,
       );
     }
     if (tail !== "") {
@@ -302,15 +320,19 @@ function extractMessage(kind: SettingKind, sections: readonly string[], index: n
 
 /**
  * Extract a document one section at a time, in order (inner#2142 design
- * 17.6), each item yielded with the section it came from. The run stops
- * before the next section once the user stops, and any section that fails
+ * 17.6). Within a section the first answer is followed up in the same
+ * conversation `extract_max_gleanings` times, as GraphRAG's gleaning loop
+ * does: every follow-up is sent whatever the one before returned, and
+ * between two of them a yes-or-no question decides whether to go on. Each
+ * item is yielded with the number of the call it came from, counted across
+ * the whole run. The run stops once the user stops, and any call that fails
  * fails the whole run.
  * @param call - The model call, without its messages.
  * @param kind - The kind being extracted.
  * @param document - The whole document.
  * @param signal - Stops the run when the client leaves.
- * @yields Each item with its section.
- * @throws {Error} When a section's call failed, ended short, or returned an output that does not match the kind.
+ * @yields Each item with its call.
+ * @throws {Error} When a call failed, ended short, or returned an output that does not match the kind.
  */
 async function* extractBySection(
   call: Omit<Parameters<typeof streamTextRetry>[0], "messages" | "prompt">,
@@ -318,26 +340,76 @@ async function* extractBySection(
   document: string,
   signal: AbortSignal,
 ): AsyncGenerator<TextToolEvent> {
-  const sections = splitSections(document, getTextToolsConfig().extract_section_chars);
+  const { extract_section_chars: sectionChars, extract_max_gleanings: gleanings } = getTextToolsConfig();
+  const sections = splitSections(document, sectionChars);
   const found: FoundSoFar = { entries: [], shots: 0, lastShot: "", highestScene: 0 };
+  let callNumber = 0;
   for (let section = 0; section < sections.length; section++) {
-    if (signal.aborted) return;
-    const content = extractMessage(kind, sections, section, found);
-    const result = streamTextRetry({ ...call, messages: [{ role: "user", content }], output: Output.array({ element: extractElementSchema(kind) }) });
-    for await (const item of extractedItems(result, signal)) {
-      found.highestScene = Math.max(found.highestScene, highestScene(item.scenes));
-      if (kind === "shot") {
-        found.shots += 1;
-        found.lastShot = item.name;
-      } else {
-        const at = sectionMergeTarget(found.entries, kind, item, section);
-        const entry = found.entries[at];
-        if (entry === undefined) found.entries.push({ item, sections: [section] });
-        else found.entries[at] = { item: mergeExtractItems(entry.item, item), sections: [...entry.sections, section] };
+    const messages: ModelMessage[] = [{ role: "user", content: extractMessage(kind, sections, section, found) }];
+    for (let pass = 0; ; pass++) {
+      if (signal.aborted) return;
+      const result = streamTextRetry({ ...call, messages, output: Output.array({ element: extractElementSchema(kind) }) });
+      for await (const item of extractedItems(result, signal)) {
+        noteFound(found, kind, item, callNumber);
+        yield { type: "item", item, section: callNumber };
       }
-      yield { type: "item", item, section };
+      callNumber += 1;
+      if (signal.aborted || pass >= gleanings) break;
+      messages.push(...(await result.responseMessages));
+      if (pass > 0) {
+        messages.push({ role: "user", content: STILL_MISSING[kind] });
+        const check = streamTextRetry({ ...call, messages });
+        if (!(await answeredYes(check, signal))) break;
+        messages.push(...(await check.responseMessages));
+      }
+      messages.push({ role: "user", content: GLEAN_ASKS[kind] });
     }
   }
+}
+
+/**
+ * Add an arriving item to what the run has found so far.
+ * @param found - What the run has found, updated in place.
+ * @param kind - The kind being extracted.
+ * @param item - The item.
+ * @param callNumber - The call it came from.
+ */
+function noteFound(found: FoundSoFar, kind: SettingKind, item: ExtractItem, callNumber: number): void {
+  found.highestScene = Math.max(found.highestScene, highestScene(item.scenes));
+  if (kind === "shot") {
+    found.shots += 1;
+    found.lastShot = item.name;
+    return;
+  }
+  const at = sectionMergeTarget(found.entries, kind, item, callNumber);
+  const entry = found.entries[at];
+  if (entry === undefined) found.entries.push({ item, sections: [callNumber] });
+  else found.entries[at] = { item: mergeExtractItems(entry.item, item), sections: [...entry.sections, callNumber] };
+}
+
+/** The parts of the yes-or-no question's call that the run reads. */
+interface QuestionCall {
+  fullStream: AsyncIterable<{ type: string; error?: unknown }>;
+  finishReason: PromiseLike<string>;
+  text: PromiseLike<string>;
+}
+
+/**
+ * Whether the model answered the yes-or-no question with Y, as GraphRAG
+ * reads it: anything but a bare Y ends the follow-ups.
+ * @param result - The question's call.
+ * @param signal - Stops reading when the client leaves.
+ * @returns True when the answer is Y.
+ * @throws {Error} When the call failed or ended short.
+ */
+async function answeredYes(result: QuestionCall, signal: AbortSignal): Promise<boolean> {
+  for await (const part of result.fullStream) {
+    if (part.type === "error") throw part.error;
+  }
+  if (signal.aborted) return false;
+  const finishReason = await result.finishReason;
+  if (finishReason !== "stop") throw new Error(`extract follow-up question ended with finish reason ${finishReason}`);
+  return (await result.text).trim() === "Y";
 }
 
 /** The streams of an extract call that the run reads. */

@@ -26,6 +26,7 @@ const textToolsConfigSchema = z
     reveal_chars_per_second: z.number().int().positive().default(60),
     extract_section_chars: z.number().int().positive().default(4000),
     extract_context_chars: z.number().int().positive().default(800),
+    extract_max_gleanings: z.number().int().nonnegative().default(2),
   })
   .refine((config) => config.selection_max_chars <= config.context_max_chars, {
     message: "selection_max_chars must not exceed context_max_chars",
