@@ -84,18 +84,19 @@ export interface StoryboardShotInput {
 }
 
 /**
- * Writes the shots into one prompt, each on its own line, with its place and
- * its running seconds.
- * @param template - The model's `into_prompt` template.
- * @param shots - The shots, in order.
+ * The prompt a multi-shot run sends in place of the main one: every shot
+ * written out with the model's `into_prompt` template, each on its own line,
+ * with its place and its running seconds.
+ * @param spec - The model's storyboard.
+ * @param shots - The shots, in order, with their words already plain text.
  * @returns The prompt.
  */
-function writeShots(template: string, shots: readonly StoryboardShotInput[]): string {
+export function storyboardPrompt(spec: StoryboardSpec, shots: readonly StoryboardShotInput[]): string {
   let start = 0;
   return shots
     .map((shot, index) => {
       const end = start + shot.duration;
-      const line = template
+      const line = spec.intoPrompt
         // Function replacements: a string one reads `$&`, `$$` and the like
         // in the user's words as patterns.
         .replaceAll("{n}", () => String(index + 1))
@@ -106,15 +107,4 @@ function writeShots(template: string, shots: readonly StoryboardShotInput[]): st
       return line;
     })
     .join("\n");
-}
-
-/**
- * The prompt a multi-shot run sends in place of the main one: every shot
- * written out with the model's `into_prompt` template.
- * @param spec - The model's storyboard.
- * @param shots - The shots, in order, with their words already plain text.
- * @returns The prompt.
- */
-export function storyboardPrompt(spec: StoryboardSpec, shots: readonly StoryboardShotInput[]): string {
-  return writeShots(spec.intoPrompt, shots);
 }
