@@ -48,8 +48,41 @@ vi.mock("@breatic/core", () => ({
   getStorageAdapter: async () => ({ keyFromUrl: () => null }),
 }));
 vi.mock("@breatic/domain", () => {
+  /**
+   * The step a task owns, as the repository finds it.
+   * @param taskId - The task.
+   * @param stepId - The step.
+   * @returns The step, or undefined.
+   */
+  const owned = (taskId: string, stepId: string): (typeof h.steps)[number] | undefined => h.steps.find((s) => s.taskId === taskId && s.id === stepId);
   const known = {
     listSteps: async (taskId: string) => structuredClone(h.steps.filter((s) => s.taskId === taskId).sort((a, b) => a.position - b.position)),
+    getStepTicket: async (taskId: string, stepId: string) => {
+      const step = owned(taskId, stepId);
+      if (step === undefined) return null;
+      const output = step.output as { providerTicket?: unknown; providerSendingAt?: string };
+      return { ticket: output.providerTicket ?? null, sendingAt: output.providerSendingAt === undefined ? null : new Date(output.providerSendingAt) };
+    },
+    storeStepTicket: async (taskId: string, stepId: string, ticket: { version: number }) => {
+      const step = owned(taskId, stepId);
+      if (step === undefined) return null;
+      const held = (step.output as { providerTicket?: { version: number } }).providerTicket;
+      if (held !== undefined && held.version >= ticket.version) return false;
+      step.output = { ...step.output, providerTicket: ticket };
+      return true;
+    },
+    mergeStepOutput: async (taskId: string, stepId: string, patch: Record<string, unknown>) => {
+      const step = owned(taskId, stepId);
+      if (step === undefined) throw new Error("Model step no longer belongs to its task");
+      step.output = { ...step.output, ...patch };
+    },
+    setStepSending: async (taskId: string, stepId: string, send: { at: string } | null) => {
+      const step = owned(taskId, stepId);
+      if (step === undefined) return false;
+      const { providerSendingAt: _was, ...rest } = step.output;
+      step.output = send === null ? rest : { ...rest, providerSendingAt: send.at };
+      return true;
+    },
   };
   return {
     provider: () => ({ name: "the-provider" }),
