@@ -338,7 +338,7 @@ import { DeadlinePassed } from "@breatic/shared";
 import { UpstreamTaskFailed, type Cost } from "@breatic/provider";
 import { toChargeCredits } from "@breatic/domain";
 
-import { runTask } from "@worker/handlers/dispatch.js";
+import { handOverCell, produced, runContextOf, runTask } from "@worker/handlers/dispatch.js";
 import { cleanupFailedJobNodes } from "@worker/handlers/failed-job-cleanup.js";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
@@ -1271,5 +1271,61 @@ describe("cells whose sends are synchronous upstream calls (inner#2160)", () => 
     await expect(runTask(jobOf(2), "lock")).rejects.toBeInstanceOf(WaitingChildrenError);
 
     expect(h.runModelTask).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cell: 1, cellAttempts: 1 }));
+  });
+});
+
+describe("a cell whose vendor answered in its provider-sync job (inner#2160)", () => {
+  /**
+   * Run, as the cell's provider-sync job does, the vendor-returned step of cell `i` with what the vendor answered.
+   * @param job - The tasks job the child names as its parent.
+   * @param i - The cell.
+   * @param answer - What the vendor answered.
+   * @returns Whether the cell's fact was on its step when storage was asked.
+   */
+  async function childReturns(job: Job, i: number, answer: Record<string, unknown>): Promise<boolean> {
+    const step = resultSteps()[i]!;
+    const store = h.storeOutputsAtIngest.getMockImplementation()!;
+    let factFirst = false;
+    h.storeOutputsAtIngest.mockImplementationOnce(async (arg: OutputsToStore) => {
+      factFirst = resultSteps()[i]!.output.runDone !== undefined;
+      return store(arg);
+    });
+    const fact = produced(TASK, "nano-banana-2", answer as never, { keyId: null, llmKeyId: null }, "canvas_generation", 1).fact!;
+    await handOverCell({ runEnd: runContextOf(job.data as never, {} as never), taskType: "image", deadlineAt: DEADLINE, step, fact, waiter: { queue: "tasks", jobId: "job-1" } });
+    return factFirst;
+  }
+
+  it("writes each cell's fact before storing its output, and the woken job delivers and bills them without sending again", async () => {
+    answerCells({ 0: () => new SyncChildAdded("c0"), 1: () => new SyncChildAdded("c1") });
+    await expect(runTask(jobOf(2), "lock")).rejects.toBeInstanceOf(WaitingChildrenError);
+
+    storage.mode = "waiting";
+    expect(await childReturns(jobOf(2), 0, done(0, 1))).toBe(true);
+    expect(await childReturns(jobOf(2), 1, done(1, 2))).toBe(true);
+    for (const [store] of h.storeOutputsAtIngest.mock.calls) expect(store).toMatchObject({ waiter: { queue: "tasks", jobId: "job-1" } });
+    expect(resultSteps().map((step) => (step.output.runDone as { outputs: unknown[] }).outputs)).toEqual([[{ url: vendorUrl(0) }], [{ url: vendorUrl(1) }]]);
+
+    storage.mode = "stored";
+    h.runModelTask.mockReset();
+    const woken = await pickup(jobOf(2));
+
+    expect(h.runModelTask).not.toHaveBeenCalled();
+    expect("returned" in woken).toBe(true);
+    expect(billed()).toEqual({ credits: toChargeCredits(3), amounts: [toChargeCredits(3)] });
+    expect(historyRows().map(([index]) => index).sort()).toEqual([0, 1]);
+  });
+
+  it("hands storage the bytes the vendor answered inline, which only the child holds", async () => {
+    answerCells({ 0: () => new SyncChildAdded("c0"), 1: () => new SyncChildAdded("c1") });
+    await expect(runTask(jobOf(2), "lock")).rejects.toBeInstanceOf(WaitingChildrenError);
+    storage.mode = "waiting";
+    h.storeOutputsAtIngest.mockClear();
+
+    await childReturns(jobOf(2), 0, { ...done(0, 1), outputs: [{ kind: "bytes", bytes: new Uint8Array([7, 8]), contentType: "image/png" }] });
+
+    const [store] = h.storeOutputsAtIngest.mock.calls[0]! as [OutputsToStore];
+    expect(store.inline).toHaveLength(1);
+    expect(new Uint8Array(await store.inline![0]!.arrayBuffer())).toEqual(new Uint8Array([7, 8]));
+    expect(resultSteps()[0]!.output.runDone).toMatchObject({ outputs: [{ inline: true, contentType: "image/png" }] });
   });
 });
