@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GENERATION_TEMPLATES } from "@breatic/shared";
 
-import { loadSkills, SKILLS_ROOT, type Skill } from "@domain/agent/skills/skill-catalog.js";
+import { loadSkills, SKILLS_ROOT, type Skill } from "@domain/agent/skills/skill-loader.js";
 import { TEMPLATE_CRAFT } from "@domain/agent/tools/template-craft.js";
 
 const skills = loadSkills();

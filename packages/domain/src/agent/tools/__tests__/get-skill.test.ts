@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import type { Skill } from "@domain/agent/skills/skill-catalog.js";
+import type { Skill } from "@domain/agent/skills/skill-loader.js";
 import { makeGetSkill } from "@domain/agent/tools/get-skill.js";
 import { BASELINE_TOOLS } from "@domain/agent/tools/index.js";
 import { GET_SKILL } from "@domain/agent/tools/tool-names.js";

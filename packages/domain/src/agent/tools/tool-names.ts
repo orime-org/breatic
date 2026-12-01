@@ -62,6 +62,9 @@ export const GET_PRODUCT_GUIDE = "get_product_guide";
  */
 export const GET_GENERATION_TEMPLATE = "get_generation_template";
 
+/** Reads a skill: a creation flow's stages or a method's craft (inner#2139). */
+export const GET_SKILL = "get_skill";
+
 /** Proposes a wired group of nodes for the user to place (#229). */
 export const PROPOSE_CANVAS_ACTION = "propose_canvas_action";
 

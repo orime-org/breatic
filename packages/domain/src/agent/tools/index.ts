@@ -24,6 +24,7 @@ import {
   REQUEST_SPACE_CONTENT,
   GET_CANVAS_CAPABILITIES,
   GET_GENERATION_TEMPLATE,
+  GET_SKILL,
   GET_PRODUCT_GUIDE,
   JUDGE_LIKELIHOOD,
   LIST_GENERATION_MODELS,
@@ -50,6 +51,7 @@ import { makeUnderstandMediaTool } from "@domain/agent/tools/understand-media.js
 import { canvasCapabilities } from "@domain/agent/tools/canvas-capabilities.js";
 import { generationModels } from "@domain/agent/tools/generation-models.js";
 import { getGenerationTemplate } from "@domain/agent/tools/get-generation-template.js";
+import { getSkill } from "@domain/agent/tools/get-skill.js";
 import { productGuide } from "@domain/agent/tools/product-guide.js";
 import { proposeCanvasAction } from "@domain/agent/tools/propose-canvas-action.js";
 import { makeProposeDocumentEdit } from "@domain/agent/tools/propose-document-edit.js";
@@ -128,6 +130,8 @@ export const TOOL_MAP: Readonly<Record<string, (context?: ToolContext) => Tool>>
   // Renders a template in the turn's language when called, so one object
   // serves every turn.
   [GET_GENERATION_TEMPLATE]: () => getGenerationTemplate,
+  // Reads the skills directory once, on first use, so one object serves every turn.
+  [GET_SKILL]: () => getSkill(),
   // Holds nothing between calls, so one object serves every turn.
   [PROPOSE_CANVAS_ACTION]: () => proposeCanvasAction,
   // Holds nothing between calls, so one object serves every turn.
@@ -165,6 +169,9 @@ export const BASELINE_TOOLS: readonly string[] = [
   UNDERSTAND_MEDIA,
   ASK_USER,
   REQUEST_SPACE_CONTENT,
+  // A way of working, read before planning a whole piece or a kind of step;
+  // about the work, not the Space in front of the user.
+  GET_SKILL,
   // JUDGE_LIKELIHOOD stays registered in TOOL_MAP but is not offered until
   // the product decides whether and how the Agent uses it (inner#2178).
   // The user's own records: about the project, not the Space in front of
