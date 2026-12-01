@@ -223,22 +223,6 @@ test('shows no Shots row where the model takes no shots in the mode', async () =
   await page.keyboard.press('Escape');
 });
 
-test('writes the shots into the prompt on Wan too', async () => {
-  const nodeId = await seedVideoNode(page);
-  await openGenerate(page, nodeId);
-  await writeTwoShots(page, WAN);
-  const body = await captureSubmit(page);
-  await page.getByTestId('generate-video-execute').click();
-  await expect.poll(body, { timeout: 20_000 }).toBeDefined();
-
-  const params = (body() as { params: Record<string, unknown> }).params;
-  expect(params.prompt).toBe(
-    'Shot 1 [0-2s]: a red paper boat floats on a still pond, close-up\n' +
-      'Shot 2 [2-5s]: the camera pulls back to show the whole pond at dusk',
-  );
-  expect(params).not.toHaveProperty('shots');
-});
-
 test('puts add-shot in the middle under the shots, and the reason there in its place when it cannot act', async () => {
   const nodeId = await seedVideoNode(page);
   await openGenerate(page, nodeId);

@@ -160,7 +160,7 @@ describe('the payload builders put the count at the top level', () => {
     const video = buildVideoTaskPayload({
       generation: { mode: 't2v', declared: {} },
       nodeId: 'n', projectId: 'p', spaceId: 's', model: 'veo-3.1', params: {}, promptText: 'x',
-      slots: [], slotUrls: {}, poolParams: {}, storyboardParams: {},
+      slots: [], slotUrls: {}, poolParams: {},
       outputCount: 4,
     } as never);
     expect(image).toMatchObject({ task_type: 'image', output_count: 2 });

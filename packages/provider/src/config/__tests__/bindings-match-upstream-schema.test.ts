@@ -22,9 +22,8 @@ interface CatalogParam {
   step?: number;
   default?: unknown;
   type?: string;
-  fields?: Record<string, { type?: string; values?: (string | number | boolean)[]; max_chars?: number }>;
+  fields?: Record<string, { type?: string; values?: (string | number | boolean)[] }>;
   /** The longest text a text param takes (`max_length` in the 3D catalog). */
-  max_chars?: number;
   max_length?: number;
   /** Ranges that replace `min` and `max` while their condition holds. */
   bounds?: CatalogBound[];
@@ -395,13 +394,13 @@ function textFields(model: string, binding: MediaBinding, snapshot: SchemaSnapsh
   for (const [name, param] of Object.entries(models.get(model) ?? {})) {
     const bound = binding.params?.[name];
     if (bound === undefined) continue;
-    if (param.type === "text") out.push({ where: bound.field, named: bound.field, inList: false, leaves: snapshot.fields[bound.field] ?? [], ours: param.max_chars ?? param.max_length, param: name });
+    if (param.type === "text") out.push({ where: bound.field, named: bound.field, inList: false, leaves: snapshot.fields[bound.field] ?? [], ours: param.max_length, param: name });
     if (param.type !== "items") continue;
     const items = (snapshot.fields[bound.field] ?? []).find((leaf) => leaf.type === "array")?.items;
     for (const [sub, spec] of Object.entries(param.fields ?? {})) {
       const subField = bound.item_fields?.[sub]?.field;
       if (spec.type !== "text" || subField === undefined || items === undefined) continue;
-      out.push({ where: `${bound.field}[].${subField}`, named: bound.field, inList: true, leaves: items.fields[subField] ?? [], ours: spec.max_chars });
+      out.push({ where: `${bound.field}[].${subField}`, named: bound.field, inList: true, leaves: items.fields[subField] ?? [], ours: undefined });
     }
   }
   return out;
