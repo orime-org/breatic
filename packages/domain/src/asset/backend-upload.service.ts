@@ -13,7 +13,7 @@
  * grant carries everything the report handler will need and names no node.
  */
 
-import { budgetDeadlineFrom, env, getStorageConfig } from "@breatic/core";
+import { AccountAccessError, budgetDeadlineFrom, env, getStorageConfig, withActorAdmission, type AccountIdentity } from "@breatic/core";
 import {
   startFetchAtIngest,
   terminateWorkflowInstanceAtIngest,
@@ -150,6 +150,48 @@ export interface UserLinkFetch {
   deadlineAt: number;
 }
 
+/** The original grant and ticket facts, committed before its ft_ create request. */
+export interface AcceptedUserLinkFetch extends UserLinkFetch {
+  readonly request: UploadTicketRequest;
+}
+
+/** The fixed Agent identity asking to open a new user-link grant. */
+interface UserLinkIdentity {
+  readonly projectId: string;
+  readonly actingUserId: string;
+  readonly accountIdentity: AccountIdentity;
+}
+
+/**
+ * Admit a new Agent link's grant under the same actor lock as account freeze.
+ * @param url - The original user link.
+ * @param who - Its original caller and fixed account identity.
+ * @returns The committed grant, its deadline and original ticket facts.
+ * @throws {AccountAccessError} When the original identity cannot open new work.
+ * @throws {Error} When grant persistence fails.
+ */
+export async function acceptUserLinkFetch(url: string, who: UserLinkIdentity): Promise<AcceptedUserLinkFetch> {
+  if (who.accountIdentity?.userId !== who.actingUserId || who.accountIdentity.accessVersion === undefined) throw new AccountAccessError("session_ended");
+  const { upload } = getStorageConfig();
+  const deadlineAt = budgetDeadlineFrom(Date.now());
+  const granted = await withActorAdmission(who.actingUserId, async () => grantBackendUpload({
+    projectId: who.projectId, actingUserId: who.actingUserId,
+    assetSource: "agent", taskType: "url", ext: extFromUrl(url), contentType: TYPE_UNKNOWN, deadlineAt,
+  }, upload.max_upload_bytes, true), who.accountIdentity.accessVersion);
+  return { storageKey: granted.storageKey, request: granted.request, deadlineAt };
+}
+
+/**
+ * Start only the already committed original grant; it is no longer new account work.
+ * @param accepted - Its original ticket facts and unchanged deadline.
+ * @param url - The original user link.
+ * @param waiter - The existing process inbox registration.
+ * @throws {UploadHttpError} When the original create request fails.
+ */
+export async function startAcceptedUserLinkFetch(accepted: AcceptedUserLinkFetch, url: string, waiter: CompletionWaiter): Promise<void> {
+  await startLinkFetch(accepted.request, url, waiter);
+}
+
 /**
  * Start pulling a link a user handed the Agent into storage (design 4.2, 4.6):
  * open the grant, sign its ticket and create the ft_ instance with the turn's
@@ -166,26 +208,12 @@ export interface UserLinkFetch {
  */
 export async function startUserLinkFetch(
   url: string,
-  who: { projectId: string; actingUserId: string },
+  who: UserLinkIdentity,
   waiter: CompletionWaiter,
 ): Promise<UserLinkFetch> {
-  const { upload } = getStorageConfig();
-  // The grant this opens runs out where any upload's does: two hours on.
-  const deadlineAt = budgetDeadlineFrom(Date.now());
-  const granted = await grantBackendUpload(
-    {
-      ...who,
-      assetSource: "agent",
-      taskType: "url",
-      ext: extFromUrl(url),
-      contentType: TYPE_UNKNOWN,
-      deadlineAt,
-    },
-    upload.max_upload_bytes,
-    true,
-  );
-  await startLinkFetch(granted.request, url, waiter);
-  return { storageKey: granted.storageKey, deadlineAt };
+  const accepted = await acceptUserLinkFetch(url, who);
+  await startAcceptedUserLinkFetch(accepted, url, waiter);
+  return { storageKey: accepted.storageKey, deadlineAt: accepted.deadlineAt };
 }
 
 /**

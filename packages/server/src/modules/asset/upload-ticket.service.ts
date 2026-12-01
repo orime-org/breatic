@@ -14,7 +14,7 @@
  * room and a single upload throws its refusal straight to the user.
  */
 
-import { accountActivityRepo } from "@breatic/core";
+import { AccountAccessError, accountActivityRepo, withActorAdmission, type AccountIdentity } from "@breatic/core";
 import { AppError, env, getNodeTaskConfig, getStorageConfig, logger } from "@breatic/core";
 import {
   announceSpaceUploadAsset,
@@ -103,6 +103,7 @@ export function transferTicketMaxBytes(): number {
 /** Where the file is going and who asked, already checked by the caller. */
 export interface TicketScope {
   userId: string;
+  accountIdentity: AccountIdentity;
   studioId: string;
   /** Absent for a studio's own picture, which belongs to no project. */
   projectId?: string | undefined;
@@ -224,6 +225,7 @@ export async function issueTransferTicket(scope: TicketScope, size: number): Pro
       },
     },
     { budgetMs: getNodeTaskConfig().default_budget_ms, action: "upload", label: TRANSFER_FILENAME },
+    scope.accountIdentity,
   );
   const deadlineAt = await uploadDeadlineByKey(key);
   let opened;
@@ -317,33 +319,43 @@ async function prepareUpload(
   const landing = landingOf(scope, item);
   const dedupHit = await assetUploadService.checkUploadDedup({ studioId, contentHash: item.client_hash });
   if (dedupHit) {
-    // The hit is the user's latest choice of picture, so the target points at
-    // it now; a hit that is not a live picture of this studio is refused.
-    if (landing !== null) {
-      await uploadLandingService.pointAtPicture(landing, dedupHit.assetId);
-    }
-    if (recordUserAction) await accountActivityRepo.recordActivity({ userId, projectId: projectId ?? null, kind: "project_action" });
-    logger.info({ hash: item.client_hash, userId, studioId, projectId }, "upload_ticket_dedup_hit");
-    const coverUrl = await assetRepo.findCoverUrlOf({ id: dedupHit.assetId, kind: dedupHit.kind });
-    // No bytes move, but the node now shows something it did not show before:
-    // a task row is opened and settled in the same pass, pointing at the
-    // node's history row for this content (written now, or the one the node
-    // already holds). The project activity feed gets nothing, because its only
-    // shape for this is `asset:uploaded` and nothing was uploaded. A studio's
-    // avatar has no project and no node, so there is nothing to settle.
-    if (projectId !== undefined) {
-      await assetUploadService.settleDedupHit({
-        projectId,
-        hit: dedupHit,
-        userId,
-        metadata: { filename: item.filename, size: item.size, mimeType: item.content_type },
-        row: uploadRowOf(item),
-        nodeId: item.node_id,
-        spaceId: item.space_id,
-      });
-    }
-    // A part picture the studio already holds goes onto its part through the
-    // same announcement a stored upload makes; nothing else would make it.
+    if (scope.accountIdentity?.userId !== userId || scope.accountIdentity.accessVersion === undefined) throw new AccountAccessError("session_ended");
+    const accepted = await withActorAdmission(userId, async () => {
+      // The hit is the user's latest choice of picture, so the target points at
+      // it now; a hit that is not a live picture of this studio is refused.
+      if (landing !== null) {
+        await uploadLandingService.pointAtPicture(landing, dedupHit.assetId);
+      }
+      if (recordUserAction) await accountActivityRepo.recordActivity({ userId, projectId: projectId ?? null, kind: "project_action" });
+      logger.info({ hash: item.client_hash, userId, studioId, projectId }, "upload_ticket_dedup_hit");
+      const coverUrl = await assetRepo.findCoverUrlOf({ id: dedupHit.assetId, kind: dedupHit.kind });
+      let announcement: assetUploadService.DedupAnnouncement | null = null;
+      // No bytes move, but the node now shows something it did not show before:
+      // a task row is opened and settled in the same pass, pointing at the
+      // node's history row for this content (written now, or the one the node
+      // already holds). The project activity feed gets nothing, because its only
+      // shape for this is `asset:uploaded` and nothing was uploaded. A studio's
+      // avatar has no project and no node, so there is nothing to settle.
+      if (projectId !== undefined) {
+        announcement = await assetUploadService.persistDedupHit({
+          projectId,
+          hit: dedupHit,
+          userId,
+          metadata: { filename: item.filename, size: item.size, mimeType: item.content_type },
+          row: uploadRowOf(item),
+          nodeId: item.node_id,
+          spaceId: item.space_id,
+        });
+      }
+      let sceneTaskId: string | undefined;
+      if (item.purpose === "scene_model" && projectId !== undefined && item.space_id !== undefined) {
+        sceneTaskId = await sceneTaskService.openDone({ projectId, spaceId: item.space_id, startedByUserId: userId, label: uploadRowOf(item).label, assetId: dedupHit.assetId });
+      }
+      return { announcement, coverUrl, sceneTaskId };
+    }, scope.accountIdentity.accessVersion);
+    const { announcement, coverUrl, sceneTaskId } = accepted;
+    if (announcement != null) await assetUploadService.publishDedupHit(announcement);
+    // Publish only after the fixed-identity SQL decision committed.
     const sceneLook = sceneLookOf(item);
     if (sceneLook !== null && projectId !== undefined && item.space_id !== undefined) {
       await emitSceneLookPicture({
@@ -364,15 +376,7 @@ async function prepareUpload(
     }
     // A 3D model is reused from the Space's task list, so the hit opens that
     // row already holding the model (inner#1690).
-    let sceneTaskId: string | undefined;
-    if (item.purpose === "scene_model" && projectId !== undefined && item.space_id !== undefined) {
-      sceneTaskId = await sceneTaskService.openDone({
-        projectId,
-        spaceId: item.space_id,
-        startedByUserId: userId,
-        label: uploadRowOf(item).label,
-        assetId: dedupHit.assetId,
-      });
+    if (sceneTaskId !== undefined && projectId !== undefined && item.space_id !== undefined) {
       await publishSpaceTasksQuietly(projectId, item.space_id);
     }
     return {
@@ -430,6 +434,7 @@ async function prepareUpload(
       },
     },
     { budgetMs: getNodeTaskConfig().default_budget_ms, ...uploadRowOf(item) },
+    scope.accountIdentity,
     recordUserAction,
   );
   // The upload's two hours, read off the row or the grant just opened

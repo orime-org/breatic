@@ -73,6 +73,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   sessionId: (await importOriginal<typeof CoreModule>()).sessionId,
   isTrustedFrontendOrigin: async (origin: string) => origin === "https://app.example.com",
   getSession: getSessionMock,
+  readSessionIdentity: async (...args: unknown[]) => { const userId: unknown = await getSessionMock(...args); return userId ? { userId, accessVersion: 0 } : null; },
   projectAuthService: { loadProjectRole: loadProjectRoleMock },
   sessionCookieName: () => "breatic_session",
   createLogger: () => ({
@@ -379,6 +380,7 @@ describe("createAuthHook", () => {
       // Writable on a content doc under the default ceiling of 100.
       seatCap: 100,
       arrivedAtMs: expect.any(Number),
+      accountIdentity: { userId: "user-1", accessVersion: 0 },
       session: { token: "tok", id: createHash("sha256").update("tok").digest("hex") },
     });
     expect(connectionConfig.readOnly).toBe(false);
@@ -420,6 +422,7 @@ describe("createAuthHook", () => {
       user: { id: "user-1", role: "editor" },
       seatCap: null,
       arrivedAtMs: expect.any(Number),
+      accountIdentity: { userId: "user-1", accessVersion: 0 },
       session: { token: "tok", id: createHash("sha256").update("tok").digest("hex") },
     });
     expect(connectionConfig.readOnly).toBe(true);
@@ -1035,6 +1038,7 @@ describe("createAuthHook", () => {
       user: { id: "user-1", role: "viewer" },
       seatCap: null,
       arrivedAtMs: expect.any(Number),
+      accountIdentity: { userId: "user-1", accessVersion: 0 },
       session: { token: "tok", id: createHash("sha256").update("tok").digest("hex") },
     });
     // SECURITY INVARIANT (root-caused 2026-06-18). The hook MUST mutate

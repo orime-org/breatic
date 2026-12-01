@@ -24,6 +24,9 @@ import { Redis as RedisExtension } from "@hocuspocus/extension-redis";
 import { resolve } from "node:path";
 import {
   createLogger,
+  createAccountConsumerRuntime,
+  withActorAdmission,
+  type AccountIdentity,
   createRedisClient,
   getRedis,
   getSession,
@@ -165,6 +168,11 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
   // random suffix so a pid reused after a container restart never
   // collides with a crashed predecessor's not-yet-expired members.
   const instanceId = `${hostname()}-${process.pid}-${randomUUID().slice(0, 8)}`;
+  const accountConsumers = createAccountConsumerRuntime({
+    instanceId,
+    onError: (error) => logger.error({ err: error, ctx: { instanceId } }, "collab_account_consumer_error"),
+  });
+  await accountConsumers.start();
   const connectionRegistry = createConnectionRegistry({
     redis: getCollabRedis(),
     instanceId,
@@ -280,9 +288,11 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
 
   const sessionGate = createUpgradeSessionGate({
     redis: authRedis,
+    register: (input) => accountConsumers.register(input),
     recordFailedUpgrade: connectionGate?.recordFailedUpgrade,
   });
   extensions.push(sessionGate);
+  extensions.push({ onDestroy: async (): Promise<void> => { await accountConsumers.close(); } });
 
   // Authentication — verifies session token AND per-project
   // ownership. See packages/collab/src/hooks/auth.ts.
@@ -340,6 +350,7 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
     // Every whole message then passes the size cap's inbound filter
     // (inner#1790), which forgets a socket's marks when the socket goes.
     receiveFrame: (peer: FramePeer, message: FrameMessage) => {
+      if (!sessionGate.guardPeer(peer)) return undefined;
       const whole = frameAssembler.receiveFrame(peer, message);
       return whole && filterInbound(peer, whole);
     },
@@ -604,6 +615,13 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
         }
       }
 
+      try {
+        await withActorAdmission(auth.accountIdentity.userId, async () => {}, auth.accountIdentity.accessVersion);
+      } catch (err) {
+        logger.error({ err, ctx: { userId: auth.user.id, documentName, socketId } }, "collab_connected_account_admission_failed");
+        connection.close();
+        throw err;
+      }
 
       if (auth.seatCap !== null) {
         const seat = await connectionRegistry.takeSeat(
@@ -745,7 +763,10 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
     // Nothing in the frontend writes the meta doc, so this should never
     // fire. When it does, it is a stale build or someone probing.
     beforeHandleMessage: async ({ documentName, update, context }) => {
-      const ctx = context as { user?: { id?: string } };
+      const ctx = context as { user?: { id?: string }; accountIdentity: AccountIdentity };
+      // Admission is a short boundary; an already admitted frame may finish,
+      // while the physical lease prevents any output after invalidation.
+      await withActorAdmission(ctx.accountIdentity.userId, async () => {}, ctx.accountIdentity.accessVersion);
       if (isMetaWriteAttempt(documentName, update, ctx)) {
         logger.warn(
           { documentName, userId: ctx.user?.id },

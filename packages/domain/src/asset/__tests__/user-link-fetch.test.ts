@@ -34,6 +34,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<typeof coreModule>()),
   env: { INGEST_SHARED_SECRET: "secret", INGEST_BASE_URL: "https://ingest.example" },
+  withActorAdmission: async (_userId: string, run: () => Promise<unknown>) => run(),
   budgetDeadlineFrom: (startedAt: number) => startedAt + 7_200_000,
   getStorageConfig: () => ({
     ingest: { part_size_bytes: 8 * 1024 * 1024, ticket_expires_seconds: 900, upright_jpeg_quality: 85 },
@@ -72,7 +73,7 @@ describe("startUserLinkFetch", () => {
   it("opens the agent's link grant with the type taken from the source and a two-hour deadline", async () => {
     const before = Date.now();
 
-    const started = await startUserLinkFetch(LINK, { projectId: "p1", actingUserId: "u1" }, WAITER);
+    const started = await startUserLinkFetch(LINK, { projectId: "p1", actingUserId: "u1", accountIdentity: { userId: "u1", accessVersion: 0 } }, WAITER);
 
     expect(h.issueUploadGrant).toHaveBeenCalledTimes(1);
     expect(h.issueUploadGrant.mock.calls[0]?.[0]).toMatchObject({
@@ -87,7 +88,7 @@ describe("startUserLinkFetch", () => {
   });
 
   it("creates ft_ through the keyed route with the link, the storage key and the turn's waiter", async () => {
-    await startUserLinkFetch(LINK, { projectId: "p1", actingUserId: "u1" }, WAITER);
+    await startUserLinkFetch(LINK, { projectId: "p1", actingUserId: "u1", accountIdentity: { userId: "u1", accessVersion: 0 } }, WAITER);
 
     expect(h.startFetchAtIngest).toHaveBeenCalledTimes(1);
     const [base, secret, request] = h.startFetchAtIngest.mock.calls[0] as [string, string, Record<string, unknown>];

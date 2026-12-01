@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { renderHook, render, fireEvent, screen, waitFor } from '@testing-library/react';
 import { act } from 'react';
 import * as React from 'react';
 import * as Y from 'yjs';
@@ -66,6 +66,14 @@ vi.mock('@hocuspocus/provider', () => ({
 vi.mock('@web/data/yjs/collab-failure-report', () => ({ reportCollabFailure: vi.fn() }));
 import { reportCollabFailure } from '@web/data/yjs/collab-failure-report';
 
+vi.mock('@web/data/api/text-tools', () => ({ textToolsApi: {
+  listRuns: async () => ({ runs: [{ id: 'review-run', spaceId: 'gone-doc', tool: 'polish', status: 'completed', createdAt: '2026-11-30T00:00:00Z', finishedAt: '2026-11-30T00:01:00Z', options: {} }], hasMore: false, nextCursor: null }),
+  getRun: async () => ({ id: 'review-run', spaceId: 'gone-doc', tool: 'polish', status: 'completed', createdAt: '2026-11-30T00:00:00Z', finishedAt: '2026-11-30T00:01:00Z', result: 'REVIEW PRIVATE RESULT', options: {}, knownUsage: null }),
+} }));
+vi.mock('@web/spaces/document/DocumentAiDialog', () => ({ DocumentAiResultPreview: ({ text }: { text: string }) => <div data-testid='review-protected-preview'>{text}</div> }));
+import { ProjectTextResults } from '@web/pages/project/ProjectTextResults';
+import { TextResultsOpenButton } from '@web/features/text-results/text-results-context';
+import { TooltipProvider } from '@web/components/ui/tooltip';
 import { CollabSocketProvider } from '@web/data/yjs/collab-socket';
 import { useSocket } from '@web/data/yjs/use-socket';
 import { _resetCollabSocketForTests } from '@web/data/yjs/collab-socket';
@@ -101,13 +109,13 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     });
     expect(wsInstances).toHaveLength(1);
     expect(providerInstances).toHaveLength(1);
-    const cfg = providerInstances[0]!.config;
+    const cfg = providerInstances[0].config;
     expect(cfg.websocketProvider).toBe(wsInstances[0]);
     expect(cfg.name).toBe('project-p1/meta');
     expect(cfg.document).toBe(doc);
     // A shared-websocketProvider provider does NOT auto-attach — the manager
     // must call attach() or the doc hangs in `connecting` forever (#A bug).
-    expect(providerInstances[0]!.attach).toHaveBeenCalledOnce();
+    expect(providerInstances[0].attach).toHaveBeenCalledOnce();
   });
 
   it('hands the provider back on the very first render, with no round trip', () => {
@@ -155,10 +163,10 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     rerender({ doc: nextDoc });
 
     expect(providerInstances).toHaveLength(2);
-    expect(providerInstances[0]!.destroy).toHaveBeenCalledOnce();
+    expect(providerInstances[0].destroy).toHaveBeenCalledOnce();
     expect(result.current.provider).toBe(providerInstances[1]);
     act(() => vi.runAllTimers());
-    expect(providerInstances[1]!.destroy).not.toHaveBeenCalled();
+    expect(providerInstances[1].destroy).not.toHaveBeenCalled();
     expect(result.current.provider).toBe(providerInstances[1]);
   });
 
@@ -167,7 +175,7 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     renderHook(() => useSocket({ name: 'project-p1/meta', doc }), {
       wrapper: wrapper('u1'),
     });
-    const events = providerInstances[0]!.on.mock.calls.map((c) => c[0]);
+    const events = providerInstances[0].on.mock.calls.map((c) => c[0]);
     expect(events).toContain('synced');
     expect(events).toContain('authenticationFailed');
     expect(events).toContain('close');
@@ -192,8 +200,8 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     });
 
     act(() => {
-      providerInstances[0]!.synced = true;
-      providerInstances[0]!.emit('synced');
+      providerInstances[0].synced = true;
+      providerInstances[0].emit('synced');
     });
     expect(body.result.current.hasEverSynced).toBe(true);
 
@@ -221,12 +229,12 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     });
 
     act(() => {
-      providerInstances[0]!.synced = true;
-      providerInstances[0]!.emit('synced');
+      providerInstances[0].synced = true;
+      providerInstances[0].emit('synced');
     });
     act(() => {
-      providerInstances[0]!.synced = false;
-      providerInstances[0]!.emit('close', { event: { code: 1006 } });
+      providerInstances[0].synced = false;
+      providerInstances[0].emit('close', { event: { code: 1006 } });
     });
 
     expect(result.current.synced).toBe(false);
@@ -244,7 +252,7 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     });
 
     act(() => {
-      providerInstances[providerInstances.length - 1]!.emit('close', { event: { code, reason: '' } });
+      providerInstances[providerInstances.length - 1].emit('close', { event: { code, reason: '' } });
     });
 
     expect(result.current.status).toBe('disconnected');
@@ -261,7 +269,7 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     });
 
     act(() => {
-      providerInstances[0]!.emit('close', { event: { code: 1006 } });
+      providerInstances[0].emit('close', { event: { code: 1006 } });
     });
 
     expect(result.current.status).toBe('disconnected');
@@ -279,12 +287,12 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     });
 
     act(() => {
-      providerInstances[0]!.synced = true;
-      providerInstances[0]!.emit('synced');
+      providerInstances[0].synced = true;
+      providerInstances[0].emit('synced');
     });
     act(() => {
-      providerInstances[0]!.synced = false;
-      providerInstances[0]!.emit('close', { event: { code: 1000, reason: 'Project archived' } });
+      providerInstances[0].synced = false;
+      providerInstances[0].emit('close', { event: { code: 1000, reason: 'Project archived' } });
     });
 
     expect(result.current.status).toBe('connected');
@@ -302,14 +310,14 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
       wrapper: wrapper('u1'),
     });
     act(() => {
-      providerInstances[0]!.synced = true;
-      providerInstances[0]!.emit('synced');
+      providerInstances[0].synced = true;
+      providerInstances[0].emit('synced');
     });
     expect(first.result.current.hasEverSynced).toBe(true);
 
     act(() => first.unmount());
     act(() => vi.runAllTimers());
-    expect(providerInstances[0]!.destroy).toHaveBeenCalledOnce();
+    expect(providerInstances[0].destroy).toHaveBeenCalledOnce();
 
     // A reopen gets a new document once; subsequent hook renders must keep it,
     // exactly as the real caller's memoized getDoc binding does.
@@ -341,7 +349,7 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     });
 
     act(() =>
-      providerInstances[0]!.emit('authenticationFailed', { reason: 'Forbidden' }),
+      providerInstances[0].emit('authenticationFailed', { reason: 'Forbidden' }),
     );
     expect(body.result.current.status).toBe('authFailed');
 
@@ -368,8 +376,8 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     const { result } = renderHook(() => useSocket({ name, doc }), { wrapper: wrapper('u1') });
 
     act(() => {
-      providerInstances[0]!.emit('close', { event: { code: 1000, reason: 'Session ended' } });
-      providerInstances[0]!.emit('authenticationFailed', { reason: 'Invalid or expired session token' });
+      providerInstances[0].emit('close', { event: { code: 1000, reason: 'Session ended' } });
+      providerInstances[0].emit('authenticationFailed', { reason: 'Invalid or expired session token' });
     });
 
     expect(result.current.status).toBe('authFailed');
@@ -386,10 +394,10 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     renderHook(() => useSocket({ name, doc }), { wrapper: wrapper('u1') });
 
     act(() => {
-      providerInstances[0]!.emit('close', { event: { code: 1000, reason: 'Session ended' } });
-      providerInstances[0]!.emit('authenticationFailed', { reason: 'Invalid or expired session token' });
-      providerInstances[0]!.emit('close', { event: { code: 1006 } });
-      providerInstances[0]!.emit('authenticationFailed', { reason: 'Invalid or expired session token' });
+      providerInstances[0].emit('close', { event: { code: 1000, reason: 'Session ended' } });
+      providerInstances[0].emit('authenticationFailed', { reason: 'Invalid or expired session token' });
+      providerInstances[0].emit('close', { event: { code: 1006 } });
+      providerInstances[0].emit('authenticationFailed', { reason: 'Invalid or expired session token' });
     });
 
     expect(reportCollabFailure).not.toHaveBeenCalled();
@@ -405,14 +413,14 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     renderHook(() => useSocket({ name: 'project-p1/canvas-open-before', doc: beforeDoc }), { wrapper: wrapper('u1') });
     const before = providerInstances.length - 1;
     act(() => {
-      providerInstances[before]!.emit('close', { event: { code: 4401, reason: 'Session ended' } });
-      providerInstances[before]!.emit('authenticationFailed', { reason: 'Invalid or expired session token' });
+      providerInstances[before].emit('close', { event: { code: 4401, reason: 'Session ended' } });
+      providerInstances[before].emit('authenticationFailed', { reason: 'Invalid or expired session token' });
     });
 
     renderHook(() => useSocket({ name: 'project-p1/canvas-open-after', doc: afterDoc }), { wrapper: wrapper('u1') });
     const after = providerInstances.length - 1;
     act(() => {
-      providerInstances[after]!.emit('authenticationFailed', { reason: 'Invalid or expired session token' });
+      providerInstances[after].emit('authenticationFailed', { reason: 'Invalid or expired session token' });
     });
 
     expect(reportCollabFailure).not.toHaveBeenCalled();
@@ -425,9 +433,9 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     renderHook(() => useSocket({ name, doc }), { wrapper: wrapper('u1') });
 
     act(() => {
-      providerInstances[0]!.emit('close', { event: { code: 1000, reason: 'Session ended' } });
-      providerInstances[0]!.emit('authenticated', { scope: 'read-write' });
-      providerInstances[0]!.emit('authenticationFailed', { reason: 'Forbidden' });
+      providerInstances[0].emit('close', { event: { code: 1000, reason: 'Session ended' } });
+      providerInstances[0].emit('authenticated', { scope: 'read-write' });
+      providerInstances[0].emit('authenticationFailed', { reason: 'Forbidden' });
     });
 
     expect(reportCollabFailure).toHaveBeenCalledWith(expect.objectContaining({ kind: 'auth', reason: 'Forbidden' }));
@@ -451,17 +459,17 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     });
 
     act(() =>
-      providerInstances[0]!.emit('authenticationFailed', { reason: 'Forbidden' }),
+      providerInstances[0].emit('authenticationFailed', { reason: 'Forbidden' }),
     );
     expect(body.result.current.status).toBe('authFailed');
 
     // The situation reverses and the socket reconnects.
     act(() => {
-      providerInstances[0]!.isAuthenticated = true;
-      providerInstances[0]!.authorizedScope = 'read-write';
-      providerInstances[0]!.emit('authenticated', { scope: 'read-write' });
-      providerInstances[0]!.synced = true;
-      providerInstances[0]!.emit('synced');
+      providerInstances[0].isAuthenticated = true;
+      providerInstances[0].authorizedScope = 'read-write';
+      providerInstances[0].emit('authenticated', { scope: 'read-write' });
+      providerInstances[0].synced = true;
+      providerInstances[0].emit('synced');
     });
     expect(body.result.current.status).toBe('connected');
 
@@ -489,12 +497,12 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
       { wrapper: wrapper('u1') },
     );
     act(() =>
-      providerInstances[0]!.emit('authenticated', { scope: 'read-write' }),
+      providerInstances[0].emit('authenticated', { scope: 'read-write' }),
     );
     expect(result.current.writeAccess).toBe('granted');
 
     act(() =>
-      providerInstances[0]!.emit('authenticationFailed', { reason: 'Forbidden' }),
+      providerInstances[0].emit('authenticationFailed', { reason: 'Forbidden' }),
     );
     expect(result.current.writeAccess).toBe('denied');
   });
@@ -509,9 +517,9 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     const name = 'project-p1/document-scope-reread';
     renderHook(() => useSocket({ name, doc }), { wrapper: wrapper('u1') });
     act(() => {
-      providerInstances[0]!.isAuthenticated = true;
-      providerInstances[0]!.authorizedScope = 'readonly';
-      providerInstances[0]!.emit('authenticated', { scope: 'readonly' });
+      providerInstances[0].isAuthenticated = true;
+      providerInstances[0].authorizedScope = 'readonly';
+      providerInstances[0].emit('authenticated', { scope: 'readonly' });
     });
 
     const late = renderHook(() => useSocket({ name, doc }), {
@@ -536,11 +544,11 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     // Nothing claimed either way until the server has answered.
     expect(result.current.writeAccess).toBe('unknown');
 
-    act(() => providerInstances[0]!.emit('authenticated', { scope: 'readonly' }));
+    act(() => providerInstances[0].emit('authenticated', { scope: 'readonly' }));
     expect(result.current.writeAccess).toBe('denied');
 
     act(() =>
-      providerInstances[0]!.emit('authenticated', { scope: 'read-write' }),
+      providerInstances[0].emit('authenticated', { scope: 'read-write' }),
     );
     expect(result.current.writeAccess).toBe('granted');
   });
@@ -553,11 +561,65 @@ describe('useSocket — attach a doc to the shared socket via the manager', () =
     );
     act(() => unmount());
     // Listeners removed immediately; teardown deferred.
-    expect(providerInstances[0]!.off).toHaveBeenCalled();
-    expect(providerInstances[0]!.destroy).not.toHaveBeenCalled();
+    expect(providerInstances[0].off).toHaveBeenCalled();
+    expect(providerInstances[0].destroy).not.toHaveBeenCalled();
     act(() => vi.runAllTimers());
     // Deferred teardown ran: doc detached, and (last doc) socket closed.
-    expect(providerInstances[0]!.destroy).toHaveBeenCalledOnce();
-    expect(wsInstances[0]!.destroy).toHaveBeenCalledOnce();
+    expect(providerInstances[0].destroy).toHaveBeenCalledOnce();
+    expect(wsInstances[0].destroy).toHaveBeenCalledOnce();
   });
+  it('clears authenticated read admission on a native session-ended close without an auth message', () => {
+    const doc = new Y.Doc();
+    const { result } = renderHook(() => useSocket({ name: 'project-review/meta', doc }), { wrapper: wrapper('review-actor') });
+    act(() => {
+      providerInstances[0].emit('authenticated', { scope: 'read-write' });
+      providerInstances[0].emit('synced');
+    });
+    expect(result.current.status).toBe('connected');
+    act(() => providerInstances[0].emit('close', { event: { code: 4401, reason: 'Session ended' } }));
+    expect(result.current.status).toBe('authFailed');
+    expect(result.current.writeAccess).toBe('denied');
+  });
+
+  it('hides the visible private record after the observed native close and rejected reconnect sequence', async () => {
+    vi.useRealTimers();
+    const doc = new Y.Doc();
+    function Probe(): React.JSX.Element {
+      const current = useSocket({ name: 'project-review/meta', doc });
+      return <TooltipProvider><ProjectTextResults projectId='review-project' userId='review-actor' currentDocumentId={null} readable={current.status !== 'authFailed'} spaces={[]} provider={null}><TextResultsOpenButton /></ProjectTextResults></TooltipProvider>;
+    }
+    render(<CollabSocketProvider userId='review-actor'><Probe /></CollabSocketProvider>);
+    act(() => { providerInstances[0].emit('authenticated', { scope: 'read-write' }); providerInstances[0].emit('synced'); });
+    fireEvent.click(screen.getByTestId('project-text-records'));
+    fireEvent.click(await screen.findByTestId('text-record-row'));
+    expect(await screen.findByTestId('review-protected-preview')).toHaveTextContent('REVIEW PRIVATE RESULT');
+    act(() => {
+      const current = providerInstances[0];
+      current.isAuthenticated = false; current.synced = false;
+      current.emit('close', { event: { code: 1000, reason: 'Session ended' } });
+      current.emit('status', { status: 'disconnected' });
+      current.emit('disconnect', { event: { code: 4401, reason: 'Session ended' } });
+      current.emit('close', { event: { code: 4401, reason: 'Session ended' } });
+      current.emit('status', { status: 'connecting' });
+      current.emit('status', { status: 'disconnected' });
+      current.emit('disconnect', { event: { code: 1006, reason: '' } });
+      current.emit('close', { event: { code: 1006, reason: '' } });
+    });
+    await waitFor(() => expect(screen.queryByTestId('review-protected-preview')).toBeNull());
+  });
+
+  it('reads a native document refusal again after remounting over the retained provider', () => {
+    const doc = new Y.Doc();
+    const first = renderHook(() => useSocket({ name: 'project-p1/meta', doc }), { wrapper: wrapper('u1') });
+    act(() => { providerInstances[0].emit('authenticated', { scope: 'read-write' }); providerInstances[0].emit('synced'); });
+    act(() => providerInstances[0].emit('close', { event: { code: 4403, reason: 'Current membership refused' } }));
+    expect(first.result.current.status).toBe('authFailed');
+    first.unmount();
+    const second = renderHook(() => useSocket({ name: 'project-p1/meta', doc }), { wrapper: wrapper('u1') });
+    expect(providerInstances).toHaveLength(1);
+    expect(second.result.current.status).toBe('authFailed');
+    expect(second.result.current.authFailedReason).toBe('Current membership refused');
+    expect(second.result.current.writeAccess).toBe('denied');
+  });
+
 });

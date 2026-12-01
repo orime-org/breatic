@@ -57,17 +57,17 @@ vi.mock("@breatic/core", async (importOriginal) => {
       clients.push(client);
       return client;
     },
-    // The cookie's session token is the user id here.
-    getSession: async (_redis: unknown, token: string): Promise<string> => token,
     projectAuthService: { ...real.projectAuthService, loadProjectRole: async () => "editor" },
     // One writable seat per document, so a second writer is visible at once.
     getProjectConcurrentEditorLimit: async (): Promise<number> => 1,
   };
 });
 
-import { initCore, sessionCookieName } from "@breatic/core";
+import { getRedis, initCore, sessionCookieName, setSession } from "@breatic/core";
 import { projectMetaDocName, READ_ONLY_COLLAB_TOKEN, spaceContentDocName } from "@breatic/shared";
 import { createCollabServer } from "@collab/hocuspocus.js";
+import { seedSessionUser } from "./helpers/session-user.js";
+import { adminSql } from "./helpers/admin-sql.js";
 
 /** The placeholder token an ordinary browser connection sends. */
 const COOKIE_AUTH_TOKEN = "__cookie_auth__";
@@ -89,10 +89,18 @@ interface Hooks {
   onDisconnect: (payload: unknown) => Promise<void>;
 }
 
+const USER_IDS = { alice: randomUUID(), bob: randomUUID(), carol: randomUUID() };
+const TOKENS = { alice: randomUUID(), bob: randomUUID(), carol: randomUUID() };
+type Actor = keyof typeof USER_IDS;
+
 const stops: (() => Promise<void> | void)[] = [];
 
-beforeAll(() => {
+beforeAll(async () => {
   initCore(process.env);
+  for (const actor of Object.keys(USER_IDS) as Actor[]) {
+    await seedSessionUser(USER_IDS[actor]);
+    await setSession(getRedis(), TOKENS[actor], USER_IDS[actor]);
+  }
 });
 
 afterEach(async () => {
@@ -116,7 +124,13 @@ async function startServer(): Promise<Hooks> {
     shutdownDeadline: () => undefined,
   });
   stops.push(() => result.storeLoop.stop(), () => result.stopUpgradeSessions(), () => result.seatHandover.stop());
-  return serverSpy.mock.calls.at(-1)?.[0] as Hooks;
+  const hooks = serverSpy.mock.calls.at(-1)?.[0] as Hooks & {
+    extensions: Array<{ onDestroy?: () => Promise<void> }>;
+  };
+  stops.push(async () => {
+    for (const extension of hooks.extensions) await extension.onDestroy?.();
+  });
+  return hooks;
 }
 
 /** One canvas Space, listed in its project's meta doc held in memory. */
@@ -124,7 +138,7 @@ interface World {
   hooks: Hooks;
   documentName: string;
   instance: { documents: Map<string, Y.Doc> };
-  open: (userId: string, socketId: string, token: string) => Promise<FakeConnection>;
+  open: (userId: Actor, socketId: string, token: string) => Promise<FakeConnection>;
 }
 
 /**
@@ -152,12 +166,12 @@ async function world(): Promise<World> {
    * @param token - The token in the auth frame.
    * @returns The connection, as the framework would hold it.
    */
-  async function open(userId: string, socketId: string, token: string): Promise<FakeConnection> {
+  async function open(userId: Actor, socketId: string, token: string): Promise<FakeConnection> {
     const connectionConfig = { readOnly: false };
     const context = await hooks.onAuthenticate({
       token,
       documentName,
-      requestHeaders: new Headers({ cookie: `${sessionCookieName()}=${userId}` }),
+      requestHeaders: new Headers({ cookie: `${sessionCookieName()}=${TOKENS[userId]}` }),
       connectionConfig,
       instance,
       request: new Request(`http://localhost/${documentName}`),
@@ -200,7 +214,7 @@ describe("a connection presenting the read-only token", () => {
 
     expect(reader.readOnly).toBe(true);
     expect(reader.context.seatCap).toBeNull();
-    expect(reader.context.user).toEqual({ id: "alice", role: "editor" });
+    expect(reader.context.user).toEqual({ id: USER_IDS.alice, role: "editor" });
   });
 
   it("takes no seat, so the one seat is still there for a writer", async () => {
@@ -244,13 +258,54 @@ describe("a connection presenting the read-only token", () => {
       w.hooks.onAuthenticate({
         token: READ_ONLY_COLLAB_TOKEN,
         documentName: unlisted,
-        requestHeaders: new Headers({ cookie: `${sessionCookieName()}=alice` }),
+        requestHeaders: new Headers({ cookie: `${sessionCookieName()}=${TOKENS.alice}` }),
         connectionConfig: { readOnly: false },
         instance: { documents: new Map([[projectMetaDocName(projectId), new Y.Doc()]]) },
         request: new Request(`http://localhost/${unlisted}`),
         socketId: "sock-read",
       }),
     ).rejects.toThrow(/does not exist/);
+  });
+});
+
+describe("account admission after authentication", () => {
+  it("closes the remembered connection when the account freezes before connected", async () => {
+    const w = await world();
+    const userId = await seedSessionUser();
+    const cookieToken = randomUUID();
+    await setSession(getRedis(), cookieToken, userId);
+    const connectionConfig = { readOnly: false };
+    const socketId = "sock-account-changed";
+    const context = await w.hooks.onAuthenticate({
+      token: COOKIE_AUTH_TOKEN,
+      documentName: w.documentName,
+      requestHeaders: new Headers({ cookie: `${sessionCookieName()}=${cookieToken}` }),
+      connectionConfig,
+      instance: w.instance,
+      request: new Request(`http://localhost/${w.documentName}`),
+      socketId,
+    });
+    expect(context.accountIdentity).toEqual({ userId, accessVersion: 0 });
+    const connection: FakeConnection = {
+      readOnly: connectionConfig.readOnly,
+      closed: false,
+      close(): void {
+        if (connection.closed) return;
+        connection.closed = true;
+        void w.hooks.onDisconnect({ documentName: w.documentName, context, socketId });
+      },
+      context,
+      document: new Y.Doc(),
+      webSocket: Object.assign(new EventEmitter(), { send: vi.fn() }),
+    };
+    await adminSql`UPDATE users SET frozen_at=clock_timestamp(), freeze_reason='fixture freeze',
+      access_version=access_version+1, account_revision=account_revision+1 WHERE id=${userId}`;
+    await expect(w.hooks.connected({
+      documentName: w.documentName, context, socketId, instance: w.instance, connectionConfig, connection,
+    })).rejects.toThrow("Account is frozen");
+    expect(connection.closed).toBe(true);
+    const writer = await w.open("alice", "sock-after-refusal", COOKIE_AUTH_TOKEN);
+    expect(writer.readOnly).toBe(false);
   });
 });
 

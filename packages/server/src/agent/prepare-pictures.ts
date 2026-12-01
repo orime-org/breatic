@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { budgetDeadlineFrom, env, getAgentConfig, getStorageAdapter, getWorkerConfig, logger } from "@breatic/core";
+import { budgetDeadlineFrom, env, getAgentConfig, getStorageAdapter, getWorkerConfig, logger, type AccountIdentity } from "@breatic/core";
 import { assetRepo, createAgentPicturePreparer, userUrlSchema, SaveRefused } from "@breatic/domain";
 import type { AgentPictureSource, CompletionWaits, PrepareAgentPictures } from "@breatic/domain";
 import {
@@ -20,6 +20,8 @@ import { saveToStorageFor } from "@server/agent/save-to-storage.js";
 interface PictureIdentity {
   projectId: string;
   userId: string;
+  /** The original turn identity required when an external source opens a new grant. */
+  accountIdentity?: AccountIdentity;
   studioId: string;
   allowedExternal?: ReadonlySet<string>;
   /** The process inbox a read's message comes to. */
