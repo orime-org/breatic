@@ -1624,7 +1624,6 @@
         "timelineProperties": "片段设置",
         "timelineExportHint": "按当前时间线导出为一个新视频节点。",
         "transitionTooShort": "片段太短，无法添加转场",
-        "timelineClipTooShort": "有片段短于一帧",
         "timelineSlotHint": "选择一个视频，与当前视频组成转场。",
         "clipDuration": "片段时长",
         "overlapLimit": "最长 {limit}，即较短片段时长的一半。",

@@ -13,7 +13,7 @@ import { VideoTimelineDialog } from '@web/spaces/canvas/mini-tool/video/VideoTim
 import type { VideoTimelineFormat } from '@web/spaces/canvas/mini-tool/video/VideoTimelinePreview';
 import { useQueries, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { CANVAS_NODES_KEY, newId, type VideoPresentationSourceBinding } from '@breatic/shared';
-import { anchorInTrackingRange, canonicalMiniToolValue, eraseRangeCheck, fitTransitions, timelineClipLacksOutputFrame, type InputPresentationRef, fingerprintMiniToolAnalysisInput, lipsyncTimeline, lipsyncUsedSourceRange, miniToolChargeTo, planVideoSplit, videoExpandLayout, projectMiniToolAnalysisInput, videoToolAnalysisRefs, videoToolSourceRefSchema, selectMiniToolAnalyses, type MiniToolAnalysisRecord, type MiniToolAnalysisRequest, type MiniToolAnalysisKind, type MiniToolPresentationRef, type MiniToolSlotValue, type TrackingAnchor, type TrackingTimeRange, type VideoPlanGrid, type VideoToolDraft, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
+import { anchorInTrackingRange, canonicalMiniToolValue, eraseRangeCheck, fitTransitions, type InputPresentationRef, fingerprintMiniToolAnalysisInput, lipsyncTimeline, lipsyncUsedSourceRange, miniToolChargeTo, planVideoSplit, videoExpandLayout, projectMiniToolAnalysisInput, videoToolAnalysisRefs, videoToolSourceRefSchema, selectMiniToolAnalyses, type MiniToolAnalysisRecord, type MiniToolAnalysisRequest, type MiniToolAnalysisKind, type MiniToolPresentationRef, type MiniToolSlotValue, type TrackingAnchor, type TrackingTimeRange, type VideoPlanGrid, type VideoToolDraft, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
 import { Button } from '@web/components/ui/button';
 import { miniToolAnalysesApi, miniToolAnalysisQuery, latestMiniToolAnalysis } from '@web/data/api/mini-tool-analyses';
 import { docName, getDoc } from '@web/data/yjs/manager';
@@ -313,22 +313,6 @@ function transitionsStale(draft: VideoToolDraftById['video.transitions'], curren
     const now = current.get(inputId);
     return now !== undefined && (now.toolInputId !== held.toolInputId || now.planSha256 !== held.planSha256);
   });
-}
-
-/**
- * Why a transitions timeline cannot export (frames-split §7.17): a trimmed clip covers no frame of the output grid, the first
- * clip's, as admission plans it.
- * @param draft - The transitions draft.
- * @param grids - Each input's grid.
- * @param t - The translator.
- * @returns The message, or undefined when every clip has a frame or a grid is not known yet.
- * @throws {never} Never.
- */
-function transitionClipBlock(draft: VideoToolDraftById['video.transitions'], grids: ReadonlyMap<string, VideoPlanGrid>, t: (key: string) => string): string | undefined {
-  const output = draft.params.clips[0] === undefined ? undefined : grids.get(draft.params.clips[0].inputId);
-  if (output === undefined) return undefined;
-  return draft.params.clips.some((clip) => { const own = grids.get(clip.inputId); return own !== undefined && timelineClipLacksOutputFrame(clip, own.fps, output.fps); })
-    ? t('canvas.miniTool.videoUI.timelineClipTooShort') : undefined;
 }
 
 /**
@@ -847,10 +831,9 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
   const runBlockedReason = awaitingInput ? t('canvas.generatePanel.errorNoSourceVideo') : !canRun ? undefined
     : eraseDraft !== null ? eraseBlock(eraseDraft.params.range, eraseDraft.params.anchor, grid, eraseLimits, transparent, t)
       : lipSyncDraft !== null ? (lipSync === undefined || grid === null ? undefined : lipSyncRangeBlock(lipSyncDraft, grid, presentation?.display?.realFrameCount ?? grid.frameCount, lipSync, t))
-        : transitionDraft !== null ? transitionClipBlock(transitionDraft, inputGrids, t)
-          : expanded !== null ? expandBlock(expanded, displaySize ?? expanded.source.mediaInfo, presentation?.display?.duration ?? expanded.source.mediaInfo.duration, expandLimits, transparent, t)
+        : expanded !== null ? expandBlock(expanded, displaySize ?? expanded.source.mediaInfo, presentation?.display?.duration ?? expanded.source.mediaInfo.duration, expandLimits, transparent, t)
           // More planned outputs than one run creates are refused here, before any node is made (frames-split §10.7).
-            : splitOverCap ? t('canvas.miniTool.videoUI.tooManyOutputs', { max: maxOutputs }) : undefined;
+          : splitOverCap ? t('canvas.miniTool.videoUI.tooManyOutputs', { max: maxOutputs }) : undefined;
   /**
    * Binds the stale draft, values unchanged, to the selected version (frames-split §7.13 Rebind); a cut, an erase range
    * end or anchor, or a lip-sync anchor outside its grid keeps the draft stale and says to adjust it first (demo decision D9).

@@ -1624,7 +1624,6 @@
         "timelineProperties": "Clip settings",
         "timelineExportHint": "Export creates one new video node from this timeline.",
         "transitionTooShort": "Clips too short for a transition",
-        "timelineClipTooShort": "A clip is shorter than one frame",
         "timelineSlotHint": "Choose one video; it joins the current video in a transition.",
         "clipDuration": "Clip duration",
         "overlapLimit": "At most {limit}, half the length of the shorter clip.",

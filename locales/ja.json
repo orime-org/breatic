@@ -1624,7 +1624,6 @@
         "timelineProperties": "クリップ設定",
         "timelineExportHint": "このタイムラインを新しい動画ノードに書き出します。",
         "transitionTooShort": "クリップが短すぎてトランジションを追加できません",
-        "timelineClipTooShort": "1フレームより短いクリップがあります",
         "timelineSlotHint": "動画を1つ選ぶと、現在の動画とトランジションでつながります。",
         "clipDuration": "クリップの長さ",
         "overlapLimit": "最大 {limit}（短い方のクリップの長さの半分）。",

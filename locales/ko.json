@@ -1624,7 +1624,6 @@
         "timelineProperties": "클립 설정",
         "timelineExportHint": "현재 타임라인을 새 비디오 노드 하나로 내보냅니다.",
         "transitionTooShort": "클립이 너무 짧아 전환을 추가할 수 없음",
-        "timelineClipTooShort": "한 프레임보다 짧은 클립이 있습니다",
         "timelineSlotHint": "동영상 하나를 선택하면 현재 동영상과 전환으로 이어집니다.",
         "clipDuration": "클립 길이",
         "overlapLimit": "최대 {limit}(짧은 클립 길이의 절반).",

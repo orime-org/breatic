@@ -157,29 +157,15 @@ function coveredOutputFrames(length: number, clipFps: VideoFrameRate, outputFps:
 }
 
 /**
- * Whether a trimmed clip covers no output frame, which {@link planVideoTimeline} refuses; the panel checks it before any node
- * is made.
- * @param clip - The trimmed clip, its in and out on its own grid.
- * @param clipFps - The clip's grid rate.
- * @param outputFps - The output grid rate.
- * @returns True when the clip has no output frame.
- * @throws {RangeError} When a rate is not a positive rational.
- */
-export function timelineClipLacksOutputFrame(clip: Pick<VideoToolTimelineClip, "in" | "out">, clipFps: VideoFrameRate, outputFps: VideoFrameRate): boolean {
-  return clip.out <= clip.in || coveredOutputFrames(clip.out - clip.in, positiveRate(clipFps), positiveRate(outputFps)) === 0;
-}
-
-/**
  * The output frames of each clip of an ordered pair, on the first clip's grid.
  * @param pair - The two clips.
  * @param rates - Each input's grid rate.
  * @returns The output grid rate and each clip's output frames.
- * @throws {RangeError} When a clip's input has no rate or a clip covers no output frame.
+ * @throws {RangeError} When a clip's input has no rate or a clip covers output frames beyond safe integers.
  */
 function pairOutputFrames(pair: readonly [VideoToolTimelineClip, VideoToolTimelineClip], rates: VideoClipRates): { fps: VideoFrameRate; frames: [number, number] } {
   const fps = rateOf(rates, pair[0].inputId);
   const frames = pair.map((clip) => coveredOutputFrames(clip.out - clip.in, rateOf(rates, clip.inputId), fps)) as [number, number];
-  if (frames.some((count) => count === 0)) throw new RangeError("A timeline clip lasts at least one output frame");
   return { fps, frames };
 }
 

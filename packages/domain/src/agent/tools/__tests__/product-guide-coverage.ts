@@ -131,7 +131,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.videoUI.video": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.videoUI.timelineExportHint": { described: /makes one new video node from the timeline/ },
   "canvas.miniTool.videoUI.transitionTooShort": { described: /clips too short for one leave only Cut/ },
-  "canvas.miniTool.videoUI.timelineClipTooShort": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.miniTool.videoUI.timelineSlotHint": { excluded: REASONS.TOOL_NOTE },
   "canvas.miniTool.videoUI.clipDuration": { excluded: REASONS.FILLS_A_VALUE },
   "canvas.miniTool.videoUI.overlapLimit": { described: /any type but Cut lasts at most half the shorter clip/ },
