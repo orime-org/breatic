@@ -258,6 +258,27 @@ describe("the full-page Google sign-in", () => {
     ]);
   });
 
+  it("signs up from a campaign link whose escaped source runs past 8192 characters, and keeps it cut to size", async () => {
+    // Each U+0001 is six characters once the page JSON-encodes the source.
+    const long = "\u0001".repeat(500);
+    const touch = { utm_source: long, utm_medium: long, utm_campaign: long, utm_term: long, at: AT };
+    const email = `signup-analytics-route-${crypto.randomUUID()}@gmail.com`;
+
+    const first = await signInWithGoogle(
+      app,
+      { origin: SITE, cookie: consentCookie(["necessary", "analytics"]) },
+      { sub: crypto.randomUUID(), email },
+      { attribution: { first: touch, last: touch } },
+    );
+
+    expect(first.location.searchParams.get("google")).toBe("created");
+    const [row] = await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email} AND deleted_at IS NULL`;
+    created.push(row!.id);
+    const kept = "\u0001".repeat(200);
+    const cut = { utm_source: kept, utm_medium: kept, utm_campaign: kept, utm_term: kept, at: AT };
+    expect(await storedAttribution(row!.id)).toEqual({ first: cut, last: cut });
+  });
+
   it("keeps nothing and reports nothing when the begin request carried no consent, even if the callback carries one", async () => {
     const email = `signup-analytics-route-${crypto.randomUUID()}@gmail.com`;
 

@@ -436,19 +436,13 @@ auth.post(
     }
     const origin = c.req.header("origin")!;
     const locale = (SUPPORTED as ReadonlyArray<string>).includes(form.locale ?? "") ? form.locale! : getActiveLocale();
-    let attribution: unknown;
-    try {
-      attribution = form.attribution === undefined ? undefined : JSON.parse(form.attribution);
-    } catch {
-      attribution = undefined;
-    }
     const begun = await googleLoginService.beginGoogleLogin({
       origin,
       page: form.page,
       next: form.next,
       locale,
       consent: currentConsent(),
-      attribution,
+      attribution: form.attribution,
       referral: signupReferral(form),
     });
     setCookie(c, googleBindCookieName(), begun.bind, {

@@ -26,7 +26,7 @@ import { askUserAnswerSchema } from "@shared/agent/ask-user.js";
 import { GENERATION_SOURCES } from "@shared/types/project-activity.js";
 import { SpaceTypeSchema } from "@shared/types/space.js";
 import { SPACE_NAME_MAX_LEN } from "@shared/types/space-rpc.js";
-import { parseAttribution } from "@shared/analytics/attribution.js";
+import { parseAttribution, type Attribution } from "@shared/analytics/attribution.js";
 import { REQUEST_SHAPE_PARAMS } from "@shared/api/error-reason.js";
 import { THREE_D_GENERATION_MODES } from "@shared/types/model-catalog.js";
 import { SCENE_GENERATION_ORIGINS } from "@shared/types/scene-generation-proposal.js";
@@ -57,6 +57,21 @@ export const emailSchema = z.string().transform(normalizeEmail).pipe(z.email().m
  * text the store can hold: a bad source must never fail the sign-up it rides on.
  */
 const attributionField = z.unknown().optional().transform(parseAttribution);
+
+/**
+ * The same campaign source posted as JSON form text; text that is not JSON
+ * counts as no source.
+ * @param text - The posted form field.
+ * @returns The cleaned source, or null.
+ */
+function attributionFromText(text: string | undefined): Attribution | null {
+  if (text === undefined) return null;
+  try {
+    return parseAttribution(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The longest referral code text any request carries (inner#1868): room for a
@@ -219,13 +234,14 @@ export type LoginInput = z.infer<typeof loginSchema>;
 /**
  * The form the sign-in and sign-up pages post to start a full-page Google
  * sign-in (inner#2157). Every field is form text: `attribution` is the
- * campaign source as JSON, `locale` the page's language.
+ * campaign source as JSON, read like the email sign-up's, `locale` the page's
+ * language.
  */
 export const googleBeginSchema = z.object({
   page: z.enum(["login", "register"]),
   next: z.string().max(2048).optional(),
   locale: z.string().max(35).optional(),
-  attribution: z.string().max(8192).optional(),
+  attribution: z.string().optional().transform(attributionFromText),
   ...signupReferralFields,
 });
 export type GoogleBeginInput = z.infer<typeof googleBeginSchema>;
