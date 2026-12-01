@@ -282,7 +282,7 @@ function wholeWord(word: string): RegExp {
 }
 
 /** The templates of the film style goal (inner#1817), whose words the forbidden-name check reads too. */
-const FILM_STYLE_TEMPLATES = ['film-style-still', 'film-style-shot', 'era-walkthrough-montage', 'style-sound-bed'];
+const FILM_STYLE_TEMPLATES = ['film-style-still', 'era-walkthrough-montage'];
 
 /**
  * The main catalog's words of the film style goal's templates and the goal's name, by dotted key.

@@ -163,7 +163,7 @@ const Thumb = React.memo(function Thumb({ record, edited, actions, words }: Thum
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
           <DropdownMenuItem data-testid='generate-template-style-remove' onSelect={remove}>
-            {t('canvas.template.styleRemove')}
+            {t(`canvas.template.styleRemove.${set.id}`)}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <TemplateStyleChoices template={template} set={set} state={words} onPick={pick} current={record.style} />

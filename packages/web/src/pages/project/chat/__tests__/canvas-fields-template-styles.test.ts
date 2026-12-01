@@ -13,7 +13,7 @@ import { FIELD_RULES, fitPartsOf } from '@web/pages/project/chat/canvas-fields';
 import { fitCanvas, fitNodeOf } from '@web/pages/project/chat/canvas-fit';
 
 const STYLES = {
-  i2v: { template: 'film-style-shot', set: 'film-styles', style: 'impasto-oil', part: 'shot', edited: false },
+  i2v: { template: 'film-style-still', set: 'film-styles', style: 'impasto-oil', part: 'still', edited: false },
   t2v: { template: 'impact-frame-hit', set: 'impact-accents', style: 'white-flash', part: 'accent', edited: true },
 };
 

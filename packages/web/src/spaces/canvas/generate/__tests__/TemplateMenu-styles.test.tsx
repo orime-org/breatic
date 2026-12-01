@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * A styled template's row in the template menu (inner#1817, CAP-10) opens a
- * third level listing its style set: grouped under the set's categories when
- * it has them, as a two-column thumbnail grid when it has thumbnails; the
- * words arrive on demand, so the level shows a loading row until then and a
- * refresh hint when they fail. Picking a style applies the template with it.
+ * A styled template in the template menu (inner#1817, CAP-10) opens a level
+ * listing its style set: grouped under the set's categories when it has them,
+ * as a two-column thumbnail grid when it has thumbnails; the words arrive on
+ * demand, so the level shows a loading row until then and a refresh hint when
+ * they fail. Picking a style applies the template with it. A goal holding only
+ * the styled template opens on the styles straight away (inner#2274).
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -75,8 +76,11 @@ afterEach(() => {
   setLocaleMessages('en', en as Record<string, unknown>);
 });
 
+/** A plain template sharing the goal, so the goal lists its templates. */
+const PLAIN_TEMPLATE: GenerationTemplate = { ...STYLED, id: 'fixture-plain', styles: undefined, nodes: [{ key: 'still', role: 'generate', type: 'image', mode: 'i2i', model: MODEL, params: {} }] };
+
 /**
- * Renders the menu, opens it, the goal and the styled template's row.
+ * Renders the menu, opens it and the goal, whose one template is the styled one.
  * @param set - The style set the fixture template names.
  * @param onPick - The pick handler.
  * @returns Nothing.
@@ -90,7 +94,6 @@ function openStyles(set: TemplateStyleSet, onPick: (id: string, style?: string) 
   );
   fireEvent.keyDown(screen.getByTestId('generate-template-trigger'), { key: 'Enter' });
   fireEvent.keyDown(screen.getByTestId('generate-template-goal-character'), { key: 'ArrowRight' });
-  fireEvent.keyDown(screen.getByTestId('generate-template-fixture-styled'), { key: 'ArrowRight' });
 }
 
 /**
@@ -168,11 +171,33 @@ describe('TemplateMenu with a styled template', () => {
     expect(onPick).toHaveBeenCalledWith('fixture-styled', 'woodcut');
   });
 
-  it('applies nothing when the styled template\'s own row is chosen', () => {
+  it('lists no row of the template itself when it is the goal\'s only one', () => {
+    openStyles(GROUPED);
+    expect(screen.queryByTestId('generate-template-fixture-styled')).toBeNull();
+  });
+
+  it('applies nothing when the goal row is chosen', () => {
     const onPick = vi.fn();
     openStyles(GROUPED, onPick);
-    fireEvent.keyDown(screen.getByTestId('generate-template-fixture-styled'), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByTestId('generate-template-goal-character'), { key: 'Enter' });
     expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('keeps the template row, opening on the styles, where the goal holds other templates too', async () => {
+    vi.mocked(templateGoalsFor).mockReturnValue([{ goal: 'character', templates: [STYLED, PLAIN_TEMPLATE] }]);
+    vi.mocked(templateStylesOf).mockImplementation((template) => (template.styles === undefined ? undefined : GROUPED));
+    const onPick = vi.fn();
+    render(
+      <TooltipProvider>
+        <TemplateMenu nodeType='image' models={[{ name: MODEL }]} onPick={(t, style) => onPick(t.id, style)} />
+      </TooltipProvider>,
+    );
+    fireEvent.keyDown(screen.getByTestId('generate-template-trigger'), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByTestId('generate-template-goal-character'), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByTestId('generate-template-fixture-styled'), { key: 'ArrowRight' });
+    await arrive(true);
+    fireEvent.click(screen.getByTestId('generate-template-style-woodcut'));
+    expect(onPick).toHaveBeenCalledWith('fixture-styled', 'woodcut');
   });
 
   it('asks the user to refresh, showing no keys, when the style words fail to arrive', async () => {

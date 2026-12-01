@@ -220,30 +220,30 @@ describe("upgradeTemplateStylesOnLoad", () => {
 
   it("upgrades every mode's prompt of a node on its own, in whatever language its words are", async () => {
     const accent = words("zh-CN", "impact-accents", "white-flash", "accent");
-    const shot = words("ja", "film-styles", "silent-film-bw", "shot");
+    const still = words("ja", "film-styles", "silent-film-bw", "still");
     const doc = canvasDoc({
       v: {
         type: "video",
         prompts: {
-          i2v: [{ text: "A shot." }, { text: shot }],
+          i2v: [{ text: "A shot." }, { text: still }],
           t2v: [{ text: "A fight." }, { text: accent }],
           multi_shot: [{ text: "Nothing styled here." }],
         },
       },
     });
     expect(await upgrade(doc)).toBe(2);
-    expect(blocksOf(doc, "v", "i2v").at(-1)).toEqual({ text: shot, style: { template: "film-style-shot", set: "film-styles", style: "silent-film-bw", part: "shot", words: shot } });
+    expect(blocksOf(doc, "v", "i2v").at(-1)).toEqual({ text: still, style: { template: "film-style-still", set: "film-styles", style: "silent-film-bw", part: "still", words: still } });
     expect(blocksOf(doc, "v", "t2v").at(-1)).toEqual({ text: accent, style: { template: "impact-frame-hit", set: "impact-accents", style: "white-flash", part: "accent", words: accent } });
     expect(blocksOf(doc, "v", "multi_shot")).toEqual([{ text: "Nothing styled here.", style: null }]);
   });
 
-  it("reads still words on film-style-shot's still node as film-style-shot, and on a node with no mark as film-style-still", async () => {
+  it("reads still words on a node of a template that was taken out as film-style-still's, as on a node with no mark (inner#2274)", async () => {
     const doc = canvasDoc({
       still: { type: "image", templateNode: { template: "film-style-shot", key: "still" }, prompts: { i2i: [{ text: "Redraw it." }, { text: STILL }] } },
       lone: { type: "image", prompts: { i2i: [{ text: "Redraw it." }, { text: STILL }] } },
     });
     expect(await upgrade(doc)).toBe(2);
-    expect(blocksOf(doc, "still", "i2i").at(-1)?.style).toEqual({ ...STILL_RECORD, template: "film-style-shot" });
+    expect(blocksOf(doc, "still", "i2i").at(-1)?.style).toEqual(STILL_RECORD);
     expect(blocksOf(doc, "lone", "i2i").at(-1)?.style).toEqual(STILL_RECORD);
   });
 
@@ -302,7 +302,7 @@ describe("upgradeTemplateStylesOnLoad", () => {
   it("writes in one transaction under its own origin", async () => {
     const doc = canvasDoc({
       a: { type: "image", prompts: { i2i: [{ text: STILL }] } },
-      b: { type: "audio", prompts: { t2m: [{ text: words("ko", "film-styles", "rubber-hose", "sound") }] } },
+      b: { type: "audio", prompts: { t2m: [{ text: words("ko", "film-styles", "rubber-hose", "still") }] } },
     });
     const origins: unknown[] = [];
     doc.on("afterTransaction", (tr: Y.Transaction) => origins.push(tr.origin));
@@ -398,7 +398,7 @@ describe("the upgrade's invariants", () => {
   const style = fc.constantFrom(
     words("en", "film-styles", "impasto-oil", "still"),
     words("ja", "film-styles", "gothic-charcoal", "still"),
-    words("zh-TW", "film-styles", "rubber-hose", "sound"),
+    words("zh-TW", "film-styles", "rubber-hose", "still"),
     words("ko", "impact-accents", "black-flash", "accent"),
   );
   const block = fc.record({
