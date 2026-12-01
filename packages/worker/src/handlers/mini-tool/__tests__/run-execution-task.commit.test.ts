@@ -30,6 +30,8 @@ vi.mock("@breatic/domain", async (original) => {
 vi.mock("@worker/handlers/task-deadline.js", () => ({ taskDeadline: h.deadline }));
 vi.mock("@worker/handlers/mini-tool/run-video-tool.js", async (original) => ({ ...await original<Record<string, unknown>>(), runMiniToolVideoTool: h.run, registerReportedOutputs: h.register }));
 vi.mock("@worker/handlers/mini-tool/execution-completion.js", () => ({ finishMiniToolExecutionAndNotify: h.finish }));
+// A run's end abandons its unresolved model steps first (execution design §11.4, §12.4); this file has none.
+vi.mock("@worker/handlers/mini-tool/run-end.js", () => ({ abandonUnresolvedModelSteps: async () => undefined }));
 vi.mock("@worker/handlers/dispatch.js", () => ({ isTerminalAttempt: h.terminal, verifyJobLockOwnership: async () => true }));
 
 const TASK = "50000000-0000-4000-8000-000000000001";

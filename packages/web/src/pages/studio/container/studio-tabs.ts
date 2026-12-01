@@ -10,7 +10,6 @@ import type {
 export type StudioTabKey =
   | 'projects'
   | 'archived'
-  | 'collections'
   | 'works'
   | 'members'
   | 'credits'
@@ -31,15 +30,14 @@ export interface StudioTabDef {
 }
 
 /**
- * All tabs in fixed spec order (spec §6.1): projects → archived → collections →
- * works → members → credits → settings. Archived lists the studio's archived
+ * All tabs in fixed spec order (spec §6.1): projects → archived → works →
+ * members → credits → settings. Archived lists the studio's archived
  * projects and is the admin's alone, since only the admin archives and
  * restores. Works is non-team-only, so personal studios keep it.
  */
 export const STUDIO_TABS: readonly StudioTabDef[] = [
   { key: 'projects', labelKey: 'studio.container.tabs.projects', teamOnly: false, adminOnly: false },
   { key: 'archived', labelKey: 'studio.container.tabs.archived', teamOnly: false, adminOnly: true },
-  { key: 'collections', labelKey: 'studio.container.tabs.collections', teamOnly: false, adminOnly: false },
   { key: 'works', labelKey: 'studio.container.tabs.works', teamOnly: false, adminOnly: false },
   { key: 'members', labelKey: 'studio.container.tabs.members', teamOnly: false, adminOnly: false },
   { key: 'credits', labelKey: 'studio.container.tabs.credits', teamOnly: false, adminOnly: true },

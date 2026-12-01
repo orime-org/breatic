@@ -83,7 +83,10 @@ export type VideoContainerJobSpec =
   | { kind: "presentation-edit-stitch"; jobId: string; attempt: number }
   | { kind: "run-batch"; taskId: string; batch: number; attempt: number }
   | { kind: "run-chunk"; taskId: string; output: number; chunk: number; attempt: number }
-  | { kind: "run-stitch"; taskId: string; output: number; attempt: number };
+  | { kind: "run-stitch"; taskId: string; output: number; attempt: number }
+  | { kind: "prep"; taskId: string; input: number; attempt: number }
+  | { kind: "prep-chunk"; taskId: string; input: number; chunk: number; attempt: number }
+  | { kind: "prep-stitch"; taskId: string; input: number; attempt: number };
 
 const HDR_TRANSFERS = new Set(["smpte2084", "arib-std-b67"]);
 const ROUTE_STAGES: Readonly<Record<VideoCarrierRoute, readonly VideoCarrierStage[]>> = {
@@ -415,7 +418,7 @@ export function videoContainerJobId(spec: VideoContainerJobSpec): string {
   const owner = "jobId" in spec ? spec.jobId : spec.taskId;
   if (owner.length === 0) throw new RangeError("A job or task id must not be empty");
   if ("attempt" in spec) positiveInteger(spec.attempt, "An attempt");
-  for (const key of ["chunk", "batch", "output"]) if (key in spec) indexInteger(Reflect.get(spec, key) as number, `The ${key} index`);
+  for (const key of ["chunk", "batch", "output", "input"]) if (key in spec) indexInteger(Reflect.get(spec, key) as number, `The ${key} index`);
   const a = "attempt" in spec ? `a${spec.attempt}` : "";
   switch (spec.kind) {
     case "presentation-probe": return `video-presentation:${owner}`;
@@ -427,6 +430,9 @@ export function videoContainerJobId(spec: VideoContainerJobSpec): string {
     case "run-batch": return `${owner}:batch:${spec.batch}:${a}`;
     case "run-chunk": return `${owner}:out:${spec.output}:enc:${spec.chunk}:${a}`;
     case "run-stitch": return `${owner}:out:${spec.output}:stitch:${a}`;
+    case "prep": return `${owner}:prep:${spec.input}:${a}`;
+    case "prep-chunk": return `${owner}:prep:${spec.input}:enc:${spec.chunk}:${a}`;
+    case "prep-stitch": return `${owner}:prep:${spec.input}:stitch:${a}`;
   }
 }
 
@@ -472,22 +478,51 @@ export function batchVideoRunOutputs(
 export type FrameWindow = { start: number; end: number };
 /** The §5.4 job layout of frames and split, frozen at admission: batches of output indices, and the outputs encoded in chunks. */
 export type FramesExecutionLayout = { batches: number[][]; encodes: { outputIndex: number; chunks: FrameWindow[] }[] };
-/** The job layout an execution freezes at admission. */
-export type MiniToolExecutionLayout = FramesExecutionLayout;
+/** Remove-background: the model input's preparation chunks, stitched when there are several. */
+export type RemovalExecutionLayout = { preparation: FrameWindow[] };
+/** Erase: the range prepared in one job, then its mask (`bria_mask`), the model composite chunks and one stitch. */
+export type EraseExecutionLayout = { preparation: FrameWindow; composite: FrameWindow[] };
+/** Expand: no preparation; the windows (each its own stage), the model composite chunks and one stitch (execution design §10.5). */
+export type ExpandExecutionLayout = { windows: number; composite: FrameWindow[] };
+/** The job layout an execution freezes at admission, by tool. */
+export type MiniToolExecutionLayout = FramesExecutionLayout | RemovalExecutionLayout | EraseExecutionLayout | ExpandExecutionLayout;
 /** A stage of a planned execution and the container jobs it sends at once. */
-export type MiniToolStageJobs = { stage: "encode" | "stitch"; jobs: number };
+export type MiniToolStageJobs = { stage: "prepare" | "prepare_stitch" | "encode" | "stitch" | "mask" | "window" | "model_composite"; jobs: number };
 
 /**
- * The container jobs each stage of a frozen layout sends, in execution order, stages with no job left out (§5.4 limit row):
- * frames and split encode every batch and chunk, then stitch each chunked output.
+ * The container jobs each stage of a frozen layout sends, in execution order, stages with no job left out (§5.4 limit row,
+ * execution design §12.4): frames and split encode every batch and chunk, then stitch each chunked output; remove-bg prepares
+ * its model input and stitches the chunks only when there are several; erase prepares once, makes its mask, composites and
+ * stitches; expand runs its windows one after another (`model_window` and `model_window_mask`, and `frame_at` from the
+ * second window), then composites and stitches.
  * @param layout - The frozen layout.
  * @returns Each stage and its job count.
  * @throws {never} Never.
  */
 export function plannedStageJobs(layout: MiniToolExecutionLayout): MiniToolStageJobs[] {
   const stages: MiniToolStageJobs[] = [];
-  const encode = layout.batches.length + layout.encodes.reduce((total, item) => total + item.chunks.length, 0);
-  if (encode > 0) stages.push({ stage: "encode", jobs: encode });
-  if (layout.encodes.length > 0) stages.push({ stage: "stitch", jobs: layout.encodes.length });
+  /**
+   * Record a stage when it has jobs.
+   * @param stage - The stage.
+   * @param jobs - Its job count.
+   * @throws {never} Never.
+   */
+  const add = (stage: MiniToolStageJobs["stage"], jobs: number): void => { if (jobs > 0) stages.push({ stage, jobs }); };
+  if ("batches" in layout) {
+    add("encode", layout.batches.length + layout.encodes.reduce((total, encode) => total + encode.chunks.length, 0));
+    add("stitch", layout.encodes.length);
+  } else if ("windows" in layout) {
+    for (let window = 0; window < layout.windows; window += 1) add("window", window === 0 ? 2 : 3);
+    add("model_composite", layout.composite.length);
+    add("stitch", 1);
+  } else if ("composite" in layout) {
+    add("prepare", 1);
+    add("mask", 1);
+    add("model_composite", layout.composite.length);
+    add("stitch", 1);
+  } else {
+    add("prepare", layout.preparation.length);
+    add("prepare_stitch", layout.preparation.length > 1 ? 1 : 0);
+  }
   return stages;
 }

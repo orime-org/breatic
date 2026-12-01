@@ -19,6 +19,8 @@ export interface UploadConfig extends UploadClientConfig {
    * from a server that predates it, so it is read as unknown until checked.
    */
   maxRequestBodyBytes?: unknown;
+  /** The most bytes one zip of a batch download holds (inner#2226); absent from an older server. */
+  archivePartBytes?: number;
 }
 
 /**
@@ -93,6 +95,7 @@ export const assetsApi = {
       ...(params.nodeId !== undefined && { node_id: params.nodeId }),
       ...(params.spaceId !== undefined && { space_id: params.spaceId }),
       ...(params.uploadId !== undefined && { upload_id: params.uploadId }),
+      ...(params.uploadTarget !== undefined && { upload_target: params.uploadTarget }),
       ...(params.source !== undefined && { source: params.source }),
       ...(params.toolName !== undefined && { tool_name: params.toolName }),
       ...(params.derived !== undefined && { derived: params.derived }),

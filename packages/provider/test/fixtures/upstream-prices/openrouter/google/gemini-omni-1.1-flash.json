@@ -1,0 +1,13 @@
+{
+  "source": "https://openrouter.ai/api/v1/videos/models",
+  "price": {
+    "provider_slug": "google-ai-studio",
+    "discount": 0,
+    "pricing_skus": {
+      "duration_seconds_with_audio": "0.15204",
+      "duration_seconds_with_audio_4k": "0.30408",
+      "duration_seconds_with_audio_360p": "0.0337925",
+      "duration_seconds_with_audio_720p": "0.10136"
+    }
+  }
+}

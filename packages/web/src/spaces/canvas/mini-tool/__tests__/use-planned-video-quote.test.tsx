@@ -37,7 +37,7 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('usePlannedVideoQuote debounce', () => {
   it('quotes the last request once the edits hold still, and keeps the last price while the next settles', async () => {
-    const quote = vi.spyOn(miniToolsApi, 'quotePlannedVideoRun').mockResolvedValueOnce({ credits: 4 }).mockResolvedValueOnce({ credits: 6 });
+    const quote = vi.spyOn(miniToolsApi, 'quotePlannedVideoRun').mockResolvedValueOnce({ credits: 4, ownKey: false }).mockResolvedValueOnce({ credits: 6, ownKey: false });
     const view = mount();
     await act(async () => { await vi.advanceTimersByTimeAsync(300); });
     expect(quote).toHaveBeenCalledTimes(1);

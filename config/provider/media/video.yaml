@@ -1,6 +1,7 @@
 # Where each of our video models runs, upstream by upstream.
-# Weight is priority: the lowest configured weight is tried first, and weights
-# are unique per model. A model's `rejects` are its vendor's own input limits,
+# A run goes by default to the configured upstream that takes it at the lowest
+# estimate, its top-up fee in it, equal prices by weight; a run pinned to one
+# upstream goes only there. Weights are unique per model. A model's `rejects` are its vendor's own input limits,
 # in our param names (the prompt as `prompt`), each with the vendor's words as
 # `reason`, the vendor page as `source` and, for a limit announced for a date,
 # `from`; no upstream takes a run past them. A reject whose condition counts
@@ -11,14 +12,17 @@
 # write under nested objects), `values` (our value to the upstream's spelling),
 # `as` (a string, a number or a one-item list), `supported` (the only values
 # this upstream takes), `item_fields` (the sub-fields of each item of a list),
-# `item_key` (each list entry wrapped under it), `absent_value` (holding it
+# `item_key` (each list entry wrapped under it, dots nesting it), `item_fixed`
+# (fields each wrapped entry carries beside it), `append` (its entries added
+# after another param's in the same field), `absent_value` (holding it
 # sends nothing), `unset` (written when the run leaves it out) and `transform`.
 # A param this upstream has no field for is listed in `drops`: "*" serves the
 # run whatever the value, a list of values that send nothing serves only those,
 # { values, equivalent } serves those values for the reason given and
 # { all_values } any value for the reason given. `fixed` fields are sent on
 # every call, `voice_map` maps our voices to the upstream's, `output_field` is
-# where a fal result puts its files, `extra_steps` and `reused_by` are the
+# where a fal or WaveSpeed result puts its files, `api` is which of OpenRouter's
+# generation APIs serves an OpenRouter binding, `extra_steps` and `reused_by` are the
 # upstream's further calls, and the binding's `rejects` hold only what this
 # upstream enforces beyond the vendor. `mentions` is
 # how the prompt names a param's sources there ({n} counts from 1, {i} from 0).
@@ -27,6 +31,116 @@
 # of the price charged (100 is full price).
 
 models:
+  sam3-video-rle:
+    rejects:
+      - when: get_duration(video) > 600
+        limit: { field: video, measure: seconds, max: 600 }
+        reason: "WaveSpeed SAM 3 Video RLE: maximum video length of 10 minutes per job"
+        source: https://wavespeed.ai/models/wavespeed-ai/sam3-video-rle
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: wavespeed-ai/sam3-video-rle
+        prompt_field: prompt
+        output_field: rle_url
+        params:
+          video:
+            field: video
+          apply_mask:
+            field: apply_mask
+          box_prompts:
+            field: box_prompts
+          point_prompts:
+            field: point_prompts
+        pricing:
+          kind: formula
+          base_price: 10000
+          formula: '{"total_price": $max([3, $min([$ceil(get_duration(video)), 600])]) * base_price}'
+          discount_rate: 100
+  bria-fibo-video-background-remover:
+    rejects:
+      - when: get_duration(video) > 60
+        limit: { field: video, measure: seconds, max: 60 }
+        reason: "Bria FIBO video background remover: maximum input duration of 60 seconds"
+        source: https://wavespeed.ai/docs/docs-api/bria/bria-fibo-video-background-remover
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bria/fibo/video-background-remover
+        params:
+          video:
+            field: video
+          background_color:
+            field: background_color
+          output_container_and_codec:
+            field: output_container_and_codec
+          preserve_audio:
+            field: preserve_audio
+        pricing:
+          kind: formula
+          base_price: 50000
+          formula: '{"total_price": $min([$ceil(get_duration(video)), 60]) * base_price}'
+          discount_rate: 100
+  bria-video-eraser-mask:
+    rejects:
+      - when: get_duration(video, min=1, max=1000000, total=1000000) > get_duration(video)
+        limit: { field: video, measure: seconds, min: 1 }
+        reason: "Bria video eraser: inputs shorter than 1 second were not accepted in our measurements"
+        source: https://wavespeed.ai/docs/docs-api/bria/bria-video-eraser-mask
+      - when: get_duration(video) > 5
+        limit: { field: video, measure: seconds, max: 5 }
+        reason: "Bria erase object: maximum duration of 5 seconds"
+        source: https://docs.bria.ai/video-editing/editing-endpoints/erase-object
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: bria/video-eraser/mask
+        params:
+          video:
+            field: video
+          mask_video:
+            field: mask_video
+          copy_audio:
+            field: copy_audio
+        pricing:
+          kind: formula
+          base_price: 50000
+          formula: '{"total_price": $min([$ceil(get_duration(video)), 5]) * base_price}'
+          discount_rate: 100
+  wan-2.1-14b-vace:
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: wavespeed-ai/wan-2.1-14b-vace
+        prompt_field: prompt
+        params:
+          video:
+            field: video
+          mask_video:
+            field: mask_video
+          image:
+            field: image
+          task:
+            field: task
+          duration:
+            field: duration
+          size:
+            field: size
+          num_inference_steps:
+            field: num_inference_steps
+          guidance_scale:
+            field: guidance_scale
+          flow_shift:
+            field: flow_shift
+          context_scale:
+            field: context_scale
+          seed:
+            field: seed
+        pricing:
+          kind: formula
+          base_price: 300000
+          formula: '{"total_price": base_price * (duration > 5 ? 1.5 : 1)}'
+          discount_rate: 100
   gemini-omni-1.1-flash-text-to-video:
     upstreams:
       - upstream: wavespeed
@@ -94,6 +208,33 @@ models:
           base_price: 100000
           formula: '{"total_price": base_price * duration * (resolution = "360p" ? 0.3 : resolution = "1080p" ? 1.5 : resolution = "4k" ? 3 : 1)}'
           discount_rate: 100
+      - upstream: openrouter
+        weight: 4
+        model_id: google/gemini-omni-1.1-flash
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          resolution:
+            field: resolution
+            values:
+              4k: 4K
+        drops:
+          shots: "*"
+        fixed:
+          provider.only:
+            - google-ai-studio
+        # OpenRouter's price per second of video with audio at each resolution (videos/models pricing_skus for
+        # google/gemini-omni-1.1-flash), its unsuffixed sku the 1080p one: the skus stand as 1,931, 5,792, 8,688 and
+        # 17,376 video tokens per second at 360p, 720p, 1080p and 4K, the ladder https://ai.google.dev/gemini-api/docs/pricing states.
+        pricing:
+          kind: formula
+          base_price: 101360
+          formula: '{"total_price": duration * (resolution = "360p" ? 33792.5 : resolution = "1080p" ? 152040 : resolution = "4k" ? 304080 : base_price)}'
+          discount_rate: 100
   wan-3.0-text-to-video:
     rejects:
       - when: $length(prompt) > 20000
@@ -150,12 +291,14 @@ models:
   seedance-2.5-text-to-video:
     rejects:
       - when: get_duration(videos) > 30
+        limit: { field: videos, measure: seconds, max: 30 }
         reason: "Seedance 2.5 reference videos: up to 10 reference videos with a total duration of no more than 30 seconds"
         source: https://docs.byteplus.com/en/docs/ModelArk/1520757
       - when: get_duration(videos, min=2, max=1000000, total=1000000) > get_duration(videos)
         reason: "Seedance 2.5 reference videos: Non-video-editing tasks: each video must be 2-30 seconds long"
         source: https://docs.byteplus.com/en/docs/ModelArk/1520757
       - when: get_duration(audios) > 30
+        limit: { field: audios, measure: seconds, max: 30 }
         reason: "Seedance 2.5 reference audio: up to 10 clips, total duration no more than 30 seconds"
         source: https://docs.byteplus.com/en/docs/ModelArk/1520757
       - when: get_duration(audios, min=2, max=1000000, total=1000000) > get_duration(audios)
@@ -266,6 +409,56 @@ models:
           kind: formula
           base_price: 360000
           formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 2.5 : resolution = "480p" ? 0.5 : 1)}'
+          discount_rate: 100
+      - upstream: openrouter
+        weight: 4
+        model_id: bytedance/seedance-2.5
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+            append: true
+          audios:
+            field: input_references
+            item_key: audio_url.url
+            item_fixed:
+              type: audio_url
+            append: true
+          resolution:
+            field: resolution
+            supported:
+              - 480p
+              - 720p
+              - 1080p
+        drops:
+          # A reference video is billed at its own token price on its seconds as well, which the estimate cannot count yet.
+          videos: []
+          style_images: "*"
+          shots: "*"
+        mentions:
+          audios: "@audio{n}"
+          images: "@image{n}"
+        fixed:
+          provider.only:
+            - seed
+        # OpenRouter's price per video token, 1080p apart (videos/models pricing_skus for bytedance/seedance-2.5), times
+        # the tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at the size
+        # it lists for each resolution and aspect ratio (supported_sizes), 480p 16:9 and 9:16 at the 864x480 a real 2.5
+        # run was billed for (inner#2160).
+        pricing:
+          kind: formula
+          base_price: 10.7
+          formula: '{"total_price": ($pixels := $lookup($lookup({"480p": {"16:9": 414720, "4:3": 421120, "1:1": 409600, "3:4": 421120, "9:16": 414720, "21:9": 428544}, "720p": {"16:9": 921600, "4:3": 927408, "1:1": 921600, "3:4": 927408, "9:16": 921600, "21:9": 926100}, "1080p": {"16:9": 2073600, "4:3": 1555200, "1:1": 1166400, "3:4": 1555200, "9:16": 2073600, "21:9": 2721600}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * (resolution = "1080p" ? 11.7 : base_price))}'
           discount_rate: 100
   minimax-h3-text-to-video:
     rejects:
@@ -480,6 +673,49 @@ models:
           base_price: 100000
           formula: '{"total_price": base_price * duration * (resolution = "360p" ? 0.3 : resolution = "1080p" ? 1.5 : resolution = "4k" ? 3 : 1)}'
           discount_rate: 100
+      - upstream: openrouter
+        weight: 4
+        model_id: google/gemini-omni-1.1-flash
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: first_frame
+            append: true
+          end_image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: last_frame
+            append: true
+          resolution:
+            field: resolution
+            values:
+              4k: 4K
+        drops:
+          shots: "*"
+        fixed:
+          provider.only:
+            - google-ai-studio
+        # OpenRouter's price per second of video with audio at each resolution (videos/models pricing_skus for
+        # google/gemini-omni-1.1-flash), its unsuffixed sku the 1080p one: the skus stand as 1,931, 5,792, 8,688 and
+        # 17,376 video tokens per second at 360p, 720p, 1080p and 4K, the ladder https://ai.google.dev/gemini-api/docs/pricing states.
+        pricing:
+          kind: formula
+          base_price: 101360
+          formula: '{"total_price": duration * (resolution = "360p" ? 33792.5 : resolution = "1080p" ? 152040 : resolution = "4k" ? 304080 : base_price)}'
+          discount_rate: 100
   minimax-h3-image-to-video:
     rejects:
       - when: $length(prompt) > 7000
@@ -686,6 +922,53 @@ models:
           base_price: 360000
           formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 2.5 : resolution = "480p" ? 0.5 : 1)}'
           discount_rate: 100
+      - upstream: openrouter
+        weight: 4
+        model_id: bytedance/seedance-2.5
+        api: video
+        prompt_field: prompt
+        params:
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: first_frame
+            append: true
+          end_image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: last_frame
+            append: true
+          resolution:
+            field: resolution
+            supported:
+              - 480p
+              - 720p
+              - 1080p
+        drops:
+          shots: "*"
+        fixed:
+          provider.only:
+            - seed
+        # OpenRouter's price per video token, 1080p apart (videos/models pricing_skus for bytedance/seedance-2.5), times
+        # the tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output. The input
+        # image decides the output's shape, so each resolution is priced at its largest size (supported_sizes: 21:9 at
+        # 480p and 1080p, 4:3 at 720p) and the price is an upper bound (inner#2160).
+        pricing:
+          kind: formula
+          base_price: 10.7
+          formula: '{"total_price": duration * (resolution = "1080p" ? 2721600 * 11.7 : (resolution = "480p" ? 428544 : 927408) * base_price) * 24 / 1024}'
+          discount_rate: 100
+          bound: at_most
   kling-video-o3-4k-image-to-video:
     rejects:
       - when: $length(prompt) > 3072
@@ -840,6 +1123,7 @@ models:
   dreamactor-v2:
     rejects:
       - when: get_duration(video) > 30
+        limit: { field: video, measure: seconds, max: 30 }
         reason: "DreamActor M2.0 video: Duration: maximum 30 seconds"
         source: https://docs.byteplus.com/en/docs/byteplus-vision/dreamactor-m2-0-api-document
     upstreams:
@@ -892,12 +1176,14 @@ models:
         reason: "MiniMax H3 content text: maximum of 7000 characters per text"
         source: https://platform.minimax.io/docs/api-reference/video-generation-v2-create
       - when: get_duration(videos) > 15
+        limit: { field: videos, measure: seconds, max: 15 }
         reason: "MiniMax H3 video_url (reference): per-clip duration [2, 15] s; total <= 15 s"
         source: https://platform.minimax.io/docs/api-reference/video-generation-v2-create
       - when: get_duration(videos, min=2, max=1000000, total=1000000) > get_duration(videos)
         reason: "MiniMax H3 video_url (reference): per-clip duration [2, 15] s"
         source: https://platform.minimax.io/docs/api-reference/video-generation-v2-create
       - when: get_duration(audios) > 15
+        limit: { field: audios, measure: seconds, max: 15 }
         reason: "MiniMax H3 audio_url (reference): per-clip duration [2, 15] s; total <= 15 s"
         source: https://platform.minimax.io/docs/api-reference/video-generation-v2-create
       - when: get_duration(audios, min=2, max=1000000, total=1000000) > get_duration(audios)
@@ -1072,6 +1358,42 @@ models:
           base_price: 100000
           formula: '{"total_price": base_price * (duration ? duration : 8) * (resolution = "360p" ? 0.3 : resolution = "1080p" ? 1.5 : resolution = "4k" ? 3 : 1)}'
           discount_rate: 100
+      - upstream: openrouter
+        weight: 4
+        model_id: google/gemini-omni-1.1-flash
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+          resolution:
+            field: resolution
+            values:
+              4k: 4K
+        drops:
+          videos: []
+          style_images: "*"
+          shots: "*"
+        fixed:
+          provider.only:
+            - google-ai-studio
+        mentions:
+          images: <IMAGE_REF_{i}>
+        # OpenRouter's price per second of video with audio at each resolution (videos/models pricing_skus for
+        # google/gemini-omni-1.1-flash), its unsuffixed sku the 1080p one: the skus stand as 1,931, 5,792, 8,688 and
+        # 17,376 video tokens per second at 360p, 720p, 1080p and 4K, the ladder https://ai.google.dev/gemini-api/docs/pricing states.
+        pricing:
+          kind: formula
+          base_price: 101360
+          formula: '{"total_price": duration * (resolution = "360p" ? 33792.5 : resolution = "1080p" ? 152040 : resolution = "4k" ? 304080 : base_price)}'
+          discount_rate: 100
   wan-3.0-reference-to-video:
     rejects:
       - when: $length(prompt) > 20000
@@ -1085,12 +1407,14 @@ models:
         reason: "Alibaba Wan3.0 duration: with video input, the total input video duration + output video duration must not exceed 30 seconds"
         source: https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference
       - when: get_duration(videos) > 15
+        limit: { field: videos, measure: seconds, max: 15 }
         reason: "Alibaba Wan3.0 reference_video: total duration of no more than 15 seconds"
         source: https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference
       - when: get_duration(videos, min=1, max=1000000, total=1000000) > get_duration(videos)
         reason: "Alibaba Wan3.0 reference_video: duration [1, 15] seconds per clip"
         source: https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference
       - when: get_duration(audios) > 15
+        limit: { field: audios, measure: seconds, max: 15 }
         reason: "Alibaba Wan3.0 reference_audio: total duration of no more than 15 seconds"
         source: https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference
       - when: get_duration(audios, min=1, max=1000000, total=1000000) > get_duration(audios)
@@ -1259,6 +1583,38 @@ models:
           base_price: 140000
           formula: '{"total_price": base_price * (duration ? duration : 5) * (resolution = "1080p" ? 18 / 14 : 1)}'
           discount_rate: 100
+      - upstream: openrouter
+        weight: 4
+        model_id: alibaba/happyhorse-1.1
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          images:
+            field: input_references
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+          resolution:
+            field: resolution
+        drops:
+          style_images: "*"
+          shots: "*"
+        fixed:
+          provider.only:
+            - alibaba
+        mentions:
+          images: "[Image {n}]"
+        # OpenRouter's price per second at 720p and 1080p (videos/models pricing_skus for alibaba/happyhorse-1.1).
+        # OpenRouter bills at least 5 seconds: 3 s and 4 s runs were charged as 5 s at both resolutions (measured, inner#2160).
+        pricing:
+          kind: formula
+          base_price: 98800
+          formula: '{"total_price": $max([duration, 5]) * (resolution = "1080p" ? 127800 : base_price)}'
+          discount_rate: 100
   flux-3-start-end-to-video:
     rejects:
       - when: duration < 5 or duration > 20 or $floor(duration) != duration
@@ -1311,6 +1667,48 @@ models:
           base_price: 85000
           formula: '{"total_price": base_price * duration * (resolution = "1080p" ? 290 / 85 : 2)}'
           discount_rate: 100
+      - upstream: openrouter
+        weight: 3
+        model_id: black-forest-labs/flux-3-video
+        api: video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          duration:
+            field: duration
+          image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: first_frame
+            append: true
+          end_image:
+            field: frame_images
+            as: list
+            item_key: image_url.url
+            item_fixed:
+              type: image_url
+              frame_type: last_frame
+            append: true
+          generate_audio:
+            field: generate_audio
+          resolution:
+            field: resolution
+        fixed:
+          provider.only:
+            - black-forest-labs
+          # fal's default, which BFL's own API takes as this passthrough option.
+          provider.options.black-forest-labs.safety_tolerance: 2
+        # OpenRouter's cents per second of output at 720p and 1080p (videos/models pricing_skus for black-forest-labs/flux-3-video).
+        pricing:
+          kind: formula
+          base_price: 170000
+          formula: '{"total_price": duration * (resolution = "1080p" ? 290000 : base_price)}'
+          discount_rate: 100
   seedance-2.5-video-extend:
     rejects:
       - when: get_duration(video, min=2, max=1000000, total=1000000) > get_duration(video)
@@ -1341,6 +1739,7 @@ models:
   wan-3.0-video-edit:
     rejects:
       - when: get_duration(video) > 15
+        limit: { field: video, measure: seconds, max: 15 }
         reason: "Alibaba Wan3.0 reference_video: duration [1, 15] seconds per clip, total no more than 15 seconds"
         source: https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference
       - when: get_duration(video, min=1, max=1000000, total=1000000) > get_duration(video)
@@ -1353,6 +1752,7 @@ models:
         reason: "Alibaba Wan3.0 duration: with video input, the total input video duration + output video duration must not exceed 30 seconds"
         source: https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference
       - when: get_duration(reference_audios) > 15
+        limit: { field: reference_audios, measure: seconds, max: 15 }
         reason: "Alibaba Wan3.0 reference_audio: total duration of no more than 15 seconds"
         source: https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference
       - when: get_duration(reference_audios, min=1, max=1000000, total=1000000) > get_duration(reference_audios)
@@ -1624,9 +2024,11 @@ models:
   sync-react-1:
     rejects:
       - when: get_duration(audio) > 15
+        limit: { field: audio, measure: seconds, max: 15 }
         reason: "Sync react-1: supports inputs up to 15 seconds in duration"
         source: https://sync.so/docs/models/react.md
       - when: get_duration(video) > 15
+        limit: { field: video, measure: seconds, max: 15 }
         reason: "Sync react-1: supports inputs up to 15 seconds in duration"
         source: https://sync.so/docs/models/react.md
     upstreams:

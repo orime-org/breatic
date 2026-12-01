@@ -40,6 +40,7 @@ import {
   installDeadlineBoundDispatcher,
   flushServerAnalytics,
   adsConversionState,
+  adsConversionIgnoredKeys,
   initServerAnalytics,
   ADS_CONVERSION_QUEUE,
   scheduleAdsUploadSweep,
@@ -98,6 +99,8 @@ const analytics = initServerAnalytics({
 });
 if (analytics === "invalid") logger.error({}, "amplitude_api_key_invalid");
 if (adsConversionState() === "invalid") logger.error({}, "google_ads_config_invalid");
+const ignoredAdsKeys = adsConversionIgnoredKeys();
+if (ignoredAdsKeys.length > 0) logger.warn({ keys: ignoredAdsKeys }, "google_ads_config_unknown_conversion");
 // i18n: register the catalogs before anything can throw. `t()` echoes the key
 // back when no catalog is loaded, so without this a failed node reads a
 // message key where a sentence belongs.
@@ -180,6 +183,8 @@ import {
   WORKER_QUEUES,
   removeRetiredSchedulers,
 } from "@worker/queues.js";
+import { runProviderSync } from "@worker/handlers/provider-sync.js";
+import { PROVIDER_SYNC_QUEUE, type ProviderSyncJobData } from "@worker/handlers/provider-sync-wait.js";
 import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-execution.js";
 import { sweepTimelineExecutions } from "@worker/handlers/timeline/timeline-sweep.js";
 import { DEADLINE_SWEEP_QUEUE, sweepDeadlines } from "@worker/handlers/deadline-sweep.js";
@@ -376,6 +381,14 @@ export async function startWorker(): Promise<void> {
   // activity row whatever ran, and none of those belong to a pasted link.
   // A pickup creates or reads the ft_ instance under the key and sleeps, so a
   // pickup that runs again meets the same instance.
+  // One synchronous upstream call of a media run, made while its tasks job waits on it holding no place (inner#2160).
+  // A job that fails is read by its tasks job as a send with no answer.
+  const providerSync = createWorker<ProviderSyncJobData>(PROVIDER_SYNC_QUEUE, (job) => runProviderSync(job));
+
+  providerSync.on("failed", (job, err) => {
+    logger.error({ err, jobId: job?.id, taskId: job?.data.taskId }, "provider_sync_job_failed");
+  });
+
   const urlIngest = createWorker<UrlIngestJobData>("url-ingest", runUrlIngest);
 
   urlIngest.on("failed", (job, err) => {
@@ -635,6 +648,7 @@ export async function startWorker(): Promise<void> {
       drains: [
         () => completionPull.stop(),
         () => worker.close(),
+        () => providerSync.close(),
         () => miniToolSettlement.close(),
         () => timelineWorker.close(),
         () => timelineSweep.close(),

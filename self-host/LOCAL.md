@@ -73,17 +73,20 @@ Keep container-internal connection addresses:
 ```dotenv
 DATABASE_URL=postgres://breatic:breatic@postgres:5432/breatic
 YJS_DATABASE_URL=postgres://breatic:breatic@postgres:5432/breatic_yjs
+COLLAB_DATABASE_URL=postgres://breatic_collab:<your password>@postgres:5432/breatic
 REDIS_URL=redis://redis:6379/0
 REDIS_QUEUE_URL=redis://redis:6379/1
 REDIS_STREAM_URL=redis://redis:6379/2
 REDIS_COLLAB_URL=redis://redis:6379/3
 ```
 
+`COLLAB_DATABASE_URL` is collab's own login on the same database as `DATABASE_URL`; pick its password yourself. The `migrate` service creates the login and keeps its password in step with this URL on every run, and collab does not start without it.
+
 **Do not replace these hosts with `localhost`**: inside an application container, localhost means that container itself. Keep the template's internal application ports. The web entry point defaults to loopback, as do the database, Redis and API host ports. LAN clients should reach the application through nginx only.
 
 The bundled nginx refuses request bodies over 1 MiB (`client_max_body_size 1m` in `docker/breatic-locations.conf`), the same limit as `request_body_max_bytes` in `config/limits.yaml`. Change both together.
 
-Replace sample provider keys with your own valid keys; leave unused keys empty. `OPENROUTER_API_KEY` supplies the text-model route when no direct vendor key is configured, subject to model availability and account quota. Each upstream reads the variable named by `key_env` in `config/provider/upstreams.yaml`; an image, video or other generation model needs the key of at least one of its upstreams in `config/provider/media/<type>.yaml`, for example `WAVESPEED_API_KEY` or `FAL_KEY`.
+Replace sample provider keys with your own valid keys; leave unused keys empty. `OPENROUTER_API_KEY` supplies the text-model route when no direct vendor key is configured, and runs the media models bound on OpenRouter, subject to model availability and account quota. Each upstream reads the variable named by `key_env` in `config/provider/upstreams.yaml`; an image, video or other generation model needs the key of at least one of its upstreams in `config/provider/media/<type>.yaml`, for example `WAVESPEED_API_KEY` or `FAL_KEY`.
 
 To let users bring their own upstream keys (BYOK settings in the account menu), set `BYOK_ENABLED=true` together with `PROVIDER_KEY_SECRET_ID` and `PROVIDER_KEY_SECRETS` as `.env.docker` describes; the keys users save are stored sealed with the master keys, and `BYOK_ENABLED=true` without them refuses to start. Keep every master key listed while keys sealed with it are stored, or those keys can no longer be opened. With `BYOK_ENABLED` anything but `true`, the account menu has no BYOK settings and every call uses the keys above; keys users saved stay stored for when it is turned back on.
 
@@ -249,9 +252,12 @@ name = "creator-ingest-personal-peaks"
 binding = "PEAKS_WORKFLOW"
 class_name = "PeaksWorkflow"
 default_retention = { success_retention = "1 day", error_retention = "1 day" }
+
+[env.production.assets]
+directory = "./assets"
 ```
 
-`compatibility_flags` is required: without `nodejs_compat` the Worker fails to load (`No such module "node:async_hooks"`), and `enable_request_signal` lets a web-animation model call stop when its container drops the request. Every container class, the completion outbox and the three Workflows above are required as well: a Worker missing one of the bindings `MEDIA`, `MINI_TOOL_STD1`, `MINI_TOOL_STD4`, `LONG_MEDIA`, `WEB_READER`, `COMPLETIONS`, `UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW` or `PEAKS_WORKFLOW`, or the secret `INGEST_SHARED_SECRET`, answers every request with 500 naming it. A configuration created before these lines were added needs them before the next deploy: when upgrading, copy the `COMPLETIONS` binding, the `[env.production.exports.CompletionOutbox]` entry and the three `[[env.production.workflows]]` blocks into your existing `wrangler.toml`. The Workflows keep finished instances for one day; leave `default_retention` as it is. `max_instances` caps how many instances of each class run at once; raise it for more simultaneous users, except `LongMediaContainer`, which stays at the `container_max_instances` that `config/understand.yaml` sets. No error-reporting settings are needed; with no `SENTRY_DSN` the Worker reports nothing.
+`compatibility_flags` is required: without `nodejs_compat` the Worker fails to load (`No such module "node:async_hooks"`), and `enable_request_signal` lets a web-animation model call stop when its container drops the request. Every container class, the completion outbox and the three Workflows above are required as well: a Worker missing one of the bindings `MEDIA`, `MINI_TOOL_STD1`, `MINI_TOOL_STD4`, `LONG_MEDIA`, `WEB_READER`, `COMPLETIONS`, `UPLOAD_FINISH_WORKFLOW`, `FETCH_WORKFLOW` or `PEAKS_WORKFLOW`, or the secret `INGEST_SHARED_SECRET`, answers every request with 500 naming it. A configuration created before these lines were added needs them before the next deploy: when upgrading, copy the `COMPLETIONS` binding, the `[env.production.exports.CompletionOutbox]` entry and the three `[[env.production.workflows]]` blocks into your existing `wrangler.toml`. The Workflows keep finished instances for one day; leave `default_retention` as it is. `max_instances` caps how many instances of each class run at once; raise it for more simultaneous users, except `LongMediaContainer`, which stays at the `container_max_instances` that `config/understand.yaml` sets. `[env.production.assets]` is required too: it serves the font set that every Timeline preview with text reads, under `/web-animation/fonts/`, whether or not web animation is enabled, and `deploy:worker` lays the font set out into `assets/` before it deploys. A configuration created before this block was added needs it before the next deploy, and the ingest Worker is deployed with it before web. No error-reporting settings are needed; with no `SENTRY_DSN` the Worker reports nothing.
 
 Each application stack needs its own Worker: every stack's `worker` service pulls the Worker's one shared completion outbox, so two stacks on one Worker take each other's upload and generation results. For multiple instances in one Cloudflare account, give each a distinct production `name`, Workflow `name`s, bucket and shared secret. Do not overwrite an existing Worker. This deployment configuration has no `[dev].port`, `remote=true` or `.dev.vars`.
 

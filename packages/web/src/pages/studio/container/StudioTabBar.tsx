@@ -34,7 +34,7 @@ interface StudioTabBarProps {
   viewerRole: StudioRole;
   /**
    * Per-tab item counts shown as a muted chip after the label (locked mock:
-   * projects / collections / members carry a count; credits / settings do
+   * projects / members carry a count; credits / settings do
    * not). A tab whose key is absent renders no chip.
    */
   counts?: Partial<Record<StudioTabKey, number>>;

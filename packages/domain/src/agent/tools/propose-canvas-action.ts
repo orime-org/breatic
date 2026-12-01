@@ -55,7 +55,7 @@ import {
   type ProposalNode,
 } from "@breatic/shared";
 
-import { payerKeyWords, renderPrice, studioToolContextSchema, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
+import { payerKeyWords, renderPrice, studioToolContextSchema, sumEstimates, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
 import { upstreamRefusal } from "@domain/agent/tools/upstream-refusal.js";
 import { onDialogueSide, proposalDialogueText } from "@domain/agent/tools/proposal-dialogue.js";
 import { checkBlanks, checkGenerateNode, generateRunOf, takesPromptHere } from "@domain/agent/tools/proposal-generate-check.js";
@@ -659,16 +659,13 @@ function wordsOf(node: ProposalNode): string {
  * @returns The line, or none.
  */
 function totalLine(prices: readonly (CreditEstimate | undefined)[]): string[] {
-  const summed = prices.flatMap((price) => (price === undefined || price.bound === "per_thousand_chars" ? [] : [price]));
-  if (summed.length === 0) return [];
-  const credits = formatCredits(summed.reduce((sum, price) => sum + price.credits, 0), "en-US");
-  const left = prices.length - summed.length;
-  const outside = left === 0 ? "" : `, plus ${String(left)} generation${left === 1 ? "" : "s"} not in this sum`;
-  const floor = left > 0 || summed.some((price) => price.bound === "at_least");
-  const ceiling = summed.some((price) => price.bound === "at_most");
-  if (floor && ceiling) return [`Total: ${credits} credits${outside}; the lines above say which may cost more and which less.`];
-  if (floor) return [`Total: at least ${credits} credits${outside}.`];
-  if (ceiling) return [`Total: up to ${credits} credits.`];
+  const sum = sumEstimates(prices);
+  if (sum === undefined) return [];
+  const credits = formatCredits(sum.credits, "en-US");
+  const outside = sum.left === 0 ? "" : `, plus ${String(sum.left)} generation${sum.left === 1 ? "" : "s"} not in this sum`;
+  if (sum.floor && sum.ceiling) return [`Total: ${credits} credits${outside}; the lines above say which may cost more and which less.`];
+  if (sum.floor) return [`Total: at least ${credits} credits${outside}.`];
+  if (sum.ceiling) return [`Total: up to ${credits} credits.`];
   return [`Total: ${credits} credits.`];
 }
 
@@ -750,7 +747,7 @@ export function makeProposeCanvasAction(
     "The answer says what running each " +
     "generation costs at the params you sent, and the total; say it in your reply. " +
     "A picked take is brought to full quality by an i2i generation with that take " +
-    "as its material. Clips for a timeline are made here, as video on a canvas. " +
+    "as its material. Clips for a timeline are made here, as a video, picture or sound on a canvas. " +
     "Say in your reply, in numbered " +
     `steps written from what ${GET_PRODUCT_GUIDE} says in section "Proposal cards", what they do once it ` +
     "is placed -- what to put in, what to pick, what to press. " +

@@ -31,7 +31,13 @@ export default defineConfig({
     projects: undefined,
     include: ["src/**/*.integration.test.ts"],
     globalSetup: ["@breatic/integration-tests/containers"],
-    setupFiles: ["../../scripts/vitest-file-isolation.mjs", "@breatic/integration-tests/env", "@breatic/integration-tests/loopback-listen"],
+    // collab's own login and the queue guard come after the shared env (inner#2043).
+    setupFiles: [
+      "../../scripts/vitest-file-isolation.mjs",
+      "@breatic/integration-tests/env",
+      "./src/__tests__/helpers/collab-account-setup.ts",
+      "@breatic/integration-tests/loopback-listen",
+    ],
     exclude: [],
     // Everything else — the path alias, one process for the whole package —
     // comes from the base, so an alias added there reaches both suites.

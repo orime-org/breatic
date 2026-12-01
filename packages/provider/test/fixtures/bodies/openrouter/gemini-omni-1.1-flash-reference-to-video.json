@@ -1,0 +1,380 @@
+{
+  "model": "gemini-omni-1.1-flash-reference-to-video",
+  "upstream": "openrouter",
+  "model_id": "google/gemini-omni-1.1-flash",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "9:16",
+        "duration": 8,
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "aspect_ratio": "9:16",
+        "duration": 8,
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 3,
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 3,
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 4,
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 4,
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 5,
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 6,
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 6,
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 7,
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 7,
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 9,
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 9,
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 10,
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "720p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 10,
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "resolution": "720p",
+        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "360p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "resolution": "360p",
+        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "1080p"
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "resolution": "1080p",
+        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "images": [
+          "https://example.com/images.png"
+        ],
+        "resolution": "4k"
+      },
+      "prompt": "a red fox running through fresh snow at dawn {{ref:images:1}}",
+      "body": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "input_references": [
+          {
+            "type": "image_url",
+            "image_url": {
+              "url": "https://example.com/images.png"
+            }
+          }
+        ],
+        "resolution": "4K",
+        "prompt": "a red fox running through fresh snow at dawn <IMAGE_REF_0>",
+        "provider": {
+          "only": [
+            "google-ai-studio"
+          ]
+        },
+        "model": "google/gemini-omni-1.1-flash"
+      }
+    }
+  ],
+  "steps": []
+}

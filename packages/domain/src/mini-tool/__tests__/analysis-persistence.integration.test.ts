@@ -161,7 +161,7 @@ async function fail(f: Fixture, error: unknown = ERROR): Promise<MiniToolAnalysi
 
 /** Select a fresh scene-cuts payload for the frozen-field mutation matrix. */
 function scenes(f: Fixture): ScenesResult {
-  return structuredClone(f.result);
+  return structuredClone(f.result) as ScenesResult;
 }
 
 describe("accepted analysis execution entry", () => {

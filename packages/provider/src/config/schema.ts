@@ -36,10 +36,10 @@ const upstreamSchema = z.strictObject({
   empty_output_wait_ms: z.number().int().positive().default(EMPTY_OUTPUT_WAIT_MS),
   /** The name a user knows the upstream by, where they add their own key for it (inner#1953). */
   display_name: z.string().min(1).optional(),
-  /** Whether it is a model vendor's own API or a reseller of many vendors' models, for listing it to a user. */
-  group: z.enum(["official", "reseller"]).optional(),
   /** Where the upstream hands out keys (inner#1953). */
   key_url: z.url().optional(),
+  /** The fee buying this upstream's credits adds to every amount it charges our keys, as a fraction (0.055 for 5.5%). */
+  top_up_fee: z.number().min(0).lt(1).optional(),
 });
 
 /** How a written value is converted after its spelling: to a string, a number, or a one-item list. */
@@ -62,8 +62,12 @@ const paramSchema = z.strictObject({
   supported: z.array(choice).optional(),
   /** For a list of items: how each item's sub-fields are written; sub-fields not named are left out. */
   item_fields: z.record(z.string(), itemFieldSchema).optional(),
-  /** Each list entry is wrapped under this key. */
+  /** Each list entry is wrapped under this key; dots write it under nested objects of the entry. */
   item_key: z.string().optional(),
+  /** Fields every wrapped list entry carries beside its value (OpenRouter's `{ type: "image_url" }`). */
+  item_fixed: z.record(z.string(), z.unknown()).optional(),
+  /** The entries are added after those another param already wrote to the field, as a first and a last frame share one list. */
+  append: z.boolean().optional(),
   /** Holding this value sends nothing. */
   absent_value: choice.optional(),
   /** Written to the field when the run's value is null, absent, "" or [], where the upstream's own default differs from leaving it out elsewhere. */
@@ -143,6 +147,11 @@ const bindingSchema = z.strictObject({
   /** Where a fal result puts its output files, as a dotted path. */
   output_field: z.string().min(1).optional(),
   /**
+   * Which of OpenRouter's generation APIs serves the model: `video` is a job asked about until it completes; `image`,
+   * `speech` and `music` (chat completions streaming audio) answer in the one request.
+   */
+  api: z.enum(["video", "image", "speech", "music"]).optional(),
+  /**
    * The upstream's own input limits our catalog lets a run exceed: a JSONata condition read as a pricing formula reads
    * the run (top-level fields under the upstream's names, the prompt under `prompt_field`, `get_duration`; values, and the
    * sub-fields of list items, as our catalog spells them), and the limit as the upstream states it.
@@ -208,6 +217,8 @@ const llmSchema = z.strictObject({
   understand_routes: z.array(llmRouteSchema).optional(),
   vendor_ids: z.record(z.string(), z.record(z.string(), z.string())).optional(),
   openrouter_backends: z.record(z.string(), z.strictObject({ only: z.array(z.string()), allow_fallbacks: z.boolean() })).optional(),
+  /** OpenRouter provider slugs every call of a model skips, by our model id: backends measured to serve it broken. */
+  openrouter_ignore: z.record(z.string(), z.array(z.string().min(1))).optional(),
   /**
    * Direct token prices in USD per million tokens, by our model id: a list whose first price has no `from`, so a listed
    * model always has a price in effect, and each later one takes effect at its `from` (an ISO 8601 UTC time, strictly
@@ -464,7 +475,10 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
         }
       }
       if (kind === "fal" && binding.output_field === undefined) problems.push(`${model}: the binding to "${upstream}" has no output_field, which a fal binding needs`);
-      if (kind !== undefined && kind !== "fal" && binding.output_field !== undefined) problems.push(`${model}: the binding to "${upstream}" has an output_field, which only a fal binding reads`);
+      if (kind !== undefined && kind !== "fal" && kind !== "wavespeed" && binding.output_field !== undefined) problems.push(`${model}: the binding to "${upstream}" has an output_field, which only a fal or WaveSpeed binding reads`);
+      if (kind === "openrouter" && binding.api === undefined) problems.push(`${model}: the binding to "${upstream}" has no api, which an OpenRouter binding needs`);
+      if (kind !== undefined && kind !== "openrouter" && binding.api !== undefined) problems.push(`${model}: the binding to "${upstream}" has an api, which only an OpenRouter binding reads`);
+      if (kind === "openrouter" && binding.api === "music" && binding.prompt_field === undefined) problems.push(`${model}: the binding to "${upstream}" has no prompt_field, which an OpenRouter music binding sends as its message`);
       problems.push(...bindingFieldProblems(model, binding));
       if (kind !== "wavespeed") {
         for (const [param, drop] of Object.entries(binding.drops ?? {})) {
@@ -494,6 +508,7 @@ export function parseProviderConfig(input: ProviderConfigInput): ProviderConfig 
     understand_routes: (raw.llm?.understand_routes ?? []).map((r) => llmRoute(r, `LLM understand route "${r.prefix}"`, raw.routing?.understand)),
     vendor_ids: raw.llm?.vendor_ids ?? {},
     openrouter_backends: raw.llm?.openrouter_backends ?? {},
+    openrouter_ignore: raw.llm?.openrouter_ignore ?? {},
     prices: raw.llm?.prices ?? {},
     openrouter_prices: raw.llm?.openrouter_prices ?? {},
     openrouter_states_quantization: raw.llm?.openrouter_states_quantization ?? [],

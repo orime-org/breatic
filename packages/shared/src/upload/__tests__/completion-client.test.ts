@@ -190,6 +190,36 @@ describe('startUploadFinishAtIngest', () => {
   });
 });
 
+// inner#2048 (ingest completion design 4.15): a pull that lands on a planned tool's model step says which run, which step
+// and which kind of landing, and the Worker writes it back unchanged into its message.
+describe('startFetchAtIngest', () => {
+  const STEP_OUTPUT = { kind: 'derived', taskId: '50000000-0000-4000-8000-000000000001', stepId: '60000000-0000-4000-8000-000000000001' } as const;
+
+  it('sends the model step it lands on as stepOutput, beside the waiter, and keeps the ticket in its header', async () => {
+    mockedRequest.mockResolvedValueOnce(empty(202));
+    const waiter = { queue: 'tasks', jobId: STEP_OUTPUT.taskId };
+
+    await startFetchAtIngest(BASE, SECRET, {
+      storageKey: 'k', ticket: 't', url: 'https://example.com/a.mp4', deadlineAt: DEADLINE, budgetMs: 7_200_000, waiter, stepOutput: STEP_OUTPUT,
+    });
+
+    const init = mockedRequest.mock.calls[0]?.[1] as RequestInit;
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({ waiter, stepOutput: STEP_OUTPUT });
+    expect(body).not.toHaveProperty('ticket');
+    expect(new Headers(init.headers).get('x-upload-ticket')).toBe('t');
+  });
+
+  it('sends no stepOutput for a pull that lands on no model step', async () => {
+    mockedRequest.mockResolvedValueOnce(empty(202));
+
+    await startFetchAtIngest(BASE, SECRET, { storageKey: 'k', ticket: 't', url: 'https://example.com/a.png', deadlineAt: DEADLINE, budgetMs: 7_200_000 });
+
+    const init = mockedRequest.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).not.toHaveProperty('stepOutput');
+  });
+});
+
 describe('restarting an instance', () => {
   it('has no call: an errored instance is settled as failed, never restarted', () => {
     expect(completionClient).not.toHaveProperty('restartWorkflowInstanceAtIngest');

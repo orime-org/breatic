@@ -8,10 +8,12 @@ import { costsOf } from "../../errors.js";
 import type { Reply } from "../../media/__tests__/fake-upstream.js";
 import { CHAT_REPLY, GENERATE_CONTENT_REPLY, llmProvider, startFakes, stopFakes, type LlmFakes } from "./llm-harness.js";
 import { accountKeys } from "../../__tests__/keys-harness.js";
+import { feeArb, rawCharged, type Fees } from "../../__tests__/rated-harness.js";
 
 // Property (critical path): whatever OpenRouter and Google answer, whether the caller's reader of the
 // image fails when Google needs its bytes, and whether the deadline or the caller's stop ends the call,
-// every answer an upstream billed reaches the caller exactly once, on the answer or on the error.
+// every answer an upstream billed reaches the caller exactly once, on the answer or on the error, its
+// known amount the upstream's raw one times one plus its top-up fee only on our keys.
 
 let fakes: LlmFakes;
 
@@ -37,7 +39,8 @@ interface Scripted {
  * @returns The answers by name.
  */
 const openRouterAnswers = (n: number): Record<string, Scripted> => {
-  const usd = (n + 1) / 1_000;
+  // A power of two, so that each answer's amount is told apart and every product is exact.
+  const usd = 2 ** -(n + 10);
   const choiceError = (code: number): unknown => ({ ...CHAT_REPLY, usage: { cost: usd }, choices: [{ index: 0, message: { role: "assistant", content: "" }, finish_reason: "error", error: { code, message: "x" } }] });
   return {
     served: { reply: { status: 200, body: { ...CHAT_REPLY, usage: { cost: usd } } }, billed: `known:${usd}` },
@@ -60,14 +63,16 @@ const openRouterAnswers = (n: number): Record<string, Scripted> => {
 const NAMES = Object.keys(openRouterAnswers(0));
 
 /**
- * The key one cost is counted under.
+ * The key one cost is counted under, a known one by the raw amount its upstream charged.
  * @param cost - The cost.
+ * @param fees - The fees the configuration declared.
  * @returns The key.
  */
-function keyOf(cost: Cost): string {
+function keyOf(cost: Cost, fees: Fees): string {
+  const raw = rawCharged(cost, fees);
   if (cost.state === "pending") return `pending:${String(cost.lookup.generationId)}`;
   if (cost.state === "missing") return "missing";
-  return cost.source === "price_table" ? "google" : `known:${cost.usd}`;
+  return cost.source === "price_table" ? "google" : `known:${raw}`;
 }
 
 describe("understand: every billed answer reaches the caller once (critical path)", () => {
@@ -79,7 +84,8 @@ describe("understand: every billed answer reaches the caller once (critical path
         fc.nat(2),
         fc.constantFrom<"deadline" | "signal">("deadline", "signal"),
         fc.boolean(),
-        async (script, google, maxRetries, ender, onAccount) => {
+        fc.record({ openrouter: feeArb, google: feeArb }),
+        async (script, google, maxRetries, ender, onAccount, fees) => {
           const billed: string[] = [];
           let n = 0;
           fakes.openrouter.answer(() => {
@@ -96,7 +102,7 @@ describe("understand: every billed answer reaches the caller once (critical path
           });
           const stop = new AbortController();
           const timer = setTimeout(() => stop.abort(), 600);
-          const outcome = await llmProvider(fakes, { OPENROUTER_API_KEY: "or", GOOGLE_API_KEY: "g" }, { llmMaxRetries: maxRetries, understandOpenRouterFirst: true }).llm
+          const outcome = await llmProvider(fakes, { OPENROUTER_API_KEY: "or", GOOGLE_API_KEY: "g" }, { llmMaxRetries: maxRetries, understandOpenRouterFirst: true, fees }).llm
             .understand({
               model: "google/gemini-3.8-flash",
               question: "What is in it?",
@@ -115,7 +121,7 @@ describe("understand: every billed answer reaches the caller once (critical path
           clearTimeout(timer);
           fakes.openrouter.release();
           const reached = outcome instanceof Error ? costsOf(outcome) : (outcome as { costs: Cost[] }).costs;
-          expect(reached.map(keyOf).sort()).toEqual([...billed].sort());
+          expect(reached.map((cost) => keyOf(cost, fees)).sort()).toEqual([...billed].sort());
           if (onAccount) expect(reached.map((cost) => cost.payer)).toEqual(reached.map(() => "account"));
         },
       ),

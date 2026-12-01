@@ -6,6 +6,7 @@ import fc from "fast-check";
 import { NoUpstreamAvailable } from "../../errors.js";
 import type { Failure, Phase } from "../decide.js";
 import type { Candidate, RoutePlan } from "../route.js";
+import { HttpStatus } from "../../http/errors.js";
 import { tryInOrder } from "../try-in-order.js";
 
 /** A thrown failure the test's classifier recognises. */
@@ -199,3 +200,30 @@ function stepArb(): fc.Arbitrary<string | Failure> {
     fc.constantFrom(400, 422, 429, 500, 503).map<Failure>((status) => ({ kind: "http_status", status })),
   );
 }
+
+describe("what an upstream said, on the reason a call moved on (inner#2160)", () => {
+  /**
+   * The reasons left once every upstream failed with the given error.
+   * @param error - What each attempt throws.
+   * @returns The reasons.
+   */
+  const reasonsAfter = async (error: Error): Promise<NoUpstreamAvailable["reasons"]> => {
+    const thrown = await tryInOrder(plan(["a"]), { phase: "media_submit", maxRetries: 0, attempt: async () => { throw error; }, classify: () => ({ kind: "insufficient_balance" }) }).then(() => undefined, (e: unknown) => e);
+    return (thrown as NoUpstreamAvailable).reasons;
+  };
+
+  it("keeps a language model's answer, which the AI SDK holds as responseBody", async () => {
+    const sdkError = Object.assign(new Error("Payment Required"), { responseBody: '{"error":{"message":"no credits"}}' });
+    expect(await reasonsAfter(sdkError)).toEqual([expect.objectContaining({ said: '{"error":{"message":"no credits"}}' })]);
+  });
+
+  it("keeps it storable: no NUL, and no half of a pair the cut at its length split", async () => {
+    const cut = "x".repeat(499) + "\u{1F600}" + "\u0000".repeat(3);
+    const [reason] = await reasonsAfter(new HttpStatus("https://u.example/x", 402, cut));
+    const said = (reason as { said: string }).said;
+    expect(() => encodeURIComponent(said)).not.toThrow();
+    expect(said).not.toContain("\u0000");
+    const sdk = await reasonsAfter(Object.assign(new Error("x"), { responseBody: "a\u0000b" }));
+    expect((sdk[0] as { said: string }).said).toBe("ab");
+  });
+});

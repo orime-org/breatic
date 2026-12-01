@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { z } from "zod";
-import { miniToolAnalysisInputSchema } from "@shared/mini-tools/analysis-input.js";
+import { sceneCutsAnalysisInputSchema, trackedMaskAnalysisInputSchema } from "@shared/mini-tools/analysis-input.js";
 import { miniToolPresentationRefSchema } from "@shared/mini-tools/video-draft.js";
 import { videoToolSourceRefSchema } from "@shared/mini-tools/video-draft.js";
 
@@ -19,7 +19,8 @@ const requestIdentity = {
 
 /** Editable analysis inputs shared by the browser and admission endpoint. */
 export const miniToolAnalysisRequestSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ ...requestIdentity, kind: z.literal("scene_cuts"), params: miniToolAnalysisInputSchema.options[0].pick({ range: true }) }),
+  z.strictObject({ ...requestIdentity, kind: z.literal("scene_cuts"), params: sceneCutsAnalysisInputSchema.pick({ range: true }) }),
+  z.strictObject({ ...requestIdentity, kind: z.literal("tracked_mask"), params: trackedMaskAnalysisInputSchema.pick({ range: true, anchor: true, region: true, trackingPrompt: true }) }),
 ]);
 
 export type MiniToolAnalysisRequest = z.infer<typeof miniToolAnalysisRequestSchema>;

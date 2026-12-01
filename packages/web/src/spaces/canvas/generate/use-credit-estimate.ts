@@ -10,7 +10,7 @@ import { ownKeyCredit, useKeyPlan } from '@web/features/byok/byok-query';
 import { useTranslation } from '@web/i18n/use-translation';
 import { creditEstimateText } from '@web/spaces/canvas/generate/credit-estimate-text';
 
-/** The route a run takes when the user names none: the deployment's weights. */
+/** The route a run takes when the user names none: the cheapest upstream after its fee, equal prices by weight (inner#2160). */
 const DEFAULT_ROUTE: RunRoute = { mode: 'default' };
 
 /** What provider's rules say about one run as set up. */
@@ -114,7 +114,7 @@ export interface RunCheck {
  * @param input - The run as it will be sent.
  * @param creditMultiplier - Credits per US cent, off the catalog.
  * @param projectId - The project the entry is in, whose key plan decides whose key runs it; empty or undefined reads
- *   none and prices on the deployment's weights.
+ *   none and prices on the default route.
  * @returns The estimate's text, the refusal sentence and a ref to the latest one.
  */
 export function useRunCheck(
@@ -149,7 +149,7 @@ export function useRunCheck(
   if (onKey !== undefined) {
     // The media is on the payer's key; describing its inputs is charged while the language model runs on ours.
     const describedOnCredits = describes && plan.data?.llm.usesAccountKey !== true;
-    ({ text: creditText, detail: creditDetail, also: creditAlso } = ownKeyCredit(plan.data?.payer ?? 'self', t, describedOnCredits));
+    ({ text: creditText, detail: creditDetail, also: creditAlso } = ownKeyCredit(plan.data?.payer ?? 'self', t, describedOnCredits ? 'describing' : undefined));
   } else if (project === undefined || !plan.isPending) {
     // Nothing prints until the plan says whose key runs it, so a figure never flashes before "no credits". A plan
     // that failed to load prices on the platform key; the server still runs the call on the keys it resolves.

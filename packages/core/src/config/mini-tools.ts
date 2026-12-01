@@ -41,6 +41,18 @@ const containerExecutionSchema = z.strictObject({
   max_outputs_per_job: z.number().int().positive().max(MINI_TOOL_JOB_MAX_OUTPUTS).default(executionDefaults.max_outputs_per_job),
 });
 
+// Model input preparation for background removal encodes on standard-4 (design §5.3, §5.4).
+const preparationDefaults = { container_class: "MiniToolContainerStd4" as const, precheck_seconds: 300 };
+const removeBackgroundDefaults = { model: "bria-fibo-video-background-remover", preparation: preparationDefaults };
+const preparationSchema = z.strictObject({
+  container_class: z.literal("MiniToolContainerStd4").default(preparationDefaults.container_class),
+  precheck_seconds: z.number().positive().default(preparationDefaults.precheck_seconds),
+});
+const removeBackgroundSchema = z.strictObject({
+  model: z.string().min(1),
+  preparation: preparationSchema.default(preparationDefaults),
+});
+
 // Chunked encoding (design §5.4): encode jobs run only on standard-4, so the encoder's rates are configured once, for it.
 // The five edit-file tiers (frames-split §4.2), each with its own decode and encode rate (§5.4 estimate row).
 const EDIT_TIER_RATE_KEYS = [
@@ -80,12 +92,15 @@ const decoderDefaults = {
 };
 const pixelRate = z.number().positive().finite();
 const tierRates = z.strictObject(Object.fromEntries(EDIT_TIER_RATE_KEYS.map((key) => [key, pixelRate])) as Record<(typeof EDIT_TIER_RATE_KEYS)[number], typeof pixelRate>);
-const encodingDefaults = { chunk_share: 0.5, max_parallel_chunks: 8, chunk_retries: 3, encoder: encoderDefaults, decoder: decoderDefaults };
+const encodingDefaults = { chunk_share: 0.5, max_parallel_chunks: 8, chunk_retries: 3, reverse_buffer_bytes: 2_147_483_648, encoder: encoderDefaults, decoder: decoderDefaults };
 const encodingSchema = z.strictObject({
   chunk_share: z.number().positive().max(1).default(encodingDefaults.chunk_share),
   max_parallel_chunks: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).default(encodingDefaults.max_parallel_chunks),
   // Retries after a chunk attempt fails; a chunk runs at most chunk_retries + 1 attempts (design §7.1.1).
   chunk_retries: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).default(encodingDefaults.chunk_retries),
+  // The decoded frames one job may hold to play a clip backwards; a longer reversed tracking clip is reversed in chunks
+  // (execution design §10.2).
+  reverse_buffer_bytes: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).default(encodingDefaults.reverse_buffer_bytes),
   encoder: tierRates.extend({
     container_class: z.literal("MiniToolContainerStd4").default(encoderDefaults.container_class),
     start_seconds: z.number().nonnegative().finite().default(encoderDefaults.start_seconds),
@@ -134,14 +149,35 @@ const analysisConfigSchema = z.strictObject({
   precheck_seconds: z.number().positive(),
 });
 
+// Erase (execution design §10.4, §10.6): the masked Bria eraser, its frame-for-frame grid ceiling and asynchronous
+// rejection field, and the composite matte in source pixels; its seconds are its vendor's, written once as provider
+// rejects (§11.5). No default: a deployment without the block offers no erase.
+const eraseSchema = containerExecutionSchema.extend({
+  model: z.strictObject({
+    name: z.string().min(1), max_grid_fps: z.number().positive(),
+    async_rejection: z.strictObject({ path: z.string().min(1), equals: z.json() }),
+  }),
+  matte: z.strictObject({ dilate: z.number().int().nonnegative(), feather: z.number().int().nonnegative() }),
+});
+// Expand (execution design §10.5, §10.6): VACE's window length, overlap and frame rate, and the source limits.
+const expandSchema = containerExecutionSchema.extend({
+  model: z.strictObject({ name: z.string().min(1), max_window_seconds: z.number().positive(), overlap_seconds: z.number().positive(), model_fps: z.number().int().positive() })
+    .refine((model) => model.max_window_seconds > model.overlap_seconds),
+  max_duration_seconds: z.number().positive(),
+  max_target_side: z.number().int().positive(),
+});
+
 export const miniToolsConfigSchema = z
   .object({
     /** How long past its deadline a job's last report may still arrive; calls about the job are bound by that. */
     report_grace_ms: z.number().int().positive(),
     executions: z.strictObject({
+      "video.remove-bg": removeBackgroundSchema,
       "video.extract-frames": containerExecutionSchema.default(executionDefaults),
       "video.split": containerExecutionSchema.default(executionDefaults),
-    }).default({ "video.extract-frames": executionDefaults, "video.split": executionDefaults }),
+      "video.erase": eraseSchema.optional(),
+      "video.expand": expandSchema.optional(),
+    }).default({ "video.remove-bg": removeBackgroundDefaults, "video.extract-frames": executionDefaults, "video.split": executionDefaults }),
     encoding: encodingSchema.default(encodingDefaults),
     presentation: z.strictObject({
       container_class: z.string().min(1).default("MediaContainer"),
@@ -198,6 +234,8 @@ export const miniToolsConfigSchema = z
     ),
     analyses: z.strictObject({
       scene_cuts: analysisConfigSchema,
+      // Tracking prepares its forward and reversed clips on standard-4 (execution design §10.3).
+      tracked_mask: analysisConfigSchema.extend({ preparation: preparationSchema }),
     }),
     // The audio cut band draws from the peaks file beside the source; while that
     // file is missing it decodes the source in the browser only under both of
@@ -214,17 +252,21 @@ export const miniToolsConfigSchema = z
       .min(2)
       .max(MINI_TOOL_JOB_MAX_EXTRA_INPUTS + 1)
       .default(20),
+    // The upstream every video mini-tool model call takes: the one the tools' models and recipes were measured on
+    // (inner#1306 execution design §11.2). Admission freezes it into each run's plan. No default: it names a deployment's
+    // upstream.
+    model_upstream: z.string().min(1),
   })
   .superRefine((config, ctx) => {
     if (!(config.presentation.container_class in config.classes)) {
       ctx.addIssue({ code: "custom", path: ["presentation", "container_class"], message: "Presentation names an undeclared container class" });
     }
-    if (!(config.encoding.encoder.container_class in config.classes)) {
-      ctx.addIssue({ code: "custom", path: ["encoding", "encoder", "container_class"], message: "Names an undeclared container class" });
+    for (const [path, name] of [[["encoding", "encoder", "container_class"], config.encoding.encoder.container_class], [["executions", "video.remove-bg", "preparation", "container_class"], config.executions["video.remove-bg"].preparation.container_class]] as const) {
+      if (!(name in config.classes)) ctx.addIssue({ code: "custom", path: [...path], message: "Names an undeclared container class" });
     }
-    for (const tool of ["video.extract-frames", "video.split"] as const) {
+    for (const tool of ["video.extract-frames", "video.split", "video.erase", "video.expand"] as const) {
       const execution = config.executions[tool];
-      if (!(execution.container_class in config.classes)) {
+      if (execution !== undefined && !(execution.container_class in config.classes)) {
         ctx.addIssue({ code: "custom", path: ["executions", tool, "container_class"], message: "Execution names an undeclared container class" });
       }
     }

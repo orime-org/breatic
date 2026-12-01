@@ -18,12 +18,10 @@ const ENGLISH: Record<string, string> = {
   'byok.heading': 'BYOK settings',
   'byok.tabKeys': 'Upstream keys',
   'byok.tabModels': 'Models',
-  'byok.searchUpstreams': 'Search upstreams',
-  'byok.added': 'Added',
-  'byok.noneAdded': 'None added yet',
-  'byok.groupLanguageModel': 'Language model',
-  'byok.groupOfficial': 'Official API',
-  'byok.groupReseller': 'Reseller',
+  'byok.languageModel': 'Language model',
+  'byok.keyUsage': 'Used on this key: {total}, {month} this month',
+  'byok.runsSummary': '{count, plural, one {# media model} other {# media models}}',
+  'byok.runsSummaryOpenRouter': 'Language models and {count, plural, one {# media model} other {# media models}}',
   'byok.connected': 'Connected',
   'byok.notConnected': 'Not connected',
   'byok.refresh': 'Refresh',
@@ -47,6 +45,7 @@ const ENGLISH_CARRIES: Record<string, RegExp> = {
   'byok.replaceBody': /tasks using the old key may be interrupted or fail/i,
   'byok.deleteTitle': /\{upstream\}/,
   'byok.deleteBody': /tasks using this key may be interrupted or fail/i,
+  'byok.deleteBodyOpenRouter': /language model calls and models set to it go back to the platform key/i,
   'byok.modelsIntro': /platform key/i,
   'byok.modelsEmpty': /^Add an upstream key, then choose here/,
 };
@@ -60,10 +59,24 @@ describe.each(LOCALE_CATALOGS)('%s', (_tag, catalog) => {
     expect((message as string).trim()).not.toBe('');
   });
 
-  it.each(KEYS.filter((key) => (ENGLISH[key] ?? '').includes('{upstream}') || key === 'byok.deleteTitle'))(
+  it.each(KEYS.filter((key) => (ENGLISH[key] ?? '').includes('{upstream}') || key === 'byok.deleteTitle' || key === 'byok.deleteBodyOpenRouter'))(
     'keeps the {upstream} placeholder in %s',
     (key) => {
       expect(readPath(catalog, key) as string).toContain('{upstream}');
+    },
+  );
+
+  it.each([['byok.keyUsage', ['{total}', '{month}']], ['byok.runsSummary', ['{count']], ['byok.runsSummaryOpenRouter', ['{count']]] as const)(
+    'keeps the placeholders of %s',
+    (key, placeholders) => {
+      for (const placeholder of placeholders) expect(readPath(catalog, key) as string).toContain(placeholder);
+    },
+  );
+
+  it.each(['byok.searchUpstreams', 'byok.noUpstreamMatch', 'byok.added', 'byok.noneAdded', 'byok.notAddedGroup', 'byok.groupLanguageModel', 'byok.groupOfficial', 'byok.groupReseller', 'byok.deleteBodyLanguage'])(
+    'no longer has %s, which only the grouped list read (inner#2160)',
+    (key) => {
+      expect(readPath(catalog, key)).toBeUndefined();
     },
   );
 

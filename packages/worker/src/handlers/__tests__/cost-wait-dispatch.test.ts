@@ -50,7 +50,6 @@ vi.mock("@breatic/core", () => ({
   // The video mini-tool delivery jobs dispatch routes before any task; these cases run none of them.
   MINI_TOOL_DELIVERY_JOB: "deliver-mini-tool-results", MINI_TOOL_DELIVERY_DISCOVERY_JOB: "discover-mini-tool-deliveries",
   runWithConsent: (_consent: unknown, fn: () => unknown) => fn(),
-  reportCollaboratorFirstAction: vi.fn(async () => undefined),
   serverAnalyticsWanted: vi.fn(() => false),
   trackServerEvent: vi.fn(),
   projectsRepo: { findOwnerStudioId: vi.fn(async () => undefined) },
@@ -359,6 +358,22 @@ describe("a reading billed after waiting on its cost", () => {
 
     expect(h.createUsageRecorder).toHaveBeenCalledWith(expect.objectContaining({ operationKey: "task:task-1", feature: "canvas_understand", actorUserId: "user-1" }));
     expect(h.recordLookedUpCall).toHaveBeenCalledExactlyOnceWith({ source: "model", model: "google/gemini-3.8-flash", upstream: "openrouter", cost: found });
+  });
+
+  it("writes a media cost OpenRouter billed on the account's key under the media row, by the part its lookup records", async () => {
+    const rows: string[] = [];
+    h.createUsageRecorder.mockImplementation((options: Record<string, unknown>) => ({
+      recordLookedUpCall: () => void rows.push(String(options.keyId)),
+      settle: async () => 0,
+    }));
+    const recordAs = { feature: "canvas_generation", model: "gpt-image-2.5", keyId: "row-media", llmKeyId: "row-llm" };
+    const lookup = { upstream: "openrouter", generationId: "gen-1", payer: "account", part: "media" };
+    h.getByIdInternal.mockResolvedValue(waitingRow({}, [{ lookup, recordAs }]));
+    h.lookup.mockResolvedValue({ state: "known", usd: 0.04, source: "billing" });
+
+    await runTask(jobOf(), "lock-token");
+
+    expect(rows).toEqual(["row-media"]);
   });
 
   it("writes no usage row when another pickup billed it", async () => {

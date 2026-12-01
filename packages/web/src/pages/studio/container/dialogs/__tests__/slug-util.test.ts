@@ -80,16 +80,12 @@ describe('itemSlugFromName (inner#1463)', () => {
     ['AI 短片', 'project'],
     ['', 'project'],
   ])('turns %j into %j', (name, expected) => {
-    expect(itemSlugFromName(name, 'project')).toBe(expected);
-  });
-
-  it('uses the given fallback word', () => {
-    expect(itemSlugFromName('资产集', 'collection')).toBe('collection');
+    expect(itemSlugFromName(name)).toBe(expected);
   });
 
   it('cuts a long result at a hyphen within the length limit', () => {
     const name = 'the quick brown fox jumps over the lazy dog again and again';
-    const slug = itemSlugFromName(name, 'project');
+    const slug = itemSlugFromName(name);
     expect(slug.length).toBeLessThanOrEqual(ITEM_SLUG_BOUNDS.max);
     expect(name.toLowerCase().replace(/ /g, '-').startsWith(slug)).toBe(true);
     expect(slug.endsWith('-')).toBe(false);
@@ -97,20 +93,20 @@ describe('itemSlugFromName (inner#1463)', () => {
 
   it('cuts at the last hyphen when the limit falls inside a word', () => {
     const name = 'alpha beta gamma delta epsilon zeta eta theta iotas kappa';
-    expect(itemSlugFromName(name, 'project')).toBe('alpha-beta-gamma-delta-epsilon-zeta-eta-theta');
+    expect(itemSlugFromName(name)).toBe('alpha-beta-gamma-delta-epsilon-zeta-eta-theta');
   });
 
   it('keeps a word that ends exactly at the limit', () => {
     const name = 'alpha beta gamma delta epsilon zeta eta theta iota kappa';
-    expect(itemSlugFromName(name, 'project')).toBe('alpha-beta-gamma-delta-epsilon-zeta-eta-theta-iota');
+    expect(itemSlugFromName(name)).toBe('alpha-beta-gamma-delta-epsilon-zeta-eta-theta-iota');
   });
 
   it('cuts at the limit when the only hyphen comes too early to leave a full slug', () => {
-    expect(itemSlugFromName(`Go ${'x'.repeat(60)}`, 'project')).toBe(`go-${'x'.repeat(47)}`);
+    expect(itemSlugFromName(`Go ${'x'.repeat(60)}`)).toBe(`go-${'x'.repeat(47)}`);
   });
 
   it('cuts a single word longer than the limit at the limit', () => {
-    expect(itemSlugFromName('a'.repeat(70), 'project')).toBe('a'.repeat(ITEM_SLUG_BOUNDS.max));
+    expect(itemSlugFromName('a'.repeat(70))).toBe('a'.repeat(ITEM_SLUG_BOUNDS.max));
   });
 
   it('keeps whole words of a Latin name, cutting only at a word end', () => {
@@ -118,7 +114,7 @@ describe('itemSlugFromName (inner#1463)', () => {
     fc.assert(
       fc.property(fc.array(word, { minLength: 1, maxLength: 12 }), (words) => {
         const full = words.join('-');
-        const slug = itemSlugFromName(words.join(' '), 'project');
+        const slug = itemSlugFromName(words.join(' '));
         if (full.length < ITEM_SLUG_BOUNDS.min) {
           expect(slug).toBe('project');
         } else if (full.length <= ITEM_SLUG_BOUNDS.max) {
@@ -137,8 +133,7 @@ describe('itemSlugFromName (inner#1463)', () => {
   it('always produces a slug the create endpoint accepts', () => {
     fc.assert(
       fc.property(fc.string({ unit: 'binary', maxLength: 120 }), (name) => {
-        expect(validateItemSlug(itemSlugFromName(name, 'project'))).toBeNull();
-        expect(validateItemSlug(itemSlugFromName(name, 'collection'))).toBeNull();
+        expect(validateItemSlug(itemSlugFromName(name))).toBeNull();
       }),
       { numRuns: 500 },
     );

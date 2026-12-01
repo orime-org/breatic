@@ -12,8 +12,9 @@ import { Queue, QueueEvents, Worker } from "bullmq";
 import type { Processor, ConnectionOptions } from "bullmq";
 import { redactErrorInPlace } from "@breatic/shared";
 import { env } from "@core/config/env.js";
-import { getWorkerConfig, workerConcurrencyFor } from "@core/config/worker.js";
+import { getWorkerConfig, workerConcurrencyFor, workerLockDurationFor } from "@core/config/worker.js";
 import { jitterBackoffStrategy } from "@core/infra/retry.js";
+import { QueuesForbiddenError } from "@core/infra/errors.js";
 
 /**
  * Parse REDIS_QUEUE_URL into BullMQ-compatible connection options.
@@ -44,12 +45,46 @@ const _queues: Queue[] = [];
 const _workers: Worker[] = [];
 const _queueEvents: QueueEvents[] = [];
 
+let forbidden = false;
+let refused = 0;
+
+/**
+ * Make every later queue, queue-events or worker factory call in this process
+ * throw. collab calls it at startup, since it never enqueues or consumes a job
+ * (inner#2043).
+ */
+export function forbidQueues(): void {
+  forbidden = true;
+}
+
+/**
+ * How many factory calls {@link forbidQueues} refused, counted even when the
+ * caller caught the error, so a test can see a swallowed attempt.
+ * @returns The count.
+ */
+export function forbiddenQueueAttempts(): number {
+  return refused;
+}
+
+/**
+ * Refuse a factory call once queues are forbidden.
+ * @param name - The queue asked for.
+ * @throws {QueuesForbiddenError} When {@link forbidQueues} ran.
+ */
+function assertQueuesAllowed(name: string): void {
+  if (!forbidden) return;
+  refused += 1;
+  throw new QueuesForbiddenError(name);
+}
+
 /**
  * Create a BullMQ queue.
  * @param name - Queue name
  * @returns A new BullMQ Queue instance
+ * @throws {QueuesForbiddenError} When this process forbade queues.
  */
 export function createQueue(name: string): Queue {
+  assertQueuesAllowed(name);
   const queue = new Queue(name, { connection: parseRedisUrl() });
   _queues.push(queue);
   return queue;
@@ -65,8 +100,10 @@ export function createQueue(name: string): Queue {
  * crashed is still cleaned up by another live instance (#1580 #6).
  * @param name - Queue name to observe.
  * @returns A new BullMQ QueueEvents instance.
+ * @throws {QueuesForbiddenError} When this process forbade queues.
  */
 export function createQueueEvents(name: string): QueueEvents {
+  assertQueuesAllowed(name);
   const queueEvents = new QueueEvents(name, { connection: parseRedisUrl() });
   _queueEvents.push(queueEvents);
   return queueEvents;
@@ -86,16 +123,18 @@ export function createQueueEvents(name: string): QueueEvents {
  * @param name - Queue name to consume from
  * @param processor - Job processor function
  * @returns A new BullMQ Worker instance
+ * @throws {QueuesForbiddenError} When this process forbade queues.
  */
 export function createWorker<T>(
   name: string,
   processor: Processor<T>,
 ): Worker<T> {
+  assertQueuesAllowed(name);
   const cfg = getWorkerConfig();
   const worker = new Worker<T>(name, redactedProcessor(processor), {
     connection: parseRedisUrl(),
     concurrency: workerConcurrencyFor(name),
-    lockDuration: cfg.lock_duration_ms,
+    lockDuration: workerLockDurationFor(name),
     settings: {
       // Full-jittered exponential backoff for job retries (#1625 Slice 2).
       // Paired with defaultJobOpts' `backoff: { type: "jitter" }`.

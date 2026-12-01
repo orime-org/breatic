@@ -63,6 +63,7 @@ describe("a model call's cost identity", () => {
         reasoningTokens: 100,
         requestCount: null,
         costUsd: 0.0125,
+        upstreamCostUsd: 0.0125,
         costSource: "provider",
         credits: 1.25,
         costIdentity: "timeline:11111111-1111-4111-8111-111111111111:1",

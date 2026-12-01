@@ -95,7 +95,9 @@ describe("get_generation_template", () => {
       }
     }
     setLocale("en");
-  });
+  // Every template is read in both locales and each generate node priced on every configured upstream, so the whole
+  // run takes several seconds alone and more under the parallel suite.
+  }, 60_000);
 
   it("says how to send a template's nodes", async () => {
     const said = await read("storyboard-grid-25");
@@ -233,7 +235,29 @@ describe("what one apply of a template costs (inner#1816)", () => {
     return Promise.all(generates.map((node) => estimateModelCredits(node.model, { params: node.params })));
   }
 
-  for (const [id, count] of [["carried-object-transition", 3], ["vertical-15s-quick-tip", 1]] as const) {
+  it("gives the sum as a ceiling when a node is priced up to, as carried-object-transition's image-to-video is on OpenRouter (inner#2160)", async () => {
+    const each = await estimates("carried-object-transition");
+    expect(each.map((one) => one?.bound)).toContain("at_most");
+    expect(each.map((one) => one?.bound)).not.toContain("at_least");
+    const sum = each.reduce((total, one) => total + (one?.credits ?? 0), 0);
+    expect(await read("carried-object-transition")).toContain(`At its settings this template costs up to ${formatCredits(sum, "en-US")} credits.`);
+  });
+
+  it("leaves a per-1000-characters rate out of the sum, as a proposal's total does, so voice-line has no total built from it (inner#2160)", async () => {
+    const each = await estimates("voice-line");
+    expect(each.map((one) => one?.bound)).toEqual(["per_thousand_chars"]);
+    const said = await read("voice-line");
+    expect(said).not.toMatch(/this template costs/);
+    expect(said).toContain(`"result" (minimax-speech-2.8-hd): ${formatCredits(each[0]?.credits ?? 0, "en-US")} credits per 1000 characters of prompt.`);
+  });
+
+  for (const id of ["voice-line", "voice-clone-line"]) {
+    it(`still tells that a take of ${id} is already its final when no price can be summed (inner#2160)`, async () => {
+      expect(await read(id)).toContain("A take of it is made keeping its mode, model and length, at these settings, which are already its cheapest, so a take of it is already its final.");
+    });
+  }
+
+  for (const [id, count] of [["vertical-15s-quick-tip", 1]] as const) {
     it(`gives the sum of every generate node's estimate as the exact cost of ${id}`, async () => {
       const each = await estimates(id);
       expect(each).toHaveLength(count);
@@ -277,7 +301,7 @@ describe("a take of a template (inner#1811)", () => {
       "A take of it is made this way, and comes before its final: apply it keeping its mode, model and length, which its prompts and wiring are written for, " +
         "even once its prompts are in the user's words and its tweak segments filled, and write these cheaper settings in its generate nodes' params: ",
     );
-    expect(out).toContain("the final is made at its settings from the take they pick, keeping it as it is, or straight away when they ask for a final.");
+    expect(out).toContain("the final is made at its settings from the take they pick, keeping it as it is, or straight away when they ask for this template's final.");
     expect(out).not.toContain("still deciding");
   });
 

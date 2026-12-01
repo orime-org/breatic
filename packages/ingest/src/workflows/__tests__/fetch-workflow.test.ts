@@ -183,6 +183,55 @@ describe("a link that is pulled and stored", () => {
   });
 });
 
+// inner#2048 (ingest completion design 4.15, F15): a pull for a planned tool's model step carries the step it lands on;
+// the instance writes it into its message unchanged, a refusal included, so the pull loop knows which step to write.
+describe("a pull for a model step writes the step it lands on into its message", () => {
+  const STEP_OUTPUT = { kind: "derived", taskId: "0198f0c2-aaaa-7c3d-8e4f-5a6b7c8d9e01", stepId: "0198f0c2-bbbb-7c3d-8e4f-5a6b7c8d9e02" } as const;
+  const QUEUE_WAITER = { queue: "tasks", jobId: STEP_OUTPUT.taskId };
+
+  it("writes stepOutput unchanged beside the waiter on the done message and the instance output", async () => {
+    serve(200, head("png"));
+    const wf = workflowEnv();
+    const { params, storageKey } = paramsFor({}, { waiter: QUEUE_WAITER, stepOutput: STEP_OUTPUT });
+
+    const output = await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), new FakeStep() as never);
+
+    expect(messages()[0]?.body).toMatchObject({ kind: "fetch_finished", status: "done", waiter: QUEUE_WAITER, stepOutput: STEP_OUTPUT });
+    expect(output).toEqual(messages()[0]?.body);
+  });
+
+  it("writes stepOutput on a refused message too, so the step can be failed", async () => {
+    serve(404, new Uint8Array());
+    const wf = workflowEnv();
+    const { params, storageKey } = paramsFor({}, { waiter: QUEUE_WAITER, stepOutput: { ...STEP_OUTPUT, kind: "staged" } });
+
+    const output = await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), new FakeStep() as never);
+
+    expect(output).toMatchObject({ status: "refused", reason: "source_unreachable", stepOutput: { ...STEP_OUTPUT, kind: "staged" } });
+  });
+
+  it("writes no stepOutput for a pull that names none", async () => {
+    serve(200, head("png"));
+    const wf = workflowEnv();
+    const { params, storageKey } = paramsFor({}, { waiter: WAITER });
+
+    await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), new FakeStep() as never);
+
+    expect(messages()[0]?.body).not.toHaveProperty("stepOutput");
+  });
+
+  it("runs the same steps for a model step's pull, with no pk_ for the video it stores", async () => {
+    serve(200, head("png"));
+    const wf = workflowEnv();
+    const { params, storageKey } = paramsFor({}, { waiter: QUEUE_WAITER, stepOutput: STEP_OUTPUT });
+    const step = new FakeStep();
+
+    await runFetch(wf.env, eventFor(params, await expectedInstanceId("ft", storageKey)), step as never);
+
+    expect(step.names()).toEqual(["fetch", "finish", "announce"]);
+  });
+});
+
 describe("a link that cannot be stored is refused with the reason the route used to answer", () => {
   it("ends refused, source_unreachable, when the source answers an error (was 502)", async () => {
     serve(404, new Uint8Array());

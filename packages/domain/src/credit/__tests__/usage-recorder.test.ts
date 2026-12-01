@@ -65,6 +65,16 @@ describe("the usage recorder", () => {
     expect(rows[0]!.credits).toBeCloseTo(264, 10);
   });
 
+  it("keeps the upstream's own amount beside a cost our fee raised, and the same amount where none did (inner#2160)", async () => {
+    const { recorder, rows } = recorderWithRows();
+    recorder.recordModelCall({ source: "model", model: "nano-banana-2", upstream: "openrouter", cost: { state: "known", usd: 1.055, upstreamUsd: 1, source: "reported" } });
+    recorder.recordModelCall({ source: "model", model: "deepseek/deepseek-v4-pro", upstream: "deepseek", cost: { state: "known", usd: 0.5, source: "price_table" } });
+    recorder.recordModelCall({ source: "model", model: "nano-banana-2", upstream: "fal", cost: { state: "missing", reason: "no bill" } });
+    recorder.recordServiceCall({ source: "tool:web_search", service: "brave_web_search", provider: "brave", requests: 2 });
+    await recorder.settle();
+    expect(rows.map((r) => [r.costUsd, r.upstreamCostUsd])).toEqual([[1.055, 1], [0.5, 0.5], [0, 0], [0.01, 0.01]]);
+  });
+
   it("says which operation it records", () => {
     const { recorder } = recorderWithRows();
     expect(recorder.operation).toEqual({

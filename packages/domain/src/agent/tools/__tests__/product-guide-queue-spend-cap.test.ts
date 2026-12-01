@@ -21,11 +21,13 @@ import { loadLocales } from "@breatic/core";
 import { setLocale } from "@breatic/shared";
 
 import { renderProductGuide } from "@domain/agent/tools/product-guide.js";
+import { initGuideProvider } from "./guide-provider.js";
 
 let sections: Map<string, string>;
 let guide: string;
 
 beforeAll(() => {
+  initGuideProvider();
   loadLocales();
   setLocale("zh-CN");
   guide = renderProductGuide();

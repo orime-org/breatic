@@ -9,6 +9,7 @@
 import * as React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '@breatic/shared';
 import { VideoPlaybackStrip, type VideoPlaybackLiveClock } from '../video/VideoPlaybackStrip';
 
 let frames: Map<number, FrameRequestCallback>;
@@ -71,7 +72,7 @@ describe('the playback strip live clock (FM5)', () => {
     now = 2.5;
     tick();
     expect(head()).toBe('25%');
-    expect(middle()).toBe('2.50 s');
+    expect(middle()).toBe(`${t('canvas.miniTool.videoUI.playhead')} · 2.50 s`);
     now = 4;
     tick();
     expect(head()).toBe('40%');

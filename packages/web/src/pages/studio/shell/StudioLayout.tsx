@@ -6,7 +6,7 @@ import { Outlet, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
 import { studiosApi } from '@web/data/api/studios';
-import { NewItemDialog } from '@web/pages/studio/container/dialogs/NewItemDialog';
+import { NewProjectDialog } from '@web/pages/studio/container/dialogs/NewProjectDialog';
 import { NewStudioDialog } from '@web/pages/studio/container/dialogs/NewStudioDialog';
 import {
   creatableStudios,
@@ -89,8 +89,7 @@ export default function StudioLayout(): React.JSX.Element {
           />
         </main>
       </div>
-      <NewItemDialog
-        kind='project'
+      <NewProjectDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
         onCreate={createProject}

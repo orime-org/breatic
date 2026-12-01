@@ -11,6 +11,7 @@ import {
   type MiniToolConsumptionRecord, type MiniToolSettlementClaim,
   type DueMiniToolSettlement, type DueMiniToolSettlementPage,
 } from "@domain/mini-tool/consumption.types.js";
+import { consumptionDueAt, nextSettlementDue } from "@domain/mini-tool/consumption-due.js";
 
 const claimInputSchema = miniToolSettlementWakeSchema;
 const deferInputSchema = z.strictObject({
@@ -50,6 +51,8 @@ export interface ClaimedMiniToolSettlement {
   leaseUntil: string;
   parent: { status: string; consumptionSetComplete: boolean };
   nextConsumption: { stepId: string; consumption: MiniToolConsumptionRecord } | null;
+  /** The payer's media key row the task's model calls went out on, whose key asks about what it paid; null on our keys. */
+  keyId: string | null;
 }
 
 /**
@@ -78,14 +81,23 @@ export async function claimMiniToolSettlement(input: z.infer<typeof claimInputSc
     }
     if (!clock.waitingDue) return null;
     const steps = await upstreamStepRepo.listSteps(task.id, tx);
-    // The first unrecorded item, in step order.
+    // The unrecorded item due first; one whose lookup is not yet due is never looked up early (§11.4 lookup row).
+    const now = Date.parse(clock.now);
     let nextConsumption: ClaimedMiniToolSettlement["nextConsumption"] = null;
+    let unrecorded = false;
+    let dueAt = Infinity;
     for (const step of steps) {
       if (step.output.miniToolConsumption === undefined) continue;
       const consumption = miniToolConsumptionRecordSchema.parse(step.output.miniToolConsumption);
       if (consumption.state === "recorded") continue;
-      nextConsumption = { stepId: step.id, consumption };
-      break;
+      unrecorded = true;
+      const due = consumptionDueAt(consumption, now);
+      if (due <= now && due < dueAt) { dueAt = due; nextConsumption = { stepId: step.id, consumption }; }
+    }
+    if (unrecorded && nextConsumption === null) {
+      const due = nextSettlementDue(steps, now);
+      await taskRepo.storeMiniToolSettlement(task.id, { ...previous, version: previous.version + 1, nextAttemptAt: new Date(due.at!).toISOString() }, tx);
+      return null;
     }
     const leaseToken = randomUUID();
     await taskRepo.storeMiniToolSettlement(task.id, {
@@ -93,7 +105,7 @@ export async function claimMiniToolSettlement(input: z.infer<typeof claimInputSc
     }, tx);
     return {
       taskId: task.id, claim: { version: previous.version, leaseToken }, leaseUntil: clock.leaseUntil,
-      parent: { status: task.status, consumptionSetComplete: previous.consumptionSetComplete === true }, nextConsumption,
+      parent: { status: task.status, consumptionSetComplete: previous.consumptionSetComplete === true }, nextConsumption, keyId: task.keyId,
     };
   });
 }
@@ -113,9 +125,12 @@ export async function deferMiniToolSettlement(input: z.infer<typeof deferInputSc
     const previous = miniToolSettlementSchema.parse(task.result.settlement);
     const clock = await taskRepo.miniToolSettlementClock(task.id, getMiniToolsConfig().settlement, tx);
     // A completion message that arrived during the read makes the next read due now; a running attempt is read again at
-    // its final check; a database wait retries after retry_ms.
+    // its final check; otherwise the unrecorded consumption due first is read after retry_ms, a model step's pending cost
+    // no earlier than its own next lookup (§11.4 lookup row).
+    const due = nextSettlementDue(await upstreamStepRepo.listSteps(task.id, tx), Date.parse(clock.retryAt)).at;
     const nextAttemptAt = previous.wakeRequested === true ? clock.now
-      : request.resumeAt === undefined ? clock.retryAt : new Date(request.resumeAt).toISOString();
+      : request.resumeAt !== undefined ? new Date(request.resumeAt).toISOString()
+        : due === null ? clock.retryAt : new Date(due).toISOString();
     await taskRepo.storeMiniToolSettlement(task.id, {
       ...previous, version: previous.version + 1, state: "waiting", nextAttemptAt,
       leaseToken: null, leaseUntil: null, lastError: request.lastError, wakeRequested: false,
