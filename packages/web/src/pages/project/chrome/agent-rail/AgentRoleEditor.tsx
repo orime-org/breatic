@@ -103,6 +103,8 @@ export function AgentRoleEditor({ draft, layout, boxHeight }: AgentRoleEditorPro
             className={cn(
               'flex cursor-pointer gap-2 rounded-chrome border transition-colors',
               layout === 'cards' ? 'items-start px-3 py-2' : 'items-center px-2.5 py-1',
+              // Picked as a questionnaire option is: the border alone, since a
+              // fill takes the grey description below 4.5:1.
               choice === key ? 'border-active-border' : 'border-border hover:bg-accent',
             )}
           >
