@@ -56,7 +56,7 @@ describe("gitleaksSpans", () => {
       "C:\\Users\\alice\\AppData\\Local\\breatic\\logs\\desktop.log",
       "uploaded 3 files to studio 5b6c2a1e-1f0a-4c7e-9a43-2d5e8f1c9b70 in 412ms",
     ]) {
-      expect(gitleaksSpans(text), text).toEqual([]);
+      expect(gitleaksSpans(text, GITLEAKS_RULE_SET), text).toEqual([]);
     }
   });
 
@@ -65,14 +65,14 @@ describe("gitleaksSpans", () => {
     const at = sample.indexOf("ghp_");
     for (const offset of [99_990, 100_000 - at - 10, 199_995]) {
       const text = `${"x ".repeat(offset / 2)}${offset % 2 === 0 ? "" : " "}${sample}\n`;
-      const spans = gitleaksSpans(text);
+      const spans = gitleaksSpans(text, GITLEAKS_RULE_SET);
       expect(spans.length, String(offset)).toBeGreaterThan(0);
       expect(text.slice(spans[0]![0], spans[0]![1]).startsWith("ghp_"), String(offset)).toBe(true);
     }
   });
 
   it("never throws on a run of millions of token characters", () => {
-    for (const head of ["eyJ", "ghp_", "AKIA", "xoxb-"]) expect(() => gitleaksSpans(`${head}${"a".repeat(3_000_000)}`), head).not.toThrow();
+    for (const head of ["eyJ", "ghp_", "AKIA", "xoxb-"]) expect(() => gitleaksSpans(`${head}${"a".repeat(3_000_000)}`, GITLEAKS_RULE_SET), head).not.toThrow();
   });
 
   it("stays fast on large adversarial inputs", () => {
@@ -80,7 +80,7 @@ describe("gitleaksSpans", () => {
     for (const unit of ["aB3", "aB3+/=", "a1-", "a.", "a ", "-----BEGIN PRIVATE KEY-----\n", "eyJhbGciOi.", "ghp_", "sk-ant-api03-", "curl:", "curl ", "curl -u ", "curl\t-H "]) {
       const text = unit.repeat(Math.ceil(size / unit.length));
       const started = performance.now();
-      gitleaksSpans(text);
+      gitleaksSpans(text, GITLEAKS_RULE_SET);
       expect(performance.now() - started, unit).toBeLessThan(1000);
     }
   });

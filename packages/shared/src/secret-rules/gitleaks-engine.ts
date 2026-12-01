@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { SecretRule, SecretRuleAllowlist, SecretRuleSet } from "@shared/secret-rules/convert-gitleaks.js";
-import { GITLEAKS_RULE_SET } from "@shared/secret-rules/gitleaks-rules.generated.js";
 import { type Matcher, RE2JS } from "re2js";
 
 /** A secret's place in a text: start inclusive, end exclusive. */
@@ -131,10 +130,10 @@ const PEEK_LENGTH = 25_000;
  * Where the Gitleaks rules find secrets in a text, scanning it fragment by
  * fragment.
  * @param text - The text.
- * @param ruleSet - The rules and global allowlists; the generated Gitleaks set by default.
+ * @param ruleSet - The rules and global allowlists.
  * @returns The places of the secrets.
  */
-export function gitleaksSpans(text: string, ruleSet: SecretRuleSet = GITLEAKS_RULE_SET): SecretSpan[] {
+export function gitleaksSpans(text: string, ruleSet: SecretRuleSet): SecretSpan[] {
   const spans: SecretSpan[] = [];
   for (let from = 0; ; from += FRAGMENT_LENGTH) {
     const fragment = text.slice(from, from + FRAGMENT_LENGTH + PEEK_LENGTH);
