@@ -268,24 +268,18 @@ export interface ConversationCursor {
  * List active (non-deleted) conversations for a user in their own order,
  * optionally scoped to a single project.
  * @param userId - Conversations are user-owned; this is the auth boundary.
- * @param opts - Optional project scope and pagination window
- * @param opts.projectId - When set, restricts to conversations belonging
- *   to that project. ChatPanel passes the active space's project id so
- *   it doesn't have to client-side-filter a paginated response (which
- *   silently dropped the target when it sat past page boundary).
+ * @param opts - The project and the pagination window
+ * @param opts.projectId - The project; the order is the user's own inside it
  * @param opts.limit - How many conversations this page holds
  * @param opts.after - Where the previous page stopped; omitted for the first
  * @returns The page, and whether the list goes on past it
  */
 export async function listConversations(
   userId: string,
-  opts: { projectId?: string; limit: number; after?: ConversationCursor },
+  opts: { projectId: string; limit: number; after?: ConversationCursor },
 ): Promise<ConversationPage> {
   const { projectId, limit, after } = opts;
-  const conditions = [eq(conversations.userId, userId), isNull(conversations.deletedAt)];
-  if (projectId !== undefined) {
-    conditions.push(eq(conversations.projectId, projectId));
-  }
+  const conditions = liveInProject(userId, projectId);
   if (after !== undefined) {
     // Everything ordered after the row the last page ended on, compared as a
     // pair: rows sharing an order (from before a move rewrote it) are told

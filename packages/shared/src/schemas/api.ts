@@ -955,7 +955,9 @@ export type PaginationInput = z.infer<typeof paginationSchema>;
  * silently when the target conversation sat past the page boundary.
  */
 export const chatConversationsQuerySchema = z.object({
-  project_id: z.string().uuid().optional(),
+  // The order is the user's own inside one project; across projects it
+  // means nothing.
+  project_id: z.string().uuid(),
   // How many conversations a page holds is a runtime knob that lives in
   // `config/agent.yaml`, and the two routes that list them have to agree on
   // it; a default here would be a second answer to the same question, in a
@@ -967,7 +969,8 @@ export const chatConversationsQuerySchema = z.object({
   // when a new Agent goes on top or one is dragged; counting rows to skip
   // would then show one twice or step over one. A position does not move.
   // A new Agent goes above the top one, so an order below zero is ordinary.
-  after_sort_order: z.coerce.number().int().optional(),
+  // Bounded to the column's int4 range.
+  after_sort_order: z.coerce.number().int().min(-2147483648).max(2147483647).optional(),
   after_id: z.string().uuid().optional(),
 }).refine((q) => (q.after_sort_order === undefined) === (q.after_id === undefined), {
   message: "after_sort_order and after_id come together",

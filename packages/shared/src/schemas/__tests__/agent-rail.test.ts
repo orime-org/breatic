@@ -286,3 +286,20 @@ describe("ChatSyncAnswer", () => {
     expectTypeOf<ChatSyncAnswer>().toHaveProperty("read_advanced").toEqualTypeOf<boolean>();
   });
 });
+
+describe("chatConversationsQuerySchema", () => {
+  const cursorAt = (sortOrder: string): Record<string, string> => ({ project_id: projectId, after_sort_order: sortOrder, after_id: otherId });
+
+  it("refuses a list without its project, since the order is only defined inside one", () => {
+    expect(chatConversationsQuerySchema.safeParse({}).success).toBe(false);
+    expect(chatConversationsQuerySchema.safeParse({ project_id: projectId }).success).toBe(true);
+  });
+
+  it("takes a cursor order at either end of the column's integer range and refuses one past it", () => {
+    expect(chatConversationsQuerySchema.safeParse(cursorAt("2147483647")).success).toBe(true);
+    expect(chatConversationsQuerySchema.safeParse(cursorAt("-2147483648")).success).toBe(true);
+    expect(chatConversationsQuerySchema.safeParse(cursorAt("2147483648")).success).toBe(false);
+    expect(chatConversationsQuerySchema.safeParse(cursorAt("-2147483649")).success).toBe(false);
+    expect(chatConversationsQuerySchema.safeParse(cursorAt("1e20")).success).toBe(false);
+  });
+});

@@ -200,6 +200,20 @@ function shuttingDown(c: Context<{ Variables: AuthVariables }>): Response {
 
 const chat = new Hono<{ Variables: AuthVariables }>();
 
+/**
+ * Refuse a body holding text the database cannot store (NUL, a lone
+ * surrogate), which would otherwise fail the write with a 500.
+ * @param body - The validated body.
+ * @param userId - Who sent it, for the log.
+ * @param conversationId - The conversation it is about, when there is one.
+ * @throws {ValidationError} When the body holds such text.
+ */
+function refuseUnstorable(body: unknown, userId: string, conversationId?: string): void {
+  if (holdsOnlyStorableText(body)) return;
+  logger.warn({ userId, conversationId }, "chat_body_unstorable");
+  throw new ValidationError(t("server.error.validation"));
+}
+
 chat.use("*", requireAuth);
 
 /**
@@ -238,10 +252,7 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
   assertSayable(body.message, body.attached_chips, body, body.shared_spaces);
   // A message is stored when its run opens, and a run reads what it takes in
   // as it goes: text the store refuses would fail every run that tried.
-  if (!holdsOnlyStorableText(body)) {
-    logger.warn({ userId: user.id, conversationId: conversation.id }, "chat_message_unstorable");
-    throw new ValidationError(t("server.error.validation"));
-  }
+  refuseUnstorable(body, user.id, conversation.id);
 
   // An answer to a card resumes the turn that asked: a questionnaire's
   // (inner#1542) or a request to read Spaces (inner#1552). Both are taken,
@@ -518,11 +529,8 @@ chat.delete(
 
 /**
  * `GET /chat/conversations` — list conversations for the current user, in
- * their own order on the Agent rail (inner#2250).
- *
- * Optional `project_id` query scopes the result to one project so the
- * frontend doesn't have to client-side filter a paginated response.
- * @param c - Hono context with pagination + optional `project_id`
+ * their own order on the Agent rail (inner#2250), one project at a time.
+ * @param c - Hono context with `project_id` and pagination
  * @returns One page of conversations, and whether the list goes on past it
  */
 chat.get(
@@ -570,7 +578,9 @@ chat.post(
   runOnce("conversation"),
   async (c) => {
     const user = c.get("user");
-    const { project_id: projectId, title, avatar_emoji: avatarEmoji, role } = c.req.valid("json");
+    const body = c.req.valid("json");
+    refuseUnstorable(body, user.id);
+    const { project_id: projectId, title, avatar_emoji: avatarEmoji, role } = body;
     const conversation = await conversationService.createConversation(user.id, projectId, { title, avatarEmoji, role });
     return c.json({ data: conversation });
   },
@@ -675,7 +685,9 @@ chat.patch(
   validate("json", chatUpdateConversationSchema),
   async (c) => {
     const user = c.get("user");
-    const { project_id: projectId, title, avatar_emoji: avatarEmoji, role } = c.req.valid("json");
+    const body = c.req.valid("json");
+    refuseUnstorable(body, user.id);
+    const { project_id: projectId, title, avatar_emoji: avatarEmoji, role } = body;
     const conversation = await conversationService.update(c.req.param("id"), user.id, projectId, { title, avatarEmoji, role });
     return c.json({ data: conversation });
   },

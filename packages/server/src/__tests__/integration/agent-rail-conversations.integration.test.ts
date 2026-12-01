@@ -212,6 +212,18 @@ describe("GET /chat/conversations, in the user's own order", () => {
     expect(row!.avatar).toEqual({ kind: "image", url });
   });
 
+  it("refuses a list without its project, and a cursor order past the column's range", async () => {
+    const w = await seedWorld(sql);
+
+    const unscoped = await app.request("/api/v1/chat/conversations", { headers: { cookie: w.cookie } });
+    const pastRange = await app.request(
+      `/api/v1/chat/conversations?project_id=${w.projectId}&after_sort_order=99999999999&after_id=${crypto.randomUUID()}`,
+      { headers: { cookie: w.cookie } },
+    );
+
+    expect([unscoped.status, pastRange.status]).toEqual([422, 422]);
+  });
+
   it("lists none of another user's Agents in the same project", async () => {
     const w = await seedWorld(sql);
     const other = await seedUser(sql);
@@ -307,6 +319,18 @@ describe("POST /chat/conversations — a new Agent", () => {
     ];
 
     expect(outcomes.map((o) => o.status)).toEqual([422, 422, 422, 422, 422, 422]);
+    expect(await liveOrders(w)).toEqual([]);
+  });
+
+  it("refuses a name or role text holding a NUL, which the database cannot store, and creates nothing", async () => {
+    const w = await seedWorld(sql);
+
+    const outcomes = [
+      await create(w, { title: "Lan\u0000" }),
+      await create(w, { role: { template: "general", prompt: "Lead\u0000 with the craft." } }),
+    ];
+
+    expect(outcomes.map((o) => o.status)).toEqual([422, 422]);
     expect(await liveOrders(w)).toEqual([]);
   });
 
@@ -451,6 +475,19 @@ describe("PATCH /chat/conversations/:id — the Agent's emoji and role", () => {
     }
 
     expect(statuses).toEqual([422, 422, 422, 422]);
+    expect(await roleColumns(id!)).toEqual({ role_preset: "general", role_prompt: roleTemplate("en", "general") });
+  });
+
+  it("refuses a name or role text holding a NUL, and changes nothing", async () => {
+    const w = await seedWorld(sql);
+    const [id] = await seedOrdered(sql, w.userId, w.projectId, [0]);
+
+    const statuses = [
+      (await call(app, w.cookie, "PATCH", `/chat/conversations/${id!}`, { project_id: w.projectId, title: "Kai\u0000" })).status,
+      (await call(app, w.cookie, "PATCH", `/chat/conversations/${id!}`, { project_id: w.projectId, role: { template: "director", prompt: "a\u0000b" } })).status,
+    ];
+
+    expect(statuses).toEqual([422, 422]);
     expect(await roleColumns(id!)).toEqual({ role_preset: "general", role_prompt: roleTemplate("en", "general") });
   });
 

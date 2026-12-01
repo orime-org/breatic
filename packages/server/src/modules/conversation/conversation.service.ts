@@ -516,15 +516,14 @@ export async function avatarUploadProject(conversationId: string, userId: string
  * List one page of a user's conversations, in their own order.
  * @param userId - Owner user UUID
  * @param opts - Project scope and the window to return
- * @param opts.projectId - Optional project scope; when set, returns only
- *   conversations belonging to that project.
+ * @param opts.projectId - The project; the order is the user's own inside it.
  * @param opts.limit - How many conversations this page holds
  * @param opts.after - Where the previous page stopped; omitted for the first
  * @returns The page, and whether the list goes on past it
  */
 export async function list(
   userId: string,
-  opts: { projectId?: string; limit: number; after?: conversationRepo.ConversationCursor },
+  opts: { projectId: string; limit: number; after?: conversationRepo.ConversationCursor },
 ): Promise<conversationRepo.ConversationPage> {
   return conversationRepo.listConversations(userId, opts);
 }
