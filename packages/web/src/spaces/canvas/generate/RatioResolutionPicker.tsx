@@ -116,9 +116,11 @@ export const RatioResolutionPicker = React.memo(function RatioResolutionPicker({
     value: String(v),
     label: optionLabel({}, String(v)),
   }));
+  // A resolution reads as the model labels it (`4k` as `4K`); the value sent stays the catalog's.
+  const resolutionSpec = model.params[resolutionParam] ?? {};
   const resolutions: ParamOption[] = paramValues(model, resolutionParam).map((v) => ({
     value: String(v),
-    label: String(v),
+    label: optionLabel(resolutionSpec, String(v)),
   }));
   const hasShared = ratios.length + resolutions.length > 0;
   const hasOwn = modelControls(model, mode).length > 0;
@@ -126,7 +128,7 @@ export const RatioResolutionPicker = React.memo(function RatioResolutionPicker({
   // The pill reads in the popover's order, top to bottom.
   const label =
     [
-      value.resolution,
+      value.resolution === undefined ? undefined : optionLabel(resolutionSpec, value.resolution),
       value.aspect_ratio === undefined ? undefined : optionLabel({}, value.aspect_ratio),
       ...ownControlSummary(model, mode, value, (name) => t(`canvas.generatePanel.param.${name}`)),
       cameraSupported && cameraOn ? t('canvas.generatePanel.camera') : undefined,

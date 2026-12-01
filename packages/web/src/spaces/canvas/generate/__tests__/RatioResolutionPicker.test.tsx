@@ -110,6 +110,22 @@ describe('RatioResolutionPicker — ratio + resolution from the current model pa
   // The picker consumes the sanitized, trusted ModelEntry, so that
   // impossible-after-boundary state is no longer re-tested here.
 
+  it('names a resolution as the model labels it, in the popover and on the trigger', () => {
+    // nano-banana-2 declares `0.5k`…`4k` with value_labels `0.5K`…`4K`.
+    const labelled = model({
+      aspect_ratio: RATIO,
+      resolution: { description: '', values: ['0.5k', '1k', '4k'], default: '1k', value_labels: { '0.5k': '0.5K', '1k': '1K', '4k': '4K' } },
+    });
+    const onChange = vi.fn();
+    render(<RatioResolutionPicker mode='t2i' model={labelled} value={{ aspect_ratio: '1:1', resolution: '1k' }} onChange={onChange} />);
+    expect(screen.getByTestId('generate-ratio-trigger')).toHaveTextContent('1K · 1:1');
+    fireEvent.click(screen.getByTestId('generate-ratio-trigger'));
+    expect(screen.getByTestId('generate-resolution-option-0.5k')).toHaveTextContent(/^0\.5K$/);
+    fireEvent.click(screen.getByTestId('generate-resolution-option-4k'));
+    // The label is what reads on screen; the value sent stays the catalog's.
+    expect(onChange).toHaveBeenCalledWith({ resolution: '4k' });
+  });
+
   it('picking a resolution fires onChange with the resolution', () => {
     const onChange = vi.fn();
     render(

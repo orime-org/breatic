@@ -147,6 +147,17 @@ describe('VideoParamsPicker', () => {
     ).toHaveAttribute('aria-current', 'true');
   });
 
+  it('names a resolution as the model labels it, in the popover and on the trigger', () => {
+    const labelled = model({
+      ...FULL.params,
+      resolution: { description: '', values: ['720p', '1080p', '4k'], default: '720p', value_labels: { '4k': '4K' } },
+    });
+    render(<VideoParamsPicker mode='t2v' model={labelled} params={{ aspect_ratio: '16:9', resolution: '4k', duration: 6 }} onChange={() => {}} />);
+    expect(screen.getByTestId('generate-video-params-trigger')).toHaveTextContent('16:9 · 4K · 6s');
+    fireEvent.click(screen.getByTestId('generate-video-params-trigger'));
+    expect(screen.getByTestId('generate-video-resolution-option-4k')).toHaveTextContent(/^4K$/);
+  });
+
   it('holds back totals below one second per shot (#2218)', () => {
     const onChange = vi.fn();
     render(

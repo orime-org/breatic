@@ -203,8 +203,10 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
   const ratios: ParamOption[] = offers(model, 'aspect_ratio')
     ? paramValues(model, 'aspect_ratio').map((v) => ({ value: String(v), label: optionLabel({}, String(v)) }))
     : [];
+  // A resolution reads as the model labels it (`4k` as `4K`); the value sent stays the catalog's.
+  const resolutionSpec = model.params.resolution ?? {};
   const resolutions: ParamOption[] = offers(model, 'resolution')
-    ? paramValues(model, 'resolution').map((v) => ({ value: String(v), label: String(v) }))
+    ? paramValues(model, 'resolution').map((v) => ({ value: String(v), label: optionLabel(resolutionSpec, String(v)) }))
     : [];
   const durations: ParamOption[] = offers(model, 'duration')
     ? paramValues(model, 'duration')
@@ -246,7 +248,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
       : undefined;
   const label = [
     ratios.length > 0 && value.aspect_ratio !== undefined ? optionLabel({}, value.aspect_ratio) : undefined,
-    resolutions.length > 0 ? value.resolution : undefined,
+    resolutions.length > 0 && value.resolution !== undefined ? optionLabel(resolutionSpec, value.resolution) : undefined,
     durations.length > 0 ? durationLabel : undefined,
     shots === 'multi' ? shotsMulti : undefined,
     audioSupported && value.generate_audio === true ? t('canvas.generatePanel.generateAudio') : undefined,
