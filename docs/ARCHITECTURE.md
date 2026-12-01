@@ -607,7 +607,7 @@ A deployment turns this on with `BYOK_ENABLED=true`, which needs the master keys
 | 自家 token | `bsess_` / `breset_` / `bshare_` 加 37 位随机加 6 位 CRC-32 校验位(core `mintOwnToken`),见前缀就校验 | 承诺内 |
 | 按格式认 | Gitleaks v8.30.1 规则表(`pnpm secret-rules:generate` 从 `packages/shared/vendor/gitleaks/` 生成,正则原样保留,用 re2js 运行)、OpenRouter key、`Bearer`(同一行前 30 个字符内要有 `authorization`)、能解码成 `user:password` 的 `Basic`、网址里的密码 | 额外的一层,认不全;只保证不卡住服务、不改坏普通文字 |
 
-登记:`initCore` 里的 `registerConfiguredSecrets` 登记部署配置里的密钥(变量名以 `KEY`、`TOKEN`、`SECRET`、`PASS`、`PASSWORD`、`DSN`、`CREDENTIAL` 结尾的值,值是 JSON 时连同里面的值;`*_URL` 里的密码)。运行时才有的密钥经 core 的 `recent-secret-registry` 登记:账号自带 key 在打开时,桌面交接码在签发和兑换时,旧格式的 token 在读到时;每类保留的个数在 `config/secrets.yaml`。
+登记:`initCore` 里的 `registerConfiguredSecrets` 登记部署配置里的密钥:变量名的最后一个词(开头或 `_` 之后)是 `KEY`、`TOKEN`、`SECRET`、`CREDENTIAL`(单复数都算)、`PASS`、`PASSWORD` 或 `DSN` 的值,后面可以再跟 `_PREVIOUS`(轮换时留着的旧值);值是 JSON 时,名字以 `KEYS`、`SECRETS`、`TOKENS` 结尾的密钥环里每个字符串都登记,其余 JSON 只登记字段名表明是凭据的字段;每个 `*_URL` 里的密码。运行时才有的密钥经 core 的 `recent-secret-registry` 登记:账号自带 key 在打开时,桌面交接码在签发和兑换时,旧格式的 token 在读到时;每类保留的个数在 `config/secrets.yaml`。
 
 接上遮挡器的出口:core logger(`err` 的序列化、`msg`、其余字段,写出前整行再按登记值扫一遍);后端、ingest、桌面外壳的 Sentry `beforeSend`(shared `eventWithoutSecrets`);BullMQ 处理器抛出的失败(core `redactedProcessor`,`failedReason` 和堆栈进 Redis 之前);worker 存进任务行的失败文字(`stored-failure.ts`);交给模型的工具失败(domain `redacted-errors.ts`)。
 

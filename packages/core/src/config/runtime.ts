@@ -67,7 +67,7 @@ let _rawEnv: Record<string, string | undefined> | null = null;
  * startup, before any other `@breatic/core` code runs. The raw map
  * is validated via `parseConfig`; on failure this throws (the
  * entry's top-level catch logs + exits). Every secret the map holds is
- * registered for redaction first, so not even a failed start prints one.
+ * registered for redaction before validation.
  * @param rawEnv - The application's `process.env` (the entry owns the
  *   read; core only processes the map it is handed).
  * @returns The validated config (also retrievable via {@link getConfig}).

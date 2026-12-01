@@ -220,7 +220,7 @@ export function redactRegistered(text: string): string {
  * fixed format. Structured fields are redacted by name in `redactValue`.
  */
 
-/** The prefix each kind of token we issue starts with; the redactor replaces any text that carries one. */
+/** The prefix each kind of token we issue starts with; a token is found by this prefix and a checksum that holds (`ownTokenSpans`). */
 export const OWN_TOKEN_PREFIXES = { session: "bsess_", reset: "breset_", share: "bshare_" } as const;
 
 /** Random base64url characters in one of our tokens, before its checksum. */

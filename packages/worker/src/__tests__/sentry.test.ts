@@ -42,7 +42,7 @@ describe("initSentry", () => {
     expect(sentry.init).not.toHaveBeenCalled();
   });
 
-  it("starts the SDK tagged as the worker, forwarding error logs and leaving unhandled rejections to the entry", () => {
+  it("starts the SDK tagged as the worker, forwarding error logs and leaving the exit on unhandled rejections to the entry", () => {
     config.SENTRY_DSN = "https://key@o1.ingest.sentry.io/2";
     expect(initSentry()).toBe("started");
     expect(sentry.pinoIntegration).toHaveBeenCalledWith({

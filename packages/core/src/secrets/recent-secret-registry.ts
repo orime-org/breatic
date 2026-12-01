@@ -59,8 +59,8 @@ export function registerHandoffCode(code: string): void {
 
 /**
  * Register a session, share or password-reset token issued before tokens
- * carried a prefix, where it is read; a prefixed token is left to the prefix
- * rule. Temporary: remove once no token in the old format is valid, which is
+ * carried a prefix, where it is read; a prefixed token is left to the
+ * own-token checksum rule. Temporary: remove once no token in the old format is valid, which is
  * 30 days after release for sessions (`SESSION_TTL_SECONDS`), one hour for
  * resets, and for share tokens once every request row holding a 64-character
  * hex token has been answered or has expired.

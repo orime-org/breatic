@@ -21,9 +21,10 @@ const FLUSH_TIMEOUT_MS = 2000;
  * Start error monitoring when a DSN is configured.
  *
  * Called right after config bootstrap and before the first log line.
- * Unhandled rejections are reported through the entry's own handler, which
- * logs them and ends the process, keeping the crash-and-restart behaviour the
- * server had before monitoring. Two it lets pass by name, `AbortError` and
+ * Unhandled rejections still reach Sentry through the SDK's integration, whose
+ * `none` mode only turns off its own warning and exit; the entry's handler
+ * logs them through the redacting logger and ends the process, keeping the
+ * crash-and-restart behaviour the server had before monitoring. Two it lets pass by name, `AbortError` and
  * `AI_NoOutputGeneratedError` (`isIgnoredRejection`), as the SDK does: those
  * are logged as a warning and are not fatal.
  * @returns `started`, `off` when no DSN is set, or `invalid_dsn` when the
@@ -41,7 +42,7 @@ export function initSentry(): ErrorMonitoringStart {
     ...options,
     integrations: [
       Sentry.pinoIntegration({ log: { levels: [] }, error: { levels: ["error", "fatal"] } }),
-      // The entry handles rejections itself, through the redacting logger.
+      // The SDK still reports rejections; the entry logs them and exits.
       Sentry.onUnhandledRejectionIntegration({ mode: "none" }),
     ],
   });

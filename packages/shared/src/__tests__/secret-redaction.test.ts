@@ -126,7 +126,7 @@ describe("redactText", () => {
     expect(out).toContain("db.internal:5432/breatic");
   });
 
-  it("replaces bearer and basic credentials in any case, after any space, and in a JSON header map", () => {
+  it("replaces bearer credentials in any case, after any space and in a JSON header map, and a basic credential", () => {
     for (const text of [
       `AUTHORIZATION: BEARER ${SESSION_TOKEN}`,
       `authorization: bearer ${SESSION_TOKEN}`,
