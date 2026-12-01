@@ -26,6 +26,7 @@ import {
   canvasSpaceDocName,
   fromNodeIdsOf,
   isFromNode,
+  RUN_STEP_JOB,
   t,
   type CanvasRunCreateInput,
 } from "@breatic/shared";
@@ -35,7 +36,7 @@ import * as nodeTaskService from "@domain/node-task/node-task.service.js";
 import { failTask } from "@domain/task/running-slot.service.js";
 import { emitNodeTaskCounts } from "@domain/canvas-node/node-state-events.js";
 import { admitGenerationRun, type AdmissionRefusal } from "@domain/task/generation-admission.service.js";
-import { RUN_STEP_JOB, runStepJobId, tasksQueue } from "@domain/task/tasks-queue.js";
+import { runStepJobId, tasksQueue } from "@domain/task/tasks-queue.js";
 import type { NodeTaskCounts, UpstreamEnd } from "@domain/node-task/node-task.repo.js";
 
 /** What asking for a run came to. */

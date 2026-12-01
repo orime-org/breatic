@@ -35,7 +35,7 @@ import { getStorageAdapter, getUnderstandConfig, getAgentConfig } from "@breatic
 import { accountKeyFailureIn, costsOf, type Cost, type KeySet } from "@breatic/provider";
 import { failureOutcome, keyOwnerOf, taskRepo, taskService, upstreamStepRepo, type MiniToolAnalysisJob, type MiniToolExecutionJob } from "@breatic/domain";
 import { creditHoldService, creditLotService, toChargeCredits } from "@breatic/domain";
-import { modelCatalog, nodeHistoryService, RUN_STEP_JOB, sceneTaskService } from "@breatic/domain";
+import { modelCatalog, nodeHistoryService, sceneTaskService } from "@breatic/domain";
 import {
   assetRepo,
   assetService,
@@ -73,7 +73,7 @@ import {
   storedAsOutput,
   type PersistedOutput,
 } from "@worker/handlers/persisted-output.js";
-import { canvasSpaceDocName, NO_CONSENT, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
+import { canvasSpaceDocName, NO_CONSENT, RUN_STEP_JOB, threeDSpaceDocName, type ConsentSnapshot, type GenerationSource } from "@breatic/shared";
 import { MINI_TOOL_ANALYSIS_JOB, catalogEntryOf, isModelTool, miniToolById, modelOf } from "@breatic/shared/mini-tools";
 import type { NodeTaskCountsEvent, NodeTaskResult, TaskEntity, TaskFailureReason } from "@breatic/shared";
 import { logger } from "@breatic/core";
@@ -107,7 +107,7 @@ import {
 import { reportFirstGeneration } from "@worker/handlers/first-generation.js";
 import { settleChargeLogged } from "@worker/handlers/settle-charge.js";
 import { passRunningGate } from "@worker/handlers/running-gate.js";
-import { releaseDependentsQuietly, takeRunStepJob, type RunStepJob } from "@worker/handlers/run-step.js";
+import { takeRunStepJob, type RunStepJob } from "@worker/handlers/run-step.js";
 
 /** The task types that run a catalog model. */
 const MODEL_TASK_TYPES: ReadonlySet<string> = new Set(["image", "audio", "video", "tts", "three_d"]);
@@ -488,22 +488,8 @@ export async function runTask(
       return runMiniToolExecutionTask(job as Job<MiniToolExecutionJob>, token);
     }
     if ("hostNodeId" in job.data) throw new Error("Analysis execution requires its job discriminator");
-    return runSettlingTask(job as Job<TaskJobData>, token);
+    return runTaskBody(job as Job<TaskJobData>, token);
   });
-}
-
-/**
- * Run a task, then release the proposal card run steps waiting on it once it has settled its node rows (inner#2193):
- * a run that returns, done or failed for good, has; one that throws goes back to the queue and has not.
- * @param job - The task's job.
- * @param token - This attempt's lock token.
- * @returns What the run returned.
- * @throws {Error} Whatever the run throws, to be retried or put back.
- */
-async function runSettlingTask(job: Job<TaskJobData>, token?: string): Promise<Record<string, unknown>> {
-  const result = await runTaskBody(job, token);
-  await releaseDependentsQuietly(job.data.taskId);
-  return result;
 }
 
 /**

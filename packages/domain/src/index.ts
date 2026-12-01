@@ -119,7 +119,7 @@ export * as runningSlotService from "@domain/task/running-slot.service.js";
 export * as runStepService from "@domain/task/run-step.service.js";
 export type { StartedRun, TakenRunStep } from "@domain/task/run-step.service.js";
 export { admitGenerationRun, type AdmissionOutcome, type AdmissionRefusal } from "@domain/task/generation-admission.service.js";
-export { RUN_STEP_JOB, runStepJobId, tasksQueue } from "@domain/task/tasks-queue.js";
+export { runStepJobId, tasksQueue } from "@domain/task/tasks-queue.js";
 export * as upstreamStepRepo from "@domain/task/upstreamStep.repo.js";
 export * as upstreamCloneRepo from "@domain/task/upstreamClone.repo.js";
 

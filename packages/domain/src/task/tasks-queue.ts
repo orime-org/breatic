@@ -11,9 +11,6 @@ import { createQueue } from "@breatic/core";
 
 let queue: ReturnType<typeof createQueue> | undefined;
 
-/** The name of the job that releases a proposal card's run step whose upstream steps have all ended (inner#2193). */
-export const RUN_STEP_JOB = "run-step";
-
 /**
  * The fixed id of a run step's release job: BullMQ adds a job under an id it already holds only once, so a step
  * released twice is taken once. BullMQ refuses a custom id holding a colon, hence the dash.

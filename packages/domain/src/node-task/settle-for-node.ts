@@ -20,6 +20,7 @@ import type { NodeTaskCountsEvent, NodeTaskResult } from "@breatic/shared";
 import * as repo from "@domain/node-task/node-task.repo.js";
 import * as service from "@domain/node-task/node-task.service.js";
 import { emitNodeTaskCounts } from "@domain/canvas-node/node-state-events.js";
+import { releaseDependentsOf } from "@domain/task/run-step.service.js";
 
 /**
  * Move one node's row to a terminal state and publish that node's counts.
@@ -38,7 +39,7 @@ import { emitNodeTaskCounts } from "@domain/canvas-node/node-state-events.js";
  * @param opts.result - The content fields, on the transition into `done`.
  * @param opts.resultOrigin - Immutable planned media identity, preserved on a landed replay.
  * @returns The original node verdict after publication, or null when this run opened no row.
- * @throws {Error} When persistence, recounting or stream publication fails.
+ * @throws {Error} When persistence, recounting, stream publication or releasing a waiting run step fails.
  */
 export async function settleTaskForNode(
   streamRedis: ReturnType<typeof getStreamRedis>,
@@ -78,5 +79,8 @@ export async function settleTaskForNode(
     settled.landed ? opts.result : undefined,
     origin[0],
   );
+  // The worker's fast path for a proposal card's run (inner#2193): the steps waiting on this task are released once
+  // every step they wait on has ended. Ends the worker does not settle here are released by the run-step sweep.
+  await releaseDependentsOf(opts.taskId);
   return { landed: settled.landed };
 }

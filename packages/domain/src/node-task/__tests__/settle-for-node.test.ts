@@ -17,6 +17,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const findByTaskAndNode = vi.fn();
 const settle = vi.fn();
 const emit = vi.fn();
+const releaseDependentsOf = vi.fn();
 
 vi.mock("@domain/node-task/node-task.repo.js", () => ({
   findByTaskAndNode,
@@ -28,6 +29,10 @@ vi.mock("@domain/node-task/node-task.service.js", () => ({
 
 vi.mock("@domain/canvas-node/node-state-events.js", () => ({
   emitNodeTaskCounts: emit,
+}));
+
+vi.mock("@domain/task/run-step.service.js", () => ({
+  releaseDependentsOf,
 }));
 
 const { settleTaskForNode } = await import(
@@ -46,6 +51,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   findByTaskAndNode.mockResolvedValue({ id: "row-1", projectId: PROJECT, nodeId: NODE });
   settle.mockResolvedValue({ applied: true, landed: true, counts: COUNTS });
+  releaseDependentsOf.mockResolvedValue(0);
 });
 
 describe("settling one node's row of a generation", () => {
@@ -172,5 +178,20 @@ describe("settling one node's row of a generation", () => {
       outcome: "failed",
       errorMessage: "provider said no",
     });
+  });
+
+  it("releases the run steps waiting on the job once its row is settled (inner#2193)", async () => {
+    await settleTaskForNode(REDIS, DOC, { taskId: "job-1", nodeId: NODE, outcome: "failed", errorMessage: "no_result" });
+
+    expect(releaseDependentsOf).toHaveBeenCalledWith("job-1");
+    expect(settle.mock.invocationCallOrder[0]).toBeLessThan(releaseDependentsOf.mock.invocationCallOrder[0] as number);
+  });
+
+  it("releases nothing for a node this run opened no row on", async () => {
+    findByTaskAndNode.mockResolvedValue(null);
+
+    await settleTaskForNode(REDIS, DOC, { taskId: "job-1", nodeId: NODE, outcome: "done" });
+
+    expect(releaseDependentsOf).not.toHaveBeenCalled();
   });
 });
