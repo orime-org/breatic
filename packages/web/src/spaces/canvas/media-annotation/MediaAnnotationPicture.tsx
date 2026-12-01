@@ -159,11 +159,13 @@ function DrawSurface({ store, box, active }: { store: StoreApi<MarkStoreState>; 
   React.useEffect(() => {
     controller.current?.setBox(box);
   }, [box]);
-  return <div ref={host} data-testid='media-annotation-draw' className={cn('absolute inset-0', !active && 'pointer-events-none')} />;
+  return <div ref={host} data-testid='media-annotation-draw' className={cn('absolute inset-0', active ? 'pointer-events-auto' : 'pointer-events-none')} />;
 }
 
 /**
- * The layer over the picture.
+ * The layer over the picture. A video player's overlay host takes no presses
+ * (`MediaPlayer`'s `video-tool-overlay-host`), so whatever here takes one says
+ * `pointer-events-auto`, as the video tools' overlays do.
  * @param props - What it shows and what a press does.
  * @returns The layer.
  */
@@ -189,7 +191,7 @@ export const MediaAnnotationPicture = React.memo(function MediaAnnotationPicture
       {box !== null && marks.length > 0 ? <MarkPreview marks={marks} box={box} /> : null}
       {box !== null && drawing !== null ? <DrawSurface store={drawing} box={box} active={tool === 'draw'} /> : null}
       {/* Only a pin press is taken here; with no tool the picture passes presses to the player under it. */}
-      {tool === 'pin' ? <div data-testid='media-annotation-pin-target' className='absolute inset-0 cursor-crosshair' onPointerDown={pinAt} /> : null}
+      {tool === 'pin' ? <div data-testid='media-annotation-pin-target' className='pointer-events-auto absolute inset-0 cursor-crosshair' onPointerDown={pinAt} /> : null}
       {pins.map((pin) => (
         <Button
           key={pin.id}
@@ -200,7 +202,7 @@ export const MediaAnnotationPicture = React.memo(function MediaAnnotationPicture
           aria-pressed={pin.id === selectedId}
           onClick={() => onSelect(pin.id)}
           className={cn(
-            'absolute flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none border border-comment-outline bg-comment-mark-active text-2xs font-medium text-foreground',
+            'pointer-events-auto absolute flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none border border-comment-outline bg-comment-mark-active text-2xs font-medium text-foreground',
             pin.id === selectedId && 'border-active-border',
           )}
           style={{ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` }}

@@ -156,6 +156,9 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     return () => listeners.abort();
   }, [binding]);
   const presentation = useResolvedVideoPresentation(projectId, content ?? '', kind === 'video' && content !== undefined);
+  // A video's picture takes pins and drawings once its presentation is ready: the player lays tool overlays only over a
+  // presented version, and the frame a pin belongs to is counted on that version's grid.
+  const pictureReady = kind !== 'video' || presentation.source !== null;
   const fps = React.useMemo(() => {
     const rate = presentation.source?.presentation.display.fps;
     return rate === undefined ? FPS_BEFORE_PRESENTATION : rate.numerator / rate.denominator;
@@ -349,11 +352,11 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
             {canWrite && kind !== 'audio' ? (
               <div data-testid='media-annotation-tools' className='flex shrink-0 flex-col gap-2 border-b border-border px-4 py-2'>
                 <div className='flex items-center gap-1'>
-                  <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-pin' aria-pressed={tool === 'pin'} disabled={holding}
+                  <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-pin' aria-pressed={tool === 'pin'} disabled={holding || !pictureReady}
                     onClick={() => setTool((held) => (held === 'pin' ? null : 'pin'))}>
                     {t('canvas.mediaAnnotation.pin')}
                   </Button>
-                  <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-draw' aria-pressed={tool === 'draw'} disabled={holding}
+                  <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-draw' aria-pressed={tool === 'draw'} disabled={holding || !pictureReady}
                     onClick={() => setTool((held) => (held === 'draw' ? null : 'draw'))}>
                     <Pencil className='mr-1 h-4 w-4' aria-hidden='true' />
                     {t('canvas.mediaAnnotation.draw')}
@@ -371,7 +374,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
                 selectedId={selectedId}
                 onSelect={select}
                 draft={listDraft}
-                tool={canWrite ? tool : null}
+                tool={canWrite && pictureReady ? tool : null}
                 onPin={onPin}
                 drawing={canWrite && kind !== 'audio' ? drawing : null}
                 transport={transport}
