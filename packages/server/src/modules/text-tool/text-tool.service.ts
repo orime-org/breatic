@@ -387,11 +387,31 @@ function noteFound(found: FoundSoFar, kind: SettingKind, item: ExtractItem, call
   else found.entries[at] = { item: mergeExtractItems(entry.item, item), calls: [...entry.calls, callNumber] };
 }
 
-/** The parts of the yes-or-no question's call that the run reads. */
-interface QuestionCall {
+/** The parts of a model call that its finish check reads. */
+interface FinishedCall {
   fullStream: AsyncIterable<{ type: string; error?: unknown }>;
   finishReason: PromiseLike<string>;
-  text: PromiseLike<string>;
+}
+
+/**
+ * The finish check every call of an extract run goes through (inner#2142
+ * design 5.3 and 17.6): read the full stream to its end, raising the error
+ * part the SDK reports a refused or broken-off call as, then require that the
+ * call ended with stop.
+ * @param result - The call.
+ * @param signal - Stops the check when the client leaves.
+ * @param what - Names the call in the error.
+ * @returns False when the client left, true when the call ended whole.
+ * @throws {Error} When the call failed or ended short.
+ */
+async function finishedWhole(result: FinishedCall, signal: AbortSignal, what: string): Promise<boolean> {
+  for await (const part of result.fullStream) {
+    if (part.type === "error") throw part.error;
+  }
+  if (signal.aborted) return false;
+  const finishReason = await result.finishReason;
+  if (finishReason !== "stop") throw new Error(`${what} ended with finish reason ${finishReason}`);
+  return true;
 }
 
 /**
@@ -402,53 +422,34 @@ interface QuestionCall {
  * @returns True when the answer is Y.
  * @throws {Error} When the call failed or ended short.
  */
-async function answeredYes(result: QuestionCall, signal: AbortSignal): Promise<boolean> {
-  for await (const part of result.fullStream) {
-    if (part.type === "error") throw part.error;
-  }
-  if (signal.aborted) return false;
-  const finishReason = await result.finishReason;
-  if (finishReason !== "stop") throw new Error(`extract follow-up question ended with finish reason ${finishReason}`);
-  return (await result.text).trim() === "Y";
-}
-
-/** The streams of an extract call that the run reads. */
-interface ExtractCall {
-  fullStream: AsyncIterable<{ type: string; error?: unknown }>;
-  elementStream: AsyncIterable<ExtractItem>;
-  finishReason: PromiseLike<string>;
-  output: PromiseLike<unknown>;
+async function answeredYes(result: FinishedCall & { text: PromiseLike<string> }, signal: AbortSignal): Promise<boolean> {
+  return (await finishedWhole(result, signal, "extract follow-up question")) && (await result.text).trim() === "Y";
 }
 
 /**
  * The items of an extract call as each one completes (inner#2142 design 5.3).
  *
- * The items come from the element stream, while the full stream is read at
- * the same time for the error part the SDK reports a refused or broken-off
- * call as. That error is raised only after the items that did arrive, and a
- * call that ends short of a whole, valid output is a failure too.
+ * The items come from the element stream while the finish check reads the
+ * full stream at the same time; its error is raised only after the items
+ * that did arrive, and a call that ends short of a whole, valid output is a
+ * failure too.
  * @param result - The extract call.
  * @param signal - Stops reading when the client leaves.
  * @yields Each item.
  * @throws {Error} When the call failed, ended short, or returned an output that does not match the kind.
  */
-async function* extractedItems(result: ExtractCall, signal: AbortSignal): AsyncGenerator<ExtractItem> {
-  const failure = (async (): Promise<void> => {
-    for await (const part of result.fullStream) {
-      if (part.type === "error") throw part.error;
-    }
-  })();
+async function* extractedItems(
+  result: FinishedCall & { elementStream: AsyncIterable<ExtractItem>; output: PromiseLike<unknown> },
+  signal: AbortSignal,
+): AsyncGenerator<ExtractItem> {
+  const whole = finishedWhole(result, signal, "extract");
   // Awaited below, after the items; this only keeps an early rejection from being reported as unhandled.
-  failure.catch(() => undefined);
+  whole.catch(() => undefined);
   for await (const item of result.elementStream) {
     if (signal.aborted) break;
     yield item;
   }
-  await failure;
-  if (signal.aborted) return;
-  const finishReason = await result.finishReason;
-  if (finishReason !== "stop") throw new Error(`extract ended with finish reason ${finishReason}`);
-  await result.output;
+  if (await whole) await result.output;
 }
 
 /**
