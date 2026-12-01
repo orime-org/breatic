@@ -20,9 +20,13 @@
  * @see packages/server/src/middleware/error-handler.ts
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { Hono } from "hono";
 import { z } from "zod";
+
+const logged = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn() }));
+vi.mock("@breatic/core", async (importOriginal) => ({ ...(await importOriginal<object>()), logger: logged }));
+
 import { loadLocales, runWithLocale, validate } from "@breatic/core";
 import { REQUEST_SHAPE_REASON, chatMessageSchema } from "@breatic/shared";
 
@@ -320,8 +324,10 @@ describe("text the database cannot store", () => {
     expect((await note('{"note":"ok","tags":{"a\\u0000":"x"}}')).status).toBe(422);
   });
 
-  it("refuses a NUL in a query value", async () => {
+  it("refuses a NUL in a query value, and logs it as a warning naming the path", async () => {
+    logged.warn.mockClear();
     expect((await request("/search?q=a%00b")).status).toBe(422);
+    expect(logged.warn).toHaveBeenCalledWith({ path: "/search", userId: undefined }, "request_unstorable_text");
   });
 
   it("lets every other character through, a paired surrogate included", async () => {
