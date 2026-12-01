@@ -167,8 +167,10 @@ describe("POST /canvas/runs", () => {
     expect(a).toMatchObject({ status: "pending", waitsOn: [], hold: "held", row: { status: "running", waiting: false } });
     expect(b).toMatchObject({ status: "pending", waitsOn: [a.taskId], hold: undefined, row: { status: "running", waiting: true } });
     expect(b.params.images).toEqual([{ $fromNode: chain.nodeA }]);
-    const { counts } = await nodeTaskService.harvestAndList({ projectId: chain.a.projectId, nodeId: chain.nodeB });
+    const { tasks: onB, counts } = await nodeTaskService.harvestAndList({ projectId: chain.a.projectId, nodeId: chain.nodeB });
     expect(counts).toMatchObject({ running: 1, waiting: 1, waitingUpstream: 1 });
+    const { tasks: onA } = await nodeTaskService.harvestAndList({ projectId: chain.a.projectId, nodeId: chain.nodeA });
+    expect([onA.map((row) => row.waitsOnUpstream), onB.map((row) => row.waitsOnUpstream)]).toEqual([[false], [true]]);
     const body = (await res.json()) as { data: { steps: { node_id: string; task_id: string }[] } };
     expect(body.data.steps).toEqual([{ node_id: chain.nodeA, task_id: a.taskId }, { node_id: chain.nodeB, task_id: b.taskId }]);
   });

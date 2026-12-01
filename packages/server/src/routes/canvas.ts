@@ -40,7 +40,7 @@ import { requireAuth } from "@server/middleware/auth.js";
 import { acceptTransferBody } from "@server/middleware/transfer-body.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
 import { rateLimitFor } from "@server/middleware/rate-limit.js";
-import { modelSecondsRange, userUrlSchema, voiceSampleUrl, nodeHistoryService, nodeTaskService, runningSlotService, UNDERSTAND_PINS } from "@breatic/domain";
+import { modelSecondsRange, userUrlSchema, voiceSampleUrl, nodeHistoryService, nodeTaskService, runningSlotService, runStepService, UNDERSTAND_PINS } from "@breatic/domain";
 import {
   getCanvasReferencePoolCap,
   getNodeHistoryPageSize,
@@ -74,7 +74,7 @@ import {
   pasteAssetsService,
   projectService,
 } from "@server/modules";
-import { t, GENERATION_TEMPLATES, extractPromptText } from "@breatic/shared";
+import { t, GENERATION_TEMPLATES, canvasRunCreateSchema, extractPromptText } from "@breatic/shared";
 import { canvasSpaceDocName } from "@breatic/shared";
 import type { UnderstandInput } from "@breatic/shared";
 
@@ -448,6 +448,36 @@ canvas.post(
 
   return c.json({ data: { task_id: task.id, status: "pending" } }, 201);
 });
+
+/**
+ * `POST /canvas/runs` — run a proposal card's placed group (inner#2193, design 4.5).
+ *
+ * Every step's task row and node row are written at once; the steps that take no other step's result are admitted
+ * as `POST /canvas/tasks` admits a run, and the rest wait for theirs. A refused step ends on its node with its cause
+ * and the request still succeeds: the steps after it end with `upstream_failed`. One press runs once
+ * (`Idempotency-Key`); a new press is a new run.
+ * @param c - Hono context with a validated `canvasRunCreateSchema` body.
+ * @returns `201` with `{ data: { steps: [{ node_id, task_id }] } }`.
+ * @throws {AppError} 404 with no role on the Project, 403 below editor.
+ */
+canvas.post(
+  "/runs",
+  rateLimitFor("generate", "user"),
+  validate("header", idempotencyKeyHeaderSchema),
+  validate("json", canvasRunCreateSchema),
+  runOnce("generate"),
+  async (c) => {
+    const user = c.get("user");
+    const run = c.req.valid("json");
+    const started = await runStepService.startRun({ userId: user.id, accessVersion: c.get("accountIdentity").accessVersion, run });
+    for (const { taskId, refusal } of started.refused) {
+      if (refusal.reason === "internal") logger.error({ err: refusal.cause, userId: user.id, projectId: run.project_id, taskId }, "run_step_admission_failed");
+      else logger.warn({ userId: user.id, projectId: run.project_id, taskId, reason: refusal.reason }, "execute_gate_rejected");
+    }
+    for (const err of started.failures) logger.error({ err, userId: user.id, projectId: run.project_id }, "run_step_publish_failed");
+    return c.json({ data: { steps: started.steps } }, 201);
+  },
+);
 
 /**
  * `POST /canvas/paste` — a paste or duplicate counts as an upload (inner#1349).
