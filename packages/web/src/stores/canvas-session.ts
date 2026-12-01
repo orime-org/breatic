@@ -530,7 +530,7 @@ function updateDrawing(s: CanvasSessionState, next: (drawing: DrawingDraft) => D
  */
 export function createCanvasSessionStore(): CanvasSessionStore {
   return createStore<CanvasSessionState>()(
-    immer((set, get) => ({
+    immer((set) => ({
       placingAnnotation: false,
       annotationDrafts: {},
       panelHostId: null,

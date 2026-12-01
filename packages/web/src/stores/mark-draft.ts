@@ -319,6 +319,7 @@ export function createMarkStore(): StoreApi<MarkStoreState> {
     /**
      * Change the draft.
      * @param next - The change.
+     * @returns Nothing.
      */
     const update = (next: (mark: MarkDraft) => MarkDraft): void => set({ mark: next(get().mark) });
     return {
