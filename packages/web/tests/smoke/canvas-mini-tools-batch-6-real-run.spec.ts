@@ -336,7 +336,9 @@ async function pickTransitionVideo(c: Canvas, file: string): Promise<Locator> {
   await c.page.getByTestId('video-timeline-input').click();
   await nodeOf(c, file).click();
   const dialog = c.page.getByTestId('video-timeline-dialog');
-  await expect(dialog).toBeVisible();
+  // `presented` only proves the source plays; the Dialog opens once the picked video's presentation is selected, which
+  // for a video no tool has opened yet means waiting out its preparation.
+  await expect(dialog).toBeVisible({ timeout: 5 * 60_000 });
   return dialog;
 }
 
@@ -350,6 +352,8 @@ async function crossfade(c: Canvas, dialog: Locator): Promise<Locator> {
   // The first combobox picks the selected clip, the second the transition's type.
   await dialog.getByRole('combobox').nth(1).click();
   await c.page.getByRole('option', { name: 'Crossfade' }).click();
+  // The Dialog takes no pointer until the closing list has finished its exit animation and unmounted.
+  await expect(c.page.getByRole('listbox')).toHaveCount(0);
   const overlap = dialog.getByTestId('video-clip-overlap');
   await expect(overlap).toBeVisible();
   return overlap;
