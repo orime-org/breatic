@@ -23,6 +23,7 @@ import { chatWaiting } from '@web/stores/chat-waiting';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
 import { noteTurnRunning } from '@web/stores/running-turns';
 import { runOnce } from '@web/stores/task-actions-in-flight';
+import { tabVisible } from '@web/lib/tab-visible';
 import { spaceReadWatcher } from '@web/stores/space-read-watcher';
 import { ApiException } from '@web/data/api/types';
 import { spendCapSentence } from '@web/lib/spend-cap-message';
@@ -84,14 +85,6 @@ function capNoteOf(seen: ChatSyncAnswer): string | null {
  */
 function isShowing(conversationId: string): boolean {
   return showing?.conversationId === conversationId;
-}
-
-/**
- * Whether the tab is in view; a hidden tab asks the server nothing.
- * @returns True when it is.
- */
-function tabVisible(): boolean {
-  return typeof document === 'undefined' || document.visibilityState !== 'hidden';
 }
 
 /**

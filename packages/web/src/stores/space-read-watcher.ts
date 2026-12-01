@@ -11,9 +11,10 @@
  * publishes that; collab relays it only to this user's connections on the
  * project's meta document as `chat:awaiting-read`, which the Project page
  * hands here. This watcher lives as long as the Project page, not the Agent
- * column, and answers only while the tab is in view: a hidden tab may be
- * throttled, frozen or discarded by the browser, so what waits then is
- * answered once the tab is back. It learns of a paused turn two ways: that
+ * column, and starts answering only while the tab is in view: a hidden tab
+ * may be throttled, frozen or discarded by the browser, so what waits then is
+ * answered once the tab is back; an answer or a list read already under way
+ * when the tab goes hidden goes on. It learns of a paused turn two ways: that
  * message, and the paused conversations `GET /chat/running` lists (a turn
  * paused at the old card before the server kept that list included), read
  * when the watcher opens, when the tab comes back into view or resumes from
@@ -39,6 +40,7 @@
 import { newId, spaceRequestInputSchema } from '@breatic/shared';
 import type { ChatSpaceContext, SharedSpace, SpaceRequestInput } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
+import { tabVisible } from '@web/lib/tab-visible';
 import type { StoredUiMessage } from '@web/data/api/chat';
 import { ApiException } from '@web/data/api/types';
 import { chatBody } from '@web/stores/chat-body';
@@ -84,8 +86,9 @@ let opened: Opened | null = null;
 /**
  * The read calls this browser page took up, by conversation and call id as
  * the server knows them, and whether it gave up on them. A call is answered
- * at most once: a pause is told about from several places (the message, the
- * list at every opening, the list after the back/forward cache), and a
+ * at most once: a pause is told about from several places (the message, and
+ * the list read at every opening, on the tab's return to view and after the
+ * back/forward cache), and a
  * refused answer is not sent again (design 5.2). It lives as long as the page,
  * past the watcher closing and opening again when the meta connection drops
  * and comes back.
@@ -260,16 +263,6 @@ async function answerOnce(page: Opened, conversationId: string): Promise<void> {
     givenUpChanged();
     tell({ projectId: page.projectId, conversationId, ...readMishap(err) });
   }
-}
-
-/**
- * Whether the tab is in view; a hidden tab answers no read, as the browser
- * may throttle, freeze or discard it, and the list read on its return makes
- * up what it left.
- * @returns True when it is.
- */
-function tabVisible(): boolean {
-  return document.visibilityState !== 'hidden';
 }
 
 /**
