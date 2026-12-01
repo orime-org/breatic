@@ -193,7 +193,7 @@ function transitionFrames(seconds: number, fps: VideoFrameRate): number {
  * @param rates - Each input's grid rate.
  * @returns The frame-grid timeline.
  * @throws {z.ZodError} When clip data is invalid.
- * @throws {RangeError} When there are not two clips, a clip's input has no rate, a clip has no frame, or the window exceeds a clip.
+ * @throws {RangeError} When there are not two clips, a clip's input has no rate, a clip or the window lies beyond safe output frames, or the window exceeds a clip.
  */
 export function planVideoTimeline(clips: readonly VideoToolTimelineClip[], rates: VideoClipRates): VideoFrameTimeline {
   const sequence = clipSequenceSchema.parse(clips);
@@ -220,7 +220,7 @@ export function planVideoTimeline(clips: readonly VideoToolTimelineClip[], rates
  * @param rates - Each input's grid rate.
  * @returns The smallest and largest length, or null when half the shorter clip is under one output frame.
  * @throws {z.ZodError} When clip data is invalid.
- * @throws {RangeError} When there are not two clips, a clip's input has no rate or a clip has no frame.
+ * @throws {RangeError} When there are not two clips, a clip's input has no rate or a clip covers output frames beyond safe integers.
  */
 export function transitionDurationBounds(clips: readonly VideoToolTimelineClip[], rates: VideoClipRates): { min: number; max: number } | null {
   const sequence = clipSequenceSchema.parse(clips);
@@ -240,7 +240,7 @@ const CUT: VideoToolTimelineClip["transition"] = { kind: "cut", duration: 0 };
  * @param decide - The junction's next transition from its bounds.
  * @returns The clips with the decided transitions.
  * @throws {z.ZodError} When clip data is invalid.
- * @throws {RangeError} When a clip's input has no rate or a clip has no frame.
+ * @throws {RangeError} When a clip's input has no rate or a clip covers output frames beyond safe integers.
  */
 function junctions(clips: readonly VideoToolTimelineClip[], rates: VideoClipRates,
   decide: (clip: VideoToolTimelineClip, bounds: { min: number; max: number } | null) => VideoToolTimelineClip["transition"]): VideoToolTimelineClip[] {
@@ -260,7 +260,7 @@ function junctions(clips: readonly VideoToolTimelineClip[], rates: VideoClipRate
  * @param rates - Each input's grid rate.
  * @returns The clips, each junction kept or made a Cut.
  * @throws {z.ZodError} When clip data is invalid.
- * @throws {RangeError} When a clip's input has no rate or a clip has no frame.
+ * @throws {RangeError} When a clip's input has no rate or a clip covers output frames beyond safe integers.
  */
 export function fitTransitions(clips: readonly VideoToolTimelineClip[], rates: VideoClipRates): VideoToolTimelineClip[] {
   return junctions(clips, rates, (clip, bounds) => bounds !== null && clip.transition.duration >= bounds.min && clip.transition.duration <= bounds.max ? clip.transition : CUT);
@@ -274,7 +274,7 @@ export function fitTransitions(clips: readonly VideoToolTimelineClip[], rates: V
  * @param rates - Each input's grid rate.
  * @returns The clips, each junction held or made a Cut.
  * @throws {z.ZodError} When clip data is invalid.
- * @throws {RangeError} When a clip's input has no rate or a clip has no frame.
+ * @throws {RangeError} When a clip's input has no rate or a clip covers output frames beyond safe integers.
  */
 export function clampTransitions(clips: readonly VideoToolTimelineClip[], rates: VideoClipRates): VideoToolTimelineClip[] {
   return junctions(clips, rates, (clip, bounds) => {
