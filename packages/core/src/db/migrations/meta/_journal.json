@@ -1079,6 +1079,13 @@
       "when": 1796111063794,
       "tag": "0153_drop_text_tool_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796130530503,
+      "tag": "0154_credit_lot_invalidation",
+      "breakpoints": true
     }
   ]
 }

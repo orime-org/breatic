@@ -656,7 +656,7 @@ export async function designateLot(input: {
     if (!lot || lot.userId !== input.requestingUserId) {
       throw new NotFoundError(t("server.error.not_found"));
     }
-    if (REFUND_LIFECYCLES.has(lot.lifecycle)) {
+    if (lot.lifecycle === "invalidated" || REFUND_LIFECYCLES.has(lot.lifecycle)) {
       throw new AppError(409, t("server.credit.designation_locked"));
     }
     // Where granted credits point was decided when they were written, and
@@ -1275,6 +1275,9 @@ export async function repayDesignatedLot(input: {
   owedMicro: CreditMicro;
   actorUserId: string | null;
 }, tx: DbTx): Promise<{ lot: CreditLotEntity; repaidCredits: CreditDecimal; debtAfter: CreditDecimal }> {
+  if (input.lot.lifecycle !== "active" && input.lot.lifecycle !== "depleted") {
+    throw new AppError(409, t("server.credit.designation_locked"));
+  }
   const remainingMicro = parseCreditDecimal(input.lot.remainingCredits);
   const repaidMicro = minCreditMicro(input.owedMicro, remainingMicro);
   if (repaidMicro <= 0n) return { lot: input.lot, repaidCredits: serializeCreditMicro(0n), debtAfter: serializeCreditMicro(input.owedMicro) };

@@ -55,6 +55,7 @@ export * as documentVersionService from "@server/modules/document-version/docume
 export * as maintenanceService from "@server/modules/maintenance/maintenance.service.js";
 
 export * as creditGrantService from "@server/modules/credit-grant/credit-grant.service.js";
+export * as creditLotInvalidationService from "@server/modules/credit-lot-invalidation/credit-lot-invalidation.service.js";
 export * as influencerService from "@server/modules/influencer/influencer.service.js";
 
 export * as byokService from "@server/modules/byok/byok.service.js";
