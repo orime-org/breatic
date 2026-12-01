@@ -110,7 +110,7 @@ afterAll(async () => {
 async function seedOnAccountKey(state: StartState): Promise<{ fx: ExecutionFixture; keyId: string }> {
   const fx = await seedExecution(sql, state);
   owned.push(fx.execution.id);
-  const saved = await accountProviderKeysRepo.saveKey({ userId: fx.userId, upstream: "openrouter", ciphertext: sealProviderKey(ACCOUNT_KEY, RING), displayHint: "sk-or-…ored" });
+  const saved = await accountProviderKeysRepo.saveKey({ userId: fx.userId, upstream: "openrouter", ciphertext: sealProviderKey(ACCOUNT_KEY, RING), displayHint: "…ored" });
   await sql`UPDATE timeline_executions SET llm_key_id = ${saved.id} WHERE id = ${fx.execution.id}`;
   return { fx, keyId: saved.id };
 }
@@ -202,7 +202,7 @@ describe("an execution accepted on the payer's OpenRouter key", () => {
   it("fails as account_key_missing without submitting once the key row is replaced", async () => {
     const { fx } = await seedOnAccountKey("queued");
     // Replacing the key clears the old row's sealed text at once.
-    await accountProviderKeysRepo.saveKey({ userId: fx.userId, upstream: "openrouter", ciphertext: sealProviderKey("sk-or-v1-the-replacing-key", RING), displayHint: "sk-or-…ykey" });
+    await accountProviderKeysRepo.saveKey({ userId: fx.userId, upstream: "openrouter", ciphertext: sealProviderKey("sk-or-v1-the-replacing-key", RING), displayHint: "…ykey" });
     const ingest = installFakeIngest(fx);
     const plan = vi.spyOn(provider().llm, "messagesPlan");
 

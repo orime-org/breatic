@@ -113,7 +113,7 @@ const WAVESPEED_KEY: SavedKey = {
 /** An OpenRouter key with no limit of its own, and what it has spent. */
 const OPENROUTER_KEY: SavedKey = {
   upstream: 'openrouter',
-  displayHint: 'sk-or-…a1B2',
+  displayHint: '…a1B2',
   lastConnected: true,
   lastCheckedAt: '2026-11-17T01:00:00.000Z',
   lastBalanceState: 'no_cap',
