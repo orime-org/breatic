@@ -406,14 +406,16 @@ Worker 在常规分派前识别 `execute-mini-tool` 的 `executionKind: planned`
 
 | | 服务端工具(模型 / 容器) | Text |
 |---|---|---|
-| Endpoint | `POST /mini-tools`(浏览器工具不调它:图片裁剪、旋转翻转、调色、备注、宫格切图在浏览器里出文件再上传,宫格切图的多张图走 `POST /assets/upload-ticket` 的批量形式;视频裁剪是容器工具,走这个端点;去背景、抽帧、分割、擦除和外扩是计划运行,也走这个端点)。`POST /mini-tools/quote` 用受理同一套计算给计划视频运行报价、不写任何东西(限流 `mini_tool_quote`);`POST /mini-tools/analyses` 受理场景切点等分析,`GET /mini-tools/analyses/:id` 读取 | `POST /mini-tools/text`;`GET /mini-tools/text/config` 给浏览器选区和上下文的字数上限与显示速度 |
+| Endpoint | `POST /mini-tools`(浏览器工具不调它:图片裁剪、旋转翻转、调色、备注、宫格切图在浏览器里出文件再上传,宫格切图的多张图走 `POST /assets/upload-ticket` 的批量形式;视频裁剪是容器工具,走这个端点;去背景、抽帧、分割、擦除、外扩、对口型和转场是计划运行,也走这个端点)。`POST /mini-tools/quote` 用受理同一套计算给计划视频运行报价、不写任何东西(限流 `mini_tool_quote`);`POST /mini-tools/analyses` 受理场景切点等分析,`GET /mini-tools/analyses/:id` 读取 | `POST /mini-tools/text`;`GET /mini-tools/text/config` 给浏览器选区和上下文的字数上限与显示速度 |
 | 执行 | BullMQ Worker(异步) | API 直接 streamText(同步 SSE) |
 | 结果交付 | Redis → Hocuspocus → Yjs(协作者可见) | SSE 流给请求者(私有,用户按插入或替换才写进正文) |
 | 用户交互 | 等待 → 结果出现 | AI 输出对话框按 `reveal_chars_per_second` 的速度显示收到的字,落后时自动加速追上,可随时停止 |
-| 积分 | 模型工具按 API cost;容器工具按容器报回的用时折算;shared `PLATFORM_FUNDED` 里的工具(`video.extract-frames`)由平台付费:付费方在受理时冻结,报价为 0,不冻结积分;已登记视频的自动呈现准备也由平台付费 | 按这次调用的真实花费(OpenRouter 回报的 cost,或直连模型的价格表)扣请求体 `project_id` 所在 studio 的积分;开跑前 `precheckCredits`,停下或出错也按已记录的花费扣 |
+| 积分 | 模型工具按 API cost;容器工具按容器报回的用时折算;shared `PLATFORM_FUNDED` 里的工具和分析(`video.extract-frames`,以及对口型的人物识别分析 `people`)由平台付费,面板上写 Free:付费方在受理时冻结,报价为 0,不冻结积分;已登记视频的自动呈现准备也由平台付费 | 按这次调用的真实花费(OpenRouter 回报的 cost,或直连模型的价格表)扣请求体 `project_id` 所在 studio 的积分;开跑前 `precheckCredits`,停下或出错也按已记录的花费扣 |
 | 并发 | Worker concurrency 控制 | 按用户限流 `text-tool`(`config/rate-limits.yaml`) |
 
 **拼接是两个容器工具**(`video.join`、`audio.join`):把几段视频或几段音频按顺序拼成一条。入口有两个:框选后的多选右键菜单在「复制」上方多一项「拼接」,只在去掉编组节点后选中两个以上、全是有内容的视频或全是有内容的音频时出现(`joinOfSelection`,`mini-tool-slot-pick.ts`),片段按画布上的绝对位置一列一列从左到右、同一列从上到下排;视频、音频节点「工具」子菜单里的拼接只带这一段。面板(`JoinClipRow.tsx`)是一排带序号的片段格,每格写节点名和时长,悬停时预览播放,拖动排序,多于两段时可移除,末尾的添加格走槽选取,段数到 `config/mini-tools.yaml` 的 `join_max_clips`(经 `GET /canvas/limits` 交给前端)时不再出现;交叉淡化滑块的上限压到最短片段的一半(`joinCrossfadeCap`),压低时滑块下面一行写明;各段时长都已知时,底栏费用前写拼接后的预计时长。执行时列表第 1 段是请求的 `source`,其余是 `clips` 槽;`prepareContainerRun` 对每段做跟 source 同样的地址和资产种类检查(每段读一次资产行),段数不在 1 到 `join_max_clips − 1` 之间、或总字节的两倍超过容器磁盘时答 400,第 2 段起的 key 经队列作为 `extra` 交给 ingest Worker。结果节点放在绝对 x 最大那段的右侧,仍在画布上的每段各连一条线到它。容器里(`packages/ingest/src/jobs/op-args.ts`)视频拼接把各段缩放、加边到第 1 段的尺寸和帧率,没有音轨的段补等长静音,交叉淡化用 `xfade` 和 `acrossfade`;音频拼接按第 1 段的采样率和声道,交叉淡化用 `acrossfade`。
+
+**对口型(`video.lip-sync`)和转场(`video.transitions`)是计划运行**。对口型先做人物识别:一个容器作业在锚点帧上检测人脸(`people` 分析,平台付费),用户给每段台词选人和音频;受理(`lipsync-admission.ts`)用 shared 的 `lipsyncRangeCheck` 判结果时长是否在对口型模型的秒数内、用到的源区间是否在跟踪模型(`sam3-video-rle`)的秒数内,面板用同一个函数判 Run。执行时先准备跟踪片段,每个人从锚点向前、向后各跟踪一次(SAM3)、合并跟踪,再取脸、裁片段、出音轨、调一次对口型模型,最后分块合成、拼接,各人的音轨混合后替换原音轨;报价是每人一次对口型调用和每个跟踪片段一次 SAM3 调用(由我们的 key 付费时才计),加上容器用时。转场把两段视频放到第一段的输出帧网格上(`planVideoTimeline`、`transitionOutputProfile`),重叠窗口以外的帧在 `container_class` 上分块编码,重叠窗口在 GL 容器类 `MiniToolContainerGl` 上用 headless-gl 和 `gl-transition` 渲染,着色器调用与浏览器预览(`VideoTimelinePreview.tsx`)相同;窗口块每帧在盘上写三张 RGBA 图,受理按 GL 类磁盘的原始数据份额限定每块帧数,一帧都放不下时答 400。最后流拷贝拼接各块,两段原音在窗口内交叉淡化。
 
 Text 工具(12 个):polish / expand / shorten / summarize / translate / rewrite / custom / continue / generate / character / storyboard / script,模型和思考档位在 `config/text-tools.yaml`。前八个和 storyboard 作用在选区上:发 `selection` 和选区周围的 `document`,两者超过 `selection_max_chars` / `context_max_chars` 答 422;回复用选区的语言,translate 和 custom 用请求指定的语言;storyboard 只回一张八列的 Markdown 分镜表,表头也用选区的语言。
 
