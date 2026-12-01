@@ -11,6 +11,7 @@ import {
   ImagePlus,
   Loader2,
   Lock,
+  MessageCircle,
   MessageSquarePlus,
   Pencil,
   ScanText,
@@ -202,6 +203,10 @@ interface NodeContextMenuProps {
   onAddToAgent?: () => void;
   /** Shown but held still: the chat is changing conversation. */
   addToAgentDisabled?: boolean;
+  /** Open the node's annotations (image, video and audio nodes); absent leaves the item out. */
+  onAnnotate?: () => void;
+  /** The person may only read: the menu holds Annotations and nothing else that changes the node. */
+  readOnly?: boolean;
 }
 
 /**
@@ -223,7 +228,7 @@ interface NodeContextMenuProps {
  * material missing, which is also why their cursor refuses rather than saying
  * nothing. The rest — generate, reset, history, copy, duplicate, rename,
  * delete — render only when their handler is supplied.
- * Lock / unlock is always present. Shortcut hints are platform-aware via
+ * Lock / unlock is present for everyone who may write. Shortcut hints are platform-aware via
  * {@link formatShortcut}.
  * @param root0 - Component props.
  * @param root0.open - Whether the menu is open.
@@ -256,6 +261,8 @@ interface NodeContextMenuProps {
  * @param root0.onUngroup - Ungroup the group (group target only).
  * @param root0.onAddToAgent - Hand the node, or the group's members, to the agent.
  * @param root0.addToAgentDisabled - Hold the add-to-agent item still.
+ * @param root0.onAnnotate - Open the node's annotations; absent leaves the item out.
+ * @param root0.readOnly - The person may only read, so the lock is left out.
  * @returns The cursor-anchored node / group action menu.
  */
 export const NodeContextMenu = React.memo(function NodeContextMenu({
@@ -289,6 +296,8 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
   onUngroup,
   onAddToAgent,
   addToAgentDisabled = false,
+  onAnnotate,
+  readOnly = false,
 }: NodeContextMenuProps): React.JSX.Element {
   const t = useTranslation();
   const isGroup = target === 'group';
@@ -443,6 +452,17 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             <DropdownMenuSeparator />
           </>
         ) : null}
+        {/* Annotations are read by everyone on the project (inner#2222), so a
+            viewer's menu holds this item alone. */}
+        {!isGroup && onAnnotate ? (
+          <>
+            <DropdownMenuItem data-testid='node-menu-annotate' onSelect={onAnnotate}>
+              <MessageCircle className='mr-2 h-4 w-4' aria-hidden='true' />
+              {t('canvas.nodeMenu.annotate')}
+            </DropdownMenuItem>
+            {readOnly ? null : <DropdownMenuSeparator />}
+          </>
+        ) : null}
         {onCopy || onDuplicate ? (
           <>
             {onCopy ? (
@@ -495,19 +515,21 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             {t('canvas.contextMenu.rename')}
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem
-          data-testid='node-menu-lock-toggle'
-          onSelect={onToggleLock}
-        >
-          {locked ? (
-            <Unlock className='mr-2 h-4 w-4' aria-hidden='true' />
-          ) : (
-            <Lock className='mr-2 h-4 w-4' aria-hidden='true' />
-          )}
-          {locked
-            ? t(isGroup ? 'canvas.group.unlock' : 'canvas.nodeMenu.unlock')
-            : t(isGroup ? 'canvas.group.lock' : 'canvas.nodeMenu.lock')}
-        </DropdownMenuItem>
+        {readOnly ? null : (
+          <DropdownMenuItem
+            data-testid='node-menu-lock-toggle'
+            onSelect={onToggleLock}
+          >
+            {locked ? (
+              <Unlock className='mr-2 h-4 w-4' aria-hidden='true' />
+            ) : (
+              <Lock className='mr-2 h-4 w-4' aria-hidden='true' />
+            )}
+            {locked
+              ? t(isGroup ? 'canvas.group.unlock' : 'canvas.nodeMenu.unlock')
+              : t(isGroup ? 'canvas.group.lock' : 'canvas.nodeMenu.lock')}
+          </DropdownMenuItem>
+        )}
         {onAddToAgent ? (
           <>
             <DropdownMenuSeparator />
