@@ -38,9 +38,11 @@ The business core shared by server and worker. These rules apply when you change
 
 ### Tools and generation templates
 
-**The agent works with two things: tools (one external action each, in `agent/tools/`) and generation templates (a fixed workflow of generate nodes, the files it brings, the text nodes of words it writes for the user to edit and the inputs the user supplies, one file each under `packages/shared/src/canvas/templates/`, registered in `generation-templates.ts`).** The agent helps the user work in their Spaces: it calls tools and proposes nodes, optionally starting from a template, and a proposal lands on the canvas only when the user clicks Use.
+**The agent works with tools (one external action each, in `agent/tools/`) and generation templates (a fixed workflow of generate nodes, the files it brings, the text nodes of words it writes for the user to edit and the inputs the user supplies, one file each under `packages/shared/src/canvas/templates/`, registered in `generation-templates.ts`).** The agent helps the user work in their Spaces: it calls tools and proposes nodes, optionally starting from a template, and a proposal lands on the canvas only when the user clicks Use.
 
-Check: is this one external action (a tool) or a fixed way of generating (a template)?
+**A skill is a way of working the agent reads on demand: one agentskills.io `SKILL.md` per directory under the repository's `skills/`, read with `get_skill` (`agent/skills/skill-loader.ts`).** A creation flow gives a whole piece's recommended stages, the templates each uses and where the user confirms; a method gives the craft of one kind of step, and the template craft is read from `skills/writing-prompts/references/`. A skill says its own way of working only: what to ask, how many takes and when to offer stay in the system prompt's co-creation rules, and `cocreation-inventory.test.ts` holds its text to them.
+
+Check: is this one external action (a tool), a fixed way of generating (a template) or a way of working through several of them (a skill)?
 
 Before changing templates or how the agent proposes them, read the generation templates section of [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#%E7%94%9F%E6%88%90%E6%A8%A1%E6%9D%BF).
 
