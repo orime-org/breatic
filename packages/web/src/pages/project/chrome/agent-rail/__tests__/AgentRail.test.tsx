@@ -592,6 +592,24 @@ describe('creating an Agent', () => {
     expect(chatApi.createConversation).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['create', 'rail-new'],
+    ['edit', 'rail-menu-edit'],
+  ] as const)('marks the avatar in the %s dialog as changeable with a pencil on its corner', async (_mode, open) => {
+    const user = userEvent.setup();
+    opensWith(FIVE, 'c-1');
+    await openRail();
+
+    if (open === 'rail-menu-edit') await openMenu(user, 'c-2');
+    await user.click(screen.getByTestId(open));
+
+    const avatar = within(dialog()).getByTestId('dialog-avatar');
+    expect(within(avatar).getByTestId('dialog-avatar-edit')).toBeInTheDocument();
+
+    await user.click(within(avatar).getByTestId('dialog-avatar-edit'));
+    expect(await screen.findByTestId('avatar-picker')).toBeInTheDocument();
+  });
+
   it('shows the General template in the interface language in the role box as soon as the dialog opens', async () => {
     const user = userEvent.setup();
     opensWith(FIVE, 'c-1');

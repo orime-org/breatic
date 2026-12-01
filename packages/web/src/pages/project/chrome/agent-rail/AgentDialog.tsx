@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { Pencil } from 'lucide-react';
 import * as React from 'react';
 import { CONVERSATION_TITLE_MAX_CHARS } from '@breatic/shared';
 import type { AgentAvatar as AgentAvatarValue, AgentAvatarColor } from '@breatic/shared';
@@ -167,8 +168,16 @@ export function AgentDialog({ projectId, editing, color, onClose }: AgentDialogP
             <div className='flex items-center gap-3'>
               <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
                 <PopoverTrigger asChild>
-                  <Button type='button' variant={null} size={null} data-testid='dialog-avatar' className='rounded-full'>
+                  <Button type='button' variant={null} size={null} data-testid='dialog-avatar' className='group/avatar relative rounded-full'>
                     <AgentAvatar avatar={preview} name={name} color={editing?.avatarColor ?? color} size='xl' uploading={editing?.uploadingAvatar} />
+                    {/* Always shown, so the avatar reads as something to change. */}
+                    <span
+                      data-testid='dialog-avatar-edit'
+                      aria-hidden
+                      className='absolute -bottom-0.5 -right-0.5 flex size-6 items-center justify-center rounded-full border border-border bg-popover text-muted-foreground transition-colors group-hover/avatar:text-foreground'
+                    >
+                      <Pencil className='size-3.5' />
+                    </span>
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent side='bottom' align='start'>
