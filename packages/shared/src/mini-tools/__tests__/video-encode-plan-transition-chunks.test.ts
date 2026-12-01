@@ -115,7 +115,7 @@ describe("transition chunks on the output frame grid (§13.5; frames-split §5.4
   });
 });
 
-describe("window chunks fit the GL container's disk (§13.8; frames-split §5.4 切块 row)", () => {
+describe("window chunks fit the GL container's disk (§13.8; frames-split §5.4 chunking row)", () => {
   it("TC05 a window the share keeps whole is cut into chunks of at most maxWindowFrames, the encode chunks unchanged", () => {
     const plain = api.planTransitionChunks(timeline(90, 120, 40), frames(1000));
     const bounded = api.planTransitionChunks(timeline(90, 120, 40), { ...frames(1000), maxWindowFrames: 16 });

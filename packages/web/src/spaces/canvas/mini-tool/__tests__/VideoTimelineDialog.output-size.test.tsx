@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * inner#2047 transitions Dialog (execution design §13.5 输出档与放置 and preview rows; frames-split §7.17 transition output
+ * inner#2047 transitions Dialog (execution design §13.5 output profile and placement and preview rows; frames-split §7.17 transition output
  * profile row): the preview frame is the export's output frame. The export takes an opaque output's odd sides down to even
  * (`transitionOutputProfile`), so an opaque first clip of 853×480 exports at 852×480 and the Dialog's preview format and
  * composition size say 852×480 too; a transparent output keeps its odd sides. The size comes from the shared

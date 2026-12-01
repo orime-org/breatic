@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * inner#2047 execution design §13.3 时长上下限 row, §13.4 受理与报价 row, §11.5 厂商输入限制 row: the panel and lip-sync
+ * inner#2047 execution design §13.3 duration limits row, §13.4 admission and quote row, §11.5 vendor input limits row: the panel and lip-sync
  * admission refuse a draft by one shared check, as `eraseRangeCheck` does for erase (tracking-clips.ts), so they cannot
  * disagree.
  *
@@ -13,17 +13,13 @@
  *   the panel's model list give them.
  * - It returns `{ timeline, usedRange, refusal }`: `timeline` is `lipsyncTimeline({ grid, dialogues, syncMode })` and
  *   `usedRange` is `lipsyncUsedSourceRange(timeline, grid, [anchor.frameIndex])`.
- * - `refusal` is checked in this order: `"unavailable"` when either model's range has no longest length; `"duration"`
- *   when the timeline's duration lies outside the generator's seconds; `"tracking"` when the used range's seconds
- *   (`usedRange.end · fps.denominator / fps.numerator`) lie outside the tracker's; else `null`. Both ends are inclusive.
+ * - `refusal` is `"duration"` when the timeline's duration lies outside the generator's seconds, else `"tracking"` when
+ *   the used range's seconds (`usedRange.end · fps.denominator / fps.numerator`) lie outside the tracker's, else `null`.
+ *   Both ends are inclusive. A `maxSeconds` of `null` bounds that range only from below (restore DD lipSyncRangeBlock
+ *   row: with no maximum only the minimum is judged); admission answers a missing longest length 503 itself before calling the check (restore
+ *   DD lipSyncTimeline row).
  * - It throws `RangeError` when the anchor lies outside the grid, and whatever `lipsyncTimeline` throws for rows that do
  *   not fit; both callers already treat those as an unmeasurable or foreign draft.
- *
- * Why a missing longest length refuses ("unavailable") rather than meaning "no upper bound": §11.5 makes each model's
- * provider `rejects` the only source of its seconds, and §13.3 gives every lip-sync model a longest length (the page's
- * rejection, the measured or truncation length, else 300 s) and SAM3 ≤ 600 s. A model with no longest length is a
- * binding the deployment left incomplete; admission answers it 503 (planned-lipsync-admission LR02), so the panel must
- * refuse it too instead of letting Run reach that 503 (the panel's current `inSeconds` passes a null maximum).
  *
  * Read from the mini-tools entry by name so this compiles before the function exists.
  */
@@ -37,7 +33,7 @@ type PlanGrid = { fps: Fps; frameCount: number; realFrameCount: number };
 type Dialogue = { dialogueId: string; personId: string; audioInputId: string; startTime: number; duration: number };
 type Timeline = { duration: number; videoDuration: number; syncMode: Mode };
 type Range = { minSeconds: number; maxSeconds: number | null };
-type Check = { timeline: Timeline; usedRange: { start: 0; end: number }; refusal: "unavailable" | "duration" | "tracking" | null };
+type Check = { timeline: Timeline; usedRange: { start: 0; end: number }; refusal: "duration" | "tracking" | null };
 const lip = miniTools as unknown as {
   lipsyncTimeline: (input: { grid: PlanGrid; dialogues: readonly Dialogue[]; syncMode: Mode }) => Timeline;
   lipsyncUsedSourceRange: (timeline: Timeline, grid: PlanGrid, anchorFrames: readonly number[]) => { start: 0; end: number };
@@ -99,11 +95,10 @@ describe("lipsyncRangeCheck: the one lip-sync range check of the panel and admis
     expect(check()(GRID, [spoken(4)], "silence", ORIGIN, { minSeconds: 0.5, maxSeconds: 3 }, { minSeconds: 0.5, maxSeconds: 1.5 }).refusal).toBe("duration");
   });
 
-  it("LC05 refuses as unavailable when either model's range states no longest length, before judging any seconds", () => {
-    expect(check()(GRID, [spoken(4)], "silence", ORIGIN, { minSeconds: 1, maxSeconds: null }, WIDE).refusal).toBe("unavailable");
-    expect(check()(GRID, [spoken(4)], "silence", ORIGIN, { minSeconds: 1, maxSeconds: 5 }, { minSeconds: 0.5, maxSeconds: null }).refusal).toBe("unavailable");
-    // A result below the generator's shortest still answers unavailable, as admission answers 503 first.
-    expect(check()(GRID, [spoken(0.2)], "cut_off", ORIGIN, { minSeconds: 1, maxSeconds: null }, WIDE).refusal).toBe("unavailable");
+  it("LC05 a range with no longest length is judged only by its shortest", () => {
+    expect(check()(GRID, [spoken(4)], "silence", ORIGIN, { minSeconds: 1, maxSeconds: null }, WIDE).refusal).toBeNull();
+    expect(check()(GRID, [spoken(4)], "silence", ORIGIN, { minSeconds: 1, maxSeconds: 5 }, { minSeconds: 0.5, maxSeconds: null }).refusal).toBeNull();
+    expect(check()(GRID, [spoken(0.2)], "cut_off", ORIGIN, { minSeconds: 1, maxSeconds: null }, WIDE).refusal).toBe("duration");
   });
 
   it("LC06 throws a RangeError for an anchor outside the grid", () => {

@@ -104,11 +104,11 @@ describe("lip-sync raw pictures and the result grid (execution design paragraph 
   });
 });
 
-// inner#2047 execution design §13.4 时间计划 row: V is the real picture's duration (realFrameCount ÷ fps) and the used source
+// inner#2047 execution design §13.4 time plan row: V is the real picture's duration (realFrameCount ÷ fps) and the used source
 // range stops at realFrameCount, so the prepared video holds only frames [0, used.end). A grid with a held tail (frameCount >
 // realFrameCount, whenever the audio track outlasts the picture by a frame or more) must still map s = V to the last real
 // picture, realFrameCount − 1, never to the first held frame the container never decodes.
-describe("a grid with a held tail maps s = V to the last real picture (§13.4 时间计划 row)", () => {
+describe("a grid with a held tail maps s = V to the last real picture (§13.4 time plan row)", () => {
   /**
    * A dialogue row of this length starting at 0.
    * @param duration - Its audio length in seconds.
