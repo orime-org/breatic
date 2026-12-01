@@ -157,6 +157,9 @@ export function HoverPreview({
   // the close animation; the button only exists in the open card.
   const [resolvedFullscreen, setResolvedFullscreen] = React.useState<MediaFullscreenSource | null>(null);
   const player = React.useRef<MediaPlayerHandle>(null);
+  // A press on the trigger lands outside the card, which the card would read as leaving it: it would close, and open
+  // again under the pointer still on the trigger.
+  const trigger = React.useRef<HTMLElement>(null);
   const fullscreenLayer = useMediaFullscreen({
     name: alt,
     currentSrc: src,
@@ -235,7 +238,7 @@ export function HoverPreview({
           }
         }}
       >
-        <HoverCardTrigger asChild>{children}</HoverCardTrigger>
+        <HoverCardTrigger ref={trigger} asChild>{children}</HoverCardTrigger>
         {hasAnything ? (
           <HoverCardContent
             data-testid='hover-preview-content'
@@ -249,6 +252,9 @@ export function HoverPreview({
             // clicked (verified with elementFromPoint). Harmless outside a modal
             // (already auto there). See the hover-preview spec §3.10 / INV-11.
             style={{ pointerEvents: 'auto' }}
+            onPointerDownOutside={(event) => {
+              if (event.target instanceof Node && trigger.current?.contains(event.target)) event.preventDefault();
+            }}
           >
             {/* One width for every form, so a short text or a hint opens as
               wide as a picture does. */}
