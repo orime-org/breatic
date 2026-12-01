@@ -9,7 +9,7 @@
  * because the reader is a pages hook and `stores/` may not import from
  * `pages/`.
  * Written only by `chat-sessions` and `chat-live`, read only by
- * `useRunningConversations`.
+ * `useAgentMarks`.
  */
 
 import { create } from 'zustand';

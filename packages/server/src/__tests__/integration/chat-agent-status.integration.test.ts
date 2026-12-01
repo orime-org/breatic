@@ -5,7 +5,7 @@
  * A running turn is visible to the user's other tabs while it runs (#1394),
  * driven through the real app against real Postgres and Redis.
  *
- * `GET /chat/running` answers the conversations whose run holds a lease. The
+ * `GET /chat/agent-status` answers the conversations whose run holds a lease. The
  * lease is taken in the run's opening stage and released once the run has
  * settled, however it ended; a page that stops reading leaves it in place,
  * since the run goes on without it (inner#1717).
@@ -255,7 +255,7 @@ async function seedOwner(): Promise<Seeded> {
  * @returns The status and the ids answered.
  */
 async function running(projectId: string, cookie: string): Promise<{ status: number; ids: string[] | undefined }> {
-  const res = await app.request(`/api/v1/chat/running?project_id=${projectId}`, { headers: { Cookie: cookie } });
+  const res = await app.request(`/api/v1/chat/agent-status?project_id=${projectId}`, { headers: { Cookie: cookie } });
   if (res.status !== 200) return { status: res.status, ids: undefined };
   const body = (await res.json()) as { data: { running_ids: string[] } };
   return { status: res.status, ids: body.data.running_ids };
@@ -282,7 +282,7 @@ async function untilNoneRunning(
   return last;
 }
 
-describe("GET /chat/running", () => {
+describe("GET /chat/agent-status", () => {
   it("answers the caller's running conversations and nothing to another user asking about the same project", async () => {
     const owner = await seedOwner();
     const stranger = await seedUser();

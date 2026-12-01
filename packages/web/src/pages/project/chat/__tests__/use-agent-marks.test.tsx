@@ -23,12 +23,12 @@ import * as React from 'react';
 const POLL_MS = 7000;
 
 const { running } = vi.hoisted(() => ({
-  running: vi.fn<(projectId: string) => Promise<ChatRunningAnswer>>(),
+  running: vi.fn<(projectId: string) => Promise<ChatAgentStatusAnswer>>(),
 }));
 
 vi.mock('@web/data/api/chat', () => ({
   chatApi: {
-    running: (projectId: string) => running(projectId),
+    agentStatus: (projectId: string) => running(projectId),
     streamConfig: async () => ({
       heartbeatIntervalMs: 5000,
       attachmentMaxChars: 200_000,
@@ -41,8 +41,8 @@ vi.mock('@web/data/api/chat', () => ({
   },
 }));
 
-import type { ChatRunningAnswer } from '@breatic/shared';
-import { useRunningConversations, type AgentMark } from '@web/pages/project/chat/use-running-conversations';
+import type { ChatAgentStatusAnswer } from '@breatic/shared';
+import { useAgentMarks, type AgentMark } from '@web/pages/project/chat/use-agent-marks';
 import { clearRunningTurns, noteReadAdvanced, noteTurnRunning, noteTurnSettled } from '@web/stores/running-turns';
 
 /**
@@ -51,7 +51,7 @@ import { clearRunningTurns, noteReadAdvanced, noteTurnRunning, noteTurnSettled }
  * @param more - The other two groups.
  * @returns The answer.
  */
-function ran(ids: string[], more: Partial<ChatRunningAnswer> = {}): ChatRunningAnswer {
+function ran(ids: string[], more: Partial<ChatAgentStatusAnswer> = {}): ChatAgentStatusAnswer {
   return { running_ids: ids, awaiting_ids: [], unread_ids: [], ...more };
 }
 
@@ -97,7 +97,7 @@ function mount(open: boolean, shown?: string): {
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   const view = renderHook(
-    ({ isOpen, shownId }: { isOpen: boolean; shownId: string | undefined }) => useRunningConversations('p-1', isOpen, shownId),
+    ({ isOpen, shownId }: { isOpen: boolean; shownId: string | undefined }) => useAgentMarks('p-1', isOpen, shownId),
     { initialProps: { isOpen: open, shownId: shown }, wrapper },
   );
   unmount = view.unmount;
@@ -190,7 +190,7 @@ describe('asking the server', () => {
     expect(running).toHaveBeenCalledTimes(1);
     expect(running).toHaveBeenCalledWith('p-1');
     expect(marked().has('c-1')).toBe(true);
-    expect(client.getQueryData(['chat', 'running', 'p-1'])).toEqual(ran(['c-1']));
+    expect(client.getQueryData(['chat', 'agent-status', 'p-1'])).toEqual(ran(['c-1']));
   });
 
   it('asks again every time the list opens, even with an answer cached from the last open', async () => {
@@ -215,7 +215,7 @@ describe('asking the server', () => {
 
     act(() => setOpen(false));
     await wait(1000);
-    const now = deferred<ChatRunningAnswer>();
+    const now = deferred<ChatAgentStatusAnswer>();
     running.mockReturnValueOnce(now.promise);
     act(() => setOpen(true));
     await flush();
@@ -264,7 +264,7 @@ describe('coming back to the window', () => {
     await flush();
     act(() => becomes('hidden'));
     await flush();
-    const back = deferred<ChatRunningAnswer>();
+    const back = deferred<ChatAgentStatusAnswer>();
     running.mockReturnValueOnce(back.promise);
 
     // In the order a browser delivers them: React Query's refetch for the
@@ -386,8 +386,8 @@ describe('turns of this page', () => {
     await wait(1000);
 
     // Reopened with the last open's answer cached; this open's first ask is out.
-    const first = deferred<ChatRunningAnswer>();
-    const second = deferred<ChatRunningAnswer>();
+    const first = deferred<ChatAgentStatusAnswer>();
+    const second = deferred<ChatAgentStatusAnswer>();
     running.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     act(() => setOpen(true));
     await flush();

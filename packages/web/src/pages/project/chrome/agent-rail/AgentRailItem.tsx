@@ -13,7 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tool
 import type { ConversationOnTheWire } from '@web/data/api/chat';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
-import type { AgentMark } from '@web/pages/project/chat/use-running-conversations';
+import type { AgentMark } from '@web/pages/project/chat/use-agent-marks';
 import { AgentAvatar } from '@web/pages/project/chrome/agent-rail/AgentAvatar';
 import { AvatarPicker } from '@web/pages/project/chrome/agent-rail/AvatarPicker';
 import { ROLE_NAME_KEY } from '@web/pages/project/chrome/agent-rail/agent-role';

@@ -614,7 +614,7 @@ describe("a run's place in the running list", () => {
     let watching = true;
     const watch = (async () => {
       while (watching) {
-        const res = await app.request(`/api/v1/chat/running?project_id=${who.projectId}`, { headers: { Cookie: who.cookie } });
+        const res = await app.request(`/api/v1/chat/agent-status?project_id=${who.projectId}`, { headers: { Cookie: who.cookie } });
         const ids = ((await res.json()) as { data: { running_ids: string[] } }).data.running_ids;
         if (!ids.includes(who.conversationId) && (await r.exists(keysOf(who.conversationId).active)) === 1) gap = true;
         await new Promise((resolve) => setTimeout(resolve, 5));
@@ -663,7 +663,7 @@ describe("a run's place in the running list", () => {
     script.at = [{ hold: model.promise }];
     await send(app, who, { message: "first" });
     await until(() => script.count >= 1);
-    const res = await app.request(`/api/v1/chat/running?project_id=${who.projectId}`, { headers: { Cookie: who.cookie } });
+    const res = await app.request(`/api/v1/chat/agent-status?project_id=${who.projectId}`, { headers: { Cookie: who.cookie } });
     expect(await res.json()).toEqual({ data: { running_ids: [who.conversationId], awaiting_ids: [], unread_ids: [] } });
     model.release();
     await untilIdle(who.conversationId);

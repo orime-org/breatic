@@ -38,13 +38,13 @@ export type AgentMark = 'running' | 'awaiting' | 'unread';
  * @param shownId - The Agent on screen, if any.
  * @returns Each marked conversation's mark.
  */
-export function useRunningConversations(
+export function useAgentMarks(
   projectId: string,
   open: boolean,
   shownId: string | undefined,
 ): ReadonlyMap<string, AgentMark> {
   const queryClient = useQueryClient();
-  const queryKey = React.useMemo(() => ['chat', 'running', projectId] as const, [projectId]);
+  const queryKey = React.useMemo(() => ['chat', 'agent-status', projectId] as const, [projectId]);
   // When this open began, set in the same render that sees the rail open, so
   // no render ever pairs a new open with the last open's time.
   const [opening, setOpening] = React.useState(() => ({ open, at: open ? Date.now() : 0 }));
@@ -75,7 +75,7 @@ export function useRunningConversations(
 
   const query = useQuery({
     queryKey,
-    queryFn: ({ signal }) => chatApi.running(projectId, signal),
+    queryFn: ({ signal }) => chatApi.agentStatus(projectId, signal),
     enabled: open,
     staleTime: 0,
     retry: false,

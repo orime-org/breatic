@@ -50,7 +50,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       updateConversation: vi.fn(),
       moveConversation: vi.fn(),
       deleteConversation: vi.fn(),
-      running: vi.fn(),
+      agentStatus: vi.fn(),
       streamConfig: vi.fn(async () => ({
         heartbeatIntervalMs: 5000, attachmentMaxChars: 200_000, attachmentMaxItems: 10, currentSpaceMaxChars: 100_000,
         spaceListMaxItems: 200, spaceReadTimeoutMs: 10_000, runningPollIntervalMs: 60_000, syncIntervalMs: 60_000,
@@ -279,7 +279,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   _resetForTests();
   clearRunningTurns();
-  vi.mocked(chatApi.running).mockResolvedValue(NOTHING_RUNNING as never);
+  vi.mocked(chatApi.agentStatus).mockResolvedValue(NOTHING_RUNNING as never);
   vi.mocked(chatApi.sync).mockResolvedValue(IDLE_SYNC as never);
   vi.mocked(chatApi.readConversation).mockImplementation(async (id: string) => ({
     conversation: { ...row(id, 0), agentModel: MODEL },
@@ -404,7 +404,7 @@ describe('the rail', () => {
 describe('what each Agent is doing', () => {
   it('shows running, waiting for the user and a new result, one mark each, running first', async () => {
     opensWith(FIVE, 'c-1');
-    vi.mocked(chatApi.running).mockResolvedValue({
+    vi.mocked(chatApi.agentStatus).mockResolvedValue({
       running_ids: ['c-2'],
       awaiting_ids: ['c-2', 'c-3'],
       unread_ids: ['c-2', 'c-3', 'c-4'],
@@ -424,7 +424,7 @@ describe('what each Agent is doing', () => {
 
   it('marks the Agent on screen too, except for a new result, which it is showing', async () => {
     opensWith(FIVE, 'c-1');
-    vi.mocked(chatApi.running).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: ['c-1', 'c-2'] } as never);
+    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: ['c-1', 'c-2'] } as never);
     await openRail();
     await waitFor(() => {
       expect(markOf('c-2')).toBe('unread');
@@ -435,7 +435,7 @@ describe('what each Agent is doing', () => {
 
   it('shows the Agent on screen running', async () => {
     opensWith(FIVE, 'c-1');
-    vi.mocked(chatApi.running).mockResolvedValue({ running_ids: ['c-1'], awaiting_ids: [], unread_ids: [] } as never);
+    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: ['c-1'], awaiting_ids: [], unread_ids: [] } as never);
     await openRail();
 
     await waitFor(() => {
@@ -457,7 +457,7 @@ describe('what each Agent is doing', () => {
 
   it('says what an Agent is doing in its tooltip', async () => {
     opensWith(FIVE, 'c-1');
-    vi.mocked(chatApi.running).mockResolvedValue({ running_ids: [], awaiting_ids: ['c-3'], unread_ids: [] } as never);
+    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: ['c-3'], unread_ids: [] } as never);
     await openRail();
     await waitFor(() => {
       expect(markOf('c-3')).toBe('awaiting');
@@ -472,7 +472,7 @@ describe('what each Agent is doing', () => {
     opensWith(FIVE, 'c-1');
     await openRail();
     await waitFor(() => {
-      expect(chatApi.running).toHaveBeenCalled();
+      expect(chatApi.agentStatus).toHaveBeenCalled();
     });
 
     const tip = await hover('c-5');
@@ -483,7 +483,7 @@ describe('what each Agent is doing', () => {
   it('drops the new-result mark of an Agent as soon as the user switches to it, before the server confirms', async () => {
     const user = userEvent.setup();
     opensWith(FIVE, 'c-1');
-    vi.mocked(chatApi.running)
+    vi.mocked(chatApi.agentStatus)
       .mockResolvedValueOnce({ running_ids: [], awaiting_ids: [], unread_ids: ['c-2'] } as never)
       // Any later read is still out: only this page's own knowledge can drop the mark.
       .mockReturnValue(new Promise(() => {}));
@@ -508,7 +508,7 @@ describe('what each Agent is doing', () => {
     opensWith(FIVE, 'c-1');
     await openRail();
     await waitFor(() => {
-      expect(chatApi.running).toHaveBeenCalledTimes(1);
+      expect(chatApi.agentStatus).toHaveBeenCalledTimes(1);
     });
     vi.mocked(chatApi.sync).mockResolvedValue({ ...IDLE_SYNC, read_advanced: true } as never);
 
@@ -517,7 +517,7 @@ describe('what each Agent is doing', () => {
     });
 
     await waitFor(() => {
-      expect(chatApi.running).toHaveBeenCalledTimes(2);
+      expect(chatApi.agentStatus).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -525,7 +525,7 @@ describe('what each Agent is doing', () => {
     opensWith(FIVE, 'c-1');
     await openRail();
     await waitFor(() => {
-      expect(chatApi.running).toHaveBeenCalledTimes(1);
+      expect(chatApi.agentStatus).toHaveBeenCalledTimes(1);
     });
 
     act(() => {
@@ -538,7 +538,7 @@ describe('what each Agent is doing', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
 
-    expect(chatApi.running).toHaveBeenCalledTimes(1);
+    expect(chatApi.agentStatus).toHaveBeenCalledTimes(1);
   });
 });
 

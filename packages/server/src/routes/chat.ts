@@ -29,7 +29,7 @@ import {
   chatEarlierMessagesQuerySchema,
   agentInstructionsQuerySchema,
   agentInstructionsSaveSchema,
-  chatRunningQuerySchema,
+  chatAgentStatusQuerySchema,
   idParamSchema,
   attachmentParamSchema,
   chatProjectBodySchema,
@@ -587,7 +587,7 @@ chat.post(
 );
 
 /**
- * `GET /chat/running` — the status of each of the caller's Agents in a
+ * `GET /chat/agent-status` — the status of each of the caller's Agents in a
  * project, on any tab or device (#1394, inner#2250): a turn running, a card
  * waiting for the user's answer, or a turn answered since the user last
  * looked.
@@ -597,7 +597,7 @@ chat.post(
  * @param c - Hono context with `project_id` in the query
  * @returns `{ running_ids, awaiting_ids, unread_ids }`, each id once, in no particular order
  */
-chat.get("/running", validate("query", chatRunningQuerySchema), async (c) => {
+chat.get("/agent-status", validate("query", chatAgentStatusQuerySchema), async (c) => {
   const user = c.get("user");
   const { project_id: projectId } = c.req.valid("query");
   return c.json({ data: await conversationService.agentStatuses(user.id, projectId) });

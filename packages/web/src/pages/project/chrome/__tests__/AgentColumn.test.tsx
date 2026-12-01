@@ -33,7 +33,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       updateConversation: vi.fn(),
       deleteConversation: vi.fn(),
       // The Agent rail asks what each Agent is doing (#1394, inner#2250).
-      running: vi.fn(async () => ({ running_ids: [], awaiting_ids: [], unread_ids: [] })),
+      agentStatus: vi.fn(async () => ({ running_ids: [], awaiting_ids: [], unread_ids: [] })),
       streamConfig: vi.fn(async () => ({ runningPollIntervalMs: 5000, syncIntervalMs: 3_000 })),
       // The conversation on screen asks where it stands (inner#1717); nothing holds it here.
       sync: vi.fn(async () => ({ pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 })),

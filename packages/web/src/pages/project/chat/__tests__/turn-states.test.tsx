@@ -39,7 +39,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       listConversations: vi.fn(),
       createConversation: vi.fn(),
       messagesBefore: vi.fn(),
-      running: vi.fn(async () => ({ running_ids: [], awaiting_ids: [], unread_ids: [] })),
+      agentStatus: vi.fn(async () => ({ running_ids: [], awaiting_ids: [], unread_ids: [] })),
       sync: vi.fn(),
       sendMessage: vi.fn(),
       stop: vi.fn(),

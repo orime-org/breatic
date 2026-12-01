@@ -26,7 +26,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { usePendingKeys } from '@web/lib/use-pending-keys';
 import { useScrolledToEnd } from '@web/lib/use-scrolled-to-end';
 import { conversationRuntime, useConversationRuntime } from '@web/stores/conversation-runtime';
-import { useRunningConversations } from '@web/pages/project/chat/use-running-conversations';
+import { useAgentMarks } from '@web/pages/project/chat/use-agent-marks';
 import { AgentDialog } from '@web/pages/project/chrome/agent-rail/AgentDialog';
 import { AgentRailItem, type AgentMenuAction, type AgentRailActions } from '@web/pages/project/chrome/agent-rail/AgentRailItem';
 import { AvatarFilePicker, type AvatarFilePickerHandle } from '@web/pages/project/chrome/agent-rail/AvatarFilePicker';
@@ -67,7 +67,7 @@ export function AgentRail({ projectId }: { projectId: string }): React.JSX.Eleme
   const hasMore = useConversationRuntime((s) => s.listHasMore[projectId] === true);
   const loadingMore = useConversationRuntime((s) => s.listLoadingMore[projectId] === true);
   const moreFailed = useConversationRuntime((s) => s.listMoreFailed[projectId] === true);
-  const marks = useRunningConversations(projectId, true, currentId);
+  const marks = useAgentMarks(projectId, true, currentId);
   const [dialog, setDialog] = React.useState<DialogFor>(null);
   const [pickerFor, setPickerFor] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState<string | null>(null);

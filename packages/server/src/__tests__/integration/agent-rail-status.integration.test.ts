@@ -5,7 +5,7 @@
  * Each Agent's state on the rail (inner#2250 acceptance 17, design 6, 7, 10.3),
  * against real Postgres and Redis.
  *
- * `GET /chat/running` answers three groups of the caller's own conversations
+ * `GET /chat/agent-status` answers three groups of the caller's own conversations
  * in a project: running (a run holds a lease), awaiting (a card waits for the
  * user's answer, the queue's `awaiting` key) and unread (a turn was answered
  * after `read_turn_index` and the conversation is neither running nor
@@ -63,7 +63,7 @@ afterAll(async () => {
 });
 
 /**
- * Plant the lease a running turn holds, as `GET /chat/running` reads it, and
+ * Plant the lease a running turn holds, as `GET /chat/agent-status` reads it, and
  * the `active` key `/sync` reads.
  * @param w - Whose project.
  * @param conversationId - The conversation running.
@@ -142,7 +142,7 @@ interface Groups {
  * @returns The groups, each sorted.
  */
 async function groups(cookie: string, projectId: string): Promise<Groups> {
-  const res = await app.request(`/api/v1/chat/running?project_id=${projectId}`, { headers: { cookie } });
+  const res = await app.request(`/api/v1/chat/agent-status?project_id=${projectId}`, { headers: { cookie } });
   expect(res.status).toBe(200);
   const { data } = (await res.json()) as { data: Groups };
   return {
@@ -164,7 +164,7 @@ async function sync(w: RailWorld, conversationId: string): Promise<{ read_advanc
   return ((await res.json()) as { data: { read_advanced: boolean; running: boolean; awaiting: boolean } }).data;
 }
 
-describe("GET /chat/running — the three groups", () => {
+describe("GET /chat/agent-status — the three groups", () => {
   it("answers running, awaiting and unread conversations, each in its own group", async () => {
     const w = await seedWorld(sql);
     const [running, awaiting, unread, read, silent] = await seedOrdered(sql, w.userId, w.projectId, [0, 1, 2, 3, 4]);

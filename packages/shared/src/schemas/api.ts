@@ -1040,16 +1040,16 @@ export const agentInstructionsQuerySchema = z.object({
 });
 
 /** Query for asking which of the caller's conversations in a project have an Agent turn running (#1394). */
-export const chatRunningQuerySchema = z.object({
+export const chatAgentStatusQuerySchema = z.object({
   project_id: z.string().uuid(),
 });
 
 /**
- * What `GET /chat/running` answers: the caller's conversations in that project
+ * What `GET /chat/agent-status` answers: the caller's conversations in that project
  * by the status their icon shows (inner#2250). Each id once per group, in no
  * particular order; one conversation is in at most one group.
  */
-export const chatRunningAnswerSchema = z.object({
+export const chatAgentStatusAnswerSchema = z.object({
   /** A turn is running. */
   running_ids: z.array(z.string()),
   /** A turn waits on a card for the user's answer. */
@@ -1057,7 +1057,7 @@ export const chatRunningAnswerSchema = z.object({
   /** A turn finished after the user last looked at the conversation. */
   unread_ids: z.array(z.string()),
 });
-export type ChatRunningAnswer = z.infer<typeof chatRunningAnswerSchema>;
+export type ChatAgentStatusAnswer = z.infer<typeof chatAgentStatusAnswerSchema>;
 
 /** One message waiting in a conversation's queue, as the waiting area draws it (inner#1717). */
 export interface ChatPendingItem {

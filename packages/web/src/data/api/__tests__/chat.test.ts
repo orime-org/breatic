@@ -117,10 +117,10 @@ describe('asking what each Agent is doing (#1394, inner#2250)', () => {
     const groups = { running_ids: ['c-1'], awaiting_ids: ['c-2'], unread_ids: ['c-3'] };
     apiGet.mockImplementationOnce(async () => groups as unknown as { conversations: never[]; hasMore: boolean });
 
-    const answer = await chatApi.running('p-1');
+    const answer = await chatApi.agentStatus('p-1');
 
     expect(apiGet).toHaveBeenCalledWith(
-      '/chat/running',
+      '/chat/agent-status',
       expect.objectContaining({ params: { project_id: 'p-1' } }),
     );
     expect(answer).toEqual(groups);

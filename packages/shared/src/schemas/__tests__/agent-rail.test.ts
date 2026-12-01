@@ -5,7 +5,7 @@
  * The wire contract of conversations as Agents (inner#2250 design 6 and 7):
  * an Agent's avatar, role and default colour, the bodies that create, edit
  * and reorder one, the cursor its list pages by, and the three status groups
- * `GET /chat/running` answers. Imported from the main entry, because the
+ * `GET /chat/agent-status` answers. Imported from the main entry, because the
  * server and web resolve it there.
  *
  * An Agent's role is a copy (design 5.5, 6, 7): the key of the template it
@@ -27,7 +27,7 @@ import {
   chatCreateConversationSchema,
   chatUpdateConversationSchema,
   chatMoveConversationSchema,
-  chatRunningAnswerSchema,
+  chatAgentStatusAnswerSchema,
   type ChatSyncAnswer,
 } from "@shared/index.js";
 
@@ -270,14 +270,14 @@ describe("chatConversationsQuerySchema, paging by position in the user's order",
   });
 });
 
-describe("chatRunningAnswerSchema", () => {
+describe("chatAgentStatusAnswerSchema", () => {
   it("carries the three groups of conversation ids", () => {
     const answer = { running_ids: [projectId], awaiting_ids: [], unread_ids: [otherId] };
-    expect(chatRunningAnswerSchema.parse(answer)).toEqual(answer);
+    expect(chatAgentStatusAnswerSchema.parse(answer)).toEqual(answer);
   });
 
   it("refuses an answer missing a group", () => {
-    expect(chatRunningAnswerSchema.safeParse({ running_ids: [], awaiting_ids: [] }).success).toBe(false);
+    expect(chatAgentStatusAnswerSchema.safeParse({ running_ids: [], awaiting_ids: [] }).success).toBe(false);
   });
 });
 

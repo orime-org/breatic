@@ -37,7 +37,7 @@ export {
   chatMoveConversationSchema,
   chatSetModelSchema,
   agentInstructionsQuerySchema,
-  chatRunningQuerySchema,
+  chatAgentStatusQuerySchema,
   agentInstructionsSaveSchema,
 } from "@breatic/shared";
 

@@ -5,7 +5,7 @@ import type {
   AgentModelChoice,
   AgentRole,
   ChatQueueRemoveAnswer,
-  ChatRunningAnswer,
+  ChatAgentStatusAnswer,
   ChatSendAnswer,
   ChatStopAnswer,
   ChatSyncAnswer,
@@ -271,8 +271,8 @@ export const chatApi = {
    * @param signal - Aborts the request.
    * @returns The three groups of ids.
    */
-  running(projectId: string, signal?: AbortSignal): Promise<ChatRunningAnswer> {
-    return apiGet<ChatRunningAnswer>('/chat/running', { params: { project_id: projectId }, signal });
+  agentStatus(projectId: string, signal?: AbortSignal): Promise<ChatAgentStatusAnswer> {
+    return apiGet<ChatAgentStatusAnswer>('/chat/agent-status', { params: { project_id: projectId }, signal });
   },
   /**
    * Read one conversation with the newest page of its messages.

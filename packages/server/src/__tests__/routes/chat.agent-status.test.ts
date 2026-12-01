@@ -4,7 +4,7 @@
 /**
  * The status of each Agent, as the route sees it (#1394, inner#2250).
  *
- * `GET /chat/running` answers the caller's own conversations in one project,
+ * `GET /chat/agent-status` answers the caller's own conversations in one project,
  * in three groups, and nobody else's. What the groups hold against real
  * Postgres and Redis is pinned in
  * `integration/agent-rail-status.integration.test.ts`, and the lease a run
@@ -61,14 +61,14 @@ const SIGNED_IN_USER = "user-1";
  * @returns The response.
  */
 function askRunning(query: string): Promise<Response> {
-  return Promise.resolve(createApp().request(`/api/v1/chat/running?${query}`, { headers: AUTH }));
+  return Promise.resolve(createApp().request(`/api/v1/chat/agent-status?${query}`, { headers: AUTH }));
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("GET /chat/running", () => {
+describe("GET /chat/agent-status", () => {
   it("answers the three status groups of the signed-in user in the asked project", async () => {
     const groups = { running_ids: ["conv-a"], awaiting_ids: ["conv-b"], unread_ids: ["conv-c"] };
     statuses.mockResolvedValueOnce(groups);

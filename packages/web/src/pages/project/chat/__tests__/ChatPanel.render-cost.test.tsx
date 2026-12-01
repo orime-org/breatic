@@ -31,7 +31,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       openChat: vi.fn(),
       streamConfig: vi.fn(),
       readConversation: vi.fn(),
-      running: vi.fn(),
+      agentStatus: vi.fn(),
       sync: vi.fn(),
       streamPath: actual.chatApi.streamPath,
     },
@@ -88,7 +88,7 @@ beforeEach(() => {
     hasMore: false,
   } as unknown as Awaited<ReturnType<typeof chatApi.readConversation>>);
   vi.mocked(chatApi.sync).mockResolvedValue({ pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 3000 });
-  vi.mocked(chatApi.running).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: [] });
+  vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: [] });
   wire = stubRunWire();
 });
 

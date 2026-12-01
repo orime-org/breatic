@@ -23,7 +23,7 @@ import type {
   AgentRoleTemplateKey,
   AskUserAnswer,
   ChatConversation,
-  ChatRunningAnswer,
+  ChatAgentStatusAnswer,
   ConversationEntity,
   MessageData,
   SpaceRequestAnswer,
@@ -409,7 +409,7 @@ export async function move(conversationId: string, userId: string, projectId: st
  * @returns The three groups
  * @throws {Error} When Redis or the database cannot be read
  */
-export async function agentStatuses(userId: string, projectId: string): Promise<ChatRunningAnswer> {
+export async function agentStatuses(userId: string, projectId: string): Promise<ChatAgentStatusAnswer> {
   const [running, marks] = await Promise.all([
     runningConversationIds({ userId, projectId }),
     conversationRepo.readMarks(userId, projectId),

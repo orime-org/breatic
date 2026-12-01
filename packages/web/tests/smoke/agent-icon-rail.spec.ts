@@ -11,7 +11,7 @@
  * opening the chat makes and the order a case reads is the one it arranged;
  * the Project is archived when the case ends. Runs are faked with `answerRuns`
  * (no model is called); a run the page is no longer reading is the server's
- * to report, so the status case answers `GET /chat/running` the way the
+ * to report, so the status case answers `GET /chat/agent-status` the way the
  * server would for that run.
  */
 import { randomUUID } from 'node:crypto';

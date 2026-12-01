@@ -29,7 +29,7 @@ vi.mock('@web/data/api/chat', async (importOriginal) => {
       createConversation: vi.fn(),
       models: vi.fn(async () => ({ models: [{ id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' }], lastUsed: 'deepseek/deepseek-v4.1-flash-1017' })),
       setModel: vi.fn(),
-      running: vi.fn(),
+      agentStatus: vi.fn(),
       sync: vi.fn(),
       sendMessage: vi.fn(),
       stop: vi.fn(),
@@ -88,7 +88,7 @@ function answerRunRoutes(): void {
   vi.mocked(chatApi.sync).mockResolvedValue(IDLE);
   vi.mocked(chatApi.sendMessage).mockResolvedValue(STARTED);
   vi.mocked(chatApi.stop).mockResolvedValue({ stopped: true });
-  vi.mocked(chatApi.running).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: [] });
+  vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: [] });
 }
 
 afterEach(() => {
