@@ -231,7 +231,7 @@ auth.post("/register", rateLimitFor("register"), validate("json", registerSchema
   let registered: Awaited<ReturnType<typeof authService.register>>;
   try {
     registered = await authService.register(
-      email, password, parseAttribution(attribution), signupReferral(body), c.req.header("origin"),
+      email, password, attribution ?? null, signupReferral(body), c.req.header("origin"),
     );
   } catch (err) {
     if (err instanceof authService.SignupReferralRefused) return refuseSignupReferral(c);
@@ -302,7 +302,7 @@ auth.post(
     const { user, referral } = await signupCodeService.verifySignupCode(
       readSignupTicketCookie(c),
       code,
-      parseAttribution(attribution),
+      attribution ?? null,
       c.req.header("origin"),
     );
     clearSignupTicketCookie(c);

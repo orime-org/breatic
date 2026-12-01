@@ -109,9 +109,10 @@ function consentCookie(categories: string[], source = "banner"): string {
  * Sign up by email through the app.
  * @param cookie - The browser's cookie header, if any.
  * @param gpc - Whether the browser sends `Sec-GPC: 1`.
+ * @param attribution - The campaign source the page sends.
  * @returns The new account's id.
  */
-async function register(cookie?: string, gpc = false): Promise<string> {
+async function register(cookie?: string, gpc = false, attribution: unknown = ATTRIBUTION): Promise<string> {
   const res = await app.request("/api/v1/auth/register", {
     method: "POST",
     headers: {
@@ -122,7 +123,7 @@ async function register(cookie?: string, gpc = false): Promise<string> {
     body: JSON.stringify({
       email: `signup-analytics-${crypto.randomUUID()}@example.test`,
       password: "password1234",
-      attribution: ATTRIBUTION,
+      attribution,
     }),
   });
   expect(res.status).toBe(201);
@@ -156,6 +157,12 @@ describe("sign-up analytics", () => {
         event_properties: { method: "email" },
       }),
     ]);
+  });
+
+  it("signs up from a campaign link carrying a NUL, and keeps the source without it", async () => {
+    const touch = { utm_source: "goo\u0000gle", at: AT };
+    const id = await register(consentCookie(["necessary", "analytics"]), false, { first: touch, last: touch });
+    expect(await storedAttribution(id)).toEqual({ first: { utm_source: "google", at: AT }, last: { utm_source: "google", at: AT } });
   });
 
   it("keeps nothing and reports nothing without a consent cookie", async () => {

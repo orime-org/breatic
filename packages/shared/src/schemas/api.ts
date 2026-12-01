@@ -26,6 +26,7 @@ import { askUserAnswerSchema } from "@shared/agent/ask-user.js";
 import { GENERATION_SOURCES } from "@shared/types/project-activity.js";
 import { SpaceTypeSchema } from "@shared/types/space.js";
 import { SPACE_NAME_MAX_LEN } from "@shared/types/space-rpc.js";
+import { parseAttribution } from "@shared/analytics/attribution.js";
 import { REQUEST_SHAPE_PARAMS } from "@shared/api/error-reason.js";
 import { THREE_D_GENERATION_MODES } from "@shared/types/model-catalog.js";
 import { SCENE_GENERATION_ORIGINS } from "@shared/types/scene-generation-proposal.js";
@@ -51,11 +52,11 @@ export function normalizeEmail(email: string): string {
 export const emailSchema = z.string().transform(normalizeEmail).pipe(z.email().max(254));
 
 /**
- * Campaign source a browser recorded before sign-up (inner#1442 §4.5). Left
- * unchecked here and read with `parseAttribution`, which drops whatever is
- * malformed: a bad source must never fail the sign-up it rides on.
+ * Campaign source a browser recorded before sign-up (inner#1442 §4.5), read
+ * with `parseAttribution`, which drops whatever is malformed and keeps only
+ * text the store can hold: a bad source must never fail the sign-up it rides on.
  */
-const attributionField = z.unknown().optional();
+const attributionField = z.unknown().optional().transform(parseAttribution);
 
 /**
  * The longest referral code text any request carries (inner#1868): room for a
