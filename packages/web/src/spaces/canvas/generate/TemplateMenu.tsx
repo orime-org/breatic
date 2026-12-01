@@ -33,6 +33,16 @@ import { templateServed } from '@web/spaces/canvas/generate/template-writes';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { useTemplateStyleWords, type StyleWordsState } from '@web/spaces/canvas/generate/use-template-style-words';
 
+/**
+ * The size of a style list with thumbnails, wherever it opens: three to a row,
+ * and no taller than a comfortable list beside the row that opened it, its
+ * styles scrolling inside (inner#2274).
+ */
+export const THUMBNAIL_STYLE_LIST = 'w-[26rem] max-h-[min(32rem,var(--radix-dropdown-menu-content-available-height))]';
+
+/** How far a style list keeps from the screen's edges, in px, so it never sits flush against one. */
+const STYLE_LIST_MARGIN = 16;
+
 interface TemplateMenuProps {
   /** The panel's node type: it lists only that type's templates. */
   nodeType: GenerationNodeType;
@@ -179,7 +189,7 @@ function OneTemplateGoal({ goal, template, available, styleState, onPick }: OneT
         <DropdownMenuSubTrigger data-testid={`generate-template-goal-${goal}`} className='items-start gap-2 [&>svg]:mt-0.5'>
           {label}
         </DropdownMenuSubTrigger>
-        <DropdownMenuSubContent className={set.thumbnails ? 'w-[26rem]' : undefined}>
+        <DropdownMenuSubContent className={set.thumbnails ? THUMBNAIL_STYLE_LIST : undefined} collisionPadding={STYLE_LIST_MARGIN}>
           <TemplateStyleChoices template={template} set={set} state={styleState} onPick={onPick} />
         </DropdownMenuSubContent>
       </DropdownMenuSub>
@@ -284,7 +294,7 @@ export const TemplateMenu = React.memo(function TemplateMenu({
                           >
                             <span className='flex min-w-0 flex-1 flex-col items-start gap-0.5'>{label}</span>
                           </DropdownMenuSubTrigger>
-                          <DropdownMenuSubContent className={set.thumbnails ? 'w-[26rem]' : undefined}>
+                          <DropdownMenuSubContent className={set.thumbnails ? THUMBNAIL_STYLE_LIST : undefined} collisionPadding={STYLE_LIST_MARGIN}>
                             <TemplateStyleChoices template={template} set={set} state={styleState} onPick={onPick} />
                           </DropdownMenuSubContent>
                         </DropdownMenuSub>

@@ -23,7 +23,7 @@ import { KEEPS_DIALOG_OPEN } from '@web/lib/keeps-dialog-open';
 import { suppressTooltipFocusOpen } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 import type { StyleThumbHost, StyleThumbHosts } from '@web/spaces/canvas/generate/template-style-paragraph';
-import { TemplateStyleChoices } from '@web/spaces/canvas/generate/TemplateMenu';
+import { TemplateStyleChoices, THUMBNAIL_STYLE_LIST } from '@web/spaces/canvas/generate/TemplateMenu';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
 import { useTemplateStyleWords, type StyleWordsState } from '@web/spaces/canvas/generate/use-template-style-words';
 
@@ -157,7 +157,7 @@ const Thumb = React.memo(function Thumb({ record, edited, actions, words }: Thum
         <DropdownMenuContent
           align='start'
           avoidCollisions={false}
-          className={cn('max-h-96', set.thumbnails ? 'w-[26rem]' : 'w-max max-w-72')}
+          className={cn('max-h-96', set.thumbnails ? THUMBNAIL_STYLE_LIST : 'w-max max-w-72')}
           {...{ [KEEPS_DIALOG_OPEN]: '' }}
           // Focus is put back by the pick or the removal, on what the write leaves.
           onCloseAutoFocus={(event) => event.preventDefault()}
