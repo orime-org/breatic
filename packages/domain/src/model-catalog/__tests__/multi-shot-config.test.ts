@@ -138,6 +138,14 @@ describe("Seedance 2.5 in text and reference to video", () => {
   });
 });
 
+describe("Seedance 2.0 Fast in reference to video", () => {
+  // WaveSpeed refuses a Seedance 2.0 Fast run whose only reference is audio: "reference_audios requires at least one
+  // image (image / last_image / reference_images) or reference video; audio-only input is not supported." (run 2026-12-01).
+  it("needs a picture or a video, a reference audio on its own being refused upstream", () => {
+    expect(videoEntry("seedance-2.0-fast-text-to-video").source_groups).toEqual([{ mode: "ref", any_of: ["images", "videos", "style_images"] }]);
+  });
+});
+
 describe("the model each mode opens on", () => {
   // The panel opens a mode on the first model the catalog lists for it, so an
   // entry placed ahead of these would change what every user sees.

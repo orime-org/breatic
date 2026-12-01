@@ -638,6 +638,12 @@ describe("the limits a reseller states beyond its schema", () => {
     ["kling-v4.0-reference-to-video", { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [4.9] } }, { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [5] } }, "5-30 seconds each"],
     ["kling-v4.0-reference-to-video", { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [30.1] } }, { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [30] } }, "5-30 seconds each"],
     ["kling-v4.0-reference-to-video", { prompt: "a fox", params: { images: [URL_A], keep_original_sound: true } }, { prompt: "a fox", params: { videos: [URL_A], keep_original_sound: true }, durations: { videos: [5] } }, "Requires videos"],
+    [
+      "kling-v4.0-reference-to-video",
+      { prompt: "a fox", params: { images: Array(10).fill(URL_A), videos: Array(5).fill(URL_A), audios: [URL_A] }, durations: { videos: [5, 5, 5, 5, 5], audios: [5] } },
+      { prompt: "a fox", params: { images: Array(10).fill(URL_A), videos: Array(5).fill(URL_A) }, durations: { videos: [5, 5, 5, 5, 5] } },
+      "15 files at most",
+    ],
     ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { duration: 16 } }, { prompt: "a fox", params: { duration: 15 } }, "(4-15s)"],
     ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { duration: 3 } }, { prompt: "a fox", params: { duration: 4 } }, "(4-15s)"],
     ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "(4-15s)"],

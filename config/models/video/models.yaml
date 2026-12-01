@@ -659,7 +659,7 @@ models:
     icon: "seedream"
     source_groups:
       - mode: "ref"
-        any_of: ["images", "videos", "audios", "style_images"]
+        any_of: ["images", "videos", "style_images"]
     params:
       aspect_ratio:
         description: "Output aspect ratio"

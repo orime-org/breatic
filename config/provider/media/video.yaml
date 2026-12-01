@@ -308,7 +308,7 @@ models:
         pricing:
           kind: formula
           base_price: 200000
-          formula: '{"total_price": ($scale := (resolution = "4k" ? 5 : resolution = "1080p" ? 2.5 : resolution = "720p" ? 1 : 0.5); $refs := get_duration(reference_videos, min=0, max=15, total=15); $refs > 0 ? base_price * 0.65 * $scale * (duration + $max([$refs, $ceil(duration * 2 / 3)])) : base_price * $scale * duration)}'
+          formula: '{"total_price": ($scale := (resolution = "4k" ? 5 : resolution = "1080p" ? 2.5 : resolution = "720p" ? 1 : 0.5); $refs := $ceil(get_duration(reference_videos, min=2, max=15, total=15)); $refs > 0 ? base_price * 0.65 * $scale * (duration + $max([$refs, $ceil(duration * 2 / 3)])) : base_price * $scale * duration)}'
           discount_rate: 80
   minimax-h3-text-to-video:
     rejects:
@@ -754,6 +754,9 @@ models:
       - when: keep_original_sound = true and $count(videos) = 0
         reason: "Kling V4.0 keep_original_sound: Keep the reference video's own sound instead of generating new audio. Requires videos."
         source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/reference-to-video
+      - when: $count(images) + $count(videos) + $count(audios) > 15
+        reason: "Kling V4.0 references: Combine up to 10 images, 5 videos and 3 audios (15 files at most) in one request."
+        source: https://wavespeed.ai/models/kwaivgi/kling-v4.0/reference-to-video
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -786,7 +789,7 @@ models:
         pricing:
           kind: formula
           base_price: 157000
-          formula: '{"total_price": ($refs := get_duration(videos, min=0, max=30, total=30); ($refs > 0 ? (resolution = "4k" ? 658000 : resolution = "1080p" ? 282000 : 188000) * (duration + $max([duration, $refs])) / 2 : (resolution = "4k" ? 549000 : resolution = "1080p" ? 235000 : base_price) * duration) + (dynamic_range = "hdr" ? (resolution = "4k" ? 78000 : resolution = "1080p" ? 47000 : 0) : 0) * duration)}'
+          formula: '{"total_price": ($refs := $ceil(get_duration(videos, min=0, max=30, total=30)); ($refs > 0 ? (resolution = "4k" ? 658000 : resolution = "1080p" ? 282000 : 188000) * (duration + $max([duration, $refs])) / 2 : (resolution = "4k" ? 549000 : resolution = "1080p" ? 235000 : base_price) * duration) + (dynamic_range = "hdr" ? (resolution = "4k" ? 78000 : resolution = "1080p" ? 47000 : 0) : 0) * duration)}'
           discount_rate: 90
   wan-2.2-animate-2:
     upstreams:

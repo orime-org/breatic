@@ -82,18 +82,56 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "4k", duration: 5 }, usd: 9 },
     { input: { resolution: "720p", duration: 30 }, usd: 10.8 },
   ],
-  // inner#2037: Seedance 2.0 Fast's and Seedance 2.5 Flash motion control's list prices, from WaveSpeed's /model/price (2026-11-30).
+  // inner#2037: Seedance 2.0 Fast's and Seedance 2.5 Flash motion control's list prices, from WaveSpeed's /model/price
+  // for the same runs, with clips uploaded to WaveSpeed (2026-11-30 and 2026-12-01). A reference clip counts at least
+  // 2 seconds and the clips' total rounds up to a whole second: a 7.29 s clip bills 8, three 1 s clips bill 6.
   "bytedance/seedance-2.0-fast/text-to-video": [
-    { input: { resolution: "480p", duration: 5, reference_videos: [] }, usd: 0.5 },
-    { input: { resolution: "720p", duration: 5, reference_videos: [] }, usd: 1 },
-    { input: { resolution: "480p", duration: 10, reference_videos: urls(1) }, durations: { reference_videos: [5] }, usd: 1.105 },
+    ...([
+      ["480p", 5, 0.5],
+      ["720p", 5, 1],
+      ["720p", 10, 2],
+      ["1080p", 5, 2.5],
+      ["4k", 5, 5],
+    ] as const).map(([resolution, duration, usd]) => ({ input: { resolution, duration, reference_videos: [] }, usd })),
+    ...([
+      ["480p", 5, [5], 0.65],
+      ["480p", 4, [5], 0.585],
+      ["480p", 6, [5], 0.715],
+      ["480p", 7, [5], 0.78],
+      ["480p", 8, [5], 0.91],
+      ["480p", 9, [5], 0.975],
+      ["480p", 10, [5], 1.105],
+      ["480p", 15, [5], 1.625],
+      ["480p", 4, [10], 0.91],
+      ["480p", 5, [10], 0.975],
+      ["480p", 10, [10], 1.3],
+      ["480p", 13, [10], 1.495],
+      ["480p", 15, [10], 1.625],
+      ["480p", 5, [5, 5], 0.975],
+      ["480p", 5, [5, 10], 1.3],
+      ["720p", 5, [5], 1.3],
+      ["720p", 7, [5], 1.56],
+      ["1080p", 5, [5], 3.25],
+      ["4k", 5, [5], 6.5],
+      ["480p", 10, [7.291667], 1.17],
+      ["480p", 4, [1, 1, 1], 0.65],
+      ["480p", 4, [1], 0.455],
+    ] as const).map(([resolution, duration, clips, usd]) => ({
+      input: { resolution, duration, reference_videos: urls(clips.length) },
+      durations: { reference_videos: clips },
+      usd,
+    })),
+    // Reference images and audio cost nothing.
+    { input: { resolution: "480p", duration: 5, reference_images: urls(1), reference_audios: urls(1) }, durations: { reference_audios: [5] }, usd: 0.5 },
   ],
   "bytedance/seedance-2.0-fast/image-to-video": [{ input: { resolution: "480p", duration: 4 }, usd: 0.4 }],
+  // A driving video under 4 seconds bills 4 and one over 30 bills 30.
   "bytedance/seedance-2.5-flash/motion-control": [
     { input: { resolution: "720p", video: "v" }, durations: { video: [5] }, usd: 1.5 },
     { input: { resolution: "480p", video: "v" }, durations: { video: [10] }, usd: 1.5 },
     { input: { resolution: "1080p", video: "v" }, durations: { video: [5] }, usd: 3.75 },
     { input: { resolution: "720p", video: "v" }, durations: { video: [2] }, usd: 1.2 },
+    { input: { resolution: "720p", video: "v" }, durations: { video: [45] }, usd: 9 },
   ],
   "bytedance/seedance-2.5/talking-avatar": [
     { input: { resolution: "480p", audio: "a" }, durations: { audio: [10] }, usd: 2.2 },
@@ -148,16 +186,43 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "8k" }, usd: 0.18 },
   ],
   "inworld/realtime-tts-2": [{ input: { text: text(1000) }, usd: 0.05 }],
-  // inner#2037: Kling 4.0's list prices, from WaveSpeed's /model/price for the same runs (2026-11-30).
+  // inner#2037: Kling 4.0's list prices, from WaveSpeed's /model/price for the same runs, with clips uploaded to
+  // WaveSpeed (2026-11-30 and 2026-12-01). Reference video seconds round up to a whole second: 7.42 s and 7.29 s bill 8.
   "kwaivgi/kling-v4.0/text-to-video": [
     { input: { resolution: "720p", duration: 5 }, usd: 0.785 },
+    { input: { resolution: "720p", duration: 10 }, usd: 1.57 },
+    { input: { resolution: "720p", duration: 3 }, usd: 0.471 },
     { input: { resolution: "1080p", duration: 5 }, usd: 1.175 },
+    { input: { resolution: "4k", duration: 5 }, usd: 2.745 },
+    { input: { resolution: "1080p", duration: 5, dynamic_range: "hdr" }, usd: 1.41 },
     { input: { resolution: "4k", duration: 5, dynamic_range: "hdr" }, usd: 3.135 },
   ],
   "kwaivgi/kling-v4.0/image-to-video": [{ input: { resolution: "1080p", duration: 5, dynamic_range: "hdr" }, usd: 1.41 }],
   "kwaivgi/kling-v4.0/reference-to-video": [
     { input: { resolution: "720p", duration: 5, videos: [] }, usd: 0.785 },
-    { input: { resolution: "720p", duration: 5, videos: urls(1) }, durations: { videos: [10] }, usd: 1.41 },
+    ...([
+      ["720p", "sdr", 5, [5], 0.94],
+      ["720p", "sdr", 5, [10], 1.41],
+      ["720p", "sdr", 10, [5], 1.88],
+      ["720p", "sdr", 5, [5, 5], 1.41],
+      ["720p", "sdr", 5, [5, 5, 5], 1.88],
+      ["720p", "sdr", 5, [5, 10], 1.88],
+      ["720p", "sdr", 3, [10], 1.222],
+      ["720p", "sdr", 3, [5], 0.752],
+      ["720p", "sdr", 4, [5], 0.846],
+      ["720p", "sdr", 12, [10], 2.256],
+      ["1080p", "sdr", 5, [5], 1.41],
+      ["4k", "sdr", 5, [5], 3.29],
+      ["1080p", "hdr", 5, [5], 1.645],
+      ["1080p", "hdr", 7, [10], 2.726],
+      ["720p", "sdr", 5, [7.416667], 1.222],
+      ["720p", "sdr", 5, [7.291667], 1.222],
+      ["720p", "sdr", 5, [1], 0.94],
+    ] as const).map(([resolution, dynamic_range, duration, clips, usd]) => ({
+      input: { resolution, dynamic_range, duration, videos: urls(clips.length) },
+      durations: { videos: clips },
+      usd,
+    })),
   ],
   "meta/muse-image/edit": [{ input: {}, usd: 0.011 }],
   "minimax/h3/image-to-video": [
