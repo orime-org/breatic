@@ -22,6 +22,7 @@
 import type { Redis } from "ioredis";
 import { pingDb, yjsRawPg } from "@core/db/client.js";
 import { pingRedis } from "@core/infra/redis.js";
+import { env } from "@core/config/env.js";
 import { InfraNotReadyError } from "@core/infra/errors.js";
 
 /**
