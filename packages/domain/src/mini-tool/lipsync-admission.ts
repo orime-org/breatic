@@ -10,7 +10,7 @@ import { z } from "zod";
 import { AppError, ValidationError, getStorageAdapter, type MiniToolsConfig } from "@breatic/core";
 import { t, type VideoPresentationDisplay } from "@breatic/shared";
 import {
-  lipsyncClipCropFrames, lipsyncPictureBytes, lipsyncSourceSpan, lipsyncTimeline, lipsyncUsedSourceRange, miniToolAnalysisRecordSchema,
+  lipsyncClipCropFrames, lipsyncPictureBytes, lipsyncRangeCheck, lipsyncSourceSpan, miniToolAnalysisRecordSchema,
   type LipsyncTimeline, type MiniToolPlannedRequest, type VideoExecutionDialogue,
 } from "@breatic/shared/mini-tools";
 import { miniToolFrozenAnalysisSchema } from "@domain/mini-tool/analysis.service.js";
@@ -57,7 +57,8 @@ export function lipSyncModel(request: LipSyncRequest, settings: LipSyncSettings 
 
 /**
  * The referenced people analysis's people the rows name, in result order with their detection numbers: the one people
- * reference of this Project, completed, on this tool input, and every row's person one of that run's people.
+ * reference of this Project, completed, on this tool input, anchored on the draft's anchor, and every row's person one of
+ * that run's people.
  * @param request - The request.
  * @param projectId - The run's project.
  * @returns The referenced people.
@@ -74,7 +75,8 @@ export async function lipSyncPeople(request: LipSyncRequest, projectId: string):
   const result = stored.success ? stored.data.result : null;
   if (task.status !== "completed" || !frozen.success || frozen.data.kind !== "people" || result?.kind !== "people"
     || frozen.data.inputFingerprint !== ref.inputFingerprint
-    || frozen.data.presentationRef.source.toolInputId !== request.presentation_ref.source.toolInputId) throw stale;
+    || frozen.data.presentationRef.source.toolInputId !== request.presentation_ref.source.toolInputId
+    || result.anchor.frameIndex !== request.draft.params.anchor.frameIndex) throw stale;
   const rows = request.draft.params.dialogues;
   if (rows.some((row) => row.analysisRunId !== ref.analysisRunId || !result.people.some((person) => person.personId === row.personId))) throw stale;
   const named = new Set(rows.map((row) => row.personId));
@@ -102,22 +104,9 @@ export async function lipSyncDialogues(request: LipSyncRequest): Promise<VideoEx
 }
 
 /**
- * Whether a length lies in a range, both ends included.
- * @param value - The length in seconds.
- * @param range - The range.
- * @param range.minSeconds - Its shortest length.
- * @param range.maxSeconds - Its longest length.
- * @returns True when inside.
- * @throws {never} Never.
- */
-function within(value: number, range: { minSeconds: number; maxSeconds: number }): boolean {
-  return value >= range.minSeconds && value <= range.maxSeconds;
-}
-
-/**
  * The timeline and the used source range on the grid (§9.2, §13.4): V is the real picture's duration, the used range is
  * grid frames [0, e) by the shared planner; the result is checked against the lip-sync model's seconds and the used range
- * against the tracker's, both from their vendors' provider rejects (§11.5).
+ * against the tracker's, both from their vendors' provider rejects (§11.5), by the check the panel runs.
  * @param request - The request.
  * @param display - The selected version's display grid.
  * @param dialogues - The rows with registered durations.
@@ -130,28 +119,20 @@ function within(value: number, range: { minSeconds: number; maxSeconds: number }
 export function lipSyncTimeline(request: LipSyncRequest, display: VideoPresentationDisplay, dialogues: VideoExecutionDialogue[], settings: LipSyncSettings,
   model: LipSyncSettings["models"][number]): { timeline: LipsyncTimeline; usedRange: { start: 0; end: number } } {
   const grid = { fps: display.fps, frameCount: display.frameCount, realFrameCount: display.realFrameCount };
-  const anchor = request.draft.params.anchor.frameIndex;
-  let timeline: LipsyncTimeline;
+  const generator = modelSecondsRange(model.name);
+  const tracker = modelSecondsRange(settings.tracking.model);
+  let checked: ReturnType<typeof lipsyncRangeCheck>;
   try {
-    if (anchor >= display.frameCount) throw new RangeError("The anchor lies outside the grid");
-    timeline = lipsyncTimeline({ grid, dialogues, syncMode: request.draft.params.syncMode });
+    checked = lipsyncRangeCheck(grid, dialogues, request.draft.params.syncMode, request.draft.params.anchor, generator, tracker);
   } catch (error) {
     if (!(error instanceof RangeError || error instanceof z.ZodError)) throw error;
     throw new ValidationError(t("server.mini_tool.foreignSource"));
   }
-  const generator = modelSecondsRange(model.name);
-  const tracker = modelSecondsRange(settings.tracking.model);
+  // A model whose rejects state no longest length is a binding the deployment left incomplete (§11.5, §13.3).
   if (generator.maxSeconds === null || tracker.maxSeconds === null) throw new AppError(503, t("server.mini_tool.unavailable"));
-  const generatorRange = { minSeconds: generator.minSeconds, maxSeconds: generator.maxSeconds };
-  if (!within(timeline.duration, generatorRange)) {
-    throw new AppError(400, t("server.mini_tool.lipSyncDurationOutOfRange", { min: generator.minSeconds, max: generator.maxSeconds }));
-  }
-  const usedRange = lipsyncUsedSourceRange(timeline, grid, [anchor]);
-  const usedSeconds = (usedRange.end * display.fps.denominator) / display.fps.numerator;
-  if (!within(usedSeconds, { minSeconds: tracker.minSeconds, maxSeconds: tracker.maxSeconds })) {
-    throw new AppError(400, t("server.mini_tool.lipSyncTrackingOutOfRange", { min: tracker.minSeconds, max: tracker.maxSeconds }));
-  }
-  return { timeline, usedRange };
+  if (checked.refusal === "duration") throw new AppError(400, t("server.mini_tool.lipSyncDurationOutOfRange", { min: generator.minSeconds, max: generator.maxSeconds }));
+  if (checked.refusal === "tracking") throw new AppError(400, t("server.mini_tool.lipSyncTrackingOutOfRange", { min: tracker.minSeconds, max: tracker.maxSeconds }));
+  return { timeline: checked.timeline, usedRange: checked.usedRange };
 }
 
 /**

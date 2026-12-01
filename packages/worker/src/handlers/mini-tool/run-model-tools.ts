@@ -626,7 +626,7 @@ async function walkLipSync(plan: LipSync, userId: string, deadlineAt: number, op
   // A transparent original's chunks are VP9 WebM with alpha, as its stitch is (§7.17 lipsync_composite row).
   const output = segmentTarget(version, plan.container.encode);
   const contentType = output.format === "webm-vp9" ? "video/webm" : "video/mp4";
-  const roles = (["result", "faces", "track"] as const).map((role, at) => ({ role, id: [PERSON_RESULT, FACES, TRACK][at]! }));
+  const roles = [{ role: "result", id: PERSON_RESULT }, { role: "faces", id: FACES }, { role: "track", id: TRACK }] as const;
   const chunks = await chunked(tool, "composite", () => advanceChunks(run, plan.layout.composite.map((window, k) => keyedStep(run, `composite:${k}`, { contentType, failed,
     // The chunk's frames are result frames; the container maps each through the timeline to the grid frame it shows.
     build: () => Promise.resolve({ recipe: { kind: "lipsync_composite", ...windowOf(input, window, output), timeline: plan.timeline,

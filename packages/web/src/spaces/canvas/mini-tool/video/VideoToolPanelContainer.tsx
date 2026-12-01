@@ -13,7 +13,7 @@ import { VideoTimelineDialog } from '@web/spaces/canvas/mini-tool/video/VideoTim
 import type { VideoTimelineFormat } from '@web/spaces/canvas/mini-tool/video/VideoTimelinePreview';
 import { useQueries, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { CANVAS_NODES_KEY, newId, type VideoPresentationSourceBinding } from '@breatic/shared';
-import { anchorInTrackingRange, canonicalMiniToolValue, eraseRangeCheck, fitTransitions, type InputPresentationRef, fingerprintMiniToolAnalysisInput, lipsyncTimeline, lipsyncUsedSourceRange, miniToolChargeTo, planVideoSplit, videoExpandLayout, projectMiniToolAnalysisInput, videoToolAnalysisRefs, videoToolSourceRefSchema, selectMiniToolAnalyses, type MiniToolAnalysisRecord, type MiniToolAnalysisRequest, type MiniToolAnalysisKind, type MiniToolPresentationRef, type MiniToolSlotValue, type TrackingAnchor, type TrackingTimeRange, type VideoPlanGrid, type VideoToolDraft, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
+import { anchorInTrackingRange, canonicalMiniToolValue, eraseRangeCheck, fitTransitions, type InputPresentationRef, fingerprintMiniToolAnalysisInput, lipsyncRangeCheck, miniToolChargeTo, planVideoSplit, videoExpandLayout, projectMiniToolAnalysisInput, videoToolAnalysisRefs, videoToolSourceRefSchema, selectMiniToolAnalyses, type MiniToolAnalysisRecord, type MiniToolAnalysisRequest, type MiniToolAnalysisKind, type MiniToolPresentationRef, type MiniToolSlotValue, type TrackingAnchor, type TrackingTimeRange, type VideoPlanGrid, type VideoToolDraft, type VideoToolDraftById, type VideoToolId } from '@breatic/shared/mini-tools';
 import { Button } from '@web/components/ui/button';
 import { miniToolAnalysesApi, miniToolAnalysisQuery, latestMiniToolAnalysis } from '@web/data/api/mini-tool-analyses';
 import { docName, getDoc } from '@web/data/yjs/manager';
@@ -192,22 +192,10 @@ function eraseOutsideGrid(draft: VideoToolDraftById['video.erase'], frameCount: 
 }
 
 /**
- * Whether seconds lie in a model call's range; a range without a maximum is judged on its minimum only (§11.5).
- * @param seconds - The seconds.
- * @param range - The range.
- * @param range.minSeconds - Its minimum.
- * @param range.maxSeconds - Its maximum, null where the provider binding has none.
- * @returns True when they fit.
- * @throws {never} Never.
- */
-function inSeconds(seconds: number, range: { minSeconds: number; maxSeconds: number | null }): boolean {
-  return seconds >= range.minSeconds && (range.maxSeconds === null || seconds <= range.maxSeconds);
-}
-
-/**
  * Why a complete lip-sync draft cannot run with the chosen model (canvas design §4 lip-sync row; execution design §9.3,
- * §13.3, §13.4), as admission judges it: the chosen model is no longer offered, its result lasts outside the model's seconds,
- * or the source range it uses lies outside the tracking model's.
+ * §13.3, §13.4), by the check admission runs (`lipsyncRangeCheck`): the chosen model is no longer offered, its result lasts
+ * outside the model's seconds, or the source range it uses lies outside the tracking model's; a model without a maximum is
+ * judged on its minimum only.
  * @param draft - The draft, every row bound.
  * @param grid - The selected version's grid.
  * @param realFrameCount - The selected version's real picture frames, V (§13.4).
@@ -225,23 +213,19 @@ function lipSyncRangeBlock(draft: VideoToolDraftById['video.lip-sync'], grid: Vi
     const duration = draft.inputs.find((input) => input.inputId === row.audioInputId)?.mediaInfo?.duration;
     return row.personId === null || row.audioInputId === null || duration === undefined ? [] : [{ dialogueId: row.dialogueId, personId: row.personId, audioInputId: row.audioInputId, startTime: row.startTime, duration }];
   });
-  if (dialogues.length !== draft.params.dialogues.length || draft.params.anchor.frameIndex >= grid.frameCount) return undefined;
-  const planGrid = { ...grid, realFrameCount };
-  let timeline: ReturnType<typeof lipsyncTimeline>;
+  if (dialogues.length !== draft.params.dialogues.length) return undefined;
+  let checked: ReturnType<typeof lipsyncRangeCheck>;
   try {
-    timeline = lipsyncTimeline({ grid: planGrid, dialogues, syncMode: draft.params.syncMode });
+    checked = lipsyncRangeCheck({ ...grid, realFrameCount }, dialogues, draft.params.syncMode, draft.params.anchor, model, lipSync.tracking);
   } catch {
     // An unmeasurable draft is refused by admission with its own reason.
     return undefined;
   }
-  if (!inSeconds(timeline.duration, model)) {
-    return t('canvas.miniTool.videoUI.lipSyncDurationRange', { min: model.minSeconds, max: model.maxSeconds ?? 'none', duration: timeline.duration });
+  switch (checked.refusal) {
+    case 'duration': return t('canvas.miniTool.videoUI.lipSyncDurationRange', { min: model.minSeconds, max: model.maxSeconds ?? 'none', duration: checked.timeline.duration });
+    case 'tracking': return t('canvas.miniTool.videoUI.lipSyncTrackingRange', { min: lipSync.tracking.minSeconds, max: lipSync.tracking.maxSeconds ?? 'none', length: gridSeconds(grid, checked.usedRange.end) });
+    case null: return undefined;
   }
-  const length = gridSeconds(grid, lipsyncUsedSourceRange(timeline, planGrid, [draft.params.anchor.frameIndex]).end);
-  if (!inSeconds(length, lipSync.tracking)) {
-    return t('canvas.miniTool.videoUI.lipSyncTrackingRange', { min: lipSync.tracking.minSeconds, max: lipSync.tracking.maxSeconds ?? 'none', length });
-  }
-  return undefined;
 }
 
 const NO_NODES: readonly CanvasNodeView[] = [];

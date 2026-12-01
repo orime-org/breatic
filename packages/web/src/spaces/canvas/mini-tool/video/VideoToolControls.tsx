@@ -62,7 +62,8 @@ export interface VideoToolControlsProps<K extends VideoToolId = VideoToolId> {
   /** The source player's live clock, which the playback strip follows while the source plays. */
   liveClock?: VideoPlaybackLiveClock;
   disabled: boolean;
-  onAnalyse: (kind: 'people' | 'scene_cuts' | 'tracked_mask') => void;
+  /** Starts an analysis; false when nothing was sent, as before the player shows a frame for an anchored one. */
+  onAnalyse: (kind: 'people' | 'scene_cuts' | 'tracked_mask') => boolean;
   /** Starts a new tracking of the selection a failed one was made for (execution design §10.3), leaving the draft as it is. */
   onRetryTracking?: (failed: MiniToolAnalysisRecord) => void;
   analysing: boolean;
@@ -169,14 +170,21 @@ function PeopleDialogues(props: VideoToolControlsProps): React.JSX.Element {
     setInvalidStarts((before) => before.has(key) === invalid ? before : new Set(invalid ? [...before, key] : [...before].filter((item) => item !== key)));
     onInvalidChange?.(key, invalid);
   }, [onInvalidChange]);
+  /**
+   * Starts a people identification, saying the video is not ready when nothing could be sent.
+   * @throws {never} Never.
+   */
+  function identifyPeople(): void {
+    if (!props.onAnalyse('people')) toast.warning(t('canvas.miniTool.videoUI.preparingVideo'));
+  }
   const status = props.analysing ? t('canvas.miniTool.videoUI.identifyingPeople') : failed ? failureText : ready ? (people.length === 0 ? t('canvas.miniTool.videoUI.peopleEmpty') : null) : t('canvas.miniTool.videoUI.peopleIdle');
   return <section className='grid min-w-0 gap-2.5' data-testid='video-lip-sync-controls'>
     <div className='flex items-center justify-between gap-3'>
       <span className='flex items-center gap-1.5 text-xs font-medium'><Users className='size-3.5' aria-hidden='true' />{t('canvas.miniTool.videoUI.dialoguePairs')}</span>
-      <Button variant='outline' size='compact' data-testid='video-identify-people' loading={props.analysing} disabled={analysisOff} icon={<RefreshCw className='size-3' />} onClick={() => props.onAnalyse('people')}>{t('canvas.miniTool.videoUI.redetectPeople')}{props.analysisCreditText === undefined ? null : <span className='text-xs text-muted-foreground'>{props.analysisCreditText}</span>}</Button>
+      <Button variant='outline' size='compact' data-testid='video-identify-people' loading={props.analysing} disabled={analysisOff} icon={<RefreshCw className='size-3' />} onClick={identifyPeople}>{t('canvas.miniTool.videoUI.redetectPeople')}{props.analysisCreditText === undefined ? null : <span className='text-xs text-muted-foreground'>{props.analysisCreditText}</span>}</Button>
     </div>
     {status === null ? null : failed && !props.analysing
-      ? <div data-testid='video-people-failure' className='flex items-center justify-between gap-3 rounded-chrome border border-status-error-border bg-status-error-bg p-2 text-xs text-status-error-foreground'><span>{status}</span><Button variant='outline' size='compact' loading={props.analysing} disabled={analysisOff} onClick={() => props.onAnalyse('people')}>{t('canvas.task.action.retry')}</Button></div>
+      ? <div data-testid='video-people-failure' className='flex items-center justify-between gap-3 rounded-chrome border border-status-error-border bg-status-error-bg p-2 text-xs text-status-error-foreground'><span>{status}</span><Button variant='outline' size='compact' loading={props.analysing} disabled={analysisOff} onClick={identifyPeople}>{t('canvas.task.action.retry')}</Button></div>
       : <p className='rounded-chrome border border-border p-2.5 text-xs text-muted-foreground'>{status}</p>}
     <div className='grid grid-cols-[max-content_minmax(0,1fr)_8ch_24px] items-center gap-x-2 gap-y-1.5'>
       <span className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.targetPerson')}</span><span className='text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.dialogueAudio')}</span><span className='whitespace-nowrap text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.dialogueStartTime')}</span><span />

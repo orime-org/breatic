@@ -48,6 +48,48 @@ export function lipsyncUsedSourceRange(timeline: LipsyncTimeline, grid: LipsyncP
   return { start: 0, end: anchorFrames.reduce((end, anchor) => (anchor >= base ? Math.max(end, anchor + 1) : end), base) };
 }
 
+/** A model's seconds as its provider rejects state them (§11.5); a null longest length bounds the range only from below. */
+export interface LipsyncSecondsRange { minSeconds: number; maxSeconds: number | null }
+
+/** Why a lip-sync draft is refused: the result lies outside the generator's seconds, or the used range outside the tracker's. */
+export type LipsyncRangeRefusal = "duration" | "tracking";
+
+/**
+ * The one lip-sync range check of the panel and admission (§13.3, §13.4, §11.5): the timeline and the used range, then
+ * the result's duration against the generator's seconds and the used range's seconds against the tracker's, in that
+ * order, both ends included; a range with no longest length is judged on its shortest only.
+ * @param grid - The source's frame grid.
+ * @param dialogues - The rows with their audio durations.
+ * @param syncMode - The duration mode.
+ * @param anchor - The anchor grid frame.
+ * @param anchor.frameIndex - Its grid frame.
+ * @param generator - The lip-sync model's seconds.
+ * @param tracker - The tracking model's seconds.
+ * @returns The timeline, the used range and the refusal, null when both fit.
+ * @throws {RangeError} When the anchor lies outside the grid, or what `lipsyncTimeline` throws for rows that do not fit.
+ * @throws {z.ZodError} When a row or timing value is invalid.
+ */
+export function lipsyncRangeCheck(grid: LipsyncPlanGrid, dialogues: readonly VideoExecutionDialogue[], syncMode: VideoToolSyncMode, anchor: { frameIndex: number },
+  generator: LipsyncSecondsRange, tracker: LipsyncSecondsRange): { timeline: LipsyncTimeline; usedRange: { start: 0; end: number }; refusal: LipsyncRangeRefusal | null } {
+  if (!(anchor.frameIndex >= 0 && anchor.frameIndex < grid.frameCount)) throw new RangeError("The anchor lies outside the grid");
+  const timeline = lipsyncTimeline({ grid, dialogues, syncMode });
+  const usedRange = lipsyncUsedSourceRange(timeline, grid, [anchor.frameIndex]);
+  const usedSeconds = (usedRange.end * grid.fps.denominator) / grid.fps.numerator;
+  const refusal = !withinSeconds(timeline.duration, generator) ? "duration" : !withinSeconds(usedSeconds, tracker) ? "tracking" : null;
+  return { timeline, usedRange, refusal };
+}
+
+/**
+ * Whether seconds lie in a model's range, both ends included; a range with no longest length is judged on its shortest.
+ * @param seconds - The seconds.
+ * @param range - The range.
+ * @returns True inside.
+ * @throws {never} Never.
+ */
+function withinSeconds(seconds: number, range: LipsyncSecondsRange): boolean {
+  return seconds >= range.minSeconds && (range.maxSeconds === null || seconds <= range.maxSeconds);
+}
+
 /** A run of result frames whose source frames move one way (frames-split §5.4, the row on measured decode work); frames, ranges half-open. */
 export interface LipsyncMonotonicSegment {
   resultStart: number;
