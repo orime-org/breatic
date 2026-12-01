@@ -540,8 +540,8 @@ export function renderProductGuide(): string {
       "texts cut short, then by name only, then without their links, and on the largest canvases some nodes are " +
       "left out, earliest first, the nodes the user has selected going last at every step -- and the Agent is " +
       "told where it was cut, so it can read the rest. When the " +
-      "Project page is closed while the Agent reads, the reply waits there and goes on once the user opens the " +
-      "Project again. When the page cannot read or send what the Agent asked for -- out of credits, the server " +
+      "Project page is closed or in a background browser tab while the Agent reads, the reply waits there and " +
+      "goes on once the user opens the Project again or comes back to its tab. When the page cannot read or send what the Agent asked for -- out of credits, the server " +
       "restarting, the connection dropping -- the line then reads " +
       `${quoted(t("chat.tool.readGaveUp"))} and the reply goes on once the user sends another message; a toast ` +
       "says why only if that conversation was on screen at the time. " +
