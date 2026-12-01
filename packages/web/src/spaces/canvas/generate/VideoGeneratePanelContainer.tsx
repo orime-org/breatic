@@ -818,11 +818,11 @@ function VideoGeneratePanelBody({
       const key = videoRefusalKey(verdict, fresh.slots, fresh.pool);
       // `max` comes from the same value the gate judged by, so the sentence
       // can never name a limit other than the one that refused; `kind` names
-      // the reference that is missing, from the requirement the gate refused on.
+      // the reference the first unmet requirement draws from the pool.
       if (key) {
         toast.warning(t(key, {
           max: maxInputChars ?? 0,
-          kind: missingReferenceKind(fresh.pool, verdict.slot !== undefined ? [verdict.slot] : missing[0] ?? []),
+          kind: missingReferenceKind(fresh.pool, missing[0] ?? []),
           // The storyboard refusals name the shot, the cap or the seconds.
           shot: verdict.shot ?? 0,
           limit: verdict.limit ?? 0,
