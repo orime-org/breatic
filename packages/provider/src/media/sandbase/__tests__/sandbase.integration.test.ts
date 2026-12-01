@@ -515,7 +515,7 @@ describe("SandBase refusals", () => {
 
   it("moves to the next upstream when SandBase says the account's plan does not cover the model", async () => {
     const { run } = runner();
-    // Measured on a free SandBase account (kling-v3-pro-motion, 2026-11-06).
+    // Measured on a free SandBase account (2026-11-06).
     sb.answer(() => ({ status: 403, body: { error: "This model is not available to free users." } }));
     ws.answer(() => accepted("w4"));
     const moved = expectState(await sent(run), "send");

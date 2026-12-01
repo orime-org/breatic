@@ -156,7 +156,7 @@ describe("facts the catalog carries that change what to propose", () => {
   });
 
   it("keeps the bounds of a parameter whose domain is a range", () => {
-    // kling states 3-15 and seedance 4-12 for the same param name, so there is
+    // kling-v4.0 states 3-30 and seedance-2.0-fast 4-15 for the same param name, so there is
     // nothing to infer: a duration reported without them reads as unbounded,
     // and the panel's slider stops where the yaml says.
     const answer = modelsForMode("video", "t2v");

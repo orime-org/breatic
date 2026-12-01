@@ -93,8 +93,8 @@ describe("reseller bindings load", () => {
     ]);
   });
 
-  it("still loads two params that write one field, as the kling shot_type and auto_shots bindings do", () => {
-    expect(loadProblems([bind("wavespeed", 1, { params: { shot_type: { field: "shot_type" }, auto_shots: { field: "shot_type", values: { true: "intelligence" }, absent_value: false } } })])).toEqual([]);
+  it("loads two params that write one field", () => {
+    expect(loadProblems([bind("wavespeed", 1, { params: { mode: { field: "mode" }, auto_mode: { field: "mode", values: { true: "auto" }, absent_value: false } } })])).toEqual([]);
   });
 
   it("refuses a pricing formula that reads a dotted field", () => {
