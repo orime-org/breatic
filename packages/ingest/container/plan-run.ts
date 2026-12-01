@@ -8,7 +8,8 @@ import type { Readable } from "node:stream";
 import { miniToolPlanRecipeInputs, type MiniToolPlanRecipe } from "@shared/upload/mini-tool-plan-types.js";
 import type { ContainerFailure } from "@shared/mini-tools/types.js";
 import type { PlanContainerCount, PlanContainerOutput, MediaOfOutput } from "@ingest/jobs/container-report.js";
-import { countPresentationGrid, executePresentationRecipe, type PlanLimits } from "@ingest/container/presentation-recipes.js";
+import { countPresentationGrid, executePresentationRecipe, RecipeFailure, type PlanLimits } from "@ingest/container/presentation-recipes.js";
+import { executeModelRecipe, isModelRecipe } from "@ingest/container/model-recipes.js";
 import { runPlanCommand } from "@ingest/container/plan-command.js";
 import { download, put, putStream } from "@ingest/container/mini-tool-run.js";
 import { readServedObject } from "@ingest/container/served-object-read.js";
@@ -174,9 +175,15 @@ export async function runPlanJob(job: PlanRunBody): Promise<void> {
       };
       let metadata: MediaOfOutput;
       try {
-        metadata = await withServedInputs(served.map((id) => ({ id, url: bindings.get(id)! })), signal,
-          (opened) => executePresentationRecipe({ inputs: new Map([...chunks, ...opened]), output: file, directory: workDirectory, signal, limits: job.limits, recipe, upload }));
-      } catch (error) { if (error === streamFailure || sourceReadFailed(error)) reason = "internal"; throw error; }
+        metadata = await withServedInputs(served.map((id) => ({ id, url: bindings.get(id)! })), signal, (opened) => {
+          const request = { inputs: new Map([...chunks, ...opened]), output: file, directory: workDirectory, signal, limits: job.limits };
+          return isModelRecipe(recipe) ? executeModelRecipe({ ...request, recipe }) : executePresentationRecipe({ ...request, recipe, upload });
+        });
+      } catch (error) {
+        if (error === streamFailure || sourceReadFailed(error)) reason = "internal";
+        else if (error instanceof RecipeFailure) reason = error.reason;
+        throw error;
+      }
       if (!streamed) {
         try { await put(output.url, file, signal); }
         catch (error) { reason = "internal"; throw error; }

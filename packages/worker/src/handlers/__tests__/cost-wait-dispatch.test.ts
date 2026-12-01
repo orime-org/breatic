@@ -360,6 +360,22 @@ describe("a reading billed after waiting on its cost", () => {
     expect(h.recordLookedUpCall).toHaveBeenCalledExactlyOnceWith({ source: "model", model: "google/gemini-3.8-flash", upstream: "openrouter", cost: found });
   });
 
+  it("writes a media cost OpenRouter billed on the account's key under the media row, by the part its lookup records", async () => {
+    const rows: string[] = [];
+    h.createUsageRecorder.mockImplementation((options: Record<string, unknown>) => ({
+      recordLookedUpCall: () => void rows.push(String(options.keyId)),
+      settle: async () => 0,
+    }));
+    const recordAs = { feature: "canvas_generation", model: "gpt-image-2.5", keyId: "row-media", llmKeyId: "row-llm" };
+    const lookup = { upstream: "openrouter", generationId: "gen-1", payer: "account", part: "media" };
+    h.getByIdInternal.mockResolvedValue(waitingRow({}, [{ lookup, recordAs }]));
+    h.lookup.mockResolvedValue({ state: "known", usd: 0.04, source: "billing" });
+
+    await runTask(jobOf(), "lock-token");
+
+    expect(rows).toEqual(["row-media"]);
+  });
+
   it("writes no usage row when another pickup billed it", async () => {
     h.getByIdInternal.mockResolvedValue(waitingRow({}, [{ lookup: { upstream: "openrouter", generationId: "gen-1" }, recordAs: { feature: "canvas_understand", model: "m" } }]));
     h.lookup.mockResolvedValue({ state: "known", usd: 0.01, source: "billing" });

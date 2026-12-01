@@ -7,7 +7,7 @@
  * order, and how many nodes could not be pasted.
  */
 
-import { EMPTY_NODE_SIZE } from '@web/spaces/canvas/group-geometry';
+import { readingOrder } from '@web/spaces/canvas/lib/reading-order';
 import type { ClipboardNode, ClipboardPayload } from '@web/spaces/canvas/node-clipboard';
 import { bodyText } from '@web/spaces/canvas/paste-addresses';
 import { routeAddress } from '@web/spaces/document/document-media-address';
@@ -43,34 +43,6 @@ export interface CanvasPastePlan {
   readonly items: readonly PastedItem[];
   /** Nodes with content the body cannot take: no content yet, or an address it cannot fetch. */
   readonly notPasted: number;
-}
-
-/**
- * The nodes in reading order (§4.3): rows from the top, each row taking every
- * node whose top lies within the first node's height, left to right inside a
- * row, clipboard order on a tie.
- * @param nodes - The content nodes.
- * @returns The same nodes, reordered.
- */
-function readingOrder(nodes: readonly ClipboardNode[]): ClipboardNode[] {
-  const left = nodes.map((node, index) => ({ node, index }));
-  const ordered: ClipboardNode[] = [];
-  while (left.length > 0) {
-    const first = left.reduce((top, entry) =>
-      entry.node.position.y < top.node.position.y ? entry : top,
-    );
-    const top = first.node.position.y;
-    const bottom = top + (first.node.height ?? EMPTY_NODE_SIZE.height);
-    const row = left.filter(
-      (entry) => entry === first || (entry.node.position.y >= top && entry.node.position.y <= bottom),
-    );
-    row.sort((a, b) => a.node.position.x - b.node.position.x || a.index - b.index);
-    for (const entry of row) {
-      ordered.push(entry.node);
-      left.splice(left.indexOf(entry), 1);
-    }
-  }
-  return ordered;
 }
 
 /**

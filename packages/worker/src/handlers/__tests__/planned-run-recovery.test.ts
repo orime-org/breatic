@@ -24,9 +24,13 @@ vi.mock("@breatic/domain", async (original) => {
   const actual = await original<typeof domainModule>();
   return { ...actual,
     runningSlotService: { ...actual.runningSlotService, failTask: h.failTask },
-    miniToolExecutionService: { ...actual.miniToolExecutionService, readMiniToolExecution: h.start, plannedRunsToSweep: h.list } };
+    miniToolExecutionService: { ...actual.miniToolExecutionService, readMiniToolExecution: h.start, plannedRunsToSweep: h.list },
+    // The sweep also ends lost analyses (execution design §12.4); this file sweeps runs only.
+    miniToolAnalysisService: { ...actual.miniToolAnalysisService, analysesToSweep: async () => ({ running: [], pending: [] }) } };
 });
 vi.mock("@worker/handlers/mini-tool/execution-completion.js", () => ({ finishMiniToolExecutionAndNotify: h.finish }));
+// A run's end abandons its unresolved model steps first (execution design §11.4, §12.4); this file has none.
+vi.mock("@worker/handlers/mini-tool/run-end.js", () => ({ abandonUnresolvedModelSteps: async () => undefined }));
 vi.mock("@worker/handlers/mini-tool/run-video-tool.js", () => ({ registerReportedOutputs: h.register }));
 
 const TASK = "50000000-0000-4000-8000-000000000001";

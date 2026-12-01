@@ -5,6 +5,9 @@ import type { MiniToolExecutionRecord, MiniToolPlannedRequest, MiniToolRequest }
 
 import { apiPost, runOnceRequest } from '@web/data/api/request';
 
+/** What a planned run or an analysis would freeze: only what we charge, and whether its model steps run on the payer's own key. */
+export interface MiniToolQuote { credits: number; ownKey: boolean }
+
 /** What the server answers a run with: the task it opened. */
 export interface MiniToolRunAnswer {
   task_id: string;
@@ -32,11 +35,11 @@ export const miniToolsApi = {
   /**
    * Quotes a planned request by the admission's own computation, writing nothing (§97 D26-1).
    * @param body - The planned request the Run would send.
-   * @returns The credits admission would freeze.
+   * @returns The credits admission would freeze, and whether the model steps run on the payer's own key (inner#2048).
    * @throws {import('@web/data/api/types').ApiException} When admission would refuse the body, or the server is unreachable.
    */
-  quotePlannedVideoRun(body: MiniToolPlannedRequest): Promise<{ credits: number }> {
-    return apiPost<{ credits: number }>('/mini-tools/quote', body);
+  quotePlannedVideoRun(body: MiniToolPlannedRequest): Promise<MiniToolQuote> {
+    return apiPost<MiniToolQuote>('/mini-tools/quote', body);
   },
 
   /**

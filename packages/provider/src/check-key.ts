@@ -23,6 +23,14 @@ export interface KeyCheck {
   reason?: "invalid" | "rate_limited" | "unavailable" | "refused";
   /** fal only: whether the key can read the billing events actual costs are read from. */
   costsReadable?: boolean;
+  /** OpenRouter only: what the key has spent in USD, in all and in the current UTC month (`usage`, `usage_monthly`). */
+  usage?: KeyUsage;
+}
+
+/** What a key has spent in USD. */
+export interface KeyUsage {
+  total: number;
+  month: number;
 }
 
 /** How one upstream kind is asked about a key. */
@@ -33,6 +41,8 @@ interface Checker {
   auth: (key: string) => string;
   /** The balance an answered 2xx body states. */
   balance: (body: unknown) => KeyBalance;
+  /** What an answered 2xx body states the key has spent, where the upstream states it. */
+  usage?: (body: unknown) => KeyUsage | undefined;
 }
 
 /** The largest check answer read. */
@@ -87,6 +97,11 @@ const CHECKERS: Readonly<Record<string, Checker>> = {
     auth: (key) => `Bearer ${key}`,
     // A key with no limit has no cap of its own; the account's balance needs a management key, so it is not read.
     balance: (body) => (at(body, "data.limit") === null ? "no_cap" : usd(at(body, "data.limit_remaining"))),
+    usage: (body) => {
+      const total = usd(at(body, "data.usage"));
+      const month = usd(at(body, "data.usage_monthly"));
+      return typeof total === "object" && typeof month === "object" ? { total: total.amount, month: month.amount } : undefined;
+    },
   },
 };
 
@@ -124,7 +139,10 @@ export async function checkKey(config: Pick<ProviderConfig, "upstreams">, upstre
   const authorization = checker.auth(wellFormed(upstream, key));
   const { status, body } = await ask(checker.url(decl), authorization);
   let check: KeyCheck;
-  if (isSuccess(status)) check = { connected: true, balance: checker.balance(body) };
+  if (isSuccess(status)) {
+    const usage = checker.usage?.(body);
+    check = { connected: true, balance: checker.balance(body), ...(usage === undefined ? {} : { usage }) };
+  }
   else if (status === 403) check = { connected: true, balance: "forbidden" };
   else if (status === 401) check = { connected: false, reason: "invalid" };
   else if (status === 429) check = { connected: false, reason: "rate_limited" };

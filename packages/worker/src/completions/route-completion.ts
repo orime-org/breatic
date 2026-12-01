@@ -16,11 +16,16 @@
  * job not asleep yet is tried again shortly; a job gone or ended takes nothing
  * more. A planned job's message also wakes its run's settlement (design 4.14),
  * and a video preparation's whose job has ended wakes its settle pickup
- * (`<jobId>-settle`). A message is acknowledged once every wake it owes is done.
+ * (`<jobId>-settle`). A pulled link that landed on a planned tool's model step (`stepOutput`, design 4.15) is
+ * never registered as an upload: it is written on its step, then its run is woken. A message is acknowledged once every
+ * wake it owes is done.
  */
 
 import { assetRepo, getStorageAdapter, getWorkerConfig, logger, publishAssetPeaksReady } from "@breatic/core";
-import { measuredFromMessage, VIDEO_PRESENTATION_QUEUE, wakeMiniToolSettlement, type WokenMiniToolSettlement } from "@breatic/domain";
+import {
+  measuredFromMessage, recordModelStepOutput, VIDEO_PRESENTATION_QUEUE, wakeMiniToolSettlement, type ModelStepOutputMessage,
+  type WokenMiniToolSettlement,
+} from "@breatic/domain";
 import { completionMessageSchema, type CompletionMessage } from "@breatic/shared";
 
 import { registerMeasured } from "@worker/completions/register-measured.js";
@@ -57,6 +62,33 @@ async function register(message: CompletionMessage, jobs: JobLookup): Promise<Ro
     return { ack: false, delayMs: getWorkerConfig().completion_pull.error_backoff_ms };
   }
   return message.waiter !== undefined && "queue" in message.waiter ? wake(message, jobs) : { ack: true };
+}
+
+/**
+ * Write a pulled link's conclusion on the model step it landed on, then wake the run waiting on it. A run that ended or a
+ * step that already has its result takes nothing more; a database failure leaves the message to be tried again.
+ * @param message - The message.
+ * @param jobs - Where the run's job is looked up.
+ * @returns Acknowledge once written and the run woken; retry when the write failed or the run could not be woken.
+ */
+async function recordStepOutput(message: ModelStepOutputMessage, jobs: JobLookup): Promise<RouteDecision> {
+  const { kind, taskId, stepId } = message.stepOutput;
+  const ctx = { key: message.objectId, source: message.source, taskId, stepId, kind };
+  let written: Awaited<ReturnType<typeof recordModelStepOutput>>;
+  try {
+    written = await recordModelStepOutput(message);
+  } catch (err) {
+    logger.error({ err, ctx }, "completion_step_output_failed");
+    return { ack: false, delayMs: getWorkerConfig().completion_pull.error_backoff_ms };
+  }
+  if (written.outcome === "not_its_step") {
+    logger.error({ ctx }, "completion_step_output_not_its_step");
+    return { ack: true };
+  }
+  if (message.status !== "done") {
+    logger.error({ ctx: { ...ctx, reason: message.reason } }, kind === "staged" ? "mini_tool_remove_bg_output_fetch_failed" : "mini_tool_model_output_fetch_failed");
+  }
+  return wake(message, jobs);
 }
 
 /**
@@ -144,6 +176,9 @@ export async function routeCompletion(body: unknown, jobs: JobLookup): Promise<R
     return { ack: true };
   }
   if (parsed.data.kind === "peaks_ready") return announcePeaks(parsed.data.objectId);
+  if (parsed.data.kind === "fetch_finished" && parsed.data.stepOutput !== undefined) {
+    return recordStepOutput({ ...parsed.data, stepOutput: parsed.data.stepOutput }, jobs);
+  }
   return REGISTERED_KINDS.has(parsed.data.kind) ? register(parsed.data, jobs) : wake(parsed.data, jobs);
 }
 

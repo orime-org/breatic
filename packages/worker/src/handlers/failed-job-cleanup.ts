@@ -65,6 +65,19 @@ import { MINI_TOOL_ANALYSIS_JOB } from "@breatic/shared/mini-tools";
 import { MINI_TOOL_DELIVERY_JOB, MINI_TOOL_DELIVERY_DISCOVERY_JOB, type MiniToolDeliveryWake, type MiniToolDeliveryDiscovery } from "@breatic/core";
 import { finishMiniToolAnalysisAndNotify } from "@worker/handlers/mini-tool/analysis-completion.js";
 import { recoverPlannedRun } from "@worker/handlers/mini-tool/recover-planned-run.js";
+import { abandonUnresolvedModelSteps } from "@worker/handlers/mini-tool/run-end.js";
+
+/**
+ * End a running analysis no job will pick up again (inner#2048 execution design §12.3, §12.4): its unresolved model steps are
+ * abandoned, then it ends `analysis_failed` with the `tool_failed` task row code.
+ * @param taskId - The analysis.
+ * @param streamRedis - The task-event stream connection.
+ * @throws {Error} When a step's end or the analysis's commit fails.
+ */
+export async function endLostAnalysis(taskId: string, streamRedis: ReturnType<typeof getStreamRedis>): Promise<void> {
+  await abandonUnresolvedModelSteps(taskId, "failed");
+  await finishMiniToolAnalysisAndNotify(taskId, { kind: "error", error: { code: "analysis_failed", message: "tool_failed" } }, streamRedis);
+}
 
 /** Minimal failed-job shape (BullMQ `Job` narrowed to what we read). */
 export interface FailedJobLike {
@@ -114,9 +127,9 @@ export async function cleanupFailedJobNodes(
   if (!job.finishedOn) return 0;
 
   if (job.name === MINI_TOOL_ANALYSIS_JOB) {
-    await finishMiniToolAnalysisAndNotify(job.data.taskId, {
-      kind: "error", error: { code: "analysis_failed", message: reason },
-    }, streamRedis);
+    // BullMQ's reason is in its own words, so it only goes to the log; the record holds the tool_failed code (§12.3).
+    logger.warn({ ctx: { taskId: job.data.taskId, reason } }, "mini_tool_analysis_job_failed");
+    await endLostAnalysis(job.data.taskId, streamRedis);
     return 1;
   }
   if ("executionKind" in job.data) {

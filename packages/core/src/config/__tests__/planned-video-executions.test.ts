@@ -19,6 +19,10 @@ describe("S5 planned container execution configuration", () => {
     const parsed = miniToolsConfigSchema.parse(input);
     expect(parsed.executions).toEqual(input.executions);
     expect(parsed.classes.MiniToolContainerStd4).toMatchObject({ vcpu: 4, memory_gib: 12 });
+    // inner#2048: background removal names its model and prepares the model's input on standard-4.
+    expect((parsed.executions as unknown as Record<string, unknown>)["video.remove-bg"]).toEqual({
+      model: "bria-fibo-video-background-remover", preparation: { container_class: "MiniToolContainerStd4", precheck_seconds: 300 },
+    });
     expect(parsed.presentation).toEqual(getMiniToolsConfig().presentation);
   });
   it.each(["video.extract-frames", "video.split"])("S5-K01 loads a configured %s default without a test-authored capacity constant", (tool) => {

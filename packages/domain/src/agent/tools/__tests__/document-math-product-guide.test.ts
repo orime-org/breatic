@@ -13,6 +13,7 @@ import { loadLocales } from "@breatic/core";
 import { t } from "@breatic/shared";
 
 import { renderProductGuide } from "@domain/agent/tools/product-guide.js";
+import { initGuideProvider } from "./guide-provider.js";
 
 /**
  * One section of the rendered guide.
@@ -24,6 +25,7 @@ function section(heading: string): string {
 }
 
 beforeAll(() => {
+  initGuideProvider();
   loadLocales();
 });
 

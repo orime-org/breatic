@@ -45,7 +45,7 @@ const HINT_TONE: Record<SlugCheck['state'], string> = {
 };
 
 /**
- * The slug input shared by the create-studio, create-project/collection,
+ * The slug input shared by the create-studio, create-project,
  * rename-studio and onboarding forms. One line under the input carries the
  * whole story: the description while the field is empty, a pending line while
  * a check runs, then the reason it was refused (red), that it is available

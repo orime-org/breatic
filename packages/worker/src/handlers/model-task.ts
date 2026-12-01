@@ -17,7 +17,8 @@ import { paramsToSend, routeSchema, type SendableModel } from "@breatic/shared";
 import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breatic/provider";
 import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
-import { runMedia, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
+import { runMedia, type MediaRun, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
+import { syncPlaceFor, type SyncParent } from "@worker/handlers/provider-sync-wait.js";
 import { entryOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
 import { takePromptAndValidate } from "@worker/handlers/prompt-params.js";
 import { REWRITE_MODEL, rewrittenPrompt, REWRITTEN_MODELS, type RewriteBilled } from "@worker/handlers/prompt-rewrite.js";
@@ -46,23 +47,30 @@ export interface ModelTask {
   keyId?: string | null;
   /** The account key row of a language-model step inside the run (`tasks.llm_key_id`); null or absent on ours. */
   llmKeyId?: string | null;
+  /** The tasks job the run belongs to: a synchronous send goes to its own provider-sync job while it waits (inner#2160). */
+  sync?: SyncParent;
 }
 
 /** Fields a task carries in its params that are not the model's. */
 const TASK_FIELDS = ["node_ids", "project_id", "model", "route"] as const;
 
-let runner: MediaRunner | undefined;
+let runner: { built: MediaRunner; on: unknown } | undefined;
 
 /**
- * This process's media runner, built once: it holds each upstream's concurrency.
+ * This process's media runner, built once per provider configuration: it holds each upstream's concurrency, and a
+ * provider initialised again with another configuration gets a runner of its own rather than one sending to the old
+ * upstreams.
  * @returns The runner.
  */
 export function mediaRunner(): MediaRunner {
-  runner ??= createMediaRunner(provider(), {
-    mediaLimits: { maxMediaBytes: getUnderstandConfig().max_media_bytes },
-    pollIntervalMs: getWorkerConfig().poll_interval,
-  });
-  return runner;
+  const current = provider();
+  if (runner === undefined || runner.on !== current.config) {
+    runner = { on: current.config, built: createMediaRunner(current, {
+      mediaLimits: { maxMediaBytes: getUnderstandConfig().max_media_bytes },
+      pollIntervalMs: getWorkerConfig().poll_interval,
+    }) };
+  }
+  return runner.built;
 }
 
 /**
@@ -71,7 +79,7 @@ export function mediaRunner(): MediaRunner {
  * @param url - A source url.
  * @returns Its hash and length, or null for a url that is not ours or that no live asset is stored under.
  */
-async function sourceOf(url: string): Promise<{ sha256: string; durationSeconds: number | null } | null> {
+export async function sourceOf(url: string): Promise<{ sha256: string; durationSeconds: number | null } | null> {
   const key = (await getStorageAdapter()).keyFromUrl(url);
   const asset = key === null ? null : await assetRepo.findLiveByStorageKey(key);
   return asset === null ? null : { sha256: asset.contentHash, durationSeconds: asset.durationSeconds };
@@ -144,16 +152,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     return { ...sent, prompt: rewrite.prompt };
   };
 
-  const deps: MediaRunDeps = {
-    runner: mediaRunner(),
-    tickets: taskRepo,
-    clones: upstreamCloneRepo,
-    sourceOf,
-    legacy: legacyRows,
-    readingPlace: withUnderstandSlot,
-    pollIntervalMs: getWorkerConfig().poll_interval,
-  };
-  return runMedia({
+  const run: MediaRun = {
     taskId: task.taskId,
     studioId,
     model: entry.name,
@@ -167,7 +166,33 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     ...(llm !== null && { llmKeys: llm.keys }),
     // A clone lives on the upstream account the key belongs to, so the key row names it: a replaced key starts afresh.
     cloneOwner: task.keyId ?? "deployment",
-  }, deps);
+  };
+  const deps: MediaRunDeps = {
+    runner: mediaRunner(),
+    tickets: taskRepo,
+    clones: upstreamCloneRepo,
+    sourceOf,
+    legacy: legacyRows,
+    readingPlace: withUnderstandSlot,
+    pollIntervalMs: getWorkerConfig().poll_interval,
+    ...(task.sync !== undefined && {
+      syncPlace: syncPlaceFor(task.sync, {
+        taskId: run.taskId,
+        // The fact names the model as the task does, the way the run made in place names it.
+        model: task.model,
+        displayName: run.displayName,
+        deadlineAt: run.deadlineAt,
+        lastAttempt: run.lastAttempt,
+        outputCount: run.outputCount,
+        feature: task.feature,
+        studioId: run.studioId,
+        cloneOwner: run.cloneOwner,
+        keyId: task.keyId ?? null,
+        llmKeyId: task.llmKeyId ?? null,
+      }),
+    }),
+  };
+  return runMedia(run, deps);
 }
 
 /**
@@ -216,7 +241,7 @@ export async function abandonedCosts(taskId: string): Promise<Cost[]> {
  * @returns The keys.
  * @throws {Error} Whatever reading the row throws other than `account_key_missing`.
  */
-async function keysWhenAsked(keyId: string): Promise<{ keys: KeySet }> {
+export async function keysWhenAsked(keyId: string): Promise<{ keys: KeySet }> {
   try {
     return (await keysById(keyId))!;
   } catch (err) {

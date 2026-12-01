@@ -9,6 +9,15 @@ import { getMiniToolsConfig, miniToolsConfigSchema } from "@core/config/mini-too
 import { workerConcurrencyFor } from "@core/config/worker.js";
 
 describe("getMiniToolsConfig", () => {
+  // inner#1306 execution design §11.2, §11.5 (restored by inner#2048): the upstream every video mini-tool model call
+  // takes, the one its models and recipes were measured on, is a deployment parameter frozen into each run's plan.
+  it("names the upstream video mini-tool model calls take, and refuses a config without it", () => {
+    expect((getMiniToolsConfig() as unknown as Record<string, unknown>).model_upstream).toBe("wavespeed");
+    const { model_upstream: _named, ...rest } = getMiniToolsConfig() as unknown as Record<string, unknown>;
+    expect(miniToolsConfigSchema.safeParse(getMiniToolsConfig()).success).toBe(true);
+    expect(miniToolsConfigSchema.safeParse(rest).success).toBe(false);
+  });
+
   // The Durable Object ends a job at its deadline; its last report may land this long after, and calls about the job
   // are bound by it.
   it("reads report_grace_ms, how long past its deadline a job's last report may still arrive", () => {
@@ -60,9 +69,11 @@ describe("getMiniToolsConfig", () => {
     expect(miniToolsConfigSchema.safeParse(config).success).toBe(false);
   });
 
-  it.each(["scene_cuts"])("requires the %s analysis profile", (kind) => {
+  it.each(["scene_cuts", "tracked_mask"])("requires the %s analysis profile", (kind) => {
     const config = structuredClone(getMiniToolsConfig());
     const analyses = config.analyses as Record<string, unknown>;
+    expect(Object.keys(analyses)).toContain(kind);
+    expect(miniToolsConfigSchema.safeParse(config).success).toBe(true);
     delete analyses[kind];
     expect(miniToolsConfigSchema.safeParse(config).success).toBe(false);
   });

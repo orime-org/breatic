@@ -187,7 +187,7 @@ async function newStep(
 
 /**
  * Who served a call a Worker deployed before the plan reported (inner#1743): that Worker sends every call to
- * OpenRouter. Remove it with the report's `generationId` and `costUsd`.
+ * OpenRouter. Remove it once every job such a Worker ran is past its deadline.
  */
 const LEGACY_WORKER_UPSTREAM = "openrouter";
 
@@ -204,8 +204,8 @@ function servedBy(call: ReportedCall): string {
 }
 
 /**
- * What one call cost, as its report gives it: provider's `Cost`, read back through `costSchema`, or, from a Worker
- * deployed before the plan, a dollar figure. A call with no readable cost is missing and logged for reconciliation.
+ * What one call cost, as its report gives it: provider's `Cost`, read back through `costSchema`. A call with no
+ * readable cost (a Worker deployed before the plan reports none) is missing and logged for reconciliation.
  * @param row - The execution.
  * @param call - The call.
  * @returns Its cost, with the call's counters when the cost carries none.
@@ -215,7 +215,7 @@ function costOfCall(row: TimelineExecution, call: ReportedCall): Cost {
   const tokens = call.tokens === null
     ? undefined
     : { input: call.tokens.input, cachedInput: call.tokens.cacheRead, output: call.tokens.output, reasoning: call.tokens.reasoning };
-  const identity = { executionId: row.id, seq: call.seq, messageId: call.messageId ?? call.generationId ?? null, outcome: call.outcome };
+  const identity = { executionId: row.id, seq: call.seq, messageId: call.messageId ?? null, outcome: call.outcome };
   let cost: Cost;
   if (call.cost !== undefined && call.cost !== null) {
     const read = costSchema.safeParse(call.cost);
@@ -225,8 +225,6 @@ function costOfCall(row: TimelineExecution, call: ReportedCall): Cost {
       logger.error({ ...identity, issues: read.error.issues }, "timeline_model_call_cost_unreadable");
       cost = { state: "missing", reason: `the call ${String(call.seq)} reported a cost provider cannot read` };
     }
-  } else if (typeof call.costUsd === "number") {
-    cost = { state: "known", usd: call.costUsd, source: "reported" };
   } else {
     cost = { state: "missing", reason: `the call ${String(call.seq)} reported no cost` };
   }

@@ -325,6 +325,92 @@ describe("a description step", () => {
   });
 });
 
+describe("a synchronous step (inner#2160)", () => {
+  /**
+   * A send ticket whose next step is one synchronous call, as provider stores it.
+   * @param version - Its version.
+   * @returns The ticket.
+   */
+  const syncTicket = (version: number): MediaTicket => ({ ...ticket(version, "send"), syncSend: true });
+  const syncSend = (t: MediaTicket): MediaAnswer => ({ state: "send", ticket: t, step: { kind: "generate", sync: true }, ...NONE });
+
+  it("is handed to the sync place with its ticket stored, and the loop goes on from what the place answers", async () => {
+    const planned = syncTicket(1);
+    const { run, deps, store } = setup({}, { plan: vi.fn(async () => syncSend(planned)) });
+    const place = vi.fn(async () => running(ticket(2, "running")));
+    deps.syncPlace = place;
+
+    await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
+
+    expect(place).toHaveBeenCalledWith(planned);
+    expect(deps.runner.send).not.toHaveBeenCalled();
+    expect(store.log).toEqual(["store 1", "store 2", "clear"]);
+  });
+
+  it("goes back to the sync place, never recovering, when the task holds it with the sending mark its child job wrote", async () => {
+    const held = syncTicket(3);
+    const { run, deps } = setup({ ticket: held, sendingAt: new Date() });
+    const place = vi.fn(async () => running(ticket(4, "running")));
+    deps.syncPlace = place;
+
+    await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
+
+    expect(place).toHaveBeenCalledWith(held);
+    expect(deps.runner.recover).not.toHaveBeenCalled();
+    expect(deps.runner.send).not.toHaveBeenCalled();
+  });
+
+  it("keeps its child job's mark while it waits on that ticket, and clears it once the ticket the child answered is stored", async () => {
+    const held = syncTicket(3);
+    const { run, deps, store } = setup({ ticket: held, sendingAt: new Date() });
+    let markWhileWaiting: Date | null = null;
+    deps.syncPlace = async () => {
+      markWhileWaiting = store.sendingAt;
+      return running(ticket(4, "running"));
+    };
+
+    await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
+
+    expect(markWhileWaiting).not.toBeNull();
+    expect(store.log).toEqual(["store 4", "clear"]);
+  });
+
+  it("clears the mark the first sync job wrote before a second sync step goes to its own job", async () => {
+    const { run, deps, store } = setup({ ticket: syncTicket(3), sendingAt: new Date() });
+    const seen: (Date | null)[] = [];
+    deps.syncPlace = vi.fn(async (t: MediaTicket) => {
+      seen.push(store.sendingAt);
+      return t.version === 3 ? syncSend(syncTicket(4)) : running(ticket(5, "running"));
+    });
+
+    await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
+
+    expect(seen[1]).toBeNull();
+    expect(store.log).toEqual(["store 4", "clear", "store 5", "clear"]);
+  });
+
+  it("is still handed to the sync place past the deadline, which alone knows whether its child already answered", async () => {
+    const held = syncTicket(3);
+    const { run, deps } = setup({ ticket: held, sendingAt: new Date() });
+    const answered = new MediaRunFailed(new Error("openrouter task failed: blocked"), [], "GPT Image 2.5");
+    const place = vi.fn(async () => Promise.reject(answered));
+    deps.syncPlace = place;
+
+    await expect(runMedia({ ...run, deadlineAt: Date.now() - 1 }, deps)).rejects.toBe(answered);
+
+    expect(place).toHaveBeenCalledWith(held);
+  });
+
+  it("is sent in place, its mark written first, when the run is given no sync place", async () => {
+    const { run, deps, store } = setup({ ticket: syncTicket(3) }, { send: vi.fn(async () => running(ticket(4, "running"))) });
+
+    await expect(runMedia(run, deps)).rejects.toBeInstanceOf(StillRunning);
+
+    expect(deps.runner.send).toHaveBeenCalledOnce();
+    expect(store.log[0]).toBe("mark");
+  });
+});
+
 describe("how a run ends", () => {
   it("clears the mark and rethrows a send the upstream did not take, for the queue to retry the same ticket", async () => {
     const refused = new SendNotAccepted("fal", new Error("503"));

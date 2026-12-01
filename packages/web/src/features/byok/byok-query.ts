@@ -44,19 +44,23 @@ export interface OwnKeyCredit {
 
 /**
  * What a run on the payer's own key says in place of a credit figure (inner#1953): whose key it is to the viewer, and,
- * behind the credits star as well as in the full sentence, that describing its elements still takes credits when the
- * language model runs on ours, so a charged run never reads like one that takes none.
+ * behind the credits star as well as in the full sentence, what the run still takes in credits, so a charged run never
+ * reads like one that takes none. A run that describes its elements on our language model says so (`describing`); a
+ * planned video run or tracking, whose video processing takes credits beside the model on the key, says that and shows
+ * the caller's credit figure (`processing`, inner#2048).
  * @param payer - Whose keys pay: the viewer's own, or the Studio Admin's.
  * @param t - The translator.
- * @param describing - Whether the run's description step is charged in credits.
+ * @param explains - What the run takes in credits as well, if anything.
+ * @param credits - With `processing`, the credits the run takes, already formatted.
  * @returns The short name and the sentence.
  */
-export function ownKeyCredit(payer: KeyPlan['payer'], t: ReturnType<typeof useTranslation>, describing = false): OwnKeyCredit {
+export function ownKeyCredit(payer: KeyPlan['payer'], t: ReturnType<typeof useTranslation>, explains?: 'describing' | 'processing', credits?: string): OwnKeyCredit {
   const whose = payer === 'admin' ? 'Studio' : 'Own';
+  const also = explains === 'describing' ? t('canvas.generatePanel.alsoCredits') : explains === 'processing' ? credits : undefined;
   return {
     text: t(`canvas.generatePanel.${payer === 'admin' ? 'studioKeyLabel' : 'ownKeyLabel'}`),
-    detail: t(`canvas.generatePanel.uses${whose}Key${describing ? 'Describing' : ''}`),
-    ...(describing && { also: t('canvas.generatePanel.alsoCredits') }),
+    detail: t(`canvas.generatePanel.uses${whose}Key${explains === 'describing' ? 'Describing' : explains === 'processing' ? 'Processing' : ''}`),
+    ...(also === undefined ? {} : { also }),
   };
 }
 

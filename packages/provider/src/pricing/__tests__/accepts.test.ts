@@ -169,7 +169,8 @@ describe("estimates skip an upstream that cannot take the run", () => {
       }));
       let first: string | undefined;
       try {
-        first = planRoute("m", { mode }, candidates).order[0]?.upstream;
+        // A media run's default route is planned as the cheapest one (the runner's route), inner#2160.
+        first = planRoute("m", { mode: "cheapest" }, candidates).order[0]?.upstream;
       } catch {
         first = undefined;
       }
@@ -361,7 +362,8 @@ describe("an upstream's own input limits (rejects)", () => {
   });
 
   it("takes no position on an upstream the rules do not list, and estimates on the next one", async () => {
-    const p = bound();
+    // WaveSpeed is both the cheapest and the lightest of the listed ones, so the estimate is its on every route.
+    const p = bound([100, 300, 200]);
     const input = run({});
     expect(await rejectedInput(p.pricingRules("m"), "elsewhere", input)).toBeUndefined();
     const availability = { ...p.availability("m"), upstreams: [{ upstream: "elsewhere", weight: 0, configured: true, envVar: "ELSEWHERE_KEY" }, ...p.availability("m").upstreams] };

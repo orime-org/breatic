@@ -59,3 +59,24 @@ export async function expectNodesInView(page: Page, count: number): Promise<void
     }, { timeout: 5_000 })
     .toBe(true);
 }
+
+/**
+ * Turn the generation panel and tools bar a node click opens (inner#2253) on
+ * or off for the signed-in account, with the switches in the shortcuts
+ * dialog. A case about something else turns them off so a panel does not
+ * cover the node it clicks next.
+ * @param page - A page with a canvas open.
+ * @param on - Whether a click opens them.
+ */
+export async function setPanelsOnSelect(page: Page, on: boolean): Promise<void> {
+  await page.getByTestId('tool-shortcuts').click();
+  const row = page.getByTestId('canvas-on-select-switches');
+  await expect(row).toBeVisible();
+  for (const name of ['Show the generation panel below it', 'Show its tools above it']) {
+    const toggle = row.getByRole('switch', { name });
+    if ((await toggle.getAttribute('aria-checked')) !== String(on)) await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', String(on));
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('canvas-shortcuts-dialog')).toHaveCount(0);
+}

@@ -37,8 +37,8 @@ character speaks, lyrics of an English song, a passage rewritten in the
 document's own language) is written in that language.
 
 These words name things in Breatic and stay in English in every language,
-inside sentences written in another language too: Studio, Project,
-Collection, Space, Work, Canvas, Document, Timeline, Motion, Agent, Slug, and
+inside sentences written in another language too: Studio, Project, Space,
+Work, Canvas, Document, Timeline, Motion, Agent, Slug, and
 the roles Owner, Editor, Viewer, Admin, Maintainer and Guest. The screen
 shows them in English, so a reply that translates one names something the
 user cannot find. Keep them English when the user writes a translated word

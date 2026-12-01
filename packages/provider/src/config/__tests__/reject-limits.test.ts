@@ -84,9 +84,10 @@ describe("shipped rejects", () => {
     ]);
   });
 
-  it("give Gemini 3.8's three WaveSpeed limits as the whole script, one line and the lines", () => {
-    const limits = shippedRejects().filter((r) => r.at === "gemini-3.8-flash-text-to-speech on wavespeed").map((r) => r.reject.limit);
-    expect(limits).toEqual([
+  it("give Gemini 3.8 Google's 4,000 bytes of text, and WaveSpeed's limits as the whole script, one line and the lines", () => {
+    const limits = (at: string): unknown[] => shippedRejects().filter((r) => r.at === at).map((r) => r.reject.limit);
+    expect(limits("gemini-3.8-flash-text-to-speech")).toEqual([{ field: "prompt", measure: "bytes", max: 4000 }]);
+    expect(limits("gemini-3.8-flash-text-to-speech on wavespeed")).toEqual([
       { field: "prompt", measure: "characters", max: 8000 },
       { field: "prompt", measure: "characters", max: 8000, per: "line" },
       { field: "prompt", measure: "lines", max: 100 },

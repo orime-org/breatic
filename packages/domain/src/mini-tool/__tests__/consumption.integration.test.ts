@@ -721,7 +721,7 @@ describe("mini-tool consumption recording transaction", () => {
     expect(Reflect.get(domain, "recordMiniToolConsumption")).toBeTypeOf("function");
     const fixture = await seed();
     const before = await snapshot(fixture);
-    await expect(record({ ...fixture, identity: { ...fixture.identity, jobId: crypto.randomUUID() } })).rejects.toThrow();
+    await expect(record({ ...fixture, identity: { ...(fixture.identity as Extract<MiniToolConsumptionIdentity, { kind: "container" }>), jobId: crypto.randomUUID() } })).rejects.toThrow();
     expect(await snapshot(fixture)).toEqual(before);
   });
 
@@ -788,7 +788,7 @@ describe("mini-tool consumption recording transaction", () => {
     const before = await snapshot(fixture);
     const input: RecordInput = {
       taskId: fixture.taskId, stepId: fixture.stepId,
-      identity: fault === "identity" ? { ...fixture.identity, jobId: crypto.randomUUID() } : fixture.identity,
+      identity: fault === "identity" ? { ...(fixture.identity as Extract<MiniToolConsumptionIdentity, { kind: "container" }>), jobId: crypto.randomUUID() } : fixture.identity,
       claim: { version: fault === "version" ? 6 : 7, leaseToken: fault === "token" ? crypto.randomUUID() : fixture.settlement.leaseToken! },
     };
     await Promise.allSettled([record(input)]);
@@ -892,7 +892,7 @@ describe("mini-tool consumption recording transaction", () => {
       operationKey, feature: "chat_turn", source: "model", actorUserId: fixture.userId,
       projectId: fixture.projectId, model: "deepseek/deepseek-v4-pro", provider: "deepseek",
       inputTokens: null, cachedInputTokens: null, outputTokens: null, reasoningTokens: null,
-      requestCount: 1, costUsd: 0.000055, costSource: "provider", costIdentity: null, credits: 0.011, keyId: null,
+      requestCount: 1, costUsd: 0.000055, upstreamCostUsd: 0.000055, costSource: "provider", costIdentity: null, credits: 0.011, keyId: null,
     };
     await insertUsageRecord(row);
     await insertUsageRecord(row);

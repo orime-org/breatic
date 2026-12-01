@@ -1,11 +1,14 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { CanvasShortcutsDialog } from '@web/spaces/canvas/shortcuts/CanvasShortcutsDialog';
 import { CANVAS_SHORTCUT_GROUPS } from '@web/spaces/canvas/shortcuts/canvas-shortcuts';
+import { readUserPreferences } from '@web/lib/user-preferences-storage';
+import { useCanvasStore } from '@web/stores/canvas';
 
 /**
  * Override `navigator.platform` so the mac and windows key labels can both be checked.
@@ -67,5 +70,46 @@ describe('CanvasShortcutsDialog', () => {
     expect(screen.getByTestId('shortcut-keys-redo')).toHaveTextContent('Ctrl+Shift+Z / Ctrl+Y');
     expect(screen.getByTestId('shortcut-keys-delete')).toHaveTextContent('Del');
     expect(screen.getByTestId('shortcut-keys-toggleSelect')).toHaveTextContent('Ctrl+Click');
+  });
+
+  describe('on-select switches (inner#2253)', () => {
+    beforeEach(() => {
+      window.localStorage.clear();
+      useCanvasStore.setState(useCanvasStore.getInitialState());
+      useCanvasStore.getState().restoreViewPreferences('user-alice');
+    });
+
+    it('shows both switches on one row, on by default', () => {
+      renderOpen();
+      const row = screen.getByTestId('canvas-on-select-switches');
+      expect(row).toHaveTextContent('When a node is selected');
+      expect(within(row).getByRole('switch', { name: 'Show the generation panel below it' })).toBeChecked();
+      expect(within(row).getByRole('switch', { name: 'Show its tools above it' })).toBeChecked();
+    });
+
+    // The approved demo draws this label in the muted caption colour; the
+    // disabled grey of the group headings reads as a row that is off.
+    it('draws the row label in the muted caption colour', () => {
+      renderOpen();
+      const label = within(screen.getByTestId('canvas-on-select-switches')).getByText('When a node is selected');
+      expect(label).toHaveClass('text-muted-foreground');
+      expect(label).not.toHaveClass('text-foreground-disabled');
+    });
+
+    it('turns each switch off for this account', async () => {
+      renderOpen();
+      await userEvent.click(screen.getByRole('switch', { name: 'Show the generation panel below it' }));
+      expect(useCanvasStore.getState().generatePanelOnSelect).toBe(false);
+      expect(screen.getByRole('switch', { name: 'Show the generation panel below it' })).not.toBeChecked();
+      await userEvent.click(screen.getByRole('switch', { name: 'Show its tools above it' }));
+      expect(useCanvasStore.getState().toolsOnSelect).toBe(false);
+      expect(readUserPreferences('user-alice')).toMatchObject({ generatePanelOnSelect: false, toolsOnSelect: false });
+    });
+
+    it('hides the switches from a read-only member', () => {
+      renderOpen(true);
+      expect(screen.queryByTestId('canvas-on-select-switches')).toBeNull();
+      expect(screen.queryByRole('switch')).toBeNull();
+    });
   });
 });

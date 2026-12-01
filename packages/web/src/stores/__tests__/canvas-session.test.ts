@@ -221,29 +221,29 @@ describe('mini-tool draft (inner#888 §7.2)', () => {
 
   it('replaces a single slot and appends to a many slot', () => {
     const store = createCanvasSessionStore();
-    store.getState().openMiniTool('node-a', 'image.digital-human', OPEN);
+    store.getState().openMiniTool('node-a', 'image.relight', OPEN);
 
-    store.getState().fillMiniToolSlot('audio', { url: 'a1.mp3', duration: 3 }, false);
-    store.getState().fillMiniToolSlot('audio', { url: 'a2.mp3', duration: 5 }, false);
+    store.getState().fillMiniToolSlot('light_reference', { url: 'l1.png' }, false);
+    store.getState().fillMiniToolSlot('light_reference', { url: 'l2.png' }, false);
     store.getState().fillMiniToolSlot('refs', { url: 'r1.png' }, true);
     store.getState().fillMiniToolSlot('refs', { url: 'r2.png' }, true);
 
     expect(store.getState().miniTool?.slots).toEqual({
-      audio: { url: 'a2.mp3', duration: 5 },
+      light_reference: { url: 'l2.png' },
       refs: [{ url: 'r1.png' }, { url: 'r2.png' }],
     });
   });
 
   it('picks for a tool slot under its own purpose, carrying the slot and its cap', () => {
     const store = createCanvasSessionStore();
-    store.getState().openMiniTool('node-a', 'image.digital-human', OPEN);
+    store.getState().openMiniTool('node-a', 'image.relight', OPEN);
 
-    store.getState().startMiniToolSlotPick('node-a', 'audio', 1);
+    store.getState().startMiniToolSlotPick('node-a', 'light_reference', 1);
 
     expect(store.getState().pickSession).toEqual({
       nodeId: 'node-a',
       purpose: 'miniToolSlot',
-      slotKey: 'audio',
+      slotKey: 'light_reference',
       capacity: 1,
     });
     expect(store.getState().panelKind).toBe('miniTool');

@@ -4,6 +4,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { miniToolAnalysisRecordSchema, miniToolAnalysisRequestSchema, type MiniToolAnalysisRecord, type MiniToolAnalysisRequest } from '@breatic/shared/mini-tools';
 import { apiGet, apiPost, runOnceRequest } from '@web/data/api/request';
+import type { MiniToolQuote } from '@web/data/api/mini-tools';
 
 /** Server-owned accepted analyses and their registered artifacts. */
 export const miniToolAnalysesApi = {
@@ -17,6 +18,15 @@ export const miniToolAnalysesApi = {
   async start(body: MiniToolAnalysisRequest, key: string): Promise<MiniToolAnalysisRecord> {
     const frozen = miniToolAnalysisRequestSchema.parse(body);
     return miniToolAnalysisRecordSchema.parse(await apiPost<unknown>('/mini-tools/analyses', frozen, runOnceRequest(key)));
+  },
+  /**
+   * Quotes the analysis a press would start, with admission's own checks and price; nothing is written.
+   * @throws {Error} When the server refuses the request.
+   * @param body - The request the press would send.
+   * @returns The credits admission would hold, and whether the model step runs on the payer's own key.
+   */
+  async quote(body: MiniToolAnalysisRequest): Promise<MiniToolQuote> {
+    return apiPost<MiniToolQuote>('/mini-tools/analyses/quote', miniToolAnalysisRequestSchema.parse(body));
   },
   /**
    * Reads one authorized analysis without changing its accepted identity.

@@ -12,7 +12,8 @@ export interface VideoThumbnailState { status: 'loading' | 'ready' | 'failed'; f
 /**
  * Present selected grid frames one by one through the renderer playback uses, native and alpha-packed alike (frames-split
  * §4.3): each frame seeks its midpoint (i + 0.5) / fps and is handed over on the frame callback that presents it, never on
- * `seeked` alone.
+ * `seeked` alone. Chrome can report the sought frame while `seeking` is still true and fire `seeked` just after, and a paused
+ * video then presents no more frames, so a `seeked` whose seek last reported the sought frame captures it.
  * @param source - The selected version's playback source.
  * @param frames - Grid frame numbers, in the order to present them.
  * @param signal - This attachment's cancellation lifetime.
@@ -29,6 +30,9 @@ export async function presentGridFrames(source: VideoPresentationSource, frames:
   let target: number | null = null;
   const grid = source.presentation.display;
   let capture: (() => void) | null = null;
+  // The last frame the renderer reported and the seek it reported it in.
+  let reported: { time: number; epoch: number } | null = null;
+  let seekedOn: HTMLVideoElement | null = null;
   let rejectReady!: (error: unknown) => void;
   let resolveReady!: () => void;
   let rejectCapture: ((error: unknown) => void) | null = null;
@@ -44,13 +48,21 @@ export async function presentGridFrames(source: VideoPresentationSource, frames:
    * @throws {never} Never.
    */
   function abort(): void { fail(signal.reason); }
+  /**
+   * Capture when the frame this seek last reported is the one sought, on the frame callback and on `seeked`; the capture
+   * itself waits while the element is still seeking.
+   * @throws {never} Never.
+   */
+  function captureIfSought(): void {
+    if (reported !== null && reported.epoch === seekEpoch && target !== null && frameIndexOfMediaTime(reported.time, grid) === target) capture?.();
+  }
   signal.throwIfAborted();
   signal.addEventListener('abort', abort, { once: true });
   const renderer = createVideoRenderer(host, source, {
     ready: (element, rendered) => {
       if (video === null) { video = element; surface = rendered; video.muted = true; resolveReady(); }
     },
-    frame: (time, epoch) => { if (epoch === seekEpoch && !video?.seeking && target !== null && frameIndexOfMediaTime(time, grid) === target) capture?.(); },
+    frame: (time, epoch) => { reported = { time, epoch }; captureIfSought(); },
     getSeekEpoch: () => seekEpoch,
     error: (code) => fail(new Error(code)),
     contextLost: () => fail(new Error('Thumbnail renderer lost its context')),
@@ -61,6 +73,8 @@ export async function presentGridFrames(source: VideoPresentationSource, frames:
     signal.throwIfAborted();
     const element = video! as HTMLVideoElement;
     const image = surface! as HTMLVideoElement | HTMLCanvasElement;
+    element.addEventListener('seeked', captureIfSought);
+    seekedOn = element;
     for (const selected of frames) {
       signal.throwIfAborted();
       await new Promise<void>((resolve, reject) => {
@@ -79,6 +93,7 @@ export async function presentGridFrames(source: VideoPresentationSource, frames:
     }
     signal.throwIfAborted();
   } finally {
+    seekedOn?.removeEventListener('seeked', captureIfSought);
     signal.removeEventListener('abort', abort);
     renderer.dispose();
   }

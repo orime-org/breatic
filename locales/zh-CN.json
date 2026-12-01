@@ -224,7 +224,14 @@
       "clipsTooLarge": "这些片段加起来太大，无法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 段。",
       "runTooLong": "这个视频太长，一次运行处理不了（需要超过 {max} 个编码作业）。请减少或缩短输出。",
-      "tooManyOutputs": "一次运行最多生成 {max} 个结果。"
+      "tooManyOutputs": "一次运行最多生成 {max} 个结果。",
+      "eraseRange": "擦除的区间需在 {min}–{max} 秒之间。",
+      "anchorOutsideRange": "框选所在的帧不在擦除区间内。请在区间内的帧上框选。",
+      "trackingRunning": "跟踪还在进行中，完成后再试。",
+      "trackingStale": "跟踪结果与当前选区不再一致。请重新跟踪选区。",
+      "transparentSource": "这个工具不支持带透明背景的视频。",
+      "expandTooLong": "外扩支持最长 {max} 秒的视频。",
+      "expandTooLarge": "外扩后的视频长边最多 {max} 像素。请缩小外扩范围。"
     },
     "idempotency": {
       "missing": "页面已更新，请刷新后重试。",
@@ -265,13 +272,18 @@
         "item_characters_max": "{model} 的{field}每条最多 {max, number} 个字符。",
         "lines_max": "{model} 的{field}最多 {max, number} 行。",
         "chinese_characters_max": "{model} 的{field}最多 {max, number} 个汉字。",
+        "bytes_max": "{model} 的{field}最多 {max, number} 字节（一个中日韩文字算 3 字节，一个英文字母算 1 字节）。",
+        "seconds_max": "{model} 每次调用的{field}最长 {max, number} 秒。",
+        "seconds_min": "{model} 每次调用的{field}至少要 {min, number} 秒。",
         "unsupported": "{model} 接不了现在的设置，请改设置或换个模型。"
       },
       "input_field": {
         "prompt": "文本",
         "negative_prompt": "反向提示词",
         "lyrics": "歌词",
-        "multi_prompt": "分镜提示词"
+        "multi_prompt": "分镜提示词",
+        "video": "视频",
+        "audio": "音频"
       }
     },
     "document": {
@@ -579,6 +591,24 @@
       "backgroundViolet": "紫色",
       "backgroundPink": "粉色",
       "backgroundTeal": "青色"
+    },
+    "toolbar": {
+      "arrange": "整理",
+      "arrangeGrid": "网格排列",
+      "arrangeRow": "横向排列",
+      "arrangeColumn": "纵向排列",
+      "download": "批量下载",
+      "insertDocument": "插入到 Document"
+    },
+    "download": {
+      "nothing": "选中的节点里没有可以下载的内容。",
+      "partial": "{count} 个文件没能下载。",
+      "parts": "正在分成 {count} 个 zip 文件下载。浏览器询问时，请允许下载多个文件。",
+      "failed": "下载失败。"
+    },
+    "insertDocument": {
+      "none": "这个 Project 里还没有 Document",
+      "nothing": "选中的节点里没有可以插入的内容。"
     },
     "handle": {
       "nodeText": "文本",
@@ -929,7 +959,9 @@
       "usesOwnKey": "用你的 key，不扣积分",
       "usesStudioKey": "用 Studio 的 key，不扣积分",
       "usesOwnKeyDescribing": "用你的 key；描述元素用积分",
-      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用积分"
+      "usesStudioKeyDescribing": "用 Studio 的 key；描述元素用积分",
+      "usesOwnKeyProcessing": "用你的 key；处理视频用积分",
+      "usesStudioKeyProcessing": "用 Studio 的 key；处理视频用积分"
     },
     "nodeMenu": {
       "generate": "生成",
@@ -1079,7 +1111,12 @@
         "model_not_configured": "这个部署还没配置好 {model}：需要设置 {envVars}。",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒绝了你的 key：key 无效。到 BYOK 设置换 key。} no_balance {你的 {upstream} key 余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用你的 key 跑不了这个模型。到 BYOK 设置换一家上游。} rate_limited {{upstream} 在限制你这把 key 的请求，稍后再试。} other {你的 {upstream} key 出错了。到 BYOK 设置检查。}}} admin {{keyReason, select, invalid {{upstream} 拒绝了 Studio Admin 的 key：key 无效。请 Studio Admin 换 key。} no_balance {Studio Admin 的 {upstream} key 余额不足。请 Studio Admin 去 {upstream} 充值。} model_not_found {{upstream} 用 Studio Admin 的 key 跑不了这个模型。请 Studio Admin 换一家上游。} rate_limited {{upstream} 在限制 Studio Admin 这把 key 的请求，稍后再试。} other {Studio Admin 的 {upstream} key 出错了。请 Studio Admin 检查。}}} other {{keyReason, select, invalid {{upstream} 拒绝了这把 key：key 无效。到 BYOK 设置换 key。} no_balance {{upstream} 的 key 余额不足。去 {upstream} 充值。} model_not_found {{upstream} 用这把 key 跑不了这个模型。到 BYOK 设置换一家上游。} rate_limited {{upstream} 在限制这把 key 的请求，稍后再试。} other {{upstream} 的 key 出错了。到 BYOK 设置检查。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {你这次运行用的 key 已被替换或删除，请重新运行。} other {你这次运行用的 {upstream} key 已被替换或删除，请重新运行。}}} admin {{upstream, select, none {这次运行用的 Studio Admin 的 key 已被替换或删除，请重新运行。} other {这次运行用的 Studio Admin 的 {upstream} key 已被替换或删除，请重新运行。}}} other {{upstream, select, none {这次运行用的 key 已被替换或删除，请重新运行。} other {这次运行用的 {upstream} key 已被替换或删除，请重新运行。}}}}",
-        "upstream_unavailable": "连不上 {upstream}，稍后再试。"
+        "upstream_unavailable": "连不上 {upstream}，稍后再试。",
+        "erase_rejected": "模型不接受这段区间或选区。换一个区间或选区后再运行。",
+        "erase_mismatch": "模型返回的帧数和区间对不上。换一段区间后再运行。",
+        "expand_rejected": "模型不接受这次外扩。改外扩范围或描述后再运行。",
+        "tracking_empty": "视频里没有找到选区里的对象。换选区或描述后再跟踪。",
+        "tracking_rejected": "模型不接受这个选区。换选区或描述后再跟踪。"
       },
       "kind": {
         "upload": "上传",
@@ -1106,13 +1143,6 @@
         },
         "upscale": {
           "label": "放大"
-        },
-        "digital-human": {
-          "label": "数字人",
-          "slot": {
-            "audio": "选一个音频节点作为声音"
-          },
-          "prompt": "描述表情和动作"
         },
         "inpaint": {
           "label": "局部修改",
@@ -1227,6 +1257,15 @@
         },
         "hdr": {
           "label": "HDR"
+        },
+        "expand": {
+          "label": "外扩"
+        },
+        "erase": {
+          "label": "擦除"
+        },
+        "remove-bg": {
+          "label": "去背景"
         },
         "extract-frames": {
           "label": "抽帧"
@@ -1454,21 +1493,42 @@
         "currentFrameUnavailable": "当前帧不可用",
         "cutPoint": "切点",
         "detectScenes": "场景检测",
+        "drawBox": "拖动标记区域",
+        "expandPrompt": "写要补画什么，留空就按视频内容自然外扩",
         "first": "首帧",
         "last": "尾帧",
         "ledgerUnsupported": "该视频暂不支持此工具",
         "mediaError": "媒体不可用",
+        "rangeEnd": "结束",
+        "rangeStart": "开始",
         "rebuildDraft": "重置设置",
         "removeCut": "移除",
         "retryPreview": "重试预览",
         "sourceUnavailable": "源视频不可用",
+        "trackObject": "跟踪选区",
+        "trackingPrompt": "描述要跟踪的对象，留空则只按选区跟踪",
+        "transparentOutput": "透明原片用于下载和下游工具。",
         "unsupportedDraft": "已保存设置需要更新。",
         "invalidNumber": "请输入有效数值。",
         "sourceChanged": "源素材已更改。",
         "useCurrentSource": "使用当前素材",
+        "rectangle": "矩形",
+        "point": "点选",
+        "trackingEstimate": "预计 {credits}",
+        "trackingActual": "已用 {credits}",
+        "eraseRange": "擦除的区间需在 {min}–{max} 秒之间。",
+        "anchorOutsideRange": "请在区间内的帧上框选。",
+        "expandTooLong": "外扩支持最长 {max} 秒的视频。",
+        "expandTooLarge": "外扩后的视频长边最多 {max} 像素。",
         "tooManyOutputs": "一次运行最多生成 {max} 个结果。",
+        "transparentSource": "这个工具不支持带透明背景的视频。",
+        "trackingStale": "选区已修改，请重新跟踪。",
+        "trackingReady": "跟踪这个选区",
+        "trackingReview": "检查跟踪结果",
         "noCuts": "添加切点或执行场景检测。",
         "detectAgain": "重新检测",
+        "preserveAudio": "保留音轨",
+        "resultsReady": "产物已就绪",
         "cutSummary": "{cuts} 个切点 · {segments} 段",
         "segmentPreview": "预览 · {start} – {end}",
         "stopPreview": "停止预览",
@@ -1478,6 +1538,10 @@
         "applyToVideo": "应用到当前视频",
         "settingsOutOfRange": "部分设置超出更新后的视频，请先调整。",
         "outputCapExceeded": "最多 {cap} 个产物，当前 {count} 个",
+        "tracked": "已跟踪",
+        "clearSelection": "清除选区",
+        "timeRange": "作用区间",
+        "playhead": "播放头",
         "outputCount": "{count} 个产物",
         "viewerMode": "Viewer 模式",
         "connectionUnavailable": "连接不可用",
@@ -3361,7 +3425,10 @@
         "spaceDrag": "空格 + 拖动",
         "pinch": "双指捏合",
         "wheel": "滚轮"
-      }
+      },
+      "onSelect": "选中节点时",
+      "generateBelow": "生成面板显示在节点下方",
+      "toolsAbove": "工具显示在节点上方"
     },
     "textFullscreen": {
       "edit": "全屏编辑",
@@ -3370,6 +3437,9 @@
       "exit": "退出全屏",
       "inProgress": "正在全屏编辑",
       "readOnly": "只读"
+    },
+    "toolsBar": {
+      "more": "更多"
     }
   },
   "auth": {
@@ -3705,7 +3775,6 @@
       "description": "选 Space 类型 + 命名",
       "typeLabel": "类型",
       "typeAria": "Space 类型",
-      "notAvailable": "未实现",
       "nameLabel": "名称",
       "namePlaceholder": "例:Cyberpunk Concept",
       "nameRemaining": "{count, plural, other {还可输入 # 个字符}}",
@@ -4480,16 +4549,13 @@
   "studio": {
     "recent": {
       "projectsTitle": "最近参与的 Projects",
-      "collectionsTitle": "最近的 Collections",
-      "emptyProjects": "还没有最近的 Projects。",
-      "emptyCollections": "还没有最近的 Collections。",
       "role": {
         "owner": "Owner",
         "editor": "Editor",
         "viewer": "Viewer"
       },
       "title": "最近",
-      "subtitle": "你最近编辑、参与过的 Projects 和 Collections —— 跨你所有的 Studio,按最近时间排序。",
+      "subtitle": "你最近编辑、参与过的 Projects —— 跨你所有的 Studio,按最近时间排序。",
       "emptyTitle": "还没有最近的内容",
       "emptyHint": "你还没有创建或参与任何 Project。创建第一个 Project,或进入一个 Studio 开始创作 —— 之后你最近编辑的内容会显示在这里。",
       "loadError": "无法加载最近的 Projects，请刷新页面重试。",
@@ -4520,7 +4586,6 @@
       },
       "tabs": {
         "projects": "Projects",
-        "collections": "Collections",
         "works": "Works",
         "members": "成员",
         "credits": "积分",
@@ -4542,8 +4607,6 @@
         "memberCount": "{count} 名成员"
       },
       "badge": {
-        "visibilityStudio": "Studio 内可见",
-        "visibilityPrivate": "私有",
         "roleOwner": "Owner",
         "roleEditor": "Editor",
         "roleViewer": "Viewer",
@@ -4554,7 +4617,6 @@
         "kindAudio": "音频"
       },
       "card": {
-        "assetCount": "{count} 个素材",
         "more": "更多操作",
         "createdAt": "创建于 {time}",
         "rename": "改名",
@@ -4585,11 +4647,6 @@
         "createError": "创建 Project 失败",
         "emptyTitle": "还没有 Projects",
         "emptyHint": "Project 是你在无限 Canvas 上创作的地方。创建第一个 Project,开始你的创作。"
-      },
-      "collections": {
-        "new": "新建 Collection",
-        "emptyTitle": "还没有 Collections",
-        "emptyHint": "Collection 是跨 Projects 复用的素材集合(图 / 视频 / 音频)。后端能力上线后,这里会列出你创建的 Collection。"
       },
       "credits": {
         "spendableLabel": "这个 Studio 可用",
@@ -4700,7 +4757,7 @@
         "description": "简介",
         "dangerTitle": "危险操作",
         "transfer": "转让 Studio",
-        "dangerHint": "转让会把 Studio（含 Projects、Collections）交给另一位成员，发起前需先取消指定给它的积分包。修改 Slug 会让所有现有链接失效。仅 Admin 可操作。",
+        "dangerHint": "转让会把 Studio（含 Projects）交给另一位成员，发起前需先取消指定给它的积分包。修改 Slug 会让所有现有链接失效。仅 Admin 可操作。",
         "dangerHintPersonal": "你的 Slug 就是你的 @handle，也是这个 Studio 的网址。修改不可撤销。",
         "transferTitle": "转让 Studio 所有权",
         "transferBody": "选择一位 Maintainer 成为新的 Admin。对方接受后转让才生效,你会变成 Maintainer。",
@@ -4751,7 +4808,6 @@
       },
       "dialog": {
         "newProjectTitle": "新建 Project",
-        "newCollectionTitle": "新建 Collection",
         "newStudioTitle": "新建 Studio",
         "studioLabel": "Studio",
         "nameLabel": "名称",
@@ -4759,7 +4815,6 @@
         "slugLabel": "Slug",
         "slugPlaceholder": "不填会按名称自动生成",
         "slugHelperProject": "Project 网址的一部分，不填会按名称自动生成。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
-        "slugHelperCollection": "Collection 网址的一部分，不填会按名称自动生成。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
         "create": "创建",
         "cancel": "取消",
         "slugFormat": "要以小写字母开头，只能用小写字母、数字和连字符，连字符不能连用或放在末尾。",
@@ -4770,9 +4825,7 @@
         "slugAvailable": "该 Slug 可用",
         "createStudioError": "无法创建 Studio",
         "namePlaceholderStudio": "我的 Studio",
-        "namePlaceholderCollection": "我的 Collection",
         "slugPlaceholderStudio": "my-studio",
-        "slugPlaceholderCollection": "不填会按名称自动生成",
         "slugHelperStudio": "Studio 网址的一部分（/studio/…）。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
         "nameRequired": "请填写名称。",
         "slugRequired": "请填写 Slug。",
@@ -4782,7 +4835,6 @@
       },
       "toolbar": {
         "sortLabel": "排序",
-        "sortValue": "最近打开",
         "sort": {
           "opened": "最近打开",
           "edited": "最近修改",
@@ -4839,9 +4891,7 @@
     "rail": {
       "navLabel": "Studio 导航",
       "createProject": "新建 Project",
-      "createCollection": "新建 Collection",
       "createStudio": "新建 Studio",
-      "comingSoon": "即将推出",
       "recent": "最近",
       "personalStudio": "个人 Studio",
       "personalStudioEmpty": "还没有个人 Studio",
@@ -5137,20 +5187,14 @@
     "heading": "BYOK 设置",
     "tabKeys": "上游 key",
     "tabModels": "模型",
-    "searchUpstreams": "搜索上游",
-    "added": "已添加",
-    "noneAdded": "还没有添加",
-    "notAddedGroup": "未添加 · {group}",
-    "groupLanguageModel": "语言模型",
-    "groupOfficial": "官方 API",
-    "groupReseller": "中转",
-    "noUpstreamMatch": "没有匹配的上游",
+    "languageModel": "语言模型",
     "connected": "已连通",
     "notConnected": "未连通",
     "lastChecked": "上次检测 {time}",
     "lastCheckedToday": "上次检测 今天 {time}",
     "balance": "余额 {amount}",
     "balanceKeyLimit": "这把 key 剩余额度 {amount}",
+    "keyUsage": "这把 key 已用 {total}，本月 {month}",
     "balanceForbidden": "这把 key 没有查余额的权限，换一把有账单权限的 key 就能看到。",
     "balanceNoCap": "这把 key 没设额度上限。",
     "balanceUnsupported": "这家查不到余额。",
@@ -5172,12 +5216,14 @@
     "getKey": "到 {upstream} 获取 key",
     "runsModels": "这家能跑的模型",
     "runsNone": "这里没有能用它跑的模型。",
+    "runsSummary": "{count} 个媒体模型",
+    "runsSummaryOpenRouter": "语言模型和 {count} 个媒体模型",
     "openrouterNote": "所有语言模型调用（含网页动画）都用这把 key，不扣积分；网页动画的渲染仍扣积分。",
     "replaceTitle": "替换 {upstream} 的 key",
     "replaceBody": "保存前会先检测新 key 能不能连通。替换后，正在用旧 key 的任务可能会中断或失败。旧 key 若已泄露，请同时到 {upstream} 作废它。",
     "deleteTitle": "要删除 {upstream} 的 key 吗？",
     "deleteBody": "删除后，正在用这把 key 的任务可能会中断或失败，设为用它的模型改回平台的 key。key 若已泄露，请同时到 {upstream} 作废它。",
-    "deleteBodyLanguage": "删除后，正在用这把 key 的任务可能会中断或失败，语言模型调用改回平台的 key。key 若已泄露，请同时到 {upstream} 作废它。",
+    "deleteBodyOpenRouter": "删除后，正在用这把 key 的任务可能会中断或失败，语言模型调用和设为用它的模型改回平台的 key。key 若已泄露，请同时到 {upstream} 作废它。",
     "platformKey": "平台的 key（扣积分）",
     "modelsIntro": "没选的模型用平台的 key，扣积分。只列出你已填 key 的上游能跑的模型。",
     "modelsEmpty": "添加上游的 key 后，在这里选模型用哪家；没选的都用平台的 key。",

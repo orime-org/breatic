@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * BYOK settings (inner#1953): the avatar menu opens the dialog, the keys tab groups and searches the upstreams, a key
- * that does not connect or is malformed is refused inline and never saved, the models tab with no key points back to
- * the keys tab, and the generation panel still prices a run in credits for an account without a key.
+ * BYOK settings (inner#1953): the avatar menu opens the dialog, the keys tab lists the upstreams side by side, one key
+ * each, each saying what its key runs (inner#2160), a key that does not connect or is malformed is refused inline and
+ * never saved, the models tab with no key points back to the keys tab and offers an OpenRouter key for a model
+ * OpenRouter runs, and the generation panel still prices a run in credits for an account without a key.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -83,43 +84,34 @@ async function topOf(target: Locator): Promise<number> {
   return (await target.boundingBox())!.y;
 }
 
-test('the account menu opens BYOK settings on the keys tab, grouped by kind and searchable', async ({ page }) => {
+test('the account menu opens BYOK settings on the keys tab, the upstreams side by side, each saying what its key runs', async ({ page }) => {
   expect(await savedKeys(page)).toBe(0);
   const dialog = await openByok(page);
   await expect(dialog.getByRole('tab', { name: 'Upstream keys' })).toHaveAttribute('aria-selected', 'true');
 
-  // Nothing added yet: the added group says so, then the language model group, then the resellers.
-  const added = dialog.getByText('Added', { exact: true });
-  const none = dialog.getByText('None added yet', { exact: true });
-  const language = dialog.getByText('Not added · Language model', { exact: true });
-  const reseller = dialog.getByText('Not added · Reseller', { exact: true });
-  const openrouter = dialog.getByTestId('byok-upstream-openrouter');
-  const resellers = ['wavespeed', 'fal', 'sandbase'].map((id) => dialog.getByTestId(`byok-upstream-${id}`));
-  for (const shown of [added, none, language, reseller, openrouter, ...resellers]) await expect(shown).toBeVisible();
-  const order = [added, none, language, openrouter, reseller, resellers[0]!];
-  const tops = await Promise.all(order.map(topOf));
+  // Four rows in the deployment's order, no groups and no search.
+  const rows = ['openrouter', 'wavespeed', 'fal', 'sandbase'].map((id) => dialog.getByTestId(`byok-upstream-${id}`));
+  for (const row of rows) await expect(row).toBeVisible();
+  const tops = await Promise.all(rows.map(topOf));
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  await expect(dialog.getByPlaceholder('Search upstreams')).toHaveCount(0);
+  await expect(dialog.getByText(/^Not added/)).toHaveCount(0);
 
-  // The first upstream shown is open, with where to get its key.
+  // Each row says what its key runs: OpenRouter's the language models besides its media models.
+  await expect(rows[0].getByTestId('byok-runs-summary')).toHaveText(/^Language models and \d+ media models?$/);
+  for (const row of rows.slice(1)) await expect(row.getByTestId('byok-runs-summary')).toHaveText(/^\d+ media models?$/);
+
+  // The first upstream is open, with where to get its key and every model its key runs.
   const detail = dialog.getByTestId('byok-detail-openrouter');
   await expect(detail).toBeVisible();
   await expect(detail.getByRole('link', { name: 'Get a key from OpenRouter' })).toHaveAttribute('href', /openrouter\.ai/);
+  await expect(detail.getByTestId('byok-tag')).toHaveText(/^Language model · /);
+  await expect(detail.getByTestId('byok-runs-llm')).toBeVisible();
+  await expect(detail.getByTestId('byok-runs-image')).toBeVisible();
 
-  // A search narrows the list, drops the empty added group and opens what it left.
-  const search = dialog.getByPlaceholder('Search upstreams');
-  await search.fill('fal');
-  await expect(dialog.getByTestId('byok-upstream-fal')).toBeVisible();
-  await expect(openrouter).toHaveCount(0);
-  await expect(dialog.getByTestId('byok-upstream-wavespeed')).toHaveCount(0);
-  await expect(added).toHaveCount(0);
+  await rows[2].click();
   await expect(dialog.getByTestId('byok-detail-fal')).toBeVisible();
-
-  await search.fill('no-such-upstream');
-  await expect(dialog.getByText('No matching upstreams', { exact: true })).toBeVisible();
-  await expect(dialog.locator('[data-testid^="byok-detail-"]')).toHaveCount(0);
-
-  await search.fill('');
-  for (const shown of [openrouter, ...resellers]) await expect(shown).toBeVisible();
+  await expect(dialog.getByTestId('byok-detail-openrouter')).toHaveCount(0);
 });
 
 test('an OpenRouter key OpenRouter turns down is refused inline and nothing is saved @needs-model', async ({ page }) => {
@@ -131,7 +123,6 @@ test('an OpenRouter key OpenRouter turns down is refused inline and nothing is s
   await expect(detail.getByText('The key is invalid or has been revoked.', { exact: true })).toBeVisible();
   await expect(detail.getByText('Connected', { exact: true })).toHaveCount(0);
   await expect(dialog.getByTestId('byok-status-dot')).toHaveCount(0);
-  await expect(dialog.getByText('None added yet', { exact: true })).toBeVisible();
   expect(await savedKeys(page)).toBe(0);
 });
 
@@ -157,7 +148,7 @@ test('the models tab with no key points back to the keys tab', async ({ page }) 
   await expect(dialog.getByText(/^Add an upstream key, then choose here which upstream each model uses\./)).toBeVisible();
   await dialog.getByRole('button', { name: 'Add a key', exact: true }).click();
   await expect(dialog.getByRole('tab', { name: 'Upstream keys' })).toHaveAttribute('aria-selected', 'true');
-  await expect(dialog.getByPlaceholder('Search upstreams')).toBeVisible();
+  await expect(dialog.getByTestId('byok-upstream-openrouter')).toBeVisible();
 });
 
 test('the generation panel prices a run in credits when the account holds no key', async ({ page }) => {
@@ -230,7 +221,7 @@ test('the models tab points a model at an upstream the account holds a key for',
   let chosen: { model: string; upstream: string }[] = [];
   const settings = (): Record<string, unknown> => ({
     ...real,
-    keys: [{ upstream: 'fal', displayHint: 'fal-…beef', lastConnected: true, lastCheckedAt: new Date().toISOString(), lastBalanceState: null, lastBalanceAmount: null, lastBalanceCurrency: null, lastFailure: null, costsReadable: true }],
+    keys: [{ upstream: 'fal', displayHint: 'fal-…beef', lastConnected: true, lastCheckedAt: new Date().toISOString(), lastBalanceState: null, lastBalanceAmount: null, lastBalanceCurrency: null, lastFailure: null, costsReadable: true, lastUsageTotal: null, lastUsageMonth: null }],
     models: chosen,
     choices: { [model.name]: ['fal'] },
   });
@@ -277,4 +268,36 @@ test('the generation panel says a model on the payer\'s own key uses no credits'
   // The key mark stands in for the credits star.
   await expect(credit.locator('[data-icon="key"]')).toHaveCount(1);
   await expect(credit.locator('[data-icon="credits"]')).toHaveCount(0);
+});
+
+test('an OpenRouter key shows what it has spent, and is offered for a media model OpenRouter runs', async ({ page }) => {
+  // A key that connects needs a real upstream, so the account's settings are answered here with an OpenRouter key held.
+  const catalog = (await (await page.request.get('/api/v1/models')).json()) as { data: { image: { name: string; availability: { upstreams: { upstream: string }[] } }[] } };
+  const model = catalog.data.image.find((entry) => entry.availability.upstreams.some((u) => u.upstream === 'openrouter'));
+  if (model === undefined) throw new Error('the catalog binds no image model on OpenRouter');
+  const real = ((await (await page.request.get('/api/v1/account/byok')).json()) as { data: Record<string, unknown> }).data;
+  await page.route('**/api/v1/account/byok', (route) => route.fulfill({
+    json: {
+      data: {
+        ...real,
+        keys: [{ upstream: 'openrouter', displayHint: 'sk-or-…a1B2', lastConnected: true, lastCheckedAt: new Date().toISOString(), lastBalanceState: 'no_cap', lastBalanceAmount: null, lastBalanceCurrency: null, lastFailure: null, costsReadable: null, lastUsageTotal: '31.6', lastUsageMonth: '6.2' }],
+        models: [],
+        choices: { [model.name]: ['openrouter'] },
+      },
+    },
+  }));
+
+  const dialog = await openByok(page);
+  const detail = dialog.getByTestId('byok-detail-openrouter');
+  await expect(detail.getByText('This key has no spending limit.', { exact: true })).toBeVisible();
+  await expect(detail.getByText('Used on this key: $31.60, $6.20 this month', { exact: true })).toBeVisible();
+
+  await detail.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('language model calls and models set to it go back to the platform key');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  await dialog.getByRole('tab', { name: 'Models' }).click();
+  const row = dialog.getByTestId(`byok-model-${model.name}`);
+  await row.getByRole('combobox').click();
+  await expect(page.getByRole('option', { name: 'OpenRouter', exact: true })).toBeVisible();
 });

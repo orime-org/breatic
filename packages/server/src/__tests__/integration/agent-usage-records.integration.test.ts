@@ -281,12 +281,17 @@ describe("a chat turn's model calls are recorded and charged at their cost", () 
       await queue.close();
     }
 
-    const [row] = await sql<{ cost_usd: string; cost_source: string; credits: string }[]>`
+    const [row] = await sql<{ cost_usd: string; upstream_cost_usd: string; cost_source: string; credits: string }[]>`
       SELECT * FROM agent_usage_records WHERE actor_user_id = ${seeded.userId}
     `;
+    // Our OpenRouter key's top-up fee raises what is charged, once; the row keeps what OpenRouter itself reported (inner#2160).
+    const { readProviderConfig } = await import("@breatic/domain");
+    const fee = readProviderConfig().upstreams["openrouter"]?.top_up_fee ?? 0;
+    expect(fee).toBeGreaterThan(0);
     expect(row).toMatchObject({ cost_source: "provider" });
-    expect(Number(row!.cost_usd)).toBeCloseTo(0.0123, 8);
-    expect(Number(row!.credits)).toBeCloseTo(1.23, 6);
+    expect(Number(row!.cost_usd)).toBeCloseTo(0.0123 * (1 + fee), 8);
+    expect(Number(row!.upstream_cost_usd)).toBeCloseTo(0.0123, 8);
+    expect(Number(row!.credits)).toBeCloseTo(1.23 * (1 + fee), 6);
   }, 60_000);
 
   it("records the model the user picked for the conversation", async () => {

@@ -33,7 +33,10 @@ const PRESENTATION_REF = { source: { toolInputId: PRESENTED.toolInputId, planSha
 const page = vi.hoisted(() => ({ shown: 'e'.repeat(64), renotify: null as (() => void) | null }));
 vi.mock('@web/data/yjs/canvas-space', async (original) => ({ ...(await original<typeof CanvasModule>()), useCanvasSpace: vi.fn() }));
 vi.mock('@web/spaces/canvas/mini-tool/start-planned-video-run', async (original) => ({ ...(await original<typeof StartModule>()), startPlannedVideoRun: vi.fn() }));
-vi.mock('@web/spaces/canvas/_shared/NodePanelMount', () => ({ NodePanelMount: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+vi.mock('@web/spaces/canvas/_shared/NodePanelMount', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  NodePanelMount: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
 // Only the node's browser rendering boundary is replaced. CanvasSpace,
 // useCanvasVideoBindings, all panels and Buttons remain real.
 vi.mock('@web/spaces/canvas/nodes/VideoNode', () => ({

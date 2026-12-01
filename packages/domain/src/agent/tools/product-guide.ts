@@ -36,6 +36,7 @@ import {
 } from "@breatic/shared";
 import { MINI_TOOLS, type MiniToolMedium } from "@breatic/shared/mini-tools";
 import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
+import { eraseModelLimits } from "@domain/mini-tool/tracking-range.js";
 
 /**
  * The guide's sections, grouped by where in the product they apply, each
@@ -125,6 +126,29 @@ function quoted(message: string): string {
 function splitLimit(): string {
   const split = getMiniToolsConfig().executions["video.split"];
   return split === undefined ? "" : `; one run makes up to ${String(split.max_outputs)} segments, and with more the panel says the limit in red and Run says it instead of running`;
+}
+
+/**
+ * The erase range the deployment's model takes, opening the sentence about the marked frame.
+ * @returns The opening, up to the word before "frame".
+ * @throws {Error} When `config/mini-tools.yaml` cannot be read.
+ */
+function eraseRange(): string {
+  const erase = getMiniToolsConfig().executions["video.erase"];
+  const limits = erase === undefined ? null : eraseModelLimits(erase.model);
+  return limits === null ? "The" : `Erase takes a range of ${String(limits.minSeconds)}–${String(limits.maxSeconds)} s, and the`;
+}
+
+/**
+ * The source duration and output size video expansion takes in this deployment.
+ * @returns The clause, empty where the deployment offers no expansion.
+ * @throws {Error} When `config/mini-tools.yaml` cannot be read.
+ */
+function expandLimits(): string {
+  const expand = getMiniToolsConfig().executions["video.expand"];
+  return expand === undefined
+    ? ""
+    : `; it takes videos up to ${String(expand.max_duration_seconds)} s, and the expanded video's long side can be at most ${String(expand.max_target_side)} px`;
 }
 
 /**
@@ -724,7 +748,7 @@ export function renderProductGuide(): string {
       "dark backdrop, a video going on from where it was, and an X at the top right of the screen, Escape or " +
       "a click on the dark area closes it. The large preview that pops up on hovering a small picture or video " +
       "anywhere (a generate panel slot, an @ reference, node history, a chat attachment) has the same button " +
-      "at its top-right corner. Hovering a video node's player also shows a camera button at the end of its controls; " +
+      "at its top-right corner. A video node's player also has a camera button at the end of its controls; " +
       `its menu offers ${quoted(t("canvas.miniTool.videoUI.first"))}, ${quoted(t("canvas.miniTool.videoUI.last"))} and ` +
       `${quoted(t("canvas.miniTool.videoUI.current"))}, and choosing one opens ${quoted(t("canvas.miniTool.video.extract-frames.label"))} ` +
       "on that node with that frame chosen.",
@@ -867,7 +891,10 @@ export function renderProductGuide(): string {
       "list of the canvas's keyboard shortcuts and pointer gestures in groups: editing, grouping, selecting and " +
       "moving, the view, drawing tools, and leaving a mode. Each entry names an action and its keys, two entries " +
       "to a line, with the ⌘ and ⇧ symbols on a Mac and Ctrl+ and Shift+ elsewhere. A viewer can open it too and " +
-      "sees only the entries that work for them.",
+      "sees only the entries that work for them. Below a line at its bottom, " +
+      `${quoted(t("canvas.shortcuts.onSelect"))} has two switches, ${quoted(t("canvas.shortcuts.generateBelow"))} and ` +
+      `${quoted(t("canvas.shortcuts.toolsAbove"))}, both on until turned off; each account keeps them in its own ` +
+      "browser, and a viewer does not see them.",
     "",
     "## Moving around the canvas",
     "At the bottom right of a canvas is a bar, left to right: " +
@@ -905,8 +932,11 @@ export function renderProductGuide(): string {
     "## Generating",
     generatingLine(),
     `Right-click such a node and choose ${quoted(t("canvas.nodeMenu.generate"))}: the ` +
-      "generation panel opens just below the node. Clicking a node selects it without opening the " +
-      "panel. The panel closes with the X at its top-right, once a run you started is accepted, when another " +
+      "generation panel opens just below the node. A click that leaves a picture, video or sound node the only " +
+      "one selected (sticky notes beside it do not count) opens it too, unless " +
+      `${quoted(t("canvas.shortcuts.generateBelow"))} is off in the shortcuts list; dragging a node, drawing a box ` +
+      "or clicking with Cmd/Ctrl or Shift held selects without opening it. The canvas does not move when it opens: " +
+      "if part of it is out of view, drag the canvas. The panel closes with the X at its top-right, once a run you started is accepted, when another " +
       "panel opens on the canvas, or when the node stops being selected; while you are picking nodes for it, " +
       "clicking other nodes keeps it open. Esc inside the panel does not close it; right after the node itself " +
       "was clicked, Esc deselects the node and the panel closes with it. When the model list cannot be loaded, the panel " +
@@ -1070,11 +1100,18 @@ export function renderProductGuide(): string {
       "first describes its elements on a language model (Kling O3 with elements) pays for that description in credits " +
       `unless the payer also brought an OpenRouter key; the line then follows the key's name with a plus and the credits ` +
       `star before ${quoted(t("canvas.generatePanel.alsoCredits"))}, and hovering it reads ` +
-      `${quoted(t("canvas.generatePanel.usesOwnKeyDescribing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyDescribing"))}.`,
+      `${quoted(t("canvas.generatePanel.usesOwnKeyDescribing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyDescribing"))}. ` +
+      "A video tool that runs a model (removing a background, erasing, expanding) still takes credits for processing the video " +
+      "when the model runs on such a key: its footer, and the estimate beside " +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))} in erasing, show the key mark with ${quoted(t("canvas.generatePanel.ownKeyLabel"))} ` +
+      `or ${quoted(t("canvas.generatePanel.studioKeyLabel"))}, a plus, the credits star and the processing credits, and hovering it reads ` +
+      `${quoted(t("canvas.generatePanel.usesOwnKeyProcessing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyProcessing"))}.`,
     `Bringing your own keys: where the deployment has it on, ${quoted(t("byok.heading"))} in the account menu on the studio pages opens a ` +
-      "dialog where an account adds its own keys for upstreams (one OpenRouter key runs every language model; " +
-      "keys for other upstreams run picture, video, sound and 3D models) and picks, model by model, which upstream " +
-      "with a key runs it. A studio's runs use the keys of whoever pays for it: the owner's own on a personal " +
+      "dialog where an account adds its own keys, one per upstream. The upstreams are listed side by side, each " +
+      "saying what its key runs: the OpenRouter key runs every language model and the picture, video and sound models " +
+      "OpenRouter serves; the key of each other upstream runs the picture, video, sound and 3D models it serves. An " +
+      "OpenRouter key also shows what is left on it and how much it has spent, in all and this month. The dialog's " +
+      "other tab picks, model by model, which upstream holding a key runs it, OpenRouter included. A studio's runs use the keys of whoever pays for it: the owner's own on a personal " +
       "studio, the Studio Admin's on a team studio. A run on such a key takes no credits for its model calls, but an " +
       "Agent message or a web animation run still needs credits above zero, since web search, image search and page " +
       "reading, and a web animation's rendering, are paid in credits; with none the message or run is turned away " +
@@ -1303,9 +1340,12 @@ export function renderProductGuide(): string {
       "review the settings after switching to the current source. A source that cannot be read shows " +
       `${quoted(t("canvas.miniTool.videoUI.sourceUnavailable"))}. Settings saved on an earlier version of the same video ` +
       `keep their values and show ${quoted(t("canvas.miniTool.videoUI.videoUpdated"))} at the top of the panel with ` +
-      `${quoted(t("canvas.miniTool.videoUI.applyToVideo"))}; until it is pressed the tool cannot run or detect scenes. Pressing ` +
+      `${quoted(t("canvas.miniTool.videoUI.applyToVideo"))}; until it is pressed the tool cannot run, detect scenes or use ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}. Pressing ` +
       `it while a cut lies past the updated video's end shows ${quoted(t("canvas.miniTool.videoUI.settingsOutOfRange"))} and ` +
-      "marks that cut's row red; move or remove the cut, then press it again.",
+      `marks that cut's row red; in ${quoted(t("canvas.miniTool.video.erase.label"))}, pressing it while the range ends past the ` +
+      "updated video's end, or the frame the selection was marked on lies past it, shows the same and marks Start and End red. " +
+      "Move or remove the cut, or change the range, then press it again.",
     `While a video is being prepared, its tools show ${quoted(t("canvas.miniTool.videoUI.preparingVideo"))} and ` +
       "cannot run yet; the node plays the original meanwhile when the browser can, and otherwise shows its cover with " +
       `${quoted(t("canvas.miniTool.videoUI.preparingVideo"))}. The node shows a preparation failure itself too, with the same ` +
@@ -1344,6 +1384,36 @@ export function renderProductGuide(): string {
       `with ${quoted(t("canvas.miniTool.videoUI.stopPreview"))} beside its range while it plays. ` +
       "The segment count reflects the complete split plan" + splitLimit() + ". " +
       `A segment that cannot play says ${quoted(t("canvas.miniTool.videoUI.mediaError"))}.`,
+    `In ${quoted(t("canvas.miniTool.video.erase.label"))}, the filmstrip at the top dims what lies outside the range and ` +
+      "pressing it moves the playhead; set the range by dragging the two handles under it or with " +
+      `${quoted(t("canvas.miniTool.videoUI.rangeStart"))} and ${quoted(t("canvas.miniTool.videoUI.rangeEnd"))}. Choose ` +
+      `${quoted(t("canvas.miniTool.videoUI.rectangle"))} or ${quoted(t("canvas.miniTool.videoUI.point"))} and mark ` +
+      "the target on the video itself; the round arrow after them in the panel clears the selection. Once a selection is " +
+      `marked, the line above the selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReady"))}, and ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackObject"))}, at the right of the row under the selection modes, tracks the ` +
+      "selection; the text box at the bottom can describe the object to track. While erase is open the video's own " +
+      "player controls are put away; the strip in the panel moves through the video. Once tracked, the box turns green and " +
+      "follows the object frame by frame, and can still be moved or resized, which changes the selection; the chip at " +
+      `the top left of the video reads ${quoted(t("canvas.miniTool.videoUI.tracked"))} and the line above the ` +
+      `selection modes reads ${quoted(t("canvas.miniTool.videoUI.trackingReview"))}; after the selection or range changes it reads ` +
+      `${quoted(t("canvas.miniTool.videoUI.trackingStale"))} until the selection is tracked again. A tracking that failed ` +
+      "says why on the video node's task row, and the same sentence under that row in the panel, with " +
+      `${quoted(t("canvas.task.action.retry"))} there when tracking again can help. ` + eraseRange() + " frame the selection was marked on must lie inside the " +
+      "range; Track selection and Run stay unavailable, with a toast saying why, until both hold. A failed erase or " +
+      `expansion says why in one sentence on its output node's task row, which offers only ${quoted(t("canvas.task.action.clear"))}; ` +
+      "run the tool again from its panel. Video expansion uses the frame around the " +
+      "fixed source, with the same ratio buttons as picture expansion, and dragging the background around the video moves the frame" + expandLimits() + ". Neither erase nor expansion works on a " +
+      "video with transparency, such as a background removal result.",
+    "Removing a video's background keeps the transparent source available for download and downstream tools. Its panel shows " +
+      "a filmstrip of the video with the player's position on it; clicking the strip moves the player there. " +
+      `${quoted(t("canvas.miniTool.videoUI.preserveAudio"))} is always on, and once any of its results is ready ` +
+      `${quoted(t("canvas.miniTool.videoUI.resultsReady"))} opens the newest ready result on a checkerboard to play and seek.`,
+    "A click that leaves a picture, video or sound node the only one selected also shows a bar of these tools above " +
+      "it: the first five tools of the right-click list, and " +
+      `${quoted(t("canvas.toolsBar.more"))} for a menu of the rest. The bar does not show ` +
+      "while the node holds nothing yet or while one of its tools is open on it, and not when " +
+      `${quoted(t("canvas.shortcuts.toolsAbove"))} is off in the shortcuts list. It follows the node; if part of it is ` +
+      "out of view, drag the canvas.",
     "Choosing a tool opens its panel under the node, in the place the generation panel opens; the two never show " +
       "together. The panel is headed with the tool's name and holds that tool's settings, a box to pick a second " +
       "piece of media from the canvas when the tool needs one (picking works as in the generation panel, and a " +
@@ -1485,8 +1555,25 @@ export function renderProductGuide(): string {
     "",
     "## Groups and undo",
     "Except while nodes are being picked for a panel or a note is being placed, drag on empty canvas to draw a " +
-      "box; nodes fully inside it are selected. When, notes aside, every selected node is loose -- not a group " +
-      "and not inside one -- and there are at least two, a small bar above them shows " +
+      "box; nodes fully inside it are selected. With at least two nodes selected, notes aside, or a single group " +
+      "(a box around a whole group, catching only it and its members, counts as that group), " +
+      `a small bar above them shows ${quoted(t("canvas.toolbar.arrange"))}, ${quoted(t("canvas.toolbar.download"))} ` +
+      `and ${quoted(t("canvas.toolbar.insertDocument"))}; people who can only view see no bar. ` +
+      `${quoted(t("canvas.toolbar.arrange"))} lays the selection out as ${quoted(t("canvas.toolbar.arrangeGrid"))}, ` +
+      `${quoted(t("canvas.toolbar.arrangeRow"))} or ${quoted(t("canvas.toolbar.arrangeColumn"))}, in reading order ` +
+      "(rows from the top, left to right) from the selection's top-left corner; a single selected group lays out " +
+      "its members inside itself and then fits itself to them. Locked nodes, the members of a locked group and " +
+      "nodes someone else is dragging stay where they are, and one Cmd/Ctrl+Z takes the whole arrangement back. " +
+      `${quoted(t("canvas.toolbar.download"))} saves the images, videos and audio that show content and the words ` +
+      "of text nodes as .txt files, a group bringing its members: one file is saved as itself, several go into a " +
+      "zip named after the group or this Space, split into name-2.zip and onwards past a size limit, which " +
+      `${quoted(t("canvas.download.parts", { count: 2 }))} announces; with nothing to save it says ` +
+      `${quoted(t("canvas.download.nothing"))} ${quoted(t("canvas.toolbar.insertDocument"))} lists this ` +
+      `Project's Documents (${quoted(t("canvas.insertDocument.none"))} when there are none); picking one opens it ` +
+      "and adds the selection at the end, in reading order, each line of text as a paragraph and each medium as " +
+      "its own block, as one step Cmd/Ctrl+Z takes back; with nothing to add it says " +
+      `${quoted(t("canvas.insertDocument.nothing"))} When, notes aside, every selected node is loose -- not a ` +
+      "group and not inside one -- and there are at least two, the bar also shows " +
       `${quoted(t("canvas.group.group"))} (right-clicking the selection offers it too), or press Cmd/Ctrl+G; ` +
       "notes in the selection are left out. One group or grouped node in the selection takes the offer away: " +
       "groups do not go inside groups. Nodes someone else is dragging are left out of a new group, and a " +

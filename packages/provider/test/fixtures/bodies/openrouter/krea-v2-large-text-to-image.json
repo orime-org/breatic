@@ -1,0 +1,239 @@
+{
+  "model": "krea-v2-large-text-to-image",
+  "upstream": "openrouter",
+  "model_id": "krea/krea-2-large",
+  "runs": [
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "creativity": "medium"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "1:1",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "krea": {
+              "creativity": "medium"
+            }
+          }
+        },
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "krea/krea-2-large"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "4:3",
+        "creativity": "medium"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "4:3",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "krea": {
+              "creativity": "medium"
+            }
+          }
+        },
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "krea/krea-2-large"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "3:2",
+        "creativity": "medium"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "3:2",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "krea": {
+              "creativity": "medium"
+            }
+          }
+        },
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "krea/krea-2-large"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "16:9",
+        "creativity": "medium"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "16:9",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "krea": {
+              "creativity": "medium"
+            }
+          }
+        },
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "krea/krea-2-large"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "2.35:1",
+        "creativity": "medium"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2.35:1",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "krea": {
+              "creativity": "medium"
+            }
+          }
+        },
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "krea/krea-2-large"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "4:5",
+        "creativity": "medium"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "4:5",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "krea": {
+              "creativity": "medium"
+            }
+          }
+        },
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "krea/krea-2-large"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "2:3",
+        "creativity": "medium"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "2:3",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "krea": {
+              "creativity": "medium"
+            }
+          }
+        },
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "krea/krea-2-large"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "9:16",
+        "creativity": "medium"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "9:16",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "krea": {
+              "creativity": "medium"
+            }
+          }
+        },
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "krea/krea-2-large"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "creativity": "raw"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "1:1",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "krea": {
+              "creativity": "raw"
+            }
+          }
+        },
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "krea/krea-2-large"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "creativity": "low"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "1:1",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "krea": {
+              "creativity": "low"
+            }
+          }
+        },
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "krea/krea-2-large"
+      }
+    },
+    {
+      "params": {
+        "aspect_ratio": "1:1",
+        "creativity": "high"
+      },
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "response_format": "url",
+        "aspect_ratio": "1:1",
+        "provider": {
+          "sort": "price",
+          "options": {
+            "krea": {
+              "creativity": "high"
+            }
+          }
+        },
+        "prompt": "a red fox running through fresh snow at dawn",
+        "model": "krea/krea-2-large"
+      }
+    }
+  ],
+  "steps": []
+}

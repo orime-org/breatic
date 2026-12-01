@@ -266,7 +266,7 @@ describe("send", () => {
     const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
     const answer = expectState(await r.send(stored(planned.ticket), live()), "done");
     expect(answer.outputs).toEqual([{ kind: "url", url: "https://out.example/v.mp4" }]);
-    expect(answer.costs).toEqual([{ state: "known", usd: 0.2, source: "billing" }]);
+    expect(answer.costs).toEqual([{ state: "known", usd: 0.2, source: "billing", upstream: "ws_a" }]);
     expect(answer.servedBy).toBe("ws_a");
   });
 
@@ -316,7 +316,7 @@ describe("send", () => {
     const planned = expectState(await r.plan("seedance", video, DEFAULT, options()), "send");
     const failed = expectState(await r.send(stored(planned.ticket), live()), "failed");
     expect(failed.reason).toBeInstanceOf(NoUpstreamAvailable);
-    expect((failed.reason as NoUpstreamAvailable).reasons).toContainEqual({ upstream: "ws_a", kind: "failed", failure: "model_not_found" });
+    expect((failed.reason as NoUpstreamAvailable).reasons).toContainEqual({ upstream: "ws_a", kind: "failed", failure: "model_not_found", said: JSON.stringify(MODEL_NOT_FOUND.body) });
   });
 
   it("names the status of an earlier upstream's failure among the reasons", async () => {
@@ -327,8 +327,8 @@ describe("send", () => {
     const moved = expectState(await r.send(stored(planned.ticket), live()), "send");
     const failed = expectState(await r.send(stored(moved.ticket), live()), "failed");
     expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([
-      { upstream: "ws_a", kind: "failed", failure: "http_status", status: 503 },
-      { upstream: "ws_b", kind: "failed", failure: "model_not_found" },
+      { upstream: "ws_a", kind: "failed", failure: "http_status", status: 503, said: "{}" },
+      { upstream: "ws_b", kind: "failed", failure: "model_not_found", said: JSON.stringify(MODEL_NOT_FOUND.body) },
     ]);
   });
 
@@ -912,13 +912,13 @@ describe("WaveSpeed billing", () => {
 
   it("answers missing with a warning when the lookup is refused", async () => {
     const done = await billedWith({ status: 500, body: {} });
-    expect(done.costs[0]).toEqual({ state: "missing", reason: "billing_query_rejected" });
+    expect(done.costs[0]).toEqual({ state: "missing", reason: "billing_query_rejected", upstream: "ws_a" });
     expect(done.warnings.map((w) => w.code)).toContain("billing_query_rejected");
   });
 
   it("does not read the shape it used to assume, and makes the cost missing at once", async () => {
     const done = await billedWith({ status: 200, body: { data: [{ price: 9.99 }] } });
-    expect(done.costs[0]).toEqual({ state: "missing", reason: "billing_query_unreadable" });
+    expect(done.costs[0]).toEqual({ state: "missing", reason: "billing_query_unreadable", upstream: "ws_a" });
     expect(done.warnings.map((w) => w.code)).toContain("billing_query_unreadable");
   });
 });
@@ -1211,7 +1211,7 @@ describe("cost.lookup on WaveSpeed (critical path)", () => {
 
   it("reads the prediction's billing lines", async () => {
     a.answer(({ path }) => (path === "/billings/search" ? billing([{ type: "deduct", price: 0.1 }]) : undefined));
-    expect(await provider().cost.lookup(lookup, { lastAttempt: false })).toEqual({ state: "known", usd: 0.1, source: "billing" });
+    expect(await provider().cost.lookup(lookup, { lastAttempt: false })).toEqual({ state: "known", usd: 0.1, source: "billing", upstream: "ws_a" });
     expect(billedIds(a.seen)).toEqual(["p1"]);
     expect(a.seen[0]?.authorization).toBe("Bearer key-a");
   });
@@ -1230,7 +1230,7 @@ describe("cost.lookup on WaveSpeed (critical path)", () => {
     ["billing answers JSON that is not a billing search", { status: 200, body: { data: [{ price: 9.99 }] } }, "billing_query_unreadable"],
   ] as const)("is missing on a non-last attempt when %s", async (_label, reply, reason) => {
     a.answer(({ path }) => (path === "/billings/search" ? reply : undefined));
-    expect(await provider().cost.lookup(lookup, { lastAttempt: false })).toEqual({ state: "missing", reason });
+    expect(await provider().cost.lookup(lookup, { lastAttempt: false })).toEqual({ state: "missing", reason, upstream: "ws_a" });
   });
 });
 
@@ -1491,6 +1491,28 @@ describe("an optional step before the model's own call that fails for good", () 
   });
 });
 
+describe("an optional step whose task the upstream fails with words Postgres cannot store", () => {
+  it("is passed over with the upstream's words cleaned on the ticket and in the warning (inner#2160)", async () => {
+    const r = runnerWith({
+      "song-optional-reference": {
+        model_id: "mureka-ai/song",
+        prompt_field: "prompt",
+        params: { song: { field: "reference_id" } },
+        extra_steps: [{ kind: "upload_reference", endpoint: "mureka-ai/create-upload-id", at: "before", for_param: "song", optional: true }],
+      },
+    });
+    a.answer(({ method }) => (method === "POST" ? accepted("p-ref") : result("p-ref", "failed", [], "bad\u0000reference\ud83d")));
+    const planned = expectState(await r.plan("song-optional-reference", { prompt: "a song", params: { song: "https://cdn.example/a.mp3" } }, DEFAULT, options()), "send");
+    const running = expectState(await r.send(stored(planned.ticket), live()), "running");
+    const next = expectState(await r.poll(stored(running.ticket), live()), "send");
+    expect(next.step.kind).toBe("generate");
+    const said = "ws_a failed the task: badreference\uFFFD";
+    expect(JSON.stringify(next.ticket)).toContain(JSON.stringify({ error: said }));
+    expect(next.warnings).toEqual([{ code: "optional_step_failed", detail: { upstream: "ws_a", step: "upload_reference", error: said } }]);
+    expect(() => encodeURIComponent(JSON.stringify(next.ticket))).not.toThrow();
+  });
+});
+
 describe("a run resumed where the upstream's key is gone", () => {
   it("still asks about its prediction, without a key, and throws the refusal it reads", async () => {
     a.answer(({ method }) => (method === "POST" ? accepted("p1") : { status: 401, body: { code: 401, message: "Unauthorized" } }));
@@ -1515,8 +1537,8 @@ describe("a ticket stored before tickets carried the upstreams they left", () =>
     const moved = expectState(await r.send(older, live()), "send");
     const failed = expectState(await r.send(stored(moved.ticket), live()), "failed");
     expect((failed.reason as NoUpstreamAvailable).reasons).toEqual([
-      { upstream: "ws_a", kind: "failed", failure: "model_not_found" },
-      { upstream: "ws_b", kind: "failed", failure: "model_not_found" },
+      { upstream: "ws_a", kind: "failed", failure: "model_not_found", said: JSON.stringify(MODEL_NOT_FOUND.body) },
+      { upstream: "ws_b", kind: "failed", failure: "model_not_found", said: JSON.stringify(MODEL_NOT_FOUND.body) },
     ]);
   });
 });

@@ -39,5 +39,7 @@ docker run --rm --init --platform "$platform" -v "$root:/repo:ro" -e PNPM_VERSIO
   cd /work
   pnpm install --frozen-lockfile --filter @breatic/ingest... >/dev/null
   cd packages/ingest
-  pnpm exec vitest run --project node "$@"
+  # A fontkit build and FFmpeg encodes share the runner CPU. Run one file at a time so a font setup hook does not
+  # compete with concurrent media jobs; retain every selected file and its existing hook and test deadlines.
+  pnpm exec vitest run --project node --no-file-parallelism "$@"
 ' sh "${filters[@]}"

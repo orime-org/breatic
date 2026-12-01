@@ -1,0 +1,37 @@
+{
+  "source": "https://openrouter.ai/api/v1/images/models/x-ai/grok-imagine-image-2.0/endpoints",
+  "price": {
+    "provider_slug": "xai",
+    "pricing": [
+      {
+        "billable": "input_image",
+        "unit": "image",
+        "cost_usd": 0.01
+      },
+      {
+        "billable": "output_image",
+        "unit": "image",
+        "cost_usd": 0.04,
+        "variant": "low_1k"
+      },
+      {
+        "billable": "output_image",
+        "unit": "image",
+        "cost_usd": 0.06,
+        "variant": "low_2k"
+      },
+      {
+        "billable": "output_image",
+        "unit": "image",
+        "cost_usd": 0.06,
+        "variant": "medium_1k"
+      },
+      {
+        "billable": "output_image",
+        "unit": "image",
+        "cost_usd": 0.08,
+        "variant": "medium_2k"
+      }
+    ]
+  }
+}

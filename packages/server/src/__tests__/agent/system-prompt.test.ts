@@ -40,7 +40,7 @@ describe("the system prompt", () => {
     // that calls a Space a translated word describes a screen the user
     // cannot find.
     const terms = [
-      "Studio", "Project", "Collection", "Space", "Work", "Canvas", "Document", "Timeline", "Motion",
+      "Studio", "Project", "Space", "Work", "Canvas", "Document", "Timeline", "Motion",
       "Agent", "Slug", "Owner", "Editor", "Viewer", "Admin", "Maintainer", "Guest",
     ];
     const text = wording();
@@ -48,6 +48,8 @@ describe("the system prompt", () => {
     // The list itself, since several of these words appear elsewhere in the prompt too.
     const list = /These words name things in Breatic.*?Maintainer and Guest\./.exec(text)?.[0] ?? "";
     for (const term of terms) expect(list).toContain(term);
+    // Collection left the product, so the model must not offer it as a place.
+    expect(list).not.toContain("Collection");
   });
 
   it("repeats the product-term rule under every user message", () => {
