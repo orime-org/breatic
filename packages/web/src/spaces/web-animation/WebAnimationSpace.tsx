@@ -50,7 +50,8 @@ import { MotionExecutionsPanel } from '@web/spaces/web-animation/MotionExecution
 import { MotionResultPlayer } from '@web/spaces/web-animation/MotionResultPlayer';
 import { MotionFrameCard } from '@web/spaces/web-animation/MotionFrameCard';
 import { MotionThreadCard } from '@web/spaces/web-animation/MotionThreadCard';
-import { useMotionAnnotations, useThreads } from '@web/spaces/web-animation/use-motion-annotations';
+import { useThreads } from '@web/spaces/document/use-threads';
+import { useMotionAnnotations } from '@web/spaces/web-animation/use-motion-annotations';
 import { useMotionClock } from '@web/spaces/web-animation/use-motion-clock';
 import { useMotionLists } from '@web/spaces/web-animation/use-motion-lists';
 import { WebAnimationDialog } from '@web/spaces/web-animation/WebAnimationDialog';

@@ -12,7 +12,6 @@
 
 import * as React from 'react';
 import type { ThreadData } from '@blocknote/core/comments';
-import type { YjsThreadStore } from '@blocknote/core/yjs';
 import type { WebAnimationAnchor } from '@breatic/shared/space-content';
 
 import { anchorOf } from '@web/spaces/web-animation/annotation-groups';
@@ -29,7 +28,7 @@ export interface AnchoredThread {
 
 /** What the annotations are tied to. */
 export interface MotionAnnotationsInput {
-  /** The Space's threads, from {@link useThreads}. */
+  /** The Space's threads, from `useThreads`. */
   threads: ThreadData[];
   /** The shown result. */
   selectedId: string | null;
@@ -72,21 +71,6 @@ export interface MotionAnnotations {
   closeThread: () => void;
   /** Opens the card of a thread the user just wrote on the shown result. */
   showWritten: (threadId: string) => void;
-}
-
-/**
- * The Space's annotation threads, kept current from its thread store.
- * @param store - The store.
- * @returns The threads.
- * @throws {never} Never.
- */
-export function useThreads(store: YjsThreadStore): ThreadData[] {
-  const [threads, setThreads] = React.useState<ThreadData[]>(() => [...store.getThreads().values()]);
-  React.useEffect(() => {
-    setThreads([...store.getThreads().values()]);
-    return store.subscribe((all) => setThreads([...all.values()]));
-  }, [store]);
-  return threads;
 }
 
 /**

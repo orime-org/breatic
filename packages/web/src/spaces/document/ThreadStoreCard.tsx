@@ -1,0 +1,91 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+import * as React from 'react';
+import type { ThreadData } from '@blocknote/core/comments';
+import type { YjsThreadStore } from '@blocknote/core/yjs';
+import type { ProjectRole } from '@breatic/shared';
+import { useUserProfiles } from '@web/data/use-user-profiles';
+import { toast } from '@web/lib/toast';
+import { DocumentCommentCard } from '@web/spaces/document/DocumentCommentCard';
+import { asCommentBody } from '@web/spaces/document/document-comment-extension';
+import { SpaceFullError } from '@web/spaces/document/document-comment-thread-store';
+import { commentBodyText } from '@web/lib/comment-body-text';
+import type { CommentCardView } from '@web/spaces/document/use-comment-cards';
+
+/** A thread's card read straight from a thread store. */
+export interface ThreadStoreCardProps {
+  thread: ThreadData;
+  /** What the card quotes where a Document card quotes its words: a time, a place. */
+  quote: string;
+  store: YjsThreadStore;
+  myRole: ProjectRole;
+  viewerId: string | undefined;
+  /** Whether this connection may write threads now. */
+  canWrite: boolean;
+  /** What has been written in its reply box and not sent, kept outside the card so it outlives the card. */
+  draft: string;
+  onDraft: (threadId: string, body: string) => void;
+  /** What a failed write says. */
+  failedMessage: string;
+}
+
+/**
+ * One thread of a store no editor holds (Motion annotations, media node annotations): the Document comment card;
+ * replies, resolving and reopening write through the store, behind its size gate.
+ * @param props - The thread and the store it writes through.
+ * @param props.thread - The thread.
+ * @param props.quote - What the card quotes.
+ * @param props.store - The thread store.
+ * @param props.myRole - The user's role.
+ * @param props.viewerId - The user's id.
+ * @param props.canWrite - Whether threads may be written now.
+ * @param props.draft - Its unsent reply.
+ * @param props.onDraft - Keeps its unsent reply.
+ * @param props.failedMessage - What a failed write says.
+ * @returns The card.
+ * @throws {never} Never.
+ */
+export function ThreadStoreCard({ thread, quote, store, myRole, viewerId, canWrite, draft, onDraft, failedMessage }: ThreadStoreCardProps): React.JSX.Element {
+  const authorIds = React.useMemo(() => thread.comments.map((comment) => comment.userId), [thread.comments]);
+  const profiles = useUserProfiles(authorIds);
+  const card = React.useMemo((): CommentCardView => ({
+    id: thread.id,
+    settled: thread.resolved,
+    quote,
+    media: null,
+    entries: thread.comments.filter((comment) => comment.deletedAt === undefined).map((comment) => ({
+      id: comment.id,
+      author: profiles.get(comment.userId)?.name ?? null,
+      authorId: comment.userId,
+      avatarUrl: profiles.get(comment.userId)?.avatarUrl ?? null,
+      body: commentBodyText(comment.body),
+      createdAt: comment.createdAt,
+      fromAgent: false,
+    })),
+  }), [thread, quote, profiles]);
+  /**
+   * Run one write; a full Space has said so in its own toast.
+   * @param write - The write.
+   * @returns Whether it landed.
+   */
+  const run = React.useCallback(async (write: () => Promise<unknown>): Promise<boolean> => {
+    try {
+      await write();
+      return true;
+    } catch (err) {
+      if (!(err instanceof SpaceFullError)) toast.error(failedMessage);
+      return false;
+    }
+  }, [failedMessage]);
+  const onReply = React.useCallback(async (threadId: string, body: string): Promise<boolean> => {
+    if (body.trim() === '') return false;
+    return run(() => store.addComment({ threadId, comment: { body: asCommentBody(body.trim()) } }));
+  }, [run, store]);
+  const onResolve = React.useCallback((threadId: string): void => { void run(() => store.resolveThread({ threadId })); }, [run, store]);
+  const onReopen = React.useCallback((threadId: string): void => { void run(() => store.unresolveThread({ threadId })); }, [run, store]);
+  const onDelete = React.useCallback((threadId: string): void => { void run(() => store.deleteThread({ threadId })); }, [run, store]);
+  const onDeleteReply = React.useCallback((threadId: string, commentId: string): void => { void run(() => store.deleteComment({ threadId, commentId })); }, [run, store]);
+  return <DocumentCommentCard card={card} marked={false} reading myRole={canWrite ? myRole : 'viewer'} viewerId={viewerId} draft={draft} onDraft={onDraft}
+    onReply={onReply} onResolve={onResolve} onReopen={onReopen} onDelete={onDelete} onDeleteReply={onDeleteReply} />;
+}
