@@ -7,9 +7,10 @@
  *
  * A project-level watcher, which lives as long as the Project page and not
  * the Agent column, learns that a turn paused at a `request_space_content`
- * call three ways: the `chat:awaiting-read` message collab relays to this
- * user on the project's meta document, `GET /chat/running` read once when the
- * watcher opens, and the same read once more when the page comes back from
+ * call two ways, each acted on only while the tab is in view: the
+ * `chat:awaiting-read` message collab relays to this user on the project's
+ * meta document, and `GET /chat/running`, read when the watcher opens, when
+ * the tab comes back into view or resumes, and when the page comes back from
  * the back/forward cache. Each time it reads the conversation's history,
  * reads the Spaces the waiting call asks for and sends them back as
  * `shared_spaces`, with no card. A 409 because the turn is busy or another
@@ -730,7 +731,7 @@ describe('opening the Project page', () => {
   });
 });
 
-describe('the page coming back into view', () => {
+describe('the page coming back from the back/forward cache', () => {
   it('from the back/forward cache reads the waiting conversations once more and answers them', async () => {
     await openPage();
     expect(runningReads()).toBe(1);

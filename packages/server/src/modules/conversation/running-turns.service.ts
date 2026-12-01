@@ -153,9 +153,10 @@ export async function markAwaitingRead(scope: RunningScope & { conversationId: s
  * A turn paused at a read before the list was kept (the old card, same tool)
  * is on no list, so the conversations not on it are looked at too: one whose
  * turn waits on a `request_space_content` call is put on the list and listed,
- * and found there cheaply from then on. Only this read, made when a Project
- * page opens or comes back from the back/forward cache, looks; the 3-second
- * sync does not.
+ * and found there cheaply from then on. Every read of `GET /chat/running`
+ * looks: a Project page's read when it opens, comes back into view or comes
+ * back from the back/forward cache, and the conversation list's poll; the
+ * 3-second sync of the conversation on screen does not.
  * @param scope - Whose and which project.
  * @param scope.userId - The signed-in user; only their own are read.
  * @param scope.projectId - The project.
