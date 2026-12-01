@@ -11,7 +11,7 @@
  * Not here: the child's send and the vendor-returned step, which the worker unit tests drive with fakes.
  */
 
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import crypto from "node:crypto";
 import { DelayedError, type Job, type Worker } from "bullmq";
 import { createQueue, createWorker, getQueueRedis, initCore } from "@breatic/core";
@@ -110,6 +110,20 @@ workers.push(createWorker<{ taskId: string; delayFirst: boolean; delayed?: boole
   return answer;
 }));
 
+/**
+ * A tasks job once BullMQ has stored it as completed: the processor marks its end before it returns, and the job is
+ * moved to completed, with its return value, only after that.
+ * @param id - The job's id.
+ * @returns The completed job.
+ */
+async function completedJob(id: string): Promise<Job> {
+  return vi.waitFor(async () => {
+    const job = await tasks.getJob(id);
+    if (job === undefined || !(await job.isCompleted())) throw new Error(`job ${id} is not completed yet`);
+    return job;
+  }, { timeout: 10_000, interval: 50 });
+}
+
 describe("a tasks job waiting on its provider-sync child", () => {
   it("adds its child, waits for it holding no place, and reads its outcome on the pickup the child's completion brings", async () => {
     const job = await tasks.add("run", { taskId: `fresh-${RUN}`, delayFirst: false });
@@ -118,11 +132,10 @@ describe("a tasks job waiting on its provider-sync child", () => {
     const parentEnd = await endedAt(`parent:fresh-${RUN}`, 10_000);
 
     expect(parentEnd - childEnd).toBeLessThan(1_000);
-    const done = await tasks.getJob(job.id!);
-    expect(await done?.getState()).toBe("completed");
-    expect(done?.returnvalue).toEqual(NEXT);
+    const done = await completedJob(job.id!);
+    expect(done.returnvalue).toEqual(NEXT);
     // One child for the one ticket version and attempt.
-    expect(Object.keys(await done!.getChildrenValues())).toEqual([`bull:${SYNC}:provider-sync-fresh-${RUN}-4-0`]);
+    expect(Object.keys(await done.getChildrenValues())).toEqual([`bull:${SYNC}:provider-sync-fresh-${RUN}-4-0`]);
   });
 
   it("still wakes as soon as its child ends after it went back to the delayed queue earlier", async () => {
@@ -139,11 +152,11 @@ describe("a tasks job waiting on its provider-sync child", () => {
 
   it("sends once when the same child is added again after it ended", async () => {
     const taskId = `again-${RUN}`;
-    await tasks.add("run", { taskId, delayFirst: false });
+    const added = await tasks.add("run", { taskId, delayFirst: false });
     await endedAt(`parent:${taskId}`, 10_000);
 
     // A pickup that read no outcome adds the child again, under the id it was given before.
-    const parent = (await tasks.getJobs(["completed"])).find((j) => (j.data as { taskId: string }).taskId === taskId)!;
+    const parent = await completedJob(added.id!);
     const jobId = `provider-sync-${taskId}-4-0`;
     await sync.add(SYNC, { ...CHILD, taskId, version: 4, parentJobId: parent.id!, task: { taskId } }, { jobId });
     await new Promise((resolve) => setTimeout(resolve, 500));
