@@ -389,9 +389,16 @@ describe("get_generation_template, optional inputs (inner#1811, CAP-9)", () => {
     expect(describeTemplate(byId("food-money-shot"))).not.toContain("optional");
   });
 
-  it("tells the agent an optional input's node is placed empty when the user has none for it, without asking them", async () => {
-    expect(await read("product-ad-15s")).toContain(
-      "An optional input's node is placed empty when the user has no material for it; do not ask them for it.",
+  // inner#2193: a required input the user has not given yet is asked for before anything is proposed; an optional one
+  // is named in the same question as one the work goes ahead without.
+  it("tells the agent to ask for a required input's material before proposing, and to name the optional ones as not needed", async () => {
+    const text = await read("product-ad-15s");
+    expect(text).toContain(
+      "A required input with no material for it (nothing attached in the chat, nothing on the canvas) is asked for before you propose: say what you need and which step uses it, and propose once the user has given it.",
     );
+    expect(text).toContain(
+      "When you ask, name the optional inputs too and say the work goes ahead without them; an optional input the user has no material for is placed as an empty node.",
+    );
+    expect(text).not.toContain("do not ask them for it");
   });
 });

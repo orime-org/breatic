@@ -472,3 +472,58 @@ describe("the params a proposed run is judged on (inner#1953)", () => {
   });
 });
 
+
+// inner#2193: the card shows the total next to Run, so the answer carries each generation's estimate and the model's
+// line is read from those same estimates.
+describe("the estimates a placed answer carries for the card", () => {
+  it("carries each priced generate node's estimate by its index, at the params it was sent with", async () => {
+    const answer = await checkedAnswerFor(inputSchema.parse(TAKES));
+    const prices = await sentPrices();
+    expect(answer.placed && answer.prices?.map((one) => ({ index: one.index, credits: one.estimate.credits }))).toEqual([
+      { index: 0, credits: prices[0] },
+      { index: 1, credits: prices[1] },
+    ]);
+  });
+
+  it("leaves out a generation the payer runs on their own key", async () => {
+    const keysFor = async (purpose: KeyPurpose): Promise<{ keyId: string | null; route: { mode: "default" } | { mode: "upstream"; upstream: string } }> =>
+      purpose.kind === "media" && purpose.model === "nano-banana-2"
+        ? { keyId: "key-row-1", route: { mode: "upstream", upstream: "wavespeed" } }
+        : { keyId: null, route: { mode: "default" } };
+    const answer = await checkedAnswerFor(inputSchema.parse(TAKES), undefined, undefined, keysFor);
+    expect(answer.placed && answer.prices?.map((one) => one.index)).toEqual([1]);
+  });
+
+  it("reads the model's lines from the estimates the answer carries", async () => {
+    const answer = placed();
+    if (!answer.placed) throw new Error("refused");
+    const carried: ProposalAnswer = { ...answer, prices: [{ index: 0, estimate: { credits: 7.5 } }, { index: 1, estimate: { credits: 2.5 } }] };
+    const said = await renderProposalForModel(carried);
+    expect(said).toContain(formatCredits(7.5, "en-US"));
+    expect(said).toContain(formatCredits(10, "en-US"));
+  });
+});
+
+describe("what the proposal tool tells the model about the card (inner#2193)", () => {
+  /**
+   * The tool's description.
+   * @returns The text.
+   */
+  function description(): string {
+    return String((makeProposeCanvasAction() as unknown as { description?: string }).description);
+  }
+
+  it("says the card has a Place button and a Run button, and what each does", () => {
+    const text = description();
+    expect(text).toContain(
+      "The card has two buttons: Place puts the nodes on a canvas the user picks, and Run puts them there and then generates every generation on it in upstream-to-downstream order.",
+    );
+    expect(text).not.toContain("as a card they place with one press");
+  });
+
+  it("asks the agent to say the total and that the user can run it straight away when nothing is missing", () => {
+    expect(description()).toContain(
+      "say it in your reply, and when every input has its material, say they can press Run to have it all generated.",
+    );
+  });
+});
