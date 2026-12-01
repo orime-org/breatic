@@ -16,13 +16,15 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 vi.mock("@server/middleware/auth.js", () => ({
   requireAuth: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set("user", { id: "user-1" });
+    c.set("accountIdentity", { userId: "user-1", accessVersion: 0 });
     return next();
   },
 }));
 
 const service = vi.hoisted(() => ({ executeTextTool: vi.fn() }));
 // The caller is an editor of the project and its studio can pay (inner#1860).
-vi.mock("@server/modules", () => ({
+vi.mock("@server/modules", async () => ({
+  textToolRunService: await (await import("../../__tests__/helpers/mock-text-run.js")).textRunServiceMock(),
   textToolService: service,
   projectService: { assertAccess: async () => undefined },
   precheckCredits: async () => undefined,
@@ -40,7 +42,7 @@ vi.mock("@server/modules/task/model-servable.js", () => ({ assertLlmServable: ()
 import { textToolsRoute } from "@server/routes/text-tools.js";
 
 const PID = "11111111-1111-4111-8111-111111111111";
-const BODY = JSON.stringify({ tool: "generate", instructions: "write a line", project_id: PID });
+const BODY = JSON.stringify({ tool: "generate", instructions: "write a line", project_id: PID, space_id: PID });
 
 beforeEach(() => {
   vi.clearAllMocks();

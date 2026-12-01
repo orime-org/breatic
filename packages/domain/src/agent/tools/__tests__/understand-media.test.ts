@@ -471,6 +471,19 @@ describe("understand_media — a call that worked", () => {
     expect(resolveCanonicalMediaSource).toHaveBeenCalledTimes(1);
   });
 
+  it("attributes an accepted oversized audio save to the original SDK tool call", async () => {
+    const original = "https://example.com/large.wav"; const signal = new AbortController().signal;
+    const saveToStorage = vi.fn(async () => { throw new Error("The original accepted upload is still waiting."); });
+    understandMediaAtMock.mockRejectedValue(new MediaUnavailable("too-large", { declaredType: "audio/wav", limit: 20_000_000 }));
+    const execute = TOOL_MAP.understand_media?.().execute;
+    if (!execute) throw new Error("understand_media has no execute");
+    const call = execute({ items: [{ url: original }], question: "What is said?" }, toolOptions({ toolCallId: "original-media-call", abortSignal: signal, context: {
+      usage: usageSpy().recorder, saveToStorage, resolveCanonicalMediaSource: async () => null,
+    } }) as never);
+    await failureOf(call);
+    expect(saveToStorage).toHaveBeenCalledExactlyOnceWith(original, signal, { toolCallId: "original-media-call" });
+  });
+
   it("keeps the direct path available when the canonical source lookup fails", async () => {
     const resolveCanonicalMediaSource = vi.fn(async () => {
       throw new Error("The asset lookup is temporarily unavailable.");

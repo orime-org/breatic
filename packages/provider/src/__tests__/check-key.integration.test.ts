@@ -22,6 +22,8 @@ interface Checked {
   reason?: string;
   /** fal only: whether the key can read the billing events actual costs are read from. */
   costsReadable?: boolean;
+  /** OpenRouter only: what the key has spent in USD, in all and in the current UTC month. */
+  usage?: { total: number; month: number };
 }
 
 let fakes: Record<Upstream, FakeUpstream>;
@@ -72,7 +74,10 @@ function started(): { provider: Provider; checkKey: (upstream: string, key: stri
  */
 const gets = (upstream: Upstream, path: string): Seen[] => fakes[upstream].seen.filter((s) => s.method === "GET" && s.path === path);
 
-const OR_KEY = (limit: number | null, remaining: number | null): Reply => ({ status: 200, body: { data: { label: "sk-or-v1-abc...xyz", limit, usage: 2.5, limit_remaining: remaining, is_free_tier: false } } });
+const OR_KEY = (limit: number | null, remaining: number | null): Reply => ({
+  status: 200,
+  body: { data: { label: "sk-or-v1-abc...xyz", limit, usage: 2.5, usage_monthly: 0.75, limit_remaining: remaining, is_free_tier: false } },
+});
 
 describe("checkKey on WaveSpeed", () => {
   it("reads the balance in USD from /api/v3/balance with the key it was given", async () => {
@@ -206,6 +211,24 @@ describe("checkKey on OpenRouter", () => {
     const { checkKey } = started();
     fakes.openrouter.answer(({ path }) => (path === "/api/v1/key" ? OR_KEY(null, null) : undefined));
     expect(await checkKey("openrouter", "sk-or-user")).toMatchObject({ connected: true, balance: "no_cap" });
+  });
+
+  it("reads what the key has spent, in all and this month, beside its limit", async () => {
+    const { checkKey } = started();
+    fakes.openrouter.answer(({ path }) => (path === "/api/v1/key" ? OR_KEY(null, null) : undefined));
+    expect(await checkKey("openrouter", "sk-or-user")).toEqual({ connected: true, balance: "no_cap", usage: { total: 2.5, month: 0.75 } });
+  });
+
+  it("leaves the usage out when the answer does not state both amounts", async () => {
+    const { checkKey } = started();
+    fakes.openrouter.answer(({ path }) => (path === "/api/v1/key" ? { status: 200, body: { data: { limit: 10, limit_remaining: 4, usage: 6 } } } : undefined));
+    expect(await checkKey("openrouter", "sk-or-user")).toEqual({ connected: true, balance: { amount: 4, currency: "USD" } });
+  });
+
+  it("states no usage for a key that may not read it", async () => {
+    const { checkKey } = started();
+    fakes.openrouter.answer(() => ({ status: 403, body: { error: { message: "forbidden", code: 403 } } }));
+    expect(await checkKey("openrouter", "sk-or-user")).toEqual({ connected: true, balance: "forbidden" });
   });
 
   it("answers not connected for a key it refuses", async () => {

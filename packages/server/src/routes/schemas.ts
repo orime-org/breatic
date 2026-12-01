@@ -56,6 +56,7 @@ const TEXT_TOOL_HARD_CEILING = 2_000_000;
 
 const textToolBase = z.object({
   project_id: z.string().uuid(),
+  space_id: z.string().uuid(),
   document: z.string().max(TEXT_TOOL_HARD_CEILING).optional(),
   selection: z.string().max(TEXT_TOOL_HARD_CEILING).optional(),
   instructions: z.string().optional(),

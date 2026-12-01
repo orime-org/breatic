@@ -102,3 +102,7 @@ request_body_linger_seconds: 30
 #   in-flight work -- an Agent chat run storing its failed ending, a sent
 #   mail -- before it closes its database and Redis pools anyway (inner#1717).
 server_shutdown_deadline_ms: 4000
+
+# Account management pages and complete effective-tier candidate scans.
+account_management_page_size: 25
+account_management_scan_batch: 100

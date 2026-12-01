@@ -20,6 +20,7 @@
  */
 
 import { text } from "node:stream/consumers";
+import { redactErrorText } from "../packages/shared/dist/index.js";
 
 // Loads the root .env and runs initCore, as the server entry does first.
 await import("../packages/server/src/bootstrap-config.js");
@@ -39,7 +40,7 @@ try {
   const { user } = await authService.register(input.email, input.password);
   console.log(JSON.stringify({ userId: user.id }));
 } catch (err) {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(redactErrorText(err));
   process.exitCode = 1;
 } finally {
   await core.closeDb();

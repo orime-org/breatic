@@ -46,6 +46,8 @@ describe('user preferences storage', () => {
       documentOutlineVisible: true,
       voiceSampleLanguage: null,
       downloadPanelPosition: null,
+      generatePanelOnSelect: true,
+      toolsOnSelect: true,
     });
     expect(DEFAULT_USER_PREFERENCES).toEqual(readUserPreferences(ALICE));
   });
@@ -107,7 +109,23 @@ describe('user preferences storage', () => {
       documentOutlineVisible: true,
       voiceSampleLanguage: null,
       downloadPanelPosition: null,
+      generatePanelOnSelect: true,
+      toolsOnSelect: true,
     });
+  });
+
+  it('shows both panels on select for a record stored before the switches existed (inner#2253)', () => {
+    seed({ [ALICE]: { snapToGrid: true } });
+    expect(readUserPreferences(ALICE)).toMatchObject({ generatePanelOnSelect: true, toolsOnSelect: true });
+  });
+
+  it('keeps each on-select switch that was turned off, and drops an unusable value (inner#2253)', () => {
+    writeUserPreference(ALICE, { generatePanelOnSelect: false });
+    writeUserPreference(BOB, { toolsOnSelect: false });
+    expect(readUserPreferences(ALICE)).toMatchObject({ generatePanelOnSelect: false, toolsOnSelect: true });
+    expect(readUserPreferences(BOB)).toMatchObject({ generatePanelOnSelect: true, toolsOnSelect: false });
+    seed({ [ALICE]: { generatePanelOnSelect: 'off', toolsOnSelect: 0 } });
+    expect(readUserPreferences(ALICE)).toMatchObject({ generatePanelOnSelect: true, toolsOnSelect: true });
   });
 
   it('keeps where each account dragged the desktop Downloads panel, and drops an unusable place (inner#2041)', () => {

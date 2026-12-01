@@ -17,8 +17,9 @@ import { paramsToSend, routeSchema, type SendableModel } from "@breatic/shared";
 import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breatic/provider";
 import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
-import { runMedia, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
+import { runMedia, type MediaRun, type MediaRunDeps, type MediaRunDone } from "@worker/handlers/media-run.js";
 import { RESULT_STEP } from "@worker/handlers/result-step.js";
+import { syncPlaceFor, type SyncParent } from "@worker/handlers/provider-sync-wait.js";
 import { entryOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
 import { takePromptAndValidate } from "@worker/handlers/prompt-params.js";
 import { REWRITE_MODEL, rewrittenPrompt, REWRITTEN_MODELS, type RewriteBilled } from "@worker/handlers/prompt-rewrite.js";
@@ -51,23 +52,30 @@ export interface ModelTask {
    * result step, and it opens under a key of its own. Absent for a run of one result.
    */
   cell?: number;
+  /** The tasks job the run belongs to: a synchronous send goes to its own provider-sync job while it waits (inner#2160). */
+  sync?: SyncParent;
 }
 
 /** Fields a task carries in its params that are not the model's. */
 const TASK_FIELDS = ["node_ids", "project_id", "model", "route", "output_count"] as const;
 
-let runner: MediaRunner | undefined;
+let runner: { built: MediaRunner; on: unknown } | undefined;
 
 /**
- * This process's media runner, built once: it holds each upstream's concurrency.
+ * This process's media runner, built once per provider configuration: it holds each upstream's concurrency, and a
+ * provider initialised again with another configuration gets a runner of its own rather than one sending to the old
+ * upstreams.
  * @returns The runner.
  */
 export function mediaRunner(): MediaRunner {
-  runner ??= createMediaRunner(provider(), {
-    mediaLimits: { maxMediaBytes: getUnderstandConfig().max_media_bytes },
-    pollIntervalMs: getWorkerConfig().poll_interval,
-  });
-  return runner;
+  const current = provider();
+  if (runner === undefined || runner.on !== current.config) {
+    runner = { on: current.config, built: createMediaRunner(current, {
+      mediaLimits: { maxMediaBytes: getUnderstandConfig().max_media_bytes },
+      pollIntervalMs: getWorkerConfig().poll_interval,
+    }) };
+  }
+  return runner.built;
 }
 
 /**
@@ -76,7 +84,7 @@ export function mediaRunner(): MediaRunner {
  * @param url - A source url.
  * @returns Its hash and length, or null for a url that is not ours or that no live asset is stored under.
  */
-async function sourceOf(url: string): Promise<{ sha256: string; durationSeconds: number | null } | null> {
+export async function sourceOf(url: string): Promise<{ sha256: string; durationSeconds: number | null } | null> {
   const key = (await getStorageAdapter()).keyFromUrl(url);
   const asset = key === null ? null : await assetRepo.findLiveByStorageKey(key);
   return asset === null ? null : { sha256: asset.contentHash, durationSeconds: asset.durationSeconds };
@@ -149,15 +157,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     return { ...sent, prompt: rewrite.prompt };
   };
 
-  const deps: MediaRunDeps = {
-    runner: mediaRunner(),
-    tickets: task.cell === undefined ? taskRepo : await cellTickets(task.taskId, task.cell),
-    clones: upstreamCloneRepo,
-    sourceOf,
-    legacy: legacyRows,
-    pollIntervalMs: getWorkerConfig().poll_interval,
-  };
-  return runMedia({
+  const run: MediaRun = {
     taskId: task.taskId,
     ...(task.cell !== undefined && { idempotencyKey: `${task.taskId}:cell-${task.cell}` }),
     studioId,
@@ -171,7 +171,33 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     ...(media !== null && { keys: media.keys }),
     // A clone lives on the upstream account the key belongs to, so the key row names it: a replaced key starts afresh.
     cloneOwner: task.keyId ?? "deployment",
-  }, deps);
+  };
+  const deps: MediaRunDeps = {
+    runner: mediaRunner(),
+    tickets: task.cell === undefined ? taskRepo : await cellTickets(task.taskId, task.cell),
+    clones: upstreamCloneRepo,
+    sourceOf,
+    legacy: legacyRows,
+    pollIntervalMs: getWorkerConfig().poll_interval,
+    // The provider-sync job reads and writes the task row's ticket and fact, so a cell sends in place.
+    ...(task.sync !== undefined && task.cell === undefined && {
+      syncPlace: syncPlaceFor(task.sync, {
+        taskId: run.taskId,
+        // The fact names the model as the task does, the way the run made in place names it.
+        model: task.model,
+        displayName: run.displayName,
+        deadlineAt: run.deadlineAt,
+        lastAttempt: run.lastAttempt,
+        outputCount: run.outputCount,
+        feature: task.feature,
+        studioId: run.studioId,
+        cloneOwner: run.cloneOwner,
+        keyId: task.keyId ?? null,
+        llmKeyId: task.llmKeyId ?? null,
+      }),
+    }),
+  };
+  return runMedia(run, deps);
 }
 
 /**
@@ -185,15 +211,21 @@ async function cellTickets(taskId: string, cell: number): Promise<MediaRunDeps["
   const step = (await upstreamStepRepo.listSteps(taskId)).find((s) => s.position === cell && s.output.type === RESULT_STEP);
   if (step === undefined) throw new Error(`task ${taskId} has no result step ${cell}`);
   const stepId = step.id;
+  /**
+   * Fail a call on a step the task no longer owns.
+   * @throws {Error} Always.
+   */
+  const gone = (): never => {
+    throw new Error(`task ${taskId} no longer owns result step ${cell}`);
+  };
   return {
-    getProviderTicket: async () => {
-      const output = (await upstreamStepRepo.getStep(stepId))?.output ?? {};
-      const sendingAt = typeof output.providerSendingAt === "string" ? new Date(output.providerSendingAt) : null;
-      return { ticket: (output.providerTicket as taskRepo.StoredTicket["ticket"] | undefined) ?? null, sendingAt };
+    getProviderTicket: async () => (await upstreamStepRepo.getStepTicket(taskId, stepId)) ?? gone(),
+    storeTicket: async (_id, ticket) => (await upstreamStepRepo.storeStepTicket(taskId, stepId, ticket)) ?? gone(),
+    // The mark goes into the output alone: a result step's status says how its cell ended.
+    markSending: () => upstreamStepRepo.mergeStepOutput(taskId, stepId, { providerSendingAt: new Date().toISOString() }),
+    clearSending: async () => {
+      if (!await upstreamStepRepo.setStepSending(taskId, stepId, null)) gone();
     },
-    storeTicket: (_id, ticket) => upstreamStepRepo.storeStepTicket(stepId, { providerTicket: ticket }),
-    markSending: () => upstreamStepRepo.mergeStepOutput(stepId, { providerSendingAt: new Date().toISOString() }),
-    clearSending: () => upstreamStepRepo.mergeStepOutput(stepId, { providerSendingAt: null }),
   };
 }
 
@@ -247,7 +279,7 @@ export async function abandonedCosts(taskId: string, cell?: number): Promise<Cos
  * @returns The keys.
  * @throws {Error} Whatever reading the row throws other than `account_key_missing`.
  */
-async function keysWhenAsked(keyId: string): Promise<{ keys: KeySet }> {
+export async function keysWhenAsked(keyId: string): Promise<{ keys: KeySet }> {
   try {
     return (await keysById(keyId))!;
   } catch (err) {

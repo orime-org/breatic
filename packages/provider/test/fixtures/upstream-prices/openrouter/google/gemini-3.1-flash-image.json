@@ -1,0 +1,13 @@
+{
+  "source": "https://openrouter.ai/api/v1/images/models/google/gemini-3.1-flash-image/endpoints",
+  "price": {
+    "provider_slug": "google-ai-studio",
+    "pricing": [
+      {
+        "billable": "output_image",
+        "unit": "token",
+        "cost_usd": 0.00006
+      }
+    ]
+  }
+}

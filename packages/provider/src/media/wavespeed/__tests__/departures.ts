@@ -59,6 +59,11 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "seedance-2.0-fast-text-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos", "resolution"],
   "seedance-2.0-fast-image-to-video": ["aspect_ratio", "duration", "generate_audio", "image", "end_image", "resolution"],
   "seedance-2.5-flash-motion-control": ["image", "video", "resolution", "keep_original_sound"],
+  // The batch 6 video tools' models (inner#1306, inner#2048); their bodies are checked in `batch6-video-tools.test.ts`.
+  "sam3-video-rle": ["video", "apply_mask", "box_prompts", "point_prompts"],
+  "bria-fibo-video-background-remover": ["video", "background_color", "output_container_and_codec", "preserve_audio"],
+  "bria-video-eraser-mask": ["video", "mask_video", "copy_audio"],
+  "wan-2.1-14b-vace": ["video", "mask_video", "image", "task", "duration", "size", "num_inference_steps", "guidance_scale", "flow_shift", "context_scale", "seed"],
 };
 
 /**

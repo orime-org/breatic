@@ -7,9 +7,8 @@ import type { RecentItem } from '@web/pages/studio/recent/recent-types';
 /**
  * Map a `GET /studios/recent` wire row to the Recent landing's view model.
  *
- * The wire contract (`RecentFeedItem`, derived from shared) is project-only in
- * V1 — collections are deferred — so `kind` is always `'project'` and the card
- * URL is `/project/{slug}-{id}`. Keeps the wire→view derivation in one place (the
+ * The wire contract (`RecentFeedItem`, derived from shared) lists projects, and
+ * the card URL is `/project/{slug}-{id}`. Keeps the wire→view derivation in one place (the
  * same split as the canvas `node-view`), so `RecentCard` consumes only the view
  * shape and never the raw wire row.
  * @param item - one recent-feed row from the server.
@@ -18,7 +17,6 @@ import type { RecentItem } from '@web/pages/studio/recent/recent-types';
 export function toRecentItemView(item: RecentFeedItem): RecentItem {
   return {
     id: item.projectId,
-    kind: 'project',
     slug: item.slug,
     name: item.name,
     thumbnailUrl: item.thumbnailUrl,

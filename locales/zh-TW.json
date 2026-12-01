@@ -36,6 +36,8 @@
       "invalid_credentials": "電子郵件或密碼錯誤",
       "email_taken": "該電子郵件已註冊",
       "token_expired": "登入已過期，請重新登入",
+      "account_frozen": "帳號已被凍結，請聯絡營運人員。",
+      "session_ended": "工作階段已結束，請重新登入。",
       "logout_success": "已登出",
       "logout_others_success": "已登出其他裝置",
       "not_authenticated": "未登入",
@@ -175,6 +177,10 @@
         "transfer": "這則轉讓請求將在 {days, plural, other {# 天}}後過期。如果你沒有預期收到它，可以忽略這封郵件。",
         "request": "這則申請將在 {days, plural, other {# 天}}後過期。如果你沒有預期收到它，可以忽略這封郵件。"
       },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
+      },
       "membership_ended": {
         "subject": "你的 {tier} 會員已結束",
         "lead": "你的 <b>{tier}</b> 會員已結束，帳號已回到免費方案。",
@@ -224,7 +230,14 @@
       "clipsTooLarge": "這些片段加起來太大，無法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 段。",
       "runTooLong": "這個影片太長，一次執行處理不了（需要超過 {max} 個編碼作業）。請減少或縮短輸出。",
-      "tooManyOutputs": "一次執行最多產生 {max} 個結果。"
+      "tooManyOutputs": "一次執行最多產生 {max} 個結果。",
+      "eraseRange": "擦除的區間需在 {min}–{max} 秒之間。",
+      "anchorOutsideRange": "框選所在的影格不在擦除區間內。請在區間內的影格上框選。",
+      "trackingRunning": "追蹤仍在進行中，完成後再試。",
+      "trackingStale": "追蹤結果與目前選取範圍不再一致。請重新追蹤選取範圍。",
+      "transparentSource": "這個工具不支援含透明背景的影片。",
+      "expandTooLong": "外擴支援最長 {max} 秒的影片。",
+      "expandTooLarge": "外擴後的影片長邊最多 {max} 像素。請縮小外擴範圍。"
     },
     "idempotency": {
       "missing": "頁面已更新，請重新整理後再試。",
@@ -265,12 +278,17 @@
         "item_characters_max": "{model} 的{field}每條最多 {max, number} 個字元。",
         "lines_max": "{model} 的{field}最多 {max, number} 行。",
         "chinese_characters_max": "{model} 的{field}最多 {max, number} 個漢字。",
+        "bytes_max": "{model} 的{field}最多 {max, number} 位元組（一個中日韓文字算 3 位元組，一個英文字母算 1 位元組）。",
+        "seconds_max": "{model} 每次呼叫的{field}最長 {max, number} 秒。",
+        "seconds_min": "{model} 每次呼叫的{field}至少要 {min, number} 秒。",
         "unsupported": "{model} 無法使用目前的設定，請修改設定或換個模型。"
       },
       "input_field": {
         "prompt": "文字",
         "negative_prompt": "反向提示詞",
-        "lyrics": "歌詞"
+        "lyrics": "歌詞",
+        "video": "影片",
+        "audio": "音訊"
       }
     },
     "document": {
@@ -596,6 +614,24 @@
       "backgroundViolet": "紫色",
       "backgroundPink": "粉色",
       "backgroundTeal": "青色"
+    },
+    "toolbar": {
+      "arrange": "整理",
+      "arrangeGrid": "網格排列",
+      "arrangeRow": "橫向排列",
+      "arrangeColumn": "縱向排列",
+      "download": "批次下載",
+      "insertDocument": "插入到 Document"
+    },
+    "download": {
+      "nothing": "選取的節點中沒有可以下載的內容。",
+      "partial": "{count} 個檔案沒能下載。",
+      "parts": "正在分成 {count} 個 zip 檔案下載。瀏覽器詢問時，請允許下載多個檔案。",
+      "failed": "下載失敗。"
+    },
+    "insertDocument": {
+      "none": "這個 Project 裡還沒有 Document",
+      "nothing": "選取的節點中沒有可以插入的內容。"
     },
     "handle": {
       "nodeText": "文字",
@@ -941,7 +977,9 @@
       "ownKeyLabel": "你的 key",
       "studioKeyLabel": "Studio 的 key",
       "usesOwnKey": "用你的 key，不扣點數",
-      "usesStudioKey": "用 Studio 的 key，不扣點數"
+      "usesStudioKey": "用 Studio 的 key，不扣點數",
+      "usesOwnKeyProcessing": "用你的 key；處理影片用點數",
+      "usesStudioKeyProcessing": "用 Studio 的 key；處理影片用點數"
     },
     "nodeMenu": {
       "generate": "生成",
@@ -1091,7 +1129,12 @@
         "model_not_configured": "這個部署還沒設定好 {model}：需要設定 {envVars}。",
         "account_key_failed": "{whose, select, self {{keyReason, select, invalid {{upstream} 拒絕了你的 key：key 無效。到 BYOK 設定換 key。} no_balance {你的 {upstream} key 餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 用你的 key 跑不了這個模型。到 BYOK 設定換一家上游。} rate_limited {{upstream} 在限制你這把 key 的請求，稍後再試。} other {你的 {upstream} key 出錯了。到 BYOK 設定檢查。}}} admin {{keyReason, select, invalid {{upstream} 拒絕了 Studio Admin 的 key：key 無效。請 Studio Admin 換 key。} no_balance {Studio Admin 的 {upstream} key 餘額不足。請 Studio Admin 去 {upstream} 儲值。} model_not_found {{upstream} 用 Studio Admin 的 key 跑不了這個模型。請 Studio Admin 換一家上游。} rate_limited {{upstream} 在限制 Studio Admin 這把 key 的請求，稍後再試。} other {Studio Admin 的 {upstream} key 出錯了。請 Studio Admin 檢查。}}} other {{keyReason, select, invalid {{upstream} 拒絕了這把 key：key 無效。到 BYOK 設定換 key。} no_balance {{upstream} 的 key 餘額不足。去 {upstream} 儲值。} model_not_found {{upstream} 用這把 key 跑不了這個模型。到 BYOK 設定換一家上游。} rate_limited {{upstream} 在限制這把 key 的請求，稍後再試。} other {{upstream} 的 key 出錯了。到 BYOK 設定檢查。}}}}",
         "account_key_missing": "{whose, select, self {{upstream, select, none {你這次執行用的 key 已被替換或刪除，請重新執行。} other {你這次執行用的 {upstream} key 已被替換或刪除，請重新執行。}}} admin {{upstream, select, none {這次執行用的 Studio Admin 的 key 已被替換或刪除，請重新執行。} other {這次執行用的 Studio Admin 的 {upstream} key 已被替換或刪除，請重新執行。}}} other {{upstream, select, none {這次執行用的 key 已被替換或刪除，請重新執行。} other {這次執行用的 {upstream} key 已被替換或刪除，請重新執行。}}}}",
-        "upstream_unavailable": "連不上 {upstream}，稍後再試。"
+        "upstream_unavailable": "連不上 {upstream}，稍後再試。",
+        "erase_rejected": "模型不接受這段區間或選區。換一個區間或選區後再執行。",
+        "erase_mismatch": "模型回傳的影格數和區間對不上。換一段區間後再執行。",
+        "expand_rejected": "模型不接受這次外擴。改外擴範圍或描述後再執行。",
+        "tracking_empty": "影片裡沒有找到選區裡的物件。換選區或描述後再追蹤。",
+        "tracking_rejected": "模型不接受這個選區。換選區或描述後再追蹤。"
       },
       "kind": {
         "upload": "上傳",
@@ -1118,13 +1161,6 @@
         },
         "upscale": {
           "label": "放大"
-        },
-        "digital-human": {
-          "label": "數位人",
-          "slot": {
-            "audio": "選一個音訊節點作為聲音"
-          },
-          "prompt": "描述表情和動作"
         },
         "inpaint": {
           "label": "局部修改",
@@ -1239,6 +1275,15 @@
         },
         "hdr": {
           "label": "HDR"
+        },
+        "expand": {
+          "label": "外擴"
+        },
+        "erase": {
+          "label": "擦除"
+        },
+        "remove-bg": {
+          "label": "去背景"
         },
         "extract-frames": {
           "label": "抽幀"
@@ -1466,21 +1511,42 @@
         "currentFrameUnavailable": "目前影格無法使用",
         "cutPoint": "切點",
         "detectScenes": "場景偵測",
+        "drawBox": "拖曳標記區域",
+        "expandPrompt": "寫下要補畫什麼，留空就依影片內容自然外擴",
         "first": "首影格",
         "last": "末影格",
         "ledgerUnsupported": "此影片暫不支援此工具",
         "mediaError": "媒體無法使用",
+        "rangeEnd": "結束",
+        "rangeStart": "開始",
         "rebuildDraft": "重設設定",
         "removeCut": "移除",
         "retryPreview": "重試預覽",
         "sourceUnavailable": "來源影片無法使用",
+        "trackObject": "追蹤選區",
+        "trackingPrompt": "描述要追蹤的物件，留空則只依選取範圍追蹤",
+        "transparentOutput": "透明原片用於下載與下游工具。",
         "unsupportedDraft": "已儲存設定需要更新。",
         "invalidNumber": "請輸入有效數值。",
         "sourceChanged": "來源素材已變更。",
         "useCurrentSource": "使用目前素材",
+        "rectangle": "矩形",
+        "point": "點選",
+        "trackingEstimate": "預計 {credits}",
+        "trackingActual": "已用 {credits}",
+        "eraseRange": "擦除的區間需在 {min}–{max} 秒之間。",
+        "anchorOutsideRange": "請在區間內的影格上框選。",
+        "expandTooLong": "外擴支援最長 {max} 秒的影片。",
+        "expandTooLarge": "外擴後的影片長邊最多 {max} 像素。",
         "tooManyOutputs": "一次執行最多產生 {max} 個結果。",
+        "transparentSource": "這個工具不支援含透明背景的影片。",
+        "trackingStale": "選取範圍已修改，請重新追蹤。",
+        "trackingReady": "追蹤這個選區",
+        "trackingReview": "檢查追蹤結果",
         "noCuts": "新增切點或執行場景偵測。",
         "detectAgain": "重新偵測",
+        "preserveAudio": "保留音軌",
+        "resultsReady": "產物已就緒",
         "cutSummary": "{cuts} 個切點 · {segments} 段",
         "segmentPreview": "預覽 · {start} – {end}",
         "stopPreview": "停止預覽",
@@ -1490,6 +1556,10 @@
         "applyToVideo": "套用到目前影片",
         "settingsOutOfRange": "部分設定超出更新後的影片，請先調整。",
         "outputCapExceeded": "最多 {cap} 個產物，目前 {count} 個",
+        "tracked": "已追蹤",
+        "clearSelection": "清除選取範圍",
+        "timeRange": "作用區間",
+        "playhead": "播放頭",
         "outputCount": "{count} 個產物",
         "viewerMode": "Viewer 模式",
         "connectionUnavailable": "連線無法使用",
@@ -3373,7 +3443,10 @@
         "spaceDrag": "空白鍵 + 拖曳",
         "pinch": "雙指捏合",
         "wheel": "滾輪"
-      }
+      },
+      "onSelect": "選取節點時",
+      "generateBelow": "生成面板顯示在節點下方",
+      "toolsAbove": "工具顯示在節點上方"
     },
     "textFullscreen": {
       "edit": "全螢幕編輯",
@@ -3385,6 +3458,9 @@
     },
     "resultStrip": {
       "split": "拆成 {count} 個獨立節點"
+    },
+    "toolsBar": {
+      "more": "更多"
     }
   },
   "auth": {
@@ -3720,7 +3796,6 @@
       "description": "選 Space 類型 + 命名",
       "typeLabel": "類型",
       "typeAria": "Space 類型",
-      "notAvailable": "未實作",
       "nameLabel": "名稱",
       "namePlaceholder": "例:Cyberpunk Concept",
       "nameRemaining": "{count, plural, other {還可輸入 # 個字元}}",
@@ -3997,6 +4072,34 @@
       },
       "slashMenu": {
         "empty": "沒有符合的項目"
+      },
+      "records": {
+        "projectEntry": "本人生成記錄",
+        "documentEntry": "生成記錄",
+        "projectScope": "此 Project 的記錄",
+        "documentScope": "目前 Document",
+        "refresh": "重新讀取",
+        "empty": "此範圍暫無生成記錄。",
+        "next": "更多記錄",
+        "result": "AI 文字結果",
+        "reading": "正在讀取…",
+        "running": "仍在生成，可稍後重新讀取。",
+        "completed": "生成已完成",
+        "failed": "生成失敗",
+        "aborted": "已中止，保留部分結果。",
+        "readFailed": "讀取失敗，請重新讀取。",
+        "knownReadFailed": "本次讀取失敗，上次已知結果保留。",
+        "unavailable": "目前無法查看此記錄，請確認登入及 Project 權限。",
+        "sourceMissing": "原 Document 無法使用",
+        "billing": "用量請查看積分記錄。",
+        "bind": "使用目前目標",
+        "insert": "插入目前段落後",
+        "replace": "取代目前選取範圍",
+        "needDocument": "請先開啟目前可編輯的 Document，再套用結果。",
+        "targetRequired": "請在目前 Document 選取文字或放置游標，再使用目前目標。",
+        "cursorTarget": "已選取目前段落，僅可插入。",
+        "rangeTarget": "已選取目前文字。",
+        "otherTool": "文字生成"
       }
     },
     "readOnlyReconnect": "重新連線",
@@ -4433,6 +4536,27 @@
     "loading": "載入中…",
     "markRead": "標為已讀",
     "markAllRead": "全部已讀",
+    "subscriptionSettled": {
+      "title": "訂閱相關會員狀態已更新",
+      "effective": "截至 {asOf}，實際會員為 {tier}。",
+      "unavailable": "通知詳情暫不可用。",
+      "situation": {
+        "none": "目前沒有有效訂閱。",
+        "firstPaymentUnsettled": "首次付款尚未完成。",
+        "active": "訂閱有效。",
+        "cancelling": "訂閱將於目前週期結束。",
+        "upgradePending": "訂閱升級待付款。",
+        "retrying": "訂閱付款正在重試。",
+        "unexpected": "訂閱狀態暫不可用。"
+      },
+      "source": {
+        "manual": "人工 {tier} 授權有效至 {expiresAt}。",
+        "subscription": "訂閱提供 {tier} 權益。",
+        "subscriptionUntil": "訂閱 {tier} 權益有效至 {expiresAt}。",
+        "enterprise": "合約 {tier} 權益有效至 {expiresAt}。",
+        "self_hosted": "部署權益：{tier}。"
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} 申請 {project} 的 Editor 權限",
       "roleUpgradeApproved": "{actor} 通過了你在 {project} 的 Editor 權限",
@@ -4495,16 +4619,13 @@
   "studio": {
     "recent": {
       "projectsTitle": "最近參與的 Projects",
-      "collectionsTitle": "最近的 Collections",
-      "emptyProjects": "還沒有最近的 Projects。",
-      "emptyCollections": "還沒有最近的 Collections。",
       "role": {
         "owner": "Owner",
         "editor": "Editor",
         "viewer": "Viewer"
       },
       "title": "最近",
-      "subtitle": "你最近編輯、參與過的 Projects 和 Collections —— 跨你所有的 Studio,按最近時間排序。",
+      "subtitle": "你最近編輯、參與過的 Projects —— 跨你所有的 Studio,按最近時間排序。",
       "emptyTitle": "還沒有最近的內容",
       "emptyHint": "你還沒有建立或參與任何 Project。建立第一個 Project,或進入一個 Studio 開始創作 —— 之後你最近編輯的內容會顯示在這裡。",
       "loadError": "無法載入最近的 Projects，請重新整理頁面再試。",
@@ -4535,7 +4656,6 @@
       },
       "tabs": {
         "projects": "Projects",
-        "collections": "Collections",
         "works": "Works",
         "members": "成員",
         "credits": "點數",
@@ -4557,8 +4677,6 @@
         "memberCount": "{count} 位成員"
       },
       "badge": {
-        "visibilityStudio": "Studio 內可見",
-        "visibilityPrivate": "私有",
         "roleOwner": "Owner",
         "roleEditor": "Editor",
         "roleViewer": "Viewer",
@@ -4569,7 +4687,6 @@
         "kindAudio": "音訊"
       },
       "card": {
-        "assetCount": "{count} 個素材",
         "more": "更多操作",
         "createdAt": "建立於 {time}",
         "rename": "重新命名",
@@ -4600,11 +4717,6 @@
         "createError": "建立 Project 失敗",
         "emptyTitle": "還沒有 Projects",
         "emptyHint": "Project 是你在無限 Canvas 上創作的地方。建立第一個 Project,開始你的創作。"
-      },
-      "collections": {
-        "new": "新增 Collection",
-        "emptyTitle": "還沒有 Collections",
-        "emptyHint": "Collection 是跨 Projects 複用的素材集合(圖 / 影片 / 音訊)。後端能力上線後,這裡會列出你建立的 Collection。"
       },
       "credits": {
         "spendableLabel": "這個 Studio 可用",
@@ -4715,7 +4827,7 @@
         "description": "簡介",
         "dangerTitle": "危險操作",
         "transfer": "轉讓 Studio",
-        "dangerHint": "轉讓會把 Studio（含 Projects、Collections）交給另一位成員，發起前需先取消指定給它的點數包。修改 Slug 會讓所有現有連結失效。僅 Admin 可操作。",
+        "dangerHint": "轉讓會把 Studio（含 Projects）交給另一位成員，發起前需先取消指定給它的點數包。修改 Slug 會讓所有現有連結失效。僅 Admin 可操作。",
         "dangerHintPersonal": "你的 Slug 就是你的 @handle，也是這個 Studio 的網址。修改無法復原。",
         "transferTitle": "轉讓 Studio 所有權",
         "transferBody": "選擇一位 Maintainer 成為新的 Admin。對方接受後轉讓才生效,你會變成 Maintainer。",
@@ -4766,7 +4878,6 @@
       },
       "dialog": {
         "newProjectTitle": "新增 Project",
-        "newCollectionTitle": "新增 Collection",
         "newStudioTitle": "新增 Studio",
         "studioLabel": "Studio",
         "nameLabel": "名稱",
@@ -4774,7 +4885,6 @@
         "slugLabel": "Slug",
         "slugPlaceholder": "不填會依名稱自動產生",
         "slugHelperProject": "Project 網址的一部分，不填會依名稱自動產生。{min}–{max} 個字元，以小寫字母開頭，只能使用小寫字母、數字和連字號。",
-        "slugHelperCollection": "Collection 網址的一部分，不填會依名稱自動產生。{min}–{max} 個字元，以小寫字母開頭，只能使用小寫字母、數字和連字號。",
         "create": "建立",
         "cancel": "取消",
         "slugFormat": "要以小寫字母開頭，只能使用小寫字母、數字和連字號，連字號不能連用或放在結尾。",
@@ -4785,9 +4895,7 @@
         "slugAvailable": "該 Slug 可用",
         "createStudioError": "無法建立 Studio",
         "namePlaceholderStudio": "我的 Studio",
-        "namePlaceholderCollection": "我的 Collection",
         "slugPlaceholderStudio": "my-studio",
-        "slugPlaceholderCollection": "不填會依名稱自動產生",
         "slugHelperStudio": "Studio 網址的一部分（/studio/…）。{min}–{max} 個字元，以小寫字母開頭，只能使用小寫字母、數字和連字號。",
         "nameRequired": "請填寫名稱。",
         "slugRequired": "請填寫 Slug。",
@@ -4797,7 +4905,6 @@
       },
       "toolbar": {
         "sortLabel": "排序",
-        "sortValue": "最近開啟",
         "sort": {
           "opened": "最近開啟",
           "edited": "最近修改",
@@ -4854,9 +4961,7 @@
     "rail": {
       "navLabel": "Studio 導覽",
       "createProject": "新增 Project",
-      "createCollection": "新增 Collection",
       "createStudio": "新增 Studio",
-      "comingSoon": "即將推出",
       "recent": "最近",
       "personalStudio": "個人 Studio",
       "personalStudioEmpty": "還沒有個人 Studio",
@@ -5152,20 +5257,14 @@
     "heading": "BYOK 設定",
     "tabKeys": "上游 key",
     "tabModels": "模型",
-    "searchUpstreams": "搜尋上游",
-    "added": "已新增",
-    "noneAdded": "還沒有新增",
-    "notAddedGroup": "未新增 · {group}",
-    "groupLanguageModel": "語言模型",
-    "groupOfficial": "官方 API",
-    "groupReseller": "中轉",
-    "noUpstreamMatch": "沒有符合的上游",
+    "languageModel": "語言模型",
     "connected": "已連通",
     "notConnected": "未連通",
     "lastChecked": "上次檢測 {time}",
     "lastCheckedToday": "上次檢測 今天 {time}",
     "balance": "餘額 {amount}",
     "balanceKeyLimit": "這把 key 剩餘額度 {amount}",
+    "keyUsage": "這把 key 已用 {total}，本月 {month}",
     "balanceForbidden": "這把 key 沒有查詢餘額的權限，換一把有帳單權限的 key 就能看到。",
     "balanceNoCap": "這把 key 沒設額度上限。",
     "balanceUnsupported": "這家查不到餘額。",
@@ -5187,12 +5286,14 @@
     "getKey": "到 {upstream} 取得 key",
     "runsModels": "這家能跑的模型",
     "runsNone": "這裡沒有能用它跑的模型。",
+    "runsSummary": "{count} 個媒體模型",
+    "runsSummaryOpenRouter": "語言模型和 {count} 個媒體模型",
     "openrouterNote": "所有語言模型呼叫（含網頁動畫）都用這把 key，不扣點數；網頁動畫的渲染仍扣點數。",
     "replaceTitle": "替換 {upstream} 的 key",
     "replaceBody": "儲存前會先檢測新 key 能不能連通。替換後，正在用舊 key 的任務可能會中斷或失敗。舊 key 若已洩露，請同時到 {upstream} 作廢它。",
     "deleteTitle": "要刪除 {upstream} 的 key 嗎？",
     "deleteBody": "刪除後，正在用這把 key 的任務可能會中斷或失敗，設為用它的模型改回平台的 key。key 若已洩露，請同時到 {upstream} 作廢它。",
-    "deleteBodyLanguage": "刪除後，正在用這把 key 的任務可能會中斷或失敗，語言模型呼叫改回平台的 key。key 若已洩露，請同時到 {upstream} 作廢它。",
+    "deleteBodyOpenRouter": "刪除後，正在用這把 key 的任務可能會中斷或失敗，語言模型呼叫和設為用它的模型改回平台的 key。key 若已洩露，請同時到 {upstream} 作廢它。",
     "platformKey": "平台的 key（扣點數）",
     "modelsIntro": "沒選的模型用平台的 key，扣點數。只列出你已填 key 的上游能跑的模型。",
     "modelsEmpty": "新增上游的 key 後，在這裡選模型用哪家；沒選的都用平台的 key。",

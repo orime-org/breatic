@@ -56,22 +56,21 @@ vi.mock("@breatic/core", async (importOriginal) => {
       clients.push(client);
       return client;
     },
-    // The handshake is not run here; the two re-reads `connected` makes after
-    // the seat agree with what it would have granted.
-    getSession: async (_redis: unknown, token: string): Promise<string> => token,
     projectAuthService: { ...real.projectAuthService, loadProjectRole: async () => "editor" },
   };
 });
 
-import { initCore } from "@breatic/core";
+import { getRedis, initCore, sessionId, setSession } from "@breatic/core";
+import type { AuthContext } from "@collab/hooks/auth.js";
 import { createCollabServer } from "@collab/hocuspocus.js";
+import { seedSessionUser } from "./helpers/session-user.js";
 
 /** A connection stand-in that ends the way the framework ends one. */
 interface FakeConnection {
   readOnly: boolean;
   closed: boolean;
   close: () => void;
-  context: Record<string, unknown>;
+  context: AuthContext;
   document: Y.Doc;
   webSocket: EventEmitter & { send: ReturnType<typeof vi.fn> };
 }
@@ -82,10 +81,18 @@ interface Hooks {
   onDisconnect: (payload: unknown) => Promise<void>;
 }
 
+const USER_IDS = { alice: randomUUID(), bob: randomUUID(), carol: randomUUID() };
+const TOKENS = { alice: randomUUID(), bob: randomUUID(), carol: randomUUID() };
+type Actor = keyof typeof USER_IDS;
+
 const stops: (() => Promise<void> | void)[] = [];
 
-beforeAll(() => {
+beforeAll(async () => {
   initCore(process.env);
+  for (const actor of Object.keys(USER_IDS) as Actor[]) {
+    await seedSessionUser(USER_IDS[actor]);
+    await setSession(getRedis(), TOKENS[actor], USER_IDS[actor]);
+  }
 });
 
 afterEach(async () => {
@@ -109,7 +116,13 @@ async function startServer(): Promise<Hooks> {
     shutdownDeadline: () => undefined,
   });
   stops.push(() => result.storeLoop.stop(), () => result.stopUpgradeSessions(), () => result.seatHandover.stop());
-  return serverSpy.mock.calls.at(-1)?.[0] as Hooks;
+  const hooks = serverSpy.mock.calls.at(-1)?.[0] as Hooks & {
+    extensions: Array<{ onDestroy?: () => Promise<void> }>;
+  };
+  stops.push(async () => {
+    for (const extension of hooks.extensions) await extension.onDestroy?.();
+  });
+  return hooks;
 }
 
 describe("two connections to one document on one socket", () => {
@@ -127,14 +140,15 @@ describe("two connections to one document on one socket", () => {
      * @param arrivedAtMs - When its handshake began.
      * @returns The connection.
      */
-    async function open(userId: string, socketId: string, arrivedAtMs: number): Promise<FakeConnection> {
+    async function open(userId: Actor, socketId: string, arrivedAtMs: number): Promise<FakeConnection> {
       const webSocket = sockets.get(socketId) ?? Object.assign(new EventEmitter(), { send: vi.fn() });
       sockets.set(socketId, webSocket);
-      const context = {
-        user: { id: userId, role: "editor" },
+      const context: AuthContext = {
+        user: { id: USER_IDS[userId], role: "editor" },
+        accountIdentity: { userId: USER_IDS[userId], accessVersion: 0 },
         seatCap: 2,
         arrivedAtMs,
-        session: { token: userId, id: `${userId}-session` },
+        session: { token: TOKENS[userId], id: sessionId(TOKENS[userId]) },
       };
       const connection: FakeConnection = {
         readOnly: false,

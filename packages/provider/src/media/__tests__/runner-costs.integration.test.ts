@@ -13,8 +13,10 @@ import type { Route } from "../../routing/route.js";
 import { createMediaRunner, type MediaAnswer, type MediaRunner, type MediaTicket } from "../runner.js";
 import { accepted, billedIds, billing, fakeUpstream, finishedAtOnce, result, submits, type FakeUpstream, type Reply } from "./fake-upstream.js";
 import { accountKeys } from "../../__tests__/keys-harness.js";
+import { feeArb, rawCharged, withFees, type Fees } from "../../__tests__/rated-harness.js";
 
-// Every billed answer reaches the caller once, whatever way the run ends.
+// Every billed answer reaches the caller once, whatever way the run ends, its known amount the upstream's raw one
+// times one plus its top-up fee only on our keys.
 
 const pricing = { kind: "formula", base_price: 0, formula: "", discount_rate: 100 };
 const DEFAULT: Route = { mode: "default" };
@@ -60,14 +62,15 @@ const tripoRig: Partial<MediaBinding> = {
 
 /**
  * The configuration of these cases.
+ * @param fees - The top-up fee each upstream's credits carry; none by default.
  * @returns The raw configuration.
  */
-function config(): ProviderConfigInput {
+function config(fees: Fees = {}): ProviderConfigInput {
   return {
-    upstreams: {
+    upstreams: withFees({
       ws_a: { kind: "wavespeed", base_url: a.url, key_env: "WS_A_KEY" },
       ws_b: { kind: "wavespeed", base_url: b.url, key_env: "WS_B_KEY" },
-    },
+    }, fees),
     media: {
       models: {
         seedance: { upstreams: [bound("ws_a", 1, { prompt_field: "prompt" }), bound("ws_b", 2, { prompt_field: "prompt" })] },
@@ -82,18 +85,20 @@ function config(): ProviderConfigInput {
 
 /**
  * The provider over the fakes.
+ * @param fees - The top-up fee each upstream's credits carry; none by default.
  * @returns The provider.
  */
-function provider(): Provider {
+function provider(fees: Fees = {}): Provider {
   const keys: Record<string, string> = { WS_A_KEY: "key-a", WS_B_KEY: "key-b" };
-  return createProvider({ config: config(), keyOf: (name) => keys[name], llmMaxRetries: 2, cleanText: (t) => t });
+  return createProvider({ config: config(fees), keyOf: (name) => keys[name], llmMaxRetries: 2, cleanText: (t) => t });
 }
 
 /**
  * A runner over the fakes.
+ * @param fees - The top-up fee each upstream's credits carry; none by default.
  * @returns The runner.
  */
-const runner = (): MediaRunner => createMediaRunner(provider(), { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: POLL_MS });
+const runner = (fees: Fees = {}): MediaRunner => createMediaRunner(provider(fees), { mediaLimits: { maxMediaBytes: 1_000_000 }, pollIntervalMs: POLL_MS });
 
 const stored = (ticket: MediaTicket): MediaTicket => JSON.parse(JSON.stringify(ticket)) as MediaTicket;
 const live = (): { deadlineAt: number } => ({ deadlineAt: Date.now() + 60_000 });
@@ -261,7 +266,7 @@ describe("billing", () => {
       return ++searches === 1 ? { status: 503, body: {} } : billing([{ type: "deduct", price: 0.2 }]);
     });
     const done = expectState(await submitVideo(runner()) as MediaAnswer, "done");
-    expect(done.costs).toEqual([{ state: "known", usd: 0.2, source: "billing" }]);
+    expect(done.costs).toEqual([{ state: "known", usd: 0.2, source: "billing", upstream: "ws_a" }]);
     expect(searches).toBe(2);
   });
 });
@@ -277,7 +282,7 @@ describe("a failed prediction's words", () => {
 });
 
 describe("a legacy step's inline cost", () => {
-  it("is carried as a reported cost beside the billing of the predictions", async () => {
+  it.each([0, 0.5])("is carried as a reported cost beside the billing of the predictions, rated with the upstream's fee of %s", async (fee) => {
     a.answer(({ method, path }) => {
       if (path === "/billings/search") return billing([{ type: "deduct", price: 0.1 }]);
       return method === "POST" ? accepted("p-speak") : result("p-speak", "completed", ["https://out.example/s.mp3"]);
@@ -288,11 +293,13 @@ describe("a legacy step's inline cost", () => {
         { position: 1, kind: "speak" as const, endpoint: "minimax/speech-2.8-hd", status: "pending" as const, predictionId: null, output: {}, inlineCostUsd: 0 },
       ],
     };
-    const r = runner();
+    const r = runner(fee === 0 ? {} : { ws_a: fee });
     const next = expectState(await r.ticketFromLegacy("voice-clone", speech, DEFAULT, options, legacy), "send");
     const speaking = expectState(await r.send(stored(next.ticket), live()), "running");
     const done = expectState(await r.poll(stored(speaking.ticket), live()), "done");
-    expect(done.costs).toContainEqual({ state: "known", usd: 0.12, source: "reported" });
+    expect(done.costs).toContainEqual(fee === 0
+      ? { state: "known", usd: 0.12, source: "reported", upstream: "ws_a" }
+      : { state: "known", usd: 0.12 * (1 + fee), upstreamUsd: 0.12, source: "reported", upstream: "ws_a" });
   });
 });
 
@@ -333,7 +340,7 @@ describe("a billing read is a side request", () => {
     const started = Date.now();
     const done = expectState(await r.poll(stored(running.ticket), { deadlineAt: started + 600_000 }), "done");
     expect(Date.now() - started).toBeLessThan(SIDE_REQUEST_MS + 5_000);
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed", upstream: "ws_a" }]);
   }, 60_000);
 
   it("hands back a finished run of two predictions within one side-request limit while its billing endpoint hangs", async () => {
@@ -353,7 +360,7 @@ describe("a billing read is a side request", () => {
     }
     const done = expectState(answer, "done");
     expect(lastCallMs).toBeLessThan(SIDE_REQUEST_MS + 5_000);
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }, { state: "missing", reason: "billing_query_failed" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed", upstream: "ws_a" }, { state: "missing", reason: "billing_query_failed", upstream: "ws_a" }]);
   }, 90_000);
 
   it("stops a billing read at the call's own deadline when that comes sooner, its cost missing", async () => {
@@ -363,7 +370,7 @@ describe("a billing read is a side request", () => {
     const started = Date.now();
     const done = expectState(await r.poll(stored(running.ticket), { deadlineAt: started + 2_000 }), "done");
     expect(Date.now() - started).toBeLessThan(5_000);
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed", upstream: "ws_a" }]);
   });
 
   it("stops a billing read when the caller stops, its cost missing", async () => {
@@ -375,7 +382,7 @@ describe("a billing read is a side request", () => {
     setTimeout(() => stop.abort(), 1_000);
     const done = expectState(await r.poll(stored(running.ticket), { deadlineAt: started + 600_000, signal: stop.signal }), "done");
     expect(Date.now() - started).toBeLessThan(5_000);
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_failed", upstream: "ws_a" }]);
   });
 
   it("ends a last cost lookup within the side-request limit while the billing endpoint hangs, its cost missing", async () => {
@@ -393,7 +400,8 @@ describe("a run's billed predictions reach the caller once, however it ends (cri
 
   it("property: whatever the submits and polls answer", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(fc.constantFrom(...SUBMITS), { maxLength: 6 }), fc.array(fc.constantFrom(...POLLS), { maxLength: 6 }), fc.boolean(), async (submitScript, pollScript, onAccount) => {
+      fc.asyncProperty(fc.array(fc.constantFrom(...SUBMITS), { maxLength: 6 }), fc.array(fc.constantFrom(...POLLS), { maxLength: 6 }), fc.boolean(), fc.record({ ws_a: feeArb, ws_b: feeArb }), fc.integer({ min: 4, max: 30 }), async (submitScript, pollScript, onAccount, fees, k) => {
+        const price = 2 ** -k;
         // On the payer's own WaveSpeed key (inner#1953) the run is held to that upstream and its failures are the key's.
         const keys = onAccount ? { keys: accountKeys({ ws_a: "acct-ws" }) } : {};
         vi.spyOn(Math, "random").mockReturnValue(0);
@@ -402,7 +410,7 @@ describe("a run's billed predictions reach the caller once, however it ends (cri
         let acceptedCount = 0;
         let unreadable = 0;
         const fake = ({ method, path }: { method: string; path: string }): ReturnType<typeof accepted> => {
-          if (path === "/billings/search") return billing([{ type: "deduct", price: 0.1 }]);
+          if (path === "/billings/search") return billing([{ type: "deduct", price }]);
           const id = path.split("/")[2] ?? "";
           if (method !== "POST") {
             const next = pollScript[p++] ?? "completed";
@@ -421,7 +429,7 @@ describe("a run's billed predictions reach the caller once, however it ends (cri
         };
         a.answer(fake);
         b.answer(fake);
-        const r = runner();
+        const r = runner(fees);
         const reached: Cost[] = [];
         let answer: MediaAnswer = await r.plan("voice-clone", speech, DEFAULT, { ...options, ...keys });
         let ended = false;
@@ -448,6 +456,14 @@ describe("a run's billed predictions reach the caller once, however it ends (cri
         expect(billingEntries).toBe(acceptedCount);
         expect(reached.filter((c) => c.state === "missing")).toHaveLength(unreadable);
         if (onAccount) expect(reached.map((cost) => cost.payer)).toEqual(reached.map(() => "account"));
+        for (const cost of reached) if (cost.state === "known") expect(rawCharged(cost, fees)).toBe(price);
+        // A billing lookup left pending is rated the same way once it is answered.
+        const p2 = provider(fees);
+        for (const cost of reached) {
+          if (cost.state !== "pending") continue;
+          const found = await p2.cost.lookup(cost.lookup, { lastAttempt: true, ...(onAccount ? { keys: accountKeys({ ws_a: "acct-ws" }) } : {}) });
+          expect(rawCharged(found, fees)).toBe(price);
+        }
       }),
       { numRuns: 40 },
     );
@@ -473,15 +489,16 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
   /**
    * fal (on fake a) with a reference upload before the song, and SandBase (on fake b) with the song alone.
    * @param falFirst - Whether fal has the lower weight.
+   * @param fees - The top-up fee each upstream's credits carry; none by default.
    * @returns The raw configuration.
    */
-  function resellers(falFirst: boolean): ProviderConfigInput {
+  function resellers(falFirst: boolean, fees: Fees = {}): ProviderConfigInput {
     return {
-      upstreams: {
+      upstreams: withFees({
         fal: { kind: "fal", base_url: a.url, billing_url: `${a.url}/v1`, key_env: "FAL_API_KEY" },
         // A completed run without outputs fails at the next poll, so the property reaches that ending too.
         sandbase: { kind: "sandbase", base_url: `${b.url}/v1`, key_env: "SANDBASE_API_KEY", empty_output_wait_ms: 1 },
-      },
+      }, fees),
       media: {
         models: {
           song: {
@@ -525,6 +542,8 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
       // The turn at which the caller's deadline has passed or the caller stopped, if any.
       endAt: fc.option(fc.nat(8), { nil: undefined }),
       endBy: fc.constantFrom("deadline", "abort"),
+      fees: fc.record({ fal: feeArb, sandbase: feeArb }),
+      onAccount: fc.boolean(),
     });
     await fc.assert(
       fc.asyncProperty(scripts, async (s) => {
@@ -537,7 +556,8 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
         const sbSubmit = at(s.sbSubmit);
         const sbAsk = at(s.sbAsk);
         const sbCost = at(s.sbCost);
-        // Every billed answer the fakes gave: an id, unique across both, whose number is also its billed dollars; or none.
+        // Every billed answer the fakes gave: an id, unique across both, whose number n also gives its billed dollars,
+        // 2 ** -n, a power of two so that each one is told apart and every product is exact; or none.
         let n = 0;
         const billedAs: string[] = [];
         let anonymous = 0;
@@ -546,7 +566,7 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
         const billingFailed = new Map<string, boolean>();
         const falKinds = new Map<string, "upload" | "song">();
         let resultBusy = 0;
-        const usdOf = (id: string): number => Number(id.slice(1));
+        const usdOf = (id: string): number => 2 ** -Number(id.slice(1));
         /**
          * Bill a new id on one of the fakes.
          * @param prefix - `r` for fal, `s` for SandBase.
@@ -675,26 +695,29 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
           return { status: 200, body: { id: cost[1], settled: next === "settled", currency: "USD", cost: String(usdOf(cost[1]!)) } };
         });
         const keys: Record<string, string> = { FAL_API_KEY: "fal-key", SANDBASE_API_KEY: "sb-key" };
-        const p = createProvider({ config: resellers(s.falFirst), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
+        const p = createProvider({ config: resellers(s.falFirst, s.fees), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
         const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
         const reached: Cost[] = [];
-        let answer: MediaAnswer = await r.plan("song", song, DEFAULT, options);
+        // On the payer's own keys (inner#1953) the run is held to the first upstream the account holds a key for.
+        const held = s.onAccount ? { keys: accountKeys({ fal: "acct-fal", sandbase: "acct-sb" }) } : {};
+        let answer: MediaAnswer = await r.plan("song", song, DEFAULT, { ...options, ...held });
         let givenUp = false;
         for (let turn = 0; turn < 24 && (answer.state === "send" || answer.state === "running"); turn++) {
           const ticket = stored((answer as { ticket: MediaTicket }).ticket);
           const ended = turn === s.endAt;
-          const bounds = !ended ? live() : s.endBy === "deadline" ? { deadlineAt: Date.now() - 1 } : { deadlineAt: Date.now() + 60_000, signal: AbortSignal.abort() };
+          const bounds = { ...(!ended ? live() : s.endBy === "deadline" ? { deadlineAt: Date.now() - 1 } : { deadlineAt: Date.now() + 60_000, signal: AbortSignal.abort() }), ...held };
           try {
             answer = answer.state === "running" ? await r.poll(ticket, bounds) : await r.send(ticket, bounds);
           } catch (error) {
             reached.push(...costsOf(error));
-            if (error instanceof DeadlinePassed || error instanceof Aborted) {
+            // A failure of the payer's key, as a deadline or the caller's stop, ends the run.
+            if (error instanceof DeadlinePassed || error instanceof Aborted || error instanceof AccountKeyFailure) {
               // The caller gives the run up: what the ticket still holds comes from abandon.
               reached.push(...r.abandon(ticket).costs);
               givenUp = true;
               break;
             }
-            if (error instanceof NoAnswer) answer = await r.recover(ticket, live());
+            if (error instanceof NoAnswer) answer = await r.recover(ticket, { ...live(), ...held });
             else if (!(error instanceof SendNotAccepted)) throw error;
           }
           if (ended) break;
@@ -712,10 +735,12 @@ describe("a run's billed answers on fal and SandBase reach the caller once, howe
             expect(cost.lookup.upstream).toBe(String(cost.lookup.predictionId).startsWith("r") ? "fal" : "sandbase");
           } else {
             expect(cost.source).toBe("billing");
-            const id = billedAs.find((x) => usdOf(x) === cost.usd);
+            const raw = rawCharged(cost, s.fees);
+            const id = billedAs.find((x) => usdOf(x) === raw);
             expect(id).toBeDefined();
             identified.push(id!);
           }
+          if (s.onAccount) expect(cost.payer).toBe("account");
         }
         const unread = billedAs.filter((id) => billingFailed.get(id) === true);
         expect(identified.sort()).toEqual(billedAs.filter((id) => !unread.includes(id)).sort());
@@ -1172,5 +1197,168 @@ describe("the optional rig after a 3D generation (inner#1692)", () => {
         { numRuns: 60 },
       );
     });
+  });
+});
+
+describe("a run's billed answers on OpenRouter's synchronous image API reach the caller once, however it ends (critical path)", () => {
+  /** What OpenRouter (on fake a) answers a call: each billed answer names a generation `gen-n` or, read off, none. */
+  const OR_CALLS = ["statedCost", "unstatedCost", "noOutput", "unreadableNamed", "unreadableAnonymous", "cutNamed", "overLimitNamed", "balance", "keySpent", "noModel", "busy", "moderation"] as const;
+  /** What its `GET /generation` answers. */
+  const OR_GENERATIONS = ["settled", "unsettled", "busy"] as const;
+  /** What WaveSpeed (on fake b), the upstream after it, answers a submit. */
+  const WS_SUBMITS = ["finishNow", "busy", "refused"] as const;
+  const MAX_MEDIA_BYTES = 2_000;
+  const image = { prompt: "a fox", params: {} };
+
+  /**
+   * OpenRouter's image API first (WaveSpeed dearer, so it stays first whatever the fee), WaveSpeed after it.
+   * @param fees - The top-up fee each upstream's credits carry.
+   * @returns The raw configuration.
+   */
+  function syncConfig(fees: Fees): ProviderConfigInput {
+    return {
+      upstreams: withFees({
+        openrouter: { kind: "openrouter", base_url: `${a.url}/api/v1`, key_env: "OPENROUTER_API_KEY" },
+        ws: { kind: "wavespeed", base_url: b.url, key_env: "WS_KEY" },
+      }, fees),
+      media: {
+        models: {
+          image: {
+            upstreams: [
+              { upstream: "openrouter", weight: 1, model_id: "google/gemini-3-pro-image", api: "image", prompt_field: "prompt", pricing: { ...pricing, base_price: 100_000 } },
+              { upstream: "ws", weight: 2, model_id: "ws/image", prompt_field: "prompt", pricing: { ...pricing, base_price: 1_000_000 } },
+            ],
+          },
+        },
+      },
+    };
+  }
+
+  it("property: whatever the call, its generation lookups and the next upstream answer", async () => {
+    const scripts = fc.record({
+      calls: fc.array(fc.constantFrom(...OR_CALLS), { maxLength: 5 }),
+      generations: fc.array(fc.constantFrom(...OR_GENERATIONS), { maxLength: 3 }),
+      wsSubmits: fc.array(fc.constantFrom(...WS_SUBMITS), { maxLength: 4 }),
+      // The turn at which the caller's deadline has passed or the caller stopped, if any.
+      endAt: fc.option(fc.nat(6), { nil: undefined }),
+      endBy: fc.constantFrom("deadline", "abort"),
+      fees: fc.record({ openrouter: feeArb, ws: feeArb }),
+      onAccount: fc.boolean(),
+    });
+    await fc.assert(
+      fc.asyncProperty(scripts, async (s) => {
+        vi.spyOn(Math, "random").mockReturnValue(0);
+        const at = { calls: 0, generations: 0, ws: 0 };
+        // Every billed answer: an id whose number n gives its billed dollars, 2 ** -n, exact and told apart; or none.
+        let n = 0;
+        const billedAs: string[] = [];
+        let anonymous = 0;
+        let settleAll = false;
+        const usdOf = (id: string): number => 2 ** -Number(id.replace(/^\D+/, ""));
+        const bill = (prefix: string): string => {
+          const id = `${prefix}${++n}`;
+          billedAs.push(id);
+          return id;
+        };
+        a.answer(({ method, path, query }): Reply | undefined => {
+          if (path === "/api/v1/generation") {
+            const id = new URLSearchParams(query).get("id") ?? "";
+            const next = settleAll ? "settled" : s.generations[at.generations++] ?? "settled";
+            if (next === "busy") return { status: 503, body: { error: { code: 503, message: "busy" } } };
+            return { status: 200, body: { data: { id, total_cost: next === "settled" ? usdOf(id) : null } } };
+          }
+          if (method !== "POST" || path !== "/api/v1/images") return undefined;
+          const next = s.calls[at.calls++] ?? "statedCost";
+          const url = { url: "https://storage.example/i.png", media_type: "image/png" };
+          if (next === "statedCost" || next === "unstatedCost" || next === "noOutput") {
+            const id = bill("gen-");
+            const usage = next === "unstatedCost" ? {} : { usage: { cost: usdOf(id) } };
+            return { status: 200, headers: { "x-generation-id": id }, body: { created: 1, data: [next === "noOutput" ? {} : url], ...usage } };
+          }
+          if (next === "unreadableNamed") return { status: 200, raw: "<html>", contentType: "text/html", headers: { "x-generation-id": bill("gen-") } };
+          if (next === "cutNamed") return { status: 200, raw: "{\"data\":[{\"url\":\"https://st", contentType: "application/json", headers: { "x-generation-id": bill("gen-") }, cut: true };
+          if (next === "overLimitNamed") return { status: 200, headers: { "x-generation-id": bill("gen-") }, body: { data: [{ b64_json: Buffer.alloc(MAX_MEDIA_BYTES * 2, 7).toString("base64") }] } };
+          if (next === "unreadableAnonymous") {
+            anonymous++;
+            return { status: 200, raw: "<html>", contentType: "text/html" };
+          }
+          if (next === "balance") return { status: 402, body: { error: { code: 402, message: "Insufficient credits" } } };
+          if (next === "keySpent") return { status: 403, body: { error: { code: 403, message: "Key limit", metadata: { limit_source: "openrouter_key_limit" } } } };
+          if (next === "noModel") return { status: 404, body: { error: { code: 404, message: "No endpoints found" } } };
+          if (next === "busy") return { status: 503, body: { error: { code: 503, message: "No provider" } } };
+          return { status: 403, body: { error: { code: 403, message: "flagged", metadata: { reasons: ["violence"] } } } };
+        });
+        b.answer(({ method, path, body }): Reply | undefined => {
+          if (path === "/billings/search") {
+            const ids = (body as { prediction_uuids?: string[] }).prediction_uuids ?? [];
+            return billing(ids.map((id) => ({ type: "deduct" as const, price: usdOf(id) })));
+          }
+          if (method !== "POST") return undefined;
+          const next = s.wsSubmits[at.ws++] ?? "finishNow";
+          if (next === "finishNow") return finishedAtOnce(bill("w"), ["https://out.example/w.png"]);
+          return next === "busy" ? { status: 503, body: {} } : { status: 400, body: { message: "bad" } };
+        });
+        const keys: Record<string, string> = { OPENROUTER_API_KEY: "or-key", WS_KEY: "ws-key" };
+        const p = createProvider({ config: syncConfig(s.fees), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
+        const r = createMediaRunner(p, { mediaLimits: { maxMediaBytes: MAX_MEDIA_BYTES }, pollIntervalMs: 0 });
+        const held = s.onAccount ? { keys: accountKeys({ openrouter: "acct-or" }) } : {};
+        const reached: Cost[] = [];
+        let answer: MediaAnswer = await r.plan("image", image, DEFAULT, { ...options, ...held });
+        let givenUp = false;
+        for (let turn = 0; turn < 12 && (answer.state === "send" || answer.state === "running"); turn++) {
+          const ticket = stored((answer as { ticket: MediaTicket }).ticket);
+          const ended = turn === s.endAt;
+          const bounds = { ...(!ended ? live() : s.endBy === "deadline" ? { deadlineAt: Date.now() - 1 } : { deadlineAt: Date.now() + 60_000, signal: AbortSignal.abort() }), ...held };
+          try {
+            answer = answer.state === "running" ? await r.poll(ticket, bounds) : await r.send(ticket, bounds);
+          } catch (error) {
+            reached.push(...costsOf(error));
+            if (error instanceof DeadlinePassed || error instanceof Aborted || error instanceof AccountKeyFailure) {
+              reached.push(...r.abandon(ticket).costs);
+              givenUp = true;
+              break;
+            }
+            if (error instanceof NoAnswer) answer = await r.recover(ticket, { ...live(), ...held });
+            else if (!(error instanceof SendNotAccepted)) throw error;
+          }
+          if (ended) break;
+        }
+        if (!givenUp) {
+          if (answer.state === "done" || answer.state === "failed") reached.push(...answer.costs);
+          else reached.push(...r.abandon(stored((answer as { ticket: MediaTicket }).ticket)).costs);
+        }
+        const identified: string[] = [];
+        let missing = 0;
+        const pending: Extract<Cost, { state: "pending" }>[] = [];
+        for (const cost of reached) {
+          if (s.onAccount) expect(cost.payer).toBe("account");
+          if (cost.state === "missing") {
+            missing++;
+            continue;
+          }
+          if (cost.state === "pending") {
+            const id = String(cost.lookup.predictionId ?? cost.lookup.generationId);
+            expect(cost.lookup.upstream).toBe(id.startsWith("gen-") ? "openrouter" : "ws");
+            identified.push(id);
+            pending.push(cost);
+            continue;
+          }
+          const raw = rawCharged(cost, s.fees);
+          const id = billedAs.find((x) => usdOf(x) === raw);
+          expect(id, `a known cost of ${String(raw)} belongs to a billed answer`).toBeDefined();
+          expect(cost.upstream).toBe(id!.startsWith("gen-") ? "openrouter" : "ws");
+          identified.push(id!);
+        }
+        expect(identified.sort()).toEqual([...billedAs].sort());
+        expect(missing).toBe(anonymous);
+        // A lookup left pending is rated the same way, once, when OpenRouter or WaveSpeed answers it.
+        settleAll = true;
+        for (const cost of pending) {
+          const found = await p.cost.lookup(cost.lookup, { lastAttempt: true, ...held });
+          expect(rawCharged(found, s.fees)).toBe(usdOf(String(cost.lookup.predictionId ?? cost.lookup.generationId)));
+        }
+      }),
+      { numRuns: 60 },
+    );
   });
 });

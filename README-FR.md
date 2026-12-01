@@ -58,7 +58,7 @@ La collaboration permet à plusieurs personnes de modifier le même espace en te
 | **Canvas Spaces** | Disposer références et médias sur un canevas infini ; générer et affiner des ressources avec des prompts, des modèles et des références. |
 | **3D (DEV)** | Placer des objets intégrés dans une scène partagée et modifier leur position, rotation et échelle. |
 | **Timeline (DEV)** | Agencer vidéos, images, audio et texte sur des pistes partagées, depuis les médias du Project ou des fichiers locaux importés ; chaque piste accepte tout type de clip : déplacer, rogner, scinder, dupliquer et supprimer des clips, annuler ses propres modifications et prévisualiser la séquence. Ajouter des Web Animations terminées depuis les Motion Spaces sous forme de clips qui suivent l’horloge de la Timeline ; chaque ajout est une copie indépendante. Les vidéos, images, textes et Web Animations de toutes les pistes sont lus ensemble comme des calques superposés, et les clips vidéo et audio sont mixés, chacun à son propre volume ; sélectionner un calque dans l’aperçu pour le déplacer, le mettre à l’échelle, l’étirer ou le faire pivoter, ou saisir sa position et sa taille. Choisir le format de l’image parmi sept préréglages (16:9, 9:16, 1:1, 4:3, 4:5, 2:3, 21:9) au bout de la barre de lecture ; les calques gardent leur place dans l’image. |
-| **Motion (DEV)** | Décrire une Web Animation et la faire créer par DeepSeek, suivre les exécutions terminées, en cours et en échec, lire et parcourir les résultats terminés, modifier un résultat pour en obtenir un nouveau, annoter des moments avec ses collaborateurs, exporter un résultat en vidéo et placer la vidéo sur un Canvas. |
+| **Motion (DEV)** | Décrire une Web Animation et la faire créer par DeepSeek, suivre les exécutions terminées, en cours et en échec, lire et parcourir les résultats terminés, modifier un résultat pour en obtenir un nouveau, annoter des moments avec ses collaborateurs, exporter un résultat en vidéo et placer la vidéo sur un Canvas. Pour l’instant, la version web ne permet pas de créer un nouveau Motion Space ; celui qu’un Project possède déjà fonctionne comme décrit. |
 | **Agent IA dans le projet** | Échanger des idées, fournir le contexte du document ou du canevas et examiner les propositions avec vos ressources. |
 | **Collaboration en temps réel** | Inviter des collaborateurs, définir les droits d’accès et travailler sur des canevas, documents, scènes 3D, Timelines et Motion Spaces synchronisés. |
 
@@ -93,7 +93,7 @@ Vous pouvez nommer les Spaces « Ouverture · 0–10 s », « Scène principale 
 - **Installation autonome :** suivez le [guide personnel et réseau local (anglais)](self-host/LOCAL.md).
 - **Développement :** consultez la [mise en place de l’environnement (anglais)](self-host/DEVELOPMENT.md).
 
-Configurez votre Studio personnel, créez un Project et utilisez **+** pour ajouter des Document, Canvas, 3D, Timeline ou Motion Spaces. Commencez par un brief, importez des références ou placez des objets 3D intégrés. Le [guide d’utilisation (anglais)](docs/USAGE.md) présente les [raccourcis clavier](docs/USAGE.md#keyboard-shortcuts).
+Configurez votre Studio personnel, créez un Project et utilisez **+** pour ajouter des Document, Canvas, 3D ou Timeline Spaces. Commencez par un brief, importez des références ou placez des objets 3D intégrés. Le [guide d’utilisation (anglais)](docs/USAGE.md) présente les [raccourcis clavier](docs/USAGE.md#keyboard-shortcuts).
 
 ### Avant d’auto-héberger
 

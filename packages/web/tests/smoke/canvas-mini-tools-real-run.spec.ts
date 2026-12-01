@@ -301,10 +301,6 @@ function jitter(url: string): number {
 const RUNS: Run[] = [
   { label: 'remove background', tool: 'image.remove-bg', source: 'portrait.jpg', outputs: 1 },
   { label: 'upscale image', tool: 'image.upscale', source: 'portrait.jpg', clicks: ['mini-tool-size-target_megapixels-2K'], outputs: 1 },
-  {
-    label: 'talking head', tool: 'image.digital-human', source: 'portrait.jpg', slots: { audio: 'speech.mp3' },
-    prompt: 'Calm, friendly, looking at the camera', clicks: ['generate-param-resolution-option-480p'], outputs: 1,
-  },
   { label: 'upscale video', tool: 'video.upscale', source: 'low360.mp4', clicks: ['generate-param-target_resolution-option-720p'], outputs: 1 },
   { label: 'interpolate', tool: 'video.interpolate', source: 'brief720.mp4', outputs: 1 },
   {

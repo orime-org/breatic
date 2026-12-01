@@ -94,4 +94,8 @@ export const RESELLER_LACKS: Readonly<Record<string, string>> = {
   "bytedance/seedance-2.5/image-to-video output_format on fal bytedance/seedance-2.5/us/image-to-video": "fal's own page gives output_format a default of mp4 (https://fal.ai/models/bytedance/seedance-2.5/us/image-to-video/llms.txt), WaveSpeed's default mp4.",
   "bytedance/seedance-2.5/text-to-video output_format on sandbase bytedance/seedance/2.5/text-to-video": "SandBase's example outputs are .mp4 files (https://www.sandbase.ai/models/bytedance/seedance/2.5/text-to-video), WaveSpeed's default mp4.",
   "bytedance/seedance-2.5/image-to-video output_format on sandbase bytedance/seedance/2.5/image-to-video": "SandBase's example outputs are .mp4 files (https://www.sandbase.ai/models/bytedance/seedance/2.5/image-to-video), WaveSpeed's default mp4.",
+  "google/nano-banana-2/text-to-image output_format on openrouter google/gemini-3.1-flash-image": "OpenRouter states no output format for the model and hands back the image Gemini returns, a PNG (its answer's media_type), WaveSpeed's default png.",
+  "google/nano-banana-pro/edit-ultra output_format on openrouter google/gemini-3-pro-image": "OpenRouter states no output format for the model and hands back the image Gemini returns, a PNG (its answer's media_type), WaveSpeed's default png.",
+  "google/nano-banana-2/edit enable_image_search on openrouter google/gemini-3.1-flash-image": "OpenRouter's image API has no search grounding, so Gemini draws without searching, as WaveSpeed's default false does.",
+  "google/nano-banana-2/edit enable_web_search on openrouter google/gemini-3.1-flash-image": "OpenRouter's image API has no search grounding, so Gemini draws without searching, as WaveSpeed's default false does.",
 };

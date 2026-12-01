@@ -51,6 +51,8 @@ const BYOK_ENV = {
 
 /** A media model bound on WaveSpeed, fal and SandBase. */
 const MODEL = "gpt-image-2.5-sunburst-text-to-image";
+/** A media model bound on OpenRouter beside the resellers (inner#2160). */
+const OPENROUTER_MODEL = "nano-banana-2";
 /** A media model bound on WaveSpeed alone. */
 const WAVESPEED_ONLY = "ideogram-v3-quality";
 /** A language model of `config/provider/llm.yaml`. */
@@ -60,7 +62,7 @@ const LLM_MODEL = "deepseek/deepseek-v4.1-flash-1017";
 const MEDIA_CONFIG = resolve(MONOREPO_ROOT, "config/provider/media");
 
 /** What a check answers, as provider's `checkKey` does. */
-type Checked = { connected: boolean; balance?: unknown; reason?: string };
+type Checked = { connected: boolean; balance?: unknown; reason?: string; usage?: { total: number; month: number } };
 const checkKey = vi.fn<(upstream: string, key: string) => Promise<Checked>>();
 
 /** Where this suite's logs go, read back to prove no key reached them. */
@@ -112,11 +114,11 @@ async function signedIn(): Promise<{ userId: string; cookie: string }> {
 const freshKey = (prefix = "sk-or-v1-"): string => `${prefix}${crypto.randomBytes(16).toString("hex")}`;
 
 /**
- * The hint the account sees for a key: its first six and last four characters.
+ * The hint the account sees for a key: its last four characters (inner#2244).
  * @param key - The key.
  * @returns The hint.
  */
-const hintOf = (key: string): string => `${key.slice(0, 6)}…${key.slice(-4)}`;
+const hintOf = (key: string): string => `…${key.slice(-4)}`;
 
 /**
  * Send a request as an account.
@@ -156,8 +158,17 @@ const putModel = (cookie: string, model: string, upstream: string | null): Promi
 /** The settings the account sees. */
 interface Settings {
   enabled: boolean;
-  upstreams: { upstream: string; name: string; kind: "llm" | "official" | "reseller"; keyUrl: string | null }[];
-  keys: { upstream: string; displayHint: string; lastConnected: boolean; lastBalanceState?: string | null; lastBalanceAmount?: unknown; lastFailure?: string | null }[];
+  upstreams: { upstream: string; name: string; languageModels: boolean; keyUrl: string | null }[];
+  keys: {
+    upstream: string;
+    displayHint: string;
+    lastConnected: boolean;
+    lastBalanceState?: string | null;
+    lastBalanceAmount?: unknown;
+    lastFailure?: string | null;
+    lastUsageTotal?: string | null;
+    lastUsageMonth?: string | null;
+  }[];
   models: { model: string; upstream: string }[];
   choices: Record<string, string[]>;
 }
@@ -372,6 +383,23 @@ describe("POST /api/v1/account/byok/keys/:upstream/check", () => {
     expect(Number(entry!.lastBalanceAmount)).toBe(12.34);
   });
 
+  it("records what an OpenRouter key has spent, in all and this month, and no spending for a key whose upstream states none", async () => {
+    const { cookie } = await signedIn();
+    checkKey.mockImplementation(async () => ({ connected: true, balance: "no_cap", usage: { total: 31.6, month: 6.2 } }));
+    expect((await putKey(cookie, "openrouter", freshKey())).status).toBe(200);
+    checkKey.mockImplementation(async () => ({ connected: true, balance: { amount: 3, currency: "USD" } }));
+    expect((await putKey(cookie, "wavespeed", freshKey("ws-"))).status).toBe(200);
+
+    let keys = (await settings(cookie)).data.keys;
+    expect(keys.find((k) => k.upstream === "openrouter")).toMatchObject({ lastUsageTotal: "31.6", lastUsageMonth: "6.2" });
+    expect(keys.find((k) => k.upstream === "wavespeed")).toMatchObject({ lastUsageTotal: null, lastUsageMonth: null });
+
+    checkKey.mockImplementation(async () => ({ connected: true, balance: "no_cap", usage: { total: 40, month: 0 } }));
+    expect((await call(cookie, "POST", "/keys/openrouter/check")).status).toBe(200);
+    keys = (await settings(cookie)).data.keys;
+    expect(keys.find((k) => k.upstream === "openrouter")).toMatchObject({ lastUsageTotal: "40", lastUsageMonth: "0" });
+  });
+
   it("keeps a key that no longer connects, marked as not connected with the reason", async () => {
     const { userId, cookie } = await signedIn();
     expect((await putKey(cookie, "sandbase", freshKey("sb-"))).status).toBe(200);
@@ -441,16 +469,16 @@ describe("GET /api/v1/account/byok", () => {
     expect(Object.values(data.choices).flat()).toEqual([]);
   });
 
-  it("offers each media model the upstreams holding a key that can run it, and no language model", async () => {
+  it("offers each media model the upstreams holding a key that can run it, OpenRouter among them, and no language model", async () => {
     const { cookie } = await signedIn();
     expect((await putKey(cookie, "fal", freshKey("fal-"))).status).toBe(200);
     expect((await putKey(cookie, "openrouter", freshKey())).status).toBe(200);
 
     let { data } = await settings(cookie);
     expect(data.choices[MODEL]).toEqual(["fal"]);
+    expect([...(data.choices[OPENROUTER_MODEL] ?? [])].sort()).toEqual(["fal", "openrouter"]);
     expect(data.choices[WAVESPEED_ONLY] ?? []).toEqual([]);
     expect(data.choices[LLM_MODEL]).toBeUndefined();
-    expect(Object.values(data.choices).flat()).not.toContain("openrouter");
 
     expect((await putKey(cookie, "wavespeed", freshKey("ws-"))).status).toBe(200);
     ({ data } = await settings(cookie));
@@ -482,18 +510,15 @@ describe("GET /api/v1/account/byok", () => {
       for (const model of Object.values(parsed.models ?? {})) for (const binding of model.upstreams ?? []) bound.add(binding.upstream);
     }
     expect(data.upstreams.map((u) => u.upstream).sort()).toEqual([...bound].sort());
-    expect(data.upstreams.find((u) => u.upstream === "openrouter")).toMatchObject({ kind: "llm" });
-    for (const upstream of ["wavespeed", "fal", "sandbase"]) {
-      expect(data.upstreams.find((u) => u.upstream === upstream)).toMatchObject({ kind: "reseller" });
-    }
+    expect(data.upstreams[0]!.upstream).toBe("openrouter");
     for (const entry of data.upstreams) {
+      expect(Object.keys(entry).sort()).toEqual(["keyUrl", "languageModels", "name", "upstream"]);
       expect(entry.name).toEqual(expect.any(String));
       expect(entry.name).not.toBe("");
-      expect(["llm", "official", "reseller"]).toContain(entry.kind);
       if (entry.keyUrl !== null) expect(entry.keyUrl).toMatch(/^https:\/\//);
     }
-    // A language model's own API takes no key here: every language-model call runs on the OpenRouter key.
-    expect(data.upstreams.filter((u) => u.kind === "llm").map((u) => u.upstream)).toEqual(["openrouter"]);
+    // Every language-model call runs on the OpenRouter key; no other upstream's key runs them.
+    expect(data.upstreams.filter((u) => u.languageModels).map((u) => u.upstream)).toEqual(["openrouter"]);
   });
 });
 
@@ -570,8 +595,16 @@ describe("PUT /api/v1/account/byok/models/:model", () => {
 
     expect((await putModel(cookie, LLM_MODEL, "openrouter")).status).toBe(422);
     expect((await putModel(cookie, LLM_MODEL, "fal")).status).toBe(422);
-    expect((await putModel(cookie, MODEL, "openrouter")).status).toBe(422);
     expect((await settings(cookie)).data.models).toEqual([]);
+  });
+
+  it("points a media model OpenRouter runs at the account's OpenRouter key, and refuses one it does not run (inner#2160)", async () => {
+    const { cookie } = await signedIn();
+    expect((await putKey(cookie, "openrouter", freshKey())).status).toBe(200);
+
+    expect((await putModel(cookie, MODEL, "openrouter")).status).toBe(422);
+    expect((await putModel(cookie, OPENROUTER_MODEL, "openrouter")).status).toBe(200);
+    expect((await settings(cookie)).data.models).toEqual([{ model: OPENROUTER_MODEL, upstream: "openrouter" }]);
   });
 
   it("refuses a model the catalog does not have", async () => {

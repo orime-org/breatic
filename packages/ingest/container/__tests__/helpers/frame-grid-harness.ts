@@ -308,6 +308,10 @@ export interface JobOutcome { report: { ok: boolean; reason?: string; outputs?: 
 
 const served = new Map<string, string>();
 const written = new Map<string, Uint8Array>();
+// The fetch of this process before any stub: a recipe that reads a served JSON input (an RLE track) through its loopback
+// reader fetches that reader's own 127.0.0.1 URL, which only the real fetch reaches (execution design §12.5 输入读取 row).
+const realFetch = globalThis.fetch;
+const LOOPBACK = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])[:/]/u;
 const reports = new Map<string, JobOutcome["report"]>();
 let attempts = 0;
 
@@ -328,13 +332,14 @@ export function servedObject(bytes: Uint8Array, init?: RequestInit): Response {
 }
 
 /**
- * Stub the container's fetch: GETs read served files, PUTs are kept per URL, POSTed reports per attempt id. Call in
- * `beforeEach`.
+ * Stub the container's fetch: GETs read served files, PUTs are kept per URL, POSTed reports per attempt id; a request to
+ * this process's own loopback reader goes to the real fetch. Call in `beforeEach`.
  */
 export function stubContainerFetch(): void {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = input instanceof Request ? input.url : String(input);
+    if (LOOPBACK.test(url)) return realFetch(input, init);
     if (init?.method === "PUT") { written.set(url, new Uint8Array(await new Response(init.body).arrayBuffer())); return new Response(null, { status: 200 }); }
     if (init?.method === "POST") {
       const body = JSON.parse(String(init.body)) as JobOutcome["report"] & { attemptId: string };

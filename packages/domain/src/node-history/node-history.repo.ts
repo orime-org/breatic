@@ -12,7 +12,7 @@
 import { and, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@breatic/core";
 import { nodeHistory, studios } from "@breatic/core";
-import type { NodeHistoryEntity, NodeMediaNumbers } from "@breatic/shared";
+import { redactText, type NodeHistoryEntity, type NodeMediaNumbers } from "@breatic/shared";
 
 /**
  * Read successful history provenance in immutable-id order for backfill.
@@ -112,7 +112,8 @@ export async function createFailure(data: {
       userId: data.userId,
       entryType: "generation",
       status: "failed",
-      errorMessage: data.errorMessage,
+      // Shown in the node's history: no secret in it (inner#2244).
+      errorMessage: redactText(data.errorMessage),
       taskId: data.taskId,
       metadata: data.metadata ?? {},
     })

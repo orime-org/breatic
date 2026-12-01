@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildBody } from "../../media/body.js";
-import { estimateCost, orderByPrice, rejectedInput, type EstimateInput } from "../../pricing/estimate.js";
+import { estimateCost, orderByPrice, rejectedInput, type EstimateInput, type RejectedInput } from "../../pricing/estimate.js";
 import { createProvider } from "../../provider.js";
 import { droppedValues, type MediaBinding } from "../schema.js";
 import type { SchemaSnapshot } from "../upstream-schema.js";
@@ -14,12 +14,14 @@ import { ROOT, catalog, disjuncts, resolvedParams, shipped } from "./shipped.js"
 /**
  * The reseller each catalog model is bound to and its id there: a model on fal or
  * SandBase only when the same model at the same version and mode is there
- * (rechecked against both full model lists on 2026-11-01, inner#1775).
+ * (rechecked against both full model lists on 2026-11-01, inner#1775), on OpenRouter
+ * when its public lists serve it and its price can be written from what they state
+ * (2026-11-27, inner#2160).
  */
-const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string }>> = {
+const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string; openrouter?: string }>> = {
   "mureka-v9.5-generate-song": { fal: "mureka/v9.5/generate/song" },
   "mureka-v9.5-generate-bgm": { fal: "mureka/v9.5/generate/instrumental" },
-  "lyria-3-pro-music": { fal: "fal-ai/lyria3/pro" },
+  "lyria-3-pro-music": { fal: "fal-ai/lyria3/pro", openrouter: "google/lyria-3-pro-preview" },
   "minimax-music-cover": {},
   "sonilo-video-to-music": {},
   "sfx-1.6-text-to-audio": { fal: "mirelo-ai/sfx1.6/text-to-audio" },
@@ -28,21 +30,21 @@ const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string }>> =
   "vocal-remover": {},
   "veed-clean-audio": { fal: "veed/clean-audio" },
   "gpt-image-2.5-sunburst-text-to-image": { fal: "openai/gpt-image-2.5/sunburst/text-to-image", sandbase: "openai/gpt-image-2.5-sunburst" },
-  "grok-imagine-image-v2.0-text-to-image": { fal: "xai/grok-imagine-image/v2.0/text-to-image", sandbase: "xai/grok-imagine-image/2.0/text-to-image" },
-  "nano-banana-2": { fal: "fal-ai/nano-banana-2", sandbase: "google/nano-banana-2" },
-  "nano-banana-2-relight": { fal: "fal-ai/nano-banana-2/edit", sandbase: "google/nano-banana-2/edit" },
-  "nano-banana-2-quick-edit": { fal: "fal-ai/nano-banana-2/edit", sandbase: "google/nano-banana-2/edit" },
-  "recraft-v4.1-pro-text-to-vector": { fal: "fal-ai/recraft/v4.1/pro/text-to-vector" },
-  "riverflow-2.0-pro-text-to-image": {},
-  "krea-v2-large-text-to-image": { fal: "krea/v2/large/text-to-image" },
+  "grok-imagine-image-v2.0-text-to-image": { fal: "xai/grok-imagine-image/v2.0/text-to-image", sandbase: "xai/grok-imagine-image/2.0/text-to-image", openrouter: "x-ai/grok-imagine-image-2.0" },
+  "nano-banana-2": { fal: "fal-ai/nano-banana-2", sandbase: "google/nano-banana-2", openrouter: "google/gemini-3.1-flash-image" },
+  "nano-banana-2-relight": { fal: "fal-ai/nano-banana-2/edit", sandbase: "google/nano-banana-2/edit", openrouter: "google/gemini-3.1-flash-image" },
+  "nano-banana-2-quick-edit": { fal: "fal-ai/nano-banana-2/edit", sandbase: "google/nano-banana-2/edit", openrouter: "google/gemini-3.1-flash-image" },
+  "recraft-v4.1-pro-text-to-vector": { fal: "fal-ai/recraft/v4.1/pro/text-to-vector", openrouter: "recraft/recraft-v4.1-pro-vector" },
+  "riverflow-2.0-pro-text-to-image": { openrouter: "sourceful/riverflow-v2-pro" },
+  "krea-v2-large-text-to-image": { fal: "krea/v2/large/text-to-image", openrouter: "krea/krea-2-large" },
   // fal turns MagicPrompt on or off; WaveSpeed and SandBase leave it to Ideogram's AUTO (inner#1859).
   "ideogram-v3-quality": {},
-  "seedream-v5.5-text-to-image": {},
-  "recraft-v4-style-text-to-image": { fal: "recraft/v4/style/text-to-image" },
+  "seedream-v5.5-text-to-image": { openrouter: "bytedance-seed/seedream-5-5" },
+  "recraft-v4-style-text-to-image": { fal: "recraft/v4/style/text-to-image", openrouter: "recraft/recraft-v4-styles" },
   "gpt-image-2.5-sunburst-edit": { fal: "openai/gpt-image-2.5/sunburst/edit", sandbase: "openai/gpt-image-2.5-sunburst/edit" },
   "muse-image-edit": { fal: "meta/muse-image/edit" },
-  "nano-banana-pro-edit-ultra": {},
-  "seedream-v5.5-edit": {},
+  "nano-banana-pro-edit-ultra": { openrouter: "google/gemini-3-pro-image" },
+  "seedream-v5.5-edit": { openrouter: "bytedance-seed/seedream-5-5" },
   // fal bills it per output megapixel at the source's size, which an estimate cannot know (inner#1859).
   // SandBase runs it on fal's endpoint, whose steps, guidance and LoRA scale WaveSpeed states no counterpart of (inner#1859).
   "qwen-image-edit-multiple-angles": {},
@@ -51,42 +53,42 @@ const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string }>> =
   "bria-genfill": {},
   "bria-eraser": { fal: "fal-ai/bria/eraser" },
   // fal offers no output format and its example edit is a PNG, where WaveSpeed returns JPEG (inner#1859).
-  "seedream-v4.5-edit": { sandbase: "bytedance/seedream/4.5/edit" },
+  "seedream-v4.5-edit": { sandbase: "bytedance/seedream/4.5/edit", openrouter: "bytedance-seed/seedream-4.5" },
   "tripo-h3.1-t23d": { fal: "tripo3d/h3.1/text-to-3d", sandbase: "tripo3d/tripo-h3.1/text-to-3d" },
   "tripo-h3.1-i23d": { fal: "tripo3d/h3.1/image-to-3d", sandbase: "tripo3d/tripo-h3.1/image-to-3d" },
   "tripo-h3.1-multiview": { fal: "tripo3d/h3.1/multiview-to-3d", sandbase: "tripo3d/tripo-h3.1/multiview-to-3d" },
   "realtime-tts-2": {},
-  // WaveSpeed only until fal and SandBase are enabled (#1521).
-  "gemini-3.8-flash-text-to-speech": {},
+  // fal and SandBase follow once they are enabled (#1521).
+  "gemini-3.8-flash-text-to-speech": { openrouter: "google/gemini-3.8-flash-tts" },
   "minimax-speech-2.8-hd": { fal: "fal-ai/minimax/speech-2.8-hd", sandbase: "minimax/speech/2.8/hd" },
-  "elevenlabs-v3": { fal: "fal-ai/elevenlabs/tts/eleven-v3", sandbase: "elevenlabs/v3" },
+  "elevenlabs-v3": { fal: "fal-ai/elevenlabs/tts/eleven-v3", sandbase: "elevenlabs/v3", openrouter: "elevenlabs/eleven-v3" },
   "qwen3-tts-voice-design": {},
   "minimax-voice-clone": { fal: "fal-ai/minimax/voice-clone", sandbase: "minimax/voice-clone" },
   "elevenlabs-voice-changer": { fal: "fal-ai/elevenlabs/voice-changer" },
-  "gemini-omni-1.1-flash-text-to-video": { fal: "google/gemini-omni-flash/v1.1/text-to-video", sandbase: "google/gemini-omni-flash/1.1/text-to-video" },
-  // SandBase has no prompt-expansion field and Alibaba rewrites by default (prompt_extend true); WaveSpeed does not (inner#1859).
+  "gemini-omni-1.1-flash-text-to-video": { fal: "google/gemini-omni-flash/v1.1/text-to-video", sandbase: "google/gemini-omni-flash/1.1/text-to-video", openrouter: "google/gemini-omni-1.1-flash" },
+  // SandBase and OpenRouter have no prompt-expansion field and Alibaba rewrites by default (prompt_extend true); WaveSpeed does not (inner#1859, inner#2160).
   "wan-3.0-text-to-video": { fal: "alibaba/wan-3.0/text-to-video" },
-  "seedance-2.5-text-to-video": { fal: "bytedance/seedance-2.5/us/text-to-video", sandbase: "bytedance/seedance/2.5/text-to-video" },
+  "seedance-2.5-text-to-video": { fal: "bytedance/seedance-2.5/us/text-to-video", sandbase: "bytedance/seedance/2.5/text-to-video", openrouter: "bytedance/seedance-2.5" },
   // fal's minimax/h3 takes 5-15 s, renders 480P/768P natively and expands the prompt: MiniMax-H3-Max, not MiniMax-H3 (inner#1859).
   "minimax-h3-text-to-video": { sandbase: "minimax/h3/text-to-video" },
   // WaveSpeed defaults cfg_scale to 0.5; SandBase has no such field and Kling's docs state none (inner#1859).
   // WaveSpeed only: Kling 4.0 and Seedance 2.0 Fast are added on WaveSpeed alone (inner#2037).
   "kling-v4.0-text-to-video": {},
   "seedance-2.0-fast-text-to-video": {},
-  "gemini-omni-1.1-flash-image-to-video": { fal: "google/gemini-omni-flash/v1.1/image-to-video", sandbase: "google/gemini-omni-flash/1.1/image-to-video" },
+  "gemini-omni-1.1-flash-image-to-video": { fal: "google/gemini-omni-flash/v1.1/image-to-video", sandbase: "google/gemini-omni-flash/1.1/image-to-video", openrouter: "google/gemini-omni-1.1-flash" },
   "minimax-h3-image-to-video": { sandbase: "minimax/h3/image-to-video" },
   "wan-3.0-image-to-video": { fal: "alibaba/wan-3.0/image-to-video" },
-  "seedance-2.5-image-to-video": { fal: "bytedance/seedance-2.5/us/image-to-video", sandbase: "bytedance/seedance/2.5/image-to-video" },
+  "seedance-2.5-image-to-video": { fal: "bytedance/seedance-2.5/us/image-to-video", sandbase: "bytedance/seedance/2.5/image-to-video", openrouter: "bytedance/seedance-2.5" },
   "seedance-2.0-fast-image-to-video": {},
   "kling-v4.0-image-to-video": {},
   "wan-2.2-animate-2": {},
   "dreamactor-v2": { fal: "fal-ai/bytedance/dreamactor/v2", sandbase: "bytedance/dreamactor/2.0" },
   "minimax-h3-reference-to-video": { sandbase: "minimax/h3/reference-to-video" },
-  "gemini-omni-1.1-flash-reference-to-video": { fal: "google/gemini-omni-flash/v1.1/reference-to-video", sandbase: "google/gemini-omni-flash/1.1/reference-to-video" },
+  "gemini-omni-1.1-flash-reference-to-video": { fal: "google/gemini-omni-flash/v1.1/reference-to-video", sandbase: "google/gemini-omni-flash/1.1/reference-to-video", openrouter: "google/gemini-omni-1.1-flash" },
   "wan-3.0-reference-to-video": { fal: "alibaba/wan-3.0/reference-to-video" },
-  "happyhorse-1.1-reference-to-video": { fal: "alibaba/happy-horse/v1.1/reference-to-video", sandbase: "alibaba/happy-horse/1.1/reference-to-video" },
+  "happyhorse-1.1-reference-to-video": { fal: "alibaba/happy-horse/v1.1/reference-to-video", sandbase: "alibaba/happy-horse/1.1/reference-to-video", openrouter: "alibaba/happyhorse-1.1" },
   "kling-v4.0-reference-to-video": {},
-  "flux-3-start-end-to-video": { fal: "blackforestlabs/flux-3/first-last-frame-to-video" },
+  "flux-3-start-end-to-video": { fal: "blackforestlabs/flux-3/first-last-frame-to-video", openrouter: "black-forest-labs/flux-3-video" },
   // WaveSpeed returns the source joined to the new segment; fal and SandBase document only the new clip (inner#1859).
   "seedance-2.5-video-extend": {},
   "wan-3.0-video-edit": {},
@@ -94,6 +96,11 @@ const RESELLERS: Readonly<Record<string, { fal?: string; sandbase?: string }>> =
   "omnihuman-1.5": { fal: "fal-ai/bytedance/omnihuman/v1.5", sandbase: "bytedance/omnihuman/1.5" },
   "seedance-2.5-talking-avatar": {},
   "sync-lipsync-3": { fal: "fal-ai/sync-lipsync/v3", sandbase: "sync/lipsync/3.0/video-to-video" },
+  // inner#1306 batch 6 video tools (inner#2048): WaveSpeed only.
+  "sam3-video-rle": {},
+  "bria-fibo-video-background-remover": {},
+  "bria-video-eraser-mask": {},
+  "wan-2.1-14b-vace": {},
   // fal draws its seed from a fixed 42, so the same inputs always give the same video, which WaveSpeed does not.
   "infinitetalk-video-to-video": {},
   "infinitetalk-multi": {},
@@ -163,21 +170,25 @@ describe("a run as the application resolves it", () => {
 
 describe("the reseller upstreams", () => {
   it("declares fal and SandBase", () => {
-    expect(config.upstreams.fal).toEqual({ kind: "fal", display_name: "fal", group: "reseller", key_url: "https://fal.ai/dashboard/keys", base_url: "https://queue.fal.run", billing_url: "https://api.fal.ai/v1", key_env: "FAL_API_KEY", concurrency: 10 });
-    expect(config.upstreams.sandbase).toEqual({ kind: "sandbase", display_name: "SandBase", group: "reseller", key_url: "https://www.sandbase.ai/console/keys", base_url: "https://api.sandbase.ai/v1", key_env: "SANDBASE_API_KEY", concurrency: 10, empty_output_wait_ms: 600_000 });
+    expect(config.upstreams.fal).toEqual({ kind: "fal", display_name: "fal", key_url: "https://fal.ai/dashboard/keys", base_url: "https://queue.fal.run", billing_url: "https://api.fal.ai/v1", key_env: "FAL_API_KEY", concurrency: 10 });
+    expect(config.upstreams.sandbase).toEqual({ kind: "sandbase", display_name: "SandBase", key_url: "https://www.sandbase.ai/console/keys", base_url: "https://api.sandbase.ai/v1", key_env: "SANDBASE_API_KEY", concurrency: 10, empty_output_wait_ms: 600_000 });
   });
 
   it("lists every catalog model", () => {
     expect(Object.keys(RESELLERS).sort()).toEqual(Object.keys(models).sort());
   });
 
-  it.each(Object.entries(RESELLERS))("binds %s on exactly the resellers that serve it, fal at weight 2 and SandBase at 3", (model, expected) => {
+  it.each(Object.entries(RESELLERS))("binds %s on exactly the resellers that serve it, fal at weight 2, SandBase at 3 and OpenRouter after them all", (model, expected) => {
     const fal = bindingOf(model, "fal");
     const sandbase = bindingOf(model, "sandbase");
+    const openrouter = bindingOf(model, "openrouter");
     expect(fal?.model_id).toBe(expected.fal);
     expect(sandbase?.model_id).toBe(expected.sandbase);
+    expect(openrouter?.model_id).toBe(expected.openrouter);
     if (fal !== undefined) expect(fal.weight).toBe(2);
     if (sandbase !== undefined) expect(sandbase.weight).toBe(3);
+    const others = models[model]!.upstreams.filter((b) => b.upstream !== "openrouter").map((b) => b.weight);
+    if (openrouter !== undefined) expect(openrouter.weight).toBe(Math.max(...others) + 1);
   });
 });
 
@@ -310,6 +321,19 @@ describe("the limits a reseller states beyond its schema", () => {
   it.each(["fal", "sandbase"])("counts a HappyHorse prompt on %s as it is sent, each reference written the upstream's way", async (upstream) => {
     const reference = { images: ["https://a/1.png"] };
     expect(await refused("happyhorse-1.1-reference-to-video", upstream, { prompt: `${"x".repeat(2490)}{{ref:images:1}}`, params: reference })).toBeUndefined();
+  });
+
+  it("says how long a refused prompt is as the limit counted it, each reference written the upstream's way (inner#2160)", async () => {
+    // SandBase writes {{ref:images:1}} as "[Image 1]": 4995 + 9 characters break the vendor's 5000.
+    expect(await refused("happyhorse-1.1-reference-to-video", "sandbase", { prompt: `${"x".repeat(4995)}{{ref:images:1}}`, params: { images: ["https://a/1.png"] } }))
+      .toMatchObject({ limit: { field: "prompt", measure: "characters", max: 5000 }, size: 5004 });
+    // Its Chinese characters are counted as its limit counts them: the Han ideographs alone.
+    expect(await refused("happyhorse-1.1-reference-to-video", "sandbase", { prompt: `${"狐".repeat(2501)} fox`, params: { images: ["https://a/1.png"] } }))
+      .toMatchObject({ limit: { field: "prompt", measure: "chinese_characters", max: 2500 }, size: 2501 });
+    // A count of another field is not the prompt's length.
+    const lyrics = await refused("mureka-v9.5-generate-song", "wavespeed", { prompt: "a song", params: { lyrics: "x".repeat(5001) } });
+    expect(lyrics).toMatchObject({ limit: { field: "lyrics" } });
+    expect(lyrics).not.toHaveProperty("size");
   });
 
   it("prices each GPT Image 2.5 edit reference on fal at fal's figure for a large image", async () => {
@@ -509,6 +533,10 @@ describe("the limits a reseller states beyond its schema", () => {
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [16], video: [5] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [15], video: [5] } }, "15 seconds"],
     ["sync-react-1", { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [16] } }, { params: { audio: URL_A, video: URL_A }, durations: { audio: [5], video: [15] } }, "15 seconds"],
     ["gpt-image-2.5-sunburst-text-to-image", { prompt: "x".repeat(32001) }, { prompt: "x".repeat(32000) }, "32000"],
+    ["sam3-video-rle", { params: { video: URL_A }, durations: { video: [601] } }, { params: { video: URL_A }, durations: { video: [600] } }, "10 minutes"],
+    ["bria-fibo-video-background-remover", { params: { video: URL_A }, durations: { video: [61] } }, { params: { video: URL_A }, durations: { video: [60] } }, "60 seconds"],
+    ["bria-video-eraser-mask", { params: { video: URL_A, mask_video: URL_A }, durations: { video: [5.5] } }, { params: { video: URL_A, mask_video: URL_A }, durations: { video: [5] } }, "5 seconds"],
+    ["bria-video-eraser-mask", { params: { video: URL_A, mask_video: URL_A }, durations: { video: [0.5] } }, { params: { video: URL_A, mask_video: URL_A }, durations: { video: [1] } }, "1 second"],
     ["gpt-image-2.5-sunburst-edit", { prompt: "x".repeat(32001), params: { images: [URL_A], aspect_ratio: "1:1" } }, { prompt: "x".repeat(32000), params: { images: [URL_A], aspect_ratio: "1:1" } }, "32000"],
     ["minimax-h3-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [1.5] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A] }, durations: { audios: [2] } }, "[2, 15]"],
     ["minimax-h3-reference-to-video", { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A, URL_A] }, durations: { audios: [8, 8] } }, { prompt: "a fox", params: { duration: 5, images: [URL_A], audios: [URL_A, URL_A] }, durations: { audios: [8, 7] } }, "15 s"],
@@ -566,6 +594,9 @@ describe("the limits a reseller states beyond its schema", () => {
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 5.5 } }, { prompt: "a fox", params: { images: [URL_A], duration: 5 } }, "an integer"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 1 } }, { prompt: "a fox", params: { images: [URL_A], duration: 2 } }, "[2, 30]"],
     ["wan-3.0-reference-to-video", { prompt: "a fox", params: { images: [URL_A], audios: [URL_A] }, durations: { audios: [0.9] } }, { prompt: "a fox", params: { images: [URL_A], audios: [URL_A] }, durations: { audios: [1] } }, "[1, 15]"],
+    ["gemini-3.8-flash-text-to-speech", { prompt: "x".repeat(4001) }, { prompt: "x".repeat(4000) }, "4,000 bytes"],
+    // 1,333 Han characters are 3,999 bytes; one more byte of Latin reaches the bound, two pass it.
+    ["gemini-3.8-flash-text-to-speech", { prompt: `${"狐".repeat(1333)}xx` }, { prompt: `${"狐".repeat(1333)}x` }, "4,000 bytes"],
     ["happyhorse-1.1-reference-to-video", { prompt: "x".repeat(5001), params: { images: [URL_A] } }, { prompt: "x".repeat(5000), params: { images: [URL_A] } }, "5,000"],
     ["happyhorse-1.1-reference-to-video", { prompt: "狐".repeat(2501), params: { images: [URL_A] } }, { prompt: "狐".repeat(2500), params: { images: [URL_A] } }, "2,500"],
     ["happyhorse-1.1-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 16 } }, { prompt: "a fox", params: { images: [URL_A], duration: 15 } }, "3 to 15"],
@@ -680,6 +711,8 @@ describe("the limits a reseller states beyond its schema", () => {
     "tripo-h3.1-multiview on sandbase: texture_quality": "SandBase takes only the standard and detailed texture qualities",
     "tripo-h3.1-multiview on fal: generate_parts": "fal has no generate_parts field and serves only runs without parts",
     "tripo-h3.1-multiview on sandbase: generate_parts": "SandBase has no generate_parts field and serves only runs without parts",
+    "seedance-2.5-text-to-video on openrouter: videos": "OpenRouter bills a reference video at its own token price on its seconds as well, which the estimate does not count yet, so it serves only runs without reference videos",
+    "gemini-omni-1.1-flash-reference-to-video on openrouter: videos": "OpenRouter takes the model's references as images only (its model page) and serves only runs without reference videos",
   };
 
   // Each entry: a model on an upstream whose own reject, stricter than the vendor's limit on the same field, refuses the
@@ -797,6 +830,17 @@ describe("the limits a reseller states beyond its schema", () => {
     expect(strangers, strangers.join("\n")).toEqual([]);
   });
 
+  /**
+   * A refusal's reason and limit, without the prompt's size it is told with.
+   * @param refusal - The refusal.
+   * @returns It, less `size`.
+   */
+  const reasonOf = (refusal: RejectedInput | undefined): RejectedInput | undefined => {
+    if (refusal === undefined || !("size" in refusal)) return refusal;
+    const { size: _size, ...said } = refusal;
+    return said;
+  };
+
   it("exercises every part of every vendor limit: for each top-level `or` operand, a VENDOR row's run is refused on the model's first upstream that takes its values with exactly its reason, and by that operand alone", async () => {
     const untested: string[] = [];
     for (const [model, { rejects, upstreams }] of Object.entries(models)) {
@@ -817,7 +861,7 @@ describe("the limits a reseller states beyond its schema", () => {
               [upstream, ...rest] = rest;
               whole = await rejectedInput(rules, upstream!, input);
             }
-            if (JSON.stringify(whole) === JSON.stringify(said) && JSON.stringify(await rejectedInput(alone, upstream!, input)) === JSON.stringify(said)) hit = true;
+            if (JSON.stringify(reasonOf(whole)) === JSON.stringify(said) && JSON.stringify(reasonOf(await rejectedInput(alone, upstream!, input))) === JSON.stringify(said)) hit = true;
           }
           if (!hit) untested.push(`${model}: ${part}`);
         }
@@ -901,7 +945,7 @@ describe("the limits a reseller states beyond its schema", () => {
           const alone = { ...own, upstreams: (own.upstreams as Record<string, unknown>[]).map((u) => (u.upstream === binding.upstream ? { ...u, rejects: [{ when: reject.when, ...said }] } : u)) };
           let hit = false;
           for (const input of rows) {
-            if (JSON.stringify(await rejectedInput(own, binding.upstream, input)) === expected && JSON.stringify(await rejectedInput(alone, binding.upstream, input)) === expected) hit = true;
+            if (JSON.stringify(reasonOf(await rejectedInput(own, binding.upstream, input))) === expected && JSON.stringify(reasonOf(await rejectedInput(alone, binding.upstream, input))) === expected) hit = true;
           }
           if (!hit) untested.push(`${model} on ${binding.upstream}: ${reject.when}`);
         }

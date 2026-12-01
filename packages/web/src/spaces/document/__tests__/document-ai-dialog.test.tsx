@@ -768,7 +768,7 @@ describe('the custom instruction', () => {
     await waitFor(() => {
       expect(calls).toHaveLength(1);
     });
-    expect(calls[0]!.body).toEqual({ tool: 'custom', project_id: 'project-1', selection: 'hello', document: 'hello world', instructions: SPACED });
+    expect(calls[0]!.body).toEqual({ tool: 'custom', project_id: 'project-1', space_id: 'document-test', selection: 'hello', document: 'hello world', instructions: SPACED });
     expect(screen.getByTestId('doc-ai-instruction').textContent).toContain('Make it rhyme');
     expect(screen.queryByTestId('doc-ai-instructions')).toBeNull();
     expect(screen.queryByTestId('doc-ai-start')).toBeNull();
@@ -796,7 +796,7 @@ describe('the custom instruction', () => {
     await waitFor(() => {
       expect(calls).toHaveLength(1);
     });
-    expect(calls[0]!.body).toEqual({ tool: 'custom', project_id: 'project-1', selection: 'hello', document: 'hello world', instructions: SPACED });
+    expect(calls[0]!.body).toEqual({ tool: 'custom', project_id: 'project-1', space_id: 'document-test', selection: 'hello', document: 'hello world', instructions: SPACED });
     expect(screen.getByTestId('doc-ai-title').textContent).toBe(title);
     expect(title).not.toContain('spaces.document');
     const line = screen.getByTestId('doc-ai-instruction');

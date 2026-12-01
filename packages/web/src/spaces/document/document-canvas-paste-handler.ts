@@ -12,7 +12,7 @@
 import { newId } from '@breatic/shared';
 
 import { parseClipboard } from '@web/spaces/canvas/node-clipboard';
-import { planCanvasPaste } from '@web/spaces/document/document-canvas-paste';
+import { planCanvasPaste, type PastedItem } from '@web/spaces/document/document-canvas-paste';
 import type { BlockSpec, PasteHandler } from '@web/spaces/document/document-file-input';
 import { putBlocks, putContent } from '@web/spaces/document/document-put';
 import { pendingBlock } from '@web/spaces/document/document-uploads';
@@ -26,6 +26,44 @@ export interface CanvasPasteSink {
   notPasted: (count: number) => void;
   /** The body's document name, written on every pending block (breatic#1574). */
   home?: string;
+}
+
+/** Blocks built from canvas items, and the uploads to start once they are in. */
+export interface CanvasItemBlocks {
+  blocks: BlockSpec[];
+  /** Starts the upload behind every pending block; call after the blocks are written. */
+  startUploads: () => void;
+}
+
+/**
+ * The body blocks canvas items become: a paragraph per line of text, a
+ * pending media block per medium, its upload handed to the sink once the
+ * blocks are in. Shared by a canvas paste and a canvas insert (inner#2226).
+ * @param items - The items, in reading order.
+ * @param sink - Where media uploads start, or null when the items hold no media.
+ * @returns The blocks and the uploads to start.
+ * @throws {Error} When the items hold a medium and there is no sink.
+ */
+export function canvasItemBlocks(items: readonly PastedItem[], sink: CanvasPasteSink | null): CanvasItemBlocks {
+  const started: { uploadId: string; source: UploadSource }[] = [];
+  const blocks = items.flatMap((item): BlockSpec[] => {
+    if (item.kind === 'text') return item.lines.map((line) => ({ type: 'paragraph', content: line }));
+    if (sink === null) throw new Error('Canvas media need somewhere to upload');
+    const uploadId = newId();
+    started.push({ uploadId, source: item.source });
+    return [
+      pendingBlock(item.type, uploadId, item.name, item.caption, {
+        ...(item.mediaWidth !== undefined && { mediaWidth: item.mediaWidth }),
+        ...(item.mediaHeight !== undefined && { mediaHeight: item.mediaHeight }),
+      }, sink.home),
+    ];
+  });
+  return {
+    blocks,
+    startUploads: () => {
+      for (const { uploadId, source } of started) sink?.start(uploadId, source);
+    },
+  };
 }
 
 /**
@@ -49,20 +87,9 @@ export function canvasPasteHandler(sink: CanvasPasteSink, next: PasteHandler): P
         const blocks = lines.map((line) => ({ type: 'paragraph', content: line }));
         putContent(editor, { source: { kind: 'blocks', blocks }, lost: 0, plain: lines.join('\n') }, { wordsIntoTarget: true, judge: (props) => props, byPaste: false });
       } else {
-        const started: { uploadId: string; source: UploadSource }[] = [];
-        const blocks = items.flatMap((item): BlockSpec[] => {
-          if (item.kind === 'text') return item.lines.map((line) => ({ type: 'paragraph', content: line }));
-          const uploadId = newId();
-          started.push({ uploadId, source: item.source });
-          return [
-            pendingBlock(item.type, uploadId, item.name, item.caption, {
-              ...(item.mediaWidth !== undefined && { mediaWidth: item.mediaWidth }),
-              ...(item.mediaHeight !== undefined && { mediaHeight: item.mediaHeight }),
-            }, sink.home),
-          ];
-        });
+        const { blocks, startUploads } = canvasItemBlocks(items, sink);
         putBlocks(editor, blocks);
-        for (const { uploadId, source } of started) sink.start(uploadId, source);
+        startUploads();
       }
     }
     if (notPasted > 0) sink.notPasted(notPasted);

@@ -34,7 +34,10 @@ type JobSpec =
   | { kind: 'presentation-edit-stitch'; jobId: string; attempt: number }
   | { kind: 'run-batch'; taskId: string; batch: number; attempt: number }
   | { kind: 'run-chunk'; taskId: string; output: number; chunk: number; attempt: number }
-  | { kind: 'run-stitch'; taskId: string; output: number; attempt: number };
+  | { kind: 'run-stitch'; taskId: string; output: number; attempt: number }
+  | { kind: 'prep'; taskId: string; input: number; attempt: number }
+  | { kind: 'prep-chunk'; taskId: string; input: number; chunk: number; attempt: number }
+  | { kind: 'prep-stitch'; taskId: string; input: number; attempt: number };
 interface EncodeApi {
   isHdrTransfer: (transfer: string | null | undefined) => boolean;
   videoCarrierGeometry: (display: { width: number; height: number }, maxShortSide: number) => { width: number; height: number; displayRect: Rect | null };
@@ -289,6 +292,47 @@ describe('JI §5.4 container job identities', () => {
     fc.assert(fc.property(fc.uniqueArray(spec, { minLength: 2, maxLength: 40, selector: (value) => JSON.stringify(value) }), (specs) => {
       expect(new Set(specs.map(id)).size).toBe(specs.length);
     }), { seed: 130806, numRuns: 200 });
+  });
+});
+
+// frames-split §5.4 上限 row and job identity paragraph, DD video-encode-plan row: remove-bg prepares its model input under
+// the prep identities, one job or chunks and their stitch; erase, expand and tracking steps use `<taskId>:<step>:a<n>`.
+describe('JI §5.4 remove-bg preparation job identities', () => {
+  const task = '7d1c0e8a-3b5f-4a9e-8c21-5f0d3e6a9b10';
+  it.each([
+    [{ kind: 'prep', taskId: task, input: 0, attempt: 1 }, `${task}:prep:0:a1`],
+    [{ kind: 'prep', taskId: task, input: 1, attempt: 1 }, `${task}:prep:1:a1`],
+    [{ kind: 'prep-chunk', taskId: task, input: 1, chunk: 4, attempt: 2 }, `${task}:prep:1:enc:4:a2`],
+    [{ kind: 'prep-stitch', taskId: task, input: 1, attempt: 1 }, `${task}:prep:1:stitch:a1`],
+  ] as const)('JI04 %o is %s', (spec, id) => {
+    expect(required('videoContainerJobId')(spec)).toBe(id);
+  });
+
+  it.each([
+    ['an empty task id', { kind: 'prep', taskId: '', input: 0, attempt: 1 }],
+    ['a negative input', { kind: 'prep', taskId: task, input: -1, attempt: 1 }],
+    ['a fractional input', { kind: 'prep-stitch', taskId: task, input: 0.5, attempt: 1 }],
+    ['a negative chunk', { kind: 'prep-chunk', taskId: task, input: 0, chunk: -1, attempt: 1 }],
+  ] as const)('JI05 rejects %s', (_, spec) => {
+    expect(() => required('videoContainerJobId')(spec as JobSpec)).toThrow(RangeError);
+  });
+
+  it('JI06 preparation identities never share a job id with each other or with run jobs (property)', () => {
+    const id = required('videoContainerJobId');
+    const name = fc.stringMatching(/^[a-z0-9-]{1,12}$/);
+    const n = fc.integer({ min: 0, max: 20 });
+    const m = fc.integer({ min: 1, max: 5 });
+    const spec: fc.Arbitrary<JobSpec> = fc.oneof(
+      fc.record({ kind: fc.constant('prep' as const), taskId: name, input: n, attempt: m }),
+      fc.record({ kind: fc.constant('prep-chunk' as const), taskId: name, input: n, chunk: n, attempt: m }),
+      fc.record({ kind: fc.constant('prep-stitch' as const), taskId: name, input: n, attempt: m }),
+      fc.record({ kind: fc.constant('run-batch' as const), taskId: name, batch: n, attempt: m }),
+      fc.record({ kind: fc.constant('run-chunk' as const), taskId: name, output: n, chunk: n, attempt: m }),
+      fc.record({ kind: fc.constant('run-stitch' as const), taskId: name, output: n, attempt: m }),
+    );
+    fc.assert(fc.property(fc.uniqueArray(spec, { minLength: 2, maxLength: 40, selector: (value) => JSON.stringify(value) }), (specs) => {
+      expect(new Set(specs.map(id)).size).toBe(specs.length);
+    }), { seed: 120605, numRuns: 200 });
   });
 });
 

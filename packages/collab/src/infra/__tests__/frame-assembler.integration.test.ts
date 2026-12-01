@@ -20,6 +20,7 @@ import { Server } from "@hocuspocus/server";
 import WebSocket from "ws";
 import * as Y from "yjs";
 import {
+  closeAccountConsumers,
   createRedisClient,
   env,
   initCore,
@@ -33,6 +34,7 @@ import { createFrameAssembler, type FramePeer } from "@collab/infra/frame-assemb
 import { createUpgradeSessionGate } from "@collab/infra/upgrade-session-gate.js";
 import { SOCKET_CEILINGS } from "@collab/infra/socket-ceilings.js";
 import { SYNC, WIRE, authFrame, decodeServerFrame, statelessFrameOfSize, syncFrame, waitFor } from "../../__tests__/helpers/live-hocuspocus.js";
+import { seedSessionUser } from "../../__tests__/helpers/session-user.js";
 
 const F = COLLAB_FRAME_MAX_BYTES;
 const M = 10_551_296;
@@ -49,6 +51,7 @@ const stacks: Array<{ server: Server; gate: ReturnType<typeof createUpgradeSessi
 const clients: WebSocket[] = [];
 const rawSockets: Socket[] = [];
 const redisClients: Redis[] = [];
+const userIds = new Map<string, string>();
 const keys: Array<{ redis: Redis; key: string }> = [];
 
 beforeAll(() => {
@@ -56,7 +59,8 @@ beforeAll(() => {
   initLogger("frame-assembler-test", { logsRoot, debug: true, console: "none" });
 });
 
-afterAll(() => {
+afterAll(async () => {
+  await closeAccountConsumers();
   rmSync(logsRoot, { recursive: true, force: true });
 });
 
@@ -88,10 +92,13 @@ function logLines(): LogLine[] {
 
 /**
  * The reassembly log lines of one user.
- * @param userId - The user.
- * @returns Lines whose ctx names that user.
+ * @param userLabel - The fixture identity label.
+ * @returns Lines whose ctx names that account.
+ * @throws {Error} When the fixture has no admitted session.
  */
-function linesOf(userId: string): LogLine[] {
+function linesOf(userLabel: string): LogLine[] {
+  const userId = userIds.get(userLabel);
+  if (userId === undefined) throw new Error(`No session prepared for ${userLabel}`);
   return logLines().filter((l) => l.msg.startsWith("collab_") && l.ctx?.userId === userId);
 }
 
@@ -159,8 +166,13 @@ async function stack(opts: Partial<{ maxMessageBytes: number; budgetBytes: numbe
  * @returns The Cookie header.
  */
 async function sess(st: Stack, userId: string): Promise<string> {
+  let accountId = userIds.get(userId);
+  if (accountId === undefined) {
+    accountId = await seedSessionUser();
+    userIds.set(userId, accountId);
+  }
   const token = `fa-${randomUUID()}`;
-  await setSession(st.redis, token, userId);
+  await setSession(st.redis, token, accountId);
   keys.push({ redis: st.redis, key: `${env.ENV}:session:${token}` });
   return `${sessionCookieName()}=${token}`;
 }
@@ -363,12 +375,12 @@ describe("frame reassembly through real upgrades", () => {
     await waitFor(() => linesOf("uc-i02").length === 1, "too-large log");
     const [line] = linesOf("uc-i02");
     expect(line!.msg).toBe("collab_frame_too_large");
-    expect(line!.ctx).toMatchObject({ limit: F, userId: "uc-i02" });
+    expect(line!.ctx).toMatchObject({ limit: F, userId: userIds.get("uc-i02")! });
     expect(line!.err?.message).toContain("Max payload size exceeded");
     expect(line!.ctx?.socketId).toBe(st.erroredPeers.at(-1)?._hocuspocus?.socketId);
     expect(typeof line!.ctx?.socketId).toBe("string");
     expect(String(line!.ctx?.remoteAddress)).toMatch(/127\.0\.0\.1$/);
-    expect(logLines().some((l) => l.msg === "collab_socket_error" && l.ctx?.userId === "uc-i02")).toBe(false);
+    expect(logLines().some((l) => l.msg === "collab_socket_error" && l.ctx?.userId === userIds.get("uc-i02")!)).toBe(false);
     expect(st.stateless).toHaveLength(1);
   });
 
@@ -441,12 +453,12 @@ describe("frame reassembly through real upgrades", () => {
     expect(linesOf("ua-i06")).toHaveLength(1);
     expect(linesOf("ua-i06")[0]).toMatchObject({
       msg: "collab_reassembly_budget_exhausted",
-      ctx: { scope: "user", userId: "ua-i06", bytes: M, userInUseBytes: M, inUseBytes: M, budgetBytes: B },
+      ctx: { scope: "user", userId: userIds.get("ua-i06")!, bytes: M, userInUseBytes: M, inUseBytes: M, budgetBytes: B },
     });
     expect(st.stateless).toHaveLength(0);
     expect(a1.isOpen()).toBe(true);
     expect(b.isOpen()).toBe(true);
-    expect(new Map(st.asm.userInUse())).toEqual(new Map([["ua-i06", M], ["ub-i06", M]]));
+    expect(new Map(st.asm.userInUse())).toEqual(new Map([[userIds.get("ua-i06")!, M], [userIds.get("ub-i06")!, M]]));
   });
 
   it.each([
@@ -479,7 +491,7 @@ describe("frame reassembly through real upgrades", () => {
     }[row as "a" | "b" | "c"];
     const line = linesOf(user)[0]!;
     expect(line.msg).toBe("collab_frame_malformed");
-    expect(line.ctx).toMatchObject({ ...expected, userId: user });
+    expect(line.ctx).toMatchObject({ ...expected, userId: userIds.get(user)! });
     expect(typeof line.ctx?.socketId).toBe("string");
     expect(line.ctx).toHaveProperty("remoteAddress");
     expect(st.stateless).toHaveLength(0);
@@ -565,7 +577,7 @@ describe("frame reassembly through real upgrades", () => {
     await waitFor(() => linesOf("ua-i10").length === 1, "idle log");
     expect(linesOf("ua-i10")[0]).toMatchObject({
       msg: "collab_reassembly_idle_timeout",
-      ctx: { receivedBytes: F, bytes: 3 * F, userId: "ua-i10" },
+      ctx: { receivedBytes: F, bytes: 3 * F, userId: userIds.get("ua-i10")! },
     });
     expect(st.asm.inUseBytes()).toBe(0);
   });

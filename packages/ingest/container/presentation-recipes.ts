@@ -16,11 +16,15 @@ import { PACKED_PLANE_GAP, checkGridFrames } from "@shared/mini-tools/video-enco
 import { gridFilterChain, gridLandingLate, gridSeekPosition, type SourceKeyframeStats } from "@shared/upload/frame-grid.js";
 import type { FrameRate } from "@shared/upload/frame-grid-rate.js";
 import type {
-  MiniToolPlanEditEncode, MiniToolPlanEditStitch, MiniToolPlanFrames, MiniToolPlanGrid, MiniToolPlanRecipe, MiniToolPlanStitch, MiniToolPlanToolSource,
+  MiniToolPlanEditEncode, MiniToolPlanEditStitch, MiniToolPlanExpandComposite, MiniToolPlanFrames, MiniToolPlanGrid, MiniToolPlanRecipe, MiniToolPlanStitch,
+  MiniToolPlanToolSource,
 } from "@shared/upload/mini-tool-plan-types.js";
+import type { ContainerFailure } from "@shared/mini-tools/types.js";
 import type { MediaOfOutput } from "@ingest/jobs/container-report.js";
+import type { ModelRecipe } from "@ingest/container/model-recipes.js";
 import { runPlanCommand, startPlanCommand } from "@ingest/container/plan-command.js";
-import { BT709_TAGS, audioOutput, decodedPicture, picture, placement, videoOutput } from "@ingest/container/playback-command.js";
+import { TAGGED_MATRICES } from "@ingest/container/physical-video-probe.js";
+import { BT709_TAGS, audioOutput, decodedPicture, picture, placement, scaleMatrix, videoOutput } from "@ingest/container/playback-command.js";
 import { editEncode, editMuxer, editPicture } from "@ingest/container/edit-command.js";
 import { MFRA, alphaDecoderArgs, demuxerOptions, probeArgs, readProbeOutput } from "@ingest/probe-command.js";
 import { pickMediaMetadata } from "@ingest/media-metadata.js";
@@ -30,15 +34,24 @@ import { readSceneCutObservations } from "@ingest/container/analysis-detection.j
 
 export { BT709_TAGS, picture, placement, videoOutput };
 
+/** A recipe that ends on a property of its input, reported as the job's reason rather than `tool_failed`. */
+export class RecipeFailure extends Error {
+  /**
+   * Name the reason.
+   * @param reason - The report's reason.
+   */
+  constructor(readonly reason: ContainerFailure) { super(reason); this.name = "RecipeFailure"; }
+}
+
 /** Caller-frozen process IO bounds, with no local operational fallback. */
 export interface PlanLimits { probeStdoutBytes: number; analysisStdoutBytes: number; stderrTailBytes: number }
-/** The recipes this module runs. */
-export type PresentationRecipe = MiniToolPlanRecipe;
+/** The recipes this module runs; the erase, expand-window and tracking steps run in `model-recipes.ts`. */
+export type PresentationRecipe = Exclude<MiniToolPlanRecipe, ModelRecipe>;
 /** The process lifetime and IO bounds of one command. */
 export type Run = { signal: AbortSignal; stdoutBytes: number; stderrTailBytes: number };
 /** One recipe's local files and lifetime. */
 export interface PresentationRecipeRequest {
-  /** Any admitted recipe. */
+  /** Any admitted recipe but the model steps. */
   recipe: PresentationRecipe;
   /** Where each bound input is read: a downloaded file, or the loopback URL a served object is read through. */
   inputs: ReadonlyMap<string, string>;
@@ -51,8 +64,8 @@ export interface PresentationRecipeRequest {
 }
 
 // A tool source is read through the loopback reader (`readServedObject`) over HTTP; chunks and records are local files.
-const READ_PROTOCOLS = "file,http,tcp";
-const HEAD = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-protocol_whitelist", READ_PROTOCOLS];
+export const READ_PROTOCOLS = "file,http,tcp";
+export const HEAD = ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-protocol_whitelist", READ_PROTOCOLS];
 const ZERO: FrameRate = { numerator: 0, denominator: 1 };
 // Paths a filter option names verbatim: mkdtemp and our own file names keep to these.
 const PLAIN_PATH = /^[\w./-]+$/u;
@@ -316,15 +329,17 @@ async function renderFrame(recipe: Extract<MiniToolPlanRecipe, { kind: "frame" }
 
 /**
  * Render a window of grid frames into a target (§7.17 segment row, §5.4): the tool source's frames [k0, k1) from 0 at 1/fps,
- * opening with a keyframe; a segment adds the original's audio over the same grid time, a chunk has none.
- * @param recipe - The segment or chunk recipe.
+ * opening with a keyframe; a segment or model input adds the original's audio over the same grid time, a chunk has none. A
+ * model input may play backwards (a reversed tracking clip) or be resampled on its model grid, and its frames are checked
+ * against the model grid's count (execution design §10.2, §10.4, §12.5).
+ * @param recipe - The segment, chunk or model-input recipe.
  * @param request - Its files and lifetime.
  * @param run - The lifetime and IO bounds.
  * @returns Nothing once written.
  * @throws {RangeError} When the plan matrix has no decode value.
  * @throws {Error} When FFmpeg fails.
  */
-async function renderWindow(recipe: Extract<PresentationRecipe, { kind: "segment" | "chunk_encode" }>, request: PresentationRecipeRequest, run: Run): Promise<void> {
+async function renderWindow(recipe: Extract<PresentationRecipe, { kind: "segment" | "chunk_encode" | "prepare_model_input" }>, request: PresentationRecipeRequest, run: Run): Promise<void> {
   const { target, grid, frames } = recipe;
   const file = local(request.inputs, recipe.inputId);
   const facts = await sourceFacts(file, run);
@@ -332,9 +347,19 @@ async function renderWindow(recipe: Extract<PresentationRecipe, { kind: "segment
   const audioFile = audioId === null ? null : local(request.inputs, audioId);
   const audioFacts = audioFile === null ? null : audioFile === file ? facts : await sourceFacts(audioFile, run);
   const heard = audioFile !== null && audioFacts?.audio === true;
-  const count = frames.end - frames.start;
-  const chain = picture(target, facts.range, "p");
-  const { video, muxer } = videoOutput(target, grid.fps);
+  let count = frames.end - frames.start;
+  let chain = picture(target, facts.range, "p");
+  let fps = grid.fps;
+  if (recipe.kind === "prepare_model_input") {
+    if (recipe.order === "reverse") chain = `reverse,setpts=N,${chain}`;
+    if (recipe.model?.mode === "resample") {
+      const slots = recipe.model.frameCount;
+      chain = `${chain},fps=fps=${recipe.model.rate}:round=up,tpad=stop_mode=clone:stop=${slots},trim=end_frame=${slots}`;
+      fps = { numerator: recipe.model.rate, denominator: 1 };
+    }
+    count = recipe.model?.frameCount ?? count;
+  }
+  const { video, muxer } = videoOutput(target, fps);
   await decodeGridWindow({ file, grid, source: recipe.source, frames }, facts, request.directory, run, (input, graph) => [
     ...input, ...(heard ? [...(audioFacts?.demuxer ?? []), "-i", audioFile] : []),
     "-filter_complex", `${graph};[g]${chain}[v]${heard ? `;${gridAudio(1, grid, frames)}` : ""}`,
@@ -512,6 +537,69 @@ async function stitchEdit(recipe: MiniToolPlanEditStitch, request: PresentationR
 }
 
 /**
+ * The scale options that decode a model's video result (erase, expand) from its own tags: a tagged matrix the plan knows,
+ * BT.601 otherwise (the providers encode RGB with swscale's default and write no tags); its range, limited when untagged.
+ * @param stream - The result's ffprobe video stream.
+ * @returns The `in_color_matrix` and `in_range` options.
+ * @throws {never} Never.
+ */
+export function modelResultDecode(stream: Record<string, unknown>): string {
+  const tag = stream.color_space;
+  const matrix = scaleMatrix(typeof tag === "string" && Object.hasOwn(TAGGED_MATRICES, tag) ? TAGGED_MATRICES[tag]! : "bt601");
+  return `in_color_matrix=${matrix}:in_range=${stream.color_range === "pc" ? "pc" : "tv"}`;
+}
+
+/**
+ * Probe a model's video result for its colour tags and return the scale options that decode it ({@link modelResultDecode}).
+ * @param file - Where the result is read.
+ * @param run - The lifetime and IO bounds.
+ * @returns The options.
+ * @throws {Error} When ffprobe fails.
+ */
+export async function probeModelResultDecode(file: string, run: Run): Promise<string> {
+  const answer = JSON.parse((await runPlanCommand("ffprobe", ["-v", "error", "-protocol_whitelist", READ_PROTOCOLS, "-select_streams", "v:0", "-show_entries",
+    "stream=color_space,color_range", "-of", "json", file], run)).toString("utf8")) as { streams?: Record<string, unknown>[] };
+  return modelResultDecode(answer.streams?.[0] ?? {});
+}
+
+/**
+ * Composite an expand's backgrounds over a chunk (§7.17 model_composite row; execution design §8, §8.1, §10.5): the source's
+ * grid frames at their frozen rectangle over each background laid from its window's start in grid seconds, a later
+ * background faded in over its overlap with the one before. The audio is the stitch's.
+ * @param recipe - The composite.
+ * @param request - Its files and lifetime.
+ * @param run - The lifetime and IO bounds.
+ * @returns Nothing once written.
+ * @throws {Error} When an input is missing or FFprobe or FFmpeg fails.
+ */
+async function compositeWindow(recipe: MiniToolPlanExpandComposite, request: PresentationRecipeRequest, run: Run): Promise<void> {
+  const { target, grid, frames } = recipe;
+  const file = local(request.inputs, recipe.inputId);
+  const facts = await sourceFacts(file, run);
+  const { rect } = placement(target);
+  const origin = frames.start / valueOf(grid.fps);
+  const decodes = await Promise.all(recipe.backgrounds.map((background) => probeModelResultDecode(local(request.inputs, background.inputId), run)));
+  const count = frames.end - frames.start;
+  const { video, muxer } = videoOutput(target, grid.fps);
+  await decodeGridWindow({ file, grid, source: recipe.source, frames }, facts, request.directory, run, (input, head) => {
+    const args = [...input];
+    const graph = [head, `[g]${decodedPicture(target.colorMatrix, facts.range, rect.width, rect.height, { format: "yuv420p", bt709: true })},${BT709_TAGS}[sv]`,
+      `color=c=black:s=${target.width}x${target.height}:r=${grid.fps.numerator}/${grid.fps.denominator},format=yuv420p,setsar=1,${BT709_TAGS},trim=end_frame=${count}[b0]`];
+    recipe.backgrounds.forEach((background, at) => {
+      args.push("-i", local(request.inputs, background.inputId));
+      const crop = background.crop === undefined ? "" : `crop=${background.crop.width}:${background.crop.height}:${background.crop.x}:${background.crop.y}:exact=1,`;
+      const previous = recipe.backgrounds[at - 1];
+      const overlap = previous === undefined ? 0 : valueOf(previous.window.end) - valueOf(background.window.start);
+      const fade = overlap <= 0 ? "" : `,setpts=PTS-STARTPTS,format=yuva420p,fade=t=in:st=0:d=${overlap.toFixed(6)}:alpha=1`;
+      graph.push(`[${at + 1}:v:0]${crop}scale=${target.width}:${target.height}:${decodes[at]!}:out_color_matrix=bt709:out_range=tv,format=yuv420p,setsar=1,${BT709_TAGS}${fade},` +
+        `setpts=PTS-STARTPTS+(${(valueOf(background.window.start) - origin).toFixed(6)})/TB[f${at}]`, `[b${at}][f${at}]overlay[b${at + 1}]`);
+    });
+    graph.push(`[b${recipe.backgrounds.length}][sv]overlay=${rect.x}:${rect.y},trim=end_frame=${count}[c]`);
+    return [...args, "-filter_complex", graph.join(";"), "-map", "[c]", ...video, "-an", ...muxer, request.output];
+  });
+}
+
+/**
  * Run the pinned detector process on raw BGR frames (the separate Python process).
  * @param kind - The detector.
  * @param profile - Its frozen profile.
@@ -614,6 +702,7 @@ export async function executePresentationRecipe(request: PresentationRecipeReque
     case "stitch":
       if ("edit" in recipe) return { ...await stitchEdit(recipe, request, run), cover: null };
       await stitch(recipe, request, run); break;
+    case "model_composite": await compositeWindow(recipe, request, run); break;
     default: await renderWindow(recipe, request, run);
   }
   const metadata = await readVideoMetadata(request.output, request, recipe.kind);

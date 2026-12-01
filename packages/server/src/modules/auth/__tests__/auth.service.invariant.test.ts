@@ -235,7 +235,7 @@ describe("auth.service invariant — forgotPassword anti-enumeration (锁现状�
 
     expect(mockRedis.set).toHaveBeenCalledOnce();
     const [key, value, mode, ttl] = mockRedis.set.mock.calls[0] as [string, string, string, number];
-    expect(key).toMatch(/^test:password-reset:[0-9a-f]{64}$/);
+    expect(key).toMatch(/^test:password-reset:breset_[A-Za-z0-9_-]{43}$/);
     expect(value).toBe("u-1");
     expect(mode).toBe("EX");
     expect(ttl).toBe(3600);

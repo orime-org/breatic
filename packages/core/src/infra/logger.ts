@@ -28,6 +28,7 @@
 import pino from "pino";
 import pretty from "pino-pretty";
 import { resolve } from "node:path";
+import { redactErrorText, redactRegistered, redactText, redactValue } from "@breatic/shared";
 import { env, MONOREPO_ROOT } from "@core/config/env.js";
 
 /** Where a logger writes and how loud it is — injected so tests can redirect. */
@@ -140,7 +141,37 @@ export function buildServiceLogger(
     {
       name: serviceName,
       level,
-      serializers: { err: serializeErr },
+      // No secret leaves as itself (inner#2244): errors lose their secrets and
+      // the arguments third-party errors copy into themselves, other fields are
+      // redacted by name and shape, the message (which pino takes from
+      // `err.message` when none is given) by shape, and the written line once
+      // more by every registered value, whatever path a value took into it.
+      serializers: {
+        err: (err: unknown): unknown => redactValue(serializeErr(err)),
+        msg: (msg: unknown): unknown => (typeof msg === "string" ? redactText(msg) : msg),
+      },
+      formatters: {
+        log: (fields: Record<string, unknown>): Record<string, unknown> => {
+          const { err, ...rest } = fields;
+          const redacted = redactValue(rest);
+          return err === undefined ? redacted : { ...redacted, err };
+        },
+      },
+      hooks: {
+        // An error logged with no message would have pino take `err.message`
+        // as the message, where a query's parameters can no longer be found
+        // by value; the redacted message is handed to pino instead.
+        logMethod(args: Parameters<pino.LogFn>, method: pino.LogFn): void {
+          const [first, second] = args as unknown[];
+          const err = first instanceof Error ? first : (first as { err?: unknown } | null)?.err;
+          if (typeof second !== "string" && err instanceof Error) {
+            method.apply(this, [first as object, redactErrorText(err)]);
+            return;
+          }
+          method.apply(this, args);
+        },
+        streamWrite: (line: string): string => redactRegistered(line),
+      },
       timestamp: () =>
         `,"timestamp":"${new Date().toISOString()}","time":${Date.now()}`,
     },

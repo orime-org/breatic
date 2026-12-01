@@ -131,6 +131,23 @@ describe("webAnimationJobRequestSchema", () => {
     }));
   });
 
+  it("keeps a candidate's top-up fee, which the relay rates that upstream's charges with", () => {
+    const plan = { ...request.messagesPlan, candidates: [{ ...request.messagesPlan.candidates[0]!, fee: 0.055 }] };
+    expect(webAnimationJobRequestSchema.parse({ ...request, messagesPlan: plan }).messagesPlan!.candidates[0]!.fee).toBe(0.055);
+  });
+
+  it("refuses a negative top-up fee", () => {
+    const plan = { ...request.messagesPlan, candidates: [{ ...request.messagesPlan.candidates[0]!, fee: -0.1 }] };
+    expect(webAnimationJobRequestSchema.safeParse({ ...request, messagesPlan: plan }).success).toBe(false);
+  });
+
+  it("reads a gateway candidate's routing back with its keys sorted, so a resubmit sends the same bytes (inner#2217)", () => {
+    const provider = { sort: "price", ignore: ["open-inference"], quantizations: ["fp8", "unknown"] };
+    const plan = { ...request.messagesPlan, candidates: [{ ...request.messagesPlan.candidates[1]!, provider }] };
+    const read = webAnimationJobRequestSchema.parse({ ...request, messagesPlan: plan }).messagesPlan!.candidates[0]!.provider;
+    expect(JSON.stringify(read)).toBe(JSON.stringify({ ignore: ["open-inference"], quantizations: ["fp8", "unknown"], sort: "price" }));
+  });
+
   it("refuses a plan with no candidate or a candidate missing its key variable", () => {
     expect(webAnimationJobRequestSchema.safeParse({ ...request, messagesPlan: { ...request.messagesPlan, candidates: [] } }).success).toBe(false);
     const { keyEnv: _key, ...keyless } = request.messagesPlan.candidates[0]!;
@@ -188,8 +205,9 @@ describe("webAnimationJobReportSchema", () => {
     expect(webAnimationJobReportSchema.parse({ ...report, calls: [pending] }).calls).toEqual([pending]);
   });
 
-  it("reads a call a Worker deployed before the plan reported", () => {
-    expect(webAnimationJobReportSchema.parse({ ...report, calls: [legacyCall] }).calls).toEqual([legacyCall]);
+  it("reads a call a Worker deployed before the plan reported without the dollar figure it sent instead of a cost", () => {
+    const { generationId: _id, costUsd: _usd, ...rest } = legacyCall;
+    expect(webAnimationJobReportSchema.parse({ ...report, calls: [legacyCall] }).calls).toEqual([rest]);
   });
 });
 

@@ -224,6 +224,23 @@ describe("a model run refused here (#1521)", () => {
     });
   });
 
+  it("keeps a seconds limit a media run was refused on, fractional bounds included", () => {
+    const limits = [
+      { field: "videos", measure: "seconds", max: 30 },
+      { field: "videos", measure: "seconds", min: 1 },
+      { field: "videos", measure: "seconds", max: 0.5 },
+    ] as const;
+    for (const limit of limits) {
+      expect(readTaskFailure(encodeTaskFailure("input_refused", { limit }))).toEqual({ reason: "input_refused", limit });
+    }
+  });
+
+  it("keeps a bytes limit a text was refused on, and only a whole count of bytes", () => {
+    const limit = { field: "prompt", measure: "bytes", max: 4000 } as const;
+    expect(readTaskFailure(encodeTaskFailure("input_refused", { limit }))).toEqual({ reason: "input_refused", limit });
+    expect(readTaskFailure(JSON.stringify({ reason: "input_refused", limit: { ...limit, max: 0.5 } }))).toEqual({ reason: "input_refused" });
+  });
+
   it("drops a stored limit or variable list that is not what it claims to be", () => {
     const stored = JSON.stringify({ reason: "input_refused", model: 3, limit: { field: "prompt" }, envVars: ["A", 2] });
     expect(readTaskFailure(stored)).toEqual({ reason: "input_refused" });

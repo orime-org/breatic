@@ -18,6 +18,9 @@ vi.mock("@server/modules", () => ({ authService: accounts }));
 vi.mock("@breatic/core", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   logger: logged,
+  getRedis: () => ({}),
+  readSessionIdentity: vi.fn(async () => ({ userId: "user-1", accessVersion: 0 })),
+  registerAccountConsumer: vi.fn(async () => ({ isActive: () => true, release: async () => {} })),
 }));
 
 import { loadLocales, runWithLocale } from "@breatic/core";

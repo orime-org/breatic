@@ -125,6 +125,16 @@ export const TASK_FAILURE_REASONS = [
   "account_key_missing",
   /** The upstream an account's key runs on could not be reached, or kept failing (inner#1953). */
   "upstream_unavailable",
+  /** The eraser would not take the range or the selection it was given (inner#2048); another range or selection may work. */
+  "erase_rejected",
+  /** The eraser answered a different number of frames than the range holds (inner#2048); another range may work. */
+  "erase_mismatch",
+  /** The expansion model would not take the run (inner#2048); a different frame or description may work. */
+  "expand_rejected",
+  /** Tracking found the selection nowhere in the video (inner#2048); another selection or description may work. */
+  "tracking_empty",
+  /** The tracking model would not take the selection (inner#2048); another selection or description may work. */
+  "tracking_rejected",
 ] as const;
 
 /** How a run on an account's own key failed (inner#1953): its key, its key row, or the upstream it runs on. */
@@ -317,14 +327,16 @@ function isKeyReason(value: unknown): value is AccountKeyFailureReason {
 function isLimit(value: unknown): value is InputLimitShape {
   if (typeof value !== "object" || value === null) return false;
   const l = value as Record<string, unknown>;
+  const seconds = l.measure === "seconds";
   /**
-   * Whether one bound is absent or a count.
+   * Whether one bound is absent or a valid amount of its measure.
    * @param n - The stored bound.
-   * @returns True for undefined or a non-negative integer.
+   * @returns True for undefined, a non-negative finite number of seconds, or a non-negative integer count.
    */
-  const bound = (n: unknown): boolean => n === undefined || (typeof n === "number" && Number.isInteger(n) && n >= 0);
+  const bound = (n: unknown): boolean => n === undefined
+    || (typeof n === "number" && n >= 0 && (seconds ? Number.isFinite(n) : Number.isInteger(n)));
   return typeof l.field === "string"
-    && (l.measure === "characters" || l.measure === "lines" || l.measure === "chinese_characters")
+    && (seconds || l.measure === "characters" || l.measure === "lines" || l.measure === "chinese_characters" || l.measure === "bytes")
     && bound(l.max) && bound(l.min) && ((l.max === undefined) !== (l.min === undefined))
     && (l.per === undefined || l.per === "line" || l.per === "item");
 }

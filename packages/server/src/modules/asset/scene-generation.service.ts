@@ -15,12 +15,12 @@
  * logs.
  */
 
-import { currentConsent, defaultJobOpts, getNodeTaskConfig, logger, ValidationError } from "@breatic/core";
+import { AccountAccessError, currentConsent, defaultJobOpts, getNodeTaskConfig, logger, ValidationError } from "@breatic/core";
 import {
   estimateTaskCredits,
   planSceneGeneration,
   resolveProjectImageInputs,
-  sceneTaskService,
+  sceneTaskService, runningSlotService,
   type ProjectImageInput,
   type SceneGenerationPlan,
   type SceneGenerationProblem,
@@ -205,6 +205,7 @@ export async function estimateOf(checked: CheckedSubmission): Promise<number | n
  * @param held - The task id the hold is under, and the checked submission.
  * @param held.taskId - The id the task row takes.
  * @param held.checked - What {@link checkSubmission} returned.
+ * @param held.accessVersion - The original epoch carried by credit admission.
  * @returns The task, its row and `pending`, or `failed` when queueing failed after the row opened.
  * @throws {AppError} 507 with no storage left, or the original error when anything fails before the row opened.
  */
@@ -213,7 +214,7 @@ export async function startSceneGeneration(
   projectId: string,
   spaceId: string,
   submission: SceneGenerationBody,
-  held: { taskId: string; checked: CheckedSubmission },
+  held: { taskId: string; checked: CheckedSubmission; accessVersion?: number },
 ): Promise<SceneGenerationAnswer> {
   const { taskId } = held;
   const { plan, images, keys } = held.checked;
@@ -225,8 +226,8 @@ export async function startSceneGeneration(
   let queued: { rowId: string; jobId: string | undefined };
   try {
     await assertStorageAllowance(projectId, "generate");
-    const task = await admitGeneration(userId, projectId, spaceId, "three_d", "append", params, plan.entry.name, "task", taskId, keys === undefined ? undefined : taskKeyRows(keys));
-    rowId = await sceneTaskService.openGeneration({
+    const task = await admitGeneration(userId, projectId, spaceId, "three_d", "append", params, plan.entry.name, "task", taskId, keys === undefined ? undefined : taskKeyRows(keys), held.accessVersion ?? 0);
+    const opened = await runningSlotService.withPendingTask(task.id, () => sceneTaskService.openGeneration({
       projectId,
       spaceId,
       startedByUserId: userId,
@@ -234,7 +235,9 @@ export async function startSceneGeneration(
       label,
       taskId: task.id,
       origin: submission.origin,
-    });
+    }));
+    if (opened === null) throw new AccountAccessError("session_ended");
+    rowId = opened;
     const job = await tasksQueue().add(
       "execute-task",
       {

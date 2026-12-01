@@ -247,7 +247,9 @@ describe("list_generation_models priced at the params a step will use (breatic#1
     if (!answer.available) throw new Error("t2i has models");
     let differs = 0;
     for (const model of answer.models) {
-      const atParams = await estimateModelCredits(model.name, { params: PARAMS });
+      // A value the model does not take is left out (`rejected`), and the run is priced without it.
+      const taken = Object.fromEntries(Object.entries(PARAMS).filter(([name]) => !(model.rejected ?? []).includes(name)));
+      const atParams = await estimateModelCredits(model.name, { params: taken });
       const atDefaults = await estimateModelCredits(model.name, { params: {} });
       if (atParams?.credits !== atDefaults?.credits) differs += 1;
       expect(model.price, model.name).toEqual(atParams);
@@ -274,6 +276,15 @@ function entryHead(rendered: string, name: string): string {
   const entry = rendered.split(/\n(?=- )/).find((one) => one.includes(`(${name})`)) ?? "";
   return entry.split("\n  parameters:")[0] ?? "";
 }
+
+describe("list_generation_models naming the lowest value of a setting (inner#2160)", () => {
+  it("keeps the value the call sent when it ties for the lowest price, as a take of a template does", async () => {
+    const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "t2v", params: { aspect_ratio: "9:16" } });
+    if (!answer.available) throw new Error("t2v has models");
+    const entry = renderGenerationModelsForModel(answer).split(/\n(?=- )/).find((one) => one.includes("(seedance-2.5-text-to-video)")) ?? "";
+    expect(entry).toMatch(/aspect_ratio[^\n]*lowest at "9:16"/);
+  });
+});
 
 describe("list_generation_models with params a model does not take (breatic#1361)", () => {
   it("prices every model at its defaults and names the param when the value is of the wrong type", async () => {
@@ -558,6 +569,29 @@ describe("what the rendered answer tells the model", () => {
   it("prices a per-character model per thousand characters while it has no text", async () => {
     const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "tts" });
     expect(renderGenerationModelsForModel(answer)).toMatch(/credits per 1000 characters of prompt/);
+  });
+
+  it("names a model's vendor limit on the prompt, so a long script goes to a model that takes it (inner#2160)", async () => {
+    const answer = await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "tts" });
+    expect(renderGenerationModelsForModel(answer)).toMatch(/\(gemini-3\.8-flash-text-to-speech\)[^\n]*takes at most 4000 bytes \(UTF-8\) in the prompt/);
+  });
+
+  it("states each prompt cap once: the catalog's cap is not repeated as the vendor's (inner#2160)", async () => {
+    const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "tts" }));
+    expect(said).toMatch(/\(minimax-speech-2\.8-hd\)[^\n]*takes at most 10000 characters of prompt/);
+    expect(said).not.toMatch(/\(minimax-speech-2\.8-hd\)[^\n]*10000 characters in the prompt/);
+  });
+
+  it("states the tightest of a model's caps on one field, which holds whatever else the run sets (inner#2160)", async () => {
+    const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "audio", mode: "t2m" }));
+    expect(said).toMatch(/\(mureka-v9\.5-generate-song\)[^\n]*takes at most 1024 characters in the prompt/);
+    expect(said).not.toMatch(/\(mureka-v9\.5-generate-song\)[^\n]*2000 characters in the prompt/);
+  });
+
+  it("leaves a cap on a param the shots fill to the shots sentence, and states none on a param the mode does not take (inner#2160)", async () => {
+    const said = renderGenerationModelsForModel(await run<PricedModelsForMode>(generationModels, { nodeType: "video", mode: "t2v" }));
+    expect(said).not.toMatch(/"multi_prompt"/);
+    expect(said).not.toMatch(/\(seedance-2\.5-text-to-video\)[^\n]*"(videos|audios)"/);
   });
 
   it("says when a model takes no prompt", async () => {

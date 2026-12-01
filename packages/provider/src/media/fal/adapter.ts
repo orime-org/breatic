@@ -13,7 +13,7 @@
  */
 
 import { z } from "zod";
-import type { Cost } from "@provider/cost.js";
+import { charge, type UpstreamCharge } from "@provider/cost.js";
 import { BilledAnswerLost } from "@provider/errors.js";
 import { HttpStatus, NoAnswer } from "@provider/http/errors.js";
 import { fetchJson, parsed } from "@provider/http/request.js";
@@ -172,7 +172,7 @@ async function ask(reach: Reach, _predictionId: string, bounds: RequestBounds, c
  * @param lastAttempt - Whether no later lookup follows: no event is then missing, not pending.
  * @returns The cost and anything to log.
  */
-async function billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: Cost; warnings: MediaWarning[] }> {
+async function billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: UpstreamCharge; warnings: MediaWarning[] }> {
   const start = new Date(Date.now() - BILLING_WINDOW_MS).toISOString();
   const query = new URLSearchParams({ request_id: predictionId, start });
   let body: unknown;
@@ -185,7 +185,7 @@ async function billed(reach: Reach, predictionId: string, bounds: RequestBounds,
   } catch (error) {
     const detail = { upstream: reach.name, predictionId, error: String(error) };
     if (error instanceof HttpStatus && (error.status === 401 || error.status === 403)) {
-      return { cost: { state: "missing", reason: NO_BILLING_PERMISSION[reach.owner] }, warnings: [{ code: "billing_query_rejected", detail }] };
+      return { cost: charge.missing(NO_BILLING_PERMISSION[reach.owner]), warnings: [{ code: "billing_query_rejected", detail }] };
     }
     return billingMissing(billingFailure(error), detail);
   }
@@ -196,7 +196,7 @@ async function billed(reach: Reach, predictionId: string, bounds: RequestBounds,
   if (read.data.billing_events.length === 0) {
     return { cost: unbilled(reach, predictionId, lastAttempt, "billing_query_empty"), warnings: [{ code: "billing_query_empty", detail: { upstream: reach.name, predictionId } }] };
   }
-  return { cost: { state: "known", usd: read.data.billing_events.reduce((sum, e) => sum + e.cost_total, 0), source: "billing" }, warnings: [] };
+  return { cost: charge.known(read.data.billing_events.reduce((sum, e) => sum + e.cost_total, 0), "billing"), warnings: [] };
 }
 
 /** fal's account lock for an exhausted balance (probed 2026-11-01, a 403). */
@@ -232,6 +232,7 @@ function upload(purpose: string): StepCodec {
 /** fal, as the runner and cost lookups reach it. */
 export const falAdapter: MediaAdapter = {
   submit,
+  sync: () => false,
   ask,
   billed,
   refusal,

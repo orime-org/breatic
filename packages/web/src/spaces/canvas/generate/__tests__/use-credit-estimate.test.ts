@@ -34,12 +34,13 @@ const MIDJOURNEY = {
   },
   pricing_rules: {
     model: 'midjourney',
-    upstreams: [rule('wavespeed', '{"total_price": base_price * (hd ? 1.5 : 1)}'), rule('fal', '{"total_price": base_price}')],
+    // fal is dearer for every run, so the default route, the cheapest one, prices on WaveSpeed.
+    upstreams: [rule('wavespeed', '{"total_price": base_price * (hd ? 1.5 : 1)}'), rule('fal', '{"total_price": base_price * 2}')],
   },
 } as unknown as ModelEntry;
 
 describe('useRunAnswer — the estimate', () => {
-  it('answers the estimate of the run as set up on the upstream the weights choose', async () => {
+  it('answers the estimate of the run as set up on the upstream the default route chooses', async () => {
     const { result } = renderHook(() => useRunAnswer(MIDJOURNEY, { params: {} }, 1).estimate);
 
     await waitFor(() => expect(result.current).toEqual({ credits: 15, bound: 'exact' }));
@@ -60,7 +61,7 @@ describe('useRunAnswer — the estimate', () => {
   it('prices the upstream the route names', async () => {
     const { result } = renderHook(() => useRunAnswer(MIDJOURNEY, { params: {} }, 1, { mode: 'upstream', upstream: 'fal' }).estimate);
 
-    await waitFor(() => expect(result.current).toEqual({ credits: 10, bound: 'exact' }));
+    await waitFor(() => expect(result.current).toEqual({ credits: 20, bound: 'exact' }));
   });
 
   it('answers nothing when no upstream here can serve the model', async () => {
@@ -96,7 +97,7 @@ describe('useRunAnswer — the refusal (#1521)', () => {
   it('answers the refusal, with its limit, of a run no upstream here takes', async () => {
     const { result } = renderHook(() => useRunAnswer(capped, { params: {}, prompt: 'abcdef' }, 1).refusal);
 
-    await waitFor(() => expect(result.current).toEqual({ reason: 'WaveSpeed text maxLength 5', limit: { field: 'prompt', measure: 'characters', max: 5 } }));
+    await waitFor(() => expect(result.current).toEqual({ reason: 'WaveSpeed text maxLength 5', limit: { field: 'prompt', measure: 'characters', max: 5 }, size: 6 }));
   });
 
   it('answers nothing once the run fits, following what the user writes', async () => {

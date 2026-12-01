@@ -116,7 +116,7 @@ describe("SandBase runs", () => {
     expect(submit.body).toEqual({ model: "bfl/flux-2/flash", prompt: "a fox", aspect_ratio: "16:9", mode: "async" });
     const done = expectState(await run.poll(stored(running.ticket), live()), "done");
     expect(done.outputs).toEqual([{ kind: "url", url: "https://media.example/r1/0.png" }]);
-    expect(done.costs).toEqual([{ state: "known", usd: 0.025, source: "billing" }]);
+    expect(done.costs).toEqual([{ state: "known", usd: 0.025, source: "billing", upstream: "sandbase" }]);
   });
 
   it("finishes at once when the submit answers a completed run", async () => {
@@ -300,7 +300,7 @@ describe("SandBase runs", () => {
       });
       const running = expectState(await sent(run), "running");
       const done = expectState(await run.poll(stored(running.ticket), live()), "done");
-      expect(done.costs).toEqual([{ state: "known", usd: 0.03, source: "billing" }]);
+      expect(done.costs).toEqual([{ state: "known", usd: 0.03, source: "billing", upstream: "sandbase" }]);
       expect(submits(sb.seen)).toHaveLength(1);
     });
 
@@ -439,12 +439,12 @@ describe("SandBase costs", () => {
 
   it.each([["12.5", 12.5], ["2", 2], [" 1.5 ", 1.5], ["0.025000", 0.025]])("reads the cost %j SandBase writes as a decimal string", async (text, usd) => {
     const { done } = await finished(taskCost(true, text));
-    expect(done.costs).toEqual([{ state: "known", usd, source: "billing" }]);
+    expect(done.costs).toEqual([{ state: "known", usd, source: "billing", upstream: "sandbase" }]);
   });
 
   it.each(["1.5abc", "abc1.5", "1.", ".5"])("makes the cost %j missing at once, as not a decimal", async (text) => {
     const { done } = await finished(taskCost(true, text));
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_unreadable" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_unreadable", upstream: "sandbase" }]);
   });
 
   it("leaves an unsettled cost pending, and missing on the last lookup", async () => {
@@ -455,7 +455,7 @@ describe("SandBase costs", () => {
 
   it.each([["a cost that is not a number", { cost: "n/a" }], ["no cost", {}], ["a null cost", { cost: null }], ["an empty cost", { cost: "" }], ["a false cost", { cost: false }]])("makes a cost missing at once, with a warning, when the cost answer has %s", async (_label, cost) => {
     const { done } = await finished({ status: 200, body: { id: "r9", status: "completed", settled: true, currency: "USD", ...cost } });
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_unreadable" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_unreadable", upstream: "sandbase" }]);
     expect(done.warnings.map((w) => w.code)).toContain("billing_query_unreadable");
   });
 
@@ -474,7 +474,7 @@ describe("SandBase costs", () => {
 
   it("makes a cost missing at once, with a warning, when the cost endpoint answers 503", async () => {
     const { done } = await finished({ status: 503, body: { error: "busy" } });
-    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_rejected" }]);
+    expect(done.costs).toEqual([{ state: "missing", reason: "billing_query_rejected", upstream: "sandbase" }]);
     expect(done.warnings.map((w) => w.code)).toContain("billing_query_rejected");
   });
 
@@ -493,7 +493,7 @@ describe("SandBase costs", () => {
   ] as const)("answers a lookup missing on a non-last attempt when %s", async (_label, reply, reason) => {
     const { provider } = runner();
     sb.answer(({ path }) => (path === "/v1/tasks/r9/cost" ? reply : undefined));
-    expect(await provider.cost.lookup({ upstream: "sandbase", predictionId: "r9" }, { lastAttempt: false })).toEqual({ state: "missing", reason });
+    expect(await provider.cost.lookup({ upstream: "sandbase", predictionId: "r9" }, { lastAttempt: false })).toEqual({ state: "missing", reason, upstream: "sandbase" });
   });
 });
 

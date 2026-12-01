@@ -149,6 +149,21 @@ describe("sanitizeModelCatalog — boundary validation for the model catalog", (
     expect(out.image[0]?.pricing_rules).toEqual({ model: "flux", upstreams: [] });
   });
 
+  it("keeps the top-up fee an upstream carries on our keys, which the browser's estimate adds (inner#2160)", () => {
+    const upstreams = [
+      { upstream: "wavespeed", weight: 1, configured: true, envVar: "WAVESPEED_API_KEY" },
+      { upstream: "openrouter", weight: 2, configured: true, envVar: "OPENROUTER_API_KEY", fee: 0.055 },
+    ];
+    const out = sanitizeModelCatalog(catalog([entry("flux", { availability: { upstreams } })]));
+    expect(out.image[0]?.availability).toEqual({ upstreams });
+  });
+
+  it.each([-0.01, "0.055"])("degrades an availability whose fee is %s to none configured", (fee) => {
+    const upstreams = [{ upstream: "openrouter", weight: 2, configured: true, envVar: "OPENROUTER_API_KEY", fee }];
+    const out = sanitizeModelCatalog(catalog([entry("flux", { availability: { upstreams } })]));
+    expect(out.image[0]?.availability).toEqual({ upstreams: [] });
+  });
+
   // A malformed availability degrades to none configured, and keeps the entry: the panel then names no upstream it
   // cannot vouch for. The pricing rules are checked where an estimate is made.
   it("degrades a malformed availability to none configured but keeps the entry", () => {

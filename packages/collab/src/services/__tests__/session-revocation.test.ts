@@ -80,7 +80,8 @@ function buildRedis(fails = false): { source: Redis; subscriber: FakeSubscriber 
  */
 function connection(userId: string, token: string): FakeConnection {
   return {
-    context: { user: { id: userId, role: "editor" }, seatCap: null, arrivedAtMs: 0, session: { token, id: `id-${token}` } },
+    context: {
+      accountIdentity: { userId, accessVersion: 0 }, user: { id: userId, role: "editor" }, seatCap: null, arrivedAtMs: 0, session: { token, id: `id-${token}` } },
     close: vi.fn(),
   };
 }

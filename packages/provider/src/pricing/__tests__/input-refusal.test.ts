@@ -77,6 +77,7 @@ describe("inputRefusal", () => {
     expect(await refusal(bound(), "x".repeat(25))).toEqual({
       reason: "WaveSpeed text maxLength 10",
       limit: { field: "prompt", measure: "characters", max: 10 },
+      size: 25,
     });
   });
 
@@ -84,6 +85,7 @@ describe("inputRefusal", () => {
     expect(await refusal(bound(), "x".repeat(31))).toEqual({
       reason: "vendor prompt maxLength 30",
       limit: { field: "prompt", measure: "characters", max: 30 },
+      size: 31,
     });
   });
 

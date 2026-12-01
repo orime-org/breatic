@@ -7,13 +7,19 @@ import { finished, type Duplex } from "node:stream";
 import type { onUpgradePayload } from "@hocuspocus/server";
 import {
   createLogger,
+  AccountAccessError,
   decideClientIdentity,
-  getSession,
+  readSessionIdentity,
+  registerAccountConsumer,
+  type AccountIdentity,
+  type AccountConsumerInput,
+  type AccountConsumer,
   redactSessionError,
   sessionCookieName,
   sessionId,
   type Redis,
 } from "@breatic/core";
+import { admitAccountSocket, type AccountSocket, type AccountSocketPeer } from "@collab/infra/account-socket.js";
 import { readCookie } from "@collab/infra/cookie.js";
 
 const logger = createLogger("upgrade-session-gate");
@@ -26,6 +32,7 @@ type UpgradePayload = Pick<onUpgradePayload, "request"> & {
 /** Authority and optional accounting shared with the document authentication path. */
 interface UpgradeSessionOptions {
   redis: Redis;
+  register?: (input: AccountConsumerInput) => Promise<AccountConsumer>;
   recordFailedUpgrade?: (request: IncomingMessage) => Promise<void>;
 }
 
@@ -41,6 +48,8 @@ export interface UpgradeSessionGate {
   onDestroy(): Promise<void>;
   /** The session's user of an admitted connection, read from its upgrade request. */
   userOf(peer: object): string | undefined;
+  /** Reject all native input and wrap the exact synchronous output transport. */
+  guardPeer(peer: object): boolean;
 }
 
 /** The first terminal decision remains authoritative for this physical request. */
@@ -55,6 +64,7 @@ interface FinishOutcome {
   reason: string;
   status?: 401 | 503;
   userId?: string;
+  accountSocket?: AccountSocket;
   error?: unknown;
   errorEvent?: "collab_upgrade_cookie_error" | "collab_upgrade_session_error";
 }
@@ -70,6 +80,17 @@ export function createUpgradeSessionGate(options: UpgradeSessionOptions): Upgrad
   // crossws keeps the same request object on the peer (`_internal.nodeReq`),
   // so the reassembler can name the user of each connection (inner#1585).
   const admittedUsers = new WeakMap<object, string>();
+  const admittedSockets = new WeakMap<object, AccountSocket>();
+
+  /**
+   * Install the native send guard before Hocuspocus can process a document frame.
+   * @param peer - The original crossws peer.
+   * @returns Whether its original account lease still admits input.
+   */
+  function guardPeer(peer: object): boolean {
+    const request = (peer as PeerWithRequest)._internal?.nodeReq;
+    return request !== undefined && (admittedSockets.get(request)?.guard(peer as AccountSocketPeer) ?? false);
+  }
 
   /**
    * The user an admitted connection's session belongs to.
@@ -191,6 +212,7 @@ export function createUpgradeSessionGate(options: UpgradeSessionOptions): Upgrad
       decision = outcome.kind;
       if (decision === "admitted") {
         if (outcome.userId !== undefined) admittedUsers.set(request, outcome.userId);
+        if (outcome.accountSocket) admittedSockets.set(request, outcome.accountSocket);
         advanceOwnership("handed_off");
         resolveCompletion();
         return;
@@ -255,12 +277,28 @@ export function createUpgradeSessionGate(options: UpgradeSessionOptions): Upgrad
         if (!token) {
           finish({ kind: "rejected", reason: "missing_cookie", status: 401 });
         } else {
-          void getSession(options.redis, token).then(
-            (userId) => finish(userId
-              ? { kind: "admitted", reason: "session_valid", userId }
-              : { kind: "rejected", reason: "session_not_found", status: 401 }),
+          void readSessionIdentity(options.redis, token).then(async (accountIdentity: AccountIdentity | null) => {
+            if (!accountIdentity) {
+              finish({ kind: "rejected", reason: "session_not_found", status: 401 });
+              return;
+            }
+            if (decision !== "pending") return;
+            const accountSocket = await admitAccountSocket({
+              socket, identity: accountIdentity,
+              register: options.register ?? registerAccountConsumer,
+              onError: (error) => logError(error, "collab_account_consumer_error", "consumer", "consumer_failed"),
+            });
+            if (decision !== "pending" || socket.destroyed) {
+              await accountSocket.release();
+              finish({ kind: "peer_gone", reason: "peer_closed" });
+              return;
+            }
+            finish({ kind: "admitted", reason: "session_valid", userId: accountIdentity.userId, accountSocket });
+          }).catch(
             (err: unknown) => {
-              if (decision === "pending") {
+              if (decision === "pending" && err instanceof AccountAccessError) {
+                finish({ kind: "rejected", reason: err.code, status: 401 });
+              } else if (decision === "pending") {
                 finish({ kind: "rejected", reason: "lookup_failed", status: 503, error: err, errorEvent: "collab_upgrade_session_error" });
               } else {
                 logger.error({ err, ctx: context("lookup", "lookup_failed"), status: 503 }, "collab_upgrade_session_error");
@@ -278,5 +316,6 @@ export function createUpgradeSessionGate(options: UpgradeSessionOptions): Upgrad
     stop,
     onDestroy: async (): Promise<void> => { stop(); },
     userOf,
+    guardPeer,
   };
 }

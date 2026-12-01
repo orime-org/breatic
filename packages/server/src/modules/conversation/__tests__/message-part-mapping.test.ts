@@ -629,3 +629,29 @@ describe("a message taken in while the turn ran (inner#1717)", () => {
     expect(toUiParts(stored)).toEqual([wire]);
   });
 });
+
+describe("accepted upload facts on a stopped tool", () => {
+  it("retains original grant references through the SDK data channel without fabricating output", () => {
+    const uploads = [{ uploadId: "url/accepted.png", deadlineAt: 123456 }];
+    const part: MessagePart = { type: "tool", toolName: "save_image", toolCallId: "save-1", input: { url: "https://example.test/image" }, status: "error", acceptedUploads: uploads };
+    const wire = toUiParts([part]);
+    const restored = toStoredParts(wire).find((value) => value.type === "tool");
+    expect(restored).toMatchObject({ toolCallId: "save-1", status: "error", acceptedUploads: uploads });
+    expect(restored).not.toHaveProperty("output");
+  });
+  it("validates metadata on read and attaches it only to the exact original tool call", () => {
+    const restored = toStoredParts([
+      { type: "tool-save_image", toolCallId: "one", input: {}, state: "input-available" },
+      { type: "tool-save_image", toolCallId: "two", input: {}, state: "input-available" },
+      { type: "data-accepted-uploads", data: { toolCallId: "one", uploads: [{ uploadId: "original", deadlineAt: 123 }] } },
+      { type: "data-accepted-uploads", data: { toolCallId: "two", uploads: [{ uploadId: "invented", deadlineAt: -1 }] } },
+    ] as never);
+    expect(restored[0]).toHaveProperty("acceptedUploads", [{ uploadId: "original", deadlineAt: 123 }]);
+    expect(restored[1]).not.toHaveProperty("acceptedUploads");
+  });
+});
+
+it("keeps an account interruption source across the custom data wire channel", () => {
+  const part = { type: "interrupted", reason: "account_access" } as const;
+  expect(toStoredParts(toUiParts([part]))).toEqual([part]);
+});

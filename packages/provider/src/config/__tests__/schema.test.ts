@@ -139,7 +139,7 @@ describe("parseProviderConfig", () => {
     expect(problemsOf(input([bind("wavespeed", 1, { reused_by: "audio", extra_steps: [step] as unknown as MediaBinding["extra_steps"] })]))).toEqual([]);
   });
 
-  it.each(["falai", "openrouter", "toString"])("refuses a media binding on an upstream of kind %s, which no media adapter speaks to", (kind) => {
+  it.each(["falai", "anthropic", "toString"])("refuses a media binding on an upstream of kind %s, which no media adapter speaks to", (kind) => {
     const raw: ProviderConfigInput = {
       upstreams: { ...upstreams, typo: { kind, base_url: "https://x.example", key_env: "TYPO_KEY" } },
       media: { models: { seedance: { upstreams: [bind("typo", 1)] } } },
@@ -390,6 +390,14 @@ describe("deployment overrides of LLM routes", () => {
     const config: ProviderConfigInput = { upstreams: llmUpstreams, media: { models: {} }, llm: { ...llm, openrouter_quantizations: ["fp8", "fp-8"] } as unknown as ProviderConfigInput["llm"] };
     expect(() => createProvider({ config, keyOf: () => undefined, llmMaxRetries: 0, cleanText: (t) => t })).toThrow(/llm\.openrouter_quantizations\.1/);
     expect(parseProviderConfig({ ...config, llm: { ...llm, openrouter_quantizations: ["int4", "nvfp4", "unknown"] } }).llm.openrouter_quantizations).toEqual(["int4", "nvfp4", "unknown"]);
+  });
+
+  it("refuses an openrouter_ignore entry that is not a list of slugs, naming where, keeps a well-formed one and defaults to none (inner#2217)", () => {
+    const config = (ignore: unknown): ProviderConfigInput => ({ upstreams: llmUpstreams, media: { models: {} }, llm: { ...llm, openrouter_ignore: ignore } as unknown as ProviderConfigInput["llm"] });
+    expect(problemsOf(config({ "deepseek/deepseek-v4-pro": "open-inference" }))).toEqual([expect.stringMatching(/^llm\.openrouter_ignore\.deepseek\/deepseek-v4-pro: /)]);
+    expect(problemsOf(config({ "deepseek/deepseek-v4-pro": [""] }))).toEqual([expect.stringMatching(/^llm\.openrouter_ignore\.deepseek\/deepseek-v4-pro\.0: /)]);
+    expect(parseProviderConfig(config({ "deepseek/deepseek-v4-pro": ["open-inference"] })).llm.openrouter_ignore).toEqual({ "deepseek/deepseek-v4-pro": ["open-inference"] });
+    expect(parseProviderConfig({ upstreams: llmUpstreams, media: { models: {} }, llm }).llm.openrouter_ignore).toEqual({});
   });
 
   it("refuses an openrouter_prices_at that is not an ISO 8601 UTC time, naming where, and keeps a well-formed one", () => {

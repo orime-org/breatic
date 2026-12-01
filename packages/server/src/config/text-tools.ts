@@ -23,6 +23,7 @@ const textToolsConfigSchema = z
     selection_max_chars: z.number().int().positive().default(40000),
     context_max_chars: z.number().int().positive().default(200000),
     reveal_chars_per_second: z.number().int().positive().default(60),
+    runs_page_size: z.number().int().positive().max(100).default(25),
   })
   .refine((config) => config.selection_max_chars <= config.context_max_chars, {
     message: "selection_max_chars must not exceed context_max_chars",

@@ -33,6 +33,7 @@ import { toast } from '@web/lib/toast';
 import { stopFollowing } from '@web/stores/follow';
 import type { SpaceBodyProps } from '@web/spaces';
 import { formatShortcut } from '@web/spaces/canvas/format-shortcut';
+import { isMotionOffered } from '@web/spaces/motion-offered';
 import { TimelineClipProperties } from '@web/spaces/timeline/TimelineClipProperties';
 import { TimelineTransport } from '@web/spaces/timeline/TimelineTransport';
 import { TimelineToolbar, toolbarButton, type TimelineToolbarEntry } from '@web/spaces/timeline/TimelineToolbar';
@@ -575,8 +576,8 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, doc, stored }: T
     useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request: { type: 'web_animation' } });
   }, []);
   const selectedWeb = selected?.kind === 'web-animation' ? webClips.get(selected.id) : undefined;
-  // A Viewer can open a Motion Space but cannot make one.
-  const canOpenInMotion = !readOnly || hasMotionSpace;
+  // A Viewer can open a Motion Space but cannot make one, and no one makes one while the web offers no Motion.
+  const canOpenInMotion = hasMotionSpace || (!readOnly && isMotionOffered());
   const selectedOrigin = selectedWeb?.originExecutionId ?? null;
   /**
    * Open the newest Motion Space with the selected copy's execution selected. Only a copy placed before Motion can fail,
@@ -977,7 +978,7 @@ function TimelineEditor({ projectId, spaceId, readOnly = false, doc, stored }: T
       </ScrollArea>
     </aside>
     {materialState.open && materialOpen && <TimelineMaterialDialog key={`${projectId}:${spaceId}`} projectId={projectId} spaceId={spaceId} draft={material} canWrite={!readOnly} document={document} placement={placement} onClose={closeMaterial} />}
-    {pickerOpen && <TimelineWebAnimationPicker projectId={projectId} making={goMakeAsked && requestStatus === 'creating'} onPick={placeResult} onGoMake={goMake} onClose={closePicker} />}
+    {pickerOpen && <TimelineWebAnimationPicker projectId={projectId} making={goMakeAsked && requestStatus === 'creating'} onPick={placeResult} onGoMake={isMotionOffered() ? goMake : null} onClose={closePicker} />}
   </div>;
 }
 

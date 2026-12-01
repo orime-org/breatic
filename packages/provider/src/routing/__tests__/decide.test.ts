@@ -14,6 +14,7 @@ describe("decide — media submit", () => {
     ["503", { kind: "http_status", status: 503 }, "switch"],
     ["upstream has no such model", { kind: "model_not_found" }, "switch"],
     ["the account has no balance", { kind: "insufficient_balance" }, "switch"],
+    ["the provider behind a router failed it", { kind: "provider_unavailable" }, "switch"],
     ["400", { kind: "http_status", status: 400 }, "stop"],
     ["409", { kind: "http_status", status: 409 }, "stop"],
     ["422", { kind: "http_status", status: 422 }, "stop"],
@@ -38,6 +39,7 @@ describe("decide — LLM before the first content part", () => {
     ["request never left", { kind: "not_sent" }, "switch"],
     ["upstream has no such model", { kind: "model_not_found" }, "switch"],
     ["the account has no balance", { kind: "insufficient_balance" }, "switch"],
+    ["the provider behind a router failed it", { kind: "provider_unavailable" }, "switch"],
     ["400", { kind: "http_status", status: 400 }, "stop"],
     ["422", { kind: "http_status", status: 422 }, "stop"],
     ["sent but no answer, or the stream broke", { kind: "no_answer" }, "stop"],
@@ -66,13 +68,13 @@ describe("decide — statuses outside the switch list", () => {
     expect(decide({ kind: "http_status", status }, "llm_before_content", 0, 3)).toBe("stop");
   });
 
-  it("only not_sent, model_not_found, insufficient_balance, 408, 429 and 5xx ever lead away from the upstream, and 409 too before an LLM's content", () => {
+  it("only not_sent, model_not_found, insufficient_balance, provider_unavailable, 408, 429 and 5xx ever lead away from the upstream, and 409 too before an LLM's content", () => {
     fc.assert(
       fc.property(failureArb(), fc.constantFrom("media_submit", "llm_before_content" as const), fc.nat(5), fc.nat(5),
         (failure, phase, used, max) => {
           const decision = decide(failure, phase, used, max);
           if (decision === "stop") return;
-          const switchable = failure.kind === "not_sent" || failure.kind === "model_not_found" || failure.kind === "insufficient_balance"
+          const switchable = failure.kind === "not_sent" || failure.kind === "model_not_found" || failure.kind === "insufficient_balance" || failure.kind === "provider_unavailable"
             || (failure.kind === "http_status" && (failure.status === 408 || failure.status === 429 || failure.status >= 500
               || (phase === "llm_before_content" && failure.status === 409)));
           expect(switchable).toBe(true);
@@ -91,6 +93,7 @@ function failureArb(): fc.Arbitrary<Failure> {
     fc.constant<Failure>({ kind: "no_answer" }),
     fc.constant<Failure>({ kind: "model_not_found" }),
     fc.constant<Failure>({ kind: "insufficient_balance" }),
+    fc.constant<Failure>({ kind: "provider_unavailable" }),
     fc.constant<Failure>({ kind: "aborted" }),
     fc.integer({ min: 400, max: 599 }).map<Failure>((status) => ({ kind: "http_status", status })),
   );
@@ -104,6 +107,7 @@ describe("accountFailureOf — a failure on an account's key (inner#1953)", () =
     ["a 401", { kind: "http_status", status: 401 }, { kind: "account_key_failed", reason: "invalid", lasting: true }],
     ["a 429", { kind: "http_status", status: 429 }, { kind: "account_key_failed", reason: "rate_limited", lasting: false }],
     ["a request that never left", { kind: "not_sent" }, { kind: "upstream_unavailable", lasting: false }],
+    ["the provider behind a router failing it, whatever the key holds", { kind: "provider_unavailable" }, { kind: "upstream_unavailable", lasting: false }],
     ["a 503", { kind: "http_status", status: 503 }, { kind: "upstream_unavailable", lasting: false }],
     ["a 400, a refusal of the request", { kind: "http_status", status: 400 }, undefined],
     ["a lost answer", { kind: "no_answer" }, undefined],

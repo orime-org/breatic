@@ -69,6 +69,7 @@ import { docName } from '@web/data/yjs/manager';
 import { checkAdd } from '@web/data/yjs/space-write';
 import type { ResolveCollaboratorName } from '@web/features/collab-editor/caret-render';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
+import type { CanvasPasteSink } from '@web/spaces/document/document-canvas-paste-handler';
 import type { DocumentCommentAuthInput } from '@web/spaces/document/document-comment-auth';
 import { viewOf } from '@web/spaces/document/document-editor-view';
 import { ourMediaPrefix } from '@web/spaces/document/document-external-media';
@@ -133,6 +134,11 @@ export interface DocumentEditorHandle {
    * null for an editor built with nowhere to upload to.
    */
   pending: PendingUploadsStore | null;
+  /**
+   * Where canvas media a paste or a canvas insert (inner#2226) brings in are
+   * uploaded, or null for an editor built with nowhere to upload to.
+   */
+  canvasInsert: CanvasPasteSink | null;
   /** Closes the body's link to the page's uploads; run when it is evicted. */
   closeUploads: () => void;
   /**
@@ -213,6 +219,16 @@ function createDocumentEditor(
   const home = target === undefined ? undefined : docName.documentSpace(target.projectId, target.spaceId);
   const uploads =
     target === undefined || home === undefined ? null : openPageBodyUploads(target, doc, home, inputs.provider);
+  const canvasInsert: CanvasPasteSink | null =
+    uploads === null
+      ? null
+      : {
+        start: uploads.start,
+        ...(home !== undefined && { home }),
+        notPasted: (count: number) => {
+          toast.warning(t('spaces.document.media.notPasted', { count }));
+        },
+      };
   const files: FileUploads | null =
     uploads === null
       ? null
@@ -264,15 +280,7 @@ function createDocumentEditor(
       },
       ...(uploads !== null && { start: uploads.start }),
     },
-    ...(uploads !== null && {
-      onCanvasPaste: {
-        start: uploads.start,
-        ...(home !== undefined && { home }),
-        notPasted: (count: number) => {
-          toast.warning(t('spaces.document.media.notPasted', { count }));
-        },
-      },
-    }),
+    ...(canvasInsert !== null && { onCanvasPaste: canvasInsert }),
     extensions: [
       // The awareness is withheld from BlockNote's own collaboration wiring and
       // handed to this plugin instead; `build-document-editor` carries why.
@@ -307,6 +315,7 @@ function createDocumentEditor(
     surface,
     files,
     pending: uploads?.pending ?? null,
+    canvasInsert,
     closeUploads: () => {
       uploads?.detach();
     },

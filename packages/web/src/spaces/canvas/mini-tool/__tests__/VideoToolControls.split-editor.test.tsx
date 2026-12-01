@@ -171,7 +171,7 @@ describe('strip clock (demo PlaybackStrip)', () => {
     fireEvent.pointerDown(screen.getByTestId('video-playback-track'), { button: 0, clientX: 200 });
     expect(onSeek).toHaveBeenCalledExactlyOnceWith(2.5);
     expect(screen.getByTestId('video-playback-head').style.left).toBe('25%');
-    expect(screen.getByTestId('video-playback-times').textContent).toBe('0.00 s1.25 s5.00 s');
+    expect(screen.getByTestId('video-playback-times').textContent).toBe(`0.00 s${t('canvas.miniTool.videoUI.playhead')} · 1.25 s5.00 s`);
   });
 });
 

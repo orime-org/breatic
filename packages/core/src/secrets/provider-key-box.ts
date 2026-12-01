@@ -10,6 +10,8 @@
 
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import type { CoreConfig } from "@core/config/schema.js";
+import { getSecretsConfig } from "@core/config/secrets.js";
+import { registerAccountKey } from "@core/secrets/recent-secret-registry.js";
 
 /** The master keys: `current` seals, every entry of `keys` (32 bytes each) opens. */
 export interface ProviderKeyRing {
@@ -61,13 +63,11 @@ export function normalizeProviderKey(raw: string): string {
 }
 
 /**
- * What the user is shown of a saved key: its first six and last four characters, only the last four for a key too
- * short to keep them apart, and nothing for a shorter one.
+ * What the user is shown of a saved key: its last four characters, and nothing for a key under eight (inner#2244).
  * @param key - The key.
  * @returns The hint.
  */
 export function displayHintOf(key: string): string {
-  if (key.length >= 16) return `${key.slice(0, 6)}…${key.slice(-4)}`;
   if (key.length >= 8) return `…${key.slice(-4)}`;
   return "…";
 }
@@ -107,14 +107,18 @@ export function openProviderKey(sealed: string, ring: ProviderKeyRing): string {
   ) {
     throw new ProviderKeySealBroken();
   }
+  let key: string;
   try {
     const decipher = createDecipheriv("aes-256-gcm", master, Buffer.from(ivHex, "hex"));
     decipher.setAuthTag(Buffer.from(tagHex, "hex"));
-    return Buffer.concat([decipher.update(Buffer.from(ctHex, "hex")), decipher.final()]).toString("utf8");
+    key = Buffer.concat([decipher.update(Buffer.from(ctHex, "hex")), decipher.final()]).toString("utf8");
   } catch {
     // The cipher's own error says nothing about the key, but is replaced so no caller ever has to check.
     throw new ProviderKeySealBroken();
   }
+  // Every output from here on replaces it (inner#2244).
+  registerAccountKey(key, getSecretsConfig().account_keys_registered_max);
+  return key;
 }
 
 /**

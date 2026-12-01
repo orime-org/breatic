@@ -52,11 +52,11 @@ describe("a tts model states how much text it takes (#1960 A17)", () => {
     expect(ttsEntry(model).max_input_chars).toBe(cap);
   });
 
-  // Google states no character cap for Gemini 3.8, only a token budget; the
-  // 8000 characters WaveSpeed takes per text and per turn are that reseller's
-  // own, held as its binding's rejects. Absent is the honest answer here, and
-  // the panel reads absent as uncapped.
-  it("leaves gemini-3.8-flash-text-to-speech uncapped, because its vendor states no character cap", () => {
+  // Google caps Gemini 3.8's text in bytes, not characters (4,000 bytes, held
+  // as the model's reject in provider); the 8000 characters WaveSpeed takes
+  // per text and per turn are that reseller's own, held as its binding's
+  // rejects. No character count is the honest answer here.
+  it("gives gemini-3.8-flash-text-to-speech no character cap, because its vendor caps bytes", () => {
     useFullCatalog();
     expect(ttsEntry("gemini-3.8-flash-text-to-speech").max_input_chars).toBeUndefined();
   });

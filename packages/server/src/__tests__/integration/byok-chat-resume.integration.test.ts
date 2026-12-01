@@ -131,7 +131,7 @@ async function pausedOnAccountKey(toolCallId: string): Promise<Seeded> {
   ]];
   await sendAndRead(app, who.cookie, { project_id: who.projectId, conversation_id: who.conversationId, message: "ask me" });
   await untilIdle(who.conversationId);
-  expect(await getRedis().get(keysOf(who.conversationId).awaiting)).toBe(toolCallId);
+  expect(JSON.parse((await getRedis().get(keysOf(who.conversationId).awaiting))!)).toEqual({ v: 1, toolCallId: toolCallId, userId: who.userId, accessVersion: 0 });
   h.calls = [];
   h.count = 0;
   h.resolveKeys.mockClear();

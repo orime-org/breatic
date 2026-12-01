@@ -10,6 +10,7 @@ const upstreams = {
   wavespeed: { kind: "wavespeed", base_url: "https://api.wavespeed.ai/api/v3", key_env: "WAVESPEED_API_KEY" },
   fal: { kind: "fal", base_url: "https://queue.fal.run", billing_url: "https://api.fal.ai/v1", key_env: "FAL_API_KEY" },
   sandbase: { kind: "sandbase", base_url: "https://api.sandbase.ai/v1", key_env: "SANDBASE_API_KEY" },
+  openrouter: { kind: "openrouter", base_url: "https://openrouter.ai/api/v1", key_env: "OPENROUTER_API_KEY" },
 };
 
 /**
@@ -81,6 +82,20 @@ describe("reseller bindings load", () => {
 
   it("refuses output_field on a binding to an upstream that is not fal", () => {
     expect(loadProblems([bind("sandbase", 3, { output_field: "video" })])).toEqual([expect.stringMatching(/m.*sandbase.*output_field/)]);
+  });
+
+  it("loads an OpenRouter binding of each api, a music one with the prompt_field its message is written from", () => {
+    expect(loadProblems([bind("openrouter", 4, { api: "video" })])).toEqual([]);
+    expect(loadProblems([bind("openrouter", 4, { api: "music", prompt_field: "prompt" })])).toEqual([]);
+  });
+
+  it("refuses an OpenRouter binding without api, and a music one without prompt_field, naming model and upstream", () => {
+    expect(loadProblems([bind("openrouter", 4)])).toEqual([expect.stringMatching(/m.*openrouter.*no api/)]);
+    expect(loadProblems([bind("openrouter", 4, { api: "music" })])).toEqual([expect.stringMatching(/m.*openrouter.*prompt_field/)]);
+  });
+
+  it("refuses api on a binding to an upstream that is not OpenRouter", () => {
+    expect(loadProblems([bind("sandbase", 3, { api: "image" })])).toEqual([expect.stringMatching(/m.*sandbase.*an api/)]);
   });
 
   it("refuses a fixed field that a param or the prompt also writes, or that is a prefix of a dotted param field", () => {

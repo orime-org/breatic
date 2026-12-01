@@ -173,12 +173,17 @@ describe("a run is sent only where its input can go (critical path)", () => {
           const prepared = { ...input, durations, placeholders: [], durationsMissing: [] };
           const refusal = new Map(await Promise.all(NAMES.map(async (n) => [n, await rejectedInput(rules, n, prepared)] as const)));
           const takes = (name: Name): boolean => keyed[NAMES.indexOf(name)]! && refusal.get(name) === undefined;
-          // The order the route tries: configured upstreams that can take the input.
+          // The order the route tries: configured upstreams that can take the input; a media run's default route is the
+          // cheapest one (inner#2160), equal prices by weight.
+          const byPrice = await orderByPrice(rules, provider.availability("m"), prepared);
           const expected: Name[] = route.mode === "upstream"
             ? NAMES.filter((n) => n === route.upstream && takes(n))
-            : route.mode === "cheapest"
-              ? (await orderByPrice(rules, provider.availability("m"), prepared)).map((e) => e.upstream as Name)
-              : NAMES.filter(takes).sort((x, y) => weights[NAMES.indexOf(x)]! - weights[NAMES.indexOf(y)]!);
+            : byPrice.map((e) => e.upstream as Name);
+          // Equal prices go by the weights the deployment's overrides leave.
+          for (let i = 1; i < byPrice.length; i++) {
+            const [a, b] = [byPrice[i - 1]!, byPrice[i]!];
+            if (a.usd === b.usd && a.bound === b.bound) expect(weights[NAMES.indexOf(a.upstream as Name)]!).toBeLessThan(weights[NAMES.indexOf(b.upstream as Name)]!);
+          }
 
           let answer: MediaAnswer = await runner.plan("m", input, route, { idempotencyKey: "task-1", sourceKeys: {}, clones: [], durations });
           let notAccepted = false;

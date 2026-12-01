@@ -96,8 +96,11 @@ const { MainAgent } = await import("@server/agent/main-agent.js");
 const { runWithContext, runWithLocale, loadLocales } = await import("@breatic/core");
 const { t } = await import("@breatic/shared");
 
-beforeAll(() => {
+beforeAll(async () => {
   loadLocales();
+  // The real guide reads the eraser's seconds through domain's provider, which a service entry builds at start.
+  const { initGuideProvider } = await import("../../../../domain/src/agent/tools/__tests__/guide-provider.js");
+  initGuideProvider();
 });
 
 describe("the guide inside a chat turn", () => {

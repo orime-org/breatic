@@ -17,6 +17,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Core from "@breatic/core";
 import { SpaceTypeSchema } from "@breatic/shared";
+import { initGuideProvider } from "./guide-provider.js";
 
 /** The per-call cap the current test runs under; undefined runs under the deployment's own. */
 const config = vi.hoisted(() => ({ cap: undefined as number | undefined }));
@@ -82,6 +83,7 @@ const SPACE_SECTIONS: Record<string, readonly string[]> = {
 };
 
 beforeAll(() => {
+  initGuideProvider();
   loadLocales();
 });
 
@@ -251,9 +253,9 @@ describe("the index in the tool's description", () => {
     }
   });
 
-  it("indexes the Timeline spaces section as adding media, texts and copies of web animations, and Motion as making them", () => {
+  it("indexes the Timeline spaces section as adding media, texts and copies of web animations, and Motion as working in one a Project has", () => {
     expect(described()).toContain('Timeline: "Timeline spaces" (adding videos, pictures, sounds, texts and copies of web animations made in Motion to a timeline and arranging them).');
-    expect(described()).toContain('Motion: "Motion spaces" (making, modifying and exporting web animations, annotating them and putting their videos on a canvas).');
+    expect(described()).toContain('Motion: "Motion spaces" (working in a Motion Space a Project already has: making, modifying and exporting web animations, annotating them and putting their videos on a canvas).');
   });
 });
 

@@ -16,6 +16,7 @@ import {
   type CompletionAckRequest,
   type CompletionPullRequest,
   type LeasedCompletion,
+  type ModelStepOutput,
 } from "@shared/upload/completion.js";
 import type { CompletionWaiter } from "@shared/upload/completion-waiter.js";
 import {
@@ -92,6 +93,8 @@ export interface FetchStart {
   /** An Agent turn's inbox; absent for a canvas paste. */
   waiter?: CompletionWaiter;
   retentionMs?: number;
+  /** The planned tool's model step this pull lands on, written back into its message. */
+  stepOutput?: ModelStepOutput;
 }
 
 /**

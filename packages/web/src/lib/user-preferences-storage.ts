@@ -9,7 +9,7 @@ import { STORAGE_KEYS } from '@web/lib/storage-keys';
 /**
  * Interface preferences that belong to an account rather than to a project:
  * the Agent column width, the Studio rail sections, the canvas minimap and
- * snap, the Timeline magnet, snap and linkage switches, and whether the
+ * snap, which panels appear when a canvas node is clicked, the Timeline magnet, snap and linkage switches, and whether the
  * document heading outline is shown, the language voice samples play in, and
  * where the desktop Downloads panel was dragged to. Two people share a browser often enough to matter, so the record is
  * keyed by account id and each account reads only its own entry.
@@ -48,6 +48,10 @@ export interface UserPreferences {
   voiceSampleLanguage: string | null;
   /** Where the user dragged the desktop Downloads panel, from the window's bottom-left corner; null when never dragged (inner#2041). */
   downloadPanelPosition: { left: number; bottom: number } | null;
+  /** Whether clicking a canvas node opens its generation panel below it (inner#2253). */
+  generatePanelOnSelect: boolean;
+  /** Whether clicking a canvas node shows its tools above it (inner#2253). */
+  toolsOnSelect: boolean;
 }
 
 /** What an account that has stored nothing sees. */
@@ -62,6 +66,8 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   documentOutlineVisible: true,
   voiceSampleLanguage: null,
   downloadPanelPosition: null,
+  generatePanelOnSelect: true,
+  toolsOnSelect: true,
 };
 
 // `.catch` also answers for a missing field, since `undefined` fails each
@@ -83,6 +89,8 @@ const preferencesSchema = z.object({
   documentOutlineVisible: z.boolean().catch(true),
   voiceSampleLanguage: z.string().nullable().catch(null),
   downloadPanelPosition: z.object({ left: z.number().finite(), bottom: z.number().finite() }).nullable().catch(null),
+  generatePanelOnSelect: z.boolean().catch(true),
+  toolsOnSelect: z.boolean().catch(true),
 });
 
 /**

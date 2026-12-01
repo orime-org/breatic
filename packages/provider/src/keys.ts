@@ -251,12 +251,19 @@ export function ticketOwners(keys: KeySet): TicketOwners {
 }
 
 /**
- * The payer a media run's costs are marked with: none on the deployment's keys, the account on an account's.
+ * The payer a media run's costs are marked with: none on the deployment's keys; on an account's, the account,
+ * with the part they paid for (`media`, a pending cost's lookup too), so the caller looks a cost up with the media
+ * key even when the run's upstream is the one an account's language-model calls run on.
  * @param owners - The ticket's owners.
  * @returns The marking.
  */
 export function paidInRun(owners: TicketOwners): (cost: Cost) => Cost {
-  return paidBy(owners.keysOwner);
+  if (owners.keysOwner === undefined) return paidBy(undefined);
+  const paid = paidBy(owners.keysOwner);
+  return (cost) => {
+    const marked = paid(cost);
+    return marked.state === "pending" ? { ...marked, lookup: { ...marked.lookup, part: "media" }, part: "media" } : { ...marked, part: "media" };
+  };
 }
 
 /**
@@ -271,10 +278,19 @@ export function payerMark(keys: KeySet): { payer?: Payer } {
 }
 
 /**
+ * Whose keys a finished call ran on, by the payer its `breatic` metadata names.
+ * @param breatic - The finish's `providerMetadata.breatic`.
+ * @returns `account` when it names one, else the deployment.
+ */
+export function ownerMarked(breatic: unknown): Payer {
+  return (breatic as { payer?: unknown } | undefined)?.payer === "account" ? "account" : "deployment";
+}
+
+/**
  * The marking of a finished call's cost, by the payer its `breatic` metadata names.
  * @param breatic - The finish's `providerMetadata.breatic`.
  * @returns The marking.
  */
 export function paidAsMarked(breatic: unknown): (cost: Cost) => Cost {
-  return paidBy((breatic as { payer?: unknown } | undefined)?.payer === "account" ? "account" : undefined);
+  return paidBy(ownerMarked(breatic) === "account" ? "account" : undefined);
 }

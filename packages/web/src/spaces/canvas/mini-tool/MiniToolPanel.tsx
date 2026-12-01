@@ -109,6 +109,8 @@ export interface MiniToolPanelProps {
   creditText: string;
   /** On the payer's key, the full sentence its short name stands for (inner#1953). */
   creditDetail?: string;
+  /** On the payer's key, the credits the run takes as well (inner#2048). */
+  creditAlso?: string;
   refusal: MiniToolRefusal;
   /** Why Run cannot run now although its inputs are there; a press shows it (packages/web/AGENTS.md#disabled-controls). */
   runBlockedReason?: string;
@@ -354,6 +356,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
     onPrompt,
     creditText,
     creditDetail,
+    creditAlso,
     refusal,
     runBlockedReason,
     onRun,
@@ -599,6 +602,7 @@ export const MiniToolPanel = React.memo(function MiniToolPanel(props: MiniToolPa
       <PanelRunFooter
         creditText={creditText}
         creditDetail={creditDetail}
+        creditAlso={creditAlso}
         runLabel={t('canvas.miniTool.panel.run')}
         disabled={blocked}
         blockedReason={blocked ? undefined : runBlockedReason}

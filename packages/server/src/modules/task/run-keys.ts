@@ -8,22 +8,9 @@
  * What an account's key pays for is neither held nor checked against the Studio's credits.
  */
 
-import { resolveKeys, runCallsLlm, type ResolvedKeys } from "@breatic/domain";
-import type { KeySet, Route } from "@breatic/provider";
+import { resolveKeys, runCallsLlm, type RunKeys } from "@breatic/domain";
 
-/** The keys a media run goes out on. */
-export interface RunKeys {
-  /** The media's keys and route. */
-  media: ResolvedKeys;
-  /** The keys of the run's language-model step; null when the run has none. */
-  llm: ResolvedKeys | null;
-}
-
-/** The key rows a task records. */
-export interface TaskKeyRows {
-  keyId: string | null;
-  llmKeyId: string | null;
-}
+export { accountKeys, runRoute, taskKeyRows, type RunKeys, type TaskKeyRows } from "@breatic/domain";
 
 /**
  * The keys a media run of a Project goes out on.
@@ -36,34 +23,6 @@ export async function mediaRunKeys(projectId: string, model: string): Promise<Ru
   const media = await resolveKeys({ projectId }, { kind: "media", model });
   const llm = runCallsLlm(model) ? await resolveKeys({ projectId }, { kind: "llm" }) : null;
   return { media, llm };
-}
-
-/**
- * The account's key set a call is handed, or undefined on our keys, which provider uses when handed none.
- * @param resolved - The keys as resolved.
- * @returns The payer's key set, or undefined.
- */
-export function accountKeys(resolved: ResolvedKeys): KeySet | undefined {
-  return resolved.keyId === null ? undefined : resolved.keys;
-}
-
-/**
- * The route a run takes: the upstream the payer chose when its key pays, the one asked for otherwise.
- * @param keys - The run's keys.
- * @param asked - The route the submission named, if any.
- * @returns The route, or undefined for the weights.
- */
-export function runRoute(keys: RunKeys, asked: Route | undefined): Route | undefined {
-  return keys.media.keyId === null ? asked : keys.media.route;
-}
-
-/**
- * The key rows a task records for its keys.
- * @param keys - The run's keys.
- * @returns The media's row and the language-model step's, null on our keys.
- */
-export function taskKeyRows(keys: RunKeys): TaskKeyRows {
-  return { keyId: keys.media.keyId, llmKeyId: keys.llm?.keyId ?? null };
 }
 
 /**

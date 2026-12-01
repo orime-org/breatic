@@ -33,6 +33,8 @@ import {
   DropdownMenuTrigger,
 } from '@web/components/ui/dropdown-menu';
 import { useTranslation } from '@web/i18n/use-translation';
+import { useTextResults } from '@web/features/text-results/text-results-context';
+import type { DocumentScope } from '@web/data/api/documents';
 
 interface DocumentMenuEntryProps {
   /** Whether the comment panel is on screen, which takes this row away. */
@@ -53,6 +55,7 @@ interface DocumentMenuEntryProps {
   onSaveSnapshot: (() => void) | null;
   /** Opens the snapshot panel, or null where the document has none. */
   onRestoreSnapshot: (() => void) | null;
+  recordScope?: DocumentScope | null;
 }
 
 /**
@@ -74,8 +77,18 @@ export const DocumentMenuEntry = React.memo(
     versionsOpen,
     onSaveSnapshot,
     onRestoreSnapshot,
+    recordScope = null,
   }: DocumentMenuEntryProps): React.JSX.Element | null {
     const t = useTranslation();
+    const records = useTextResults();
+    const openRecordsAfterClose = React.useRef(false);
+    const requestRecords = React.useCallback((): void => { openRecordsAfterClose.current = true; }, []);
+    const afterMenuClose = React.useCallback((event: Event): void => {
+      if (!openRecordsAfterClose.current || recordScope === null || records === null) return;
+      openRecordsAfterClose.current = false;
+      event.preventDefault();
+      records.open({ kind: 'document', spaceId: recordScope.spaceId });
+    }, [recordScope, records]);
     // The way in stands aside once what it opens is on screen. The room on a
     // document page is finite: with the panel taking a column, a button
     // offering to open it again is spending space on nothing. Reaching
@@ -138,7 +151,11 @@ export const DocumentMenuEntry = React.memo(
               )}
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align='end' className='min-w-[190px]'>
+          <DropdownMenuContent align='end' className='min-w-[190px]' onCloseAutoFocus={afterMenuClose}>
+            {records !== null && recordScope !== null && <DropdownMenuItem data-testid='doc-text-records' onSelect={requestRecords}>
+              <History className='h-4 w-4' />
+              {t('spaces.document.records.documentEntry')}
+            </DropdownMenuItem>}
             <DropdownMenuItem
               data-testid='doc-doc-menu-comments'
               onSelect={onOpenComments}

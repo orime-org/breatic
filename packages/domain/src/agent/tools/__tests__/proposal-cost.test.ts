@@ -69,14 +69,15 @@ function placed(): ProposalAnswer {
 }
 
 /**
- * Each generate node's estimate at the params it was sent with.
+ * Each generate node's estimate at the params and prompt it was sent with: the default route takes the cheapest
+ * upstream for the run (inner#2160), which its prompt can decide.
  * @returns The credits of each, in node order.
  * @throws {Error} When the catalog does not price one.
  */
 async function sentPrices(): Promise<number[]> {
   return Promise.all(
     TAKES.nodes.map(async (node) => {
-      const price = await estimateModelCredits(node.model, { params: node.params });
+      const price = await estimateModelCredits(node.model, { params: node.params, prompt: node.prompt.map((part) => part.text).join("") });
       if (price === undefined) throw new Error(`${node.model} has no price`);
       return price.credits;
     }),
@@ -237,7 +238,7 @@ describe("how the total bounds the charge", () => {
   });
 
   it("says neither about nor at least when every price is exact", async () => {
-    for (const node of TAKES.nodes) expect((await estimateModelCredits(node.model, { params: node.params }))?.bound, node.model).toBe("exact");
+    for (const node of TAKES.nodes) expect((await estimateModelCredits(node.model, { params: node.params, prompt: node.prompt.map((segment) => segment.text).join("") }))?.bound, node.model).toBe("exact");
     const total = totalLine(await readBack());
     expect(total).not.toBe("");
     expect(total).not.toMatch(/about|at least/i);
@@ -256,7 +257,7 @@ async function priceOf(node: ProposalNode): Promise<Awaited<ReturnType<typeof es
 }
 
 describe("how the total bounds the charge when the lines bound it both ways (breatic#1361)", () => {
-  /** A model priced as a ceiling once its words are written: less when a source was used before. */
+  /** A model priced as a ceiling once its words are written: the charge may be less. */
   const CLONE = "minimax-voice-clone";
   /** A model priced as a floor: more with more or longer sources. */
   const EDIT = "gpt-image-2.5-sunburst-edit";

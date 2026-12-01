@@ -12,6 +12,10 @@ vi.mock("ai", () => ({
   streamText: vi.fn(), generateText: vi.fn(), stepCountIs: vi.fn(),
 }));
 
+// The optional erase and expand executions the mocked mini-tools config carries (inner#2048); a test sets them.
+const optional: { erase: unknown; expand: unknown } = vi.hoisted(() => ({ erase: undefined, expand: undefined }));
+const secondsRange = vi.hoisted(() => vi.fn<(model: string) => { minSeconds: number; maxSeconds: number | null }>());
+
 vi.mock("@breatic/core", async (importOriginal) => {
   const { coreMock } = await import("../helpers/mock-core.js");
   return {
@@ -29,6 +33,8 @@ vi.mock("@breatic/core", async (importOriginal) => {
       executions: {
         "video.extract-frames": { container_class: "MiniToolContainerStd4", precheck_seconds: 300, max_outputs: 8, max_outputs_per_job: 8 },
         "video.split": { container_class: "MiniToolContainerStd4", precheck_seconds: 300, max_outputs: 9, max_outputs_per_job: 8 },
+        ...(optional.erase === undefined ? {} : { "video.erase": optional.erase }),
+        ...(optional.expand === undefined ? {} : { "video.expand": optional.expand }),
       },
       // Not the shipped 20, so the case proves the route reads the accessor.
       join_max_clips: 17,
@@ -38,7 +44,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
 
 vi.mock("@breatic/domain", async () => {
   const { domainMock } = await import("../helpers/mock-core.js");
-  return domainMock();
+  return { ...(await domainMock()), modelSecondsRange: secondsRange };
 });
 
 vi.mock("@server/modules", async (importOriginal) => {
@@ -63,6 +69,9 @@ const AUTH = { Cookie: "breatic_session=valid-token" };
 describe("GET /canvas/limits", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    optional.erase = undefined;
+    optional.expand = undefined;
+    secondsRange.mockImplementation((model) => (model === "eraser-from-config" ? { minSeconds: 1, maxSeconds: 5 } : { minSeconds: 0, maxSeconds: null }));
   });
 
   it("requires auth", async () => {
@@ -101,6 +110,25 @@ describe("GET /canvas/limits", () => {
     expect(body.data).not.toHaveProperty("waveformPeaksRetryMaxMs");
     // inner#1825 §6.3: the join panel's add tile and slot pick stop at this many clips.
     expect(body.data.joinMaxClips).toBe(17);
+  });
+
+  // inner#2048 restore DD row CanvasLimits.erase/expand: the panel checks the erase range and the expand size before Run.
+  it("serves the eraser's seconds from its vendor and the grid ceiling from the config, and the expand limits", async () => {
+    optional.erase = { model: { name: "eraser-from-config", max_grid_fps: 30 } };
+    optional.expand = { max_duration_seconds: 170, max_target_side: 4000 };
+    const body = (await (await createApp().request("/api/v1/canvas/limits", { headers: AUTH })).json()) as { data: Record<string, unknown> };
+    expect(body.data.erase).toEqual({ minSeconds: 1, maxSeconds: 5, maxGridFps: 30 });
+    expect(secondsRange).toHaveBeenCalledWith("eraser-from-config");
+    expect(body.data.expand).toEqual({ maxDurationSeconds: 170, maxTargetSide: 4000 });
+  });
+
+  it("says erase and expand are not offered when the deployment configures neither, or the eraser states no longest call", async () => {
+    let body = (await (await createApp().request("/api/v1/canvas/limits", { headers: AUTH })).json()) as { data: Record<string, unknown> };
+    expect(body.data).toHaveProperty("erase", null);
+    expect(body.data).toHaveProperty("expand", null);
+    optional.erase = { model: { name: "unbounded-eraser", max_grid_fps: 30 } };
+    body = (await (await createApp().request("/api/v1/canvas/limits", { headers: AUTH })).json()) as { data: Record<string, unknown> };
+    expect(body.data).toHaveProperty("erase", null);
   });
 
   // Frames-split design §10.7: the panel refuses more outputs than one run creates before it makes any node.

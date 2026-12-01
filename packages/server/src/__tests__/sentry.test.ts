@@ -18,7 +18,7 @@ vi.mock("@breatic/core", async (importOriginal) => ({
 }));
 
 import type * as CoreModule from "@breatic/core";
-import { errorMonitoringDataCollection, requestWithoutQuery } from "@breatic/shared";
+import { errorMonitoringDataCollection, eventWithoutSecrets, redactValue } from "@breatic/shared";
 import { exitProcess, initSentry } from "@server/sentry.js";
 
 beforeEach(() => {
@@ -42,14 +42,14 @@ describe("initSentry", () => {
     expect(sentry.init).not.toHaveBeenCalled();
   });
 
-  it("starts the SDK tagged as the server, forwarding error logs and exiting on unhandled rejections", () => {
+  it("starts the SDK tagged as the server, forwarding error logs and leaving the exit on unhandled rejections to the entry", () => {
     config.SENTRY_DSN = "https://key@o1.ingest.sentry.io/2";
     expect(initSentry()).toBe("started");
     expect(sentry.pinoIntegration).toHaveBeenCalledWith({
       log: { levels: [] },
       error: { levels: ["error", "fatal"] },
     });
-    expect(sentry.onUnhandledRejectionIntegration).toHaveBeenCalledWith({ mode: "strict" });
+    expect(sentry.onUnhandledRejectionIntegration).toHaveBeenCalledWith({ mode: "none" });
     expect(sentry.init).toHaveBeenCalledTimes(1);
     expect(sentry.init).toHaveBeenCalledWith({
       dsn: "https://key@o1.ingest.sentry.io/2",
@@ -57,7 +57,8 @@ describe("initSentry", () => {
       release: undefined,
       initialScope: { tags: { service: "server" } },
       dataCollection: errorMonitoringDataCollection(),
-      beforeSend: requestWithoutQuery,
+      beforeSend: eventWithoutSecrets,
+      beforeBreadcrumb: redactValue,
       integrations: [
         sentry.pinoIntegration.mock.results[0]?.value,
         sentry.onUnhandledRejectionIntegration.mock.results[0]?.value,

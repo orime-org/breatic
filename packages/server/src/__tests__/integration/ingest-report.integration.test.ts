@@ -2719,13 +2719,13 @@ describe("POST /assets/uploads/:uploadId/complete", () => {
     expect(grants[0]!.failure_reason).toBe("not_started");
   });
 
-  it("refuses a caller with no session", async () => {
+  it("finishes an already accepted upload using its original session token without a login cookie", async () => {
     const seed = await seedEditor();
     const key = await mintTicket(seed);
 
     const res = await finish(await tokenFor(key));
 
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(202);
   });
 
   /**

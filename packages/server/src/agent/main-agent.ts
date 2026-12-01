@@ -31,6 +31,9 @@ import { buildSystemPrompt } from "@server/agent/context.js";
 import { userClockNote } from "@server/agent/user-clock.js";
 import { getAgentConfig, getStorageAdapter } from "@breatic/core";
 import { assetService, creditLotService, createUsageRecorder, watchModelCalls, type ModelCallWatch } from "@breatic/domain";
+import { runAfterReply } from "@server/utils/after-reply.js";
+import { acceptedAgentUploadSchema, type AcceptedAgentUpload } from "@breatic/shared";
+import { ACCOUNT_FROZEN_STOP, guardAgentTools } from "@server/agent/account-run-access.js";
 import { saveToStorageFor } from "@server/agent/save-to-storage.js";
 import { agentMemoryFor } from "@server/agent/agent-memory.js";
 import { projectRecordsFor } from "@server/agent/project-records.js";
@@ -40,7 +43,7 @@ import { readPagesFor } from "@server/agent/read-pages.js";
 import { openDocumentOf, turnToolsContext } from "@server/agent/turn-tools-context.js";
 import { buildTurnContext } from "@server/agent/turn-context.js";
 import type { ChatAttachedChip, ChatSpaceContext, ConsentSnapshot, MessagePart, ToolFailure } from "@breatic/shared";
-import { toolFailureOf, wireLineOf, wordsForTitle } from "@breatic/shared";
+import { FAILURE_LINES, toolFailureOf, wireLineOf, wordsForTitle } from "@breatic/shared";
 import { continuationMessageForModel, openSpaceKey } from "@server/agent/user-turn.js";
 import type { PreparedPicture, UserTurn } from "@server/agent/user-turn.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
@@ -456,6 +459,7 @@ export class MainAgent {
      * @returns The ending to record.
      */
     const toolEndingOf = (err: unknown): ToolFailure => {
+      if (signal?.reason === ACCOUNT_FROZEN_STOP) return { kind: "user_aborted", userKey: FAILURE_LINES.stopped, forModel: "Account access ended the Agent wait; original accepted work has its own outcome." };
       const ending = endingOf(err);
       return ending.kind === "user_aborted" && stoppedByShutdown(signal) ? endingOf(new ShutdownAbort()) : ending;
     };
@@ -480,6 +484,31 @@ export class MainAgent {
     let sent: Assembly | undefined;
     /** The reply's id, on its `start` frame and on its stored row. */
     const replyId = randomUUID();
+    const acceptedUploads = new Map<string, AcceptedAgentUpload[]>();
+    let replyPersisted = false;
+    /**
+     * Persist a delayed committed fact against its exact original stopped tool.
+     * @param toolCallId - The original SDK tool call.
+     * @param upload - The committed original grant.
+     */
+    const attachAccepted = async (toolCallId: string, upload: AcceptedAgentUpload): Promise<void> => {
+      if (!await messageRepo.attachAcceptedUpload(replyId, toolCallId, upload)) throw new Error("Original accepted-upload tool record is unavailable");
+    };
+    /**
+     * Record grant acceptance independently of the Agent wait and its wire result.
+     * @param accepted - The committed grant bound to the original SDK call.
+     */
+    const onAccepted = (accepted: AcceptedAgentUpload & { toolCallId?: string }): void => {
+      const { toolCallId } = accepted;
+      if (toolCallId === undefined) {
+        logger.error({ userId, projectId, conversationId, replyId, uploadId: accepted.uploadId }, "agent_accepted_upload_missing_tool_call");
+        return;
+      }
+      const upload = acceptedAgentUploadSchema.parse({ uploadId: accepted.uploadId, deadlineAt: accepted.deadlineAt });
+      const previous = acceptedUploads.get(toolCallId) ?? [];
+      if (!previous.some((entry) => entry.uploadId === upload.uploadId)) acceptedUploads.set(toolCallId, [...previous, upload]);
+      if (replyPersisted) runAfterReply({ task: "accepted_upload_association", userId, projectId, conversationId, replyId, toolCallId, uploadId: upload.uploadId }, () => attachAccepted(toolCallId, upload));
+    };
     // Input plus output the provider reported for the conversation's latest
     // call, the count the next call is checked against: the previous turn's
     // until this turn's first call reports. A fold voids it: it measured the
@@ -719,7 +748,8 @@ export class MainAgent {
 
       if (preparePictures === undefined) {
         turnStudioId = await assetService.resolveOwnerStudioId(projectId);
-        preparePictures = picturePreparerFor({ projectId, userId, studioId: turnStudioId, waits: getCompletionInbox() });
+        const pictureIdentity = { projectId, userId, studioId: turnStudioId, waits: getCompletionInbox(), accountIdentity: hooks.accountIdentity };
+        preparePictures = picturePreparerFor(pictureIdentity);
       }
 
       // One factory decides model, instructions and tools — see
@@ -1029,8 +1059,9 @@ export class MainAgent {
        */
       const toolsContextNow = (): never => {
         toolSpace.changed = false;
+        const saveIdentity = { projectId, userId, waits: getCompletionInbox(), accountIdentity: hooks.accountIdentity, onAccepted };
         return turnToolsContext(sent!.agentConfig.tools, usage, {
-          saveToStorage: saveToStorageFor({ projectId, userId, waits: getCompletionInbox() }),
+          saveToStorage: saveToStorageFor(saveIdentity),
           studioId,
           projectId,
           actorUserId: userId,
@@ -1047,6 +1078,8 @@ export class MainAgent {
         system: prepared.system(sent!.agentConfig.instructions),
         messages: run.messages,
         prepareStep: async ({ messages: stepMessages }) => {
+          signal?.throwIfAborted();
+          await hooks.admit?.();
           signal?.throwIfAborted();
           // The SDK carries the previous projected request plus the new step.
           // Keep its omissions for this run; raw response steps remain separate
@@ -1113,7 +1146,7 @@ export class MainAgent {
             ...(toolSpace.changed ? { toolsContext: toolsContextNow() } : {}),
           };
         },
-        tools: sent!.agentConfig.tools,
+        tools: hooks.admit ? guardAgentTools(sent!.agentConfig.tools, hooks.admit) : sent!.agentConfig.tools,
         toolsContext: toolsContextNow(),
         // One ceiling for the whole turn, every stream of it together: a
         // stream that carries on after a fold has the steps already taken
@@ -1160,6 +1193,23 @@ export class MainAgent {
         // the call that asked for it. A call the provider turned away never
         // gets here, so it is neither recorded nor charged.
         onLanguageModelCallEnd: (event) => {
+          // A call cut at the output limit leaves the user a reply cut short, or none at all; which backend served it is
+          // the only lead when that limit was not ours (inner#2217).
+          if (event.finishReason === "length") {
+            logger.warn(
+              {
+                userId,
+                conversationId,
+                modelId,
+                upstream: provider().llm.servedBy(event),
+                backend: provider().llm.backendOf(event),
+                outputTokens: event.usage.outputTokens,
+                reasoningTokens: event.usage.outputTokenDetails?.reasoningTokens,
+                maxOutputTokens: agentCfg.max_output_tokens,
+              },
+              "agent_call_hit_output_limit",
+            );
+          }
           watch.callEnded(event);
           reported = noteUsage(reported, event.usage);
           const { inputTokens, outputTokens } = event.usage;
@@ -1400,7 +1450,7 @@ export class MainAgent {
           sayThoughtFor(writer);
           // The user's stop, said on the wire as the mark it is stored as, so
           // every attached page draws the reply as stopped (inner#1717).
-          if (signal?.aborted === true && !stoppedByShutdown(signal)) writer.write({ type: "data-interrupted", data: {} });
+          if (signal?.aborted === true && !stoppedByShutdown(signal)) writer.write({ type: "data-interrupted", data: signal?.reason === ACCOUNT_FROZEN_STOP ? { reason: "account_access" } : {} });
           // A shutdown is not the user's stop: the turn failed, and every
           // attached page is told so before the error frame (inner#1717).
           if (stoppedByShutdown(signal)) {
@@ -1454,7 +1504,7 @@ export class MainAgent {
         // them a stopped turn and a failed one read back as a turn that
         // simply had little to say, and a reload would show either as a
         // finished answer.
-        if (exit === "aborted" && !replyParts.some((p) => p.type === "interrupted")) replyParts.push({ type: "interrupted" });
+        if (exit === "aborted" && !replyParts.some((p) => p.type === "interrupted")) replyParts.push(signal?.reason === ACCOUNT_FROZEN_STOP ? { type: "interrupted", reason: "account_access" } : { type: "interrupted" });
         if (exit === "failed" && !replyParts.some((p) => p.type === "failed")) {
           replyParts.push(shutdown ? { type: "failed", reason: "shutdown" } : { type: "failed" });
         }
@@ -1514,7 +1564,9 @@ export class MainAgent {
 
         // Every call is settled now, from either source of a success, so this
         // is where what the model was given gets written down beside each.
-        const storedParts = await withModelOutputs(replyParts, turnTools, { conversationId });
+        const recordedParts = replyParts.map((part) => part.type === "tool" && acceptedUploads.has(part.toolCallId)
+          ? { ...part, acceptedUploads: acceptedUploads.get(part.toolCallId)! } : part);
+        const storedParts = await withModelOutputs(recordedParts, turnTools, { conversationId });
 
         const replyForModel = await keptOfReply({
           exit,
@@ -1538,6 +1590,13 @@ export class MainAgent {
                 replyForModel,
                 replyId,
               );
+              replyPersisted = true;
+              // A commit acknowledgement can arrive while the original reply's
+              // insert is in flight. Merge every known fact after that insert,
+              // while still allowing callbacks arriving later to attach alone.
+              for (const [toolCallId, uploads] of acceptedUploads) {
+                for (const upload of uploads) await attachAccepted(toolCallId, upload);
+              }
             },
             // Runs before `persist` (inner#1617): the charge request is
             // recorded as soon as the turn's usage rows are in, before the

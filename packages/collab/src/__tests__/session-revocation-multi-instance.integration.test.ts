@@ -28,6 +28,7 @@ import {
 } from "@breatic/core";
 import { COLLAB_REAUTH_REASONS } from "@breatic/shared";
 import { startSessionRevocation, type SessionRevocation } from "@collab/services/session-revocation.js";
+import { seedSessionUser } from "./helpers/session-user.js";
 
 try {
   initCore(process.env);
@@ -130,8 +131,8 @@ let onA: Held[];
 let onB: Held[];
 
 beforeAll(async () => {
-  alice = crypto.randomUUID();
-  bob = crypto.randomUUID();
+  alice = await seedSessionUser();
+  bob = await seedSessionUser();
   [kept, endedA, endedB, bobs] = [await session(alice), await session(alice), await session(alice), await session(bob)];
   onA = [held(alice, endedA), held(alice, kept), held(bob, bobs)];
   onB = [held(alice, endedB), held(alice, kept)];
@@ -184,7 +185,7 @@ describe("what the announcement cannot reach", () => {
   };
 
   it("the timer closes a connection whose session is gone", async () => {
-    const user = crypto.randomUUID();
+    const user = await seedSessionUser();
     const token = await session(user);
     const open = held(user, token);
     await instance([open], 200);
@@ -196,7 +197,7 @@ describe("what the announcement cannot reach", () => {
   });
 
   it("a reconnected subscriber re-reads and closes what ended while it was away", async () => {
-    const user = crypto.randomUUID();
+    const user = await seedSessionUser();
     const token = await session(user);
     const open = held(user, token);
     const name = `revocation-reconnect-${crypto.randomUUID()}`;

@@ -135,8 +135,9 @@ async function main(args) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  main(process.argv.slice(2)).catch((err) => {
-    console.error(err instanceof Error ? err.message : err);
+  main(process.argv.slice(2)).catch(async (err) => {
+    const { redactErrorText } = await import('../packages/shared/dist/index.js');
+    console.error(redactErrorText(err));
     process.exitCode = 1;
   });
 }

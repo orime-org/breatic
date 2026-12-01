@@ -556,6 +556,14 @@ describe("understand in cheapest mode", () => {
     await llmProvider(fakes, keys, { understandOpenRouterFirst: true }).llm.understand(question());
     expect(posted(fakes.openrouter)[0]?.provider).toEqual({ only: ["google-vertex"], allow_fallbacks: false });
   });
+
+  it("sends the ignored backends beside the backend pin (inner#2217)", async () => {
+    const config = llmConfig(fakes, true);
+    config.llm!.openrouter_ignore = { "google/gemini-3.8-flash": ["open-inference"] };
+    const provider = createProvider({ config, keyOf: (name) => (keys as Record<string, string>)[name], llmMaxRetries: 0, cleanText: (t) => t });
+    await provider.llm.understand(question());
+    expect(posted(fakes.openrouter)[0]?.provider).toEqual({ only: ["google-vertex"], allow_fallbacks: false, ignore: ["open-inference"] });
+  });
 });
 
 describe("an image handed over by its address", () => {

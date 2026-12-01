@@ -11,7 +11,7 @@
  */
 
 import { z } from "zod";
-import type { Cost } from "@provider/cost.js";
+import { charge, type UpstreamCharge } from "@provider/cost.js";
 import { BilledAnswerLost } from "@provider/errors.js";
 import { NoAnswer, type HttpStatus } from "@provider/http/errors.js";
 import { fetchJson, parsed } from "@provider/http/request.js";
@@ -92,7 +92,8 @@ async function submit(reach: Reach, endpoint: string, body: Record<string, unkno
  * @param reach - The upstream.
  * @param predictionId - The prediction.
  * @param bounds - The deadline and signal.
- * @returns Whether it is running, done with its outputs, or failed with the upstream's words.
+ * @returns Whether it is running, done with its outputs, or failed with the upstream's words and, as `detail`, the
+ *   prediction's `code` and `error` as it answered them (each only when given).
  * @throws {NotSent | NoAnswer | HttpStatus | Aborted} As the HTTP module classifies the failure.
  * @throws {SyntaxError} When a 2xx answer is not JSON.
  */
@@ -108,7 +109,9 @@ async function ask(reach: Reach, predictionId: string, bounds: RequestBounds): P
   // The upstream's error as text whatever its type, "unknown" when it gave none.
   if (data.status === "failed") {
     const error = data.error === undefined || data.error === null ? "unknown" : String(data.error);
-    return data.code === INSUFFICIENT_CREDITS ? { state: "failed", error, refusal: "insufficient_balance" } : { state: "failed", error };
+    const detail = { ...(data.code === undefined ? {} : { code: data.code }), ...(data.error === undefined ? {} : { error: data.error }) };
+    const failed = Object.keys(detail).length > 0 ? { state: "failed" as const, error, detail } : { state: "failed" as const, error };
+    return data.code === INSUFFICIENT_CREDITS ? { ...failed, refusal: "insufficient_balance" } : failed;
   }
   return { state: "running" };
 }
@@ -122,7 +125,7 @@ async function ask(reach: Reach, predictionId: string, bounds: RequestBounds): P
  *   failed query or an answer it cannot read is missing on every attempt: the transport already sent it three times.
  * @returns The cost and anything to log.
  */
-async function billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: Cost; warnings: MediaWarning[] }> {
+async function billed(reach: Reach, predictionId: string, bounds: RequestBounds, lastAttempt: boolean): Promise<{ cost: UpstreamCharge; warnings: MediaWarning[] }> {
   let body: unknown;
   try {
     body = await fetchJson(
@@ -139,7 +142,7 @@ async function billed(reach: Reach, predictionId: string, bounds: RequestBounds,
   if (read.kind === "none") {
     return { cost: unbilled(reach, predictionId, lastAttempt, "billing_query_empty"), warnings: [...read.warnings, { code: "billing_query_empty", detail: { upstream: reach.name, predictionId } }] };
   }
-  return { cost: { state: "known", usd: read.usd, source: "billing" }, warnings: read.warnings };
+  return { cost: charge.known(read.usd, "billing"), warnings: read.warnings };
 }
 
 /** WaveSpeed's message for a model id it does not serve (measured 2026-10-26, a 400). */
@@ -214,6 +217,7 @@ const STEPS: MediaAdapter["steps"] = {
 /** WaveSpeed, as the runner and cost lookups reach it. */
 export const wavespeedAdapter: MediaAdapter = {
   submit,
+  sync: () => false,
   ask,
   billed,
   refusal,

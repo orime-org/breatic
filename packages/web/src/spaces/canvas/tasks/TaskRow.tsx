@@ -15,10 +15,10 @@ import * as React from 'react';
 import { getLocale, type NodeTaskEntry } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
-import { useKeyFailureWords, type KeyFailureWords } from '@web/features/byok/key-failure-words';
+import { useKeyFailureWords } from '@web/features/byok/key-failure-words';
 import { cn } from '@web/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
-import { failureSentence } from '@web/spaces/canvas/failure-sentence';
+import { settledNote } from '@web/spaces/canvas/tasks/settled-note';
 import { useCollaboratorNames } from '@web/features/collab-editor/collaborator-names-context';
 import { useTranslation } from '@web/i18n/use-translation';
 import { waitReason } from '@web/spaces/canvas/tasks/wait-reason';
@@ -87,31 +87,6 @@ export interface TaskRowProps {
   onCancel?: (taskId: string) => void;
   /** Whether this row's cancel waits for the server. */
   cancelling?: boolean;
-}
-
-/**
- * The sentence under a settled task's name, or null while it runs.
- * @param entry - The task.
- * @param t - The translator.
- * @param medium - What the host node holds, for a refusal's format list.
- * @param keys - Whose key a failed account-key run used, and each upstream's name.
- * @returns The sentence, or null.
- */
-function settledNote(
-  entry: NodeTaskEntry,
-  t: ReturnType<typeof useTranslation>,
-  medium: 'image' | 'video' | 'audio' | undefined,
-  keys: KeyFailureWords | undefined,
-): string | null {
-  if (entry.status === 'failed') {
-    return failureSentence(entry.errorMessage, t, medium, keys);
-  }
-  if (entry.status !== 'expired') return null;
-  // §4.5: a report can land after the verdict, and the row has to say so —
-  // otherwise the View button beside "ran out of time" reads as a mistake.
-  return entry.content !== null
-    ? t('canvas.task.lateResult')
-    : t('canvas.task.expired');
 }
 
 /**

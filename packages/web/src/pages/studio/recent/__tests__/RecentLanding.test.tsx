@@ -13,7 +13,6 @@ import { expectNoA11yViolations } from '@web/test-utils/a11y';
 // (mapped to the view model upstream); these tests own their sample items.
 const ITEM: RecentItem = {
   id: 'r1',
-  kind: 'project',
   slug: 'demo',
   name: 'Demo Project',
   thumbnailUrl: null,
@@ -23,27 +22,30 @@ const ITEM: RecentItem = {
   myRole: 'owner',
 };
 
-function setup(
-  projects: RecentItem[] = [ITEM],
-  collections: RecentItem[] = [],
-) {
+function setup(projects: RecentItem[] = [ITEM]) {
   return render(
     <MemoryRouter>
-      <RecentLanding projects={projects} collections={collections} />
+      <RecentLanding projects={projects} />
     </MemoryRouter>,
   );
 }
 
 describe('RecentLanding', () => {
   it('renders one card link per recent item when there is content', () => {
-    setup([ITEM, { ...ITEM, id: 'r2', name: 'Second Project' }], []);
+    setup([ITEM, { ...ITEM, id: 'r2', name: 'Second Project' }]);
     expect(screen.getAllByRole('link')).toHaveLength(2);
     expect(screen.getByText('Demo Project')).toBeInTheDocument();
     expect(screen.getByText('Second Project')).toBeInTheDocument();
   });
 
+  it('lists recent projects only — no collections section or copy', () => {
+    setup();
+    expect(screen.getByRole('heading', { name: 'Recent projects' })).toBeInTheDocument();
+    expect(screen.queryByText(/collection/i)).toBeNull();
+  });
+
   it('shows a PASSIVE recent empty state — no cards and NO create-project button', () => {
-    setup([], []);
+    setup([]);
     // No card links in the empty state.
     expect(screen.queryAllByRole('link')).toHaveLength(0);
     // The empty-state create CTA was removed (2026-06-16): creating is one
@@ -55,7 +57,7 @@ describe('RecentLanding', () => {
     const withContent = setup();
     await expectNoA11yViolations(withContent.container);
     withContent.unmount();
-    const empty = setup([], []);
+    const empty = setup([]);
     await expectNoA11yViolations(empty.container);
   });
 });

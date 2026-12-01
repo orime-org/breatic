@@ -38,19 +38,28 @@ export async function rereadByok(client: QueryClient): Promise<void> {
 export interface OwnKeyCredit {
   text: string;
   detail: string;
+  /** The word for credits the run takes as well, drawn behind the credits star; absent when it takes none. */
+  also?: string;
 }
 
 /**
- * What a run on the payer's own key says in place of a credit figure (inner#1953): whose key it is to the viewer.
+ * What a run on the payer's own key says in place of a credit figure (inner#1953): whose key it is to the viewer, and,
+ * behind the credits star as well as in the full sentence, what the run still takes in credits, so a charged run never
+ * reads like one that takes none. A planned video run or tracking, whose video processing takes credits beside the
+ * model on the key, says that and shows the caller's credit figure (`processing`, inner#2048).
  * @param payer - Whose keys pay: the viewer's own, or the Studio Admin's.
  * @param t - The translator.
+ * @param explains - What the run takes in credits as well, if anything.
+ * @param credits - With `processing`, the credits the run takes, already formatted.
  * @returns The short name and the sentence.
  */
-export function ownKeyCredit(payer: KeyPlan['payer'], t: ReturnType<typeof useTranslation>): OwnKeyCredit {
-  const admin = payer === 'admin';
+export function ownKeyCredit(payer: KeyPlan['payer'], t: ReturnType<typeof useTranslation>, explains?: 'processing', credits?: string): OwnKeyCredit {
+  const whose = payer === 'admin' ? 'Studio' : 'Own';
+  const also = explains === 'processing' ? credits : undefined;
   return {
-    text: t(`canvas.generatePanel.${admin ? 'studioKeyLabel' : 'ownKeyLabel'}`),
-    detail: t(`canvas.generatePanel.${admin ? 'usesStudioKey' : 'usesOwnKey'}`),
+    text: t(`canvas.generatePanel.${payer === 'admin' ? 'studioKeyLabel' : 'ownKeyLabel'}`),
+    detail: t(`canvas.generatePanel.uses${whose}Key${explains === 'processing' ? 'Processing' : ''}`),
+    ...(also === undefined ? {} : { also }),
   };
 }
 

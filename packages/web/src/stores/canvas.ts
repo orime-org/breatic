@@ -94,7 +94,11 @@ interface CanvasState {
    * `restoreViewPreferences`.
    */
   snapToGrid: boolean;
-  /** The account minimap and snap changes are stored under; unset before a project opens. */
+  /** Clicking a node opens its generation panel below it. Remembered per account (inner#2253). */
+  generatePanelOnSelect: boolean;
+  /** Clicking a node shows its tools above it. Remembered per account (inner#2253). */
+  toolsOnSelect: boolean;
+  /** The account view preference changes are stored under; unset before a project opens. */
   viewPreferencesOwner: string | undefined;
   showLockedOverlay: boolean;
   /** Chrome → canvas mailbox: what to create at the viewport centre. */
@@ -134,7 +138,7 @@ interface CanvasState {
   setHoverNodeId: (id: string | null) => void;
   setZoom: (zoom: number) => void;
   /**
-   * Load this account's minimap and snap, defaults when nothing is stored, and
+   * Load this account's minimap, snap and on-select panels, defaults when nothing is stored, and
    * store later changes under the same account.
    */
   restoreViewPreferences: (userId: string | undefined) => void;
@@ -142,6 +146,8 @@ interface CanvasState {
   toggleMinimap: () => void;
   setSnapToGrid: (enabled: boolean) => void;
   toggleSnapToGrid: () => void;
+  setGeneratePanelOnSelect: (enabled: boolean) => void;
+  setToolsOnSelect: (enabled: boolean) => void;
   setShowLockedOverlay: (show: boolean) => void;
   /** Post a create intent (node-library pick, or an accepted proposal). */
   requestNodeCreate: (intent: CreateIntent) => void;
@@ -171,9 +177,10 @@ interface CanvasState {
    * Reset the per-project canvas SESSION state to fresh (leaving a project must
    * not carry its selection or a pending request into the next entry, #1771;
    * each canvas's panel and pick go with `canvasSessions.clear()`).
-   * Viewport PREFERENCES (`minimapVisible`, `snapToGrid`, `zoom`) are kept — they
-   * are "how I like my canvas", not "what I was doing in this project";
-   * `restoreViewPreferences` loads the first two for the next project's
+   * Viewport PREFERENCES (`minimapVisible`, `snapToGrid`, `generatePanelOnSelect`,
+   * `toolsOnSelect`, `zoom`) are kept — they are "how I like my canvas", not
+   * "what I was doing in this project"; `restoreViewPreferences` loads all but
+   * `zoom` for the next project's
    * account, and `zoom` re-syncs from the mounting canvas.
    */
   reset: () => void;
@@ -188,6 +195,8 @@ export const useCanvasStore = create<CanvasState>()(
     minimapVisible: true,
     // Snap-to-grid ships OFF — free placement is the default, snapping is opt-in.
     snapToGrid: false,
+    generatePanelOnSelect: true,
+    toolsOnSelect: true,
     viewPreferencesOwner: undefined,
     showLockedOverlay: false,
     pendingNodeCreate: null,
@@ -219,10 +228,12 @@ export const useCanvasStore = create<CanvasState>()(
         s.zoom = zoom;
       }),
     restoreViewPreferences: (userId) => {
-      const { minimapVisible, snapToGrid } = readUserPreferences(userId);
+      const { minimapVisible, snapToGrid, generatePanelOnSelect, toolsOnSelect } = readUserPreferences(userId);
       set((s) => {
         s.minimapVisible = minimapVisible;
         s.snapToGrid = snapToGrid;
+        s.generatePanelOnSelect = generatePanelOnSelect;
+        s.toolsOnSelect = toolsOnSelect;
         s.viewPreferencesOwner = userId;
       });
     },
@@ -240,6 +251,18 @@ export const useCanvasStore = create<CanvasState>()(
       writeUserPreference(get().viewPreferencesOwner, { snapToGrid: enabled });
     },
     toggleSnapToGrid: () => get().setSnapToGrid(!get().snapToGrid),
+    setGeneratePanelOnSelect: (enabled) => {
+      set((s) => {
+        s.generatePanelOnSelect = enabled;
+      });
+      writeUserPreference(get().viewPreferencesOwner, { generatePanelOnSelect: enabled });
+    },
+    setToolsOnSelect: (enabled) => {
+      set((s) => {
+        s.toolsOnSelect = enabled;
+      });
+      writeUserPreference(get().viewPreferencesOwner, { toolsOnSelect: enabled });
+    },
     setShowLockedOverlay: (show) =>
       set((s) => {
         s.showLockedOverlay = show;
@@ -305,7 +328,7 @@ export const useCanvasStore = create<CanvasState>()(
         s.pendingRename = null;
         s.canUndo = false;
         s.canRedo = false;
-        // `minimapVisible` / `snapToGrid` / `zoom` are viewport preferences, not
+        // `minimapVisible` / `snapToGrid` / the on-select switches / `zoom` are viewport preferences, not
         // session state — deliberately NOT reset here (see the interface doc).
       }),
   })),

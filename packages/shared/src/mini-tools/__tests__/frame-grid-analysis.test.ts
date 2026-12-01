@@ -3,7 +3,7 @@
 
 /**
  * inner#1306 test plan §64.4 SC12 (frames-split design §10.12 analysis-input.ts, analysis-record.ts rows; execution design
- * §3.3, §3.3.1): analysis ranges are grid frame numbers; scene_cuts results carry the grid fps and grid frame count, cuts are `{ frameIndex, detectionScore }` grid frames, and `timeBase` and `sourceFrameMapping` are gone.
+ * §3.3, §3.3.1, §10.3): analysis anchors and ranges are grid frame numbers; scene_cuts and tracked_mask results carry the grid fps and grid frame count, cuts are `{ frameIndex, detectionScore }` grid frames, and `timeBase` and `sourceFrameMapping` are gone.
  */
 
 import { describe, expect, it } from "vitest";
@@ -44,5 +44,35 @@ describe("SC12: analysis ranges are grid frame numbers", () => {
     expect(miniToolAnalysisResultSchema.safeParse({ ...result, cuts: [{ frameIndex: 50, pts: 2, detectionScore: 0.9 }] }).success).toBe(false);
     const { fps: _fps, ...withoutFps } = result;
     expect(miniToolAnalysisResultSchema.safeParse({ ...withoutFps, timeBase: { numerator: 1, denominator: 1000 } }).success).toBe(false);
+  });
+});
+
+// Execution design §10.3, §12.6 (tracked_mask restored on the grid): the tracking range and anchor are grid frames, and the
+// result carries the grid fps and frame count with the one joined RLE, no timeBase and no sourceFrameMapping.
+describe("SC12: tracked_mask anchors and ranges are grid frame numbers", () => {
+  const region = { box: { x: 0.1, y: 0.2, width: 0.3, height: 0.4 }, points: [] };
+  const rleRef = {
+    role: "rle", assetId: "30000000-0000-4000-8000-000000000001", canonicalURL: "https://media.example.test/mask.json", contentHash: "d".repeat(64),
+    kind: "document", mimeType: "text/plain", size: 2048, frameMetadata: null,
+  };
+
+  it("SC12: a tracking range and anchor are grid frames, so fractional ones are refused", () => {
+    const input = { ...common, kind: "tracked_mask", range: { start: 0, end: 125 }, anchor: { frameIndex: 3 }, region, trackingPrompt: "p" };
+    expect(miniToolAnalysisInputSchema.parse(input)).toEqual(input);
+    expect(miniToolAnalysisInputSchema.safeParse({ ...input, range: { start: 0, end: 4.5 } }).success).toBe(false);
+    expect(miniToolAnalysisInputSchema.safeParse({ ...input, anchor: { frameIndex: 3.5 } }).success).toBe(false);
+  });
+
+  it("SC12: tracked_mask results carry the grid fps and frame count with no timeBase or sourceFrameMapping", () => {
+    const anchor = { frameIndex: 3 };
+    const input = { ...common, kind: "tracked_mask", range: { start: 0, end: 125 }, anchor, region, trackingPrompt: "the person" };
+    const result = {
+      ...identity(input), kind: "tracked_mask", width: 960, height: 540, frameCount: 125, fps: fps25,
+      anchor, regionFingerprint: "c".repeat(64), artifactRefs: [rleRef],
+    };
+    expect(miniToolAnalysisResultSchema.parse(result)).toEqual(result);
+    const mapping = Array.from({ length: 125 }, (_, frameIndex) => ({ frameIndex, sourcePts: frameIndex / 25 }));
+    expect(miniToolAnalysisResultSchema.safeParse({ ...result, sourceFrameMapping: mapping }).success).toBe(false);
+    expect(miniToolAnalysisResultSchema.safeParse({ ...result, timeBase: { numerator: 1, denominator: 1000 } }).success).toBe(false);
   });
 });

@@ -16,12 +16,14 @@ import { registerEnterpriseMembershipRoutes } from "@server/routes/internal/ente
 import { registerDeploymentVersionRoute } from "@server/routes/internal/deployment-version.js";
 import { registerCommerceRoutes } from "@server/routes/internal/commerce.js";
 import { registerInfluencerRoutes } from "@server/routes/internal/influencer.js";
+import { registerAccountManagementRoutes } from "@server/routes/internal/account-management.js";
 
 /**
  * Register the table on the internal app.
  * @param app - The internal app, after its rate limit and authentication.
  */
 export function registerInternalRoutes(app: Hono): void {
+  registerAccountManagementRoutes(app);
   registerEnterpriseMembershipRoutes(app);
   registerCreditGrantRoutes(app);
   registerEnterpriseCreditPurchaseRoutes(app);

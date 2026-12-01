@@ -18,6 +18,7 @@
 
 import {
   completionWaiterSchema,
+  modelStepOutputSchema,
   verifyUploadTicket,
   workflowInstanceId,
   type MediaLimits,
@@ -157,6 +158,7 @@ interface FetchStartBody {
   limits?: unknown;
   waiter?: unknown;
   retentionMs?: unknown;
+  stepOutput?: unknown;
 }
 
 /**
@@ -188,6 +190,8 @@ export async function startFetchInstance(
   if (!isBudget(body.budgetMs)) return new Response("budgetMs is required", { status: 400 });
   const waiter = body.waiter === undefined ? undefined : completionWaiterSchema.safeParse(body.waiter);
   if (waiter !== undefined && !waiter.success) return new Response("Bad waiter", { status: 400 });
+  const stepOutput = body.stepOutput === undefined ? undefined : modelStepOutputSchema.safeParse(body.stepOutput);
+  if (stepOutput !== undefined && !stepOutput.success) return new Response("Bad stepOutput", { status: 400 });
 
   const storageKey = verified.payload.storageKey;
   const instanceId = await workflowInstanceId("ft", storageKey);
@@ -199,6 +203,7 @@ export async function startFetchInstance(
     limits: limitsOf(body.limits),
     ...(typeof body.coverKey === "string" && { coverKey: body.coverKey }),
     ...(waiter?.success === true && { waiter: waiter.data }),
+    ...(stepOutput?.success === true && { stepOutput: stepOutput.data }),
     ...(typeof body.retentionMs === "number" && { retentionMs: body.retentionMs }),
   };
   try {

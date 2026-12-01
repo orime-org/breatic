@@ -266,7 +266,7 @@ describe("planned execution durable admission", () => {
     expect(start.mock.calls.map(([accepted]) => accepted.draft.revision)).toEqual(["00000000-0000-4000-8000-000000000001"]);
   });
 
-  it("A12 observes two real contenders at the task INSERT before selecting one durable starter", async () => {
+  it("A12 observes one INSERT and one actor waiter before selecting one durable starter", async () => {
     const f = await seed(); const start = startRecorder();
     let release!: () => void; let entered!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
@@ -277,7 +277,8 @@ describe("planned execution durable admission", () => {
     const second = acceptMiniToolExecution(structuredClone(f.body), f.userId, start, NO_HOLD);
     void first.catch(() => undefined); void second.catch(() => undefined);
     try {
-      await waitUntilBlockedOn(pg, ["insert into", "tasks"], 2);
+      await waitUntilBlockedOn(pg, ["insert into", "tasks"], 1);
+      await waitUntilBlockedOn(pg, ["pg_advisory_xact_lock", "hashtext"], 1);
       release(); await owner;
       expect(await Promise.all([first, second])).toEqual([
         { taskId: f.body.run_id, status: "pending" }, { taskId: f.body.run_id, status: "pending" },
