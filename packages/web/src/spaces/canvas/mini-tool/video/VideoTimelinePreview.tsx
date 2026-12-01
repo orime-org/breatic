@@ -184,15 +184,17 @@ function fittedTexture(gl: WebGLRenderingContext, format: VideoTimelineFormat): 
 }
 
 /**
- * The picture a lane shows: its video element, or the canvas its selected-version renderer draws into.
+ * The picture a lane shows: its video element, or the canvas its selected-version renderer draws into. A lane container
+ * yields the unpacked canvas of an alpha-packed renderer when there is one, otherwise the video a native renderer put
+ * there. Exported for the preview's draw loop.
  * @param surface - The lane's surface.
  * @returns The drawable picture, or null.
  * @throws {never} Never.
  */
-function pictureOf(surface: HTMLElement | undefined): HTMLVideoElement | HTMLCanvasElement | null {
+export function pictureOf(surface: HTMLElement | undefined): HTMLVideoElement | HTMLCanvasElement | null {
   if (surface === undefined) return null;
   if (surface instanceof HTMLVideoElement || surface instanceof HTMLCanvasElement) return surface;
-  return surface.querySelector('canvas');
+  return surface.querySelector('canvas') ?? surface.querySelector('video');
 }
 
 /**
