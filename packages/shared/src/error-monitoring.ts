@@ -10,6 +10,8 @@
  * the same names — so the checks on both live here, once.
  */
 
+import { redactValue } from "@shared/secret-redaction.js";
+
 const FULL_COMMIT = /^[0-9a-f]{40}$/;
 
 /** The environment names every project reports under. */
@@ -159,4 +161,17 @@ export function requestWithoutQuery<T extends WithRequest>(event: T): T {
       }),
     },
   };
+}
+
+/**
+ * An event about to leave for error monitoring with no query in its addresses
+ * and no secret anywhere in it (inner#2244). Exceptions reach the SDK without
+ * passing through our logger, so this is where they are redacted.
+ * @param event - The event about to be sent.
+ * @param hint - What the SDK hands `beforeSend` beside it; its original exception tells which query parameters to remove.
+ * @param hint.originalException - The value that was thrown.
+ * @returns A redacted copy.
+ */
+export function eventWithoutSecrets<T extends WithRequest>(event: T, hint?: { originalException?: unknown }): T {
+  return redactValue(requestWithoutQuery(event), hint?.originalException);
 }

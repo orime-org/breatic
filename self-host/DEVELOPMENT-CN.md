@@ -70,10 +70,10 @@ REDIS_STREAM_URL=redis://localhost:6379/2
 REDIS_COLLAB_URL=redis://localhost:6379/3
 REDIS_KEY_PREFIX=local-breatic
 CHARGING_ENABLED=false
-EMAIL_BACKEND=console
+EMAIL_BACKEND=disabled
 ```
 
-`CHARGING_ENABLED=false` 关闭积分记账和对应扣费检查，**不会免除外部 AI 服务费用**。`EMAIL_BACKEND=console` 将邮件内容输出到本机日志，不投递真实邮件；邮箱密码注册可用，不需要 Google OAuth。注册时需要输入 6 位验证码，`console` 模式下验证码在 server 日志的 `[console] email` 那一行里。`EMAIL_BACKEND=disabled` 时没有验证码这一步，注册后会显示恢复码，请自行保存。
+`CHARGING_ENABLED=false` 关闭积分记账和对应扣费检查，**不会免除外部 AI 服务费用**。`EMAIL_BACKEND=disabled` 不发邮件；邮箱密码注册可用，不需要 Google OAuth，没有验证码这一步，注册后会显示恢复码，请自行保存。想在本机收到注册和重置密码邮件，用 `pnpm dev:mailpit` 代替 `pnpm dev` 启动，到 http://127.0.0.1:8025（`MAILPIT_HTTP_PORT`）看邮件。
 
 本文假设本机只有一套 Breatic。需要空闲端口：`5432`、`6379`、`3000`、`3001`、`1234`、`1235`、`9101`、`8000`、`8787`；`INTERNAL_API_ENABLED=true` 时还要 `3002`。如果已有其他实例，先停止自己不再使用的实例，不要让新实例误连已有业务数据。多实例隔离说明见 `.env.dev` 文件头。
 
@@ -327,7 +327,7 @@ pnpm dev
 | 媒体验证或语音样本开发提示找不到 ffmpeg / ffprobe | 在运行开发检查的同一终端核对两个宿主机命令 |
 | AI 功能报密钥、余额或权限错误 | 检查所选模型对应 provider、真实额度，清空未使用的假密钥；查看 API / Worker 日志 |
 | 登录后又回到登录页 | 保持 `ENV=dev`、`COOKIE_DOMAIN` 为空，统一使用 `localhost:8000` |
-| 收不到邮件 | `console` 模式只打印日志；真实投递需配置 `EMAIL_BACKEND=smtp` 和 SMTP 参数 |
+| 收不到邮件 | `disabled` 和 `console` 都不投递（`console` 只在日志里记每封邮件的收件人和主题）；本机看邮件用 `pnpm dev:mailpit`，真实投递需配置 `EMAIL_BACKEND=smtp` 和 SMTP 参数 |
 
 排查基础设施日志：`docker compose logs --tail=100 postgres redis`。应用日志首先看 `pnpm dev` 终端及 `logs/`。分享日志前去掉密钥、cookie 和签名上传令牌。
 

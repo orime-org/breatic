@@ -117,3 +117,31 @@ describe("POST /auth/reset-password-with-recovery-code", () => {
     expect([401, 500]).toContain(res.status);
   });
 });
+
+describe("POST /auth/reset-password logs (inner#2244)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("names the user and never any part of the reset token", async () => {
+    const token = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6";
+    mocks.authService.resetPassword.mockResolvedValue({ userId: "user-1", signalFailure: new Error("redis down") });
+
+    const app = withPeer(createApp());
+    const res = await app.request("/api/v1/auth/reset-password", {
+      method: "POST",
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ token, password: "freshPassword123" }),
+    });
+
+    expect(res.status).toBe(200);
+    const lines = [...mocks.logger.info.mock.calls, ...mocks.logger.error.mock.calls];
+    const completed = mocks.logger.info.mock.calls.find((call) => call[1] === "password_reset_completed");
+    const signal = mocks.logger.error.mock.calls.find((call) => call[1] === "session_revocation_signal_failed");
+    expect(completed?.[0]).toMatchObject({ userId: "user-1" });
+    expect(signal?.[0]).toMatchObject({ userId: "user-1" });
+    const text = JSON.stringify(lines);
+    expect(text).not.toContain(token.slice(0, 4));
+    expect(text).not.toContain("tokenPrefix");
+  });
+});

@@ -31,6 +31,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { expect, request, type APIRequestContext } from 'playwright/test';
+import { httpRequest, redactText, registerSecret } from '@breatic/shared';
 
 import { dataOf } from '../helpers/api';
 import { stateFile, test } from '../helpers/slot';
@@ -55,6 +56,8 @@ import {
 
 const ROOT_ENV = join(__dirname, '../../../../.env');
 if (process.env.OPENROUTER_API_KEY === undefined && existsSync(ROOT_ENV)) process.loadEnvFile(ROOT_ENV);
+// Whatever this run writes down, the key is replaced in it (inner#2244).
+if (process.env.OPENROUTER_API_KEY !== undefined) registerSecret(process.env.OPENROUTER_API_KEY);
 
 const ALL_SCENARIOS = JSON.parse(readFileSync(join(__dirname, 'agent-cocreation.scenarios.json'), 'utf8')) as Scenario[];
 const ONLY = (process.env.EVAL_ONLY ?? '').split(',').filter((id) => id !== '');
@@ -113,31 +116,32 @@ function toolOf(part: StoredPart): string | undefined {
 }
 
 /**
- * Ask a helper model one thing and read its words.
- * @param api - A request context for the model provider.
+ * Ask a helper model one thing and read its words. The call goes through
+ * `httpRequest`, whose errors carry the status and the address but never the
+ * request's headers, so the key stays out of reports and traces (inner#2244).
  * @param prompt - The prompt.
  * @param asObject - Ask for one JSON object as the whole answer, as the judge answers.
  * @returns What the model wrote.
  * @throws {Error} When the provider refuses the call or answers empty, twice.
  */
-async function askHelper(api: APIRequestContext, prompt: string, asObject = false): Promise<string> {
+async function askHelper(prompt: string, asObject = false): Promise<string> {
   // One retry, after the provider's Retry-After or five seconds: an empty or
   // refused answer is the helper's failure, not the agent's.
   for (let attempt = 0; ; attempt += 1) {
-    const res = await api.post('https://openrouter.ai/api/v1/chat/completions', {
-      headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY ?? ''}` },
-      data: {
+    const res = await httpRequest('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${process.env.OPENROUTER_API_KEY ?? ''}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
         model: HELPER_MODEL,
         temperature: 0,
         messages: [{ role: 'user', content: prompt }],
         ...(asObject ? { response_format: { type: 'json_object' } } : {}),
-      },
-      timeout: 120_000,
-    });
-    const content = res.ok() ? ((await res.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? '' : '';
+      }),
+    }, { replaySafe: false, timeoutMs: 120_000 });
+    const content = res.ok ? ((await res.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? '' : '';
     if (content !== '') return content;
-    if (attempt >= 1) throw new Error(`helper model: ${String(res.status())} ${res.ok() ? 'empty answer' : await res.text()}`);
-    const wait = Number(res.headers()['retry-after'] ?? '5');
+    if (attempt >= 1) throw new Error(redactText(`helper model: ${String(res.status)} ${res.ok ? 'empty answer' : await res.text()}`));
+    const wait = Number(res.headers.get('retry-after') ?? '5');
     await new Promise((resolve) => setTimeout(resolve, (Number.isFinite(wait) && wait > 0 ? wait : 5) * 1000));
   }
 }
@@ -195,13 +199,12 @@ async function createProject(api: APIRequestContext, data: Record<string, unknow
  * One run of a scenario: a new Project and conversation, the first message,
  * and up to {@link FOLLOW_UPS} cards answered.
  * @param api - The signed-in request context.
- * @param helper - A request context for the helper model.
  * @param studioId - The account's personal Studio.
  * @param scenario - The scenario.
  * @param model - The model to run on, or undefined for the default.
  * @returns What the run left behind, in order.
  */
-async function runOnce(api: APIRequestContext, helper: APIRequestContext, studioId: string, scenario: Scenario, model: string | undefined): Promise<Run> {
+async function runOnce(api: APIRequestContext, studioId: string, scenario: Scenario, model: string | undefined): Promise<Run> {
   const suffix = randomUUID().slice(0, 8);
   const spaceType = scenario.space ?? 'canvas';
   const project = await createProject(api, { studioId, name: `cocreation ${scenario.id} ${suffix}`, slug: `cocreation-${scenario.id}-${suffix}`, spaceType });
@@ -253,7 +256,7 @@ async function runOnce(api: APIRequestContext, helper: APIRequestContext, studio
           options: (q.options ?? []).map((option) => (typeof option === 'string' ? option : option.label ?? '')),
         }));
         const fixed = scenario.fixed?.[card];
-        const answers: CardAnswer[] = fixed !== undefined ? fixedAnswers(fixed, questions) : parseUserAnswers(await askHelper(helper, simulatedUserPrompt(scenario, questions)), questions);
+        const answers: CardAnswer[] = fixed !== undefined ? fixedAnswers(fixed, questions) : parseUserAnswers(await askHelper(simulatedUserPrompt(scenario, questions)), questions);
         answered.set(pending.toolCallId ?? '', JSON.stringify(answers));
         await send(api, scenario, { ...base, message: '', answer: { toolCallId: pending.toolCallId, answers } });
       } else {
@@ -306,14 +309,13 @@ async function partsOf(api: APIRequestContext, conversationId: string): Promise<
 
 /**
  * The judge's verdict on a run.
- * @param helper - A request context for the helper model.
  * @param scenario - The scenario.
  * @param run - The run.
  * @returns The verdict.
  * @throws {Error} When the judge's answer holds no verdict.
  */
-async function judge(helper: APIRequestContext, scenario: Scenario, run: Run): Promise<Verdict> {
-  return parseVerdict(await askHelper(helper, judgePrompt(scenario, run), true));
+async function judge(scenario: Scenario, run: Run): Promise<Verdict> {
+  return parseVerdict(await askHelper(judgePrompt(scenario, run), true));
 }
 
 /**
@@ -361,14 +363,13 @@ async function evaluate(label: string, model: string | undefined, scenarios: rea
       return { api, studioId: studios.find((one) => one.type === 'personal')?.id ?? '' };
     }),
   );
-  const helper = await request.newContext();
   try {
     const jobs = scenarios.flatMap((scenario, row) =>
       Array.from({ length: RUNS }, (_, index) => async () => {
         const { api, studioId } = accounts[(row * RUNS + index) % accounts.length] as (typeof accounts)[number];
         try {
-          const run = await runOnce(api, helper, studioId, scenario, model);
-          return { scenario: scenario.id, criterion: criterionOf(scenario), index, run, verdict: await judge(helper, scenario, run) };
+          const run = await runOnce(api, studioId, scenario, model);
+          return { scenario: scenario.id, criterion: criterionOf(scenario), index, run, verdict: await judge(scenario, run) };
         } catch (err) {
           return { scenario: scenario.id, criterion: criterionOf(scenario), index, error: String(err), verdict: { pass: false, reason: 'errored' } };
         }
@@ -402,7 +403,6 @@ async function evaluate(label: string, model: string | undefined, scenarios: rea
     return failing;
   } finally {
     for (const { api } of accounts) await api.dispose();
-    await helper.dispose();
   }
 }
 
@@ -434,35 +434,30 @@ test('the judge agrees with hand labels @needs-model @needs-internet', async () 
   const stale = labelled.filter((one) => one.criterion !== criterionOf(byId.get(one.scenario) as Scenario)).map((one) => one.scenario);
   expect([...new Set(stale)], 'labels made against an older criterion').toEqual([]);
   expect(labelled.length, 'labels for the scenarios run').toBeGreaterThan(0);
-  const helper = await request.newContext();
-  try {
-    const judged = await pooled(
-      labelled.map((one) => async () => {
-        const verdict = await judge(helper, byId.get(one.scenario) as Scenario, one.run);
-        return { scenario: one.scenario, origin: one.origin, human: one.human, judge: verdict.pass, reason: verdict.reason };
-      }),
-      AT_ONCE,
-    );
-    mkdirSync(test.info().outputDir, { recursive: true });
-    writeFileSync(test.info().outputPath('agent-cocreation-judge.json'), JSON.stringify(judged, null, 2));
-    const share = (x: number | undefined): string => (x === undefined ? '-' : `${(x * 100).toFixed(0)}%`);
-    // A row whose own agreement is under 90% on either side is a row whose verdicts a person reads.
-    const weak = (one: ReturnType<typeof agreement>): boolean => (one.truePass ?? 1) < 0.9 || (one.trueFail ?? 1) < 0.9;
-    const rows = [...agreementByScenario(judged)].map(
-      ([scenario, one]) => `${scenario}: passes ${share(one.truePass)} of ${String(one.passes)}, fails ${share(one.trueFail)} of ${String(one.fails)}${weak(one) ? '  [read by hand]' : ''}`,
-    );
-    const said = agreement(judged);
-    const real = agreement(judged.filter((one) => !(one.origin ?? '').startsWith('perturbed')));
-    console.warn(
-      `judge against hand labels: passes ${share(said.truePass)} of ${String(said.passes)}, fails ${share(said.trueFail)} of ${String(said.fails)}` +
-        ` (real runs only: fails ${share(real.trueFail)} of ${String(real.fails)})\n${rows.join('\n')}`,
-    );
-    // The whole set needs enough failures to measure the fail side; a narrowed run does not.
-    if (ONLY.length === 0) expect(said.fails, 'fail-side labels').toBeGreaterThanOrEqual(50);
-    // A side with no labels has nothing to agree with.
-    if (said.truePass !== undefined) expect(said.truePass).toBeGreaterThanOrEqual(0.9);
-    if (said.trueFail !== undefined) expect(said.trueFail).toBeGreaterThanOrEqual(0.9);
-  } finally {
-    await helper.dispose();
-  }
+  const judged = await pooled(
+    labelled.map((one) => async () => {
+      const verdict = await judge(byId.get(one.scenario) as Scenario, one.run);
+      return { scenario: one.scenario, origin: one.origin, human: one.human, judge: verdict.pass, reason: verdict.reason };
+    }),
+    AT_ONCE,
+  );
+  mkdirSync(test.info().outputDir, { recursive: true });
+  writeFileSync(test.info().outputPath('agent-cocreation-judge.json'), JSON.stringify(judged, null, 2));
+  const share = (x: number | undefined): string => (x === undefined ? '-' : `${(x * 100).toFixed(0)}%`);
+  // A row whose own agreement is under 90% on either side is a row whose verdicts a person reads.
+  const weak = (one: ReturnType<typeof agreement>): boolean => (one.truePass ?? 1) < 0.9 || (one.trueFail ?? 1) < 0.9;
+  const rows = [...agreementByScenario(judged)].map(
+    ([scenario, one]) => `${scenario}: passes ${share(one.truePass)} of ${String(one.passes)}, fails ${share(one.trueFail)} of ${String(one.fails)}${weak(one) ? '  [read by hand]' : ''}`,
+  );
+  const said = agreement(judged);
+  const real = agreement(judged.filter((one) => !(one.origin ?? '').startsWith('perturbed')));
+  console.warn(
+    `judge against hand labels: passes ${share(said.truePass)} of ${String(said.passes)}, fails ${share(said.trueFail)} of ${String(said.fails)}` +
+      ` (real runs only: fails ${share(real.trueFail)} of ${String(real.fails)})\n${rows.join('\n')}`,
+  );
+  // The whole set needs enough failures to measure the fail side; a narrowed run does not.
+  if (ONLY.length === 0) expect(said.fails, 'fail-side labels').toBeGreaterThanOrEqual(50);
+  // A side with no labels has nothing to agree with.
+  if (said.truePass !== undefined) expect(said.truePass).toBeGreaterThanOrEqual(0.9);
+  if (said.trueFail !== undefined) expect(said.trueFail).toBeGreaterThanOrEqual(0.9);
 });

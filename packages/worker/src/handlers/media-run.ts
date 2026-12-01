@@ -13,7 +13,7 @@
  */
 
 import { logger } from "@breatic/core";
-import { assertBeforeDeadline, DeadlinePassed, encodeTaskFailure } from "@breatic/shared";
+import { assertBeforeDeadline, DeadlinePassed, encodeTaskFailure, redactErrorText, redactText } from "@breatic/shared";
 import {
   accountKeyFailureIn,
   DeadlinePassed as ProviderDeadlinePassed,
@@ -124,7 +124,7 @@ function failureMessage(reason: Error, displayName: string): string {
   // An account's own key failed or is gone (inner#1953): the row names the key's code, the model, the upstream and why.
   const keyFailure = accountKeyFailureIn(reason);
   if (keyFailure !== undefined) return keyFailureStored(keyFailure, { model: displayName });
-  if (reason instanceof UpstreamTaskFailed) return `${reason.upstream} task failed: ${reason.upstreamError}`;
+  if (reason instanceof UpstreamTaskFailed) return redactText(`${reason.upstream} task failed: ${reason.upstreamError}`);
   if (reason instanceof NoUpstreamAvailable && reason.reasons.length > 0 && reason.reasons.every((r) => r.kind === "missing_key")) {
     const envVars = reason.reasons.map((r) => (r.kind === "missing_key" ? r.envVar : ""));
     return encodeTaskFailure("model_not_configured", { model: displayName, envVars });
@@ -136,7 +136,7 @@ function failureMessage(reason: Error, displayName: string): string {
       return encodeTaskFailure("input_refused", { model: displayName, ...(limit === undefined ? {} : { limit }) });
     }
   }
-  return reason.message;
+  return redactErrorText(reason);
 }
 
 /**

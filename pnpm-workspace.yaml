@@ -19,6 +19,9 @@ catalog:
   # types test code — nothing under any src/ imports node: — so the major is
   # what matters and patch-level fixes are worth taking.
   "@types/node": ^24.19.1
+  # Reads the vendored Gitleaks config: the generator at the root and the
+  # shared test that checks the generated rules against it.
+  smol-toml: 1.9.1
 
   # The editor stack moves as one unit — a mixed set produces unmet
   # peer ranges and, historically, two copies of the same extension.

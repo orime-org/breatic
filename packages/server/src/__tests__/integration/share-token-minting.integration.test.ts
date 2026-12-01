@@ -43,6 +43,11 @@ import * as roleUpgradeRequestsRepo from "@server/modules/role-upgrade-request/r
 import { projectTransfersRepo } from "@breatic/domain";
 import * as studioTransfersRepo from "@server/modules/studio/studioTransfers.repo.js";
 
+import { OWN_TOKEN_PREFIXES } from "@breatic/shared";
+
+/** A share token as `mintShareToken` issues it. */
+const SHARE_TOKEN_SHAPE = new RegExp(`^${OWN_TOKEN_PREFIXES.share}[A-Za-z0-9_-]{43}$`);
+
 let sql: ReturnType<typeof postgres>;
 
 beforeAll(() => {
@@ -163,7 +168,7 @@ describe("every flow mints a share token when the request is filed", () => {
     ]);
 
     for (const token of tokens) {
-      expect(token).toMatch(/^[0-9a-f]{64}$/);
+      expect(token).toMatch(SHARE_TOKEN_SHAPE);
     }
     // Distinctness is the point: NOT NULL and a per-table unique index would
     // both be satisfied by one shared constant.

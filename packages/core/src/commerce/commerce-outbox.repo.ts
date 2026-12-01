@@ -15,6 +15,7 @@
  */
 
 import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { redactText } from "@breatic/shared";
 import { env } from "@core/config/env.js";
 import { db, type DbTx } from "@core/db/client.js";
 import { commerceOutbox, commerceOutboxDeadLetters } from "@core/db/schema.js";
@@ -196,7 +197,7 @@ export async function markSent(id: string, tx?: DbTx): Promise<void> {
 export async function markRetry(id: string, attempts: number, delaySeconds: number, lastError: string, tx: DbTx): Promise<void> {
   await tx
     .update(commerceOutbox)
-    .set({ attempts, lastError, nextAttemptAt: sql`now() + make_interval(secs => ${delaySeconds})` })
+    .set({ attempts, lastError: redactText(lastError), nextAttemptAt: sql`now() + make_interval(secs => ${delaySeconds})` })
     .where(eq(commerceOutbox.id, id));
 }
 
@@ -226,7 +227,7 @@ export async function moveToDeadLetters(row: CommerceOutboxRow, attempts: number
     type: row.type,
     payload: row.payload,
     attempts,
-    lastError,
+    lastError: redactText(lastError),
     reason,
     createdAt: row.createdAt,
   });

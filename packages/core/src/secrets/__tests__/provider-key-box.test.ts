@@ -3,7 +3,9 @@
 
 import { randomBytes } from "node:crypto";
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { clearRegisteredSecrets, redactText } from "@breatic/shared";
+import { registerAccountKey } from "../recent-secret-registry.js";
 import {
   InvalidProviderKey,
   ProviderKeySealBroken,
@@ -110,8 +112,8 @@ describe("normalizeProviderKey", () => {
 });
 
 describe("displayHintOf", () => {
-  it("shows the first six and last four characters", () => {
-    expect(displayHintOf("sk-or-v1-0123456789a1B2")).toBe("sk-or-…a1B2");
+  it("shows only the last four characters of a long key (inner#2244)", () => {
+    expect(displayHintOf("sk-or-v1-0123456789a1B2")).toBe("…a1B2");
   });
 
   it("shows only the last four of a key too short to show both ends apart", () => {
@@ -123,5 +125,28 @@ describe("displayHintOf", () => {
       expect(displayHintOf(key)).not.toBe(key);
       expect(displayHintOf(key).replace("…", "").length).toBeLessThan(key.length);
     }));
+  });
+});
+
+describe("account keys are registered for redaction (inner#2244)", () => {
+  afterEach(() => {
+    clearRegisteredSecrets();
+  });
+
+  it("registers a key as it is opened", () => {
+    const ring = ringOf("k1");
+    const key = "sk-or-v1-account-0123456789abcdef";
+    openProviderKey(sealProviderKey(key, ring), ring);
+    expect(redactText(`401 for ${key}`)).toBe("401 for [Redacted]");
+  });
+
+  it("keeps the most recent keys registered and forgets the oldest past the limit", () => {
+    registerAccountKey("account-key-one-0001", 2);
+    registerAccountKey("account-key-two-0002", 2);
+    registerAccountKey("account-key-one-0001", 2);
+    registerAccountKey("account-key-three-003", 2);
+    expect(redactText("account-key-one-0001")).toBe("[Redacted]");
+    expect(redactText("account-key-three-003")).toBe("[Redacted]");
+    expect(redactText("account-key-two-0002")).toBe("account-key-two-0002");
   });
 });
