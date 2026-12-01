@@ -188,6 +188,21 @@ export function poolKindOf(pool: ReferencePool, param: string | undefined): Refe
 }
 
 /**
+ * The reference a refusal asks for when one of these params has to carry a
+ * file: the one kind they draw from the pool, an image or a video when those
+ * two count and audio does not (Seedance 2.0 Fast), any reference otherwise.
+ * @param pool - The model's pool in this mode.
+ * @param params - The unmet requirement: one param, or a group any of which would do.
+ * @returns The `kind` the missing-reference sentence selects on.
+ */
+export function missingReferenceKind(pool: ReferencePool, params: readonly string[]): ReferenceKind | 'imageOrVideo' | 'other' {
+  const kinds = new Set(params.map((param) => poolKindOf(pool, param)).filter((kind) => kind !== undefined));
+  if (kinds.size === 1) return [...kinds][0]!;
+  if (kinds.size === 2 && kinds.has('image') && kinds.has('video')) return 'imageOrVideo';
+  return 'other';
+}
+
+/**
  * What the execute gate weighs for the pool: how many of each kind are
  * mentioned against the most the model takes of it.
  * @param pool - The model's pool in this mode.

@@ -740,7 +740,7 @@
       "imageParams": "参数",
       "videoParams": "参数",
       "videoPromptPlaceholder": "描述你想生成的视频，@ 引用参考",
-      "errorNoReferenceMention": "还缺{kind, select, video {一段参考视频} audio {一段参考音频} image {一张参考图} other {参考素材}} —— 先把它连到这个节点，再在提示词里输入 @ 引用它。",
+      "errorNoReferenceMention": "还缺{kind, select, video {一段参考视频} audio {一段参考音频} image {一张参考图} imageOrVideo {一张参考图或一段参考视频} other {参考素材}} —— 先把它连到这个节点，再在提示词里输入 @ 引用它。",
       "firstFrame": "首帧",
       "firstFrameTip": "挑一张图作为视频的第一帧",
       "removeFirstFrame": "移除首帧",

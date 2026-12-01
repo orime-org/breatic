@@ -86,7 +86,7 @@ import { slotForPurpose, slotRefusalKey } from '@web/spaces/canvas/generate/slot
 import { useEndPickWhenSlotGone } from '@web/spaces/canvas/generate/use-end-pick-when-slot-gone';
 import { useStyleSlot } from '@web/spaces/canvas/generate/use-style-slot';
 import { styleSlotsFor } from '@web/spaces/canvas/generate/style-slot';
-import { mentionedReferenceUrls, poolCounts, poolKindOf, poolParams } from '@web/spaces/canvas/generate/reference-urls';
+import { mentionedReferenceUrls, missingReferenceKind, poolCounts, poolKindOf, poolParams } from '@web/spaces/canvas/generate/reference-urls';
 import { useReferenceKinds } from '@web/spaces/canvas/generate/use-reference-kinds';
 import {
   videoMissing,
@@ -784,6 +784,14 @@ function VideoGeneratePanelBody({
     // What the model says it takes in one request, so the panel refuses the
     // same text the proposal tool already refuses (#1960).
     const maxInputChars = fresh.modelEntry?.max_input_chars;
+    const missing = videoMissing(
+      fresh.modelEntry,
+      fresh.mode,
+      fresh.slots,
+      fresh.slotUrls,
+      fresh.referenceUrls,
+      fresh.params,
+    );
     const verdict = evaluateExecute({
       promptText: freshPrompt,
       model: fresh.model,
@@ -791,14 +799,7 @@ function VideoGeneratePanelBody({
       isSubmitting: false,
       promptRequired: fresh.promptRequired,
       maxInputChars,
-      missing: videoMissing(
-        fresh.modelEntry,
-        fresh.mode,
-        fresh.slots,
-        fresh.slotUrls,
-        fresh.referenceUrls,
-        fresh.params,
-      ),
+      missing,
       pools: poolCounts(fresh.pool, fresh.referenceUrls),
       storyboard: run.gate,
       inputRefusal: latestRefusal.current,
@@ -817,11 +818,11 @@ function VideoGeneratePanelBody({
       const key = videoRefusalKey(verdict, fresh.slots, fresh.pool);
       // `max` comes from the same value the gate judged by, so the sentence
       // can never name a limit other than the one that refused; `kind` names
-      // the reference that is missing.
+      // the reference that is missing, from the requirement the gate refused on.
       if (key) {
         toast.warning(t(key, {
           max: maxInputChars ?? 0,
-          kind: poolKindOf(fresh.pool, verdict.slot) ?? 'other',
+          kind: missingReferenceKind(fresh.pool, verdict.slot !== undefined ? [verdict.slot] : missing[0] ?? []),
           // The storyboard refusals name the shot, the cap or the seconds.
           shot: verdict.shot ?? 0,
           limit: verdict.limit ?? 0,
@@ -1133,8 +1134,8 @@ function videoRefusalKey(
   slots: readonly VideoSlot[],
   pool: ReferencePool,
 ): string | null {
-  // An empty pool param, or a group any member of which would do — every video
-  // model's group is the kinds its pool takes (the Reference to Video ones).
+  // An empty pool param, or a group any member of which would do; the toast
+  // names the kinds the unmet group draws from the pool.
   if (poolKindOf(pool, verdict.slot) !== undefined || verdict.refusal === 'sources-missing') {
     return 'canvas.generatePanel.errorNoReferenceMention';
   }

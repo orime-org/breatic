@@ -740,7 +740,7 @@
       "imageParams": "パラメータ",
       "videoParams": "パラメータ",
       "videoPromptPlaceholder": "生成したい動画を説明してください。@ で参照を追加",
-      "errorNoReferenceMention": "{kind, select, video {参考動画} audio {参考音声} image {参考画像} other {参考素材}}がまだありません —— このノードにつないでから、プロンプトで @ を入力して指定してください。",
+      "errorNoReferenceMention": "{kind, select, video {参考動画} audio {参考音声} image {参考画像} imageOrVideo {参考画像または参考動画} other {参考素材}}がまだありません —— このノードにつないでから、プロンプトで @ を入力して指定してください。",
       "firstFrame": "最初のフレーム",
       "firstFrameTip": "動画の最初のフレームにする画像を選ぶ",
       "removeFirstFrame": "最初のフレームを削除",

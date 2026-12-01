@@ -264,6 +264,42 @@ test('makes Seedance 2.5 a reference to video model, needing a source there', as
   expect(body()).toBeUndefined();
 });
 
+test('asks Seedance 2.0 Fast for a picture or a video when its only reference is audio', async () => {
+  const nodeId = await seedVideoNode(page);
+  // An audio node wired into the video node, so the prompt can @ it.
+  const audioId = crypto.randomUUID();
+  const canvasAt = await liveModuleUrl(page, CANVAS_SPACE);
+  await page.evaluate(
+    async ([pid, sid, id, to, at]: [string, string, string, string, string]) => {
+      const canvas = (await import(/* @vite-ignore */ at)) as {
+        addNode: (p: string, s: string, n: unknown) => void;
+        addEdge: (p: string, s: string, e: unknown) => boolean;
+      };
+      canvas.addNode(pid, sid, {
+        id,
+        type: 'audio',
+        position: { x: -200, y: 40 },
+        data: { name: 'voice-e2e', createdAt: Date.now(), createdBy: 'storyboard-e2e', locked: false, attachments: [], content: 'https://cdn.example/voice.mp3' },
+      });
+      if (!canvas.addEdge(pid, sid, { id: `${id}->${to}`, source: id, target: to })) throw new Error('edge refused');
+    },
+    [projectId, spaceId, audioId, nodeId, canvasAt] as [string, string, string, string, string],
+  );
+  await openGenerate(page, nodeId);
+  await switchMode(page, 'ref');
+  await page.getByTestId('generate-model-trigger').click();
+  await page.getByTestId('generate-model-option-seedance-2.0-fast-text-to-video').click();
+  await page.getByTestId('generate-prompt-editor').click();
+  await page.keyboard.type('a calm sea, sound from ');
+  await page.keyboard.type('@');
+  await page.getByTestId(`reference-mention-option-${audioId}`).click();
+  const body = await captureSubmit(page);
+  await page.getByTestId('generate-video-execute').click();
+  // WaveSpeed refuses audio alone for this model, so the panel asks for what counts.
+  await expect(page.getByText(/^Still missing a reference image or video/).first()).toBeVisible({ timeout: 10_000 });
+  expect(body()).toBeUndefined();
+});
+
 test('names a model by its vendor alone in every mode', async () => {
   const nodeId = await seedVideoNode(page);
   await openGenerate(page, nodeId);

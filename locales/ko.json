@@ -740,7 +740,7 @@
       "imageParams": "매개변수",
       "videoParams": "매개변수",
       "videoPromptPlaceholder": "생성할 영상을 설명하세요. @ 로 참조 추가",
-      "errorNoReferenceMention": "{kind, select, video {참고 비디오가} audio {참고 오디오가} image {참고 이미지가} other {참고 소재가}} 아직 없습니다 —— 이 노드에 연결한 뒤 프롬프트에 @ 를 입력해 지정하세요.",
+      "errorNoReferenceMention": "{kind, select, video {참고 비디오가} audio {참고 오디오가} image {참고 이미지가} imageOrVideo {참고 이미지나 참고 비디오가} other {참고 소재가}} 아직 없습니다 —— 이 노드에 연결한 뒤 프롬프트에 @ 를 입력해 지정하세요.",
       "firstFrame": "첫 프레임",
       "firstFrameTip": "영상의 첫 프레임으로 쓸 이미지를 고르세요",
       "removeFirstFrame": "첫 프레임 제거",
