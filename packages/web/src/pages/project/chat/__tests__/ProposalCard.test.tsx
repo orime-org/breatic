@@ -124,7 +124,6 @@ const SPACES: ProjectSpace[] = [
 
 /** What a card is given beside its proposal. */
 interface CardProps {
-  ran?: boolean;
   activeSpaceId?: string | null;
   spaces?: ProjectSpace[];
 }
@@ -132,7 +131,7 @@ interface CardProps {
 /**
  * Render a card.
  * @param proposal - The group the card draws.
- * @param props - Whether it already ran, and the Spaces around it.
+ * @param props - The Spaces around it.
  * @returns The query client, so a test can wait for the catalog to land.
  */
 function renderCard(proposal: CanvasProposal = PAIR, props: CardProps = {}): QueryClient {
@@ -144,9 +143,7 @@ function renderCard(proposal: CanvasProposal = PAIR, props: CardProps = {}): Que
       <ProposalCard
         proposal={proposal}
         projectId='p1'
-        conversationId='conv-1'
         toolCallId='call-1'
-        ran={props.ran ?? false}
         spaces={props.spaces ?? SPACES}
         activeSpaceId={props.activeSpaceId === undefined ? 'c2' : props.activeSpaceId}
       />
@@ -517,69 +514,66 @@ describe('Run', () => {
   const STEPS = [{ step: 1, node_id: 'n2', request: { task_type: 'image' } }];
 
   /**
-   * Press Run, pick canvas c1, and let the canvas place the group.
+   * Press Run, pick a canvas, and let the canvas place the group.
+   * @param canvas - The canvas row to pick.
    * @returns Nothing.
    */
-  async function runOnC1(): Promise<void> {
+  async function runOn(canvas: string): Promise<void> {
     await userEvent.click(screen.getByTestId('proposal-run'));
-    await userEvent.click(await screen.findByTestId('proposal-canvas-c1'));
+    await userEvent.click(await screen.findByTestId(`proposal-canvas-${canvas}`));
     const posted = useCanvasStore.getState().pendingProposalPlacement;
     if (posted === null) throw new Error('no proposal posted');
     act(() => posted.settle({ placed: ['n1', 'n2'] }));
   }
 
-  it('places the group, then hands every generation on it to the server once, under this card', async () => {
+  it('places the group, then hands every generation on it to the server once', async () => {
     listModels.mockResolvedValue(CATALOG);
     runStepsFor.mockReturnValue(STEPS);
-    createRun.mockResolvedValue({ run_key: 'conv-1:call-1', steps: [] });
+    createRun.mockResolvedValue({ steps: [] });
     renderCard();
-    await runOnC1();
+    await runOn('c1');
     await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
     expect(runStepsFor).toHaveBeenCalledWith({ projectId: 'p1', spaceId: 'c1', proposal: PAIR, nodeIds: ['n1', 'n2'], catalog: expect.anything() });
-    expect(createRun).toHaveBeenCalledWith(
-      { conversation_id: 'conv-1', tool_call_id: 'call-1', project_id: 'p1', space_id: 'c1', steps: STEPS },
-      expect.any(String),
-    );
+    expect(createRun).toHaveBeenCalledWith({ project_id: 'p1', space_id: 'c1', steps: STEPS }, expect.any(String));
   });
 
-  it('turns into a pressed Ran button once the server took the run', async () => {
+  it('can be run again once a run is over, on another canvas, as a new run', async () => {
     listModels.mockResolvedValue(CATALOG);
     runStepsFor.mockReturnValue(STEPS);
-    createRun.mockResolvedValue({ run_key: 'conv-1:call-1', steps: [] });
+    createRun.mockResolvedValue({ steps: [] });
     renderCard();
-    await runOnC1();
-    await waitFor(() => expect(screen.getByTestId('proposal-run').textContent).toBe(t('chat.proposal.ran')));
-    expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(true);
-    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false);
+    await runOn('c1');
+    await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(false));
+    await runOn('c2');
+    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(2));
+    expect(createRun.mock.calls[1]?.[0]).toMatchObject({ space_id: 'c2' });
+    expect(createRun.mock.calls[0]?.[1]).not.toBe(createRun.mock.calls[1]?.[1]);
+    expect(screen.getByTestId('proposal-run').textContent).toBe(t('chat.proposal.run'));
   });
 
-  it('is a pressed Ran button on a card that already ran', () => {
-    renderCard(PAIR, { ran: true });
-    expect(screen.getByTestId('proposal-run').textContent).toBe(t('chat.proposal.ran'));
-    expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(true);
-  });
-
-  it('says the card already ran when another page ran it first, and turns into Ran', async () => {
-    listModels.mockResolvedValue(CATALOG);
-    runStepsFor.mockReturnValue(STEPS);
-    createRun.mockRejectedValue(Object.assign(new Error('conflict'), { status: 409 }));
-    renderCard();
-    await runOnC1();
-    await waitFor(() => expect(warn).toHaveBeenCalledWith(t('chat.proposal.alreadyRan')));
-    expect(screen.getByTestId('proposal-run').textContent).toBe(t('chat.proposal.ran'));
-  });
-
-  it('sends one run for two quick presses', async () => {
+  it('holds the button while a run is on its way, so a second press sends nothing', async () => {
     listModels.mockResolvedValue(CATALOG);
     runStepsFor.mockReturnValue(STEPS);
     let finish: ((value: unknown) => void) | undefined;
     createRun.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     renderCard();
-    await runOnC1();
+    await runOn('c1');
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(true);
     await userEvent.click(screen.getByTestId('proposal-run'));
     expect(screen.queryByTestId('proposal-canvas-c1')).toBeNull();
-    act(() => finish?.({ run_key: 'conv-1:call-1', steps: [] }));
-    await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
+    act(() => finish?.({ steps: [] }));
+    await waitFor(() => expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(false));
+    expect(createRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so in a toast when the server refused the run, and can be pressed again', async () => {
+    listModels.mockResolvedValue(CATALOG);
+    runStepsFor.mockReturnValue(STEPS);
+    createRun.mockRejectedValue(Object.assign(new Error('nope'), { status: 500 }));
+    renderCard();
+    await runOn('c1');
+    await waitFor(() => expect(fail).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-run').disabled).toBe(false);
   });
 });
 

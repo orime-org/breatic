@@ -8,7 +8,6 @@ import { taskCreateSchema } from "@shared/schemas/api.js";
 
 const PROJECT = "11111111-1111-4111-8111-111111111111";
 const SPACE = "22222222-2222-4222-8222-222222222222";
-const CONVERSATION = "33333333-3333-4333-8333-333333333333";
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -38,7 +37,7 @@ function request(nodeId: string, params: Record<string, unknown> = {}): Record<s
  * @returns The body.
  */
 function run(steps: unknown[]): Record<string, unknown> {
-  return { conversation_id: CONVERSATION, tool_call_id: "call_1", project_id: PROJECT, space_id: SPACE, steps };
+  return { project_id: PROJECT, space_id: SPACE, steps };
 }
 
 describe("fromNodeIdsOf", () => {
