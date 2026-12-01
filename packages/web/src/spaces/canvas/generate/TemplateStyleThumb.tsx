@@ -157,7 +157,7 @@ const Thumb = React.memo(function Thumb({ record, edited, actions, words }: Thum
         <DropdownMenuContent
           align='start'
           avoidCollisions={false}
-          className={cn('max-h-96', set.thumbnails ? 'w-80' : 'w-max max-w-72')}
+          className={cn('max-h-96', set.thumbnails ? 'w-[26rem]' : 'w-max max-w-72')}
           {...{ [KEEPS_DIALOG_OPEN]: '' }}
           // Focus is put back by the pick or the removal, on what the write leaves.
           onCloseAutoFocus={(event) => event.preventDefault()}

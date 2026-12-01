@@ -3,8 +3,10 @@
 
 /**
  * A styled template in the template menu (inner#1817, CAP-10) opens a level
- * listing its style set: grouped under the set's categories when it has them,
- * as a two-column thumbnail grid when it has thumbnails; the words arrive on
+ * listing its style set: a row of category buttons on top that filters it
+ * when the set has categories, and a three-column thumbnail grid when it has
+ * thumbnails (inner#2274, as the document's style picker of inner#2142 lays
+ * them out); the words arrive on
  * demand, so the level shows a loading row until then and a refresh hint when
  * they fail. Picking a style applies the template with it. A goal holding only
  * the styled template opens on the styles straight away (inner#2274).
@@ -128,24 +130,30 @@ describe('TemplateMenu with a styled template', () => {
     expect(screen.getByTestId('generate-template-styles-loading')).toHaveTextContent(en.common.loading);
   });
 
-  it('groups the styles under their categories with a thumbnail each once the words arrive', async () => {
+  it('puts a row of category buttons on top, All first and pressed, and every style with its thumbnail in a three-column grid', async () => {
     openStyles(GROUPED);
     await arrive(true);
     expect(screen.queryByTestId('generate-template-styles-loading')).toBeNull();
-    expect(screen.getByTestId('generate-template-style-category-painting')).toHaveTextContent('Painting');
-    expect(screen.getByTestId('generate-template-style-category-print')).toHaveTextContent('Print');
+    const buttons = ['all', 'painting', 'print'].map((id) => screen.getByTestId(`generate-template-style-category-${id}`));
+    expect(buttons.map((one) => one.textContent)).toEqual([en.spaces.document.styles.picker.all, 'Painting', 'Print']);
+    expect(buttons.map((one) => one.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
     const oil = screen.getByTestId('generate-template-style-oil');
     expect(oil).toHaveTextContent('Reportage pen-and-wash sketch');
     expect(oil.querySelector('img')?.getAttribute('src')).toBe('/template-styles/film-styles/oil.webp');
+    expect(screen.getByTestId('generate-template-style-woodcut')).toBeInTheDocument();
+    expect(oil.parentElement).toHaveClass('grid-cols-3');
   });
 
-  it('rules a line above every category after the first', async () => {
+  it('shows only the styles of the category pressed, and all of them again from All', async () => {
     openStyles(GROUPED);
     await arrive(true);
-    const above = (id: string): Element | null | undefined =>
-      screen.getByTestId(`generate-template-style-category-${id}`).parentElement?.previousElementSibling;
-    expect(above('painting')).toBeNull();
-    expect(above('print')).toHaveAttribute('role', 'separator');
+    fireEvent.click(screen.getByTestId('generate-template-style-category-print'));
+    expect(screen.getByTestId('generate-template-style-category-print')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('generate-template-style-oil')).toBeNull();
+    expect(screen.getByTestId('generate-template-style-woodcut')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('generate-template-style-category-all'));
+    expect(screen.getByTestId('generate-template-style-oil')).toBeInTheDocument();
+    expect(screen.getByTestId('generate-template-style-woodcut')).toBeInTheDocument();
   });
 
   it('keeps a hyphenated word of a style name on one line', async () => {
@@ -155,10 +163,11 @@ describe('TemplateMenu with a styled template', () => {
     expect(whole).toEqual(['pen-and-wash']);
   });
 
-  it('lists a set with no categories and no thumbnails as one column of names', async () => {
+  it('lists a set with no categories and no thumbnails as one column of names, with no category buttons', async () => {
     openStyles(PLAIN);
     await arrive(true);
     expect(screen.queryAllByTestId(/^generate-template-style-category-/)).toEqual([]);
+    expect(screen.getByTestId('generate-template-style-flash').parentElement).not.toHaveClass('grid-cols-3');
     expect(screen.getByTestId('generate-template-style-flash')).toHaveTextContent('Flash');
     expect(screen.getByTestId('generate-template-style-flash').querySelector('img')).toBeNull();
   });

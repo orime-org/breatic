@@ -19,7 +19,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -53,17 +52,18 @@ interface TemplateStyleChoicesProps {
 }
 
 /**
- * A styled template's third level (inner#1817): a loading row until the style
- * words arrive, a refresh hint if they fail, then the set's styles, under
- * category headings when it has categories and as a two-column thumbnail
- * grid when it has thumbnails.
+ * A styled template's list of styles (inner#1817): a loading row until the
+ * style words arrive, a refresh hint if they fail, then the set's styles. A
+ * set with categories puts a row of category buttons on top that filters it,
+ * All first; a set with thumbnails lays them out three to a row, as the
+ * document's style picker does (inner#2142, inner#2274).
  * @param root0 - Component props.
  * @param root0.template - The styled template.
  * @param root0.set - Its style set.
  * @param root0.state - Where the style words stand.
  * @param root0.onPick - Applies the template with the picked style.
  * @param root0.current - The style in effect, marked.
- * @returns The level's rows.
+ * @returns The list.
  */
 export const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
   template,
@@ -73,54 +73,55 @@ export const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
   current,
 }: TemplateStyleChoicesProps): React.JSX.Element {
   const t = useTranslation();
+  const [category, setCategory] = React.useState<string | null>(null);
   if (state === 'loading') {
     return <p data-testid='generate-template-styles-loading' className='px-2 py-1.5 text-sm text-muted-foreground'>{t('common.loading')}</p>;
   }
   if (state === 'failed') {
     return <p data-testid='generate-template-styles-failed' className='px-2 py-1.5 text-sm text-muted-foreground'>{t('canvas.template.styleLoadFailed')}</p>;
   }
-  const groups = set.categories === undefined
-    ? [{ category: undefined, styles: set.styles }]
-    : set.categories.map((category) => ({ category, styles: set.styles.filter((style) => style.category === category) }));
+  const shown = category === null ? set.styles : set.styles.filter((style) => style.category === category);
   return (
     <>
-      {groups.map(({ category, styles }, index) => (
-        <React.Fragment key={category ?? ''}>
-          {index > 0 && <DropdownMenuSeparator />}
-          <div>
-            {category !== undefined && (
-              <DropdownMenuLabel
-                data-testid={`generate-template-style-category-${category}`}
-                className={cn('sticky top-0 z-10 bg-popover', set.thumbnails && 'px-1.5')}
-              >
-                {t(`canvas.template.styleSet.${set.id}.category.${category}`)}
-              </DropdownMenuLabel>
+      {set.categories !== undefined && (
+        <div className='sticky top-0 z-10 flex flex-wrap gap-1 bg-popover p-1'>
+          {[null, ...set.categories].map((id) => (
+            <Button
+              key={id ?? 'all'}
+              type='button'
+              size='sm'
+              variant={category === id ? 'default' : 'outline'}
+              aria-pressed={category === id}
+              data-testid={`generate-template-style-category-${id ?? 'all'}`}
+              onClick={() => setCategory(id)}
+            >
+              {id === null ? t('spaces.document.styles.picker.all') : t(`canvas.template.styleSet.${set.id}.category.${id}`)}
+            </Button>
+          ))}
+        </div>
+      )}
+      <div className={set.thumbnails ? 'grid grid-cols-3 gap-1' : undefined}>
+        {shown.map((style) => (
+          <DropdownMenuItem
+            key={style.id}
+            data-testid={`generate-template-style-${style.id}`}
+            onSelect={() => onPick(template, style.id)}
+            className={cn(set.thumbnails && 'flex-col items-start gap-1 p-1.5', style.id === current && 'bg-accent-strong focus:bg-accent-strong')}
+          >
+            {set.thumbnails && (
+              <img
+                src={`/template-styles/${set.id}/${style.id}.webp`}
+                alt=''
+                loading='lazy'
+                className='aspect-[4/3] w-full rounded-content-xs bg-muted object-cover'
+              />
             )}
-            <div className={set.thumbnails ? 'grid grid-cols-2 gap-1' : undefined}>
-              {styles.map((style) => (
-                <DropdownMenuItem
-                  key={style.id}
-                  data-testid={`generate-template-style-${style.id}`}
-                  onSelect={() => onPick(template, style.id)}
-                  className={cn(set.thumbnails && 'flex-col items-start gap-1 p-1.5', style.id === current && 'bg-accent-strong focus:bg-accent-strong')}
-                >
-                  {set.thumbnails && (
-                    <img
-                      src={`/template-styles/${set.id}/${style.id}.webp`}
-                      alt=''
-                      loading='lazy'
-                      className='aspect-[4/3] w-full rounded-content-xs bg-muted object-cover'
-                    />
-                  )}
-                  <span className={set.thumbnails ? 'text-xs' : undefined}>
-                    {keepHyphenatedWordsWhole(t(templateStyleKey(set.id, style.id, 'name')))}
-                  </span>
-                </DropdownMenuItem>
-              ))}
-            </div>
-          </div>
-        </React.Fragment>
-      ))}
+            <span className={set.thumbnails ? 'text-xs' : undefined}>
+              {keepHyphenatedWordsWhole(t(templateStyleKey(set.id, style.id, 'name')))}
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </div>
     </>
   );
 });
@@ -178,7 +179,7 @@ function OneTemplateGoal({ goal, template, available, styleState, onPick }: OneT
         <DropdownMenuSubTrigger data-testid={`generate-template-goal-${goal}`} className='items-start gap-2 [&>svg]:mt-0.5'>
           {label}
         </DropdownMenuSubTrigger>
-        <DropdownMenuSubContent className={set.thumbnails ? 'w-80' : undefined}>
+        <DropdownMenuSubContent className={set.thumbnails ? 'w-[26rem]' : undefined}>
           <TemplateStyleChoices template={template} set={set} state={styleState} onPick={onPick} />
         </DropdownMenuSubContent>
       </DropdownMenuSub>
@@ -283,7 +284,7 @@ export const TemplateMenu = React.memo(function TemplateMenu({
                           >
                             <span className='flex min-w-0 flex-1 flex-col items-start gap-0.5'>{label}</span>
                           </DropdownMenuSubTrigger>
-                          <DropdownMenuSubContent className={set.thumbnails ? 'w-80' : undefined}>
+                          <DropdownMenuSubContent className={set.thumbnails ? 'w-[26rem]' : undefined}>
                             <TemplateStyleChoices template={template} set={set} state={styleState} onPick={onPick} />
                           </DropdownMenuSubContent>
                         </DropdownMenuSub>
