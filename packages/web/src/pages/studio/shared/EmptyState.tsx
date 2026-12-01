@@ -27,7 +27,7 @@ interface EmptyStateProps {
 /**
  * Shared studio empty state (neutral mock §empty) — a centered icon tile +
  * title + hint, with an optional create CTA. One component for every "nothing
- * here yet" view in the studio (the Recent landing, the Projects / Collections
+ * here yet" view in the studio (the Recent landing, the Projects / Archived
  * tabs), so they read identically and the look lives in one place.
  * @param props - the icon, the title + hint copy and an optional CTA.
  * @param props.icon - the Lucide glyph for the icon tile.

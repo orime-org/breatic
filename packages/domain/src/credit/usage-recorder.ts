@@ -57,6 +57,8 @@ export interface UsageRow {
   reasoningTokens: number | null;
   requestCount: number | null;
   costUsd: number;
+  /** What the upstream itself charged, before our top-up fee raised `costUsd`; equal to it where no fee applied (inner#2160). */
+  upstreamCostUsd: number;
   costSource: CostSource;
   credits: number;
   /** The call's stable identity, when it has one; a second row with the same identity is never written. */
@@ -266,6 +268,7 @@ export function createUsageRecorder(options: UsageRecorderOptions): UsageRecorde
       reasoningTokens: cost.tokens?.reasoning ?? null,
       requestCount,
       costUsd,
+      upstreamCostUsd: cost.state === "known" ? (cost.upstreamUsd ?? cost.usd) : 0,
       costSource: cost.state === "known" ? SOURCE_OF[cost.source] : "missing",
       credits: onAccount ? 0 : creditsForUsd(costUsd, multiplier),
       costIdentity,
@@ -296,6 +299,7 @@ export function createUsageRecorder(options: UsageRecorderOptions): UsageRecorde
         reasoningTokens: null,
         requestCount: call.requests,
         costUsd: cost.costUsd,
+        upstreamCostUsd: cost.costUsd,
         costSource: cost.costSource,
         credits: creditsForUsd(cost.costUsd, multiplier),
         costIdentity: null,

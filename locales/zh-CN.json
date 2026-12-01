@@ -278,6 +278,7 @@
         "item_characters_max": "{model} 的{field}每条最多 {max, number} 个字符。",
         "lines_max": "{model} 的{field}最多 {max, number} 行。",
         "chinese_characters_max": "{model} 的{field}最多 {max, number} 个汉字。",
+        "bytes_max": "{model} 的{field}最多 {max, number} 字节（一个中日韩文字算 3 字节，一个英文字母算 1 字节）。",
         "seconds_max": "{model} 每次调用的{field}最长 {max, number} 秒。",
         "seconds_min": "{model} 每次调用的{field}至少要 {min, number} 秒。",
         "unsupported": "{model} 接不了现在的设置，请改设置或换个模型。"
@@ -1166,13 +1167,6 @@
         },
         "upscale": {
           "label": "放大"
-        },
-        "digital-human": {
-          "label": "数字人",
-          "slot": {
-            "audio": "选一个音频节点作为声音"
-          },
-          "prompt": "描述表情和动作"
         },
         "inpaint": {
           "label": "局部修改",
@@ -3455,7 +3449,10 @@
         "spaceDrag": "空格 + 拖动",
         "pinch": "双指捏合",
         "wheel": "滚轮"
-      }
+      },
+      "onSelect": "选中节点时",
+      "generateBelow": "生成面板显示在节点下方",
+      "toolsAbove": "工具显示在节点上方"
     },
     "textFullscreen": {
       "edit": "全屏编辑",
@@ -3464,6 +3461,9 @@
       "exit": "退出全屏",
       "inProgress": "正在全屏编辑",
       "readOnly": "只读"
+    },
+    "toolsBar": {
+      "more": "更多"
     }
   },
   "auth": {
@@ -3799,7 +3799,6 @@
       "description": "选 Space 类型 + 命名",
       "typeLabel": "类型",
       "typeAria": "Space 类型",
-      "notAvailable": "未实现",
       "nameLabel": "名称",
       "namePlaceholder": "例:Cyberpunk Concept",
       "nameRemaining": "{count, plural, other {还可输入 # 个字符}}",
@@ -4623,16 +4622,13 @@
   "studio": {
     "recent": {
       "projectsTitle": "最近参与的 Projects",
-      "collectionsTitle": "最近的 Collections",
-      "emptyProjects": "还没有最近的 Projects。",
-      "emptyCollections": "还没有最近的 Collections。",
       "role": {
         "owner": "Owner",
         "editor": "Editor",
         "viewer": "Viewer"
       },
       "title": "最近",
-      "subtitle": "你最近编辑、参与过的 Projects 和 Collections —— 跨你所有的 Studio,按最近时间排序。",
+      "subtitle": "你最近编辑、参与过的 Projects —— 跨你所有的 Studio,按最近时间排序。",
       "emptyTitle": "还没有最近的内容",
       "emptyHint": "你还没有创建或参与任何 Project。创建第一个 Project,或进入一个 Studio 开始创作 —— 之后你最近编辑的内容会显示在这里。",
       "loadError": "无法加载最近的 Projects，请刷新页面重试。",
@@ -4663,7 +4659,6 @@
       },
       "tabs": {
         "projects": "Projects",
-        "collections": "Collections",
         "works": "Works",
         "members": "成员",
         "credits": "积分",
@@ -4685,8 +4680,6 @@
         "memberCount": "{count} 名成员"
       },
       "badge": {
-        "visibilityStudio": "Studio 内可见",
-        "visibilityPrivate": "私有",
         "roleOwner": "Owner",
         "roleEditor": "Editor",
         "roleViewer": "Viewer",
@@ -4697,7 +4690,6 @@
         "kindAudio": "音频"
       },
       "card": {
-        "assetCount": "{count} 个素材",
         "more": "更多操作",
         "createdAt": "创建于 {time}",
         "rename": "改名",
@@ -4728,11 +4720,6 @@
         "createError": "创建 Project 失败",
         "emptyTitle": "还没有 Projects",
         "emptyHint": "Project 是你在无限 Canvas 上创作的地方。创建第一个 Project,开始你的创作。"
-      },
-      "collections": {
-        "new": "新建 Collection",
-        "emptyTitle": "还没有 Collections",
-        "emptyHint": "Collection 是跨 Projects 复用的素材集合(图 / 视频 / 音频)。后端能力上线后,这里会列出你创建的 Collection。"
       },
       "credits": {
         "spendableLabel": "这个 Studio 可用",
@@ -4843,7 +4830,7 @@
         "description": "简介",
         "dangerTitle": "危险操作",
         "transfer": "转让 Studio",
-        "dangerHint": "转让会把 Studio（含 Projects、Collections）交给另一位成员，发起前需先取消指定给它的积分包。修改 Slug 会让所有现有链接失效。仅 Admin 可操作。",
+        "dangerHint": "转让会把 Studio（含 Projects）交给另一位成员，发起前需先取消指定给它的积分包。修改 Slug 会让所有现有链接失效。仅 Admin 可操作。",
         "dangerHintPersonal": "你的 Slug 就是你的 @handle，也是这个 Studio 的网址。修改不可撤销。",
         "transferTitle": "转让 Studio 所有权",
         "transferBody": "选择一位 Maintainer 成为新的 Admin。对方接受后转让才生效,你会变成 Maintainer。",
@@ -4894,7 +4881,6 @@
       },
       "dialog": {
         "newProjectTitle": "新建 Project",
-        "newCollectionTitle": "新建 Collection",
         "newStudioTitle": "新建 Studio",
         "studioLabel": "Studio",
         "nameLabel": "名称",
@@ -4902,7 +4888,6 @@
         "slugLabel": "Slug",
         "slugPlaceholder": "不填会按名称自动生成",
         "slugHelperProject": "Project 网址的一部分，不填会按名称自动生成。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
-        "slugHelperCollection": "Collection 网址的一部分，不填会按名称自动生成。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
         "create": "创建",
         "cancel": "取消",
         "slugFormat": "要以小写字母开头，只能用小写字母、数字和连字符，连字符不能连用或放在末尾。",
@@ -4913,9 +4898,7 @@
         "slugAvailable": "该 Slug 可用",
         "createStudioError": "无法创建 Studio",
         "namePlaceholderStudio": "我的 Studio",
-        "namePlaceholderCollection": "我的 Collection",
         "slugPlaceholderStudio": "my-studio",
-        "slugPlaceholderCollection": "不填会按名称自动生成",
         "slugHelperStudio": "Studio 网址的一部分（/studio/…）。{min}–{max} 个字符，以小写字母开头，只能用小写字母、数字和连字符。",
         "nameRequired": "请填写名称。",
         "slugRequired": "请填写 Slug。",
@@ -4925,7 +4908,6 @@
       },
       "toolbar": {
         "sortLabel": "排序",
-        "sortValue": "最近打开",
         "sort": {
           "opened": "最近打开",
           "edited": "最近修改",
@@ -4982,9 +4964,7 @@
     "rail": {
       "navLabel": "Studio 导航",
       "createProject": "新建 Project",
-      "createCollection": "新建 Collection",
       "createStudio": "新建 Studio",
-      "comingSoon": "即将推出",
       "recent": "最近",
       "personalStudio": "个人 Studio",
       "personalStudioEmpty": "还没有个人 Studio",
@@ -5280,20 +5260,14 @@
     "heading": "BYOK 设置",
     "tabKeys": "上游 key",
     "tabModels": "模型",
-    "searchUpstreams": "搜索上游",
-    "added": "已添加",
-    "noneAdded": "还没有添加",
-    "notAddedGroup": "未添加 · {group}",
-    "groupLanguageModel": "语言模型",
-    "groupOfficial": "官方 API",
-    "groupReseller": "中转",
-    "noUpstreamMatch": "没有匹配的上游",
+    "languageModel": "语言模型",
     "connected": "已连通",
     "notConnected": "未连通",
     "lastChecked": "上次检测 {time}",
     "lastCheckedToday": "上次检测 今天 {time}",
     "balance": "余额 {amount}",
     "balanceKeyLimit": "这把 key 剩余额度 {amount}",
+    "keyUsage": "这把 key 已用 {total}，本月 {month}",
     "balanceForbidden": "这把 key 没有查余额的权限，换一把有账单权限的 key 就能看到。",
     "balanceNoCap": "这把 key 没设额度上限。",
     "balanceUnsupported": "这家查不到余额。",
@@ -5315,12 +5289,14 @@
     "getKey": "到 {upstream} 获取 key",
     "runsModels": "这家能跑的模型",
     "runsNone": "这里没有能用它跑的模型。",
+    "runsSummary": "{count} 个媒体模型",
+    "runsSummaryOpenRouter": "语言模型和 {count} 个媒体模型",
     "openrouterNote": "所有语言模型调用（含网页动画）都用这把 key，不扣积分；网页动画的渲染仍扣积分。",
     "replaceTitle": "替换 {upstream} 的 key",
     "replaceBody": "保存前会先检测新 key 能不能连通。替换后，正在用旧 key 的任务可能会中断或失败。旧 key 若已泄露，请同时到 {upstream} 作废它。",
     "deleteTitle": "要删除 {upstream} 的 key 吗？",
     "deleteBody": "删除后，正在用这把 key 的任务可能会中断或失败，设为用它的模型改回平台的 key。key 若已泄露，请同时到 {upstream} 作废它。",
-    "deleteBodyLanguage": "删除后，正在用这把 key 的任务可能会中断或失败，语言模型调用改回平台的 key。key 若已泄露，请同时到 {upstream} 作废它。",
+    "deleteBodyOpenRouter": "删除后，正在用这把 key 的任务可能会中断或失败，语言模型调用和设为用它的模型改回平台的 key。key 若已泄露，请同时到 {upstream} 作废它。",
     "platformKey": "平台的 key（扣积分）",
     "modelsIntro": "没选的模型用平台的 key，扣积分。只列出你已填 key 的上游能跑的模型。",
     "modelsEmpty": "添加上游的 key 后，在这里选模型用哪家；没选的都用平台的 key。",

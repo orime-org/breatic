@@ -1,0 +1,26 @@
+{
+  "model": "lyria-3-pro-music",
+  "upstream": "openrouter",
+  "model_id": "google/lyria-3-pro-preview",
+  "runs": [
+    {
+      "params": {},
+      "prompt": "a red fox running through fresh snow at dawn",
+      "body": {
+        "modalities": [
+          "text",
+          "audio"
+        ],
+        "model": "google/lyria-3-pro-preview",
+        "messages": [
+          {
+            "role": "user",
+            "content": "a red fox running through fresh snow at dawn"
+          }
+        ],
+        "stream": true
+      }
+    }
+  ],
+  "steps": []
+}

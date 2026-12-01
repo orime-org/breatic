@@ -13,12 +13,13 @@
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
+import type { CreditEstimate } from "@breatic/shared/pricing";
 import { formatCredits, GENERATION_TEMPLATES, keyStanding, t, templateAnchor, templateSkeleton, templateStyleKey, templateStylesOf, type GenerationTemplate } from "@breatic/shared";
 
 import { templateCraft } from "@domain/agent/tools/template-craft.js";
 import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
-import { lowestValues, payerKeyRun, payerKeyWords, studioToolContextSchema, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
+import { lowestValues, payerKeyRun, payerKeyWords, renderPrice, studioToolContextSchema, sumEstimates, type EstimateSum, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
 import { templateSegmentsText } from "@domain/agent/tools/template-expansion.js";
 import { payerKeyPlan } from "@domain/provider/provider-keys.js";
 import { PROPOSE_CANVAS_ACTION } from "@domain/agent/tools/tool-names.js";
@@ -127,12 +128,6 @@ function styleLead(template: GenerationTemplate, style: string | undefined): str
   return `${lead}Its styles (pass style to read the words for one): ${listed.join("; ")}\n\n`;
 }
 
-/** A template's generate nodes priced together, and whether every one was priced exactly. */
-interface TemplatePrice {
-  credits: number;
-  exact: boolean;
-}
-
 /** One generate node of a template, with the settings a take of it changes. */
 interface NodeSettings {
   key: string;
@@ -160,7 +155,7 @@ async function nodeSettings(template: GenerationTemplate): Promise<NodeSettings[
       const own = node.params ?? {};
       const answer = modelsForMode(node.type, node.mode);
       const model = answer.available ? answer.models.find((one) => one.name === node.model) : undefined;
-      const { duration: _length, ...lowest } = model === undefined ? {} : await lowestValues(model);
+      const { duration: _length, ...lowest } = model === undefined ? {} : await lowestValues(model, own);
       /**
        * A setting's value on the final.
        * @param name - The setting.
@@ -175,24 +170,23 @@ async function nodeSettings(template: GenerationTemplate): Promise<NodeSettings[
 }
 
 /**
- * Generate nodes priced together.
+ * Each generate node's estimate.
  * @param nodes - Each node's model and the settings it is priced at.
- * @returns The credits and whether every node was priced exactly, or undefined when none is priced.
+ * @returns Each node's estimate, undefined where it is unpriced.
  */
-async function priceOf(nodes: ReadonlyArray<{ model: string; params: Record<string, unknown> }>): Promise<TemplatePrice | undefined> {
-  const prices = await Promise.all(nodes.map((node) => estimateModelCredits(node.model, { params: node.params })));
-  const priced = prices.filter((price) => price !== undefined);
-  if (priced.length === 0) return undefined;
-  return { credits: priced.reduce((total, price) => total + price.credits, 0), exact: priced.length === prices.length && priced.every((price) => price.bound === "exact") };
+async function estimatesOf(nodes: ReadonlyArray<{ model: string; params: Record<string, unknown> }>): Promise<(CreditEstimate | undefined)[]> {
+  return Promise.all(nodes.map((node) => estimateModelCredits(node.model, { params: node.params })));
 }
 
 /**
  * A price as the agent reads it.
  * @param price - The price.
- * @returns Its credits, marked a floor when not every node was priced exactly.
+ * @returns Its credits, marked from the same sum as a proposal's total (propose-canvas-action totalLine): "at least"
+ *   for a floor, "up to" for a ceiling, and "about" for both, where a proposal's total points to its per-generation lines.
  */
-function amount(price: TemplatePrice): string {
-  return `${price.exact ? "" : "at least "}${formatCredits(price.credits, "en-US")}`;
+function amount(price: EstimateSum): string {
+  const marked = price.floor && price.ceiling ? "about " : price.floor ? "at least " : price.ceiling ? "up to " : "";
+  return `${marked}${formatCredits(price.credits, "en-US")}`;
 }
 
 /**
@@ -212,24 +206,34 @@ async function applyCost(template: GenerationTemplate, studioId: string | undefi
   const plan = await payerKeyPlan(studioId);
   const payer = new Map(nodes.map((node) => [node.key, payerKeyRun(plan, node.model, node.own)] as const));
   const onCredits = nodes.filter((node) => payer.get(node.key) === undefined);
-  const final = await priceOf(onCredits.map((node) => ({ model: node.model, params: node.own })));
+  const finals = await estimatesOf(onCredits.map((node) => ({ model: node.model, params: node.own })));
+  const final = sumEstimates(finals);
   const onPayer = nodes.flatMap((node) => {
     const run = payer.get(node.key);
     return run === undefined ? [] : [`"${node.key}" (${node.model}): ${payerKeyWords(run.describedOnCredits)}.`];
   });
-  if (final === undefined && onPayer.length === 0) return "";
-  const head = [...(final === undefined ? [] : [`At its settings this template costs ${amount(final)} credits.`]), ...onPayer].join(" ");
+  // A node priced per 1000 characters is priced, though no sum can name its credits.
+  if (finals.every((price) => price === undefined) && onPayer.length === 0) return "";
+  // A node on credits the sum leaves out (unpriced, or priced per 1000 characters) is named with its own price, as a proposal's line is.
+  const outside = onCredits.flatMap((node, i) => {
+    const price = finals[i];
+    if (price !== undefined && price.bound !== "per_thousand_chars") return [];
+    return [`"${node.key}" (${node.model}): ${price === undefined ? "no price on this deployment" : renderPrice(price)}.`];
+  });
+  const notSummed = final === undefined || final.left === 0 ? "" : `, plus ${String(final.left)} generation${final.left === 1 ? "" : "s"} not in this sum`;
+  const head = [...(final === undefined ? [] : [`At its settings this template costs ${amount(final)} credits${notSummed}.`]), ...outside, ...onPayer].join(" ");
+  const lead = head === "" ? "" : `${head} `;
   const changed = nodes.filter((node) => Object.keys(node.cheaper).length > 0);
-  const take = changed.length === 0 || final === undefined ? undefined : await priceOf(onCredits.map((node) => ({ model: node.model, params: { ...node.own, ...node.cheaper } })));
+  const take = changed.length === 0 || final === undefined ? undefined : sumEstimates(await estimatesOf(onCredits.map((node) => ({ model: node.model, params: { ...node.own, ...node.cheaper } }))));
   // A take on the payer's key costs the payer less at the cheaper settings, though no credits show it.
   const cheaperOnPayer = changed.some((node) => payer.get(node.key) !== undefined);
   if (changed.length === 0 || (!cheaperOnPayer && (take === undefined || final === undefined || take.credits >= final.credits))) {
-    return `${head} A take of it is made keeping its mode, model and length, at these settings, which are already its cheapest, so a take of it is already its final.`;
+    return `${lead}A take of it is made keeping its mode, model and length, at these settings, which are already its cheapest, so a take of it is already its final.`;
   }
   const cheaper = JSON.stringify(Object.fromEntries(changed.map((node) => [node.key, node.cheaper])));
   const atFinal = JSON.stringify(Object.fromEntries(changed.map((node) => [node.key, node.final])));
   return (
-    `${head} A take of it is made this way, and comes before its final: apply it keeping its mode, model and length, which its prompts and wiring are written for, ` +
+    `${lead}A take of it is made this way, and comes before its final: apply it keeping its mode, model and length, which its prompts and wiring are written for, ` +
     "even once its prompts are in the user's words and its tweak segments filled, " +
     `and write these cheaper settings in its generate nodes' params: ${cheaper}; its final runs them at ${atFinal}. ${take === undefined ? "" : `A take costs ${amount(take)} credits; `}` +
     "the final is made at its settings from the take they pick, keeping it as it is, or straight away when they ask for this template's final."

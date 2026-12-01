@@ -96,25 +96,6 @@ export const RAIL_ROW_CURRENT =
 export const RAIL_ROW_IDLE = 'group text-foreground hover:bg-accent';
 
 /**
- * How a row reads when it cannot be used. It keeps `cursor-not-allowed` rather
- * than `pointer-events: none` so the hover still explains itself — and it does
- * NOT carry `group`, which is what would otherwise let the pointer light its
- * icon brighter than its own dimmed label.
- *
- * The dimming names the `disabled:` modifier because the only rows that use it
- * are disabled `Button`s, and the primitive dims those to 50% through
- * `disabled:opacity-50`. Written without that prefix it never landed: a plain
- * class loses on specificity to a class plus a pseudo-class, and twMerge leaves
- * both standing because the modifiers differ. Named the same way, twMerge drops
- * the primitive's and this value is the one that renders.
- *
- * Keep class names out of prose here: Tailwind scans this file as text, so a
- * name written only in a comment still ships a rule nothing uses.
- */
-export const RAIL_ROW_DISABLED =
-  'cursor-not-allowed text-muted-foreground disabled:opacity-65';
-
-/**
  * The column a row leads with — 20px wide, whatever sits in it.
  *
  * Where a row's label starts is its indent plus this width plus the gap, so

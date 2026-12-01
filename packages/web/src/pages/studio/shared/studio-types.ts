@@ -18,11 +18,5 @@ export type {
   StudioDetail,
 } from '@breatic/shared';
 
-/** Project / collection-level role (DD §5.2). */
+/** Project-level role (DD §5.2). */
 export type ItemRole = 'owner' | 'editor' | 'viewer';
-
-/**
- * Collection visibility (DD §5.3): `studio` = visible to all studio members,
- * `private` = only invited people (Admin can still enter).
- */
-export type ItemVisibility = 'studio' | 'private';

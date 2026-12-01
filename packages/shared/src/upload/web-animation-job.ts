@@ -62,6 +62,8 @@ const messagesPlan = z.object({
     // jsonb does not keep key order, and the prices are no fixed shape a schema could restore it from: sorting them
     // makes a request read back from its stored step submit the same bytes as the first submission.
     prices: z.array(z.record(z.string(), z.unknown())).transform((entries) => entries.map((entry) => sortedKeys(entry) as Record<string, unknown>)).optional(),
+    /** The top-up fee the relay rates this upstream's charges with, as a fraction; absent for none. */
+    fee: z.number().finite().nonnegative().optional(),
     /** A gateway's routing for the model (OpenRouter's provider object), sorted for the same reason. */
     provider: z.record(z.string(), z.unknown()).transform((routing) => sortedKeys(routing) as Record<string, unknown>).optional(),
   })).min(1),
@@ -159,12 +161,6 @@ const call = z.object({
   }).nullable(),
   /** provider's `Cost` as the relay gave it, read by the worker with provider's `costSchema`; null for no cost. */
   cost: z.unknown().optional(),
-  /**
-   * What a Worker deployed before the plan reports instead of the three fields above (inner#1743); remove both once
-   * every job such a Worker ran is past its deadline.
-   */
-  generationId: z.string().min(1).nullable().optional(),
-  costUsd: z.number().nonnegative().nullable().optional(),
   outcome: z.enum(["completed", "upstream_error", "interrupted", "cut_off"]),
 });
 

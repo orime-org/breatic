@@ -25,6 +25,11 @@ concurrency:
     # instance and to settle what it finds.
     upload-finish: 50
     url-ingest: 50
+    # A provider-sync job is one synchronous upstream call (an OpenRouter
+    # image, speech or Lyria), and holds its place from the request until
+    # the outputs are handed to the ingest Worker; its tasks parent waits
+    # on it holding none (inner#2160).
+    provider-sync: 200
     # Expense recovery only reads original identities, independently of media jobs.
     mini-tool-settlement: 2
     # One charge sweep round runs at a time; settlements lock their own rows.
@@ -55,6 +60,12 @@ job_backoff_delay_ms: 2000
 # holds no lock: the job is back on the queue between questions to an
 # upstream, or sleeps on it until a completion message wakes it.
 lock_duration_ms: 600000
+
+# Lock durations for queues whose jobs need another window. A provider-sync
+# job renews its lock while its call is open, so a crashed process is found
+# stalled and its job handed out again after about a minute.
+lock_duration_per_queue_ms:
+  provider-sync: 60000
 
 # ── Polling and rechecks ─────────────────────────
 # An async vendor task is "submit, get an id, then keep asking whether it

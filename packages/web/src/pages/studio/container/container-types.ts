@@ -3,14 +3,13 @@
 
 /**
  * View-model types for the studio container (`/studio/{slug}`, spec §2.2):
- * the studio detail, its projects / collections / members, and the credit
+ * the studio detail, its projects / members, and the credit
  * wallet shown across the 5 tabs. These mirror the DD §5 data model but are
  * shaped for rendering; Phase 2 maps the real API onto them.
  */
 
 import type {
   ItemRole,
-  ItemVisibility,
   StudioRole,
   StudioDetail,
 } from '@web/pages/studio/shared/studio-types';
@@ -58,25 +57,6 @@ export type ProjectTimeKind = 'opened' | 'edited' | 'created' | 'archived';
 /** How a projects list is laid out. */
 export type ProjectListView = 'grid' | 'list';
 
-/** The dominant media kind of a collection, shown as a tag (spec §3.4). */
-export type CollectionKind = 'image' | 'video' | 'audio';
-
-/** A collection card in the Collections tab (spec §3.4) — a project-peer asset set. */
-export interface ContainerCollection {
-  /** Stable UUID primary key (URL design: collection uses UUID). */
-  id: string;
-  slug: string;
-  name: string;
-  /** 3–9 asset thumbnails composing the 4-grid preview (spec §3.4). */
-  previewThumbnails: readonly string[];
-  /** Total asset count, shown as "N assets". */
-  assetCount: number;
-  kind: CollectionKind;
-  visibility: ItemVisibility;
-  /** The viewer's role on this collection, or `null` for studio baseline-only access (DD §5.3). Owner is derived as `myRole === 'owner'`; no redundant `isOwner` field. */
-  myRole: ItemRole | null;
-}
-
 /** A studio member in the Members tab (team studios only, spec §3.7). */
 export interface StudioMember {
   id: string;
@@ -92,6 +72,5 @@ export interface StudioMember {
 export interface StudioContainerView {
   studio: StudioDetail;
   projects: readonly ContainerProject[];
-  collections: readonly ContainerCollection[];
   members: readonly StudioMember[];
 }

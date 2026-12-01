@@ -60,6 +60,7 @@ async function projected(params: string[], param: string): Promise<Record<string
     provider: () => ({
       availability: () => ({ upstreams: [{ upstream: "wavespeed", weight: 1, configured: true, envVar: "WAVESPEED_API_KEY" }] }),
       pricingRules: (model: string) => ({ model, upstreams: [] }),
+      inputLimits: () => [],
     }),
   }));
   const mod = await import("../mode-catalog.js");

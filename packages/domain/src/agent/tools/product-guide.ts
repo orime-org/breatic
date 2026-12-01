@@ -906,7 +906,10 @@ export function renderProductGuide(): string {
       "list of the canvas's keyboard shortcuts and pointer gestures in groups: editing, grouping, selecting and " +
       "moving, the view, drawing tools, and leaving a mode. Each entry names an action and its keys, two entries " +
       "to a line, with the ⌘ and ⇧ symbols on a Mac and Ctrl+ and Shift+ elsewhere. A viewer can open it too and " +
-      "sees only the entries that work for them.",
+      "sees only the entries that work for them. Below a line at its bottom, " +
+      `${quoted(t("canvas.shortcuts.onSelect"))} has two switches, ${quoted(t("canvas.shortcuts.generateBelow"))} and ` +
+      `${quoted(t("canvas.shortcuts.toolsAbove"))}, both on until turned off; each account keeps them in its own ` +
+      "browser, and a viewer does not see them.",
     "",
     "## Moving around the canvas",
     "At the bottom right of a canvas is a bar, left to right: " +
@@ -944,8 +947,11 @@ export function renderProductGuide(): string {
     "## Generating",
     generatingLine(),
     `Right-click such a node and choose ${quoted(t("canvas.nodeMenu.generate"))}: the ` +
-      "generation panel opens just below the node. Clicking a node selects it without opening the " +
-      "panel. The panel closes with the X at its top-right, once a run you started is accepted, when another " +
+      "generation panel opens just below the node. A click that leaves a picture, video or sound node the only " +
+      "one selected (sticky notes beside it do not count) opens it too, unless " +
+      `${quoted(t("canvas.shortcuts.generateBelow"))} is off in the shortcuts list; dragging a node, drawing a box ` +
+      "or clicking with Cmd/Ctrl or Shift held selects without opening it. The canvas does not move when it opens: " +
+      "if part of it is out of view, drag the canvas. The panel closes with the X at its top-right, once a run you started is accepted, when another " +
       "panel opens on the canvas, or when the node stops being selected; while you are picking nodes for it, " +
       "clicking other nodes keeps it open. Esc inside the panel does not close it; right after the node itself " +
       "was clicked, Esc deselects the node and the panel closes with it. When the model list cannot be loaded, the panel " +
@@ -1116,9 +1122,11 @@ export function renderProductGuide(): string {
       `or ${quoted(t("canvas.generatePanel.studioKeyLabel"))}, a plus, the credits star and the processing credits, and hovering it reads ` +
       `${quoted(t("canvas.generatePanel.usesOwnKeyProcessing"))} or ${quoted(t("canvas.generatePanel.usesStudioKeyProcessing"))}.`,
     `Bringing your own keys: where the deployment has it on, ${quoted(t("byok.heading"))} in the account menu on the studio pages opens a ` +
-      "dialog where an account adds its own keys for upstreams (one OpenRouter key runs every language model; " +
-      "keys for other upstreams run picture, video, sound and 3D models) and picks, model by model, which upstream " +
-      "with a key runs it. A studio's runs use the keys of whoever pays for it: the owner's own on a personal " +
+      "dialog where an account adds its own keys, one per upstream. The upstreams are listed side by side, each " +
+      "saying what its key runs: the OpenRouter key runs every language model and the picture, video and sound models " +
+      "OpenRouter serves; the key of each other upstream runs the picture, video, sound and 3D models it serves. An " +
+      "OpenRouter key also shows what is left on it and how much it has spent, in all and this month. The dialog's " +
+      "other tab picks, model by model, which upstream holding a key runs it, OpenRouter included. A studio's runs use the keys of whoever pays for it: the owner's own on a personal " +
       "studio, the Studio Admin's on a team studio. A run on such a key takes no credits for its model calls, but an " +
       "Agent message or a web animation run still needs credits above zero, since web search, image search and page " +
       "reading, and a web animation's rendering, are paid in credits; with none the message or run is turned away " +
@@ -1415,6 +1423,12 @@ export function renderProductGuide(): string {
       "a filmstrip of the video with the player's position on it; clicking the strip moves the player there. " +
       `${quoted(t("canvas.miniTool.videoUI.preserveAudio"))} is always on, and once any of its results is ready ` +
       `${quoted(t("canvas.miniTool.videoUI.resultsReady"))} opens the newest ready result on a checkerboard to play and seek.`,
+    "A click that leaves a picture, video or sound node the only one selected also shows a bar of these tools above " +
+      "it: the first five tools of the right-click list, and " +
+      `${quoted(t("canvas.toolsBar.more"))} for a menu of the rest. The bar does not show ` +
+      "while the node holds nothing yet or while one of its tools is open on it, and not when " +
+      `${quoted(t("canvas.shortcuts.toolsAbove"))} is off in the shortcuts list. It follows the node; if part of it is ` +
+      "out of view, drag the canvas.",
     "Choosing a tool opens its panel under the node, in the place the generation panel opens; the two never show " +
       "together. The panel is headed with the tool's name and holds that tool's settings, a box to pick a second " +
       "piece of media from the canvas when the tool needs one (picking works as in the generation panel, and a " +

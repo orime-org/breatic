@@ -1,0 +1,24 @@
+{
+  "source": "https://openrouter.ai/api/v1/images/models/bytedance-seed/seedream-5-5/endpoints",
+  "price": {
+    "provider_slug": "seed",
+    "pricing": [
+      {
+        "billable": "output_image",
+        "unit": "image",
+        "cost_usd": 0.02
+      },
+      {
+        "billable": "output_image",
+        "unit": "image",
+        "cost_usd": 0.035,
+        "variant": "high_resolution"
+      },
+      {
+        "billable": "input_image",
+        "unit": "image",
+        "cost_usd": 0.008
+      }
+    ]
+  }
+}

@@ -9,7 +9,7 @@ import { toast } from '@web/lib/toast';
 import { projectsApi, type CreatedProject } from '@web/data/api/projects';
 import { reportConversion } from '@web/data/analytics';
 import { useTranslation } from '@web/i18n/use-translation';
-import type { NewItemValues } from '@web/pages/studio/container/dialogs/NewItemDialog';
+import type { NewProjectValues } from '@web/pages/studio/container/dialogs/NewProjectDialog';
 import { defaultCreateStudioId } from '@web/pages/studio/container/dialogs/studio-create';
 import type { StudioSummary } from '@web/pages/studio/shared/studio-types';
 import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
@@ -53,12 +53,12 @@ export function useCreatingProject(): boolean {
  */
 export function useCreateProject(
   studios: readonly StudioSummary[],
-): (values: NewItemValues) => Promise<unknown> {
+): (values: NewProjectValues) => Promise<unknown> {
   const t = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   return React.useCallback(
-    async (values: NewItemValues): Promise<unknown> => {
+    async (values: NewProjectValues): Promise<unknown> => {
       // The dialog selector sets `studioId`; fall back to the computed default
       // (defends the case where the dialog rendered without a selector).
       const studioId = values.studioId ?? defaultCreateStudioId(studios);

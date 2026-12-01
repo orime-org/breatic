@@ -117,9 +117,9 @@ test('text past the model’s limit is refused before anything is sent', async (
   await expect(page.locator('[data-sonner-toast]').first()).toContainText('2,000', { timeout: 10_000 });
 });
 
-test('a Gemini script past what its upstream takes names the limit and sends nothing', async ({ page }) => {
-  // #1521: Gemini 3.8 is served by WaveSpeed alone, whose text field takes
-  // 8,000 characters; the vendor states no cap, so this is the upstream's.
+test('a Gemini script past the bytes Google takes names the limit and sends nothing', async ({ page }) => {
+  // Google takes at most 4,000 bytes of Gemini 3.8's text, on every upstream
+  // that serves it (inner#2160).
   const nodeId = crypto.randomUUID();
   await seedNode(nodeId, 'audio');
   await openGenerate(nodeId);
@@ -134,12 +134,12 @@ test('a Gemini script past what its upstream takes names the limit and sends not
   page.on('response', (res) => {
     if (res.request().method() === 'POST' && res.url().includes('/canvas/tasks')) sent.push(res.status());
   });
-  await page.keyboard.insertText('x'.repeat(8001));
+  await page.keyboard.insertText('x'.repeat(3995));
   // The rules have read the run once the price can no longer be given.
   await expect(rate).toBeHidden({ timeout: 15_000 });
   await page.getByTestId('generate-audio-execute').click();
 
-  await expect(page.locator('[data-sonner-toast]').first()).toContainText('takes at most 8,000 characters in the text', { timeout: 10_000 });
+  await expect(page.locator('[data-sonner-toast]').first()).toContainText('takes at most 4,000 bytes in the text', { timeout: 10_000 });
   expect(sent.filter((status) => status < 300)).toEqual([]);
 });
 

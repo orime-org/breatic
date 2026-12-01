@@ -52,4 +52,23 @@ describe('useCanvasStore — minimap and snap remembered per account', () => {
     useCanvasStore.getState().toggleMinimap();
     expect(window.localStorage.length).toBe(0);
   });
+
+  it('restores and writes the two on-select switches per account (inner#2253)', () => {
+    useCanvasStore.setState({ generatePanelOnSelect: false, toolsOnSelect: false });
+    useCanvasStore.getState().restoreViewPreferences(ALICE);
+    expect(useCanvasStore.getState().generatePanelOnSelect).toBe(true);
+    expect(useCanvasStore.getState().toolsOnSelect).toBe(true);
+
+    useCanvasStore.getState().setGeneratePanelOnSelect(false);
+    useCanvasStore.getState().setToolsOnSelect(false);
+    expect(useCanvasStore.getState().generatePanelOnSelect).toBe(false);
+    expect(useCanvasStore.getState().toolsOnSelect).toBe(false);
+    expect(readUserPreferences(ALICE)).toMatchObject({ generatePanelOnSelect: false, toolsOnSelect: false });
+
+    useCanvasStore.getState().restoreViewPreferences(BOB);
+    expect(useCanvasStore.getState().generatePanelOnSelect).toBe(true);
+    useCanvasStore.getState().restoreViewPreferences(ALICE);
+    expect(useCanvasStore.getState().generatePanelOnSelect).toBe(false);
+    expect(useCanvasStore.getState().toolsOnSelect).toBe(false);
+  });
 });

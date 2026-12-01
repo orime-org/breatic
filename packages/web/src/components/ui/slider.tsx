@@ -35,6 +35,7 @@ export function Slider({
   const to = origin === undefined || shown === undefined ? 0 : Math.max(at(origin), at(shown));
   return (
     <SliderPrimitive.Root
+      data-slot='slider'
       orientation={orientation}
       className={cn(
         'relative flex cursor-pointer touch-none select-none items-center',

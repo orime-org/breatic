@@ -19,12 +19,12 @@ const GEMINI = "gemini-3.8-flash-text-to-speech";
 const PAIR = [{ speaker: "Ava", voice: "Kore" }, { speaker: "Leo", voice: "Puck" }];
 
 describe("inputRefusalFor", () => {
-  it("names WaveSpeed's 8000 characters for a single voice past them, and refuses nothing at them", async () => {
+  it("names Google's 4,000 bytes for a single voice past them, and refuses nothing at them", async () => {
     useEnvWithKeys(["WAVESPEED_API_KEY"]);
-    expect(await inputRefusalFor(GEMINI, { params: { voice_id: "Kore" }, prompt: "x".repeat(8001) })).toMatchObject({
-      limit: { field: "prompt", measure: "characters", max: 8000 },
+    expect(await inputRefusalFor(GEMINI, { params: { voice_id: "Kore" }, prompt: "x".repeat(4001) })).toMatchObject({
+      limit: { field: "prompt", measure: "bytes", max: 4000 },
     });
-    expect(await inputRefusalFor(GEMINI, { params: { voice_id: "Kore" }, prompt: "x".repeat(8000) })).toBeNull();
+    expect(await inputRefusalFor(GEMINI, { params: { voice_id: "Kore" }, prompt: "x".repeat(4000) })).toBeNull();
   });
 
   it("names the 100 lines for a longer dialogue", async () => {

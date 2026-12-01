@@ -4,8 +4,10 @@
 import * as React from 'react';
 
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
+import { Switch } from '@web/components/ui/switch';
 import { useTranslation } from '@web/i18n/use-translation';
 import { cn } from '@web/lib/utils';
+import { useCanvasStore } from '@web/stores/canvas';
 import { formatShortcut, type ShortcutSpec } from '@web/spaces/canvas/format-shortcut';
 import {
   visibleShortcutGroups,
@@ -92,9 +94,40 @@ export function CanvasShortcutsDialog({
               ))}
             </React.Fragment>
           ))}
+          {readOnly ? null : <OnSelectSwitches />}
         </DialogBody>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The two switches for what clicking a node opens (inner#2253), on one line
+ * after the shortcuts, wrapping only when the dialog is too narrow for it.
+ * @returns The switches row.
+ */
+function OnSelectSwitches(): React.JSX.Element {
+  const t = useTranslation();
+  const id = React.useId();
+  const generateOn = useCanvasStore((s) => s.generatePanelOnSelect);
+  const toolsOn = useCanvasStore((s) => s.toolsOnSelect);
+  const setGenerateOn = useCanvasStore((s) => s.setGeneratePanelOnSelect);
+  const setToolsOn = useCanvasStore((s) => s.setToolsOnSelect);
+  return (
+    <div
+      data-testid='canvas-on-select-switches'
+      className='col-span-full mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-4 text-sm'
+    >
+      <span className='whitespace-nowrap text-xs font-medium text-muted-foreground'>{t('canvas.shortcuts.onSelect')}</span>
+      <span className='flex items-center gap-2'>
+        <span id={`${id}-generate`} className='whitespace-nowrap'>{t('canvas.shortcuts.generateBelow')}</span>
+        <Switch aria-labelledby={`${id}-generate`} checked={generateOn} onCheckedChange={setGenerateOn} />
+      </span>
+      <span className='flex items-center gap-2'>
+        <span id={`${id}-tools`} className='whitespace-nowrap'>{t('canvas.shortcuts.toolsAbove')}</span>
+        <Switch aria-labelledby={`${id}-tools`} checked={toolsOn} onCheckedChange={setToolsOn} />
+      </span>
+    </div>
   );
 }
 

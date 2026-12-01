@@ -265,6 +265,12 @@ const SAME_EFFECT: Readonly<Record<string, string>> = {
     "fal's mp3, 32 kHz, mono, 128 kb/s is what WaveSpeed's MiniMax Speech 2.8 HD returns with none of these set (measured)",
   ]))),
   "fal krea/v2/large/text-to-image image_style_references": "an empty list of style references and none at all both apply no style reference",
+  ...Object.fromEntries(["moodboards", "styles"].flatMap((field) => [
+    [`fal krea/v2/large/text-to-image ${field}`, `fal's empty list of ${field} and OpenRouter's unsent one both apply none`],
+    [`openrouter krea/krea-2-large provider.options.krea.${field}`, `OpenRouter's unsent ${field} and fal's empty list both apply none`],
+  ])),
+  "fal bytedance/seedance-2.5/us/image-to-video aspect_ratio": "fal's auto and OpenRouter's unsent ratio both follow the input image, ByteDance's adaptive default for image-to-video",
+  "openrouter bytedance/seedance-2.5 aspect_ratio": "OpenRouter's unsent ratio leaves ByteDance's adaptive default for image-to-video, which follows the input image as fal's auto does",
   "fal alibaba/wan-3.0/image-to-video aspect_ratio": "fal's adaptive and WaveSpeed's none both follow the input image (WaveSpeed: 'If not specified, it is adapted to the input image')",
   "fal fal-ai/minimax/speech-2.8-hd voice_setting.voice_id": "WaveSpeed requires voice_id, so a run without a voice has no WaveSpeed result to match",
   "sandbase minimax/speech/2.8/hd voice_id": "WaveSpeed requires voice_id, so a run without a voice has no WaveSpeed result to match",

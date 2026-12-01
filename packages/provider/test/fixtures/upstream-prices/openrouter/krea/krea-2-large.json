@@ -1,0 +1,25 @@
+{
+  "source": "https://openrouter.ai/api/v1/images/models/krea/krea-2-large/endpoints",
+  "price": {
+    "provider_slug": "krea",
+    "pricing": [
+      {
+        "billable": "output_image",
+        "unit": "image",
+        "cost_usd": 0.06
+      },
+      {
+        "billable": "output_image",
+        "unit": "image",
+        "cost_usd": 0.065,
+        "variant": "style_references"
+      },
+      {
+        "billable": "output_image",
+        "unit": "image",
+        "cost_usd": 0.07,
+        "variant": "moodboards"
+      }
+    ]
+  }
+}

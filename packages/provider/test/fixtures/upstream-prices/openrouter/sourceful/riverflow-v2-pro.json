@@ -1,0 +1,35 @@
+{
+  "source": "https://openrouter.ai/api/v1/images/models/sourceful/riverflow-v2-pro/endpoints",
+  "price": {
+    "provider_slug": "sourceful",
+    "pricing": [
+      {
+        "billable": "output_image",
+        "unit": "image",
+        "cost_usd": 0.15
+      },
+      {
+        "billable": "output_image",
+        "unit": "image",
+        "cost_usd": 0.15,
+        "variant": "2k"
+      },
+      {
+        "billable": "output_image",
+        "unit": "image",
+        "cost_usd": 0.33,
+        "variant": "4k"
+      },
+      {
+        "billable": "input_font",
+        "unit": "image",
+        "cost_usd": 0.03
+      },
+      {
+        "billable": "input_reference",
+        "unit": "image",
+        "cost_usd": 0.2
+      }
+    ]
+  }
+}
