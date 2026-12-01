@@ -61,6 +61,15 @@ test.afterEach(async () => {
 });
 
 /**
+ * The listed note that says some words (its card, once open, says them too).
+ * @param words - What it says.
+ * @returns The list item.
+ */
+function item(words: string): ReturnType<Page['locator']> {
+  return page.getByTestId('media-annotation-list').locator('[data-testid^=media-annotation-item-]').filter({ hasText: words });
+}
+
+/**
  * Open a node's annotations from its menu.
  * @param nodeId - The node.
  */
@@ -92,26 +101,25 @@ test('pins a note on a picture, keeps it across a reload, and shows it only on t
   await expect(page.getByTestId('media-annotation-draft-pin')).toBeVisible();
   await send('warmer sky');
 
-  const list = page.getByTestId('media-annotation-list');
-  await expect(list.getByText('warmer sky')).toBeVisible();
+  await expect(item('warmer sky')).toBeVisible();
   await expect(picture.locator('[data-testid^=media-annotation-pin-]')).toHaveCount(1);
 
   // Kept across a reload.
   await page.reload();
   await expect(visibleSpace(page).locator(`.react-flow__node[data-id="${nodeId}"]`)).toBeVisible({ timeout: 20_000 });
   await openAnnotations(nodeId);
-  await expect(page.getByTestId('media-annotation-list').getByText('warmer sky')).toBeVisible();
+  await expect(item('warmer sky')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('media-annotation-dialog')).toBeHidden();
 
   // Another picture lists its own notes; the first one's come back with it.
   await setNodeContent(page, { projectId, spaceId }, nodeId, BLUE);
   await openAnnotations(nodeId);
-  await expect(page.getByTestId('media-annotation-list').getByText('warmer sky')).toBeHidden();
+  await expect(item('warmer sky')).toBeHidden();
   await page.keyboard.press('Escape');
   await setNodeContent(page, { projectId, spaceId }, nodeId, RED);
   await openAnnotations(nodeId);
-  await expect(page.getByTestId('media-annotation-list').getByText('warmer sky')).toBeVisible();
+  await expect(item('warmer sky')).toBeVisible();
 });
 
 test('writes a note on a sound over a range dragged along its strip', async () => {
@@ -129,6 +137,6 @@ test('writes a note on a sound over a range dragged along its strip', async () =
   await expect(page.getByTestId('media-annotation-time-chip')).toHaveText(/0:00\.\d\d – 0:01\.\d\d/);
   await send('too fast here');
 
-  await expect(page.getByTestId('media-annotation-list').getByText('too fast here')).toBeVisible();
+  await expect(item('too fast here')).toBeVisible();
   await expect(track.locator('[data-testid^=media-annotation-mark-]')).toHaveCount(1);
 });
