@@ -76,6 +76,22 @@ export class RequestShapeError extends ValidationError {
 }
 
 /**
+ * A request refused because a value it carries holds text the database cannot
+ * store (NUL, a lone surrogate). A refused value like any other, kept apart so
+ * the error handler can report who sent it.
+ */
+export class UnstorableTextError extends ValidationError {
+  /**
+   * Construct a 422 refusal.
+   * @param message - What the caller reads, already translated.
+   */
+  constructor(message: string) {
+    super(message);
+    this.name = "UnstorableTextError";
+  }
+}
+
+/**
  * Validate a request target against a schema, answering in our envelope.
  *
  * A drop-in for `zValidator(target, schema)` — same inference, so
@@ -127,6 +143,6 @@ export const validate: typeof zValidator = (
     }
     // Postgres refuses NUL in text and jsonb and a lone surrogate in jsonb,
     // which would fail the write with a 500; a value the caller sent, so a 422.
-    if (!holdsOnlyStorableText(result.data)) throw new ValidationError(t("server.error.validation"));
+    if (!holdsOnlyStorableText(result.data)) throw new UnstorableTextError(t("server.error.validation"));
   });
 };
