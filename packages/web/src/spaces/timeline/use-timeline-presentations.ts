@@ -48,7 +48,9 @@ export function useTimelinePresentations(projectId: string, urls: readonly strin
   const reads = useQueries({ queries: urls.map((url) => videoPresentationQuery({ projectId, canonicalURL: url, active: true })), combine: combineReads });
   const combineManifests = React.useCallback((results: Array<UseQueryResult<AlphaPackedManifest, Error>>): ReadonlyArray<{ data: AlphaPackedManifest | undefined; failed: boolean }> =>
     results.map((result) => ({ data: result.data, failed: result.isError })), []);
-  const manifests = useQueries({ queries: reads.map((read) => alphaManifestQuery(read?.presentation ?? null, true)), combine: combineManifests });
+  // Only an alpha-packed version has a manifest; one query per URL would give every other URL the same placeholder key.
+  const alphas = React.useMemo(() => reads.flatMap((read) => read?.presentation?.playback.kind === 'alpha-packed' ? [read.presentation] : []), [reads]);
+  const manifests = useQueries({ queries: alphas.map((version) => alphaManifestQuery(version, true)), combine: combineManifests });
   const presentations = React.useMemo(() => {
     const read = new Map<string, TimelinePresentation>();
     urls.forEach((url, index) => {
@@ -57,7 +59,7 @@ export function useTimelinePresentations(projectId: string, urls: readonly strin
       if (data === undefined) return;
       const version = data.presentation;
       if (version === null) { read.set(url, { source: null, selected: false, failure: data.preparation?.failure ?? null }); return; }
-      const manifest = manifests[index];
+      const manifest = manifests[alphas.findIndex((alpha) => alpha.versionId === version.versionId)];
       const base = { canonicalURL: data.sourceBinding.canonicalURL, sourceFingerprint: data.sourceBinding.contentHash, presentation: version };
       if (version.playback.kind === 'native') { read.set(url, { source: { ...base, manifest: null }, selected: true, failure: null }); return; }
       read.set(url, manifest?.data === undefined
@@ -65,7 +67,7 @@ export function useTimelinePresentations(projectId: string, urls: readonly strin
         : { source: { ...base, manifest: manifest.data }, selected: true, failure: null });
     });
     return read;
-  }, [urls, reads, manifests]);
+  }, [urls, reads, alphas, manifests]);
   // The manifest query holds its failure (`retry: false`, `staleTime: Infinity`), so only an explicit refetch reads it again.
   const retryManifest = React.useCallback((url: string): void => {
     const version = reads[urls.indexOf(url)]?.presentation ?? null;
