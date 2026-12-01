@@ -13,7 +13,6 @@ import {
   PopoverTrigger,
 } from '@web/components/ui/popover';
 import { useTranslation } from '@web/i18n/use-translation';
-import { cn } from '@web/lib/utils';
 import {
   ParamOptionGroup,
   type ParamOption,
@@ -287,7 +286,7 @@ export const VideoParamsPicker = React.memo(function VideoParamsPicker({
             data-testid='generate-video-params-trigger'
             // shrink-0: a full settings row must not squeeze the pill down to its
             // chevron; the label truncates inside the pill's own max width.
-            className={cn(PARAMS_PILL_CLASS, 'shrink-0')}
+            className={PARAMS_PILL_CLASS}
           >
             {/* truncate: catalog values carry no length cap at the sanitize
                 boundary — unbounded, a verbose value would stretch the footer. */}
