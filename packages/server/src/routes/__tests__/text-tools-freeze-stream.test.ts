@@ -9,13 +9,17 @@ const h = vi.hoisted(() => ({
   stop: null as (() => void | Promise<void>) | null,
   active: true,
   released: vi.fn(),
+  info: vi.fn(),
   signal: null as AbortSignal | null,
   gate: Promise.resolve(),
+  /** Chunks the model sends before it waits on the gate. */
+  chunks: 1,
+  /** What the run reached; "drained" is pushed only once its last frame has been read. */
   ended: [] as string[],
 }));
 vi.mock("@breatic/core", async (original) => ({
   ...(await original<Record<string, unknown>>()),
-  logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+  logger: { error: vi.fn(), info: h.info, warn: vi.fn(), debug: vi.fn() },
   checkRateLimit: async () => ({ allowed: true }),
   getRedis: () => ({}),
   registerAccountConsumer: async (input: { stop: () => void | Promise<void> }) => {
@@ -37,15 +41,16 @@ vi.mock("@server/modules", () => ({
     executeTextTool: async function* (_userId: string, _projectId: string, _tool: string, _params: Record<string, unknown>, signal: AbortSignal): AsyncGenerator<TextToolEvent> {
       h.signal = signal;
       yield { type: "text_delta", text: "First " };
+      for (let i = 1; i < h.chunks && !signal.aborted; i++) yield { type: "text_delta", text: `chunk-${i} `.repeat(500) };
       await h.gate;
       if (signal.aborted) {
-        h.ended.push("aborted");
         yield { type: "aborted", tokens: 1, creditsUsed: serializeCreditMicro(0n) };
+        h.ended.push("drained");
         return;
       }
       yield { type: "text_delta", text: "last" };
-      h.ended.push("done");
       yield { type: "done", tokens: 2, creditsUsed: serializeCreditMicro(0n) };
+      h.ended.push("drained");
     },
   },
 }));
@@ -54,7 +59,7 @@ import { textToolsRoute } from "@server/routes/text-tools.js";
 let finish!: () => void;
 beforeEach(() => {
   vi.clearAllMocks();
-  h.stop = null; h.active = true; h.signal = null; h.ended = [];
+  h.stop = null; h.active = true; h.signal = null; h.ended = []; h.chunks = 1;
   h.gate = new Promise<void>((resolve) => { finish = resolve; });
 });
 
@@ -89,18 +94,49 @@ async function rest(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<st
   }
 }
 
+/** The freeze as the account runtime delivers it: the lease is gone, then the stop hook runs. */
+async function freeze(): Promise<void> {
+  h.active = false;
+  await h.stop!();
+}
+
 describe("a frozen account stops its text run", () => {
-  it("aborts the model run itself and settles what it used", async () => {
+  it("aborts the model run, reads it to its end so it is charged, and sends the account nothing more", async () => {
     const { reader, seen } = await start();
     expect(seen).not.toContain("accepted");
-    h.active = false;
-    await h.stop!();
+    await freeze();
     expect(h.signal?.aborted).toBe(true);
     finish();
-    const after = await rest(reader);
-    expect(h.ended).toEqual(["aborted"]);
-    expect(after).not.toContain("last");
+    const after = await rest(reader).catch(() => "");
+    expect(after).toBe("");
+    await vi.waitFor(() => expect(h.ended).toEqual(["drained"]));
     await vi.waitFor(() => expect(h.released).toHaveBeenCalledTimes(1));
+  });
+
+  it("sends nothing once the account is no longer active, before its stop has arrived", async () => {
+    const { reader } = await start();
+    h.active = false;
+    finish();
+    const after = await rest(reader);
+    expect(after).toBe("");
+    expect(h.ended).toEqual(["drained"]);
+  });
+
+  it("settles at once when the page is open but no longer reading", async () => {
+    h.chunks = 50;
+    await start();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await freeze();
+    finish();
+    await vi.waitFor(() => expect(h.ended).toEqual(["drained"]), { timeout: 1_000 });
+  });
+
+  it("logs the stopped run's usage", async () => {
+    await start();
+    await freeze();
+    finish();
+    await vi.waitFor(() => expect(h.ended).toEqual(["drained"]));
+    await vi.waitFor(() => expect(h.info).toHaveBeenCalledWith(expect.objectContaining({ tokens: 1 }), "text_tool_aborted"));
   });
 
   it("aborts the model run when the user leaves, as before", async () => {
@@ -108,7 +144,7 @@ describe("a frozen account stops its text run", () => {
     await reader.cancel();
     await vi.waitFor(() => expect(h.signal?.aborted).toBe(true));
     finish();
-    await vi.waitFor(() => expect(h.ended).toEqual(["aborted"]));
+    await vi.waitFor(() => expect(h.ended).toEqual(["drained"]));
     await vi.waitFor(() => expect(h.released).toHaveBeenCalledTimes(1));
   });
 
@@ -118,7 +154,7 @@ describe("a frozen account stops its text run", () => {
     const after = await rest(reader);
     expect(after).toContain("last");
     expect(after).toContain("event: done");
-    expect(h.ended).toEqual(["done"]);
+    expect(h.ended).toEqual(["drained"]);
     expect(h.released).toHaveBeenCalledTimes(1);
   });
 });

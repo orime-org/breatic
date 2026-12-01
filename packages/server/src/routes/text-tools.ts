@@ -160,57 +160,61 @@ textTools.post(
      * @param err - The original diagnostic cause.
      */
     const report = (err: unknown): void => { logger.error({ err, userId: user.id, projectId, tool }, "text_tool_consumer_failed"); };
-    // One signal stops the model run, whether the user leaves or the account is frozen.
-    const run = new AbortController();
+    // A freeze stops the model run and closes the output, the same as a departure.
+    const frozen = new AbortController();
     let consumer: AccountConsumer;
     try {
-      consumer = await registerAccountConsumer({ ...c.get("accountIdentity"), kind: "text", stop: (): void => run.abort(), onError: report });
+      consumer = await registerAccountConsumer({ ...c.get("accountIdentity"), kind: "text", stop: (): void => frozen.abort(), onError: report });
     } catch (err) {
       if (err instanceof AccountAccessError) throw new UnauthorizedError(t("server.auth.token_expired"));
       throw err;
     }
     let ended = false;
     return streamUntilClientLeaves(c, async (s, stopped) => {
-      /** The user left: stop the model run. */
-      const left = (): void => { run.abort(); };
-      stopped.addEventListener("abort", left, { once: true });
-      if (stopped.aborted) left();
+      /** Close the output, letting go of a write held by a page that stopped reading. */
+      const close = (): void => { if (!s.closed) s.abort(); };
+      if (frozen.signal.aborted) close();
+      else frozen.signal.addEventListener("abort", close, { once: true });
+      /**
+       * Send one frame unless the account is frozen; the run is still read to its end, charged and logged.
+       * @param name - The event name.
+       * @param data - Its payload.
+       * @returns When the frame is written or skipped.
+       */
+      const send = (name: string, data: unknown): Promise<void> => (consumer.isActive() ? writeEvent(s, name, data) : Promise.resolve());
       try {
         for await (const event of textToolService.executeTextTool(
           user.id,
           projectId,
           tool,
           params,
-          run.signal,
+          AbortSignal.any([stopped, frozen.signal]),
           operationKey,
           keys,
         )) {
-          // A frozen account is sent nothing more; the run is still read to its end so its usage is settled.
-          if (!consumer.isActive()) continue;
           if (event.type === "text_delta") {
-            await writeEvent(s, "text_delta", { text: event.text });
+            await send("text_delta", { text: event.text });
             continue;
           }
           if (event.type === "item") {
-            await writeEvent(s, "item", { item: event.item, section: event.section });
+            await send("item", { item: event.item, section: event.section });
             continue;
           }
           ended = true;
           if (event.type === "error") {
             // The cause stays in the log; the user is told the run failed, and whose key failed where and why when it
             // was the payer's own (inner#1953).
-            await writeEvent(s, "error", { type: "error", message: t("server.text_tool.failed"), ...keyFailureFrame(event.err) });
+            await send("error", { type: "error", message: t("server.text_tool.failed"), ...keyFailureFrame(event.err) });
             logger.error({ err: event.err, userId: user.id, projectId, tool }, "text_tool_error");
             continue;
           }
-          await writeEvent(s, event.type, event);
+          await send(event.type, event);
           logger.info(
             { userId: user.id, projectId, tool, tokens: event.tokens, creditsUsed: event.creditsUsed },
             event.type === "done" ? "text_tool_completed" : "text_tool_aborted",
           );
         }
       } finally {
-        stopped.removeEventListener("abort", left);
         await consumer.release().catch(report);
       }
     }, async (err, s) => {
