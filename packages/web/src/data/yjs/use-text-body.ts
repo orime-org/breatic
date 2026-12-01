@@ -98,6 +98,25 @@ function currentBodyText(doc: Y.Doc, nodeId: string): string {
 }
 
 /**
+ * Read several nodes' bodies as plain text, right now, with nothing
+ * subscribed: what {@link useTextBodies} holds at this instant, for a reader
+ * that is not a component (a proposal card's run builds every step's request
+ * with no panel mounted, inner#2193).
+ * @param projectId - Project the canvas space belongs to.
+ * @param spaceId - Canvas space holding the nodes.
+ * @param nodeIds - Ids of the text nodes to read.
+ * @returns Node id to body text, one entry per id; a node with no body reads as the empty string.
+ */
+export function readTextBodies(
+  projectId: string,
+  spaceId: string,
+  nodeIds: ReadonlyArray<string>,
+): ReadonlyMap<string, string> {
+  const doc = getDoc(docName.canvasSpace(projectId, spaceId));
+  return new Map(nodeIds.map((id) => [id, currentBodyText(doc, id)]));
+}
+
+/**
  * Follow one node's body, reporting its text on every change.
  *
  * Two observers, because one cannot cover both things that change: which
