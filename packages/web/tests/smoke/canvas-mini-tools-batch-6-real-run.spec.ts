@@ -569,6 +569,37 @@ test('transitions: a crossfade one output frame long exports @needs-ingest @need
   }
 });
 
+test('transitions: the preview draws the crossfade while the two clips overlap @needs-ingest @needs-storage', async ({ page }) => {
+  const c = await openCanvas(page, 'transitions-overlap-picture');
+  try {
+    await upload(c, 'driving3.mp4', 'clip3b.mp4');
+    await presented(c, 'driving3.mp4');
+    await presented(c, 'clip3b.mp4');
+    await openTool(c, 'driving3.mp4', 'video.transitions');
+    const dialog = await pickTransitionVideo(c, 'clip3b.mp4');
+    const overlap = await crossfade(c, dialog);
+    await overlap.fill('1');
+    await expect(overlap).toHaveAttribute('aria-invalid', 'false');
+    // Two 3 s clips overlapping by 1 s: the composite is drawn from 2 s to 3 s.
+    const readout = dialog.getByText(/^\d+\.\d{2} \/ \d+\.\d{2} s$/);
+    const played = async (): Promise<number> => Number((await readout.textContent())!.split(' / ')[0]);
+    await dialog.getByRole('button', { name: 'Preview', exact: true }).click();
+    await expect.poll(played, { timeout: 15_000, intervals: [50] }).toBeGreaterThan(2.2);
+    // The composite is opaque wherever an opaque clip shows, so the frame's centre is drawn.
+    const centreAlpha = (): Promise<number> => dialog.getByTestId('video-timeline-gl').evaluate((gl: HTMLCanvasElement) => {
+      const probe = document.createElement('canvas');
+      probe.width = gl.width; probe.height = gl.height;
+      const context = probe.getContext('2d')!;
+      context.drawImage(gl, 0, 0);
+      return context.getImageData(Math.floor(gl.width / 2), Math.floor(gl.height / 2), 1, 1).data[3];
+    });
+    await expect.poll(centreAlpha, { timeout: 5_000 }).toBeGreaterThan(0);
+    await dialog.getByRole('button', { name: 'Pause' }).click();
+  } finally {
+    await deleteSpace(page, c.spaceId);
+  }
+});
+
 test('transitions: the preview plays two videos of different sizes, before and after Swap order @needs-ingest @needs-storage', async ({ page }) => {
   const c = await openCanvas(page, 'transitions-preview');
   const pageErrors: string[] = [];
