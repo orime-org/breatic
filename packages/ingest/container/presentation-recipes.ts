@@ -12,7 +12,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough, type Readable } from "node:stream";
-import { PACKED_PLANE_GAP, checkGridFrames, transitionFitRect } from "@shared/mini-tools/video-encode-plan.js";
+import { PACKED_PLANE_GAP, checkGridFrames, clipFrameOnOutput, transitionFitRect, transitionProgress } from "@shared/mini-tools/video-encode-plan.js";
 import { gridFilterChain, gridLandingLate, gridSeekPosition, type SourceKeyframeStats } from "@shared/upload/frame-grid.js";
 import type { FrameRate } from "@shared/upload/frame-grid-rate.js";
 import type {
@@ -598,7 +598,7 @@ function profileOutput(profile: MiniToolPlanTransitionProfile): { video: string[
  */
 function clipOnOutput(clipFps: FrameRate, at: MiniToolPlanClipPlacement, profile: MiniToolPlanTransitionProfile, frames: MiniToolPlanFrames): { read: MiniToolPlanFrames; chain: string } {
   const [cn, cd, on, od] = [BigInt(clipFps.numerator), BigInt(clipFps.denominator), BigInt(profile.fps.numerator), BigInt(profile.fps.denominator)];
-  const covering = (k: number): number => at.inFrame + Number((BigInt(k - at.startFrame) * od * cn) / (on * cd));
+  const covering = (k: number): number => clipFrameOnOutput({ startFrame: at.startFrame, inFrame: at.inFrame, fps: clipFps }, k, profile.fps);
   const read = { start: covering(frames.start), end: covering(frames.end - 1) + 1 };
   const count = frames.end - frames.start;
   // Clip frame read.start + N takes the first output slot at or after its start: ceil((read.start + N − inFrame) · cd·on / (cn·od)),
@@ -657,8 +657,8 @@ async function renderTransitionWindow(recipe: MiniToolPlanTransitionWindow, requ
   const { width, height } = profile;
   const count = frames.end - frames.start;
   const fill = `black@${profile.alpha ? 0 : 1}`;
-  // ponytail: both clips' RGBA windows and the rendered one sit on disk (three times width × height × 4 bytes a frame); the
-  // worker sizes window chunks so they fit the GL class's disk (execution design §13.8, measured on standard-4).
+  // Both clips' RGBA windows and the rendered one sit on disk (three times width × height × 4 bytes a frame); admission caps
+  // window chunks at the frames the GL class's raw disk share holds (execution design §13.8).
   const decoded = await Promise.all(recipe.clips.map(async (clip, at) => {
     const file = local(request.inputs, clip.inputId);
     const facts = await sourceFacts(file, run);
@@ -674,7 +674,7 @@ async function renderTransitionWindow(recipe: MiniToolPlanTransitionWindow, requ
   const rendered = join(request.directory, "transition-out.rgba");
   const description = join(request.directory, "transition-request.json");
   await writeJson(description, { width, height, frameCount: count, transition: recipe.transition, from: decoded[0], to: decoded[1], output: rendered,
-    progress: Array.from({ length: count }, (_unused, at) => (frames.start + at - window.startFrame) / window.frameCount) });
+    progress: Array.from({ length: count }, (_unused, at) => transitionProgress(window, frames.start + at)) });
   await runPlanCommand("node", [GL_RENDERER, description], run);
   const { video, muxer } = profileOutput(profile);
   await runPlanCommand("ffmpeg", [...HEAD, "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-framerate", `${profile.fps.numerator}/${profile.fps.denominator}`,

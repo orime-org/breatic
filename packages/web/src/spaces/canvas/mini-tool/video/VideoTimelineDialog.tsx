@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { ArrowLeftRight, Film } from 'lucide-react';
 import type { FrameRate } from '@breatic/shared';
-import { clampTransitions, clipFrameOnOutput, transitionDurationBounds, type VideoClipRates, type VideoPlanGrid, type VideoToolDraftById, type VideoToolTimelineClip } from '@breatic/shared/mini-tools';
+import { clampTransitions, clipFrameOnOutput, transitionDurationBounds, transitionOutputSize, type VideoClipRates, type VideoPlanGrid, type VideoToolDraftById, type VideoToolTimelineClip } from '@breatic/shared/mini-tools';
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { ScrollArea } from '@web/components/ui/scroll-area';
@@ -17,6 +17,7 @@ import { VideoNumericInput } from '@web/spaces/canvas/mini-tool/video/VideoToolC
 import {
   TRANSITION_TRACK_IDS, transitionTimelineDocument, VideoTimelinePreview, type VideoTimelineFormat,
 } from '@web/spaces/canvas/mini-tool/video/VideoTimelinePreview';
+import { gridSeconds } from '@web/spaces/canvas/video-presentation/frame-grid-time';
 import { TimelineTrackArea } from '@web/spaces/timeline/TimelineTrackArea';
 
 export interface VideoTimelineDialogProps {
@@ -60,17 +61,6 @@ const PLACEMENT = { magnet: false, linkage: false };
  */
 function fpsText(fps: FrameRate): string {
   return String(Number((fps.numerator / fps.denominator).toFixed(2)));
-}
-
-/**
- * Frames of a grid as seconds.
- * @param frames - The frames.
- * @param fps - The grid rate.
- * @returns The seconds.
- * @throws {never} Never.
- */
-function seconds(frames: number, fps: FrameRate): number {
-  return frames * fps.denominator / fps.numerator;
 }
 
 /**
@@ -139,8 +129,8 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
   const firstInfo = first === undefined ? undefined : draft.inputs.find((input) => input.inputId === first.inputId)?.mediaInfo;
   // The output is transparent when either clip is, as export decides (canvas design §4 transitions row).
   const transparent = clips.some((item) => formats.get(item.inputId)?.transparent === true);
-  const width = firstFormat?.width ?? firstInfo?.width ?? FALLBACK_FORMAT.width;
-  const height = firstFormat?.height ?? firstInfo?.height ?? FALLBACK_FORMAT.height;
+  // The preview frame is the export's output frame (`transitionOutputProfile`).
+  const { width, height } = transitionOutputSize({ width: firstFormat?.width ?? firstInfo?.width ?? FALLBACK_FORMAT.width, height: firstFormat?.height ?? firstInfo?.height ?? FALLBACK_FORMAT.height }, transparent);
   const format = React.useMemo((): VideoTimelineFormat => ({ width, height, transparent }), [width, height, transparent]);
   const displays = React.useMemo(() => new Map(draft.inputs.flatMap((input) => {
     const known = formats.get(input.inputId);
@@ -217,7 +207,7 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
   }
   const outputFps = first === undefined ? undefined : grids.get(first.inputId)?.fps;
   const compositionText = [`${format.width} × ${format.height}`, outputFps === undefined ? null : `${fpsText(outputFps)} fps`,
-    value === null ? null : `${seconds(value.timeline.frameCount, value.timeline.fps).toFixed(2)} s`].filter((part) => part !== null).join(' · ');
+    value === null ? null : `${gridSeconds(value.timeline, value.timeline.frameCount).toFixed(2)} s`].filter((part) => part !== null).join(' · ');
   const clipGrid = clip === undefined ? undefined : grids.get(clip.inputId);
   return <div className='grid min-h-0 flex-1 grid-rows-[minmax(240px,1fr)_auto_auto]'>
     <div className='grid min-h-0 grid-cols-[minmax(0,1fr)_232px] border-y border-border'>
@@ -232,9 +222,9 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
           {clip === undefined ? <p className='p-3 text-xs text-muted-foreground'>{t('canvas.miniTool.videoUI.selectedClipEmpty')}</p> : <div className='grid min-w-0 gap-3 p-3'>
             <label className='grid gap-1.5 text-xs'>{t('canvas.miniTool.videoUI.selectedClip')}<Select value={clip.clipId} onValueChange={setSelected}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{clips.map((item, index) => <SelectItem key={item.clipId} value={item.clipId}>{index + 1}. {inputNames.get(item.inputId)}</SelectItem>)}</SelectContent></Select></label>
             {clipGrid === undefined ? null : <div data-testid='video-clip-lengths' className='grid gap-1 text-xs tabular-nums text-muted-foreground'>
-              <span>{t('canvas.miniTool.videoUI.sourceDuration')}: {seconds(clipGrid.frameCount, clipGrid.fps).toFixed(2)} s</span>
-              <span>{t('canvas.miniTool.videoUI.clipDuration')}: {seconds(clip.out - clip.in, clipGrid.fps).toFixed(2)} s</span>
-              <span>{seconds(clip.in, clipGrid.fps).toFixed(2)} s → {seconds(clip.out, clipGrid.fps).toFixed(2)} s</span>
+              <span>{t('canvas.miniTool.videoUI.sourceDuration')}: {gridSeconds(clipGrid, clipGrid.frameCount).toFixed(2)} s</span>
+              <span>{t('canvas.miniTool.videoUI.clipDuration')}: {gridSeconds(clipGrid, clip.out - clip.in).toFixed(2)} s</span>
+              <span>{gridSeconds(clipGrid, clip.in).toFixed(2)} s → {gridSeconds(clipGrid, clip.out).toFixed(2)} s</span>
             </div>}
           </div>}
           <h3 className='border-y border-border p-3 text-xs font-medium'>{t('canvas.miniTool.videoUI.transitionBetween')}</h3>

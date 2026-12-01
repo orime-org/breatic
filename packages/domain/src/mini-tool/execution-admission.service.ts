@@ -677,7 +677,7 @@ async function prepareLipSync(request: Extract<MiniToolPlannedRequest, { tool: "
   const dialogues = await lipSyncDialogues(request);
   const { timeline, usedRange } = lipSyncTimeline(request, version.display, dialogues, settings, model);
   const generation = await admitModelCall(model.name, { params: {}, durations: { video: [timeline.duration], audio: [timeline.duration] }, sources: ["video", "audio"] }, generatorKeys);
-  const anchor = persons[0]?.anchor.frameIndex ?? request.draft.params.anchor.frameIndex;
+  const anchor = persons[0]!.anchor.frameIndex;
   const { layout, seconds: layoutWork, rawDiskBytes } = lipSyncLayout(version,
     { timeline, usedRange, persons: persons.length, cropSize: model.crop_size, containerClass: settings.container_class, anchor }, config);
   // §10.2, §13.4: each person is tracked on the anchor's forward and reversed clips, one SAM3 call per clip, prompted with
@@ -787,7 +787,10 @@ async function prepareTransitions(request: Extract<MiniToolPlannedRequest, { too
   const frameSeconds = (frame: number, window: boolean): number => timeline.clips.reduce((total, clip, at) =>
     frame >= clip.startFrame && frame < clip.startFrame + clip.frameCount ? total + decodeFrame(inputs[at]!.version) : total, 0)
     + outputPixels / rateCard.encodePixelsPerSecond + (window ? outputPixels / renderRate : 0);
-  const layout = planTransitionChunks(timeline, { targetSeconds: shareSeconds(config) - rateCard.startSeconds, frameSeconds });
+  // §13.8: a window chunk writes both clips' and the rendered raw RGBA picture of each of its frames to the GL class's disk.
+  const maxWindowFrames = Math.floor(lipsyncRawDiskBytes(gl.disk_gb, config.encoding.raw_disk_share) / (3 * outputPixels * 4));
+  if (timeline.window !== null && maxWindowFrames === 0) throw new AppError(400, t("server.mini_tool.clipsTooLarge"));
+  const layout = planTransitionChunks(timeline, { targetSeconds: shareSeconds(config) - rateCard.startSeconds, frameSeconds, ...(maxWindowFrames > 0 ? { maxWindowFrames } : {}) });
   const stageJobs = plannedStageJobs(layout);
   assertWithinParallelCap(stageJobs, config);
   const container = runContainer(settings, config);

@@ -607,6 +607,8 @@ export interface TransitionChunkBudget {
   targetSeconds: number;
   /** One output frame's work: each clip's decode it shows at that clip's own size, its encode, and a window frame's render. */
   frameSeconds: (frame: number, window: boolean) => number;
+  /** The most output frames one window chunk may hold: the GL container writes each window frame to disk three times as raw RGBA. */
+  maxWindowFrames?: number;
 }
 
 /** The two-clip timeline on the output grid that transition chunks are planned on (`planVideoTimeline`, execution design §13.5). */
@@ -616,18 +618,20 @@ export interface TransitionChunkTimeline { frameCount: number; clips: readonly {
  * The transition chunks on the output grid (execution design §13.5; frames-split §5.4): the window chunks partition the
  * overlap window, the encode chunks partition each clip's frames outside it, and no chunk exceeds the target; a Cut has
  * no window chunks. Chunks are sized by each output frame's own cost against the share, so a chunk holds as many frames as
- * its own clips' work allows (the per-clip cost the quote sums).
+ * its own clips' work allows (the per-clip cost the quote sums); window chunks also hold at most `maxWindowFrames` frames.
  * @param timeline - The frame-grid timeline.
- * @param budget - The share in seconds and each output frame's cost.
+ * @param budget - The share in seconds, each output frame's cost and the window chunk's frame bound.
  * @returns The encode and window chunks.
- * @throws {RangeError} When the share is not a positive finite number.
+ * @throws {RangeError} When the share is not a positive finite number or `maxWindowFrames` is not a positive integer.
  */
 export function planTransitionChunks(timeline: TransitionChunkTimeline, budget: TransitionChunkBudget): { encode: FrameWindow[]; window: FrameWindow[] } {
   if (!(Number.isFinite(budget.targetSeconds) && budget.targetSeconds > 0)) throw new RangeError("targetSeconds must be a positive finite number");
+  const maxWindowFrames = budget.maxWindowFrames ?? Number.POSITIVE_INFINITY;
+  if (budget.maxWindowFrames !== undefined && !(Number.isInteger(maxWindowFrames) && maxWindowFrames > 0)) throw new RangeError("maxWindowFrames must be a positive integer");
   /**
    * Split one region into the fewest chunks that fit the share, as even in cost as whole frames allow: a chunk ends at the
    * last frame whose running cost stays within its even part; a split whose chunk would pass the share takes one chunk more.
-   * Under a uniform cost this is an even split by frames.
+   * Under a uniform cost this is an even split by frames. A window chunk also holds at most `maxWindowFrames` frames.
    * @param from - The region's first frame.
    * @param to - Its end.
    * @param window - Whether it is the overlap window.
@@ -636,12 +640,13 @@ export function planTransitionChunks(timeline: TransitionChunkTimeline, budget: 
    */
   const chunk = (from: number, to: number, window: boolean): FrameWindow[] => {
     if (to <= from) return [];
+    const maxFrames = window ? maxWindowFrames : Number.POSITIVE_INFINITY;
     const costs = Array.from({ length: to - from }, (_, at) => budget.frameSeconds(from + at, window));
     const before = [0];
     for (const cost of costs) before.push(before.at(-1)! + cost);
     const total = before.at(-1)!;
     // A single frame costing more than the whole share still makes a chunk of one.
-    for (let count = Math.max(1, Math.ceil(total / budget.targetSeconds - 1e-9)); ; count += 1) {
+    for (let count = Math.max(1, Math.ceil(total / budget.targetSeconds - 1e-9), Math.ceil(costs.length / maxFrames)); ; count += 1) {
       const ends = Array.from({ length: count }, (_, at) => {
         if (at === count - 1) return costs.length;
         const part = (total * (at + 1)) / count;
@@ -650,7 +655,7 @@ export function planTransitionChunks(timeline: TransitionChunkTimeline, budget: 
         return end;
       });
       const chunks = ends.map((end, at) => ({ start: from + (at === 0 ? 0 : ends[at - 1]!), end: from + end })).filter((part) => part.end > part.start);
-      if (count >= costs.length || chunks.every((part) => before[part.end - from]! - before[part.start - from]! <= budget.targetSeconds + 1e-9 || part.end - part.start === 1)) return chunks;
+      if (count >= costs.length || chunks.every((part) => part.end - part.start <= maxFrames && (before[part.end - from]! - before[part.start - from]! <= budget.targetSeconds + 1e-9 || part.end - part.start === 1))) return chunks;
     }
   };
   const window = timeline.window;
@@ -699,6 +704,28 @@ export interface TransitionClipPlan {
 }
 
 /**
+ * The transition output frame size (§7.17 transition output profile row), which the export and the transitions preview
+ * share: the first clip's display size, odd sides of an opaque output taken down to even (one up to two) and a transparent
+ * output's kept.
+ * @param firstDisplay - The first clip's display size.
+ * @param firstDisplay.width - Its width.
+ * @param firstDisplay.height - Its height.
+ * @param alpha - Whether the output is transparent (either clip is).
+ * @returns The output size.
+ * @throws {never} Never.
+ */
+export function transitionOutputSize(firstDisplay: { width: number; height: number }, alpha: boolean): { width: number; height: number } {
+  /**
+   * An opaque side taken down to even, one up to two; a transparent side kept.
+   * @param side - The display side.
+   * @returns The output side.
+   * @throws {never} Never.
+   */
+  const even = (side: number): number => (alpha ? side : Math.max(2, side - (side % 2)));
+  return { width: even(firstDisplay.width), height: even(firstDisplay.height) };
+}
+
+/**
  * The transition output profile from the two clips' selected P, in timeline order (§7.17 transition output profile row): the first
  * clip's display size, odd sides of an opaque output taken down to even (one up to two) and a transparent one kept; the
  * first clip's grid fps; alpha when either clip is transparent, then VP9 and yuva420p, else H.264 and yuv420p; time base
@@ -715,15 +742,8 @@ export interface TransitionClipPlan {
 export function transitionOutputProfile(first: TransitionClipPlan, second: TransitionClipPlan, config: { encode: { crf: number; preset: string } }): TransitionOutputProfile {
   const alpha = first.alpha || second.alpha;
   const { fps } = first.display;
-  /**
-   * An opaque side taken down to even, one up to two; a transparent side kept.
-   * @param side - The display side.
-   * @returns The output side.
-   * @throws {never} Never.
-   */
-  const even = (side: number): number => (alpha ? side : Math.max(2, side - (side % 2)));
   return {
-    width: even(first.display.width), height: even(first.display.height), fps: { ...fps }, timeBase: { numerator: fps.denominator, denominator: fps.numerator },
+    ...transitionOutputSize(first.display, alpha), fps: { ...fps }, timeBase: { numerator: fps.denominator, denominator: fps.numerator },
     pixFmt: alpha ? "yuva420p" : "yuv420p", color: { matrix: "bt709", range: "tv", primaries: "bt709", transfer: "bt709" },
     codec: alpha ? "vp9" : "h264", encode: { crf: config.encode.crf, preset: config.encode.preset }, alpha,
   };

@@ -63,6 +63,13 @@ export async function runMiniToolTransitions(execution: Transitions, userId: str
       placement: { startFrame: placed.startFrame, inFrame: placed.inFrame }, frameCount: placed.frameCount };
   });
   const boundary = timeline.window?.startFrame ?? clips[1]!.placement.startFrame;
+  /**
+   * One recipe entry for each of the two clips, typed as the recipe's clip pair.
+   * @param make - One clip's entry from the clip and its order.
+   * @returns The pair.
+   * @throws {never} Never.
+   */
+  const both = <T>(make: (clip: Clip, at: number) => T): [T, T] => [make(clips[0]!, 0), make(clips[1]!, 1)];
   // Where each clip sits on the output frame, the one rectangle its window chunks use (§7.17).
   const fits = clips.map((clip) => transitionFitRect(clip.version.display, profile));
   const run: ContainerRun = { taskId, projectId: execution.projectId, sourceKey: execution.sourceKey, container: execution.container, log: "transitions" };
@@ -93,10 +100,10 @@ export async function runMiniToolTransitions(execution: Transitions, userId: str
       recipe: { kind: "transition_window", frames: { start: frames.start, end: frames.end }, window: { startFrame: window.startFrame, frameCount: window.frameCount },
         transition: window.kind, profile,
         // Each clip converts by its own plan's matrix and tone mapping before the blend.
-        clips: clips.map((clip, at) => {
+        clips: both((clip, at) => {
           const { colorMatrix, toneMap } = planColorOf(clip.version);
           return { inputId: clip.input.inputId, grid: clip.input.grid, source: clip.input.source, placement: clip.placement, colorMatrix, toneMap, fit: fits[at]! };
-        }) as [never, never] },
+        }) },
       inputs: clips.map((clip) => clip.input.inputs[0]!) }), true) });
   }
   const output = miniToolById(execution.tool)?.outputs?.[0];
@@ -120,7 +127,7 @@ export async function runMiniToolTransitions(execution: Transitions, userId: str
       const written = await advanceStaged(run, { stepKey: "out:0:stitch", namePrefix: output.namePrefix, container: profile.alpha ? "webm" : "mp4", retire: chunks.map((chunk) => chunk.key),
         build: () => Promise.resolve({ inputs: [...originals, ...chunks.map((chunk, at) => ({ inputId: chunkInputId(at), storageKey: chunk.key }))],
           recipe: { kind: "stitch", profile, chunks: chunkRefsOf(chunks),
-            clips: clips.map((clip, at) => ({ inputId: originals[at]!.inputId, grid: clip.input.grid, placement: clip.placement, frameCount: clip.frameCount, audio: true })) as [never, never],
+            clips: both((clip, at) => ({ inputId: originals[at]!.inputId, grid: clip.input.grid, placement: clip.placement, frameCount: clip.frameCount, audio: true })),
             crossfade: window === null ? null : { startFrame: window.startFrame, frameCount: window.frameCount } } }) }, userId, deadlineAt, open);
       if ("unopened" in written) return "unopened";
       pickup.results.set(0, "failed" in written ? failedResult(written.failed) : { status: "reported" });

@@ -10,7 +10,7 @@
  * it in /app/gl-renderer by the gl variant of packages/ingest/Dockerfile at the versions web pins. It draws each frame with the same
  * call the preview makes (packages/web/src/spaces/canvas/mini-tool/video/VideoTimelinePreview.tsx): a WebGL 1 context
  * `{ alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true }`, a full-screen triangle, LINEAR/CLAMP
- * textures, `createTransition(gl, { glsl, paramsTypes: {}, defaultParams: {} }, { resizeMode: 'contain' })` and the
+ * textures, `createTransition(gl, { glsl, paramsTypes: {}, defaultParams: {} }, { resizeMode: 'stretch' })` and the
  * `gl-transitions` shader of the type. The preview uploads canvases with UNPACK_FLIP_Y_WEBGL; here rows are flipped by
  * hand, which gives the same texel layout.
  *
@@ -75,7 +75,7 @@ function main() {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, -1, 4, 4, -1]), gl.STATIC_DRAW);
   gl.viewport(0, 0, width, height);
   const textures = [texture(gl), texture(gl)];
-  const renderer = createTransition(gl, { glsl, paramsTypes: {}, defaultParams: {} }, { resizeMode: "contain" });
+  const renderer = createTransition(gl, { glsl, paramsTypes: {}, defaultParams: {} }, { resizeMode: "stretch" });
   const size = width * height * 4;
   const frames = [new Uint8Array(size), new Uint8Array(size)];
   const upload = new Uint8Array(size);
