@@ -35,11 +35,8 @@
  * only guess.
  */
 
-import { studioRepo } from "@breatic/domain";
-import { AppError, getStudioStorageQuota, logger } from "@breatic/core";
-import { t } from "@breatic/shared";
-import { assetService } from "@breatic/domain";
-import { accountStorageUsage } from "@server/modules/asset/assetUsage.service.js";
+import { assetService, studioRepo, studioStorageFull, storageFullError, type StorageFull, type StorageWritePurpose } from "@breatic/domain";
+import { logger } from "@breatic/core";
 import {
   claimNoticeWindow,
   releaseNoticeWindow,
@@ -49,11 +46,7 @@ import { getUserById } from "@server/modules/auth/user.repo.js";
 import { buildStorageQuotaExceededMail } from "@server/utils/notification-mail.js";
 import { sendBestEffortMail } from "@server/utils/send-best-effort-mail.js";
 
-/** Which write is being attempted — only decides which sentence the user reads. */
-export type StorageWritePurpose = "upload" | "generate";
-
-/** HTTP 507 Insufficient Storage (RFC 4918 §11.5). */
-export const INSUFFICIENT_STORAGE = 507;
+export { INSUFFICIENT_STORAGE, type StorageWritePurpose } from "@breatic/domain";
 
 /**
  * Let a write proceed, or refuse it because the owning account's storage is
@@ -93,33 +86,29 @@ export async function assertStudioStorageAllowance(
   studioId: string,
   purpose: StorageWritePurpose,
 ): Promise<void> {
-  const { adminUserId, storageBytes, enterprise } = await getStudioStorageQuota(studioId);
+  const full = await studioStorageFull(studioId);
+  if (full === null) return;
+  await noticeStorageFull(full, purpose);
+  throw storageFullError(purpose);
+}
 
-  // Only an enterprise account without a saved agreement is uncapped: an
-  // active agreement caps storage at its storage_bytes like any tier
-  // (inner#1968).
-  if (storageBytes === null) return;
-
-  const usedBytes = await accountStorageUsage(adminUserId);
-  if (storageBytes - usedBytes <= 0) {
-    // Logged on EVERY refusal, unlike the notice below. The bell is for the
-    // admin and is deliberately quietened to one per window; this line is for
-    // whoever is on call, and silencing it would leave "how often did this
-    // gate fire today, and for whom" with no answer after the first hit.
-    logger.info(
-      { studioId, adminUserId, storageBytes, usedBytes, purpose },
-      "storage_quota_exceeded",
-    );
-    await tellTheAdmin(adminUserId, studioId, enterprise);
-    throw new AppError(
-      INSUFFICIENT_STORAGE,
-      t(
-        purpose === "upload"
-          ? "server.storage.quota_exceeded_upload"
-          : "server.storage.quota_exceeded_generate",
-      ),
-    );
-  }
+/**
+ * Record a refusal for a full account and tell its admin; never throws. A run admitted in domain calls it when the
+ * storage gate refuses there.
+ * @param full - Whose storage is full, as the gate judged it.
+ * @param purpose - Upload or generate.
+ */
+export async function noticeStorageFull(full: StorageFull, purpose: StorageWritePurpose): Promise<void> {
+  const { studioId, adminUserId, storageBytes, usedBytes, enterprise } = full;
+  // Logged on EVERY refusal, unlike the notice below. The bell is for the
+  // admin and is deliberately quietened to one per window; this line is for
+  // whoever is on call, and silencing it would leave "how often did this
+  // gate fire today, and for whom" with no answer after the first hit.
+  logger.info(
+    { studioId, adminUserId, storageBytes, usedBytes, purpose },
+    "storage_quota_exceeded",
+  );
+  await tellTheAdmin(adminUserId, studioId, enterprise);
 }
 
 /**

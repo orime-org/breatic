@@ -12,8 +12,8 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { tasksQueue } from "@server/modules/task/tasks-queue.js";
-import { admitGeneration } from "@server/modules/task/admit-generation.service.js";
+import { tasksQueue } from "@breatic/domain";
+import { admitGeneration } from "@breatic/domain";
 import { ConflictError, currentConsent, defaultJobOpts, logger, validate } from "@breatic/core";
 import { Hono } from "hono";
 import { acceptMiniToolExecution, quoteMiniToolExecution } from "@breatic/domain";

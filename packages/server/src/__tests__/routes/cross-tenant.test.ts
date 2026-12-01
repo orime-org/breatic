@@ -64,8 +64,10 @@ beforeEach(() => {
 });
 
 describe("POST /canvas/tasks — project_id ownership", () => {
+  // The admission asks the caller's role on the Project itself (domain's `admitGenerationRequest`, whose suite pins
+  // the 404 and 403); this route answers the refusal it hands back and writes nothing of its own.
   it("rejects with 403 when caller does not own the project", async () => {
-    mocks.projectService.assertAccess.mockRejectedValue(new ForbiddenError("nope"));
+    mocks.admitGenerationRequest.mockResolvedValue({ outcome: "refused", refusal: { reason: "no_access", error: new ForbiddenError("nope") }, failures: [] });
     const app = createApp();
     const res = await app.request("/api/v1/canvas/tasks", {
       method: "POST",
@@ -81,6 +83,7 @@ describe("POST /canvas/tasks — project_id ownership", () => {
     });
     expect(res.status).toBe(403);
     expect(mocks.taskService.create).not.toHaveBeenCalled();
+    expect(mocks.admitGenerationRequest).toHaveBeenCalledWith(expect.objectContaining({ userId: "user-1", request: expect.objectContaining({ project_id: PROJ_UUID }) }));
   });
 });
 

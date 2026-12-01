@@ -2,24 +2,34 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Admitting a generation whose task row and node row already exist (inner#2193 design 4.5.1, 4.5.3): a proposal card's
- * run step, either one that waits on nothing when the run is asked for, or one released once every step it waits on
- * has a result. The gates a single run passes (`POST /canvas/tasks`) are passed in the same order: editor access, the
- * model's source, prompt, reference-count, servability, text-length and input gates, the credit hold, the storage
- * gate, then the job is queued. A refusal does not answer anybody: the page that ran the card may be closed by then,
- * so it ends the step on its node with the cause a user reads in their own language.
+ * The one admission of a canvas generation (inner#2193 design 4.5.1): `POST /canvas/tasks` admits a request through
+ * {@link admitGenerationRequest}, and a proposal card's run step whose rows already exist is admitted through
+ * {@link admitGenerationRun}, by the route that ran the card or by the worker that released the step. Both pass the
+ * same gates in the same order ({@link judge}): editor access, the model's source, prompt and reference-count gates,
+ * servability, the text-length gate, the input gate, the estimate; then the credit hold, then the storage gate, then
+ * the job is queued.
+ *
+ * Every refusal carries both answers: the error a request is refused with, and the cause a run step's node shows in
+ * its user's language, since the page that ran the card may be closed by the time its step is admitted (4.5.3).
+ * Nothing here logs: refusals and what did not go out are handed back for the application to log.
  */
 
+import { randomUUID } from "node:crypto";
 import {
+  ForbiddenError,
+  HoldRefused,
   accountActivityRepo,
+  NotFoundError,
+  SpendCapReachedError,
+  ValidationError,
   currentConsent,
   db,
   defaultJobOpts,
   getNodeTaskConfig,
-  getStreamRedis,
   lockActorAccess,
   projectAuthService,
   readAccountAccess,
+  withActorAdmission,
 } from "@breatic/core";
 import type { Route } from "@breatic/provider";
 import {
@@ -30,6 +40,8 @@ import {
   extractPromptText,
   parseCreditDecimal,
   quantizeQuotedCredits,
+  t,
+  type GenerationSource,
   type TaskEntity,
   type TaskFailureDetail,
   type TaskFailureReason,
@@ -45,26 +57,37 @@ import {
   violatesSourceRequirementForModel,
   violatesTextLengthForModel,
 } from "@domain/model-catalog/model-catalog.js";
-import { resolveKeys, runCallsLlm, runDescribesInput } from "@domain/provider/provider-keys.js";
+import { inputRefusalError, unservableError } from "@domain/model-catalog/run-refusals.js";
 import { accountKeys, runRoute, taskKeyRows, type RunKeys } from "@domain/provider/run-keys.js";
-import { judgeBalanceAdmission, reserveCredits, type ReserveOutcome } from "@domain/credit/creditHold.service.js";
-import { SMALLEST_CREDIT } from "@domain/credit/credit-math.js";
-import { storageFullFor } from "@domain/asset/storage-full.js";
+import { creditsToHold, mediaRunKeys } from "@domain/provider/media-run-keys.js";
+import { reserveCredits, type ReserveOutcome } from "@domain/credit/creditHold.service.js";
+import { storageFullFor, storageFullError, type StorageFull } from "@domain/asset/storage-full.js";
 import * as taskRepo from "@domain/task/task.repo.js";
+import * as taskService from "@domain/task/task.service.js";
 import * as nodeTaskRepo from "@domain/node-task/node-task.repo.js";
 import { failTask } from "@domain/task/running-slot.service.js";
-import { emitNodeTaskCounts } from "@domain/canvas-node/node-state-events.js";
+import { admitGeneration } from "@domain/task/admit-generation.js";
+import { failOpenedRows, openGenerationRows, publishCountsKeepingFailures, settleUnqueuedRun, type OpenedTaskRow } from "@domain/task/generation-rows.js";
 import { tasksQueue } from "@domain/task/tasks-queue.js";
 
-/** Why a step was not admitted: the cause its node shows, what the sentence names, and what was thrown, if anything. */
+/** Why a generation was not admitted, told both ways. */
 export interface AdmissionRefusal {
+  /** The cause a run step's node shows. */
   reason: TaskFailureReason;
+  /** What that cause's sentence names. */
   detail?: TaskFailureDetail;
+  /**
+   * What a request is refused with: an `AppError`, or a {@link HoldRefused} the application explains once the
+   * admission's transaction has ended.
+   */
+  error: Error;
+  /** For a gate refusal, what the `execute_gate_rejected` log line records. */
+  log?: Record<string, unknown>;
   /** The error behind an `internal` refusal, for the caller's log. */
   cause?: unknown;
 }
 
-/** What admitting a step came to. */
+/** What admitting a run step came to. */
 export type AdmissionOutcome =
   /** Its credits are held and its job is queued. */
   | { outcome: "admitted"; failures?: unknown[] }
@@ -73,7 +96,40 @@ export type AdmissionOutcome =
   /** It was admitted or ended before, or is not a step this admission takes. */
   | { outcome: "nothing"; failures?: unknown[] };
 
-/** What the gates let through: what the step runs with, on which keys, and what it holds. */
+/** What admitting a request came to; `failures` holds what did not go out, for the caller to log. */
+export type RequestAdmission =
+  /** Its task row and node rows are written and its job is queued. */
+  | { outcome: "admitted"; taskId: string; failures: unknown[] }
+  /** It was refused before anything was left behind. */
+  | { outcome: "refused"; refusal: AdmissionRefusal; failures: unknown[] }
+  /** Something on our side broke after its hold; what it left is settled. */
+  | { outcome: "failed"; error: unknown; failures: unknown[] };
+
+/** A generation request, as `POST /canvas/tasks` takes it. */
+export interface GenerationRequest {
+  project_id: string;
+  space_id: string;
+  task_type: string;
+  mode: "append" | "overwrite";
+  params: Record<string, unknown>;
+  model?: string;
+  source: GenerationSource;
+  target_node_id?: string;
+  route?: Route;
+}
+
+/** The run as the gates judge it. */
+interface Judged {
+  userId: string;
+  projectId: string;
+  model: string | undefined;
+  /** Its params, without the route. */
+  params: Record<string, unknown>;
+  /** The route it asked for. */
+  asked: Route | undefined;
+}
+
+/** What the gates let through: what the run runs with, on which keys, and what it holds. */
 interface Admitted {
   runParams: Record<string, unknown>;
   keys: RunKeys | null;
@@ -81,78 +137,79 @@ interface Admitted {
 }
 
 /**
- * The keys a media run of a Project goes out on (inner#1953), as `POST /canvas/tasks` settles them.
- * @param projectId - The Project; its Studio's payer supplies the keys.
- * @param model - The catalog model.
- * @param params - The run's params.
- * @returns The media's keys and the language-model step's, if the run has one.
- * @throws {ProviderKeySealBroken} When the payer's sealed key cannot be opened here.
- */
-async function mediaRunKeys(projectId: string, model: string, params: Readonly<Record<string, unknown>>): Promise<RunKeys> {
-  const media = await resolveKeys({ projectId }, { kind: "media", model });
-  const llm = runCallsLlm(model, params) ? await resolveKeys({ projectId }, { kind: "llm" }) : null;
-  return { media, llm, llmCharged: runDescribesInput(model, params) };
-}
-
-/**
- * The cause a refused hold is told as, chosen as the refusal sentence of a single run chooses it: a Studio that owes
- * has no credits; one whose running work holds what the step needs has its credits held; otherwise there are none.
- * @param outcome - The refused hold.
- * @param required - The step's settled estimate.
- * @returns The cause.
- */
-function holdRefusal(outcome: Exclude<ReserveOutcome, { ok: true }>, required: number): TaskFailureReason {
-  if (outcome.cap !== undefined) return "spend_cap_reached";
-  if (parseCreditDecimal(outcome.spendable) < 0n) return "no_credits";
-  if (parseCreditDecimal(outcome.held) > 0n && parseCreditDecimal(outcome.spendable) >= quantizeQuotedCredits(required)) return "credits_held";
-  return "no_credits";
-}
-
-/**
- * Pass a step through the gates of a single run, up to its hold.
- * @param task - The step's task.
- * @param params - What it runs with, its placeholders filled in; the route it asked for under `route`.
+ * Pass a run through the gates, up to its hold.
+ * @param run - The run.
  * @returns What the gates let through, or why not.
  * @throws {Error} When a read the gates need fails.
  */
-async function judge(task: TaskEntity, params: Record<string, unknown>): Promise<Admitted | AdmissionRefusal> {
-  const { userId } = task;
-  const projectId = task.projectId as string;
+async function judge(run: Judged): Promise<Admitted | AdmissionRefusal> {
+  const { userId, projectId, model, params, asked } = run;
   const role = await projectAuthService.loadProjectRole(userId, projectId);
-  if (role === null || ROLE_RANK[role] < ROLE_RANK.editor) return { reason: "no_access" };
-  const { route: asked, ...rest } = params;
-  const model = task.model ?? undefined;
-  if (violatesSourceRequirementForModel(model, rest)) return { reason: "missing_source" };
-  if (sendsUntakenPrompt(model, rest)) return { reason: "prompt_not_taken" };
-  if (violatesReferenceCountForModel(model, rest)) return { reason: "too_many_inputs" };
+  if (role === null) return { reason: "no_access", error: new NotFoundError(t("server.error.not_found")) };
+  if (ROLE_RANK[role] < ROLE_RANK.editor) return { reason: "no_access", error: new ForbiddenError(t("server.error.forbidden")) };
+  // #1675: a model whose modes all need a source input, submitted without one, would only fail at the vendor.
+  if (violatesSourceRequirementForModel(model, params)) {
+    return { reason: "missing_source", error: new ValidationError(t("server.canvas.model_requires_source")), log: { reason: "missing_source" } };
+  }
+  // A prompt the model takes none of with these settings (Mureka V9.5 Song composing from a melody).
+  if (sendsUntakenPrompt(model, params)) {
+    return { reason: "prompt_not_taken", error: new ValidationError(t("server.canvas.prompt_not_taken")), log: { reason: "prompt_not_taken" } };
+  }
+  // #1735: more references than the model takes are refused, not silently truncated by the worker.
+  const count = violatesReferenceCountForModel(model, params);
+  if (count) {
+    return {
+      reason: "too_many_inputs",
+      error: new ValidationError(t("server.canvas.too_many_inputs", { limit: count.limit, actual: count.actual })),
+      log: { reason: "too_many_references", field: count.field, limit: count.limit, actual: count.actual },
+    };
+  }
+  // A model no upstream here can serve, or a route through one it is not offered on.
   const entry = model === undefined ? undefined : catalogEntryOf(getModelCatalog(), model);
-  const keys = entry === undefined ? null : await mediaRunKeys(projectId, entry.name, rest);
-  const route = keys === null ? (asked as Route | undefined) : runRoute(keys, asked as Route | undefined);
+  // inner#1953: the keys of whoever pays for the Studio, settled once here; the task records their rows.
+  const keys = entry === undefined ? null : await mediaRunKeys(projectId, entry.name, params);
+  const route = keys === null ? asked : runRoute(keys, asked);
   const onAccount = keys === null ? undefined : accountKeys(keys.media);
   if (entry !== undefined) {
     const served = servability(entry.name, route, onAccount);
-    if (!served.servable && served.reason === "unbound") return { reason: "input_refused", detail: { model: entry.display_name } };
-    if (!served.servable) return { reason: "model_not_configured", detail: { model: entry.display_name, envVars: served.envVars } };
+    if (!served.servable) {
+      const detail = served.reason === "unconfigured" ? { model: entry.display_name, envVars: served.envVars } : { model: entry.display_name };
+      return { reason: served.reason === "unconfigured" ? "model_not_configured" : "input_refused", detail, error: unservableError(served, entry.display_name) };
+    }
   }
-  if (violatesTextLengthForModel(model, rest)) return { reason: "param_too_short" };
-  const estimateInput = { params: rest, prompt: extractPromptText(rest.prompt ?? rest.text) };
+  // inner#1825: a setting the model needs written, emptied.
+  const short = violatesTextLengthForModel(model, params);
+  if (short) {
+    return {
+      reason: "param_too_short",
+      error: new ValidationError(t("server.canvas.param_too_short", { name: t(`canvas.generatePanel.param.${short.param}`) })),
+      log: { reason: "param_too_short", field: short.param },
+    };
+  }
+  // #1521: a run no upstream here takes (too long a text, too many lines) is refused naming the limit.
+  const estimateInput = { params, prompt: extractPromptText(params.prompt ?? params.text) };
   if (entry !== undefined) {
     const refused = await inputRefusalFor(entry.name, estimateInput, route, onAccount);
     if (refused !== null) {
       const limit = "limit" in refused ? refused.limit : undefined;
-      return { reason: "input_refused", detail: { model: entry.display_name, ...(limit === undefined ? {} : { limit }) } };
+      return {
+        reason: "input_refused",
+        detail: { model: entry.display_name, ...(limit === undefined ? {} : { limit }) },
+        error: inputRefusalError(refused, entry.display_name),
+        log: { reason: "input_refused", refusal: refused },
+      };
     }
   }
-  let credits: number | null = null;
-  if (keys === null || keys.media.keyId === null) {
-    credits = await estimateTaskCredits(model, estimateInput, route);
-  } else if (keys.llmCharged && keys.llm?.keyId === null) {
-    // The payer's key pays for the media; a charged description on our keys needs a balance above zero.
-    const refusal = await judgeBalanceAdmission(projectId, userId, SMALLEST_CREDIT);
-    if (refusal !== null) return { reason: refusal.reason === "spend_cap" ? "spend_cap_reached" : "no_credits" };
+  let credits: number | null;
+  try {
+    credits = await creditsToHold(keys, projectId, userId, () => estimateTaskCredits(model, estimateInput, route));
+  } catch (err) {
+    if (err instanceof SpendCapReachedError) return { reason: "spend_cap_reached", error: err };
+    if (err instanceof HoldRefused) return { reason: "no_credits", error: err };
+    throw err;
   }
-  if (await storageFullFor(projectId) !== null) return { reason: "storage_full" };
-  return { runParams: route === undefined ? rest : { ...rest, route }, keys, credits };
+  // The run is held, priced and served on one route: the task row and the job both carry the one the estimate used.
+  return { runParams: route === undefined ? params : { ...params, route }, keys, credits };
 }
 
 /**
@@ -165,8 +222,157 @@ function isRefusal(judged: Admitted | AdmissionRefusal): judged is AdmissionRefu
 }
 
 /**
- * Whether a step stands where this admission takes it: pending, not yet queued, and waiting on upstream steps exactly
- * when it was released.
+ * The cause a refused hold is told as, chosen as a single run's refusal sentence chooses it: a Studio that owes has no
+ * credits; one whose running work holds what the run needs has its credits held; otherwise there are none.
+ * @param outcome - The refused hold.
+ * @param required - The run's settled estimate.
+ * @returns The cause.
+ */
+function holdReason(outcome: Exclude<ReserveOutcome, { ok: true }>, required: number): TaskFailureReason {
+  if (outcome.cap !== undefined) return "spend_cap_reached";
+  if (parseCreditDecimal(outcome.spendable) < 0n) return "no_credits";
+  if (parseCreditDecimal(outcome.held) > 0n && parseCreditDecimal(outcome.spendable) >= quantizeQuotedCredits(required)) return "credits_held";
+  return "no_credits";
+}
+
+/**
+ * Hold a run's estimate for the task budget, the longest it may go on, inside the admission's transaction.
+ * @param input - The run.
+ * @param input.projectId - Its Project; its Studio pays.
+ * @param input.userId - Who runs it.
+ * @param input.taskId - The id the hold is released or charged by.
+ * @param input.credits - Its estimate.
+ * @returns Null when held, or the refusal.
+ * @throws {Error} When the hold cannot be written.
+ */
+async function hold(input: { projectId: string; userId: string; taskId: string; credits: number }): Promise<AdmissionRefusal | null> {
+  const amount = ceilToCreditCent(input.credits);
+  const outcome = await reserveCredits({
+    projectId: input.projectId, actorUserId: input.userId, referenceId: input.taskId, amount, ttlMs: getNodeTaskConfig().default_budget_ms,
+  });
+  if (outcome.ok) return null;
+  if (outcome.cap !== undefined) return { reason: "spend_cap_reached", error: new SpendCapReachedError(outcome.cap) };
+  return { reason: holdReason(outcome, amount), error: new HoldRefused(input.userId, amount, outcome) };
+}
+
+/**
+ * The storage gate's refusal, once the run is held: a request that would be refused for credits anyway sends nobody
+ * mail about storage.
+ * @param projectId - The Project the result would land in.
+ * @returns The refusal and who is full, or null when there is room.
+ * @throws {Error} When the storage cannot be read.
+ */
+async function storageRefusal(projectId: string): Promise<{ refusal: AdmissionRefusal; full: StorageFull } | null> {
+  const full = await storageFullFor(projectId);
+  return full === null ? null : { refusal: { reason: "storage_full", error: storageFullError("generate") }, full };
+}
+
+/** What the worker runs for a generation, as `TaskJobData` reads it. */
+interface GenerationJob {
+  taskId: string;
+  userId: string;
+  projectId: string;
+  spaceId: string;
+  taskType: string;
+  model: string | undefined;
+  params: Record<string, unknown>;
+  source: string;
+  /** The nodes whose rows the run settles. */
+  targetNodeIds: string[];
+  mode: "append" | "overwrite";
+}
+
+/**
+ * Queue a generation's job.
+ * @param job - What the worker runs.
+ * @returns The job's id.
+ * @throws {Error} When the queue cannot be reached.
+ */
+async function enqueue(job: GenerationJob): Promise<string | undefined> {
+  // The requesting browser's choice; the worker has no cookie, and outside a request there is none (inner#1442 §4.4.5).
+  const added = await tasksQueue().add("execute-task", { ...job, analyticsConsent: currentConsent() }, defaultJobOpts());
+  return added.id;
+}
+
+/**
+ * Keep a queued job's id on its task. Queueing is the point of no return: the job runs whether or not its id is kept,
+ * which only helps whoever has to find it by hand, so a failure is only handed back.
+ * @param taskId - The run.
+ * @param jobId - The queue's id for its job.
+ * @param failures - Where a failure goes.
+ */
+async function recordJobId(taskId: string, jobId: string | undefined, failures: unknown[]): Promise<void> {
+  try {
+    await taskService.setJobId(taskId, jobId ?? "");
+  } catch (err) {
+    failures.push(err);
+  }
+}
+
+/**
+ * Admit a generation request (`POST /canvas/tasks`): pass the gates, hold the estimate under the id its task row will
+ * carry before that row exists (inner#1611), pass the storage gate, then write the task row and its activity, open a
+ * row on the node it writes over (#186) and queue its job. A refusal leaves nothing behind; a failure after the hold
+ * releases it and settles whatever was written.
+ * @param input - The request.
+ * @param input.userId - Who asks.
+ * @param input.accessVersion - The access epoch of the request.
+ * @param input.request - The request as validated.
+ * @param input.onStorageFull - Told when the storage gate refuses, so the application can tell the Studio's admin.
+ * @returns What it came to.
+ * @throws {AccountAccessError} When the account is frozen or the session ended.
+ */
+export async function admitGenerationRequest(input: {
+  userId: string;
+  accessVersion: number;
+  request: GenerationRequest;
+  onStorageFull: (full: StorageFull) => Promise<void>;
+}): Promise<RequestAdmission> {
+  const { userId, request } = input;
+  const projectId = request.project_id;
+  const spaceId = request.space_id;
+  const failures: unknown[] = [];
+  const judged = await judge({ userId, projectId, model: request.model, params: request.params, asked: request.route });
+  if (isRefusal(judged)) return { outcome: "refused", refusal: judged, failures };
+  const taskId = randomUUID();
+  const refused = await withActorAdmission(userId, async () => (judged.credits === null ? null : hold({ projectId, userId, taskId, credits: judged.credits })), input.accessVersion);
+  if (refused !== null) return { outcome: "refused", refusal: refused, failures };
+  let rows: OpenedTaskRow[] = [];
+  try {
+    const full = await storageRefusal(projectId);
+    if (full !== null) {
+      await input.onStorageFull(full.full);
+      failures.push(...(await settleUnqueuedRun(taskId, "internal", async () => [])));
+      return { outcome: "refused", refusal: full.refusal, failures };
+    }
+    const task = await admitGeneration(
+      userId, projectId, spaceId, request.task_type, request.mode, judged.runParams, request.model, request.source, taskId,
+      judged.keys === null ? undefined : taskKeyRows(judged.keys), input.accessVersion,
+    );
+    // A node carries several tasks at once (#186): an overwrite claims nothing, and its row is what the user keeps
+    // or drops on the node's task list. An append-mode run names no node: its result lands on one the browser creates.
+    const opened = await openGenerationRows({
+      projectId, spaceId, nodeIds: request.target_node_id === undefined ? [] : [request.target_node_id], startedByUserId: userId,
+      taskId: task.id, action: "generate", label: request.model ?? request.task_type,
+    });
+    rows = opened.rows;
+    failures.push(...opened.publishFailures);
+    const jobId = await enqueue({
+      taskId: task.id, userId, projectId, spaceId, taskType: request.task_type, model: request.model, params: judged.runParams,
+      source: request.source, targetNodeIds: request.target_node_id === undefined ? [] : [request.target_node_id], mode: request.mode,
+    });
+    await recordJobId(task.id, jobId, failures);
+    return { outcome: "admitted", taskId: task.id, failures };
+  } catch (err) {
+    // The hold, the task row and any node row opened end here together (inner#1968, design 3.10 L5).
+    failures.push(...(await settleUnqueuedRun(taskId, "internal", () => failOpenedRows(projectId, spaceId, rows, "internal"))));
+    return { outcome: "failed", error: err, failures };
+  }
+}
+
+/**
+ * Whether a run step stands where this admission takes it: pending, not yet queued, and waiting on upstream steps
+ * exactly when it was released.
  * @param task - The step's task.
  * @param waitsOn - What it waits on.
  * @param released - Whether it was released after waiting.
@@ -193,10 +399,10 @@ async function refused(taskId: string, refusal: AdmissionRefusal, failures: unkn
 
 /**
  * Admit a proposal card's run step whose task row and node row exist: pass the gates, then, in one transaction under
- * the user's lock and the task row's lock, hold its estimate, write what it runs with, clear what it waits on and
- * start its node rows' budget from now; then queue its job. A refusal is decided in that same transaction, which fails
- * the task, so a step two admissions take at once is either admitted or refused, once. A step another admission took
- * first, or one that ended, comes to nothing.
+ * the user's lock and the task row's lock, hold its estimate, pass the storage gate, write what it runs with, clear
+ * what it waits on and start its node rows' budget from now; then queue its job. A refusal is decided in that same
+ * transaction, which fails the task, so a step two admissions take at once is admitted or refused once. A step another
+ * admission took first, or one that ended, comes to nothing.
  * @param input - The step.
  * @param input.taskId - Its task.
  * @param input.params - What it runs with, its placeholders filled in; its stored params when absent.
@@ -210,11 +416,12 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
   if (step === null || !admissible(step.task, step.waitsOn, released)) return { outcome: "nothing" };
   const task = step.task;
   const projectId = task.projectId as string;
+  const { route: asked, ...params } = input.params ?? task.params;
   let judged: Admitted | AdmissionRefusal;
   try {
-    judged = await judge(task, input.params ?? task.params);
+    judged = await judge({ userId: task.userId, projectId, model: task.model ?? undefined, params, asked: asked as Route | undefined });
   } catch (err) {
-    judged = { reason: "internal", cause: err };
+    judged = { reason: "internal", error: err instanceof Error ? err : new Error(String(err)), cause: err };
   }
   const decided = await db.transaction(async (tx): Promise<"admitted" | "nothing" | AdmissionRefusal> => {
     await lockActorAccess(task.userId, tx);
@@ -231,12 +438,15 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
     };
     if (isRefusal(judged)) return fail(judged);
     const access = await readAccountAccess(task.userId, tx);
-    if (access.status !== "active" || access.accessVersion !== locked.admittedAccessVersion) return fail({ reason: "account_inactive" });
-    if (judged.credits !== null) {
-      const amount = ceilToCreditCent(judged.credits);
-      const held = await reserveCredits({ projectId, actorUserId: task.userId, referenceId: taskId, amount, ttlMs: getNodeTaskConfig().default_budget_ms }, tx);
-      if (!held.ok) return fail({ reason: holdRefusal(held, amount) });
+    if (access.status !== "active" || access.accessVersion !== locked.admittedAccessVersion) {
+      return fail({ reason: "account_inactive", error: new ForbiddenError(t("server.error.forbidden")) });
     }
+    if (judged.credits !== null) {
+      const refusedHold = await hold({ projectId, userId: task.userId, taskId, credits: judged.credits });
+      if (refusedHold !== null) return fail(refusedHold);
+    }
+    const full = await storageRefusal(projectId);
+    if (full !== null) return fail(full.refusal);
     const keyRows = judged.keys === null ? { keyId: null, llmKeyId: null } : taskKeyRows(judged.keys);
     await taskRepo.admitRunStep(taskId, { params: judged.runParams, ...keyRows }, tx);
     await accountActivityRepo.recordActivity({ userId: task.userId, projectId, kind: "generation_started" }, tx);
@@ -251,40 +461,20 @@ export async function admitGenerationRun(input: { taskId: string; params?: Recor
   const nodeIds = places.flatMap((place) => (place.nodeId === null ? [] : [place.nodeId]));
   let jobId: string | undefined;
   try {
-    const job = await tasksQueue().add(
-      "execute-task",
-      {
-        taskId,
-        userId: task.userId,
-        // The pressing browser's choice on the request that ran the card; outside it, none (inner#1442 §4.4.5).
-        analyticsConsent: currentConsent(),
-        projectId,
-        spaceId: task.spaceId,
-        taskType: task.taskType,
-        model: task.model ?? undefined,
-        params: admitted.runParams,
-        source: task.source,
-        targetNodeIds: nodeIds,
-        mode: task.mode,
-      },
-      defaultJobOpts(),
-    );
-    jobId = job.id;
+    jobId = await enqueue({
+      taskId, userId: task.userId, projectId, spaceId: task.spaceId, taskType: task.taskType, model: task.model ?? undefined,
+      params: admitted.runParams, source: task.source, targetNodeIds: nodeIds, mode: task.mode,
+    });
   } catch (err) {
-    // Queueing failed after the hold: the step ends as a single run that could not be queued ends.
-    return refused(taskId, { reason: "internal", cause: err }, failures);
+    // Queueing failed after the hold: the step ends as a request that could not be queued ends.
+    return refused(taskId, { reason: "internal", error: err instanceof Error ? err : new Error(String(err)), cause: err }, failures);
   }
-  try {
-    await taskRepo.setJobId(taskId, jobId ?? "");
-  } catch (err) {
-    // The job runs whether or not its id is kept, which only helps whoever looks for it by hand.
-    failures.push(err);
-  }
+  await recordJobId(taskId, jobId, failures);
   for (const place of places) {
     if (place.nodeId === null) continue;
     try {
       const counts = await nodeTaskRepo.countsFor(place.projectId, place.nodeId);
-      await emitNodeTaskCounts(getStreamRedis(), canvasSpaceDocName(place.projectId, place.spaceId), place.nodeId, counts, undefined);
+      await publishCountsKeepingFailures(canvasSpaceDocName(place.projectId, place.spaceId), place.nodeId, counts, failures);
     } catch (err) {
       failures.push(err);
     }

@@ -13,11 +13,13 @@
  * or `failed`, no `running` node row).
  *
  * Real Postgres, Redis and BullMQ through the real Hono app, payments on. The
- * three failures the spec injects are wrappers that delegate to the real
- * code until a case arms them: writing the task row (`admitGeneration`),
- * opening a node row (`nodeTaskService.open`, `sceneTaskService.openGeneration`)
- * and queueing (`Queue.prototype.add` on the `tasks` queue). No worker runs,
- * so a queued job stays waiting.
+ * three failures the spec injects are armed by a case and inert otherwise:
+ * writing the task row (a wrapper around domain's `admitGeneration` for the
+ * lanes that call it, and a trigger on `tasks` for a generation, whose
+ * admission writes it inside domain), opening a node row (a trigger on
+ * `node_tasks` that refuses the Nth insert; `sceneTaskService.openGeneration`
+ * for the 3D Space's row) and queueing (`Queue.prototype.add` on the `tasks`
+ * queue). No worker runs, so a queued job stays waiting.
  */
 
 import { initConfiguredProvider } from "@breatic/integration-tests/provider";
@@ -35,42 +37,19 @@ vi.mock("ai", () => ({
 }));
 
 // What a case arms; every wrapper delegates to the real code otherwise.
-const knobs = vi.hoisted(() => ({ failCreate: false, failOpenAt: 0, openCalls: 0, failScene: false, failEnqueue: false, observedHolds: [] as string[], observedNodes: [] as string[] }));
+const knobs = vi.hoisted(() => ({ failCreate: false, failOpenAt: 0, failScene: false, failEnqueue: false, observedHolds: [] as string[] }));
 
 vi.mock("@breatic/domain", async (importOriginal: () => Promise<Record<string, unknown>>) => {
   const actual = await importOriginal();
-  const nodeTasks = actual.nodeTaskService as Record<string, unknown> & { open: (...args: unknown[]) => Promise<unknown> };
   const sceneTasks = actual.sceneTaskService as Record<string, unknown> & { openGeneration: (...args: unknown[]) => Promise<unknown> };
+  const real = actual.admitGeneration as (...args: unknown[]) => Promise<unknown>;
   return {
     ...actual,
-    nodeTaskService: {
-      ...nodeTasks,
-      open: async (...args: unknown[]) => {
-        knobs.openCalls += 1;
-        if (knobs.openCalls === knobs.failOpenAt) {
-          const { db } = await import("@breatic/core");
-          const { sql: query } = await import("drizzle-orm");
-          const { taskId } = args[0] as { taskId: string };
-          const rows = await db.execute<{ node_id: string }>(query`select node_id from node_tasks where task_id=${taskId}`);
-          knobs.observedNodes = rows.map(row => row.node_id);
-          throw new Error("opening the node row failed");
-        }
-        return nodeTasks.open(...args);
-      },
-    },
     sceneTaskService: {
       ...sceneTasks,
       openGeneration: (...args: unknown[]) =>
         knobs.failScene ? Promise.reject(new Error("opening the Space row failed")) : sceneTasks.openGeneration(...args),
     },
-  };
-});
-
-vi.mock("@server/modules/task/admit-generation.service.js", async (importOriginal: () => Promise<Record<string, unknown>>) => {
-  const actual = await importOriginal();
-  const real = actual.admitGeneration as (...args: unknown[]) => Promise<unknown>;
-  return {
-    ...actual,
     admitGeneration: async (...args: unknown[]) => {
       if (knobs.failCreate) {
         const { db } = await import("@breatic/core");
@@ -92,9 +71,8 @@ import type { Hono } from "hono";
 import { createQueue, getStreamRedis, initCore, loadLocales, taskEventsStreamKey } from "@breatic/core";
 import { formatCredits, t, threeDSpaceDocName } from "@breatic/shared";
 import { listenSpaceTaskSignals, spaceTasksVersion, type SpaceTaskSignals } from "@server/__tests__/integration/helpers/space-task-signals.js";
-import { admitGeneration } from "@server/modules/task/admit-generation.service.js";
+import { admitGeneration, tasksQueue } from "@breatic/domain";
 import { holdRowedRun, startRowedRun } from "@server/modules/task/generation-task.js";
-import { tasksQueue } from "@server/modules/task/tasks-queue.js";
 import { PAYMENTS_ON, dbNow, request, seedAccount, seedMember, type Account, type Actor } from "./paid-account-fixtures.js";
 
 let sql: ReturnType<typeof postgres>;
@@ -122,20 +100,73 @@ beforeAll(async () => {
     if (this.name === "tasks" && data.taskId !== undefined) queued.set(data.taskId, { projectId: data.projectId ?? "", jobId: job.id });
     return job;
   });
+  await installFailureTriggers();
   for (const entry of ENTRIES) estimates.set(entry, await measure(entry));
 });
 
-beforeEach(() => {
-  Object.assign(knobs, { failCreate: false, failOpenAt: 0, openCalls: 0, failScene: false, failEnqueue: false });
+beforeEach(async () => {
+  await arm({ failCreate: false, failOpenAt: 0, failScene: false, failEnqueue: false });
 });
 
 afterAll(async () => {
   vi.restoreAllMocks();
+  await sql?.unsafe(`drop trigger if exists test_fail_task_insert on tasks; drop trigger if exists test_fail_node_insert on node_tasks;
+    drop function if exists test_fail_task_insert(); drop function if exists test_fail_node_insert();
+    drop table if exists test_admission_knobs; drop sequence if exists test_node_inserts`);
   await spaceSignals?.stop();
   await queue?.close();
   await sql?.end({ timeout: 1 });
   initCore(process.env);
 });
+
+/**
+ * The failures a generation's admission meets inside domain, where no wrapper reaches: a trigger refuses the task row
+ * while `fail_create` is set, and the `fail_open_at`th node row inserted since arming. A sequence counts the node row
+ * inserts, outside any transaction, so a case sees a row that was opened and then rolled back.
+ */
+async function installFailureTriggers(): Promise<void> {
+  await sql.unsafe(`
+    create table if not exists test_admission_knobs (id int primary key, fail_create boolean not null, fail_open_at int not null, created_at timestamptz not null default now());
+    insert into test_admission_knobs (id, fail_create, fail_open_at) values (1, false, 0) on conflict (id) do nothing;
+    create sequence if not exists test_node_inserts;
+    create or replace function test_fail_task_insert() returns trigger language plpgsql as $$
+    begin
+      if (select fail_create from test_admission_knobs where id = 1) then raise exception 'writing the task row failed'; end if;
+      return new;
+    end $$;
+    create or replace function test_fail_node_insert() returns trigger language plpgsql as $$
+    declare at int;
+    begin
+      if new.node_id is null then return new; end if;
+      select fail_open_at into at from test_admission_knobs where id = 1;
+      if nextval('test_node_inserts') = at then raise exception 'opening the node row failed'; end if;
+      return new;
+    end $$;
+    drop trigger if exists test_fail_task_insert on tasks;
+    create trigger test_fail_task_insert before insert on tasks for each row execute function test_fail_task_insert();
+    drop trigger if exists test_fail_node_insert on node_tasks;
+    create trigger test_fail_node_insert before insert on node_tasks for each row execute function test_fail_node_insert();
+  `);
+}
+
+/**
+ * Arm or disarm the injected failures, in this process and in the database, and restart the node row count.
+ * @param next - The knobs a case sets.
+ */
+async function arm(next: Partial<Pick<typeof knobs, "failCreate" | "failOpenAt" | "failScene" | "failEnqueue">>): Promise<void> {
+  Object.assign(knobs, next);
+  await sql`update test_admission_knobs set fail_create = ${knobs.failCreate}, fail_open_at = ${knobs.failOpenAt} where id = 1`;
+  await sql`select setval('test_node_inserts', 1, false)`;
+}
+
+/**
+ * How many node rows were inserted since the knobs were last armed, rolled back or not.
+ * @returns The count.
+ */
+async function nodeInserts(): Promise<number> {
+  const [row] = await sql<{ n: string }[]>`select case when is_called then last_value else 0 end::text as n from test_node_inserts`;
+  return Number(row?.n ?? 0);
+}
 
 /** The rowed entries, the two-node mini-tool and the 3D generation. */
 const ENTRIES = ["understand", "transcribe", "mini-tool", "mini-tool-2", "three-d", "generate"] as const;
@@ -369,10 +400,10 @@ describe("H-38 to H-44 credit admission order (design 3.10 U9)", () => {
   it("H-40 writing the task row failing rolls back its already acquired hold, and nothing is left", async () => {
     for (const entry of ROWED) {
       const a = await seedAccount(sql);
-      knobs.failCreate = true;
       knobs.observedHolds = [];
+      await arm({ failCreate: true });
       const res = await press(a, a, entry, nodesFor(entry));
-      knobs.failCreate = false;
+      await arm({ failCreate: false });
       expect(res.status, entry).toBe(500);
       const holds = await sql<{ status: string }[]>`select status from credit_holds where studio_id = ${a.studioId}`;
       expect(knobs.observedHolds, `${entry}: the hold was taken before the row`).toEqual(["held"]);
@@ -384,9 +415,9 @@ describe("H-38 to H-44 credit admission order (design 3.10 U9)", () => {
   it("H-41 opening the one node row failing answers 503, fails the task as internal and releases the hold", async () => {
     for (const entry of ROWED) {
       const a = await seedAccount(sql);
-      Object.assign(knobs, { openCalls: 0, failOpenAt: 1 });
+      await arm({ failOpenAt: 1 });
       const res = await press(a, a, entry, nodesFor(entry));
-      knobs.failOpenAt = 0;
+      await arm({ failOpenAt: 0 });
       expect(res.status, entry).toBe(503);
       expect((await refusal(res)).message, entry).toBe(t("canvas.task.couldNotStart"));
       const tasks = await taskRows(a);
@@ -398,24 +429,26 @@ describe("H-38 to H-44 credit admission order (design 3.10 U9)", () => {
   it("H-41 opening the second of two node rows failing rolls back the first row too (5.3 #34)", async () => {
     const a = await seedAccount(sql);
     const nodes = nodesFor("mini-tool-2");
-    Object.assign(knobs, { openCalls: 0, failOpenAt: 2, observedNodes: [] });
+    await arm({ failOpenAt: 2 });
     const res = await press(a, a, "mini-tool-2", nodes);
-    knobs.failOpenAt = 0;
+    const inserts = await nodeInserts();
+    await arm({ failOpenAt: 0 });
     expect(res.status).toBe(503);
     expect((await refusal(res)).message).toBe(t("canvas.task.couldNotStart"));
     const tasks = await taskRows(a);
     expect(tasks).toEqual([expect.objectContaining({ status: "failed", error_message: "internal" })]);
     const rows = await nodeRows(a);
-    expect(knobs.observedNodes).toEqual([nodes[0]]);
+    // The first row was opened, the second refused, and the first rolled back with it.
+    expect(inserts).toBe(2);
     expect(rows).toEqual([]);
     expect((await expectL5(a)).settled).toEqual([tasks[0]!.id]);
   });
 
   it("H-41 opening the 3D Space row failing answers with its own error, fails the task as internal and releases the hold", async () => {
     const a = await seedAccount(sql);
-    knobs.failScene = true;
+    await arm({ failScene: true });
     const res = await press(a, a, "three-d", []);
-    knobs.failScene = false;
+    await arm({ failScene: false });
     expect(res.status).toBe(500);
     const tasks = await taskRows(a);
     expect(tasks).toEqual([expect.objectContaining({ status: "failed", error_message: "internal" })]);
@@ -427,9 +460,9 @@ describe("H-38 to H-44 credit admission order (design 3.10 U9)", () => {
     for (const entry of [...ROWED, "mini-tool-2"] as Entry[]) {
       const a = await seedAccount(sql);
       const nodes = nodesFor(entry);
-      knobs.failEnqueue = true;
+      await arm({ failEnqueue: true });
       const res = await press(a, a, entry, nodes);
-      knobs.failEnqueue = false;
+      await arm({ failEnqueue: false });
       expect(res.status, entry).toBe(201);
       const { task_id: taskId, status } = ((await res.json()) as { data: { task_id: string; status: string } }).data;
       expect(status, entry).toBe("failed");
@@ -445,9 +478,9 @@ describe("H-38 to H-44 credit admission order (design 3.10 U9)", () => {
 
   it("H-42 queueing a 3D generation failing answers 201 failed, ends its row as internal, signals the Space and releases the hold", async () => {
     const a = await seedAccount(sql);
-    knobs.failEnqueue = true;
+    await arm({ failEnqueue: true });
     const res = await press(a, a, "three-d", []);
-    knobs.failEnqueue = false;
+    await arm({ failEnqueue: false });
     expect(res.status).toBe(201);
     const { task_id: taskId, status } = ((await res.json()) as { data: { task_id: string; status: string } }).data;
     expect(status).toBe("failed");
@@ -541,10 +574,9 @@ describe("PT-5 extension: every admission exit keeps L5", () => {
           const y = await seedMember(sql, a);
           const keep = balance === "held-full" ? [await runningHold(a, 0.01)] : [];
           if (cap !== null) await sql`insert into studio_spend_limits(studio_id, member_default_credits, studio_monthly_credits, updated_by_user_id) values (${a.studioId}, ${cap}, null, ${a.userId})`;
-          Object.assign(knobs, {
+          await arm({
             failCreate: failure === "create",
             failOpenAt: failure !== "open" ? 0 : entry === "mini-tool-2" && secondRow ? 2 : 1,
-            openCalls: 0,
             failScene: failure === "open" && entry === "three-d",
             failEnqueue: failure === "enqueue",
           });
@@ -552,7 +584,7 @@ describe("PT-5 extension: every admission exit keeps L5", () => {
           try {
             res = await press(a, y, entry, nodesFor(entry));
           } finally {
-            Object.assign(knobs, { failCreate: false, failOpenAt: 0, failScene: false, failEnqueue: false });
+            await arm({ failCreate: false, failOpenAt: 0, failScene: false, failEnqueue: false });
           }
           const tag = `${entry} ${balance} cap=${cap} ${failure}: ${await res.clone().text()}`;
           const { handed } = await expectL5(a, keep);

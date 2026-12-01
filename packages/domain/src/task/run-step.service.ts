@@ -17,7 +17,6 @@ import {
   ForbiddenError,
   NotFoundError,
   getNodeTaskConfig,
-  getStreamRedis,
   getWorkerConfig,
   projectAuthService,
   withActorAdmission,
@@ -34,7 +33,7 @@ import * as taskRepo from "@domain/task/task.repo.js";
 import * as nodeTaskRepo from "@domain/node-task/node-task.repo.js";
 import * as nodeTaskService from "@domain/node-task/node-task.service.js";
 import { failTask } from "@domain/task/running-slot.service.js";
-import { emitNodeTaskCounts } from "@domain/canvas-node/node-state-events.js";
+import { publishCountsKeepingFailures } from "@domain/task/generation-rows.js";
 import { admitGenerationRun, type AdmissionRefusal } from "@domain/task/generation-admission.service.js";
 import { runStepJobId, tasksQueue } from "@domain/task/tasks-queue.js";
 import type { NodeTaskCounts, UpstreamEnd } from "@domain/node-task/node-task.repo.js";
@@ -47,22 +46,6 @@ export interface StartedRun {
   refused: Array<{ taskId: string; refusal: AdmissionRefusal }>;
   /** What did not go out (node counts, job ids), for the caller to log. */
   failures: unknown[];
-}
-
-/**
- * Publish a node's counts, keeping a failure for the caller to log.
- * @param projectId - The Project.
- * @param spaceId - The canvas Space.
- * @param nodeId - The node.
- * @param counts - Its counts.
- * @param failures - Where a failure goes.
- */
-async function publishCounts(projectId: string, spaceId: string, nodeId: string, counts: NodeTaskCounts, failures: unknown[]): Promise<void> {
-  try {
-    await emitNodeTaskCounts(getStreamRedis(), canvasSpaceDocName(projectId, spaceId), nodeId, counts, undefined);
-  } catch (err) {
-    failures.push(err);
-  }
 }
 
 /**
@@ -116,7 +99,7 @@ export async function startRun(input: { userId: string; accessVersion: number; r
     return rows;
   }, input.accessVersion);
   const failures: unknown[] = [];
-  for (const row of opened) await publishCounts(run.project_id, run.space_id, row.nodeId, row.counts, failures);
+  for (const row of opened) await publishCountsKeepingFailures(canvasSpaceDocName(run.project_id, run.space_id), row.nodeId, row.counts, failures);
   const refused: StartedRun["refused"] = [];
   for (const step of run.steps) {
     if (fromNodeIdsOf(step.request.params).length > 0) continue;

@@ -34,11 +34,11 @@ import {
 } from "@breatic/shared";
 import { assertStorageAllowance } from "@server/modules/asset/storageQuota.service.js";
 import { assertServable, assertTakesInput } from "@server/modules/task/model-servable.js";
-import { admitGeneration } from "@server/modules/task/admit-generation.service.js";
+import { admitGeneration } from "@breatic/domain";
 import { accountKeys, creditsToHold, runRoute, taskKeyRows, type RunKeys } from "@server/modules/task/run-keys.js";
 import { recordJobId, settleUnqueuedRun } from "@server/modules/task/generation-task.js";
 import { publishSpaceTasksQuietly } from "@server/modules/task/publish-counts.js";
-import { tasksQueue } from "@server/modules/task/tasks-queue.js";
+import { tasksQueue } from "@breatic/domain";
 
 /**
  * A value as a refusal names it.

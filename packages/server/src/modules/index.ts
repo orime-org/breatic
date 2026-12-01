@@ -38,6 +38,7 @@ export { explainHoldRefusal, precheckAgentTurn, precheckCredits, reserveForRun, 
 export * as creditViewService from "@server/modules/credit/credit-view.service.js";
 export {
   assertStorageAllowance,
+  noticeStorageFull,
   assertStudioStorageAllowance,
 } from "@server/modules/asset/storageQuota.service.js";
 export * as projectService from "@server/modules/project/project.service.js";

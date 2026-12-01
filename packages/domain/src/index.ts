@@ -118,8 +118,35 @@ export {
 export * as runningSlotService from "@domain/task/running-slot.service.js";
 export * as runStepService from "@domain/task/run-step.service.js";
 export type { StartedRun, TakenRunStep } from "@domain/task/run-step.service.js";
-export { admitGenerationRun, type AdmissionOutcome, type AdmissionRefusal } from "@domain/task/generation-admission.service.js";
+export {
+  admitGenerationRequest,
+  admitGenerationRun,
+  type AdmissionOutcome,
+  type AdmissionRefusal,
+  type GenerationRequest,
+  type RequestAdmission,
+} from "@domain/task/generation-admission.service.js";
+export { admitGeneration } from "@domain/task/admit-generation.js";
+export {
+  RowOpenFailed,
+  failOpenedRows,
+  openGenerationRows,
+  publishCountsKeepingFailures,
+  settleUnqueuedRun,
+  type OpenedTaskRow,
+} from "@domain/task/generation-rows.js";
 export { runStepJobId, tasksQueue } from "@domain/task/tasks-queue.js";
+export { creditsToHold, mediaRunKeys } from "@domain/provider/media-run-keys.js";
+export { inputRefusalError, unservableError } from "@domain/model-catalog/run-refusals.js";
+export {
+  INSUFFICIENT_STORAGE,
+  accountStorageUsage,
+  storageFullError,
+  storageFullFor,
+  studioStorageFull,
+  type StorageFull,
+  type StorageWritePurpose,
+} from "@domain/asset/storage-full.js";
 export * as upstreamStepRepo from "@domain/task/upstreamStep.repo.js";
 export * as upstreamCloneRepo from "@domain/task/upstreamClone.repo.js";
 

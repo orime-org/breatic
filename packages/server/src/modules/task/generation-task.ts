@@ -16,21 +16,29 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { getNodeTaskConfig, AppError, logger, withActorAdmission } from "@breatic/core";
-import { canvasSpaceDocName } from "@breatic/shared";
-import { creditHoldService, nodeTaskService, taskService, runningSlotService } from "@breatic/domain";
+import { logger, withActorAdmission } from "@breatic/core";
+import {
+  RowOpenFailed,
+  failOpenedRows,
+  openGenerationRows,
+  settleUnqueuedRun as settleUnqueued,
+  taskService,
+  type OpenedTaskRow,
+} from "@breatic/domain";
 import { reserveForRun } from "@server/modules/credit/credit-precheck.service.js";
 import { assertAccess } from "@server/modules/project/project.service.js";
-import { publishCountsQuietly } from "@server/modules/task/publish-counts.js";
-import { t } from "@breatic/shared";
 import type { NodeTaskAction, TaskFailureReason } from "@breatic/shared";
 
-/** One row this request opened, for a caller that may have to settle it. */
-export interface OpenedTaskRow {
-  /** The node the row sits on. */
-  nodeId: string;
-  /** The row itself, which is what `settle` names. */
-  rowId: string;
+export type { OpenedTaskRow } from "@breatic/domain";
+
+/**
+ * Log what did not go out while a run's rows were opened or settled.
+ * @param failures - What did not go out.
+ * @param ctx - Who and where.
+ * @param event - The log event.
+ */
+function logFailures(failures: readonly unknown[], ctx: Record<string, unknown>, event: string): void {
+  for (const err of failures) logger.error({ err, ...ctx }, event);
 }
 
 /**
@@ -61,27 +69,14 @@ export async function openGenerationTasks(opts: {
   action: Exclude<NodeTaskAction, "upload">;
   label: string;
 }): Promise<OpenedTaskRow[]> {
-  const budgetMs = getNodeTaskConfig().default_budget_ms;
-  const docName = canvasSpaceDocName(opts.projectId, opts.spaceId);
-  const opened = await runningSlotService.withPendingTask(opts.taskId, async () => {
-    const rows: Array<OpenedTaskRow & { counts: Awaited<ReturnType<typeof nodeTaskService.open>>["counts"] }> = [];
-    for (const nodeId of opts.nodeIds) {
-      try {
-        const row = await nodeTaskService.open({
-          projectId: opts.projectId, spaceId: opts.spaceId, nodeId, kind: "generation", action: opts.action,
-          startedByUserId: opts.startedByUserId, budgetMs, label: opts.label, taskId: opts.taskId,
-        });
-        rows.push({ nodeId, rowId: row.id, counts: row.counts });
-      } catch (err) {
-        logger.error({ err, nodeId, taskId: opts.taskId, projectId: opts.projectId }, "node_task_open_failed");
-        throw new AppError(503, t("canvas.task.couldNotStart"));
-      }
-    }
-    return rows;
-  });
-  if (opened === null) return [];
-  for (const row of opened) await publishCountsQuietly(docName, row.nodeId, row.counts);
-  return opened.map(({ nodeId, rowId }) => ({ nodeId, rowId }));
+  try {
+    const opened = await openGenerationRows(opts);
+    logFailures(opened.publishFailures, { taskId: opts.taskId, projectId: opts.projectId }, "node_task_counts_publish_failed");
+    return opened.rows;
+  } catch (err) {
+    if (err instanceof RowOpenFailed) logger.error({ err: err.cause, nodeId: err.nodeId, taskId: opts.taskId, projectId: opts.projectId }, "node_task_open_failed");
+    throw err;
+  }
 }
 
 /**
@@ -103,15 +98,7 @@ export async function failOpenedTasks(
   rows: readonly OpenedTaskRow[],
   reason: TaskFailureReason,
 ): Promise<void> {
-  const docName = canvasSpaceDocName(projectId, spaceId);
-  for (const row of rows) {
-    const settled = await nodeTaskService.settle({
-      taskId: row.rowId,
-      outcome: "failed",
-      errorMessage: reason,
-    });
-    await publishCountsQuietly(docName, row.nodeId, settled.counts);
-  }
+  logFailures(await failOpenedRows(projectId, spaceId, rows, reason), { projectId, spaceId }, "node_task_counts_publish_failed");
 }
 
 /**
@@ -289,18 +276,7 @@ export async function settleUnqueuedRun(
   settleRow: () => Promise<unknown>,
   logTag: string,
 ): Promise<void> {
-  for (const settle of [
-    // A refused admission held nothing, and releasing it does nothing.
-    (): Promise<unknown> => creditHoldService.releaseHold(taskId),
-    (): Promise<unknown> => taskService.markFailed(taskId, reason),
-    settleRow,
-  ]) {
-    try {
-      await settle();
-    } catch (settleErr) {
-      logger.error({ err: settleErr, taskId, projectId }, `${logTag}_run_settle_failed`);
-    }
-  }
+  logFailures(await settleUnqueued(taskId, reason, settleRow), { taskId, projectId }, `${logTag}_run_settle_failed`);
 }
 
 /**

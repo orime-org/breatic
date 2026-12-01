@@ -5,11 +5,8 @@
  * Tasks route tests — list, get, canvas task creation.
  */
 
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { resetLocales, setLocale, setLocaleMessages } from "@breatic/shared";
+import { serializeCreditMicro } from "@breatic/shared";
 vi.mock("ai", () => ({
   tool: (c: Record<string, unknown>) => c,
   streamText: vi.fn(), generateText: vi.fn(), stepCountIs: vi.fn(),
@@ -36,7 +33,7 @@ import { createApp } from "../../app.js";
 // second copy of the very thing the assertions are checking against.
 import { UNDERSTAND_PINS } from "../../../../domain/src/understand/types.js";
 
-import * as domain from "@breatic/domain";
+import { ForbiddenError, HoldRefused, ValidationError } from "@breatic/core";
 import { mocks, mockQueueAdd } from "../helpers/mock-core.js";
 
 // The run-once routes need a key per press; the Redis double in mock-core
@@ -87,416 +84,115 @@ describe("Tasks routes", () => {
   const SID = "22222222-2222-4222-9222-222222222222";
 
   describe("POST /canvas/tasks — create canvas task", () => {
-    it("creates task and returns 201", async () => {
-      const app = createApp();
-      const res = await app.request("/api/v1/canvas/tasks", {
-        method: "POST",
-        headers: AUTH,
-        body: JSON.stringify({
-          task_type: "image",
-          params: { prompt: "a cat" },
-          model: "test-model",
-          source: "task",
-          project_id: PID,
-          space_id: SID,
-          mode: "append",
-        }),
-      });
+    // The admission itself (gates and their order, the hold under the task's id, the storage gate after it, the rows
+    // and the job, and what every way out leaves) is domain's and pinned by its own suite
+    // (packages/domain/src/task/__tests__/generation-admission.test.ts); this route only parses and answers.
+    const BODY = {
+      task_type: "image",
+      params: { prompt: "a cat" },
+      model: "test-model",
+      source: "task",
+      project_id: PID,
+      space_id: SID,
+      mode: "overwrite",
+      target_node_id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+    };
 
-      expect(res.status).toBe(201);
-      const body = await res.json() as { data: { task_id: string } };
-      expect(body.data.task_id).toBe("task-1");
+    /**
+     * Send a run.
+     * @param body - What it asks for.
+     * @param headers - The headers it carries.
+     * @returns The response.
+     */
+    async function send(body: Record<string, unknown> = BODY, headers: Record<string, string> = AUTH): Promise<Response> {
+      return createApp().request("/api/v1/canvas/tasks", { method: "POST", headers, body: JSON.stringify(body) });
+    }
+
+    beforeEach(() => {
+      mocks.admitGenerationRequest.mockResolvedValue({ outcome: "admitted", taskId: "task-1", failures: [] });
     });
 
-    it("rejects without auth", async () => {
-      const app = createApp();
-      const res = await app.request("/api/v1/canvas/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          task_type: "image",
-          params: {},
-          model: "test",
-          source: "task",
-          project_id: PID,
-          space_id: SID,
-          mode: "append",
-        }),
+    it("admits the run the request describes, as the caller, and answers 201 with its task", async () => {
+      const res = await send();
+
+      expect(res.status).toBe(201);
+      expect(await res.json()).toEqual({ data: { task_id: "task-1", status: "pending" } });
+      expect(mocks.admitGenerationRequest).toHaveBeenCalledWith({
+        userId: "user-1",
+        accessVersion: 0,
+        request: expect.objectContaining({ ...BODY, params: { prompt: "a cat" } }),
+        onStorageFull: expect.any(Function),
       });
+    });
+
+    it("rejects without auth, admitting nothing", async () => {
+      const res = await send(BODY, { "Content-Type": "application/json", "Idempotency-Key": "test-press" });
 
       expect(res.status).toBe(401);
+      expect(mocks.admitGenerationRequest).not.toHaveBeenCalled();
     });
 
-    it("rejects with 402 when the balance is below the estimate — no task row created (#1580 #7 pre-check)", async () => {
-      mocks.creditHoldService.reserveCredits.mockResolvedValue({ ok: false, studioId: "s1", spendable: "0.000000", held: "0.000000", available: "0.000000" });
-      const app = createApp();
-      const res = await app.request("/api/v1/canvas/tasks", {
-        method: "POST",
-        headers: AUTH,
-        body: JSON.stringify({
-          task_type: "image",
-          params: {},
-          model: "test-model",
-          source: "task",
-          project_id: PID,
-          space_id: SID,
-          mode: "append",
-        }),
+    it("refuses a body that names no Space before admitting anything", async () => {
+      const res = await send({ ...BODY, space_id: undefined });
+
+      expect(res.status).toBe(422);
+      expect(mocks.admitGenerationRequest).not.toHaveBeenCalled();
+    });
+
+    it("answers a gate refusal with its own status and sentence, and logs it for security monitoring", async () => {
+      mocks.admitGenerationRequest.mockResolvedValue({
+        outcome: "refused",
+        refusal: { reason: "missing_source", error: new ValidationError("needs a source"), log: { reason: "missing_source" } },
+        failures: [],
       });
+      const res = await send();
+
+      expect(res.status).toBe(422);
+      expect(((await res.json()) as { error: { message: string } }).error.message).toBe("needs a source");
+      expect(mocks.logger.warn).toHaveBeenCalledWith(expect.objectContaining({ userId: "user-1", projectId: PID, model: "test-model", reason: "missing_source" }), "execute_gate_rejected");
+    });
+
+    it("answers a refusal with no gate log without logging one", async () => {
+      mocks.admitGenerationRequest.mockResolvedValue({
+        outcome: "refused",
+        refusal: { reason: "no_access", error: new ForbiddenError("forbidden") },
+        failures: [],
+      });
+      const res = await send();
+
+      expect(res.status).toBe(403);
+      expect(mocks.logger.warn).not.toHaveBeenCalledWith(expect.anything(), "execute_gate_rejected");
+    });
+
+    it("explains a balance refusal as the 402 sentence every run's admission answers with", async () => {
+      mocks.admitGenerationRequest.mockResolvedValue({
+        outcome: "refused",
+        refusal: { reason: "no_credits", error: new HoldRefused("user-1", 5, { studioId: "s1", spendable: serializeCreditMicro(0n), held: serializeCreditMicro(0n), available: serializeCreditMicro(0n) }) },
+        failures: [],
+      });
+      const res = await send();
 
       expect(res.status).toBe(402);
-      expect(mocks.taskService.create).not.toHaveBeenCalled();
+      expect(((await res.json()) as { error: { message: string } }).error.message).toBe("server.credit.none");
     });
 
-    it("holds the balance to the estimate of the run the request describes", async () => {
-      // 100 spendable, and the run as described prices at 150.
-      vi.mocked(domain.estimateTaskCredits).mockResolvedValueOnce(150);
-      mocks.creditHoldService.reserveCredits.mockImplementation(async (r: { amount: number }) =>
-        r.amount <= 100 ? { ok: true } : { ok: false, studioId: "s1", spendable: "100.000000", held: "0.000000", available: "100.000000" },
-      );
-      const app = createApp();
-      const res = await app.request("/api/v1/canvas/tasks", {
-        method: "POST",
-        headers: AUTH,
-        body: JSON.stringify({
-          task_type: "video",
-          params: { duration: 10, prompt: "<p>a slow pan</p>" },
-          model: "test-model",
-          source: "task",
-          project_id: PID,
-          space_id: SID,
-          mode: "append",
-        }),
-      });
+    it("answers a failure after the hold with its own error, logging it and what did not go out", async () => {
+      const lost = new Error("stream down");
+      mocks.admitGenerationRequest.mockResolvedValue({ outcome: "failed", error: new Error("redis down"), failures: [lost] });
+      const res = await send();
 
-      expect(res.status).toBe(402);
-      expect(domain.estimateTaskCredits).toHaveBeenCalledWith(
-        "test-model",
-        { params: { duration: 10, prompt: "<p>a slow pan</p>" }, prompt: "a slow pan" },
-        // No route in the request: priced on the upstream the weights choose.
-        undefined,
-      );
-      expect(mocks.taskService.create).not.toHaveBeenCalled();
-    });
-
-    it("hands the worker the route the run was checked, priced and held on", async () => {
-      mockQueueAdd.mockClear();
-      const route = { mode: "upstream", upstream: "fal" };
-      const res = await createApp().request("/api/v1/canvas/tasks", {
-        method: "POST",
-        headers: AUTH,
-        body: JSON.stringify({
-          task_type: "video",
-          params: { duration: 10, prompt: "a slow pan" },
-          model: "test-model",
-          source: "task",
-          project_id: PID,
-          space_id: SID,
-          mode: "append",
-          route,
-        }),
-      });
-
-      expect(res.status).toBe(201);
-      expect(domain.estimateTaskCredits).toHaveBeenCalledWith("test-model", expect.anything(), route);
-      expect(mockQueueAdd).toHaveBeenCalledWith(
-        "execute-task",
-        expect.objectContaining({ params: { duration: 10, prompt: "a slow pan", route } }),
-        expect.anything(),
-      );
-    });
-
-    it("rejects an i2i/edit model with no source image BEFORE enqueue (#1675) — no task, no bill", async () => {
-      // The model needs a source image but params.images is empty. The gate
-      // must fire before taskService.create + enqueue (billing is post-worker),
-      // so nothing is created / queued / billed.
-      mocks.violatesSourceRequirementForModel.mockReturnValue(true);
-      const app = createApp();
-      const res = await app.request("/api/v1/canvas/tasks", {
-        method: "POST",
-        headers: AUTH,
-        body: JSON.stringify({
-          task_type: "image",
-          params: {}, // no images
-          model: "nano-banana-pro-edit",
-          source: "task",
-          project_id: PID,
-          space_id: SID,
-          mode: "append",
-        }),
-      });
-
-      expect(res.status).toBe(422);
-      expect(mocks.taskService.create).not.toHaveBeenCalled();
-      expect(mockQueueAdd).not.toHaveBeenCalled();
-    });
-
-    it("allows an i2i model that carries a source image (#1675 gate passes)", async () => {
-      mocks.violatesSourceRequirementForModel.mockReturnValue(false);
-      const app = createApp();
-      const res = await app.request("/api/v1/canvas/tasks", {
-        method: "POST",
-        headers: AUTH,
-        body: JSON.stringify({
-          task_type: "image",
-          params: { images: ["https://cdn/x.png"] },
-          model: "nano-banana-pro-edit",
-          source: "task",
-          project_id: PID,
-          space_id: SID,
-          mode: "append",
-        }),
-      });
-
-      expect(res.status).toBe(201);
-      expect(mocks.taskService.create).toHaveBeenCalled();
-    });
-
-    it("rejects a style prompt sent while Mureka composes from a melody BEFORE enqueue (breatic#1393)", async () => {
-      mocks.sendsUntakenPrompt.mockReturnValue(true);
-      const app = createApp();
-      const res = await app.request("/api/v1/canvas/tasks", {
-        method: "POST",
-        headers: AUTH,
-        body: JSON.stringify({
-          task_type: "audio",
-          params: { compose_from: "melody", prompt: "lo-fi piano", lyrics: "la", melody: "https://cdn/m.mp3" },
-          model: "mureka-v9.5-generate-song",
-          source: "task",
-          project_id: PID,
-          space_id: SID,
-          mode: "append",
-        }),
-      });
-
-      expect(res.status).toBe(422);
-      expect(mocks.sendsUntakenPrompt).toHaveBeenCalledWith("mureka-v9.5-generate-song", expect.objectContaining({ compose_from: "melody" }));
-      expect(mocks.taskService.create).not.toHaveBeenCalled();
-      expect(mockQueueAdd).not.toHaveBeenCalled();
-      mocks.sendsUntakenPrompt.mockReturnValue(false);
-    });
-
-    it("rejects a run no upstream here takes BEFORE enqueue, naming the limit (#1521) — no task, no hold", async () => {
-      const tts = [{ name: "gemini-3.8-flash-text-to-speech", display_name: "Gemini 3.8 Flash TTS" }];
-      vi.mocked(domain.modelCatalog.getModelCatalog).mockReturnValueOnce({ image: [], video: [], audio: [], tts, three_d: [], total: 1 } as never);
-      mocks.inputRefusalFor.mockResolvedValueOnce({ reason: "WaveSpeed text maxLength 8000", limit: { field: "prompt", measure: "characters", max: 8000 } });
-      const app = createApp();
-      const res = await app.request("/api/v1/canvas/tasks", {
-        method: "POST",
-        headers: AUTH,
-        body: JSON.stringify({
-          task_type: "audio",
-          params: { prompt: "x".repeat(8001), voice_id: "Kore" },
-          model: "gemini-3.8-flash-text-to-speech",
-          source: "task",
-          project_id: PID,
-          space_id: SID,
-          mode: "append",
-        }),
-      });
-
-      expect(res.status).toBe(422);
-      expect(((await res.json()) as { error: { message: string } }).error.message).toBe("server.model.input_limit.characters_max");
-      expect(mocks.inputRefusalFor).toHaveBeenCalledWith("gemini-3.8-flash-text-to-speech", expect.objectContaining({ prompt: "x".repeat(8001) }), undefined, undefined);
-      expect(mocks.creditHoldService.reserveCredits).not.toHaveBeenCalled();
-      expect(mocks.taskService.create).not.toHaveBeenCalled();
-      expect(mockQueueAdd).not.toHaveBeenCalled();
-    });
-
-    it("rejects a submission with too many reference images BEFORE enqueue (#1735) — no task, no bill", async () => {
-      // The submission over-fills a capped list param; the gate must fire
-      // before taskService.create + enqueue so nothing is created / queued /
-      // billed (the worker would otherwise silently truncate the extras).
-      mocks.violatesReferenceCountForModel.mockReturnValue({
-        field: "images",
-        limit: 14,
-        actual: 15,
-      });
-      const app = createApp();
-      const res = await app.request("/api/v1/canvas/tasks", {
-        method: "POST",
-        headers: AUTH,
-        body: JSON.stringify({
-          task_type: "image",
-          params: { images: Array.from({ length: 15 }, (_, i) => `https://cdn/${i}.png`) },
-          model: "nano-banana-pro-edit",
-          source: "task",
-          project_id: PID,
-          space_id: SID,
-          mode: "append",
-        }),
-      });
-
-      expect(res.status).toBe(422);
-      expect(mocks.taskService.create).not.toHaveBeenCalled();
-      expect(mockQueueAdd).not.toHaveBeenCalled();
-    });
-
-    it("rejects a submission with a text setting emptied below its least length BEFORE enqueue (inner#1825)", async () => {
-      setLocaleMessages("en", JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../../../locales/en.json"), "utf8")) as Record<string, unknown>);
-      setLocale("en");
-      // The case above leaves the reference gate refusing; this one is about the text gate.
-      mocks.violatesReferenceCountForModel.mockReturnValue(null);
-      mocks.violatesTextLengthForModel.mockReturnValueOnce({ param: "voice_description", min: 1 });
-      const app = createApp();
-      const res = await app.request("/api/v1/canvas/tasks", {
-        method: "POST",
-        headers: AUTH,
-        body: JSON.stringify({
-          task_type: "audio",
-          params: { voice_description: "", text: "Hello." },
-          model: "qwen3-tts-voice-design",
-          source: "task",
-          project_id: PID,
-          space_id: SID,
-          mode: "append",
-        }),
-      });
-
-      expect(mocks.violatesTextLengthForModel).toHaveBeenCalledWith("qwen3-tts-voice-design", expect.objectContaining({ voice_description: "" }));
-      expect(res.status).toBe(422);
-      // Said with the control's name the panel shows (round 3).
-      const said = JSON.stringify(await res.json());
-      resetLocales();
-      expect(said).toContain("Fill in Voice description first");
-      expect(mocks.taskService.create).not.toHaveBeenCalled();
-      expect(mockQueueAdd).not.toHaveBeenCalled();
-    });
-
-    it("allows a submission within the reference-image cap (#1735 gate passes)", async () => {
-      mocks.violatesReferenceCountForModel.mockReturnValue(null);
-      const app = createApp();
-      const res = await app.request("/api/v1/canvas/tasks", {
-        method: "POST",
-        headers: AUTH,
-        body: JSON.stringify({
-          task_type: "image",
-          params: { images: ["https://cdn/x.png", "https://cdn/y.png"] },
-          model: "nano-banana-pro-edit",
-          source: "task",
-          project_id: PID,
-          space_id: SID,
-          mode: "append",
-        }),
-      });
-
-      expect(res.status).toBe(201);
-      expect(mocks.taskService.create).toHaveBeenCalled();
+      expect(res.status).toBe(500);
+      expect(mocks.logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: lost }), "canvas_task_run_settle_failed");
     });
 
     it("accepts a second overwrite onto a node that already has one running (#186)", async () => {
-      // A node carries several tasks at once now. Both are enqueued and both
-      // reach an end of their own; whichever result the user keeps is decided
-      // on the node's task list, not by refusing the second request.
-      const nodeId = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
-      const app = createApp();
-      const body = JSON.stringify({
-        task_type: "image",
-        params: {},
-        model: "test-model",
-        source: "task",
-        project_id: PID,
-        space_id: SID,
-        mode: "overwrite",
-        target_node_id: nodeId,
-      });
+      // A node carries several tasks at once; whichever result the user keeps is decided on its task list.
+      const first = await send();
+      const second = await send(BODY, { ...AUTH, "Idempotency-Key": "second-press" });
 
-      const first = await app.request("/api/v1/canvas/tasks", {
-        method: "POST",
-        headers: AUTH,
-        body,
-      });
-      const second = await app.request("/api/v1/canvas/tasks", {
-        method: "POST",
-        headers: AUTH,
-        body,
-      });
-
-      expect(first.status).toBe(201);
-      expect(second.status).toBe(201);
-      expect(mockQueueAdd).toHaveBeenCalledTimes(2);
+      expect([first.status, second.status]).toEqual([201, 201]);
+      expect(mocks.admitGenerationRequest).toHaveBeenCalledTimes(2);
     });
-
-    describe("credit hold (inner#1611)", () => {
-      const NODE = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
-      const BODY = JSON.stringify({
-        task_type: "image",
-        params: { prompt: "a cat" },
-        model: "test-model",
-        source: "task",
-        project_id: PID,
-        space_id: SID,
-        mode: "overwrite",
-        target_node_id: NODE,
-      });
-
-      /**
-       * Send the run.
-       * @returns The response.
-       */
-      async function send(): Promise<Response> {
-        return createApp().request("/api/v1/canvas/tasks", { method: "POST", headers: AUTH, body: BODY });
-      }
-
-      /**
-       * The key the admission held under.
-       * @returns It.
-       */
-      function heldKey(): string {
-        const call = mocks.creditHoldService.reserveCredits.mock.calls[0]?.[0] as { referenceId: string } | undefined;
-        if (!call) throw new Error("nothing was held");
-        return call.referenceId;
-      }
-
-      it("holds the estimate under the id the task row is then created with", async () => {
-        vi.mocked(domain.estimateTaskCredits).mockResolvedValueOnce(12);
-        const res = await send();
-        expect(res.status).toBe(201);
-        expect(mocks.creditHoldService.reserveCredits).toHaveBeenCalledWith(
-          expect.objectContaining({ projectId: PID, actorUserId: "user-1", amount: 12, ttlMs: expect.any(Number) }), undefined,
-        );
-        expect(mocks.taskService.create.mock.calls[0]?.[8]).toBe(heldKey());
-        expect(mocks.creditHoldService.releaseHold).not.toHaveBeenCalled();
-      });
-
-      it("releases the hold when the storage gate refuses after admission", async () => {
-        mocks.assertStorageAllowance.mockRejectedValueOnce(Object.assign(new Error("full"), { statusCode: 403 }));
-        await send();
-        expect(mocks.creditHoldService.releaseHold).toHaveBeenCalledWith(heldKey());
-        expect(mocks.taskService.create).not.toHaveBeenCalled();
-      });
-
-      it("releases the hold when the node's row cannot be opened", async () => {
-        mocks.nodeTaskService.open.mockRejectedValueOnce(new Error("collab down"));
-        const res = await send();
-        expect(res.status).toBeGreaterThanOrEqual(500);
-        expect(mocks.creditHoldService.releaseHold).toHaveBeenCalledWith(heldKey());
-        expect(mockQueueAdd).not.toHaveBeenCalled();
-      });
-
-      it("releases the hold when the job cannot be queued", async () => {
-        mockQueueAdd.mockRejectedValueOnce(new Error("redis down"));
-        const res = await send();
-        expect(res.status).toBe(500);
-        expect(mocks.creditHoldService.releaseHold).toHaveBeenCalledWith(heldKey());
-      });
-
-      it("keeps the hold of a queued run whose job id cannot be recorded", async () => {
-        mocks.taskService.setJobId.mockRejectedValueOnce(new Error("db down"));
-        await send();
-        expect(mockQueueAdd).toHaveBeenCalled();
-        expect(mocks.creditHoldService.releaseHold).not.toHaveBeenCalled();
-      });
-
-      it("creates nothing when the admission is refused", async () => {
-        mocks.creditHoldService.reserveCredits.mockResolvedValue({ ok: false, studioId: "s1", spendable: "0.000000", held: "0.000000", available: "0.000000" });
-        const res = await send();
-        expect(res.status).toBe(402);
-        expect(mocks.taskService.create).not.toHaveBeenCalled();
-        expect(mocks.creditHoldService.releaseHold).not.toHaveBeenCalled();
-      });
-    });
-
   });
 
   describe("POST /canvas/node-history/snapshot", () => {
