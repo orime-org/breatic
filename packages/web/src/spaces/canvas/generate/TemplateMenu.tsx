@@ -34,11 +34,12 @@ import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-
 import { useTemplateStyleWords, type StyleWordsState } from '@web/spaces/canvas/generate/use-template-style-words';
 
 /**
- * The size of a style list with thumbnails, wherever it opens: three to a row,
+ * The size of a style list with thumbnails, wherever it opens: wide enough for
+ * its category buttons on one row in every language and four styles to a row,
  * and no taller than a comfortable list beside the row that opened it, its
  * styles scrolling inside (inner#2274).
  */
-export const THUMBNAIL_STYLE_LIST = 'w-[26rem] max-h-[min(32rem,var(--radix-dropdown-menu-content-available-height))]';
+export const THUMBNAIL_STYLE_LIST = 'w-[46rem] max-h-[min(32rem,var(--radix-dropdown-menu-content-available-height))]';
 
 /** How far a style list keeps from the screen's edges, in px, so it never sits flush against one. */
 const STYLE_LIST_MARGIN = 16;
@@ -65,8 +66,7 @@ interface TemplateStyleChoicesProps {
  * A styled template's list of styles (inner#1817): a loading row until the
  * style words arrive, a refresh hint if they fail, then the set's styles. A
  * set with categories puts a row of category buttons on top that filters it,
- * All first; a set with thumbnails lays them out three to a row, as the
- * document's style picker does (inner#2142, inner#2274).
+ * All first; a set with thumbnails lays them out four to a row (inner#2274).
  * @param root0 - Component props.
  * @param root0.template - The styled template.
  * @param root0.set - Its style set.
@@ -94,7 +94,7 @@ export const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
   return (
     <>
       {set.categories !== undefined && (
-        <div className='sticky top-0 z-10 flex flex-wrap gap-1 bg-popover p-1'>
+        <div className='sticky top-0 z-10 flex gap-1 bg-popover p-1'>
           {[null, ...set.categories].map((id) => (
             <Button
               key={id ?? 'all'}
@@ -103,6 +103,7 @@ export const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
               variant={category === id ? 'default' : 'outline'}
               aria-pressed={category === id}
               data-testid={`generate-template-style-category-${id ?? 'all'}`}
+              className='h-7 shrink-0 px-2 text-xs'
               onClick={() => setCategory(id)}
             >
               {id === null ? t('spaces.document.styles.picker.all') : t(`canvas.template.styleSet.${set.id}.category.${id}`)}
@@ -110,7 +111,7 @@ export const TemplateStyleChoices = React.memo(function TemplateStyleChoices({
           ))}
         </div>
       )}
-      <div className={set.thumbnails ? 'grid grid-cols-3 gap-1' : undefined}>
+      <div className={set.thumbnails ? 'grid grid-cols-4 gap-1' : undefined}>
         {shown.map((style) => (
           <DropdownMenuItem
             key={style.id}
