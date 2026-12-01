@@ -209,6 +209,16 @@ const SAYS_SOMETHING_ABOUT_THE_FILE: Readonly<
   expand_rejected: false,
   tracking_empty: false,
   tracking_rejected: false,
+  // About a proposal card's run step and why it never ran, never the file (inner#2193).
+  upstream_failed: false,
+  missing_source: false,
+  prompt_not_taken: false,
+  too_many_inputs: false,
+  param_too_short: false,
+  storage_full: false,
+  spend_cap_reached: false,
+  account_inactive: false,
+  no_access: false,
 };
 
 /**

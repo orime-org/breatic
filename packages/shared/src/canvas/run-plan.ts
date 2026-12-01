@@ -23,6 +23,11 @@ export { FROM_NODE_KEY, fromNodeIdsOf, isFromNode, type FromNode } from "@shared
 function hasRing(waits: ReadonlyMap<string, readonly string[]>): boolean {
   const done = new Set<string>();
   const onPath = new Set<string>();
+  /**
+   * Whether a ring passes through a node, walking its upstream nodes depth first.
+   * @param node - The node.
+   * @returns Whether a ring was found from it.
+   */
   const visit = (node: string): boolean => {
     if (onPath.has(node)) return true;
     if (done.has(node)) return false;
