@@ -957,22 +957,18 @@ export function renderProductGuide(): string {
       "was clicked, Esc deselects the node and the panel closes with it. When the model list cannot be loaded, the panel " +
       `does not open and a message says why: ${quoted(t("canvas.generatePanel.catalogUnavailable"))}, or ` +
       `${quoted(t("canvas.generatePanel.catalogOffline"))}`,
-    "In a picture, video, music or sound-effect panel's bottom row, beside the other pills, a pill shows a number, " +
-      "1 unless changed; clicking it opens a list of 1, 2 and 4, and the number picked is how many results the run " +
-      "makes as one task. On the sound panel it shows for the music and sound-effect models; speech and voice cloning " +
-      "make one result each run, with no such pill. " +
-      "The run's price is that many times one result's; a result that fails is not charged. " +
-      "When a run made more than one, the node shows the first that succeeded and a row of small pictures hangs just " +
-      "below the node, one per result (a sound shows a music note), a failed one marked and saying why when pointed " +
-      "at; pointing at one shows it larger, a video or sound playable there, and clicking one puts that result on the " +
-      "node, which is also what connected nodes then use. The row is not drawn while the canvas is zoomed out too far " +
-      "to click it. With two or more results that succeeded, the last " +
-      `square in the row, whose tip reads ${quoted(t("canvas.resultStrip.split", { count: 2 }))} with the number that ` +
-      "succeeded, puts each successful result in a node of its own to the right, named such as SPLIT-1- and the node's name, in one " +
-      "new group named SPLIT- and the node's name, with a line from the node to " +
-      "each. It can be pressed again at any time, each press making another such group further right, so a split " +
-      "whose group was deleted can be made again. The row hides while a panel is open on the node and comes back " +
-      "when it closes; one undo takes a split back.",
+    "In a picture, video, music or sound-effect panel's bottom row a pill shows a number, 1 unless changed; it opens " +
+      "1, 2 and 4, how many results the run makes as one task; speech and voice cloning make one result each run, with " +
+      "no such pill. The price is " +
+      "that many times one result's; a failed result is not charged. After a run of more than one, the node shows the " +
+      "first that succeeded and a row of small pictures hangs below it, one per result (a sound shows a music note), a " +
+      "failed one marked and saying why when pointed at; pointing at one previews it, a video or sound playable, and " +
+      "clicking one puts it on the node, which connected nodes then use. The row is not drawn when zoomed out too far " +
+      "to click, and hides while a panel is open on the node. With two or more that succeeded, the last square, whose " +
+      `tip reads ${quoted(t("canvas.resultStrip.split", { count: 2 }))} with that number, puts each successful result ` +
+      "in a node of its own to the right, named such as SPLIT-1- and the node's name, in a new group named SPLIT- and " +
+      "the node's name, with a line from the node to each. Each press makes another such group further right; one " +
+      "undo takes a split back.",
     `Left of the X is ${quoted(t("canvas.textFullscreen.editPrompt"))} (two arrows pointing out to opposite corners), ` +
       "shown while the panel has a prompt box: it opens the prompt box on show (the open shot, or the lyrics or style " +
       "box) in a large window over the page, where it is typed in as in the panel, @ included, while the box in the " +
