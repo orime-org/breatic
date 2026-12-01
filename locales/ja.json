@@ -4068,34 +4068,6 @@
       "slashMenu": {
         "empty": "一致する項目がありません"
       },
-      "records": {
-        "projectEntry": "自分の生成記録",
-        "documentEntry": "生成記録",
-        "projectScope": "この Project の記録",
-        "documentScope": "現在の Document",
-        "refresh": "再読み込み",
-        "empty": "この範囲に生成記録はありません。",
-        "next": "さらに表示",
-        "result": "AI テキストの結果",
-        "reading": "読み込み中…",
-        "running": "生成中です。後で再読み込みしてください。",
-        "completed": "生成が完了しました",
-        "failed": "生成に失敗しました",
-        "aborted": "停止しました。途中の結果は保存されています。",
-        "readFailed": "読み込めませんでした。再読み込みしてください。",
-        "knownReadFailed": "再読み込みに失敗しました。前回の結果を保持しています。",
-        "unavailable": "この記録を表示できません。ログインと Project の権限を確認してください。",
-        "sourceMissing": "元の Document は利用できません",
-        "billing": "使用量はクレジット記録を確認してください。",
-        "bind": "現在の対象を使用",
-        "insert": "現在の段落の後に挿入",
-        "replace": "現在の選択範囲を置換",
-        "needDocument": "書き込み可能な Document を開いて結果を適用してください。",
-        "targetRequired": "現在の Document で文字を選択するかカーソルを置き、現在の対象を使用してください。",
-        "cursorTarget": "現在の段落を選択しました。挿入のみ可能です。",
-        "rangeTarget": "現在の文字を選択しました。",
-        "otherTool": "テキスト生成"
-      },
       "settings": {
         "kind": {
           "character": "キャラクター",
