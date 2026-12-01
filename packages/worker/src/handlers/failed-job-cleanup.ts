@@ -35,6 +35,7 @@ import type { TaskFailureReason } from "@breatic/shared";
 import type { getStreamRedis } from "@breatic/core";
 import { logger, projectActivitiesRepo, publishActivityNew } from "@breatic/core";
 import {
+  RUN_STEP_JOB,
   nodeHistoryService,
   runningSlotService,
   sceneTaskService,
@@ -115,6 +116,9 @@ export async function cleanupFailedJobNodes(
 ): Promise<number> {
   if (!job) return 0;
   if (job.name === MINI_TOOL_DELIVERY_JOB || job.name === MINI_TOOL_DELIVERY_DISCOVERY_JOB) return 0;
+  // A run step's release job settles nothing: a take that failed for good leaves the step waiting, and the sweep
+  // releases it again (inner#2193).
+  if (job.name === RUN_STEP_JOB) return 0;
   if ("deliveryVersion" in job.data || !("taskId" in job.data)) throw new Error("Delivery cleanup requires its original job name");
   // Only reclaim on a TERMINAL failure. BullMQ's 'failed' event also fires
   // for retryable attempts (worker.js emits after every moveToFailed) — and
