@@ -47,6 +47,8 @@ vi.mock('@web/data/upload/media-upload', async (importOriginal) => {
 
 import { chatApi } from '@web/data/api/chat';
 import { UploadFailedError, uploadMedia } from '@web/data/upload/media-upload';
+import { ApiException } from '@web/data/api/types';
+import { t } from '@breatic/shared';
 import { conversationRuntime, useConversationRuntime, _resetForTests } from '@web/stores/conversation-runtime';
 import { chatSessionFor, evictAllChatSessions, letGoOfRun, readRun } from '@web/stores/chat-sessions';
 import { stubRunWire } from '@web/test-utils/chat-run-wire';
@@ -458,6 +460,31 @@ describe('uploading an avatar', () => {
     expect(railIds()).toEqual(['c-1', 'c-2', 'c-3']);
     expect(railRow('c-3')).toMatchObject({ avatar: { kind: 'image', url: 'https://cdn.example/c3.png' }, uploadingAvatar: false });
     expect(chatApi.listConversations).toHaveBeenCalledTimes(1);
+  });
+
+  it('only stops the spinner when the Agent was deleted while its picture uploaded', async () => {
+    opensWith([row('c-1', 0), row('c-2', 1)], 'c-1');
+    await conversationRuntime.ensureLoaded(PROJECT);
+    vi.mocked(uploadMedia).mockResolvedValue(undefined as never);
+    vi.mocked(chatApi.readConversation).mockRejectedValue(new ApiException({ status: 404, message: 'Not found.', fromServer: true }));
+
+    await conversationRuntime.uploadAvatar(PROJECT, 'c-2', new Blob(['png'], { type: 'image/png' }));
+
+    expect(toastSpy.error).not.toHaveBeenCalled();
+    expect(railRow('c-2')?.uploadingAvatar).toBe(false);
+  });
+
+  it('says the Agent could not be read, not that the upload failed, when only reading it back fails', async () => {
+    opensWith([row('c-1', 0), row('c-2', 1)], 'c-1');
+    await conversationRuntime.ensureLoaded(PROJECT);
+    vi.mocked(uploadMedia).mockResolvedValue(undefined as never);
+    vi.mocked(chatApi.readConversation).mockRejectedValue(new ApiException({ status: 0, message: 'offline', fromServer: false, network: true }));
+
+    await conversationRuntime.uploadAvatar(PROJECT, 'c-2', new Blob(['png'], { type: 'image/png' }));
+
+    expect(toastSpy.error).toHaveBeenCalledTimes(1);
+    expect(toastSpy.error).not.toHaveBeenCalledWith(t('chat.agent.avatar.uploadFailed'));
+    expect(railRow('c-2')?.uploadingAvatar).toBe(false);
   });
 
   it('keeps the previous avatar and says so in a toast when the upload fails', async () => {

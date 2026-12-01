@@ -1550,10 +1550,6 @@ async function uploadAvatar(projectId: string, conversationId: string, picture: 
   try {
     const file = new File([picture], `avatar.${picture.type === 'image/jpeg' ? 'jpg' : 'png'}`, { type: picture.type });
     await uploadMedia(file, { projectId, conversationId, purpose: 'conversation_avatar' });
-    if (visit.signal.aborted) return;
-    const { conversation: saved } = await chatApi.readConversation(conversationId);
-    if (visit.signal.aborted) return;
-    patchRow(projectId, conversationId, { ...profileOf(saved), uploadingAvatar: false });
   } catch (err) {
     if (visit.signal.aborted) return;
     patchRow(projectId, conversationId, { uploadingAvatar: false });
@@ -1562,6 +1558,19 @@ async function uploadAvatar(projectId: string, conversationId: string, picture: 
         ? err.serverMessage
         : t('chat.agent.avatar.uploadFailed'),
     );
+    return;
+  }
+  if (visit.signal.aborted) return;
+  try {
+    const { conversation: saved } = await chatApi.readConversation(conversationId);
+    if (visit.signal.aborted) return;
+    patchRow(projectId, conversationId, { ...profileOf(saved), uploadingAvatar: false });
+  } catch (err) {
+    if (visit.signal.aborted) return;
+    patchRow(projectId, conversationId, { uploadingAvatar: false });
+    // The picture is up; only reading the Agent back failed. An Agent deleted
+    // meanwhile is not a failure, as in `remove`.
+    if (!alreadyGone(err)) toast.error(mishapLine({ projectId, conversationId, ...readMishap(err) }));
   }
 }
 
