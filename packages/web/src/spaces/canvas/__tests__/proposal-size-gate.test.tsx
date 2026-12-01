@@ -70,6 +70,7 @@ import { ProposalCard } from '@web/pages/project/chat/ProposalCard';
 import { CanvasSpace } from '@web/spaces/canvas/CanvasSpace';
 import { useNodeCreation } from '@web/spaces/canvas/use-node-creation';
 import { mockSpace } from '@web/spaces/canvas/__tests__/canvas-harness';
+import { useSocket } from '@web/data/yjs/use-socket';
 import { useCanvasStore } from '@web/stores';
 import type { ProposalOutcome } from '@web/stores/canvas';
 import { useCurrentUserStore } from '@web/stores/current-user';
@@ -132,7 +133,7 @@ function mount(proposal?: CanvasProposal): void {
   const tree: React.ReactElement = (
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        {proposal ? <ProposalCard proposal={proposal} /> : null}
+        {proposal ? <ProposalCard proposal={proposal} projectId={PID} toolCallId='call-1' spaces={[{ id: SID, name: 'Board', type: 'canvas', createdAt: 1 }]} activeSpaceId={SID} /> : null}
         <CanvasSpace projectId={PID} spaceId={SID} readOnly={false} />
       </TooltipProvider>
     </QueryClientProvider>
@@ -156,9 +157,9 @@ function idNamed(name: string): string {
  * Presses the card's button and waits for the canvas to take the intent.
  */
 async function pressUse(): Promise<void> {
-  await waitFor(() => expect(useCanvasStore.getState().canvasListening).toBe(true));
-  fireEvent.click(screen.getByTestId('proposal-use'));
-  await waitFor(() => expect(useCanvasStore.getState().pendingNodeCreate).toBeNull());
+  fireEvent.click(screen.getByTestId('proposal-place'));
+  fireEvent.click(await screen.findByTestId(`proposal-canvas-${SID}`));
+  await waitFor(() => expect(useCanvasStore.getState().pendingProposalPlacement).toBeNull());
 }
 
 /** The reply a proposal posted straight to the mailbox is answered on. */
@@ -167,7 +168,9 @@ const settle = vi.fn<(outcome: ProposalOutcome) => void>();
 beforeEach(() => {
   panels.placeTemplate = null;
   useCurrentUserStore.getState().setUser({ id: 'u-9', name: 'Ada', email: 'ada@example.com', personalStudio: null, membershipTier: 'base' });
-  useCanvasStore.setState({ pendingNodeCreate: null });
+  useCanvasStore.setState({ pendingProposalPlacement: null });
+  // A proposal is taken only by a canvas that has synced (inner#2193).
+  vi.mocked(useSocket).mockReturnValue({ provider: null, synced: true, hasEverSynced: true, status: 'connected', writeAccess: 'granted', authFailedReason: null });
   settle.mockReset();
   vi.spyOn(modelsApi, 'list').mockResolvedValue({ image: [], video: [], audio: [], tts: [], three_d: [], total: 0, credit_multiplier: 1 });
   vi.spyOn(canvasApi, 'ingestUrl').mockResolvedValue(undefined as never);
@@ -245,7 +248,7 @@ describe('RQ-04 an Agent canvas proposal in a Space that cannot take an add', ()
     expectSizeToast(sentence);
     expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
     expect(canvasApi.ingestUrl).not.toHaveBeenCalled();
-    expect(screen.getByTestId<HTMLButtonElement>('proposal-use').disabled).toBe(false);
+    expect(screen.getByTestId<HTMLButtonElement>('proposal-place').disabled).toBe(false);
   });
 });
 
@@ -254,9 +257,9 @@ describe('RQ-04 prompts, lyrics and shots land with the batch when there is room
     openAt('W');
     mount();
     vi.mocked(toast.warning).mockClear();
-    act(() => useCanvasStore.getState().requestNodeCreate({ proposal: proposalOf(), settle }));
-    await waitFor(() => expect(useCanvasStore.getState().pendingNodeCreate).toBeNull());
-    expect(settle.mock.calls.map(([outcome]) => outcome)).toEqual(['placed']);
+    act(() => useCanvasStore.getState().requestProposalPlacement({ spaceId: SID, proposal: proposalOf(), settle }));
+    await waitFor(() => expect(useCanvasStore.getState().pendingProposalPlacement).toBeNull());
+    expect(settle.mock.calls.map(([outcome]) => typeof outcome === 'object' && 'placed' in outcome)).toEqual([true]);
     const verse = idNamed('Verse');
     const song = idNamed('Song');
     const clip = idNamed('Clip');
@@ -285,8 +288,8 @@ describe('a write that throws part way still rolls back', () => {
       if (calls === 2) throw new Error('write failed');
       original(...args);
     });
-    act(() => useCanvasStore.getState().requestNodeCreate({ proposal: proposalOf(), settle }));
-    await waitFor(() => expect(useCanvasStore.getState().pendingNodeCreate).toBeNull());
+    act(() => useCanvasStore.getState().requestProposalPlacement({ spaceId: SID, proposal: proposalOf(), settle }));
+    await waitFor(() => expect(useCanvasStore.getState().pendingProposalPlacement).toBeNull());
     expect(calls).toBe(2);
     expect(settle.mock.calls.map(([outcome]) => outcome)).toEqual(['failed']);
     // A rollback is an undo, which leaves tombstones, so the encoded state
@@ -332,8 +335,8 @@ describe('an Agent proposal carrying the user\'s material enters this Project th
     openAt('W');
     const paste = vi.spyOn(canvasApi, 'paste').mockResolvedValue({ map: { [OURS]: COPY }, media: {} } as never);
     mount();
-    act(() => useCanvasStore.getState().requestNodeCreate({ proposal: withMaterial(OURS), settle }));
-    await waitFor(() => expect(settle.mock.calls.map(([outcome]) => outcome)).toEqual(['placed']));
+    act(() => useCanvasStore.getState().requestProposalPlacement({ spaceId: SID, proposal: withMaterial(OURS), settle }));
+    await waitFor(() => expect(settle.mock.calls.map(([outcome]) => typeof outcome === 'object' && 'placed' in outcome)).toEqual([true]));
     expect(paste).toHaveBeenCalledTimes(1);
     expect(paste.mock.calls[0]![0]).toMatchObject({ project_id: PID, urls: [OURS], pairs: [], history: [] });
     expect(contentOf('Hero')).toBe(COPY);
@@ -343,7 +346,7 @@ describe('an Agent proposal carrying the user\'s material enters this Project th
     const doc = openAt('W');
     vi.spyOn(canvasApi, 'paste').mockRejectedValue(new Error('offline'));
     mount();
-    act(() => useCanvasStore.getState().requestNodeCreate({ proposal: withMaterial(OURS), settle }));
+    act(() => useCanvasStore.getState().requestProposalPlacement({ spaceId: SID, proposal: withMaterial(OURS), settle }));
     await waitFor(() => expect(settle.mock.calls.map(([outcome]) => outcome)).toEqual(['failed']));
     expect(doc.getMap(CANVAS_NODES_KEY).size).toBe(0);
     // The card says it failed; the canvas adds no second notice (inner#2171 implementation round 1).
@@ -355,7 +358,7 @@ describe('an Agent proposal carrying the user\'s material enters this Project th
     let answer: (value: unknown) => void = () => undefined;
     const paste = vi.spyOn(canvasApi, 'paste').mockReturnValue(new Promise((resolve) => { answer = resolve; }) as never);
     mount();
-    act(() => useCanvasStore.getState().requestNodeCreate({ proposal: withMaterial(OURS), settle }));
+    act(() => useCanvasStore.getState().requestProposalPlacement({ spaceId: SID, proposal: withMaterial(OURS), settle }));
     await waitFor(() => expect(paste).toHaveBeenCalledTimes(1));
     destroyDoc(NAME);
     await act(async () => { answer({ map: { [OURS]: COPY }, media: {} }); });
@@ -368,8 +371,8 @@ describe('an Agent proposal carrying the user\'s material enters this Project th
     openAt('W');
     const paste = vi.spyOn(canvasApi, 'paste');
     mount();
-    act(() => useCanvasStore.getState().requestNodeCreate({ proposal: withMaterial(), settle }));
-    await waitFor(() => expect(settle.mock.calls.map(([outcome]) => outcome)).toEqual(['placed']));
+    act(() => useCanvasStore.getState().requestProposalPlacement({ spaceId: SID, proposal: withMaterial(), settle }));
+    await waitFor(() => expect(settle.mock.calls.map(([outcome]) => typeof outcome === 'object' && 'placed' in outcome)).toEqual([true]));
     expect(paste).not.toHaveBeenCalled();
   });
 

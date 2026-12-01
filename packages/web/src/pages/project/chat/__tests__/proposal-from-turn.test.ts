@@ -55,10 +55,11 @@ describe('a turn that proposed a group', () => {
     const message = toChatMessage(turnWith(ACCEPTED));
 
     expect(message.proposals).toHaveLength(1);
-    expect(message.proposals?.[0]?.nodes).toHaveLength(2);
-    expect(message.proposals?.[0]?.edges).toEqual([{ fromIndex: 0, toIndex: 1 }]);
-    expect(message.proposals?.[0]?.modelNote).toBe('Quick and faithful');
-    expect(message.proposals?.[0]?.rationale).toBe('Two nodes');
+    expect(message.proposals?.[0]?.toolCallId).toBe(message.toolCalls?.[0]?.id);
+    expect(message.proposals?.[0]?.proposal.nodes).toHaveLength(2);
+    expect(message.proposals?.[0]?.proposal.edges).toEqual([{ fromIndex: 0, toIndex: 1 }]);
+    expect(message.proposals?.[0]?.proposal.modelNote).toBe('Quick and faithful');
+    expect(message.proposals?.[0]?.proposal.rationale).toBe('Two nodes');
   });
 
   it('carries whether each generation draws a prompt box, which the canvas reads', () => {
@@ -74,7 +75,7 @@ describe('a turn that proposed a group', () => {
       }),
     );
 
-    expect(message.proposals?.[0]?.nodes[1]?.takesPrompt).toBe(false);
+    expect(message.proposals?.[0]?.proposal.nodes[1]?.takesPrompt).toBe(false);
   });
 
   it('carries the name the group will land under', () => {
@@ -83,7 +84,7 @@ describe('a turn that proposed a group', () => {
     // group lands under the canvas's fixed default and nothing says why.
     const message = toChatMessage(turnWith(ACCEPTED));
 
-    expect(message.proposals?.[0]?.groupName).toBe('On a white ground');
+    expect(message.proposals?.[0]?.proposal.groupName).toBe('On a white ground');
   });
 });
 
@@ -144,6 +145,6 @@ describe('a proposal with a ref to an optional input (inner#1811, CAP-9)', () =>
         ],
       }),
     );
-    expect(message.proposals?.[0]?.nodes[1]?.prompt?.[1]).toEqual({ ref: 0, optional: true });
+    expect(message.proposals?.[0]?.proposal.nodes[1]?.prompt?.[1]).toEqual({ ref: 0, optional: true });
   });
 });

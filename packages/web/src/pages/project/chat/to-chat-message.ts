@@ -16,7 +16,7 @@
  */
 import { getToolName, isToolUIPart } from 'ai';
 import type { UIMessage } from 'ai';
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
   attachmentPart,
   canvasProposalSchema,
@@ -33,11 +33,12 @@ import {
   stripDsml,
   TURNED_AWAY,
 } from '@breatic/shared';
-import type { CanvasProposal, ChatAttachedChip, DocumentProposal, SceneGenerationProposal } from '@breatic/shared';
+import type { ChatAttachedChip, DocumentProposal, ProposalPrice, SceneGenerationProposal } from '@breatic/shared';
 import type {
   ChatAsset,
   ChatFailureLine,
   ChatMessage,
+  ChatProposal,
   ChatQuestionnaire,
   ChatSharedSpaceSummary,
   ChatSource,
@@ -115,6 +116,22 @@ const PROPOSE_DOCUMENT_TOOL = 'propose_document_edit';
 
 /** The tool that proposes a 3D generation for the 3D Space in front (inner#1691). */
 const PROPOSE_SCENE_TOOL = 'propose_scene_generation';
+
+/** The estimates a placed canvas proposal's answer carries (inner#2193); one stored before them carries none. */
+const proposalPricesSchema = z.array(z.object({
+  index: z.number().int(),
+  estimate: z.object({ credits: z.number(), bound: z.enum(['exact', 'at_least', 'at_most', 'per_thousand_chars']) }),
+}));
+
+/**
+ * A placed canvas proposal's estimates, read defensively.
+ * @param output - What the call answered with.
+ * @returns The estimates, or none.
+ */
+function pricesOf(output: unknown): ProposalPrice[] | undefined {
+  const parsed = proposalPricesSchema.safeParse((output as Record<string, unknown> | null)?.['prices']);
+  return parsed.success ? parsed.data : undefined;
+}
 
 /**
  * The proposal one finished `propose_canvas_action`, `propose_document_edit` or
@@ -520,7 +537,7 @@ export function toChatMessage(
   // the searches handed them over.
   const found: Array<[number, ChatSource]> = [];
   const assets: ChatAsset[] = [];
-  const proposals: CanvasProposal[] = [];
+  const proposals: ChatProposal[] = [];
   const documentProposals: DocumentProposal[] = [];
   const sceneProposals: SceneGenerationProposal[] = [];
   const questionnaires: ChatQuestionnaire[] = [];
@@ -591,7 +608,10 @@ export function toChatMessage(
       if (status === 'success' && getToolName(part) === PROPOSE_TOOL) {
         const proposal = placedOf(part.output, canvasProposalSchema);
         if (proposal === 'expired') hasExpiredProposal = true;
-        else if (proposal !== null) proposals.push(proposal);
+        else if (proposal !== null) {
+          const prices = pricesOf(part.output);
+          proposals.push({ proposal: prices === undefined ? proposal : { ...proposal, prices }, toolCallId: part.toolCallId });
+        }
       }
       if (status === 'success' && getToolName(part) === PROPOSE_DOCUMENT_TOOL) {
         const proposal = placedOf(part.output, documentProposalSchema);

@@ -16,6 +16,7 @@ import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { chatApi } from '@web/data/api/chat';
 
 import { ChatComposer } from '@web/pages/project/chat/ChatComposer';
+import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
 import { PendingTray } from '@web/pages/project/chat/PendingTray';
 import type { SpaceContextChipProps } from '@web/pages/project/chat/SpaceContextChip';
 import { usePasteCanvas } from '@web/pages/project/chat/use-paste-canvas';
@@ -110,6 +111,11 @@ export function ChatPanel({
   // array each time anything in it changes, someone going online included,
   // and a callback rebuilt for that would reach the memoised composer as a
   // new onSubmit.
+  // What each proposal card in the conversation offers to place on (inner#2193).
+  const proposalSurroundings = React.useMemo(
+    () => ({ projectId, spaces, activeSpaceId: activeSpace?.id ?? null }),
+    [projectId, spaces, activeSpace?.id],
+  );
   const spaceSource = React.useRef({ activeSpace, spaces });
   spaceSource.current = { activeSpace, spaces };
   /** The user's Spaces as they stand; called at the press. */
@@ -299,24 +305,26 @@ export function ChatPanel({
           this panel holds (inner#1542). */}
       <QuestionnaireAnswerContext.Provider value={answering}>
         <SpaceRequestAnswerContext.Provider value={spaceRequestAnswering}>
-          <MessageList
-          // The conversation travels as a prop rather than as a key. The list
-          // does have to notice a switch -- it is what tells it to follow the
-          // bottom again -- but keying it made React tear down the scroller and
-          // every bubble to do it, and the scroller it discarded stayed in the
-          // document: an empty half-column above the conversation, in every
-          // project, from the moment the first one opened.
-            conversationId={currentId}
-            messages={messages}
-            consolidating={consolidating}
-            ready={ready}
-            skeleton={skeleton}
-            sentCount={sentCount}
-            hasEarlier={hasMore}
-            onLoadEarlier={loadEarlier}
-            onQuickAction={quickAction}
-            navigating={navigating}
-          />
+          <ProposalSurroundingsContext.Provider value={proposalSurroundings}>
+            <MessageList
+              // The conversation travels as a prop rather than as a key. The list
+              // does have to notice a switch -- it is what tells it to follow the
+              // bottom again -- but keying it made React tear down the scroller and
+              // every bubble to do it, and the scroller it discarded stayed in the
+              // document: an empty half-column above the conversation, in every
+              // project, from the moment the first one opened.
+              conversationId={currentId}
+              messages={messages}
+              consolidating={consolidating}
+              ready={ready}
+              skeleton={skeleton}
+              sentCount={sentCount}
+              hasEarlier={hasMore}
+              onLoadEarlier={loadEarlier}
+              onQuickAction={quickAction}
+              navigating={navigating}
+            />
+          </ProposalSurroundingsContext.Provider>
         </SpaceRequestAnswerContext.Provider>
       </QuestionnaireAnswerContext.Provider>
       <PendingTray

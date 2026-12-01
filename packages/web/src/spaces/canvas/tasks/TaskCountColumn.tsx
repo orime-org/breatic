@@ -68,6 +68,7 @@ export interface TaskCountColumnProps {
  * @param props.isOpen - Whether this state's list is the open one.
  * @param props.onOpen - Called with the state to open, or `null` to close.
  * @param props.waitingLimit - The waiting cell's running-task limit, when the counts carry it.
+ * @param props.waitingUpstream - Of the waiting cell's tasks, those waiting for the step before them (inner#2193).
  * @returns The count button.
  */
 function TaskCount({
@@ -76,12 +77,14 @@ function TaskCount({
   isOpen,
   onOpen,
   waitingLimit,
+  waitingUpstream = 0,
 }: {
   status: TaskListKind;
   value: number;
   isOpen: boolean;
   onOpen: (status: TaskListKind | null) => void;
   waitingLimit?: number;
+  waitingUpstream?: number;
 }): JSX.Element {
   const t = useTranslation();
   const Mark = TASK_SHAPE[status];
@@ -130,7 +133,8 @@ function TaskCount({
         {status === 'waiting' ? (
           <>
             <span className='block font-medium'>{tip}</span>
-            <span className='mt-0.5 block'>{waitReason(t, waitingLimit, { each: value })}</span>
+            {waitingUpstream > 0 ? <span className='mt-0.5 block'>{t('canvas.task.waitUpstreamEach', { count: waitingUpstream })}</span> : null}
+            {value > waitingUpstream ? <span className='mt-0.5 block'>{waitReason(t, waitingLimit, { each: value - waitingUpstream })}</span> : null}
           </>
         ) : tip}
       </TooltipContent>
@@ -171,6 +175,7 @@ export function TaskCountColumn({ counts, endedShown, openFor, onOpen }: TaskCou
           isOpen={openFor === cell}
           onOpen={onOpen}
           {...(cell === 'waiting' && counts.waitingLimit !== undefined && { waitingLimit: counts.waitingLimit })}
+          {...(cell === 'waiting' && { waitingUpstream: counts.waitingUpstream ?? 0 })}
         />
       ))}
     </div>

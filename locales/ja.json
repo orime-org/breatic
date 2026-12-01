@@ -501,13 +501,18 @@
       "more": "+{count, number}"
     },
     "proposal": {
-      "use": "使う",
-      "building": "作成中…",
       "failed": "作成できませんでした。",
       "expired": "この提案は期限切れです。Agent に新しく提案してもらってください。",
-      "needCanvas": "先に Canvas を開いてください。",
       "promptReady": "プロンプトは作成済みです。ノードを右クリックして「生成」を選ぶと、開いた生成パネルで確認できます。",
-      "settingsReady": "設定は完了しています。ノードを右クリックして「生成」を選ぶと、開いた生成パネルで確認できます。"
+      "settingsReady": "設定は完了しています。ノードを右クリックして「生成」を選ぶと、開いた生成パネルで確認できます。",
+      "place": "配置",
+      "run": "実行",
+      "pickCanvas": "配置先の Canvas",
+      "currentCanvas": "現在",
+      "newCanvas": "新しい Canvas",
+      "total": "実行で約 {credits} クレジット",
+      "totalAtLeast": "実行で {credits} クレジット以上",
+      "totalAtMost": "実行で最大 {credits} クレジット"
     },
     "documentProposal": {
       "where": "Document「{name}」",
@@ -1164,6 +1169,8 @@
       "waitReasonOther": "開始した人の同時実行タスク数が上限に達しています。その人の前のタスクが終わると自動で開始します。",
       "waitReasonOtherLimit": "開始した人の同時実行タスクが上限（{limit} 件）に達しています。その人の前のタスクが終わると自動で開始します。",
       "waitReasonEach": "{count, plural, =1 {この待機中のタスクは、開始した人の同時実行タスク数が上限を下回ると自動で開始します。} other {待機中の各タスクは、開始した人の同時実行タスク数が上限を下回ると自動で開始します。}}",
+      "waitUpstream": "前のステップが終わると始まります。",
+      "waitUpstreamEach": "{count} 件のタスクが前のステップを待っています",
       "waitReasonEachLimit": "{count, plural, =1 {この待機中のタスクは、開始した人の同時実行タスクが上限（{limit} 件）を下回ると自動で開始します。} other {待機中の各タスクは、開始した人の同時実行タスクが上限（{limit} 件）を下回ると自動で開始します。}}"
     },
     "panel": {

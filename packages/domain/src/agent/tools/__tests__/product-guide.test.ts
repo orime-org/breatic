@@ -223,11 +223,20 @@ describe("what the guide says", () => {
     expect(text).toMatch(/round button with an upward arrow/i);
   });
 
-  it("says a proposal needs a canvas open, and that pressing without one shows a message", () => {
-    // The card itself carries no such text: pressing its button raises a toast.
-    const text = renderProductGuide();
-    expect(text).toMatch(/pressing it shows the message "[^"]+" and places nothing/);
-    expect(text).toContain(t("chat.proposal.needCanvas"));
+  // inner#2193: either button asks which canvas, and Run runs the group in order.
+  it("says each button asks which canvas, with the canvas in front first and a new one last", () => {
+    const proposals = section("Proposal cards");
+    expect(proposals).toContain(t("chat.proposal.pickCanvas"));
+    expect(proposals).toContain(t("chat.proposal.currentCanvas"));
+    expect(proposals).toContain(t("chat.proposal.newCanvas"));
+  });
+
+  it("says Run generates the group in order on the server, and what a node waiting or skipped shows", () => {
+    const proposals = section("Proposal cards");
+    expect(proposals).toMatch(/carries on when the user closes the page/);
+    expect(proposals).toContain(t("canvas.task.waitUpstream"));
+    expect(proposals).toContain(t("canvas.task.failure.upstream_failed"));
+    expect(proposals).toMatch(/pressing it again runs and charges the group again/);
   });
 
   it("says a placed proposal arrives with its mode, model and prompt written", () => {
@@ -240,7 +249,8 @@ describe("what the guide says", () => {
 
   it("says a proposal is grouped only when it places two or more nodes", () => {
     expect(section("Proposal cards")).toMatch(/grouped when there are two or more/i);
-    expect(section("Proposal cards")).toMatch(/shows no credits and no run time/);
+    // inner#2193: the card shows what Run costs, and still no run time.
+    expect(section("Proposal cards")).toMatch(/shows no run time/);
     expect(section("Proposal cards")).not.toMatch(/a clock|a star/);
   });
 

@@ -533,7 +533,7 @@ describe('Run', () => {
     renderCard();
     await runOn('c1');
     await waitFor(() => expect(createRun).toHaveBeenCalledTimes(1));
-    expect(runStepsFor).toHaveBeenCalledWith({ projectId: 'p1', spaceId: 'c1', proposal: PAIR, nodeIds: ['n1', 'n2'], catalog: expect.anything() });
+    expect(runStepsFor).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p1', spaceId: 'c1', proposal: PAIR, nodeIds: ['n1', 'n2'], catalog: expect.anything() }));
     expect(createRun).toHaveBeenCalledWith({ project_id: 'p1', space_id: 'c1', steps: STEPS }, expect.any(String));
   });
 
@@ -579,7 +579,7 @@ describe('Run', () => {
 
 describe('the total next to Run', () => {
   it('sums each generation the answer priced', () => {
-    const priced = { ...PAIR, prices: [{ index: 1, estimate: { credits: 4.5 } }, { index: 2, estimate: { credits: 3 } }] } as CanvasProposal;
+    const priced = { ...PAIR, prices: [{ index: 1, estimate: { credits: 4.5, bound: 'exact' } }, { index: 2, estimate: { credits: 3, bound: 'exact' } }] } as CanvasProposal;
     renderCard(priced);
     expect(screen.getByTestId('proposal-total').textContent).toContain(formatCredits(7.5, 'en-US'));
   });

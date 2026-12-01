@@ -501,13 +501,18 @@
       "more": "+{count, number}"
     },
     "proposal": {
-      "use": "Use",
-      "building": "Creating…",
       "failed": "Could not create these nodes.",
       "expired": "This proposal has expired. Ask the Agent for a new one.",
-      "needCanvas": "Open a canvas first.",
       "promptReady": "Prompt ready. Right-click the node and choose Generate to open the generation panel and see it.",
-      "settingsReady": "Settings ready. Right-click the node and choose Generate to open the generation panel and see them."
+      "settingsReady": "Settings ready. Right-click the node and choose Generate to open the generation panel and see them.",
+      "place": "Place",
+      "run": "Run",
+      "pickCanvas": "Put it on which Canvas",
+      "currentCanvas": "Current",
+      "newCanvas": "New Canvas",
+      "total": "Run: about {credits} credits",
+      "totalAtLeast": "Run: at least {credits} credits",
+      "totalAtMost": "Run: up to {credits} credits"
     },
     "documentProposal": {
       "where": "Document “{name}”",
@@ -1164,6 +1169,8 @@
       "waitReasonOther": "The person who started it has reached the number of tasks they can run at once. It starts by itself when one of theirs ends.",
       "waitReasonOtherLimit": "The person who started it has reached their limit of {limit, plural, one {# task} other {# tasks}} running at once. It starts by itself when one of theirs ends.",
       "waitReasonEach": "{count, plural, =1 {It starts by itself once the person who started it is running fewer tasks than their limit.} other {Each one starts by itself once the person who started it is running fewer tasks than their limit.}}",
+      "waitUpstream": "Starts once the step before it is done.",
+      "waitUpstreamEach": "{count, plural, one {# task waits for the step before it} other {# tasks wait for the steps before them}}",
       "waitReasonEachLimit": "{count, plural, =1 {It starts by itself once the person who started it is running fewer than {limit, plural, one {# task} other {# tasks}}.} other {Each one starts by itself once the person who started it is running fewer than {limit, plural, one {# task} other {# tasks}}.}}"
     },
     "panel": {

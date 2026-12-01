@@ -9,38 +9,22 @@ import type { SpaceRefusal } from '@web/data/yjs/space-write';
 import { readUserPreferences, writeUserPreference } from '@web/lib/user-preferences-storage';
 
 /**
- * A create intent posted by chrome for the canvas to fulfil.
- *
- * The mailbox exists because whoever asks has no viewport of its own: the
- * node-library button sits in chrome, and a proposal card sits in the chat
- * column. Both post what they want built and let the canvas decide where it
- * goes, so both travel this way -- one node type, or a whole wired group.
+ * A create intent posted by chrome for the canvas to fulfil: the node-library
+ * button sits in chrome with no viewport of its own, so it posts the type and
+ * the canvas decides where the node goes.
  */
-export type CreateIntent = CanvasNodeFields['type'] | ProposalIntent;
+export type CreateIntent = CanvasNodeFields['type'];
 
 /**
- * A press of a proposal card: the group, and the press's own reply. The canvas answers on `settle` once the group
- * is placed or could not be, which can come after its paste request answers (inner#2171), so the answer reaches the
- * press that asked whatever happened to the card or the chat meanwhile.
+ * A press of a proposal card (inner#2193): the group, the canvas it goes to, and the press's own reply. The canvas
+ * answers on `settle` once the group is placed or could not be, which can come after its paste request answers
+ * (inner#2171), so the answer reaches the press that asked whatever happened to the card or the chat meanwhile.
  */
-export interface ProposalIntent {
+export interface ProposalPlacement {
+  /** The canvas that takes it; null while the canvas the card asked to be made does not exist yet. */
+  spaceId: string | null;
   proposal: CanvasProposal;
   settle: (outcome: ProposalOutcome) => void;
-}
-
-/**
- * Whether this intent is a group rather than a single node.
- *
- * The single-node path reads the intent as the node's type, so a proposal
- * arriving there would be read as a type string and silently dropped.
- * @param intent - What the mailbox holds.
- * @returns True when it carries a proposal.
- * @throws {never} Never.
- */
-export function isProposalIntent(
-  intent: CreateIntent,
-): intent is ProposalIntent {
-  return typeof intent !== 'string';
 }
 
 /**
@@ -63,10 +47,10 @@ export type ViewportCommand =
 export type HistoryCommand = 'undo' | 'redo';
 
 /**
- * What became of a posted proposal: placed, failed, or refused by the size
+ * What became of a posted proposal: placed (with its nodes' ids in proposal order), failed, or refused by the size
  * cap because the Space is full, over its ceiling or resyncing (inner#1790).
  */
-export type ProposalOutcome = 'placed' | 'failed' | SpaceRefusal;
+export type ProposalOutcome = { placed: readonly string[] } | 'failed' | SpaceRefusal;
 
 /**
  * Canvas UI store — non-Yjs UI state for the canvas viewport.
@@ -103,17 +87,8 @@ interface CanvasState {
   showLockedOverlay: boolean;
   /** Chrome → canvas mailbox: what to create at the viewport centre. */
   pendingNodeCreate: CreateIntent | null;
-  /**
-   * Whether a canvas is mounted and reading the mailbox.
-   *
-   * A proposal card sits in the chat column, which is beside the canvas, not
-   * inside it: without this it would post into a mailbox nobody is holding and
-   * the user would press a button that silently did nothing. Asking the
-   * canvas rather than reading which space is open keeps the chat column out
-   * of the space state entirely -- what it needs to know is whether anyone is
-   * listening, and only the listener can answer that.
-   */
-  canvasListening: boolean;
+  /** Chat → canvas mailbox: a proposal card's group, for the canvas it names (inner#2193). */
+  pendingProposalPlacement: ProposalPlacement | null;
   /**
    * Chrome → canvas mailbox: files picked from the left "upload assets" button
    * for the canvas to turn into nodes at the viewport centre. The picker lives
@@ -149,10 +124,19 @@ interface CanvasState {
   setGeneratePanelOnSelect: (enabled: boolean) => void;
   setToolsOnSelect: (enabled: boolean) => void;
   setShowLockedOverlay: (show: boolean) => void;
-  /** Post a create intent (node-library pick, or an accepted proposal). */
+  /** Post a create intent (node-library pick). */
   requestNodeCreate: (intent: CreateIntent) => void;
-  /** Say whether a canvas is holding the mailbox (the canvas, on mount / unmount). */
-  setCanvasListening: (listening: boolean) => void;
+  /** Post a proposal card's group for a canvas; a later press replaces one not yet taken. */
+  requestProposalPlacement: (placement: ProposalPlacement) => void;
+  /** Hand a group waiting for the canvas being made to that canvas once it exists. */
+  bindProposalPlacement: (spaceId: string) => void;
+  /**
+   * Take the group posted for this canvas, if any.
+   * @returns The placement, or null.
+   */
+  takeProposalPlacement: (spaceId: string) => ProposalPlacement | null;
+  /** Drop a group whose canvas could not be made or opened, telling its card it failed. */
+  dropProposalPlacement: () => void;
   /** Clear the mailbox once the canvas has fulfilled the intent. */
   consumePendingNodeCreate: () => void;
   /** Post picked upload files from chrome (left "upload assets" button). */
@@ -200,7 +184,7 @@ export const useCanvasStore = create<CanvasState>()(
     viewPreferencesOwner: undefined,
     showLockedOverlay: false,
     pendingNodeCreate: null,
-    canvasListening: false,
+    pendingProposalPlacement: null,
     pendingUploadFiles: null,
     pendingViewportCommand: null,
     pendingHistoryCommand: null,
@@ -271,10 +255,32 @@ export const useCanvasStore = create<CanvasState>()(
       set((s) => {
         s.pendingNodeCreate = intent;
       }),
-    setCanvasListening: (listening) =>
+    requestProposalPlacement: (placement) =>
       set((s) => {
-        s.canvasListening = listening;
+        s.pendingProposalPlacement = placement;
       }),
+    bindProposalPlacement: (spaceId) =>
+      set((s) => {
+        if (s.pendingProposalPlacement !== null && s.pendingProposalPlacement.spaceId === null) {
+          s.pendingProposalPlacement.spaceId = spaceId;
+        }
+      }),
+    takeProposalPlacement: (spaceId) => {
+      const placement = get().pendingProposalPlacement;
+      if (placement === null || placement.spaceId !== spaceId) return null;
+      set((s) => {
+        s.pendingProposalPlacement = null;
+      });
+      return placement;
+    },
+    dropProposalPlacement: () => {
+      const placement = get().pendingProposalPlacement;
+      if (placement === null) return;
+      set((s) => {
+        s.pendingProposalPlacement = null;
+      });
+      placement.settle('failed');
+    },
     consumePendingNodeCreate: () =>
       set((s) => {
         s.pendingNodeCreate = null;
@@ -322,6 +328,7 @@ export const useCanvasStore = create<CanvasState>()(
         s.hoverNodeId = null;
         s.showLockedOverlay = false;
         s.pendingNodeCreate = null;
+        s.pendingProposalPlacement = null;
         s.pendingUploadFiles = null;
         s.pendingViewportCommand = null;
         s.pendingHistoryCommand = null;

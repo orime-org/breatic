@@ -1619,25 +1619,40 @@ export function renderProductGuide(): string {
       "its steps is stacked in the step before the node it explains); any finished text in full under its " +
       "node's name; when every generating node uses the same model and you gave a model note, a line with " +
       "that model's name and the note; the list of what is left for the user; a template's steps in full " +
-      "under that text node's name; and a " +
-      `${quoted(t("chat.proposal.use"))} button. The card shows no credits and no run time; the credit ` +
-      "estimate is in each node's generation panel.",
+      "under that text node's name; and two buttons, " +
+      `${quoted(t("chat.proposal.place"))} and ${quoted(t("chat.proposal.run"))}, beside a line such as ` +
+      `${quoted(t("chat.proposal.total", { credits: 42 }))}: what the generations Run starts cost together at the settings ` +
+      "the proposal chose, said as at least or up to when the figure can move. The card shows no run time; each " +
+      "node's own estimate is in its generation panel.",
     "The list of what is left is headed by node names when the proposal places more than one node; nodes with " +
       "the same list share one heading, joined by ·. Each generating node's list ends with one of these two " +
       "lines, the second where the model has no prompt box: " +
       `${quoted(t("chat.proposal.promptReady"))} ${quoted(t("chat.proposal.settingsReady"))}`,
-    `Pressing ${quoted(t("chat.proposal.use"))} places the nodes in the middle of the user's view or, when ` +
+    `Pressing ${quoted(t("chat.proposal.place"))} or ${quoted(t("chat.proposal.run"))} opens a list headed ` +
+      `${quoted(t("chat.proposal.pickCanvas"))}: the canvas in front first, marked ${quoted(t("chat.proposal.currentCanvas"))}, ` +
+      `then the Project's other canvases, and ${quoted(t("chat.proposal.newCanvas"))} last, which makes a canvas named Canvas ` +
+      "(when the Project already has as many Spaces as it can hold that row is dimmed and pressing it says so). " +
+      "Picking one opens that canvas and places the nodes there, in the middle of the user's view or, when " +
       "something is already there, at the first spot to its right where they cover nothing already on the canvas, joined " +
       "by the proposal's edges (a node filling a slot through fills gets no line) and grouped when there are two or more, as one step undo reverses; " +
-      "the view then moves to centre them, zooming out only as far as it takes to show all of them. The button reads " +
-      `${quoted(t("chat.proposal.building"))} meanwhile, and a short message says ` +
-      `${quoted(t("chat.proposal.failed"))} if it fails, with nothing placed. A proposal kept from before its shape changed shows ` +
-      `${quoted(t("chat.proposal.expired"))} where its card would be, with no button. A canvas has to be open: ` +
-      `anywhere else pressing it shows the message ${quoted(t("chat.proposal.needCanvas"))} and places nothing. ` +
+      "the view then moves to centre them, zooming out only as far as it takes to show all of them. Both buttons " +
+      "wait while this happens, and a short message says " +
+      `${quoted(t("chat.proposal.failed"))} if it fails, with nothing placed. Both can be pressed again: each press asks ` +
+      "which canvas again and places another group. A proposal kept from before its shape changed shows " +
+      `${quoted(t("chat.proposal.expired"))} where its card would be, with no button. ` +
       "With one generating node its panel opens by itself, and the view instead moves once to show the nodes, " +
       "their names and the panel clear of the left menu, the toolbar at the bottom right and the minimap, " +
       "zooming out only as far as that takes; with several, the group is selected and the user " +
       `right-clicks each node and chooses ${quoted(t("canvas.nodeMenu.generate"))}.`,
+    `${quoted(t("chat.proposal.run"))} then generates every generating node of the group it placed, on the server, ` +
+      "in the order they feed each other: a node that takes another's result starts once that result is in, nodes " +
+      "that need nothing from each other run at the same time, and it carries on when the user closes the page. " +
+      "Each node shows its progress in its task count; a node waiting for the step before it is counted as waiting, " +
+      `and its row in the task list reads ${quoted(t("canvas.task.waitUpstream"))} A step that fails, or that has no ` +
+      "credits when its turn comes, says why on its node as any generation does; the nodes that need its result do " +
+      `not run and say ${quoted(t("canvas.task.failure.upstream_failed"))} Results already made stay, and nodes that do ` +
+      "not need the failed one carry on. Each press of Run charges for the generations it runs, so pressing it again " +
+      "runs and charges the group again.",
     "Each generating node arrives empty, with its mode, model and the settings the proposal chose already set " +
       "and, when the model has a prompt box, its prompt written. A video node the proposal gives shots arrives on " +
       `${quoted(t("canvas.generatePanel.storyboard.multi"))} with its ` +

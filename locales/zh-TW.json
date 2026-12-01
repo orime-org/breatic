@@ -501,13 +501,18 @@
       "more": "+{count, number}"
     },
     "proposal": {
-      "use": "使用",
-      "building": "正在建…",
       "failed": "沒建成，可以再試一次。",
       "expired": "這張提議已過期，請讓 Agent 重新提議。",
-      "needCanvas": "先開啟一個 Canvas。",
       "promptReady": "提示詞已寫好，右鍵節點選「生成」，在開啟的生成面板裡查看",
-      "settingsReady": "設定已配好，右鍵節點選「生成」，在開啟的生成面板裡查看"
+      "settingsReady": "設定已配好，右鍵節點選「生成」，在開啟的生成面板裡查看",
+      "place": "放置",
+      "run": "執行",
+      "pickCanvas": "放到哪個 Canvas",
+      "currentCanvas": "目前",
+      "newCanvas": "新建 Canvas",
+      "total": "執行約 {credits} 積分",
+      "totalAtLeast": "執行至少 {credits} 積分",
+      "totalAtMost": "執行最多 {credits} 積分"
     },
     "documentProposal": {
       "where": "Document「{name}」",
@@ -1164,6 +1169,8 @@
       "waitReasonOther": "發起人同時執行的任務已達上限，等發起人前面的任務結束後自動開始。",
       "waitReasonOtherLimit": "發起人同時執行的任務已達上限（{limit} 個），等發起人前面的任務結束後自動開始。",
       "waitReasonEach": "{count, plural, =1 {這條排隊任務會在它的發起人同時執行的任務少於上限後自動開始。} other {每條排隊任務會在它的發起人同時執行的任務少於上限後自動開始。}}",
+      "waitUpstream": "等上一步完成後開始。",
+      "waitUpstreamEach": "{count} 個任務在等上一步完成",
       "waitReasonEachLimit": "{count, plural, =1 {這條排隊任務會在它的發起人同時執行的任務少於上限（{limit} 個）後自動開始。} other {每條排隊任務會在它的發起人同時執行的任務少於上限（{limit} 個）後自動開始。}}"
     },
     "panel": {

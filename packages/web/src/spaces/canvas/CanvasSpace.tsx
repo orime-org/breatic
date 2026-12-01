@@ -360,7 +360,7 @@ import {
 import { FLOW_NODE_TYPES } from '@web/spaces/canvas/nodes/flow-node-types';
 import { useNodeCreation, type ExistingNode, type PlacedProposal } from '@web/spaces/canvas/use-node-creation';
 import { toCanvasPoint } from '@web/spaces/canvas/canvas-pointers';
-import { isProposalIntent, useCanvasStore } from '@web/stores';
+import { useCanvasStore } from '@web/stores';
 import { canvasGraphs } from '@web/stores/canvas-graph';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { readSpaceViewport, writeSpaceViewport } from '@web/lib/project-tabs-storage';
@@ -2129,7 +2129,6 @@ function CanvasSpaceInner({
   const consumePendingNodeCreate = useCanvasStore(
     (s) => s.consumePendingNodeCreate,
   );
-  const setCanvasListening = useCanvasStore((s) => s.setCanvasListening);
   const [selectAfterCreate, setSelectAfterCreate] = React.useState<
     string[] | null
   >(null);
@@ -2543,106 +2542,110 @@ function CanvasSpaceInner({
     [readOnly, screenToFlowPosition, processFiles],
   );
 
-  // Mailbox path: chrome posted a create intent -- one node type from the
-  // library, or a whole wired group from a proposal card. Neither sender has a
-  // viewport, so the drop point is decided here: the viewport centre. Library
-  // nodes stagger repeats so they don't stack exactly; a proposal steps right
-  // past whatever is there instead. Always clear the mailbox afterward.
+  // Mailbox path: chrome posted one node type from the library. Chrome has no
+  // viewport, so the drop point is decided here: the viewport centre, staggered
+  // so repeats don't stack exactly. Always clear the mailbox afterward.
   React.useEffect(() => {
     if (!pendingNodeCreate) return;
     const intent = pendingNodeCreate;
     const rect = containerRef.current?.getBoundingClientRect();
-    if (
-      readOnly ||
-      !rect ||
-      (!isProposalIntent(intent) && !isCreatableNodeType(intent))
-    ) {
-      // A card that posted a proposal is waiting on an answer, and its button
-      // stays disabled until one comes. Dropping the intent silently leaves it
-      // disabled for the life of the conversation.
-      if (isProposalIntent(intent)) intent.settle('failed');
+    if (readOnly || !rect || !isCreatableNodeType(intent)) {
       consumePendingNodeCreate();
       return;
     }
     const middle = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    if (isProposalIntent(intent)) {
-      const { proposal: posted, settle } = intent;
-      /**
-       * Place a proposal whose material already has this Project's addresses.
-       * @param proposal - The proposal.
-       */
-      const place = (proposal: CanvasProposal): void => {
-        const center = screenToFlowPosition(middle);
-        try {
-          // Sized as `occupiedRects` describes, from the document and the
-          // canvas's measurements together.
-          const occupied = occupiedRects(readNodePlacements(projectId, spaceId), measuredSizeOf);
-          // The card reports a refusal by the size cap itself, so no toast here.
-          const placed = placeProposalAt(proposal, center, occupied, undefined, undefined, false);
-          if ('ok' in placed) {
-            settle(placed);
-            return;
-          }
-          const focus = whatToFocus(proposal, placed);
-          // A Space opened empty and never framed still has its opening fit
-          // queued for the first nodes to arrive; the framing below is that one.
-          if (placed.bounds) clearOpeningFit();
-          if (focus.panel) {
-            // The panel that opens under one of them is framed with them once
-            // it has landed, in one move.
-            openGeneratePanel(focus.panel.nodeId, focus.panel.type);
-            showPlaced(placed, focus.panel.nodeId, PROPOSAL_FRAME_MS);
-          } else if (placed.bounds) {
-            // The camera follows what landed: centred on it, zoomed out only as
-            // far as it takes to show all of it (inner#1443 A4).
-            const zoom = rfStoreApi.getState().transform[2];
-            void setViewport(frameProposal(placed.bounds, { width: rect.width, height: rect.height }, zoom), {
-              duration: PROPOSAL_FRAME_MS,
-              // A straight slide, like the other framings: the default arc zooms
-              // out on the way and back in.
-              interpolate: 'linear',
-            });
-          }
-          if (focus.select.length > 0) setSelectAfterCreate(focus.select);
-          settle('placed');
-        } catch {
-          // `placeProposalAt` takes back whatever it wrote before it threw, so
-          // nothing half-placed is left behind -- but the card is still waiting,
-          // and a button that stays disabled forever is worse than one that says
-          // it did not work.
-          settle('failed');
-        }
-      };
-      // The user's material joins this Project the way a paste does before the nodes are written (inner#2171 design
-      // §5.2); the write itself stays one synchronous batch, so it runs once the answer is in.
-      const materials = [...new Set(posted.nodes.flatMap((node) => (node.material === undefined ? [] : [node.material])))];
-      if (materials.length === 0) place(posted);
-      else {
-        const name = docName.canvasSpace(projectId, spaceId);
-        void canvasApi.paste({ project_id: projectId, urls: materials, pairs: [], history: [] }).then(({ map }) => {
-          // A Space closed meanwhile is not written, as a paste is not (`pastePayload`).
-          if (!hasDoc(name)) { settle('failed'); return; }
-          place({ ...posted, nodes: posted.nodes.map((node) => {
-            const copy = node.material === undefined ? undefined : map[node.material];
-            return typeof copy === 'string' ? { ...node, material: copy } : node;
-          }) });
-        }, () => {
-          // The card says the proposal failed, once.
-          settle('failed');
-        });
-      }
-    } else {
-      const offset = (staggerRef.current % STAGGER_WRAP) * STAGGER_STEP_PX;
-      staggerRef.current += 1;
-      createNode(intent, screenToFlowPosition({ x: middle.x + offset, y: middle.y + offset }));
-    }
+    const offset = (staggerRef.current % STAGGER_WRAP) * STAGGER_STEP_PX;
+    staggerRef.current += 1;
+    createNode(intent, screenToFlowPosition({ x: middle.x + offset, y: middle.y + offset }));
     consumePendingNodeCreate();
+  }, [pendingNodeCreate, readOnly, consumePendingNodeCreate, screenToFlowPosition, createNode]);
+
+  // A proposal card's group for this canvas (inner#2193): taken once this canvas
+  // has synced, so its free-spot search reads the nodes already here. The card
+  // has no viewport, so the group lands at the viewport centre, stepping right
+  // past whatever is there.
+  const pendingProposal = useCanvasStore((s) => s.pendingProposalPlacement);
+  React.useEffect(() => {
+    if (!synced || pendingProposal?.spaceId !== spaceId) return;
+    const placement = useCanvasStore.getState().takeProposalPlacement(spaceId);
+    if (placement === null) return;
+    const { proposal: posted, settle } = placement;
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (readOnly || !rect) {
+      // The card is waiting on an answer, and its button stays busy until one comes.
+      settle('failed');
+      return;
+    }
+    const middle = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    /**
+     * Place a proposal whose material already has this Project's addresses.
+     * @param proposal - The proposal.
+     */
+    const place = (proposal: CanvasProposal): void => {
+      const center = screenToFlowPosition(middle);
+      try {
+        // Sized as `occupiedRects` describes, from the document and the
+        // canvas's measurements together.
+        const occupied = occupiedRects(readNodePlacements(projectId, spaceId), measuredSizeOf);
+        // The card reports a refusal by the size cap itself, so no toast here.
+        const placed = placeProposalAt(proposal, center, occupied, undefined, undefined, false);
+        if ('ok' in placed) {
+          settle(placed);
+          return;
+        }
+        const focus = whatToFocus(proposal, placed);
+        // A Space opened empty and never framed still has its opening fit
+        // queued for the first nodes to arrive; the framing below is that one.
+        if (placed.bounds) clearOpeningFit();
+        if (focus.panel) {
+          // The panel that opens under one of them is framed with them once
+          // it has landed, in one move.
+          openGeneratePanel(focus.panel.nodeId, focus.panel.type);
+          showPlaced(placed, focus.panel.nodeId, PROPOSAL_FRAME_MS);
+        } else if (placed.bounds) {
+          // The camera follows what landed: centred on it, zoomed out only as
+          // far as it takes to show all of it (inner#1443 A4).
+          const zoom = rfStoreApi.getState().transform[2];
+          void setViewport(frameProposal(placed.bounds, { width: rect.width, height: rect.height }, zoom), {
+            duration: PROPOSAL_FRAME_MS,
+            // A straight slide, like the other framings: the default arc zooms
+            // out on the way and back in.
+            interpolate: 'linear',
+          });
+        }
+        if (focus.select.length > 0) setSelectAfterCreate(focus.select);
+        settle({ placed: placed.nodeIds });
+      } catch {
+        // `placeProposalAt` takes back whatever it wrote before it threw, so
+        // nothing half-placed is left behind -- but the card is still waiting,
+        // and a button that stays disabled forever is worse than one that says
+        // it did not work.
+        settle('failed');
+      }
+    };
+    // The user's material joins this Project the way a paste does before the nodes are written (inner#2171 design
+    // §5.2); the write itself stays one synchronous batch, so it runs once the answer is in.
+    const materials = [...new Set(posted.nodes.flatMap((node) => (node.material === undefined ? [] : [node.material])))];
+    if (materials.length === 0) place(posted);
+    else {
+      const name = docName.canvasSpace(projectId, spaceId);
+      void canvasApi.paste({ project_id: projectId, urls: materials, pairs: [], history: [] }).then(({ map }) => {
+        // A Space closed meanwhile is not written, as a paste is not (`pastePayload`).
+        if (!hasDoc(name)) { settle('failed'); return; }
+        place({ ...posted, nodes: posted.nodes.map((node) => {
+          const copy = node.material === undefined ? undefined : map[node.material];
+          return typeof copy === 'string' ? { ...node, material: copy } : node;
+        }) });
+      }, () => {
+        // The card says the proposal failed, once.
+        settle('failed');
+      });
+    }
   }, [
-    pendingNodeCreate,
+    pendingProposal,
+    synced,
     readOnly,
-    consumePendingNodeCreate,
     screenToFlowPosition,
-    createNode,
     placeProposalAt,
     openGeneratePanel,
     projectId,
@@ -2654,14 +2657,13 @@ function CanvasSpaceInner({
     showPlaced,
   ]);
 
-  // Whoever posts a proposal is outside the canvas and cannot see whether one
-  // is open. Saying so here rather than having the chat column read which
-  // space is showing keeps that column out of the space state: what it needs
-  // to know is whether anybody is listening, and only the listener knows.
+  // A request to open this canvas (inner#2193) is done once it is in front.
+  const openRequest = useSpaceOpenRequestStore((state) => state.state);
   React.useEffect(() => {
-    setCanvasListening(true);
-    return () => setCanvasListening(false);
-  }, [setCanvasListening]);
+    if (openRequest.status !== 'opened' || openRequest.spaceId !== spaceId || openRequest.request.type !== 'canvas') return;
+    useSpaceOpenRequestStore.getState().dispatch({ type: 'handled' });
+  }, [openRequest, spaceId]);
+
 
   // Right-click path: open the creatable-node menu at the cursor; the node
   // drops exactly where the user clicked. Suppress the browser menu for

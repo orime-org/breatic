@@ -42,6 +42,8 @@ export interface NodeTaskEntry {
   waitingSince?: string | null;
   /** The running-task limit its task waits under (inner#1968); null when it does not wait. */
   slotWaitLimit?: number | null;
+  /** Whether its task is a step of a proposal card's run waiting for the steps it takes results from (inner#2193). */
+  waitsOnUpstream?: boolean;
   /** The conservative allowance this task was given, in ms. */
   budgetMs: number;
   /** The file name or address for an upload, the model id for a run, the tool id for a mini-tool. */

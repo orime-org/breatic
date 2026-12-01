@@ -2471,12 +2471,13 @@ describe('CanvasSpace (ReactFlow mount)', () => {
   });
 
   it('readOnly canvas tells the card its proposal was not placed', async () => {
-    // The card disables its button while it waits for an answer. Dropping the
-    // intent without one leaves it disabled for as long as the conversation
-    // is open, and the next proposal it draws starts out waiting too.
+    // The card keeps its button busy while it waits for an answer. Dropping the
+    // proposal without one leaves it busy for as long as the conversation is open.
     mockUseCanvasSpace.mockReturnValue(mockSpace());
+    vi.mocked(useSocket).mockReturnValue({ provider: null, synced: true, hasEverSynced: true, status: 'connected', writeAccess: 'granted', authFailedReason: null });
     const settle = vi.fn();
-    useCanvasStore.getState().requestNodeCreate({
+    useCanvasStore.getState().requestProposalPlacement({
+      spaceId: 's',
       settle,
       proposal: {
         nodes: [
@@ -2498,9 +2499,27 @@ describe('CanvasSpace (ReactFlow mount)', () => {
     renderSpace(true);
 
     await waitFor(() =>
-      expect(useCanvasStore.getState().pendingNodeCreate).toBeNull(),
+      expect(useCanvasStore.getState().pendingProposalPlacement).toBeNull(),
     );
     expect(settle.mock.calls).toEqual([['failed']]);
+  });
+
+  it('a canvas takes only the proposal posted for it', async () => {
+    mockUseCanvasSpace.mockReturnValue(mockSpace());
+    vi.mocked(useSocket).mockReturnValue({ provider: null, synced: true, hasEverSynced: true, status: 'connected', writeAccess: 'granted', authFailedReason: null });
+    const settle = vi.fn();
+    useCanvasStore.getState().requestProposalPlacement({
+      spaceId: 'another-canvas',
+      settle,
+      proposal: { nodes: [{ role: 'generate', type: 'image', name: 'X', mode: 't2i', model: 'some-model', prompt: [{ text: 'x' }] }], edges: [], modelNote: '', rationale: '' },
+    });
+
+    renderSpace();
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(useCanvasStore.getState().pendingProposalPlacement?.spaceId).toBe('another-canvas');
+    expect(settle).not.toHaveBeenCalled();
+    useCanvasStore.setState({ pendingProposalPlacement: null });
   });
 
   it('editor canvas fulfils a library create intent (writes via addNode)', async () => {
