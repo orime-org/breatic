@@ -34,13 +34,9 @@ If you are joining an existing instance, use the address provided by its operato
 - **See which conversations are still answering:** in the conversation list, a conversation in which the Agent is still answering, on this page or in another tab or on another device of yours, shows a small spinning circle in place of its dot; it turns back into the dot when the answer ends.
 - **Collaborate and keep your work:** canvas changes synchronize through the collaboration service. Check that synchronization and uploads have completed before leaving; a disconnected browser or unfinished task is not proof that work has been stored. Refresh and reopen the project when verifying persistence.
 
-## Your saved text results and account access
+## Account access
 
-**My generated text** on the Project toolbar shows your saved text results for that Project. **Generation records** in the Document menu opens the current Document's scope; **This Project** switches to the Project scope. Pick a record to read it, use **Read again** to read the same saved run, and **More records** to continue the list. Current Project viewer access is required. A read-only Project or one with only a Canvas still offers your own records.
-
-To use a result, open a currently writable Document, select words or place the cursor, then press **Use current target**. **Insert after current paragraph** adds it below the current paragraph; **Replace current selection** needs a current text selection. Each is one undo step. Switching Space clears the target while the saved result remains with its Project. A deleted source is labelled **Original Document unavailable**.
-
-An account freeze ends old session access and the Project offers sign-in again. When freeze closes the output of an already accepted text run first, that computation still saves its result and settles its original usage. After access is restored, sign in again and read it from your saved records. A normal stop or departure that happens first keeps the existing cancellation behaviour. Generation already started and uploads already accepted finish under their original ownership and settlement. Contact the instance operator about an account restriction.
+An account freeze ends old session access and the Project offers sign-in again. A text tool run in progress stops at once and is charged for what it used. Generation already started and uploads already accepted finish under their original ownership and settlement. Contact the instance operator about an account restriction.
 
 ## Arrange media in Timeline
 

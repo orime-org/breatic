@@ -1376,7 +1376,7 @@ Account management uses the signed internal listener. `routes/internal/account-m
 
 `ordinary_membership_grants` retains one row per account through expiry and revocation. With that row present, ordinary entitlement reads take the higher of a valid ordinary subscription and an active manual Pro/Team grant; with neither active they read base. Accounts without that row retain the existing resolver branch. Enterprise and self-hosted sources retain their existing interpretation. Profile, list, Studio capacity and quota readers compose the same facts at their reading time. Subscription settlement notifications persist `membership.subscription_settled` with the subscription situation, effective tier, surviving sources and `asOf` from the same transaction; the bell and email consume that snapshot.
 
-Text tools persist a private `text_tool_runs` record keyed by actor and Project. The controller retains the first stop cause: normal departure aborts the producer, while freeze-first closes protected output and lets an accepted producer finish its original result and settlement. List and detail GETs require the current actor and current Project viewer access. The Project toolbar and Document menu share one saved-results controller, and terminal writes signal the owner's live connection to refresh its record. Applying a saved result requires a newly selected target in a currently writable Document; opening or refreshing a record reads its stored result. The record stores its source Space identity, while Document context and write targets remain in the client.
+A text tool run registers its own consumer with the account: a freeze aborts the model run exactly as a departure does, and the run settles what it used.
 
 ## Durable account activity
 
