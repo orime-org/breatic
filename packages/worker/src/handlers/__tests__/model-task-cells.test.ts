@@ -36,6 +36,9 @@ const h = vi.hoisted(() => {
     steps,
     stepCall,
     runMedia: vi.fn(),
+    syncPlaceFor: vi.fn(() => async () => {
+      throw new Error("not sent in these cases");
+    }),
     getByIdInternal: vi.fn(async () => ({ providerTaskId: null })),
     taskTickets: { getProviderTicket: vi.fn(), storeTicket: vi.fn(), markSending: vi.fn(), clearSending: vi.fn() },
   };
@@ -101,6 +104,7 @@ vi.mock("@breatic/domain", () => {
 });
 vi.mock("@breatic/provider/media", () => ({ createMediaRunner: () => ({ name: "runner" }) }));
 vi.mock("@worker/handlers/media-run.js", () => ({ runMedia: h.runMedia }));
+vi.mock("@worker/handlers/provider-sync-wait.js", () => ({ syncPlaceFor: h.syncPlaceFor }));
 vi.mock("@worker/handlers/prompt-rewrite.js", () => ({ rewrittenPrompt: vi.fn(), REWRITTEN_MODELS: new Set<string>() }));
 vi.mock("@worker/handlers/model-params.js", () => ({
   validateModelParams: (_modality: string, model: string, params: Record<string, unknown>): [string, Record<string, unknown>] => [model, Object.fromEntries(Object.entries(params).filter(([k]) => k === "resolution"))],
@@ -196,5 +200,29 @@ describe("a cell's ticket", () => {
     expect(new Set(keys).size).toBe(4);
     expect(single.run.idempotencyKey ?? single.run.taskId).toBe("task-1");
     expect(single.deps.tickets).toBe(h.taskTickets);
+  });
+});
+
+describe("a cell's synchronous send (inner#2160)", () => {
+  const SYNC = { job: { id: "job-1" }, token: "lock-1" } as unknown as NonNullable<ModelTask["sync"]>;
+
+  it("goes to a provider-sync child naming the cell and the cell's own attempt, one result each", async () => {
+    const { deps } = await handed({ ...TASK, cell: 2, cellAttempts: 1, sync: SYNC });
+
+    expect(deps.syncPlace).toBeTypeOf("function");
+    expect(h.syncPlaceFor).toHaveBeenCalledExactlyOnceWith(SYNC, expect.objectContaining({ taskId: "task-1", outputCount: 1, cell: { index: 2, attempt: 1 } }));
+  });
+
+  it("counts a cell with no attempt yet as its first", async () => {
+    await handed({ ...TASK, cell: 0, sync: SYNC });
+
+    expect(h.syncPlaceFor).toHaveBeenCalledWith(SYNC, expect.objectContaining({ cell: { index: 0, attempt: 0 } }));
+  });
+
+  it("names no cell for a run of one result", async () => {
+    await handed({ ...TASK, sync: SYNC });
+
+    const [, child] = h.syncPlaceFor.mock.calls.at(-1)! as unknown as [unknown, Record<string, unknown>];
+    expect(child).not.toHaveProperty("cell");
   });
 });

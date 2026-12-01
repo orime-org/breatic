@@ -8,7 +8,8 @@
  * the vendor answers the run done, this job runs the vendor-returned step itself, as the tasks job does when it sends
  * in place: the fact written, the outputs handed to the ingest Worker naming the tasks job as their waiter, since bytes
  * the vendor answered inline exist only in this process. Anything else goes back to the tasks job as a serializable
- * outcome.
+ * outcome. A cell of a generation asking for several results (inner#2037) sends the same way on its own result step,
+ * its fact and outputs that cell's alone.
  */
 
 import type { Job } from "bullmq";
@@ -17,7 +18,9 @@ import { keysById, taskRepo, taskService, upstreamCloneRepo } from "@breatic/dom
 import { accountKeyFailureIn, costsOf, DeadlinePassed as ProviderDeadlinePassed, SendNotAccepted, type KeySet } from "@breatic/provider";
 
 import {
+  cellAnswered,
   endOnOutputMismatch,
+  handOverCell,
   handOverReturned,
   produced,
   runContextOf,
@@ -26,7 +29,7 @@ import {
   type TaskJobData,
 } from "@worker/handlers/dispatch.js";
 import { absorb, doneOf, MediaRunFailed, sendSyncStep, type SyncDeps, type SyncRun } from "@worker/handlers/media-run.js";
-import { mediaRunner } from "@worker/handlers/model-task.js";
+import { cellTickets, mediaRunner } from "@worker/handlers/model-task.js";
 import type { ProviderSyncJobData, SyncOutcome } from "@worker/handlers/provider-sync-wait.js";
 
 /** What the job reads and writes. */
@@ -36,6 +39,12 @@ export interface ProviderSyncDeps extends SyncDeps {
    * @param keyId - The row, or null for our keys.
    */
   keysOf(keyId: string | null): Promise<KeySet | undefined>;
+  /**
+   * The ticket store of one cell: its result step.
+   * @param taskId - The task.
+   * @param cell - The cell.
+   */
+  cellTickets(taskId: string, cell: number): Promise<SyncDeps["tickets"]>;
 }
 
 /**
@@ -48,6 +57,7 @@ function liveDeps(): ProviderSyncDeps {
     tickets: taskRepo,
     clones: upstreamCloneRepo,
     keysOf: async (keyId) => (keyId === null ? undefined : (await keysById(keyId))?.keys),
+    cellTickets,
   };
 }
 
@@ -78,11 +88,15 @@ function thrownOutcome(error: unknown): SyncOutcome {
  */
 export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: ProviderSyncDeps = liveDeps()): Promise<SyncOutcome> {
   const data = job.data;
-  const { taskId } = data;
+  const { taskId, cell } = data;
   // A delivery after the vendor answered, or after the task was settled, has nothing left to send.
   const row = await taskService.getByIdInternal(taskId);
-  if (row !== null && (runDoneOf(row.result) !== null || settledAtOf(row.result))) return { state: "answered" };
-  const held = await deps.tickets.getProviderTicket(taskId);
+  if (row !== null && settledAtOf(row.result)) return { state: "answered" };
+  const answered = cell === undefined ? row !== null && runDoneOf(row.result) !== null : await cellAnswered(taskId, cell.index);
+  if (answered) return { state: "answered" };
+  const tickets = cell === undefined ? deps.tickets : await deps.cellTickets(taskId, cell.index);
+  const sending: ProviderSyncDeps = { ...deps, tickets };
+  const held = await tickets.getProviderTicket(taskId);
   const ticket = held.ticket;
   if (ticket === null || (ticket as { version: number }).version !== data.version) {
     return { state: "unanswered", message: `the task holds no ticket of version ${data.version} to send`, costs: [] };
@@ -99,7 +113,7 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
   try {
     const keys = await deps.keysOf(data.keyId);
     if (keys !== undefined) run.keys = keys;
-    answer = await sendSyncStep(run, deps, ticket);
+    answer = await sendSyncStep(run, sending, ticket);
   } catch (error) {
     const outcome = thrownOutcome(error);
     // The tasks job reads back only the outcome's state and upstream; why the send ended is told here.
@@ -110,7 +124,7 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
   await absorb(run, deps, answer);
   if (answer.state === "failed") {
     // As a run that fails in place: the mark comes off before the failure is told.
-    await deps.tickets.clearSending(taskId);
+    await tickets.clearSending(taskId);
     const failed = new MediaRunFailed(answer.reason, answer.costs, data.displayName);
     // The tasks job reads back only the message; provider's reason (each upstream's refusal) is told here.
     logger.error({ err: answer.reason, taskId, model: data.model }, "provider_sync_run_failed");
@@ -120,6 +134,11 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
   const produce = produced(taskId, data.model, doneOf(run, answer), { keyId: data.keyId, llmKeyId: data.llmKeyId }, data.feature, data.outputCount);
   const task = data.task as unknown as TaskJobData;
   const runEnd = runContextOf(task, getStreamRedis());
+  const waiter = { queue: "tasks" as const, jobId: data.parentJobId };
+  if (cell !== undefined) {
+    await handOverCell({ runEnd, taskType: task.taskType, deadlineAt: data.deadlineAt, index: cell.index, fact: produce.fact!, waiter });
+    return { state: "answered" };
+  }
   // A settled failure is on the row either way; the tasks job's re-entry replays its closing effects.
   if ((await endOnOutputMismatch(runEnd, produce.result)) !== null) return { state: "answered" };
   await handOverReturned({
@@ -128,7 +147,7 @@ export async function runProviderSync(job: Job<ProviderSyncJobData>, deps: Provi
     deadlineAt: data.deadlineAt,
     run: produce,
     fact: produce.fact!,
-    waiter: { queue: "tasks", jobId: data.parentJobId },
+    waiter,
   });
   return { state: "answered" };
 }

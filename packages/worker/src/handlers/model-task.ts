@@ -52,6 +52,8 @@ export interface ModelTask {
    * result step, and it opens under a key of its own. Absent for a run of one result.
    */
   cell?: number;
+  /** The cell's attempts so far, counted on its result step; none yet when absent. */
+  cellAttempts?: number;
   /** The tasks job the run belongs to: a synchronous send goes to its own provider-sync job while it waits (inner#2160). */
   sync?: SyncParent;
 }
@@ -179,8 +181,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     sourceOf,
     legacy: legacyRows,
     pollIntervalMs: getWorkerConfig().poll_interval,
-    // The provider-sync job reads and writes the task row's ticket and fact, so a cell sends in place.
-    ...(task.sync !== undefined && task.cell === undefined && {
+    ...(task.sync !== undefined && {
       syncPlace: syncPlaceFor(task.sync, {
         taskId: run.taskId,
         // The fact names the model as the task does, the way the run made in place names it.
@@ -194,6 +195,8 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
         cloneOwner: run.cloneOwner,
         keyId: task.keyId ?? null,
         llmKeyId: task.llmKeyId ?? null,
+        // A cell's child reads and writes the cell's result step.
+        ...(task.cell !== undefined && { cell: { index: task.cell, attempt: task.cellAttempts ?? 0 } }),
       }),
     }),
   };
@@ -207,7 +210,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
  * @returns The store.
  * @throws {Error} When the task has no result step at that position.
  */
-async function cellTickets(taskId: string, cell: number): Promise<MediaRunDeps["tickets"]> {
+export async function cellTickets(taskId: string, cell: number): Promise<MediaRunDeps["tickets"]> {
   const step = (await upstreamStepRepo.listSteps(taskId)).find((s) => s.position === cell && s.output.type === RESULT_STEP);
   if (step === undefined) throw new Error(`task ${taskId} has no result step ${cell}`);
   const stepId = step.id;

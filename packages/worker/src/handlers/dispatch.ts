@@ -25,7 +25,7 @@ import { runMiniToolDeliveryJob } from "@worker/handlers/mini-tool/delivery-work
 import { MINI_TOOL_DELIVERY_JOB, MINI_TOOL_DELIVERY_DISCOVERY_JOB, type MiniToolDeliveryWake, type MiniToolDeliveryDiscovery } from "@breatic/core";
 import { assertBeforeDeadline, DeadlinePassed, extensionOfMediaType, type CompletionWaiter } from "@breatic/shared";
 import { StillRunning } from "@worker/handlers/still-running.js";
-import type { SyncParent } from "@worker/handlers/provider-sync-wait.js";
+import { SyncChildAdded, type SyncParent } from "@worker/handlers/provider-sync-wait.js";
 import { resumeAtFor } from "@worker/handlers/final-check.js";
 import { taskDeadline } from "@worker/handlers/task-deadline.js";
 import { withUnderstandSlot } from "@worker/handlers/understand-slots.js";
@@ -945,7 +945,9 @@ interface CellsRun {
 type CellStanding =
   | { state: "done"; index: number; output: PersistedOutput; runDone: RunDone }
   | { state: "failed"; index: number; reason: string }
-  | { state: "waiting"; resumeAt: number };
+  | { state: "waiting"; resumeAt: number }
+  /** Its synchronous send went to a provider-sync child this pickup added. */
+  | { state: "children" };
 
 /** What a result step of a several-result generation holds (inner#2037). */
 interface CellOutput {
@@ -964,6 +966,8 @@ interface CellOutput {
  * @param cells - The run.
  * @returns The result, or a failure marker.
  * @throws {DelayedError} When a cell still waits on its upstream or its storage: the job sleeps, spending no attempt.
+ * @throws {WaitingChildrenError} When a cell's synchronous send went to a provider-sync child: the job waits on every
+ *   cell's child at once, holding no place.
  * @throws {Error} When billing or delivery fails after every cell ended; the queue delivers the job again.
  */
 async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
@@ -978,10 +982,15 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
   if (rejected !== undefined) throw rejected.reason;
   const standings = (settled as PromiseFulfilledResult<CellStanding>[]).map((outcome) => outcome.value);
 
+  // Every cell's child is added before the job waits, so their ends wake it once and every cell comes round again.
+  if (token !== undefined && standings.some((standing) => standing.state === "children")) {
+    if (await job.moveToWaitingChildren(token)) throw new WaitingChildrenError();
+    return await comeBackFor(job, token, taskId, Date.now(), {});
+  }
   const waiting = standings.filter((standing): standing is Extract<CellStanding, { state: "waiting" }> => standing.state === "waiting");
   if (waiting.length > 0) return await comeBackFor(job, token, taskId, Math.min(...waiting.map((w) => w.resumeAt)), {});
 
-  const ended = standings as Exclude<CellStanding, { state: "waiting" }>[];
+  const ended = standings as Exclude<CellStanding, { state: "waiting" | "children" }>[];
   const stored: StoredCell[] = ended.map((cell) => (cell.state === "done"
     ? { index: cell.index, status: "done", output: cell.output, credits: cell.runDone.credits }
     : { index: cell.index, status: "failed", reason: cell.reason }));
@@ -1030,7 +1039,7 @@ async function runCells(cells: CellsRun): Promise<Record<string, unknown>> {
  * @throws {Error} When a step write fails; nothing of the cell is lost, and the queue delivers the job again.
  */
 async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamStepRepo.UpstreamStep): Promise<CellStanding> {
-  const { runEnd, taskType, model, job } = cells;
+  const { runEnd, taskType, model, job, token } = cells;
   const { taskId } = runEnd;
   const index = step.position;
   const output = step.output as CellOutput;
@@ -1054,8 +1063,10 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
         actorUserId: runEnd.userId,
         feature: "canvas_generation",
         cell: index,
+        cellAttempts: output.attempts ?? 0,
         ...(cells.keyId !== null && { keyId: cells.keyId }),
         ...(cells.llmKeyId !== null && { llmKeyId: cells.llmKeyId }),
+        ...(token !== undefined && { sync: { job, token } }),
       });
       const produce = produced(taskId, model, answer, { keyId: cells.keyId, llmKeyId: cells.llmKeyId }, "canvas_generation", 1);
       runDone = produce.fact!.runDone;
@@ -1067,6 +1078,42 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
     }
   }
 
+  return await storeCellOutputs({
+    runEnd,
+    taskType,
+    deadlineAt,
+    step,
+    runDone,
+    waiter: { queue: "tasks", jobId: job.id ?? taskId },
+    ...(inline !== undefined && { inline }),
+  });
+}
+
+/** One cell whose vendor has returned, its outputs on their way to storage. */
+interface CellHandover {
+  runEnd: RunContext;
+  taskType: string;
+  deadlineAt: number;
+  /** The cell's result step, holding the output grants already opened. */
+  step: Pick<upstreamStepRepo.UpstreamStep, "id" | "position" | "output">;
+  runDone: RunDone;
+  /** The job each output's completion message wakes: the generation job. */
+  waiter: CompletionWaiter;
+  /** The bytes the vendor answered inline, held only by the job it answered in. */
+  inline?: (Blob | undefined)[];
+}
+
+/**
+ * Hand one cell's outputs to storage, or see where storing them stands. Its vendor-returned fact is written, so a
+ * failure here ends the cell with no charge and never sends it again.
+ * @param handover - The cell.
+ * @returns Where the cell stands.
+ * @throws {Error} When a step write fails.
+ */
+async function storeCellOutputs(handover: CellHandover): Promise<CellStanding> {
+  const { runEnd, taskType, deadlineAt, step, runDone } = handover;
+  const { taskId } = runEnd;
+  const index = step.position;
   /**
    * End this cell as failed.
    * @param reason - What its row shows.
@@ -1084,12 +1131,12 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
       projectId: runEnd.projectId,
       userId: runEnd.userId,
       deadlineAt,
-      waiter: { queue: "tasks", jobId: job.id ?? taskId },
+      waiter: handover.waiter,
       outputs: runDone.outputs,
       kinds: runDone.outputs.map((fact) => outputKindOf(taskType, outputType, "inline" in fact ? fact.contentType : undefined)),
-      grants: output.outputGrants,
+      grants: (step.output as CellOutput).outputGrants,
       recordGrants: (outputGrants) => upstreamStepRepo.mergeStepOutput(taskId, step.id, { outputGrants }),
-      ...(inline !== undefined && { inline }),
+      ...(handover.inline !== undefined && { inline: handover.inline }),
     });
   } catch (err) {
     logger.error({ err, taskId, cell: index }, "persist_failed_no_charge");
@@ -1106,6 +1153,56 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
 }
 
 /**
+ * A cell's result step.
+ * @param taskId - The task.
+ * @param index - The cell.
+ * @returns The step, or undefined when the task has none at that place.
+ */
+async function cellStep(taskId: string, index: number): Promise<upstreamStepRepo.UpstreamStep | undefined> {
+  return (await upstreamStepRepo.listSteps(taskId)).find((step) => step.position === index && step.output.type === RESULT_STEP);
+}
+
+/**
+ * Whether a cell is past its send: its vendor returned, or it ended.
+ * @param taskId - The task.
+ * @param index - The cell.
+ * @returns True when nothing is left to send for it.
+ */
+export async function cellAnswered(taskId: string, index: number): Promise<boolean> {
+  const step = await cellStep(taskId, index);
+  return step !== undefined && (step.status === "done" || step.status === "failed" || (step.output as CellOutput).runDone !== undefined);
+}
+
+/**
+ * The vendor-returned step of one cell, in the provider-sync job the vendor answered in (inner#2037, inner#2160): the
+ * cell's fact is written on its result step, then its outputs are handed to storage naming the tasks job as their
+ * waiter, since bytes the vendor answered inline exist only in this process.
+ * @param returned - The cell, its fact and its waiter.
+ * @param returned.runEnd - The run.
+ * @param returned.taskType - Its task type.
+ * @param returned.deadlineAt - Its deadline.
+ * @param returned.index - The cell.
+ * @param returned.fact - The cell's vendor-returned fact and inline bytes.
+ * @param returned.waiter - The generation job.
+ * @returns Nothing; the tasks job reads where the cell stands from its step.
+ * @throws {Error} When the task has no result step for the cell, or a step write fails before the fact is written.
+ */
+export async function handOverCell(returned: {
+  runEnd: RunContext;
+  taskType: string;
+  deadlineAt: number;
+  index: number;
+  fact: NonNullable<RunProduce["fact"]>;
+  waiter: CompletionWaiter;
+}): Promise<void> {
+  const { runEnd, index, fact } = returned;
+  const step = await cellStep(runEnd.taskId, index);
+  if (step === undefined) throw new Error(`task ${runEnd.taskId} has no result step ${index}`);
+  await upstreamStepRepo.mergeStepOutput(runEnd.taskId, step.id, { runDone: fact.runDone });
+  await storeCellOutputs({ ...returned, step, runDone: fact.runDone, inline: fact.inline });
+}
+
+/**
  * What a cell's failed send comes to (inner#2037 design 2.1): it stays with that cell. Upstream work still going waits
  * until the deadline; a failure that settles now ends the cell; any other takes another attempt of the cell's own, up
  * to the queue's allowance, counted on its step.
@@ -1119,6 +1216,8 @@ async function advanceCell(cells: CellsRun, deadlineAt: number, step: upstreamSt
 async function cellFailure(cells: CellsRun, deadlineAt: number, step: upstreamStepRepo.UpstreamStep, thrown: unknown): Promise<CellStanding> {
   const { taskId } = cells.runEnd;
   const index = step.position;
+  // Its send went to a provider-sync child; the cells run waits on every child at once.
+  if (thrown instanceof SyncChildAdded) return { state: "children" };
   const now = Date.now();
   let err = thrown;
   if (err instanceof StillRunning) {

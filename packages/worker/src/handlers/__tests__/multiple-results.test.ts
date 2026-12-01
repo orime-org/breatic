@@ -135,6 +135,7 @@ const h = vi.hoisted(() => {
     runModelTask: vi.fn(),
     storeOutputsAtIngest: vi.fn(),
     moveToDelayed: vi.fn(async () => undefined),
+    moveToWaitingChildren: vi.fn(async () => true),
     settleTaskForNode: vi.fn(async () => ({ landed: true })),
     recordGenerationSuccess: vi.fn(async (entry: { resultIndex?: number }) => ({ id: `history-${entry.resultIndex ?? 0}` })),
     recordGenerationFailure: vi.fn(async () => undefined),
@@ -332,7 +333,7 @@ vi.mock("@breatic/domain", async (importOriginal) => {
   };
 });
 
-import { DelayedError, type Job } from "bullmq";
+import { DelayedError, WaitingChildrenError, type Job } from "bullmq";
 import { DeadlinePassed } from "@breatic/shared";
 import { UpstreamTaskFailed, type Cost } from "@breatic/provider";
 import { toChargeCredits } from "@breatic/domain";
@@ -341,6 +342,7 @@ import { runTask } from "@worker/handlers/dispatch.js";
 import { cleanupFailedJobNodes } from "@worker/handlers/failed-job-cleanup.js";
 import { MediaRunFailed } from "@worker/handlers/media-run.js";
 import { StillRunning } from "@worker/handlers/still-running.js";
+import { SyncChildAdded } from "@worker/handlers/provider-sync-wait.js";
 import type { OutputsToStore } from "@worker/handlers/aigc/store-outputs.js";
 import type { PersistedOutput } from "@worker/handlers/persisted-output.js";
 
@@ -425,6 +427,7 @@ function jobOf(outputCount: number, data: Record<string, unknown> = {}): Job {
     stalledCounter: 0,
     opts: { attempts: 3 },
     moveToDelayed: h.moveToDelayed,
+    moveToWaitingChildren: h.moveToWaitingChildren,
     updateData: vi.fn(async () => undefined),
     extendLock: async () => 1,
     data: {
@@ -1212,5 +1215,61 @@ describe("a history row of a run of several results carries the run's strip", ()
     const [entry] = h.recordGenerationSuccess.mock.calls[0] as [{ metadata: Record<string, unknown> }];
     expect(entry.metadata).not.toHaveProperty("results");
     expect(entry.metadata).not.toHaveProperty("resultIndex");
+  });
+});
+
+describe("cells whose sends are synchronous upstream calls (inner#2160)", () => {
+  beforeEach(() => {
+    h.moveToWaitingChildren.mockResolvedValue(true);
+  });
+
+  it("adds every cell's provider-sync child before the job waits on them once, holding no place and failing nothing", async () => {
+    const order: string[] = [];
+    h.runModelTask.mockImplementation(async (task: { cell?: number }) => {
+      order.push(`cell-${task.cell}`);
+      throw new SyncChildAdded(`child-${task.cell}`);
+    });
+    h.moveToWaitingChildren.mockImplementation(async () => {
+      order.push("wait");
+      return true;
+    });
+
+    await expect(runTask(jobOf(2), "lock")).rejects.toBeInstanceOf(WaitingChildrenError);
+
+    expect([...order].sort()).toEqual(["cell-0", "cell-1", "wait"]);
+    expect(order.at(-1)).toBe("wait");
+    expect(h.moveToWaitingChildren).toHaveBeenCalledExactlyOnceWith("lock");
+    for (const [task] of h.runModelTask.mock.calls) expect(task).toMatchObject({ sync: { token: "lock" } });
+    expect(resultSteps().map((s) => [s.status, s.output.attempts])).toEqual([["pending", undefined], ["pending", undefined]]);
+    expect(h.world.row.status).toBe("running");
+    expect(h.moveToDelayed).not.toHaveBeenCalled();
+  });
+
+  it("comes straight back when every child ended before the job could wait on them", async () => {
+    h.runModelTask.mockImplementation(async (task: { cell?: number }) => {
+      throw new SyncChildAdded(`child-${task.cell}`);
+    });
+    h.moveToWaitingChildren.mockResolvedValue(false);
+
+    await expect(pickup(jobOf(2))).resolves.toEqual({ slept: NOW });
+  });
+
+  it("waits on the children before any cell's own sleep, the children's wake bringing every cell round again", async () => {
+    answerCells({ 0: () => new StillRunning(NOW + 60_000), 1: () => new SyncChildAdded("child-1") });
+
+    await expect(runTask(jobOf(2), "lock")).rejects.toBeInstanceOf(WaitingChildrenError);
+
+    expect(h.moveToDelayed).not.toHaveBeenCalled();
+  });
+
+  it("hands each cell its own attempts so far, for the child's id", async () => {
+    answerCells({ 0: () => done(0, 0.1), 1: (n) => (n === 0 ? passingKeyFailure() : new SyncChildAdded("child-1")) });
+    await pickup(jobOf(2));
+    h.runModelTask.mockClear();
+    answerCells({ 1: () => new SyncChildAdded("child-1") });
+
+    await expect(runTask(jobOf(2), "lock")).rejects.toBeInstanceOf(WaitingChildrenError);
+
+    expect(h.runModelTask).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cell: 1, cellAttempts: 1 }));
   });
 });
