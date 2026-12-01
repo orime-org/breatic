@@ -197,7 +197,7 @@ describe('items from the sections of a long document (design 17.6)', () => {
     });
 
     expect(result.current.session?.entries).toHaveLength(1);
-    expect(result.current.session?.entries[0]?.sections).toEqual([0, 1]);
+    expect(result.current.session?.entries[0]?.calls).toEqual([0, 1]);
   });
 });
 

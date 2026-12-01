@@ -14,9 +14,9 @@ import { accountActivityRepo } from "@breatic/core";
 import {
   extractElementSchema,
   mergeExtractItems,
-  sectionMergeTarget,
+  mergeTarget,
   serializeCreditMicro,
-  type SectionEntry,
+  type MergeEntry,
   type CreditDecimal,
   type ExtractItem,
   type SettingKind,
@@ -252,8 +252,8 @@ export async function* executeTextTool(
 
 /** What the extract run has found so far, for the next section's message. */
 interface FoundSoFar {
-  /** Characters, scenes or props, one entry per name across sections. */
-  entries: SectionEntry[];
+  /** Characters, scenes or props, merged by name across calls. */
+  entries: MergeEntry[];
   /** How many shots came out. */
   shots: number;
   /** The name of the last shot, the pattern the next section's names follow. */
@@ -381,10 +381,10 @@ function noteFound(found: FoundSoFar, kind: SettingKind, item: ExtractItem, call
     found.lastShot = item.name;
     return;
   }
-  const at = sectionMergeTarget(found.entries, kind, item, callNumber);
+  const at = mergeTarget(found.entries, kind, item, callNumber);
   const entry = found.entries[at];
-  if (entry === undefined) found.entries.push({ item, sections: [callNumber] });
-  else found.entries[at] = { item: mergeExtractItems(entry.item, item), sections: [...entry.sections, callNumber] };
+  if (entry === undefined) found.entries.push({ item, calls: [callNumber] });
+  else found.entries[at] = { item: mergeExtractItems(entry.item, item), calls: [...entry.calls, callNumber] };
 }
 
 /** The parts of the yes-or-no question's call that the run reads. */

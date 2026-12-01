@@ -61,26 +61,27 @@ export function extractElementSchema<K extends SettingKind>(kind: K): z.ZodType<
   });
 }
 
-/** An extracted item and the sections of the document it has taken items from. */
-export interface SectionEntry {
+/** An extracted item and the extract calls it has taken items from. */
+export interface MergeEntry {
   readonly item: ExtractItem;
-  readonly sections: readonly number[];
+  readonly calls: readonly number[];
 }
 
 /**
- * Where an item from one section of a long document merges (inner#2142
- * design 17.6): into the entry of the same name that has taken nothing from
- * this section yet. Items of one section stay apart, so a one-section
- * document lists every item as the model returned it; shots never merge.
+ * Where an item from one extract call merges (inner#2142 design 17.6): into
+ * the entry of the same name that has taken nothing from this call yet. Each
+ * section's first call and each follow-up is a call of its own; items of one
+ * call stay apart, so a run of a single call lists every item as the model
+ * returned it; shots never merge.
  * @param entries - The entries so far.
  * @param kind - The kind being extracted.
  * @param item - The arriving item.
- * @param section - The section it came from.
+ * @param call - The call it came from.
  * @returns The entry's index, or -1 when the item is a new entry.
  */
-export function sectionMergeTarget(entries: readonly SectionEntry[], kind: SettingKind, item: ExtractItem, section: number): number {
+export function mergeTarget(entries: readonly MergeEntry[], kind: SettingKind, item: ExtractItem, call: number): number {
   if (kind === "shot") return -1;
-  return entries.findIndex((entry) => entry.item.name === item.name && !entry.sections.includes(section));
+  return entries.findIndex((entry) => entry.item.name === item.name && !entry.calls.includes(call));
 }
 
 /**

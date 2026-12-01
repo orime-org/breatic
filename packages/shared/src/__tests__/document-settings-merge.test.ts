@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Merging extracted items across the sections of a long document (inner#2142
- * design 17.6). The server lists what earlier sections found by this rule and
+ * Merging extracted items across the extract calls of a run (inner#2142
+ * design 17.6). The server lists what earlier calls found by this rule and
  * the extract panel folds arriving items by it, so both read it here.
  */
 
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { mergeExtractItems, sectionMergeTarget, type ExtractItem } from "@shared/document-settings.js";
+import { mergeExtractItems, mergeTarget, type ExtractItem } from "@shared/document-settings.js";
 
 /**
  * A character item.
@@ -67,39 +67,39 @@ describe("mergeExtractItems", () => {
   });
 });
 
-describe("sectionMergeTarget", () => {
+describe("mergeTarget", () => {
   const entries = [
-    { item: character("Lin", "1"), sections: [0] },
-    { item: character("Zhou", "2"), sections: [0, 1] },
+    { item: character("Lin", "1"), calls: [0] },
+    { item: character("Zhou", "2"), calls: [0, 1] },
   ];
 
-  it("finds the entry of the same name from another section", () => {
-    expect(sectionMergeTarget(entries, "character", character("Lin", "8"), 1)).toBe(0);
+  it("finds the entry of the same name from another call", () => {
+    expect(mergeTarget(entries, "character", character("Lin", "8"), 1)).toBe(0);
   });
 
-  it("leaves an item of the same name from the same section apart", () => {
-    expect(sectionMergeTarget(entries, "character", character("Lin", "2"), 0)).toBe(-1);
-    expect(sectionMergeTarget(entries, "character", character("Zhou", "4"), 1)).toBe(-1);
+  it("leaves an item of the same name from the same call apart", () => {
+    expect(mergeTarget(entries, "character", character("Lin", "2"), 0)).toBe(-1);
+    expect(mergeTarget(entries, "character", character("Zhou", "4"), 1)).toBe(-1);
   });
 
   it("leaves an item of a new name apart", () => {
-    expect(sectionMergeTarget(entries, "character", character("Mei", "8"), 1)).toBe(-1);
+    expect(mergeTarget(entries, "character", character("Mei", "8"), 1)).toBe(-1);
   });
 
   it("never merges shots", () => {
-    const shots = [{ item: { name: "Shot 1", scenes: "1", fields: {}, suggestions: [] } as unknown as ExtractItem, sections: [0] }];
-    expect(sectionMergeTarget(shots, "shot", shots[0]!.item, 1)).toBe(-1);
+    const shots = [{ item: { name: "Shot 1", scenes: "1", fields: {}, suggestions: [] } as unknown as ExtractItem, calls: [0] }];
+    expect(mergeTarget(shots, "shot", shots[0]!.item, 1)).toBe(-1);
   });
 
-  it("keeps every item of a one-section document as its own entry", () => {
+  it("keeps every item of a single call as its own entry", () => {
     fc.assert(
       fc.property(fc.array(fc.constantFrom("Lin", "Zhou", "Mei"), { maxLength: 12 }), (names) => {
-        const folded: { item: ExtractItem; sections: number[] }[] = [];
+        const folded: { item: ExtractItem; calls: number[] }[] = [];
         for (const name of names) {
           const item = character(name, "1");
-          const at = sectionMergeTarget(folded, "character", item, 0);
-          if (at === -1) folded.push({ item, sections: [0] });
-          else folded[at] = { item: mergeExtractItems(folded[at]!.item, item), sections: [...folded[at]!.sections, 0] };
+          const at = mergeTarget(folded, "character", item, 0);
+          if (at === -1) folded.push({ item, calls: [0] });
+          else folded[at] = { item: mergeExtractItems(folded[at]!.item, item), calls: [...folded[at]!.calls, 0] };
         }
         expect(folded.map((entry) => entry.item.name)).toEqual(names);
       }),

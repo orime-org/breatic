@@ -517,10 +517,10 @@ export {
   SETTING_KINDS,
   extractElementSchema,
   mergeExtractItems,
-  sectionMergeTarget,
+  mergeTarget,
   type ExtractItem,
   type ExtractItemOf,
-  type SectionEntry,
+  type MergeEntry,
   type SettingField,
   type SettingKind,
 } from "@shared/document-settings.js";

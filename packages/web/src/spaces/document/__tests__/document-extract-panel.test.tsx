@@ -65,7 +65,7 @@ function show(session: ExtractSession, herePaused = false, hidden = false, style
   return { dispatch, insert };
 }
 
-const DONE: ExtractSession = { state: 'done', kind: 'character', seq: 1, entries: [{ item: LIN, checked: true, sections: [0] }], styleId: null };
+const DONE: ExtractSession = { state: 'done', kind: 'character', seq: 1, entries: [{ item: LIN, checked: true, calls: [0] }], styleId: null };
 
 describe('Escape', () => {
   it('in the body closes the panel while it is on screen', () => {
@@ -105,7 +105,7 @@ describe('what the panel shows', () => {
 
   it('lists an item even when it carries a stale skipped key, and draws no rule line', () => {
     const stale = { ...LIN, name: 'Ajie', skipped: true, skipReason: 'only in scene 4' } as ExtractItem;
-    show({ ...DONE, entries: [{ item: stale, checked: true, sections: [0] }] });
+    show({ ...DONE, entries: [{ item: stale, checked: true, calls: [0] }] });
     expect(screen.getAllByTestId('doc-extract-item')).toHaveLength(1);
     expect(screen.getByTestId('doc-extract-item')).toHaveTextContent('Ajie');
     expect(screen.queryByTestId('doc-extract-skipped')).toBeNull();
@@ -113,7 +113,7 @@ describe('what the panel shows', () => {
   });
 
   it('greys insert out with nothing checked', () => {
-    show({ ...DONE, entries: [{ item: LIN, checked: false, sections: [0] }] });
+    show({ ...DONE, entries: [{ item: LIN, checked: false, calls: [0] }] });
     expect(screen.getByTestId('doc-extract-insert')).toBeDisabled();
   });
 
@@ -161,7 +161,7 @@ describe('a shot extraction (inner#2142 design 17.2)', () => {
     fields: { shotSize: 'wide', angle: '', movement: 'static', picture: 'Lin Xia at the gate', sound: 'bell', duration: '4s', notes: '' },
     suggestions: [{ field: 'angle', value: 'eye level', basis: 'scene 1' }],
   } as unknown as ExtractItem;
-  const SHOTS = { ...DONE, kind: 'shot', entries: [{ item: SHOT, checked: true, sections: [0] }] } as unknown as ExtractSession;
+  const SHOTS = { ...DONE, kind: 'shot', entries: [{ item: SHOT, checked: true, calls: [0] }] } as unknown as ExtractSession;
   const FIELDS = ['shotSize', 'angle', 'movement', 'picture', 'sound', 'duration', 'notes'];
 
   it('titles the panel Shot extraction', () => {

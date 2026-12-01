@@ -107,8 +107,8 @@ describe('E2 item', () => {
   it('while streaming with the same seq: appended and checked, each a new card', () => {
     const session = run(null, OPEN, { type: 'item', seq: 1, section: 0, item: item('A') }, { type: 'item', seq: 1, section: 0, item: item('B') }).session!;
     expect(session.entries).toStrictEqual([
-      { item: item('A'), checked: true, sections: [0] },
-      { item: item('B'), checked: true, sections: [0] },
+      { item: item('A'), checked: true, calls: [0] },
+      { item: item('B'), checked: true, calls: [0] },
     ]);
   });
 
@@ -155,7 +155,7 @@ describe('E2 item across the sections of a long document (inner#2142 design 17.6
     ).session!;
     expect(session.entries).toHaveLength(1);
     expect(session.entries[0]!.checked).toBe(false);
-    expect(session.entries[0]!.sections).toEqual([0, 1]);
+    expect(session.entries[0]!.calls).toEqual([0, 1]);
     expect(session.entries[0]!.item.scenes).toBe('1, 3, 8');
     expect(session.entries[0]!.item.fields).toMatchObject({ age: '17', outfit: 'coat' });
   });
