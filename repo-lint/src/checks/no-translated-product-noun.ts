@@ -13,6 +13,13 @@ const TRANSLATED_CATALOG = /^locales\/(zh-CN|zh-TW|ja|ko)\.json$/;
  */
 const STYLE_CATALOG = /^locales\/template-styles\/(zh-CN|zh-TW|ja|ko)\.json$/;
 
+/**
+ * The non-English Agent role template catalogs (inner#2250). Their text says
+ * 作品 or 작품 for a piece of work the user already has, which is not the
+ * product's Work, so that one noun is not checked there.
+ */
+const ROLE_CATALOG = /^locales\/agent-roles\/(zh-CN|zh-TW|ja|ko)\.json$/;
+
 /** The style catalog keys a menu shows: a style's name and a category's name. */
 const SHOWN_STYLE_KEY = /(\.name|\.category\.[^.]+)$/;
 
@@ -59,7 +66,7 @@ export const noTranslatedProductNoun = {
   description: "Product nouns stay English in every locale",
   run(context: CheckContext): Finding[] {
     const catalogs = context.files(
-      (path) => TRANSLATED_CATALOG.test(path) || STYLE_CATALOG.test(path),
+      (path) => TRANSLATED_CATALOG.test(path) || STYLE_CATALOG.test(path) || ROLE_CATALOG.test(path),
       "non-English locale catalogs",
     );
 
@@ -69,6 +76,7 @@ export const noTranslatedProductNoun = {
       for (const [key, value] of Object.entries(strings)) {
         if (STYLE_CATALOG.test(catalog) && !SHOWN_STYLE_KEY.test(key)) continue;
         for (const [noun, forms] of TRANSLATED_PRODUCT_NOUNS) {
+          if (ROLE_CATALOG.test(catalog) && noun === "Work") continue;
           for (const form of forms) {
             if (value.includes(form)) {
               findings.push({
