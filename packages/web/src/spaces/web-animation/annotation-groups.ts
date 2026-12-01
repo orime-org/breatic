@@ -9,7 +9,7 @@
 import type { ThreadData } from '@blocknote/core/comments';
 import { readWebAnimationAnchor, type WebAnimationAnchor } from '@breatic/shared/space-content';
 
-import { bodyText } from '@web/spaces/document/use-comment-cards';
+import { commentBodyText } from '@web/lib/comment-body-text';
 
 /** The part of a BlockNote thread the panel reads. */
 export type AnnotationThread = Pick<ThreadData, 'id' | 'resolved' | 'deletedAt' | 'metadata' | 'comments'>;
@@ -73,5 +73,5 @@ export function annotationGroups<T extends AnnotationThread>(
  */
 export function threadSummary(thread: Pick<AnnotationThread, 'comments'>): string {
   const first = thread.comments.find((comment) => comment.deletedAt === undefined);
-  return first === undefined ? '' : bodyText(first.body);
+  return first === undefined ? '' : commentBodyText(first.body);
 }

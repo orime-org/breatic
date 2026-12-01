@@ -12,7 +12,8 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { DocumentCommentCard } from '@web/spaces/document/DocumentCommentCard';
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
 import { SpaceFullError } from '@web/spaces/document/document-comment-thread-store';
-import { bodyText, type CommentCardView } from '@web/spaces/document/use-comment-cards';
+import { commentBodyText } from '@web/lib/comment-body-text';
+import type { CommentCardView } from '@web/spaces/document/use-comment-cards';
 import { formatMotionTime } from '@web/spaces/web-animation/motion-parts';
 
 /** The open thread's card. */
@@ -59,7 +60,7 @@ export function MotionThreadCard({ thread, timeSeconds, store, myRole, viewerId,
       author: profiles.get(comment.userId)?.name ?? null,
       authorId: comment.userId,
       avatarUrl: profiles.get(comment.userId)?.avatarUrl ?? null,
-      body: bodyText(comment.body),
+      body: commentBodyText(comment.body),
       createdAt: comment.createdAt,
       fromAgent: false,
     })),

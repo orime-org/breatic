@@ -1,0 +1,27 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Reads a comment body down to the text in it.
+ *
+ * A body is a BlockNote document, so this walks whatever blocks it holds and
+ * keeps the text runs. Ours writes one paragraph; a peer on a build with a
+ * richer composer can write more, and the card shows what it can read.
+ * @param body - The comment's body.
+ * @returns Its text, blocks separated by newlines.
+ * @throws {never} Never.
+ */
+export function commentBodyText(body: unknown): string {
+  if (!Array.isArray(body)) return '';
+  return body
+    .map((block: unknown) => {
+      const content = (block as { content?: unknown }).content;
+      if (typeof content === 'string') return content;
+      if (!Array.isArray(content)) return '';
+      return content
+        .map((run: unknown) => (run as { text?: string }).text ?? '')
+        .join('');
+    })
+    .filter((line) => line.length > 0)
+    .join('\n');
+}

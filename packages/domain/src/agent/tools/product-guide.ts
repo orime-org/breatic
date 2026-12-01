@@ -34,7 +34,7 @@ import {
   type GenerationNodeType,
   type NodeType,
 } from "@breatic/shared";
-import { MINI_TOOLS, type MiniToolMedium } from "@breatic/shared/mini-tools";
+import { miniToolsFor, type MiniToolMedium } from "@breatic/shared/mini-tools";
 import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { eraseModelLimits } from "@domain/mini-tool/tracking-range.js";
 
@@ -264,7 +264,7 @@ const BILLED_BY_RUN_TIME = "billed by how long it runs";
 function miniToolLines(): string[] {
   return MINI_TOOL_SOURCES.flatMap(([source, name]) => [
     `- ${name}:`,
-    ...MINI_TOOLS.filter((tool) => tool.source === source).map(
+    ...miniToolsFor(source).map(
       (tool) =>
         `  - ${quoted(t(tool.labelKey))}: ${tool.guide}${tool.run.kind === "container" ? ` (${BILLED_BY_RUN_TIME})` : ""}.`,
     ),

@@ -126,7 +126,8 @@ export const MINI_TOOLS: readonly MiniToolSpec[] = [
     outputs: [{ modality: "image", namePrefix: "MARK" }],
     sourceParam: "image",
     sourceMany: false,
-    markup: true,
+    // Media node annotations replace it (inner#2222).
+    retired: true,
   },
   {
     id: "image.grid",

@@ -38,6 +38,7 @@ import type { ThreadRange } from '@web/spaces/document/document-comment-extensio
 import type { ToolEditor } from '@web/spaces/document/document-tool-button';
 import { useCachedSnapshot } from '@web/spaces/document/use-editor-snapshot';
 import type { CommentRail } from '@web/spaces/document/document-comment-rail';
+import { commentBodyText } from '@web/lib/comment-body-text';
 
 /** One comment inside a card: the opening one, or a reply below it. */
 export interface CommentEntryView {
@@ -83,29 +84,6 @@ export interface CommentCards {
 const NO_CARDS: CommentCards = { unresolved: [], resolved: [] };
 
 
-/**
- * Reads a comment body down to the text in it.
- *
- * A body is a BlockNote document, so this walks whatever blocks it holds and
- * keeps the text runs. Ours writes one paragraph; a peer on a build with a
- * richer composer can write more, and the card shows what it can read.
- * @param body - The comment's body.
- * @returns Its text, blocks separated by newlines.
- */
-export function bodyText(body: unknown): string {
-  if (!Array.isArray(body)) return '';
-  return body
-    .map((block: unknown) => {
-      const content = (block as { content?: unknown }).content;
-      if (typeof content === 'string') return content;
-      if (!Array.isArray(content)) return '';
-      return content
-        .map((run: unknown) => (run as { text?: string }).text ?? '')
-        .join('');
-    })
-    .filter((line) => line.length > 0)
-    .join('\n');
-}
 
 /**
  * Reads one comment into what its entry shows.
@@ -122,7 +100,7 @@ function entryOf(
     author: source.userStore.getUser(comment.userId)?.username ?? null,
     authorId: comment.userId,
     avatarUrl: source.userStore.getUser(comment.userId)?.avatarUrl || null,
-    body: bodyText(comment.body),
+    body: commentBodyText(comment.body),
     createdAt: comment.createdAt,
     fromAgent: (comment.metadata as { fromAgent?: unknown } | undefined)?.fromAgent === true,
   };
