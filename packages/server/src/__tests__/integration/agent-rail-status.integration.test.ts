@@ -17,7 +17,7 @@
  * while nobody is looking.
  *
  * Runs and cards are stood in for by the Redis keys they hold, the way
- * `chat-running.integration.test.ts` plants a lease.
+ * `chat-agent-status.integration.test.ts` plants a lease.
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach, inject } from "vitest";

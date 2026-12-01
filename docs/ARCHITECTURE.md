@@ -297,13 +297,14 @@ The inbound filter (`infra/inbound-filter.ts`) runs on every reassembled message
 | `POST /chat/stop` | 停下占着这条会话的运行(带运行 id 时只停那一次)。只写不建 |
 | `DELETE /chat/conversations/:id/queue/:messageId` | 撤回一条还在等待区的消息;已被运行接走答 `taken`。只写不建 |
 | `POST /chat/conversations` | 用户按「+」时的那条,只建不猜;project 已归档时答 404 |
-| `PATCH /chat/conversations/:id` | 改名。**不动 `updated_at`**(见下) |
-| `GET /chat/conversations` | 列表,游标分页(见下) |
+| `PATCH /chat/conversations/:id` | 改 Agent 的名字、表情或角色(inner#2250)。**不动 `updated_at`**(见下) |
+| `POST /chat/conversations/:id/move` | 把 Agent 移到 `before_id` 前面,`null` 移到最底;锁住这个用户在这个 project 的全部会话,整列重编为 0..n-1 |
+| `GET /chat/conversations` | 一个 project 里这个用户的 Agent,按用户自己排的顺序,游标分页(见下);`project_id` 必填 |
 | `GET /chat/agent-status` | 这个用户在这个 project 里每个 Agent 的状态，分三组 id(#1394、inner#2250):`running_ids` 正在跑回答，读调用者自己的 Redis 租约(DB0,`{prefix}:server:chat-running:{userId}:{projectId}`,有序集合,成员是 `会话 id:运行 id`,分数是到期时刻),读时先删掉过期成员;`awaiting_ids` 回合停在问卷或读 Space 请求上、等用户回答;`unread_ids` 最新回答的回合号大于会话的 `read_turn_index`,`/chat/sync` 在会话既没在跑也没在等时把它推进到最新回答 |
 
-**列表按 `(updated_at, id)` 倒序,游标也是这两列一起**。改标题不动这个排序,由写入侧保证:`updateTitle` 把 `updated_at` 设成它自己(`SET updated_at = updated_at`),压掉列上的 `$onUpdate` —— **改名不算「使用」,所以改名不移动一条会话在列表里的位置**。
+**列表按 `(sort_order, id)` 升序,游标也是这两列一起**(inner#2250)。顺序由用户决定:新 Agent 放在最上面(当前最小 `sort_order` 减一),拖动后整列重编。编辑 Agent 不动 `updated_at`:`updateProfile` 把它设成它自己(`SET updated_at = updated_at`),压掉列上的 `$onUpdate` —— 打开聊天时落在哪条会话由 `updated_at` 决定,**改名、换表情、换角色不算「使用」**。
 
-**为什么游标是两列而不是 offset**:这个顺序会随用户说话而动,offset 会漏行也会重复。第二键取会话 ID,让同一时刻的多条有稳定次序;判据写成 `(updated_at <) OR (updated_at = AND id <)`,两半必须一起给 —— 只给一半是在按另一个顺序翻页。
+**为什么游标是两列而不是 offset**:新建和拖动都会改变这个顺序,offset 会漏行也会重复。第二键取会话 ID,让排序号相同的行有稳定次序;判据写成 `(sort_order, id) > (游标的排序号, 游标的 id)`,两半必须一起给 —— 只给一半是在按另一个顺序翻页。
 
 **写入前三查,一律 404**(`conversationService.assertWritable`,`POST /chat/message` · `POST /chat/conversations/:id/sync` · `POST /chat/stop` · `DELETE /chat/conversations/:id/queue/:messageId` · `PATCH /chat/conversations/:id` 走它):这条会话属于这个用户 · 属于这个 project · 没被软删。第三样不是边角料 —— 一个标签页记着会话 7、用户在另一个标签页把它删了,前两样对它都成立。三种可区分的答案会让状态码自己交代是哪一条没过,所以答案必须一样。三查都过之后,project 已归档答 409(`assertNotArchived`)。
 

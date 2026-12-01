@@ -948,12 +948,7 @@ export const paginationSchema = z.object({
 });
 export type PaginationInput = z.infer<typeof paginationSchema>;
 
-/**
- * `GET /chat/conversations` query — pagination plus an optional
- * `project_id` filter. Without the filter, ChatPanel had to pull a
- * page and client-side `find` for a matching project, which dropped
- * silently when the target conversation sat past the page boundary.
- */
+/** `GET /chat/conversations` query — one project's conversations in the user's own order, a page at a time. */
 export const chatConversationsQuerySchema = z.object({
   // The order is the user's own inside one project; across projects it
   // means nothing.

@@ -8,7 +8,7 @@
  * in three groups, and nobody else's. What the groups hold against real
  * Postgres and Redis is pinned in
  * `integration/agent-rail-status.integration.test.ts`, and the lease a run
- * holds in `integration/chat-running.integration.test.ts`.
+ * holds in `integration/chat-agent-status.integration.test.ts`.
  *
  * A query `validate()` refuses is answered 422 (`packages/core/src/http/validate.ts`), as on
  * every other route.

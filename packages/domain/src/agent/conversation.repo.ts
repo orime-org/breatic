@@ -285,8 +285,7 @@ export interface ConversationCursor {
 }
 
 /**
- * List active (non-deleted) conversations for a user in their own order,
- * optionally scoped to a single project.
+ * List active (non-deleted) conversations of a user in one project, in their own order.
  * @param userId - Conversations are user-owned; this is the auth boundary.
  * @param opts - The project and the pagination window
  * @param opts.projectId - The project; the order is the user's own inside it
