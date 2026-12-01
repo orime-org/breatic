@@ -32,7 +32,7 @@ import { AgentRailItem, type AgentMenuAction, type AgentRailActions } from '@web
 import { AvatarFilePicker, type AvatarFilePickerHandle } from '@web/pages/project/chrome/agent-rail/AvatarFilePicker';
 import { randomEmoji } from '@web/pages/project/chrome/agent-rail/AvatarPicker';
 import { chromeBarBox } from '@web/pages/project/chrome/bar-box';
-import { resolveTabDrop } from '@web/pages/project/chrome/tab-bar/tab-drop';
+import { resolveListDrop } from '@web/lib/list-drop';
 
 /** Held still so the bar is not handed a fresh object on every render. */
 const BAR_BOX = chromeBarBox({ sides: 'var(--space-2)', gap: 'var(--space-2)' });
@@ -105,8 +105,8 @@ export function AgentRail({ projectId }: { projectId: string }): React.JSX.Eleme
   const ids = React.useMemo(() => (rows ?? []).map((r) => r.id), [rows]);
   const onDragEnd = React.useCallback(
     (event: DragEndEvent): void => {
-      const drop = resolveTabDrop(ids, String(event.active.id), event.over ? String(event.over.id) : null);
-      if (drop) void conversationRuntime.move(projectId, { id: drop.spaceId, beforeId: drop.beforeSpaceId });
+      const drop = resolveListDrop(ids, String(event.active.id), event.over ? String(event.over.id) : null);
+      if (drop) void conversationRuntime.move(projectId, drop);
     },
     [ids, projectId],
   );
