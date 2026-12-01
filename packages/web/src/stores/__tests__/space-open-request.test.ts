@@ -108,3 +108,30 @@ describe('transitionSpaceOpenRequest — the Project page closes', () => {
     expect(transitionSpaceOpenRequest(state, { type: 'reset' })).toEqual({ state: NONE, effects: [] });
   });
 });
+
+// inner#2193: the proposal card opens, or makes and opens, a canvas through the same request.
+describe('transitionSpaceOpenRequest — a canvas', () => {
+  const canvas: SpaceOpenRequest = { type: 'canvas' };
+
+  it('makes a canvas named Canvas when there is none to open', () => {
+    const requesting: SpaceOpenRequestState = { status: 'requesting', request: canvas };
+    expect(transitionSpaceOpenRequest(requesting, { type: 'target_missing' })).toEqual({
+      state: { status: 'creating', request: canvas, next: null },
+      effects: [{ type: 'create', spaceType: 'canvas', name: 'Canvas' }],
+    });
+  });
+
+  it('still makes a Motion Space named Motion', () => {
+    expect(transitionSpaceOpenRequest(REQUESTING, { type: 'target_missing' }).effects).toEqual([
+      { type: 'create', spaceType: 'web_animation', name: 'Motion' },
+    ]);
+  });
+
+  it('opens the canvas it made', () => {
+    const creating: SpaceOpenRequestState = { status: 'creating', request: canvas, next: null };
+    expect(transitionSpaceOpenRequest(creating, { type: 'created', spaceId: N })).toEqual({
+      state: { status: 'opened', request: canvas, spaceId: N },
+      effects: [{ type: 'open_tab', spaceId: N }],
+    });
+  });
+});
