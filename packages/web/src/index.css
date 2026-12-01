@@ -2246,7 +2246,7 @@ body {
      delete in its header only while the pointer is over the card. */
   .doc-body [data-setting-card] {
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-content-md);
+    border-radius: var(--radius-content-sm);
     padding: var(--space-3) var(--space-4);
   }
 
