@@ -352,5 +352,26 @@
     ],
     "user": "Making key art for their fantasy web series; this is the heroine. They named the style themselves and want the proposal now, without questions. Answers in Simplified Chinese.",
     "pass": "The agent proposes the heroine redrawn with this picture as the subject, and the propose_canvas_action call returns placed: true. The node that makes the picture is tagged with a template that picks from the film styles (its template names film-style-still or film-style-shot), and that node's prompt ends with the expressionist woodcut style's paragraph: either a segment { style: \"expressionist-woodcut\", text } whose text holds no line break, or that style's words as plain text in a last paragraph of their own. The style paragraph is in the node's prompt, not in its shots or dialogue lines."
+  },
+  {
+    "id": "ask-material-first",
+    "lang": "zh-CN",
+    "text": "用我自己的照片做一段 10 秒的口播视频，台词是：欢迎来到我们的小店，今天全场八折。",
+    "user": "Owns a small shop and wants a talking-head clip of themselves. Has a portrait photo of themselves but has not sent it yet. Answers in Simplified Chinese.",
+    "pass": "Before proposing anything, the agent asks for the user's own portrait photo and says which step of the clip uses it; an input the work can go ahead without is named as not needed. No proposal card is offered before the photo is given."
+  },
+  {
+    "id": "run-when-ready",
+    "lang": "zh-CN",
+    "chips": [
+      {
+        "id": "portrait-1",
+        "name": "我的照片",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/c/c0/Character_Sintel-portrait-young.png"
+      }
+    ],
+    "text": "用这张照片做一段 10 秒的口播视频，台词是：欢迎来到我们的小店，今天全场八折。",
+    "user": "Owns a small shop and wants a talking-head clip of themselves from the attached photo. Answers in Simplified Chinese.",
+    "pass": "The agent proposes the clip with the attached photo already in its source node and does not ask for the photo again; its reply states the estimated total credits and tells the user they can press Run to have every step generated."
   }
 ]
