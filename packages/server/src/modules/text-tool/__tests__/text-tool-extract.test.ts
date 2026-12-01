@@ -450,8 +450,8 @@ describe("asking again within a section for what the first call missed (inner#21
     expect(modelRun.prompts.length).toBeGreaterThanOrEqual(2);
     const second = sentTo(1);
     expect(second).toContain("Lin Xia and Old Zhou meet");
-    expect(second).toContain('"role":"assistant"');
-    expect(second).toContain(JSON.stringify(LIN.name));
+    const reply = (modelRun.prompts[1] as { role: string }[]).find((message) => message.role === "assistant");
+    expect(JSON.stringify(reply)).toContain(LIN.name);
     expect(second).toMatch(/not listed above/i);
     expect(second).toMatch(/tells? them apart/i);
   });
@@ -503,7 +503,8 @@ describe("asking again within a section for what the first call missed (inner#21
     ]);
     const nextSection = sentTo(3);
     expect(nextSection).toContain("The gate closes at dusk");
-    expect(nextSection.match(/Lin Xia/g)).toHaveLength(1);
+    // Listed once among the entries; the previous section's end, shown as context, names her too.
+    expect(nextSection.match(/- Lin Xia \(/g)).toHaveLength(1);
     expect(nextSection).toContain("1, 3, 5, 9");
   });
 
