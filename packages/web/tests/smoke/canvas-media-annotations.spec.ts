@@ -1,0 +1,134 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * Media node annotations (inner#2222): opened from the node menu, written on a picture with a pin
+ * and on a sound over a range, kept across a reload, and following the picture the node shows.
+ * The media are data URLs, so nothing leaves the machine.
+ */
+
+import { randomUUID } from 'node:crypto';
+
+import { expect, type Page } from 'playwright/test';
+import { test } from '../helpers/slot';
+
+import { openSmokeProject, smokeProjectId } from '../helpers/project';
+import { seedNode, setNodeContent } from '../helpers/mini-tool';
+import { createSpace, deleteSpace, visibleSpace } from '../helpers/space';
+
+const RED = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAAWklEQVR4nO3PQQ0AIBDAsFPGA/8SEIMIHg3Jkgno5qz9dcMFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjx2AQW+mMTDiIKiAAAAAElFTkSuQmCC';
+const BLUE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAAWElEQVR4nO3PwQkAIBDAsPu4u+M6gkP4CEKhA6Sz9vm64YIGtKABLWhACxrQgga0oAEtaEALGtCCBrSgAS1oQAsa0IIGtKABLWhACxrQgga0oAEtaEALHru+beLTZxG/RgAAAABJRU5ErkJggg==';
+
+/**
+ * Two seconds of a tone as an 8-bit mono WAV data URL.
+ * @returns The data URL.
+ */
+function toneWav(): string {
+  const rate = 2000;
+  const samples = Buffer.from(Array.from({ length: rate * 2 }, (_, i) => Math.round(128 + 60 * Math.sin(i / 3))));
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + samples.length, 4);
+  header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate, 28);
+  header.writeUInt16LE(1, 32);
+  header.writeUInt16LE(8, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(samples.length, 40);
+  return `data:audio/wav;base64,${Buffer.concat([header, samples]).toString('base64')}`;
+}
+
+let page: Page;
+let projectId = '';
+let spaceId = '';
+
+test.beforeEach(async ({ browser }) => {
+  page = await browser.newPage({ viewport: { width: 1680, height: 950 } });
+  await openSmokeProject(page);
+  projectId = smokeProjectId();
+  spaceId = await createSpace(page, 'canvas', `media-annotations-e2e-${Date.now()}`);
+  await expect(visibleSpace(page).locator('.react-flow')).toBeVisible({ timeout: 20_000 });
+});
+
+test.afterEach(async () => {
+  if (spaceId !== '') await deleteSpace(page, spaceId);
+  await page?.close();
+  spaceId = '';
+});
+
+/**
+ * Open a node's annotations from its menu.
+ * @param nodeId - The node.
+ */
+async function openAnnotations(nodeId: string): Promise<void> {
+  await visibleSpace(page).locator(`.react-flow__node[data-id="${nodeId}"]`).click({ button: 'right' });
+  await page.getByTestId('node-menu-annotate').click();
+  await expect(page.getByTestId('media-annotation-dialog')).toBeVisible();
+}
+
+/**
+ * Write the annotation being drafted and send it.
+ * @param words - What it says.
+ */
+async function send(words: string): Promise<void> {
+  const box = page.getByTestId('doc-comment-media-annotation-input');
+  await box.click();
+  await box.fill(words);
+  await page.getByTestId('doc-comment-media-annotation-save').click();
+}
+
+test('pins a note on a picture, keeps it across a reload, and shows it only on that picture', async () => {
+  const nodeId = randomUUID();
+  await seedNode(page, { projectId, spaceId }, nodeId, 'image', 0, { content: RED, mimeType: 'image/png', mediaWidth: 64, mediaHeight: 40 });
+  await openAnnotations(nodeId);
+
+  await page.getByTestId('media-annotation-tool-pin').click();
+  const picture = page.getByTestId('media-annotation-picture');
+  await picture.click({ position: { x: 30, y: 20 } });
+  await expect(page.getByTestId('media-annotation-draft-pin')).toBeVisible();
+  await send('warmer sky');
+
+  const list = page.getByTestId('media-annotation-list');
+  await expect(list.getByText('warmer sky')).toBeVisible();
+  await expect(picture.locator('[data-testid^=media-annotation-pin-]')).toHaveCount(1);
+
+  // Kept across a reload.
+  await page.reload();
+  await expect(visibleSpace(page).locator(`.react-flow__node[data-id="${nodeId}"]`)).toBeVisible({ timeout: 20_000 });
+  await openAnnotations(nodeId);
+  await expect(page.getByTestId('media-annotation-list').getByText('warmer sky')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('media-annotation-dialog')).toBeHidden();
+
+  // Another picture lists its own notes; the first one's come back with it.
+  await setNodeContent(page, { projectId, spaceId }, nodeId, BLUE);
+  await openAnnotations(nodeId);
+  await expect(page.getByTestId('media-annotation-list').getByText('warmer sky')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await setNodeContent(page, { projectId, spaceId }, nodeId, RED);
+  await openAnnotations(nodeId);
+  await expect(page.getByTestId('media-annotation-list').getByText('warmer sky')).toBeVisible();
+});
+
+test('writes a note on a sound over a range dragged along its strip', async () => {
+  const nodeId = randomUUID();
+  await seedNode(page, { projectId, spaceId }, nodeId, 'audio', 0, { content: toneWav(), mimeType: 'audio/wav', duration: 2 });
+  await openAnnotations(nodeId);
+
+  const track = page.getByTestId('video-playback-track');
+  const box = await track.boundingBox();
+  if (box === null) throw new Error('no strip');
+  await page.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByTestId('media-annotation-time-chip')).toHaveText(/0:00\.\d\d – 0:01\.\d\d/);
+  await send('too fast here');
+
+  await expect(page.getByTestId('media-annotation-list').getByText('too fast here')).toBeVisible();
+  await expect(track.locator('[data-testid^=media-annotation-mark-]')).toHaveCount(1);
+});
