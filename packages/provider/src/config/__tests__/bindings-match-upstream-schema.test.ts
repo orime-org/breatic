@@ -267,6 +267,7 @@ const SAME_EFFECT: Readonly<Record<string, string>> = {
     [`openrouter krea/krea-2-large provider.options.krea.${field}`, `OpenRouter's unsent ${field} and fal's empty list both apply none`],
   ])),
   "fal bytedance/seedance-2.5/us/image-to-video aspect_ratio": "fal's auto and OpenRouter's unsent ratio both follow the input image, ByteDance's adaptive default for image-to-video",
+  "openrouter bytedance/seedance-2.5 provider.options.seed.output_format": "OpenRouter's video content endpoint answers video/mp4 (https://openrouter.ai/docs/api_reference/videos), WaveSpeed's default mp4",
   "openrouter bytedance/seedance-2.5 aspect_ratio": "OpenRouter's unsent ratio leaves ByteDance's adaptive default for image-to-video, which follows the input image as fal's auto does",
   "fal alibaba/wan-3.0/image-to-video aspect_ratio": "fal's adaptive and WaveSpeed's none both follow the input image (WaveSpeed: 'If not specified, it is adapted to the input image')",
   "fal fal-ai/minimax/speech-2.8-hd voice_setting.voice_id": "WaveSpeed requires voice_id, so a run without a voice has no WaveSpeed result to match",
