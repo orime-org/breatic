@@ -629,7 +629,9 @@ chat.put(
   validate("json", agentInstructionsSaveSchema),
   async (c) => {
     const user = c.get("user");
-    const { project_id: projectId, text } = c.req.valid("json");
+    const body = c.req.valid("json");
+    refuseUnstorable(body, user.id);
+    const { project_id: projectId, text } = body;
     return c.json({ data: await agentInstructionsService.save(projectId, user.id, text) });
   },
 );
