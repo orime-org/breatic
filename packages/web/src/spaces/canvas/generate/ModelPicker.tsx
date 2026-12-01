@@ -13,6 +13,7 @@ import {
   PopoverTrigger,
 } from '@web/components/ui/popover';
 import { ScrollArea } from '@web/components/ui/scroll-area';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { cn } from '@web/lib/utils';
 import { ModelIcon } from '@web/components/ModelIcon';
 import { useFollowCanvasViewport } from '@web/spaces/canvas/generate/use-follow-canvas-viewport';
@@ -52,24 +53,33 @@ export const ModelPicker = React.memo(function ModelPicker({
   // ratio / camera pickers use. Inert while closed.
   useFollowCanvasViewport(open);
   const current = models.find((m) => m.name === value);
+  const label = current ? modelLabel(current, models) : value;
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type='button'
-          variant={null}
-          size={null}
-          data-testid='generate-model-trigger'
-          className='flex h-8 max-w-[8rem] shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
-        >
-          <ModelIcon name={current?.icon} className='h-4 w-4 shrink-0' />
-          <span className='truncate'>{current ? modelLabel(current, models) : value}</span>
-          <ChevronDown
-            className='h-3.5 w-3.5 shrink-0 opacity-60'
-            aria-hidden='true'
-          />
-        </Button>
-      </PopoverTrigger>
+      {/* The trigger is capped at 8rem and cuts a long name ("Seedance 2.0
+          Fast" reads "Seedanc…", the same as Seedance 2.5), so hovering it
+          names the whole model. */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              type='button'
+              variant={null}
+              size={null}
+              data-testid='generate-model-trigger'
+              className='flex h-8 max-w-[8rem] shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 text-xs text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+            >
+              <ModelIcon name={current?.icon} className='h-4 w-4 shrink-0' />
+              <span className='truncate'>{label}</span>
+              <ChevronDown
+                className='h-3.5 w-3.5 shrink-0 opacity-60'
+                aria-hidden='true'
+              />
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent side='top'>{label}</TooltipContent>
+      </Tooltip>
       <PopoverContent
         side='top'
         align='start'
