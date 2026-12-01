@@ -151,17 +151,6 @@ interface ConversationRuntimeState {
    */
   listLoadingMore: Record<string, true>;
   /**
-   * Which projects have the first page of the list on its way.
-   *
-   * "Nothing here" and "not known yet" are two different sentences, and the
-   * list holds nothing in both cases. Saying the wrong one has the user
-   * close the list believing they misremembered, and find it populated a
-   * second later. Both routes that fetch a first page raise it -- opening the
-   * panel, and opening the list -- because it is one fact about the project,
-   * not one fact per route.
-   */
-  listLoading: Record<string, true>;
-  /**
    * Why this project's chat could not be read, when the server said why.
    *
    * The scrim covers the line that would otherwise carry it, so it has to say
@@ -398,7 +387,6 @@ const useStore = create<ConversationRuntimeState>()(() => ({
   listHasMore: {},
   listMoreFailed: {},
   listLoadingMore: {},
-  listLoading: {},
   openFailure: {},
   draftByConversation: carried.drafts,
   openStatus: {},
@@ -491,8 +479,6 @@ async function openAndAdopt(projectId: string): Promise<OpenFailure | undefined>
   // Taken here rather than inside, because asking again further down would
   // answer about whichever visit is current by then, not the one that asked.
   const visit = currentVisit(projectId);
-  firstPageStarted(projectId);
-  useStore.setState((s) => ({ listLoading: { ...s.listLoading, [projectId]: true as const } }));
   try {
     // Everything except a chat that is already on screen. What this must not do
     // is take a conversation away from someone reading it: the message column
@@ -586,13 +572,6 @@ async function openAndAdopt(projectId: string): Promise<OpenFailure | undefined>
       return { failed: err };
     }
   } finally {
-    // Both unconditional: the count pairs on every exit, and whether the flag
-    // still belongs on screen is a question about the count, not about who
-    // brought it to zero. Guarding this one left a square nobody clears --
-    // the trip that reaches zero can be one already abandoned, and the trip
-    // before it saw a count that was not zero yet.
-    firstPageEnded(projectId);
-    settleListLoading(projectId);
     // However this ended -- landed, failed, or overtaken -- it is over, and
     // being the last one out means nobody else will settle the panel.
     navigationEnded(projectId, nav, landed);
@@ -619,7 +598,7 @@ function adoptConversation(projectId: string, opened: OpenChatResult['current'])
   // The name the answer carries is written as it came. Two answers about the
   // same conversation are settled by which lands last -- nothing here weighs
   // one against the other, and a name that reads as stale for a moment is put
-  // right the next time the list is opened.
+  // right the next time the panel is opened.
   //
   // Called here for the copy the list draws: the setState below rebuilds the
   // conversation whole, name included, but never touches `listByProject`.
@@ -1061,8 +1040,8 @@ async function readAndAdopt(
       deliberate: true,
       // Our own 404 is not a failure: the server answered, and what it said is
       // that this one is not there any more -- usually because another tab of
-      // theirs deleted it. The row stays; the next time the list is opened it
-      // is fetched afresh anyway.
+      // theirs deleted it. The row stays until the panel is next opened, which
+      // fetches the list afresh.
       ...(alreadyGone(err) ? ({ kind: 'gone' } as const) : readMishap(err)),
     });
     return false;
@@ -1238,17 +1217,6 @@ async function startNew(projectId: string, agent: NewAgent = {}): Promise<boolea
 const fetchingMore = new Set<string>();
 
 /**
- * How many requests are out for the *first* page of conversations, by project.
- *
- * Two routes fetch it -- opening the panel and opening the list -- and both
- * write the whole list rather than appending to it. A count and not a set,
- * because with a set the first of two overlapping requests to finish would
- * clear the one membership and leave the other saying nothing is on its way
- * while it still is.
- */
-const fetchingList = new Map<string, number>();
-
-/**
  * Which list a project is holding, counted up each time it is replaced whole.
  *
  * The next page is asked for from the last row held, so its cursor describes
@@ -1288,7 +1256,7 @@ function listNow(projectId: string): number {
  * Whatever the answer says is what gets written -- nothing is weighed against
  * anything. Two answers about the same conversation are settled by which of
  * them lands last, and a name that reads as stale for a moment is corrected
- * by the next time the list is opened.
+ * the next time the panel is opened.
  * @param held - The conversations this end holds.
  * @param rows - The rows the answer carried.
  * @returns The conversations, under the names now known.
@@ -1305,29 +1273,6 @@ function withNames(
   const next = { ...held };
   for (const r of renamed) next[r.id] = { ...next[r.id]!, title: r.title, profile: profileOf(r) };
   return next;
-}
-/**
- * Note that a request for the first page has gone out.
- * @param projectId - The project it is for.
- */
-function firstPageStarted(projectId: string): void {
-  fetchingList.set(projectId, (fetchingList.get(projectId) ?? 0) + 1);
-}
-
-/**
- * Note that one has come back, however it ended.
- *
- * Called on every exit, including the ones belonging to a visit that is over:
- * this is a count of requests in flight, and increments and decrements have to
- * pair. Leaving it out on the abandoned path left the count stuck above zero,
- * and the gate that stops two requests for the same page then refused every
- * later one -- the list could never be fetched again.
- * @param projectId - The project it was for.
- */
-function firstPageEnded(projectId: string): void {
-  const left = (fetchingList.get(projectId) ?? 1) - 1;
-  if (left > 0) fetchingList.set(projectId, left);
-  else fetchingList.delete(projectId);
 }
 
 /**
@@ -1417,66 +1362,6 @@ async function loadMoreConversations(projectId: string): Promise<void> {
     }
   }
 }
-
-/**
- * Fetch the first page of the list again, replacing what is held.
- *
- * Opening the list is a moment to fetch: where the user had paged to, and
- * what they saw, belong to the last time they opened it -- and in between,
- * another tab of theirs may have started conversations, deleted them, or
- * renamed them. Replacing rather than merging is the point: rows that are
- * gone have to go, and merging keeps them.
- *
- * It clears the mark left by a page that failed, which is the other half. The
- * mark takes the end-of-list watcher off duty until the user scrolls, and a
- * list too short to scroll gives them no way to do that -- so without this a
- * single failed page would end paging for the rest of the visit.
- * @param projectId - The project whose list to fetch again.
- */
-async function reloadConversationList(projectId: string): Promise<void> {
-  if (fetchingList.has(projectId)) return;
-
-  const visit = currentVisit(projectId);
-  firstPageStarted(projectId);
-  useStore.setState((st) => ({ listLoading: { ...st.listLoading, [projectId]: true as const } }));
-  try {
-    const page = await chatApi.listConversations(projectId, undefined, visit.signal);
-    if (visit.signal.aborted) return;
-    listReplaced(projectId);
-    useStore.setState((st) => {
-      const standing = page.conversations;
-      return {
-        conversations: withNames(st.conversations, standing),
-        listByProject: { ...st.listByProject, [projectId]: standing },
-        listHasMore: { ...st.listHasMore, [projectId]: page.hasMore },
-        listMoreFailed: { ...st.listMoreFailed, [projectId]: false },
-      };
-    });
-  } catch (err) {
-    if (visit.signal.aborted) return;
-    tell({ projectId, conversationId: null, deliberate: true, ...readMishap(err) });
-  } finally {
-    // Both unconditional, for the reason given where `openAndAdopt` does the
-    // same: the flag follows the count, not the visit.
-    firstPageEnded(projectId);
-    settleListLoading(projectId);
-  }
-}
-
-/**
- * Stop saying the first page is on its way, if nothing is fetching one.
- *
- * Two routes fetch a first page and either can be the last one out, so
- * neither can clear the flag on its own account.
- * @param projectId - The project to settle.
- */
-function settleListLoading(projectId: string): void {
-  if (fetchingList.has(projectId)) return;
-  useStore.setState((st) => ({
-    listLoading: (({ [projectId]: _done, ...rest }) => rest)(st.listLoading),
-  }));
-}
-
 
 /**
  * Change one row of a project's list and its conversation's profile, if they
@@ -1835,7 +1720,6 @@ function leaveProject(projectId: string): void {
     const { [projectId]: _more, ...listHasMore } = s.listHasMore;
     const { [projectId]: _moreFailed, ...listMoreFailed } = s.listMoreFailed;
     const { [projectId]: _loadingMore, ...listLoadingMore } = s.listLoadingMore;
-    const { [projectId]: _listLoading, ...listLoading } = s.listLoading;
     const { [projectId]: _why, ...openFailure } = s.openFailure;
     // The drafts of every conversation in this project go with it. A draft
     // belongs to a conversation the user was in, and coming back re-opens
@@ -1856,7 +1740,6 @@ function leaveProject(projectId: string): void {
       listHasMore,
       listMoreFailed,
       listLoadingMore,
-      listLoading,
       openFailure,
       draftByConversation: keptDrafts,
     };
@@ -1907,7 +1790,6 @@ export function _resetForTests(): void {
   loadingEarlier.clear();
   visits.clear();
   fetchingMore.clear();
-  fetchingList.clear();
   listGeneration.clear();
   inFlight.clear();
   lastIssued.clear();
@@ -1921,7 +1803,6 @@ export function _resetForTests(): void {
     listHasMore: {},
     listMoreFailed: {},
     listLoadingMore: {},
-    listLoading: {},
     openFailure: {},
     draftByConversation: {},
     openStatus: {},
@@ -1960,7 +1841,6 @@ export const conversationRuntime = {
   switchTo,
   startNew,
   loadMoreConversations,
-  reloadConversationList,
   updateProfile,
   uploadAvatar,
   move,

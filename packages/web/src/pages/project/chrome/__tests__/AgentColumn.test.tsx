@@ -241,8 +241,9 @@ describe('when they can', () => {
     // Listing the strings the header may hold catches any count: a testid check
     // is dodged by a rename, and a digits check flags a conversation named 2026
     // while missing `(7)`. The allowed strings are the first letter drawn on the
-    // default avatar, the name, and the role tag every Agent shows (inner#2250).
-    expect(unexpectedTextIn(header, ['o', 'one', t('chat.agent.role.general')])).toEqual([]);
+    // default avatar (upper-cased), the name, and the role tag every Agent shows
+    // (inner#2250).
+    expect(unexpectedTextIn(header, ['O', 'one', t('chat.agent.role.general')])).toEqual([]);
   });
 });
 

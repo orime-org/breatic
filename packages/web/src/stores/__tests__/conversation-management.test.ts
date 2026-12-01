@@ -629,89 +629,6 @@ describe('a list longer than one page', () => {
   });
 });
 
-describe('opening the list again', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    _resetForTests();
-    evictAllChatSessions();
-  });
-
-  it('fetches the first page afresh rather than showing what it had', async () => {
-    // 打开列表是一次取数的时刻。上一次翻到哪儿、上一次看到什么,都不该决定
-    // 这一次看到什么 —— 那期间另一个标签页可能建过、删过、改过名。
-    openAnswers([{ id: 'c-1', title: 'one' }], 'c-1', { hasMoreConversations: true });
-    await conversationRuntime.ensureLoaded(PROJECT);
-
-    vi.mocked(chatApi.listConversations).mockResolvedValue({
-      conversations: [
-        { id: 'c-9', title: 'made in another tab' },
-        { id: 'c-1', title: 'one' },
-      ],
-      hasMore: false,
-    } as unknown as Awaited<ReturnType<typeof chatApi.listConversations>>);
-    await conversationRuntime.reloadConversationList(PROJECT);
-
-    expect(chatApi.listConversations).toHaveBeenCalledWith(PROJECT, undefined, expect.anything());
-    const listed = useConversationRuntime.getState().listByProject[PROJECT] ?? [];
-    expect(listed.map((c) => c.id)).toEqual(['c-9', 'c-1']);
-    expect(useConversationRuntime.getState().listHasMore[PROJECT]).toBe(false);
-  });
-
-  it('gives a list that failed its last page a second chance', async () => {
-    // 上一次翻页失败的那个标记,是「哨兵别再自己问了」的开关。它跨不过一次
-    // 重新打开 —— 否则一个短到滚不动的列表在这次访问里就再也拉不到更早的了。
-    openAnswers([{ id: 'c-1', title: 'one' }], 'c-1', { hasMoreConversations: true });
-    await conversationRuntime.ensureLoaded(PROJECT);
-    vi.mocked(chatApi.listConversations).mockRejectedValue(new Error('offline'));
-    await conversationRuntime.loadMoreConversations(PROJECT);
-    expect(useConversationRuntime.getState().listMoreFailed[PROJECT]).toBe(true);
-
-    vi.mocked(chatApi.listConversations).mockResolvedValue({
-      conversations: [{ id: 'c-1', title: 'one' }],
-      hasMore: true,
-    } as unknown as Awaited<ReturnType<typeof chatApi.listConversations>>);
-    await conversationRuntime.reloadConversationList(PROJECT);
-
-    expect(useConversationRuntime.getState().listMoreFailed[PROJECT]).toBe(false);
-  });
-
-  it('says the first page is on its way while it is', async () => {
-    // 「一条都没有」和「还不知道有没有」是两句不同的话,而列表在这两种情况下
-    // 手上都是空的。说错的那一句会让用户关掉列表、以为自己记错了。
-    openAnswers([{ id: 'c-1', title: 'one' }], 'c-1');
-    await conversationRuntime.ensureLoaded(PROJECT);
-
-    let land: (() => void) | undefined;
-    vi.mocked(chatApi.listConversations).mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          land = () =>
-            resolve({ conversations: [], hasMore: false } as unknown as Awaited<
-              ReturnType<typeof chatApi.listConversations>
-            >);
-        }),
-    );
-    const reloading = conversationRuntime.reloadConversationList(PROJECT);
-    expect(useConversationRuntime.getState().listLoading[PROJECT]).toBe(true);
-
-    land?.();
-    await reloading;
-
-    expect(useConversationRuntime.getState().listLoading[PROJECT]).toBeUndefined();
-  });
-
-  it('says so while the panel is fetching that same first page', async () => {
-    // openChat 拿回来的就是第一页,所以它在飞的时候,列表也正在路上 —— 同一个
-    // 事实,一处记。
-    vi.mocked(chatApi.openChat).mockImplementation(() => new Promise(() => {}));
-    void conversationRuntime.ensureLoaded(PROJECT);
-
-    await vi.waitFor(() =>
-      expect(useConversationRuntime.getState().listLoading[PROJECT]).toBe(true),
-    );
-  });
-});
-
 describe('a page request left over from a visit that ended', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -756,36 +673,36 @@ describe('the name of the conversation on screen', () => {
     evictAllChatSessions();
   });
 
-  it('survives the list being replaced by a page it is not on', async () => {
-    // 名字是会话自己的属性,而列表是分好页、按最近使用排的一个容器 —— 打开列表
-    // 重取第一页时,一条很久没用过的当前会话根本不在那一页里。名字若只存在列表
-    // 行上,它就跟着那一页一起没了,顶栏于是改口说这条会话没有名字。
-    openAnswers([{ id: 'c-old', title: '很久以前那条' }], 'c-old', {
+  /**
+   * Open the panel on a conversation that is not on the first page of the list.
+   * @param current - The conversation the panel lands on.
+   * @param page - The first page, which does not hold it.
+   */
+  function opensOffThePage(current: { id: string; title: string }, page: Array<{ id: string; title: string }>): void {
+    vi.mocked(chatApi.openChat).mockResolvedValue({
+      conversations: page,
       hasMoreConversations: true,
-    });
+      current: { conversation: current, messages: [], hasMore: false },
+    } as unknown as Awaited<ReturnType<typeof chatApi.openChat>>);
+  }
+
+  it('comes from the conversation when the first page does not hold it', async () => {
+    // 名字是会话自己的属性，而列表是按用户自己排的顺序分好页的 —— 最近用过的
+    // 那个 Agent 可能排在很后面，第一页里根本没有它。名字若只存在列表行上，
+    // 顶栏就会说这条会话没有名字。
+    opensOffThePage({ id: 'c-old', title: '很久以前那条' }, [
+      { id: 'c-new1', title: '新的一' },
+      { id: 'c-new2', title: '新的二' },
+    ]);
     await conversationRuntime.ensureLoaded(PROJECT);
 
-    vi.mocked(chatApi.listConversations).mockResolvedValue({
-      conversations: [
-        { id: 'c-new1', title: '新的一' },
-        { id: 'c-new2', title: '新的二' },
-      ],
-      hasMore: true,
-    } as unknown as Awaited<ReturnType<typeof chatApi.listConversations>>);
-    await conversationRuntime.reloadConversationList(PROJECT);
-
+    expect(listedIds()).not.toContain('c-old');
     expect(useConversationRuntime.getState().conversations['c-old']?.title).toBe('很久以前那条');
   });
 
   it('is what a rename just set, whether or not it is listed', async () => {
-    openAnswers([{ id: 'c-old', title: '旧名字' }], 'c-old', { hasMoreConversations: true });
+    opensOffThePage({ id: 'c-old', title: '旧名字' }, [{ id: 'c-other', title: '别的' }]);
     await conversationRuntime.ensureLoaded(PROJECT);
-
-    vi.mocked(chatApi.listConversations).mockResolvedValue({
-      conversations: [{ id: 'c-other', title: '别的' }],
-      hasMore: true,
-    } as unknown as Awaited<ReturnType<typeof chatApi.listConversations>>);
-    await conversationRuntime.reloadConversationList(PROJECT);
 
     vi.mocked(chatApi.updateConversation).mockResolvedValue({
       id: 'c-old',
@@ -805,33 +722,6 @@ describe('the name of the conversation on screen', () => {
     await hearTitleOnTheRun('c-1', 'the first message');
 
     expect(useConversationRuntime.getState().conversations['c-1']?.title).toBe('the first message');
-  });
-});
-
-describe('two requests for the first page at once', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    _resetForTests();
-    evictAllChatSessions();
-  });
-
-  it('keeps saying it is on its way until both are done', async () => {
-    // 打开列表取第一页,中途用户把最后一条会话删了 —— 那条路会重开面板,也取
-    // 第一页。记账按 project 记一份,先回来的那条若把它整个清掉,底部就不再说
-    // 「正在加载」,而另一条确实还在飞。
-    openAnswers([{ id: 'c-1', title: 'one' }], 'c-1');
-    await conversationRuntime.ensureLoaded(PROJECT);
-
-    vi.mocked(chatApi.listConversations).mockImplementation(() => new Promise(() => {}));
-    void conversationRuntime.reloadConversationList(PROJECT);
-    expect(useConversationRuntime.getState().listLoading[PROJECT]).toBe(true);
-
-    vi.mocked(chatApi.deleteConversation).mockResolvedValue(undefined as never);
-    openAnswers([{ id: 'c-2', title: 'a fresh one' }], 'c-2');
-    await conversationRuntime.remove(PROJECT, 'c-1');
-
-    // 那次重开已经回来了,但列表那趟还挂着 —— 第一页仍在路上。
-    expect(useConversationRuntime.getState().listLoading[PROJECT]).toBe(true);
   });
 });
 
@@ -858,50 +748,6 @@ describe('what a first page has to be told about', () => {
     );
     return () => release();
   }
-
-  it('does not put a page that arrived meanwhile at the top', async () => {
-    // 整片重取的语义是「从第一页重新全部加载」,所以更早的那些页退掉、列表
-    // 回到第一页并重新说「还有更早的」,用户往下滚就能再要一次。要命的是
-    // 另一种结果:翻页拿回来的是更早的会话、不是刚建的,把它们当成新建的排
-    // 到最前,列表就不再是「最近使用在前」了。
-    openAnswers(
-      [
-        { id: 'c-1', title: 'one' },
-        { id: 'c-2', title: 'two' },
-      ],
-      'c-1',
-      { hasMoreConversations: true },
-    );
-    await conversationRuntime.ensureLoaded(PROJECT);
-
-    const landPage = heldList({
-      conversations: [
-        { id: 'c-3', title: 'three' },
-        { id: 'c-4', title: 'four' },
-      ],
-      hasMore: false,
-    });
-    void conversationRuntime.loadMoreConversations(PROJECT);
-
-    const landReload = heldList({
-      conversations: [
-        { id: 'c-1', title: 'one' },
-        { id: 'c-2', title: 'two' },
-      ],
-      hasMore: true,
-    });
-    const reloading = conversationRuntime.reloadConversationList(PROJECT);
-
-    landPage();
-    await new Promise((r) => setTimeout(r, 0));
-    landReload();
-    await reloading;
-
-    expect(
-      (useConversationRuntime.getState().listByProject[PROJECT] ?? []).map((c) => c.id),
-    ).toEqual(['c-1', 'c-2']);
-    expect(useConversationRuntime.getState().listHasMore[PROJECT]).toBe(true);
-  });
 
   it('keeps a row made while the open call was out', async () => {
     // 打开 project 的那趟答复也是「一份组装于过去的答复」。它整片写列表,而
@@ -935,61 +781,27 @@ describe('what a first page has to be told about', () => {
     expect(listedIds()).toContain('c-new');
   });
 
-  it('takes a name the answer knows and this end does not', async () => {
-    // 另一个标签页改了名。重取正是为了看见这种改动 —— 名字住在会话上(不变量
-    // 7),所以只写行的那份副本会让顶栏停在旧名字上,同一条会话当场两个名字,
-    // 而且不会自愈:点它自己那一行不会重读。
-    openAnswers([{ id: 'c-1', title: '旧名字' }], 'c-1');
+  it('takes a name a later page knows and this end does not', async () => {
+    // 另一个标签页改了名。名字住在会话上(不变量 7),所以只写行的那份副本会让
+    // 顶栏停在旧名字上,同一条会话当场两个名字,而且不会自愈:点它自己那一行
+    // 不会重读。
+    openAnswers([{ id: 'c-1', title: 'one' }], 'c-1', { hasMoreConversations: true });
     await conversationRuntime.ensureLoaded(PROJECT);
+    vi.mocked(chatApi.readConversation).mockResolvedValue({
+      conversation: { id: 'c-9', title: '旧名字', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } },
+      messages: [],
+      hasMore: false,
+    } as unknown as Awaited<ReturnType<typeof chatApi.readConversation>>);
+    await conversationRuntime.switchTo(PROJECT, 'c-9');
 
     vi.mocked(chatApi.listConversations).mockResolvedValue({
-      conversations: [{ id: 'c-1', title: '新名字' }],
+      conversations: [{ id: 'c-9', title: '新名字' }],
       hasMore: false,
     } as never);
-    await conversationRuntime.reloadConversationList(PROJECT);
+    await conversationRuntime.loadMoreConversations(PROJECT);
 
-    expect(useConversationRuntime.getState().conversations['c-1']?.title).toBe('新名字');
-    expect(useConversationRuntime.getState().listByProject[PROJECT]?.[0]?.title).toBe('新名字');
-  });
-
-  it('drops a page that answers about a list nobody holds any more', async () => {
-    // 翻页是「接在手上这份列表后面」——游标取自它的末行。整片重取把那份列表
-    // 换掉之后,那个游标描述的就是另一份列表了:照样接上去,中间会缺一段,而它
-    // 带的 hasMore 还会把分页关掉,本次打开里再也拉不回来。
-    openAnswers(
-      [
-        { id: 'c-1', title: 'one' },
-        { id: 'c-2', title: 'two' },
-      ],
-      'c-1',
-      { hasMoreConversations: true },
-    );
-    await conversationRuntime.ensureLoaded(PROJECT);
-
-    const landPage = heldList({
-      conversations: [{ id: 'c-9', title: 'nine' }],
-      hasMore: false,
-    });
-    void conversationRuntime.loadMoreConversations(PROJECT);
-
-    const landReload = heldList({
-      conversations: [
-        { id: 'c-1', title: 'one' },
-        { id: 'c-2', title: 'two' },
-      ],
-      hasMore: true,
-    });
-    const reloading = conversationRuntime.reloadConversationList(PROJECT);
-
-    landReload();
-    await reloading;
-    landPage();
-    await new Promise((r) => setTimeout(r, 0));
-
-    expect(
-      (useConversationRuntime.getState().listByProject[PROJECT] ?? []).map((c) => c.id),
-    ).toEqual(['c-1', 'c-2']);
-    expect(useConversationRuntime.getState().listHasMore[PROJECT]).toBe(true);
+    expect(useConversationRuntime.getState().conversations['c-9']?.title).toBe('新名字');
+    expect(useConversationRuntime.getState().listByProject[PROJECT]?.find((c) => c.id === 'c-9')?.title).toBe('新名字');
   });
 
   it('drops a page about the list that a re-open replaced', async () => {
@@ -1020,107 +832,8 @@ describe('what a first page has to be told about', () => {
     ).toEqual(['c-2']);
     // 那一页带的 hasMore 是 false。接受它就等于本次打开里再也拉不到更早的了。
     expect(useConversationRuntime.getState().listHasMore[PROJECT]).toBe(true);
+    // 丢掉那份过期答复之后不替用户补一页:「滚到了末尾」说的是那份已被换掉的列表。
+    expect(chatApi.listConversations).toHaveBeenCalledTimes(1);
   });
 
-  it('does not fetch a page the user never scrolled to', async () => {
-    // 丢掉那份过期答复之后不再自己补一次:用户「滚到了末尾」这件事说的是**那份**
-    // 列表的末尾,而它已经被换掉了。替它补一页,等于把他从没要过的行塞进新列表。
-    // 下一次要更早的,由他滚到新列表的末尾来决定。
-    openAnswers(
-      [
-        { id: 'c-1', title: 'one' },
-        { id: 'c-2', title: 'two' },
-      ],
-      'c-1',
-      { hasMoreConversations: true },
-    );
-    await conversationRuntime.ensureLoaded(PROJECT);
-
-    const landPage = heldList({
-      conversations: [{ id: 'c-9', title: 'nine' }],
-      hasMore: false,
-    });
-    void conversationRuntime.loadMoreConversations(PROJECT);
-
-    const landReload = heldList({
-      conversations: [
-        { id: 'c-1', title: 'one' },
-        { id: 'c-2', title: 'two' },
-      ],
-      hasMore: true,
-    });
-    const reloading = conversationRuntime.reloadConversationList(PROJECT);
-
-    landReload();
-    await reloading;
-    const askedSoFar = vi.mocked(chatApi.listConversations).mock.calls.length;
-    landPage();
-    await new Promise((r) => setTimeout(r, 0));
-
-    expect(
-      (useConversationRuntime.getState().listByProject[PROJECT] ?? []).map((c) => c.id),
-    ).toEqual(['c-1', 'c-2']);
-    expect(vi.mocked(chatApi.listConversations).mock.calls.length).toBe(askedSoFar);
-  });
-
-  it('stops saying the first page is on its way when the last one out was abandoned', async () => {
-    // 计数无条件配对(这是对的),所以把它减到零的那一趟可能属于一次已经被丢
-    // 下的访问。清那句「正在加载」的判据是计数归零,不是「谁减的」—— 挂在
-    // 访问上就会出现一个谁都不清的格子。
-    let landFirst: (() => void) | undefined;
-    vi.mocked(chatApi.openChat).mockImplementationOnce(
-      () =>
-        new Promise((res) => {
-          landFirst = (): void =>
-            res({
-              conversations: [{ id: 'c-1', title: 'one' }],
-              hasMoreConversations: false,
-              current: { conversation: { id: 'c-1', title: 'one', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false },
-            } as never);
-        }),
-    );
-    void conversationRuntime.ensureLoaded(PROJECT);
-    await new Promise((r) => setTimeout(r, 0));
-    conversationRuntime.leaveProject(PROJECT);
-
-    openAnswers([{ id: 'c-2', title: 'two' }], 'c-2');
-    await conversationRuntime.ensureLoaded(PROJECT);
-
-    landFirst?.();
-    await new Promise((r) => setTimeout(r, 0));
-
-    expect(useConversationRuntime.getState().listLoading[PROJECT]).toBeUndefined();
-  });
-
-  it('can be asked again after a visit was abandoned mid-open', async () => {
-    // 那趟被丢下的打开请求落地时不该替新访问收尾,但记账的增减必须配对 ——
-    // 只增不减,去重的闸门就永远关着,列表再也不会重新取。
-    let settleOpen: () => void = () => undefined;
-    vi.mocked(chatApi.openChat).mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          settleOpen = (): void =>
-            resolve({
-              conversations: [{ id: 'c-1', title: 'one' }],
-              current: { conversation: { id: 'c-1', title: 'one', agentModel: { id: 'deepseek/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash' } }, messages: [], hasMore: false },
-              hasMoreConversations: false,
-            } as unknown as Awaited<ReturnType<typeof chatApi.openChat>>);
-        }),
-    );
-    void conversationRuntime.ensureLoaded(PROJECT);
-    conversationRuntime.leaveProject(PROJECT);
-    settleOpen();
-    await new Promise((r) => setTimeout(r, 0));
-
-    openAnswers([{ id: 'c-1', title: 'one' }], 'c-1');
-    await conversationRuntime.ensureLoaded(PROJECT);
-
-    vi.mocked(chatApi.listConversations).mockResolvedValue({
-      conversations: [{ id: 'c-1', title: 'one' }],
-      hasMore: false,
-    } as unknown as Awaited<ReturnType<typeof chatApi.listConversations>>);
-    await conversationRuntime.reloadConversationList(PROJECT);
-
-    expect(vi.mocked(chatApi.listConversations)).toHaveBeenCalledTimes(1);
-  });
 });
