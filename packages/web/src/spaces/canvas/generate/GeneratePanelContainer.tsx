@@ -70,8 +70,9 @@ import {
   useEndFullscreenEditor,
 } from '@web/spaces/canvas/generate/PromptEditor';
 import { promptFullscreenTitle } from '@web/spaces/canvas/generate/prompt-fullscreen-title';
-import { buildGenerateTaskPayload, imageEstimateInput } from '@web/spaces/canvas/generate/task-payload';
-import { mentionedReferenceUrls, poolCounts, poolKindOf, poolParams } from '@web/spaces/canvas/generate/reference-urls';
+import { imageEstimateInput } from '@web/spaces/canvas/generate/task-payload';
+import { imageTaskRequest } from '@web/spaces/canvas/generate/node-task-request';
+import { mentionedReferenceUrls, poolCounts, poolKindOf } from '@web/spaces/canvas/generate/reference-urls';
 import { useReferenceKinds } from '@web/spaces/canvas/generate/use-reference-kinds';
 import { useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
@@ -592,17 +593,8 @@ function GeneratePanelBody({
       spaceId,
       nodeId,
       panelKind: 'generate',
-      buildPayload: () =>
-        buildGenerateTaskPayload({
-          nodeId,
-          projectId,
-          spaceId,
-          model: fresh.model,
-          params: fresh.params,
-          generation: { mode: fresh.mode, declared: fresh.modelEntry?.params ?? {} },
-          promptText: freshPrompt,
-          poolParams: poolParams(fresh.pool, fresh.referenceUrls),
-        }),
+      // The same build a proposal card's run makes for this node (inner#2193).
+      buildPayload: () => imageTaskRequest({ projectId, spaceId, nodeId }, fresh, freshPrompt),
     });
   }, [
     nodeId,

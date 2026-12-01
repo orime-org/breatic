@@ -19,6 +19,27 @@ import type * as Y from 'yjs';
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { serializePromptFragment } from '@web/spaces/canvas/generate/fragment-prompt';
 import type { MentionTokens } from '@web/spaces/canvas/generate/reference-urls';
+import type { VideoPanelViewModel } from '@web/spaces/canvas/generate/video-panel-view-model';
+
+/**
+ * The storyboard a run writes its shots out by: defined only on Multi-shot (inner#2192).
+ * @param vm - The panel's view model.
+ * @returns The model's storyboard spec on Multi-shot, else undefined.
+ */
+export function shotsOn(vm: Pick<VideoPanelViewModel, 'shots' | 'storyboard'>): StoryboardSpec | undefined {
+  return vm.shots === 'multi' ? vm.storyboard : undefined;
+}
+
+/**
+ * The total seconds a run's shots have to add up to.
+ * @param spec - The model's storyboard.
+ * @param params - The run's params.
+ * @returns The total, 0 when the model names none.
+ */
+export function totalOf(spec: StoryboardSpec | undefined, params: Readonly<Record<string, unknown>>): number {
+  const raw = spec?.totalParam === undefined ? undefined : params[spec.totalParam];
+  return typeof raw === 'number' ? raw : 0;
+}
 
 /** What the shots add to a run. */
 export interface StoryboardRun {

@@ -55,7 +55,8 @@ import {
   withListDefaultVoice,
 } from '@web/spaces/canvas/generate/audio-panel-view-model';
 import { useRunCheck } from '@web/spaces/canvas/generate/use-credit-estimate';
-import { audioEstimateInput, buildAudioTaskPayload } from '@web/spaces/canvas/generate/audio-task-payload';
+import { audioEstimateInput } from '@web/spaces/canvas/generate/audio-task-payload';
+import { audioTaskRequest } from '@web/spaces/canvas/generate/node-task-request';
 import { AudioGeneratePanel } from '@web/spaces/canvas/generate/AudioGeneratePanel';
 import { useCanvasContext } from '@web/spaces/canvas/canvas-context';
 import { deriveReferences } from '@web/spaces/canvas/generate/derive-references';
@@ -560,25 +561,16 @@ function AudioGeneratePanelBody({
       spaceId,
       nodeId,
       panelKind: 'generateAudio',
+      // The same build a proposal card's run makes for this node (inner#2193):
+      // the mode the view model above was built for, its own slots so a pick
+      // made for the other mode cannot ride along, and the lyrics only on a
+      // mode that collects them.
       buildPayload: () =>
-        buildAudioTaskPayload({
-          nodeId,
-          projectId,
-          spaceId,
-          model: modelEntry,
-          params: fresh.params,
-          // The same mode the view model above was built for.
-          generation: { mode, declared: modelEntry.params },
-          promptText: freshPrompt,
-          // Read off the same fresh view model the gate judged, so the payload
-          // can only ever carry the pick that passed it.
-          slotUrls: fresh.slotUrls,
-          // The mode's own slots, so a pick made for the other mode cannot ride
-          // this submit: a pick survives a mode switch by design.
+        audioTaskRequest({ projectId, spaceId, nodeId }, modelEntry, fresh, {
+          mode,
           slots,
-          // Only on a mode that collects them; absent leaves the field out of
-          // the request rather than sending it empty.
-          ...(freshLyrics !== undefined ? { lyricsText: freshLyrics } : {}),
+          promptText: freshPrompt,
+          lyricsText: freshLyrics,
         }),
     });
   }, [
