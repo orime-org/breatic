@@ -13,7 +13,7 @@ export type AgentAvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 /**
  * The type step of the initial at each avatar size, as a member
- * avatar's `SIZE_TEXT` (`components/ui/StudioAvatar.tsx`) does; the rail's
+ * avatar's `SIZE_TEXT` (`ui/StudioAvatar.tsx`) does; the rail's
  * initial is bold at 20px so it reads as large text on every palette hue.
  */
 const SIZE_TEXT: Readonly<Record<AgentAvatarSize, string>> = {

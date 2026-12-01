@@ -1051,7 +1051,7 @@ export const agentInstructionsQuerySchema = z.object({
   project_id: z.string().uuid(),
 });
 
-/** Query for asking which of the caller's conversations in a project have an Agent turn running (#1394). */
+/** Query for `GET /chat/agent-status`: which of the caller's Agents in a project are running, waiting on a card or unread (#1394, inner#2250). */
 export const chatAgentStatusQuerySchema = z.object({
   project_id: z.string().uuid(),
 });

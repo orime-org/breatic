@@ -39,9 +39,9 @@ export function AgentColumn({ projectId, activeSpace, spaces }: AgentColumnProps
   const status = useConversationRuntime((s) => s.openStatus[projectId] ?? 'idle');
   const currentId = useConversationRuntime((s) => s.currentByProject[projectId]);
   // From the conversation, not from its row in the list. The list holds the
-  // pages read so far and is read afresh after an upload or a move -- the
-  // Agent on screen need not be on it, and a name or avatar read from there
-  // would disappear with the page while the Agent is still on screen.
+  // pages read so far, in the order the user arranged, so the Agent on screen
+  // need not be on it, and a name or avatar read from there would disappear
+  // with the page while the Agent is still on screen.
   const currentTitle = useConversationRuntime((s) =>
     currentId === undefined ? null : (s.conversations[currentId]?.title ?? null),
   );

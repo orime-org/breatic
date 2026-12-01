@@ -50,11 +50,11 @@ type DialogFor = { mode: 'create' } | { mode: 'edit'; id: string } | null;
  * The left column of the Agent column (inner#2250): "+" to create an Agent,
  * and one avatar per Agent below it in the order the user arranged.
  *
- * Everything comes from the conversation runtime and the running query, so
- * this takes nothing but the Project. When the Agent on screen is not among
- * the rows held -- the most recently used one can sit far down a rail
- * arranged by hand -- pages are read until it is, and it is scrolled into
- * view.
+ * Everything comes from the conversation runtime and the Agent status query
+ * (`useAgentMarks`), so this takes nothing but the Project. When the Agent on
+ * screen is not among the rows held -- the most recently used one can sit far
+ * down a rail arranged by hand -- pages are read until it is, and it is
+ * scrolled into view.
  * @param root0 - The component props.
  * @param root0.projectId - The Project whose Agents these are.
  * @returns The rail.

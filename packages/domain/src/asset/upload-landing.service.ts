@@ -135,7 +135,7 @@ async function landingStudioId(landing: UploadLanding): Promise<string> {
  * @param assetId - The row the ticket's dedup found.
  * @returns The picture's address.
  * @throws {NotFoundError} When the row is not a live image of the studio, or
- *   the studio is gone.
+ *   the studio or the Agent's conversation is gone.
  * @throws {ConflictError} When the project was archived since its check.
  */
 export async function pointAtPicture(landing: UploadLanding, assetId: string): Promise<string> {

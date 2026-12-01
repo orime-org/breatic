@@ -11,8 +11,10 @@
  * included. Messages live in their own table, in the server's
  * conversation-message repository.
  *
- * Every read/write filters on `deleted_at IS NULL` — soft-deleted
- * conversations are invisible to the rest of the app. The server's
+ * Every read filters on `deleted_at IS NULL` — soft-deleted conversations are
+ * invisible to the rest of the app. Locks and bookkeeping writes reach deleted
+ * rows too: {@link lockOrder} takes them, and {@link releaseAvatarPending}
+ * and {@link touchUsed} match by id. The server's
  * conversation-delete service cascades a deletion to the owned children, using
  * {@link lockForDelete} and {@link stampDeleted} for the rows themselves.
  */
@@ -217,8 +219,8 @@ export async function rewriteOrder(tx: DbTx, ids: readonly string[]): Promise<vo
 /**
  * Record the model a live conversation is answered by (#1363).
  *
- * `updated_at` is left where it is: it orders the list as "last used", and
- * picking a model is not using the conversation.
+ * `updated_at` is left where it is: it means "last used", which decides where
+ * an open lands, and picking a model is not using the conversation.
  * @param id - Conversation UUID.
  * @param agentModel - The model.
  * @param options - How the write is made.
@@ -654,11 +656,11 @@ export async function markReadToNewestAnswer(id: string): Promise<boolean> {
  * turns are never folded into entries twice, and never backwards. It is what
  * makes "everything under the watermark is in memory" hold without a lock.
  *
- * `updated_at` is left where it is, and that is load-bearing. It orders the
- * list and decides which conversation an open lands on, and what it means
- * there is "last used" — consolidating memory is bookkeeping this user
- * never asked for and cannot see. Touching it would lift a conversation they
- * have not opened in weeks to the top of their list.
+ * `updated_at` is left where it is, and that is load-bearing. It decides which
+ * conversation an open lands on, and what it means there is "last used" —
+ * consolidating memory is bookkeeping this user never asked for and cannot
+ * see. Touching it would land their next open on a conversation they have
+ * not used in weeks.
  * @param id - Conversation UUID to update.
  * @param from - The watermark the caller read.
  * @param turn - The watermark to move to.

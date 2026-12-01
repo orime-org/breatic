@@ -451,8 +451,9 @@ export function renderProductGuide(): string {
     "## The chat panel",
     "This chat panel sits to the left of whichever space is open. The first button at the far left of the tab " +
       "bar, a panel icon, hides or shows it; dragging the line between it and the space makes it wider or " +
-      "narrower. Each conversation is an Agent of its own, with its own name, avatar, role, chat history and " +
-      "memory, and only the user who made it sees it. A narrow column of round avatars runs down the panel's " +
+      "narrower. Each conversation is an Agent of its own, with its own name, avatar, role and chat history, and " +
+      "only the user who made it sees it; what the user's Agents remember about the Project is shared by all of " +
+      "that user's Agents in it. A narrow column of round avatars runs down the panel's " +
       "left edge, one per Agent, in the order the user arranges. At its top a plus sign (hovering it shows " +
       `${quoted(t("chat.agent.new"))}) opens the dialog of that name: a name, which can stay empty until the ` +
       "first message names the Agent; an avatar with a small pencil at its bottom right, which dims on hover and " +
@@ -495,8 +496,9 @@ export function renderProductGuide(): string {
       `${quoted(t("chat.agent.moveFailed"))}`,
     "Right-click an avatar, or click the three dots that show at its corner on hover, for " +
       `${quoted(t("chat.agent.menu.edit"))}, ${quoted(t("chat.agent.menu.avatar"))} and ` +
-      `${quoted(t("chat.agent.menu.delete"))}. ${quoted(t("chat.agent.menu.edit"))} opens the same dialog as ` +
-      `${quoted(t("chat.agent.edit"))}, saved with ${quoted(t("chat.agent.dialog.save"))}. Changing the avatar, here ` +
+      `${quoted(t("chat.agent.menu.delete"))}. ${quoted(t("chat.agent.menu.edit"))} opens the same dialog as the plus sign, ` +
+      `titled ${quoted(t("chat.agent.edit"))}, filled with this Agent's name, avatar and role and saved with ` +
+      `${quoted(t("chat.agent.dialog.save"))}. Changing the avatar, here ` +
       `or in the dialog, offers ${quoted(t("chat.agent.avatar.pickEmoji"))} over a grid of emoji, ` +
       `${quoted(t("chat.agent.avatar.random"))}, ${quoted(t("chat.agent.avatar.reset"))} and ` +
       `${quoted(t("chat.agent.avatar.upload"))}, which opens ${quoted(t("studio.container.settings.avatarCropTitle"))}: ` +

@@ -304,9 +304,9 @@ async function createOnTop(
  *
  * It goes on top of the user's order with what the new-Agent dialog chose
  * (inner#2250). It takes {@link openChat}'s pair lock as well as the project
- * row: the row lock on the user's order cannot hold back a second create on a
- * project with no live conversation, and two such creates would otherwise
- * both take order 0.
+ * row: the row lock on the user's order locks nothing while the user has no
+ * conversation in the project yet, and two such creates would otherwise both
+ * take order 0.
  * @param userId - The signed-in user
  * @param projectId - Project the new conversation belongs to
  * @param profile - The name, emoji and role chosen, each optional
