@@ -180,7 +180,7 @@ describe('trimming the second clip moves by single frames of its own grid (§13.
   ] as const)('moves the in-point frame by frame at %s', async (_case, fps) => {
     const { draft, picked } = twoClips(fps);
     const onChange = open(draft, fps);
-    fireEvent.click(screen.getByTestId(`timeline-clip-${PICKED_CLIP}`));
+    fireEvent.focus(screen.getByTestId(`timeline-clip-${PICKED_CLIP}`));
     const ins: number[] = [];
     for (let dx = 1; dx <= 160; dx += 1) {
       onChange.mockClear();
@@ -203,7 +203,7 @@ describe('trimming the second clip moves by single frames of its own grid (§13.
   ] as const)('moves the out-point frame by frame at %s', async (_case, fps) => {
     const { draft, picked } = twoClips(fps);
     const onChange = open(draft, fps);
-    fireEvent.click(screen.getByTestId(`timeline-clip-${PICKED_CLIP}`));
+    fireEvent.focus(screen.getByTestId(`timeline-clip-${PICKED_CLIP}`));
     const outs: number[] = [];
     for (let dx = 1; dx <= 160; dx += 1) {
       onChange.mockClear();
@@ -269,7 +269,7 @@ describe('there is exactly one transition between the two clips (§13.5 type and
 
   it('shows the same single type with the second clip selected', async () => {
     open(twoClips().draft);
-    fireEvent.click(screen.getByTestId(`timeline-clip-${PICKED_CLIP}`));
+    fireEvent.focus(screen.getByTestId(`timeline-clip-${PICKED_CLIP}`));
     const types = transitionTypes();
     expect(types).toHaveLength(1);
     expect(types[0]).toHaveTextContent(ui('transitionFade'));
