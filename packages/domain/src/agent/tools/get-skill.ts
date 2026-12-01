@@ -42,7 +42,8 @@ export function makeGetSkill(skills: readonly Skill[] = loadSkills()): Tool<{ na
       name: z.string().describe("The skill's name, from the list in this description."),
       file: z.string().optional().describe("One of the skill's references, by the file name its text lists."),
     }),
-    execute: async ({ name, file }) => {
+    // The signal is unused: reads cached text and returns, so there is nothing to abandon.
+    execute: async ({ name, file }, _options: { abortSignal?: AbortSignal }) => {
       const skill = byName.get(name);
       if (skill === undefined) throw new Error(`No skill "${name}". The skills are: ${[...byName.keys()].join(", ")}.`);
       if (file !== undefined) {

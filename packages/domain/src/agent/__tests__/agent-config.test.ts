@@ -61,6 +61,7 @@ describe("buildAgentConfig", () => {
       "get_canvas_capabilities",
       "get_generation_template",
       "get_product_guide",
+      "get_skill",
       "list_generation_models",
       "list_project_activity",
       "propose_canvas_action",

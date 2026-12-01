@@ -12,19 +12,35 @@ import type { GenerationTemplate } from "@breatic/shared";
 
 import { loadSkills } from "@domain/agent/skills/skill-loader.js";
 
-/** The craft sections a template is read with. */
-const CRAFT_PARTS = ["picture", "video", "audio", "character"] as const;
-
 /**
- * The craft sections, each one paragraph the agent reads. They are the
- * references of the writing-prompts skill (inner#2139), so the words are
- * written once, there.
+ * One craft section: a reference of the writing-prompts skill (inner#2139),
+ * so the words are written once, there. Read on first use, so importing this
+ * module touches no file.
+ * @param part - The section.
+ * @returns Its paragraph.
+ * @throws {Error} When the writing-prompts skill or that reference is missing.
  */
-export const TEMPLATE_CRAFT: Record<(typeof CRAFT_PARTS)[number], string> = (() => {
+function craftPart(part: "picture" | "video" | "audio" | "character"): string {
   const skill = loadSkills().find((one) => one.name === "writing-prompts");
   if (skill === undefined) throw new Error("skills/writing-prompts is missing; the template craft is read from its references.");
-  return Object.fromEntries(CRAFT_PARTS.map((part) => [part, skill.reference(`${part}.md`)])) as Record<(typeof CRAFT_PARTS)[number], string>;
-})();
+  return skill.reference(`${part}.md`);
+}
+
+/** The craft sections, each one paragraph the agent reads. */
+export const TEMPLATE_CRAFT = {
+  get picture(): string {
+    return craftPart("picture");
+  },
+  get video(): string {
+    return craftPart("video");
+  },
+  get audio(): string {
+    return craftPart("audio");
+  },
+  get character(): string {
+    return craftPart("character");
+  },
+};
 
 /**
  * The craft that fits one template, by what its generate nodes make: the
@@ -32,7 +48,7 @@ export const TEMPLATE_CRAFT: Record<(typeof CRAFT_PARTS)[number], string> = (() 
  * sound (inner#1825), and a character's when it serves the character goal.
  * @param template - The template.
  * @returns The sections joined, one paragraph each.
- * @throws {never} Never.
+ * @throws {Error} When the writing-prompts skill or one of its references is missing.
  */
 export function templateCraft(template: GenerationTemplate): string {
   const makes = new Set(template.nodes.flatMap((node) => (node.role === "generate" ? [node.type] : [])));
