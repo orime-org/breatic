@@ -3447,6 +3447,24 @@
     },
     "toolsBar": {
       "more": "더보기"
+    },
+    "mediaAnnotation": {
+      "title": "주석 · {name}",
+      "failed": "주석을 저장하지 못했습니다.",
+      "placeholder": "수정할 내용을 적으세요",
+      "filterAll": "전체",
+      "filterOpen": "미해결",
+      "discardTitle": "이 주석을 버릴까요?",
+      "discard": "버리기",
+      "keepWriting": "계속 쓰기",
+      "none": "아직 주석이 없습니다",
+      "noneOpen": "미해결 주석이 없습니다",
+      "replies": "답글 {count}개",
+      "whole": "전체",
+      "pin": "핀",
+      "hasPin": "위치 표시",
+      "hasDrawing": "도형 표시",
+      "draw": "그리기"
     }
   },
   "auth": {

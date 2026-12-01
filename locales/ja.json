@@ -3447,6 +3447,24 @@
     },
     "toolsBar": {
       "more": "その他"
+    },
+    "mediaAnnotation": {
+      "title": "注釈 · {name}",
+      "failed": "注釈を保存できませんでした。",
+      "placeholder": "変更したい点を書く",
+      "filterAll": "すべて",
+      "filterOpen": "未解決",
+      "discardTitle": "この注釈を破棄しますか？",
+      "discard": "破棄",
+      "keepWriting": "書き続ける",
+      "none": "注釈はまだありません",
+      "noneOpen": "未解決の注釈はありません",
+      "replies": "返信 {count} 件",
+      "whole": "全体",
+      "pin": "ピン",
+      "hasPin": "位置あり",
+      "hasDrawing": "図形あり",
+      "draw": "描画"
     }
   },
   "auth": {

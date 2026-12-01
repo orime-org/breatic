@@ -182,14 +182,13 @@ describe("what the guide says", () => {
     }
   });
 
-  // drawing-history.ts routes undo and redo to an open markup draft, and the
-  // canvas steps the markup size on [ and ] (CanvasSpace.tsx).
-  it("says the undo keys, the view bar's undo and [ ] act on markup while its panel is open", () => {
-    expect(webSource("spaces/canvas/mini-tool/drawing-history.ts")).toContain("if (draft?.mark != null) {");
-    const markup = renderProductGuide().split(`"${t("canvas.miniTool.image.mark.label")}" writes notes`)[1] ?? "";
-    expect(markup.split(`"${t("canvas.miniTool.image.expand.label")}"`)[0]).toMatch(
-      /Cmd\+Z or Ctrl\+Z and the view bar's undo and redo step through the markup.*\[ and \] keys.*next one drawn when none is selected.*while a text is being typed, these keys act on the text itself/s,
-    );
+  // A viewer's node menu holds Annotations alone (inner#2222): CanvasSpace lets a viewer's right-click through on a
+  // media node only, and NodeContextMenu's read-only form renders that one item.
+  it("says Annotations is on a media node's menu, for viewers too, and that notes follow what the node shows", () => {
+    expect(webSource("spaces/canvas/CanvasSpace.tsx")).toContain("if (readOnly && !isMediaAnnotationNodeType(node.type ?? '')) return;");
+    const item = renderProductGuide().split(`"${t("canvas.nodeMenu.annotate")}"`)[1] ?? "";
+    expect(item).toMatch(/viewers too \(theirs is the only item on their menu\)/);
+    expect(item).toMatch(/Notes belong to what the node shows.*restored from History/s);
   });
 
   it("says the Space type row scrolls with the wheel and its arrow buttons, and names no arrow-key route", () => {
@@ -1140,7 +1139,7 @@ describe("mini-tools and the task rows", () => {
   it("names every tool by the label its menu row shows, under the Tools row", () => {
     const tools = section("Mini-tools");
     expect(tools).toContain(`"${t("canvas.nodeMenu.tools")}"`);
-    for (const tool of MINI_TOOLS) {
+    for (const tool of MINI_TOOLS.filter((one) => one.retired !== true)) {
       expect(tools).toContain(`"${t(tool.labelKey)}"`);
     }
   });
@@ -1157,7 +1156,7 @@ describe("mini-tools and the task rows", () => {
   // Each tool says what it is for, so the agent can match a need to a tool.
   it("says what every tool is for, next to its name", () => {
     const tools = section("Mini-tools");
-    for (const tool of MINI_TOOLS) {
+    for (const tool of MINI_TOOLS.filter((one) => one.retired !== true)) {
       expect(tools).toContain(`"${t(tool.labelKey)}": ${tool.guide}`);
     }
   });

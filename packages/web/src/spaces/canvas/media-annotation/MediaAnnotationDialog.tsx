@@ -1,0 +1,565 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * A media node's annotations (inner#2222 design §4): the picture, video or audio full screen with
+ * its timeline, the threads written on what the node shows now, and the box the next one is written
+ * in. Opened from the node's menu; viewers read, everyone else writes too.
+ */
+
+import type { ThreadData } from '@blocknote/core/comments';
+import { Pause, Pencil, Play } from 'lucide-react';
+import * as React from 'react';
+import { useStore } from 'zustand';
+import type { MediaAnnotationNodeType, ProjectRole } from '@breatic/shared';
+
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@web/components/ui/alert-dialog';
+import { Button } from '@web/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
+import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
+import { docName, getDoc } from '@web/data/yjs/manager';
+import { useTranslation } from '@web/i18n/use-translation';
+import { isEditableTarget } from '@web/lib/is-editable-target';
+import { toast } from '@web/lib/toast';
+import { cn } from '@web/lib/utils';
+import { matchHistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut';
+import {
+  MEDIA_ANNOTATION_DRAFT_IDLE,
+  transitionMediaAnnotationDraft,
+  type MediaAnnotationDraftEvent,
+} from '@web/spaces/canvas/media-annotation/media-annotation-draft';
+import { MediaAnnotationList, timeLabel } from '@web/spaces/canvas/media-annotation/MediaAnnotationList';
+import { listMediaAnnotations, nudgeStep, showsOnPicture, snapToFrame, type ListedMediaAnnotation } from '@web/spaces/canvas/media-annotation/media-annotation-list';
+import { MediaAnnotationPicture, type PicturePin, type PictureTool } from '@web/spaces/canvas/media-annotation/MediaAnnotationPicture';
+import { mediaAnnotationStore } from '@web/spaces/canvas/media-annotation/media-annotation-store';
+import { MarkControls } from '@web/spaces/canvas/mini-tool/MarkControls';
+import { AudioBandWaveform } from '@web/spaces/canvas/mini-tool/AudioBandWaveform';
+import { PlaybackStrip, useShownTime, type VideoPlaybackLiveClock } from '@web/spaces/canvas/mini-tool/video/VideoPlaybackStrip';
+import { FilmStrip } from '@web/spaces/canvas/mini-tool/FilmStrip';
+import type { MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
+import { PresentedMediaPlayer } from '@web/spaces/canvas/nodes/_shared/PresentedMediaPlayer';
+import { useMediaPlayer } from '@web/spaces/canvas/nodes/_shared/use-media-player';
+import type { MediaSurfaceBinding } from '@web/spaces/canvas/video-presentation/types';
+import { useResolvedVideoPresentation } from '@web/spaces/canvas/video-presentation/use-resolved-video-presentation';
+import { asCommentBody } from '@web/spaces/document/document-comment-extension';
+import { SpaceFullError } from '@web/spaces/document/document-comment-thread-store';
+import { useThreads } from '@web/spaces/document/use-threads';
+import { createMarkStore, deleteMarkSelection, stepMarkHistory } from '@web/stores/mark-draft';
+
+/**
+ * The frame rate a video is treated at until its presentation says its own: the steps and the
+ * frame a pin belongs to are rounded on it meanwhile.
+ */
+const FPS_BEFORE_PRESENTATION = 30;
+
+export interface MediaAnnotationDialogProps {
+  projectId: string;
+  spaceId: string;
+  /** An image, video or audio node. */
+  node: CanvasNodeView;
+  myRole: ProjectRole;
+  viewerId: string | undefined;
+  /** The person may only read here. */
+  readOnly: boolean;
+  onClose: () => void;
+}
+
+/** What the dialog reads off its node. */
+interface MediaFacts {
+  kind: MediaAnnotationNodeType;
+  name: string;
+  content: string | undefined;
+  duration: number;
+  width: number | undefined;
+  height: number | undefined;
+}
+
+/**
+ * The facts of an image, video or audio node.
+ * @param node - The node.
+ * @returns Its facts.
+ * @throws {never} Never.
+ */
+function factsOf(node: CanvasNodeView): MediaFacts {
+  const data = node.data as { name?: unknown; content?: unknown; duration?: unknown; width?: unknown; height?: unknown };
+  /**
+   * A positive number, or nothing.
+   * @param value - The stored value.
+   * @returns The number, or undefined.
+   */
+  const num = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined);
+  return {
+    kind: node.type as MediaAnnotationNodeType,
+    name: typeof data.name === 'string' ? data.name : '',
+    content: typeof data.content === 'string' && data.content !== '' ? data.content : undefined,
+    duration: num(data.duration) ?? 0,
+    width: num(data.width),
+    height: num(data.height),
+  };
+}
+
+/** The player behind a timed medium: where it stands, and how to move and stop it. */
+interface Transport {
+  playhead: number;
+  liveClock: VideoPlaybackLiveClock | undefined;
+  playing: boolean;
+  seek: (seconds: number) => void;
+  pause: () => void;
+  toggle: () => void;
+}
+
+/**
+ * The dialog.
+ * @param props - The node, who reads and how to close.
+ * @param props.projectId - The Project.
+ * @param props.spaceId - The canvas Space.
+ * @param props.node - The image, video or audio node.
+ * @param props.myRole - The person's role.
+ * @param props.viewerId - The person's id.
+ * @param props.readOnly - Whether the person may only read.
+ * @param props.onClose - Closes the dialog.
+ * @returns The dialog.
+ * @throws {never} Never.
+ */
+export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewerId, readOnly, onClose }: MediaAnnotationDialogProps): React.JSX.Element {
+  const t = useTranslation();
+  const facts = factsOf(node);
+  const { kind, content } = facts;
+  const timed = kind !== 'image';
+  const doc = React.useMemo(() => getDoc(docName.canvasSpace(projectId, spaceId)), [projectId, spaceId]);
+  const readWho = React.useCallback(() => ({ role: myRole, viewerId }), [myRole, viewerId]);
+  const store = React.useMemo(() => mediaAnnotationStore({ doc, nodeId: node.id, readWho }), [doc, node.id, readWho]);
+  const canWrite = !readOnly && store !== null && content !== undefined;
+  const threads = useThreads(store);
+  const listed = React.useMemo(() => listMediaAnnotations(threads, { kind, content, hideResolved: false }), [threads, kind, content]);
+  const labels = React.useMemo(() => new Map(listed.map((item, index) => [item.id, String(index + 1)])), [listed]);
+  const [hideResolved, setHideResolved] = React.useState(false);
+  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [tool, setTool] = React.useState<PictureTool>(null);
+  const drawing = React.useMemo(() => createMarkStore(), []);
+
+  // The players. Only the one for this kind is mounted; both hooks run so the order of hooks never changes.
+  const [binding, setBinding] = React.useState<MediaSurfaceBinding | null>(null);
+  const [videoTime, setVideoTime] = React.useState(0);
+  const [videoPlaying, setVideoPlaying] = React.useState(false);
+  React.useEffect(() => {
+    if (binding === null) return undefined;
+    const { element } = binding;
+    const listeners = new AbortController();
+    /**
+     * Follow whether the video plays.
+     * @returns Nothing.
+     */
+    const follow = (): void => setVideoPlaying(!element.paused);
+    for (const name of ['play', 'pause', 'ended']) element.addEventListener(name, follow, { signal: listeners.signal });
+    follow();
+    return () => listeners.abort();
+  }, [binding]);
+  const presentation = useResolvedVideoPresentation(projectId, content ?? '', kind === 'video' && content !== undefined);
+  const fps = React.useMemo(() => {
+    const rate = presentation.source?.presentation.display.fps;
+    return rate === undefined ? FPS_BEFORE_PRESENTATION : rate.numerator / rate.denominator;
+  }, [presentation.source]);
+  const audioRef = React.useRef<HTMLAudioElement>(null);
+  const audio = useMediaPlayer(audioRef, facts.duration);
+  const onVideoBinding = React.useCallback((snapshot: MediaPlayerVideoSnapshot): void => setBinding(snapshot.binding), []);
+  const transport = React.useMemo((): Transport => {
+    if (kind === 'audio') {
+      const el = audioRef.current;
+      return {
+        playhead: audio.currentTime,
+        liveClock: el === null ? undefined : { element: el, read: () => el.currentTime },
+        playing: audio.playing,
+        seek: audio.seek,
+        pause: () => audioRef.current?.pause(),
+        toggle: audio.togglePlay,
+      };
+    }
+    return {
+      playhead: videoTime,
+      liveClock: binding === null ? undefined : { element: binding.element, read: () => binding.getPresentedFrame()?.mediaTime ?? null },
+      playing: videoPlaying,
+      seek: (seconds) => binding?.seek(seconds),
+      pause: () => binding?.pause(),
+      toggle: () => {
+        if (binding === null) return;
+        if (binding.element.paused) void binding.play();
+        else binding.pause();
+      },
+    };
+  }, [kind, audio.currentTime, audio.playing, audio.seek, audio.togglePlay, videoTime, videoPlaying, binding]);
+  // The video's playhead follows the frame it shows while paused, which is what a pin is placed on.
+  const onPresentedFrame = React.useCallback((frame: { mediaTime: number }): void => {
+    if (binding === null || binding.element.paused) setVideoTime(frame.mediaTime);
+  }, [binding]);
+  const transportRef = React.useRef(transport);
+  transportRef.current = transport;
+
+  // The annotation being written (DD §7.1).
+  const [draft, setDraft] = React.useState(MEDIA_ANNOTATION_DRAFT_IDLE);
+  const draftRef = React.useRef(draft);
+  const [discardAsked, setDiscardAsked] = React.useState(false);
+  // Whether the discard being asked about closes the dialog too.
+  const closeAfterDiscard = React.useRef(false);
+  const write = React.useCallback((event: MediaAnnotationDraftEvent): void => {
+    const { state, effects } = transitionMediaAnnotationDraft(draftRef.current, event);
+    draftRef.current = state;
+    setDraft(state);
+    if (state.status === 'idle' && event.type !== 'written') drawing.getState().resetMark();
+    for (const effect of effects) {
+      if (effect.type === 'pause') transportRef.current.pause();
+      if (effect.type === 'confirm_discard') {
+        closeAfterDiscard.current = false;
+        setDiscardAsked(true);
+      }
+      if (effect.type === 'toast_failed' && effect.reason !== 'space_full') toast.error(t('canvas.mediaAnnotation.failed'));
+      if (effect.type === 'write' && store !== null) {
+        store.createThread({ initialComment: { body: asCommentBody(effect.text.trim()) }, metadata: { mediaAnchor: effect.anchor } }).then((thread) => {
+          write({ type: 'written' });
+          drawing.getState().resetMark();
+          setTool(null);
+          setSelectedId(thread.id);
+        }, (err: unknown) => write({ type: 'write_failed', reason: err instanceof SpaceFullError ? 'space_full' : 'failed' }));
+      }
+    }
+  }, [store, drawing, t]);
+
+  // The draft belongs to the picture it was started on, and to someone who may write.
+  React.useEffect(() => {
+    const held = draftRef.current;
+    if (held.status !== 'idle' && (!canWrite || held.media !== content)) write({ type: 'drop' });
+  }, [canWrite, content, write]);
+
+  /**
+   * The playhead as the frame a pin or drawing is made on.
+   * @returns The frame's time on video, null otherwise.
+   */
+  const frameNow = React.useCallback((): number | null => (kind === 'video' ? snapToFrame(transportRef.current.playhead, fps) : null), [kind, fps]);
+  const timeNow = React.useCallback((): number | null => (timed ? Math.min(transportRef.current.playhead, facts.duration || Number.POSITIVE_INFINITY) : null), [timed, facts.duration]);
+
+  // A drawing made on the picture becomes the draft's.
+  React.useEffect(() => drawing.subscribe((state, before) => {
+    if (state.mark.objects === before.mark.objects || content === undefined || !canWrite) return;
+    if (state.mark.objects.length === 0 && draftRef.current.status === 'idle') return;
+    write({ type: 'draw', media: content, time: timeNow(), frame: frameNow(), marks: state.mark.objects });
+  }), [drawing, content, canWrite, write, timeNow, frameNow]);
+
+  const onPin = React.useCallback((point: { x: number; y: number }): void => {
+    if (content !== undefined) write({ type: 'click_frame', media: content, time: timeNow(), frame: frameNow(), point });
+  }, [content, write, timeNow, frameNow]);
+  const onStart = React.useCallback((): void => {
+    if (content !== undefined && canWrite) write({ type: 'start', media: content, time: timeNow() });
+  }, [content, canWrite, write, timeNow]);
+
+  const select = React.useCallback((threadId: string): void => {
+    setSelectedId((held) => (held === threadId ? null : threadId));
+    const item = listed.find((entry) => entry.id === threadId);
+    if (item === undefined || !timed) return;
+    transportRef.current.pause();
+    // A pin belongs to a frame, and a jump to a frame lands on its middle (frame-grid-time.ts).
+    const at = item.anchor.frame !== null ? item.anchor.frame + 0.5 / fps : item.anchor.time?.start;
+    if (at !== undefined) transportRef.current.seek(at);
+  }, [listed, timed, fps]);
+
+  // The playback strip's marks: a point, or a range, for every timed thread.
+  const draftRange = draft.status !== 'idle' && draft.anchor.time !== null && draft.anchor.time.end > draft.anchor.time.start ? draft.anchor.time : undefined;
+  const onDragRange = React.useCallback((range: { start: number; end: number }): void => {
+    if (content !== undefined && canWrite) write({ type: 'set_range', media: content, start: range.start, end: range.end });
+  }, [content, canWrite, write]);
+
+  /**
+   * The keys the dialog answers outside a text field: I and O set where a range starts and ends,
+   * the arrows step the playhead by a frame, and while drawing Delete and undo act on the drawing.
+   * @param event - The key.
+   */
+  const onKeyDown = (event: React.KeyboardEvent): void => {
+    if (isEditableTarget(event.target as Element | null)) return;
+    const key = event.key.toLowerCase();
+    if (timed && (key === 'arrowleft' || key === 'arrowright') && !event.metaKey && !event.ctrlKey) {
+      event.preventDefault();
+      const next = Math.max(0, Math.min(facts.duration, transport.playhead + (key === 'arrowleft' ? -1 : 1) * nudgeStep(kind === 'video' ? 'video' : 'audio', fps)));
+      transport.pause();
+      transport.seek(next);
+      if (kind === 'audio') return;
+      setVideoTime(next);
+      return;
+    }
+    if (timed && canWrite && content !== undefined && (key === 'i' || key === 'o') && !event.metaKey && !event.ctrlKey) {
+      event.preventDefault();
+      const held = draftRef.current.status === 'idle' ? null : draftRef.current.anchor.time;
+      const now = transport.playhead;
+      const start = key === 'i' ? now : Math.min(held?.start ?? now, now);
+      const end = key === 'o' ? now : Math.max(held?.end ?? now, now);
+      write({ type: 'set_range', media: content, start, end });
+      return;
+    }
+    if (tool !== 'draw') return;
+    if (key === 'delete' || key === 'backspace') {
+      if (deleteMarkSelection(drawing.getState())) event.preventDefault();
+      return;
+    }
+    const action = matchHistoryShortcut(event.nativeEvent);
+    if (action !== null) {
+      event.preventDefault();
+      stepMarkHistory(drawing.getState(), action);
+    }
+  };
+
+  // A point the user moves the playhead to while writing a point moves the point with it.
+  React.useEffect(() => {
+    const held = draftRef.current;
+    if (held.status !== 'writing' || held.anchor.time === null || held.anchor.time.start !== held.anchor.time.end) return;
+    if (held.anchor.pin !== null || held.anchor.marks.length > 0 || transport.playing) return;
+    if (held.anchor.time.start !== transport.playhead) write({ type: 'restore_time', time: transport.playhead });
+  }, [transport.playhead, transport.playing, write]);
+
+  const onToggleTime = React.useCallback((): void => {
+    const held = draftRef.current;
+    if (held.status === 'idle') return;
+    write(held.anchor.time === null ? { type: 'restore_time', time: transportRef.current.playhead } : { type: 'clear_time' });
+  }, [write]);
+  const onCancel = React.useCallback((): void => write({ type: 'cancel', confirmed: false }), [write]);
+  const onType = React.useCallback((text: string): void => write({ type: 'type', text }), [write]);
+  const onSend = React.useCallback((): void => write({ type: 'send' }), [write]);
+
+  /**
+   * Close, asking first when there are unsent words.
+   * @param open - The dialog's next state.
+   */
+  const onOpenChange = (open: boolean): void => {
+    if (open) return;
+    if (draftRef.current.status === 'writing' && draftRef.current.text.trim() !== '') {
+      closeAfterDiscard.current = true;
+      setDiscardAsked(true);
+      return;
+    }
+    onClose();
+  };
+
+  const listDraft = draft.status === 'idle' ? null : { anchor: draft.anchor, text: draft.text, sending: draft.status === 'sending' };
+  const holding = useStore(drawing, (s) => s.holding);
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent fullScreen data-testid='media-annotation-dialog' aria-describedby={undefined} onKeyDown={onKeyDown}>
+        <DialogHeader className='shrink-0 border-b border-border'>
+          <DialogTitle className='truncate'>{t('canvas.mediaAnnotation.title', { name: facts.name })}</DialogTitle>
+        </DialogHeader>
+        <div className='flex min-h-0 flex-1'>
+          <div className='flex min-w-0 flex-1 flex-col bg-background'>
+            {canWrite && kind !== 'audio' ? (
+              <div data-testid='media-annotation-tools' className='flex shrink-0 flex-col gap-2 border-b border-border px-4 py-2'>
+                <div className='flex items-center gap-1'>
+                  <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-pin' aria-pressed={tool === 'pin'} disabled={holding}
+                    onClick={() => setTool((held) => (held === 'pin' ? null : 'pin'))}>
+                    {t('canvas.mediaAnnotation.pin')}
+                  </Button>
+                  <Button type='button' variant='ghost' size='sm' data-testid='media-annotation-tool-draw' aria-pressed={tool === 'draw'} disabled={holding}
+                    onClick={() => setTool((held) => (held === 'draw' ? null : 'draw'))}>
+                    <Pencil className='mr-1 h-4 w-4' aria-hidden='true' />
+                    {t('canvas.mediaAnnotation.draw')}
+                  </Button>
+                </div>
+                {tool === 'draw' ? <div className='max-w-md'><MarkControls store={drawing} /></div> : null}
+              </div>
+            ) : null}
+            <div className='flex min-h-0 flex-1 items-center justify-center p-4'>
+              <Stage
+                facts={facts}
+                projectId={projectId}
+                listed={listed}
+                labels={labels}
+                selectedId={selectedId}
+                onSelect={select}
+                draft={listDraft}
+                tool={canWrite ? tool : null}
+                onPin={onPin}
+                drawing={canWrite && kind !== 'audio' ? drawing : null}
+                transport={transport}
+                fps={fps}
+                onVideoBinding={onVideoBinding}
+                onPresentedFrame={onPresentedFrame}
+                audioRef={audioRef}
+              />
+            </div>
+            {timed && content !== undefined && facts.duration > 0 ? (
+              <div className='shrink-0 border-t border-border px-4 py-3'>
+                <div className='mb-2 flex items-center gap-2 text-xs tabular-nums text-muted-foreground'>
+                  <Button type='button' variant='ghost' size='icon' data-testid='media-annotation-play' aria-label={t(transport.playing ? 'timeline.pause' : 'timeline.play')} onClick={transport.toggle}>
+                    {transport.playing ? <Pause className='h-4 w-4' aria-hidden='true' /> : <Play className='h-4 w-4' aria-hidden='true' />}
+                  </Button>
+                </div>
+                <PlaybackStrip
+                  background={kind === 'video'
+                    ? <FilmStrip src={content} source={presentation.source} duration={facts.duration} aspect={(facts.width ?? 16) / (facts.height ?? 9)} />
+                    : <AudioBandWaveform url={content} duration={facts.duration} sizeBytes={undefined} />}
+                  duration={facts.duration}
+                  presentedTime={transport.playhead}
+                  liveClock={transport.liveClock}
+                  onSeek={(seconds) => {
+                    transport.seek(seconds);
+                    if (kind === 'video') setVideoTime(seconds);
+                  }}
+                  range={draftRange}
+                  onRangeChange={canWrite && content !== undefined ? (range) => write({ type: 'set_range', media: content, start: range.start, end: range.end }) : undefined}
+                  onDragRange={canWrite ? onDragRange : undefined}
+                  rangeStep={nudgeStep(kind === 'video' ? 'video' : 'audio', fps)}
+                >
+                  <TimeMarks listed={listed} labels={labels} duration={facts.duration} selectedId={selectedId} onSelect={select} />
+                </PlaybackStrip>
+              </div>
+            ) : null}
+          </div>
+          <MediaAnnotationList
+            listed={listed}
+            labels={labels}
+            hideResolved={hideResolved}
+            onHideResolved={setHideResolved}
+            selectedId={selectedId}
+            onSelect={select}
+            store={store}
+            myRole={myRole}
+            viewerId={viewerId}
+            canWrite={canWrite}
+            timed={timed}
+            draft={listDraft}
+            playhead={transport.playhead}
+            onStart={onStart}
+            onType={onType}
+            onSend={onSend}
+            onCancel={onCancel}
+            onToggleTime={onToggleTime}
+          />
+        </div>
+        <AlertDialog open={discardAsked} onOpenChange={(open) => { if (!open) setDiscardAsked(false); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader><AlertDialogTitle>{t('canvas.mediaAnnotation.discardTitle')}</AlertDialogTitle></AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t('canvas.mediaAnnotation.keepWriting')}</AlertDialogCancel>
+              <AlertDialogAction data-testid='media-annotation-discard' variant='destructive' onClick={() => {
+                write({ type: 'cancel', confirmed: true });
+                setDiscardAsked(false);
+                if (closeAfterDiscard.current) onClose();
+              }}>
+                {t('canvas.mediaAnnotation.discard')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface TimeMarksProps {
+  listed: readonly ListedMediaAnnotation<ThreadData>[];
+  labels: ReadonlyMap<string, string>;
+  duration: number;
+  selectedId: string | null;
+  onSelect: (threadId: string) => void;
+}
+
+/**
+ * Every timed thread on the playback strip: a point as a mark, a range as a band.
+ * @param props - The threads and the strip's length.
+ * @returns The marks.
+ */
+const TimeMarks = React.memo(function TimeMarks({ listed, labels, duration, selectedId, onSelect }: TimeMarksProps): React.JSX.Element {
+  return <>
+    {listed.flatMap((item) => {
+      const time = item.anchor.time;
+      if (time === null || duration <= 0) return [];
+      const left = `${(time.start / duration) * 100}%`;
+      const point = time.start === time.end;
+      return [
+        <Button
+          key={item.id}
+          type='button'
+          variant={null}
+          size={null}
+          data-testid={`media-annotation-mark-${item.id}`}
+          aria-label={`${labels.get(item.id) ?? ''} ${timeLabel(time) ?? ''}`}
+          aria-pressed={item.id === selectedId}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={() => onSelect(item.id)}
+          className={cn(
+            'absolute inset-y-0 border-comment-outline',
+            point ? 'w-1.5 -translate-x-1/2 border-x bg-comment-mark-active' : 'border-x bg-comment-mark',
+            item.id === selectedId && 'border-active-border bg-comment-mark-active',
+            item.thread.resolved && 'opacity-50',
+          )}
+          style={point ? { left } : { left, width: `${((time.end - time.start) / duration) * 100}%` }}
+        />,
+      ];
+    })}
+  </>;
+});
+
+interface StageProps {
+  facts: MediaFacts;
+  projectId: string;
+  listed: readonly ListedMediaAnnotation<ThreadData>[];
+  labels: ReadonlyMap<string, string>;
+  selectedId: string | null;
+  onSelect: (threadId: string) => void;
+  draft: { anchor: { pin: { x: number; y: number } | null }; text: string } | null;
+  tool: PictureTool;
+  onPin: (point: { x: number; y: number }) => void;
+  drawing: ReturnType<typeof createMarkStore> | null;
+  transport: Transport;
+  fps: number;
+  onVideoBinding: (snapshot: MediaPlayerVideoSnapshot) => void;
+  onPresentedFrame: (frame: { mediaTime: number }) => void;
+  audioRef: React.RefObject<HTMLAudioElement | null>;
+}
+
+/**
+ * The picture, the video or the audio's play position, with what is on the picture now laid over it.
+ * @param props - The medium, its threads and its player.
+ * @returns The stage.
+ */
+function Stage(props: StageProps): React.JSX.Element {
+  const { facts, listed, labels, selectedId, onSelect, draft, tool, onPin, drawing, transport, fps } = props;
+  const t = useTranslation();
+  // While playing, the picture follows the presented frame without re-rendering the dialog.
+  const shownTime = useShownTime(transport.liveClock, transport.playhead) ?? transport.playhead;
+  const onPicture = listed.filter((item) => showsOnPicture(item.anchor, { kind: facts.kind, playhead: shownTime, fps, selected: item.id === selectedId }));
+  const pins: PicturePin[] = onPicture.flatMap((item) => (item.anchor.pin === null ? [] : [{ id: item.id, label: labels.get(item.id) ?? '', ...item.anchor.pin }]));
+  const marks = onPicture.flatMap((item) => item.anchor.marks);
+  const overlay = (
+    <MediaAnnotationPicture pins={pins} marks={marks} selectedId={selectedId} onSelect={onSelect} draftPin={draft?.anchor.pin ?? null} tool={tool} onPin={onPin} drawing={drawing} />
+  );
+  if (facts.content === undefined) return <p className='text-sm text-muted-foreground'>{t('canvas.mediaAnnotation.none')}</p>;
+  if (facts.kind === 'audio') {
+    return (
+      <div className='flex flex-col items-center gap-2 text-muted-foreground'>
+        {/* No `controls`: the dialog draws its own play button and strip. */}
+        {/* eslint-disable-next-line jsx-a11y/media-has-caption -- user-uploaded asset; no caption track until caption authoring lands. */}
+        <audio ref={props.audioRef} src={facts.content} preload='metadata' />
+        <span className='text-3xl tabular-nums text-foreground'>{timeLabel({ start: shownTime, end: shownTime })}</span>
+      </div>
+    );
+  }
+  const aspect = facts.width !== undefined && facts.height !== undefined ? facts.width / facts.height : undefined;
+  if (facts.kind === 'image') {
+    return (
+      <div className='relative max-h-full max-w-full' style={aspect === undefined ? undefined : { aspectRatio: String(aspect), height: '100%' }}>
+        <img src={facts.content} alt='' draggable={false} className='h-full w-full object-contain' />
+        {overlay}
+      </div>
+    );
+  }
+  return (
+    <div className='w-full max-w-5xl'>
+      <PresentedMediaPlayer
+        projectId={props.projectId}
+        src={facts.content}
+        size={facts.width !== undefined && facts.height !== undefined ? { width: facts.width, height: facts.height } : undefined}
+        duration={facts.duration}
+        onVideoBinding={props.onVideoBinding}
+        onPresentedFrame={props.onPresentedFrame}
+      >
+        {overlay}
+      </PresentedMediaPlayer>
+    </div>
+  );
+}

@@ -8,6 +8,7 @@ import type { MediaAnnotationAnchor } from '@breatic/shared';
 
 import { asCommentBody } from '@web/spaces/document/document-comment-extension';
 import {
+  formatAnnotationTime,
   listMediaAnnotations,
   nudgeStep,
   showsOnPicture,
@@ -123,5 +124,14 @@ describe('frames', () => {
   it('nudges a video by one frame and audio by a hundredth of a second', () => {
     expect(nudgeStep('video', 25)).toBeCloseTo(0.04, 10);
     expect(nudgeStep('audio', 25)).toBeCloseTo(0.01, 10);
+  });
+});
+
+describe('formatAnnotationTime', () => {
+  it('writes minutes and seconds to the hundredth', () => {
+    expect(formatAnnotationTime(0)).toBe('0:00.00');
+    expect(formatAnnotationTime(3.2)).toBe('0:03.20');
+    expect(formatAnnotationTime(61.366)).toBe('1:01.37');
+    expect(formatAnnotationTime(-1)).toBe('0:00.00');
   });
 });

@@ -110,3 +110,16 @@ const AUDIO_NUDGE_SECONDS = 0.01;
 export function nudgeStep(kind: 'video' | 'audio', fps: number): number {
   return kind === 'video' ? 1 / fps : AUDIO_NUDGE_SECONDS;
 }
+
+/**
+ * A time as the dialog writes it: minutes, then seconds to the hundredth.
+ * @param seconds - The time.
+ * @returns The label.
+ * @throws {never} Never.
+ */
+export function formatAnnotationTime(seconds: number): string {
+  const hundredths = Math.max(0, Math.round(seconds * 100));
+  const minutes = Math.floor(hundredths / 6000);
+  const rest = (hundredths % 6000) / 100;
+  return `${minutes}:${rest.toFixed(2).padStart(5, '0')}`;
+}

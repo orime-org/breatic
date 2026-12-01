@@ -228,7 +228,7 @@ interface NodeContextMenuProps {
  * material missing, which is also why their cursor refuses rather than saying
  * nothing. The rest — generate, reset, history, copy, duplicate, rename,
  * delete — render only when their handler is supplied.
- * Lock / unlock is present for everyone who may write. Shortcut hints are platform-aware via
+ * Lock / unlock is always present for someone who may write. Shortcut hints are platform-aware via
  * {@link formatShortcut}.
  * @param root0 - Component props.
  * @param root0.open - Whether the menu is open.
@@ -262,7 +262,7 @@ interface NodeContextMenuProps {
  * @param root0.onAddToAgent - Hand the node, or the group's members, to the agent.
  * @param root0.addToAgentDisabled - Hold the add-to-agent item still.
  * @param root0.onAnnotate - Open the node's annotations; absent leaves the item out.
- * @param root0.readOnly - The person may only read, so the lock is left out.
+ * @param root0.readOnly - The person may only read: the menu holds Annotations alone.
  * @returns The cursor-anchored node / group action menu.
  */
 export const NodeContextMenu = React.memo(function NodeContextMenu({
@@ -327,7 +327,9 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
           onRename?.();
         }}
       >
-        {!isGroup && onUpload ? (
+        {/* Someone who may only read is offered what reads and nothing that
+            changes the node: Annotations alone (inner#2222). */}
+        {!readOnly && !isGroup && onUpload ? (
           <>
             {/* Generate is on the menu of a node kind that generates and
                 nowhere else: the handler is passed exactly for those. */}
@@ -452,8 +454,6 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             <DropdownMenuSeparator />
           </>
         ) : null}
-        {/* Annotations are read by everyone on the project (inner#2222), so a
-            viewer's menu holds this item alone. */}
         {!isGroup && onAnnotate ? (
           <>
             <DropdownMenuItem data-testid='node-menu-annotate' onSelect={onAnnotate}>
@@ -463,59 +463,59 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
             {readOnly ? null : <DropdownMenuSeparator />}
           </>
         ) : null}
-        {onCopy || onDuplicate ? (
-          <>
-            {onCopy ? (
-              <DropdownMenuItem data-testid='node-menu-copy' onSelect={onCopy}>
-                <Copy className='mr-2 h-4 w-4' aria-hidden='true' />
-                {t('canvas.contextMenu.copy')}
-                <DropdownMenuShortcut>
-                  {formatShortcut(CANVAS_KEY_SHORTCUTS.copy)}
-                </DropdownMenuShortcut>
-              </DropdownMenuItem>
-            ) : null}
-            {onDuplicate ? (
+        {readOnly ? null : <>
+          {onCopy || onDuplicate ? (
+            <>
+              {onCopy ? (
+                <DropdownMenuItem data-testid='node-menu-copy' onSelect={onCopy}>
+                  <Copy className='mr-2 h-4 w-4' aria-hidden='true' />
+                  {t('canvas.contextMenu.copy')}
+                  <DropdownMenuShortcut>
+                    {formatShortcut(CANVAS_KEY_SHORTCUTS.copy)}
+                  </DropdownMenuShortcut>
+                </DropdownMenuItem>
+              ) : null}
+              {onDuplicate ? (
+                <DropdownMenuItem
+                  data-testid='node-menu-duplicate'
+                  onSelect={onDuplicate}
+                >
+                  <CopyPlus className='mr-2 h-4 w-4' aria-hidden='true' />
+                  {t('canvas.contextMenu.duplicate')}
+                  <DropdownMenuShortcut>
+                    {formatShortcut(CANVAS_KEY_SHORTCUTS.duplicate)}
+                  </DropdownMenuShortcut>
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuSeparator />
+            </>
+          ) : null}
+          {isGroup && onUngroup ? (
+            <>
               <DropdownMenuItem
-                data-testid='node-menu-duplicate'
-                onSelect={onDuplicate}
+                data-testid='node-menu-ungroup'
+                onSelect={onUngroup}
               >
-                <CopyPlus className='mr-2 h-4 w-4' aria-hidden='true' />
-                {t('canvas.contextMenu.duplicate')}
+                <Ungroup className='mr-2 h-4 w-4' aria-hidden='true' />
+                {t('canvas.group.ungroup')}
                 <DropdownMenuShortcut>
-                  {formatShortcut(CANVAS_KEY_SHORTCUTS.duplicate)}
+                  {formatShortcut(CANVAS_KEY_SHORTCUTS.ungroup)}
                 </DropdownMenuShortcut>
               </DropdownMenuItem>
-            ) : null}
-            <DropdownMenuSeparator />
-          </>
-        ) : null}
-        {isGroup && onUngroup ? (
-          <>
+              <DropdownMenuSeparator />
+            </>
+          ) : null}
+          {onRename ? (
             <DropdownMenuItem
-              data-testid='node-menu-ungroup'
-              onSelect={onUngroup}
+              data-testid='node-menu-rename'
+              onSelect={() => {
+                renamePending.current = true;
+              }}
             >
-              <Ungroup className='mr-2 h-4 w-4' aria-hidden='true' />
-              {t('canvas.group.ungroup')}
-              <DropdownMenuShortcut>
-                {formatShortcut(CANVAS_KEY_SHORTCUTS.ungroup)}
-              </DropdownMenuShortcut>
+              <Pencil className='mr-2 h-4 w-4' aria-hidden='true' />
+              {t('canvas.contextMenu.rename')}
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
-        ) : null}
-        {onRename ? (
-          <DropdownMenuItem
-            data-testid='node-menu-rename'
-            onSelect={() => {
-              renamePending.current = true;
-            }}
-          >
-            <Pencil className='mr-2 h-4 w-4' aria-hidden='true' />
-            {t('canvas.contextMenu.rename')}
-          </DropdownMenuItem>
-        ) : null}
-        {readOnly ? null : (
+          ) : null}
           <DropdownMenuItem
             data-testid='node-menu-lock-toggle'
             onSelect={onToggleLock}
@@ -529,39 +529,39 @@ export const NodeContextMenu = React.memo(function NodeContextMenu({
               ? t(isGroup ? 'canvas.group.unlock' : 'canvas.nodeMenu.unlock')
               : t(isGroup ? 'canvas.group.lock' : 'canvas.nodeMenu.lock')}
           </DropdownMenuItem>
-        )}
-        {onAddToAgent ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              data-testid='node-menu-add-to-agent'
-              disabled={addToAgentDisabled}
-              onSelect={onAddToAgent}
-            >
-              <MessageSquarePlus className='mr-2 h-4 w-4' aria-hidden='true' />
-              {t('canvas.contextMenu.addToAgent')}
-            </DropdownMenuItem>
-          </>
-        ) : null}
-        {onDelete ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              data-testid='node-menu-delete'
-              onSelect={onDelete}
-            >
-              <Trash2 className='mr-2 h-4 w-4' aria-hidden='true' />
-              {t(
-                isGroup
-                  ? 'canvas.contextMenu.deleteGroup'
-                  : 'canvas.contextMenu.deleteNode',
-              )}
-              <DropdownMenuShortcut>
-                {formatShortcut(CANVAS_KEY_SHORTCUTS.delete)}
-              </DropdownMenuShortcut>
-            </DropdownMenuItem>
-          </>
-        ) : null}
+          {onAddToAgent ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                data-testid='node-menu-add-to-agent'
+                disabled={addToAgentDisabled}
+                onSelect={onAddToAgent}
+              >
+                <MessageSquarePlus className='mr-2 h-4 w-4' aria-hidden='true' />
+                {t('canvas.contextMenu.addToAgent')}
+              </DropdownMenuItem>
+            </>
+          ) : null}
+          {onDelete ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                data-testid='node-menu-delete'
+                onSelect={onDelete}
+              >
+                <Trash2 className='mr-2 h-4 w-4' aria-hidden='true' />
+                {t(
+                  isGroup
+                    ? 'canvas.contextMenu.deleteGroup'
+                    : 'canvas.contextMenu.deleteNode',
+                )}
+                <DropdownMenuShortcut>
+                  {formatShortcut(CANVAS_KEY_SHORTCUTS.delete)}
+                </DropdownMenuShortcut>
+              </DropdownMenuItem>
+            </>
+          ) : null}
+        </>}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -3447,6 +3447,24 @@
     },
     "toolsBar": {
       "more": "更多"
+    },
+    "mediaAnnotation": {
+      "title": "批注 · {name}",
+      "failed": "批注没有保存成功。",
+      "placeholder": "写下要改的地方",
+      "filterAll": "全部",
+      "filterOpen": "未解决",
+      "discardTitle": "放弃这条批注？",
+      "discard": "放弃",
+      "keepWriting": "继续写",
+      "none": "还没有批注",
+      "noneOpen": "没有未解决的批注",
+      "replies": "{count} 条回复",
+      "whole": "整体",
+      "pin": "钉",
+      "hasPin": "有位置",
+      "hasDrawing": "有图形",
+      "draw": "画图"
     }
   },
   "auth": {

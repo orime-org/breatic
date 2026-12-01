@@ -3447,6 +3447,24 @@
     },
     "toolsBar": {
       "more": "More"
+    },
+    "mediaAnnotation": {
+      "title": "Annotations · {name}",
+      "failed": "The annotation could not be saved.",
+      "placeholder": "What should change here",
+      "filterAll": "All",
+      "filterOpen": "Open",
+      "discardTitle": "Discard this annotation?",
+      "discard": "Discard",
+      "keepWriting": "Keep writing",
+      "none": "No annotations yet",
+      "noneOpen": "No open annotations",
+      "replies": "{count, plural, one {# reply} other {# replies}}",
+      "whole": "Whole",
+      "pin": "Pin",
+      "hasPin": "Pinned",
+      "hasDrawing": "Drawn on picture",
+      "draw": "Draw"
     }
   },
   "auth": {
