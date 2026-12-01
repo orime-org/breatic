@@ -466,9 +466,11 @@ models:
         reason: "Seedance 2.0 Fast duration: The duration of the generated video in seconds (4-15s)."
         source: https://wavespeed.ai/models/bytedance/seedance-2.0-fast/text-to-video
       - when: get_duration(videos) > 15
+        limit: { field: videos, measure: seconds, max: 15 }
         reason: "Seedance 2.0 Fast reference videos: total length must not exceed 15 seconds"
         source: https://wavespeed.ai/models/bytedance/seedance-2.0-fast/text-to-video
       - when: get_duration(audios) > 15
+        limit: { field: audios, measure: seconds, max: 15 }
         reason: "Seedance 2.0 Fast reference audios: total length must not exceed 15 seconds"
         source: https://wavespeed.ai/models/bytedance/seedance-2.0-fast/text-to-video
     upstreams:
