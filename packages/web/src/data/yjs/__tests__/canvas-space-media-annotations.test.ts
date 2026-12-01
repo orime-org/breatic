@@ -35,7 +35,7 @@ const nodeOf = (id: string, type: NodeType): CanvasNodeFields => ({
   id,
   type,
   position: { x: 0, y: 0 },
-  data: { name: id, content: MEDIA, createdAt: 1, createdBy: 'u1' },
+  data: { name: id, content: MEDIA, createdAt: 1, createdBy: 'u1', locked: false, attachments: [] },
 });
 
 /**

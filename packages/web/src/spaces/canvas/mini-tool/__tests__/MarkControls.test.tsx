@@ -10,27 +10,27 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { MarkControls } from '@web/spaces/canvas/mini-tool/MarkControls';
-import { canvasSessions } from '@web/stores/canvas-session';
 import { INK } from '@web/stores/drawing-draft';
-import type { MarkObject } from '@web/stores/mark-draft';
+import { createMarkStore, type MarkObject } from '@web/stores/mark-draft';
 
 const RECT: MarkObject = { id: 'a', kind: 'rect', color: INK[0], size: 5, x: 0.1, y: 0.1, w: 0.2, h: 0.2 };
 
-/** The session store the controls read. */
-const store = () => canvasSessions.of('').getState();
+let drawing: ReturnType<typeof createMarkStore>;
 
-/** Open the markup tool and render its controls. */
+/** The drawing store the controls read. */
+const store = () => drawing.getState();
+
+/** Render the controls on a fresh drawing. */
 function mount(): void {
-  store().openMiniTool('n1', 'image.mark', { sourceContent: 'a.png', params: {} });
   render(
     <TooltipProvider>
-      <MarkControls />
+      <MarkControls store={drawing} />
     </TooltipProvider>,
   );
 }
 
 beforeEach(() => {
-  canvasSessions.clear();
+  drawing = createMarkStore();
 });
 
 describe('MarkControls', () => {
@@ -40,7 +40,7 @@ describe('MarkControls', () => {
     for (const id of ids) expect(screen.getByTestId(`mini-tool-mark-${id}`)).toBeInTheDocument();
     expect(screen.getByTestId('mini-tool-mark-select')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByTestId('mini-tool-mark-pen'));
-    expect(store().miniTool?.mark?.tool).toBe('pen');
+    expect(store().mark.tool).toBe('pen');
   });
 
   it('shares the brush size slider and the six inks, with a colour label', () => {
@@ -48,7 +48,7 @@ describe('MarkControls', () => {
     expect(screen.getByTestId('mini-tool-mark-size-value')).toHaveTextContent('5');
     expect(screen.getByTestId('mini-tool-mark-color-label')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId(`mini-tool-mark-ink-${INK[3]}`));
-    expect(store().miniTool?.mark?.color).toBe(INK[3]);
+    expect(store().mark.color).toBe(INK[3]);
   });
 
   it('undoes, redoes and clears the markup', () => {
@@ -56,9 +56,9 @@ describe('MarkControls', () => {
     expect(screen.getByTestId('mini-tool-mark-undo')).toBeDisabled();
     act(() => store().commitMark([RECT]));
     fireEvent.click(screen.getByTestId('mini-tool-mark-clear'));
-    expect(store().miniTool?.mark?.objects).toEqual([]);
+    expect(store().mark.objects).toEqual([]);
     fireEvent.click(screen.getByTestId('mini-tool-mark-undo'));
-    expect(store().miniTool?.mark?.objects).toEqual([RECT]);
+    expect(store().mark.objects).toEqual([RECT]);
   });
 
   // §6.6: while the first text is typed, Clear and Undo act on it (leaving the
@@ -77,7 +77,7 @@ describe('MarkControls', () => {
     mount();
     const calls: string[] = [];
     act(() => {
-      store().registerMarkChannel({ exitEditing: () => calls.push('exit'), discardSelection: () => undefined });
+      store().registerChannel({ exitEditing: () => calls.push('exit'), discardSelection: () => undefined });
       store().setMarkEditingText('hi');
     });
     fireEvent.click(screen.getByTestId('mini-tool-mark-rect'));

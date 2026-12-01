@@ -2,14 +2,17 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The markup tool's draft (inner#1303 §6.2). The object list is the only copy
- * of what is drawn; the canvas on the node renders from it and writes the
- * user's gestures back. Positions are shares of the source, as a drawing's
+ * A drawing's draft (inner#1303 §6.2, now drawn on media node annotations,
+ * inner#2222). The object list is the only copy of what is drawn; the canvas
+ * renders from it and writes the user's gestures back. Positions are shares of the source, as a drawing's
  * are, so one list draws the preview at the node's size and the export at the
  * source's. Size is the brush slider's value, taken against the source's
  * shorter side: a stroke is size/400 of it and a text's font size/100 of it
  * (`markStrokePx`, `markFontPx`).
  */
+
+import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { MarkObject as StoredMarkObject } from '@breatic/shared';
 
 import { BRUSH_SIZE, INK } from '@web/stores/drawing-draft';
 
@@ -19,44 +22,8 @@ export type MarkTool = 'select' | 'arrow' | 'rect' | 'ellipse' | 'line' | 'pen' 
 /** The tools in the order the panel shows them. */
 export const MARK_TOOLS: readonly MarkTool[] = ['select', 'arrow', 'rect', 'ellipse', 'line', 'pen', 'text'];
 
-/** One drawn object. */
-export type MarkObject =
-  | {
-      readonly id: string;
-      readonly kind: 'arrow' | 'line';
-      readonly color: string;
-      readonly size: number;
-      readonly x1: number;
-      readonly y1: number;
-      readonly x2: number;
-      readonly y2: number;
-    }
-  | {
-      readonly id: string;
-      readonly kind: 'rect' | 'ellipse';
-      readonly color: string;
-      readonly size: number;
-      readonly x: number;
-      readonly y: number;
-      readonly w: number;
-      readonly h: number;
-    }
-  | {
-      readonly id: string;
-      readonly kind: 'pen';
-      readonly color: string;
-      readonly size: number;
-      readonly points: readonly (readonly [number, number])[];
-    }
-  | {
-      readonly id: string;
-      readonly kind: 'text';
-      readonly color: string;
-      readonly size: number;
-      readonly x: number;
-      readonly y: number;
-      readonly text: string;
-    };
+/** One drawn object, as an annotation stores it. */
+export type MarkObject = StoredMarkObject;
 
 /** The markup tool's draft. */
 export interface MarkDraft {
@@ -307,4 +274,127 @@ export function steppedMarkSize(draft: MarkDraft, step: number): number | null {
  */
 export function markCanUndo(draft: MarkDraft): boolean {
   return draft.undo.length > 0 || afterLeavingEdit(draft).steps;
+}
+
+/** What the drawing canvas reads and writes its draft through. */
+export interface MarkHost {
+  /** The draft, or null once it is gone. */
+  draft: () => MarkDraft | null;
+  /** Whether presses are held, while what was drawn is being written. */
+  busy: () => boolean;
+  setMarkTool: (tool: MarkTool) => void;
+  selectMark: (id: string | null) => void;
+  /** Write the objects as the canvas holds them, one step when they changed. */
+  commitMark: (objects: readonly MarkObject[]) => void;
+  setMarkEditingText: (text: string | null) => void;
+  /** The colour and size the text being edited shows, or null when none is. */
+  markEditStyle: () => { color: string; size: number } | null;
+}
+
+/** One drawing's draft and everything that changes it. */
+export interface MarkStoreState extends Omit<MarkHost, 'draft'> {
+  readonly mark: MarkDraft;
+  /** Set while the drawing is being written. */
+  readonly holding: boolean;
+  /** How the canvas is told to leave a text edit or drop its selection; null until it is built. */
+  readonly channel: MarkChannel | null;
+  registerChannel: (channel: MarkChannel | null) => void;
+  setMarkColor: (color: string) => void;
+  setMarkSize: (size: number) => void;
+  undoMark: () => void;
+  redoMark: () => void;
+  clearMark: () => void;
+  setHolding: (holding: boolean) => void;
+  /** Start again from nothing, keeping the tool, colour and size. */
+  resetMark: () => void;
+}
+
+/**
+ * A drawing's own store, one per thing drawn on.
+ * @returns The store.
+ * @throws {never} Never.
+ */
+export function createMarkStore(): StoreApi<MarkStoreState> {
+  return createStore<MarkStoreState>()((set, get) => {
+    /**
+     * Change the draft.
+     * @param next - The change.
+     */
+    const update = (next: (mark: MarkDraft) => MarkDraft): void => set({ mark: next(get().mark) });
+    return {
+      mark: EMPTY_MARK,
+      holding: false,
+      channel: null,
+      registerChannel: (channel) => set({ channel }),
+      busy: () => get().holding,
+      setMarkTool: (tool) => update((m) => ({ ...m, tool, selectedId: tool === 'select' ? m.selectedId : null })),
+      setMarkColor: (color) => update((m) => restyled(m, { color })),
+      setMarkSize: (size) => update((m) => restyled(m, { size })),
+      commitMark: (objects) => update((m) => withObjects(m, objects)),
+      undoMark: () => update(undoneMark),
+      redoMark: () => update(redoneMark),
+      clearMark: () => update((m) => ({ ...withObjects(m, []), selectedId: null })),
+      selectMark: (id) => update((m) => selectedMark(m, id)),
+      setMarkEditingText: (text) => update((m) => withEditingText(m, text)),
+      markEditStyle: () => editStyleOf(get().mark),
+      setHolding: (holding) => set({ holding }),
+      resetMark: () => update((m) => ({ ...EMPTY_MARK, tool: m.tool, color: m.color, size: m.size })),
+    };
+  });
+}
+
+/**
+ * The canvas's view of a drawing store.
+ * @param store - The store.
+ * @param live - Whether the canvas still draws for this store; once false it writes nothing.
+ * @returns The host.
+ * @throws {never} Never.
+ */
+export function markHostOf(store: StoreApi<MarkStoreState>, live: () => boolean = () => true): MarkHost {
+  const state = store.getState;
+  return {
+    draft: () => (live() ? state().mark : null),
+    busy: () => state().busy(),
+    setMarkTool: (tool) => state().setMarkTool(tool),
+    selectMark: (id) => state().selectMark(id),
+    commitMark: (objects) => state().commitMark(objects),
+    setMarkEditingText: (text) => state().setMarkEditingText(text),
+    markEditStyle: () => state().markEditStyle(),
+  };
+}
+
+/**
+ * Undo or redo a drawing from the keyboard: a text being edited is left
+ * first, by the usual write-back rules; nothing happens while the drawing is
+ * being written.
+ * @param state - The drawing's state.
+ * @param action - Undo or redo.
+ * @throws {never} Never.
+ */
+export function stepMarkHistory(state: MarkStoreState, action: 'undo' | 'redo'): void {
+  if (state.holding) return;
+  if (state.mark.editingText !== null) state.channel?.exitEditing();
+  if (action === 'undo') state.undoMark();
+  else state.redoMark();
+}
+
+/**
+ * The delete key on a drawing (inner#1303 §6.2): a text being edited is left,
+ * a selected object is deleted. Called only when the caret is not in a field.
+ * @param state - The drawing's state.
+ * @returns Whether the drawing took the key; false leaves it to whoever is next.
+ * @throws {never} Never.
+ */
+export function deleteMarkSelection(state: MarkStoreState): boolean {
+  const { mark } = state;
+  if (state.holding) return false;
+  if (mark.editingText !== null) {
+    state.channel?.exitEditing();
+    return true;
+  }
+  if (mark.selectedId === null) return false;
+  const gone = mark.selectedId;
+  state.selectMark(null);
+  state.commitMark(mark.objects.filter((object) => object.id !== gone));
+  return true;
 }

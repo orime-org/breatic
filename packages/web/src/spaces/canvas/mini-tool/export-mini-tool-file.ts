@@ -19,7 +19,6 @@ import {
 } from '@web/spaces/canvas/crop/crop-export';
 import { exportAdjustedBlob } from '@web/spaces/canvas/mini-tool/adjust-export';
 import { exportGridTiles } from '@web/spaces/canvas/mini-tool/grid-export';
-import { exportMarkBlob } from '@web/spaces/canvas/mini-tool/mark-export';
 import type { CropRect } from '@web/spaces/canvas/mini-tool/mini-tool-view';
 import type { ExportedFile, MiniToolCapture } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
 
@@ -54,8 +53,6 @@ export async function exportMiniToolFile(
         : await exportCropBlob(source, { x: rect.x, y: rect.y, width: rect.w, height: rect.h });
   } else if (spec.id === 'image.adjust') {
     blob = await exportAdjustedBlob(source, parseAdjustValue(snapshot.params.value));
-  } else if (spec.id === 'image.mark' && capture?.kind === 'mark') {
-    blob = await exportMarkBlob(source, capture.objects);
   } else if (spec.id === 'image.rotate') {
     blob = await exportOrientedBlob(source, (snapshot.params.orient as Orientation | undefined) ?? UPRIGHT);
   } else {

@@ -92,7 +92,7 @@ describe('a media node as the Agent receives it', () => {
   });
 
   it('carries its annotations, and their words may be cut like any other words', async () => {
-    addNode(PID, SID, { id: 'n1', type: 'image', position: { x: 0, y: 0 }, data: { name: 'Shot', content: V1, createdAt: 1, createdBy: 'u0' } });
+    addNode(PID, SID, { id: 'n1', type: 'image', position: { x: 0, y: 0 }, data: { name: 'Shot', content: V1, createdAt: 1, createdBy: 'u0', locked: false, attachments: [] } });
     const doc = getDoc(docName.canvasSpace(PID, SID));
     const data = doc.getMap<Y.Map<unknown>>(CANVAS_NODES_KEY).get('n1')?.get('data') as Y.Map<unknown>;
     const threads = data.get(MEDIA_ANNOTATION_THREADS_KEY) as Y.Map<unknown>;

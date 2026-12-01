@@ -15,15 +15,16 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import * as React from 'react';
+import { useStore } from 'zustand';
+import type { StoreApi } from 'zustand/vanilla';
 
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { suppressTooltipFocusOpen } from '@web/lib/overlay-focus';
-import { useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import { ParamSliderRow } from '@web/spaces/canvas/generate/ParamSliderRow';
 import { ICON_BUTTON, SWATCH, SWATCH_DOT, Tip } from '@web/spaces/canvas/mini-tool/DrawingControls';
 import { BRUSH_SIZE, INK } from '@web/stores/drawing-draft';
-import { MARK_TOOLS, markCanClear, markCanRedo, markCanUndo, type MarkTool } from '@web/stores/mark-draft';
+import { MARK_TOOLS, markCanClear, markCanRedo, markCanUndo, type MarkStoreState, type MarkTool } from '@web/stores/mark-draft';
 
 const TOOL_ICONS: Readonly<Record<MarkTool, LucideIcon>> = {
   select: MousePointer2,
@@ -36,17 +37,18 @@ const TOOL_ICONS: Readonly<Record<MarkTool, LucideIcon>> = {
 };
 
 /**
- * The tools, undo, redo, clear, size and colour of the markup tool
- * (inner#1303 §6.2), laid out as a drawing tool's are. A text being edited is
- * left before a tool, undo, redo or clear acts, so what was typed is written
- * back first.
- * @returns The controls, or null while the draft holds no markup.
+ * The tools, undo, redo, clear, size and colour of a drawing (inner#1303
+ * §6.2, drawn on media node annotations since inner#2222), laid out as a
+ * drawing tool's are. A text being edited is left before a tool, undo, redo
+ * or clear acts, so what was typed is written back first.
+ * @param root0 - Props.
+ * @param root0.store - The drawing's store.
+ * @returns The controls.
  */
-export function MarkControls(): React.JSX.Element | null {
+export function MarkControls({ store }: { store: StoreApi<MarkStoreState> }): React.JSX.Element {
   const t = useTranslation();
-  const store = useCanvasSessionStore();
-  const mark = useCanvasSession((s) => s.miniTool?.mark ?? null);
-  const exporting = useCanvasSession((s) => s.miniTool?.exporting ?? false);
+  const mark = useStore(store, (s) => s.mark);
+  const exporting = useStore(store, (s) => s.holding);
   const onSize = React.useCallback(
     (partial: Record<string, number>): void => {
       if (partial.size !== undefined) store.getState().setMarkSize(partial.size);
@@ -61,11 +63,10 @@ export function MarkControls(): React.JSX.Element | null {
   const leavingEdit =
     (act: () => void) =>
       (): void => {
-        const session = store.getState();
-        if (session.miniTool?.mark?.editingText != null) session.markChannel?.exitEditing();
+        const state = store.getState();
+        if (state.mark.editingText !== null) state.channel?.exitEditing();
         act();
       };
-  if (mark === null) return null;
   return (
     <div className='flex flex-col gap-2.5'>
       <div className='flex items-center gap-1'>

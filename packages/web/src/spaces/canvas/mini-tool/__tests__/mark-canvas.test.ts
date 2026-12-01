@@ -11,23 +11,24 @@ import { IText, Path, PencilBrush, Point, util } from 'fabric';
 
 import { MarkCanvasController } from '@web/spaces/canvas/mini-tool/mark-canvas';
 import { markFontPx } from '@web/spaces/canvas/mini-tool/mark-fabric';
-import { createCanvasSessionStore } from '@web/stores/canvas-session';
 import { BRUSH_SIZE, INK } from '@web/stores/drawing-draft';
-import { steppedMarkSize, type MarkObject } from '@web/stores/mark-draft';
+import { createMarkStore, markHostOf, steppedMarkSize, type MarkObject } from '@web/stores/mark-draft';
 
 const BOX = { width: 400, height: 300 };
 const RECT: MarkObject = { id: 'r', kind: 'rect', color: INK[0], size: 5, x: 0.1, y: 0.1, w: 0.25, h: 0.2 };
 const TEXT: MarkObject = { id: 't', kind: 'text', color: INK[1], size: 5, x: 0.5, y: 0.5, text: 'eye' };
 
-let store: ReturnType<typeof createCanvasSessionStore>;
+let store: ReturnType<typeof createMarkStore>;
 let controller: MarkCanvasController;
+/** Whether the canvas still draws for the store; false once what it draws on has moved on. */
+let live: boolean;
 
 beforeEach(() => {
-  store = createCanvasSessionStore();
-  store.getState().openMiniTool('n1', 'image.mark', { sourceContent: 'a.png', params: {} });
+  store = createMarkStore();
+  live = true;
   const el = document.createElement('canvas');
   document.body.appendChild(el);
-  controller = new MarkCanvasController(el, BOX, () => store.getState(), 1);
+  controller = new MarkCanvasController(el, BOX, markHostOf(store, () => live), 1);
   controller.sync();
 });
 
@@ -36,7 +37,7 @@ afterEach(() => {
 });
 
 /** The open markup draft. */
-const mark = () => store.getState().miniTool!.mark!;
+const mark = () => store.getState().mark;
 
 /**
  * Fire a pointer event the way Fabric does.
@@ -104,7 +105,7 @@ describe('MarkCanvasController', () => {
   it('builds the canvas at the zoom it is given', () => {
     const el = document.createElement('canvas');
     document.body.appendChild(el);
-    const zoomed = new MarkCanvasController(el, BOX, () => store.getState(), 0.5);
+    const zoomed = new MarkCanvasController(el, BOX, markHostOf(store), 0.5);
     expect(zoomed.canvas.width).toBe(200);
     expect(zoomed.canvas.getZoom()).toBe(0.5);
     expect(zoomed.canvas.getElement().style.width).toBe('400px');
@@ -150,7 +151,7 @@ describe('MarkCanvasController', () => {
     drag([200, 150], [200, 150]);
     editing().set({ text: 'hello' });
     controller.canvas.fire('text:changed', { target: editing() });
-    store.getState().resetMiniToolSource('b.png', {});
+    store.getState().resetMark();
     controller.sync();
     controller.dispose();
     expect(mark().objects).toEqual([]);
@@ -694,7 +695,8 @@ describe('MarkCanvasController', () => {
     drag([200, 150], [200, 150]);
     editing().set({ text: 'node one' });
     controller.canvas.fire('text:changed', { target: editing() });
-    store.getState().openMiniTool('n2', 'image.mark', { sourceContent: 'b.png', params: {} });
+    store.getState().resetMark();
+    live = false;
     controller.dispose();
     expect(mark()).toMatchObject({ objects: [], undo: [], editingText: null, selectedId: null });
   });
@@ -705,7 +707,8 @@ describe('MarkCanvasController', () => {
     store.getState().commitMark([RECT, TEXT]);
     controller.sync();
     const text = controller.canvas.getObjects().find((shape) => (shape as { markId?: string }).markId === 't') as IText;
-    store.getState().openMiniTool('n2', 'image.mark', { sourceContent: 'b.png', params: {} });
+    store.getState().resetMark();
+    live = false;
     controller.canvas.fire('selection:created', { selected: [text] } as never);
     controller.canvas.fire('text:editing:entered', { target: text } as never);
     controller.canvas.fire('text:changed', { target: text } as never);
@@ -720,7 +723,7 @@ describe('MarkCanvasController', () => {
     drag([200, 150], [200, 150]);
     editing().set({ text: 'gone' });
     controller.canvas.fire('text:changed', { target: editing() });
-    store.getState().resetMiniToolSource('b.png', {});
+    store.getState().resetMark();
     controller.sync();
     expect(mark()).toMatchObject({ objects: [], undo: [], editingText: null });
   });

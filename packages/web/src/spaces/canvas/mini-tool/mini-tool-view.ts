@@ -14,7 +14,6 @@ import {
 import { isExpanded, sourceTooLargeToExpand, type ExpandFrame } from '@web/spaces/canvas/mini-tool/expand-frame';
 import { isJoinTool, joinCrossfadeCap } from '@web/spaces/canvas/mini-tool/join';
 import { keepsSourceSize } from '@web/spaces/canvas/mini-tool/output-placement';
-import { markEmpty, type MarkDraft } from '@web/stores/mark-draft';
 import {
   defaultSizeTier,
   gridShapeOf,
@@ -77,7 +76,6 @@ export type MiniToolRefusal =
   | 'noTilePicked'
   | 'sourceTooLargeToExpand'
   | 'frameNotExpanded'
-  | 'markEmpty'
   | 'promptMissing'
   | 'exporting'
   | null;
@@ -90,7 +88,6 @@ export const BLOCKING_REFUSALS: ReadonlySet<MiniToolRefusal> = new Set<MiniToolR
   'singleTile',
   'noTilePicked',
   'frameNotExpanded',
-  'markEmpty',
   'promptMissing',
   'exporting',
 ]);
@@ -288,7 +285,6 @@ export function readsShownSize(spec: MiniToolSpec): boolean {
  * @param input.inked - Whether a drawing tool's drawing leaves any ink.
  * @param input.params - The draft params.
  * @param input.expandFrame - An expand tool's frame.
- * @param input.mark - A markup tool's draft.
  * @param input.join - A join's list and cap.
  * @param input.join.clips - How many clips its list holds, the first included.
  * @param input.join.cap - The most clips it takes.
@@ -306,7 +302,6 @@ export function miniToolRefusal(input: {
   inked?: boolean;
   params?: Readonly<Record<string, unknown>>;
   expandFrame?: ExpandFrame;
-  mark?: MarkDraft | null;
   /** A join's whole list, its first clip included, and the most clips `/canvas/limits` lets it take. */
   join?: { readonly clips: number; readonly cap: number };
 }): MiniToolRefusal {
@@ -339,7 +334,6 @@ export function miniToolRefusal(input: {
       return 'frameNotExpanded';
     }
   }
-  if (spec.markup === true && (input.mark == null || markEmpty(input.mark))) return 'markEmpty';
   // Every slider at zero changes nothing.
   const adjust = isModelTool(spec) ? undefined : spec.params.find((param) => param.kind === 'adjust');
   if (adjust !== undefined && isAdjustValueNeutral(parseAdjustValue(params[adjust.key]))) return 'adjustNeutral';

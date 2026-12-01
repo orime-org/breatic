@@ -53,7 +53,7 @@ function nodeHeight(size: OutputSize | undefined): number {
 
 /**
  * Whether a tool's result is its source redrawn at its own size: the adjust
- * redraws it through its filters, the markup draws over it. Its node is built
+ * redraws it through its filters. Its node is built
  * at that size, so the panel reads the size before the run.
  * @param spec - The tool.
  * @returns True for those tools.
@@ -61,7 +61,7 @@ function nodeHeight(size: OutputSize | undefined): number {
 export function keepsSourceSize(spec: MiniToolSpec): boolean {
   // A browser tool's result is drawn here; a server tool's size is the server's.
   if (isModelTool(spec) || spec.run.kind !== 'browser') return false;
-  return spec.markup === true || spec.params.some((param) => param.kind === 'adjust');
+  return spec.params.some((param) => param.kind === 'adjust');
 }
 
 /**

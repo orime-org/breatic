@@ -7,18 +7,20 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import type { MarkObject } from '@breatic/shared';
 
 import {
   MEDIA_ANNOTATION_DRAFT_IDLE,
   transitionMediaAnnotationDraft,
+  type DraftAnchor,
   type MediaAnnotationDraftEvent,
   type MediaAnnotationDraftState,
 } from '@web/spaces/canvas/media-annotation/media-annotation-draft';
 
 const MEDIA = 'https://cdn.example/v1.mp4';
-const RECT = { id: 'm1', kind: 'rect', color: '#dc3e42', size: 4, x: 0.1, y: 0.1, w: 0.2, h: 0.2 } as const;
+const RECT: MarkObject = { id: 'm1', kind: 'rect', color: '#dc3e42', size: 4, x: 0.1, y: 0.1, w: 0.2, h: 0.2 };
 const IDLE = MEDIA_ANNOTATION_DRAFT_IDLE;
-const POINT = { time: { start: 3.2, end: 3.2 }, frame: null, pin: null, marks: [] };
+const POINT: DraftAnchor = { time: { start: 3.2, end: 3.2 }, frame: null, pin: null, marks: [] };
 
 /**
  * A draft being written.
@@ -26,7 +28,7 @@ const POINT = { time: { start: 3.2, end: 3.2 }, frame: null, pin: null, marks: [
  * @param anchor - Anchor fields over a point at 3.2 s.
  * @returns The state.
  */
-const writing = (text: string, anchor: Partial<typeof POINT> = {}): MediaAnnotationDraftState => ({ status: 'writing', media: MEDIA, anchor: { ...POINT, ...anchor }, text });
+const writing = (text: string, anchor: Partial<DraftAnchor> = {}): MediaAnnotationDraftState => ({ status: 'writing', media: MEDIA, anchor: { ...POINT, ...anchor }, text });
 const SENDING: MediaAnnotationDraftState = { status: 'sending', media: MEDIA, anchor: POINT, text: 'Too slow' };
 
 const start: MediaAnnotationDraftEvent = { type: 'start', media: MEDIA, time: 3.2 };

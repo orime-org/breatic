@@ -378,7 +378,6 @@ function OpenMiniToolPanel({
     inked,
     params,
     expandFrame: draft?.expand?.frame,
-    mark: draft?.mark,
     ...(join && joinCap !== undefined ? { join: { clips: joinClipsOf(slots).length, cap: joinCap } } : {}),
   });
   const pickingSlot = pickSession?.purpose === 'miniToolSlot' ? (pickSession.slotKey ?? null) : null;
@@ -439,21 +438,12 @@ function OpenMiniToolPanel({
     // What the user made on the node is copied out now, so a later change
     // to the draft does not reach this run.
     const expandFrame = sessionStore.getState().miniTool?.expand?.frame;
-    let capture: MiniToolCapture | undefined =
+    const capture: MiniToolCapture | undefined =
       spec.drawing !== undefined && drawingSteps !== undefined
         ? { kind: 'strokes', ops: visibleOps(drawingSteps) }
         : spec.expand !== undefined && expandFrame !== undefined && source.width !== undefined && source.height !== undefined
           ? { kind: 'expand', frame: { ...expandFrame }, sourceSize: { width: source.width, height: source.height } }
           : undefined;
-    if (spec.markup === true) {
-      // A text being edited is written back first, so the press takes it.
-      const session = sessionStore.getState();
-      if (session.miniTool?.mark?.editingText != null) session.markChannel?.exitEditing();
-      const objects = sessionStore.getState().miniTool?.mark?.objects ?? [];
-      // §6.6: the press acts on what leaving the edit left.
-      if (objects.length === 0) return;
-      capture = { kind: 'mark', objects };
-    }
     // A grid lays its tiles out from the source's pixels before the export.
     const sourceSize =
       source.width !== undefined && source.height !== undefined ? { width: source.width, height: source.height } : undefined;

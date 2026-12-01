@@ -143,11 +143,9 @@ import { matchHistoryShortcut } from '@web/spaces/canvas/canvas-history-shortcut
 import {
   brushSizeStep,
   historyAvailability,
-  routeDeleteCommand,
   routeHistoryCommand,
 } from '@web/spaces/canvas/mini-tool/drawing-history';
 import { BRUSH_SIZE } from '@web/stores/drawing-draft';
-import { steppedMarkSize } from '@web/stores/mark-draft';
 import { uploadDerivedImage } from '@web/spaces/canvas/upload-derived-image';
 import { failUploadIntoNode, startUploadIntoNode } from '@web/spaces/canvas/upload-into-node';
 import { useCanvasRevealReceiver } from '@web/spaces/canvas/use-canvas-reveal-receiver';
@@ -999,7 +997,7 @@ function CanvasSpaceInner({
   // While a drawing tool is open the buttons act on the drawing (inner#1302 §6.3).
   React.useEffect(() => {
     const shown = historyAvailability(
-      miniToolDraft?.drawing ?? miniToolDraft?.mark ?? null,
+      miniToolDraft?.drawing ?? null,
       miniToolDraft?.exporting ?? false,
       canUndo,
       canRedo,
@@ -1044,18 +1042,10 @@ function CanvasSpaceInner({
       const session = sessionStore.getState();
       const step = brushSizeStep(event);
       const drawing = session.miniTool?.drawing;
-      const mark = session.miniTool?.mark;
-      if (step !== null && (drawing != null || mark != null)) {
+      if (step !== null && drawing != null) {
         event.preventDefault();
         if (session.miniTool?.exporting) return;
-        if (drawing != null) {
-          session.setDrawingSize(Math.min(BRUSH_SIZE.max, Math.max(BRUSH_SIZE.min, drawing.size + step)));
-          return;
-        }
-        // Markup shares the brush's size keys (inner#1303 §6.2), stepping a
-        // selected object from its own size.
-        const size = steppedMarkSize(mark!, step);
-        if (size !== null) session.setMarkSize(size);
+        session.setDrawingSize(Math.min(BRUSH_SIZE.max, Math.max(BRUSH_SIZE.min, drawing.size + step)));
         return;
       }
       const action = matchHistoryShortcut(event);
@@ -3662,8 +3652,6 @@ function CanvasSpaceInner({
       if (isEditableTarget(event.target as Element | null)) return;
       event.preventDefault();
       if (event.repeat) return;
-      // Open markup takes the key for its own selected object or text first.
-      if (routeDeleteCommand(sessionStore.getState()) === 'mark') return;
       const { nodes, edges } = rfStoreApi.getState();
       void deleteElements({
         nodes: nodes.filter((node) => node.selected),

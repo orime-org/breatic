@@ -61,7 +61,7 @@ describe('toolLayerOpen', () => {
   const session = (): ReturnType<ReturnType<typeof canvasSessions.of>['getState']> =>
     canvasSessions.of('t').getState();
 
-  it.each(['image.mark', 'image.grid', 'image.erase', 'image.sketch', 'image.expand', 'image.crop'])(
+  it.each(['image.grid', 'image.erase', 'image.sketch', 'image.expand', 'image.crop'])(
     'is true while %s is open on a node',
     (toolId) => {
       act(() => session().openMiniTool('n1', toolId, { sourceContent: 'https://cdn/a.png', params: {} }));

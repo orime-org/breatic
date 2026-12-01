@@ -39,7 +39,7 @@ const MOVED_BY_ARROWS = '.react-flow__node.selected, .react-flow__nodesselection
 export function toolLayerOpen(s: CanvasSessionState): boolean {
   const draft = miniToolOpenOn(s.panelHostId)(s);
   if (draft === null) return false;
-  if (draft.mark !== null || draft.drawing !== null || draft.expand !== null) return true;
+  if (draft.drawing !== null || draft.expand !== null) return true;
   const spec = miniToolById(draft.toolId);
   if (spec === undefined || isModelTool(spec)) return false;
   return gridShapeOf(spec, draft.params) !== null || spec.params.some((param) => param.kind === 'rect');
