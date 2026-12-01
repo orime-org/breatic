@@ -11,7 +11,7 @@
  * a refusal.
  */
 
-import { and, asc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { db, type DbTx } from "@breatic/core";
 import { nodeHistory, nodeTasks, tasks } from "@breatic/core";
 import { redactText, type NodeTaskAction, type SceneGenerationOrigin, type SceneTaskNotice } from "@breatic/shared";
@@ -22,8 +22,10 @@ export type NodeTaskStatus = "running" | "done" | "failed" | "expired";
 /** What the node's corner shows: one number per state, and how many of the running wait for a slot. */
 export interface NodeTaskCounts {
   running: number;
-  /** Of `running`, the rows waiting for a free running slot (inner#1968). */
+  /** Of `running`, the rows waiting for a free running slot (inner#1968), or for the steps they take results from. */
   waiting: number;
+  /** Of `waiting`, the rows of a proposal card's run step that wait for its upstream steps (inner#2193); absent when none. */
+  waitingUpstream?: number;
   /** The running-task limit the earliest waiting row's task waits under; absent while nothing waits (design 21 row 22). */
   waitingLimit?: number;
   done: number;
@@ -88,6 +90,8 @@ export interface SceneTaskRow extends NodeTaskRow {
  * read is a join nobody maintains.
  */
 export interface NodeTaskListRow extends NodeTaskRow {
+  /** Whether its task is a proposal card's run step still waiting for the steps it takes results from (inner#2193). */
+  waitsOnUpstream?: boolean;
   content: string | null;
   coverUrl: string | null;
   mediaWidth: number | null;
@@ -230,6 +234,14 @@ function notWaitingForSlot(): SQL {
  */
 function notOpenPlannedRun(): SQL {
   return sql`not exists (select 1 from ${tasks} where ${tasks.id} = ${nodeTasks.taskId} and ${tasks.status} in ('pending', 'running') and ${tasks.source} = 'mini_tool' and ${tasks.params} ? 'miniToolExecution')`;
+}
+
+/**
+ * A row whose task is a proposal card's run step still waiting for the steps it takes results from (inner#2193).
+ * @returns The condition.
+ */
+function waitsOnUpstream(): SQL {
+  return sql`exists (select 1 from ${tasks} where ${tasks.id} = ${nodeTasks.taskId} and cardinality(${tasks.waitsOn}) > 0)`;
 }
 
 /**
@@ -414,6 +426,7 @@ export async function countsFor(
       status: nodeTasks.status,
       n: sql<string>`count(*)`,
       waiting: sql<string>`count(*) filter (where ${nodeTasks.waitingSince} is not null)`,
+      waitingUpstream: sql<string>`count(*) filter (where ${waitsOnUpstream()})`,
     })
     .from(nodeTasks)
     .where(
@@ -436,6 +449,7 @@ export async function countsFor(
     const key = row.status as NodeTaskStatus;
     if (key in counts) counts[key] = Number(row.n);
     if (key === "running") counts.waiting = Number(row.waiting);
+    if (key === "running" && Number(row.waitingUpstream) > 0) counts.waitingUpstream = Number(row.waitingUpstream);
   }
   if ((counts.waiting ?? 0) > 0) {
     // The limit the earliest waiting task waits under (design 21 row 22).
@@ -450,6 +464,8 @@ export async function countsFor(
           eq(nodeTasks.status, "running"),
           isNotNull(nodeTasks.waitingSince),
           isNull(nodeTasks.deletedAt),
+          // A run step waiting for its upstream waits under no running-task limit.
+          sql`cardinality(${tasks.waitsOn}) = 0`,
         ),
       )
       .orderBy(asc(nodeTasks.waitingSince))
@@ -475,6 +491,7 @@ export async function listLive(
   const rows = await db
     .select({
       task: nodeTasks, history: nodeHistory, limit: tasks.slotWaitLimit,
+      waitsOn: tasks.waitsOn,
     })
     .from(nodeTasks)
     .leftJoin(nodeHistory, eq(nodeHistory.id, nodeTasks.nodeHistoryId))
@@ -488,9 +505,10 @@ export async function listLive(
     )
     .orderBy(sql`${nodeTasks.startedAt} DESC`);
 
-  return rows.map(({ task, history, limit }) => ({
+  return rows.map(({ task, history, limit, waitsOn }) => ({
     ...rowOf(task),
     slotWaitLimit: task.waitingSince === null ? null : limit,
+    waitsOnUpstream: task.status === "running" && (waitsOn?.length ?? 0) > 0,
     content: history?.content ?? null,
     coverUrl: history?.thumbnailUrl ?? null,
     mediaWidth: history?.mediaWidth ?? null,
@@ -755,4 +773,33 @@ export async function listRunningForTask(taskId: string): Promise<TaskRowPlace[]
 export async function listPlacesForTask(taskId: string): Promise<TaskRowPlace[]> {
   return db.select({ id: nodeTasks.id, projectId: nodeTasks.projectId, spaceId: nodeTasks.spaceId, nodeId: nodeTasks.nodeId })
     .from(nodeTasks).where(and(eq(nodeTasks.taskId, taskId), isNull(nodeTasks.deletedAt)));
+}
+
+/** Where one upstream step of a proposal card's run stands on its node (inner#2193). */
+export interface UpstreamEnd {
+  /** The upstream step's task. */
+  taskId: string;
+  /** The node its row sits on. */
+  nodeId: string | null;
+  status: NodeTaskStatus;
+  /** What it landed on its node, read through `node_history_id`; null when it landed nothing. */
+  content: string | null;
+}
+
+/**
+ * Where each of the given tasks stands on its node: its node row's state and what that row landed. A task with no node
+ * row is absent.
+ * @param taskIds - The upstream steps' tasks.
+ * @param tx - The admission's transaction, when there is one.
+ * @returns One entry per node row.
+ * @throws {Error} When the database read fails.
+ */
+export async function upstreamEnds(taskIds: readonly string[], tx?: DbTx): Promise<UpstreamEnd[]> {
+  if (taskIds.length === 0) return [];
+  const rows = await (tx ?? db)
+    .select({ taskId: nodeTasks.taskId, nodeId: nodeTasks.nodeId, status: nodeTasks.status, content: nodeHistory.content })
+    .from(nodeTasks)
+    .leftJoin(nodeHistory, eq(nodeHistory.id, nodeTasks.nodeHistoryId))
+    .where(and(inArray(nodeTasks.taskId, [...taskIds]), isNotNull(nodeTasks.nodeId)));
+  return rows.flatMap((row) => (row.taskId === null ? [] : [{ taskId: row.taskId, nodeId: row.nodeId, status: row.status as NodeTaskStatus, content: row.content ?? null }]));
 }

@@ -9,7 +9,7 @@
 
 import { and, eq, gt, lt, asc, desc, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { db, withActorAdmission, tryLockActorAccess, lockActorAccess, type DbTx } from "@breatic/core";
-import { tasks } from "@breatic/core";
+import { nodeTasks, tasks } from "@breatic/core";
 import { redactText, type GenerationSource, type TaskEntity } from "@breatic/shared";
 import type { MiniToolMedium } from "@breatic/shared/mini-tools";
 import type { DueMiniToolSettlement, DueMiniToolSettlementPage, MiniToolSettlement, MiniToolSettlementClaim, MiniToolSettlementCursor } from "@domain/mini-tool/consumption.types.js";
@@ -605,6 +605,7 @@ export async function softDeleteTask(id: string): Promise<void> {
  * @param data.id - The row's id, when the caller held credits under it first.
  * @param data.keyId - The account key row the media runs on; null or absent on our keys.
  * @param data.llmKeyId - The account key row of a language-model step inside the task; null or absent on our keys.
+ * @param data.waitsOn - The tasks a proposal card's run step waits on; none when absent.
  * @param tx - Optional transaction shared with activity admission.
  * @returns The created `TaskEntity`.
  */
@@ -634,6 +635,8 @@ export async function createTask(data: {
   keyId?: string | null;
   /** The account key row of a language-model step inside the task; null or absent on our keys. */
   llmKeyId?: string | null;
+  /** The tasks a proposal card's run step waits on (inner#2193); none for every other task. */
+  waitsOn?: string[];
 }, tx?: DbTx): Promise<TaskEntity> {
   return withActorAdmission(data.userId, async (admissionTx, identity) => {
     const rows = await (tx ?? admissionTx)
@@ -651,6 +654,7 @@ export async function createTask(data: {
         source: data.source ?? "task",
         keyId: data.keyId ?? null,
         llmKeyId: data.llmKeyId ?? null,
+        waitsOn: data.waitsOn ?? [],
       })
       .returning();
     return toEntity(rows[0]!);
@@ -1157,5 +1161,89 @@ export async function listAccountCancellationCandidates(userId: string, cutoffVe
   const rows = await db.select({ id: tasks.id }).from(tasks).where(and(eq(tasks.userId, userId),
     lt(tasks.admittedAccessVersion, cutoffVersion), inArray(tasks.status, ["pending", "cancelled"]),
     afterId === undefined ? undefined : gt(tasks.id, afterId))).orderBy(asc(tasks.id)).limit(limit);
+  return rows.map((row) => row.id);
+}
+
+// ─── Proposal card run steps (inner#2193) ──────────────────────────────────
+
+/** A run step as its admission reads it under the task row's lock. */
+export interface LockedRunStep {
+  task: TaskEntity;
+  /** The access epoch the request that ran the card was admitted under. */
+  admittedAccessVersion: number;
+  /** The tasks it still waits on; empty once admitted, and for a step that never waited. */
+  waitsOn: string[];
+}
+
+/**
+ * Lock a task row for its admission and read it.
+ * @param id - The task.
+ * @param tx - The admission's transaction.
+ * @returns The row, or null when there is none.
+ * @throws {Error} When the database read fails.
+ */
+export async function lockRunStep(id: string, tx: DbTx): Promise<LockedRunStep | null> {
+  const [row] = await tx.select().from(tasks).where(eq(tasks.id, id)).for("update");
+  return row === undefined ? null : { task: toEntity(row), admittedAccessVersion: row.admittedAccessVersion, waitsOn: row.waitsOn };
+}
+
+/**
+ * Read a task with what it waits on, unlocked.
+ * @param id - The task.
+ * @returns The row, or null when there is none.
+ * @throws {Error} When the database read fails.
+ */
+export async function findRunStep(id: string): Promise<LockedRunStep | null> {
+  const [row] = await db.select().from(tasks).where(eq(tasks.id, id));
+  return row === undefined ? null : { task: toEntity(row), admittedAccessVersion: row.admittedAccessVersion, waitsOn: row.waitsOn };
+}
+
+/**
+ * Write what a step is admitted with: its params as it runs, the key rows it runs on, and nothing left to wait on.
+ * @param id - The task, locked by the caller.
+ * @param fields - Its params and key rows.
+ * @param fields.params - The params it runs with.
+ * @param fields.keyId - The media's key row, or null on our keys.
+ * @param fields.llmKeyId - A language-model step's key row, or null.
+ * @param tx - The admission's transaction.
+ * @returns Nothing.
+ * @throws {Error} When the database write fails.
+ */
+export async function admitRunStep(
+  id: string,
+  fields: { params: Record<string, unknown>; keyId: string | null; llmKeyId: string | null },
+  tx: DbTx,
+): Promise<void> {
+  await tx.update(tasks)
+    .set({ params: fields.params, keyId: fields.keyId, llmKeyId: fields.llmKeyId, waitsOn: [], updatedAt: sql`now()` })
+    .where(eq(tasks.id, id));
+}
+
+/**
+ * The pending steps that wait on a task.
+ * @param upstreamId - The task they wait on.
+ * @returns Each one's id and what it waits on.
+ * @throws {Error} When the database read fails.
+ */
+export async function listWaitingOn(upstreamId: string): Promise<Array<{ id: string; waitsOn: string[] }>> {
+  return db.select({ id: tasks.id, waitsOn: tasks.waitsOn }).from(tasks)
+    .where(and(eq(tasks.status, "pending"), sql`${tasks.waitsOn} @> array[${upstreamId}]::uuid[]`));
+}
+
+/**
+ * Pending steps every one of whose upstream steps has ended on its node, the oldest first.
+ * @param limit - How many at most.
+ * @returns Their ids.
+ * @throws {Error} When the database read fails.
+ */
+export async function listReleasableRunSteps(limit: number): Promise<string[]> {
+  const rows = await db.select({ id: tasks.id }).from(tasks)
+    .where(and(
+      eq(tasks.status, "pending"),
+      sql`cardinality(${tasks.waitsOn}) > 0`,
+      sql`not exists (select 1 from ${nodeTasks} where ${nodeTasks.taskId} = any(${tasks.waitsOn}) and ${nodeTasks.nodeId} is not null and ${nodeTasks.status} = 'running')`,
+    ))
+    .orderBy(asc(tasks.createdAt))
+    .limit(limit);
   return rows.map((row) => row.id);
 }
