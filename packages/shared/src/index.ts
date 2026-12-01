@@ -187,6 +187,9 @@ export {
   SpaceDeletePayloadSchema,
   SpaceLockPayloadSchema,
   SpaceRenamePayloadSchema,
+  DocumentStyleAddPayloadSchema,
+  DocumentStyleUpdatePayloadSchema,
+  DocumentStyleIdPayloadSchema,
   SpaceRestorePayloadSchema,
 } from "@shared/types/index.js";
 
@@ -198,6 +201,9 @@ export type {
   SpaceDeletePayload,
   SpaceLockPayload,
   SpaceRenamePayload,
+  DocumentStyleAddPayload,
+  DocumentStyleUpdatePayload,
+  DocumentStyleIdPayload,
   SpaceRestorePayload,
 } from "@shared/types/index.js";
 
@@ -498,16 +504,32 @@ export type { SyncConfirmRequest, SyncConfirmedResponse } from "@shared/sync-rec
 
 export { REQUEST_SHAPE_PARAMS, REQUEST_SHAPE_REASON } from "@shared/api/error-reason.js";
 export {
+  DOCUMENT_STYLES_MAX,
+  DOCUMENT_STYLE_NAME_MAX,
+  DOCUMENT_STYLE_TEXT_MAX,
+  META_DOCUMENT_STYLES,
+  META_DOCUMENT_STYLES_DEFAULT,
+  documentStyleEntrySchema,
+  readDocumentStyles,
+  type DocumentStyle,
+  type DocumentStyles,
+  SETTING_FIELDS,
+  SETTING_KINDS,
+  extractElementSchema,
+  mergeExtractItems,
+  mergeTarget,
+  type ExtractItem,
+  type ExtractItemOf,
+  type MergeEntry,
+  type SettingField,
+  type SettingKind,
+} from "@shared/document-settings.js";
+export {
   TEXT_TOOL_INSTRUCTIONS_MAX,
   TEXT_TOOL_LANGUAGES,
   TEXT_TOOL_TONES,
   type TextToolLanguage,
   type TextToolTone,
-  type TextToolRunStatus,
-  type TextToolRunSummary,
-  type TextToolRunDetail,
-  type TextToolRunPage,
-  TEXT_TOOL_RUN_CHANGED_SIGNAL,
 } from "@shared/text-tools.js";
 
 export {

@@ -75,7 +75,7 @@ export function DocumentSnapshotNameDialog({
       <DialogContent data-testid='doc-snapshot-name-dialog' aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>
-            {mode === 'rename' ? t('spaces.document.versions.renameTitle') : t('spaces.document.docMenu.saveSnapshot')}
+            {mode === 'rename' ? t('spaces.document.versions.renameTitle') : t('spaces.document.versions.saveSnapshot')}
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} noValidate>

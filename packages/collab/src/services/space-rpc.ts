@@ -69,6 +69,11 @@ import {
   SpaceCountLockBusyError,
 } from "@collab/services/space-count-lock.js";
 import {
+  DOCUMENT_STYLES_MAX,
+  META_DOCUMENT_STYLES,
+  META_DOCUMENT_STYLES_DEFAULT,
+  readDocumentStyles,
+  templateStyleSet,
   spaceContentDocName,
   projectMetaDocName,
   encodeInitialSpaceContent,
@@ -1278,6 +1283,118 @@ async function runRestore(
   }
 }
 
+// ── Document styles ─────────────────────────────────────────────────
+
+/** A request to the Project's style settings. */
+type DocumentStyleRequest = Extract<SpaceRpcRequest, { type: `documentStyle:${string}` }>;
+
+/** The film styles a style may name as its preset. */
+const FILM_STYLE_IDS = new Set(templateStyleSet("film-styles").styles.map((style) => style.id));
+
+/**
+ * The stored style entry with an id, among the entries the shared reading keeps.
+ * @param list - The stored entries.
+ * @param id - The style id.
+ * @param dropped - The stored positions the reading leaves out.
+ * @returns The entry, or undefined when no kept entry has the id.
+ */
+function keptStyle(list: Y.Array<Y.Map<unknown>>, id: string, dropped: readonly number[]): Y.Map<unknown> | undefined {
+  return list.toArray().find((entry, at) => !dropped.includes(at) && entry.get("id") === id);
+}
+
+/**
+ * Change the Project's style settings in meta (inner#2142 design 9.2, 13.5).
+ * Caller role ≥ editor. Checks run in the order role, input, count, then a
+ * repeated preset. Every write first deletes the entries the shared reading
+ * leaves out, which two instances writing at once can store.
+ * @param ctx - Collab context providing the Hocuspocus server.
+ * @param projectId - Project whose meta doc holds the styles.
+ * @param caller - Authenticated caller's userId + role.
+ * @param req - The style request.
+ * @returns A success response, or a `FORBIDDEN`, `INVALID_INPUT`, `STYLE_LIMIT`, `CONFLICT`, `NOT_FOUND` or `INTERNAL` error.
+ */
+async function handleDocumentStyle(
+  ctx: SpaceRpcContext,
+  projectId: string,
+  caller: SpaceRpcCaller,
+  req: DocumentStyleRequest,
+): Promise<SpaceRpcResponse> {
+  if (!requireAtLeast(caller.role, "editor")) {
+    return err(req.id, "FORBIDDEN", `Role ${caller.role} cannot change document styles`);
+  }
+  if (req.type === "documentStyle:add" && req.payload.presetId !== null && !FILM_STYLE_IDS.has(req.payload.presetId)) {
+    return err(req.id, "INVALID_INPUT", `Unknown film style ${req.payload.presetId}`);
+  }
+  // Null words fall back to the film style's own; a style the user wrote has none.
+  if (req.type === "documentStyle:add" && req.payload.presetId === null && (req.payload.name === null || req.payload.text === null)) {
+    return err(req.id, "INVALID_INPUT", "A style the user writes needs its name and text");
+  }
+  const conn = await ctx.hocuspocus.openDirectConnection(projectMetaDocName(projectId), {
+    context: { user: { id: SYSTEM_USER_ID }, source: SYSTEM_SOURCE },
+  });
+  const logCtx = { projectId, styleId: req.payload.id, callerId: caller.userId, during: req.type };
+  try {
+    const outcome = await publishMetaChange(conn, projectId, logCtx, (doc, mark) => {
+      const list = doc.getArray<Y.Map<unknown>>(META_DOCUMENT_STYLES);
+      const defaults = doc.getMap<unknown>(META_DOCUMENT_STYLES_DEFAULT);
+      const read = readDocumentStyles(list.toArray().map((entry) => (entry instanceof Y.Map ? entry.toJSON() : entry)), defaults.get("id"));
+      const { id } = req.payload;
+      const existing = keptStyle(list, id, read.dropped);
+      /** Marks the write and deletes what the reading leaves out, last first. */
+      const begin = (): void => {
+        mark();
+        for (const at of [...read.dropped].reverse()) list.delete(at, 1);
+      };
+      switch (req.type) {
+        case "documentStyle:add": {
+          if (read.styles.length >= DOCUMENT_STYLES_MAX) return err(req.id, "STYLE_LIMIT", "The project already keeps the most document styles");
+          const { presetId, name, text } = req.payload;
+          if (existing !== undefined || (presetId !== null && read.styles.some((style) => style.presetId === presetId))) {
+            return err(req.id, "CONFLICT", "This style is already in the project");
+          }
+          begin();
+          const entry = new Y.Map<unknown>();
+          list.push([entry]);
+          entry.set("id", id);
+          entry.set("presetId", presetId);
+          entry.set("name", name);
+          entry.set("text", text);
+          return undefined;
+        }
+        case "documentStyle:update": {
+          if (existing === undefined) return err(req.id, "NOT_FOUND", `Style ${id} not found`);
+          if (existing.get("presetId") === null && (req.payload.name === null || req.payload.text === null)) {
+            return err(req.id, "INVALID_INPUT", "A style the user writes needs its name and text");
+          }
+          begin();
+          if (req.payload.name !== undefined) existing.set("name", req.payload.name);
+          if (req.payload.text !== undefined) existing.set("text", req.payload.text);
+          return undefined;
+        }
+        case "documentStyle:makeDefault": {
+          if (existing === undefined) return err(req.id, "NOT_FOUND", `Style ${id} not found`);
+          begin();
+          defaults.set("id", id);
+          return undefined;
+        }
+        case "documentStyle:remove": {
+          // Gone already: the goal state holds, as a rename to the same name does.
+          if (existing === undefined) return ok(req.id);
+          begin();
+          const at = list.toArray().indexOf(existing);
+          list.delete(at, 1);
+          if (defaults.get("id") === id) defaults.delete("id");
+          return undefined;
+        }
+      }
+    });
+    const settled = settlePublish(outcome, () => err(req.id, "INTERNAL", "Could not change the document styles"));
+    return settled.response ?? ok(req.id);
+  } finally {
+    handBack(conn, logCtx);
+  }
+}
+
 // ── Dispatcher ──────────────────────────────────────────────────────
 
 /**
@@ -1313,6 +1430,12 @@ export async function handleSpaceRpc(
         break;
       case "space:restore":
         result = await handleRestore(ctx, projectId, caller, request);
+        break;
+      case "documentStyle:add":
+      case "documentStyle:update":
+      case "documentStyle:remove":
+      case "documentStyle:makeDefault":
+        result = await handleDocumentStyle(ctx, projectId, caller, request);
         break;
     }
     if (result.ok) await accountActivityRepo.recordActivity({ userId: caller.userId, projectId, kind: "project_action" });

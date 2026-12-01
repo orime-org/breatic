@@ -43,7 +43,7 @@ export {
 // ── Server-only schemas (complex discriminated unions) ───────────────
 
 import { z } from "zod";
-import { creditAmountFormatQuerySchema, ARCHIVED_PROJECT_SORTS, LIVE_PROJECT_SORTS, TEXT_TOOL_INSTRUCTIONS_MAX, TEXT_TOOL_LANGUAGES, TEXT_TOOL_TONES } from "@breatic/shared";
+import { creditAmountFormatQuerySchema, SETTING_KINDS, ARCHIVED_PROJECT_SORTS, LIVE_PROJECT_SORTS, TEXT_TOOL_INSTRUCTIONS_MAX, TEXT_TOOL_LANGUAGES, TEXT_TOOL_TONES } from "@breatic/shared";
 import { creditLotService } from "@breatic/domain";
 
 // Mini-Tools: Text
@@ -56,7 +56,6 @@ const TEXT_TOOL_HARD_CEILING = 2_000_000;
 
 const textToolBase = z.object({
   project_id: z.string().uuid(),
-  space_id: z.string().uuid(),
   document: z.string().max(TEXT_TOOL_HARD_CEILING).optional(),
   selection: z.string().max(TEXT_TOOL_HARD_CEILING).optional(),
   instructions: z.string().optional(),
@@ -84,8 +83,12 @@ export const textToolSchema = z.discriminatedUnion("tool", [
   textToolBase.extend({ tool: z.literal("continue"), ...onSelection }),
   textToolBase.extend({ tool: z.literal("generate"), instructions: z.string() }),
   textToolBase.extend({ tool: z.literal("character"), name: z.string(), traits: z.string().optional(), context: z.string().optional() }),
-  textToolBase.extend({ tool: z.literal("storyboard"), ...onSelection }),
   textToolBase.extend({ tool: z.literal("script"), scene_description: z.string(), characters: z.array(z.string()).optional() }),
+  textToolBase.extend({
+    tool: z.literal("extract"),
+    kind: z.enum(SETTING_KINDS),
+    document: z.string().min(1).max(TEXT_TOOL_HARD_CEILING),
+  }),
 ]);
 
 /**

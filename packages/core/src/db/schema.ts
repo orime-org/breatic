@@ -1048,7 +1048,7 @@ export const nodeHistory = pgTable(
     ),
     // Generation idempotency (#1618): a partial UNIQUE (task_id, node_id,
     // result_index) WHERE entry_type='generation' AND status='success' AND
-    // deleted_at IS NULL lives in migration 0153 (Drizzle's builder does not
+    // deleted_at IS NULL lives in migration 0154 (Drizzle's builder does not
     // emit partial unique indexes — same note as project_activities /
     // project_invitations). Double-live executions and a billed-redelivery
     // re-record of one result collapse to one row through it.
@@ -3522,24 +3522,6 @@ export const accountManagementOperations = pgTable("account_management_operation
   ...timestamps,
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => [index("account_management_operations_history_idx").on(t.targetUserId, desc(t.createdAt), desc(t.key))]);
-
-/** Private text production survives an account freeze independently of its output. */
-export const textToolRuns = pgTable("text_tool_runs", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  actorUserId: uuid("actor_user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
-  projectId: uuid("project_id").notNull().references(() => projects.id, { onDelete: "restrict" }),
-  spaceId: uuid("space_id").notNull(),
-  admittedAccessVersion: integer("admitted_access_version").notNull(),
-  tool: text("tool").notNull(),
-  options: jsonb("options").$type<Record<string, unknown>>().notNull(),
-  status: varchar("status", { length: 16 }).default("running").notNull(),
-  result: text("result").default("").notNull(),
-  knownUsage: jsonb("known_usage").$type<Record<string, unknown> | null>(),
-  outputStopReason: varchar("output_stop_reason", { length: 32 }),
-  finishedAt: timestamp("finished_at", { withTimezone: true }),
-  ...timestamps,
-  deletedAt: timestamp("deleted_at", { withTimezone: true }),
-}, (t) => [index("text_tool_runs_actor_project_page_idx").on(t.actorUserId, t.projectId, desc(t.createdAt), desc(t.id))]);
 
 /** Negotiated membership facts, keyed by the account that owns the agreement. */
 export const enterpriseMemberships = pgTable("enterprise_memberships", {

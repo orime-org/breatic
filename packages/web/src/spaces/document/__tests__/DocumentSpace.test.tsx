@@ -283,7 +283,7 @@ describe('DocumentSpace', () => {
     // selection, and its arrival is pinned in `selection-bubble-bar.test`.
     render(<DocumentSpace projectId='p' spaceId='s' />);
     await screen.findByTestId('document-editor-content');
-    expect(screen.getByTestId('doc-doc-menu-trigger')).toBeInTheDocument();
+    expect(screen.getByTestId('doc-rail-comments')).toBeInTheDocument();
   });
 
   it('binds the editor to THIS Space’s document, not some other doc', async () => {

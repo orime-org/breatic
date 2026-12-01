@@ -106,9 +106,8 @@ vi.mock("@breatic/domain", async () => {
 vi.mock("@server/modules", async (importOriginal) => {
   const { serverModulesMock } = await import("../helpers/mock-core.js");
   const actual = await importOriginal<Record<string, unknown>>();
-  const { textRunServiceMock } = await import("../helpers/mock-text-run.js");
   // The real service: billing and the model call are what this suite is about.
-  return { ...(await serverModulesMock(async () => actual)), textToolService: actual.textToolService, textToolRunService: await textRunServiceMock() };
+  return { ...(await serverModulesMock(async () => actual)), textToolService: actual.textToolService };
 });
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -136,12 +135,11 @@ const BODIES: Record<string, Record<string, unknown>> = {
   custom: { tool: "custom", document: DOC, selection: SEL, instructions: "Turn it into a haiku" },
   generate: { tool: "generate", instructions: "write a line" },
   character: { tool: "character", name: "Ada" },
-  storyboard: { tool: "storyboard", document: DOC, selection: SEL },
   script: { tool: "script", scene_description: "a chase" },
 };
 
-/** The seven commands of the document AI menu. */
-const DOCUMENT_TOOLS = ["polish", "expand", "shorten", "translate", "rewrite", "custom", "storyboard"] as const;
+/** The six commands of the document AI menu. */
+const DOCUMENT_TOOLS = ["polish", "expand", "shorten", "translate", "rewrite", "custom"] as const;
 
 /** One parsed server-sent event. */
 interface SseEvent {
@@ -204,7 +202,7 @@ async function post(body: Record<string, unknown>, headers: Record<string, strin
  * @returns The body.
  */
 function bodyFor(tool: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return { ...BODIES[tool], project_id: PID, space_id: PID, ...extra };
+  return { ...BODIES[tool], project_id: PID, ...extra };
 }
 
 /**
@@ -343,20 +341,20 @@ describe("the contract", () => {
     expect(empty.status).toBe(422);
   });
 
-  it("runs storyboard on a selection and refuses it without one, or in the shape it had before", async () => {
-    const accepted = await post(bodyFor("storyboard"));
+  it("refuses storyboard with 422: the tool is gone (inner#2142 design 17.3)", async () => {
+    const res = await post({ tool: "storyboard", document: DOC, selection: SEL, project_id: PID });
+
+    expect(res.status).toBe(422);
+    expect(model.calls).toHaveLength(0);
+  });
+
+  it.each(["character", "scene", "prop", "shot"])("accepts extract for %s and refuses an unknown kind", async (kind) => {
+    const accepted = await post({ tool: "extract", kind, document: DOC, project_id: PID });
     await accepted.text();
-    const { selection: _selection, ...withoutSelection } = bodyFor("storyboard");
-    const { document: _document, ...withoutDocument } = bodyFor("storyboard");
-    const before = await post({ tool: "storyboard", instructions: "a chase", project_id: PID });
-    const noSelection = await post(withoutSelection);
-    const noDocument = await post(withoutDocument);
+    const refused = await post({ tool: "extract", kind: "storyboard", document: DOC, project_id: PID });
 
     expect(accepted.status).toBe(200);
-    expect(before.status).toBe(422);
-    expect(noSelection.status).toBe(422);
-    expect(noDocument.status).toBe(422);
-    expect(model.calls).toHaveLength(1);
+    expect(refused.status).toBe(422);
   });
 
   it("runs shorten", async () => {
@@ -550,7 +548,7 @@ describe("the model call", () => {
     expect(prompt).not.toMatch(SAME_LANGUAGE);
   });
 
-  it.each(["polish", "expand", "shorten", "rewrite", "storyboard"] as const)(
+  it.each(["polish", "expand", "shorten", "rewrite"] as const)(
     "tells the model to answer %s in the language of the selected text, whatever the document's",
     async (tool) => {
       await run(bodyFor(tool));
@@ -583,16 +581,6 @@ describe("the model call", () => {
     await run(bodyFor(tool));
 
     expect(String(model.calls[0]?.system)).toMatch(/markdown/i);
-  });
-
-  it("sends storyboard the document and the selection", async () => {
-    await run(bodyFor("storyboard"));
-
-    const prompt = promptOf(model.calls[0]);
-    expect(prompt).toContain("Here is the full document");
-    expect(prompt).toContain("Notes");
-    // The prompt is serialised as JSON, so the block is matched as JSON spells it.
-    expect(prompt).toContain(JSON.stringify(`The user selected this text:\n---\n${SEL}\n---`).slice(1, -1));
   });
 
   it("gives shorten its own prompt rather than summarize's", async () => {

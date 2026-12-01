@@ -32,7 +32,6 @@ import {
   projectMetaDocName,
   PROJECT_TRANSFER_CHANGED_SIGNAL,
   UPLOAD_ENDED_SIGNAL,
-  TEXT_TOOL_RUN_CHANGED_SIGNAL,
   type UploadEndedEvent,
 } from "@breatic/shared";
 import { relayOnMetaDoc, type MetaSignal } from "@collab/services/meta-signal.js";
@@ -82,10 +81,6 @@ async function relayUpdate(hocuspocus: Hocuspocus, deps: LiveUpdateRelayDeps, up
   }
   if (update.k === "project-transfer") {
     relayOnMetaDoc(hocuspocus, projectMetaDocName(update.p), { t: PROJECT_TRANSFER_CHANGED_SIGNAL, projectId: update.p });
-    return;
-  }
-  if (update.k === "text-tool-run") {
-    relayToPerson(hocuspocus, update.u, { t: TEXT_TOOL_RUN_CHANGED_SIGNAL, runId: update.runId });
     return;
   }
   for (const projectId of await deps.listLiveProjectIdsInStudio(update.s)) {

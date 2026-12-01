@@ -14,12 +14,11 @@ import { DOCUMENT_EDITOR as EDITOR, visibleSpace } from './space';
 export type BlankSide = 'left' | 'right' | 'rail';
 
 /**
- * Opens the comment rail through the document menu.
+ * Opens the comment rail with the comments button at the top of the body's rail.
  * @param p - The page.
  */
 export async function openCommentRail(p: Page): Promise<void> {
-  await p.getByTestId('doc-doc-menu-trigger').click();
-  await p.getByTestId('doc-doc-menu-comments').click();
+  await p.getByTestId('doc-rail-comments').click();
   await expect(p.getByTestId('doc-comment-rail')).toBeVisible();
 }
 

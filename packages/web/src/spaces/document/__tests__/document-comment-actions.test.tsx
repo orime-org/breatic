@@ -107,8 +107,7 @@ describe('what a card lets a user do', () => {
       });
     }
     const user = userEvent.setup();
-    await user.click(screen.getByTestId('doc-doc-menu-trigger'));
-    await user.click(await screen.findByTestId('doc-doc-menu-comments'));
+    await user.click(screen.getByTestId('doc-rail-comments'));
     await screen.findByTestId('doc-comment-rail');
   }
 

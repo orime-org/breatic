@@ -24,6 +24,8 @@ import type { EditorState } from '@tiptap/pm/state';
 import { ChevronDown, TableCellsSplit } from 'lucide-react';
 import * as React from 'react';
 
+import { settingCardAround } from '@web/spaces/document/document-table-nodes';
+
 import { Button } from '@web/components/ui/button';
 import {
   DropdownMenu,
@@ -159,8 +161,14 @@ export function DocumentTableCellButton({
     onOpenChange(false);
   }, [onOpenChange]);
   useCloseWhenTargetGone(editor, open, close);
+  // A setting card's cells take no fill and no split (inner#2142 design 4.3).
+  const inCard = useEditorSnapshot(
+    editor as never,
+    (current: { prosemirrorState: EditorState }) =>
+      cellPos !== null && settingCardAround(current.prosemirrorState.doc.resolve(cellPos + 1)) !== null,
+  );
 
-  if (cellPos === null) return null;
+  if (cellPos === null || inCard) return null;
 
   return (
     <FloatingPortal root={viewport}>

@@ -59,7 +59,7 @@ async function runPolish(): Promise<{ events: TextStreamEvent[]; errors: unknown
   const events: TextStreamEvent[] = [];
   const errors: unknown[] = [];
   await textToolsApi.stream(
-    { tool: 'polish', project_id: 'p-1', space_id: 'space-one', selection: 'Hello', document: 'Hello world' },
+    { tool: 'polish', project_id: 'p-1', selection: 'Hello', document: 'Hello world' },
     { onEvent: (event) => events.push(event), onError: (err) => errors.push(err) },
   );
   return { events, errors };
@@ -77,23 +77,13 @@ beforeEach(() => {
 });
 
 describe('the request', () => {
-  it('observes acceptance without treating it as the generation terminal', async () => {
-    serverSends([{ event: 'accepted', data: JSON.stringify({ runId: 'run-one' }) }, { event: 'text_delta', data: JSON.stringify({ text: 'Hello' }) }, { event: 'done', data: '{}' }]);
-    expect(await runPolish()).toEqual({ events: [{ type: 'accepted', runId: 'run-one' }, { type: 'text_delta', text: 'Hello' }, { type: 'done' }], errors: [] });
-  });
-  it('does not treat acceptance alone as a completed response', async () => {
-    serverSends([{ event: 'accepted', data: JSON.stringify({ runId: 'run-one' }) }]);
-    const run = await runPolish();
-    expect(run.events).toEqual([{ type: 'accepted', runId: 'run-one' }]);
-    expect(run.errors).toHaveLength(1);
-  });
   it.each([
-    [{ tool: 'polish', project_id: 'p-1', space_id: 'space-one', selection: 'Hello', document: 'Hello world' }],
-    [{ tool: 'expand', project_id: 'p-1', space_id: 'space-one', selection: 'Hello', document: 'Hello world' }],
-    [{ tool: 'shorten', project_id: 'p-1', space_id: 'space-one', selection: 'Hello', document: 'Hello world' }],
-    [{ tool: 'translate', project_id: 'p-1', space_id: 'space-one', selection: 'Hello', document: 'Hello world', language: 'ja' }],
-    [{ tool: 'rewrite', project_id: 'p-1', space_id: 'space-one', selection: 'Hello', document: 'Hello world', style: 'professional' }],
-    [{ tool: 'custom', project_id: 'p-1', space_id: 'space-one', selection: 'Hello', document: 'Hello world', instructions: 'Make it rhyme' }],
+    [{ tool: 'polish', project_id: 'p-1', selection: 'Hello', document: 'Hello world' }],
+    [{ tool: 'expand', project_id: 'p-1', selection: 'Hello', document: 'Hello world' }],
+    [{ tool: 'shorten', project_id: 'p-1', selection: 'Hello', document: 'Hello world' }],
+    [{ tool: 'translate', project_id: 'p-1', selection: 'Hello', document: 'Hello world', language: 'ja' }],
+    [{ tool: 'rewrite', project_id: 'p-1', selection: 'Hello', document: 'Hello world', style: 'professional' }],
+    [{ tool: 'custom', project_id: 'p-1', selection: 'Hello', document: 'Hello world', instructions: 'Make it rhyme' }],
   ] as const)('posts %j to the text tool as it is', async (body) => {
     await textToolsApi.stream(body, { onEvent: () => undefined });
 
@@ -105,7 +95,7 @@ describe('the request', () => {
 
   it('sends no Idempotency-Key: each run is its own, charged on its own', async () => {
     await textToolsApi.stream(
-      { tool: 'polish', project_id: 'p-1', space_id: 'space-one', selection: 'Hello', document: 'Hello world' },
+      { tool: 'polish', project_id: 'p-1', selection: 'Hello', document: 'Hello world' },
       { onEvent: () => undefined },
     );
 
@@ -116,7 +106,7 @@ describe('the request', () => {
   it('hands the caller\'s signal to the transport, so closing the dialog aborts the fetch', async () => {
     const abort = new AbortController();
     await textToolsApi.stream(
-      { tool: 'polish', project_id: 'p-1', space_id: 'space-one', selection: 'Hello', document: 'Hello world' },
+      { tool: 'polish', project_id: 'p-1', selection: 'Hello', document: 'Hello world' },
       { onEvent: () => undefined, signal: abort.signal },
     );
 
@@ -196,7 +186,7 @@ describe('the frames', () => {
   });
 
   it('reads a frame it does not know as nothing, so the stream closing after it is one failure', async () => {
-    serverSends([{ event: 'future_event', data: JSON.stringify({ type: 'future_event' }) }]);
+    serverSends([{ event: 'aborted', data: JSON.stringify({ type: 'aborted' }) }]);
 
     const { events, errors } = await runPolish();
 
@@ -221,5 +211,60 @@ describe('the budgets', () => {
 
     expect(apiGet.mock.calls[0]?.[0]).toBe('/mini-tools/text/config');
     expect(config).toEqual({ selectionMaxChars: 4000, contextMaxChars: 20000 });
+  });
+});
+
+describe('extract (inner#2142 design 5.1, 5.5)', () => {
+  const LIN = {
+    name: 'Lin Xia',
+    scenes: '1, 3',
+    fields: { age: '17', gender: 'female', identity: '', look: '', outfit: '', personality: '' },
+    suggestions: [],
+  };
+  const BODY = { tool: 'extract', project_id: 'p-1', kind: 'character', document: '# Scene 1' } as const;
+
+  it('posts the kind and the document', async () => {
+    await textToolsApi.stream(BODY, { onEvent: () => undefined });
+    expect(JSON.parse(lastOptions().body ?? 'null')).toEqual(BODY);
+  });
+
+  it('hands over each item that matches the kind, and drops one that does not', async () => {
+    serverSends([
+      { event: 'item', data: JSON.stringify({ item: LIN, section: 0 }) },
+      { event: 'item', data: JSON.stringify({ item: { ...LIN, fields: { place: 'school' } }, section: 0 }) },
+      { event: 'done', data: JSON.stringify({ type: 'done' }) },
+    ]);
+    const events: TextStreamEvent[] = [];
+    const errors: unknown[] = [];
+    await textToolsApi.stream(BODY, { onEvent: (event) => events.push(event), onError: (err) => errors.push(err) });
+    expect(events).toEqual([{ type: 'item', item: LIN, section: 0 }, { type: 'done' }]);
+    expect(errors).toEqual([]);
+  });
+
+  it('hands over the section each item came from (design 17.6)', async () => {
+    serverSends([
+      { event: 'item', data: JSON.stringify({ item: LIN, section: 0 }) },
+      { event: 'item', data: JSON.stringify({ item: LIN, section: 2 }) },
+      { event: 'done', data: JSON.stringify({ type: 'done' }) },
+    ]);
+    const events: TextStreamEvent[] = [];
+    await textToolsApi.stream(BODY, { onEvent: (event) => events.push(event) });
+    expect(events).toEqual([{ type: 'item', item: LIN, section: 0 }, { type: 'item', item: LIN, section: 2 }, { type: 'done' }]);
+  });
+
+  it('hands over a shot item for a shot extraction (design 17.2)', async () => {
+    const shot = {
+      name: 'Shot 1 Lin Xia waits at the gate',
+      scenes: '1',
+      fields: { shotSize: 'wide', angle: '', movement: 'static', picture: 'Lin Xia at the gate', sound: 'bell', duration: '4s', notes: '' },
+      suggestions: [{ field: 'angle', value: 'eye level', basis: 'scene 1' }],
+    };
+    serverSends([
+      { event: 'item', data: JSON.stringify({ item: shot, section: 0 }) },
+      { event: 'done', data: JSON.stringify({ type: 'done' }) },
+    ]);
+    const events: TextStreamEvent[] = [];
+    await textToolsApi.stream({ ...BODY, kind: 'shot' as never }, { onEvent: (event) => events.push(event) });
+    expect(events).toEqual([{ type: 'item', item: shot, section: 0 }, { type: 'done' }]);
   });
 });

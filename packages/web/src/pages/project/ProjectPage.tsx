@@ -30,6 +30,7 @@ import { useBlockSelectAll } from '@web/lib/use-block-select-all';
 import { useTrackActiveRegion } from '@web/features/active-region/use-track-active-region';
 import { KeyFailureWordsProvider } from '@web/features/byok/key-failure-words';
 import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
+import { ProjectRpcProvider } from '@web/data/yjs/project-rpc-context';
 import { spaceRpcFailureNotice } from '@web/pages/project/space-rpc-failure';
 import { CollabSocketProvider } from '@web/data/yjs/collab-socket';
 import { evictSceneSession } from '@web/data/yjs/scene-session';
@@ -64,7 +65,8 @@ import {
   LeftFloatingMenu,
 } from '@web/pages/project/chrome/left-floating-menu/LeftFloatingMenu';
 import { TopBar, toCreditsReadout } from '@web/pages/project/chrome/top-bar/TopBar';
-import { useDocumentProposalRouting } from '@web/pages/project/use-document-proposal-routing';
+import { useDocumentProposalRouting, useDocumentRouting, type RoutingEnd } from '@web/pages/project/use-document-proposal-routing';
+import { useDocumentSettingLandings } from '@web/stores/document-setting-landings';
 import { useCanvasRevealRouting } from '@web/pages/project/use-canvas-reveal-routing';
 import { useSpaceOpenRequestRouting } from '@web/pages/project/use-space-open-request-routing';
 import { useFollowRouting } from '@web/pages/project/use-follow-routing';
@@ -112,7 +114,6 @@ import {
 } from '@web/pages/project/agent-column-width';
 import { useAgentColumnWidth } from '@web/pages/project/use-agent-column-width';
 import { uploadAcceptFor } from '@web/spaces/canvas/canvas-upload';
-import { ProjectTextResults } from '@web/pages/project/ProjectTextResults';
 
 /** The session the left menu reads while no canvas is on screen. */
 const NO_CANVAS_SESSION = createCanvasSessionStore();
@@ -408,6 +409,14 @@ function ProjectWorkspace({
     dispatchTabs({ type: 'open', spaceId });
   }, []);
   useDocumentProposalRouting(spaces, tabs.openIds, tabs.activeId, openSpace, metaSynced);
+  // Setting cards waiting for another document go there the same way (inner#2142 design 6.5).
+  const settingLandings = useDocumentSettingLandings((s) => s.pending);
+  const waitingLandings = React.useMemo(
+    () => Object.values(settingLandings).map((landing) => ({ id: landing.id, spaceId: landing.spaceId, showsOnly: false })),
+    [settingLandings],
+  );
+  const reportLanding = React.useCallback((id: string, end: RoutingEnd) => useDocumentSettingLandings.getState().report(id, { outcome: end }), []);
+  useDocumentRouting(waitingLandings, reportLanding, spaces, tabs.openIds, tabs.activeId, openSpace, metaSynced);
   // A 3D capture's "View" press opens its canvas here, where the strip is held (#1411).
   useCanvasRevealRouting(spaces, tabs.activeId, openSpace, metaSynced);
   // "Make in Motion", "Open in Motion" and a canvas video's "Open source animation" open or make a Motion Space
@@ -924,9 +933,8 @@ function ProjectWorkspace({
     // the whole page rather than the space body is deliberate: any editor added
     // anywhere below gets it without a single layer in between having to know
     // it exists, which is the property the prop chain could not give us.
-    <ProjectTextResults key={`${projectId}:${userId}`} projectId={projectId} userId={userId} currentDocumentId={activeSpace?.type === 'document' ? activeSpace.id : null} readable={userId !== undefined && connectionStatus !== 'authFailed'} spaces={spaces} provider={provider}>
-      <CollaboratorNamesProvider value={collaboratorNames}>
-        {/*
+    <CollaboratorNamesProvider value={collaboratorNames}>
+      {/*
         The floor is what keeps both regions usable: below it neither side may
         be squeezed further, so the page scrolls sideways and the top bar goes
         with it. It is a constant — collapsing the Agent column does not lower
@@ -940,8 +948,8 @@ function ProjectWorkspace({
         so the page below is sized off the viewport without a horizontal bar
         eating into the bottom of it.
       */}
-        <ScrollArea scrollbars='horizontal' className='h-full w-full'>
-          {/*
+      <ScrollArea scrollbars='horizontal' className='h-full w-full'>
+        {/*
           Sized off the viewport rather than off its parent. Radix wraps the
           children in a `display: table` div, and a table takes its size from
           its content — a percentage height inside it resolves against a height
@@ -954,23 +962,23 @@ function ProjectWorkspace({
           sideways overflow, so neither a horizontal bar eats into the height
           nor a vertical one into the width.
         */}
-          <div
-            className='flex h-screen w-screen flex-col bg-background text-foreground'
-            style={{ minWidth: `${PAGE_MIN_WIDTH}px` }}
-            data-testid='project-page'
-          >
-            <LeaveProjectGuard ref={leaveGuard} />
-            <ConnectionBanner
-              status={connectionStatus}
-              onReload={requestRefresh}
-              // The connection was refused, which this banner answers with
-              // "sign in again": drop the stored account on this device (local
-              // only, no server logout) so the sign-in page does not act for it.
-              // ProtectedRoute then sends the user to /login with this address
-              // as `?next=`.
-              onReLogin={clearCurrentUser}
-            />
-            {/*
+        <div
+          className='flex h-screen w-screen flex-col bg-background text-foreground'
+          style={{ minWidth: `${PAGE_MIN_WIDTH}px` }}
+          data-testid='project-page'
+        >
+          <LeaveProjectGuard ref={leaveGuard} />
+          <ConnectionBanner
+            status={connectionStatus}
+            onReload={requestRefresh}
+            // The connection was refused, which this banner answers with
+            // "sign in again": drop the stored account on this device (local
+            // only, no server logout) so the sign-in page does not act for it.
+            // ProtectedRoute then sends the user to /login with this address
+            // as `?next=`.
+            onReLogin={clearCurrentUser}
+          />
+          {/*
         Nothing reaches INTO this element to disable it when the connection
         drops — no `inert`, no `aria-hidden`, no `disabled`. The first two were
         tried and removed: `inert` stops the whole subtree receiving input,
@@ -996,59 +1004,59 @@ function ProjectWorkspace({
         selected on when absent, and a class list would pin the assertion to
         styling.
       */}
-            <div
-              className='relative flex min-h-0 flex-1 flex-col'
-              data-workspace=''
-              data-workspace-disabled={workspaceDisabled || undefined}
-            >
-              {archived ? (
-                <ArchivedBanner projectId={projectId} canRestore={project.canRestore} />
-              ) : null}
-              <TopBar
-                connectionStatus={connectionStatus}
-                projectId={projectId}
-                projectName={projectName}
-                role={role}
-                actualRole={actualRole}
-                archived={archived}
-                canRename={project.canManageMeta}
-                canLeave={project.canLeave}
-                credits={credits}
-                onRename={(next) => renameMutation.mutate(next)}
-                members={members}
-                currentUserId={userId}
-                onlineUserIds={onlineUserIds}
-                followTargets={followTargets}
-              />
-              {/* Both panels are given `display: flex` and `overflow: visible`
+          <div
+            className='relative flex min-h-0 flex-1 flex-col'
+            data-workspace=''
+            data-workspace-disabled={workspaceDisabled || undefined}
+          >
+            {archived ? (
+              <ArchivedBanner projectId={projectId} canRestore={project.canRestore} />
+            ) : null}
+            <TopBar
+              connectionStatus={connectionStatus}
+              projectId={projectId}
+              projectName={projectName}
+              role={role}
+              actualRole={actualRole}
+              archived={archived}
+              canRename={project.canManageMeta}
+              canLeave={project.canLeave}
+              credits={credits}
+              onRename={(next) => renameMutation.mutate(next)}
+              members={members}
+              currentUserId={userId}
+              onlineUserIds={onlineUserIds}
+              followTargets={followTargets}
+            />
+            {/* Both panels are given `display: flex` and `overflow: visible`
             because the library's inner wrapper is a block box that hard-codes
             `overflow: auto`: left alone it breaks each side's height chain and
             adds a scroll container we never wrote. */}
-              <Group
-                orientation='horizontal'
-                className='flex min-h-0 flex-1'
-                elementRef={agentColumnWidth.groupRef}
-                onLayoutChanged={agentColumnWidth.onLayoutChanged}
-              >
-                {/* Agent column is hidden for viewers (B model — not rendered,
+            <Group
+              orientation='horizontal'
+              className='flex min-h-0 flex-1'
+              elementRef={agentColumnWidth.groupRef}
+              onLayoutChanged={agentColumnWidth.onLayoutChanged}
+            >
+              {/* Agent column is hidden for viewers (B model — not rendered,
               not just disabled) AND when the user has collapsed it. The
               backend gates agent chat on role; this hide is UX only. The
               handle goes with it: there is nothing to drag against once the
               column is gone, and the space region then has the row to itself. */}
-                {collapsed || isViewer ? null : (
-                  <>
-                    <Panel
-                      id={AGENT_PANEL_ID}
-                      panelRef={agentColumnWidth.panelRef}
-                      defaultSize={agentColumnWidth.defaultSize}
-                      minSize={`${AGENT_COLUMN_MIN_WIDTH}px`}
-                      maxSize={`${AGENT_COLUMN_MAX_WIDTH}px`}
-                      groupResizeBehavior='preserve-pixel-size'
-                      style={PANEL_STYLE}
-                    >
-                      <AgentColumn projectId={projectId} activeSpace={activeSpace} spaces={spaces} />
-                    </Panel>
-                    {/* The line between the two columns. What answers a pointer
+              {collapsed || isViewer ? null : (
+                <>
+                  <Panel
+                    id={AGENT_PANEL_ID}
+                    panelRef={agentColumnWidth.panelRef}
+                    defaultSize={agentColumnWidth.defaultSize}
+                    minSize={`${AGENT_COLUMN_MIN_WIDTH}px`}
+                    maxSize={`${AGENT_COLUMN_MAX_WIDTH}px`}
+                    groupResizeBehavior='preserve-pixel-size'
+                    style={PANEL_STYLE}
+                  >
+                    <AgentColumn projectId={projectId} activeSpace={activeSpace} spaces={spaces} />
+                  </Panel>
+                  {/* The line between the two columns. What answers a pointer
                   around it is wider than the line twice over: the transparent
                   ::before reaches 4px to each side, and the library grows the
                   1px hit rect to a total of `resizeTargetMinimumSize` (10px
@@ -1068,61 +1076,62 @@ function ProjectWorkspace({
                   resizes imperatively there, which does not count as a user
                   gesture, so the width would be restored a frame later — the
                   user would see it flick and come back. */}
-                    <ResizeSeparator
-                      disableDoubleClick
-                      aria-label={t('chrome.aria.agentColumnWidth')}
-                      style={{ width: RESIZE_HANDLE_WIDTH }}
-                      className={
-                        'relative z-10 flex-none cursor-col-resize bg-border '
+                  <ResizeSeparator
+                    disableDoubleClick
+                    aria-label={t('chrome.aria.agentColumnWidth')}
+                    style={{ width: RESIZE_HANDLE_WIDTH }}
+                    className={
+                      'relative z-10 flex-none cursor-col-resize bg-border '
                     + 'transition-colors duration-[var(--duration-fast)] '
                     + 'before:absolute before:inset-y-0 before:-inset-x-1 before:content-[\'\'] '
                     + 'hover:bg-active-border active:bg-active-border '
                     + 'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
-                      }
-                    />
-                  </>
-                )}
-                {/* The other of the two regions a keyboard or clipboard event can
+                    }
+                  />
+                </>
+              )}
+              {/* The other of the two regions a keyboard or clipboard event can
               belong to. The tab bar sits inside it, which is what makes the
               tabs part of the space region without a rule of their own. */}
-                <Panel
-                  minSize={`${SPACE_MIN_WIDTH}px`}
-                  style={PANEL_STYLE}
+              <Panel
+                minSize={`${SPACE_MIN_WIDTH}px`}
+                style={PANEL_STYLE}
+              >
+                <section
+                  className='flex min-w-0 flex-1 flex-col'
+                  data-region='space'
                 >
-                  <section
-                    className='flex min-w-0 flex-1 flex-col'
-                    data-region='space'
-                  >
-                    <SpaceTabBar
-                      spaces={openTabs}
-                      allSpaces={spaces}
-                      activeSpaceId={activeSpace?.id ?? ''}
-                      projectId={projectId}
-                      onActivate={onActivate}
-                      onCreate={onCreateSpace}
-                      onClose={onCloseTab}
-                      onDeleteSpace={onDeleteSpace}
-                      onSetSpaceLocked={onSetSpaceLocked}
-                      onRenameSpace={isViewer ? undefined : onRenameSpace}
-                      onReorder={onReorderTab}
-                      metaProvider={provider}
-                      currentUserRole={role}
-                      onRestoreSpace={onRestoreSpace}
-                    />
-                    {/* overflow-hidden: the pick-mode chrome slide-out (batch-2 item
+                  <SpaceTabBar
+                    spaces={openTabs}
+                    allSpaces={spaces}
+                    activeSpaceId={activeSpace?.id ?? ''}
+                    projectId={projectId}
+                    onActivate={onActivate}
+                    onCreate={onCreateSpace}
+                    onClose={onCloseTab}
+                    onDeleteSpace={onDeleteSpace}
+                    onSetSpaceLocked={onSetSpaceLocked}
+                    onRenameSpace={isViewer ? undefined : onRenameSpace}
+                    onReorder={onReorderTab}
+                    metaProvider={provider}
+                    currentUserRole={role}
+                    onRestoreSpace={onRestoreSpace}
+                  />
+                  {/* overflow-hidden: the pick-mode chrome slide-out (batch-2 item
                 13) must exit THROUGH this section's edges — without the clip
                 the left menu slides on top of the chat sidebar instead of
                 disappearing (caught by the real-browser screenshot). Floating
                 UI that must escape the box (menus / tooltips) portals to
                 document.body and is unaffected. */}
-                    <div className='relative flex flex-1 flex-col overflow-hidden'>
-                      <FollowBar spaceType={activeSpace?.type ?? null} />
-                      <div className='relative min-h-0 flex-1'>
-                        {/* The desktop Downloads panel's default place: right of the canvas's left menu (52px at --space-5). */}
-                        <DownloadPanelAnchor className={activeSpace?.type === 'canvas' ? 'left-[calc(var(--space-5)+52px+var(--space-6))]' : undefined} />
-                        {/* Every open tab holds its document's connection; the
+                  <div className='relative flex flex-1 flex-col overflow-hidden'>
+                    <FollowBar spaceType={activeSpace?.type ?? null} />
+                    <div className='relative min-h-0 flex-1'>
+                      {/* The desktop Downloads panel's default place: right of the canvas's left menu (52px at --space-5). */}
+                      <DownloadPanelAnchor className={activeSpace?.type === 'canvas' ? 'left-[calc(var(--space-5)+52px+var(--space-6))]' : undefined} />
+                      {/* Every open tab holds its document's connection; the
                     one on screen shows its body, and a tab switched away from
                     keeps its body mounted and hidden (inner#1235). */}
+                      <ProjectRpcProvider send={callRpc}>
                         {openBodies.map((tab) => (
                           <OpenSpace
                             key={tab.id}
@@ -1135,103 +1144,103 @@ function ProjectWorkspace({
                             myRole={role}
                           />
                         ))}
-                        {activeSpace ? null : (
-                          <div
-                            data-testid='no-active-space'
-                            className='flex h-full w-full items-center justify-center text-sm text-muted-foreground'
-                          >
-                            {t('project.space.noActive')}
-                          </div>
-                        )}
-                        {activeSpace?.type === 'canvas' ? (
-                          <>
-                            <input
-                              ref={uploadInputRef}
-                              type='file'
-                              multiple
-                              accept={`${uploadAcceptFor('all')},text/*`}
-                              hidden
-                              data-testid='canvas-upload-input'
-                              onChange={(e) => {
-                                const files = e.target.files;
-                                if (files && files.length > 0) {
-                                  requestUpload([...files]);
-                                }
-                                // Reset so picking the same file again re-fires change.
-                                e.target.value = '';
-                              }}
-                            />
-                            <LeftFloatingMenu
-                              disabled={isViewer}
-                              concealed={picking}
-                              armedTool={placingAnnotation ? 'comment' : undefined}
-                              onCreateNode={requestNodeCreate}
-                              onPick={(tool) => {
+                      </ProjectRpcProvider>
+                      {activeSpace ? null : (
+                        <div
+                          data-testid='no-active-space'
+                          className='flex h-full w-full items-center justify-center text-sm text-muted-foreground'
+                        >
+                          {t('project.space.noActive')}
+                        </div>
+                      )}
+                      {activeSpace?.type === 'canvas' ? (
+                        <>
+                          <input
+                            ref={uploadInputRef}
+                            type='file'
+                            multiple
+                            accept={`${uploadAcceptFor('all')},text/*`}
+                            hidden
+                            data-testid='canvas-upload-input'
+                            onChange={(e) => {
+                              const files = e.target.files;
+                              if (files && files.length > 0) {
+                                requestUpload([...files]);
+                              }
+                              // Reset so picking the same file again re-fires change.
+                              e.target.value = '';
+                            }}
+                          />
+                          <LeftFloatingMenu
+                            disabled={isViewer}
+                            concealed={picking}
+                            armedTool={placingAnnotation ? 'comment' : undefined}
+                            onCreateNode={requestNodeCreate}
+                            onPick={(tool) => {
                               // Open the file picker synchronously inside the click so
                               // the browser keeps user-activation; the canvas fulfils
                               // the picked files via the upload mailbox.
-                                if (tool === 'upload') uploadInputRef.current?.click();
-                                // Arm the annotation tool; the canvas is waiting for the
-                                // click that says where the note goes (#1881 §6.4).
-                                // The lit button is the third way back out, beside
-                                // Escape and dropping the note — pressing the tool
-                                // that is already in hand puts it down.
-                                if (tool === 'comment') {
-                                  if (placingAnnotation) endAnnotationPlacement();
-                                  else startAnnotationPlacement();
-                                }
+                              if (tool === 'upload') uploadInputRef.current?.click();
+                              // Arm the annotation tool; the canvas is waiting for the
+                              // click that says where the note goes (#1881 §6.4).
+                              // The lit button is the third way back out, beside
+                              // Escape and dropping the note — pressing the tool
+                              // that is already in hand puts it down.
+                              if (tool === 'comment') {
+                                if (placingAnnotation) endAnnotationPlacement();
+                                else startAnnotationPlacement();
+                              }
                               // Comment is the one button here that arms a mode, so
                               // it is the one that wears a pressed state; upload is
                               // fire and forget. The node-library (`nodes`) button
                               // owns its own dropdown, and the shortcuts button its
                               // own dialog.
-                              }}
-                            />
-                            <ViewportToolbar
-                              zoom={zoom}
-                              concealed={picking}
-                              minimapVisible={minimapVisible}
-                              snapToGrid={snapToGrid}
-                              canUndo={canUndo}
-                              canRedo={canRedo}
-                              onZoomIn={() => requestViewportCommand('zoomIn')}
-                              onZoomOut={() => requestViewportCommand('zoomOut')}
-                              onZoomChange={(z) => requestViewportCommand({ zoomTo: z })}
-                              onFit={() => requestViewportCommand('fit')}
-                              onToggleSnap={toggleSnapToGrid}
-                              onToggleMinimap={toggleMinimap}
-                              onUndo={() => requestHistoryCommand('undo')}
-                              onRedo={() => requestHistoryCommand('redo')}
-                            />
-                          </>
-                        ) : null}
-                      </div>
+                            }}
+                          />
+                          <ViewportToolbar
+                            zoom={zoom}
+                            concealed={picking}
+                            minimapVisible={minimapVisible}
+                            snapToGrid={snapToGrid}
+                            canUndo={canUndo}
+                            canRedo={canRedo}
+                            onZoomIn={() => requestViewportCommand('zoomIn')}
+                            onZoomOut={() => requestViewportCommand('zoomOut')}
+                            onZoomChange={(z) => requestViewportCommand({ zoomTo: z })}
+                            onFit={() => requestViewportCommand('fit')}
+                            onToggleSnap={toggleSnapToGrid}
+                            onToggleMinimap={toggleMinimap}
+                            onUndo={() => requestHistoryCommand('undo')}
+                            onRedo={() => requestHistoryCommand('redo')}
+                          />
+                        </>
+                      ) : null}
                     </div>
-                  </section>
-                </Panel>
-              </Group>
-              {/* A visual signal that something is wrong — that is the whole job, and
+                  </div>
+                </section>
+              </Panel>
+            </Group>
+            {/* A visual signal that something is wrong — that is the whole job, and
             once the user can see it the job is done. Being opaque, it does also
             take the pointer, so the workspace is not clickable while it shows.
             That is a side effect of covering the screen, not a goal: nothing
             here works to block input, and nothing here works to let it
             through either. */}
-              {workspaceDisabled ? (
-                <div
-                  className='absolute inset-0 z-40 cursor-not-allowed bg-overlay'
-                  data-testid='workspace-disabled-overlay'
-                />
-              ) : null}
-            </div>
-            {spaceOpInProgress === 'creating' ? (
-              <LoadingOverlay
-                message={t('project.space.loading.create')}
-                testId='creating-space-overlay'
+            {workspaceDisabled ? (
+              <div
+                className='absolute inset-0 z-40 cursor-not-allowed bg-overlay'
+                data-testid='workspace-disabled-overlay'
               />
             ) : null}
           </div>
-        </ScrollArea>
-      </CollaboratorNamesProvider>
-    </ProjectTextResults>
+          {spaceOpInProgress === 'creating' ? (
+            <LoadingOverlay
+              message={t('project.space.loading.create')}
+              testId='creating-space-overlay'
+            />
+          ) : null}
+        </div>
+      </ScrollArea>
+    </CollaboratorNamesProvider>
   );
 }

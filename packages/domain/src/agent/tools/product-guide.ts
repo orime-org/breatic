@@ -50,7 +50,6 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
     sections: [
       ["The top bar", "the project name, members, sharing, credits and the account menu"],
       ["Spaces", "space tabs, the spaces list, making, renaming, closing and deleting a space"],
-      ["Saved text results", "reading your saved text runs and applying a result to a current Document target"],
       ["The chat panel", "this chat: sending, attaching, mentions, past conversations, how a reply shows"],
       ["When something is wrong", "a banner, notice or error on screen, and what to do about it"],
     ],
@@ -82,6 +81,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Document columns", "putting lines side by side in columns, resizing and leaving columns"],
       ["Document proposal cards", "applying a comment, rewrite or insert proposed in this chat"],
       ["Document snapshots", "saving, previewing, comparing, restoring, renaming and deleting snapshots of a document"],
+      ["Document setting cards", "extracting characters, scenes and props from a whole document into setting cards at the end of that document or another one, editing them, the Project's style settings and each card's generation prompt"],
     ],
   },
   { group: "Timeline", sections: [["Timeline spaces", "adding videos, pictures, sounds, texts and copies of web animations made in Motion to a timeline and arranging them"]] },
@@ -2203,11 +2203,11 @@ export function renderProductGuide(): string {
       "block the bold, italic, strikethrough, underline, code, link and colour buttons are greyed, and a code " +
       "block cannot be aligned. On inline code the same buttons are greyed except code, which shows as on; " +
       "pressing it turns the inline code back into plain text. On an empty line the colour menu is greyed.",
-    `- The AI menu has three groups divided by lines: ` +
+    `- The AI menu has two groups divided by a line: ` +
       `${quoted(t("spaces.document.commands.ai_refine"))}, ${quoted(t("spaces.document.commands.ai_expand"))}, ` +
       `${quoted(t("spaces.document.commands.ai_shorten"))}, ${quoted(t("spaces.document.commands.ai_translate"))} ` +
-      `and ${quoted(t("spaces.document.commands.ai_tone"))}; ${quoted(t("spaces.document.commands.ai_storyboard"))}; ` +
-      `and ${quoted(t("spaces.document.commands.ai_custom"))}. Hovering ` +
+      `and ${quoted(t("spaces.document.commands.ai_tone"))}; then ` +
+      `${quoted(t("spaces.document.commands.ai_custom"))}. Shots come from shot extraction (see Document setting cards). Hovering ` +
       `${quoted(t("spaces.document.commands.ai_translate"))} opens a list on its right of the five interface ` +
       "languages, each written in its own language; hovering " +
       `${quoted(t("spaces.document.commands.ai_tone"))} opens ${quoted(t("spaces.document.ai.tone.professional"))}, ` +
@@ -2227,11 +2227,7 @@ export function renderProductGuide(): string {
       `block stay. ${quoted(t("spaces.document.commands.ai_refine"))}, ${quoted(t("spaces.document.commands.ai_expand"))}, ` +
       `${quoted(t("spaces.document.commands.ai_shorten"))}, ${quoted(t("spaces.document.commands.ai_translate"))} and ` +
       `${quoted(t("spaces.document.commands.ai_tone"))} keep the structure (headings, lists, code blocks); expand may turn a ` +
-      `paragraph into several. ${quoted(t("spaces.document.commands.ai_storyboard"))} turns the selection into a ` +
-      "shot list: one table with a header row and a row per shot, its columns shot number, shot size, camera " +
-      "angle, camera movement, what is on screen, dialogue and sound, duration in seconds and notes, written in " +
-      "the selection's language; to draft it from the whole text, press Cmd+A twice first to select the whole " +
-      "body. A custom instruction can change the structure, such as turning the words into a " +
+      "paragraph into several. A custom instruction can change the structure, such as turning the words into a " +
       "list or merging paragraphs into one. Either is one step Cmd+Z takes " +
       "back. If the selected words are deleted while the panel is open, " +
       `${quoted(t("spaces.document.ai.replace"))} is greyed and hovering it shows ` +
@@ -2451,21 +2447,19 @@ export function renderProductGuide(): string {
       `after the colour menu, named ${quoted(t("spaces.document.table.mergeCells"))} on hover, that merges them ` +
       "into one, the blocks of every cell that held something one after another and the empty cells adding nothing. With every cell of an empty table selected, Backspace or Delete " +
       "removes the table.",
-    `- An empty document shows ${quoted(t("spaces.document.placeholder"))}. Three dots at the top right open a ` +
-      `menu: ${quoted(t("spaces.document.docMenu.comments"))}, which ends in ` +
-      `${quoted(t("spaces.document.docMenu.commentsUnresolved", { count: 2 }))} or ` +
-      `${quoted(t("spaces.document.docMenu.commentsNone"))} and opens the comments panel, then ` +
-      `${quoted(t("spaces.document.docMenu.saveSnapshot"))} (not shown to a Viewer) and ` +
-      `${quoted(t("spaces.document.docMenu.restoreSnapshot"))}. The three dots are hidden while the comments panel or the ` +
-      "snapshots panel is open; its X brings them back. A dot on the three dots means some comments are " +
-      "unresolved. Other people in the document show as coloured carets " +
+    `- An empty document shows ${quoted(t("spaces.document.placeholder"))}. At the body's top right ` +
+      "stands a column of buttons, each showing only its name on hover. First is a speech bubble, " +
+      `${quoted(t("spaces.document.rail.comments"))}, with a blue dot while some comments are unresolved; one press ` +
+      "opens the comments panel. Then come a clock button (see Document snapshots), " +
+      "four extract buttons and a palette button (see Document setting cards). " +
+      "The column is hidden while the comments panel or the " +
+      "snapshots panel is open; that panel's X brings it back. Other people in the document show as coloured carets " +
       "with their names. Content written by a newer version of the editor shows as a box marked " +
       `${quoted(t("spaces.document.unsupported.label"))} and is kept as it is.`,
-    "- Snapshots: saving, comparing and restoring snapshots of the body are in the Document snapshots section.",
     "- Formulas: typing, inserting and editing LaTeX formulas are in the Document formulas section.",
     "- Comments: leaving, answering, resolving and deleting comments are in the Document comments section.",
     "- Columns: putting lines side by side, resizing and leaving columns are in the Document columns section.",
-    "- The heading outline: an icon at the top left of the body, level with the three dots, opens and shuts " +
+    "- The heading outline: an icon at the top left of the body, level with the comments button, opens and shuts " +
       `it; hovering it says ${quoted(t("spaces.document.outline.show"))} or ${quoted(t("spaces.document.outline.hide"))}. ` +
       "The outline lists the body's level 1–3 headings as a tree, with the same numbers the body shows; headings " +
       "inside table cells and empty headings are left out. Clicking a heading scrolls the body to it, and for an " +
@@ -2475,23 +2469,6 @@ export function renderProductGuide(): string {
       "until the outline icon is clicked again. Whether the outline is shown is remembered for each account in " +
       "this browser and applies to every document. With no headings yet the column says " +
       `${quoted(t("spaces.document.outline.empty"))}.`,
-    "",
-    "## Saved text results",
-    `- ${quoted(t("spaces.document.records.projectEntry"))} on the Project toolbar opens your own saved text results ` +
-      `even when this Project has only a Canvas or is read-only. The Document menu's ${quoted(t("spaces.document.records.documentEntry"))} ` +
-      `opens the same records for the current Document; choose ${quoted(t("spaces.document.records.projectScope"))} ` +
-      `or ${quoted(t("spaces.document.records.documentScope"))} to change that scope. Pick a row to read its result. ` +
-      `${quoted(t("spaces.document.records.refresh"))} reads the saved run again and does not generate or charge it again; ` +
-      `${quoted(t("spaces.document.records.next"))} reads the next page. If an account freeze closes an already accepted ` +
-      `text output, that computation still saves its result and settles its original usage. After access is restored, ` +
-      `sign in again to read it here. A normal stop or departure keeps the existing cancellation behaviour. ` +
-      `A deleted source is shown as ${quoted(t("spaces.document.records.sourceMissing"))}, without losing your result. ` +
-      `To use a completed or stopped partial result, open a currently writable Document, select words or put the cursor ` +
-      `in a paragraph, then press ${quoted(t("spaces.document.records.bind"))}. ` +
-      `${quoted(t("spaces.document.records.insert"))} inserts below the chosen paragraph; ` +
-      `${quoted(t("spaces.document.records.replace"))} replaces the chosen words and needs a selection. ` +
-      `Both use the current Document's write permission and each is one undo step. Switching Space clears the target; ` +
-      `the Project's saved result remains available. Generating again starts from a fresh selection through the AI menu.`,
     "",
     "## Document formulas",
     "A formula is LaTeX: $$x$$ typed in a line becomes a formula of x as the closing $$ is typed (a single $ stays " +
@@ -2564,10 +2541,11 @@ export function renderProductGuide(): string {
       `since Markdown has no columns, and its card adds ${quoted(t("chat.documentProposal.lossy"))}`,
     "",
     "## Document snapshots",
-    `${quoted(t("spaces.document.docMenu.saveSnapshot"))} in the document's three-dot menu asks for an optional name and keeps the body ` +
+    `A camera button at the top right of the ${quoted(t("spaces.document.versions.title"))} panel (not shown to a Viewer), or ` +
+      `${quoted(t("spaces.document.versions.saveSnapshot"))} in the panel while it has no snapshots, asks for an optional name and keeps the body ` +
       "as it is; media not finished uploading is left out and a notice says how many. When snapshots are " +
       "full, a notice says to delete old ones first. " +
-      `${quoted(t("spaces.document.docMenu.restoreSnapshot"))} opens the ${quoted(t("spaces.document.versions.title"))} ` +
+      `The clock button in the column at the top right of the body, ${quoted(t("spaces.document.rail.snapshots"))} on hover, opens the ${quoted(t("spaces.document.versions.title"))} ` +
       `panel on the right: ${quoted(t("spaces.document.versions.current"))} on top, then each ` +
       "snapshot, newest first, by its name (or save time) and who saved it, and " +
       `${quoted(t("spaces.document.versions.loadMore"))} at the end if there are more. Clicking one shows it in ` +
@@ -2584,6 +2562,58 @@ export function renderProductGuide(): string {
       "for everyone at once; Cmd/Ctrl+Z takes it back. Comments are kept: those the snapshot had go back where they " +
       "were; later ones lose their place as if their text were deleted. " +
       "Deleting a snapshot asks first and cannot be undone.",
+    "",
+    "## Document setting cards",
+    "The four extract buttons in the column at the top right of the body (a person, a clapperboard, a box and a film " +
+      "strip, not shown to a Viewer), named on hover " +
+      `${quoted(t("spaces.document.rail.extract.character"))}, ${quoted(t("spaces.document.rail.extract.scene"))}, ` +
+      `${quoted(t("spaces.document.rail.extract.prop"))} and ${quoted(t("spaces.document.rail.extract.shot"))}, read the whole ` +
+      "document with AI and list in a panel above the text, under the button's name, every character, scene or prop that " +
+      "appears in it, however often, or, for shots, the whole document broken into shots in story order. An X at the top right " +
+      "of the extract panel, or Esc, closes it. " +
+      "Each item arrives as it is found with a check box, already checked, its scenes and its fields, an empty one marked " +
+      `${quoted(t("spaces.document.settings.missing"))}. ${quoted(t("spaces.document.extract.stop"))} ends the reading early and ` +
+      `${quoted(t("spaces.document.extract.retry"))} reads the document again. ` +
+      `${quoted(t("spaces.document.extract.applyStyle"))} picks one of the Project's styles, or ` +
+      `${quoted(t("spaces.document.extract.noStyle"))}, written into every card inserted; ` +
+      `${quoted(t("spaces.document.extract.editStyles"))} at the foot of that list opens the style settings. ` +
+      `${quoted(t("spaces.document.extract.insert"))} puts the checked items at ${quoted(t("spaces.document.extract.insertHere"))} ` +
+      `or at the end of another document listed under ${quoted(t("spaces.document.extract.insertOther"))}: every checked item ` +
+      "becomes a new card, and the new cards go at the end under a heading and a line saying where they were extracted from. " +
+      "The cards already in the document are left as they are, so extracting again after the script changed adds a fresh " +
+      "set at the end and the user edits or deletes whatever does not suit. The whole insert is one Cmd/Ctrl+Z.",
+    "- A setting card is a two-column table: the name across the top, then the fields. Its header shows the kind, the " +
+      `scenes and ${quoted(t("spaces.document.settings.missingCount", { count: 2 }))} when fields are empty, and ` +
+      `${quoted(t("spaces.document.settings.delete"))} on hover, which removes the card. Each field is edited like a table cell; its name is above it, ` +
+      `with ${quoted(t("spaces.document.settings.missing"))} while it is empty; an empty field is tinted orange and shows ` +
+      `${quoted(t("spaces.document.settings.notFilled"))} where the user types. ` +
+      `An empty field shows the AI's suggestion and ${quoted(t("spaces.document.settings.adopt"))}, which writes it in, or a line ` +
+      "saying the script does not say. A card's rows and columns " +
+      "cannot be changed: it has no row or column handles, no cell menu and no full screen, and a table pasted into a " +
+      "field goes in as its words.",
+    `- A shot card, tagged ${quoted(t("spaces.document.settings.kind.shot"))}, is one shot: its name is the shot number and a ` +
+      `one-line summary, and its fields are ${quoted(t("spaces.document.settings.field.shotSize"))}, ` +
+      `${quoted(t("spaces.document.settings.field.angle"))}, ${quoted(t("spaces.document.settings.field.movement"))}, ` +
+      `${quoted(t("spaces.document.settings.field.picture"))}, ${quoted(t("spaces.document.settings.field.sound"))}, ` +
+      `${quoted(t("spaces.document.settings.field.duration"))} and ${quoted(t("spaces.document.settings.field.notes"))}. ` +
+      "Its generation prompt is made from the first four, then the style; otherwise it works like every other card.",
+    `- Below the fields, ${quoted(t("spaces.document.settings.style"))} shows the style chosen when the card was extracted, and ` +
+      `${quoted(t("spaces.document.settings.prompt"))} a generation prompt made from the fields a picture shows, never the ` +
+      "name, then the style; an empty field stands in it as its name in brackets. " +
+      `${quoted(t("spaces.document.settings.copy"))} copies the prompt without the empty fields.`,
+    `- The palette button below them, ${quoted(t("spaces.document.rail.styles"))} on hover, opens the Project's style settings, ` +
+      `${quoted(t("spaces.document.styles.title"))}, shared by every document: up to four styles, each a ` +
+      `film style, shown by its picture, or one the user writes, shown as ${quoted(t("spaces.document.styles.custom"))}, beside a box ` +
+      "for its name and a larger one for its description, both editable. One is " +
+      `marked ${quoted(t("spaces.document.styles.default"))} and the others offer ${quoted(t("spaces.document.styles.makeDefault"))}; ` +
+      `${quoted(t("spaces.document.styles.remove"))} removes one. ` +
+      `${quoted(t("spaces.document.styles.add", { count: 1, max: 4 }))} opens ${quoted(t("spaces.document.styles.picker.title"))}, ` +
+      `the same set as canvas templates, with category buttons on top (${quoted(t("spaces.document.styles.picker.all"))} first); a style ` +
+      `already added is greyed and marked ${quoted(t("spaces.document.styles.picker.added"))}. ` +
+      `${quoted(t("spaces.document.styles.picker.write"))} at its foot adds a style the user names and describes. ` +
+      "If someone else deletes a style while the user is editing it, the row goes and what was typed is not kept; " +
+      `the settings say ${quoted(t("spaces.document.styles.deleted"))} until dismissed. ` +
+      `${quoted(t("spaces.document.styles.done"))} closes the settings. A Viewer can only look.`,
     "",
     "## When something is wrong",
     "- A monthly spend limit is reached, the person's own or the Studio's total: for the person's own limit the " +

@@ -2241,6 +2241,71 @@ body {
     width: min(var(--doc-media-width, 100%), 100%) !important;
   }
 
+  /* A setting card (inner#2142 design 4.2): a table in a frame of its own,
+     two columns of fields with no lines between them, the name larger, and
+     delete in its header only while the pointer is over the card. */
+  .doc-body [data-setting-card] {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-content-sm);
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .doc-body [data-setting-card] table {
+    width: 100% !important;
+    table-layout: fixed;
+  }
+
+  .doc-body [data-setting-card] td {
+    border-style: none;
+    padding: var(--space-2) var(--space-3);
+    vertical-align: top;
+  }
+
+  /* A field's first block stands flush under its name, as a table cell's
+     first block does; the content sits in its own element between the name
+     and the suggestion, so the table cell rule above does not reach it. */
+  .doc-body [data-setting-card] .doc-card-field-content > .bn-block-group > .bn-block-outer:first-child > .bn-block > .bn-block-content,
+  .doc-body [data-setting-card] .doc-card-field-content > .bn-block-outer:first-child > .bn-block > .bn-block-content {
+    --doc-block-lift: 0px;
+  }
+
+  /* An empty field is tinted where the user types into it. */
+  .doc-body [data-setting-card] td:has([data-card-missing]) {
+    background-color: var(--color-status-warning-bg);
+    box-shadow: inset 0 0 0 1px var(--color-status-warning-border);
+  }
+
+  /* Cards inserted one after another each keep a frame of their own. */
+  .doc-body [data-setting-card] + [data-setting-card],
+  .doc-body .bn-block-outer:has([data-setting-card]) {
+    margin-top: var(--space-6);
+  }
+
+  /* The name sits right under the header, reading with it as the card's title. */
+  .doc-body [data-setting-card] td[data-card-field='name'] {
+    padding-top: 0;
+  }
+
+  .doc-body [data-setting-card] td[data-card-field='name'] .doc-card-field-content {
+    font-size: calc(var(--font-size-base) * 6 / 5); /* 18px, the heading 3 step */
+    font-weight: 600;
+  }
+
+  /* A card an insert just wrote, outlined for a moment as a landed proposal is. */
+  .doc-body [data-card-landed] [data-setting-card] {
+    outline: 1px solid var(--color-content-link);
+    outline-offset: 2px;
+  }
+
+  .doc-body [data-setting-card] .doc-card-delete {
+    opacity: 0;
+  }
+
+  .doc-body [data-setting-card]:hover .doc-card-delete,
+  .doc-body [data-setting-card] .doc-card-delete:focus-visible {
+    opacity: 1;
+  }
+
   /* Column groups (inner#1314 design §5.1): the columns side by side with a
      72px gap, each taking its weight of the row (`flex-grow` is written
      inline from the column's width). A group whose container is too narrow
