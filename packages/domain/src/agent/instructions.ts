@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { SYSTEM_PART_ORDER, type SystemParts } from "@breatic/provider";
 import type { AgentRole, MemoryContext } from "@breatic/shared";
 
 /**
@@ -13,18 +14,7 @@ import type { AgentRole, MemoryContext } from "@breatic/shared";
  * the Project Instructions come last, so editing them leaves every part before
  * them as it was.
  */
-export interface Instructions {
-  /** The base prompt. */
-  base: string;
-  /** The memory entries; always there when the caller has memory, so the protocol in the base prompt has its section. */
-  project?: string;
-  /** The role this conversation's Agent works in, when it has one (inner#2250). */
-  role?: string;
-  /** This conversation's progress note, when it has one. */
-  conversation?: string;
-  /** The Project Instructions section, when the Project has instructions (#1400). */
-  projectInstructions?: string;
-}
+export type Instructions = SystemParts;
 
 /**
  * The index of memory entries as the system prompt shows it (#1363):
@@ -118,7 +108,7 @@ export function instructionsForAgentMemory(
  * @returns The parts there are, joined in order.
  */
 export function instructionsText(instructions: Instructions): string {
-  return [instructions.base, instructions.project, instructions.role, instructions.conversation, instructions.projectInstructions]
+  return SYSTEM_PART_ORDER.map((part) => instructions[part])
     .filter((part): part is string => part !== undefined)
     .join("\n\n");
 }

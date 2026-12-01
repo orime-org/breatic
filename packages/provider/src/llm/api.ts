@@ -24,16 +24,20 @@ export interface CallWants {
   thinkingLevel?: "low" | "medium" | "high";
 }
 
-/** The system prompt in the parts other conversations share. */
-export interface SystemParts {
-  base: string;
-  project?: string;
-  /** The Agent's role, between the memory entries and this conversation's progress; unmarked, so it adds no cache breakpoint. */
-  role?: string;
-  conversation?: string;
-  /** The Project Instructions, sent last and never marked: the Project's members change them at any moment. */
-  projectInstructions?: string;
-}
+/**
+ * The system prompt's parts in the order they are sent, the one definition of
+ * that order. The base prompt and the memory entries are what other
+ * conversations share, and only those two carry cache marks; the Agent's role
+ * comes before this conversation's progress, and the Project Instructions go
+ * last, since the Project's members change them at any moment.
+ */
+export const SYSTEM_PART_ORDER = ["base", "project", "role", "conversation", "projectInstructions"] as const;
+
+/** One part of the system prompt. */
+export type SystemPart = (typeof SYSTEM_PART_ORDER)[number];
+
+/** The system prompt in its parts; only the base prompt is always there. */
+export type SystemParts = { base: string } & Partial<Record<Exclude<SystemPart, "base">, string>>;
 
 /** One prepared call: hand `model` and `options` to `generateText` or `streamText`. */
 export interface PreparedCall {
