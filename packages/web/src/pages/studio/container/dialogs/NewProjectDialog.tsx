@@ -33,27 +33,21 @@ import { useItemSlugCheck } from '@web/pages/studio/container/dialogs/use-item-s
 import { SpaceKindPicker } from '@web/spaces/SpaceKindPicker';
 import type { SpaceType } from '@breatic/shared';
 
-/** The values entered into a new-project / new-collection dialog. */
-export interface NewItemValues {
+/** The values entered into the new-project dialog. */
+export interface NewProjectValues {
   name: string;
   slug: string;
+  /** The first Space's type, seeded on create. */
+  spaceType: SpaceType;
   /**
-   * The first space's type, seeded on create (project only — collections have
-   * no spaces). Omitted for `kind='collection'`. Canvas is the only editable
-   * type today; document/timeline are plumbed end-to-end but disabled in the
-   * picker (B.2).
-   */
-  spaceType?: SpaceType;
-  /**
-   * The studio the project is created in (project only, chosen via the
-   * selector). Omitted for collections and when no selector is rendered (no
-   * `studios` passed — e.g. the standalone a11y test).
+   * The studio the project is created in, chosen via the selector. Omitted
+   * when no selector is rendered (no `studios` passed — e.g. the standalone
+   * a11y test).
    */
   studioId?: string;
 }
 
-interface NewItemDialogProps {
-  kind: 'project' | 'collection';
+interface NewProjectDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /**
@@ -62,11 +56,11 @@ interface NewItemDialogProps {
    * typed and the button says it is working, which is the only thing on
    * screen between the press and the new project's page (#255).
    */
-  onCreate?: (values: NewItemValues) => void | Promise<unknown>;
+  onCreate?: (values: NewProjectValues) => void | Promise<unknown>;
   /**
-   * The studios the viewer may create in (project kind only; spec §7.1). When
-   * given and non-empty, the dialog renders the studio selector. Omitted for
-   * collections and in tests that only check the form shell.
+   * The studios the viewer may create in (spec §7.1). When given and
+   * non-empty, the dialog renders the studio selector. Omitted in tests that
+   * only check the form shell.
    */
   studios?: readonly StudioOption[];
   /** The studio pre-selected when the dialog opens (`defaultCreateStudioId`). */
@@ -74,30 +68,28 @@ interface NewItemDialogProps {
 }
 
 /**
- * The new-project / new-collection dialog (spec §3.12) — a shared form (name +
- * slug) parameterized by kind. Project / collection slugs are not unique, so
+ * The new-project dialog (spec §3.12) — name, slug, first Space type and, when
+ * the viewer can create in several studios, the studio. Project slugs are not unique, so
  * the slug is optional: it follows the name until the user edits it, and is
  * checked for shape alone (inner#1463). Create is always pressable; a press
  * that cannot go ahead says why under the field (inner#1652).
  * A submit reports the values and closes once the caller's create succeeds;
  * a rejected create leaves the dialog open with what was typed.
- * @param props the kind, open state and create callback.
- * @param props.kind the dialog / collection kind.
+ * @param props the open state and create callback.
  * @param props.open whether the dialog is open.
  * @param props.onOpenChange called when the open state should change.
  * @param props.onCreate called with the entered values on a valid submit.
- * @param props.studios the studios the viewer may create in (project kind).
+ * @param props.studios the studios the viewer may create in.
  * @param props.defaultStudioId the studio pre-selected when the dialog opens.
  * @returns the create dialog.
  */
-export function NewItemDialog({
-  kind,
+export function NewProjectDialog({
   open,
   onOpenChange,
   onCreate,
   studios,
   defaultStudioId,
-}: NewItemDialogProps): React.JSX.Element {
+}: NewProjectDialogProps): React.JSX.Element {
   const t = useTranslation();
   const [name, setName] = React.useState('');
   const [slug, setSlug] = React.useState('');
@@ -114,9 +106,8 @@ export function NewItemDialog({
   // A project create is held outside this dialog (inner#1490): opened again
   // while one is out, from either entry, it shows Create busy.
   const creatingProject = useCreatingProject();
-  const submitting = pressed || (kind === 'project' && creatingProject);
-  const showStudioSelect =
-    kind === 'project' && studios !== undefined && studios.length > 0;
+  const submitting = pressed || creatingProject;
+  const showStudioSelect = studios !== undefined && studios.length > 0;
 
   // Pre-select the default studio each time the dialog opens (the studios list
   // and its default load asynchronously in the parent, so reading the prop once
@@ -152,9 +143,8 @@ export function NewItemDialog({
     }
   };
 
-  const fallbackSlug = kind;
-  const nameId = `new-${kind}-name`;
-  const slugId = `new-${kind}-slug`;
+  const nameId = 'new-project-name';
+  const slugId = 'new-project-slug';
 
   /**
    * Take a new name, and carry the slug along while the user has not
@@ -165,7 +155,7 @@ export function NewItemDialog({
     setName(next);
     setNameError(null);
     if (!slugEdited) {
-      setSlug(next.trim() === '' ? '' : itemSlugFromName(next, fallbackSlug));
+      setSlug(next.trim() === '' ? '' : itemSlugFromName(next));
       setSlugRefused(null);
     }
   };
@@ -207,12 +197,9 @@ export function NewItemDialog({
     void Promise.resolve(
       onCreate?.({
         name: trimmedName,
-        slug: typedSlug === '' ? itemSlugFromName(trimmedName, fallbackSlug) : typedSlug,
-        // A space type + target studio only apply to a project; collections
-        // have neither spaces nor a studio selector, so both are omitted.
-        ...(kind === 'project'
-          ? { spaceType, ...(studioId !== '' ? { studioId } : {}) }
-          : {}),
+        slug: typedSlug === '' ? itemSlugFromName(trimmedName) : typedSlug,
+        spaceType,
+        ...(studioId !== '' ? { studioId } : {}),
       }),
     ).then(
       () => {
@@ -224,22 +211,10 @@ export function NewItemDialog({
     );
   };
 
-  const title =
-    kind === 'project'
-      ? t('studio.container.dialog.newProjectTitle')
-      : t('studio.container.dialog.newCollectionTitle');
-  const slugHelper =
-    kind === 'project'
-      ? t('studio.container.dialog.slugHelperProject', ITEM_SLUG_BOUNDS)
-      : t('studio.container.dialog.slugHelperCollection', ITEM_SLUG_BOUNDS);
-  const namePlaceholder =
-    kind === 'project'
-      ? t('studio.container.dialog.namePlaceholder')
-      : t('studio.container.dialog.namePlaceholderCollection');
-  const slugPlaceholder =
-    kind === 'project'
-      ? t('studio.container.dialog.slugPlaceholder')
-      : t('studio.container.dialog.slugPlaceholderCollection');
+  const title = t('studio.container.dialog.newProjectTitle');
+  const slugHelper = t('studio.container.dialog.slugHelperProject', ITEM_SLUG_BOUNDS);
+  const namePlaceholder = t('studio.container.dialog.namePlaceholder');
+  const slugPlaceholder = t('studio.container.dialog.slugPlaceholder');
   // The slug line carries the description while the slug is acceptable, and
   // the reason in red once it is not; an item slug has nothing to look up.
   const slugLine: SlugCheck =
@@ -252,7 +227,7 @@ export function NewItemDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        data-testid={`new-${kind}-dialog`}
+        data-testid='new-project-dialog'
         aria-describedby={undefined}
       >
         <DialogHeader>
@@ -266,7 +241,7 @@ export function NewItemDialog({
                 value={studioId}
                 onChange={setStudioId}
                 label={t('studio.container.dialog.studioLabel')}
-                id={`new-${kind}-studio`}
+                id='new-project-studio'
               />
             ) : null}
             <div className='flex flex-col gap-1.5'>
@@ -299,13 +274,11 @@ export function NewItemDialog({
               helper={slugHelper}
               readOnly={submitting}
             />
-            {kind === 'project' ? (
-              <SpaceKindPicker
-                value={spaceType}
-                onChange={setSpaceType}
-                idPrefix={`new-${kind}-type`}
-              />
-            ) : null}
+            <SpaceKindPicker
+              value={spaceType}
+              onChange={setSpaceType}
+              idPrefix='new-project-type'
+            />
           </DialogBody>
           <DialogFooter>
             <Button

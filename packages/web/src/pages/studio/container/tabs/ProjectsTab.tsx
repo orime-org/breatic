@@ -14,9 +14,9 @@ import { EmptyState } from '@web/pages/studio/shared/EmptyState';
 import type { ProjectListView } from '@web/pages/studio/container/container-types';
 import type { StudioProjectList } from '@web/pages/studio/container/use-studio-projects-paging';
 import {
-  NewItemDialog,
-  type NewItemValues,
-} from '@web/pages/studio/container/dialogs/NewItemDialog';
+  NewProjectDialog,
+  type NewProjectValues,
+} from '@web/pages/studio/container/dialogs/NewProjectDialog';
 import { canCreateInStudio } from '@web/pages/studio/container/access';
 import type {
   StudioRole,
@@ -33,7 +33,7 @@ interface ProjectsTabProps {
   /** The viewer's studio role (`null` = non-member) — decides whether the create entry shows. */
   studioRole: StudioRole | null;
   /** Called when a project is created via the dialog (stub no-op in slice 3). */
-  onCreateProject?: (values: NewItemValues) => void;
+  onCreateProject?: (values: NewProjectValues) => void;
   /** The studios the viewer may create in — rendered as the dialog's selector (spec §7.1). */
   creatableStudios?: readonly StudioSummary[];
   /** The studio pre-selected when the create dialog opens. */
@@ -100,8 +100,7 @@ export function ProjectsTab({
         }
       />
       {canCreate ? (
-        <NewItemDialog
-          kind='project'
+        <NewProjectDialog
           open={dialogOpen}
           onOpenChange={setDialogOpen}
           onCreate={onCreateProject}

@@ -30,7 +30,6 @@ import {
   isTabOnThisPage,
   studioTabFromParam,
 } from '@web/pages/studio/container/studio-tabs';
-import { CollectionsTab } from '@web/pages/studio/container/tabs/CollectionsTab';
 import { CreditsTab } from '@web/pages/studio/container/tabs/CreditsTab';
 import { MembersTab } from '@web/pages/studio/container/tabs/MembersTab';
 import { ArchivedTab } from '@web/pages/studio/container/tabs/ArchivedTab';
@@ -42,8 +41,8 @@ import { WorksTab } from '@web/pages/studio/container/tabs/WorksTab';
  * Studio container page (`/studio/{slug}`, spec §6) — the per-studio
  * workspace. The rail + top bar live in the layout route; this page renders
  * the studio header + center area, forking on the viewer's role:
- * - **member** (`myStudioRole !== null`): projects / collections / works /
- *   members / settings, the same for personal studios — their Members section
+ * - **member** (`myStudioRole !== null`): projects / works / members /
+ *   settings, the same for personal studios — their Members section
  *   is read-only rather than absent (decision A, 2026-06-08). Works sits at the
  *   3rd position (spec §6.1). The studio's admin also gets Archived, right
  *   after Projects, and Credits, between members and settings.
@@ -206,7 +205,6 @@ export default function StudioContainerPage(): React.JSX.Element {
               ...(isStudioAdmin && archivedProjects.total !== null
                 ? { archived: archivedProjects.total }
                 : {}),
-              collections: view.collections.length,
               members: members.length,
             }}
           />
@@ -244,12 +242,6 @@ export default function StudioContainerPage(): React.JSX.Element {
                     onSortChange={onArchivedSortChange}
                     view={archivedPrefs.view}
                     onViewChange={archivedPrefs.setView}
-                  />
-                ) : null}
-                {tab === 'collections' ? (
-                  <CollectionsTab
-                    collections={view.collections}
-                    studioRole={view.studio.myStudioRole}
                   />
                 ) : null}
                 {tab === 'works' ? <WorksTab /> : null}

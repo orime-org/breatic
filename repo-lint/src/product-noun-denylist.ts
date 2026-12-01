@@ -26,7 +26,6 @@
 export const TRANSLATED_PRODUCT_NOUNS: ReadonlyMap<string, readonly string[]> =
   new Map([
     ["Project", ["项目", "專案", "プロジェクト", "프로젝트"]],
-    ["Collection", ["资产集", "資產集", "コレクション", "アセット集", "컬렉션"]],
     ["Work", ["作品", "작품"]],
     ["Studio", ["工作室", "スタジオ", "스튜디오"]],
     ["Space", ["工作面", "作業面"]],
