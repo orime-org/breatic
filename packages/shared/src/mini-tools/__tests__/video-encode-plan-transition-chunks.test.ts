@@ -13,6 +13,13 @@
  * - The frozen `TransitionExecutionLayout` `{ encode, window }` counts as one encode stage (encode plus window chunks) and
  *   one stitch in `plannedStageJobs`.
  * - A window chunk's container job is `<taskId>:out:<output>:win:<chunk>:a<attempt>` (`run-window`).
+ * - inner#2047 (execution design §13.8 "4K window chunk on-disk size; beyond the GL class disk, cut smaller"): the budget takes
+ *   an optional `maxWindowFrames`, a positive integer, the most output frames one window chunk may hold because the GL
+ *   container writes each window frame to disk three times as raw RGBA (both clips and the render). Admission passes
+ *   `floor(lipsyncRawDiskBytes(gl.disk_gb, encoding.raw_disk_share) / (3 · width · height · 4))` of the output profile and
+ *   refuses the run itself (400) when that is 0. Window chunks then hold at most that many frames as well as staying within
+ *   the share, still the fewest chunks both bounds allow; encode chunks are not bounded by it; a `maxWindowFrames` that is
+ *   not a positive integer throws a `RangeError`.
  *
  * Read from the mini-tools entry by name so this compiles before the functions exist.
  */
@@ -25,7 +32,7 @@ type FrameWindow = { start: number; end: number };
 interface PlannedClip { clipId: string; inputId: string; startFrame: number; frameCount: number; inFrame: number; outFrame: number }
 interface FrameTimeline { fps: Rational; frameCount: number; clips: PlannedClip[]; window: { startFrame: number; frameCount: number; kind: "fade" | "wipeLeft" | "wipeRight" } | null }
 interface ChunkApi {
-  planTransitionChunks: (timeline: FrameTimeline, budget: { targetSeconds: number; frameSeconds: (frame: number, window: boolean) => number }) => { encode: FrameWindow[]; window: FrameWindow[] };
+  planTransitionChunks: (timeline: FrameTimeline, budget: { targetSeconds: number; frameSeconds: (frame: number, window: boolean) => number; maxWindowFrames?: number }) => { encode: FrameWindow[]; window: FrameWindow[] };
   plannedStageJobs: (layout: unknown) => { stage: string; jobs: number }[];
   videoContainerJobId: (spec: unknown) => string;
 }
@@ -105,6 +112,35 @@ describe("transition chunks on the output frame grid (§13.5; frames-split §5.4
         if (overlap === 0) expect(plan.window).toEqual([]);
         else expect(partitions(plan.window, first - overlap, first, target)).toBe(true);
       }), { seed: 204721, numRuns: 200 });
+  });
+});
+
+describe("window chunks fit the GL container's disk (§13.8; frames-split §5.4 切块 row)", () => {
+  it("TC05 a window the share keeps whole is cut into chunks of at most maxWindowFrames, the encode chunks unchanged", () => {
+    const plain = api.planTransitionChunks(timeline(90, 120, 40), frames(1000));
+    const bounded = api.planTransitionChunks(timeline(90, 120, 40), { ...frames(1000), maxWindowFrames: 16 });
+    expect(plain.window).toEqual([w(50, 90)]);
+    expect(bounded.window).toHaveLength(3);
+    expect(partitions(bounded.window, 50, 90, 16)).toBe(true);
+    expect(bounded.encode).toEqual(plain.encode);
+  });
+
+  it("TC06 for any window, share and disk bound, window chunks are the fewest that fit both and partition the window", () => {
+    fc.assert(fc.property(fc.integer({ min: 2, max: 400 }), fc.integer({ min: 2, max: 400 }), fc.double({ min: 0.01, max: 0.5, noNaN: true }), fc.integer({ min: 1, max: 120 }), fc.integer({ min: 1, max: 120 }),
+      (first, second, share, target, maxWindowFrames) => {
+        const overlap = Math.max(1, Math.floor(Math.min(first, second) * share));
+        const plan = api.planTransitionChunks(timeline(first, second, overlap), { ...frames(target), maxWindowFrames });
+        const bound = Math.min(target, maxWindowFrames);
+        expect(partitions(plan.window, first - overlap, first, bound)).toBe(true);
+        expect(plan.window).toHaveLength(Math.ceil(overlap / bound));
+        expect(partitions(plan.encode.filter((chunk) => chunk.end <= first - overlap), 0, first - overlap, target)).toBe(true);
+      }), { seed: 204707, numRuns: 200 });
+  });
+
+  it("TC07 refuses a maxWindowFrames that is not a positive integer", () => {
+    for (const maxWindowFrames of [0, -1, 1.5, Number.NaN]) {
+      expect(() => api.planTransitionChunks(timeline(90, 120, 40), { ...frames(50), maxWindowFrames })).toThrow(RangeError);
+    }
   });
 });
 

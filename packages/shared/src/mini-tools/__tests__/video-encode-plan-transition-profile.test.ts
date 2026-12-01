@@ -10,13 +10,19 @@
  * of `fps`; `pixFmt` is `yuv420p` opaque and `yuva420p` with alpha; `color` is the SDR BT.709 constant; the config supplies
  * only `encode: { crf, preset }`. The table-rate and conform-grid cases are deleted with the frame table (§3.4).
  */
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import * as miniTools from "@shared/mini-tools/index.js";
 
 type Rational = { numerator: number; denominator: number };
 type Clip = { display: { width: number; height: number; fps: Rational }; alpha: boolean };
 interface Profile { width: number; height: number; fps: Rational; timeBase: Rational; alpha: boolean; codec: string; encode: unknown; pixFmt: string; color: unknown }
-const api = miniTools as unknown as { transitionFitRect: (display: { width: number; height: number }, output: { width: number; height: number }) => { x: number; y: number; width: number; height: number }; transitionOutputProfile: (first: Clip, second: Clip, config: unknown) => Profile };
+type Size = { width: number; height: number };
+const api = miniTools as unknown as {
+  transitionFitRect: (display: Size, output: Size) => { x: number; y: number; width: number; height: number };
+  transitionOutputProfile: (first: Clip, second: Clip, config: unknown) => Profile;
+  transitionOutputSize?: (firstDisplay: Size, alpha: boolean) => Size;
+};
 const r = (numerator: number, denominator = 1): Rational => ({ numerator, denominator });
 const CONFIG = { encode: { crf: 18, preset: "medium" } };
 const BT709 = { matrix: "bt709", range: "tv", primaries: "bt709", transfer: "bt709" };
@@ -95,5 +101,39 @@ describe("each clip's fit against the profile the first clip sets (§13.5)", () 
     const profile = api.transitionOutputProfile(first, second, CONFIG);
     expect(api.transitionFitRect(first.display, profile)).toEqual({ x: 0, y: 0, width: 1920, height: 1080 });
     expect(api.transitionFitRect(second.display, profile)).toEqual({ x: 656, y: 0, width: 608, height: 1080 });
+  });
+});
+
+// inner#2047: the transitions Dialog's preview frame and the export's output frame are one size, computed once in shared
+// (packages/shared/AGENTS.md "Logic both sides compute lives here once"): `transitionOutputSize(firstDisplay, alpha)` is the
+// size part of the profile, which the Dialog builds its preview format from. An opaque first clip of 853x480 exports at
+// 852x480, so the preview must not show 853x480.
+describe("the transition output size the preview and the export share", () => {
+  /**
+   * The shared size function, failing the case while it is not exported.
+   * @returns It.
+   */
+  const size = (): ((firstDisplay: Size, alpha: boolean) => Size) => {
+    expect(api.transitionOutputSize, "transitionOutputSize is exported from @breatic/shared/mini-tools").toBeTypeOf("function");
+    return api.transitionOutputSize!;
+  };
+
+  it.each([
+    ["odd sides of an opaque output go down to even", { width: 853, height: 481 }, false, { width: 852, height: 480 }],
+    ["even sides of an opaque output stay", { width: 1920, height: 1080 }, false, { width: 1920, height: 1080 }],
+    ["a one-pixel opaque side goes up to two", { width: 1, height: 1 }, false, { width: 2, height: 2 }],
+    ["a transparent output keeps odd sides", { width: 853, height: 481 }, true, { width: 853, height: 481 }],
+  ] as const)("TS01 %s", (_name, display, alpha, expected) => {
+    expect(size()(display, alpha)).toEqual(expected);
+  });
+
+  it("TS02 the profile's size is the shared size of the first clip's display, alpha when either clip is transparent", () => {
+    const outputSize = size();
+    fc.assert(fc.property(fc.integer({ min: 1, max: 4096 }), fc.integer({ min: 1, max: 4096 }), fc.boolean(), fc.boolean(), (width, height, firstAlpha, secondAlpha) => {
+      const first: Clip = { display: { width, height, fps: r(30) }, alpha: firstAlpha };
+      const second: Clip = { display: { width: 640, height: 360, fps: r(24) }, alpha: secondAlpha };
+      const profile = api.transitionOutputProfile(first, second, CONFIG);
+      expect({ width: profile.width, height: profile.height }).toEqual(outputSize({ width, height }, firstAlpha || secondAlpha));
+    }), { seed: 204702, numRuns: 200 });
   });
 });

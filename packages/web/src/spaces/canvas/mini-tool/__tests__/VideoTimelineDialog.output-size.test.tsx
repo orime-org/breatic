@@ -1,0 +1,87 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * inner#2047 transitions Dialog (execution design §13.5 输出档与放置 and preview rows; frames-split §7.17 transition output
+ * profile row): the preview frame is the export's output frame. The export takes an opaque output's odd sides down to even
+ * (`transitionOutputProfile`), so an opaque first clip of 853×480 exports at 852×480 and the Dialog's preview format and
+ * composition size say 852×480 too; a transparent output keeps its odd sides. The size comes from the shared
+ * `transitionOutputSize(firstDisplay, alpha)` the profile uses, not from a copy of the rule in web. The GL preview is
+ * replaced by a stub that records the format it is given (jsdom cannot draw it).
+ */
+
+import * as React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { VideoPlanGrid, VideoToolDraftById } from '@breatic/shared/mini-tools';
+
+const preview = vi.hoisted(() => ({ formats: [] as unknown[] }));
+vi.mock('@web/lib/toast', () => ({
+  toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
+}));
+vi.mock('@web/spaces/canvas/mini-tool/video/VideoTimelinePreview', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  VideoTimelinePreview: (props: { format: unknown }) => { preview.formats.push(props.format); return null; },
+}));
+
+import { TooltipProvider } from '@web/components/ui/tooltip';
+import { VideoTimelineDialog } from '../video/VideoTimelineDialog';
+
+type Draft = VideoToolDraftById['video.transitions'];
+
+const HOST = '10000000-0000-4000-8000-000000000001';
+const CURRENT_INPUT = '60000000-0000-4000-8000-000000000001';
+const PICKED_INPUT = '60000000-0000-4000-8000-000000000002';
+const media = (width: number, height: number): { width: number; height: number; duration: number; mimeType: string } => ({ width, height, duration: 5, mimeType: 'video/mp4' });
+const GRID: VideoPlanGrid = { fps: { numerator: 30, denominator: 1 }, frameCount: 150 };
+
+/**
+ * A two-clip transitions draft whose first clip has this display size.
+ * @param width - The first clip's width.
+ * @param height - The first clip's height.
+ * @returns The draft.
+ */
+function draftOf(width: number, height: number): Draft {
+  const source = { nodeId: HOST, canonicalURL: 'https://media.example.test/a.mp4', mediaInfo: media(width, height) };
+  return {
+    version: 1, draftId: '20000000-0000-4000-8000-000000000001', revision: '30000000-0000-4000-8000-000000000001', source,
+    inputs: [
+      { inputId: CURRENT_INPUT, url: source.canonicalURL, mediaInfo: source.mediaInfo, sourceNodeId: HOST },
+      { inputId: PICKED_INPUT, url: 'https://media.example.test/b.mp4', mediaInfo: media(640, 360), sourceNodeId: '10000000-0000-4000-8000-000000000002' },
+    ],
+    params: { clips: [
+      { clipId: '50000000-0000-4000-8000-000000000001', inputId: CURRENT_INPUT, in: 0, out: 120, transition: { kind: 'fade', duration: 0.5 } },
+      { clipId: '50000000-0000-4000-8000-000000000002', inputId: PICKED_INPUT, in: 0, out: 120, transition: { kind: 'cut', duration: 0 } },
+    ] },
+  };
+}
+
+/**
+ * Mounts the open Dialog with each input's display format.
+ * @param width - The first clip's display width.
+ * @param height - The first clip's display height.
+ * @param transparent - Whether the first clip is transparent.
+ */
+function open(width: number, height: number, transparent: boolean): void {
+  const formats = new Map([[CURRENT_INPUT, { width, height, transparent }], [PICKED_INPUT, { width: 640, height: 360, transparent: false }]]);
+  render(<QueryClientProvider client={new QueryClient()}><TooltipProvider><VideoTimelineDialog projectId='01000000-0000-4000-8000-000000000001' open onOpenChange={vi.fn()} draft={draftOf(width, height)} onChange={vi.fn()}
+    inputNames={new Map([[CURRENT_INPUT, 'Current'], [PICKED_INPUT, 'Picked']])} disabled={false} onRun={vi.fn()} inputGrids={new Map([[CURRENT_INPUT, GRID], [PICKED_INPUT, GRID]])} inputFormats={formats} /></TooltipProvider></QueryClientProvider>);
+}
+
+beforeEach(() => { preview.formats = []; });
+
+describe('the transitions preview frame is the export output frame (§13.5; frames-split §7.17)', () => {
+  it('shows an opaque 853×480 first clip on the 852×480 frame the export writes', () => {
+    open(853, 480, false);
+    expect(preview.formats.at(-1)).toEqual({ width: 852, height: 480, transparent: false });
+    expect(screen.getByText(/852 × 480/)).toBeInTheDocument();
+    expect(screen.queryByText(/853 × 480/)).toBeNull();
+  });
+
+  it('keeps the odd sides of a transparent output', () => {
+    open(853, 481, true);
+    expect(preview.formats.at(-1)).toEqual({ width: 853, height: 481, transparent: true });
+    expect(screen.getByText(/853 × 481/)).toBeInTheDocument();
+  });
+});

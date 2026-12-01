@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import {
   lipsyncClipCropFrames, lipsyncPictureBytes, lipsyncResultSourceFrames, lipsyncSourceFrameAt, lipsyncSourceSpan, VIDEO_TOOL_SYNC_MODES, type LipsyncGrid, type LipsyncTimeline,
 } from "@shared/mini-tools/lipsync-timeline.js";
+import { lipsyncTimeline, lipsyncUsedSourceRange } from "@shared/mini-tools/lipsync-plan.js";
 
 /**
  * A frame grid (frames-split §4.1): every video is one, so the mapping runs on fps and frame count alone.
@@ -100,5 +101,43 @@ describe("lip-sync raw pictures and the result grid (execution design paragraph 
       }
       for (const frame of kept) expect(reads.get(frame), `crop ${frame} is read back`).toBeGreaterThan(0);
     }), { numRuns: 300 });
+  });
+});
+
+// inner#2047 execution design §13.4 时间计划 row: V is the real picture's duration (realFrameCount ÷ fps) and the used source
+// range stops at realFrameCount, so the prepared video holds only frames [0, used.end). A grid with a held tail (frameCount >
+// realFrameCount, whenever the audio track outlasts the picture by a frame or more) must still map s = V to the last real
+// picture, realFrameCount − 1, never to the first held frame the container never decodes.
+describe("a grid with a held tail maps s = V to the last real picture (§13.4 时间计划 row)", () => {
+  /**
+   * A dialogue row of this length starting at 0.
+   * @param duration - Its audio length in seconds.
+   * @returns The row.
+   */
+  const spoken = (duration: number): { dialogueId: string; personId: string; audioInputId: string; startTime: number; duration: number } =>
+    ({ dialogueId: "60000000-0000-4000-8000-000000000001", personId: "person-1", audioInputId: "40000000-0000-4000-8000-000000000001", startTime: 0, duration });
+
+  it.each(["silence", "bounce"] as const)("LT07 %s: 4 s of dialogue over a 3 s picture with one held frame never shows frame 90", (syncMode) => {
+    const grid = { fps: { numerator: 30, denominator: 1 }, frameCount: 91, realFrameCount: 90 };
+    const timeline = lipsyncTimeline({ grid, dialogues: [spoken(4)], syncMode });
+    const used = lipsyncUsedSourceRange(timeline, grid, [0]);
+    expect(used.end).toBe(90);
+    const sources = lipsyncResultSourceFrames(timeline, grid);
+    expect(sources.filter((frame) => frame >= used.end)).toEqual([]);
+    // Result frame 90 sits at s = V: the last real picture.
+    expect(lipsyncSourceFrameAt(timeline, grid, 90)).toBe(89);
+  });
+
+  it.each(VIDEO_TOOL_SYNC_MODES)("LT08 %s: no result frame ever shows a source frame outside the used range, on any held tail", (syncMode) => {
+    fc.assert(fc.property(
+      fc.constantFrom([25, 1], [30, 1], [30000, 1001], [24000, 1001], [12800, 512]), fc.integer({ min: 1, max: 200 }), fc.integer({ min: 0, max: 8 }), fc.integer({ min: 1, max: 600 }),
+      ([numerator, denominator], realFrameCount, holdFrames, resultFrames) => {
+        const grid = { fps: { numerator, denominator }, frameCount: realFrameCount + holdFrames, realFrameCount };
+        const timeline = lipsyncTimeline({ grid, dialogues: [spoken((resultFrames * denominator) / numerator)], syncMode });
+        const used = lipsyncUsedSourceRange(timeline, grid, [0]);
+        const sources = lipsyncResultSourceFrames(timeline, grid);
+        expect(sources.every((frame) => frame >= 0 && frame < used.end), `${syncMode} ${numerator}/${denominator} V=${realFrameCount} hold=${holdFrames}: ${Math.max(...sources)} >= ${used.end}`).toBe(true);
+      },
+    ), { seed: 204706, numRuns: 300 });
   });
 });

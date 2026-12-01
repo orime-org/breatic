@@ -13,6 +13,10 @@
  *   class's own size and the frozen prices; the window's GL render work is part of the container quote.
  * - The transition length is bounded by the panel's own rule (at most half the shorter clip); a clip shorter than one output
  *   frame is refused.
+ * - inner#2047 (§13.8 "4K window chunk on-disk size; beyond the GL class disk, cut smaller"): a window chunk writes three
+ *   raw RGBA pictures of the output frame per frame (both clips and the render), so admission caps window chunks at
+ *   `floor(lipsyncRawDiskBytes(gl.disk_gb, encoding.raw_disk_share) / (3 · width · height · 4))` frames of the output
+ *   profile, passed to `planTransitionChunks` as `maxWindowFrames`, and refuses with a 400 when not one frame fits.
  *
  * Each clip's in and out are frame numbers on that clip's own grid; the transition length is seconds (§13.5). Real
  * PostgreSQL; the shipped configuration, changed per case only where a case says; the ingest snapshots of the selected
@@ -54,6 +58,7 @@ interface Fixture { userId: string; projectId: string; body: Body; current: stri
 interface Policy { containerClass: string; precheckSeconds: number; size: unknown; prices: unknown }
 /** The transitions-specific plan fields these cases read (restore DD TransitionsExecution row). */
 interface TransitionsPlan {
+  layout: { encode: { start: number; end: number }[]; window: { start: number; end: number }[] };
   presentationRef: Record<string, ToolInputRef>; presentations: Record<string, { versionId: string; toolInputId: string }>; versionIds: Record<string, string>;
   container: Policy; windowContainer: Policy;
 }
@@ -253,5 +258,41 @@ describe("transition length bounds (§13.5 类型与时长 row)", () => {
     f.body.draft.params.clips[1]!.in = 200;
     const { accepted } = await admit(f);
     expect(Object.keys(accepted.presentations).sort()).toEqual([f.current, f.picked].sort());
+  });
+});
+
+describe("window chunks fit the GL class's disk (§13.8 window chunk on-disk size)", () => {
+  /** One 960×540 output frame in a window chunk: both clips' and the rendered RGBA picture. */
+  const WINDOW_FRAME_BYTES = 3 * 960 * 540 * 4;
+
+  /**
+   * Give the GL class a disk whose raw share holds this many window frames and a half.
+   * @param frames - Whole window frames the raw share holds.
+   */
+  function glDiskHolding(frames: number): void {
+    Reflect.set(settings.classes.MiniToolContainerGl!, "disk_gb", ((frames + 0.5) * WINDOW_FRAME_BYTES) / (1_000_000_000 * settings.encoding.raw_disk_share));
+  }
+
+  it("TW01 a window the share keeps whole is cut into chunks of at most the frames the GL disk holds", async () => {
+    settings.encoding.max_parallel_chunks = 1000;
+    glDiskHolding(10);
+    // A 0.5 s fade at 200 fps is a 100-frame window [700, 800) on the 960×540 output.
+    const { accepted } = await admit(await seed(FADE));
+    const window = accepted.layout.window;
+    expect(window.length).toBeGreaterThanOrEqual(10);
+    expect(window[0]!.start).toBe(700);
+    expect(window.at(-1)!.end).toBe(800);
+    for (const [at, chunk] of window.entries()) {
+      expect(chunk.end - chunk.start).toBeLessThanOrEqual(10);
+      if (at > 0) expect(chunk.start).toBe(window[at - 1]!.end);
+    }
+  });
+
+  it("TW02 refuses with a 400, not a 500, when not one window frame fits the GL disk, and admits a Cut there", async () => {
+    settings.encoding.max_parallel_chunks = 1000;
+    glDiskHolding(0);
+    expect(await refusal(await seed(FADE))).toMatchObject({ statusCode: 400 });
+    // A Cut has no window, so the GL disk does not bound it.
+    await admit(await seed(CUT));
   });
 });

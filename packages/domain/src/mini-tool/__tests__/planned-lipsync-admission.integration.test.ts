@@ -379,6 +379,22 @@ describe("lip-sync admission checks (§13.4 受理与报价 row)", () => {
     foreignPerson.draft.params.dialogues[0] = { ...foreignPerson.draft.params.dialogues[0]!, personId: other.people[0]! };
     expect(await refusal(f, foreignPerson)).toMatchObject({ statusCode: 400, message: t("server.mini_tool.lipSyncPeopleStale") });
   });
+
+  // inner#2047: the draft's anchor sets the used range (lipSyncTimeline) and the people analysis's anchor cuts the tracking
+  // clips (prepareLipSync); one anchor must feed both, so a draft anchored elsewhere than its people analysis is stale, as
+  // erase refuses a draft whose anchor differs from its tracking (erase-expand-admission.ts), never a 500.
+  it("LS06 refuses as stale a draft whose anchor is not its people analysis's anchor", async () => {
+    // People identified on frame 900 (4.5 s of the 200 fps grid); 4 s of cut_off dialogue uses frames [0, 800).
+    const f = await seed([4, 4], 900);
+    speak(f, [[0, 0, 0]]);
+    await admit(f, fresh(f.body));
+    // The draft anchored on frame 0: the used range [0, 800) no longer reaches the analysis's anchor.
+    const before = fresh(f.body); before.draft.params.anchor = { frameIndex: 0 };
+    expect(await refusal(f, before)).toMatchObject({ statusCode: 400, message: t("server.mini_tool.lipSyncPeopleStale") });
+    // The draft anchored on another frame inside the used range.
+    const inside = fresh(f.body); inside.draft.params.anchor = { frameIndex: 80 };
+    expect(await refusal(f, inside)).toMatchObject({ statusCode: 400, message: t("server.mini_tool.lipSyncPeopleStale") });
+  });
 });
 
 describe("lip-sync seconds come from provider rejects (§13.3 时长上下限 row; §11.5)", () => {

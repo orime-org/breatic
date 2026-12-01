@@ -189,3 +189,30 @@ describe('lip-sync people section (demo lip-sync-controls.tsx)', () => {
     expect(next.inputs).toEqual([]);
   });
 });
+
+// packages/web/AGENTS.md disabled controls: a control that exists but whose condition is unmet says why with a toast, as
+// Track selection does on the same panel. `onAnalyse` answers whether it sent the request; it sends nothing while the
+// player shows no frame yet (the identification anchors on that frame), so Re-detect and Retry say the video is not ready.
+describe('a people identification the panel cannot send yet says why (inner#2047)', () => {
+  it.each([
+    ['Re-detect', (): HTMLElement => screen.getByTestId('video-identify-people'), [people(RUN_OLD, 'completed', '2026-11-01T00:00:00.000001Z')]],
+    ['Retry', (): HTMLElement => within(controls()).getByRole('button', { name: t('canvas.task.action.retry') }), [people(RUN_OLD, 'completed', '2026-11-01T00:00:00.000001Z'), people(RUN_NEW, 'failed', '2026-11-02T00:00:00.000001Z')]],
+  ] as const)('%s warns that the video is not ready when nothing was sent', (_name, button, analyses) => {
+    const { onAnalyse } = mount({ analyses, presentedTime: null });
+    onAnalyse.mockReturnValue(false);
+    fireEvent.click(button());
+    expect(onAnalyse).toHaveBeenCalledExactlyOnceWith('people');
+    expect(toast.warning).toHaveBeenCalledExactlyOnceWith(ui('preparingVideo'));
+  });
+
+  it.each([
+    ['Re-detect', (): HTMLElement => screen.getByTestId('video-identify-people'), [people(RUN_OLD, 'completed', '2026-11-01T00:00:00.000001Z')]],
+    ['Retry', (): HTMLElement => within(controls()).getByRole('button', { name: t('canvas.task.action.retry') }), [people(RUN_OLD, 'completed', '2026-11-01T00:00:00.000001Z'), people(RUN_NEW, 'failed', '2026-11-02T00:00:00.000001Z')]],
+  ] as const)('%s says nothing when the identification was sent', (_name, button, analyses) => {
+    const { onAnalyse } = mount({ analyses });
+    onAnalyse.mockReturnValue(true);
+    fireEvent.click(button());
+    expect(onAnalyse).toHaveBeenCalledExactlyOnceWith('people');
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+});

@@ -10,7 +10,8 @@
 import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactFlowProvider } from '@xyflow/react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { t } from '@breatic/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@web/spaces/canvas/_shared/NodePanelMount', async (importOriginal) => ({
@@ -20,6 +21,7 @@ vi.mock('@web/spaces/canvas/_shared/NodePanelMount', async (importOriginal) => (
 vi.mock('@web/spaces/canvas/mini-tool/FilmStrip', () => ({ FilmStrip: () => null }));
 vi.mock('@web/lib/toast', () => ({ toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() } }));
 
+import { toast } from '@web/lib/toast';
 import { VideoToolPanelContainer } from '../video/VideoToolPanelContainer';
 import { createVideoToolDraft } from '../video/video-tool-edit';
 import { CanvasContext } from '../../canvas-context';
@@ -75,5 +77,24 @@ describe('opening lip-sync before the player reports a frame', () => {
     view.rerender(panel(0.4));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(start).toHaveBeenCalledTimes(1);
+  });
+});
+
+// packages/web/AGENTS.md disabled controls: Re-detect exists while the player has not reported a frame, but the identification
+// anchors on that frame, so a press sends nothing; it says why, as Track selection does, instead of doing nothing silently.
+describe('pressing Re-detect before the player reports a frame', () => {
+  it('sends nothing and warns that the video is not ready', async () => {
+    const start = vi.spyOn(miniToolAnalysesApi, 'start').mockReturnValue(new Promise(() => undefined));
+    vi.spyOn(miniToolAnalysesApi, 'quote').mockReturnValue(new Promise(() => undefined));
+    addNode(projectId, spaceId, { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { content: sourceURL, name: 'Source', locked: false, createdAt: 0, createdBy: 'test', attachments: [] } });
+    commitVideoToolDraft(getDoc(docName.canvasSpace(projectId, spaceId)), nodeId, 'video.lip-sync', createVideoToolDraft('video.lip-sync', source, presentationRef));
+    canvasSessions.of(spaceId).getState().openMiniTool(nodeId, 'video.lip-sync', { sourceContent: sourceURL, params: {} });
+
+    render(panel(null));
+    const redetect = await screen.findByTestId('video-identify-people');
+    expect(redetect).toBeEnabled();
+    fireEvent.click(redetect);
+    expect(start).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledExactlyOnceWith(t('canvas.miniTool.videoUI.preparingVideo'));
   });
 });
