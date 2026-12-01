@@ -22,11 +22,11 @@
 
 import { AppError, env, getNodeTaskConfig, type DbTx } from "@breatic/core";
 import { creditHoldService, creditLotService, SMALLEST_CREDIT } from "@breatic/domain";
-import { SpendCapReachedError } from "@breatic/core";
-import { parseCreditDecimal, quantizeQuotedCredits, serializeCreditMicro, ceilToCreditCent, formatCredits, getActiveLocale, t, type ProjectCreditsView } from "@breatic/shared";
+import { HoldRefused, SpendCapReachedError, type HoldRefusalFigures } from "@breatic/core";
+import { parseCreditDecimal, quantizeQuotedCredits, serializeCreditMicro, ceilToCreditCent, formatCredits, getActiveLocale, t } from "@breatic/shared";
 
 /** The figures a refusal is explained with: the studio and its position. */
-type RefusalFigures = { studioId: string } & ProjectCreditsView;
+type RefusalFigures = HoldRefusalFigures;
 
 /**
  * Build the refusal for a run the studio cannot cover.
@@ -104,23 +104,6 @@ async function refuse(userId: string, required: number, figures: RefusalFigures)
   throw new AppError(402, t("server.credit.none"));
 }
 
-/**
- * A balance refusal decided inside a caller's transaction ({@link reserveForRunIn}). Its sentence reads the account and
- * the studio's debt, so it is built once that transaction has rolled back ({@link explainHoldRefusal}), never while it
- * holds a connection.
- */
-export class HoldRefused extends Error {
-  /**
-   * Carry what the refusal's sentence is built from.
-   * @param userId - The caller.
-   * @param required - The run's settled estimate.
-   * @param figures - The studio's position when it was refused.
-   */
-  constructor(readonly userId: string, readonly required: number, readonly figures: RefusalFigures) {
-    super("Run hold refused");
-    this.name = "HoldRefused";
-  }
-}
 
 /**
  * Admit an Agent turn on a balance above zero (#296), on the payer's own OpenRouter key too (inner#1953): the key pays

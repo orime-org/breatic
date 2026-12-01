@@ -319,6 +319,8 @@ export {
   UnauthorizedError,
   TooManyRequestsError,
   SpendCapReachedError,
+  HoldRefused,
+  type HoldRefusalFigures,
   type SpendCapLimit,
 } from "@core/app-errors.js";
 export {
