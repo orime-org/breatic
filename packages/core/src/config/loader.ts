@@ -212,7 +212,8 @@ const agentConfigSchema = z.object({
   space_read_max_chars: z.number().int().positive().default(100000),
   /**
    * How many of the project's Spaces one message may list (inner#1413). The
-   * browser lists the newest this many, reading the number from
+   * browser lists the current Space and the newest others up to this many,
+   * reading the number from
    * `GET /chat/stream-config`, and tells the model how many it left off.
    */
   space_list_max_items: z.number().int().positive().default(200),

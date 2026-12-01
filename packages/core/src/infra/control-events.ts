@@ -55,8 +55,9 @@
  *     they had until they next reconnect; a missed `asset-peaks:ready` is
  *     made up the next time a cut band reads the peaks; a missed
  *     `uploads:ended` is not made up, and the user uploads again (#1580); a
- *     missed `chats:awaiting-read` is made up when the user's page next
- *     opens, which reads the paused conversations once; a
+ *     missed `chats:awaiting-read` is made up by the Project page's next
+ *     read of the paused conversations, when it opens, comes back into
+ *     view or comes back from the back/forward cache; a
  *     missed `sessions:revoked` is made up by collab's session recheck.
  *   - No replay / consumer-group semantics needed.
  *

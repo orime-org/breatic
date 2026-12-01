@@ -90,9 +90,8 @@ function selectedOn(spaceId: string, nodes: ReadonlyArray<{ id: string; parentId
 
 /**
  * A synced canvas's nodes and the links between them, each node with the run
- * settings of the model it would run and whether the user selected it. The
- * open Space and a Space the Agent asked to look at are read by this one
- * function, so both reach the Agent alike.
+ * settings of the model it would run and whether the user selected it, as a
+ * read of Spaces the Agent asked for gives it.
  * @param doc - The canvas document, synced.
  * @param spaceId - The canvas, whose render buffer says what is selected.
  * @param queryClient - Holds each model's first voice.

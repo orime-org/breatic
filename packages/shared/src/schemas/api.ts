@@ -344,9 +344,9 @@ const blockRangeSchema = z
 
 /**
  * The agent's request to read Spaces (inner#1552): which, and of each the
- * whole or a part. How many Spaces and node ids it may name, and whether each
- * id is in this turn's list, are checked by the tool, which holds the config
- * and the list. A call stored while the user was asked to agree carries why
+ * whole or a part. How many node ids one Space may name, that each Space is
+ * named once, and whether each id is in this turn's list, are checked by the
+ * tool, which holds the config and the list. A call stored while the user was asked to agree carries why
  * (`reason`); nobody is asked now (inner#2258), so a new call need not.
  */
 export const spaceRequestInputSchema = z
