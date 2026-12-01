@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as CoreModule from "@breatic/core";
 import type { Redis } from "@breatic/core";
 
-const { sessionLookup, logs } = vi.hoisted(() => ({
+const { sessionLookup, register, logs } = vi.hoisted(() => ({
+  register: vi.fn(),
   sessionLookup: vi.fn<(...args: unknown[]) => Promise<string | null>>(),
   logs: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
@@ -19,9 +20,11 @@ vi.mock("@breatic/core", async (importOriginal) => ({
   createLogger: () => logs,
   sessionCookieName: () => "breatic_session_gate-test",
   getSession: sessionLookup,
+  readSessionIdentity: async (...args: unknown[]) => { const userId = await sessionLookup(...args); return userId ? { userId, accessVersion: 0 } : null; },
+  registerAccountConsumer: register,
 }));
 
-import { sessionId } from "@breatic/core";
+import { AccountAccessError, sessionId } from "@breatic/core";
 import { createUpgradeSessionGate } from "@collab/infra/upgrade-session-gate.js";
 
 const COOKIE = "breatic_session_gate-test";
@@ -175,6 +178,7 @@ function eventData(level: keyof typeof logs, event: string): Record<string, unkn
 beforeEach(() => {
   vi.clearAllMocks();
   sessionLookup.mockResolvedValue("user-a");
+  register.mockResolvedValue({ isActive: () => true, release: async () => {} });
 });
 
 afterEach(async () => {
@@ -188,6 +192,22 @@ afterEach(async () => {
 });
 
 describe("upgrade session gate — admission", () => {
+  it("refuses a freeze between session lookup and lease admission as authentication", async () => {
+    register.mockRejectedValueOnce(new AccountAccessError("account_frozen"));
+    const stream = socket();
+    const gate = createUpgradeSessionGate({ redis: REDIS });
+    await expectRefused(observe(gate.onUpgrade(payload(stream))), stream);
+    expect(stream.chunks.join("")).toContain("401 Unauthorized");
+    expect(stream.chunks.join("")).not.toContain("503");
+  });
+
+  it("registers the original session version before transport handoff", async () => {
+    const stream = socket();
+    const gate = createUpgradeSessionGate({ redis: REDIS });
+    await gate.onUpgrade(payload(stream));
+    expect(register).toHaveBeenCalledWith(expect.objectContaining({ userId: "user-a", accessVersion: 0, kind: "collab" }));
+  });
+
   it.each([
     [undefined, "missing"],
     ["other=value", "other cookie"],
@@ -248,7 +268,8 @@ describe("upgrade session gate — admission", () => {
     expect(sessionLookup).toHaveBeenCalledExactlyOnceWith(REDIS, TOKEN);
     expect(stream.chunks).toEqual([]);
     expect(stream.destroyed).toBe(false);
-    for (const event of ["end", "finish", "error", "close"]) expect(stream.listenerCount(event)).toBe(0);
+    for (const event of ["end", "finish", "error"]) expect(stream.listenerCount(event)).toBe(0);
+    expect(stream.listenerCount("close")).toBe(1); // Physical account lease owns this listener.
     gate.stop();
     expect(stream.destroyed).toBe(false);
     expect(recordFailedUpgrade).not.toHaveBeenCalled();
@@ -670,7 +691,8 @@ describe("upgrade session gate — logs and event invariants", () => {
         gate.stop();
         await turn();
         expect(stream.destroyed).toBe(destroyed);
-        for (const event of ["end", "finish", "close"]) expect(stream.listenerCount(event)).toBe(0);
+        for (const event of ["end", "finish"]) expect(stream.listenerCount(event)).toBe(0);
+        expect(stream.listenerCount("close")).toBe(watched.read().kind === "admitted" ? 1 : 0);
       },
     ), { seed: 1570, numRuns: 64 });
   });

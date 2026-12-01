@@ -32,6 +32,7 @@ import type { GenerationSource, TaskEntity } from "@breatic/shared";
  * @param keys - The account key rows the task runs on (inner#1953); our keys when absent.
  * @param keys.keyId - The media's key row, or null.
  * @param keys.llmKeyId - A language-model step's key row, or null.
+ * @param accessVersion - The original authenticated admission epoch.
  * @returns The newly created task entity
  */
 export async function create(
@@ -46,9 +47,11 @@ export async function create(
   id?: string,
   tx?: DbTx,
   keys?: { keyId: string | null; llmKeyId: string | null },
+  accessVersion = 0,
 ): Promise<TaskEntity> {
   return taskRepo.createTask({
     userId,
+    admittedAccessVersion: accessVersion,
     projectId,
     spaceId,
     taskType,

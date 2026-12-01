@@ -32,7 +32,8 @@ const h = vi.hoisted(() => ({
   assertAccess: vi.fn(),
   assertStorageAllowance: vi.fn(),
   noteIngestSideEffects: vi.fn(),
-  startUserLinkFetch: vi.fn(),
+  acceptUserLinkFetch: vi.fn(),
+  startAcceptedUserLinkFetch: vi.fn(async (_accepted: unknown, _url: string, _waiter: unknown) => undefined),
   recreateUserLinkFetch: vi.fn(),
   abortUserLinkFetch: vi.fn(),
   settleMeasuredUpload: vi.fn(),
@@ -59,7 +60,8 @@ vi.mock("@breatic/domain", async (importOriginal) => {
     ...actual,
     backendUploadService: {
       ...actual.backendUploadService,
-      startUserLinkFetch: h.startUserLinkFetch,
+      acceptUserLinkFetch: h.acceptUserLinkFetch,
+      startAcceptedUserLinkFetch: h.startAcceptedUserLinkFetch,
       recreateUserLinkFetch: h.recreateUserLinkFetch,
       abortUserLinkFetch: h.abortUserLinkFetch,
     },
@@ -151,7 +153,7 @@ function saveWithNoMessages(): { wait: () => ClockedWait | undefined; run: () =>
   const waits = clockedWaits(events, () => undefined);
   return {
     wait: () => waits.made[0],
-    run: () => drive(saveToStorageFor({ projectId: "p1", userId: "u1", waits })(LINK)),
+    run: () => drive(saveToStorageFor({ projectId: "p1", userId: "u1", accountIdentity: { userId: "u1", accessVersion: 0 }, waits })(LINK)),
   };
 }
 
@@ -164,7 +166,7 @@ beforeEach(() => {
   h.checkRateLimit.mockResolvedValue({ allowed: true });
   h.assertAccess.mockResolvedValue(undefined);
   h.assertStorageAllowance.mockResolvedValue(undefined);
-  h.startUserLinkFetch.mockResolvedValue({ storageKey: KEY, deadlineAt: DEADLINE });
+  h.acceptUserLinkFetch.mockResolvedValue({ storageKey: KEY, deadlineAt: DEADLINE });
   h.recreateUserLinkFetch.mockResolvedValue(undefined);
   h.abortUserLinkFetch.mockResolvedValue(undefined);
   h.settleMeasuredUpload.mockResolvedValue(REGISTERED);
@@ -225,7 +227,7 @@ describe("saveToStorageFor final check on ft_", () => {
     const outcome = await save.run();
 
     expect(outcome.ok).toBe(true);
-    expect(h.startUserLinkFetch).toHaveBeenCalledTimes(1);
+    expect(h.acceptUserLinkFetch).toHaveBeenCalledTimes(1);
     expect(h.recreateUserLinkFetch).toHaveBeenCalledTimes(1);
     const [storageKey, url, waiter, deadlineAt] = h.recreateUserLinkFetch.mock.calls[0] as [string, string, unknown, number];
     expect(storageKey).toBe(KEY);

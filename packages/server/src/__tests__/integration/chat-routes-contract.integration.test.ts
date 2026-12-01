@@ -454,6 +454,7 @@ describe("POST /chat/stop", () => {
         taken: `${at}:chat-taken:${c}`,
         ids: `${at}:chat-queue-ids:${c}`,
         awaiting: `${at}:chat-awaiting:${c}`,
+        identity: `${at}:chat-account:${c}`,
       });
     } finally {
       await stops.close();
@@ -512,7 +513,7 @@ describe("POST /chat/message", () => {
       }),
     });
     expect(res.status).toBe(422);
-    expect(await getRedis().get(keysOf(who.conversationId).awaiting)).toBe("rt17");
+    expect(JSON.parse((await getRedis().get(keysOf(who.conversationId).awaiting))!)).toEqual({ v: 1, toolCallId: "rt17", userId: who.userId, accessVersion: 0 });
   });
 });
 

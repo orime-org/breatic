@@ -38,7 +38,7 @@ import {
   desktopExchangeSchema,
 } from "@server/routes/schemas.js";
 import { z } from "zod";
-import { requireAuth } from "@server/middleware/auth.js";
+import { requireAuth, sessionEndedResponse } from "@server/middleware/auth.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
 import { authService, desktopHandoffService, googleLoginService, invitationService, signupCodeService, studioService } from "@server/modules";
 import { randomUUID } from "node:crypto";
@@ -619,7 +619,7 @@ auth.post("/logout", requireAuth, async (c) => {
     logRevocationSignalFailure(signalFailure, c.get("user").id);
   }
   clearSessionCookie(c);
-  return c.json({ message: t("server.auth.logout_success") });
+  return sessionEndedResponse(c);
 });
 
 /**

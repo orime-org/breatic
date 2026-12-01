@@ -745,3 +745,14 @@ export async function listRunningForTask(taskId: string): Promise<TaskRowPlace[]
     .from(nodeTasks)
     .where(and(eq(nodeTasks.taskId, taskId), eq(nodeTasks.status, "running"), isNull(nodeTasks.deletedAt)));
 }
+
+/**
+ * Read every retained destination for a task, including terminal rows whose announcement may need replay.
+ * @param taskId - The original accepted task.
+ * @returns Each live node or scene destination.
+ * @throws {Error} When the database read fails.
+ */
+export async function listPlacesForTask(taskId: string): Promise<TaskRowPlace[]> {
+  return db.select({ id: nodeTasks.id, projectId: nodeTasks.projectId, spaceId: nodeTasks.spaceId, nodeId: nodeTasks.nodeId })
+    .from(nodeTasks).where(and(eq(nodeTasks.taskId, taskId), isNull(nodeTasks.deletedAt)));
+}

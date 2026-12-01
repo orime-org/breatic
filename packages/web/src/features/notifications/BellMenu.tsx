@@ -366,6 +366,8 @@ function iconForType(type: NotificationType): string {
       return '✓';
     case 'membership.ended':
       return initialsFromString('ME');
+    case 'membership.subscription_settled':
+      return initialsFromString('MS');
     case 'membership.upgrade_incomplete':
       return initialsFromString('UI');
     case 'storage.quota_exceeded':
@@ -425,7 +427,7 @@ function subtitleFor(
   n: Notification,
   t: ReturnType<typeof useTranslation>,
 ): string | null {
-  const p = n.payload as Record<string, unknown>;
+  const p = n.payload;
   if (n.type === 'access.role_upgrade_request' || n.type === 'project.join_request') {
     const msg = typeof p.message === 'string' ? p.message : null;
     return msg && msg.length > 0 ? msg : null;

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { accountActivityRepo, db } from "@breatic/core";
+import { accountActivityRepo, withActorAdmission } from "@breatic/core";
 import { taskService } from "@breatic/domain";
 import type { GenerationSource, TaskEntity } from "@breatic/shared";
 import type { TaskKeyRows } from "@server/modules/task/run-keys.js";
@@ -18,6 +18,7 @@ type AdmitArgs = [
   source?: GenerationSource,
   id?: string,
   keys?: TaskKeyRows,
+  accessVersion?: number,
 ];
 
 /**
@@ -28,10 +29,10 @@ type AdmitArgs = [
  * @throws {Error} When either task or activity persistence fails.
  */
 export async function admitGeneration(...args: AdmitArgs): Promise<TaskEntity> {
-  return db.transaction(async (tx) => {
-    const [userId, projectId, spaceId, taskType, mode, params, model, source, id, keys] = args;
-    const task = await taskService.create(userId, projectId, spaceId, taskType, mode, params, model, source, id, tx, keys);
+  const [userId, projectId, spaceId, taskType, mode, params, model, source, id, keys, accessVersion = 0] = args;
+  return withActorAdmission(userId, async (tx, identity) => {
+    const task = await taskService.create(userId, projectId, spaceId, taskType, mode, params, model, source, id, tx, keys, identity.accessVersion);
     await accountActivityRepo.recordActivity({ userId, projectId: projectId ?? null, kind: "generation_started" }, tx);
     return task;
-  });
+  }, accessVersion);
 }

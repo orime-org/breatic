@@ -49,7 +49,7 @@ export class SaveRefused extends Error {
 }
 
 /** How the server stores a link for this turn's project and user. */
-export type SaveToStorage = (url: string, signal?: AbortSignal) => Promise<SavedMaterial>;
+export type SaveToStorage = (url: string, signal?: AbortSignal, call?: { toolCallId: string }) => Promise<SavedMaterial>;
 
 /** What this tool is handed in its context. */
 export interface SaveContext extends Record<string, unknown> {
@@ -129,7 +129,7 @@ export function makeSaveImageTool(): Tool<z.infer<typeof inputSchema>, SavedMate
     metadata: { runningLine: "chat.tool.savingImage" },
     execute: async (
       { url },
-      { abortSignal, context }: { abortSignal?: AbortSignal; context: SaveContext },
+      { abortSignal, context, toolCallId }: { abortSignal?: AbortSignal; context: SaveContext; toolCallId: string },
     ): Promise<SavedMaterial> => {
       if (running) {
         // Past tense: this sentence is stored on the call and read again by
@@ -143,7 +143,7 @@ export function makeSaveImageTool(): Tool<z.infer<typeof inputSchema>, SavedMate
 
       let saved;
       try {
-        saved = await context.saveToStorage(url, abortSignal);
+        saved = await context.saveToStorage(url, abortSignal, { toolCallId });
       } catch (err) {
         if (isStop(err, abortSignal)) throw stoppedByUser();
         if (err instanceof SaveRefused) throw refusalFailure(err);

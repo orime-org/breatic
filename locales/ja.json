@@ -36,6 +36,8 @@
       "invalid_credentials": "メールアドレスまたはパスワードが正しくありません",
       "email_taken": "このメールアドレスは既に登録されています",
       "token_expired": "セッションが期限切れです。再度ログインしてください",
+      "account_frozen": "アカウントは凍結されています。サポートにお問い合わせください。",
+      "session_ended": "セッションが終了しました。もう一度ログインしてください。",
       "logout_success": "ログアウトしました",
       "logout_others_success": "他のデバイスからログアウトしました",
       "not_authenticated": "認証されていません",
@@ -174,6 +176,10 @@
         "invitation": "この招待は {days, plural, other {# 日}}後に期限切れになります。心当たりがない場合は、このメールを無視してください。",
         "transfer": "この引き継ぎリクエストは {days, plural, other {# 日}}後に期限切れになります。心当たりがない場合は、このメールを無視してください。",
         "request": "この申請は {days, plural, other {# 日}}後に期限切れになります。心当たりがない場合は、このメールを無視してください。"
+      },
+      "subscription_settled": {
+        "subject": "{title}",
+        "line": "{text}"
       },
       "membership_ended": {
         "subject": "{tier} メンバーシップが終了しました",
@@ -4069,6 +4075,34 @@
       },
       "slashMenu": {
         "empty": "一致する項目がありません"
+      },
+      "records": {
+        "projectEntry": "自分の生成記録",
+        "documentEntry": "生成記録",
+        "projectScope": "この Project の記録",
+        "documentScope": "現在の Document",
+        "refresh": "再読み込み",
+        "empty": "この範囲に生成記録はありません。",
+        "next": "さらに表示",
+        "result": "AI テキストの結果",
+        "reading": "読み込み中…",
+        "running": "生成中です。後で再読み込みしてください。",
+        "completed": "生成が完了しました",
+        "failed": "生成に失敗しました",
+        "aborted": "停止しました。途中の結果は保存されています。",
+        "readFailed": "読み込めませんでした。再読み込みしてください。",
+        "knownReadFailed": "再読み込みに失敗しました。前回の結果を保持しています。",
+        "unavailable": "この記録を表示できません。ログインと Project の権限を確認してください。",
+        "sourceMissing": "元の Document は利用できません",
+        "billing": "使用量はクレジット記録を確認してください。",
+        "bind": "現在の対象を使用",
+        "insert": "現在の段落の後に挿入",
+        "replace": "現在の選択範囲を置換",
+        "needDocument": "書き込み可能な Document を開いて結果を適用してください。",
+        "targetRequired": "現在の Document で文字を選択するかカーソルを置き、現在の対象を使用してください。",
+        "cursorTarget": "現在の段落を選択しました。挿入のみ可能です。",
+        "rangeTarget": "現在の文字を選択しました。",
+        "otherTool": "テキスト生成"
       }
     },
     "readOnlyReconnect": "再接続",
@@ -4505,6 +4539,27 @@
     "loading": "読み込み中…",
     "markRead": "既読にする",
     "markAllRead": "すべて既読にする",
+    "subscriptionSettled": {
+      "title": "サブスクリプション関連のメンバーシップ情報を更新しました",
+      "effective": "{asOf} 時点のメンバーシップ：{tier}。",
+      "unavailable": "通知の詳細を一時的に表示できません。",
+      "situation": {
+        "none": "有効なサブスクリプションはありません。",
+        "firstPaymentUnsettled": "初回のお支払いが完了していません。",
+        "active": "サブスクリプションは有効です。",
+        "cancelling": "サブスクリプションは現在の期間の終了時に解約されます。",
+        "upgradePending": "サブスクリプションのアップグレードはお支払い待ちです。",
+        "retrying": "サブスクリプションのお支払いを再試行中です。",
+        "unexpected": "サブスクリプションの状態を一時的に確認できません。"
+      },
+      "source": {
+        "manual": "手動で付与された {tier} の有効期限：{expiresAt}。",
+        "subscription": "サブスクリプションによる {tier} の特典が有効です。",
+        "subscriptionUntil": "サブスクリプションによる {tier} の有効期限：{expiresAt}。",
+        "enterprise": "契約による {tier} の有効期限：{expiresAt}。",
+        "self_hosted": "デプロイの特典：{tier}。"
+      }
+    },
     "headline": {
       "roleUpgradeRequest": "{actor} さんが {project} の Editor 権限をリクエストしました",
       "roleUpgradeApproved": "{actor} さんが {project} の Editor 権限を承認しました",

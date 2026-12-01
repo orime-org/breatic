@@ -58,6 +58,7 @@ describe("startUrlIngest", () => {
       spaceId: "space-1",
       nodeId: "node-1",
       userId: "user-1",
+      accountIdentity: { userId: "user-1", accessVersion: 0 },
     });
 
     expect(h.add).toHaveBeenCalledOnce();

@@ -22,12 +22,15 @@
 import { and, asc, desc, eq, exists, gt, isNull, or, getTableColumns, sql } from "drizzle-orm";
 import {
   MEMBERSHIP_TIERS,
+  membershipSubscriptionSettledSchema,
   type MembershipTier,
+  type MembershipSubscriptionSettledNotice,
 } from "@breatic/shared";
 import { db, type DbTx } from "@core/db/client.js";
 import {
   membershipTierChanges,
   enterpriseMemberships,
+  ordinaryMembershipGrants,
   studioMembers,
   studios,
   subscriptions,
@@ -36,9 +39,11 @@ import {
 import * as projectsRepo from "@core/project/projects.repo.js";
 import { getMembershipLimits, subscriptionClock, type MembershipLimits } from "@core/config/membership.js";
 import { subscriptionFactsForMembership } from "@core/auth/subscription.repo.js";
+import { subscriptionSituation, tierForSituation } from "@core/auth/subscription-state.js";
 import { resolveMembershipReading } from "@core/auth/membership-reading.js";
 import { enterpriseRecordSchema, enterpriseMembershipProfileSchema, enterpriseMembershipListSchema, enterpriseMembershipPageSchema, runningTasksPerUserOf } from "@core/auth/enterprise-membership-contract.js";
 import type { EnterpriseRecord, RawMembershipSnapshot, EnterpriseMembershipWrite, EnterpriseMembershipProfile, EnterpriseMembershipList } from "@core/auth/enterprise-membership-contract.js";
+import type { OrdinaryMembershipGrant } from "@core/auth/account-management-contract.js";
 
 const KNOWN_TIERS: ReadonlySet<string> = new Set(MEMBERSHIP_TIERS);
 
@@ -500,6 +505,49 @@ export type MembershipReading = EnterpriseMembershipProfile["reading"] & {
   storedTier: MembershipTier;
 };
 
+/**
+ * Save one ordinary grant within the caller's account-locked transaction.
+ * @param userId - The locked account.
+ * @param body - The validated ordinary terms.
+ * @param revision - The next checked grant revision.
+ * @param operationKey - The caller's immutable decision identity.
+ * @param now - The same instant used by that decision.
+ * @param tx - The caller's transaction, holding the actor and account locks.
+ * @returns The complete saved terms.
+ * @throws {Error} When persisting the grant fails.
+ */
+export async function writeOrdinaryMembershipGrant(userId: string, body: Pick<OrdinaryMembershipGrant, "tier" | "expiresAt" | "entryTimezone">, revision: number, operationKey: string, now: Date, tx: DbTx): Promise<OrdinaryMembershipGrant> {
+  const values = {
+    tier: body.tier, expiresAt: new Date(body.expiresAt), entryTimezone: body.entryTimezone,
+    revision, grantedAt: now, revokedAt: null, lastOperationKey: operationKey, updatedAt: now,
+  };
+  const [saved] = await tx.insert(ordinaryMembershipGrants)
+    .values({ ...values, userId, createdAt: now })
+    .onConflictDoUpdate({ target: ordinaryMembershipGrants.userId, set: values })
+    .returning(ordinaryGrantRecordSelection);
+  if (saved === undefined) throw new Error(`No saved ordinary grant for ${userId}`);
+  return ordinaryGrantRecordOf(saved);
+}
+
+/**
+ * Retain and revoke the grant inside the caller's account-locked transaction.
+ * @param userId - The locked account.
+ * @param revision - The next checked grant revision.
+ * @param operationKey - The caller's immutable decision identity.
+ * @param now - The same instant used by that decision.
+ * @param tx - The caller's transaction, holding the actor and account locks.
+ * @returns The retained grant and its revocation facts.
+ * @throws {Error} When no grant exists or its update fails.
+ */
+export async function revokeOrdinaryMembershipGrant(userId: string, revision: number, operationKey: string, now: Date, tx: DbTx): Promise<OrdinaryMembershipGrant> {
+  const [saved] = await tx.update(ordinaryMembershipGrants)
+    .set({ revision, revokedAt: now, updatedAt: now, lastOperationKey: operationKey })
+    .where(eq(ordinaryMembershipGrants.userId, userId))
+    .returning(ordinaryGrantRecordSelection);
+  if (saved === undefined) throw new Error(`No ordinary grant to revoke for ${userId}`);
+  return ordinaryGrantRecordOf(saved);
+}
+
 type EnterpriseRecordRow = Omit<typeof enterpriseMemberships.$inferSelect, "expiresAt" | "createdAt" | "updatedAt"> & {
   expiresAt: string;
   createdAt: string;
@@ -528,36 +576,67 @@ function enterpriseRecordOf(row: EnterpriseRecordRow): EnterpriseRecord {
   });
 }
 
+/** The complete retained grant is projected identically for reads and writers. */
+const ordinaryGrantRecordSelection = {
+  tier: ordinaryMembershipGrants.tier,
+  expiresAt: sql<string>`to_char(${ordinaryMembershipGrants.expiresAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+  entryTimezone: ordinaryMembershipGrants.entryTimezone,
+  revision: ordinaryMembershipGrants.revision,
+  grantedAt: sql<string>`to_char(${ordinaryMembershipGrants.grantedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+  revokedAt: sql<string | null>`to_char(${ordinaryMembershipGrants.revokedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+  createdAt: sql<string>`to_char(${ordinaryMembershipGrants.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+  updatedAt: sql<string>`to_char(${ordinaryMembershipGrants.updatedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+  lastOperationKey: ordinaryMembershipGrants.lastOperationKey,
+};
+
+/**
+ * Validate the stored grant tier and keep the complete public facts together.
+ * @param row - The SQL projection with UTC timestamp strings.
+ * @returns The narrow ordinary grant fact.
+ * @throws {Error} When the stored tier is outside the ordinary grant domain.
+ */
+function ordinaryGrantRecordOf(row: Omit<OrdinaryMembershipGrant, "tier"> & { tier: string }): OrdinaryMembershipGrant {
+  if (row.tier !== "pro" && row.tier !== "team") throw new Error("Invalid ordinary grant tier");
+  return { ...row, tier: row.tier };
+}
+
 /** The membership facts every reading is taken from, one row per account. */
-const membershipFactsSelection = {
+export const membershipFactsSelection = {
   userId: users.id,
   storedTier: users.membershipTier,
   enterprise: enterpriseRecordSelection,
+  ordinaryGrant: ordinaryGrantRecordSelection,
   facts: subscriptionFactsForMembership(users.id),
 };
 
 /** Joins an account's live enterprise record; every reading joins it this way. */
-const liveEnterpriseRecord = and(eq(enterpriseMemberships.userId, users.id), isNull(enterpriseMemberships.deletedAt));
+export const liveEnterpriseRecord = and(eq(enterpriseMemberships.userId, users.id), isNull(enterpriseMemberships.deletedAt));
+
+/** Retained ordinary rows are joined after expiry and revocation as well. */
+export const liveOrdinaryGrantRecord = eq(ordinaryMembershipGrants.userId, users.id);
 
 /**
  * Resolve one account's reading from its facts at a moment, by the rule every reading uses.
  * @param row - The account's facts.
  * @param row.storedTier - The tier stored on the account.
  * @param row.enterprise - Its live enterprise record, if any.
+ * @param row.ordinaryGrant - Its retained ordinary grant fact, including ended facts.
  * @param row.facts - Its subscriptions as the reading consumes them.
  * @param subject - Who the reading is for, for the error naming an unknown tier.
  * @param now - The moment to read at.
  * @returns The stored tier, the enterprise record and the reading.
  * @throws {Error} When the stored tier is unknown or the enterprise record is invalid.
  */
-function readingOf(
-  row: { storedTier: string; enterprise: EnterpriseRecordRow | null; facts: Parameters<typeof resolveMembershipReading>[2] },
+export function readingOf(
+  row: { storedTier: string; enterprise: EnterpriseRecordRow | null; ordinaryGrant: { tier: string; expiresAt: string; revokedAt: string | null } | null; facts: Parameters<typeof resolveMembershipReading>[2] },
   subject: TierSubject,
   now: Date,
 ): { storedTier: MembershipTier; enterprise: EnterpriseRecord | null; reading: EnterpriseMembershipProfile["reading"] } {
   const storedTier = asKnownTier(row.storedTier, subject);
   const enterprise = row.enterprise === null ? null : enterpriseRecordOf(row.enterprise);
-  return { storedTier, enterprise, reading: resolveMembershipReading(storedTier, enterprise, row.facts, subscriptionClock(now)) };
+  const ordinaryGrant = row.ordinaryGrant;
+  if (ordinaryGrant !== null && ordinaryGrant.tier !== "pro" && ordinaryGrant.tier !== "team") throw new Error(`Invalid ordinary grant tier for account ${subject.accountId}`);
+  return { storedTier, enterprise, reading: resolveMembershipReading(storedTier, enterprise, row.facts, subscriptionClock(now), ordinaryGrant === null ? null : { ...ordinaryGrant, tier: ordinaryGrant.tier as "pro" | "team" }) };
 }
 
 /**
@@ -567,11 +646,12 @@ function readingOf(
  * @returns The profile and its membership subject, or null for an absent subject.
  * @throws {Error} When membership data or tier configuration is invalid.
  */
-async function readMembershipProfile(target: { userId: string } | { studioId: string }, tx?: DbTx): Promise<{ profile: EnterpriseMembershipProfile; subject: TierSubject } | null> {
+async function readMembershipProfile(target: { userId: string } | { studioId: string }, tx?: DbTx): Promise<{ profile: EnterpriseMembershipProfile; subject: TierSubject; facts: Parameters<typeof readingOf>[0] } | null> {
   const query = (tx ?? db)
     .select({ ...membershipFactsSelection, email: users.email, asOf: sql<string>`statement_timestamp()` })
     .from(users)
-    .leftJoin(enterpriseMemberships, liveEnterpriseRecord);
+    .leftJoin(enterpriseMemberships, liveEnterpriseRecord)
+    .leftJoin(ordinaryMembershipGrants, liveOrdinaryGrantRecord);
   const rows = "userId" in target
     ? await query.where(and(eq(users.id, target.userId), isNull(users.deletedAt))).limit(1)
     : await query.innerJoin(studioMembers, and(eq(studioMembers.userId, users.id), eq(studioMembers.role, "admin"), isNull(studioMembers.deletedAt))).innerJoin(studios, and(eq(studios.id, studioMembers.studioId), eq(studios.id, target.studioId), isNull(studios.deletedAt))).where(isNull(users.deletedAt)).limit(1);
@@ -579,7 +659,39 @@ async function readMembershipProfile(target: { userId: string } | { studioId: st
   if (row === undefined) return null;
   const subject: TierSubject = { accountId: row.userId, ...("studioId" in target ? { studioId: target.studioId } : {}) };
   const { storedTier, enterprise, reading } = readingOf(row, subject, new Date(row.asOf));
-  return { subject, profile: { account: { id: row.userId, email: row.email }, snapshot: { userId: row.userId, storedTier, enterprise }, reading } };
+  return { subject, facts: row, profile: { account: { id: row.userId, email: row.email }, snapshot: { userId: row.userId, storedTier, enterprise }, reading } };
+}
+
+/**
+ * Snapshot the subscription settlement and surviving entitlement sources together.
+ * @param userId - The account whose stored tier has just settled.
+ * @param fromStoredTier - The ordinary tier actually replaced by base.
+ * @param tx - The caller's transaction, still holding the account row lock.
+ * @returns The one validated event both delivery channels consume.
+ * @throws {Error} When the account, stored facts or configuration is invalid.
+ */
+export async function getSubscriptionSettlementNotice(userId: string, fromStoredTier: "pro" | "team", tx?: DbTx): Promise<MembershipSubscriptionSettledNotice> {
+  const found = await readMembershipProfile({ userId }, tx);
+  if (found === null) throw new Error(`No live account ${userId}`);
+  const { profile, facts } = found;
+  const clock = subscriptionClock(new Date(profile.reading.asOf));
+  const subscription = subscriptionSituation(facts.facts, clock);
+  const sources: MembershipSubscriptionSettledNotice["survivingSources"] = [];
+  const manual = facts.ordinaryGrant;
+  if (manual !== null && manual.revokedAt === null && Date.parse(manual.expiresAt) > clock.now.getTime() && (manual.tier === "pro" || manual.tier === "team")) {
+    sources.push({ kind: "manual", tier: manual.tier, expiresAt: manual.expiresAt });
+  }
+  const paidTier = tierForSituation(subscription.situation, subscription.record);
+  if (paidTier !== "base" && subscription.record !== null) {
+    sources.push({ kind: "subscription", tier: paidTier, expiresAt: subscription.record.cancelAtPeriodEnd ? subscription.record.currentPeriodEnd?.toISOString() ?? null : null });
+  }
+  if (profile.reading.enterpriseState === "active" && profile.snapshot.enterprise !== null) {
+    sources.push({ kind: "enterprise", tier: "enterprise", expiresAt: profile.snapshot.enterprise.expiresAt });
+  }
+  if (profile.snapshot.storedTier === "self_hosted" || (profile.reading.enterpriseState === "expired" && profile.snapshot.enterprise?.fallbackTier === "self_hosted")) {
+    sources.push({ kind: "self_hosted", tier: "self_hosted", expiresAt: null });
+  }
+  return membershipSubscriptionSettledSchema.parse({ version: 1, fromStoredTier, toStoredTier: "base", asOf: profile.reading.asOf, subscriptionSituation: subscription.situation, effectiveTier: profile.reading.effectiveTier, survivingSources: sources });
 }
 
 /** One live account's membership at a fixed moment, as the cutover snapshot records it. */
@@ -606,6 +718,7 @@ export async function* membershipReadingsAt(now: Date, pageSize: number): AsyncG
       .select(membershipFactsSelection)
       .from(users)
       .leftJoin(enterpriseMemberships, liveEnterpriseRecord)
+      .leftJoin(ordinaryMembershipGrants, liveOrdinaryGrantRecord)
       .where(and(isNull(users.deletedAt), after === null ? undefined : gt(users.id, after)))
       .orderBy(asc(users.id))
       .limit(pageSize);
@@ -650,10 +763,10 @@ export async function getEnterpriseMembershipList(page: number, pageSize: number
     let after: { createdAt: string; id: string } | null = null;
     for (;;) {
       const rows = await tx.select({ ...membershipFactsSelection, email: users.email, cursorAt: sql<string>`${users.createdAt}::text` })
-        .from(users).leftJoin(enterpriseMemberships, liveEnterpriseRecord)
+        .from(users).leftJoin(enterpriseMemberships, liveEnterpriseRecord).leftJoin(ordinaryMembershipGrants, liveOrdinaryGrantRecord)
         .where(and(isNull(users.deletedAt), or(
           eq(users.membershipTier, "enterprise"),
-          and(or(eq(users.membershipTier, "pro"), eq(users.membershipTier, "team")), exists(
+          and(or(eq(users.membershipTier, "base"), eq(users.membershipTier, "pro"), eq(users.membershipTier, "team")), exists(
             tx.select({ id: subscriptions.id }).from(subscriptions).where(and(eq(subscriptions.userId, users.id), isNull(subscriptions.deletedAt), eq(subscriptions.tier, "enterprise"))),
           )),
         ), after === null ? undefined : sql`(${users.createdAt}, ${users.id}) < (${after.createdAt}::timestamptz, ${after.id}::uuid)`))

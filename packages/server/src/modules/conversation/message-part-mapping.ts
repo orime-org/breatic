@@ -16,6 +16,7 @@
  * what it does not define -- and not transient ones: a user who reloads has
  * to still see that a turn was cut off.
  */
+import { ACCEPTED_AGENT_UPLOADS_PART, acceptedAgentUploadsDataSchema, type AcceptedAgentUpload } from "@breatic/shared";
 import { getToolName, isToolUIPart } from "ai";
 import type { UIMessage } from "ai";
 import { ACCOUNT_KEY_FAILURE_KINDS, ACCOUNT_KEY_FAILURE_REASONS, NOTHING_SAID_WHY, attachmentPart, wireLineOf } from "@breatic/shared";
@@ -172,14 +173,22 @@ function storedFailure(data: unknown): Extract<MessagePart, { type: "failed" }> 
  */
 export function toStoredParts(parts: UiParts): MessagePart[] {
   const stored: MessagePart[] = [];
+  const accepted = new Map<string, AcceptedAgentUpload[]>();
   for (const part of parts) {
     if (isToolUIPart(part)) {
       stored.push(storedTool(part));
       continue;
     }
-    if (part.type === "text") stored.push({ type: "text", text: part.text });
+    if (part.type === ACCEPTED_AGENT_UPLOADS_PART) {
+      const parsed = acceptedAgentUploadsDataSchema.safeParse((part as { data?: unknown }).data);
+      if (parsed.success) accepted.set(parsed.data.toolCallId, parsed.data.uploads);
+    }
+    else if (part.type === "text") stored.push({ type: "text", text: part.text });
     else if (part.type === "reasoning") stored.push({ type: "reasoning", text: part.text });
-    else if (part.type === INTERRUPTED) stored.push({ type: "interrupted" });
+    else if (part.type === INTERRUPTED) {
+      const reason = (part as { data?: { reason?: unknown } }).data?.reason;
+      stored.push(reason === "account_access" ? { type: "interrupted", reason } : { type: "interrupted" });
+    }
     else if (part.type === FAILED) stored.push(storedFailure((part as { data?: unknown }).data));
     else if (part.type === USER_MESSAGE) {
       const said = storedUserMessage((part as { data?: unknown }).data);
@@ -196,7 +205,11 @@ export function toStoredParts(parts: UiParts): MessagePart[] {
     // beat -- is about the exchange rather than the message, and the message
     // is what this stores.
   }
-  return stored;
+  return stored.map((part) => {
+    if (part.type !== "tool") return part;
+    const uploads = accepted.get(part.toolCallId);
+    return uploads ? { ...part, acceptedUploads: uploads } : part;
+  });
 }
 
 /**
@@ -216,7 +229,10 @@ export function toUiParts(parts: MessagePart[]): UiParts {
   const marks = parts.flatMap((part): UiPart[] =>
     part.type === "tool" && part.status === "awaiting" ? [{ type: ASK_AWAITING, data: { toolCallId: part.toolCallId } }] : [],
   );
-  return [...ui, ...marks];
+  const accepted = parts.flatMap((part): UiPart[] => part.type === "tool" && part.acceptedUploads?.length
+    ? [{ type: ACCEPTED_AGENT_UPLOADS_PART, data: { toolCallId: part.toolCallId, uploads: part.acceptedUploads } }]
+    : []);
+  return [...ui, ...marks, ...accepted];
 }
 
 /**
@@ -243,7 +259,7 @@ function underUserKey(failure: ToolFailure): ToolFailure {
 function toUiPart(part: MessagePart): UiPart {
   if (part.type === "text") return { type: "text", text: part.text };
   if (part.type === "reasoning") return { type: "reasoning", text: part.text };
-  if (part.type === "interrupted") return { type: INTERRUPTED, data: {} };
+  if (part.type === "interrupted") return { type: INTERRUPTED, data: part.reason === "account_access" ? { reason: part.reason } : {} };
   if (part.type === "failed") {
     const { type: _failed, ...data } = part;
     return { type: FAILED, data };

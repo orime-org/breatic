@@ -21,16 +21,17 @@ vi.mock("@breatic/core", () => ({
   changeMembershipTier: vi.fn(),
   getUserMembershipTier: vi.fn(),
   getMembershipReadingForUser: vi.fn(),
+  getSubscriptionSettlementNotice: vi.fn(),
 }));
 
 // The mail goes on the worker's queue; this suite reads the tier and the bell.
 vi.mock("@breatic/domain", () => ({ enqueueMail: vi.fn() }));
 
 vi.mock("@server/modules/notification/notification.service.js", () => ({
-  createMembershipEnded: vi.fn(),
+  createMembershipSubscriptionSettled: vi.fn(),
 }));
 
-import { changeMembershipTier, getUserMembershipTier, getMembershipReadingForUser } from "@breatic/core";
+import { changeMembershipTier, getUserMembershipTier, getMembershipReadingForUser, getSubscriptionSettlementNotice } from "@breatic/core";
 import * as notificationService from "@server/modules/notification/notification.service.js";
 import { settleTier } from "@server/modules/account/settle-tier.js";
 
@@ -39,6 +40,7 @@ const USER = "u-1";
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getUserMembershipTier).mockResolvedValue("pro");
+  vi.mocked(getSubscriptionSettlementNotice).mockImplementation(async (_userId, fromStoredTier) => ({ version: 1, fromStoredTier, toStoredTier: "base", asOf: "2026-11-30T04:00:00.000Z", subscriptionSituation: "none", effectiveTier: "base", survivingSources: [] }));
   vi.mocked(getMembershipReadingForUser).mockImplementation(async (userId, tx) => {
     const storedTier = await getUserMembershipTier(userId, tx);
     return { storedTier, settlementProtected: storedTier === "enterprise" || storedTier === "self_hosted" } as never;
@@ -61,11 +63,12 @@ describe("settleTier — 订阅只管它自己给出的那些档位", () => {
       });
 
       expect(changeMembershipTier).not.toHaveBeenCalled();
-      expect(notificationService.createMembershipEnded).not.toHaveBeenCalled();
+      expect(notificationService.createMembershipSubscriptionSettled).not.toHaveBeenCalled();
       expect(result).toEqual({
         changed: false,
         fromTier: stored,
         endedFrom: null,
+        notice: null,
       });
     },
   );
@@ -128,8 +131,8 @@ describe("settleTier (#106 §9)", () => {
       referenceId: "evt_1",
     });
 
-    expect(notificationService.createMembershipEnded).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: USER, payload: { fromTier: "pro" } }),
+    expect(notificationService.createMembershipSubscriptionSettled).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: USER, payload: expect.objectContaining({ fromStoredTier: "pro", effectiveTier: "base" }) }),
     );
     // The caller sends the mail after its transaction commits; this says one
     // is owed and which tier ended.
@@ -149,7 +152,7 @@ describe("settleTier (#106 §9)", () => {
       toTier: "base",
     });
 
-    expect(notificationService.createMembershipEnded).not.toHaveBeenCalled();
+    expect(notificationService.createMembershipSubscriptionSettled).not.toHaveBeenCalled();
     expect(result.endedFrom).toBeNull();
   });
 
@@ -164,7 +167,7 @@ describe("settleTier (#106 §9)", () => {
       toTier: "pro",
     });
 
-    expect(notificationService.createMembershipEnded).not.toHaveBeenCalled();
+    expect(notificationService.createMembershipSubscriptionSettled).not.toHaveBeenCalled();
     expect(result.endedFrom).toBeNull();
   });
 
@@ -180,7 +183,7 @@ describe("settleTier (#106 §9)", () => {
       toTier: "pro",
     });
 
-    expect(notificationService.createMembershipEnded).not.toHaveBeenCalled();
+    expect(notificationService.createMembershipSubscriptionSettled).not.toHaveBeenCalled();
     expect(result.endedFrom).toBeNull();
   });
 
@@ -204,7 +207,7 @@ describe("settleTier (#106 §9)", () => {
       undefined,
       tx,
     );
-    expect(notificationService.createMembershipEnded).toHaveBeenCalledWith(
+    expect(notificationService.createMembershipSubscriptionSettled).toHaveBeenCalledWith(
       expect.objectContaining({ tx }),
     );
   });

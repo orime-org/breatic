@@ -7,22 +7,31 @@
  * Every subscription fact the billing service delivers reaches it through
  * applySubscriptionWrite. A membership reading first
  * protects active or unresolved enterprise membership and self-hosted origins.
- * An actual pro/team-to-base change writes the ended bell in the transaction;
+ * An actual pro/team-to-base change writes its factual bell in the transaction;
  * its email is sent after commit. Enterprise-to-base expiry does not produce
  * that ordinary subscription notice.
  */
 
-import { changeMembershipTier, getMembershipReadingForUser } from "@breatic/core";
+import { changeMembershipTier, getMembershipReadingForUser, getSubscriptionSettlementNotice } from "@breatic/core";
 import type { DbTx, TierChangeReason } from "@breatic/core";
 import { SUBSCRIBABLE_MEMBERSHIP_TIERS } from "@breatic/shared";
-import type { MembershipTier } from "@breatic/shared";
+import type { MembershipTier, MembershipSubscriptionSettledNotice } from "@breatic/shared";
 import * as notificationService from "@server/modules/notification/notification.service.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
-import { buildMembershipEndedMail } from "@server/utils/notification-mail.js";
+import { buildMembershipEndedMail, buildSubscriptionSettledMail } from "@server/utils/notification-mail.js";
 import { sendBestEffortMail } from "@server/utils/send-best-effort-mail.js";
 
-/** The paid tiers whose actual ending produces the ordinary membership notice. */
+/** The raw ordinary tiers included in the existing settlement notice gate. */
 const PAID_TIERS: ReadonlySet<string> = new Set<string>(SUBSCRIBABLE_MEMBERSHIP_TIERS);
+
+/**
+ * Narrow the existing ordinary-tier gate without interpreting its payment history.
+ * @param tier - The raw tier before settlement.
+ * @returns Whether it belongs to the original ordinary notice gate.
+ */
+function isOrdinaryPaidTier(tier: MembershipTier): tier is "pro" | "team" {
+  return PAID_TIERS.has(tier);
+}
 
 /** What one settling of the tier did. */
 export interface SettleTierResult {
@@ -31,18 +40,20 @@ export interface SettleTierResult {
   /** The tier the account was on before. */
   readonly fromTier: MembershipTier;
   /**
-   * The paid tier that just ended, when one did.
+   * The previous raw ordinary tier, retained for the commerce response contract.
    *
    * Non-null exactly when an email is owed. It is deliberately not sent from
    * here: this runs inside the caller's transaction, and a message about
    * something that then rolls back is worse than a late one. The caller sends
-   * it with {@link sendMembershipEndedMail} after committing.
+   * the factual {@link notice} with {@link sendSubscriptionSettledMail} after committing.
    */
   readonly endedFrom: MembershipTier | null;
+  /** The immutable event consumed after commit, independent of later entitlement changes. */
+  readonly notice: MembershipSubscriptionSettledNotice | null;
 }
 
 /**
- * Moves an account's tier and, when a membership ended, rings the bell.
+ * Move an account's raw subscription tier and record its factual notice.
  *
  * The bell is written inside the caller's transaction on purpose: it is the
  * always-delivered channel, so if the tier change is abandoned the notice about
@@ -65,7 +76,7 @@ export async function settleTier(input: {
 }): Promise<SettleTierResult> {
   const reading = await getMembershipReadingForUser(input.userId, input.tx);
   if (reading.settlementProtected) {
-    return { changed: false, fromTier: reading.storedTier, endedFrom: null };
+    return { changed: false, fromTier: reading.storedTier, endedFrom: null, notice: null };
   }
 
   const reason: TierChangeReason =
@@ -79,16 +90,32 @@ export async function settleTier(input: {
     input.tx,
   );
 
-  const ended = changed && input.toTier === "base" && PAID_TIERS.has(fromTier);
+  const ended = changed && input.toTier === "base" && isOrdinaryPaidTier(fromTier);
+  let notice: MembershipSubscriptionSettledNotice | null = null;
   if (ended) {
-    await notificationService.createMembershipEnded({
+    notice = await getSubscriptionSettlementNotice(input.userId, fromTier, input.tx);
+    await notificationService.createMembershipSubscriptionSettled({
       userId: input.userId,
-      payload: { fromTier },
+      payload: notice,
       tx: input.tx,
     });
   }
 
-  return { changed, fromTier, endedFrom: ended ? fromTier : null };
+  return { changed, fromTier, endedFrom: ended ? fromTier : null, notice };
+}
+
+/**
+ * Send the already committed factual event in the recipient's current language.
+ * @param userId - The account receiving the notice.
+ * @param notice - The exact event stored in the transaction's bell row.
+ * @returns Once the existing best-effort mail path has been attempted.
+ */
+export async function sendSubscriptionSettledMail(userId: string, notice: MembershipSubscriptionSettledNotice): Promise<void> {
+  await sendBestEffortMail(async () => {
+    const user = await userRepo.getUserById(userId);
+    if (!user) return null;
+    return buildSubscriptionSettledMail({ locale: user.locale, recipientEmail: user.email, notice });
+  }, { userId, subject: "subscription_settled" });
 }
 
 /** How the product writes each tier's name in a sentence. */

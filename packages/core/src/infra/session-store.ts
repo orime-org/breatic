@@ -4,13 +4,16 @@
 /**
  * Redis-backed session store for authentication tokens.
  *
- * Key format: `{env}:session:{token}` → user_id (UUID string).
+ * Key format: `{env}:session:{token}` → a versioned account identity.
  * Default TTL: 30 days.
  */
 
 import { createHash } from "node:crypto";
 import type Redis from "ioredis";
+import { z } from "zod";
 import { env } from "@core/config/env.js";
+import { readAccountAccess } from "@core/auth/account-access.repo.js";
+import { withActorAdmission, type AccountIdentity, type AccountAccessError } from "@core/auth/account-access.js";
 import { publishSessionsRevoked } from "@core/infra/control-events.js";
 import { redactSessionError } from "@core/infra/session-error.js";
 import { registerLegacyToken } from "@core/secrets/recent-secret-registry.js";
@@ -64,6 +67,22 @@ export function cookieDomainHost(): string {
 }
 
 const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
+const accountId = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+const storedIdentity = z.object({ v: z.literal(1), userId: accountId, accessVersion: z.number().int().min(0).max(2147483647) }).strict();
+
+/**
+ * Decode a stored identity, including a legacy UUID's epoch-zero identity.
+ * @param value - One Redis session value.
+ * @returns The identity, or null for an invalid or absent value.
+ */
+function decodeIdentity(value: string | null): AccountIdentity | null {
+  if (value === null) return null;
+  if (accountId.safeParse(value).success) return { userId: value, accessVersion: 0 };
+  let json: unknown;
+  try { json = JSON.parse(value); } catch { return null; }
+  const parsed = storedIdentity.safeParse(json);
+  return parsed.success ? { userId: parsed.data.userId, accessVersion: parsed.data.accessVersion } : null;
+}
 
 /**
  * Build the Redis key for a session token.
@@ -75,13 +94,17 @@ function sessionKey(token: string): string {
 }
 
 /**
- * Store a session token → user_id mapping with TTL.
+ * Store the current admitted account identity in one TTL-bearing value.
  * @param redis - connected ioredis instance (session DB)
  * @param token - the session token to store
  * @param userId - the user the token authenticates
+ * @param expectedVersion - The original identity version when replacing an existing credential.
+ * @throws {Error} When account admission or the session write fails.
  */
-export async function setSession(redis: Redis, token: string, userId: string): Promise<void> {
-  await redis.set(sessionKey(token), userId, "EX", SESSION_TTL_SECONDS);
+export async function setSession(redis: Redis, token: string, userId: string, expectedVersion?: number): Promise<void> {
+  await withActorAdmission(userId, async (_tx, identity) => {
+    await redis.set(sessionKey(token), JSON.stringify({ v: 1, ...identity }), "EX", SESSION_TTL_SECONDS);
+  }, expectedVersion);
 }
 
 /**
@@ -92,15 +115,32 @@ export async function setSession(redis: Redis, token: string, userId: string): P
  * @throws {Error} When Redis cannot read the session, with credential-redacted diagnostics.
  */
 export async function getSession(redis: Redis, token: string): Promise<string | null> {
-  let userId: string | null;
+  return (await readSessionIdentity(redis, token))?.userId ?? null;
+}
+
+/**
+ * Read one identity and validate it against the current account facts.
+ * @param redis - The session database.
+ * @param token - The opaque credential to look up.
+ * @param onRefused - Receives the stable public refusal without administrator text.
+ * @returns The current accepted identity, or null when it has ended.
+ * @throws {Error} When the session or account store cannot be read.
+ */
+export async function readSessionIdentity(redis: Redis, token: string, onRefused?: (code: AccountAccessError["code"]) => void): Promise<AccountIdentity | null> {
+  let value: string | null;
   try {
-    userId = await redis.get(sessionKey(token));
+    value = await redis.get(sessionKey(token));
   } catch (error) {
     throw redactSessionError(error, [token]);
   }
+  const identity = decodeIdentity(value);
+  if (identity === null) { onRefused?.("session_ended"); return null; }
   // Only a token that opened a session is a credential worth remembering.
-  if (userId !== null) registerLegacyToken(token);
-  return userId;
+  registerLegacyToken(token);
+  const access = await readAccountAccess(identity.userId);
+  if (access.status === "active" && access.accessVersion === identity.accessVersion) return identity;
+  onRefused?.(access.status === "frozen" ? "account_frozen" : "session_ended");
+  return null;
 }
 
 /** What ending sessions did besides deleting them. */
@@ -151,10 +191,13 @@ async function announce(userId: string, tokens: string[]): Promise<RevokeOutcome
 export async function revokeSession(redis: Redis, token: string): Promise<RevokeOutcome> {
   const key = sessionKey(token);
   const results = await redis.multi().get(key).del(key).exec();
-  const [err, userId] = results?.[0] ?? [];
+  const [err, value] = results?.[0] ?? [];
   if (err) throw err;
-  if (typeof userId !== "string") return {};
-  return announce(userId, [token]);
+  const deleteError = results?.[1]?.[0];
+  if (deleteError) throw deleteError;
+  const identity = typeof value === "string" ? decodeIdentity(value) : null;
+  if (identity === null) return {};
+  return announce(identity.userId, [token]);
 }
 
 /**
@@ -171,6 +214,34 @@ export async function revokeAllSessions(
   userId: string,
   options: { keep?: string } = {},
 ): Promise<RevokeOutcome> {
+  return revokeMatchingSessions(redis, userId, options);
+}
+
+/**
+ * End only sessions admitted before one immutable freeze cutoff.
+ * @param redis - The session database.
+ * @param userId - The account whose old identities end.
+ * @param cutoffVersion - The first version excluded from this cleanup.
+ * @returns Any failure announcing the exact ended credentials.
+ * @throws {RangeError} When the cutoff is outside the account version domain.
+ * @throws {Error} When Redis cannot read or delete a session.
+ */
+export async function revokeSessionsBefore(redis: Redis, userId: string, cutoffVersion: number): Promise<RevokeOutcome> {
+  if (!Number.isInteger(cutoffVersion) || cutoffVersion < 1 || cutoffVersion > 2147483647) throw new RangeError("Invalid session cutoff version");
+  return revokeMatchingSessions(redis, userId, { cutoffVersion });
+}
+
+/**
+ * Scan the existing opaque credentials and revoke only matching identities.
+ * @param redis - The session database.
+ * @param userId - The decoded owner to match.
+ * @param options - A surviving credential or an exclusive version cutoff.
+ * @param options.keep - A credential whose session must remain.
+ * @param options.cutoffVersion - A version at or above which sessions remain.
+ * @returns Any failure announcing deleted credentials.
+ * @throws {Error} When Redis cannot read or delete a session.
+ */
+async function revokeMatchingSessions(redis: Redis, userId: string, options: { keep?: string; cutoffVersion?: number }): Promise<RevokeOutcome> {
   const prefix = `${env.ENV}:session:`;
   const kept = options.keep === undefined ? null : sessionKey(options.keep);
   const ended: string[] = [];
@@ -186,7 +257,9 @@ export async function revokeAllSessions(
       if (values) {
         for (let i = 0; i < keys.length; i++) {
           const [err, val] = values[i] ?? [];
-          if (!err && val === userId && keys[i] !== kept) toDelete.push(keys[i]!);
+          if (err) throw err;
+          const identity = typeof val === "string" ? decodeIdentity(val) : null;
+          if (identity?.userId === userId && keys[i] !== kept && (options.cutoffVersion === undefined || identity.accessVersion < options.cutoffVersion)) toDelete.push(keys[i]!);
         }
       }
       if (toDelete.length > 0) {

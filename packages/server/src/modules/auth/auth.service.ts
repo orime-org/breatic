@@ -32,6 +32,7 @@ import {
   trackServerEvent,
 } from "@breatic/core";
 import {
+  AccountAccessError,
   setSession,
   getSession,
   revokeSession,
@@ -212,14 +213,36 @@ export async function register(
   return { user, recoveryCode, referral: referralOutcome };
 }
 
+/** A public authentication refusal translated from the shared identity kernel. */
+export class AccountAccessRefused extends UnauthorizedError {
+  override readonly reason: AccountAccessError["code"];
+
+  /**
+   * Translate the stable account refusal at the public service boundary.
+   * @param code - The shared kernel's public refusal code.
+   */
+  constructor(code: AccountAccessError["code"]) {
+    super(t(code === "account_frozen" ? "server.auth.account_frozen" : "server.auth.session_ended"));
+    this.name = "AccountAccessRefused";
+    this.reason = code;
+  }
+}
+
 /**
  * Open a session for an account.
  * @param userId - The account the session signs in.
+ * @param expectedVersion - The identity being exchanged, when derived from an existing session.
  * @returns The opaque session token for the cookie.
+ * @throws {AccountAccessRefused} When account access or the exchanged identity has ended.
+ * @throws {Error} When the account or session store cannot be reached.
  */
-export async function createSession(userId: string): Promise<string> {
+export async function createSession(userId: string, expectedVersion?: number): Promise<string> {
   const token = mintOwnToken("session");
-  await setSession(getRedis(), token, userId);
+  try { await setSession(getRedis(), token, userId, expectedVersion); }
+  catch (error) {
+    if (error instanceof AccountAccessError) throw new AccountAccessRefused(error.code);
+    throw error;
+  }
   return token;
 }
 

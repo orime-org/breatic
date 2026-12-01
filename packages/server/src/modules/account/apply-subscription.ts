@@ -20,15 +20,17 @@ import {
   upsertSubscription,
 } from "@breatic/core";
 import type { DbTx, SubscriptionWrite } from "@breatic/core";
-import type { MembershipTier } from "@breatic/shared";
+import type { MembershipTier, MembershipSubscriptionSettledNotice } from "@breatic/shared";
 import { settleTier } from "@server/modules/account/settle-tier.js";
 
 /** What storing a subscription did to the account. */
 export interface AppliedSubscription {
   /** The tier now in force. */
   readonly tier: MembershipTier;
-  /** The paid tier that ended, when this ended one and an email is owed. */
+  /** The previous raw ordinary tier, retained by the commerce response contract. */
   readonly endedFrom: MembershipTier | null;
+  /** The transaction's event-time entitlement snapshot, never exposed in the commerce answer. */
+  readonly notice: MembershipSubscriptionSettledNotice | null;
 }
 
 /**
@@ -64,5 +66,5 @@ export async function applySubscriptionWrite(input: {
   );
   const tier = tierForSituation(reading.situation, reading.record);
   const settled = await settleTier({ userId, toTier: tier, referenceId, tx });
-  return { tier, endedFrom: settled.endedFrom };
+  return { tier, endedFrom: settled.endedFrom, notice: settled.notice };
 }

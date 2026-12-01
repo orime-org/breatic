@@ -19,6 +19,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type * as Core from "@breatic/core";
 import { INGEST_NO_ANSWER, TRANSFER_MEDIA_TYPE } from "@breatic/shared";
 import { MINI_TOOLS, mostOutputsOf } from "@breatic/shared/mini-tools";
 
@@ -80,7 +81,9 @@ const publishSpaceTasksQuietly = vi.fn();
 const emitSceneLookPicture = vi.fn();
 const pointAtPicture = vi.fn();
 
-vi.mock("@breatic/core", () => ({
+vi.mock("@breatic/core", async (original) => ({
+  ...(await original<typeof Core>()),
+  withActorAdmission: async (_userId: string, callback: () => Promise<unknown>) => callback(),
   AppError: class AppError extends Error {},
   accountActivityRepo: { recordActivity: vi.fn(async () => undefined) },
   env: { INGEST_SHARED_SECRET: "secret", INGEST_BASE_URL: "https://ingest.test.invalid" },
@@ -112,7 +115,7 @@ vi.mock("@breatic/domain", () => ({
   assetRepo: { findCoverUrlOf: vi.fn().mockResolvedValue(null) },
 }));
 
-vi.mock("@server/modules/asset/assetUpload.service.js", () => ({ checkUploadDedup, settleDedupHit }));
+vi.mock("@server/modules/asset/assetUpload.service.js", () => ({ checkUploadDedup, persistDedupHit: settleDedupHit, publishDedupHit: vi.fn() }));
 vi.mock("@server/modules/asset/storageQuota.service.js", () => ({
   INSUFFICIENT_STORAGE: 507,
   assertStudioStorageAllowance,
@@ -127,6 +130,7 @@ const { issueTransferTicket, issueUploadTicket, issueUploadTicketBatch } = await
 
 const SCOPE = {
   userId: "22222222-2222-4222-8222-222222222222",
+  accountIdentity: { userId: "22222222-2222-4222-8222-222222222222", accessVersion: 0 },
   studioId: "studio-1",
   projectId: "11111111-1111-4111-8111-111111111111",
 };
@@ -458,7 +462,7 @@ describe("scene model upload provenance", () => {
         nodeId: null, spaceId: SCENE_SPACE, source: null, toolName: null,
         derived: true, filename, assetSource: null, sceneLook: null,
       },
-    }, { budgetMs: 7200000, action: "scene_import", label: "Lamp" }, true);
+    }, { budgetMs: 7200000, action: "scene_import", label: "Lamp" }, SCOPE.accountIdentity, true);
     expect(openSignedUpload.mock.calls[0]?.[0]).toMatchObject({
       studioId: SCOPE.studioId, userId: SCOPE.userId,
       contentType, declaredSize: model.size,
@@ -499,7 +503,7 @@ describe("scene model upload provenance", () => {
   it.each(["project_cover", "studio_avatar"] as const)("preserves the existing %s ledger source", async (purpose) => {
     const image = { filename: "picture.png", content_type: "image/png", size: 4096,
       client_hash: "a".repeat(64), purpose };
-    const scope = purpose === "studio_avatar" ? { userId: SCOPE.userId, studioId: SCOPE.studioId } : SCOPE;
+    const scope = purpose === "studio_avatar" ? { userId: SCOPE.userId, studioId: SCOPE.studioId, accountIdentity: SCOPE.accountIdentity } : SCOPE;
 
     await issueUploadTicket(scope, image, async () => true);
 
@@ -711,7 +715,7 @@ describe("inner#1595: issueUploadTicketBatch", () => {
 describe("a cover's or an avatar's ticket", () => {
   const COVER = { filename: "cover.png", content_type: "image/png", size: 4096, client_hash: "d".repeat(64), purpose: "project_cover" as const };
   const AVATAR = { ...COVER, filename: "avatar.png", purpose: "studio_avatar" as const };
-  const STUDIO_SCOPE = { userId: SCOPE.userId, studioId: SCOPE.studioId };
+  const STUDIO_SCOPE = { userId: SCOPE.userId, studioId: SCOPE.studioId, accountIdentity: SCOPE.accountIdentity };
   const HIT = { assetId: "asset-held", fileUrl: "https://cdn.test.invalid/held.png", kind: "image", width: 10, height: 10 };
 
   it("stores the project and the user a cover lands for", async () => {
