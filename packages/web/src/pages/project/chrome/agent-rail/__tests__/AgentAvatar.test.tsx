@@ -10,7 +10,7 @@
  * uploaded is covered by a spinner over whatever is shown now.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 
 import { AgentAvatar } from '@web/pages/project/chrome/agent-rail/AgentAvatar';
@@ -22,6 +22,8 @@ function avatar(): HTMLElement {
 
 describe('AgentAvatar', () => {
   it('draws the uploaded picture before anything else', () => {
+    // jsdom never loads an image; this one reports itself loaded at once.
+    vi.stubGlobal('Image', class { complete = true; naturalWidth = 1; src = ''; referrerPolicy = ''; crossOrigin = null; addEventListener(): void {} removeEventListener(): void {} });
     render(<AgentAvatar avatar={{ kind: 'image', url: 'https://cdn.example/a.png' }} name='Writer' color='violet' size='lg' />);
 
     expect(avatar()).toHaveAttribute('data-kind', 'image');
@@ -30,6 +32,32 @@ describe('AgentAvatar', () => {
     expect(img).toHaveAttribute('src', 'https://cdn.example/a.png');
     expect(avatar()).not.toHaveTextContent('W');
     expect(screen.queryByTestId('avatar-bot')).toBeNull();
+  });
+
+  it('keeps the Agent\'s own colour and initial on screen while its picture loads or after it fails', () => {
+    render(<AgentAvatar avatar={{ kind: 'image', url: 'https://cdn.example/gone.png' }} name='Writer' color='teal' size='lg' />);
+
+    expect(avatar()).toHaveAttribute('data-kind', 'image');
+    expect(avatar().querySelector('img')).toBeNull();
+    expect(avatar().textContent).toBe('W');
+    expect(avatar().querySelector('[style*="--color-palette-teal"]')).not.toBeNull();
+  });
+
+  it('upper-cases the initial and draws it bold, as a member avatar does', () => {
+    render(<AgentAvatar avatar={{ kind: 'default' }} name='writer' color='violet' size='lg' />);
+
+    expect(avatar().textContent).toBe('W');
+    expect(screen.getByText('W').className).toContain('font-bold');
+  });
+
+  it.each([
+    ['sm', 'text-2xs'],
+    ['lg', 'text-xl'],
+    ['xl', 'text-3xl'],
+  ] as const)('draws the initial of a %s avatar on the type step %s', (size, step) => {
+    render(<AgentAvatar avatar={{ kind: 'default' }} name='Writer' color='violet' size={size} />);
+
+    expect(screen.getByText('W').className.split(' ')).toContain(step);
   });
 
   it('draws the emoji when there is no picture', () => {

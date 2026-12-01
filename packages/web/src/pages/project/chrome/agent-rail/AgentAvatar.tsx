@@ -5,23 +5,54 @@ import { Bot, Loader2 } from 'lucide-react';
 import * as React from 'react';
 import type { AgentAvatar as AgentAvatarValue, AgentAvatarColor } from '@breatic/shared';
 
-import { Avatar } from '@web/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@web/components/ui/avatar';
 import { cn } from '@web/lib/utils';
 
 /** The avatar token steps an Agent's avatar comes in. */
 export type AgentAvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
+/**
+ * The type step of the initial at each avatar size, as a member
+ * avatar's `SIZE_TEXT` (`components/ui/StudioAvatar.tsx`) does; the rail's
+ * initial is bold at 20px so it reads as large text on every palette hue.
+ */
+const SIZE_TEXT: Readonly<Record<AgentAvatarSize, string>> = {
+  xs: 'text-2xs',
+  sm: 'text-2xs',
+  md: 'text-xs',
+  lg: 'text-xl',
+  xl: 'text-3xl',
+};
+
+/** The emoji's type step at each avatar size, about half the avatar. */
+const SIZE_EMOJI: Readonly<Record<AgentAvatarSize, string>> = {
+  xs: 'text-2xs',
+  sm: 'text-sm',
+  md: 'text-md',
+  lg: 'text-xl',
+  xl: 'text-3xl',
+};
+
+/** The generic Agent icon's size at each avatar size, on the icon steps. */
+const SIZE_ICON: Readonly<Record<AgentAvatarSize, string>> = {
+  xs: 'size-[var(--icon-xs)]',
+  sm: 'size-[var(--icon-sm)]',
+  md: 'size-[var(--icon-base)]',
+  lg: 'size-[var(--icon-lg)]',
+  xl: 'size-8',
+};
+
 /** Splits a name into user-perceived characters, so a joined emoji stays whole. */
 const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /**
- * The first character of a name, the way the default avatar shows it.
+ * The first character of a name, upper-cased, the way the default avatar shows it.
  * @param name - The Agent's name, or null while it has none.
  * @returns The character, or null when there is no name to take it from.
  */
 function initialOf(name: string | null): string | null {
   const first = GRAPHEMES.segment((name ?? '').trim())[Symbol.iterator]().next();
-  return first.done === true ? null : first.value.segment;
+  return first.done === true ? null : first.value.segment.toUpperCase();
 }
 
 interface AgentAvatarProps {
@@ -50,31 +81,29 @@ interface AgentAvatarProps {
  */
 function AgentAvatarInner({ avatar, name, color, size, uploading = false }: AgentAvatarProps): React.JSX.Element {
   const px = `var(--avatar-${size})`;
-  const initial = avatar.kind === 'default' ? initialOf(name) : null;
+  const initial = avatar.kind === 'emoji' ? null : initialOf(name);
   const kind = avatar.kind === 'default' ? (initial === null ? 'generic' : 'initial') : avatar.kind;
   return (
     <Avatar
       data-testid='agent-avatar'
       data-kind={kind}
       data-color={color}
-      className={cn('items-center justify-center', avatar.kind === 'emoji' && 'bg-muted')}
-      style={{
-        width: px,
-        height: px,
-        ...(avatar.kind === 'default' && {
-          background: `var(--color-palette-${color})`,
-          color: 'var(--color-on-palette)',
-        }),
-      }}
+      className='items-center justify-center'
+      style={{ width: px, height: px }}
     >
-      {avatar.kind === 'image' ? (
-        <img src={avatar.url} alt='' draggable={false} className='size-full object-cover' />
-      ) : avatar.kind === 'emoji' ? (
-        <span className='leading-none' style={{ fontSize: `calc(${px} * 0.55)` }}>{avatar.emoji}</span>
-      ) : initial === null ? (
-        <Bot data-testid='avatar-bot' style={{ width: `calc(${px} * 0.55)`, height: `calc(${px} * 0.55)` }} />
+      {avatar.kind === 'image' ? <AvatarImage src={avatar.url} alt='' draggable={false} className='object-cover' /> : null}
+      {/* Under a picture this shows while it loads and after it fails, as a
+          member avatar's fallback does. */}
+      {avatar.kind === 'emoji' ? (
+        <AvatarFallback className={cn('leading-none', SIZE_EMOJI[size])}>{avatar.emoji}</AvatarFallback>
       ) : (
-        <span className='font-medium leading-none' style={{ fontSize: `calc(${px} * 0.42)` }}>{initial}</span>
+        <AvatarFallback style={{ background: `var(--color-palette-${color})`, color: 'var(--color-on-palette)' }}>
+          {initial === null ? (
+            <Bot data-testid='avatar-bot' className={SIZE_ICON[size]} />
+          ) : (
+            <span className={cn('font-bold leading-none', SIZE_TEXT[size])}>{initial}</span>
+          )}
+        </AvatarFallback>
       )}
       {uploading ? (
         // Black over a picture reads the same in both themes, as the crop

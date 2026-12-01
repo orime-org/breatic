@@ -6,8 +6,8 @@ import { Ellipsis, Loader2, Pencil, Smile, Trash2 } from 'lucide-react';
 import * as React from 'react';
 
 import { Button } from '@web/components/ui/button';
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@web/components/ui/context-menu';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@web/components/ui/context-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@web/components/ui/dropdown-menu';
 import { Popover, PopoverAnchor, PopoverContent } from '@web/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import type { ConversationOnTheWire } from '@web/data/api/chat';
@@ -63,7 +63,9 @@ function StatusMark({ mark }: { mark: AgentMark }): React.JSX.Element {
       className='pointer-events-none absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-background p-0.5'
     >
       {mark === 'running' ? (
-        <Loader2 aria-hidden className='size-full animate-spin text-status-success' />
+        // A 2px arc at the mark's 10px, as heavy as the solid dots beside it;
+        // `absoluteStrokeWidth` scales by `size`, so the size is given there.
+        <Loader2 aria-hidden size={10} strokeWidth={2} absoluteStrokeWidth className='animate-spin text-status-success' />
       ) : (
         <span className={cn('size-full rounded-full', mark === 'awaiting' ? 'bg-status-warning' : 'bg-status-info')} />
       )}
@@ -108,9 +110,13 @@ function AgentRailItemInner({ row, selected, mark, pickerOpen, actions }: AgentR
   /**
    * The menu's rows, the same in the right-click menu and the "more" menu.
    * @param Item - That menu's row component.
+   * @param Separator - That menu's separator, which sets Delete apart.
    * @returns The rows.
    */
-  const rows = (Item: typeof ContextMenuItem | typeof DropdownMenuItem): React.JSX.Element => (
+  const rows = (
+    Item: typeof ContextMenuItem | typeof DropdownMenuItem,
+    Separator: typeof ContextMenuSeparator | typeof DropdownMenuSeparator,
+  ): React.JSX.Element => (
     <>
       <Item data-testid='rail-menu-edit' onSelect={() => (chose.current = 'edit')}>
         <Pencil />
@@ -120,6 +126,7 @@ function AgentRailItemInner({ row, selected, mark, pickerOpen, actions }: AgentR
         <Smile />
         {t('chat.agent.menu.avatar')}
       </Item>
+      <Separator />
       <Item data-testid='rail-menu-delete' className='text-status-error-foreground' onSelect={() => (chose.current = 'delete')}>
         <Trash2 />
         {t('chat.agent.menu.delete')}
@@ -152,7 +159,7 @@ function AgentRailItemInner({ row, selected, mark, pickerOpen, actions }: AgentR
         <PopoverAnchor asChild>
           <span className='relative inline-flex'>
             <ContextMenu>
-              <Tooltip>
+              <Tooltip disableHoverableContent>
                 <ContextMenuTrigger asChild>
                   <TooltipTrigger asChild>
                     <Button
@@ -179,7 +186,7 @@ function AgentRailItemInner({ row, selected, mark, pickerOpen, actions }: AgentR
                   <span className='opacity-70'>{t(ROLE_NAME_KEY[row.role.template])}</span>
                 </TooltipContent>
               </Tooltip>
-              <ContextMenuContent onCloseAutoFocus={afterMenu}>{rows(ContextMenuItem)}</ContextMenuContent>
+              <ContextMenuContent onCloseAutoFocus={afterMenu}>{rows(ContextMenuItem, ContextMenuSeparator)}</ContextMenuContent>
             </ContextMenu>
             {mark === undefined ? null : <StatusMark mark={mark} />}
             <DropdownMenu>
@@ -189,16 +196,20 @@ function AgentRailItemInner({ row, selected, mark, pickerOpen, actions }: AgentR
                   size={null}
                   data-testid='rail-more'
                   aria-label={t('chat.agent.more')}
+                  // A 24px target around the 16px circle, inside the rail's
+                  // edge so the rail never scrolls sideways to show it.
                   className={cn(
-                    'absolute -right-2 -top-1.5 flex size-4 items-center justify-center rounded-full border border-border bg-popover text-muted-foreground opacity-0 transition-opacity hover-enabled:text-foreground group-hover/agent:opacity-100 data-[state=open]:opacity-100',
+                    'absolute -right-1 -top-1 flex size-6 items-center justify-center text-muted-foreground opacity-0 transition-opacity hover-enabled:text-foreground group-hover/agent:opacity-100 data-[state=open]:opacity-100',
                     isDragging && 'invisible',
                   )}
                 >
-                  <Ellipsis className='size-3' />
+                  <span className='flex size-4 items-center justify-center rounded-full border border-border bg-popover'>
+                    <Ellipsis className='size-3' />
+                  </span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent side='right' align='start' onCloseAutoFocus={afterMenu}>
-                {rows(DropdownMenuItem)}
+                {rows(DropdownMenuItem, DropdownMenuSeparator)}
               </DropdownMenuContent>
             </DropdownMenu>
           </span>

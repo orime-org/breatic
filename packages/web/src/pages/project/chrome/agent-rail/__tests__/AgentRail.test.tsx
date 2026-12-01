@@ -868,6 +868,38 @@ describe('creating an Agent', () => {
 });
 
 describe('the Agent menu', () => {
+  it.each([
+    ['"more" menu', 'more'],
+    ['right-click menu', 'context'],
+  ] as const)('sets Delete apart from the other rows in the %s', async (_label, how) => {
+    const user = userEvent.setup();
+    opensWith(FIVE, 'c-1');
+    await openRail();
+
+    if (how === 'more') {
+      await openMenu(user, 'c-2');
+    } else {
+      fireEvent.contextMenu(avatarButton('c-2'));
+      await screen.findByRole('menu');
+    }
+
+    const rows = Array.from(screen.getByRole('menu').querySelectorAll('[role=menuitem], [role=separator]'));
+    const del = rows.indexOf(screen.getByTestId('rail-menu-delete'));
+    expect(del).toBeGreaterThan(0);
+    expect(rows[del - 1]).toHaveAttribute('role', 'separator');
+  });
+
+  it('asks for the delete with the destructive button', async () => {
+    const user = userEvent.setup();
+    opensWith(FIVE, 'c-1');
+    await openRail();
+    await openMenu(user, 'c-4');
+
+    await user.click(screen.getByTestId('rail-menu-delete'));
+
+    expect(screen.getByTestId('delete-confirm').className).toContain('bg-status-error-bg');
+  });
+
   it('opens the edit dialog filled with the Agent\'s name and role, and saves what changed', async () => {
     const user = userEvent.setup();
     opensWith(FIVE, 'c-1');

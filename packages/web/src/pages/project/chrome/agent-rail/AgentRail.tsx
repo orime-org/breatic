@@ -233,6 +233,7 @@ export function AgentRail({ projectId }: { projectId: string }): React.JSX.Eleme
           <AlertDialogFooter>
             <AlertDialogCancel>{t('chat.conversation.deleteCancel')}</AlertDialogCancel>
             <AlertDialogAction
+              variant='destructive'
               data-testid='delete-confirm'
               loading={deleting !== null && deletesOut.isPending(deleting)}
               onClick={confirmDelete}

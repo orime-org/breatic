@@ -103,7 +103,7 @@ export function AgentRoleEditor({ draft, layout, boxHeight }: AgentRoleEditorPro
             className={cn(
               'flex cursor-pointer gap-2 rounded-chrome border transition-colors',
               layout === 'cards' ? 'items-start px-3 py-2' : 'items-center px-2.5 py-1',
-              choice === key ? 'border-active-border bg-accent' : 'border-border hover:bg-accent',
+              choice === key ? 'border-active-border' : 'border-border hover:bg-accent',
             )}
           >
             <RadioGroupItem value={key} data-testid={`role-${key}`} className={layout === 'cards' ? 'mt-0.5' : undefined} />
