@@ -497,7 +497,7 @@ describe("the estimates a placed answer carries for the card", () => {
   it("reads the model's lines from the estimates the answer carries", async () => {
     const answer = placed();
     if (!answer.placed) throw new Error("refused");
-    const carried: ProposalAnswer = { ...answer, prices: [{ index: 0, estimate: { credits: 7.5 } }, { index: 1, estimate: { credits: 2.5 } }] };
+    const carried: ProposalAnswer = { ...answer, prices: [{ index: 0, estimate: { credits: 7.5, bound: "exact" } }, { index: 1, estimate: { credits: 2.5, bound: "exact" } }] };
     const said = await renderProposalForModel(carried);
     expect(said).toContain(formatCredits(7.5, "en-US"));
     expect(said).toContain(formatCredits(10, "en-US"));

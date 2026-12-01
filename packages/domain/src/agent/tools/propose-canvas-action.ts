@@ -53,9 +53,10 @@ import {
   type PromptSegment,
   type ProposalAnswer,
   type ProposalNode,
+  type ProposalPrice,
 } from "@breatic/shared";
 
-import { payerKeyWords, renderPrice, studioToolContextSchema, sumEstimates, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
+import { payerKeyWords, renderPrice, studioToolContextSchema, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
 import { upstreamRefusal } from "@domain/agent/tools/upstream-refusal.js";
 import { onDialogueSide, proposalDialogueText } from "@domain/agent/tools/proposal-dialogue.js";
 import { checkBlanks, checkGenerateNode, generateRunOf, takesPromptHere } from "@domain/agent/tools/proposal-generate-check.js";
@@ -79,7 +80,7 @@ import { estimateModelCredits, inputRefusalFor } from "@domain/model-catalog/mod
 import type { KeyPurpose } from "@domain/provider/account-keys.service.js";
 import { resolveKeys, runDescribesInput, type ResolvedKeys } from "@domain/provider/provider-keys.js";
 import type { KeySet } from "@breatic/provider";
-import type { CreditEstimate } from "@breatic/shared/pricing";
+import { sumEstimates, type CreditEstimate } from "@breatic/shared/pricing";
 
 export type { MaterialFacts, MaterialTable } from "@domain/asset/material-facts.js";
 
@@ -385,8 +386,24 @@ export async function checkedAnswerFor(
     }
   }
   const answer = answerFor(sent, materials, templates);
-  if (!answer.placed || onPayerKey.size === 0) return answer;
-  return { ...answer, onPayerKey: [...onPayerKey], ...(describedOnCredits.size === 0 ? {} : { describedOnCredits: [...describedOnCredits] }) };
+  if (!answer.placed) return answer;
+  const keyed = onPayerKey.size === 0 ? answer : { ...answer, onPayerKey: [...onPayerKey], ...(describedOnCredits.size === 0 ? {} : { describedOnCredits: [...describedOnCredits] }) };
+  return { ...keyed, prices: await pricesOf(keyed) };
+}
+
+/**
+ * What running each generate node of a placed proposal costs at the params it was sent with, by its index; a run
+ * on the payer's own key, and a run the catalog does not price, are left out.
+ * @param answer - The placed proposal.
+ * @returns The estimates.
+ */
+async function pricesOf(answer: Extract<ProposalAnswer, { placed: true }>): Promise<ProposalPrice[]> {
+  const onPayerKey = new Set(answer.onPayerKey ?? []);
+  const priced = await Promise.all(
+    answer.nodes.flatMap((node, index) => (node.role === "generate" && node.model !== undefined && !onPayerKey.has(node.model) ? [{ node, index, model: node.model }] : []))
+      .map(async ({ node, index, model }) => ({ index, estimate: await estimateModelCredits(model, { params: wiredParams(answer, node, index), prompt: wordsOf(node) }) })),
+  );
+  return priced.flatMap(({ index, estimate }) => (estimate === undefined ? [] : [{ index, estimate }]));
 }
 
 /** The keys and route one model of a proposal runs on; a null key row is ours. */
@@ -569,12 +586,9 @@ export async function renderProposalForModel(answer: ProposalAnswer): Promise<st
   const onPayerKey = new Set(answer.onPayerKey ?? []);
   const describedOnCredits = new Set(answer.describedOnCredits ?? []);
   const generations = answer.nodes.flatMap((node, index) => (node.role === "generate" && node.model !== undefined ? [{ node, index, model: node.model }] : []));
-  const priced = await Promise.all(
-    generations.filter(({ model }) => !onPayerKey.has(model)).map(async ({ node, index, model }) => ({
-      index,
-      price: await estimateModelCredits(model, { params: wiredParams(answer, node, index), prompt: wordsOf(node) }),
-    })),
-  );
+  // The figures the card shows, when the answer carries them; an answer built without them is priced here the same way.
+  const carried = answer.prices ?? (await pricesOf(answer));
+  const priced = generations.filter(({ model }) => !onPayerKey.has(model)).map(({ index }) => ({ index, price: carried.find((one) => one.index === index)?.estimate }));
   const lines = generations.map(({ node, index, model }) => {
     if (onPayerKey.has(model)) return `- "${node.name}": ${payerKeyWords(describedOnCredits.has(index))}`;
     const price = priced.find((one) => one.index === index)?.price;
@@ -722,8 +736,9 @@ export function makeProposeCanvasAction(
   description:
     "The canvas is where models are run and where the pieces of one job are " +
     "laid out in relation to each other. Propose the canvas nodes for what " +
-    "the user asked for, as a card they place with one press, and the " +
-    "nodes are there, configured and wired. Something has to generate here: " +
+    "the user asked for, as a card. The card has two buttons: Place puts the nodes on a canvas the user picks, " +
+    "and Run puts them there and then generates every generation on it in upstream-to-downstream order. " +
+    "Either way the nodes are there, configured and wired. Something has to generate here: " +
     "asked for words and nothing else, write them in your reply instead, " +
     "where they read them and take them. Copy that is one part of a job the " +
     "canvas is doing goes with the rest, held with it in one group, rather " +
@@ -745,7 +760,8 @@ export function makeProposeCanvasAction(
     "propose only a mode and model they returned. Fill in every setting you " +
     "can judge; the rest is theirs to run. Takes go out at the lowest value of every setting that sets the price. " +
     "The answer says what running each " +
-    "generation costs at the params you sent, and the total; say it in your reply. " +
+    "generation costs at the params you sent, and the total; say it in your reply, and when every input has its " +
+    "material, say they can press Run to have it all generated. " +
     "A picked take is brought to full quality by an i2i generation with that take " +
     "as its material. Clips for a timeline are made here, as a video, picture or sound on a canvas. " +
     "Say in your reply, in numbered " +

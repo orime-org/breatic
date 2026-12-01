@@ -13,13 +13,13 @@
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
-import type { CreditEstimate } from "@breatic/shared/pricing";
+import { sumEstimates, type CreditEstimate, type EstimateSum } from "@breatic/shared/pricing";
 import { formatCredits, GENERATION_TEMPLATES, keyStanding, t, templateAnchor, templateSkeleton, templateStyleKey, templateStylesOf, type GenerationTemplate } from "@breatic/shared";
 
 import { templateCraft } from "@domain/agent/tools/template-craft.js";
 import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import { estimateModelCredits } from "@domain/model-catalog/model-catalog.js";
-import { lowestValues, payerKeyRun, payerKeyWords, renderPrice, studioToolContextSchema, sumEstimates, type EstimateSum, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
+import { lowestValues, payerKeyRun, payerKeyWords, renderPrice, studioToolContextSchema, type StudioToolContext } from "@domain/agent/tools/generation-models.js";
 import { templateSegmentsText } from "@domain/agent/tools/template-expansion.js";
 import { payerKeyPlan } from "@domain/provider/provider-keys.js";
 import { PROPOSE_CANVAS_ACTION } from "@domain/agent/tools/tool-names.js";
@@ -29,7 +29,9 @@ const HOW_TO_SEND =
   `To use one, send each of its nodes as a node in ${PROPOSE_CANVAS_ACTION}: { id } in template on the anchor, { id, key } on each other node, ` +
   "and wire them as its edges say. A node not wired stands beside the anchor with no edge and carries { id, key, anchor }, anchor being the anchor's index. " +
   "Give each input a node of your own wired into the nodes it feeds; " +
-  "{ id, input } on that node is optional unless the input is. An optional input's node is placed empty when the user has no material for it; do not ask them for it. An input into a slot (its line says by which) whose node holds material goes in the fed node's fills under that slot, with no edge; " +
+  "{ id, input } on that node is optional unless the input is. " +
+  "A required input with no material for it (nothing attached in the chat, nothing on the canvas) is asked for before you propose: say what you need and which step uses it, and propose once the user has given it. " +
+  "When you ask, name the optional inputs too and say the work goes ahead without them; an optional input the user has no material for is placed as an empty node. An input into a slot (its line says by which) whose node holds material goes in the fed node's fills under that slot, with no edge; " +
   "an empty one is wired with into that slot. A resource node lands holding the template's file: send it with no material. " +
   "Leave out the mode and model you keep; while you keep them, a value you write in a node's params wins over the template's. Send each generate node's prompt as its own, rewritten in the language " +
   "the user writes in with their story or detail in it: fill every tweak segment with words before you send it: from what the user said, or, for one their words leave open, after asking them, making takes first, or choosing, as your working rules say. A template's tweak segment is never sent as it is. " +

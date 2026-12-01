@@ -137,6 +137,7 @@ export type {
   CanvasProposal,
   ProposalRefused,
   ProposalAnswer,
+  ProposalPrice,
 } from "@shared/types/canvas-proposal.js";
 export {
   canvasProposalSchema,

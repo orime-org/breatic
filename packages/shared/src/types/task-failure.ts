@@ -135,6 +135,11 @@ export const TASK_FAILURE_REASONS = [
   "tracking_empty",
   /** The tracking model would not take the selection (inner#2048); another selection or description may work. */
   "tracking_rejected",
+  /**
+   * A step of a proposal card's run (inner#2193) never ran because a step it waits on ended without a result: it
+   * failed, ran out of time or was cancelled. Nothing was held or charged for it.
+   */
+  "upstream_failed",
 ] as const;
 
 /** How a run on an account's own key failed (inner#1953): its key, its key row, or the upstream it runs on. */

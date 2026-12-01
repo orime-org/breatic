@@ -237,6 +237,7 @@ export type {
   SceneGenerationProposal,
   ProposalRefused,
   ProposalAnswer,
+  ProposalPrice,
 } from "@shared/types/index.js";
 export type { ParamOptionValue } from "@shared/types/index.js";
 
@@ -367,6 +368,7 @@ export {
   spaceRequestAnswerSchema,
   chatAttachedChipSchema,
   taskCreateSchema,
+  taskRequestSchema,
   understandSchema,
   transcribeSchema,
   nodeHistorySnapshotSchema,
@@ -1499,3 +1501,5 @@ export type {
 export { routeSchema, type RunRoute } from "@shared/schemas/route.js";
 
 export { ACCEPTED_AGENT_UPLOADS_PART, acceptedAgentUploadSchema, acceptedAgentUploadsDataSchema, formatAcceptedAgentUploadNote, type AcceptedAgentUpload } from "@shared/agent/accepted-upload.js";
+
+export { canvasRunCreateSchema, FROM_NODE_KEY, fromNodeIdsOf, isFromNode, type CanvasRunCreateInput, type FromNode } from "@shared/canvas/run-plan.js";

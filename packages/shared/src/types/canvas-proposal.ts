@@ -11,6 +11,7 @@
  * model catalog.
  */
 
+import type { CreditEstimate } from "@shared/pricing/prepare.js";
 import { z } from "zod";
 
 import { t, tInEveryLocale } from "@shared/i18n/index.js";
@@ -565,6 +566,13 @@ export function layersOf(proposal: CanvasProposal): number[] {
   return depth;
 }
 
+/** One generate node's estimate in a placed proposal. */
+export interface ProposalPrice {
+  /** The node's index in the proposal. */
+  index: number;
+  estimate: CreditEstimate;
+}
+
 /** What a refused proposal answers with, so the model can send a better one. */
 export interface ProposalRefused {
   placed: false;
@@ -582,5 +590,10 @@ export type ProposalAnswer =
       onPayerKey?: string[];
       /** The generate nodes (by index) whose run describes its inputs on a language model on our keys, in credits. */
       describedOnCredits?: number[];
+      /**
+       * What running each generate node costs at the params it was sent with, by its index (inner#2193): the card
+       * shows their sum next to Run, and the model reads the same figures. A run on the payer's own key is left out.
+       */
+      prices?: ProposalPrice[];
     })
   | ProposalRefused;
