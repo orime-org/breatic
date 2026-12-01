@@ -43,6 +43,10 @@ const paramSchema = z.object({ id: z.uuid() });
 /** A value rule written as a refine, the way most of ours are. */
 const refinedSchema = z.object({ kind: z.string() }).refine((v) => v.kind !== "exe", { path: ["kind"] });
 
+/** Free text, nested, and a record whose keys come from the caller. */
+const noteSchema = z.object({ note: z.string(), tags: z.record(z.string(), z.string()).optional() });
+const searchSchema = z.object({ q: z.string() });
+
 /** An app mounting every target shape a route can validate. */
 function buildApp(): Hono {
   const app = new Hono();
@@ -66,6 +70,10 @@ function buildApp(): Hono {
   app.post("/chat", validate("json", chatMessageSchema), (c) => c.json({ ok: true }));
 
   app.post("/refined", validate("json", refinedSchema), (c) => c.json({ ok: true }));
+
+  app.post("/note", validate("json", noteSchema), (c) => c.json({ ok: true }));
+
+  app.get("/search", validate("query", searchSchema), (c) => c.json({ q: c.req.valid("query").q }));
 
   return app;
 }
@@ -290,6 +298,35 @@ describe("a body that could not be read at all", () => {
       body: '{"email":',
     });
     expect(status).toBe(422);
+  });
+});
+
+describe("text the database cannot store", () => {
+  /**
+   * Send a note body, written out by hand so it can hold what JSON.stringify would escape.
+   * @param raw - The JSON text.
+   * @returns The status and body.
+   */
+  const note = (raw: string): ReturnType<typeof request> => request("/note", { method: "POST", headers: JSON_HEADERS, body: raw });
+
+  it("refuses a NUL in a field as a 422 about a value, not about the request's shape", async () => {
+    const { status, body } = await note('{"note":"a\\u0000b"}');
+    expect(status).toBe(422);
+    expect(body).toEqual({ error: { code: 422, message: INVALID_INPUT.en } });
+  });
+
+  it("refuses a lone surrogate, and a NUL in a key the caller chose", async () => {
+    expect((await note('{"note":"a\\ud800b"}')).status).toBe(422);
+    expect((await note('{"note":"ok","tags":{"a\\u0000":"x"}}')).status).toBe(422);
+  });
+
+  it("refuses a NUL in a query value", async () => {
+    expect((await request("/search?q=a%00b")).status).toBe(422);
+  });
+
+  it("lets every other character through, a paired surrogate included", async () => {
+    expect((await note(JSON.stringify({ note: "café 🎬 \t tab", tags: { "名": "値" } }))).status).toBe(200);
+    expect((await request("/search?q=%F0%9F%8E%AC")).body).toEqual({ q: "🎬" });
   });
 });
 

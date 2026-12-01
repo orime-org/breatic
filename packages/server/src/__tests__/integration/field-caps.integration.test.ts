@@ -251,6 +251,22 @@ describe("F10: caps that already hold stay where they are", () => {
     expect(rows[0]!.description).toBe("d".repeat(2000));
   });
 
+  it("PATCH /projects/:id refuses a description holding a NUL with a 422, and keeps the one it had", async () => {
+    const a = await seedOwner();
+    await sql`UPDATE projects SET description = 'kept' WHERE id = ${a.projectId}`;
+
+    const res = await app.request(`/api/v1/projects/${a.projectId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: a.cookie },
+      body: JSON.stringify({ description: "half\u0000way" }),
+    });
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual(refused());
+    const rows = await sql<{ description: string }[]>`SELECT description FROM projects WHERE id = ${a.projectId}`;
+    expect(rows[0]!.description).toBe("kept");
+  });
+
   it("an account whose address is 254 characters can still be invited to a project", async () => {
     const a = await seedOwner();
     const email = mailbox(254);
